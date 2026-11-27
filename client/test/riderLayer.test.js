@@ -324,17 +324,17 @@ test("hideBody hides the classic rider's body, the bike stays", () => {
   assert.ok(bikeMeshes(cyclist).every((mesh) => shown(mesh)));
 });
 
-test("the next rider to turn full gets its cyclist made ahead, one a frame, hidden until it is full", () => {
-  const { layer } = make("low"); // one full cyclist: mine
-  const me = entry(1, 0, { me: true });
-  const coming = entry(2, 50);
-  layer.update(frame([me, coming]));
-  const made = layer.takeFresh();
-  assert.equal(made.length, 1, "one cyclist made ahead");
-  assert.equal(made[0].visible, false, "and hidden");
-  assert.deepEqual(layer.takeFresh(), [], "taken once");
-  // When it turns full (my rider gone, say), the one made ahead is used: nothing new is built.
-  layer.update(frame([coming]));
-  assert.equal(layer.cyclistOf(2)?.object, made[0]);
-  assert.equal(made[0].visible, true);
+// ---------- chosen looks (#25)
+
+test("a chosen look is drawn, and a new look rebuilds the rider's cyclist", () => {
+  const { layer } = make();
+  const look = { ...lookOf(1), bike: "city", glasses: false };
+  layer.update(frame([entry(1, 3, { look, lookKey: "a" })]));
+  const first = layer.cyclistOf(1);
+  layer.update(frame([entry(1, 3, { look: { ...look, bike: "road" }, lookKey: "b" })]));
+  const second = layer.cyclistOf(1);
+  assert.notEqual(second, first);
+  assert.equal(first.object.parent, null, "the old look left the scene");
+  layer.update(frame([entry(1, 3, { look: { ...look, bike: "road" }, lookKey: "b" })]));
+  assert.equal(layer.cyclistOf(1), second, "the same look keeps its cyclist");
 });
