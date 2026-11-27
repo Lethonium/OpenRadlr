@@ -16,6 +16,7 @@ import { createFaunaLayer } from "./faunaLayer.js";
 import { resolveBiome } from "../biomes/index.js";
 import { createArchLayer } from "./archLayer.js";
 import { createCrowdLayer } from "./crowdLayer.js";
+import { createBoardLayer } from "./boardLayer.js";
 import { createFurnitureLayer } from "./furnitureLayer.js";
 import { createAthleteLayer } from "./athleteLayer.js";
 import { createLemonLayer } from "./lemonLayer.js";
@@ -105,6 +106,7 @@ const LIGHTNING = 3;
  * @property {import("./riderLayer.js").VehicleEntry[]} [vehicles] the shared vehicles with their seated riders (none when missing)
  * @property {{index: number, yaw: number, lift: number, pose: boolean, flagSwing: number}[]} [crowd] the spectators out, `index` into `world.crowd.people` (none when missing)
  * @property {{position: number[], yaw: number}[]} [lemons] the golden lemons to draw, `position` their centre (none when missing)
+ * @property {{position: number[], yaw: number, slot: 0|1}[]} [goalBoards] the goal boards out, at most two, `position` the base of the board (none when missing)
  * @property {{floors: number, open: number}} [studio] the spin studio's storeys and how many are lit (none when missing: the building stays as it was)
  * @property {{gym: object, index: number} | null} [statueGlow] the statue plinth to light (none when missing)
  */
@@ -138,6 +140,9 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   let statueRows = [];
   /** The last highlight bands, sent again to a rebuilt layer. */
   let highlightBands = [];
+  /** The last board posters (`{atlas, slotOf, slotCount}`) and goal canvas, sent again to a rebuilt layer. */
+  let boardPosters = null;
+  let goalPosters = null;
   const plants = () => ({ settings: current, season, uniforms, track });
   /** The impostor atlas last baked (`key` its season and tile layout), the bake under way, and how bakes are made. */
   let atlas = null;
@@ -168,6 +173,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     fauna: () => createFaunaLayer(plan, { ...plants(), ground: world.ground }),
     arches: () => createArchLayer(world, { ...plants(), biome: resolveBiome(world.biome) }),
     furniture: () => createFurnitureLayer(world, { ...plants(), biome: resolveBiome(world.biome) }),
+    boards: () => createBoardLayer(world, plants()),
     venues: () => createVenueLayer(world, { ...plants(), biome: resolveBiome(world.biome) }),
     studio: () => createStudioBuildingLayer(world.studio, plants()),
     riders: () => createRiderLayer(plants()),
@@ -191,7 +197,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   }
   if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current }));
   if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
-  layers.push(...["arches", "furniture", "venues", ...(world.studio ? ["studio"] : []), "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"].map(first));
+  layers.push(...["arches", "furniture", "boards", "venues", ...(world.studio ? ["studio"] : []), "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"].map(first));
   for (const layer of layers) scene.add(settle(layer).object);
 
   /** A new layer `name` from the current settings, season and plan, given the rows, bands and light of now. */
@@ -199,6 +205,10 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     const layer = settle(makers[name]());
     if (name === "statues" && statueRows.length) layer.setRows(statueRows);
     if (name === "highlight" && highlightBands.length) layer.setBands(highlightBands);
+    if (name === "boards") {
+      if (boardPosters) layer.setPosters(boardPosters.atlas, boardPosters.slotOf, boardPosters.slotCount);
+      if (goalPosters) layer.setGoalPosters(goalPosters);
+    }
     if (environment) layer.setEnvironment(environment);
     return layer;
   };
@@ -213,6 +223,10 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     // Rows, bands or light may have changed since it was built.
     if (name === "statues" && statueRows.length) layer.setRows(statueRows);
     if (name === "highlight" && highlightBands.length) layer.setBands(highlightBands);
+    if (name === "boards") {
+      if (boardPosters) layer.setPosters(boardPosters.atlas, boardPosters.slotOf, boardPosters.slotCount);
+      if (goalPosters) layer.setGoalPosters(goalPosters);
+    }
     if (environment) layer.setEnvironment(environment);
   };
   const staging = stage ? { budgetMs: stage.budgetMs ?? 6, now: stage.now ?? (() => globalThis.performance.now()) } : null;
@@ -285,7 +299,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
 
   /** A level changed whose layers wait for its plan (`planFollows`): the next `setSeason` or `settleQuality` builds them. */
   let qualityOwed = false;
-  const QUALITY_LAYERS = ["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
+  const QUALITY_LAYERS = ["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "boards", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
 
   /**
    * Applies a quality level: the shadow map at once, and every layer rebuilt for it. With `planFollows` (the world is
@@ -503,6 +517,16 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     setHighlights(bands) {
       highlightBands = bands;
       layers.find((layer) => layer.object.name === "highlight").setBands(bands);
+    },
+    /** The poster atlas canvas and, per board of `world.boards`, its slot in it. */
+    setBoardPosters(atlas, slotOf, slotCount) {
+      boardPosters = { atlas, slotOf, slotCount };
+      named("boards").setPosters(atlas, slotOf, slotCount);
+    },
+    /** The canvas with the two goal posters side by side (slot 0 left, slot 1 right). */
+    setGoalPosters(canvas) {
+      goalPosters = canvas;
+      named("boards").setGoalPosters(canvas);
     },
     /** World points above each seated rider's head after the last update, for the view's name labels. */
     seatHeads: () => named("riders").seatHeads(),
