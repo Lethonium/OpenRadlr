@@ -60,6 +60,9 @@ export class Engine {
     // The world's sun casts soft shadows; a level without a shadow map just leaves `castShadow` off.
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Every frame tone maps with ACES (Low on the canvas in `beginFrame`, the others in the chain's last pass). Set from
+    // the start: Low's shaders bake it in, and ones warmed before the first frame would otherwise be compiled again.
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     // Sizes are CSS pixels; the ratio scales the drawing buffer.
     this.renderer.setPixelRatio(1);
     this.settings = settings;

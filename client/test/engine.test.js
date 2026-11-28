@@ -306,3 +306,14 @@ test("the canvas's antialiasing is asked for when the renderer is made", () => {
   engineFor({}, { createRenderer: (canvas, options) => (asked.push(options), fake), createPost: () => ({ render() {}, setSize() {}, dispose() {} }), antialias: true });
   assert.deepEqual(asked, [{ antialias: true }]);
 });
+
+test("on Low, shaders warmed before the first frame get the tone mapping the frames draw with", async () => {
+  // Low draws straight to the canvas, where Three bakes the renderer's tone mapping into each shader: warmed
+  // without it, every shader is compiled again when first drawn (mid-ride for what was out of reach).
+  const fake = fakeRenderer();
+  let warmedWith = null;
+  fake.compileAsync = () => ((warmedWith = fake.toneMapping), Promise.resolve());
+  const engine = engineFor({}, { createRenderer: () => fake, createPost: () => ({ render() {}, setSize() {}, dispose() {} }), settings: qualitySettings("low") });
+  await engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
+  assert.equal(warmedWith, THREE.ACESFilmicToneMapping);
+});
