@@ -19,7 +19,7 @@ const FIRST_USES_PER_FRAME = 3;
 /** How long `warm` waits for the driver at most (ms): a stuck compile must not stop the drawing for good. */
 const WARM_TIMEOUT_MS = 8000;
 
-const defaultRenderer = (canvas) => new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+const defaultRenderer = (canvas, { antialias = false } = {}) => new THREE.WebGLRenderer({ canvas, antialias, powerPreference: "high-performance" });
 
 /** The scene target: half-float HDR with a depth texture the post chain reads. */
 function sceneTarget(width, height, samples) {
@@ -40,18 +40,19 @@ export class Engine {
    * @param {HTMLCanvasElement | null} canvas
    * @param {{createRenderer?: (canvas: HTMLCanvasElement | null) => object,
    *   createPost?: typeof createPost, settings?: import("../quality.js").QualitySettings, setTimeout?: typeof globalThis.setTimeout,
-   *   checkShaderErrors?: boolean}} [deps] `settings` the level the target and chain are first built at;
+   *   checkShaderErrors?: boolean, antialias?: boolean}} [deps] `settings` the level the target and chain are first built at;
+   *   `antialias` the canvas's own MSAA (see `canvasAntialias`), fixed for the context's life;
    *   `checkShaderErrors` asks the driver about every new shader on its first use (each answer stalls the frame); off
    *   unless the page's address has `?shaders` (an invalid shader is still reported by the browser)
    * @param {() => void} [onDispose]
    */
-  constructor(canvas, { createRenderer = defaultRenderer, createPost: makePost = createPost, settings = qualitySettings("high"), setTimeout = globalThis.setTimeout, checkShaderErrors = SHADER_CHECKS } = {}, onDispose = () => {}) {
+  constructor(canvas, { createRenderer = defaultRenderer, createPost: makePost = createPost, settings = qualitySettings("high"), setTimeout = globalThis.setTimeout, checkShaderErrors = SHADER_CHECKS, antialias = false } = {}, onDispose = () => {}) {
     this.canvas = canvas;
     this.#createPost = makePost;
     // Called as a plain function: a browser's own `setTimeout` throws when called as a method of something else.
     this.#setTimeout = (fn, ms) => setTimeout(fn, ms);
     this.#onDispose = onDispose;
-    this.renderer = createRenderer(canvas);
+    this.renderer = createRenderer(canvas, { antialias });
     if (this.renderer.debug) this.renderer.debug.checkShaderErrors = checkShaderErrors;
     this.renderer.autoClear = false;
     // A frame is several render calls: `info` counts from `beginFrame` on, so `frameStats` sees the whole frame.

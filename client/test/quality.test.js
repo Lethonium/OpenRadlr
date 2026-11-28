@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, qualityLevel, qualitySettings, renderPixelRatio } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, qualityLevel, qualitySettings, renderPixelRatio } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -130,4 +130,10 @@ test("Low caps the drawing buffer on large screens while preserving aspect ratio
 
 test("Low keeps a smaller screen at native resolution", () => {
   assert.equal(renderPixelRatio(900, 600, 1, qualitySettings("low")), 1);
+});
+
+test("the canvas is antialiased on Low and on touch devices, where nothing else smooths the edges or it is cheap", () => {
+  assert.equal(canvasAntialias({ level: "low", coarsePointer: false }), true);
+  assert.equal(canvasAntialias({ level: "high", coarsePointer: true }), true, "a phone's tile GPU resolves it almost free");
+  assert.equal(canvasAntialias({ level: "high", coarsePointer: false }), false, "the scene target has its own MSAA");
 });

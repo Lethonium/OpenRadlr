@@ -297,11 +297,12 @@ export class View3D {
    * @param {HTMLElement} labelLayer absolutely positioned element over the canvas
    * @param {import("../route/geometry.js").RouteGeometry} route
    * @param {object} [world] the scene from `buildScene` (built here if missing)
-   * @param {{engine?: object, weather?: object, quality?: string}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
+   * @param {{engine?: object, weather?: object, quality?: string, antialias?: boolean}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
    *   the weather follows the season, the map and its UTC day; none means clear) and `override` (a fixed weather, `?weather=`), `quality` the graphics level the
-   *   scene is built at (building at one level and switching costs the scene twice)
+   *   scene is built at (building at one level and switching costs the scene twice), `antialias` the canvas's own MSAA
+   *   if this view makes the canvas's engine (`canvasAntialias`)
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high" } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     this.route = route;
@@ -313,7 +314,7 @@ export class View3D {
     this.network = null;
     if (QUALITY_LEVELS.includes(quality)) this.quality = quality;
     // One engine per canvas, shared with every other view on it and never disposed here.
-    this.engine = engine ?? engineFor(canvas, { settings: qualitySettings(this.quality) });
+    this.engine = engine ?? engineFor(canvas, { settings: qualitySettings(this.quality), antialias });
     this.engine.setQuality(qualitySettings(this.quality));
     this.#resolution = new ResolutionGovernor({ floor: qualitySettings(this.quality).resolutionFloor });
     /** The season's look of the sky and light (the ground's colours were baked into the world). */

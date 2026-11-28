@@ -299,3 +299,10 @@ test("after a warm-up the new shaders are put to first use a few per frame, not 
   for (let i = 0; i < 7; i += 1) engine.beginFrame();
   assert.deepEqual([...new Set(used)].sort(), [1, 2, 3, 4, 5, 6, 7]);
 });
+
+test("the canvas's antialiasing is asked for when the renderer is made", () => {
+  const asked = [];
+  const fake = fakeRenderer();
+  engineFor({}, { createRenderer: (canvas, options) => (asked.push(options), fake), createPost: () => ({ render() {}, setSize() {}, dispose() {} }), antialias: true });
+  assert.deepEqual(asked, [{ antialias: true }]);
+});

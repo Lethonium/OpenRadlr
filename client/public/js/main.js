@@ -122,7 +122,7 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherFromLocation } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { QUALITY_LEVELS, qualityLevel } from "./view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, qualityLevel } from "./view3d/quality.js";
 import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
@@ -1030,6 +1030,11 @@ function applyFirstRunQuality() {
   if (pick.notice) notify(t("quality.picked2d"));
 }
 
+/** The 3D canvas's own antialiasing, chosen once for its WebGL context (see `canvasAntialias`). */
+function worldAntialias() {
+  return canvasAntialias({ level: qualityLevel(readSetting(QUALITY_KEY)), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
+}
+
 /** The probe of automatically picked levels (see `probeRideQuality`). */
 function qualityProbe() {
   return (app.qualityProbe ??= new QualityProbe({ frames: QUALITY_PROBE_FRAMES, cooldownS: 6 }));
@@ -1113,7 +1118,7 @@ function initMenuStage() {
     createView: use3d
       ? (route, scene) => {
           // The menu's drone view is always Low, built so from the start.
-          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality: "low" });
+          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality: "low", antialias: worldAntialias() });
           view.lens = droneLens(scene.overview);
           view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
           return view;
@@ -3162,7 +3167,7 @@ function buildStudioWorld() {
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)) });
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias() });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
@@ -5868,7 +5873,7 @@ async function fetchNetworkFile(mapId) {
 /** Shows the 3D view once its world is built (or takes the menu's view as it is). */
 function show3d(scene, view = null) {
   try {
-    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)) });
+    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias() });
   } catch (error) {
     console.error(error);
     $("view-note").textContent = t("view.unavailable");

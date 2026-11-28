@@ -72,6 +72,16 @@ export function qualitySettings(level) {
   return SETTINGS[qualityLevel(level)];
 }
 
+/**
+ * Whether the canvas itself is antialiased (MSAA in the browser's framebuffer). Low draws straight to the canvas,
+ * so nothing else smooths its edges; a touch device's tile GPU resolves it almost free. Above Low the scene target
+ * has its own MSAA, so on a desktop the canvas's would be paid for twice. Fixed when the WebGL context is made.
+ * @param {{level: string, coarsePointer: boolean}} device
+ */
+export function canvasAntialias({ level, coarsePointer }) {
+  return coarsePointer || level === "low";
+}
+
 /** Keep the full CSS viewport while bounding the scene's fill rate on large displays. */
 export function renderPixelRatio(width, height, deviceRatio, settings) {
   const maxPixels = settings === SETTINGS.low ? 998_000 : settings === SETTINGS.medium ? 1_800_000 : 3_000_000;
