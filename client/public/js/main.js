@@ -1639,7 +1639,8 @@ function renderEvents(rows = menuEventRows()) {
   $("events").hidden = rows.length === 0 || riding || $("setup").dataset.activity !== "events";
   if (!$("events").hidden) renderEventList($("event-list"), rows, joinEventFromMenu);
   $("events-panel").hidden = rows.length === 0 || !riding;
-  if (!$("events-panel").hidden) renderEventList($("ride-event-list"), rows, joinEventFromRide, leaveEventFromRide);
+  // Each second while riding: rebuilt only while the menu that shows it is open (opening it renders it).
+  if (!$("events-panel").hidden && app.menuDialog?.isOpen) renderEventList($("ride-event-list"), rows, joinEventFromRide, leaveEventFromRide);
   app.menuDialog?.refreshPages(menuPages(rows));
 }
 
@@ -5261,6 +5262,8 @@ function openDrawer(id) {
   closeDrawers();
   $(id).hidden = false;
   $("drawer-backdrop").hidden = false;
+  const me = id === "social" && app.state ? myRider(app.state.riders) : null;
+  if (me) renderRiderLists(me);
   removeDrawerPanel = panels.push({ close: closeDrawers });
 }
 
@@ -5376,6 +5379,7 @@ function openMenu(pageId) {
   app.viewPopover?.close();
   renderMenuStatus();
   dialog.open(pageId);
+  renderEvents();
 }
 
 function closeMenu() {
@@ -6210,16 +6214,22 @@ function onMyRoute(rider) {
   return onRoute(rider, app.route.id);
 }
 
-function updatePanels() {
-  const me = myRider(app.state.riders);
-  if (!me) return;
-  if (app.menuDialog?.isOpen) renderMenuStatus();
+/** The Riders drawer's lists: humans (here and on other routes) and the bots nearby. */
+function renderRiderLists(me) {
   const routes = routesOf(app.info);
   const elsewhere = (app.state.elsewhere ?? []).map((rider) => ({ rider, routeName: elsewhereName(rider, routes) }));
   const sections = riderSections(me, app.state.riders, app.route, elsewhere);
   renderRiderList($("rider-list"), sections.humans, app.riderId);
   renderRiderList($("bot-list"), sections.bots, app.riderId);
   $("bot-heading").hidden = $("bot-list").hidden = sections.bots.length === 0;
+}
+
+function updatePanels() {
+  const me = myRider(app.state.riders);
+  if (!me) return;
+  if (app.menuDialog?.isOpen) renderMenuStatus();
+  // The lists are rebuilt only while their drawer is open (opening it renders them).
+  if (!$("social").hidden) renderRiderLists(me);
   renderOnline();
   renderGoalLine();
   if (app.layout === "broadcast") renderRiderList($("hud-nearby"), nearbyRiders(me, app.state.riders, app.route, 7), app.riderId);
