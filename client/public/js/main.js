@@ -5998,11 +5998,19 @@ function renderGraphicsChoice() {
 }
 
 function setQuality(quality) {
-  app.view3d.setQuality(quality);
+  const view = app.view3d;
+  // A level the world's plan was not made for is planned again; the view then rebuilds once, when that plan comes.
+  const replan = replanNeeded(view, quality);
+  view.setQuality(quality, { planFollows: replan });
   $("ride").dataset.quality = quality;
   writeSetting(QUALITY_KEY, quality);
   renderGraphicsChoice();
-  replanRideWorld(quality);
+  if (replan) replanRideWorld(quality);
+}
+
+/** Whether a change of `view` to `quality` plans the ride's world again (see `replanRideWorld`). */
+function replanNeeded(view, quality) {
+  return Boolean(view?.planDetail && view.planDetail !== quality && app.ride && app.routeFile && !app.studio);
 }
 
 /** The newest ride-world replan; a later request makes an earlier one's result stale. */
@@ -6016,17 +6024,23 @@ let rideReplan = 0;
  */
 function replanRideWorld(quality) {
   const view = app.view3d;
-  const { ride, routeFile, biome, season } = app;
-  if (!view?.planDetail || view.planDetail === quality || !ride || !routeFile || app.studio) return;
+  const { routeFile, biome, season } = app;
   const build = ++rideReplan;
+  // Only the newest replan may touch the view, and only while the view still shows this level.
+  const current = () => build === rideReplan && app.view3d === view && view.quality === quality;
   Promise.all([fetchMapNeighbours(app.route, routesOf(app.info), fetchRouteFile), fetchMapNetwork(app.route, fetchNetworkFile)])
     .then(([others, network]) => buildScene(routeFile, others, { network, biome, season, detail: quality }))
     .then((scene) => {
-      // A newer replan, another view or another season (which builds the whole world again) wins.
-      if (build !== rideReplan || app.view3d !== view || view.quality !== quality || scene.season !== view.season) return;
+      if (!current()) return;
+      // Another season meanwhile builds the whole world again; the view waits for that instead.
+      if (scene.season !== view.season) return view.settleQuality();
       view.setPlan(scene.plan, quality);
     })
-    .catch((error) => console.error(error));
+    .catch((error) => {
+      console.error(error);
+      // No plan for this level: build it on the old one rather than not at all.
+      if (current()) view.settleQuality();
+    });
 }
 
 function setTimeMode(mode) {

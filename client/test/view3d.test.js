@@ -235,6 +235,15 @@ test("a view made at a quality level never builds the high level first", () => {
   assert.deepEqual(engine.qualities, [qualitySettings("low")]);
 });
 
+test("a level whose plan follows waits for it to rebuild the world", () => {
+  const engine = fakeEngine();
+  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, squareRoute(), { biome: "temperate", crowd: { people: [], figure: "person" } }, { engine });
+  const calls = [];
+  view.worldScene.setQuality = (settings, options) => calls.push([settings, options]);
+  view.setQuality("low", { planFollows: true });
+  assert.deepEqual(calls, [[qualitySettings("low"), { planFollows: true }]]);
+});
+
 test("a new plan for another quality level rebuilds the plan's layers in the view's season", () => {
   const engine = fakeEngine();
   const world = { biome: "temperate", season: "autumn", detail: "high", crowd: { people: [], figure: "person" } };

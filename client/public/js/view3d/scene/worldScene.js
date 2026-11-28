@@ -237,8 +237,16 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   /** The layer objects the side view hid, with what they showed before; null outside the side view. */
   let hidden = null;
 
-  /** Applies the quality's shadow map: its size, or none. */
-  const setQuality = (next) => {
+  /** A level changed whose layers wait for its plan (`planFollows`): the next `setSeason` or `settleQuality` builds them. */
+  let qualityOwed = false;
+  const QUALITY_LAYERS = ["islands", "forest", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
+
+  /**
+   * Applies a quality level: the shadow map at once, and every layer rebuilt for it. With `planFollows` (the world is
+   * being planned again for this level) the old layers stay until that plan comes, so the world is built once, not
+   * once for the level and again for its plan.
+   */
+  const setQuality = (next, { planFollows = false } = {}) => {
     const changed = next !== current;
     current = next;
     const size = next.shadowMapSize;
@@ -251,7 +259,13 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     sun.castShadow = size > 0 && shadowsOn;
     if (!changed) return;
     for (const layer of layers) layer.setQuality?.(next);
-    rebuild("islands", "forest", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights");
+    qualityOwed = planFollows;
+    if (!planFollows) rebuild(...QUALITY_LAYERS);
+  };
+  const settleQuality = () => {
+    if (!qualityOwed) return;
+    qualityOwed = false;
+    rebuild(...QUALITY_LAYERS);
   };
   setQuality(settings);
 
@@ -327,8 +341,11 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     setSeason(next, nextPlan = plan) {
       season = next;
       plan = nextPlan;
+      if (qualityOwed) return settleQuality();
       if (plan) rebuild("islands", "forest", "crops", "roadside", "landRows", "scrub", "fieldEdges", "settlements", "farms", "landmarks", "fauna", "venues");
     },
+    /** Builds the layers of a level whose plan did not come after all (`setQuality` with `planFollows`). */
+    settleQuality,
     /** Replaces the gyms' statue rows (`{gym, figures, material, figure}`). */
     setStatues(rows) {
       statueRows = rows;

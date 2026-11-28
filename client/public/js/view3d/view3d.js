@@ -351,14 +351,23 @@ export class View3D {
     if (TIME_MODES.includes(mode)) this.timeMode = mode;
   }
 
-  /** A graphics level (see quality.js): "low" has no shadow map or grass and a 1x pixel ratio, for weaker GPUs. */
-  setQuality(quality) {
+  /**
+   * A graphics level (see quality.js): "low" has no shadow map or grass and a 1x pixel ratio, for weaker GPUs.
+   * `planFollows` when the world is being planned again for it: the world is rebuilt once, by `setPlan` (or
+   * `settleQuality` if no plan comes).
+   */
+  setQuality(quality, { planFollows = false } = {}) {
     if (!QUALITY_LEVELS.includes(quality) || quality === this.quality) return;
     this.quality = quality;
     const settings = qualitySettings(quality);
     this.engine.setQuality(settings);
-    this.worldScene.setQuality(settings);
+    this.worldScene.setQuality(settings, { planFollows });
     this.#resolution.setFloor(settings.resolutionFloor);
+  }
+
+  /** Builds the world for the current level when the plan `setQuality` waited for will not come. */
+  settleQuality() {
+    this.worldScene.settleQuality();
   }
 
   /**

@@ -309,6 +309,35 @@ test("staged, a change while a rebuild is under way starts it over with the newe
   assert.equal(world.scene.getObjectByName("forest").matrixWorldAutoUpdate, false);
 });
 
+test("staged, a level whose plan is still coming keeps the old layers and builds nothing yet", () => {
+  const { world } = stagedValley("high");
+  const before = objectsOf(world, [...SEASON_LAYERS, "grass", "riders"]);
+  world.setQuality(qualitySettings("low"), { planFollows: true });
+  for (let i = 0; i < 40; i += 1) world.update(frame());
+  assert.deepEqual(objectsOf(world, [...SEASON_LAYERS, "grass", "riders"]), before);
+  assert.equal(world.sun.castShadow, false, "the shadow map follows at once");
+});
+
+test("staged, the plan that follows a level builds every layer once, for the new level", () => {
+  const { world } = stagedValley("high");
+  const before = objectsOf(world, ["forest", "grass", "riders"]);
+  world.setQuality(qualitySettings("low"), { planFollows: true });
+  world.setSeason("summer", valley.plan);
+  for (let i = 0; i < 40; i += 1) world.update(frame());
+  objectsOf(world, ["forest", "grass", "riders"]).forEach((object, i) => assert.notEqual(object, before[i]));
+  const fresh = stagedValley("low").world.scene.getObjectByName("grass");
+  assert.equal(world.scene.getObjectByName("grass").children.length, fresh.children.length, "the grass is the low level's");
+});
+
+test("staged, a level whose plan never comes is built when asked to settle", () => {
+  const { world } = stagedValley("high");
+  const grass = world.scene.getObjectByName("grass");
+  world.setQuality(qualitySettings("low"), { planFollows: true });
+  world.settleQuality();
+  for (let i = 0; i < 40; i += 1) world.update(frame());
+  assert.notEqual(world.scene.getObjectByName("grass"), grass);
+});
+
 test("staged, the sun's shadow follows a new level at once", () => {
   const { world } = stagedValley("high");
   world.setQuality(qualitySettings("low"));
