@@ -36,7 +36,7 @@ import { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens } from "
 import { isWebGl2Available } from "./webgl.js";
 
 export { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, isWebGl2Available };
-import { ResolutionGovernor } from "./engine/resolutionScale.js";
+import { ResolutionGovernor, drawnScale } from "./engine/resolutionScale.js";
 
 export { CAMERA_MODES, TIME_MODES, TIME_PRESETS };
 
@@ -584,8 +584,8 @@ export class View3D {
     const width = Math.max(1, Math.round(this.canvas.clientWidth));
     const height = Math.max(1, Math.round(this.canvas.clientHeight));
     // While the shaders compile nothing is drawn, so those frames say nothing about the resolution this GPU affords.
-    const scale = this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000);
     const pixelRatio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings);
+    const scale = drawnScale(this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000), pixelRatio);
     // Device pixels of the scene as drawn (the inset's box is measured in them).
     const ratio = pixelRatio * scale;
     this.engine.resize(width, height, pixelRatio, scale);

@@ -101,3 +101,14 @@ export class ResolutionGovernor {
 }
 
 const clampFloor = (floor) => Math.min(1, Math.max(0.25, Number.isFinite(floor) ? floor : 1));
+
+/**
+ * The scale to draw at: the governor's, but never fewer device pixels than CSS pixels. Below that the page
+ * stretches each drawn pixel over several of the screen's and the picture turns to blocks (a phone on Low,
+ * already capped at one device pixel per CSS pixel, would drop to 0.6 of its width).
+ * @param {number} scale the governor's scale
+ * @param {number} pixelRatio device pixels per CSS pixel before scaling
+ */
+export function drawnScale(scale, pixelRatio) {
+  return Math.max(scale, Math.min(1, 1 / pixelRatio));
+}

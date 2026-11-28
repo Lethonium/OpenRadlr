@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { ResolutionGovernor } from "../public/js/view3d/engine/resolutionScale.js";
+import { ResolutionGovernor, drawnScale } from "../public/js/view3d/engine/resolutionScale.js";
 
 /** Feeds `seconds` worth of frames of `ms` each; returns the last scale. */
 const run = (governor, ms, seconds) => {
@@ -73,4 +73,11 @@ test("a higher floor (a new quality level) lifts the scale to it", () => {
 test("a floor of 1 turns the scaling off", () => {
   const governor = new ResolutionGovernor({ floor: 1 });
   assert.equal(run(governor, 80, 10), 1);
+});
+
+test("the drawn scale never puts fewer device pixels than CSS pixels on screen", () => {
+  // A phone on Low draws at 1 device pixel per CSS pixel: shrinking that blurs the picture into blocks.
+  assert.equal(drawnScale(0.6, 1), 1);
+  assert.equal(drawnScale(0.6, 1.5), 1 / 1.5);
+  assert.equal(drawnScale(0.6, 2), 0.6);
 });

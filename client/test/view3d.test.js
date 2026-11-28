@@ -1144,13 +1144,27 @@ test("a view starts at the quality it is given and builds its world once", () =>
   assert.deepEqual(engine.qualities.map((q) => q.shadowMapSize), [0], "one level, the one asked for");
 });
 
-test("slow frames draw the view at a lower resolution, down to the level's floor", () => {
+test("slow frames draw the view at a lower resolution, down to the level's floor", (t) => {
+  // A Retina screen: at one device pixel per CSS pixel the scene is never drawn smaller (see the next test).
+  const before = globalThis.devicePixelRatio;
+  globalThis.devicePixelRatio = 2;
+  t.after(() => { globalThis.devicePixelRatio = before; });
   const { view, engine } = gymView([]);
   const settings = qualitySettings("high");
-  const cap = renderPixelRatio(320, 200, globalThis.devicePixelRatio || 1, settings);
+  const cap = renderPixelRatio(320, 200, 2, settings);
   const { resolutionFloor } = settings;
   for (let i = 0; i < 400; i += 1) view.render({ riders: [], myId: null, timeS: 1 + i * 0.05, colors });
   const [, , ratio, scale] = engine.resizes.at(-1);
   assert.equal(ratio, cap, "the canvas keeps its resolution");
   assert.equal(scale, resolutionFloor, "the scene is drawn at the floor");
+});
+
+test("slow frames never draw the view with fewer pixels than the screen's CSS pixels", (t) => {
+  const before = globalThis.devicePixelRatio;
+  globalThis.devicePixelRatio = 1;
+  t.after(() => { globalThis.devicePixelRatio = before; });
+  const { view, engine } = gymView([]);
+  for (let i = 0; i < 400; i += 1) view.render({ riders: [], myId: null, timeS: 1 + i * 0.05, colors });
+  const [, , ratio, scale] = engine.resizes.at(-1);
+  assert.equal(ratio * scale, 1);
 });
