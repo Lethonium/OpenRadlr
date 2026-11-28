@@ -122,8 +122,8 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherFromLocation } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { nextQuality, qualityLevel } from "./view3d/quality.js";
-import { QualityProbe, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
+import { QUALITY_LEVELS, qualityLevel } from "./view3d/quality.js";
+import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
 import { droneLens, gymLens } from "./view3d/lenses.js";
@@ -5219,6 +5219,7 @@ function initViewPopover() {
       time: $("time-mode").value,
       season: app.seasonMode,
       fps: showFps() ? "on" : "off",
+      graphics: graphicsChoice(),
       has3d: Boolean(app.view3d),
     }),
     onPick: (kind, id) => {
@@ -5227,6 +5228,7 @@ function initViewPopover() {
       else if (kind === "mode") setViewMode(id);
       else if (kind === "time") setTimeMode(id);
       else if (kind === "season") setSeason(id);
+      else if (kind === "graphics") setGraphics(id);
       else if (kind === "fps") setShowFps(id === "on");
     },
   });
@@ -5819,10 +5821,9 @@ function initViews() {
   $("view-3d").addEventListener("click", () => setViewMode("3d"));
   $("view-2d").addEventListener("click", () => setViewMode("2d"));
   $("camera-mode").addEventListener("click", () => cycleCamera());
-  $("quality-mode").addEventListener("click", () => {
-    writeSetting(QUALITY_AUTO_KEY, "0");
-    setQuality(nextQuality(app.view3d.quality));
-  });
+  const graphics = $("quality-mode");
+  graphics.replaceChildren(...["auto", ...QUALITY_LEVELS].map((id) => new Option(t("graphics.label", { level: t(GRAPHICS_LABELS[id]) }), id)));
+  graphics.addEventListener("change", (e) => setGraphics(e.target.value));
   $("time-mode").addEventListener("change", (e) => setTimeMode(e.target.value));
   $("view-3d").disabled = true;
   setViewMode("2d", { remember: false });
@@ -5960,13 +5961,47 @@ function renderCameraButton() {
   $("camera-mode").textContent = t("camera.label", { mode: cameraName(app.view3d.camera.mode) });
 }
 
-const GRAPHICS_LABELS = { low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra" };
+const GRAPHICS_LABELS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra" };
+
+/** "auto" while the level follows the device (the probe steps it down), else the level picked. */
+function graphicsChoice() {
+  return readSetting(QUALITY_AUTO_KEY) === "1" ? "auto" : qualityLevel(readSetting(QUALITY_KEY));
+}
+
+/**
+ * A graphics pick from the menu or the View popover: a level, or "auto" (the level that suits the device, which
+ * the ride's probe then steps down while frames stay slow). One pick is one rebuild.
+ */
+function setGraphics(choice) {
+  if (!app.view3d) return;
+  const automatic = choice === "auto";
+  writeSetting(QUALITY_AUTO_KEY, automatic ? "1" : "0");
+  const level = automatic ? deviceQuality() : qualityLevel(choice);
+  if (level !== app.view3d.quality) setQuality(level);
+  else renderGraphicsChoice();
+}
+
+/** The level `chooseQuality` gives this device (never 2D here: the 3D view is on screen). */
+function deviceQuality() {
+  const level = chooseQuality({
+    webgl2: true,
+    deviceMemory: globalThis.navigator?.deviceMemory,
+    saveData: Boolean(globalThis.navigator?.connection?.saveData),
+    coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches),
+  });
+  return QUALITY_LEVELS.includes(level) ? level : "low";
+}
+
+function renderGraphicsChoice() {
+  $("quality-mode").value = graphicsChoice();
+  app.viewPopover?.refresh();
+}
 
 function setQuality(quality) {
   app.view3d.setQuality(quality);
   $("ride").dataset.quality = quality;
-  $("quality-mode").textContent = t("graphics.label", { level: t(GRAPHICS_LABELS[quality]) });
   writeSetting(QUALITY_KEY, quality);
+  renderGraphicsChoice();
   replanRideWorld(quality);
 }
 

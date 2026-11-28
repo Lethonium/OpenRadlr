@@ -1,11 +1,12 @@
 // What the View popover offers on this ride: cameras, layouts, 3D/2D, time
-// of day, season and the frame rate readout. Pure: no DOM; labels come translated from i18n.
+// of day, season, graphics level and the frame rate readout. Pure: no DOM; labels come translated from i18n.
 import { t } from "../i18n/i18n.js";
 import { CAMERA_MODES } from "../view3d/chaseCamera.js";
 import { TIME_MODES } from "../world/daylight.js";
 import { STUDIO_CAMERAS } from "../view3d/studioCamera.js";
 import { LAYOUT_CHOICES, LAYOUT_LABELS } from "./hud.js";
 import { seasonChoices } from "./seasonPicker.js";
+import { QUALITY_LEVELS } from "../view3d/quality.js";
 
 const CAMERA_KEYS = {
   chase: "camera.chase", close: "camera.close", drone: "camera.drone", side: "camera.side",
@@ -13,10 +14,12 @@ const CAMERA_KEYS = {
 };
 const TIME_KEYS = { auto: "viewPopover.timeAuto", day: "drawer.timeDay", golden: "drawer.timeGolden", dusk: "drawer.timeDusk", night: "drawer.timeNight" };
 
+const GRAPHICS_KEYS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra" };
+
 const option = (id, label) => ({ id, label });
 
 /**
- * `{ cameras, layouts, modes, showTime, times, seasons, fps }`. The spin studio
+ * `{ cameras, layouts, modes, showTime, times, seasons, graphics, fps }`. The spin studio
  * has its own cameras, no layouts, only a 3D view, no time of day and no season.
  */
 export function viewControls({ studio }) {
@@ -29,6 +32,8 @@ export function viewControls({ studio }) {
     times: studio ? [] : TIME_MODES.map((id) => option(id, t(TIME_KEYS[id]))),
     // In a row headed "Season", "Season: auto" says it twice.
     seasons: studio ? [] : seasonChoices().map(({ id, label }) => option(id, t(id === "auto" ? "viewPopover.timeAuto" : label))),
+    // Picked directly: stepping through the levels rebuilt the world once per step.
+    graphics: ["auto", ...QUALITY_LEVELS].map((id) => option(id, t(GRAPHICS_KEYS[id]))),
     fps: [option("off", t("viewPopover.fpsOff")), option("on", t("viewPopover.fpsOn"))],
   };
 }

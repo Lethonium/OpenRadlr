@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, nextQuality, qualityLevel, qualitySettings, renderPixelRatio } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, qualityLevel, qualitySettings, renderPixelRatio } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -16,13 +16,6 @@ test("a missing or unknown level reads as high", () => {
   assert.equal(qualityLevel(null), "high");
   assert.equal(qualityLevel(undefined), "high");
   assert.equal(qualityLevel("potato"), "high");
-});
-
-test("the next level wraps from ultra to low", () => {
-  assert.equal(nextQuality("low"), "medium");
-  assert.equal(nextQuality("medium"), "high");
-  assert.equal(nextQuality("high"), "ultra");
-  assert.equal(nextQuality("ultra"), "low");
 });
 
 test("each level keeps its first three switches", () => {

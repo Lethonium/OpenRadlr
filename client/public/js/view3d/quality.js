@@ -14,12 +14,6 @@ export function qualityLevel(stored) {
   return QUALITY_LEVELS.includes(stored) ? stored : "high";
 }
 
-/** The next level in the list, wrapping from ultra to low. */
-export function nextQuality(level) {
-  const index = QUALITY_LEVELS.indexOf(qualityLevel(level));
-  return QUALITY_LEVELS[(index + 1) % QUALITY_LEVELS.length];
-}
-
 /**
  * One level's switches.
  * `detail` is grass and fine scenery, `shadows` the sun's shadow map,

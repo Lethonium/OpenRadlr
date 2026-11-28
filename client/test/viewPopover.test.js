@@ -103,11 +103,11 @@ test("the current choices show as pressed", () => {
   const root = fakeEl();
   const popover = createViewPopover({
     root, button: fakeEl("button"), controls: viewControls({ studio: false }), stack: createPanelStack(),
-    matchNarrow: fakeNarrow(false), onPick() {}, doc, selected: () => ({ camera: "side", layout: "auto", mode: "3d", time: "dusk", season: "winter", fps: "on" }),
+    matchNarrow: fakeNarrow(false), onPick() {}, doc, selected: () => ({ camera: "side", layout: "auto", mode: "3d", time: "dusk", season: "winter", fps: "on", graphics: "auto" }),
   });
   popover.open();
   const pressed = root.all().filter((el) => el.getAttribute("aria-pressed") === "true").map((el) => `${el.dataset.kind}:${el.dataset.id}`);
-  assert.deepEqual(pressed, ["camera:side", "layout:auto", "mode:3d", "time:dusk", "season:winter", "fps:on"]);
+  assert.deepEqual(pressed, ["camera:side", "layout:auto", "mode:3d", "time:dusk", "season:winter", "graphics:auto", "fps:on"]);
 });
 
 test("a narrow screen shows it as a bottom sheet", () => {
@@ -139,19 +139,20 @@ test("closing with focus elsewhere leaves focus alone", () => {
   assert.equal(button.focused ?? 0, 0);
 });
 
-test("2D hides the camera, time and season rows", () => {
+test("2D hides the camera, time, season and graphics rows", () => {
   const { popover, root } = setup({ selected: () => ({ camera: "chase", mode: "2d" }) });
   popover.open();
-  const hidden = ["camera", "time", "season", "layout", "fps"].map((kind) => rowHidden(root, kind));
-  assert.deepEqual(hidden, [true, true, true, false, false]);
+  const hidden = ["camera", "time", "season", "graphics", "layout", "fps"].map((kind) => rowHidden(root, kind));
+  assert.deepEqual(hidden, [true, true, true, true, false, false]);
 });
 
-test("picking a season or the frame rate calls onPick", () => {
+test("picking a season, a graphics level or the frame rate calls onPick", () => {
   const { popover, picks, option } = setup();
   popover.open();
   option("season", "summer").fire("click");
+  option("graphics", "low").fire("click");
   option("fps", "on").fire("click");
-  assert.deepEqual(picks, [["season", "summer"], ["fps", "on"]]);
+  assert.deepEqual(picks, [["season", "summer"], ["graphics", "low"], ["fps", "on"]]);
 });
 
 test("without a 3D view the 3D option is disabled", () => {
