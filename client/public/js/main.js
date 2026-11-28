@@ -2783,10 +2783,10 @@ function renderFpsReadout(meter, time) {
   const on = showFps();
   readout.hidden = !on;
   if (!on) return;
-  const fps = meter.frame(time);
-  if (fps === null) return;
+  const reading = meter.frame(time);
+  if (reading === null) return;
   const view = app.viewMode === "3d" || app.studio ? app.view3d : null;
-  readout.textContent = fpsLine({ fps, level: view?.quality ?? null, scale: view?.drawScale ?? null });
+  readout.textContent = fpsLine({ ...reading, level: view?.quality ?? null, scale: view?.drawScale ?? null });
 }
 
 /** The native journal is authoritative for measured Android rides, including while hidden. */
