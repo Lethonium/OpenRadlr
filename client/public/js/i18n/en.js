@@ -636,6 +636,8 @@ export default {
   "workout.option": "{name} · {min} min",
   "hud.ratio": "ratio {ratio}",
   "view.building": "Building 3D world…",
+  "view.ready3d": "The 3D world is ready",
+  "view.show3d": "Show 3D",
   "junction.title": "{place} in {distance}",
   "junction.place": "Junction",
   "race.running": "{name} · running",

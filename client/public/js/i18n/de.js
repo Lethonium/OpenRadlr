@@ -636,6 +636,8 @@ export default {
   "workout.option": "{name} · {min} Min.",
   "hud.ratio": "Übersetzung {ratio}",
   "view.building": "Baue 3D-Welt …",
+  "view.ready3d": "Die 3D-Welt ist bereit",
+  "view.show3d": "3D zeigen",
   "junction.title": "{place} in {distance}",
   "junction.place": "Kreuzung",
   "race.running": "{name} · läuft",

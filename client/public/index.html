@@ -867,6 +867,7 @@
               <span id="ghost-gap" class="pill glass pill-ghost" title="Your gap to your best lap on this route" hidden data-i18n-attr="title:ghost.gapTitle"></span>
               <span id="group-gap" class="pill glass" hidden></span>
               <span id="sharing-line" class="pill glass" hidden></span>
+              <span id="world-status" class="pill glass" role="status" hidden></span>
               <span id="power-only" class="pill glass" title="Your trainer only sends power: resistance won't follow the road" hidden data-i18n="ride.powerOnly" data-i18n-attr="title:ride.yourTrainerOnlySends">Power only</span>
             </div>
 
@@ -884,6 +885,12 @@
             <div id="event-call" class="race-call event-call glass route-only" hidden>
               <span id="event-call-text"></span>
               <button type="button" id="event-call-button" class="primary-small" data-i18n="ride.joinJ">Join (J)</button>
+            </div>
+
+            <!-- The 3D world finished building while the ride shows the 2D map -->
+            <div id="world-call" class="race-call world-call glass" role="status" hidden>
+              <span data-i18n="view.ready3d">The 3D world is ready</span>
+              <button type="button" id="world-call-button" class="primary-small" data-i18n="view.show3d">Show 3D</button>
             </div>
 
             <p id="milestone-banner" class="milestone-banner" aria-live="polite" hidden></p>

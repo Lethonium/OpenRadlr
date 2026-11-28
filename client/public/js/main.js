@@ -298,6 +298,8 @@ function buildRideWorld() {
   if (!ride || !routeFile) return;
   const build = ++rideWorldBuild;
   $("view-note").textContent = t("view.building");
+  // On the 2D map say so on screen too (the note is in the menu); a 3D view keeps drawing the old world meanwhile.
+  showWorldStatus(app.viewMode === "3d" && app.view3d ? "" : t("view.building"));
   Promise.all([fetchMapNeighbours(app.route, routesOf(app.info), fetchRouteFile), fetchMapNetwork(app.route, fetchNetworkFile)])
     .then(([others, network]) => buildScene(routeFile, others, { network, biome, season, detail: qualityLevel(readSetting(QUALITY_KEY)) }))
     .then((scene) => {
@@ -314,7 +316,30 @@ function buildRideWorld() {
       if (app.ride !== ride || build !== rideWorldBuild) return;
       console.error(error);
       $("view-note").textContent = t("view.unavailable");
+      showWorldStatus("");
     });
+}
+
+/** The ride's on-screen line while the 3D world builds; "" hides it. */
+function showWorldStatus(text) {
+  $("world-status").textContent = text;
+  $("world-status").hidden = !text;
+}
+
+/** How long the "3D world is ready" call stays when the ride is on the 2D map. */
+const WORLD_CALL_SECONDS = 15;
+
+/** Offers the 3D view that just finished building while the ride shows the 2D map. */
+function offerWorld() {
+  clearTimeout(app.worldCallTimer);
+  $("world-call").hidden = false;
+  app.worldCallTimer = setTimeout(hideWorldCall, WORLD_CALL_SECONDS * 1000);
+}
+
+function hideWorldCall() {
+  clearTimeout(app.worldCallTimer);
+  app.worldCallTimer = null;
+  $("world-call").hidden = true;
 }
 
 /** localStorage, or undefined where even touching it throws. */
@@ -456,6 +481,8 @@ const app = {
   rideClimbedM: 0,
   milestoneReadAt: 0,
   milestoneTimer: null,
+  /** Hides the "3D world is ready" call (offerWorld). */
+  worldCallTimer: null,
   /** Studio distance ridden before a rejoin, which restarts the room's odometer (#73). */
   distanceOffset: 0,
   lastMyDistance: null,
@@ -2517,6 +2544,7 @@ function endRide() {
     rideClimbedM: 0,
     milestoneReadAt: 0,
     milestoneTimer: (clearTimeout(app.milestoneTimer), ($("milestone-banner").hidden = true), null),
+    worldCallTimer: (clearTimeout(app.worldCallTimer), ($("world-call").hidden = true), ($("world-status").hidden = true), null),
     distanceOffset: 0,
     lastMyDistance: null,
     lastOnRoute: null,
@@ -2811,6 +2839,7 @@ function startRoad({ simulated, setSimPower }) {
   $("leave-race").addEventListener("click", () => app.connection.leaveRace());
   $("race-call-button").addEventListener("click", () => toggleRace());
   $("event-call-button").addEventListener("click", () => toggleRace());
+  $("world-call-button").addEventListener("click", () => setViewMode("3d"));
   initViews();
   initTraining({ simulated, setSimPower });
   initHud();
@@ -5865,6 +5894,9 @@ function show3d(scene, view = null) {
   setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   setQuality(qualityLevel(readSetting(QUALITY_KEY)));
   setViewMode(startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
+  showWorldStatus("");
+  // Built during the ride (not taken over from the menu) and the ride stays on the map: say 3D is there now.
+  if (!view && app.viewMode === "2d" && !app.workout) offerWorld();
   // Each gym's statues (also on a view taken over from the menu, which had its own rows).
   // A workout whose café this route does not start at shows its figures at the gym here.
   const rideGym = gymOfRoute(app.view3d.gyms, app.route);
@@ -5981,6 +6013,7 @@ function setViewMode(mode, { remember = true } = {}) {
   $("view-2d").setAttribute("aria-pressed", String(!use3d));
   $("scene-controls").hidden = !use3d;
   if (remember) writeSetting(VIEW_KEY, app.viewMode);
+  if (use3d) hideWorldCall();
   app.viewPopover?.refresh();
 }
 
