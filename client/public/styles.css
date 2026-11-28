@@ -7198,6 +7198,12 @@ body.working-out #paddles {
   .ride[data-layout="race"] {
     --top-stack: 213px;
   }
+
+  /* Paddling: speed, power and grade sit in a row under the buttons (body.paddling .cluster), so
+     the notices and pills go below that row, not over it. */
+  body.paddling .ride[data-layout="cockpit"] {
+    --top-stack: calc(var(--gap) + 132px);
+  }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
@@ -7376,15 +7382,13 @@ body.working-out #paddles {
   }
 }
 
-/* Notices (status pills, junction, race and event calls, sprint/KOM countdown, splits,
-   milestones): one centred column on every screen. The media queries below only place it.
-   The sprint/KOM countdown belongs to the race layout. */
 /* View > Frame rate: a small technical line in the bottom left corner, never in the way of a tap. */
 .fps-readout {
   position: fixed;
   left: max(6px, env(safe-area-inset-left));
   bottom: max(6px, env(safe-area-inset-bottom));
-  z-index: 40;
+  /* Over the paddles, under the View sheet (6) and the dialogs. */
+  z-index: 5;
   padding: 2px 6px;
   border-radius: 4px;
   background: rgb(0 0 0 / 0.55);
@@ -7393,6 +7397,9 @@ body.working-out #paddles {
   pointer-events: none;
 }
 
+/* Notices (status pills, junction, race and event calls, sprint/KOM countdown, splits,
+   milestones): one centred column on every screen. The media queries below only place it.
+   The sprint/KOM countdown belongs to the race layout. */
 .hud-notices {
   position: absolute;
   display: flex;

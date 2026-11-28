@@ -40,7 +40,7 @@ import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine } from "./view/events.js";
+import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine } from "./view/events.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
@@ -5435,14 +5435,20 @@ function toggleRace() {
   else if (race.phase === "countdown") app.connection.joinRace();
 }
 
+/** Whether J and the other keys are likely at hand: a mouse or trackpad, not only a touch screen. */
+function hasKeyboard() {
+  return !globalThis.matchMedia?.("(pointer: coarse)").matches;
+}
+
 /** Lobby banner, running pill and power sharing line of the scheduled event. */
 function renderEventCall(event) {
-  const banner = eventBanner(event);
+  const keyboard = hasKeyboard();
+  const banner = eventBanner(event, { keyboard });
   $("event-call").hidden = !banner;
   if (banner) {
     $("event-call-text").textContent = banner;
     $("event-call").classList.toggle("entered", Boolean(event.entered));
-    $("event-call-button").textContent = event.entered ? t("event.call.leave") : t("event.call.join");
+    $("event-call-button").textContent = callLabel(event.entered ? "event.call.leave" : "event.call.join", { keyboard });
   }
   const gap = event?.phase === "running" && event.entered && event.sharing ? groupGapLine(event.sharing.gap_s) : "";
   $("group-gap").hidden = !gap;
@@ -5497,7 +5503,7 @@ function renderRaceCall(race, me) {
   $("race-call-title").textContent = entered ? t("race.call.youreIn") : t("race.call.title", { laps: tn("panels.lap", race.laps) });
   const field = entered ? tn("race.call.othersEntered", others) : tn("race.call.ridersEntered", others);
   $("race-call-text").textContent = t("race.call.startsIn", { s: Math.ceil(race.remaining_s), field });
-  $("race-call-button").textContent = entered ? t("race.call.leave") : t("race.call.join");
+  $("race-call-button").textContent = callLabel(entered ? "race.call.leave" : "race.call.join", { keyboard: hasKeyboard() });
 }
 
 function markerText(marker) {

@@ -39,10 +39,26 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
 }
 
 /** The lobby line shown while an event waits to start, or null. */
-export function eventBanner(event) {
+/**
+ * The lobby banner's text; null outside the lobby.
+ * @param {object | undefined} event
+ * @param {{keyboard?: boolean}} [options] `keyboard` false on a touch screen: no "J to join", the button joins
+ */
+export function eventBanner(event, { keyboard = true } = {}) {
   if (!event || event.phase !== "lobby") return null;
   const kind = { race: t("events.kind.race"), group_ride: t("events.kind.groupRide") }[event.kind] ?? t("events.kind.event");
-  return t("events.banner", { kind, time: formatCountdown(event.starts_in_s), action: event.entered ? t("events.youreIn") : t("events.jToJoin") });
+  const time = formatCountdown(event.starts_in_s);
+  if (!event.entered && !keyboard) return t("events.bannerTouch", { kind, time });
+  return t("events.banner", { kind, time, action: event.entered ? t("events.youreIn") : t("events.jToJoin") });
+}
+
+/**
+ * A join or leave button's label, with its key (J) where there is a keyboard.
+ * @param {"event.call.join" | "event.call.leave" | "race.call.join" | "race.call.leave"} key
+ * @param {{keyboard: boolean}} options
+ */
+export function callLabel(key, { keyboard }) {
+  return keyboard ? t("events.withKey", { label: t(key), key: "J" }) : t(key);
 }
 
 /** Power given to or received from the group, "" when negligible. */

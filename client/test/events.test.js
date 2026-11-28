@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, sharingLine } from "../public/js/view/events.js";
+import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, sharingLine } from "../public/js/view/events.js";
 
 test("formats countdowns", () => {
   assert.equal(formatCountdown(760), "12:40");
@@ -66,6 +66,17 @@ test("banner shows the lobby", () => {
   assert.equal(eventBanner({ ...base, entered: true }), "Group ride starts in 9:12 · you're in");
   assert.equal(eventBanner({ ...base, phase: "running" }), null);
   assert.equal(eventBanner(undefined), null);
+});
+
+test("on a touch screen the banner has no key to press (its button joins)", () => {
+  const base = { kind: "group_ride", phase: "lobby", starts_in_s: 552, entered: false };
+  assert.equal(eventBanner(base, { keyboard: false }), "Group ride starts in 9:12");
+  assert.equal(eventBanner({ ...base, entered: true }, { keyboard: false }), "Group ride starts in 9:12 · you're in");
+});
+
+test("a call button names its key only where there is a keyboard", () => {
+  assert.equal(callLabel("event.call.join", { keyboard: true }), "Join (J)");
+  assert.equal(callLabel("event.call.join", { keyboard: false }), "Join");
 });
 
 test("sharing line", () => {
