@@ -26,6 +26,7 @@ import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refre
 import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoalLine, parseGoalForm, rotatingGoal } from "./view/goalsView.js";
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
+import { FpsMeter, fpsLine } from "./view/fpsMeter.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
 import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
 import { bindKeyboard } from "./input/keyboard.js";
@@ -196,6 +197,8 @@ async function buildScene(...args) {
 /** Before seasons the look was a biome; a saved "winter" still opens in winter. */
 const BIOME_KEY = "openride.biome";
 const SEASON_KEY = "openride.season";
+/** View > Frame rate: "on" shows the frame rate readout. */
+const FPS_KEY = "openradlr.fps";
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 const LAYOUT_KEY = "openride.layout";
 const ROUTE_KEY = "openride.route";
@@ -2726,13 +2729,36 @@ async function startRide() {
   // One loop per ride: it ends with the ride.
   const ride = app.ride;
   const draw = app.studio ? studioFrame : frame;
-  const loop = () => {
+  const fpsMeter = new FpsMeter();
+  const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
     draw();
     renderAfkPrompt();
+    renderFpsReadout(fpsMeter, time);
   };
   requestAnimationFrame(loop);
+}
+
+/** View > Frame rate, read once (not from storage every frame). */
+let fpsShown = null;
+const showFps = () => (fpsShown ??= readSetting(FPS_KEY) === "on");
+
+function setShowFps(on) {
+  fpsShown = on;
+  writeSetting(FPS_KEY, on ? "on" : "off");
+}
+
+/** View > Frame rate: the readout follows the setting; its text changes twice a second. */
+function renderFpsReadout(meter, time) {
+  const readout = $("fps-readout");
+  const on = showFps();
+  readout.hidden = !on;
+  if (!on) return;
+  const fps = meter.frame(time);
+  if (fps === null) return;
+  const view = app.viewMode === "3d" || app.studio ? app.view3d : null;
+  readout.textContent = fpsLine({ fps, level: view?.quality ?? null, scale: view?.drawScale ?? null });
 }
 
 /** The native journal is authoritative for measured Android rides, including while hidden. */
@@ -5162,6 +5188,8 @@ function initViewPopover() {
       layout: app.layoutChoice,
       mode: app.viewMode,
       time: $("time-mode").value,
+      season: app.seasonMode,
+      fps: showFps() ? "on" : "off",
       has3d: Boolean(app.view3d),
     }),
     onPick: (kind, id) => {
@@ -5169,6 +5197,8 @@ function initViewPopover() {
       else if (kind === "layout") setLayoutChoice(id);
       else if (kind === "mode") setViewMode(id);
       else if (kind === "time") setTimeMode(id);
+      else if (kind === "season") setSeason(id);
+      else if (kind === "fps") setShowFps(id === "on");
     },
   });
 }

@@ -103,11 +103,11 @@ test("the current choices show as pressed", () => {
   const root = fakeEl();
   const popover = createViewPopover({
     root, button: fakeEl("button"), controls: viewControls({ studio: false }), stack: createPanelStack(),
-    matchNarrow: fakeNarrow(false), onPick() {}, doc, selected: () => ({ camera: "side", layout: "auto", mode: "3d", time: "dusk" }),
+    matchNarrow: fakeNarrow(false), onPick() {}, doc, selected: () => ({ camera: "side", layout: "auto", mode: "3d", time: "dusk", season: "winter", fps: "on" }),
   });
   popover.open();
   const pressed = root.all().filter((el) => el.getAttribute("aria-pressed") === "true").map((el) => `${el.dataset.kind}:${el.dataset.id}`);
-  assert.deepEqual(pressed, ["camera:side", "layout:auto", "mode:3d", "time:dusk"]);
+  assert.deepEqual(pressed, ["camera:side", "layout:auto", "mode:3d", "time:dusk", "season:winter", "fps:on"]);
 });
 
 test("a narrow screen shows it as a bottom sheet", () => {
@@ -139,10 +139,19 @@ test("closing with focus elsewhere leaves focus alone", () => {
   assert.equal(button.focused ?? 0, 0);
 });
 
-test("2D hides the camera and time rows", () => {
+test("2D hides the camera, time and season rows", () => {
   const { popover, root } = setup({ selected: () => ({ camera: "chase", mode: "2d" }) });
   popover.open();
-  assert.deepEqual([rowHidden(root, "camera"), rowHidden(root, "time"), rowHidden(root, "layout")], [true, true, false]);
+  const hidden = ["camera", "time", "season", "layout", "fps"].map((kind) => rowHidden(root, kind));
+  assert.deepEqual(hidden, [true, true, true, false, false]);
+});
+
+test("picking a season or the frame rate calls onPick", () => {
+  const { popover, picks, option } = setup();
+  popover.open();
+  option("season", "summer").fire("click");
+  option("fps", "on").fire("click");
+  assert.deepEqual(picks, [["season", "summer"], ["fps", "on"]]);
 });
 
 test("without a 3D view the 3D option is disabled", () => {

@@ -256,6 +256,8 @@ const STUDIO_NEAR_HIDE = 1.2;
 export class View3D {
   /** The workout's side-view box (see `workoutMode`), null while riding. */
   sideView = null;
+  /** The share of the canvas's resolution the last frame was drawn at (the frame rate readout). */
+  drawScale = 1;
   /** The last frame's draw calls and triangles before the post chain (the dev `?stats` readout); null before one. */
   frameStats = null;
   /** Whether my rider is drawn as the classic rider and bike (the Old School setting). */
@@ -586,6 +588,7 @@ export class View3D {
     // While the shaders compile nothing is drawn, so those frames say nothing about the resolution this GPU affords.
     const pixelRatio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings);
     const scale = drawnScale(this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000), pixelRatio);
+    this.drawScale = scale;
     // Device pixels of the scene as drawn (the inset's box is measured in them).
     const ratio = pixelRatio * scale;
     this.engine.resize(width, height, pixelRatio, scale);

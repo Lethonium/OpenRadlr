@@ -96,6 +96,7 @@
     <link rel="modulepreload" href="js/view/deviceSetup.js" />
     <link rel="modulepreload" href="js/view/events.js" />
     <link rel="modulepreload" href="js/view/externalLink.js" />
+    <link rel="modulepreload" href="js/view/fpsMeter.js" />
     <link rel="modulepreload" href="js/view/ftpPrompt.js" />
     <link rel="modulepreload" href="js/view/ftpProvenance.js" />
     <link rel="modulepreload" href="js/view/ftpTestView.js" />
@@ -857,6 +858,8 @@
 
           <!-- Notices: status pills, junction, race and event calls, sprint/KOM countdown, splits and
                milestones. On large screens each keeps its own place; on phones they stack (styles.css). -->
+          <!-- View > Frame rate: frames per second, graphics level and drawn resolution -->
+          <div class="fps-readout" id="fps-readout" aria-hidden="true" hidden></div>
           <div class="hud-notices">
             <div class="hud-status route-only">
               <span id="race-status" class="pill glass" data-i18n="ride.freeRide">Free ride</span>

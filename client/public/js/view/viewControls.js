@@ -1,10 +1,11 @@
-// What the View popover offers on this ride: cameras, layouts, 3D/2D and time
-// of day. Pure: no DOM; labels come translated from i18n.
+// What the View popover offers on this ride: cameras, layouts, 3D/2D, time
+// of day, season and the frame rate readout. Pure: no DOM; labels come translated from i18n.
 import { t } from "../i18n/i18n.js";
 import { CAMERA_MODES } from "../view3d/chaseCamera.js";
 import { TIME_MODES } from "../world/daylight.js";
 import { STUDIO_CAMERAS } from "../view3d/studioCamera.js";
 import { LAYOUT_CHOICES, LAYOUT_LABELS } from "./hud.js";
+import { seasonChoices } from "./seasonPicker.js";
 
 const CAMERA_KEYS = {
   chase: "camera.chase", close: "camera.close", drone: "camera.drone", side: "camera.side",
@@ -15,8 +16,8 @@ const TIME_KEYS = { auto: "viewPopover.timeAuto", day: "drawer.timeDay", golden:
 const option = (id, label) => ({ id, label });
 
 /**
- * `{ cameras, layouts, modes, showTime, times }`. The spin studio has its own
- * cameras, no layouts, only a 3D view and no time of day.
+ * `{ cameras, layouts, modes, showTime, times, seasons, fps }`. The spin studio
+ * has its own cameras, no layouts, only a 3D view, no time of day and no season.
  */
 export function viewControls({ studio }) {
   const cameraIds = studio ? STUDIO_CAMERAS : Object.keys(CAMERA_MODES);
@@ -26,5 +27,8 @@ export function viewControls({ studio }) {
     modes: studio ? [] : [option("3d", "3D"), option("2d", "2D")],
     showTime: !studio,
     times: studio ? [] : TIME_MODES.map((id) => option(id, t(TIME_KEYS[id]))),
+    // In a row headed "Season", "Season: auto" says it twice.
+    seasons: studio ? [] : seasonChoices().map(({ id, label }) => option(id, t(id === "auto" ? "viewPopover.timeAuto" : label))),
+    fps: [option("off", t("viewPopover.fpsOff")), option("on", t("viewPopover.fpsOn"))],
   };
 }
