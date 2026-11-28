@@ -43,14 +43,19 @@ import { createOwner } from "./tracker.js";
 /** Sun placement and shadow box, in metres. */
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
 /**
- * Layers whose objects stay where they were built (their updates only show and hide chunks): their world matrices are
- * worked out once, and Three's walk over every object each frame skips them (the forest alone has thousands).
+ * Layers whose objects stay where they were built (their updates only show and hide them, or add new ones): their
+ * world matrices are worked out once. Three still walks every object each frame, but one without `matrixAutoUpdate`
+ * neither recomposes its matrix nor makes everything below it recompute (the forest alone has thousands). An object
+ * a layer adds later (crop plants) works out its own matrices once, then stays as it is.
  */
-const STATIC_LAYERS = new Set(["forest", "roadside", "scrub", "landRows", "fieldEdges"]);
+const STATIC_LAYERS = new Set(["forest", "roadside", "scrub", "landRows", "fieldEdges", "crops", "roads"]);
 /** Fixes a static layer's world matrices where it was built; any other layer is left as it is. */
 const settle = (layer) => {
   if (!STATIC_LAYERS.has(layer.object.name)) return layer;
   layer.object.updateMatrixWorld(true);
+  layer.object.traverse((object) => {
+    object.matrixAutoUpdate = false;
+  });
   layer.object.matrixWorldAutoUpdate = false;
   return layer;
 };
@@ -96,6 +101,9 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const uniforms = createSharedUniforms();
   const grain = own(createGrainTexture());
   const scene = new THREE.Scene();
+  // The root never moves. Left to recompose each frame, it would force every matrix below it to be worked out again,
+  // the static layers' too; this way only objects that move (riders, animals, the camera's grass) do their own.
+  scene.matrixAutoUpdate = false;
   scene.fog = new THREE.FogExp2(0xffffff, 0.0002);
 
   let current = settings;

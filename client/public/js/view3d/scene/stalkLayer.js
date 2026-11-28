@@ -84,6 +84,15 @@ export function createStalkLayer(fields, { settings, heightAt, uniforms, own }) 
   object.add(warmers);
   const params = { edgeBand: settings.edgeBand, spacing: settings.spacing };
 
+  /** A field's plants are placed once where they are added: no matrix work for them in the frames after. */
+  const fix = (group) => {
+    object.add(group);
+    group.updateMatrixWorld(true);
+    group.traverse((child) => {
+      child.matrixAutoUpdate = false;
+    });
+  };
+
   const buildEdge = (entry) => {
     const { field } = entry;
     const { geometry, near, far } = kit(field.crop);
@@ -91,7 +100,7 @@ export function createStalkLayer(fields, { settings, heightAt, uniforms, own }) 
     entry.edge = new THREE.Group();
     entry.edge.name = `stalks-${field.crop}`;
     if (data.length) entry.edge.add(plants(geometry.near, near, data, "near"), plants(geometry.far, far, data, "far"));
-    object.add(entry.edge);
+    fix(entry.edge);
   };
   const buildInterior = (entry) => {
     const { field } = entry;
@@ -99,7 +108,7 @@ export function createStalkLayer(fields, { settings, heightAt, uniforms, own }) 
     entry.interior = new THREE.Group();
     entry.interior.name = `stalks-inside-${field.crop}`;
     if (data.length) entry.interior.add(plants(kit(field.crop).geometry.near, kit(field.crop).interior, data, "inside"));
-    object.add(entry.interior);
+    fix(entry.interior);
   };
 
   return {

@@ -231,12 +231,16 @@ test("a scene disposed while warming warms nothing more", async () => {
   assert.equal(calls, 1);
 });
 
-test("the plant layers do not walk their thousands of objects every frame", () => {
+test("the static layers do not work out their thousands of matrices every frame", () => {
   const { world } = planned();
-  for (const name of ["forest", "roadside", "scrub", "landRows", "fieldEdges"]) {
+  // A scene root that recomposes each frame forces every matrix under it to be worked out again.
+  assert.equal(world.scene.matrixAutoUpdate, false, "the scene root stays where it is");
+  for (const name of ["forest", "roadside", "scrub", "landRows", "fieldEdges", "crops"]) {
     const layer = world.scene.getObjectByName(name);
     assert.ok(layer, name);
     assert.equal(layer.matrixWorldAutoUpdate, false, `${name} is static`);
+    // Three's walk still visits them, but only an object with matrixAutoUpdate recomposes (and so recomputes below it).
+    layer.traverse((object) => assert.equal(object.matrixAutoUpdate, false, `${name}: ${object.name || object.type} fixed`));
     // Placed once: every plant's world matrix is already its place.
     layer.traverse((object) => {
       const expected = object.parent ? object.parent.matrixWorld.clone().multiply(object.matrix) : object.matrix;

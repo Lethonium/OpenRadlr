@@ -177,3 +177,16 @@ test("fields are planted at most one per frame, ahead of coming into reach", () 
   assert.ok(planted.some((g) => !g.visible), "the field out of reach is planted, hidden");
   layer.dispose();
 });
+
+test("a field's plants are placed once when planted, then cost no matrix work", () => {
+  const layer = createCropLayer(plan, { ground, settings: qualitySettings("high"), uniforms: createSharedUniforms(), track: createTracker().track });
+  const target = plan.fields.find((f) => f.crop in STALK_CROPS);
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(target.x, 20, target.z);
+  layer.update({ dt: 0.016, t: 1, camera, focus: [target.x, 0, target.z] });
+  const group = layer.stalks.object.children.find((g) => g.name === `stalks-${target.crop}`);
+  group.traverse((object) => assert.equal(object.matrixAutoUpdate, false));
+  const mesh = group.children[0];
+  assert.ok(mesh.matrixWorld.equals(group.matrixWorld.clone().multiply(mesh.matrix)), "placed");
+  layer.dispose();
+});
