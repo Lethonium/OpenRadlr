@@ -68,6 +68,8 @@ export class Engine {
     this.settings = settings;
     /** The scene's size in device pixels as drawn: the canvas's, times the resolution scale. */
     this.size = { width: Math.max(1, canvas?.width ?? 1), height: Math.max(1, canvas?.height ?? 1) };
+    /** How often the scene's drawing size changed (the frame rate readout puts hitches down to it). */
+    this.resizes = 0;
     /** The canvas's drawing buffer in device pixels. */
     this.canvasSize = { ...this.size };
     this.target = null;
@@ -97,6 +99,7 @@ export class Engine {
       this.renderer.setSize(canvasWidth, canvasHeight, false);
     }
     if (deviceWidth === this.size.width && deviceHeight === this.size.height) return;
+    this.resizes += 1;
     this.size = { width: deviceWidth, height: deviceHeight };
     this.target?.setSize(deviceWidth, deviceHeight);
     this.#post?.setSize(deviceWidth, deviceHeight);

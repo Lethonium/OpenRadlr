@@ -357,3 +357,12 @@ test("a staged scene disposed mid-rebuild frees what it had built", () => {
   world.dispose();
   assert.equal(tracker.live(), 0);
 });
+
+test("a staged rebuild says it is under way until it is swapped in", () => {
+  const { world } = stagedValley();
+  assert.equal(world.rebuilding(), false);
+  world.setSeason("winter");
+  assert.equal(world.rebuilding(), true);
+  for (let i = 0; i < 40; i += 1) world.update(frame());
+  assert.equal(world.rebuilding(), false);
+});

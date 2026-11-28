@@ -366,6 +366,22 @@ export class View3D {
     this.#resolution.setFloor(settings.resolutionFloor);
   }
 
+  /**
+   * Running counts of the costly work behind a frame, for the frame rate readout's hitch log: shader programs,
+   * geometries and textures on the GPU (each first upload), resolution changes, and a rebuild under way.
+   * @returns {import("../view/fpsMeter.js").FrameWork}
+   */
+  frameWork() {
+    const info = this.engine.renderer?.info;
+    return {
+      shaders: info?.programs?.length ?? 0,
+      geometries: info?.memory?.geometries ?? 0,
+      textures: info?.memory?.textures ?? 0,
+      resizes: this.engine.resizes ?? 0,
+      rebuilding: this.worldScene.rebuilding?.() ?? false,
+    };
+  }
+
   /** Builds the world for the current level when the plan `setQuality` waited for will not come. */
   settleQuality() {
     this.worldScene.settleQuality();

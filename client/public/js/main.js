@@ -26,7 +26,7 @@ import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refre
 import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoalLine, parseGoalForm, rotatingGoal } from "./view/goalsView.js";
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
-import { FpsMeter, fpsLine } from "./view/fpsMeter.js";
+import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
 import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
 import { bindKeyboard } from "./input/keyboard.js";
@@ -2764,12 +2764,13 @@ async function startRide() {
   const ride = app.ride;
   const draw = app.studio ? studioFrame : frame;
   const fpsMeter = new FpsMeter();
+  const hitches = new HitchLog();
   const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
     draw();
     renderAfkPrompt();
-    renderFpsReadout(fpsMeter, time);
+    renderFpsReadout(fpsMeter, hitches, time);
   };
   requestAnimationFrame(loop);
 }
@@ -2784,15 +2785,16 @@ function setShowFps(on) {
 }
 
 /** View > Frame rate: the readout follows the setting; its text changes twice a second. */
-function renderFpsReadout(meter, time) {
+function renderFpsReadout(meter, hitches, time) {
   const readout = $("fps-readout");
   const on = showFps();
   readout.hidden = !on;
   if (!on) return;
+  const view = app.viewMode === "3d" || app.studio ? app.view3d : null;
+  if (view) hitches.frame(time, view.frameWork());
   const reading = meter.frame(time);
   if (reading === null) return;
-  const view = app.viewMode === "3d" || app.studio ? app.view3d : null;
-  readout.textContent = fpsLine({ ...reading, level: view?.quality ?? null, scale: view?.drawScale ?? null });
+  readout.textContent = fpsLine({ ...reading, level: view?.quality ?? null, scale: view?.drawScale ?? null, hitch: view ? hitches.latest(time) : null });
 }
 
 /** The native journal is authoritative for measured Android rides, including while hidden. */

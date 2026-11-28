@@ -317,3 +317,13 @@ test("on Low, shaders warmed before the first frame get the tone mapping the fra
   await engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
   assert.equal(warmedWith, THREE.ACESFilmicToneMapping);
 });
+
+test("the engine counts its resolution changes (the frame rate readout's hitch causes)", () => {
+  const { engine } = make();
+  engine.resize(200, 100, 2);
+  const after = engine.resizes;
+  engine.resize(200, 100, 2);
+  assert.equal(engine.resizes, after, "the same size is no change");
+  engine.resize(200, 100, 2, 0.8);
+  assert.equal(engine.resizes, after + 1);
+});

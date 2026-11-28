@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FpsMeter, fpsLine } from "../public/js/view/fpsMeter.js";
+import { FpsMeter, HitchLog, fpsLine } from "../public/js/view/fpsMeter.js";
 
 test("the meter reports the frames per second of each half second", () => {
   const meter = new FpsMeter();
@@ -32,4 +32,49 @@ test("the line shows the rate, the graphics level and the drawn resolution", () 
 
 test("the 2D view's line shows the rate alone", () => {
   assert.equal(fpsLine({ fps: 60, worstMs: 17, level: null, scale: null }), "60 fps · max 17 ms · 2D");
+});
+
+const quiet = { shaders: 10, geometries: 50, textures: 5, resizes: 2, rebuilding: false };
+
+test("a long frame is put down to the work the frame before it did", () => {
+  const log = new HitchLog();
+  log.frame(0, quiet);
+  log.frame(16, { ...quiet, resizes: 3, shaders: 12 });
+  log.frame(196, { ...quiet, resizes: 3, shaders: 12 });
+  assert.deepEqual(log.latest(200), { ms: 180, tags: ["resize", "shaders"] });
+});
+
+test("a long frame after a quiet one has no known cause", () => {
+  const log = new HitchLog();
+  log.frame(0, quiet);
+  log.frame(16, quiet);
+  log.frame(150, quiet);
+  assert.deepEqual(log.latest(150).tags, ["?"]);
+});
+
+test("uploads and a rebuild under way are named too, and short frames are no hitch", () => {
+  const log = new HitchLog();
+  log.frame(0, quiet);
+  log.frame(16, { ...quiet, geometries: 51, textures: 6, rebuilding: true });
+  log.frame(40, quiet);
+  assert.equal(log.latest(40), null, "40 ms is slow, not a hitch");
+  log.frame(56, { ...quiet, geometries: 52, textures: 7, rebuilding: true });
+  log.frame(300, quiet);
+  assert.deepEqual(log.latest(300).tags, ["upload", "texture", "rebuild"]);
+});
+
+test("a hitch is shown for a while, a hidden tab's gap never", () => {
+  const log = new HitchLog();
+  log.frame(0, quiet);
+  log.frame(200, quiet);
+  assert.ok(log.latest(5000));
+  assert.equal(log.latest(20000), null);
+  const hidden = new HitchLog();
+  hidden.frame(0, quiet);
+  hidden.frame(5000, quiet);
+  assert.equal(hidden.latest(5000), null);
+});
+
+test("the line names the last hitch and its cause", () => {
+  assert.equal(fpsLine({ fps: 58, worstMs: 140, level: "medium", scale: 1, hitch: { ms: 140, tags: ["resize"] } }), "58 fps · max 140 ms · Medium · 100% · hitch 140 ms: resize");
 });
