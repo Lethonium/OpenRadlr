@@ -111,9 +111,10 @@ function addPosts(posts, style, group, own) {
 /**
  * @param {{strips: import("../../world/plan/strips.js").Strips, style: import("../roadStyle.js").RoadStyle,
  *   posts?: import("../roadPosts.js").PostPlacement[] | null}} roads
- * @param {{uniforms: ReturnType<typeof import("../assets/materials.js").createSharedUniforms>, track: import("./tracker.js").Tracker["track"]}} options
+ * @param {{uniforms: ReturnType<typeof import("../assets/materials.js").createSharedUniforms>, track: import("./tracker.js").Tracker["track"],
+ *   settings?: import("../quality.js").QualitySettings}} options `settings.roadDetail` how far the markings and posts are drawn
  */
-export function createRoadLayer(roads, { uniforms, track }) {
+export function createRoadLayer(roads, { uniforms, track, settings = null }) {
   const { own, disposeAll } = createOwner(track);
   const group = new THREE.Group();
   group.name = "roads";
@@ -138,9 +139,26 @@ export function createRoadLayer(roads, { uniforms, track }) {
     }
   }
   addPosts(roads.posts ?? [], roads.style.post, group, own);
+  // Markings and posts far away are sub-pixel but a draw call per area each: drawn within the level's reach only.
+  const detail = group.children
+    .filter((mesh) => mesh.name !== "road-surface")
+    .map((mesh) => {
+      const sphere = mesh.isInstancedMesh ? mesh.boundingSphere : (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere);
+      return { mesh, sphere, kind: mesh.name === "road-marks" ? "marks" : "posts" };
+    });
+  let reach = settings?.roadDetail ?? { marks: Infinity, posts: Infinity };
   return {
     object: group,
-    update() {},
+    update(frame) {
+      const { x, y, z } = frame.camera.position;
+      for (const { mesh, sphere, kind } of detail) {
+        const { center, radius } = sphere;
+        mesh.visible = Math.hypot(center.x - x, center.y - y, center.z - z) - radius <= reach[kind];
+      }
+    },
+    setQuality(next) {
+      reach = next.roadDetail ?? reach;
+    },
     /** Wet roads are darker and glossier. */
     setEnvironment(env) {
       const wet = env.wetness ?? 0;

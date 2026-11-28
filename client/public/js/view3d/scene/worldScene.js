@@ -143,7 +143,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     layers.push(createSea(world.ground, { uniforms, track }), makers.terrain());
     if (plan) layers.push(makers.islands(), makers.forest(), makers.crops(), makers.roadside(), makers.landRows(), makers.scrub(), makers.fieldEdges(), makers.grass(), makers.settlements(), makers.farms(), makers.landmarks(), makers.fauna());
   }
-  if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track }));
+  if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current }));
   if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
   layers.push(makers.arches(), makers.furniture(), makers.venues(), ...(world.studio ? [makers.studio()] : []), makers.riders(), makers.athletes(), makers.statues(), makers.crowd(), makers.lemons(), makers.highlight(), makers.clouds(), makers.weather(), makers.nightLights());
   for (const layer of layers) scene.add(settle(layer).object);

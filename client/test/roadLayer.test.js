@@ -191,3 +191,28 @@ test("the pavement kind has its own colour", () => {
   assert.equal(pavement.length, 3);
   for (const other of [ROAD_KIND.asphalt, ROAD_KIND.verge]) assert.notDeepEqual(pavement, colors[other]);
 });
+
+test("lane markings are drawn only within the level's reach, the asphalt at any distance", () => {
+  const low = qualitySettings("low");
+  const layer = createRoadLayer(roads(), { ...options(createTracker().track), settings: low });
+  const camera = new THREE.PerspectiveCamera();
+  const at = (x, z) => {
+    camera.position.set(x, 30, z);
+    layer.update({ dt: 0.016, t: 1, camera, focus: [x, 0, z] });
+  };
+  const shown = (name) => layer.object.children.filter((mesh) => mesh.name === name && mesh.visible).length;
+  at(0, 0);
+  assert.ok(shown("road-marks") > 0, "markings near the camera");
+  at(low.roadDetail.marks * 20, 0);
+  assert.equal(shown("road-marks"), 0, "none far away (sub-pixel there, a draw call each)");
+  assert.ok(shown("road-surface") > 0, "the asphalt stays");
+  layer.setQuality(qualitySettings("ultra"));
+  at(0, 0);
+  assert.ok(shown("road-marks") > 0);
+  layer.dispose();
+});
+
+test("every level reaches farther with road detail than the one below", () => {
+  const reach = ["low", "medium", "high", "ultra"].map((level) => qualitySettings(level).roadDetail);
+  for (let i = 1; i < reach.length; i += 1) assert.ok(reach[i].marks > reach[i - 1].marks && reach[i].posts > reach[i - 1].posts);
+});
