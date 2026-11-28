@@ -164,6 +164,8 @@ test("settlement and farm layers dispose everything after a season and a quality
   scene.setQuality(qualitySettings("low"));
   scene.setQuality(qualitySettings("high"));
   scene.setSeason("summer", plan);
+  // At the same spot again: what is built on approach (the crop plants) is built again.
+  scene.update({ ...frameAt(...city.center), focus: [city.center[0], 0, city.center[1]] });
   assert.equal(tracker.live(), before, "a switch frees what it replaced");
   scene.dispose();
   assert.equal(tracker.live(), 0);

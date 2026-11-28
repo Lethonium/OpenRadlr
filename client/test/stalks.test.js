@@ -139,3 +139,41 @@ test("Low plants the edges only, and a layer without settings plants nothing", (
   assert.equal(bare.stalks, undefined);
   bare.dispose();
 });
+
+const materialsOf = (object) => {
+  const found = new Set();
+  object.traverse((child) => child.material && found.add(child.material));
+  return found;
+};
+
+test("every crop's plant materials are there from the start, so their shaders are compiled before the ride", () => {
+  const layer = createCropLayer(plan, { ground, settings: qualitySettings("high"), uniforms: createSharedUniforms(), track: createTracker().track });
+  const before = materialsOf(layer.stalks.object);
+  const camera = new THREE.PerspectiveCamera();
+  for (const f of plan.fields) {
+    camera.position.set(f.x, 20, f.z);
+    for (let i = 0; i < 20; i += 1) layer.update({ dt: 0.016, t: 1, camera, focus: [f.x, 0, f.z] });
+  }
+  const late = [...materialsOf(layer.stalks.object)].filter((material) => !before.has(material));
+  assert.deepEqual(late, []);
+  layer.dispose();
+});
+
+test("fields are planted at most one per frame, ahead of coming into reach", () => {
+  const settings = qualitySettings("high");
+  const layer = createCropLayer(plan, { ground, settings, uniforms: createSharedUniforms(), track: createTracker().track });
+  const camera = new THREE.PerspectiveCamera();
+  const target = plan.fields.find((f) => f.crop in STALK_CROPS);
+  const radius = Math.hypot(target.width, target.depth) / 2;
+  // Just outside reach: planted ahead, but not drawn yet.
+  camera.position.set(target.x + settings.cropStalks.reach + radius + 10, 20, target.z);
+  const counts = [];
+  for (let i = 0; i < 30; i += 1) {
+    layer.update({ dt: 0.016, t: 1, camera, focus: [0, 0, 0] });
+    counts.push(layer.stalks.built());
+  }
+  counts.forEach((count, i) => assert.ok(count - (counts[i - 1] ?? 0) <= 1, `frame ${i}: ${counts}`));
+  const planted = layer.stalks.object.children.filter((g) => g.name === `stalks-${target.crop}`);
+  assert.ok(planted.some((g) => !g.visible), "the field out of reach is planted, hidden");
+  layer.dispose();
+});

@@ -94,6 +94,8 @@ test("landmark and island layers dispose everything", () => {
   scene.setQuality(qualitySettings("low"));
   scene.setQuality(qualitySettings("high"));
   scene.setSeason("summer", plan);
+  // At the same spot again: what is built on approach (the crop plants) is built again.
+  scene.update({ ...frameAt(cx, cz, 3), focus: [cx, 0, cz] });
   assert.equal(tracker.live(), before, "a switch frees what it replaced");
   scene.dispose();
   assert.equal(tracker.live(), 0);
