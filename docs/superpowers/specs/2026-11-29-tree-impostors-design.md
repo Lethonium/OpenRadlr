@@ -49,7 +49,8 @@ engines ship (Unreal's and Fortnite's octahedral impostors, Ryan Brucks' "Octahe
   different technique (each is baked on its own); a later step can reuse the baker for their far versions.
 - Fields and crop plants (ground paint and stalk layers already handle distance), roads, terrain.
 - Changing where trees stand (the plan) or the near 3D trees' look.
-- The 2D views (PR #145): they keep their own sprites; reusing this atlas there is a later option.
+- Changing the 2D views (PR #145) themselves: they move onto this baker (see One baker) when #145 next takes in
+  this branch, as part of #145.
 - Cached bakes on disk: the bake is small enough to redo each session (see Baking).
 
 ## Anti-goals (failure even if it works)
@@ -80,9 +81,10 @@ engines ship (Unreal's and Fortnite's octahedral impostors, Ryan Brucks' "Octahe
   is uploaded ahead (`preupload`, `engine/preload.js`), quality levels in `quality.js`, static layers' matrices
   fixed once (`STATIC_LAYERS` in `worldScene.js`).
 - The forest layer is rebuilt on a level or season change (`worldScene.js` staged rebuild).
-- PR #145 has a sprite baker (`view2d/sprites/baker.js`) for the 2D views: lit colour sprites through a second
-  WebGL context into canvases. It does not fit here (no normals, separate context, CPU canvases) but its
-  framing code (fitting an orthographic camera to an asset's bounds) is a useful reference.
+- PR #145 has a sprite baker (`view2d/sprites/baker.js`) for the 2D views: lit colour sprites (side view and
+  top-down with a shadow on a catcher ground) through a second WebGL context into canvases, a frame at a time
+  (`start/step/cancel`). It cannot make impostors as it is (no normals, CPU canvases only), so this design builds
+  one baker both can use (next section). Its framing code is the starting point.
 
 ## Approaches considered
 
@@ -142,7 +144,23 @@ not look right as impostors at a useful distance stay 3D.
   otherwise, with the alpha threshold kept stable across mip levels (best practice: scale alpha by mip, or
   "alpha-tested mipmap coverage preservation"); the builder picks what holds up in shots.
 
-### Baking
+### One baker for both (owner, 2026-11-29)
+
+There is to be one baker, not two: the impostors and the 2D views of #145 use the same one.
+
+- **Core** (shared): builds an asset (its parts for a season and detail) into a small bake scene, fits an
+  orthographic camera to its bounds for a given direction, and runs jobs a few views per frame within a time
+  budget (`start/step/cancel`, as #145's), on a **renderer passed in**.
+- **Outputs**:
+  - *impostor atlas*: unlit colour and object-space normal of N×N hemi-octahedral directions into GPU render
+    targets (below), with the 3D view's own renderer;
+  - *lit sprites*: the 2D views' side and top-down pictures, lit by the season's day (night lamps on), with the
+    ground shadow on a catcher, read into canvases — what #145's baker makes today, with its own small renderer
+    because a device riding in 2D may have no 3D view.
+- This branch builds the core and both outputs, with tests for the sprite output that match what #145's baker
+  produces (frame sizes, origins, pixels per metre); #145 then deletes its baker and uses this one.
+
+### Baking (impostor atlas)
 
 - On the device, with the engine's own renderer (no second WebGL context, no read-back to the CPU): each view
   is rendered with an orthographic camera fitted to the kind's bounds into its tile of the atlas render
