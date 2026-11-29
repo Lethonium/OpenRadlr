@@ -13,11 +13,12 @@ import { canvasAntialias, renderPixelRatio, qualitySettings, setQualityOff } fro
 import { RouteGeometry } from "./route/geometry.js";
 import { fetchMapNeighbours, fetchMapNetwork, roadNetworkOf } from "./route/worldMap.js";
 import { biomeForSeason } from "./world/seasons.js";
-import { headroom, refreshHz, summarize, verdict } from "./bench/benchStats.js";
+import { STUTTER_MS, headroom, refreshHz, summarize, verdict } from "./bench/benchStats.js";
 import { beginVariant, benchSpots, currentVariant, finished, recordVariant, resumeRun, startRun } from "./bench/benchPlan.js";
 import { benchReport } from "./bench/benchReport.js";
 import { GpuTimer } from "./bench/gpuTimer.js";
 import { Stretch } from "./bench/stretch.js";
+import { HitchLog } from "./view/fpsMeter.js";
 
 /** The run in progress (sessionStorage: it survives the reloads between variants, not the tab). */
 const RUN_KEY = "openradlr.bench.run";
@@ -96,15 +97,20 @@ async function measureRefresh() {
   return refreshHz(intervals);
 }
 
-/** The GPU's name and whether it can time frames, from a context of its own (dropped again). */
+/**
+ * The GPU's name, whether it can time frames, its largest texture and whether fragment shaders have full floats (a
+ * GPU without them draws depth effects with bands and blotches), from a context of its own (dropped again).
+ */
 function gpuOfDevice() {
   const gl = document.createElement("canvas").getContext("webgl2");
   if (!gl) return { gpu: null, gpuTimer: false };
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   const gpu = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
   const gpuTimer = new GpuTimer(gl).available;
+  const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  const highp = (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision ?? 0) >= 23;
   gl.getExtension("WEBGL_lose_context")?.loseContext();
-  return { gpu, gpuTimer };
+  return { gpu, gpuTimer, maxTexture, highp };
 }
 
 async function deviceHeader(mode, ref, route) {
@@ -172,8 +178,13 @@ async function measureVariant(run, label) {
   view.routes = world.routes;
   view.network = world.network;
   view.setTimeMode("day");
-  const draw = (time, distance) =>
+  // A GPU out of memory drops the context: the variant ends there, as failed.
+  let lost = false;
+  canvas.addEventListener("webglcontextlost", () => (lost = true), { once: true });
+  const draw = (time, distance) => {
+    if (lost) throw new Error("WebGL context lost (out of GPU memory?)"); // i18n-ok
     view.render({ riders: [{ id: ME, distance, lane: 0, speed: SPEED, power: 200, cadence: 85 }], myId: ME, myCadence: 85, timeS: time / 1000, utcSeconds: NOON_UTC + time / 1000, colors: COLORS });
+  };
 
   const spots = benchSpots(world.route.length, STRETCH_M);
   // Shaders compiled, impostors baked, layers built: until then the frames say nothing about the device.
@@ -192,6 +203,9 @@ async function measureVariant(run, label) {
   const results = [];
   for (const [index, at] of spots.entries()) {
     const stretch = new Stretch({ settleMs: SETTLE_MS, measureMs: MEASURE_MS });
+    // What the frame before each stutter did: new shaders, uploads, textures, or nothing counted ("?").
+    const hitches = new HitchLog({ hitchMs: STUTTER_MS });
+    const stutters = [];
     let start = null;
     let counted = 0;
     let calls = 0;
@@ -200,6 +214,7 @@ async function measureVariant(run, label) {
       if (document.visibilityState !== "hidden") return;
       stretch.pause();
       gpu.reset();
+      stutters.length = 0;
       start = null;
     };
     document.addEventListener("visibilitychange", onHide);
@@ -212,6 +227,8 @@ async function measureVariant(run, label) {
       gpu.end();
       const phase = stretch.frame(time, performance.now() - before);
       stretch.gpu(gpu.poll());
+      const hitch = hitches.frame(time, view.frameWork());
+      if (hitch && phase !== "settling") stutters.push({ at: Math.round(at + (SPEED * (time - start)) / 1000), ms: hitch.ms, tags: hitch.tags });
       if (phase === "measuring" && view.frameStats) {
         counted += 1;
         calls += view.frameStats.calls;
@@ -221,7 +238,7 @@ async function measureVariant(run, label) {
       return phase !== "done";
     });
     document.removeEventListener("visibilitychange", onHide);
-    results.push({ at: Math.round(at), ...stretch.result(), calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null });
+    results.push({ at: Math.round(at), ...stretch.result(), stutters, calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null });
   }
 
   const all = (key) => results.flatMap((r) => r[key]);
@@ -244,6 +261,7 @@ async function measureVariant(run, label) {
       at: r.at,
       summary: summarize(r),
       restarts: r.restarts,
+      stutters: r.stutters,
       frameMs: round1(r.frameMs),
       cpuMs: round1(r.cpuMs),
       gpuMs: round1(r.gpuMs),
@@ -320,9 +338,15 @@ async function begin(mode) {
   location.reload();
 }
 
-// Tapping the status line stops the run (the measured variants are dropped).
+// Tapping the status line stops the run: the report shows the variants measured so far.
 el("status").addEventListener("click", () => {
-  sessionStorage.removeItem(RUN_KEY);
+  const run = readJson(sessionStorage, RUN_KEY);
+  if (!run?.results.length) {
+    sessionStorage.removeItem(RUN_KEY);
+    location.reload();
+    return;
+  }
+  finish({ ...run, header: { ...run.header, stopped: { done: run.results.length, of: run.variants.length } } });
   location.reload();
 });
 

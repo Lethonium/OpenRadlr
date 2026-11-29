@@ -45,6 +45,18 @@ function spotsLine(result) {
 }
 
 /**
+ * What the frames before a level's stutters did, tallied over its stretches, the commonest first ("upload 2 · ? 1":
+ * `?` is nothing counted, i.e. the GPU, a garbage collection or the browser), or null without stutters.
+ * @param {readonly {stutters?: {tags: string[]}[]}[]} spots
+ */
+export function stutterCauses(spots) {
+  const counts = new Map();
+  for (const spot of spots) for (const stutter of spot.stutters ?? []) for (const tag of stutter.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  if (counts.size === 0) return null;
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([tag, count]) => `${tag} ${count}`).join(" · ");
+}
+
+/**
  * What each effect costs at the reference level: the GPU and CPU time (ms, medians) and the p95 frame time saved
  * when it is off, the costliest first (GPU time where timed, else the p95). Empty without the reference measured.
  * @param {readonly object[]} results
@@ -77,6 +89,8 @@ export function benchReport(header, results) {
     `build ${header.build ?? "?"} · route ${header.route ?? "default"}`, // i18n-ok
     `device ${header.device}`, // i18n-ok
     `GPU ${header.gpu ?? "?"} · ${header.cores ?? "?"} cores · ${header.memory ?? "? GB"} · ${header.screen} · ${header.refreshHz ?? "?"} Hz · GPU timer ${header.gpuTimer ? "yes" : "no"}`, // i18n-ok
+    ...(header.maxTexture ? [`max texture ${header.maxTexture} · fragment highp ${header.highp ? "yes" : "no"}`] : []), // i18n-ok
+    ...(header.stopped ? [`stopped after ${header.stopped.done} of ${header.stopped.of} variants`] : []), // i18n-ok
     "",
     COLUMNS,
   ];
@@ -84,6 +98,8 @@ export function benchReport(header, results) {
     lines.push(levelLine(result));
     const spots = spotsLine(result);
     if (spots) lines.push(spots);
+    const causes = stutterCauses(result.spots ?? []);
+    if (causes) lines.push(`        stutters after: ${causes}`); // i18n-ok
   }
   const crashedEffects = results.filter((r) => r.off.length > 0 && !r.summary);
   const costs = effectCosts(results, header.ref);

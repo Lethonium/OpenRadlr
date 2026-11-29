@@ -53,11 +53,17 @@ const HITCH_SHOWN_MS = 10_000;
 
 /** Remembers the last hitch and the work of the frame that came before it. */
 export class HitchLog {
+  #hitchMs;
   #lastTime = null;
   #last = null;
   /** Tags of the work the previous frame did (it delays the next frame's start). */
   #previousWork = [];
   #hitch = null;
+
+  /** @param {{hitchMs?: number}} [options] `hitchMs` a frame longer than this is a hitch (the readout's 100 ms by default) */
+  constructor({ hitchMs = HITCH_MS } = {}) {
+    this.#hitchMs = hitchMs;
+  }
 
   /**
    * One frame: its start time and the work counters after drawing it.
@@ -68,7 +74,7 @@ export class HitchLog {
   frame(timeMs, work) {
     const gap = this.#lastTime === null ? 0 : timeMs - this.#lastTime;
     let found = null;
-    if (gap > HITCH_MS && gap <= GAP_MS) {
+    if (gap > this.#hitchMs && gap <= GAP_MS) {
       this.#hitch = { atMs: timeMs, ms: gap, tags: this.#previousWork.length ? this.#previousWork : ["?"] };
       found = { ms: Math.round(gap), tags: this.#hitch.tags };
     }

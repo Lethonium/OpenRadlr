@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { benchReport, effectCosts } from "../public/js/bench/benchReport.js";
+import { benchReport, effectCosts, stutterCauses } from "../public/js/bench/benchReport.js";
 
 const header = {
   started: "2026-11-29T10:00:00.000Z",
@@ -99,4 +99,29 @@ test("an effect variant that crashed is listed under the effects", () => {
   const results = [result("medium", [], { gpu: 12 }), { level: "medium", off: ["ssao"], crashed: true }];
   const text = benchReport({ ...header, ref: "medium" }, results);
   assert.match(text, /\nssao\s+crashed/);
+});
+
+test("stutter causes are tallied over the stretches, the commonest first", () => {
+  const spots = [{ stutters: [{ tags: ["upload"] }, { tags: ["?"] }] }, { stutters: [{ tags: ["upload", "shaders"] }] }];
+  assert.equal(stutterCauses(spots), "upload 2 · ? 1 · shaders 1");
+});
+
+test("stretches without stutters have no causes", () => {
+  assert.equal(stutterCauses([{ stutters: [] }, {}]), null);
+});
+
+test("a level with stutters says what the frames before them did", () => {
+  const spots = [{ at: 1500, summary: summary({ stutters: 1 }), stutters: [{ tags: ["upload"] }] }];
+  const text = benchReport(header, [result("low", [], { stutters: 1 }, { spots })]);
+  assert.match(text, /stutters after: upload 1/);
+});
+
+test("a stopped run says how far it got", () => {
+  const text = benchReport({ ...header, stopped: { done: 2, of: 4 } }, [result("low", [])]);
+  assert.match(text, /stopped after 2 of 4 variants/);
+});
+
+test("the GPU's limits are in the header when known", () => {
+  const text = benchReport({ ...header, maxTexture: 4096, highp: false }, []);
+  assert.match(text, /max texture 4096 · fragment highp no/);
 });
