@@ -12,14 +12,14 @@ import { switchDistance } from "../quality.js";
 /**
  * @param {{roadside: Record<string, Float32Array>}} plan
  * @param {{assets?: Record<string, {parts: Function}>, season?: string, settings: import("../quality.js").QualitySettings,
- *   uniforms: object, track: import("./tracker.js").Tracker["track"], impostorKinds?: Set<string>}} options `impostorKinds` the
- *   kinds the impostor layer draws beyond their switch (none: 3D only, as before)
+ *   uniforms: object, track: import("./tracker.js").Tracker["track"], impostorHeights?: Map<string, number>}} options `impostorHeights` the
+ *   kinds the impostor layer draws beyond their switch, by the height (m) their switch is taken from (none: 3D only, as before)
  */
-export function createRoadsideLayer(plan, { assets = { ...NATURE, ...PROPS }, season = "summer", settings, uniforms, track, impostorKinds = new Set() }) {
+export function createRoadsideLayer(plan, { assets = { ...NATURE, ...PROPS }, season = "summer", settings, uniforms, track, impostorHeights = new Map() }) {
   const { own, disposeAll } = createOwner(track);
   const reach = { near: settings.roadsideReach, far: 0 };
   const plants = createPlantChunks(plan.roadside, { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name: "roadside",
-    impostorKinds, switchFor: (id, height) => switchDistance(settings, height), band: settings.impostors.band });
+    impostorKinds: new Set(impostorHeights.keys()), switchFor: (id) => switchDistance(settings, impostorHeights.get(id)), band: settings.impostors.band });
   return {
     object: plants.object,
     chunks: plants.chunks,

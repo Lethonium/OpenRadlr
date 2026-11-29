@@ -49,6 +49,7 @@ test("impostorBake: the result tells each kind's size and centre height", () => 
   runToEnd(bake);
   const pine = bake.result().layout.kinds.get("pine");
   assert.ok(pine.radius > 1 && pine.center[1] > 1, JSON.stringify(pine));
+  assert.ok(pine.height > pine.center[1] && pine.height <= pine.center[1] + pine.radius + 1e-6, `height ${pine.height}`);
 });
 
 test("impostorBake: no step renders more than the budget allows", () => {

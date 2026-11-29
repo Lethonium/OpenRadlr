@@ -92,8 +92,8 @@ void main() {
  * @typedef {object} ImpostorAtlas
  * @property {import("../../three.js").Texture} colour sRGB, alpha the tree's outline
  * @property {import("../../three.js").Texture} normal the surface direction in the tree's own space, as `n * 0.5 + 0.5`
- * @property {ReturnType<typeof atlasLayout> & {kinds: Map<string, {index: number, x: number, y: number, size: number, radius: number, center: number[]}>}} layout
- *   per kind its block, the radius of the pictures (half their side, m) and their centre over the tree's foot
+ * @property {ReturnType<typeof atlasLayout> & {kinds: Map<string, {index: number, x: number, y: number, size: number, radius: number, center: number[], height: number}>}} layout
+ *   per kind its block, the radius of the pictures (half their side, m), their centre over the tree's foot and the tree's height (m)
  */
 
 /**
@@ -192,6 +192,8 @@ export function createImpostorBake({ renderer, season, kinds, grid, tile, now = 
     const entry = layout.kinds.get(kind);
     entry.radius = staged.radius;
     entry.center = staged.center.toArray();
+    // The one height both sides of the switch take the kind's switch distance from (quality.js switchDistance).
+    entry.height = staged.box.max.y;
     current = { staged, meshes, entry };
   }
 
