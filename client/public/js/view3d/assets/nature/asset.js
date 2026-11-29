@@ -34,10 +34,11 @@ export function plantOptions({ season = "summer", detail = true, uniforms = crea
 
 /**
  * Builds a plant asset from its description and parts function.
- * @param {{id: string, name: string, description: string}} info
+ * @param {{id: string, name: string, description: string, impostor?: boolean}} info `impostor` drawn as a baked
+ *   picture beyond its switch distance (ADR 0036)
  * @param {(options: Required<PlantOptions>) => {near: PlantPart[], far: PlantPart[]}} build
  */
-export function defineAsset({ id, name, description }, build) {
+export function defineAsset({ id, name, description, impostor = false }, build) {
   const meta = Object.freeze({
     id,
     name,
@@ -59,5 +60,5 @@ export function defineAsset({ id, name, description }, build) {
     }
     return { object, dispose: () => owner.disposeAll() };
   };
-  return Object.freeze({ meta, parts, create });
+  return Object.freeze({ meta, parts, create, impostor });
 }

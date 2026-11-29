@@ -49,7 +49,7 @@ function needleCards(random) {
   return geometry;
 }
 
-export const pine = defineAsset({ id: "pine", name: "Pine", description: "Spruce with drooping needle branches; snow on the tiers in winter." }, ({ season, uniforms, own }) => { // i18n-ok
+export const pine = defineAsset({ id: "pine", name: "Pine", impostor: true, description: "Spruce with drooping needle branches; snow on the tiers in winter." }, ({ season, uniforms, own }) => { // i18n-ok
   const snowy = season === "winter";
   const green = colour(GREEN);
   const bark = colour(BARK);

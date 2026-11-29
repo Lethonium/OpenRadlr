@@ -23,4 +23,4 @@ const UMBRELLA_PINE = {
   description: "Mediterranean stone pine: a long bare trunk and a flat green dome.", // i18n-ok
 };
 
-export const umbrellaPine = crownTree({ id: "umbrellaPine", name: "Umbrella pine" }, deepFreeze(UMBRELLA_PINE)); // i18n-ok
+export const umbrellaPine = crownTree({ id: "umbrellaPine", name: "Umbrella pine", impostor: true }, deepFreeze(UMBRELLA_PINE)); // i18n-ok

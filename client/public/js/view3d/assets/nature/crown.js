@@ -96,5 +96,5 @@ function build(spec, { season, detail, uniforms, own }) {
  * @param {{id: string, name: string}} info
  * @param {CrownSpec} spec
  */
-export const crownTree = ({ id, name }, spec) => defineAsset({ id, name, description: spec.description }, (options) => build(spec, options));
+export const crownTree = ({ id, name, impostor = false }, spec) => defineAsset({ id, name, description: spec.description, impostor }, (options) => build(spec, options));
 

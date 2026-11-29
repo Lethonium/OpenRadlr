@@ -357,3 +357,20 @@ test("grass grows on a pasture parcel's cells and not on an arable parcel's", ()
   assert.equal(at(-100, 0), 1, "pasture");
   assert.equal(at(100, 0), 0, "arable");
 });
+
+test("a forest given impostor kinds draws them without far hulls, up to their switch", () => {
+  const kinds = new Set(Object.keys(plan.trees));
+  const layer = createForestLayer(plan, options(high, { impostorKinds: kinds }));
+  assert.ok(layer.chunks.length > 0);
+  for (const chunk of layer.chunks) {
+    assert.equal(chunk.far.children.length, 0, chunk.id);
+    assert.ok(chunk.reach.near < high.treeLod.cards, `${chunk.id} switches at ${chunk.reach.near}`);
+  }
+  layer.dispose();
+});
+
+test("a forest without impostor kinds keeps its far hulls", () => {
+  const layer = createForestLayer(plan, options(high));
+  assert.ok(layer.chunks.some((chunk) => chunk.far.children.length > 0));
+  layer.dispose();
+});

@@ -71,7 +71,7 @@ const CYPRESS = {
   description: "Dark Mediterranean column that stays green all year.", // i18n-ok
 };
 
-export const broadleaf = crownTree({ id: "broadleaf", name: "Broadleaf tree" }, deepFreeze(ROUND)); // i18n-ok
-export const poplar = crownTree({ id: "poplar", name: "Poplar" }, deepFreeze(POPLAR)); // i18n-ok
-export const birch = crownTree({ id: "birch", name: "Birch" }, deepFreeze(BIRCH)); // i18n-ok
-export const cypress = crownTree({ id: "cypress", name: "Cypress" }, deepFreeze(CYPRESS)); // i18n-ok
+export const broadleaf = crownTree({ id: "broadleaf", name: "Broadleaf tree", impostor: true }, deepFreeze(ROUND)); // i18n-ok
+export const poplar = crownTree({ id: "poplar", name: "Poplar", impostor: true }, deepFreeze(POPLAR)); // i18n-ok
+export const birch = crownTree({ id: "birch", name: "Birch", impostor: true }, deepFreeze(BIRCH)); // i18n-ok
+export const cypress = crownTree({ id: "cypress", name: "Cypress", impostor: true }, deepFreeze(CYPRESS)); // i18n-ok

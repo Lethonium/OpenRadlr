@@ -22,4 +22,4 @@ const OLIVE = {
   description: "Gnarled olive with a short twisted trunk and silver-green leaves, green all year.", // i18n-ok
 };
 
-export const olive = crownTree({ id: "olive", name: "Olive" }, deepFreeze(OLIVE)); // i18n-ok
+export const olive = crownTree({ id: "olive", name: "Olive", impostor: true }, deepFreeze(OLIVE)); // i18n-ok

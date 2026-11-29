@@ -18,4 +18,4 @@ const ALMOND = {
   description: "Almond tree that blossoms pink in spring, green in summer, bare in winter.", // i18n-ok
 };
 
-export const almond = crownTree({ id: "almond", name: "Almond" }, deepFreeze(ALMOND)); // i18n-ok
+export const almond = crownTree({ id: "almond", name: "Almond", impostor: true }, deepFreeze(ALMOND)); // i18n-ok

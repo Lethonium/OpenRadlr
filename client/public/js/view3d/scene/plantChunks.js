@@ -4,9 +4,12 @@
  * cards) and the far parts (a light hull). Per frame a chunk shows its near
  * parts within `reach.near` of the camera, its far parts out to `reach.far`,
  * and nothing beyond; three.js frustum-culls each chunk on its own. Restyled
- * from the reference's `addChunked` / `updateChunks`.
+ * from the reference's `addChunked` / `updateChunks`. Kinds drawn as
+ * impostors beyond their switch (ADR 0036) have no far parts: their near parts
+ * dither out across the switch's band and the impostor layer takes over.
  */
 import * as THREE from "../../three.js";
+import { impostorDither } from "../assets/impostorMaterial.js";
 
 /** Metres per chunk edge. */
 export const CHUNK_SIZE = 300;
@@ -16,11 +19,22 @@ export const STRIDE = 5;
 /**
  * @typedef {object} PlantChunk
  * @property {string} id plant id
+ * @property {{near: number, far: number}} reach metres its near and far parts are drawn to
  * @property {number} count items in the chunk
  * @property {import("../../three.js").Group} near
  * @property {import("../../three.js").Group} far
  * @property {number} x0 @property {number} z0 @property {number} x1 @property {number} z1 extent of the items
  */
+
+/** How tall a plant's near parts stand (metres above its foot). */
+function nearHeight(parts) {
+  let top = 0;
+  for (const { geometry } of parts) {
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    top = Math.max(top, geometry.boundingBox.max.y);
+  }
+  return top;
+}
 
 /** Writes item `i` of `data` as the column-major matrix of instance `n`. */
 function setInstance(array, n, data, i) {
@@ -43,8 +57,11 @@ function setInstance(array, n, data, i) {
  * @param {object} options.uniforms shared shader uniforms
  * @param {<T>(resource: T) => T} options.own registers every resource made
  * @param {string} [options.name] name of the group
+ * @param {Set<string>} [options.impostorKinds] ids drawn as impostors beyond their switch
+ * @param {(id: string, height: number) => number} [options.switchFor] an impostor kind's switch distance (metres) by its height
+ * @param {number} [options.band] the switch's cross-fade as a share of it
  */
-export function createPlantChunks(items, { assets, season, detail, leafShadows, reach, uniforms, own, name = "plants" }) {
+export function createPlantChunks(items, { assets, season, detail, leafShadows, reach, uniforms, own, name = "plants", impostorKinds = new Set(), switchFor, band = 0 }) {
   const object = new THREE.Group();
   object.name = name;
   /** @type {PlantChunk[]} */
@@ -54,6 +71,14 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
     const total = Math.floor((data?.length ?? 0) / STRIDE);
     if (!asset || total === 0) continue;
     const parts = asset.parts({ season, detail, uniforms, own });
+    const impostor = impostorKinds.has(id);
+    const lodReach = { ...reach };
+    if (impostor) {
+      const near = switchFor(id, nearHeight(parts.near));
+      lodReach.near = near * (1 + band);
+      lodReach.far = 0;
+      for (const part of parts.near) impostorDither(part.material, { near, band });
+    }
     const cells = new Map();
     for (let i = 0; i < total; i += 1) {
       const key = `${Math.floor(data[i * STRIDE] / CHUNK_SIZE)},${Math.floor(data[i * STRIDE + 2] / CHUNK_SIZE)}`;
@@ -62,7 +87,7 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
       else cells.set(key, [i]);
     }
     for (const list of cells.values()) {
-      const chunk = { id, count: list.length, near: new THREE.Group(), far: new THREE.Group(), x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+      const chunk = { id, reach: lodReach, count: list.length, near: new THREE.Group(), far: new THREE.Group(), x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
       for (const i of list) {
         chunk.x0 = Math.min(chunk.x0, data[i * STRIDE]);
         chunk.x1 = Math.max(chunk.x1, data[i * STRIDE]);
@@ -70,7 +95,7 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
         chunk.z1 = Math.max(chunk.z1, data[i * STRIDE + 2]);
       }
       for (const lod of ["near", "far"]) {
-        if (reach[lod] <= 0 && lod === "far") continue;
+        if (lodReach[lod] <= 0 && lod === "far") continue;
         chunk[lod].name = `${id}-${lod}`;
         for (const part of parts[lod]) {
           const mesh = own(new THREE.InstancedMesh(part.geometry, part.material, list.length));
@@ -98,8 +123,8 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
         const dx = Math.max(chunk.x0 - x, 0, x - chunk.x1);
         const dz = Math.max(chunk.z0 - z, 0, z - chunk.z1);
         const d = Math.sqrt(dx * dx + dz * dz);
-        chunk.near.visible = d < reach.near;
-        chunk.far.visible = d >= reach.near && d < reach.far;
+        chunk.near.visible = d < chunk.reach.near;
+        chunk.far.visible = d >= chunk.reach.near && d < chunk.reach.far;
       }
     },
   };

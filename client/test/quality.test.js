@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, qualityLevel, setQualityOff, qualitySettings, renderPixelRatio } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, setQualityOff, qualitySettings, renderPixelRatio, switchDistance } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -148,4 +148,71 @@ test("?off= turns effects off at every level, and a level stays the same object 
   assert.equal(renderPixelRatio(400, 900, 3, qualitySettings("low")), renderPixelRatio(400, 900, 3, qualitySettings("low")));
   setQualityOff([]);
   assert.deepEqual(qualitySettings("medium"), before);
+});
+
+test("every level has impostor settings, reaching farther with no smaller tiles as the level rises", () => {
+  const list = QUALITY_LEVELS.map((name) => qualitySettings(name).impostors);
+  for (const each of list) assert.ok(each.grid >= 4 && each.tile >= 32 && each.near > 0 && each.band > 0 && each.reach > each.near);
+  for (let i = 1; i < list.length; i += 1) {
+    assert.ok(list[i].reach > list[i - 1].reach, "reach");
+    assert.ok(list[i].tile >= list[i - 1].tile, "tile");
+  }
+  assert.equal(qualitySettings("low").impostors.blend, false);
+});
+
+test("the switch distance scales with the kind's height and never comes inside the shadow box", () => {
+  const medium = qualitySettings("medium");
+  assert.equal(switchDistance(medium, 20), medium.impostors.near * 2);
+  assert.equal(switchDistance(medium, 2), 130, "a small tree with shadows on stays outside the 130 m shadow box");
+  const low = qualitySettings("low");
+  assert.equal(switchDistance(low, 2), low.impostors.near * 0.2, "no shadows at Low: no floor");
+});
+
+test("fade weights of 3D and impostor add up to one across the band", () => {
+  for (const d of [0, 100, 200, 205, 210, 229.9, 230, 400]) {
+    const { model, impostor } = impostorFade(d, 200, 0.15);
+    assert.ok(model >= 0 && model <= 1 && Math.abs(model + impostor - 1) < 1e-12, `${d}: ${model} + ${impostor}`);
+  }
+  assert.deepEqual(impostorFade(150, 200, 0.15), { model: 1, impostor: 0 });
+  assert.deepEqual(impostorFade(231, 200, 0.15), { model: 0, impostor: 1 });
+});
+
+test("the impostorNear factor is clamped", () => {
+  try {
+    assert.equal(setImpostorNear(0), 0.25);
+    assert.equal(setImpostorNear(-1), 0.25);
+    assert.equal(setImpostorNear("x"), 1);
+    assert.equal(setImpostorNear(10), 4);
+    assert.equal(setImpostorNear(0.5), 0.5);
+  } finally {
+    setImpostorNear(1);
+  }
+});
+
+test("the impostorNear factor moves every level's switch, one settings object per level", () => {
+  const before = qualitySettings("high").impostors.near;
+  try {
+    setImpostorNear(2);
+    assert.equal(qualitySettings("high").impostors.near, before * 2);
+    assert.equal(qualitySettings("high"), qualitySettings("high"));
+    const width = 1600;
+    assert.equal(renderPixelRatio(width, 900, 2, qualitySettings("low")), renderPixelRatio(width, 900, 2, qualitySettings("low")));
+  } finally {
+    setImpostorNear(1);
+  }
+  assert.equal(qualitySettings("high").impostors.near, before);
+});
+
+test("the impostorNear factor and the off switches apply together", () => {
+  try {
+    setQualityOff(["ssao"]);
+    setImpostorNear(0.5);
+    assert.equal(qualitySettings("high").ssao, null);
+    setQualityOff([]);
+    assert.ok(qualitySettings("high").impostors.near < qualitySettings("ultra").impostors.near);
+    assert.equal(qualitySettings("high").impostors.near, 160);
+  } finally {
+    setQualityOff([]);
+    setImpostorNear(1);
+  }
 });
