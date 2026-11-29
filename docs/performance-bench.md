@@ -46,8 +46,8 @@ low     60   16.7  17.1  18.0    24     0   3.1   8.2   49%    180   210k   4.2s
 - **p50 / p95 / p99 / max**: the time between frames (ms) over all three stretches.
 - **stut**: frames over 50 ms.
 - **cpu**: median time of the frame's drawing on the main thread (scene update and the WebGL calls).
-- **gpu**: median GPU time per frame, where the browser has `EXT_disjoint_timer_query_webgl2` (many Android
-  GPUs; most desktop browsers do not). `-` without.
+- **gpu**: median GPU time per frame, where the browser has `EXT_disjoint_timer_query_webgl2` (Chrome on an
+  M5 Mac has it, Chrome on a Samsung Xclipse phone does not). `-` without.
 - **load**: the busier of cpu and gpu as a share of the 16.7 ms budget. Frames wait for the screen's refresh, so a
   device at 15 ms and one at 5 ms both show 16.7 ms frames; load tells them apart. Near 100 % a level is on the
   edge; over it, it cannot hold 60.
