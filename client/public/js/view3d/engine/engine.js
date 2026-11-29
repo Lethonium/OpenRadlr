@@ -99,6 +99,8 @@ export class Engine {
   /** The camera of `preupload`: sees only the layer its objects are put on for it. */
   #uploadCamera = null;
   /** Compiled shaders not yet put to first use, a few per frame (see `warm`). */
+  /** Frames begun, for drawing the shadow map every few frames. */
+  #frames = 0;
   #unused = [];
 
   /**
@@ -240,6 +242,11 @@ export class Engine {
   /** Binds and clears the frame's destination. Low draws directly to the canvas. */
   beginFrame(env) {
     const { renderer, target } = this;
+    // The sun's shadow map is drawn every `shadowEvery` frames (a trial saving: one frame old in between).
+    const every = this.settings.shadowEvery ?? 1;
+    renderer.shadowMap.autoUpdate = every <= 1;
+    if (every > 1) renderer.shadowMap.needsUpdate = this.#frames % every === 0;
+    this.#frames += 1;
     // A used shader's uniforms are known already: asking again costs nothing.
     if (this.#unused.length) {
       // Only shaders still alive: one freed meanwhile (its material disposed) has nothing left to ask.

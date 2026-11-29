@@ -437,3 +437,19 @@ test("the shadow stand-ins compile without the scene's fog, as the shadow pass d
   assert.deepEqual(fogs, [null]);
   assert.equal(scene.fog, fog, "the scene keeps its fog");
 });
+
+test("the shadow map is drawn every frame by default", () => {
+  const { engine, fake } = make({}, qualitySettings("medium"));
+  engine.beginFrame({ background: [0, 0, 0] });
+  assert.equal(fake.shadowMap.autoUpdate, true);
+});
+
+test("a level that draws its shadows every second frame asks for them on every other frame", () => {
+  const { engine, fake } = make({}, { ...qualitySettings("medium"), shadowEvery: 2 });
+  const asked = [];
+  for (let i = 0; i < 4; i += 1) {
+    engine.beginFrame({ background: [0, 0, 0] });
+    asked.push([fake.shadowMap.autoUpdate, fake.shadowMap.needsUpdate]);
+  }
+  assert.deepEqual(asked, [[false, true], [false, false], [false, true], [false, false]]);
+});

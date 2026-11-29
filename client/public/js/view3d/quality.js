@@ -55,7 +55,7 @@ export function qualityLevel(stored) {
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
 
 const RINGS = Object.freeze({
   low: rings({ r: 8, dens: 8, w: 0.14, segs: 2 }, { r: 20, dens: 3, w: 0.24, segs: 2 }, { r: 46, dens: 1, w: 0.55, segs: 1, h: 1.05 }, { r: 88, dens: 0.18, w: 1.1, segs: 1, h: 1.1 }),
@@ -83,6 +83,15 @@ const OFF_SWITCHES = Object.freeze({
   preload: { preloadReach: 0 },
   // The impostors' reach to 0 (applied with `?impostorNear=` below): no bake, the 3D far trees as before.
   impostors: {},
+  // Trials (the bench's effects run): look-keeping savings measured before they become a level's own.
+  shadow2: { shadowEvery: 2 },
+  bloomq: { bloomScale: 0.25 },
+});
+/** Off switches that only change something where a level has what they act on. */
+const APPLIES = Object.freeze({
+  impostors: (base) => base.impostors.reach > 0,
+  shadow2: (base) => base.shadows,
+  bloomq: (base) => base.bloom,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
@@ -126,7 +135,7 @@ export function setQualityOff(names) {
 export function offSwitchesAt(name) {
   const base = SETTINGS[qualityLevel(name)];
   return Object.keys(OFF_SWITCHES).filter((off) =>
-    off === "impostors" ? base.impostors.reach > 0 : Object.entries(OFF_SWITCHES[off]).some(([key, value]) => base[key] !== value),
+    APPLIES[off] ? APPLIES[off](base) : Object.entries(OFF_SWITCHES[off]).some(([key, value]) => base[key] !== value),
   );
 }
 

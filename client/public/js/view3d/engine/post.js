@@ -89,6 +89,19 @@ class AtmosPass extends Pass {
   }
 }
 
+/** Three's bloom at `scale` of the frame (its own is half): a smaller glow costs a phone's GPU far less. */
+class ScaledBloomPass extends UnrealBloomPass {
+  #factor;
+  constructor(scale, resolution, ...rest) {
+    super(resolution.clone().multiplyScalar(scale * 2), ...rest);
+    this.#factor = scale * 2;
+  }
+
+  setSize(width, height) {
+    super.setSize(Math.max(2, Math.round(width * this.#factor)), Math.max(2, Math.round(height * this.#factor)));
+  }
+}
+
 /** OutputPass whose shader also grades: saturation, tint, lift, contrast curve, vignette. */
 function gradePass() {
   const pass = new OutputPass();
@@ -117,7 +130,7 @@ export function createPost(renderer, target, settings) {
   composer.renderTarget2.depthTexture = new THREE.DepthTexture(target.width, target.height);
   const atmos = plan.includes("atmos") ? new AtmosPass(options) : null;
   if (atmos) composer.addPass(atmos);
-  const bloom = plan.includes("bloom") ? new UnrealBloomPass(new THREE.Vector2(target.width / 2, target.height / 2), 0.3, 0.5, 0.97) : null;
+  const bloom = plan.includes("bloom") ? new ScaledBloomPass(settings.bloomScale ?? 0.5, new THREE.Vector2(target.width, target.height), 0.3, 0.5, 0.97) : null;
   if (bloom) composer.addPass(bloom);
   const grade = gradePass();
   composer.addPass(grade);

@@ -7,6 +7,8 @@ import { QUALITY_LEVELS, offSwitchesAt, qualityLevel } from "../view3d/quality.j
 const SPOT_SHARES = Object.freeze([0.15, 0.5, 0.8]);
 /** A level whose median frame is longer than this (ms) cannot hold 60: the levels above it are not measured. */
 const SKIP_ABOVE_P50 = 20;
+/** What the trial switches (quality.js) do, as the report names them. */
+const TRIAL_LABELS = Object.freeze({ shadow2: "shadows every 2nd frame", bloomq: "bloom at quarter size" });
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 
@@ -57,7 +59,7 @@ export function benchVariants({ mode, from = "medium", upTo = "medium", ref = "m
   const reference = QUALITY_LEVELS.includes(ref) ? ref : "medium";
   if (mode === "effects") {
     const effects = offSwitchesAt(reference).filter((name) => name !== "dynres");
-    return [variant(reference), ...effects.map((name) => variant(reference, { off: [name], label: `${name} off` })), variant(reference, { pixels: FEWER_PIXELS, label: "half the pixels" })];
+    return [variant(reference), ...effects.map((name) => variant(reference, { off: [name], label: TRIAL_LABELS[name] ?? `${name} off` })), variant(reference, { pixels: FEWER_PIXELS, label: "half the pixels" })];
   }
   if (mode === "scenery") return [variant(reference), ...SCENERY_GROUPS.map((group) => variant(reference, { hide: [...group.layers], label: group.label }))];
   const first = QUALITY_LEVELS.indexOf(qualityLevel(from));

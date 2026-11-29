@@ -231,7 +231,7 @@ test("offSwitchesAt leaves out the effects a level has off already", () => {
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
@@ -275,5 +275,20 @@ test("a pixel share outside (0, 1] is the full resolution", () => {
     assert.equal(setPixelShare("x"), 1);
   } finally {
     setPixelShare(1);
+  }
+});
+
+test("every level redraws its shadows every frame and blooms at half size unless asked", () => {
+  assert.equal(qualitySettings("medium").shadowEvery, 1);
+  assert.equal(qualitySettings("medium").bloomScale, 0.5);
+});
+
+test("the trial switches thin the shadows and shrink the bloom", () => {
+  try {
+    setQualityOff(["shadow2", "bloomq"]);
+    assert.equal(qualitySettings("medium").shadowEvery, 2);
+    assert.equal(qualitySettings("medium").bloomScale, 0.25);
+  } finally {
+    setQualityOff([]);
   }
 });
