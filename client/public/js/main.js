@@ -96,7 +96,7 @@ import {
   splitLabel,
   splitLine,
 } from "./view/hud.js";
-import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections } from "./view/panels.js";
+import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections, showsRaceStatus } from "./view/panels.js";
 import { PhotoAlbum, canShareFiles, canvasToPng, composePhoto, composeSummary, downloadBlob, grabScene, photoActions, photoFileName, photoStats } from "./view/photos.js";
 import { drawRideMap } from "./view/rideMapView.js";
 import { renderSplits } from "./view/splitsView.js";
@@ -6477,8 +6477,8 @@ function updatePanels() {
   renderEventCall(event);
   const status = raceStatus(race, me.lap);
   $("race-status").textContent = status;
-  // The race banner covers the countdown; the pill shows the rest.
-  $("race-status").hidden = !race.phase || race.phase === "idle" || race.phase === "countdown";
+  // The race banner covers the countdown; the pill shows a running race, and a finished one to its riders.
+  $("race-status").hidden = !showsRaceStatus(race, app.riderId);
   if (event?.phase === "running" && event.entered && (!race.phase || race.phase === "idle")) {
     $("race-status").textContent = t("race.running", { name: event.name });
     $("race-status").hidden = false;
