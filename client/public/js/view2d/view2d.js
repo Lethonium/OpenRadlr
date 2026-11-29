@@ -18,7 +18,7 @@ import { groundSampler } from "./groundSampler.js";
 import { look2d } from "./look2d.js";
 import { createMapView } from "./mapView.js";
 import { createSideView } from "./sideView.js";
-import { createSpriteBaker, webgl2Available } from "./sprites/baker.js";
+import { createSpriteBaker, webgl2Available } from "../view3d/bake/spriteBake.js";
 import { createSpriteStore } from "./sprites/spriteStore.js";
 import { indexWorld } from "./worldIndex.js";
 
@@ -264,7 +264,7 @@ export class View2D {
     try {
       this.#store.pump();
     } catch (error) {
-      if (error?.name !== "SpriteBakerUnavailable") throw error;
+      if (error?.name !== "BakeUnavailable") throw error;
       // The WebGL context went during the ride: nothing more can be baked, so the caller takes the old map over.
       console.warn("The 2D views are unavailable:", error); // i18n-ok: developer log
       this.dispose();

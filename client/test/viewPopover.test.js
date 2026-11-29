@@ -153,6 +153,24 @@ test("without the 2D views' sprites the side option is hidden", () => {
   assert.deepEqual([option("mode", "side").hidden, Boolean(option("mode", "map").hidden)], [true, false]);
 });
 
+test("the map and the side view hide the graphics row and keep the season and frame rate rows", () => {
+  for (const mode of ["map", "side"]) {
+    const { popover, root } = setup({ selected: () => ({ camera: "chase", mode }) });
+    popover.open();
+    const hidden = ["camera", "time", "season", "graphics", "layout", "fps"].map((kind) => rowHidden(root, kind));
+    assert.deepEqual(hidden, [true, false, false, true, false, false], mode);
+  }
+});
+
+test("picking a season, a graphics level or the frame rate calls onPick", () => {
+  const { popover, picks, option } = setup();
+  popover.open();
+  option("season", "summer").fire("click");
+  option("graphics", "low").fire("click");
+  option("fps", "on").fire("click");
+  assert.deepEqual(picks, [["season", "summer"], ["graphics", "low"], ["fps", "on"]]);
+});
+
 test("without a 3D view the 3D option is disabled", () => {
   const { popover, option } = setup({ selected: () => ({ mode: "map", has3d: false }) });
   popover.open();

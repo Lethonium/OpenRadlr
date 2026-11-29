@@ -177,11 +177,11 @@ shadow map and grass for weaker GPUs. Devices without WebGL 2 fall back to 2D.
 
 `view2d/` draws two 2D views from the same scene the 3D world is built from, with
 sprites rendered on the device from the real 3D assets
-([ADR 0035](adr/0035-2d-views-from-baked-sprites.md)):
+([ADR 0037](adr/0037-2d-views-from-baked-sprites.md)):
 
 | Module | Role |
 | --- | --- |
-| `sprites/catalog.js`, `sprites/baker.js` | What is baked (plants, houses at 7 turns side / 12 yaws top, buildings, creatures, riders as 12 pedalling frames, arches, lemons, vehicles) and the baker: one Three.js scene with an orthographic camera, the only Three.js user in `view2d/` |
+| `sprites/catalog.js` | What is baked (plants, houses at 7 turns side / 12 yaws top, buildings, creatures, riders as 12 pedalling frames, arches, lemons, vehicles); the baker is `view3d/bake/spriteBake.js`, shared with the far trees' impostors (ADR 0036), so `view2d/` itself uses no Three.js |
 | `sprites/spriteStore.js`, `drawSprite.js` | Bakes in a per-frame budget, nearest first, with night variants, a default-look rider fallback and a 40 MB cap |
 | `worldIndex.js`, `routeProjector.js` | Everything placed, in 48 m buckets; scenery projected to (distance along, lateral offset) for the side view |
 | `look2d.js`, `groundSampler.js`, `overlays.js` | Season, time of day and weather from `world/daylight.js` and `world/weather.js`; ground colours with land-use paint and hill shading; night tint, glows, rain and snow |

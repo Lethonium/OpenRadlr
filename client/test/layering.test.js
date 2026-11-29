@@ -50,16 +50,16 @@ test("layering: world may import only world, scene may import three and assets",
   assert.deepEqual(layerViolations(Object.keys(sources), (path) => sources[path]), []);
 });
 
-test("layering: view2d uses three only in the sprite baker and never the engine", () => {
+test("layering: view2d bakes through view3d's sprite baker, never three or the engine itself", () => {
   const sources = {
-    "js/view2d/sprites/baker.js": 'import * as THREE from "../../three.js";\nimport { qualitySettings } from "../../view3d/quality.js";\n',
+    "js/view2d/view2d.js": 'import { createSpriteBaker } from "../view3d/bake/spriteBake.js";\n',
     "js/view2d/mapView.js": 'import { x } from "./sprites/catalog.js";\nimport { s } from "../view3d/scene/worldScene.js";\n',
   };
   assert.deepEqual(layerViolations(Object.keys(sources), (path) => sources[path]), []);
   const bad = {
     "js/view2d/mapView.js": 'import * as THREE from "../three.js";\n',
     "js/view2d/sideView.js": 'import { e } from "../view3d/engine/engine.js";\n',
-    "js/view2d/sprites/catalog.js": 'import * as THREE from "../../three.js";\n',
+    "js/view2d/sprites/baker.js": 'import * as THREE from "../../three.js";\n',
   };
   assert.equal(layerViolations(Object.keys(bad), (path) => bad[path]).length, 3);
 });

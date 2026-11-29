@@ -3,7 +3,7 @@
  * how long it took and how much memory the sprites take, as text to copy from a real device.
  */
 import { SEASONS } from "../world/seasons.js";
-import { createSpriteBaker } from "./sprites/baker.js";
+import { createSpriteBaker } from "../view3d/bake/spriteBake.js";
 import { riderJob, spriteJobs } from "./sprites/catalog.js";
 
 /** Rider jerseys the probe bakes. */

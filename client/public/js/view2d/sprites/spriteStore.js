@@ -9,7 +9,7 @@
  * Riders: a look not baked yet is drawn with `DEFAULT_LOOK`'s sprite (which is baked first).
  * A rider's look not asked for again since the last pump has left the view: it leaves the queue unbaked (a half-baked
  * one is cancelled). Scenery stays queued: its jobs are the catalog's, each baked once, while looks have no end. With the baker's `start`, a job is baked a step (one frame) at a time, so a 12-frame rider spreads over
- * frames instead of stalling one. A lost WebGL context (SpriteBakerUnavailable) stops the pump and is thrown on.
+ * frames instead of stalling one. A lost WebGL context (the bake core's BakeUnavailable) stops the pump and is thrown on.
  */
 import { lookOf } from "../../view3d/assets/riders/look.js";
 import { riderJob, spriteJobs } from "./catalog.js";
@@ -182,7 +182,7 @@ export function createSpriteStore({ bake, start = null, now, budgetMs = 6, maxBy
       } catch (error) {
         current = null;
         // A lost context is the baker's end, not this job's fault.
-        if (error?.name === "SpriteBakerUnavailable") throw error;
+        if (error?.name === "BakeUnavailable") throw error;
         failedKeys.push(key);
         console.warn(`sprite ${key} failed to bake`, error); // i18n-ok: developer log
       }

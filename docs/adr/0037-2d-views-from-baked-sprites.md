@@ -1,4 +1,4 @@
-# 0035 — 2D views drawn from the 3D world with sprites baked on the device
+# 0037 — 2D views drawn from the 3D world with sprites baked on the device
 
 Date: 2026-11-26 · Status: accepted
 
@@ -16,7 +16,7 @@ The 2D views (a top-down **Map** and a layered **Side** view, `client/public/js/
 the same scene the world worker builds for 3D (`plan`, `ground`, `roads`, `crowd`, `arches`, …), and
 every tree, building, animal, spectator and rider in them is a picture of the real 3D asset:
 
-- `sprites/baker.js` renders each workbench asset once into a canvas with an orthographic camera (side:
+- `sprites/baker.js` (since ADR 0036 `view3d/bake/spriteBake.js`, on the bake core the impostors share) renders each workbench asset once into a canvas with an orthographic camera (side:
   pitch 0.16 rad; top: straight down with its shadow), for the current season and each rider's look.
   It is the only module in `js/view2d/` allowed to import `js/three.js` (`client/layering.mjs`).
 - `sprites/spriteStore.js` bakes a few sprites per frame, nearest first, within a time budget and a

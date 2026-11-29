@@ -1,5 +1,5 @@
-// What the View popover offers on this ride: cameras, layouts, 3D, map, side and time
-// of day. Pure: no DOM; labels come translated from i18n.
+// What the View popover offers on this ride: cameras, layouts, 3D, map, side, time of day, season, graphics level
+// and the frame rate readout. Pure: no DOM; labels come translated from i18n.
 import { t } from "../i18n/i18n.js";
 import { CAMERA_MODES } from "../view3d/chaseCamera.js";
 import { TIME_MODES } from "../world/daylight.js";

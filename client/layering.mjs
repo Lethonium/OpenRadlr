@@ -25,9 +25,9 @@ const RULES = Object.freeze([
     allows: (target) => !target.startsWith("js/view3d/engine/"),
   },
   {
-    // The 2D views: Three.js only in the sprite baker, which renders the 3D assets into sprites.
+    // The 2D views: no Three.js of their own; their sprites come from view3d's baker (view3d/bake/spriteBake.js).
     folder: "js/view2d/",
-    allows: (target, file) => !target.startsWith("js/view3d/engine/") && (!THREE(target) || file === "js/view2d/sprites/baker.js"),
+    allows: (target) => !target.startsWith("js/view3d/engine/") && !THREE(target),
   },
 ]);
 

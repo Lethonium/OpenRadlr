@@ -106,7 +106,6 @@ import {
 import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections, showsRaceStatus } from "./view/panels.js";
 import { PhotoAlbum, canShareFiles, canvasToPng, composePhoto, composeSummary, downloadBlob, grabScene, photoActions, photoFileName, photoStats } from "./view/photos.js";
 import { drawRideMap } from "./view/rideMapView.js";
-import { View2D } from "./view2d/view2d.js";
 import { nextViewMode } from "./view2d/viewMode.js";
 import { renderSplits } from "./view/splitsView.js";
 import { drawProfile, drawUpcoming } from "./view/profileView.js";
@@ -190,15 +189,18 @@ const QUALITY_AUTO_KEY = "openride.qualityAuto";
 /**
  * The 3D renderer (Three.js) and the world builder, loaded on first use: the
  * menu and its route list come up without them, and a 2D-only device never
- * loads them. `View3D` and `StudioView3D` are set once `load3d` resolves.
+ * loads them. The 2D views come with them: their sprites are baked from the
+ * 3D assets. `View3D`, `StudioView3D` and `View2D` are set once `load3d` resolves.
  */
 let View3D = null;
 let StudioView3D = null;
+let View2D = null;
 let loading3d = null;
 function load3d() {
-  loading3d ??= Promise.all([import("./view3d/view3d.js"), import("./view3d/studioScene.js"), import("./view3d/worldScene.js")]).then(([view, studio, world]) => {
+  loading3d ??= Promise.all([import("./view3d/view3d.js"), import("./view3d/studioScene.js"), import("./view3d/worldScene.js"), import("./view2d/view2d.js")]).then(([view, studio, world, view2d]) => {
     View3D = view.View3D;
     StudioView3D = studio.StudioView3D;
+    View2D = view2d.View2D;
     return world;
   });
   return loading3d;
@@ -1120,6 +1122,7 @@ function probeRideQuality(time) {
   const next = probe.frame(time, app.view3d.quality);
   if (next === null) return;
   if (next === "2d") {
+    writeSetting(QUALITY_AUTO_KEY, "0");
     setViewMode("map");
     notify(t("quality.picked2d"));
   } else {
@@ -6382,7 +6385,7 @@ function show3d(scene, view = null) {
   setViewMode(startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
   showWorldStatus("");
   // Built during the ride (not taken over from the menu) and the ride stays on the map: say 3D is there now.
-  if (!view && app.viewMode === "2d" && !app.workout) offerWorld();
+  if (!view && app.viewMode !== "3d" && !app.workout) offerWorld();
   // Each gym's statues (also on a view taken over from the menu, which had its own rows).
   // A workout whose café this route does not start at shows its figures at the gym here.
   const rideGym = gymOfRoute(app.view3d.gyms, app.route);
@@ -6615,7 +6618,9 @@ function dispose2d() {
 function setViewMode(mode, { remember = true } = {}) {
   const use3d = mode === "3d" && Boolean(app.view3d);
   const side = mode === "side" && Boolean(app.view2d);
-  app.viewMode = use3d ? "3d" : side ? "side" : "map";
+  const next = use3d ? "3d" : side ? "side" : "map";
+  if (next !== app.viewMode) app.perfLog?.event(performance.now(), `view ${next === "3d" ? "3D" : next}`);
+  app.viewMode = next;
   app.view2d?.setMode(app.viewMode);
   $("world-wrap").hidden = !use3d;
   $("ride-map").hidden = use3d;
@@ -6914,7 +6919,7 @@ function frame() {
   const ghost = me && !app.finished ? updateGhostLap(me, time) : null;
 
   const draft = me ? draftInfo(me, riders, app.route) : null;
-  probeFirstRide(time);
+  probeRideQuality(time);
   // The sprite baker starts on the first 2D frame; where it cannot, the old map takes over.
   if (app.view2d && !app.view2d.available) dispose2d();
   if (app.viewMode === "3d") {

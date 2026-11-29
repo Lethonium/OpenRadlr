@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { View2D } from "../public/js/view2d/view2d.js";
-import { SpriteBakerUnavailable } from "../public/js/view2d/sprites/baker.js";
+import { SpriteBakerUnavailable } from "../public/js/view3d/bake/spriteBake.js";
 import { VIEW_MODES, nextViewMode, viewModeOf } from "../public/js/view2d/viewMode.js";
 import { startingViewMode } from "../public/js/view/workoutStudioView.js";
 import { buildSceneNow } from "../public/js/view3d/worldScene.js";

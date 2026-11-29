@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createSpriteStore, DEFAULT_LOOK } from "../public/js/view2d/sprites/spriteStore.js";
-import { SpriteBakerUnavailable } from "../public/js/view2d/sprites/baker.js";
+import { SpriteBakerUnavailable } from "../public/js/view3d/bake/spriteBake.js";
 import { drawSprite } from "../public/js/view2d/drawSprite.js";
 import { riderJob, spriteJobs } from "../public/js/view2d/sprites/catalog.js";
 import { lookOf } from "../public/js/view3d/assets/riders/look.js";

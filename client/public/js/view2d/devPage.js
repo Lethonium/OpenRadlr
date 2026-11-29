@@ -12,7 +12,7 @@ import { groundSampler } from "./groundSampler.js";
 import { look2d } from "./look2d.js";
 import { createMapView } from "./mapView.js";
 import { createSideView } from "./sideView.js";
-import { createSpriteBaker } from "./sprites/baker.js";
+import { createSpriteBaker } from "../view3d/bake/spriteBake.js";
 import { createSpriteStore } from "./sprites/spriteStore.js";
 import { indexWorld } from "./worldIndex.js";
 
