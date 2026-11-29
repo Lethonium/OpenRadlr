@@ -67,19 +67,21 @@ test("cards near, hulls far, nothing beyond", () => {
   layer.dispose();
 });
 
-test("low has no leaf shadows, high has", () => {
-  const cards = (settings) => {
+test("low has no leaf shadows, high has, cast from a near copy of the cards", () => {
+  const cardCopies = (settings) => {
     const layer = createForestLayer(plan, options(settings));
-    const list = layer.chunks.flatMap((c) => meshesOf(c.near)).filter((m) => m.material.alphaTest);
+    const copies = layer.object.children.filter((m) => m.name.endsWith("-shadow") && m.material.alphaTest);
     layer.dispose();
-    return list;
+    return copies;
   };
-  const lowCards = cards(low);
-  assert.ok(lowCards.length > 0);
-  assert.ok(lowCards.every((m) => !m.castShadow));
-  const highCards = cards(high);
-  assert.ok(highCards.length > 0);
-  assert.ok(highCards.every((m) => m.castShadow));
+  assert.equal(cardCopies(low).length, 0);
+  assert.ok(cardCopies(high).length > 0);
+});
+
+test("the drawn trees no longer cast: their near copies do (nearShadows.js)", () => {
+  const layer = createForestLayer(plan, options(high));
+  assert.ok(layer.chunks.flatMap((c) => meshesOf(c.near)).every((m) => !m.castShadow));
+  layer.dispose();
 });
 
 test("the roadside layer skips ids without an asset and draws plants and props", () => {

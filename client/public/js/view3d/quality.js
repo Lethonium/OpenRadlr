@@ -185,6 +185,18 @@ export function setImpostorNear(factor) {
 /** Half the sun's shadow box by default (a level's `shadowHalf`; `SUN.shadowHalf` in worldScene.js): inside it trees cast shadows, so they stay 3D. */
 const SHADOW_HALF = 130;
 
+/** Metres beyond the shadow box's corners a caster may stand and still throw its shadow into it (a tall tree, a low sun). */
+const SHADOW_MARGIN = 40;
+
+/**
+ * How far (metres, on the ground) from the shadow box's centre things cast into the sun's shadow map (nearShadows.js):
+ * the box's corners and a margin; 0 without shadows.
+ * @param {QualitySettings} settings
+ */
+export function shadowReach(settings) {
+  return settings.shadows ? Math.round((settings.shadowHalf ?? SHADOW_HALF) * Math.SQRT2 + SHADOW_MARGIN) : 0;
+}
+
 /**
  * Where a kind of tree turns into its picture: the level's switch for a 10 m tree, scaled by the kind's height (a
  * tall poplar holds its shape farther than a small almond), never inside the shadow box where there are shadows.

@@ -8,6 +8,8 @@ import * as THREE from "../../three.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
 import { box, merge } from "../assets/geom.js";
 import { createFaceMaterial, flammeRougeParts, villageSignParts, warningSignParts } from "../assets/props/roadSigns.js";
+import { shadowReach } from "../quality.js";
+import { createNearShadows } from "./nearShadows.js";
 import { createOwner } from "./tracker.js";
 
 /** How much a sign face gives off of its own colour by day, and the most it adds at night. */
@@ -39,12 +41,15 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
   const faces = hook(createFaceMaterial(own));
   const scratch = { matrix: new THREE.Matrix4(), along: new THREE.Vector3(), across: new THREE.Vector3(), at: new THREE.Vector3(), size: new THREE.Vector3(1, 1, 1), turn: new THREE.Quaternion(), angles: new THREE.Euler(0, 0, 0, "YXZ") };
 
+  /** The instanced meshes: they span the whole route, so their shadows are cast from near the rider only (nearShadows.js). */
+  const instancedMeshes = [];
   /** An instanced mesh of `geometry` with one matrix per entry, `matrixOf(entry, matrix)` writing it. */
   const instanced = (name, geometry, material, entries, matrixOf) => {
     const mesh = new THREE.InstancedMesh(own(geometry), material, entries.length);
     mesh.name = name;
     mesh.castShadow = settings.shadows;
     mesh.frustumCulled = false;
+    instancedMeshes.push(mesh);
     entries.forEach((entry, i) => mesh.setMatrixAt(i, matrixOf(entry, scratch.matrix)));
     mesh.instanceMatrix.needsUpdate = true;
     object.add(mesh);
@@ -109,9 +114,14 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
     object.add(group);
   }
 
+  const shadows = createNearShadows({ own });
+  if (settings.shadows) for (const mesh of instancedMeshes) shadows.add(mesh, object);
   return {
     object,
-    update() {},
+    update(frame) {
+      const eye = frame.camera?.position;
+      shadows.update(frame.focus ?? [eye?.x ?? 0, 0, eye?.z ?? 0], shadowReach(settings));
+    },
     setEnvironment(env) {
       faces.emissiveIntensity = GLOW.day + GLOW.night * Math.min(1, Math.max(0, env.night ?? 0));
     },

@@ -6,6 +6,7 @@
  * birds and butterflies are also hidden while it rains or snows.
  */
 import * as THREE from "../../three.js";
+import { shadowReach } from "../quality.js";
 import { CREATURES } from "../assets/creatures/index.js";
 import { heightSampler } from "./grassField.js";
 import { butterflyPose, dolphinPose, flockPose, grazePose, limbAngle } from "./faunaMotion.js";
@@ -223,6 +224,9 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
     update(frame) {
       writes.posed = 0;
       const camera = frame.camera.position;
+      const focus = frame.focus ?? [camera.x, 0, camera.z];
+      // A group spans the map: it casts only while one of its animals is near the shadow box.
+      const castReach2 = shadowReach(settings) ** 2;
       for (const kind of kinds.values()) {
         if (!kind.allowed) continue;
         let touched = false;
@@ -240,6 +244,9 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
         const { spots } = kind;
         kind.near = false;
         for (let i = 0; i < spots.length && !kind.near; i += 3) kind.near = (spots[i] - camera.x) ** 2 + (spots[i + 2] - camera.z) ** 2 <= drawReach2;
+        let casts = false;
+        for (let i = 0; i < spots.length && !casts; i += 3) casts = (spots[i] - focus[0]) ** 2 + (spots[i + 2] - focus[2]) ** 2 <= castReach2;
+        for (const mesh of meshesOf(kind)) mesh.castShadow = casts;
         show(kind);
       }
     },

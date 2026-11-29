@@ -6,6 +6,7 @@
 import { NATURE } from "../assets/nature/index.js";
 import { createOwner } from "./tracker.js";
 import { createPlantChunks } from "./plantChunks.js";
+import { shadowReach } from "../quality.js";
 
 /**
  * @param {Record<string, Float32Array> | undefined} planted per plant id: x, y, z, yaw, scale
@@ -15,7 +16,7 @@ import { createPlantChunks } from "./plantChunks.js";
 export function createLandPlantLayer(planted, { name, near, assets = NATURE, season = "summer", settings, uniforms, track }) {
   const { own, disposeAll } = createOwner(track);
   const reach = { near, far: 0 };
-  const plants = createPlantChunks(planted ?? {}, { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name });
+  const plants = createPlantChunks(planted ?? {}, { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name, shadowReach: shadowReach(settings) });
   return {
     object: plants.object,
     chunks: plants.chunks,

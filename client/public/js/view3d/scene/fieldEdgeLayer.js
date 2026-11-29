@@ -6,6 +6,8 @@
 import * as THREE from "../../three.js";
 import { NATURE } from "../assets/nature/index.js";
 import { EDGE_STRIDE } from "../../world/plan/landUse.js";
+import { shadowReach } from "../quality.js";
+import { createNearShadows } from "./nearShadows.js";
 import { createOwner } from "./tracker.js";
 
 /** Side of the areas the segments are grouped in, so the camera culls the far ones. */
@@ -26,6 +28,8 @@ export function createFieldEdgeLayer(plan, { assets = NATURE, season = "summer",
   object.name = "fieldEdges";
   const reach = settings.landUse.edges;
   const chunks = [];
+  // The walls and hedges cast from near the rider only, one copy per kind (nearShadows.js).
+  const shadows = createNearShadows({ own });
   const matrix = new THREE.Matrix4();
   const quaternion = new THREE.Quaternion();
   const turn = new THREE.Quaternion();
@@ -38,6 +42,7 @@ export function createFieldEdgeLayer(plan, { assets = NATURE, season = "summer",
     if (!data?.length) continue;
     const [part] = assets[ASSET[kind]].parts({ season, detail: settings.detail, uniforms, own }).near;
     const cells = new Map();
+    const casting = [];
     for (let i = 0; i < data.length; i += EDGE_STRIDE) {
       const key = `${Math.floor(data[i] / CELL)},${Math.floor(data[i + 2] / CELL)}`;
       if (!cells.has(key)) cells.set(key, []);
@@ -56,8 +61,10 @@ export function createFieldEdgeLayer(plan, { assets = NATURE, season = "summer",
       mesh.name = `${kind}s`;
       mesh.computeBoundingSphere();
       object.add(mesh);
+      casting.push(mesh);
       chunks.push({ kind, mesh, get count() { return mesh.count; }, get visible() { return mesh.visible; } });
     }
+    shadows.add(casting, object);
   }
   return {
     object,
@@ -66,6 +73,7 @@ export function createFieldEdgeLayer(plan, { assets = NATURE, season = "summer",
     /** Draws the areas within reach of the camera. */
     update(frame) {
       const { position: eye } = frame.camera;
+      shadows.update(frame.focus ?? [eye.x, 0, eye.z], shadowReach(settings));
       for (const { mesh } of chunks) {
         const { center, radius } = mesh.boundingSphere;
         mesh.visible = Math.hypot(center.x - eye.x, center.y - eye.y, center.z - eye.z) - radius <= reach;
