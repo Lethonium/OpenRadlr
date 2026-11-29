@@ -26,16 +26,17 @@ export function chooseQuality({ webgl2, deviceMemory, saveData, coarsePointer })
 }
 
 /**
- * Whether the start menu draws the 3D island behind it: by default, on every device whose level is above Low (the
- * stored level, or on a first visit the one this device would get), unless it has no WebGL 2 or saves data. The
- * island itself is always drawn at Low, built in the world worker.
+ * Whether the start menu draws the 3D island behind it: by default, on every device that rides in 3D. The island is
+ * always drawn at Low, so a stored Low shows it too (chosen, or stepped down to by the automatic level). It stays off
+ * without WebGL 2, when saving data, when the rider rides in the 2D view, and on a first visit from a device that
+ * would start at Low (a phone), which has not shown yet that it draws 3D smoothly.
  * @param {string|null} level the stored graphics level, null on a first visit
  * @param {DeviceSignals} signals
+ * @param {string|null} [view] the stored view, "2d" or "3d"
  */
-export function menuUses3d(level, signals) {
-  if (!signals.webgl2 || signals.saveData) return false;
-  const effective = level ?? chooseQuality(signals);
-  return effective !== "low" && effective !== "2d";
+export function menuUses3d(level, signals, view = null) {
+  if (!signals.webgl2 || signals.saveData || view === "2d") return false;
+  return level !== null || chooseQuality(signals) !== "low";
 }
 
 /**

@@ -1072,9 +1072,9 @@ function probeRideQuality(time) {
  */
 function initMenuStage() {
   initSeasonPicker();
-  // The island by default (a reduced-motion camera holds still over it); a first visit goes by what the device would get.
+  // The island by default (a reduced-motion camera holds still over it), wherever the rider rides in 3D.
   const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-  const use3d = menuUses3d(readSetting(QUALITY_KEY), deviceSignals());
+  const use3d = menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY));
   const canvas = $("world3d");
   const home = { parent: canvas.parentElement, next: canvas.nextSibling };
   app.menuCanvasHome = home;

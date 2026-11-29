@@ -139,12 +139,18 @@ test("the start screen shows the 3D island by default, on any level above Low", 
   assert.equal(menuUses3d("ultra", strong), true);
 });
 
-test("the start screen stays on the light map at Low, on a device that would start at Low, without WebGL 2 or when saving data", () => {
-  assert.equal(menuUses3d("low", strong), false, "Low chosen");
+test("a stored Low still shows the island: the menu draws it at Low anyway", () => {
+  assert.equal(menuUses3d("low", strong), true, "chosen, or stepped down to by the automatic level");
+  assert.equal(menuUses3d("low", { ...strong, coarsePointer: true }), true, "a phone that rides in 3D");
+});
+
+test("the start screen stays on the light map without WebGL 2, when saving data, in the 2D view, or on a phone's first visit", () => {
   assert.equal(menuUses3d(null, { ...strong, coarsePointer: true }), false, "a first visit on a phone");
   assert.equal(menuUses3d(null, { ...strong, webgl2: false }), false);
   assert.equal(menuUses3d("high", { ...strong, webgl2: false }), false);
   assert.equal(menuUses3d("high", { ...strong, saveData: true }), false);
+  assert.equal(menuUses3d("high", strong, "2d"), false, "the rider rides in 2D");
+  assert.equal(menuUses3d("high", strong, "3d"), true);
 });
 
 test("frames right after the 3D view appears are not judged, while its world compiles and settles", () => {
