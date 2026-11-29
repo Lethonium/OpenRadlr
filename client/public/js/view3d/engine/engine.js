@@ -19,6 +19,16 @@ const FIRST_USES_PER_FRAME = 3;
 /** How long `warm` waits for the driver at most (ms): a stuck compile must not stop the drawing for good. */
 const WARM_TIMEOUT_MS = 8000;
 
+/** A full-screen quad's shape and lens, to compile the post chain's materials as its passes draw them. */
+const QUAD = new THREE.PlaneGeometry(2, 2);
+const QUAD_CAMERA = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+/** A scene of quads with `materials`, only for compiling them. */
+const quads = (materials) => {
+  const scene = new THREE.Scene();
+  for (const material of materials) scene.add(new THREE.Mesh(QUAD, material));
+  return scene;
+};
+
 const defaultRenderer = (canvas) => new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
 
 /** The scene target: half-float HDR with a depth texture the post chain reads. */
@@ -137,8 +147,16 @@ export class Engine {
     renderer.setRenderTarget(this.target);
     // Drawing to the canvas (Low) bakes the tone mapping into each shader: the frames' one, which no frame may have set yet.
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    const compiled = renderer.compileAsync(scene, camera, targetScene);
+    const compiles = [renderer.compileAsync(scene, camera, targetScene)];
+    // The post chain's shaders too (bloom alone took 0.7 s on its first frame): its passes into targets, its last onto the canvas.
+    const post = this.#post?.warmables?.();
+    if (post && !targetScene) {
+      compiles.push(renderer.compileAsync(quads(post.offscreen), QUAD_CAMERA));
+      renderer.setRenderTarget(null);
+      compiles.push(renderer.compileAsync(quads(post.screen), QUAD_CAMERA));
+    }
     renderer.setRenderTarget(bound);
+    const compiled = Promise.all(compiles);
     const timeout = new Promise((resolve) => this.#setTimeout(resolve, WARM_TIMEOUT_MS));
     return Promise.race([compiled, timeout]).then(() => {
       // Compiled is not used: Three asks each shader for its uniforms on first use, and every answer waits for the

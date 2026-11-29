@@ -56,11 +56,22 @@ const placeholder = (name) => {
   const none = () => {};
   return { object, update: none, setEnvironment: none, setQuality: none, dispose: none, setRows: none, setBands: none, isolate: none, seatHeads: () => new Map(), aheadOf: () => 0 };
 };
-/** Fixes a static layer's world matrices where it was built; any other layer is left as it is. */
+/** Nothing to do: a static layer's matrices were worked out once (see `settle`). */
+const keepPlaced = () => {};
+/**
+ * Fixes a static layer's matrices where it was built; any other layer is left as it is. Three's per-frame walk
+ * descends into every child even where `matrixWorldAutoUpdate` is off, and recomputes each local matrix that updates
+ * itself: so every object stops updating its own, and the layer's root stops the walk at itself.
+ */
 const settle = (layer) => {
-  if (!STATIC_LAYERS.has(layer.object.name)) return layer;
-  layer.object.updateMatrixWorld(true);
-  layer.object.matrixWorldAutoUpdate = false;
+  const root = layer.object;
+  if (!STATIC_LAYERS.has(root.name)) return layer;
+  THREE.Object3D.prototype.updateMatrixWorld.call(root, true);
+  root.traverse((object) => {
+    object.matrixAutoUpdate = false;
+    object.matrixWorldAutoUpdate = false;
+  });
+  root.updateMatrixWorld = keepPlaced;
   return layer;
 };
 /** The layers the workout's side view keeps: backdrop, ground and my athlete. */
@@ -106,6 +117,9 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const uniforms = createSharedUniforms();
   const grain = own(createGrainTexture());
   const scene = new THREE.Scene();
+  // The scene itself never moves. Left on, Three recomputes its matrix every frame and, taking that as a change,
+  // walks every object below it, the static layers too (see `settle`).
+  scene.matrixAutoUpdate = false;
   scene.fog = new THREE.FogExp2(0xffffff, 0.0002);
 
   let current = settings;

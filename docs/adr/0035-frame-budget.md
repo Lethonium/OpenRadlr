@@ -31,10 +31,12 @@ Apple M4 Pro's Metal GPU (a 1512×900 window at 2× pixels, ride paused at the s
   the frames, and puts them to first use a few per frame. A new view draws nothing until its shaders are
   ready (the last picture stays); the other half of the day's lighting is compiled in the background.
   Three's per-shader error checks are off (each stalls on first use); `?shaders` turns them on.
+  A level change (the ride taking over the menu's Low island too) warms the whole scene again, and the
+  post chain's passes are compiled with it: joining a ride from the menu froze for 5.7 s, now 0.4 s at most.
 - **Staged rebuilds.** `View3D`'s world scene rebuilds a new level's or season's layers a few per frame
   while the old ones are still drawn, warms each one, and swaps them in together.
-- **Smaller costs.** The plant layers' world matrices are fixed once (Three otherwise walks their
-  ~15 000 objects every frame); sun rays skip the pixels beyond their falloff; the automatic-level probe
+- **Smaller costs.** The plant layers' matrices are fixed once and the scene root no longer updates its
+  own (Three otherwise walked all ~17 000 objects every frame; now ~1 600); sun rays skip the pixels beyond their falloff; the automatic-level probe
   (`QualityProbe`) leaves out the view's first 6 s (`settle`).
 - **The start menu's island by default.** It shows on every device whose level is above Low (on a first
   visit, the level the device would get), and comes up progressively: ground, sea, sky and roads at once,

@@ -336,3 +336,27 @@ test("a progressive scene shows its ground at once and adds the scenery over the
   assert.ok(world.scene.getObjectByName("forest").children.length > 0, "the trees came");
   assert.equal(world.scene.getObjectByName("forest").matrixWorldAutoUpdate, false);
 });
+
+test("a frame's matrix update walks none of the static layers' objects, and a moved object still follows", () => {
+  const { world } = planned();
+  const statics = new Set();
+  for (const name of ["forest", "roadside", "scrub", "landRows", "fieldEdges"]) world.scene.getObjectByName(name).traverse((o) => statics.add(o));
+  const walk = THREE.Object3D.prototype.updateMatrixWorld;
+  let walked = 0;
+  THREE.Object3D.prototype.updateMatrixWorld = function (force) {
+    if (statics.has(this)) walked += 1;
+    return walk.call(this, force);
+  };
+  try {
+    // As the renderer does on every frame.
+    world.scene.updateMatrixWorld();
+    world.scene.updateMatrixWorld();
+  } finally {
+    THREE.Object3D.prototype.updateMatrixWorld = walk;
+  }
+  assert.equal(walked, 0, `static objects walked: ${walked}`);
+  const sun = world.scene.getObjectByName("sun");
+  sun.position.set(12, 34, 56);
+  world.scene.updateMatrixWorld();
+  assert.deepEqual(new THREE.Vector3().setFromMatrixPosition(sun.matrixWorld).toArray(), [12, 34, 56]);
+});

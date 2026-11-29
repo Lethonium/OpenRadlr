@@ -309,3 +309,22 @@ test("at Low, which draws to the canvas, warm compiles with the frames' tone map
   assert.equal(engine.target, null);
   assert.equal(mapping, THREE.ACESFilmicToneMapping);
 });
+
+test("warm also compiles the post chain: its offscreen passes for the scene target, its last pass for the canvas", async () => {
+  const fake = fakeRenderer();
+  const offscreen = [new THREE.ShaderMaterial(), new THREE.ShaderMaterial()];
+  const screen = [new THREE.ShaderMaterial()];
+  const createPost = () => ({ render() {}, setSize() {}, dispose() {}, warmables: () => ({ offscreen, screen }) });
+  const engine = engineFor({}, { createRenderer: () => fake, createPost });
+  const compiled = [];
+  fake.compileAsync = (scene) => {
+    const materials = [];
+    scene.traverse((o) => o.material && materials.push(o.material));
+    compiled.push({ materials, target: fake.getRenderTarget() });
+    return Promise.resolve();
+  };
+  await engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
+  const find = (material) => compiled.find((c) => c.materials.includes(material));
+  for (const material of offscreen) assert.equal(find(material)?.target, engine.target, "offscreen into the scene target");
+  assert.equal(find(screen[0])?.target, null, "the last pass onto the canvas");
+});

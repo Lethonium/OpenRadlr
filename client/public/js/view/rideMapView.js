@@ -208,19 +208,25 @@ function terrainShade(network, x, y, range) {
   return Math.max(0.68, Math.min(1.3, 1 + slope * 0.42 + (high - 0.5) * 0.24));
 }
 
-function shadeColor(color, factor) {
+/** A theme colour (`#rrggbb` or `rgb(r, g, b)`) as its three channels. */
+function colorChannels(color) {
   const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
-  const [r, g, b] = channels
-    ? channels.slice(1).map(Number)
-    : (() => {
-        const value = Number.parseInt(color.slice(1), 16);
-        return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-      })();
-  const channel = (value) => Math.max(0, Math.min(255, Math.round(value * factor)));
-  return `rgb(${channel(r)}, ${channel(g)}, ${channel(b)})`;
+  if (channels) return channels.slice(1).map(Number);
+  const value = Number.parseInt(color.slice(1), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+/** One channel brightened or darkened by `factor`, as a whole 0..255. */
+const shadeChannel = (value, factor) => Math.max(0, Math.min(255, Math.round(value * factor)));
+
+function shadeColor(color, factor) {
+  const [r, g, b] = colorChannels(color);
+  return `rgb(${shadeChannel(r, factor)}, ${shadeChannel(g, factor)}, ${shadeChannel(b, factor)})`;
 }
 
 let terrainSurface = null;
+/** The relief's pixels, kept while the surface keeps its size. */
+let terrainImage = null;
 
 /** Sparse terrain relief, sampled in world space on screen-space cells and smoothed up. */
 function drawTerrain(ctx, { canvas, network, camera, width, height, theme }) {
@@ -244,15 +250,25 @@ function drawTerrain(ctx, { canvas, network, camera, width, height, theme }) {
   if (terrainSurface.width !== columns || terrainSurface.height !== rows) {
     terrainSurface.width = columns;
     terrainSurface.height = rows;
+    terrainImage = null;
   }
   const surface = terrainSurface.getContext("2d");
+  // One cell per pixel, written straight into an image (a colour string and a fill per cell cost more than the relief).
+  terrainImage ??= surface.createImageData(columns, rows);
+  const [r, g, b] = colorChannels(theme.land);
+  const { data } = terrainImage;
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
       const world = camera.fromScreen({ x: column * cell + cell / 2, y: row * cell + cell / 2 });
-      surface.fillStyle = shadeColor(theme.land, terrainShade(network, world.x, world.y, range));
-      surface.fillRect(column, row, 1, 1);
+      const factor = terrainShade(network, world.x, world.y, range);
+      const i = (row * columns + column) * 4;
+      data[i] = shadeChannel(r, factor);
+      data[i + 1] = shadeChannel(g, factor);
+      data[i + 2] = shadeChannel(b, factor);
+      data[i + 3] = 255;
     }
   }
+  surface.putImageData(terrainImage, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(terrainSurface, 0, 0, columns, rows, 0, 0, columns * cell, rows * cell);
 }
