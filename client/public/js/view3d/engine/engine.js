@@ -16,6 +16,9 @@ const SHADER_CHECKS = /[?&]shaders(?:[=&]|$)/.test(globalThis.location?.search ?
 /** Shaders put to first use per frame after a warm-up (each first use asks the driver and waits for its answer). */
 const FIRST_USES_PER_FRAME = 3;
 
+/** The layer `preupload` puts its objects and the lights on for its one render (no other object is on it). */
+const UPLOAD_LAYER = 31;
+
 /** How long `warm` waits for the driver at most (ms): a stuck compile must not stop the drawing for good. */
 const WARM_TIMEOUT_MS = 8000;
 
@@ -33,6 +36,8 @@ export class Engine {
   #onDispose;
   #post = null;
   #disposed = false;
+  /** The camera of `preupload`: sees only the layer its objects are put on for it. */
+  #uploadCamera = null;
   /** Compiled shaders not yet put to first use, a few per frame (see `warm`). */
   #unused = [];
 
@@ -181,6 +186,70 @@ export class Engine {
   frameStats() {
     const render = this.renderer.info?.render;
     return { calls: render?.calls ?? 0, triangles: render?.triangles ?? 0 };
+  }
+
+  /**
+   * Sends `objects` to the GPU without drawing anything (see `preload.js`): the scene is rendered once more into the
+   * frame's own destination with a scissor of no size, by a camera that sees only them and `lights` (so their shaders
+   * are the variants the frames use). Hidden ones and their hidden parents are shown for it, culling is off and the
+   * shadow pass is skipped; everything is put back after.
+   * @param {import("../../three.js").Scene} scene
+   * @param {import("../../three.js").Camera} camera
+   * @param {import("../../three.js").Object3D[]} objects
+   * @param {import("../../three.js").Light[]} lights the scene's lights
+   */
+  preupload(scene, camera, objects, lights) {
+    if (objects.length === 0) return;
+    const { renderer, target } = this;
+    this.#uploadCamera ??= new THREE.PerspectiveCamera();
+    const eye = this.#uploadCamera;
+    eye.copy(camera, false);
+    eye.layers.set(UPLOAD_LAYER);
+    const shown = [];
+    const culled = [];
+    const marked = [];
+    for (const object of objects) {
+      for (let node = object; node; node = node.parent) {
+        if (node.visible) continue;
+        node.visible = true;
+        shown.push(node);
+      }
+      if (object.frustumCulled) {
+        object.frustumCulled = false;
+        culled.push(object);
+      }
+      if (!object.layers.isEnabled(UPLOAD_LAYER)) {
+        object.layers.enable(UPLOAD_LAYER);
+        marked.push(object);
+      }
+    }
+    for (const light of lights) {
+      if (light.layers.isEnabled(UPLOAD_LAYER)) continue;
+      light.layers.enable(UPLOAD_LAYER);
+      marked.push(light);
+    }
+    const shadows = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    try {
+      if (target) {
+        target.scissor.set(0, 0, 0, 0);
+        target.scissorTest = true;
+      }
+      renderer.setRenderTarget(target);
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, 0, 0);
+      renderer.render(scene, eye);
+    } finally {
+      renderer.setScissorTest(false);
+      if (target) {
+        target.scissor.set(0, 0, this.size.width, this.size.height);
+        target.scissorTest = false;
+      }
+      renderer.shadowMap.autoUpdate = shadows;
+      for (const node of shown) node.visible = false;
+      for (const object of culled) object.frustumCulled = true;
+      for (const object of marked) object.layers.disable(UPLOAD_LAYER);
+    }
   }
 
   /**

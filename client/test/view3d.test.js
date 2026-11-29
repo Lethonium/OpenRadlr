@@ -1177,3 +1177,17 @@ test("slow frames never draw the view with fewer pixels than the screen's CSS pi
   const [, , ratio, scale] = engine.resizes.at(-1);
   assert.equal(ratio * scale, 1);
 });
+
+test("after each frame the world is uploaded ahead a little, every drawable object once", () => {
+  const { engine, render } = worldView();
+  const uploaded = [];
+  const rootOf = (object) => (object.parent ? rootOf(object.parent) : object);
+  engine.preupload = (scene, camera, objects, lights) => {
+    assert.ok(objects.every((object) => rootOf(object) === scene && (object.isMesh || object.isPoints || object.isLine)), "drawables of the scene");
+    assert.ok(lights.every((light) => light.isLight));
+    uploaded.push(...objects);
+  };
+  for (let i = 0; i < 300; i += 1) render();
+  assert.ok(uploaded.length > 0);
+  assert.equal(new Set(uploaded).size, uploaded.length, "none twice");
+});

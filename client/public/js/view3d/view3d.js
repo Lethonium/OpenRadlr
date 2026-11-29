@@ -37,6 +37,7 @@ import { isWebGl2Available } from "./webgl.js";
 
 export { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, isWebGl2Available };
 import { ResolutionGovernor, drawnScale } from "./engine/resolutionScale.js";
+import { UploadQueue, uploadCandidates } from "./engine/preload.js";
 
 export { CAMERA_MODES, TIME_MODES, TIME_PRESETS };
 
@@ -256,6 +257,14 @@ const STUDIO_NEAR_HIDE = 1.2;
 export class View3D {
   /** The workout's side-view box (see `workoutMode`), null while riding. */
   sideView = null;
+  /** The world's objects still to send to the GPU ahead of the camera (`#preload`). */
+  #uploads = new UploadQueue();
+  /** The scene's lights, which `preupload` keeps on so its shaders are the frames' own. */
+  #uploadLights = [];
+  /** Whether the queue holds this world's objects; a rebuilt world fills it again. */
+  #uploadsFilled = false;
+  #wasRebuilding = false;
+
   /** The share of the canvas's resolution the last frame was drawn at (the frame rate readout). */
   drawScale = 1;
   /** The last frame's draw calls and triangles before the post chain (the dev `?stats` readout); null before one. */
@@ -317,6 +326,7 @@ export class View3D {
     this.engine = engine ?? engineFor(canvas, { settings: qualitySettings(this.quality), antialias });
     this.engine.setQuality(qualitySettings(this.quality));
     this.#resolution = new ResolutionGovernor({ floor: qualitySettings(this.quality).resolutionFloor });
+    this.#uploads.setReach(qualitySettings(this.quality).preloadReach);
     /** The season's look of the sky and light (the ground's colours were baked into the world). */
     this.season = SEASONS.includes(world.season) ? world.season : "summer";
     /** The quality level the world's plan was budgeted for (its trees, roadside and animals), or null if unknown. */
@@ -364,6 +374,7 @@ export class View3D {
     this.engine.setQuality(settings);
     this.worldScene.setQuality(settings, { planFollows });
     this.#resolution.setFloor(settings.resolutionFloor);
+    this.#uploads.setReach(settings.preloadReach);
   }
 
   /**
@@ -768,6 +779,35 @@ export class View3D {
     for (const id of this.#clips.keys()) if (!gymSpots.has(id)) this.#clips.delete(id);
     this.frameStats = this.engine.frameStats?.() ?? null;
     this.engine.present(this.worldCamera, env, { ride: this.camera instanceof ChaseCamera, height: me ? this.worldCamera.position.y - me.position[1] : 0 });
+    this.#preload();
+  }
+
+  /**
+   * Sends the next few of the world's objects to the GPU, nearest first, so one coming into view is drawn without
+   * uploading its buffers in that frame (see `preload.js`). The queue is filled when the world is shown and again
+   * when a rebuilt one (a level or season) is swapped in.
+   */
+  #preload() {
+    if (typeof this.engine.preupload !== "function") return;
+    const rebuilding = this.worldScene.rebuilding?.() ?? false;
+    if (!this.#uploadsFilled || (this.#wasRebuilding && !rebuilding)) {
+      const { scene } = this.worldScene;
+      this.#uploads.reset(uploadCandidates(scene));
+      this.#uploadLights = [];
+      scene.traverse((object) => object.isLight && this.#uploadLights.push(object));
+      this.#uploadsFilled = true;
+    }
+    this.#wasRebuilding = rebuilding;
+    const { x, y, z } = this.worldCamera.position;
+    const { scene } = this.worldScene;
+    // Objects a layer has removed since (a rider that rode off, a rebuilt chunk) are skipped.
+    const inScene = (object) => {
+      let node = object;
+      while (node.parent) node = node.parent;
+      return node === scene;
+    };
+    const batch = this.#uploads.next([x, y, z]).map((c) => c.object).filter(inScene);
+    if (batch.length) this.engine.preupload(scene, this.worldCamera, batch, this.#uploadLights);
   }
 
   /**

@@ -327,3 +327,34 @@ test("the engine counts its resolution changes (the frame rate readout's hitch c
   engine.resize(200, 100, 2, 0.8);
   assert.equal(engine.resizes, after + 1);
 });
+
+test("preupload draws only the given objects, hidden or out of view, onto nothing, then puts everything back", () => {
+  const { engine, fake } = make();
+  engine.resize(200, 100, 1);
+  const scene = new THREE.Scene();
+  const parent = new THREE.Group();
+  parent.visible = false;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  const other = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  const light = new THREE.DirectionalLight();
+  parent.add(mesh);
+  scene.add(parent, other, light);
+  fake.shadowMap.autoUpdate = true;
+  let seen = null;
+  fake.render = (s, camera) => {
+    seen = {
+      parent: parent.visible,
+      culled: mesh.frustumCulled,
+      mesh: mesh.layers.test(camera.layers),
+      other: other.layers.test(camera.layers),
+      light: light.layers.test(camera.layers),
+      shadows: fake.shadowMap.autoUpdate,
+      area: engine.target ? [engine.target.scissorTest, engine.target.scissor.z, engine.target.scissor.w] : null,
+    };
+  };
+  engine.preupload(scene, new THREE.PerspectiveCamera(), [mesh], [light]);
+  assert.deepEqual(seen, { parent: true, culled: false, mesh: true, other: false, light: true, shadows: false, area: [true, 0, 0] });
+  assert.deepEqual([parent.visible, mesh.frustumCulled, fake.shadowMap.autoUpdate], [false, true, true], "put back");
+  assert.equal(mesh.layers.test(new THREE.PerspectiveCamera().layers), true, "still on the main layer");
+  assert.equal(engine.target.scissorTest, false);
+});
