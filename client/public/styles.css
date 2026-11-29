@@ -1937,6 +1937,13 @@ body.riding {
   padding: 0;
 }
 
+/* The OpenRadlr helmet in the ride's Menu button: the brand on every ride, in every layout. */
+.menu-mark {
+  display: block;
+  width: auto;
+  height: 22px;
+}
+
 .icon-button svg,
 .text-button svg {
   width: 20px;
