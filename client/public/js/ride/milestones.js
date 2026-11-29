@@ -12,6 +12,11 @@ export const EVEREST_M = 8849;
 const ROUND = [100, 250, 500, 1000, 2500, 5000, 10_000];
 /** A move further than this between two updates is a jump, not riding over a top. */
 const MAX_STEP_M = 60;
+/**
+ * How much of a climb (metres) must be ridden for its top to count: half of it, at most this. A ride that starts just
+ * below a top (a hilltop café where a loop's climb ends) has climbed nothing.
+ */
+const SUMMIT_RIDDEN_M = 300;
 
 /** Distance milestones (in units) up to `upTo`: round numbers, then every 10,000. */
 export function distanceSteps(upTo) {
@@ -34,6 +39,8 @@ export function lifetimeTotals(records) {
 /** Watches one ride for milestones. */
 export class MilestoneWatch {
   #ride = { distanceM: 0, climbedM: 0 };
+  /** Per climb being ridden ("routeId:index"), how far past its foot (metres) the rider was first seen on it. */
+  #onClimb = new Map();
   #last = null;
 
   /**
@@ -72,17 +79,32 @@ export class MilestoneWatch {
     this.#last = route && Number.isFinite(routeM) ? { routeId: route.id, routeM } : null;
     if (!route || !last || last.routeId !== route.id || !Number.isFinite(routeM)) return [];
     const step = route.signedGap(last.routeM, routeM);
-    if (step <= 0 || step > MAX_STEP_M) return [];
+    if (step <= 0 || step > MAX_STEP_M) {
+      // A jump (or riding backwards) starts every climb afresh.
+      this.#onClimb.clear();
+      return [];
+    }
     const reached = [];
-    for (const marker of route.markers) {
-      if (marker.type !== "climb") continue;
-      const top = route.wrap(marker.distance + (marker.length ?? 0));
-      if (!(route.signedGap(last.routeM, top) > 0 && route.signedGap(routeM, top) <= 0)) continue;
+    route.markers.forEach((marker, index) => {
+      if (marker.type !== "climb") return;
+      const length = marker.length ?? 0;
+      const climb = `${route.id}:${index}`;
+      const top = route.wrap(marker.distance + length);
+      const crossed = route.signedGap(last.routeM, top) > 0 && route.signedGap(routeM, top) <= 0;
+      const firstSeen = this.#onClimb.get(climb);
+      // Where on the climb the rider is now (metres past its foot), or not on it.
+      const along = route.wrap(routeM - marker.distance);
+      if (along <= length && !crossed) {
+        if (firstSeen === undefined) this.#onClimb.set(climb, along);
+      } else {
+        this.#onClimb.delete(climb);
+      }
+      if (!crossed || firstSeen === undefined || length - firstSeen < Math.min(length / 2, SUMMIT_RIDDEN_M)) return;
       const key = `${route.id}:${Math.round(top)}`;
-      if (this.summits.has(key)) continue;
+      if (this.summits.has(key)) return;
       this.summits.add(key);
       reached.push({ kind: "summit", route: route.name, key });
-    }
+    });
     return reached;
   }
 }

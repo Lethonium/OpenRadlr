@@ -18,6 +18,9 @@ export const DEVICE_KEYS = [
   "openradlr.cockpit",
   "openradlr.cockpit.layout",
   "openride.quality",
+  "openride.qualityAuto",
+  // The frame rate readout is about this device's speed, like the graphics level.
+  "openradlr.fps",
 ];
 export const DEVICE_PREFIXES = ["openradlr.strava-upload."];
 export const RIDER_PREFIX = "openradlr.rider.";

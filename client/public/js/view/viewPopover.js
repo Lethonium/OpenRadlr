@@ -1,4 +1,5 @@
-// The top bar's View popover: camera, layout, 3D/2D and time of day, built
+// The top bar's View popover: camera, layout, 3D/2D, time of day, season,
+// graphics level and the frame rate readout, built
 // from `viewControls`. A pick applies at once (`onPick(kind, id)`) and the
 // popover stays open until a tap outside, the button again, or Esc (it sits
 // on the panel stack). Anchored under the button, a bottom sheet when narrow:
@@ -26,6 +27,9 @@ const ROWS = [
   { kind: "layout", heading: "viewPopover.layout", items: (c) => c.layouts ?? [] },
   { kind: "mode", heading: "viewPopover.mode", items: (c) => c.modes },
   { kind: "time", heading: "drawer.timeOfDay", items: (c) => (c.showTime ? c.times : []) },
+  { kind: "season", heading: "drawer.biome", items: (c) => c.seasons ?? [] },
+  { kind: "graphics", heading: "viewPopover.graphics", items: (c) => c.graphics ?? [] },
+  { kind: "fps", heading: "viewPopover.fps", items: (c) => c.fps ?? [] },
 ];
 
 export function createViewPopover({
@@ -80,12 +84,14 @@ export function createViewPopover({
     for (const option of options) {
       option.setAttribute("aria-pressed", String(current[option.dataset.kind] === option.dataset.id));
     }
-    // Camera and time of day belong to the 3D view; a camera not offered here
+    // Camera, time of day, season and graphics belong to the 3D view; a camera not offered here
     // (the workout's gym camera) cannot be changed, so the row goes.
     const flat = current.mode === "2d";
     const offered = controls.cameras.some((camera) => camera.id === current.camera);
     if (rows.camera) rows.camera.hidden = (flat && controls.modes.length > 0) || !offered;
     if (rows.time) rows.time.hidden = flat;
+    if (rows.season) rows.season.hidden = flat;
+    if (rows.graphics) rows.graphics.hidden = flat;
     for (const option of options) {
       if (option.dataset.kind === "mode" && option.dataset.id === "3d") option.disabled = current.has3d === false;
     }

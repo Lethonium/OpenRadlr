@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { RoadNetwork } from "../public/js/route/network.js";
-import { LANE_WIDTH } from "../public/js/view3d/world.js";
+import { LANE_WIDTH } from "../public/js/world/roads.js";
 import { MAP_VIEW, cachedOffsetNodes, drawRideMap, laneOffset, mapCamera, mapRiderMarks, offsetNodes, roadPointAt } from "../public/js/view/rideMapView.js";
 import { tinyLoopFile, tinyNetworkFile } from "./helpers.js";
 
@@ -204,4 +204,36 @@ test("the view reuses a route's offset lines across frames", () => {
   assert.equal(cachedOffsetNodes(road, 2), cached, "the same offset comes from the cache");
   assert.notEqual(cachedOffsetNodes(road, 2), offsetNodes(road, 2), "the exported maths stays pure");
   assert.deepEqual(cached, offsetNodes(road, 2), "the cache holds the same points");
+});
+
+test("the terrain relief is written as pixels in one go, the same colours as cell by cell", () => {
+  const road = new RouteGeometry(tinyLoopFile());
+  const network = new RoadNetwork(tinyNetworkFile());
+  const me = { id: 1, name: "Me", distance: 30, lane: 2, is_bot: false };
+  // Without a document the map paints each cell itself: the reference colours.
+  const reference = fakeCanvas();
+  drawRideMap(reference.canvas, { route: road, riders: [me], me, colors: COLORS, network });
+  // With one it fills a small surface and scales it up.
+  const images = [];
+  const surfaceContext = new Proxy({}, {
+    get: (_, name) => {
+      if (name === "createImageData") return (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+      if (name === "putImageData") return (image) => images.push(image);
+      return () => {};
+    },
+    set: () => true,
+  });
+  const surface = { width: 0, height: 0, getContext: () => surfaceContext };
+  const page = fakeCanvas();
+  page.canvas.ownerDocument = { createElement: () => surface };
+  drawRideMap(page.canvas, { route: road, riders: [me], me, colors: COLORS, network });
+  assert.equal(images.length, 1, "one image for the whole relief");
+  const [image] = images;
+  const pixels = [];
+  for (let i = 0; i < image.width * image.height; i += 1) {
+    const [r, g, b, a] = image.data.slice(i * 4, i * 4 + 4);
+    assert.equal(a, 255);
+    pixels.push(`rgb(${r}, ${g}, ${b})`);
+  }
+  assert.ok(reference.fills.join("|").includes(pixels.join("|")), "every cell has the colour the cell-by-cell path gives it");
 });

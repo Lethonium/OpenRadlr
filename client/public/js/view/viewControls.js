@@ -1,22 +1,26 @@
-// What the View popover offers on this ride: cameras, layouts, 3D/2D and time
-// of day. Pure: no DOM; labels come translated from i18n.
+// What the View popover offers on this ride: cameras, layouts, 3D/2D, time
+// of day, season, graphics level and the frame rate readout. Pure: no DOM; labels come translated from i18n.
 import { t } from "../i18n/i18n.js";
 import { CAMERA_MODES } from "../view3d/chaseCamera.js";
-import { TIME_MODES } from "../view3d/lighting.js";
-import { STUDIO_CAMERAS } from "../view3d/studioScene.js";
+import { TIME_MODES } from "../world/daylight.js";
+import { STUDIO_CAMERAS } from "../view3d/studioCamera.js";
 import { LAYOUT_CHOICES, LAYOUT_LABELS } from "./hud.js";
+import { seasonChoices } from "./seasonPicker.js";
+import { QUALITY_LEVELS } from "../view3d/quality.js";
 
 const CAMERA_KEYS = {
   chase: "camera.chase", close: "camera.close", drone: "camera.drone", side: "camera.side",
   seat: "camera.seat", pov: "camera.pov", wide: "camera.wide", coach: "camera.coach",
 };
-const TIME_KEYS = { auto: "viewPopover.timeAuto", day: "drawer.timeDay", golden: "drawer.timeGolden", dusk: "drawer.timeDusk" };
+const TIME_KEYS = { auto: "viewPopover.timeAuto", day: "drawer.timeDay", golden: "drawer.timeGolden", dusk: "drawer.timeDusk", night: "drawer.timeNight" };
+
+const GRAPHICS_KEYS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra" };
 
 const option = (id, label) => ({ id, label });
 
 /**
- * `{ cameras, layouts, modes, showTime, times }`. The spin studio has its own
- * cameras, no layouts, only a 3D view and no time of day.
+ * `{ cameras, layouts, modes, showTime, times, seasons, graphics, fps }`. The spin studio
+ * has its own cameras, no layouts, only a 3D view, no time of day and no season.
  */
 export function viewControls({ studio }) {
   const cameraIds = studio ? STUDIO_CAMERAS : Object.keys(CAMERA_MODES);
@@ -26,5 +30,11 @@ export function viewControls({ studio }) {
     modes: studio ? [] : [option("3d", "3D"), option("2d", "2D")],
     showTime: !studio,
     times: studio ? [] : TIME_MODES.map((id) => option(id, t(TIME_KEYS[id]))),
+    // In a row headed "Season", "Season: auto" says it twice.
+    seasons: studio ? [] : seasonChoices().map(({ id, label }) => option(id, t(id === "auto" ? "viewPopover.timeAuto" : label))),
+    // Picked directly: stepping through the levels rebuilt the world once per step.
+    graphics: ["auto", ...QUALITY_LEVELS].map((id) => option(id, t(GRAPHICS_KEYS[id]))),
+    // "save" is an action, not a state: it downloads the performance log.
+    fps: [option("off", t("viewPopover.fpsOff")), option("on", t("viewPopover.fpsOn")), option("save", t("viewPopover.saveLog"))],
   };
 }

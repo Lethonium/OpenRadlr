@@ -22,26 +22,29 @@ import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
 import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, timelineModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
-import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
+import { AchievementWatch, classicRiderChoice, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { achievementCards } from "./view/achievementsView.js";
 import { badgeSvg } from "./view/badges.js";
 import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refreshWeekBest, removeGoal, replaceGoal, saveGoals } from "./profile/seasonGoals.js";
 import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoalLine, parseGoalForm, rotatingGoal } from "./view/goalsView.js";
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
+import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
+import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
 import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
 import { bindKeyboard } from "./input/keyboard.js";
 import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RidePause } from "./ride/ridePause.js";
+import { joinAtMetres } from "./ride/joinAt.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine } from "./view/events.js";
+import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine } from "./view/events.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
@@ -93,7 +96,7 @@ import {
   splitLabel,
   splitLine,
 } from "./view/hud.js";
-import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections } from "./view/panels.js";
+import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections, showsRaceStatus } from "./view/panels.js";
 import { PhotoAlbum, canShareFiles, canvasToPng, composePhoto, composeSummary, downloadBlob, grabScene, photoActions, photoFileName, photoStats } from "./view/photos.js";
 import { drawRideMap } from "./view/rideMapView.js";
 import { renderSplits } from "./view/splitsView.js";
@@ -112,17 +115,24 @@ import { PRESETS } from "./workout/presets.js";
 import { renderWorkoutCards } from "./view/workoutCards.js";
 import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
 import { startKeepalive } from "./workout/keepalive.js";
+import { ownAvatar } from "./workout/ownAvatar.js";
 import { createCue } from "./workout/cue.js";
 import { gymOfRoute } from "./workout/gymSpots.js";
 import { statueRows } from "./workout/venues.js";
 import { WorkoutStudioView, blockProgress, highlightedFigure, resyncWorkout, startingViewMode, summaryText, workoutHudText } from "./view/workoutStudioView.js";
 import { drawWorkout, drawWorkoutPreview } from "./view/workoutView.js";
 import { HIGHLIGHT, buildHighlight } from "./view3d/highlight.js";
-import { DEFAULT_BIOME, biomeChoices, resolveBiome } from "./view3d/biomes/index.js";
+import { seasonChoices } from "./view/seasonPicker.js";
+import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
+import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { CAMERA_MODES, TIME_MODES, View3D, droneLens, gymLens, isWebGl2Available } from "./view3d/view3d.js";
-import { buildScene } from "./view3d/worldScene.js";
-import { INSTRUCTOR, StudioView3D } from "./view3d/studioScene.js";
+import { QUALITY_LEVELS, canvasAntialias, qualityLevel, setImpostorNear, setQualityOff } from "./view3d/quality.js";
+import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
+import { CAMERA_MODES } from "./view3d/chaseCamera.js";
+import { TIME_MODES } from "./world/daylight.js";
+import { droneLens, gymLens } from "./view3d/lenses.js";
+import { isWebGl2Available } from "./view3d/webgl.js";
+import { INSTRUCTOR } from "./view3d/studioLayout.js";
 import { elsewhereName, onRoute, ridesElsewhere } from "./ride/roadRiders.js";
 import { STUDIO_CAMERAS, StudioCamera, cameraModeOf } from "./view3d/studioCamera.js";
 import { studioWorld } from "./view/studioWorld.js";
@@ -160,12 +170,56 @@ const VIEW_KEY = "openride.view";
 const CAMERA_KEY = "openride.camera";
 const TIME_KEY = "openride.time";
 const QUALITY_KEY = "openride.quality";
+/** "1" while the stored quality was picked for the device and no ride has tested it yet. */
+const QUALITY_PROBE_FRAMES = 30;
+/** Seconds after the 3D view appears that the probe leaves out: the world's first frames compile shaders and settle. */
+const QUALITY_PROBE_WARMUP_S = 6;
+/** Seconds after the 3D view stops compiling or rebuilding that the probe still leaves out. */
+const QUALITY_PROBE_SETTLE_S = 2;
+const QUALITY_AUTO_KEY = "openride.qualityAuto";
+
+/**
+ * The 3D renderer (Three.js) and the world builder, loaded on first use: the
+ * menu and its route list come up without them, and a 2D-only device never
+ * loads them. `View3D` and `StudioView3D` are set once `load3d` resolves.
+ */
+let View3D = null;
+let StudioView3D = null;
+let loading3d = null;
+function load3d() {
+  loading3d ??= Promise.all([import("./view3d/view3d.js"), import("./view3d/studioScene.js"), import("./view3d/worldScene.js")]).then(([view, studio, world]) => {
+    View3D = view.View3D;
+    StudioView3D = studio.StudioView3D;
+    return world;
+  });
+  return loading3d;
+}
+
+/** `buildScene` (view3d/worldScene.js) once the 3D modules are loaded, so a view can be made from its scene right away. */
+async function buildScene(...args) {
+  const world = await load3d();
+  return world.buildScene(...args);
+}
+/** Before seasons the look was a biome; a saved "winter" still opens in winter. */
 const BIOME_KEY = "openride.biome";
+const SEASON_KEY = "openride.season";
+/** View > Frame rate: "on" shows the frame rate readout. */
+const FPS_KEY = "openradlr.fps";
+/** `?off=ssao,bloom,shadows`: effects turned off to find what costs this device the most (see quality.js). */
+/** `?impostorNear=0.5`: the far trees switch to their pictures at half the distance (a test aid, read once; 1 without). */
+const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
+const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
+const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
+/** "daily" for the map's weather of the day; clear skies otherwise (the default). */
+const WEATHER_KEY = "openride.weather";
+const WEATHER_PICKERS = ["start-weather", "menu-weather"];
 const LAYOUT_KEY = "openride.layout";
 const ROUTE_KEY = "openride.route";
 const RIDE_MODE_KEY = "openride.rideMode";
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
+/** "on" when Old School riders ride the classic rider and bike on their own screen (per rider, like the other settings). */
+const CLASSIC_RIDER_KEY = "openride.classicRider";
 /** How many golden lemons this browser's rider has collected, all rides together. */
 const LEMONS_KEY = "openradlr.lemons";
 /** The climbs' tops this browser's rider has been over ("routeId:metres"), for the first-time banner. */
@@ -189,45 +243,62 @@ const writeSetting = (key, value) => {
 };
 
 /**
- * The biome to draw: `?biome=winter` previews one (not saved), else the
- * rider's saved pick, else the default.
+ * The season to draw: `?season=autumn` (or the old `?biome=winter`) previews
+ * one (not saved), else the rider's saved pick, else the calendar's.
  */
-function biomeSetting() {
-  const param = new URLSearchParams(location.search).get("biome");
-  if (param) return resolveBiome(param).id;
-  const saved = readSetting(BIOME_KEY);
-  return saved && resolveBiome(saved).id === saved ? saved : DEFAULT_BIOME;
+function seasonState() {
+  return seasonFromLocation(location.search, { season: readSetting(SEASON_KEY), biome: readSetting(BIOME_KEY) }, new Date());
 }
 
-/** Adds the three swatches that preview a season next to its picker. */
-function paintBiomePreview(select, id) {
-  let preview = select.biomePreview;
-  if (!preview) {
-    preview = document.createElement("span");
-    preview.className = "biome-preview";
-    preview.setAttribute("aria-hidden", "true");
-    for (let i = 0; i < 3; i += 1) preview.append(document.createElement("i"));
-    select.after(preview);
-    select.biomePreview = preview;
-  }
-  const { sky, ground, accent } = resolveBiome(id).preview;
-  [sky, ground, accent].forEach((color, i) => {
-    preview.children[i].style.backgroundColor = `rgb(${color.map((c) => Math.round(c * 255)).join(" ")})`;
-  });
+/** The sky's weather for a view: clear, or with the daily setting today's roll for the map's season; `?weather=storm` previews one. */
+function weatherToday() {
+  return weatherInput(weatherMode(readSetting(WEATHER_KEY)), location.search, new Date());
 }
 
-/** Fills the season pickers from the biome registry and binds them once. */
-function initBiomePicker() {
-  for (const id of ["biome-mode", "start-biome", "menu-biome"]) {
+/** Fills the weather pickers and binds them once. */
+function initWeatherPicker() {
+  for (const id of WEATHER_PICKERS) {
     const select = $(id);
     if (!select) continue;
-    select.replaceChildren(...biomeChoices().map((choice) => new Option(t(choice.label), choice.id)));
-    select.value = app.biome;
-    paintBiomePreview(select, app.biome);
+    select.replaceChildren(...weatherChoices().map((choice) => new Option(t(choice.label), choice.id)));
+    select.value = weatherMode(readSetting(WEATHER_KEY));
+    if (!select.weatherListening) {
+      select.addEventListener("change", (event) => setWeatherMode(event.target.value));
+      select.weatherListening = true;
+    }
+  }
+}
+
+/** Changes the weather setting: saved, shown in every picker, and drawn from the next frame on. */
+function setWeatherMode(mode) {
+  writeSetting(WEATHER_KEY, weatherMode(mode));
+  for (const id of WEATHER_PICKERS) {
+    const select = $(id);
+    if (select) select.value = weatherMode(mode);
+  }
+  app.view3d?.setWeather?.(weatherToday());
+  app.menu?.setWeather(weatherToday());
+}
+
+/** Applies a season state to the app: the mode, the resolved season and the biome that goes with it. */
+function applySeason({ mode, season }) {
+  app.seasonMode = mode;
+  app.season = season;
+  app.biome = biomeForSeason(season);
+}
+
+/** Fills the season pickers and binds them once. */
+function initSeasonPicker() {
+  initWeatherPicker();
+  for (const id of SEASON_PICKERS) {
+    const select = $(id);
+    if (!select) continue;
+    select.replaceChildren(...seasonChoices().map((choice) => new Option(t(choice.label), choice.id)));
+    select.value = app.seasonMode;
     // The menu picker stays on the page between rides, so bind it only once.
-    if (!select.biomeListening) {
-      select.addEventListener("change", (event) => setBiome(event.target.value));
-      select.biomeListening = true;
+    if (!select.seasonListening) {
+      select.addEventListener("change", (event) => setSeason(event.target.value));
+      select.seasonListening = true;
     }
   }
 }
@@ -237,16 +308,14 @@ function initBiomePicker() {
  * menu, or the ride's world rebuilt in the background. Only the look changes,
  * never the road, the café or where anything stands.
  */
-function setBiome(id) {
-  const biome = resolveBiome(id);
-  app.biome = biome.id;
-  writeSetting(BIOME_KEY, biome.id);
-  for (const picker of ["biome-mode", "start-biome", "menu-biome"]) {
+function setSeason(mode) {
+  const state = seasonFromLocation("", { season: mode }, new Date());
+  app.perfLog?.event(performance.now(), `season ${state.mode}`);
+  applySeason(state);
+  writeSetting(SEASON_KEY, state.mode);
+  for (const picker of SEASON_PICKERS) {
     const select = $(picker);
-    if (select) {
-      select.value = biome.id;
-      paintBiomePreview(select, biome.id);
-    }
+    if (select) select.value = state.mode;
   }
   if (app.studio) return;
   if (app.view3d) buildRideWorld();
@@ -265,15 +334,18 @@ function buildRideWorld() {
   const ride = app.ride;
   const routeFile = app.routeFile;
   const biome = app.biome;
+  const season = app.season;
   if (!ride || !routeFile) return;
   const build = ++rideWorldBuild;
   $("view-note").textContent = t("view.building");
+  // On the 2D map say so on screen too (the note is in the menu); a 3D view keeps drawing the old world meanwhile.
+  showWorldStatus(app.viewMode === "3d" && app.view3d ? "" : t("view.building"));
   Promise.all([fetchMapNeighbours(app.route, routesOf(app.info), fetchRouteFile), fetchMapNetwork(app.route, fetchNetworkFile)])
-    .then(([others, network]) => buildScene(routeFile, others, { network, biome }))
+    .then(([others, network]) => buildScene(routeFile, others, { network, biome, season, detail: qualityLevel(readSetting(QUALITY_KEY)) }))
     .then((scene) => {
       if (app.ride !== ride || build !== rideWorldBuild) return;
       // The season changed while this was building: build the picked one instead.
-      if (app.biome !== biome) return buildRideWorld();
+      if (app.season !== season) return buildRideWorld();
       // Drop the old world's buffers before the new one is uploaded: two full
       // maps at once are too much for a low-end GPU.
       app.view3d?.dispose();
@@ -284,7 +356,30 @@ function buildRideWorld() {
       if (app.ride !== ride || build !== rideWorldBuild) return;
       console.error(error);
       $("view-note").textContent = t("view.unavailable");
+      showWorldStatus("");
     });
+}
+
+/** The ride's on-screen line while the 3D world builds; "" hides it. */
+function showWorldStatus(text) {
+  $("world-status").textContent = text;
+  $("world-status").hidden = !text;
+}
+
+/** How long the "3D world is ready" call stays when the ride is on the 2D map. */
+const WORLD_CALL_SECONDS = 15;
+
+/** Offers the 3D view that just finished building while the ride shows the 2D map. */
+function offerWorld() {
+  clearTimeout(app.worldCallTimer);
+  $("world-call").hidden = false;
+  app.worldCallTimer = setTimeout(hideWorldCall, WORLD_CALL_SECONDS * 1000);
+}
+
+function hideWorldCall() {
+  clearTimeout(app.worldCallTimer);
+  app.worldCallTimer = null;
+  $("world-call").hidden = true;
 }
 
 /** localStorage, or undefined where even touching it throws. */
@@ -426,6 +521,11 @@ const app = {
   rideClimbedM: 0,
   milestoneReadAt: 0,
   milestoneTimer: null,
+  /** Hides the "3D world is ready" call (offerWorld). */
+  worldCallTimer: null,
+  /** This ride's performance log (View > Frame rate > Save log) and its header. */
+  perfLog: null,
+  perfHeader: null,
   /** Studio distance ridden before a rejoin, which restarts the room's odometer (#73). */
   distanceOffset: 0,
   lastMyDistance: null,
@@ -497,8 +597,10 @@ const app = {
   /** Text lines of an event's results, kept in the results list. */
   eventResults: null,
   routeId: readSetting(ROUTE_KEY),
-  /** The biome this rider sees; every client may pick its own (cosmetic only). */
-  biome: biomeSetting(),
+  /** The season picker's choice (auto or a season), the season it shows now and the biome that goes with it; every client may pick its own (cosmetic only). */
+  seasonMode: seasonState().mode,
+  season: seasonState().season,
+  biome: biomeForSeason(seasonState().season),
   /** The start menu's tab ("ride", "studio", "workout", "events"); null: the picked card's. */
   activity: null,
   /** The route the Ride tab goes back to. */
@@ -707,10 +809,34 @@ function fillSetupFields() {
   $("chainring").value = app.profile.chainring;
   $("cog").value = app.profile.cog;
   fillWorkoutSetup();
+  applyClassicRider();
+  refreshClassicRider();
+}
+
+/** Shows the Classic rider checkbox when the rider has Old School, and gives the views the setting (a stale "on" does nothing without it). */
+function applyClassicRider() {
+  const { available, on } = classicRiderChoice(loadAchievements(browserStorage()), readSetting(CLASSIC_RIDER_KEY));
+  $("classic-rider-row").hidden = !available;
+  $("classic-rider").checked = on;
+  app.view3d?.setClassicRider(on);
+  app.studioView?.setClassicRider(on);
+}
+
+/** Latches the achievements from the kept rides (Old School may be earned by rides never opened in the profile), then shows the setting. */
+function refreshClassicRider() {
+  const generation = app.riderGeneration;
+  app.history
+    .list()
+    .then((records) => {
+      if (generation !== app.riderGeneration) return;
+      reconcileAchievements(records);
+      applyClassicRider();
+    })
+    .catch(() => {});
 }
 
 function initSetup() {
-  relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initBiomePicker);
+  relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
   fillSetupFields();
   // Delegated: the ride screen (and its Units buttons) is rebuilt for every ride.
@@ -734,6 +860,10 @@ function initSetup() {
   // The gears show with a trainer that can change resistance (useTrainer), not before.
   $("gear-settings").hidden = true;
   $("virtual-shifting").addEventListener("change", showShiftingSettings);
+  $("classic-rider").addEventListener("change", (event) => {
+    writeSetting(CLASSIC_RIDER_KEY, event.target.checked ? "on" : "off");
+    applyClassicRider();
+  });
   // Name, weight, FTP and settings are kept as they change, not only when riding.
   $("profile-form").addEventListener("change", keepFormEdits);
   for (const card of document.querySelectorAll(".mode-card")) {
@@ -868,6 +998,15 @@ function initStartMenu() {
     Promise.resolve(app.trainer?.retryControl?.()).catch(() => {});
   }, 1000);
   window.addEventListener("resize", () => app.menu && app.drawMenuStage());
+  // Dev readout for draw-call budgets: `?stats` puts the last frame's draw calls and triangles on <body>.
+  if (new URLSearchParams(location.search).has("stats")) {
+    setInterval(() => {
+      const stats = app.view3d?.frameStats ?? app.menu?.frameStats;
+      if (!stats) return;
+      document.body.dataset.drawCalls = String(stats.calls);
+      document.body.dataset.triangles = String(stats.triangles);
+    }, 1000);
+  }
 
   // Coming back from Strava: show what happened, then tidy the address bar.
   const params = new URLSearchParams(location.search);
@@ -916,16 +1055,74 @@ function openStartMenu() {
   app.infoTimer = setInterval(refresh, INFO_REFRESH_MS);
 }
 
+/** What the browser tells about the device, for the graphics level it starts on. */
+function deviceSignals() {
+  return {
+    webgl2: isWebGl2Available(),
+    deviceMemory: globalThis.navigator?.deviceMemory,
+    saveData: Boolean(globalThis.navigator?.connection?.saveData),
+    coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches),
+  };
+}
+
+/** First run only: store a graphics level (or the 2D view) that suits this device; a stored choice stays. */
+function applyFirstRunQuality() {
+  if (readSetting(QUALITY_KEY)) return;
+  const pick = firstRunQuality(null, deviceSignals(), readSetting(VIEW_KEY));
+  if (!pick) return;
+  writeSetting(QUALITY_KEY, pick.quality);
+  if (pick.auto) writeSetting(QUALITY_AUTO_KEY, "1");
+  if (pick.view) writeSetting(VIEW_KEY, pick.view);
+  if (pick.notice) notify(t("quality.picked2d"));
+}
+
+/** The 3D canvas's own antialiasing, chosen once for its WebGL context (see `canvasAntialias`). */
+function worldAntialias() {
+  return canvasAntialias({ level: qualityLevel(readSetting(QUALITY_KEY)), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
+}
+
+/** The probe of automatically picked levels (see `probeRideQuality`). */
+function qualityProbe() {
+  return (app.qualityProbe ??= new QualityProbe({ frames: QUALITY_PROBE_FRAMES, cooldownS: 6 }));
+}
+
+/**
+ * Rides on an automatically picked level: whenever a window of frames runs
+ * slowly the level steps down (at Low, to 2D), again after a cooldown if it is
+ * still too slow. Each ride and each return to 3D starts a fresh sample; a
+ * hidden page's time never counts. Picking a level by hand ends it.
+ */
+function probeRideQuality(time) {
+  const probe = qualityProbe();
+  const active = readSetting(QUALITY_AUTO_KEY) === "1" && app.viewMode === "3d" && Boolean(app.view3d);
+  if (!active || app.qualityProbeRide !== app.ride) {
+    probe.reset();
+    app.qualityProbeRide = active ? app.ride : null;
+  }
+  if (!active) return;
+  // Compiling shaders or rebuilding layers (after a step, too) is slow by itself: those frames and the next moments do not count.
+  if (app.view3d.busy) return probe.settle(time, QUALITY_PROBE_SETTLE_S);
+  const next = probe.frame(time, app.view3d.quality);
+  if (next === null) return;
+  if (next === "2d") {
+    writeSetting(QUALITY_AUTO_KEY, "0");
+    setViewMode("2d");
+    notify(t("quality.picked2d"));
+  } else {
+    setQuality(next);
+  }
+}
+
 /**
  * The menu's stage: map and profile of the picked route and, where the device
  * can afford it, the 3D island behind the menu. The ride's 3D canvas lives in
  * the menu's background until joining, so the built world carries over.
  */
 function initMenuStage() {
-  initBiomePicker();
-  const saveData = Boolean(globalThis.navigator?.connection?.saveData);
-  const use3d = isWebGl2Available() && readSetting(QUALITY_KEY) !== "low" && !saveData;
+  initSeasonPicker();
+  // The island by default (a reduced-motion camera holds still over it), wherever the rider rides in 3D.
   const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const use3d = menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY));
   const canvas = $("world3d");
   const home = { parent: canvas.parentElement, next: canvas.nextSibling };
   app.menuCanvasHome = home;
@@ -964,11 +1161,12 @@ function initMenuStage() {
     fetchNetwork: fetchNetworkFile,
     buildScene: use3d ? buildScene : null,
     biome: () => app.biome,
+    season: () => app.season,
     createView: use3d
       ? (route, scene) => {
-          const view = new View3D(canvas, $("labels3d"), route, scene);
+          // The menu's drone view is always Low, built so from the start.
+          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality: "low", antialias: worldAntialias(), onEvent: logWorldEvent, progressive: true });
           view.lens = droneLens(scene.overview);
-          view.setQuality("low");
           view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
           return view;
         }
@@ -977,8 +1175,8 @@ function initMenuStage() {
     // The first world opens with a descent from high over the island.
     createCamera: (overview) => new MenuCamera(overview, { reducedMotion, intro: true }),
     highlights: (route, others) => [
-      ...others.map((other) => ({ mesh: buildHighlight(other, { color: HIGHLIGHT.other, width: 6, beacon: 0 }), glow: 0.35 })),
-      { mesh: buildHighlight(route), glow: 1 },
+      ...others.map((other) => ({ band: buildHighlight(other, { color: HIGHLIGHT.other, width: 6, beacon: 0 }), glow: 0.35 })),
+      { band: buildHighlight(route), glow: 1 },
     ],
     onCafes: () => renderWorkoutPick(),
     onRoute: (stage) => {
@@ -1006,7 +1204,7 @@ function initMenuStage() {
       stageGoal ??= stageOffset($("menu-stage"));
       stageEased ??= { value: stageGoal.slice(), velocity: [0, 0] };
       view.viewOffset = reducedMotion ? stageGoal : springTo(stageEased, stageGoal, 0.35, dt).value.slice();
-      view.render({ riders: [], myId: null, timeS, colors: themeColors() });
+      view.render({ riders: [], myId: null, timeS, utcSeconds: Date.now() / 1000, colors: themeColors() });
     },
   });
   app.drawMenuStage = drawStage;
@@ -1182,15 +1380,15 @@ function applyRoster(roster) {
   app.rideRouteId = app.routeId;
   app.rideMode = readSetting(RIDE_MODE_KEY);
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
-  const biome = app.biome;
-  app.biome = biomeSetting();
+  const season = app.season;
+  applySeason(seasonState());
   // The rider's own language wins over the browser's; the text is drawn again like after changeLanguage.
   initLocale({ storage: browserStorage(), languages: navigator.languages });
   fillSetupFields();
   toggleRiderPicker(false);
   // The hooks draw the start menu, the pickers and the units; then the parts that read stores.
   relocalise();
-  if (app.biome !== biome) app.menu?.biomeChanged();
+  if (app.season !== season) app.menu?.biomeChanged();
   else app.redrawStage?.();
   renderRideModes();
   app.unfinished = null;
@@ -1489,7 +1687,8 @@ function renderEvents(rows = menuEventRows()) {
   $("events").hidden = rows.length === 0 || riding || $("setup").dataset.activity !== "events";
   if (!$("events").hidden) renderEventList($("event-list"), rows, joinEventFromMenu);
   $("events-panel").hidden = rows.length === 0 || !riding;
-  if (!$("events-panel").hidden) renderEventList($("ride-event-list"), rows, joinEventFromRide, leaveEventFromRide);
+  // Each second while riding: rebuilt only while the menu that shows it is open (opening it renders it).
+  if (!$("events-panel").hidden && app.menuDialog?.isOpen) renderEventList($("ride-event-list"), rows, joinEventFromRide, leaveEventFromRide);
   app.menuDialog?.refreshPages(menuPages(rows));
 }
 
@@ -2188,6 +2387,7 @@ async function joinRide(restored = null) {
   wireConnection(connection);
   app.connection = connection;
   if (app.trainer instanceof PaddleTrainer) app.trainer.setFtp(app.profile.ftp);
+  const joinAt = joinAtMetres(location.search);
   app.riderId = await connection.join({
     ...app.profile,
     sign: signAsRider,
@@ -2198,7 +2398,14 @@ async function joinRide(restored = null) {
     screenKey: pairedScreenKey(),
     // Continuing an autosaved ride: the same rider if the server still holds them, else where it stopped.
     resumeToken: restored?.snapshot.resumeToken,
-    resume: restored && route?.kind !== "studio" ? restored.snapshot.resumePoint : null,
+    // `?at=<metres>` joins part-way along the route instead of pedalling there first, so a
+    // screenshot can be taken at a chosen spot in one page load. Studio routes never take one.
+    resume:
+      joinAt !== null && route?.kind !== "studio"
+        ? { routeId: app.route.id, distanceM: joinAt }
+        : restored && route?.kind !== "studio"
+          ? restored.snapshot.resumePoint
+          : null,
   });
   const studio = route?.kind === "studio";
   closeMenuStage(studio ? null : route?.id, studio ? null : (app.routeFile.map?.id ?? null));
@@ -2391,6 +2598,7 @@ function endRide() {
     rideClimbedM: 0,
     milestoneReadAt: 0,
     milestoneTimer: (clearTimeout(app.milestoneTimer), ($("milestone-banner").hidden = true), null),
+    worldCallTimer: (clearTimeout(app.worldCallTimer), ($("world-call").hidden = true), ($("world-status").hidden = true), null),
     distanceOffset: 0,
     lastMyDistance: null,
     lastOnRoute: null,
@@ -2436,7 +2644,7 @@ function endRide() {
   for (const id of ["world3d", "labels3d"]) fresh.querySelector(`#${id}`).replaceWith($(id));
   $("ride").replaceWith(fresh);
   // The template predates the pickers being filled: build the fresh screen's options too.
-  initBiomePicker();
+  initSeasonPicker();
   document.body.classList.remove("riding");
   $("setup").hidden = false;
   setNativeImmersive(false);
@@ -2532,6 +2740,7 @@ function stampExercise(rider) {
 }
 
 async function startRide() {
+  applyFirstRunQuality();
   const info = app.connection.serverInfo;
   $("server-label").textContent = app.studio ? `${info.server_name} · ${app.route.name}` : `${info.server_name} · ${app.route.name} · ${formatDistanceWithUnit(app.route.length, 1)}`;
   setDifficultyInputs(app.profile.difficulty);
@@ -2602,13 +2811,95 @@ async function startRide() {
   // One loop per ride: it ends with the ride.
   const ride = app.ride;
   const draw = app.studio ? studioFrame : frame;
-  const loop = () => {
+  const fpsMeter = new FpsMeter();
+  const hitches = new HitchLog();
+  app.perfHeader = perfHeader();
+  app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
+  const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
     draw();
     renderAfkPrompt();
+    renderFpsReadout(fpsMeter, hitches, time);
   };
   requestAnimationFrame(loop);
+}
+
+/** View > Frame rate, read once (not from storage every frame). */
+let fpsShown = null;
+const showFps = () => (fpsShown ??= readSetting(FPS_KEY) === "on");
+
+function setShowFps(on) {
+  fpsShown = on;
+  writeSetting(FPS_KEY, on ? "on" : "off");
+}
+
+/**
+ * The frame rate readout (View > Frame rate) and the performance log: both measured every frame of a ride, the log
+ * whether the readout shows or not, so it can be saved after a stutter; the readout's text changes twice a second.
+ */
+function renderFpsReadout(meter, hitches, time) {
+  const view = app.viewMode === "3d" || app.studio ? app.view3d : null;
+  const hitch = view ? hitches.frame(time, view.frameWork()) : null;
+  if (hitch) app.perfLog?.hitch(time, hitch);
+  const reading = meter.frame(time);
+  const readout = $("fps-readout");
+  const on = showFps();
+  readout.hidden = !on;
+  if (reading === null) return;
+  const level = view?.quality ?? null;
+  const scale = view?.drawScale ?? null;
+  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null });
+  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
+}
+
+/** What the performance log says about this device and setup (the GPU is read when it is saved). */
+/** What the world did (an impostor bake), into the performance log. */
+function logWorldEvent(text) {
+  app.perfLog?.event(performance.now(), text);
+}
+
+function perfHeader() {
+  return {
+    started: new Date().toISOString(),
+    build: app.info?.build ? `${app.info.version ?? ""} ${app.info.build.sha ?? ""}`.trim() : null,
+    device: navigator.userAgent,
+    screen: `${screen.width}x${screen.height} css, ${globalThis.devicePixelRatio ?? 1}x, window ${innerWidth}x${innerHeight}`,
+    memory: navigator.deviceMemory ? `${navigator.deviceMemory} GB` : null,
+    cores: navigator.hardwareConcurrency ?? null,
+    graphics: `${readSetting(QUALITY_KEY) ?? "?"}${readSetting(QUALITY_AUTO_KEY) === "1" ? " (auto)" : ""}`,
+    off: QUALITY_OFF,
+    impostorNear: IMPOSTOR_NEAR === 1 ? null : IMPOSTOR_NEAR,
+    route: app.route?.name ?? null,
+  };
+}
+
+/** The GPU's name as WebGL reports it, or null. */
+function gpuName() {
+  try {
+    const gl = app.view3d?.engine?.renderer?.getContext?.();
+    if (!gl) return null;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  } catch {
+    return null;
+  }
+}
+
+/** View > Frame rate > Save log: the ride's performance log as a text file. */
+function downloadPerfLog() {
+  if (!app.perfLog) return;
+  app.perfLog.event(performance.now(), "log saved");
+  // The header object is the log's own: the GPU (known once the 3D view exists) goes in now.
+  app.perfHeader.gpu = gpuName();
+  const url = URL.createObjectURL(new Blob([app.perfLog.text()], { type: "text/plain" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `openradlr-perf-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.txt`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** The native journal is authoritative for measured Android rides, including while hidden. */
@@ -2661,6 +2952,7 @@ function startRoad({ simulated, setSimPower }) {
   $("leave-race").addEventListener("click", () => app.connection.leaveRace());
   $("race-call-button").addEventListener("click", () => toggleRace());
   $("event-call-button").addEventListener("click", () => toggleRace());
+  $("world-call-button").addEventListener("click", () => setViewMode("3d"));
   initViews();
   initTraining({ simulated, setSimPower });
   initHud();
@@ -2689,7 +2981,12 @@ function startRoad({ simulated, setSimPower }) {
     toggleMenu: () => toggleMenu(),
     takePhoto: () => takePhoto(),
     // A finished ride's recorder stays as it was.
-    togglePause: () => app.finished || performPause(app.pause?.toggle(now()) ?? [], now()),
+    togglePause: () => {
+      if (app.finished || !app.pause) return;
+      const time = now();
+      performPause(app.pause.toggle(time), time);
+      renderPause(app.pause, time);
+    },
     closePanels: () => closeTopPanel(),
   };
   app.ride.unbindKeyboard = bindKeyboard(window, app.actions);
@@ -2876,9 +3173,9 @@ function workoutFrame() {
     app.view3d?.setStatueGlow(null, null);
   }
   if (app.state && app.viewMode === "3d") {
-    // My avatar keeps step with my timer: its clip starts with the block, not when the server echoed it.
-    const riders = app.smoother.sample(time).map((rider) => (rider.id === app.riderId && blockStart !== null ? { ...rider, exerciseSince: blockStart, side: workout.currentSide() } : rider));
-    app.view3d.render({ riders, myId: app.riderId, myCadence: 0, timeS: time, colors: themeColors() });
+    // My avatar keeps step with my timer: its exercise and clip start with the block, not when the server echoed it.
+    const riders = app.smoother.sample(time).map((rider) => (rider.id === app.riderId ? ownAvatar(rider, workout, blockStart) : rider));
+    app.view3d.render({ riders, myId: app.riderId, myCadence: 0, timeS: time, utcSeconds: Date.now() / 1000, colors: themeColors() });
   }
 }
 
@@ -2974,17 +3271,18 @@ function buildStudioWorld() {
   const ride = app.ride;
   const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   $("view-note").textContent = t("view.building");
-  studioWorld({ routes: routesOf(app.info), biome: app.biome, fetchRouteFile, fetchNetwork: fetchNetworkFile, buildScene })
+  studioWorld({ routes: routesOf(app.info), biome: app.biome, season: app.season, fetchRouteFile, fetchNetwork: fetchNetworkFile, buildScene })
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene);
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
-      view.setQuality(readSetting(QUALITY_KEY) === "low" ? "low" : "high");
+      view.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
       view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
       app.view3d = view;
+      applyClassicRider();
       $("view-note").textContent = "";
     })
     .catch((error) => {
@@ -2996,10 +3294,22 @@ function buildStudioWorld() {
 /** The fallback: the training room alone, the glass a flat sky. */
 function studioRoomOnly() {
   $("view-note").textContent = "";
+  const ride = app.ride;
+  load3d().then(() => {
+    if (app.ride === ride) studioRoomView();
+  }, (error) => {
+    console.error(error);
+    notify(t("studio.unavailable3d"), "error");
+  });
+}
+
+function studioRoomView() {
   try {
     const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     app.studioView = new StudioView3D($("world3d"), $("labels3d"), { reducedMotion });
     app.studioView.cameraMode = cameraModeOf(readSetting(STUDIO_CAMERA_KEY));
+    app.studioView.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
+    applyClassicRider();
   } catch (error) {
     console.error(error);
     notify(t("studio.unavailable3d"), "error");
@@ -3060,7 +3370,8 @@ function studioFrame() {
   const coachCadence = position?.cadence ? (position.cadence[0] + position.cadence[1]) / 2 : 75;
   if (app.view3d) {
     app.view3d.setStudioRooms(studio.state.rooms);
-    app.view3d.render({ riders: studioSceneRiders(studio.state), myId: app.riderId, myCadence: cadence, timeS: time, colors: themeColors() });
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    app.view3d.render({ riders: studioSceneRiders(studio.state), myId: app.riderId, myCadence: cadence, timeS: time, colors: { ...themeColors(), accent } });
   } else if (app.studioView) {
     const colors = themeColors();
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
@@ -4860,6 +5171,8 @@ function initRecovery() {
   window.addEventListener("focus", () => deviceLog.info("Window has focus"));
   document.addEventListener("visibilitychange", () => {
     deviceLog.info(`Page ${document.visibilityState}`);
+    // Time spent hidden is not a slow frame.
+    app.qualityProbe?.pause();
     if (document.visibilityState !== "hidden") {
       if (nativeRide?.active) { app.nativeSyncing = true; nativeRide.flush().catch((error) => { app.nativeSyncing = false; console.warn(error); }); }
       return;
@@ -5139,6 +5452,9 @@ function initViewPopover() {
       layout: app.layoutChoice,
       mode: app.viewMode,
       time: $("time-mode").value,
+      season: app.seasonMode,
+      fps: showFps() ? "on" : "off",
+      graphics: graphicsChoice(),
       has3d: Boolean(app.view3d),
     }),
     onPick: (kind, id) => {
@@ -5146,6 +5462,10 @@ function initViewPopover() {
       else if (kind === "layout") setLayoutChoice(id);
       else if (kind === "mode") setViewMode(id);
       else if (kind === "time") setTimeMode(id);
+      else if (kind === "season") setSeason(id);
+      else if (kind === "graphics") setGraphics(id);
+      else if (kind === "fps" && id === "save") downloadPerfLog();
+      else if (kind === "fps") setShowFps(id === "on");
     },
   });
 }
@@ -5172,6 +5492,8 @@ function openDrawer(id) {
   closeDrawers();
   $(id).hidden = false;
   $("drawer-backdrop").hidden = false;
+  const me = id === "social" && app.state ? myRider(app.state.riders) : null;
+  if (me) renderRiderLists(me);
   removeDrawerPanel = panels.push({ close: closeDrawers });
 }
 
@@ -5287,6 +5609,7 @@ function openMenu(pageId) {
   app.viewPopover?.close();
   renderMenuStatus();
   dialog.open(pageId);
+  renderEvents();
 }
 
 function closeMenu() {
@@ -5382,14 +5705,20 @@ function toggleRace() {
   else if (race.phase === "countdown") app.connection.joinRace();
 }
 
+/** Whether J and the other keys are likely at hand: a mouse or trackpad, not only a touch screen. */
+function hasKeyboard() {
+  return !globalThis.matchMedia?.("(pointer: coarse)").matches;
+}
+
 /** Lobby banner, running pill and power sharing line of the scheduled event. */
 function renderEventCall(event) {
-  const banner = eventBanner(event);
+  const keyboard = hasKeyboard();
+  const banner = eventBanner(event, { keyboard });
   $("event-call").hidden = !banner;
   if (banner) {
     $("event-call-text").textContent = banner;
     $("event-call").classList.toggle("entered", Boolean(event.entered));
-    $("event-call-button").textContent = event.entered ? t("event.call.leave") : t("event.call.join");
+    $("event-call-button").textContent = callLabel(event.entered ? "event.call.leave" : "event.call.join", { keyboard });
   }
   const gap = event?.phase === "running" && event.entered && event.sharing ? groupGapLine(event.sharing.gap_s) : "";
   $("group-gap").hidden = !gap;
@@ -5444,7 +5773,7 @@ function renderRaceCall(race, me) {
   $("race-call-title").textContent = entered ? t("race.call.youreIn") : t("race.call.title", { laps: tn("panels.lap", race.laps) });
   const field = entered ? tn("race.call.othersEntered", others) : tn("race.call.ridersEntered", others);
   $("race-call-text").textContent = t("race.call.startsIn", { s: Math.ceil(race.remaining_s), field });
-  $("race-call-button").textContent = entered ? t("race.call.leave") : t("race.call.join");
+  $("race-call-button").textContent = callLabel(entered ? "race.call.leave" : "race.call.join", { keyboard: hasKeyboard() });
 }
 
 function markerText(marker) {
@@ -5731,7 +6060,9 @@ function initViews() {
   $("view-3d").addEventListener("click", () => setViewMode("3d"));
   $("view-2d").addEventListener("click", () => setViewMode("2d"));
   $("camera-mode").addEventListener("click", () => cycleCamera());
-  $("quality-mode").addEventListener("click", () => setQuality(app.view3d.quality === "high" ? "low" : "high"));
+  const graphics = $("quality-mode");
+  graphics.replaceChildren(...["auto", ...QUALITY_LEVELS].map((id) => new Option(t("graphics.label", { level: t(GRAPHICS_LABELS[id]) }), id)));
+  graphics.addEventListener("change", (e) => setGraphics(e.target.value));
   $("time-mode").addEventListener("change", (e) => setTimeMode(e.target.value));
   $("view-3d").disabled = true;
   setViewMode("2d", { remember: false });
@@ -5776,7 +6107,7 @@ async function fetchNetworkFile(mapId) {
 /** Shows the 3D view once its world is built (or takes the menu's view as it is). */
 function show3d(scene, view = null) {
   try {
-    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene);
+    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent });
   } catch (error) {
     console.error(error);
     $("view-note").textContent = t("view.unavailable");
@@ -5789,7 +6120,10 @@ function show3d(scene, view = null) {
   }
   app.view3d.routes = app.routes;
   app.view3d.network = app.network;
+  // Its first seconds compile shaders and settle: not a measure of the device.
+  qualityProbe().settle(now(), QUALITY_PROBE_WARMUP_S);
   app.view3d.setLemons(app.lemonHunt?.lemons);
+  applyClassicRider();
   if (app.view3d.route !== app.route) app.view3d.setRoute(app.route);
   $("view-note").textContent = "";
   if ($("workout-note").textContent === t("workout.buildingGym")) $("workout-note").hidden = true;
@@ -5798,8 +6132,11 @@ function show3d(scene, view = null) {
   if (CAMERA_MODES[camera]) app.view3d.setCameraMode(camera);
   renderCameraButton();
   setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
-  setQuality(readSetting(QUALITY_KEY) === "low" ? "low" : "high");
+  setQuality(qualityLevel(readSetting(QUALITY_KEY)));
   setViewMode(startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
+  showWorldStatus("");
+  // Built during the ride (not taken over from the menu) and the ride stays on the map: say 3D is there now.
+  if (!view && app.viewMode === "2d" && !app.workout) offerWorld();
   // Each gym's statues (also on a view taken over from the menu, which had its own rows).
   // A workout whose café this route does not start at shows its figures at the gym here.
   const rideGym = gymOfRoute(app.view3d.gyms, app.route);
@@ -5863,10 +6200,87 @@ function renderCameraButton() {
   $("camera-mode").textContent = t("camera.label", { mode: cameraName(app.view3d.camera.mode) });
 }
 
+const GRAPHICS_LABELS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra" };
+
+/** "auto" while the level follows the device (the probe steps it down), else the level picked. */
+function graphicsChoice() {
+  return readSetting(QUALITY_AUTO_KEY) === "1" ? "auto" : qualityLevel(readSetting(QUALITY_KEY));
+}
+
+/**
+ * A graphics pick from the menu or the View popover: a level, or "auto" (the level that suits the device, which
+ * the ride's probe then steps down while frames stay slow). One pick is one rebuild.
+ */
+function setGraphics(choice) {
+  if (!app.view3d) return;
+  const automatic = choice === "auto";
+  writeSetting(QUALITY_AUTO_KEY, automatic ? "1" : "0");
+  const level = automatic ? deviceQuality() : qualityLevel(choice);
+  if (level !== app.view3d.quality) setQuality(level);
+  else renderGraphicsChoice();
+}
+
+/** The level `chooseQuality` gives this device (never 2D here: the 3D view is on screen). */
+function deviceQuality() {
+  const level = chooseQuality({
+    webgl2: true,
+    deviceMemory: globalThis.navigator?.deviceMemory,
+    saveData: Boolean(globalThis.navigator?.connection?.saveData),
+    coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches),
+  });
+  return QUALITY_LEVELS.includes(level) ? level : "low";
+}
+
+function renderGraphicsChoice() {
+  $("quality-mode").value = graphicsChoice();
+  app.viewPopover?.refresh();
+}
+
 function setQuality(quality) {
-  app.view3d.setQuality(quality);
-  $("quality-mode").textContent = t("graphics.label", { level: quality === "high" ? t("graphics.high") : t("graphics.low") });
+  const view = app.view3d;
+  if (view.quality !== quality) app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${quality}`);
+  // A level the world's plan was not made for is planned again; the view then rebuilds once, when that plan comes.
+  const replan = replanNeeded(view, quality);
+  view.setQuality(quality, { planFollows: replan });
+  $("ride").dataset.quality = quality;
   writeSetting(QUALITY_KEY, quality);
+  renderGraphicsChoice();
+  if (replan) replanRideWorld(quality);
+}
+
+/** Whether a change of `view` to `quality` plans the ride's world again (see `replanRideWorld`). */
+function replanNeeded(view, quality) {
+  return Boolean(view?.planDetail && view.planDetail !== quality && app.ride && app.routeFile && !app.studio);
+}
+
+/** The newest ride-world replan; a later request makes an earlier one's result stale. */
+let rideReplan = 0;
+
+/**
+ * The world's plan budgets its trees, roadside and animals for one quality
+ * level, so a quality change alone keeps the old level's populations. Plans
+ * the ride's world again for `quality` in the background and swaps the new
+ * plan into the same view.
+ */
+function replanRideWorld(quality) {
+  const view = app.view3d;
+  const { routeFile, biome, season } = app;
+  const build = ++rideReplan;
+  // Only the newest replan may touch the view, and only while the view still shows this level.
+  const current = () => build === rideReplan && app.view3d === view && view.quality === quality;
+  Promise.all([fetchMapNeighbours(app.route, routesOf(app.info), fetchRouteFile), fetchMapNetwork(app.route, fetchNetworkFile)])
+    .then(([others, network]) => buildScene(routeFile, others, { network, biome, season, detail: quality }))
+    .then((scene) => {
+      if (!current()) return;
+      // Another season meanwhile builds the whole world again; the view waits for that instead.
+      if (scene.season !== view.season) return view.settleQuality();
+      view.setPlan(scene.plan, quality);
+    })
+    .catch((error) => {
+      console.error(error);
+      // No plan for this level: build it on the old one rather than not at all.
+      if (current()) view.settleQuality();
+    });
 }
 
 function setTimeMode(mode) {
@@ -5881,6 +6295,7 @@ function setTimeMode(mode) {
 
 function setViewMode(mode, { remember = true } = {}) {
   const use3d = mode === "3d" && Boolean(app.view3d);
+  if ((use3d ? "3d" : "2d") !== app.viewMode) app.perfLog?.event(performance.now(), `view ${use3d ? "3D" : "2D"}`);
   app.viewMode = use3d ? "3d" : "2d";
   $("world-wrap").hidden = !use3d;
   $("ride-map").hidden = use3d;
@@ -5888,6 +6303,7 @@ function setViewMode(mode, { remember = true } = {}) {
   $("view-2d").setAttribute("aria-pressed", String(!use3d));
   $("scene-controls").hidden = !use3d;
   if (remember) writeSetting(VIEW_KEY, app.viewMode);
+  if (use3d) hideWorldCall();
   app.viewPopover?.refresh();
 }
 
@@ -6030,16 +6446,22 @@ function onMyRoute(rider) {
   return onRoute(rider, app.route.id);
 }
 
-function updatePanels() {
-  const me = myRider(app.state.riders);
-  if (!me) return;
-  if (app.menuDialog?.isOpen) renderMenuStatus();
+/** The Riders drawer's lists: humans (here and on other routes) and the bots nearby. */
+function renderRiderLists(me) {
   const routes = routesOf(app.info);
   const elsewhere = (app.state.elsewhere ?? []).map((rider) => ({ rider, routeName: elsewhereName(rider, routes) }));
   const sections = riderSections(me, app.state.riders, app.route, elsewhere);
   renderRiderList($("rider-list"), sections.humans, app.riderId);
   renderRiderList($("bot-list"), sections.bots, app.riderId);
   $("bot-heading").hidden = $("bot-list").hidden = sections.bots.length === 0;
+}
+
+function updatePanels() {
+  const me = myRider(app.state.riders);
+  if (!me) return;
+  if (app.menuDialog?.isOpen) renderMenuStatus();
+  // The lists are rebuilt only while their drawer is open (opening it renders them).
+  if (!$("social").hidden) renderRiderLists(me);
   renderOnline();
   renderGoalLine();
   if (app.layout === "broadcast") renderRiderList($("hud-nearby"), nearbyRiders(me, app.state.riders, app.route, 7), app.riderId);
@@ -6055,8 +6477,8 @@ function updatePanels() {
   renderEventCall(event);
   const status = raceStatus(race, me.lap);
   $("race-status").textContent = status;
-  // The race banner covers the countdown; the pill shows the rest.
-  $("race-status").hidden = !race.phase || race.phase === "idle" || race.phase === "countdown";
+  // The race banner covers the countdown; the pill shows a running race, and a finished one to its riders.
+  $("race-status").hidden = !showsRaceStatus(race, app.riderId);
   if (event?.phase === "running" && event.entered && (!race.phase || race.phase === "idle")) {
     $("race-status").textContent = t("race.running", { name: event.name });
     $("race-status").hidden = false;
@@ -6096,14 +6518,22 @@ function updatePause(time, me) {
   const race = app.state?.race;
   pause.allowed = !app.vehicleId && !app.state?.event?.entered && !inRace(race, me, app.riderId);
   const left = performPause(pause.update({ now: time, speed: me?.speed ?? 0, power: app.session.latest.power || 0, offline: app.offline }), time);
-  if (left) return true;
+  if (!left) renderPause(pause, time);
+  return left;
+}
+
+function renderPause(pause, time) {
   const button = $("pause-ride");
+  const paused = pause.state !== "riding";
+  const action = paused ? t("workout.resume") : t("workout.pause");
   button.hidden = !pause.allowed;
-  button.textContent = pause.state === "riding" ? t("workout.pause") : t("workout.resume");
+  if (button.textContent !== action) button.textContent = action;
   const pill = $("pause-pill");
-  pill.hidden = pause.state === "riding";
-  if (!pill.hidden) pill.textContent = t("ride.paused", { time: formatDuration(time - app.pausedFrom) }) + (pause.state === "parked" ? t("ride.pedalToResume") : "");
-  return false;
+  pill.hidden = !paused;
+  if (!paused) return;
+  const elapsed = formatDuration(time - app.pausedFrom);
+  const status = t("ride.paused", { time: elapsed }) + (pause.state === "parked" ? t("ride.pedalToResume") : "");
+  if (pill.textContent !== status) pill.textContent = status;
 }
 
 /** Carries out what the pause state machine decided. @returns {boolean} true if the ride was left */
@@ -6161,8 +6591,9 @@ function frame() {
   const ghost = me && !app.finished ? updateGhostLap(me, time) : null;
 
   const draft = me ? draftInfo(me, riders, app.route) : null;
+  probeRideQuality(time);
   if (app.viewMode === "3d") {
-    app.view3d.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, colors });
+    app.view3d.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors });
   } else {
     drawRideMap($("ride-map"), { route: app.route, riders: ghost ? [...riders, ghost] : riders, me, draft, lemons: app.lemonHunt?.lemons, colors, network: app.network, routes: app.routes, biome: app.biome, timeMode: app.timeMode });
   }

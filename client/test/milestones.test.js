@@ -35,6 +35,14 @@ function loop() {
   });
 }
 
+/** Rides `w` along `route` from `from` to `to` metres in 50 m steps; returns everything reached on the way. */
+const rideUp = (w, route, from, to) => {
+  const reached = [];
+  for (let m = from; m < to; m += 50) reached.push(...w.update({ route, routeM: m, rideDistanceM: 0, rideClimbedM: 0 }));
+  reached.push(...w.update({ route, routeM: to, rideDistanceM: 0, rideClimbedM: 0 }));
+  return reached;
+};
+
 const watch = (options = {}) => new MilestoneWatch({ totals: { distanceM: 0, climbedM: 0 }, unitM: KM, summits: new Set(), ...options });
 
 test("passing 100 km in all on this ride is a milestone, once", () => {
@@ -70,18 +78,28 @@ test("the first time over a climb's top is a milestone; the second is not", () =
   const route = loop();
   const summits = new Set();
   const w = watch({ summits });
-  w.update({ route, routeM: 5990, rideDistanceM: 0, rideClimbedM: 0 });
-  assert.deepEqual(w.update({ route, routeM: 6010, rideDistanceM: 0, rideClimbedM: 0 }), [{ kind: "summit", route: "Hills", key: "hills:6000" }]);
+  assert.deepEqual(rideUp(w, route, 3900, 6010), [{ kind: "summit", route: "Hills", key: "hills:6000" }]);
   assert.ok(summits.has("hills:6000"));
-  w.update({ route, routeM: 5990, rideDistanceM: 0, rideClimbedM: 0 });
-  assert.deepEqual(w.update({ route, routeM: 6010, rideDistanceM: 0, rideClimbedM: 0 }), []);
+  assert.deepEqual(rideUp(w, route, 3900, 6010), []);
 });
 
 test("a summit known from an earlier ride is no milestone", () => {
   const route = loop();
   const w = watch({ summits: new Set(["hills:6000"]) });
+  assert.deepEqual(rideUp(w, route, 3900, 6010), []);
+});
+
+test("starting just below a top is no summit: a ride from a hilltop café where a climb ends has climbed nothing", () => {
+  const route = loop();
+  const w = watch();
   w.update({ route, routeM: 5990, rideDistanceM: 0, rideClimbedM: 0 });
   assert.deepEqual(w.update({ route, routeM: 6010, rideDistanceM: 0, rideClimbedM: 0 }), []);
+});
+
+test("riding up the last part of a long climb counts: half of it, or 300 m", () => {
+  const route = loop();
+  assert.deepEqual(rideUp(watch(), route, 5650, 6010).map((m) => m.kind), ["summit"], "the last 350 m of a 2 km climb");
+  assert.deepEqual(rideUp(watch(), route, 5750, 6010), [], "the last 250 m is too little");
 });
 
 test("jumping past a top (rejoin, another route) is no summit", () => {
