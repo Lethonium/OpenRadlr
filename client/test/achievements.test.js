@@ -245,7 +245,7 @@ test("classicRider: an old workout alone doesn't", () => no("classicRider", [wor
 test("classicRider: one old ride among new ones is enough", () => yes("classicRider", [ride({ startedAt: NEW_WORLD_AT + DAY }), ride({ startedAt: NEW_WORLD_AT - DAY })]));
 test("classicRider: a ride without a start time doesn't", () => no("classicRider", [ride({ startedAt: undefined })]));
 test("classicRider: no records don't", () => no("classicRider", []));
-test("the new world landed on 1 Dec 2026 (UTC)", () => assert.equal(new Date(NEW_WORLD_AT).toISOString(), "2026-12-01T00:00:00.000Z"));
+test("the new world landed on 29 Nov 2026 (UTC)", () => assert.equal(new Date(NEW_WORLD_AT).toISOString(), "2026-11-29T00:00:00.000Z"));
 test("hasClassicRider: true once earned, false without or without state", () => {
   assert.equal(hasClassicRider({ earned: { classicRider: 5 } }), true);
   assert.equal(hasClassicRider({ earned: {} }), false);

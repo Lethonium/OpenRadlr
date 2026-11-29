@@ -10,9 +10,9 @@ import { VENUES } from "../workout/venues.js";
 
 /**
  * When the new world landed (the Three.js rider, bikes and scenery): rides that started before it
- * earn Old School. Set to the release day of the polished world.
+ * earn Old School. The release day of the polished world, 29 Nov 2026 (months count from 0).
  */
-export const NEW_WORLD_AT = Date.UTC(2026, 11, 1);
+export const NEW_WORLD_AT = Date.UTC(2026, 10, 29);
 
 /** Whether the saved achievements hold Old School, which unlocks the classic rider. */
 export const hasClassicRider = (state) => Boolean(state?.earned?.classicRider);
