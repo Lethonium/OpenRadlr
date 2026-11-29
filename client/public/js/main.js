@@ -5471,7 +5471,9 @@ function renderUnfinished() {
   $("unfinished").hidden = !saved || Boolean(app.ride);
   if (!saved) { app.recoveryUpload?.dispose(); app.recoveryUpload = null; return; }
   if (!$("unfinished-save").hidden) setupRecoveryUpload();
-  $("unfinished-label").textContent = unfinishedLabel(saved, { now: Date.now(), formatDistance: (m) => formatDistanceWithUnit(m, 1) });
+  const label = unfinishedLabel(saved, { now: Date.now(), formatDistance: (m) => formatDistanceWithUnit(m, 1) });
+  $("unfinished-title").textContent = label.title;
+  $("unfinished-detail").textContent = label.detail;
   $("continue-ride").hidden = !continueAllowed(saved, { now: Date.now(), serverUrl: defaultServerUrl() });
 }
 

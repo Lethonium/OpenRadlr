@@ -92,11 +92,11 @@ test("storage errors are reported once", async () => {
 
 test("label reads well", () => {
   const formatDistance = (m) => `${(m / 1000).toFixed(1)} km`;
-  assert.equal(
+  assert.deepEqual(
     unfinishedLabel(snapshot({ savedAt: NOW - 41 * 60_000 }), { now: NOW, formatDistance }),
-    "Unfinished ride · Rolling Hills · 23.4 km · 41 min ago",
+    { title: "Rolling Hills", detail: "Unfinished ride · 23.4 km · 41 min ago" },
   );
-  assert.ok(unfinishedLabel(snapshot({ savedAt: NOW - 3 * 3600_000 }), { now: NOW, formatDistance }).endsWith("· 3 h ago"));
+  assert.ok(unfinishedLabel(snapshot({ savedAt: NOW - 3 * 3600_000 }), { now: NOW, formatDistance }).detail.endsWith("· 3 h ago"));
 });
 
 test("a finished snapshot is never continuable even when recent and from this server", () => {
@@ -107,8 +107,8 @@ test("a finished snapshot is never continuable even when recent and from this se
 test("the label of a finished ride says Finished ride", () => {
   const formatDistance = (m) => `${(m / 1000).toFixed(1)} km`;
   assert.equal(
-    unfinishedLabel(snapshot({ finished: true, savedAt: NOW - 41 * 60_000 }), { now: NOW, formatDistance }),
-    "Finished ride · Rolling Hills · 23.4 km · 41 min ago",
+    unfinishedLabel(snapshot({ finished: true, savedAt: NOW - 41 * 60_000 }), { now: NOW, formatDistance }).detail,
+    "Finished ride · 23.4 km · 41 min ago",
   );
 });
 
@@ -116,7 +116,7 @@ test("an unfinished snapshot behaves as before", () => {
   const options = { now: NOW, serverUrl: "wss://ride.example/ws" };
   const formatDistance = (m) => `${(m / 1000).toFixed(1)} km`;
   assert.equal(continueAllowed(snapshot({ finished: false }), options), true);
-  assert.ok(unfinishedLabel(snapshot({ finished: false }), { now: NOW, formatDistance }).startsWith("Unfinished ride · "));
+  assert.ok(unfinishedLabel(snapshot({ finished: false }), { now: NOW, formatDistance }).detail.startsWith("Unfinished ride · "));
 });
 
 test("saving reports whether the recovery copy was written", async () => {
