@@ -74,3 +74,8 @@ test("rideLoad", () => {
   assert.equal(rideLoad({ weightedPower: 200, durationS: 1800, ftp: 0 }), null);
   assert.equal(rideLoad({ weightedPower: null, durationS: 1800, ftp: 250 }), null);
 });
+
+test("best efforts at durations of one's choosing", () => {
+  const best = bestEfforts(ride([...steady(150, 600), ...steady(300, 120), ...steady(150, 600)]), [], [30, 120, 7200]);
+  assert.deepEqual(best, { 30: 300, 120: 300, 7200: null });
+});

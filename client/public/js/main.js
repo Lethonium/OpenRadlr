@@ -16,9 +16,12 @@ import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
-import { PROFILE_PAGES, RIDES_PAGE_SIZE, curveBars, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
+import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
 import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
+import { bestEfforts } from "./ride/powerAnalysis.js";
+import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, timelineModel } from "./view/rideCharts.js";
+import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, classicRiderChoice, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { achievementCards } from "./view/achievementsView.js";
 import { badgeSvg } from "./view/badges.js";
@@ -468,6 +471,8 @@ const app = {
   history: stores.history,
   /** My best lap per route, ridden again by a ghost. */
   ghosts: stores.ghosts,
+  /** Every second of each finished ride, kept to make its files and curves again. */
+  streams: stores.streams,
   /** Laps on my route and its best lap: `{run, best}`; null off the routes, on routes that aren't loops, in the studio and workouts. */
   ghostLap: null,
   finishSplits: [],
@@ -1279,6 +1284,7 @@ function applyRoster(roster) {
   app.autosave = own.autosave;
   app.history = own.history;
   app.ghosts = own.ghosts;
+  app.streams = own.streams;
   // Reads that started for the previous rider are dropped when they finish (loadProfile, refreshUnfinished).
   app.riderGeneration += 1;
   app.profile = profiles.load();
@@ -1355,7 +1361,7 @@ function askForPin(id, { canForget = true } = {}) {
   });
 }
 
-const riderDbNames = (id) => ["openradlr-history", "openradlr-ghosts", "openradlr-autosave", "openradlr-keys"].map((base) => riderDbName(base, id));
+const riderDbNames = (id) => ["openradlr-history", "openradlr-ghosts", "openradlr-autosave", "openradlr-keys", "openradlr-streams"].map((base) => riderDbName(base, id));
 
 /**
  * "Forgot your PIN": deletes rider `id` without the PIN, after the usual confirmation. That is
@@ -3607,8 +3613,10 @@ function openProfile(page) {
 /** Reads the stores again; `keep` keeps the Rides page's paging (after a delete there). */
 async function loadProfile(keep) {
   const generation = app.riderGeneration;
-  const [records, bests] = await Promise.all([app.history.list(), app.ghosts.all()]);
+  const [records, bests, streamIds] = await Promise.all([app.history.list(), app.ghosts.all(), app.streams.ids()]);
   if (generation !== app.riderGeneration) return;
+  // The rides whose every second is kept: they offer their files and a finer curve.
+  app.profileStreamIds = new Set(streamIds);
   // Achievements are latched before the data page counts them.
   const achievements = reconcileAchievements(records);
   const items = await inventory(dataSources());
@@ -3795,22 +3803,41 @@ function profileRideDetail(record) {
     }));
     detail.append(tiles);
   }
-  const bars = curveBars(record.curve);
-  if (bars.length) {
-    const section = document.createElement("section");
-    section.className = "profile-ride-section";
-    const list = document.createElement("ul");
-    list.className = "profile-ride-curve";
-    list.append(...bars.map(({ label, watts, share }) => {
-      const bar = document.createElement("li");
-      const fill = document.createElement("span");
-      fill.className = "profile-ride-bar";
-      fill.style.setProperty("--share", String(share));
-      bar.append(textElement("span", label), fill, textElement("strong", watts));
-      return bar;
+  const hasStream = app.profileStreamIds?.has(String(record.id)) ?? false;
+  // With its stream: the ride over time, and the power curve at every duration from 1 s.
+  const timeline = hasStream ? chartSection("profilePage.rides.timeline", "profilePage.rides.timelineLabel") : null;
+  if (timeline) {
+    timeline.section.hidden = true;
+    detail.append(timeline.section);
+  }
+  const curve = chartSection("profilePage.rides.curve", "profilePage.rides.curveLabel");
+  const keys = document.createElement("p");
+  keys.className = "profile-ride-keys";
+  curve.section.append(keys);
+  const showCurve = (points) => {
+    const drawn = drawWhenSized(curve.svg, (size) => curveModel(points, size), drawCurve);
+    curve.section.hidden = !drawn;
+    keys.replaceChildren(...curveKeyPoints(points).map(({ label, watts }) => {
+      const key = textElement("span", `${label} `);
+      key.append(textElement("strong", watts));
+      return key;
     }));
-    section.append(textElement("h3", t("profilePage.rides.curve")), list);
-    detail.append(section);
+  };
+  if (curveModel(record.curve, { width: 600, height: 200 })) {
+    detail.append(curve.section);
+    showCurve(record.curve);
+  }
+  if (hasStream) {
+    rideRecording(record.id).then((recording) => {
+      if (!recording || !detail.isConnected) return;
+      const legend = timelineLegend(recording);
+      timeline.section.append(legend);
+      timeline.section.hidden = !drawWhenSized(timeline.svg, (size) => timelineModel(recording, size), (svg, model, size) =>
+        drawTimeline(svg, model, size, { elevationText: formatElevation, averageText: (watts) => t("profilePage.rides.average", { watts }) }),
+      );
+      if (!curve.section.isConnected) timeline.section.after(curve.section);
+      showCurve(bestEfforts(recording.samples, recording.pauses, CHART_DURATIONS));
+    });
   }
   // One split is the whole ride again: the table needs two (splitsView.js).
   if (record.splits?.length > 1) {
@@ -3825,6 +3852,30 @@ function profileRideDetail(record) {
     section.append(textElement("h3", t("profilePage.rides.splits")), scroller);
     detail.append(section);
   }
+  const formats = hasStream ? rideFileFormats(record) : [];
+  if (formats.length) {
+    const files = document.createElement("section");
+    files.className = "profile-ride-section profile-ride-files";
+    const buttons = document.createElement("div");
+    buttons.className = "profile-ride-file-buttons";
+    buttons.append(...formats.map((format) => {
+      const button = textElement("button", `.${format}`); // i18n-ok (a file format)
+      button.type = "button";
+      button.className = "secondary small";
+      button.setAttribute("aria-label", t("profilePage.rides.fileLabel", { format: format.toUpperCase() }));
+      button.addEventListener("click", async () => {
+        problem.hidden = await downloadRideFile(record, format);
+      });
+      return button;
+    }));
+    // Shown where the rider looks: the ride HUD's notices aren't on screen in the profile.
+    const problem = textElement("p", t("profilePage.rides.fileMissing"));
+    problem.className = "error";
+    problem.setAttribute("role", "alert");
+    problem.hidden = true;
+    files.append(textElement("h3", t("profilePage.rides.files")), buttons, problem);
+    detail.append(files);
+  }
   const remove = textElement("button", t("profilePage.delete.ride.action"));
   remove.type = "button";
   remove.className = "profile-ride-remove";
@@ -3833,14 +3884,87 @@ function profileRideDetail(record) {
   return detail;
 }
 
+/** A ride chart's section: its heading and an SVG described for screen readers. */
+function chartSection(headingKey, labelKey) {
+  const section = document.createElement("section");
+  section.className = "profile-ride-section";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "ride-chart");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", t(labelKey));
+  section.append(textElement("h3", t(headingKey)), svg);
+  return { section, svg };
+}
+
+/** Each chart's latest way of drawing itself, for its one size watcher. */
+const chartPainters = new WeakMap();
+
+/**
+ * Draws a chart once it is on the page, at the width it has there (a phone's or a desktop's),
+ * and again when that width changes; a later call (finer data) replaces what it draws.
+ * False when there is nothing to draw.
+ */
+function drawWhenSized(svg, modelOf, draw) {
+  if (!modelOf({ width: 600, height: 200 })) return false;
+  const paint = (width = Math.round(svg.getBoundingClientRect().width) || 600) => {
+    const size = { width, height: width < 480 ? 180 : 210 };
+    const model = modelOf(size);
+    if (model) draw(svg, model, size);
+  };
+  const watched = chartPainters.has(svg);
+  chartPainters.set(svg, paint);
+  requestAnimationFrame(() => chartPainters.get(svg)());
+  if (!watched && typeof ResizeObserver === "function") {
+    let lastWidth = 0;
+    new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
+      if (width && lastWidth && width !== lastWidth) chartPainters.get(svg)(width);
+      lastWidth = width || lastWidth;
+    }).observe(svg);
+  }
+  return true;
+}
+
+/** What the ride chart shows, as a legend: power always, heart rate and elevation when recorded. */
+function timelineLegend(recording) {
+  const legend = document.createElement("p");
+  legend.className = "ride-chart-legend";
+  const has = (field) => recording.samples.some((sample) => sample[field] !== null && sample[field] !== undefined);
+  const items = [["power", "profilePage.rides.legend.power"], ["heart", "profilePage.rides.legend.heartRate", "heartRate"], ["elevation", "profilePage.rides.legend.elevation", "elevation"]];
+  legend.append(...items.filter(([, , field]) => !field || has(field)).map(([kind, key]) => {
+    const item = textElement("span", t(key));
+    item.className = `legend-${kind}`;
+    return item;
+  }));
+  return legend;
+}
+
+/** The decoded stream of ride `id`, or null; the last one is kept, as an opened ride asks twice. */
+function rideRecording(id) {
+  if (app.openedStream?.id !== id) app.openedStream = { id, recording: app.streams.get(id) };
+  return app.openedStream.recording;
+}
+
+/** Saves one file of a past ride, made again from its stream; false when the stream can't be read. */
+async function downloadRideFile(record, format) {
+  const recording = await rideRecording(record.id);
+  if (!recording) return false;
+  const file = rideFile(format, record, recording, routesOf(app.info));
+  saveFiles([{ blob: new Blob([file.bytes], { type: file.type }), name: file.name }]);
+  return true;
+}
+
 async function deleteRide(record) {
   const date = rideRows([record], [], { locale: getLocale() })[0].date;
   let tried = false;
   await app.deleteConfirm.ask({
     texts: deleteTexts("ride", { date }),
-    onConfirm: () => {
+    onConfirm: async () => {
       tried = true;
-      return app.history.delete(record.id);
+      const deleted = await app.history.delete(record.id);
+      // Its stream goes with it; one left over would only take room.
+      if (deleted) await app.streams.delete(record.id);
+      return deleted;
     },
   });
   if (tried) await loadProfile("rides");
@@ -4143,7 +4267,7 @@ function submitGoalForm() {
 
 /** localStorage and the raw IndexedDB stores, for profile/localData.js. */
 function dataSources() {
-  return { storage: browserStorage(), deviceStorage: deviceStorage(rawStorage), stores: { history: app.history.store, ghosts: app.ghosts.store, autosave: app.autosave.store } };
+  return { storage: browserStorage(), deviceStorage: deviceStorage(rawStorage), stores: { history: app.history.store, ghosts: app.ghosts.store, autosave: app.autosave.store, streams: app.streams.store } };
 }
 
 /** The "Your data" page: each item with its count, export and delete. */
@@ -4504,9 +4628,13 @@ function saveFinishedRide() {
   // The rider who finished: the follow-ups read and write their data even once they have
   // returned to the menu and another rider is active (#115).
   const history = app.history;
+  const streams = app.streams;
+  const recording = app.recorder.toJSON();
   const rider = riders.active;
   const generation = app.riderGeneration;
   app.historySave = history.save(record);
+  // Every second of the ride, kept after its record; the summary doesn't wait for it.
+  app.historySave.then(() => streams.save(record.id, recording)).catch(() => {});
   app.historySave
     .then(() => history.list())
     .then((records) => reconcileAchievements(records, rider))
