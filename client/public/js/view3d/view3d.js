@@ -370,6 +370,14 @@ export class View3D {
     this.sight = { height: groundHeight(world.ground), boxes: plotBoxes(world.plan) };
   }
 
+  /**
+   * Whether the view is still settling: compiling shaders ahead, baking its impostors or rebuilding layers for a new level or season. Its
+   * frames then say nothing about what the device affords (the automatic level leaves them out).
+   */
+  get busy() {
+    return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.());
+  }
+
   /** Draws my own rider as the classic cyclist (the old rider and bike) on this screen; the others keep the new look. */
   setClassicRider(on) {
     this.#classicRider = Boolean(on);
@@ -852,8 +860,9 @@ export class View3D {
    */
   #warm() {
     if (this.#needsWarm && this.#bakeFirst()) return true;
-    if (this.#needsWarm && typeof this.engine.warm === "function") {
-      this.#needsWarm = false;
+    if (this.#needsWarm) this.#needsWarm = false;
+    else return Boolean(this.#warming);
+    if (typeof this.engine.warm === "function") {
       const warming = this.worldScene
         .prepare((scene) => this.engine.warm(scene, this.worldCamera))
         // Not compiled ahead is not broken: the frames compile what they need, as without warming.

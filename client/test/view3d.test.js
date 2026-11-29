@@ -1293,3 +1293,16 @@ test("a level change after the world has shown never waits for a bake, it bakes 
   for (let i = 0; i < 3; i += 1) render();
   assert.equal(steps.some(([, immediate]) => immediate), false, "no loading-screen bake once the world was shown");
 });
+
+test("the view is busy while it compiles shaders or rebuilds layers, so its frames are not a measure of the device", async () => {
+  let ready;
+  const { view, render } = worldView({ warm: () => new Promise((resolve) => (ready = resolve)) });
+  render();
+  assert.equal(view.busy, true, "compiling");
+  ready();
+  await new Promise((resolve) => setImmediate(resolve));
+  for (let i = 0; i < 5; i += 1) render();
+  assert.equal(view.busy, false);
+  view.setQuality("low");
+  assert.equal(view.busy, true, "a new level on the way");
+});

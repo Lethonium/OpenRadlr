@@ -558,3 +558,12 @@ test("a frame's matrix update walks none of the static layers' objects, and a mo
   world.scene.updateMatrixWorld();
   assert.deepEqual(new THREE.Vector3().setFromMatrixPosition(sun.matrixWorld).toArray(), [12, 34, 56]);
 });
+
+test("a staged scene says when it is rebuilding, until the new layers are in", () => {
+  const { world } = stagedValley();
+  assert.equal(world.rebuilding(), false);
+  world.setSeason("winter");
+  assert.equal(world.rebuilding(), true);
+  for (let i = 0; i < SEASON_LAYERS.length; i += 1) world.update(frame());
+  assert.equal(world.rebuilding(), false);
+});

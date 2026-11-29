@@ -174,6 +174,8 @@ const QUALITY_KEY = "openride.quality";
 const QUALITY_PROBE_FRAMES = 30;
 /** Seconds after the 3D view appears that the probe leaves out: the world's first frames compile shaders and settle. */
 const QUALITY_PROBE_WARMUP_S = 6;
+/** Seconds after the 3D view stops compiling or rebuilding that the probe still leaves out. */
+const QUALITY_PROBE_SETTLE_S = 2;
 const QUALITY_AUTO_KEY = "openride.qualityAuto";
 
 /**
@@ -1098,6 +1100,8 @@ function probeRideQuality(time) {
     app.qualityProbeRide = active ? app.ride : null;
   }
   if (!active) return;
+  // Compiling shaders or rebuilding layers (after a step, too) is slow by itself: those frames and the next moments do not count.
+  if (app.view3d.busy) return probe.settle(time, QUALITY_PROBE_SETTLE_S);
   const next = probe.frame(time, app.view3d.quality);
   if (next === null) return;
   if (next === "2d") {
