@@ -106,3 +106,17 @@ test("a bake whose context is lost midway reports unavailable", () => {
   lost = true;
   assert.throws(() => bake.step(), BakeUnavailable);
 });
+
+test("an atlas larger than the device's textures reports unavailable", () => {
+  const renderer = fakeRenderer();
+  renderer.capabilities = { maxTextureSize: 2048 };
+  const kinds = ["broadleaf", "birch", "poplar", "cypress", "pine", "olive", "almond", "umbrellaPine"];
+  assert.throws(() => createImpostorBake({ renderer, season: "summer", kinds, grid: 8, tile: 96 }), BakeUnavailable);
+});
+
+test("a render target the GPU cannot draw into reports unavailable", () => {
+  const renderer = fakeRenderer();
+  const gl = { FRAMEBUFFER: 0x8d40, FRAMEBUFFER_COMPLETE: 0x8cd5, checkFramebufferStatus: () => 0x8cd6, isContextLost: () => false };
+  renderer.getContext = () => gl;
+  assert.throws(() => createImpostorBake({ renderer, season: "summer", kinds: KINDS, grid: 2, tile: 8 }), BakeUnavailable);
+});

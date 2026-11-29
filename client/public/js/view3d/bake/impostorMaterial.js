@@ -179,13 +179,15 @@ varying float vImpostorFade;
 ${NOISE_GLSL}
 vec3 impostorAlbedo = vec3(0.0);
 vec3 impostorDirection = vec3(0.0, 1.0, 0.0);
-// One view's colour and surface direction (alpha its outline); nothing outside its picture (the quad is wider).
-void impostorTake(vec4 uv, float weight, inout vec4 colour, inout vec4 direction) {
-  if (weight <= 0.0 || any(lessThan(uv.zw, vec2(0.0))) || any(greaterThan(uv.zw, vec2(1.0)))) return;
-  vec2 at = uv.xy + uv.zw * vImpostorTile;
-  vec4 n = texture2D(impostorNormal, at);
-  float a = n.a * weight;
-  colour += vec4(texture2D(impostorColour, at).rgb * a, a);
+// One view's colour and surface direction (alpha its outline); nothing outside its picture (the quad is wider). Sampled
+// with gradients taken in the caller (no implicit derivatives here), so the mip level is right at a picture's edge.
+void impostorTake(vec4 uv, float weight, vec2 dx, vec2 dy, inout vec4 colour, inout vec4 direction) {
+  vec2 at = uv.xy + clamp(uv.zw, 0.0, 1.0) * vImpostorTile;
+  vec4 n = textureGrad(impostorNormal, at, dx, dy);
+  vec3 c = textureGrad(impostorColour, at, dx, dy).rgb;
+  float inside = step(0.0, min(uv.z, uv.w)) * step(max(uv.z, uv.w), 1.0);
+  float a = n.a * weight * inside;
+  colour += vec4(c * a, a);
   direction += vec4((n.rgb * 2.0 - 1.0) * a, a);
 }
 `;
@@ -194,10 +196,17 @@ const IMPOSTOR_MAP = /* glsl */ `
   {
     vec4 colour = vec4(0.0);
     vec4 direction = vec4(0.0);
-    impostorTake(vImpostorUv0, vImpostorWeights.x, colour, direction);
-    impostorTake(vImpostorUv1, vImpostorWeights.y, colour, direction);
-    impostorTake(vImpostorUv2, vImpostorWeights.z, colour, direction);
-    if (colour.a < 0.5) discard;
+    // One set of gradients for the three views (their pictures share a scale).
+    vec2 impostorDx = dFdx(vImpostorUv0.zw) * vImpostorTile;
+    vec2 impostorDy = dFdy(vImpostorUv0.zw) * vImpostorTile;
+    impostorTake(vImpostorUv0, vImpostorWeights.x, impostorDx, impostorDy, colour, direction);
+    impostorTake(vImpostorUv1, vImpostorWeights.y, impostorDx, impostorDy, colour, direction);
+    impostorTake(vImpostorUv2, vImpostorWeights.z, impostorDx, impostorDy, colour, direction);
+    // Mipmaps average a crown's outline with the empty texels around it, so a far tree's alpha sinks under the cut
+    // and the tree thins out; the outline is boosted by the mip level it is read at (Golus, "anti-aliased alpha test").
+    vec2 impostorTexels = vec2(textureSize(impostorNormal, 0));
+    float impostorLod = max(0.0, 0.5 * log2(max(dot(impostorDx * impostorTexels, impostorDx * impostorTexels), dot(impostorDy * impostorTexels, impostorDy * impostorTexels))));
+    if (colour.a * (1.0 + impostorLod * 0.25) < 0.5 || colour.a <= 0.0) discard;
     impostorAlbedo = colour.rgb / colour.a;
     float c = cos(vImpostorYaw), s = sin(vImpostorYaw);
     vec3 d = direction.xyz / direction.a;

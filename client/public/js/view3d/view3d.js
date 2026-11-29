@@ -351,6 +351,8 @@ export class View3D {
     // The far trees' pictures are baked on this device, on the engine's own renderer (ADR 0036).
     const renderer = this.engine.renderer;
     if (renderer) this.worldScene.setBaker((options) => createImpostorBake({ renderer, ...options }), { onEvent, now: () => this.now() });
+    // A restored context brings the baked pictures back empty: the world bakes them again.
+    canvas.addEventListener?.("webglcontextrestored", () => this.worldScene.contextRestored?.());
     this.worldCamera = new THREE.PerspectiveCamera();
     /** Anything with `eye` and `target`; the chase camera updates itself from my rider. */
     this.camera = new ChaseCamera(route);

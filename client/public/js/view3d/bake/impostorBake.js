@@ -104,7 +104,14 @@ void main() {
  * @throws {BakeUnavailable} when the render targets cannot be made
  */
 export function createImpostorBake({ renderer, season, kinds, grid, tile, now = () => performance.now(), budgetMs = 4, track = (resource) => resource }) {
-  const layout = atlasLayout(kinds, { grid, tile });
+  // Within the device's texture size: a larger atlas would be made but never drawn into (empty woods).
+  const max = Math.min(4096, renderer.capabilities?.maxTextureSize ?? 4096);
+  let layout;
+  try {
+    layout = atlasLayout(kinds, { grid, tile, max });
+  } catch (error) {
+    throw new BakeUnavailable(error);
+  }
   const directions = viewDirections(grid);
   const core = createBakeCore({ season, track });
   const own = new Set();
@@ -153,7 +160,12 @@ export function createImpostorBake({ renderer, season, kinds, grid, tile, now = 
   // Making the targets now: a device that cannot is told before any work is done.
   const before = saveRenderer();
   try {
-    for (const target of [atlas.colour, atlas.normal, scratch.colour, scratch.normal]) renderer.setRenderTarget(target);
+    // Three does not throw for a target the GPU cannot draw into; it would bake an empty atlas. Asked here instead.
+    const gl = renderer.getContext?.();
+    for (const target of [atlas.colour, atlas.normal, scratch.colour, scratch.normal]) {
+      renderer.setRenderTarget(target);
+      if (gl?.checkFramebufferStatus && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("render target incomplete"); // i18n-ok: developer error
+    }
   } catch (error) {
     for (const resource of [...own]) free(resource);
     throw new BakeUnavailable(error);

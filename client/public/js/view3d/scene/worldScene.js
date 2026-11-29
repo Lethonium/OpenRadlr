@@ -413,6 +413,21 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       baker = { make, onEvent, now };
       ensureBake();
     },
+    /**
+     * The GPU context came back after the browser took it (a phone's tab in the background): the atlas's textures came
+     * back empty. The woods get their 3D far trees at once and the atlas is baked again, also on a device whose
+     * earlier bake was cut short by the loss.
+     */
+    contextRestored() {
+      bake?.job.cancel();
+      bake = null;
+      if (atlas) retired.push(atlas);
+      atlas = null;
+      bakeUnavailable = false;
+      if (plan) for (const name of IMPOSTOR_LAYERS) replace(name, make(name));
+      freeRetired();
+      ensureBake();
+    },
     /** Whether an atlas is being baked. */
     baking: () => bake !== null,
     /**

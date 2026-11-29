@@ -493,3 +493,32 @@ test("a level without impostors bakes none and keeps the 3D far trees", () => {
   assert.equal(baker.made.length, 0);
   world.dispose();
 });
+
+test("after the GPU context comes back the woods show 3D far trees and the atlas is baked again", () => {
+  const { world } = planned();
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  bakeToEnd(world, { immediate: true });
+  world.contextRestored();
+  assert.equal(world.scene.getObjectByName("impostors").children.length, 0, "the lost atlas is not drawn");
+  assert.ok(farParts(world) > 0);
+  assert.equal(world.baking(), true);
+  bakeToEnd(world, { immediate: true });
+  assert.ok(world.scene.getObjectByName("impostors").children.length > 0);
+  world.dispose();
+});
+
+test("a device whose context was lost during a bake tries again once it is back", () => {
+  const { world } = planned();
+  let fail = true;
+  const baker = fakeBaker();
+  world.setBaker((options) => {
+    if (fail) throw new BakeUnavailable(new Error("WebGL context lost"));
+    return baker.make(options);
+  }, { now: baker.now });
+  assert.equal(world.baking(), false);
+  fail = false;
+  world.contextRestored();
+  assert.equal(world.baking(), true);
+  world.dispose();
+});

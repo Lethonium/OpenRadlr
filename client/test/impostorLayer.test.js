@@ -133,3 +133,14 @@ test("dispose frees everything", () => {
   assert.equal(tracker.live(), 0);
   assert.equal(layer.object.children.length, 0);
 });
+
+test("far pictures keep their outline: alpha is boosted by the mip level, sampled with gradients from outside any branch", () => {
+  const layer = createImpostorLayer(plan, options({ atlas: fakeAtlas() }));
+  const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>\n#include <project_vertex>", fragmentShader: "#include <clipping_planes_fragment>\n#include <map_fragment>\n#include <normal_fragment_begin>\n#include <color_fragment>\n#include <fog_fragment>" };
+  layer.cells[0].mesh.material.onBeforeCompile(shader);
+  const take = shader.fragmentShader.slice(shader.fragmentShader.indexOf("void impostorTake"), shader.fragmentShader.indexOf("void main") > 0 ? undefined : undefined);
+  assert.match(take, /textureGrad\(impostorNormal/);
+  assert.doesNotMatch(take.slice(0, take.indexOf("}") + 1), /texture2D|\breturn\b/, "no early return before sampling, no implicit-derivative sampling");
+  assert.match(shader.fragmentShader, /impostorLod/);
+  layer.dispose();
+});

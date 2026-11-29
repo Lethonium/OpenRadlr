@@ -1239,3 +1239,14 @@ test("a first bake that takes too long no longer holds the world back", () => {
   assert.ok(log.includes("beginFrame"));
   assert.ok(clock <= 12_000, `waited ${clock} ms`);
 });
+
+test("a restored GPU context makes the world bake its impostors again", () => {
+  const listeners = {};
+  const engine = fakeEngine();
+  const canvas = { clientWidth: 320, clientHeight: 200, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const view = new View3D(canvas, null, squareRoute(), { biome: "temperate", crowd: { people: [], figure: "person" } }, { engine });
+  let restored = 0;
+  view.worldScene.contextRestored = () => (restored += 1);
+  listeners.webglcontextrestored?.({ type: "webglcontextrestored" });
+  assert.equal(restored, 1);
+});
