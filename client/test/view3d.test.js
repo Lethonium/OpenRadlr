@@ -1365,3 +1365,22 @@ test("an empty plan takes the goal boards down", () => {
   view.render({ riders: [me], myId: 1, timeS: 2, colors });
   assert.equal(frames.at(-1).goalBoards.length, 0);
 });
+
+test("a level prepared ahead (the menu builds the ride's) is taken over with its plan, so it needs no new one", () => {
+  const { view } = worldView();
+  view.setQuality("low");
+  const plan = { trees: {}, roadside: {}, settlements: [] };
+  assert.equal(view.preparedFor("high"), false);
+  view.preloadQuality("high", plan, "high");
+  assert.equal(view.preparedFor("high"), true);
+  assert.equal(view.preparedFor("medium"), false);
+  view.setQuality("high");
+  assert.equal(view.planDetail, "high", "the plan built ahead is the view's now");
+  assert.equal(view.preparedFor("high"), false, "used up");
+});
+
+test("preparing the level a view already draws does nothing", () => {
+  const { view } = worldView();
+  view.preloadQuality(view.quality);
+  assert.equal(view.preparedFor(view.quality), false);
+});

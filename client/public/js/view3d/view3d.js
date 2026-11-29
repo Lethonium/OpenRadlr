@@ -299,6 +299,8 @@ export class View3D {
   #weatherCache = null;
   /** The share of the resolution drawn, lowered while frames are slow (see resolutionScale.js). */
   #resolution;
+  /** The level being built ahead (`preloadQuality`): `{quality, plan, detail}`, null when none. */
+  #ahead = null;
   /** True until this world's shaders are compiled (see `#warm`); a later level or season warms its own new layers. */
   #needsWarm = true;
   /** When the first world began waiting for its impostor atlas (ms), null before; whether that wait is over for good. */
@@ -403,8 +405,15 @@ export class View3D {
     if (!QUALITY_LEVELS.includes(quality) || quality === this.quality) return;
     this.quality = quality;
     const settings = qualitySettings(quality);
+    // The level built ahead comes with its own plan: nothing more to wait for.
+    const ahead = this.#ahead?.quality === quality ? this.#ahead : null;
+    this.#ahead = null;
+    if (ahead?.plan) {
+      this.planDetail = ahead.detail;
+      this.sight = { ...this.sight, boxes: plotBoxes(ahead.plan) };
+    }
     this.engine.setQuality(settings);
-    this.worldScene.setQuality(settings, { planFollows });
+    this.worldScene.setQuality(settings, { planFollows: planFollows && !ahead });
     this.#resolution.setFloor(settings.resolutionFloor);
     this.#uploads.setReach(settings.preloadReach);
     // What stays also needs new shaders: another target (Low draws to the canvas) and shadows change every material's.
@@ -425,6 +434,25 @@ export class View3D {
       resizes: this.engine.resizes ?? 0,
       rebuilding: this.worldScene.rebuilding?.() ?? false,
     };
+  }
+
+  /**
+   * Builds `quality`'s world ahead without drawing it (the start menu builds the ride's level while it shows its
+   * island), on `plan` made at `detail` when the view's own plan was made for another level: a later
+   * `setQuality(quality)` then swaps it in at once instead of rebuilding the world on the main thread.
+   * @param {string} quality
+   * @param {object | null} [plan]
+   * @param {string | null} [detail]
+   */
+  preloadQuality(quality, plan = null, detail = null) {
+    if (!QUALITY_LEVELS.includes(quality) || quality === this.quality) return;
+    this.#ahead = { quality, plan, detail };
+    this.worldScene.preloadQuality?.(qualitySettings(quality), plan ?? undefined);
+  }
+
+  /** Whether `quality`'s world is being built ahead (its plan comes with it, so a change to it needs no new plan). */
+  preparedFor(quality) {
+    return this.#ahead?.quality === quality;
   }
 
   /** Builds the world for the current level when the plan `setQuality` waited for will not come. */

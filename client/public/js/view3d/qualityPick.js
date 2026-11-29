@@ -129,3 +129,18 @@ export class QualityProbe {
     this.#samples = [];
   }
 }
+
+/**
+ * The graphics level the next ride's 3D world starts at (the start menu builds it ahead): the stored level, or on a
+ * first visit the one the ride will pick for the device; null when the ride is in 2D.
+ * @param {string|null} storedQuality
+ * @param {string|null} storedView
+ * @param {DeviceSignals} signals
+ * @returns {string|null}
+ */
+export function rideStartLevel(storedQuality, storedView, signals) {
+  if (storedView === "2d") return null;
+  if (storedQuality) return LEVELS.includes(storedQuality) ? storedQuality : "high";
+  const pick = firstRunQuality(null, signals, null);
+  return pick && !pick.view ? pick.quality : null;
+}

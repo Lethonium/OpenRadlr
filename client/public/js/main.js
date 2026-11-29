@@ -134,7 +134,7 @@ import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
 import { QUALITY_LEVELS, canvasAntialias, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
-import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
+import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
 import { droneLens, gymLens } from "./view3d/lenses.js";
@@ -1166,6 +1166,8 @@ function initMenuStage() {
   resized.observe($("menu-profile"));
   resized.observe($("menu-map"));
   app.menu = new MenuStage({
+    // The ride's level is built ahead behind the island, so joining swaps it in rather than building it then.
+    rideLevel: () => rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()),
     fetchRouteFile,
     fetchNetwork: fetchNetworkFile,
     buildScene: use3d ? buildScene : null,
@@ -6539,6 +6541,8 @@ async function paintRideBoardPosters(view) {
 
 /** Whether a change of `view` to `quality` plans the ride's world again (see `replanRideWorld`). */
 function replanNeeded(view, quality) {
+  // A level built ahead behind the menu brought its own plan.
+  if (view?.preparedFor?.(quality)) return false;
   return Boolean(view?.planDetail && view.planDetail !== quality && app.ride && app.routeFile && !app.studio);
 }
 
