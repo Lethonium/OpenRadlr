@@ -5534,6 +5534,7 @@ function initRecovery() {
     saveFiles([{ blob: new Blob([recorder.toFit({ indoor: snapshot.studio })], { type: "application/vnd.ant.fit" }), name: rideFileName(recorder.samples[0].t, snapshot.routeId, "fit") }]);
     kept();
   });
+  $("unfinished-rides").addEventListener("click", () => openProfile("rides"));
   $("unfinished-photos").addEventListener("click", async () => {
     const photos = await app.autosave.photos();
     saveFiles(photos);

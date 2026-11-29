@@ -457,6 +457,7 @@ export default {
   "finish.note.paddle": "Fahrten mit Handy-Paddles bleiben in OpenRadlr: keine Fahrtdateien und kein Strava-Upload. Speichere unten deine Fotos und die Zusammenfassungskarte.",
   "finish.note.simulated": "Strava-Uploads brauchen eine echte Rolle: Die Leistung dieser Fahrt kam von der simulierten Rolle. Du kannst sie trotzdem herunterladen und die Fotos speichern.",
   "unfinished.done": "Fertig",
+  "unfinished.allRides": "Alle Fahrten",
   "strava.connectUnsaved": "Deine Fahrt konnte in diesem Browser nicht gespeichert werden. Lade sie vor dem Verbinden mit Strava herunter oder fortfahren und diese Fahrt zurücklassen?",
   "photos.stravaHint": "Bilder in Strava manuell hinzufügen.",
   "photos.saveSummary": "Zusammenfassung als Bild speichern",

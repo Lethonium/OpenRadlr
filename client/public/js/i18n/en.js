@@ -457,6 +457,7 @@ export default {
   "finish.note.paddle": "Phone paddle rides stay in OpenRadlr: no ride files and no Strava upload. Save your photos and the summary card below.",
   "finish.note.simulated": "Strava uploads need a real trainer: this ride's power came from the simulated trainer. You can still download it and save the photos.",
   "unfinished.done": "Done",
+  "unfinished.allRides": "All rides",
   "strava.connectUnsaved": "Your ride could not be saved in this browser. Download it before connecting Strava, or continue and leave this ride behind?",
   "photos.stravaHint": "Add images manually in Strava.",
   "photos.saveSummary": "Save summary image",

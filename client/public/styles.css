@@ -4246,11 +4246,47 @@ button.danger {
 
 .unfinished-head {
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
   min-width: 0;
 }
 
+/* The way to every ride, quiet beside the title: the card is about this one. */
+.unfinished-rides {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: -6px -8px -6px 0;
+  padding: 6px 4px 6px 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.unfinished-rides:hover {
+  border-color: transparent;
+  color: var(--text);
+}
+
+.unfinished-rides svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .unfinished-title {
+  grid-column: 1;
+  grid-row: 1;
   display: block;
   margin: 0;
   font-size: 17px;
@@ -4264,6 +4300,7 @@ button.danger {
 }
 
 .unfinished-detail {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--muted);
   font-size: 14px;
