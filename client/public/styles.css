@@ -2161,12 +2161,13 @@ body.riding {
 /* --- A · cockpit ----------------------------------------------------- */
 
 /* The scrim under the cockpit numbers: eased, so it fades out without a visible start, and
-   down past the HUD's safe-area inset to the screen's edge (no band under the gesture bar). */
+   out past the HUD's safe-area insets to the screen's edges (no band under the gesture bar,
+   no gap beside a camera cutout in landscape). */
 .layout-cockpit::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
+  left: calc(-1 * env(safe-area-inset-left, 0px));
+  right: calc(-1 * env(safe-area-inset-right, 0px));
   bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
   height: calc(var(--cockpit-scrim, 300px) + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(to top, rgba(10, 12, 15, 0.8) 0%, rgba(10, 12, 15, 0.74) 12%, rgba(10, 12, 15, 0.62) 25%, rgba(10, 12, 15, 0.47) 38%, rgba(10, 12, 15, 0.33) 50%, rgba(10, 12, 15, 0.2) 62%, rgba(10, 12, 15, 0.1) 75%, rgba(10, 12, 15, 0.03) 88%, rgba(10, 12, 15, 0) 100%);
@@ -5784,8 +5785,9 @@ body:not(.riding):not(:has(.start))::after {
     max-height: 92dvh;
   }
 
+  /* Centred on the screen's height, level with a camera cutout at the side. */
   .lane-button {
-    top: 38%;
+    top: calc(50% - 36px);
   }
 
   .sim-stepper {
