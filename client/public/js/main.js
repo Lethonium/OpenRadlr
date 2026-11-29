@@ -22,7 +22,10 @@ import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
 import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, timelineModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
-import { AchievementWatch, classicRiderChoice, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
+import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
+import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
+import { lookPageModel, renderLookPage, unlockLine } from "./view/lookPage.js";
+import { lookOf } from "./view3d/assets/riders/look.js";
 import { achievementCards } from "./view/achievementsView.js";
 import { badgeSvg } from "./view/badges.js";
 import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refreshWeekBest, removeGoal, replaceGoal, saveGoals } from "./profile/seasonGoals.js";
@@ -103,9 +106,10 @@ import {
   splitLabel,
   splitLine,
 } from "./view/hud.js";
-import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections, showsRaceStatus } from "./view/panels.js";
+import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections, showsRaceStatus, wearsColourCode } from "./view/panels.js";
 import { PhotoAlbum, canShareFiles, canvasToPng, composePhoto, composeSummary, downloadBlob, grabScene, photoActions, photoFileName, photoStats } from "./view/photos.js";
 import { drawRideMap } from "./view/rideMapView.js";
+import { nextViewMode } from "./view2d/viewMode.js";
 import { renderSplits } from "./view/splitsView.js";
 import { drawProfile, drawUpcoming } from "./view/profileView.js";
 import { ftpProvenance } from "./view/ftpProvenance.js";
@@ -188,15 +192,18 @@ const QUALITY_AUTO_KEY = "openride.qualityAuto";
 /**
  * The 3D renderer (Three.js) and the world builder, loaded on first use: the
  * menu and its route list come up without them, and a 2D-only device never
- * loads them. `View3D` and `StudioView3D` are set once `load3d` resolves.
+ * loads them. The 2D views come with them: their sprites are baked from the
+ * 3D assets. `View3D`, `StudioView3D` and `View2D` are set once `load3d` resolves.
  */
 let View3D = null;
 let StudioView3D = null;
+let View2D = null;
 let loading3d = null;
 function load3d() {
-  loading3d ??= Promise.all([import("./view3d/view3d.js"), import("./view3d/studioScene.js"), import("./view3d/worldScene.js")]).then(([view, studio, world]) => {
+  loading3d ??= Promise.all([import("./view3d/view3d.js"), import("./view3d/studioScene.js"), import("./view3d/worldScene.js"), import("./view2d/view2d.js")]).then(([view, studio, world, view2d]) => {
     View3D = view.View3D;
     StudioView3D = studio.StudioView3D;
+    View2D = view2d.View2D;
     return world;
   });
   return loading3d;
@@ -225,7 +232,7 @@ const ROUTE_KEY = "openride.route";
 const RIDE_MODE_KEY = "openride.rideMode";
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
-/** "on" when Old School riders ride the classic rider and bike on their own screen (per rider, like the other settings). */
+/** The old "Classic rider" setting, carried into the rider look once (#25). */
 const CLASSIC_RIDER_KEY = "openride.classicRider";
 /** How many golden lemons this browser's rider has collected, all rides together. */
 const LEMONS_KEY = "openradlr.lemons";
@@ -357,6 +364,7 @@ function buildRideWorld() {
       // maps at once are too much for a low-end GPU.
       app.view3d?.dispose();
       app.view3d = null;
+      dispose2d();
       show3d(scene);
     })
     .catch((error) => {
@@ -580,13 +588,16 @@ const app = {
   ftpTest: null,
   workouts: [...PRESET_WORKOUTS],
   view3d: null,
+  /** The 2D views drawn from the 3D world (null where the baker cannot start, or before the world is built). */
+  view2d: null,
   /** The start menu's map, profile and drone view (null once riding). */
   menu: null,
   /** The menu's 3D view, handed over to the ride when it was built for the joined route. */
   menuView: null,
   /** The 2D map over a 3D world getting ready (`coverWithMap`), null when it is not covering. */
   mapCover: null,
-  viewMode: "2d",
+  /** "3d", "map" or "side". */
+  viewMode: "map",
   /** The selected time of day, also used by the 2D map when there is no 3D view. */
   timeMode: TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day",
   hud: null,
@@ -822,28 +833,90 @@ function fillSetupFields() {
   $("chainring").value = app.profile.chainring;
   $("cog").value = app.profile.cog;
   fillWorkoutSetup();
-  applyClassicRider();
-  refreshClassicRider();
+  applyMyLook();
+  refreshMyLook();
 }
 
-/** Shows the Classic rider checkbox when the rider has Old School, and gives the views the setting (a stale "on" does nothing without it). */
-function applyClassicRider() {
-  const { available, on } = classicRiderChoice(loadAchievements(browserStorage()), readSetting(CLASSIC_RIDER_KEY));
-  $("classic-rider-row").hidden = !available;
-  $("classic-rider").checked = on;
-  app.view3d?.setClassicRider(on);
-  app.studioView?.setClassicRider(on);
+/** The seed of the active rider's rolled look: their name, so it stays the same ride after ride. */
+function lookSeed() {
+  let hash = 7;
+  for (const char of app.profile?.name ?? "") hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  return hash;
 }
 
-/** Latches the achievements from the kept rides (Old School may be earned by rides never opened in the profile), then shows the setting. */
-function refreshClassicRider() {
+/** The active rider's look code (#25), only pieces they have unlocked; null before they chose one. */
+function myLookCode() {
+  const storage = browserStorage();
+  const earned = loadAchievements(storage).earned;
+  const carried = carriedClassic(loadLook(storage), readSetting(CLASSIC_RIDER_KEY), earned, lookSeed());
+  if (carried) {
+    // The old Classic rider setting becomes the look's style, once.
+    saveLook(storage, carried);
+    writeSetting(CLASSIC_RIDER_KEY, "off");
+  }
+  const kept = loadLook(storage);
+  return kept ? encodeLook(sanitizeLook(kept, earned, lookSeed())) : null;
+}
+
+/** The active rider's look as the Look page shows it: the kept one, else the one rolled for them, only unlocked pieces. */
+function currentLook() {
+  const storage = browserStorage();
+  return sanitizeLook(loadLook(storage) ?? rolledChoice(lookSeed()), loadAchievements(storage).earned, lookSeed());
+}
+
+/** Draws the Look page and its preview; `focus` (`{slot, value}`) is the choice whose control keeps the focus. */
+function renderLook(focus = null) {
+  const choice = currentLook();
+  renderLookPage($("look-choices"), lookPageModel(choice, loadAchievements(browserStorage()).earned, app.profile.units), pickLook, { focus });
+  showLookPreview(choice);
+}
+
+/** Keeps a new look, hands it on, redraws the page and keeps the focus on the piece picked. */
+function keepLook(choice, focus = null) {
+  saveLook(browserStorage(), choice);
+  applyMyLook();
+  renderLook(focus);
+}
+
+function pickLook(slot, value) {
+  keepLook({ ...currentLook(), [slot]: value }, { slot, value });
+}
+
+/** The turning cyclist on the Look page, loaded with the 3D code; a note instead where WebGL 2 is missing. */
+function showLookPreview(choice) {
+  const available = isWebGl2Available();
+  $("look-preview").hidden = !available;
+  $("look-no-preview").hidden = available;
+  if (!available) return;
+  import("./view3d/lookPreview.js")
+    .then(({ LookPreview }) => {
+      if (app.profileDialog?.page !== "look") return;
+      const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+      app.lookPreview ??= new LookPreview($("look-preview"), { reducedMotion });
+      const look = lookFromChoice(choice, lookOf(1));
+      app.lookPreview.setLook(look, look.classic);
+      app.lookPreview.start();
+    })
+    .catch((error) => console.error(error));
+}
+
+/** Gives the views and the server the active rider's look. */
+function applyMyLook() {
+  const code = myLookCode();
+  app.view3d?.setMyLook(code);
+  app.studioView?.setMyLook(code);
+  app.connection?.look(code);
+}
+
+/** Latches the achievements from the kept rides (Old School may be earned by rides never opened in the profile), then applies the look. */
+function refreshMyLook() {
   const generation = app.riderGeneration;
   app.history
     .list()
     .then((records) => {
       if (generation !== app.riderGeneration) return;
       reconcileAchievements(records);
-      applyClassicRider();
+      applyMyLook();
     })
     .catch(() => {});
 }
@@ -873,10 +946,6 @@ function initSetup() {
   // The gears show with a trainer that can change resistance (useTrainer), not before.
   $("gear-settings").hidden = true;
   $("virtual-shifting").addEventListener("change", showShiftingSettings);
-  $("classic-rider").addEventListener("change", (event) => {
-    writeSetting(CLASSIC_RIDER_KEY, event.target.checked ? "on" : "off");
-    applyClassicRider();
-  });
   // Name, weight, FTP and settings are kept as they change, not only when riding.
   $("profile-form").addEventListener("change", keepFormEdits);
   for (const card of document.querySelectorAll(".mode-card")) {
@@ -1119,7 +1188,7 @@ function probeRideQuality(time) {
   if (next === null) return;
   if (next === "2d") {
     writeSetting(QUALITY_AUTO_KEY, "0");
-    setViewMode("2d");
+    setViewMode("map");
     notify(t("quality.picked2d"));
   } else {
     setQuality(next);
@@ -2403,6 +2472,7 @@ async function joinRide(restored = null) {
   app.riderId = await connection.join({
     ...app.profile,
     sign: signAsRider,
+    look: myLookCode(),
     vehicleCode,
     routeId: route?.id,
     level: levelOf(app.profile),
@@ -2487,7 +2557,7 @@ async function joinWorkout(profile, errors) {
   const connection = new GameConnection({ url: defaultServerUrl(), ...(createRideSocket && { createSocket: createRideSocket }) });
   wireConnection(connection);
   app.connection = connection;
-  app.riderId = await connection.join({ ...app.profile, sign: signAsRider, routeId, level: levelOf(app.profile), device: "workout" });
+  app.riderId = await connection.join({ ...app.profile, sign: signAsRider, look: myLookCode(), routeId, level: levelOf(app.profile), device: "workout" });
   closeMenuStage(routeId, app.routeFile.map?.id ?? null);
   app.workoutPlan = plan;
   app.workout = new WorkoutSession({ plan, now, wallNow: () => Date.now() });
@@ -2562,6 +2632,7 @@ function endRide() {
   // Leave the trainer on a flat road, not holding the last ERG target.
   if (app.session && canControl(app.trainer)) Promise.resolve(app.trainer.setGrade(0)).catch(() => {});
   app.view3d?.dispose();
+  dispose2d();
   app.studioView?.dispose();
   app.menuView?.dispose();
   if ("speechSynthesis" in globalThis) speechSynthesis.cancel();
@@ -2620,9 +2691,10 @@ function endRide() {
     training: null,
     ftpTest: null,
     view3d: null,
+    view2d: null,
     menuView: null,
     mapCover: null,
-    viewMode: "2d",
+    viewMode: "map",
     hud: null,
     standing: null,
     workoutPower: { joules: 0, seconds: 0, lastT: null },
@@ -2983,7 +3055,7 @@ function startRoad({ simulated, setSimPower }) {
     powerDown: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(-1) : simulated && setSimPower(app.trainer.power - 10)),
     shiftUp: () => shift(+1),
     shiftDown: () => shift(-1),
-    toggleView: () => setViewMode(app.viewMode === "3d" ? "2d" : "3d"),
+    toggleView: () => setViewMode(nextViewMode(app.viewMode, { has3d: Boolean(app.view3d), hasSide: Boolean(app.view2d) })),
     cycleCamera: () => cycleCamera(),
     cycleTime: () => {
       const next = TIME_MODES[(TIME_MODES.indexOf($("time-mode").value) + 1) % TIME_MODES.length];
@@ -3295,7 +3367,7 @@ function buildStudioWorld() {
       view.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
       view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
       app.view3d = view;
-      applyClassicRider();
+      applyMyLook();
       $("view-note").textContent = "";
     })
     .catch((error) => {
@@ -3322,7 +3394,7 @@ function studioRoomView() {
     app.studioView = new StudioView3D($("world3d"), $("labels3d"), { reducedMotion });
     app.studioView.cameraMode = cameraModeOf(readSetting(STUDIO_CAMERA_KEY));
     app.studioView.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
-    applyClassicRider();
+    applyMyLook();
   } catch (error) {
     console.error(error);
     notify(t("studio.unavailable3d"), "error");
@@ -3737,6 +3809,8 @@ function initProfile() {
       for (const item of root.querySelectorAll("[data-menu-nav]")) item.setAttribute("aria-current", String(item.dataset.menuNav === page));
       // A canvas on a hidden page has no size: draw the chart when its page shows.
       if (page === "overview") renderProfileFtp();
+      if (page === "look") renderLook();
+      else app.lookPreview?.stop();
     },
   });
   app.deleteConfirm = createDeleteConfirm({
@@ -3765,6 +3839,8 @@ function initProfile() {
   $("pin-set").addEventListener("click", () => changeRiderPin(setPinFlow));
   $("pin-change").addEventListener("click", () => changeRiderPin(changePinFlow));
   $("pin-remove").addEventListener("click", () => changeRiderPin(removePinFlow));
+  $("look-surprise").addEventListener("click", () => keepLook(randomChoice(loadAchievements(browserStorage()).earned, Math.random)));
+  relocaliseHooks.push(() => app.profileDialog?.page === "look" && renderLook());
   $("profile-export").addEventListener("click", exportProfileData);
   $("profile-delete-all").addEventListener("click", () => deleteProfileData("everything"));
   $("profile-delete-rider").addEventListener("click", () => deleteActiveRider());
@@ -4032,6 +4108,7 @@ function renderProfileAchievements() {
       item.dataset.state = card.state;
       item.append(achievementBadge(card.id, { hidden: card.state === "secret" }), textElement("strong", card.name));
       if (card.hint) item.append(textElement("span", card.hint));
+      if (card.unlocks) item.append(Object.assign(textElement("span", card.unlocks), { className: "achievement-unlocks" }));
       if (card.date) item.append(textElement("small", card.date));
       return item;
     }),
@@ -4859,7 +4936,8 @@ function showMilestone(text, achievementIds = []) {
   banner.textContent = text;
   for (const id of achievementIds) {
     if (banner.childNodes.length) banner.append(" · ");
-    const entry = textElement("span", t("achievement.banner", { name: t(`achievement.${id}.name`) }));
+    const unlocks = unlockLine(id);
+    const entry = textElement("span", [t("achievement.banner", { name: t(`achievement.${id}.name`) }), unlocks].filter(Boolean).join(" · "));
     entry.className = "achievement-entry";
     entry.prepend(achievementBadge(id));
     banner.append(entry);
@@ -5213,6 +5291,7 @@ async function rejoin(lost) {
     const riderId = await connection.join({
       ...app.profile,
       sign: signAsRider,
+      look: myLookCode(),
       routeId: app.route.id,
       level: levelOf(app.profile),
       // A workout rider is flagged again by its join, also when the server forgot it.
@@ -5699,6 +5778,7 @@ function initViewPopover() {
       fps: showFps() ? "on" : "off",
       graphics: graphicsChoice(),
       has3d: Boolean(app.view3d),
+      hasSide: Boolean(app.view2d),
     }),
     onPick: (kind, id) => {
       if (kind === "camera") setCamera(id);
@@ -6301,14 +6381,15 @@ function renderWorkoutProgress(time) {
 
 function initViews() {
   $("view-3d").addEventListener("click", () => setViewMode("3d"));
-  $("view-2d").addEventListener("click", () => setViewMode("2d"));
+  $("view-map").addEventListener("click", () => setViewMode("map"));
+  $("view-side").addEventListener("click", () => setViewMode("side"));
   $("camera-mode").addEventListener("click", () => cycleCamera());
   const graphics = $("quality-mode");
   graphics.replaceChildren(...["auto", ...QUALITY_LEVELS].map((id) => new Option(t("graphics.label", { level: t(GRAPHICS_LABELS[id]) }), id)));
   graphics.addEventListener("change", (e) => setGraphics(e.target.value));
   $("time-mode").addEventListener("change", (e) => setTimeMode(e.target.value));
   $("view-3d").disabled = true;
-  setViewMode("2d", { remember: false });
+  setViewMode("map", { remember: false });
 
   if (!isWebGl2Available()) {
     $("view-note").textContent = t("view.needsWebgl");
@@ -6368,7 +6449,8 @@ function show3d(scene, view = null) {
   // Its first seconds compile shaders and settle: not a measure of the device.
   qualityProbe().settle(now(), QUALITY_PROBE_WARMUP_S);
   app.view3d.setLemons(app.lemonHunt?.lemons);
-  applyClassicRider();
+  show2d(app.view3d.world);
+  applyMyLook();
   if (app.view3d.route !== app.route) app.view3d.setRoute(app.route);
   $("view-note").textContent = "";
   if ($("workout-note").textContent === t("workout.buildingGym")) $("workout-note").hidden = true;
@@ -6383,7 +6465,7 @@ function show3d(scene, view = null) {
   if (!view && app.viewMode === "3d" && !app.workout) coverWithMap();
   showWorldStatus("");
   // Built during the ride (not taken over from the menu) and the ride stays on the map: say 3D is there now.
-  if (!view && app.viewMode === "2d" && !app.workout) offerWorld();
+  if (!view && app.viewMode !== "3d" && !app.workout) offerWorld();
   // Each gym's statues (also on a view taken over from the menu, which had its own rows).
   // A workout whose café this route does not start at shows its figures at the gym here.
   const rideGym = gymOfRoute(app.view3d.gyms, app.route);
@@ -6590,9 +6672,29 @@ function setTimeMode(mode) {
   app.timeMode = next;
   // The 2D map has no view to configure, but it reads the same setting.
   app.view3d?.setTimeMode(next);
+  app.view2d?.setTimeMode(next);
   $("time-mode").value = next;
   writeSetting(TIME_KEY, next);
   app.viewPopover?.refresh();
+}
+
+/** The 2D views of the built world (the same scene the 3D view draws); none where the sprite baker cannot start. */
+function show2d(scene) {
+  dispose2d();
+  if (!scene) return;
+  const view = new View2D($("ride-map"), app.route, scene, { season: app.season, timeMode: app.timeMode, weather: weatherToday() });
+  if (!view.available) {
+    view.dispose();
+    return;
+  }
+  app.view2d = view;
+}
+
+function dispose2d() {
+  app.view2d?.dispose();
+  app.view2d = null;
+  // The side view goes with the 2D views: fall back to the map and hide its button (the stored choice stays).
+  setViewMode(app.viewMode === "side" ? "map" : app.viewMode, { remember: false });
 }
 
 /** Keeps the 2D map over the 3D view while its new world gets ready (its first frames compile and build). */
@@ -6631,12 +6733,17 @@ function setViewMode(mode, { remember = true } = {}) {
   // A switch of view ends the map's cover over a world getting ready.
   endMapCover();
   const use3d = mode === "3d" && Boolean(app.view3d);
-  if ((use3d ? "3d" : "2d") !== app.viewMode) app.perfLog?.event(performance.now(), `view ${use3d ? "3D" : "2D"}`);
-  app.viewMode = use3d ? "3d" : "2d";
+  const side = mode === "side" && Boolean(app.view2d);
+  const next = use3d ? "3d" : side ? "side" : "map";
+  if (next !== app.viewMode) app.perfLog?.event(performance.now(), `view ${next === "3d" ? "3D" : next}`);
+  app.viewMode = next;
+  app.view2d?.setMode(app.viewMode);
   $("world-wrap").hidden = !use3d;
   $("ride-map").hidden = use3d;
   $("view-3d").setAttribute("aria-pressed", String(use3d));
-  $("view-2d").setAttribute("aria-pressed", String(!use3d));
+  $("view-map").setAttribute("aria-pressed", String(app.viewMode === "map"));
+  $("view-side").setAttribute("aria-pressed", String(side));
+  $("view-side").hidden = !app.view2d;
   $("scene-controls").hidden = !use3d;
   if (remember) writeSetting(VIEW_KEY, app.viewMode);
   if (use3d) hideWorldCall();
@@ -6722,6 +6829,7 @@ function switchRoute(route, named = null) {
   app.route = route;
   app.smoother.route = route;
   app.view3d?.setRoute(route);
+  app.view2d?.setRoute(route);
   startLemonHunt(route);
   startGhostLap(route);
   // Distances on the new road don't continue the old one's.
@@ -6928,16 +7036,22 @@ function frame() {
 
   const draft = me ? draftInfo(me, riders, app.route) : null;
   probeRideQuality(time);
-  const drawMap = () => drawRideMap($("ride-map"), { route: app.route, riders: ghost ? [...riders, ghost] : riders, me, draft, lemons: app.lemonHunt?.lemons, colors, network: app.network, routes: app.routes, biome: app.biome, timeMode: app.timeMode });
+  // The sprite baker starts on the first 2D frame; where it cannot, the old map takes over.
+  if (app.view2d && !app.view2d.available) dispose2d();
+  // The ride in 2D: the 2D views where they draw, else the old map.
+  const draw2d = () => {
+    if (app.view2d) app.view2d.render({ riders, myId: app.riderId, me, myCadence: app.session.latest.cadence, draft, lemons: app.lemonHunt?.lemons, ghost, timeS: time, utcSeconds: Date.now() / 1000, colors });
+    if (!app.view2d?.available) drawRideMap($("ride-map"), { route: app.route, riders: ghost ? [...riders, ghost] : riders, me, draft, lemons: app.lemonHunt?.lemons, colors, network: app.network, routes: app.routes, biome: app.biome, timeMode: app.timeMode });
+  };
   if (app.viewMode === "3d") {
-    app.view3d.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors });
-    // The map over a world still getting ready, until it shows the world as it will be.
+    app.view3d.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors, colourCode: wearsColourCode(app.state, me, app.riderId) });
+    // The 2D picture over a world still getting ready, until it shows the world as it will be.
     if (app.mapCover) {
-      if (!app.mapCover.fading) drawMap();
+      if (!app.mapCover.fading) draw2d();
       if (app.view3d.ready) uncoverMap();
     }
   } else {
-    drawMap();
+    draw2d();
   }
   // Read the canvas now: a WebGL buffer is cleared once the frame is shown.
   if (app.sceneRequests.length) {
