@@ -32,6 +32,56 @@ const quads = (materials) => {
   return scene;
 };
 
+/** The side a material's shadow is drawn with, as Three's shadow pass picks it. */
+const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+
+/**
+ * Stand-ins for what the sun's shadow pass draws of `root`: per caster, its own depth material or one like the
+ * pass's (packed depth), set up from its material as the pass does (`asShadowPass`), on a mesh of its kind. Three reuses a
+ * compiled shader by its key, so compiling these readies the pass's own (it compiles them itself on its first frame,
+ * outside `compileAsync`). Skinned and morphed casters are left to that first frame.
+ */
+/** What Three's shadow pass copies from a caster's material onto its depth material (its own one too) before drawing. */
+function asShadowPass(depth, material) {
+  depth.visible = material.visible;
+  depth.wireframe = material.wireframe;
+  depth.side = material.shadowSide ?? SHADOW_SIDE[material.side];
+  depth.alphaMap = material.alphaMap;
+  depth.alphaTest = material.alphaTest;
+  depth.map = material.map;
+  depth.clipShadows = material.clipShadows;
+  depth.clippingPlanes = material.clippingPlanes;
+  depth.clipIntersection = material.clipIntersection;
+  depth.displacementMap = material.displacementMap;
+  depth.displacementScale = material.displacementScale;
+  depth.displacementBias = material.displacementBias;
+}
+
+function shadowStandIns(root) {
+  const scene = new THREE.Scene();
+  const depthFor = new Map();
+  const seen = new Set();
+  root.traverse((object) => {
+    if (!object.isMesh || !object.castShadow || object.isSkinnedMesh || object.morphTargetInfluences) return;
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+      if (!material) continue;
+      let depth = object.customDepthMaterial;
+      if (!depth) {
+        if (!depthFor.has(material)) depthFor.set(material, new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
+        depth = depthFor.get(material);
+      }
+      asShadowPass(depth, material);
+      const kind = `${depth.uuid}|${object.isInstancedMesh ? (object.instanceColor ? "ic" : "i") : "m"}`;
+      if (seen.has(kind)) continue;
+      seen.add(kind);
+      const standIn = object.isInstancedMesh ? new THREE.InstancedMesh(object.geometry, depth, 1) : new THREE.Mesh(object.geometry, depth);
+      if (object.isInstancedMesh && object.instanceColor) standIn.instanceColor = object.instanceColor;
+      scene.add(standIn);
+    }
+  });
+  return scene;
+}
+
 const defaultRenderer = (canvas, { antialias = false } = {}) => new THREE.WebGLRenderer({ canvas, antialias, powerPreference: "high-performance" });
 
 /** The scene target: half-float HDR with a depth texture the post chain reads. */
@@ -160,6 +210,16 @@ export class Engine {
     // Drawing to the canvas (Low) bakes the tone mapping into each shader: the frames' one, which no frame may have set yet.
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const compiles = [renderer.compileAsync(scene, camera, targetScene)];
+    // The shadow pass draws into its own map (a target, like the scene's) with its own depth shaders.
+    // Lit by the scene's lights: their counts are part of every shader's key, the depth shaders' too.
+    // No fog: the pass draws without a scene. `compileAsync` reads both while it is called, so they are put back at once.
+    if (this.target && this.settings.shadowMapSize > 0) {
+      const lights = targetScene ?? scene;
+      const fog = lights.fog;
+      lights.fog = null;
+      compiles.push(renderer.compileAsync(shadowStandIns(scene), camera, lights));
+      lights.fog = fog;
+    }
     // The post chain's shaders too (bloom alone took 0.7 s on its first frame): its passes into targets, its last onto the canvas.
     const post = this.#post?.warmables?.();
     if (post && !targetScene) {

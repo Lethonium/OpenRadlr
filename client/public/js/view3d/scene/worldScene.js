@@ -489,6 +489,11 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     takeFresh: () => named("riders")?.takeFresh?.() ?? [],
     /** Whether a staged rebuild (a level or season) is being built or warmed and not yet swapped in. */
     rebuilding: () => pending !== null,
+    /** Switches the sun's shadow on or off as the next frame will (the warm-up compiles for it before that frame). */
+    setShadows(on) {
+      shadowsOn = on !== false;
+      sun.castShadow = shadowSize > 0 && shadowsOn;
+    },
     /** Replaces the gyms' statue rows (`{gym, figures, material, figure}`). */
     setStatues(rows) {
       statueRows = rows;

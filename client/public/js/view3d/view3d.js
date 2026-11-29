@@ -788,6 +788,8 @@ export class View3D {
     // The Three.js scene into the engine's target (ground, sea, sky, riders, features), then the post chain presents it.
     const env = this.#environmentFor(preset, lens.haze, utcSeconds);
     this.#aim(this.worldCamera, view, projection, lens, width / height);
+    // The shaders are compiled for the frame's shadows: a view from the menu's drone had them off.
+    this.worldScene.setShadows?.(shadows && lens.shadows);
     if (this.#warm()) return;
     this.engine.beginFrame(env);
     this.worldScene.update({ dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });

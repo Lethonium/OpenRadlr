@@ -201,19 +201,19 @@ test("changing between Low and High allocates and releases the post chain", () =
 test("warm compiles a scene's shaders ahead and resolves once they are ready", async () => {
   const { engine, fake } = make();
   const asked = [];
-  let ready;
+  const ready = [];
   fake.compileAsync = (scene, camera) => {
     asked.push({ scene, camera });
-    return new Promise((resolve) => (ready = resolve));
+    return new Promise((resolve) => ready.push(resolve));
   };
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera();
   let done = false;
   const warming = engine.warm(scene, camera).then(() => (done = true));
-  assert.deepEqual(asked, [{ scene, camera }]);
+  assert.deepEqual(asked[0], { scene, camera });
   await Promise.resolve();
   assert.equal(done, false, "not before the shaders are");
-  ready();
+  ready.forEach((resolve) => resolve());
   await warming;
   assert.equal(done, true);
 });
@@ -375,4 +375,65 @@ test("warm also compiles the post chain: its offscreen passes for the scene targ
   const find = (material) => compiled.find((c) => c.materials.includes(material));
   for (const material of offscreen) assert.equal(find(material)?.target, engine.target, "offscreen into the scene target");
   assert.equal(find(screen[0])?.target, null, "the last pass onto the canvas");
+});
+
+test("warm also compiles the shadow pass's depth shaders for every caster, its own depth material where it has one", async () => {
+  const { engine, fake } = make();
+  const compiled = [];
+  fake.compileAsync = (scene) => {
+    scene.traverse((o) => o.isMesh && compiled.push({ material: o.material, instanced: Boolean(o.isInstancedMesh) }));
+    return Promise.resolve();
+  };
+  const scene = new THREE.Scene();
+  const leaves = new THREE.InstancedMesh(new THREE.PlaneGeometry(), new THREE.MeshStandardMaterial({ alphaTest: 0.5, side: THREE.DoubleSide }), 4);
+  leaves.castShadow = true;
+  leaves.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.5 });
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+  wall.castShadow = true;
+  const ghost = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  scene.add(leaves, wall, ghost);
+  await engine.warm(scene, new THREE.PerspectiveCamera());
+  assert.ok(compiled.some((c) => c.material === leaves.customDepthMaterial && c.instanced), "the leaves' own depth material, instanced");
+  const plain = compiled.find((c) => c.material.isMeshDepthMaterial && c.material !== leaves.customDepthMaterial && !c.instanced);
+  assert.ok(plain, "a depth material for the wall");
+  assert.equal(plain.material.depthPacking, THREE.RGBADepthPacking);
+  assert.equal(plain.material.side, THREE.BackSide, "the shadow side of a front-faced material");
+  assert.equal(compiled.filter((c) => c.material.isMeshDepthMaterial).length, 2, "nothing for a mesh that casts no shadow");
+});
+
+test("the shadow stand-ins are lit by the scene's lights, which are part of every shader's key", async () => {
+  const { engine, fake } = make();
+  const scene = new THREE.Scene();
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+  wall.castShadow = true;
+  scene.add(wall, new THREE.DirectionalLight());
+  const lit = [];
+  fake.compileAsync = (root, camera, targetScene = null) => {
+    let depth = false;
+    root.traverse((o) => (depth ||= Boolean(o.material?.isMeshDepthMaterial)));
+    if (depth) lit.push(targetScene);
+    return Promise.resolve();
+  };
+  await engine.warm(scene, new THREE.PerspectiveCamera());
+  assert.deepEqual(lit, [scene]);
+});
+
+test("the shadow stand-ins compile without the scene's fog, as the shadow pass draws them", async () => {
+  const { engine, fake } = make();
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xffffff, 0.001);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+  wall.castShadow = true;
+  scene.add(wall);
+  const fogs = [];
+  fake.compileAsync = (root, camera, targetScene = null) => {
+    let depth = false;
+    root.traverse((o) => (depth ||= Boolean(o.material?.isMeshDepthMaterial)));
+    if (depth) fogs.push(targetScene?.fog ?? null);
+    return Promise.resolve();
+  };
+  const fog = scene.fog;
+  await engine.warm(scene, new THREE.PerspectiveCamera());
+  assert.deepEqual(fogs, [null]);
+  assert.equal(scene.fog, fog, "the scene keeps its fog");
 });

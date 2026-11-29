@@ -1306,3 +1306,11 @@ test("the view is busy while it compiles shaders or rebuilds layers, so its fram
   view.setQuality("low");
   assert.equal(view.busy, true, "a new level on the way");
 });
+
+test("the warm-up sees the frame's sun shadow, also when the view comes from the menu's shadowless drone", () => {
+  let castShadow = null;
+  const { view, render } = worldView({ warm: () => ((castShadow = view.worldScene.sun.castShadow), Promise.resolve()) });
+  view.worldScene.update({ dt: 0, t: 0, camera: view.worldCamera, focus: [0, 0, 0], shadows: false });
+  render();
+  assert.equal(castShadow, true, "the ride's lens casts the sun's shadow at High");
+});
