@@ -375,6 +375,8 @@ function showWorldStatus(text) {
 
 /** How long the "3D world is ready" call stays when the ride is on the 2D map. */
 const WORLD_CALL_SECONDS = 15;
+/** How long the 2D map takes to fade out over a 3D world that has become ready (ms, see the `.covering` style). */
+const MAP_COVER_FADE_MS = 400;
 
 /** Offers the 3D view that just finished building while the ride shows the 2D map. */
 function offerWorld() {
@@ -582,6 +584,8 @@ const app = {
   menu: null,
   /** The menu's 3D view, handed over to the ride when it was built for the joined route. */
   menuView: null,
+  /** The 2D map over a 3D world getting ready (`coverWithMap`), null when it is not covering. */
+  mapCover: null,
   viewMode: "2d",
   /** The selected time of day, also used by the 2D map when there is no 3D view. */
   timeMode: TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day",
@@ -2617,6 +2621,7 @@ function endRide() {
     ftpTest: null,
     view3d: null,
     menuView: null,
+    mapCover: null,
     viewMode: "2d",
     hud: null,
     standing: null,
@@ -6345,7 +6350,9 @@ async function fetchNetworkFile(mapId) {
 /** Shows the 3D view once its world is built (or takes the menu's view as it is). */
 function show3d(scene, view = null) {
   try {
-    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent });
+    // A world built for the ride comes up under the 2D map (see `coverWithMap`): its scenery can come in over the
+    // first frames there, as the menu's island does. A workout has no map to cover it with.
+    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent, progressive: !app.workout });
   } catch (error) {
     console.error(error);
     $("view-note").textContent = t("view.unavailable");
@@ -6372,6 +6379,8 @@ function show3d(scene, view = null) {
   setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   setQuality(qualityLevel(readSetting(QUALITY_KEY)));
   setViewMode(startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
+  // A world built for the ride has drawn nothing yet: the map stays over it until it has (a taken-over island has).
+  if (!view && app.viewMode === "3d" && !app.workout) coverWithMap();
   showWorldStatus("");
   // Built during the ride (not taken over from the menu) and the ride stays on the map: say 3D is there now.
   if (!view && app.viewMode === "2d" && !app.workout) offerWorld();
@@ -6586,7 +6595,41 @@ function setTimeMode(mode) {
   app.viewPopover?.refresh();
 }
 
+/** Keeps the 2D map over the 3D view while its new world gets ready (its first frames compile and build). */
+function coverWithMap() {
+  app.mapCover = { fading: false, timer: null };
+  const map = $("ride-map");
+  map.hidden = false;
+  map.classList.add("covering");
+}
+
+/** The 3D world is ready: the map over it fades out (at once with reduced motion), then hides. */
+function uncoverMap() {
+  const cover = app.mapCover;
+  if (!cover || cover.fading) return;
+  cover.fading = true;
+  const map = $("ride-map");
+  map.classList.add("fading");
+  const done = () => endMapCover();
+  if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return done();
+  cover.timer = setTimeout(done, MAP_COVER_FADE_MS);
+}
+
+/** Ends the map's cover: hidden again unless the ride is on the 2D map. */
+function endMapCover() {
+  const map = $("ride-map");
+  // Also after a ride left mid-cover: the next one starts without it.
+  map.classList.remove("covering", "fading");
+  const cover = app.mapCover;
+  if (!cover) return;
+  clearTimeout(cover.timer);
+  app.mapCover = null;
+  map.hidden = app.viewMode === "3d";
+}
+
 function setViewMode(mode, { remember = true } = {}) {
+  // A switch of view ends the map's cover over a world getting ready.
+  endMapCover();
   const use3d = mode === "3d" && Boolean(app.view3d);
   if ((use3d ? "3d" : "2d") !== app.viewMode) app.perfLog?.event(performance.now(), `view ${use3d ? "3D" : "2D"}`);
   app.viewMode = use3d ? "3d" : "2d";
@@ -6885,10 +6928,16 @@ function frame() {
 
   const draft = me ? draftInfo(me, riders, app.route) : null;
   probeRideQuality(time);
+  const drawMap = () => drawRideMap($("ride-map"), { route: app.route, riders: ghost ? [...riders, ghost] : riders, me, draft, lemons: app.lemonHunt?.lemons, colors, network: app.network, routes: app.routes, biome: app.biome, timeMode: app.timeMode });
   if (app.viewMode === "3d") {
     app.view3d.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors });
+    // The map over a world still getting ready, until it shows the world as it will be.
+    if (app.mapCover) {
+      if (!app.mapCover.fading) drawMap();
+      if (app.view3d.ready) uncoverMap();
+    }
   } else {
-    drawRideMap($("ride-map"), { route: app.route, riders: ghost ? [...riders, ghost] : riders, me, draft, lemons: app.lemonHunt?.lemons, colors, network: app.network, routes: app.routes, biome: app.biome, timeMode: app.timeMode });
+    drawMap();
   }
   // Read the canvas now: a WebGL buffer is cleared once the frame is shown.
   if (app.sceneRequests.length) {

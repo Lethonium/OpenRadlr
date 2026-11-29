@@ -1384,3 +1384,17 @@ test("preparing the level a view already draws does nothing", () => {
   view.preloadQuality(view.quality);
   assert.equal(view.preparedFor(view.quality), false);
 });
+
+test("a view is ready once it has drawn its world and nothing is compiling or rebuilding (the 2D map covers it till then)", async () => {
+  let ready;
+  const { view, render } = worldView({ warm: () => new Promise((resolve) => (ready = resolve)) });
+  assert.equal(view.ready, false, "nothing drawn yet");
+  render();
+  assert.equal(view.ready, false, "compiling its shaders");
+  ready();
+  await new Promise((resolve) => setImmediate(resolve));
+  render();
+  assert.equal(view.ready, true);
+  view.setQuality("low");
+  assert.equal(view.ready, false, "a new level on the way");
+});

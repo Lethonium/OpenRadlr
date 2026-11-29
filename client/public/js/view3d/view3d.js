@@ -299,6 +299,8 @@ export class View3D {
   #weatherCache = null;
   /** The share of the resolution drawn, lowered while frames are slow (see resolutionScale.js). */
   #resolution;
+  /** Whether a frame of the world has been drawn (`ready`). */
+  #drawn = false;
   /** The level being built ahead (`preloadQuality`): `{quality, plan, detail}`, null when none. */
   #ahead = null;
   /** True until this world's shaders are compiled (see `#warm`); a later level or season warms its own new layers. */
@@ -384,6 +386,14 @@ export class View3D {
    */
   get busy() {
     return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.());
+  }
+
+  /**
+   * Whether the view shows its world as it will be: a frame drawn, and no shaders compiling nor layers being built.
+   * A ride that builds its own world keeps the 2D map over the view until then.
+   */
+  get ready() {
+    return this.#drawn && !this.busy;
   }
 
   /** Draws my own rider as the classic cyclist (the old rider and bike) on this screen; the others keep the new look. */
@@ -888,6 +898,7 @@ export class View3D {
     // The shaders are compiled for the frame's shadows: a view from the menu's drone had them off.
     this.worldScene.setShadows?.(shadows && lens.shadows);
     if (this.#warm()) return;
+    this.#drawn = true;
     this.engine.beginFrame(env);
     this.worldScene.update({ dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, goalBoards: this.goalBoards, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
     this.worldScene.stepBake?.(BAKE.frameMs);

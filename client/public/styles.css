@@ -1742,6 +1742,21 @@ body.riding {
   height: 100%;
 }
 
+/* While a ride's own 3D world gets ready, the 2D map stays over it, then fades out. */
+.canvas-ride-map.covering {
+  transition: opacity 0.4s ease;
+}
+
+.canvas-ride-map.covering.fading {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-ride-map.covering {
+    transition: none;
+  }
+}
+
 /* The training layout leaves the view the upper part, as it does for 3D. */
 .ride[data-layout="training"] .world-wrap {
   bottom: var(--band-height);
