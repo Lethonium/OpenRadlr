@@ -1,0 +1,336 @@
+/**
+ * Dev-only performance bench (`/bench.html`, docs/performance-bench.md): rides the ride's own 3D world alone over
+ * the same stretches at every graphics level, with dynamic resolution and the automatic level out of the way, and
+ * reports what this device holds. Each variant (a level, or a level with one effect off) is measured on a page of
+ * its own: the run is kept in sessionStorage and the page reloads between variants, so every one starts from a
+ * fresh page and GPU. Not loaded by the app.
+ *
+ * English on purpose (`// i18n-ok`): a dev page, like the workbench.
+ */
+import { View3D } from "./view3d/view3d.js";
+import { buildScene } from "./view3d/worldScene.js";
+import { canvasAntialias, renderPixelRatio, qualitySettings, setQualityOff } from "./view3d/quality.js";
+import { RouteGeometry } from "./route/geometry.js";
+import { fetchMapNeighbours, fetchMapNetwork, roadNetworkOf } from "./route/worldMap.js";
+import { biomeForSeason } from "./world/seasons.js";
+import { headroom, refreshHz, summarize, verdict } from "./bench/benchStats.js";
+import { beginVariant, benchSpots, currentVariant, finished, recordVariant, resumeRun, startRun } from "./bench/benchPlan.js";
+import { benchReport } from "./bench/benchReport.js";
+import { GpuTimer } from "./bench/gpuTimer.js";
+import { Stretch } from "./bench/stretch.js";
+
+/** The run in progress (sessionStorage: it survives the reloads between variants, not the tab). */
+const RUN_KEY = "openradlr.bench.run";
+/** The last finished run (localStorage), shown on the start screen. */
+const LAST_KEY = "openradlr.bench.last";
+/** The rider's speed (m/s): 30 km/h. */
+const SPEED = 30 / 3.6;
+const SETTLE_MS = 3000;
+const MEASURE_MS = 10_000;
+/** How far a stretch rides (m), with some to spare. */
+const STRETCH_M = Math.ceil((SPEED * (SETTLE_MS + MEASURE_MS)) / 1000) + 12;
+/** How long a variant may take to build and warm its world before it is given up (ms). */
+const READY_LIMIT_MS = 90_000;
+/** A fixed summer noon (UTC seconds), so the sky and the clouds are the same every run. */
+const NOON_UTC = Date.UTC(2026, 6, 1, 12) / 1000;
+const SEASON = "summer";
+const ME = "bench";
+const COLORS = Object.freeze({ me: "#ffcf5a", human: "#4fb3ff", bot: "#a0a8b0", remote: "#c58cff" });
+
+const el = (id) => document.getElementById(id);
+const canvas = el("world3d");
+const params = new URLSearchParams(location.search);
+
+const readJson = (storage, key) => {
+  try {
+    return JSON.parse(storage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+};
+const saveRun = (run) => sessionStorage.setItem(RUN_KEY, JSON.stringify(run));
+
+/** Calls `onFrame(time)` every animation frame until it returns false. */
+function frames(onFrame) {
+  return new Promise((resolve, reject) => {
+    const step = (time) => {
+      try {
+        if (onFrame(time) === false) resolve();
+        else requestAnimationFrame(step);
+      } catch (error) {
+        reject(error);
+      }
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+/** Keeps the screen on while the bench runs (a dimmed phone throttles); not everywhere. */
+async function keepAwake() {
+  try {
+    await navigator.wakeLock?.request("screen");
+  } catch {
+    // Without it the rider keeps the screen on by hand.
+  }
+}
+
+function showStatus(text) {
+  const status = el("status");
+  status.hidden = false;
+  status.textContent = text;
+}
+
+// ---- the device
+
+/** The display's refresh rate, from a second of frames that draw nothing. */
+async function measureRefresh() {
+  const intervals = [];
+  let last = null;
+  let first = null;
+  await frames((time) => {
+    first ??= time;
+    if (last !== null) intervals.push(time - last);
+    last = time;
+    return time - first < 1000;
+  });
+  return refreshHz(intervals);
+}
+
+/** The GPU's name and whether it can time frames, from a context of its own (dropped again). */
+function gpuOfDevice() {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  if (!gl) return { gpu: null, gpuTimer: false };
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpu = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  const gpuTimer = new GpuTimer(gl).available;
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return { gpu, gpuTimer };
+}
+
+async function deviceHeader(mode, ref, route) {
+  const info = await fetch("/api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const build = info?.build ? `${info.version ?? ""} ${info.build.sha ?? ""}`.trim() : (info?.version ?? null);
+  return {
+    started: new Date().toISOString(),
+    mode,
+    ref,
+    build,
+    route: route ?? info?.routes?.[0]?.id ?? info?.route?.id ?? null,
+    device: navigator.userAgent,
+    ...gpuOfDevice(),
+    cores: navigator.hardwareConcurrency ?? null,
+    memory: navigator.deviceMemory ? `${navigator.deviceMemory} GB` : null,
+    screen: `${screen.width}x${screen.height} css, ${globalThis.devicePixelRatio ?? 1}x, window ${innerWidth}x${innerHeight}`, // i18n-ok
+    refreshHz: await measureRefresh(),
+  };
+}
+
+// ---- the world
+
+async function fetchRouteFile(id) {
+  const response = await fetch(id ? `/api/route?id=${encodeURIComponent(id)}` : "/api/route");
+  if (!response.ok) throw new Error(`route ${id ?? "default"}: HTTP ${response.status}`); // i18n-ok
+  return response.json();
+}
+
+async function fetchNetworkFile(mapId) {
+  const response = await fetch(`/api/map?id=${encodeURIComponent(mapId)}`);
+  if (!response.ok) throw new Error(`map ${mapId}: HTTP ${response.status}`); // i18n-ok
+  return response.json();
+}
+
+/** The ride's world for `routeId` at `level`, built as a ride builds it (in the world worker). */
+async function loadWorld(routeId, level) {
+  const info = await fetch("/api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const listed = Array.isArray(info?.routes) ? info.routes : [];
+  const routeFile = await fetchRouteFile(routeId);
+  const [others, network] = await Promise.all([fetchMapNeighbours(routeFile, listed, fetchRouteFile), fetchMapNetwork(routeFile, fetchNetworkFile)]);
+  const scene = await buildScene(routeFile, others, { network, biome: biomeForSeason(SEASON), season: SEASON, detail: level });
+  const route = new RouteGeometry(routeFile);
+  const routes = new Map([[route.id, route], ...others.map((file) => [file.id, new RouteGeometry(file)])]);
+  return { route, routes, network: network ? roadNetworkOf(network) : null, scene };
+}
+
+// ---- one variant
+
+const round1 = (values) => values.map((v) => Math.round(v * 10) / 10);
+
+/** Measures the run's current variant on this page and returns its result. */
+async function measureVariant(run, label) {
+  const variant = currentVariant(run);
+  setQualityOff([...variant.off, "dynres"]);
+  const began = performance.now();
+  showStatus(`${label}\nbuilding the world…`); // i18n-ok
+  const world = await loadWorld(run.route, variant.level);
+  const builtMs = performance.now() - began;
+  const coarsePointer = Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches);
+  const view = new View3D(canvas, el("labels3d"), world.route, world.scene, {
+    weather: { date: null, override: null },
+    quality: variant.level,
+    antialias: canvasAntialias({ level: variant.level, coarsePointer }),
+  });
+  view.routes = world.routes;
+  view.network = world.network;
+  view.setTimeMode("day");
+  const draw = (time, distance) =>
+    view.render({ riders: [{ id: ME, distance, lane: 0, speed: SPEED, power: 200, cadence: 85 }], myId: ME, myCadence: 85, timeS: time / 1000, utcSeconds: NOON_UTC + time / 1000, colors: COLORS });
+
+  const spots = benchSpots(world.route.length, STRETCH_M);
+  // Shaders compiled, impostors baked, layers built: until then the frames say nothing about the device.
+  showStatus(`${label}\ncompiling and baking…`); // i18n-ok
+  await frames((time) => {
+    draw(time, spots[0]);
+    return view.busy && performance.now() - began < READY_LIMIT_MS;
+  });
+  const readyMs = Math.round(performance.now() - began);
+  if (view.busy) return { ...variant, timedOut: true, readyMs };
+
+  const gpu = new GpuTimer(view.engine.renderer?.getContext?.());
+  const width = Math.round(canvas.clientWidth);
+  const height = Math.round(canvas.clientHeight);
+  const ratio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, qualitySettings(variant.level));
+  const results = [];
+  for (const [index, at] of spots.entries()) {
+    const stretch = new Stretch({ settleMs: SETTLE_MS, measureMs: MEASURE_MS });
+    let start = null;
+    let counted = 0;
+    let calls = 0;
+    let triangles = 0;
+    const onHide = () => {
+      if (document.visibilityState !== "hidden") return;
+      stretch.pause();
+      gpu.reset();
+      start = null;
+    };
+    document.addEventListener("visibilitychange", onHide);
+    gpu.reset();
+    await frames((time) => {
+      start ??= time;
+      const before = performance.now();
+      gpu.begin();
+      draw(time, at + (SPEED * (time - start)) / 1000);
+      gpu.end();
+      const phase = stretch.frame(time, performance.now() - before);
+      stretch.gpu(gpu.poll());
+      if (phase === "measuring" && view.frameStats) {
+        counted += 1;
+        calls += view.frameStats.calls;
+        triangles += view.frameStats.triangles;
+      }
+      showStatus(`${label}\nstretch ${index + 1}/${spots.length} at ${(at / 1000).toFixed(1)} km · ${phase}\ntap here to stop`); // i18n-ok
+      return phase !== "done";
+    });
+    document.removeEventListener("visibilitychange", onHide);
+    results.push({ at: Math.round(at), ...stretch.result(), calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null });
+  }
+
+  const all = (key) => results.flatMap((r) => r[key]);
+  const summary = summarize({ frameMs: all("frameMs"), cpuMs: all("cpuMs"), gpuMs: all("gpuMs") });
+  const mean = (key) => {
+    const known = results.map((r) => r[key]).filter((v) => v !== null);
+    return known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : null;
+  };
+  return {
+    ...variant,
+    summary,
+    verdict: verdict(summary),
+    headroom: headroom(summary),
+    calls: mean("calls"),
+    triangles: mean("triangles"),
+    drawn: `${Math.round(width * ratio * view.drawScale)}x${Math.round(height * ratio * view.drawScale)}`, // i18n-ok
+    builtMs: Math.round(builtMs),
+    readyMs,
+    spots: results.map((r) => ({
+      at: r.at,
+      summary: summarize(r),
+      restarts: r.restarts,
+      frameMs: round1(r.frameMs),
+      cpuMs: round1(r.cpuMs),
+      gpuMs: round1(r.gpuMs),
+    })),
+  };
+}
+
+// ---- the run
+
+async function continueRun(stored) {
+  let run = resumeRun(stored);
+  if (finished(run)) return finish(run);
+  el("panel").hidden = true;
+  keepAwake();
+  const variant = currentVariant(run);
+  const label = `${variant.level}${variant.off.length ? ` without ${variant.off.join(", ")}` : ""} · ${run.results.length + 1}/${run.variants.length}`; // i18n-ok
+  run = beginVariant(run);
+  saveRun(run);
+  let result;
+  try {
+    result = await measureVariant(run, label);
+  } catch (error) {
+    console.error(error);
+    result = { ...variant, error: String(error?.message ?? error) };
+  }
+  saveRun(recordVariant(run, result));
+  location.reload();
+}
+
+function finish(run) {
+  sessionStorage.removeItem(RUN_KEY);
+  const last = { header: run.header, results: run.results };
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify(last));
+  } catch {
+    // Too big for this browser's storage: the report is still shown.
+  }
+  showReport(last, "This run"); // i18n-ok
+}
+
+function showReport(last, title) {
+  el("panel").hidden = false;
+  el("status").hidden = true;
+  el("result").hidden = false;
+  el("result-title").textContent = title;
+  el("report").textContent = benchReport(last.header, last.results);
+  el("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(el("report").textContent);
+      el("note").textContent = "Copied."; // i18n-ok
+    } catch {
+      el("note").textContent = "Copying is blocked here: select the report and copy it by hand."; // i18n-ok
+    }
+  };
+  el("save").onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(last)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `openradlr-bench-${last.header.started.slice(0, 19).replace(/[:T]/g, "-")}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+}
+
+async function begin(mode) {
+  el("note").textContent = "Measuring the screen…"; // i18n-ok
+  for (const button of document.querySelectorAll("button")) button.disabled = true;
+  const route = params.get("route");
+  const ref = el("ref").value;
+  const header = await deviceHeader(mode, ref, route);
+  saveRun({ ...startRun({ mode, ref, route, startedAt: header.started }), header });
+  location.reload();
+}
+
+// Tapping the status line stops the run (the measured variants are dropped).
+el("status").addEventListener("click", () => {
+  sessionStorage.removeItem(RUN_KEY);
+  location.reload();
+});
+
+const stored = readJson(sessionStorage, RUN_KEY);
+if (stored) continueRun(stored);
+else {
+  el("run-quick").addEventListener("click", () => begin("quick"));
+  el("run-full").addEventListener("click", () => begin("full"));
+  const last = readJson(localStorage, LAST_KEY);
+  if (last?.header) showReport(last, "Last report"); // i18n-ok
+}
