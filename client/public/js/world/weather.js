@@ -80,3 +80,35 @@ export function weatherFromLocation(search, fallback) {
   const asked = new URLSearchParams(search).get("weather") ?? "";
   return WEATHER_KINDS.includes(asked) ? { kind: asked, strength: 1 } : fallback;
 }
+
+/** The weather setting: clear skies always, or the map's weather of the day. */
+export const WEATHER_MODES = Object.freeze(["clear", "daily"]);
+/** i18n keys spelled out so the unused-key check can see them. */
+const WEATHER_LABELS = Object.freeze({ clear: "weather.clear", daily: "weather.daily" });
+
+/**
+ * A stored weather setting as a mode: "daily" as it is, anything else (nothing stored too) clear.
+ * Clear is the default: rain and snow are for riders who ask for them.
+ * @param {string|null} stored
+ * @returns {"clear"|"daily"}
+ */
+export function weatherMode(stored) {
+  return stored === "daily" ? "daily" : "clear";
+}
+
+/** What the weather pickers offer. @returns {{id: string, label: string}[]} `label` is an i18n key */
+export function weatherChoices() {
+  return WEATHER_MODES.map((id) => ({ id, label: WEATHER_LABELS[id] }));
+}
+
+/**
+ * A view's weather input for a mode: the daily weather rolls from `date`; clear skies give no date (a view without
+ * one draws none). `?weather=` previews a weather either way.
+ * @param {"clear"|"daily"} mode
+ * @param {string} search `location.search`
+ * @param {Date} date now
+ * @returns {{date: Date|null, override: Weather|null}}
+ */
+export function weatherInput(mode, search, date) {
+  return { date: mode === "daily" ? date : null, override: weatherFromLocation(search, null) };
+}

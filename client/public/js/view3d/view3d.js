@@ -359,6 +359,8 @@ export class View3D {
     this.engine.setQuality(settings);
     this.worldScene.setQuality(settings);
     this.#resolution.setFloor(settings.resolutionFloor);
+    // What stays also needs new shaders: another target (Low draws to the canvas) and shadows change every material's.
+    this.#needsWarm = true;
   }
 
   /**
@@ -382,6 +384,17 @@ export class View3D {
     const changed = season !== this.season;
     this.season = season;
     if (changed) this.worldScene.setSeason(season);
+  }
+
+  /**
+   * The weather to draw from now on (the rider's setting changed): `date` rolls the map's weather of that day, none
+   * draws clear skies, `override` a fixed one. The next frame's light and rain follow.
+   * @param {{date?: Date|null, override?: object|null}} weather
+   */
+  setWeather({ date = null, override = null } = {}) {
+    this.#weatherInput = { ...this.#weatherInput, date, override };
+    this.#weatherCache = null;
+    this.#environment = null;
   }
 
   /** The day's weather: the fixed one if given, else the season's roll for this map and UTC day, or none without a date. */

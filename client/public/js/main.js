@@ -122,7 +122,7 @@ import { drawWorkout, drawWorkoutPreview } from "./view/workoutView.js";
 import { HIGHLIGHT, buildHighlight } from "./view3d/highlight.js";
 import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
-import { weatherFromLocation } from "./world/weather.js";
+import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
 import { nextQuality, qualityLevel } from "./view3d/quality.js";
 import { QualityProbe, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
@@ -200,6 +200,9 @@ async function buildScene(...args) {
 const BIOME_KEY = "openride.biome";
 const SEASON_KEY = "openride.season";
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
+/** "daily" for the map's weather of the day; clear skies otherwise (the default). */
+const WEATHER_KEY = "openride.weather";
+const WEATHER_PICKERS = ["start-weather", "menu-weather"];
 const LAYOUT_KEY = "openride.layout";
 const ROUTE_KEY = "openride.route";
 const RIDE_MODE_KEY = "openride.rideMode";
@@ -237,9 +240,34 @@ function seasonState() {
   return seasonFromLocation(location.search, { season: readSetting(SEASON_KEY), biome: readSetting(BIOME_KEY) }, new Date());
 }
 
-/** The sky's weather for a view: today's roll for the map's season, or `?weather=storm` as a preview. */
+/** The sky's weather for a view: clear, or with the daily setting today's roll for the map's season; `?weather=storm` previews one. */
 function weatherToday() {
-  return { date: new Date(), override: weatherFromLocation(location.search, null) };
+  return weatherInput(weatherMode(readSetting(WEATHER_KEY)), location.search, new Date());
+}
+
+/** Fills the weather pickers and binds them once. */
+function initWeatherPicker() {
+  for (const id of WEATHER_PICKERS) {
+    const select = $(id);
+    if (!select) continue;
+    select.replaceChildren(...weatherChoices().map((choice) => new Option(t(choice.label), choice.id)));
+    select.value = weatherMode(readSetting(WEATHER_KEY));
+    if (!select.weatherListening) {
+      select.addEventListener("change", (event) => setWeatherMode(event.target.value));
+      select.weatherListening = true;
+    }
+  }
+}
+
+/** Changes the weather setting: saved, shown in every picker, and drawn from the next frame on. */
+function setWeatherMode(mode) {
+  writeSetting(WEATHER_KEY, weatherMode(mode));
+  for (const id of WEATHER_PICKERS) {
+    const select = $(id);
+    if (select) select.value = weatherMode(mode);
+  }
+  app.view3d?.setWeather?.(weatherToday());
+  app.menu?.setWeather(weatherToday());
 }
 
 /** Applies a season state to the app: the mode, the resolved season and the biome that goes with it. */
@@ -251,6 +279,7 @@ function applySeason({ mode, season }) {
 
 /** Fills the season pickers and binds them once. */
 function initSeasonPicker() {
+  initWeatherPicker();
   for (const id of SEASON_PICKERS) {
     const select = $(id);
     if (!select) continue;

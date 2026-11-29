@@ -997,3 +997,15 @@ test("the studio card circles the island when the world has no studio site", asy
   assert.equal(log.views[0].camera.shots.some(([name]) => name === "showStudio"), false);
   assert.equal(log.views[0].camera.view, "island");
 });
+
+test("a new weather reaches the island on screen", async () => {
+  const { stage, log } = fakeStage();
+  await stage.select(listed, "rolling-hills");
+  log.builds[0].resolve();
+  await settle();
+  const view = log.views.at(-1);
+  const asked = [];
+  view.setWeather = (weather) => asked.push(weather);
+  stage.setWeather({ date: null, override: null });
+  assert.deepEqual(asked, [{ date: null, override: null }]);
+});
