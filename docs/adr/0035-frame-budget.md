@@ -36,6 +36,10 @@ Apple M4 Pro's Metal GPU (a 1512×900 window at 2× pixels, ride paused at the s
 - **Smaller costs.** The plant layers' world matrices are fixed once (Three otherwise walks their
   ~15 000 objects every frame); sun rays skip the pixels beyond their falloff; the automatic-level probe
   (`QualityProbe`) leaves out the view's first 6 s (`settle`).
+- **The start menu's island by default.** It shows on every device whose level is above Low (on a first
+  visit, the level the device would get), and comes up progressively: ground, sea, sky and roads at once,
+  the scenery over the next frames (staged and warmed like a rebuild). Ready in about 2.4 s instead of 4.5,
+  with no main-thread stall over 0.4 s (was 2.9 s).
 
 ## Consequences
 

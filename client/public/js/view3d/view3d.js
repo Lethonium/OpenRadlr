@@ -297,9 +297,10 @@ export class View3D {
    * @param {object} [world] the scene from `buildScene` (built here if missing)
    * @param {{engine?: object, weather?: object, quality?: string}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
    *   the weather follows the season, the map and its UTC day; none means clear) and `override` (a fixed weather, `?weather=`), `quality` the graphics level the
-   *   scene is built at (building at one level and switching costs the scene twice)
+   *   scene is built at (building at one level and switching costs the scene twice), `progressive` shows the ground at once and adds
+   *   the scenery over the next frames
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high" } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", progressive = false } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     this.route = route;
@@ -322,7 +323,8 @@ export class View3D {
     this.#weatherInput = { date: weather?.date ?? null, override: weather?.override ?? null, seed: world.seed ?? world.terrain?.seed ?? 0 };
     /** The world as a Three.js scene: ground, sea, sky and sun, with its riders, athletes and the studio. */
     // Staged: a new level or season is built over a few frames while this one is still drawn, and swapped in warm.
-    this.worldScene = createWorldScene(world, { settings: qualitySettings(this.quality), track: this.tracker.track, stage: true });
+    // `progressive` (the start menu's island): the ground at once, the scenery over the first frames.
+    this.worldScene = createWorldScene(world, { settings: qualitySettings(this.quality), track: this.tracker.track, stage: { progressive } });
     if (typeof this.engine.warm === "function") this.worldScene.setWarm((root) => this.engine.warm(root, this.worldCamera, this.worldScene.scene));
     this.worldCamera = new THREE.PerspectiveCamera();
     /** Anything with `eye` and `target`; the chase camera updates itself from my rider. */

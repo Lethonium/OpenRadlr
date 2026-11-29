@@ -135,6 +135,8 @@ export class Engine {
     // Three picks a shader's tone mapping and output colours by the bound target: bind the one the frames draw into.
     const bound = renderer.getRenderTarget();
     renderer.setRenderTarget(this.target);
+    // Drawing to the canvas (Low) bakes the tone mapping into each shader: the frames' one, which no frame may have set yet.
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const compiled = renderer.compileAsync(scene, camera, targetScene);
     renderer.setRenderTarget(bound);
     const timeout = new Promise((resolve) => this.#setTimeout(resolve, WARM_TIMEOUT_MS));

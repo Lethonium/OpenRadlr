@@ -47,6 +47,15 @@ export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, fa
  * worked out once, and Three's walk over every object each frame skips them (the forest alone has thousands).
  */
 const STATIC_LAYERS = new Set(["forest", "roadside", "scrub", "landRows", "fieldEdges"]);
+/** The scenery a progressive scene adds after its first frames (the rest is built at once). */
+const SCENERY = Object.freeze(["islands", "forest", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "statues", "crowd", "clouds"]);
+/** An empty stand-in for a layer still to be built: it answers every call a layer gets and draws nothing. */
+const placeholder = (name) => {
+  const object = new THREE.Group();
+  object.name = name;
+  const none = () => {};
+  return { object, update: none, setEnvironment: none, setQuality: none, dispose: none, setRows: none, setBands: none, isolate: none, seatHeads: () => new Map(), aheadOf: () => 0 };
+};
 /** Fixes a static layer's world matrices where it was built; any other layer is left as it is. */
 const settle = (layer) => {
   if (!STATIC_LAYERS.has(layer.object.name)) return layer;
@@ -86,10 +95,11 @@ const LIGHTNING = 3;
  * Builds the scene for a built world.
  * @param {{ground?: {near: object, far: object}, roads?: object, rivers?: object, plan?: import("../../world/plan/index.js").WorldPlan, season?: string}} world the scene object from `buildScene`
  * @param {{settings: import("../quality.js").QualitySettings, track: import("./tracker.js").Tracker["track"],
- *   stage?: boolean | {budgetMs?: number, now?: () => number}}} options `stage` rebuilds a new level's or season's layers
- *   over several frames (`budgetMs` of building per frame, at least one layer; `now` the clock in ms) while the old ones
- *   are still drawn, then swaps them in together, once `setWarm`'s compile has their shaders ready; without it a
- *   rebuild happens in the call
+ *   stage?: boolean | {budgetMs?: number, now?: () => number, progressive?: boolean}}} options `stage` rebuilds a new
+ *   level's or season's layers over several frames (`budgetMs` of building per frame, at least one layer; `now` the
+ *   clock in ms) while the old ones are still drawn, then swaps them in together, once `setWarm`'s compile has their
+ *   shaders ready; without it a rebuild happens in the call. `progressive` builds only the ground, sea, sky and roads
+ *   at once and adds the scenery the same way, so the world shows quickly (the start menu's island)
  */
 export function createWorldScene(world, { settings, track, stage = false }) {
   const { own, disposeAll } = createOwner(track);
@@ -137,15 +147,18 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     weather: () => createWeatherLayer(plants()),
     nightLights: () => createNightLights(plan, { ...plants(), ground: world.ground }),
   };
+  // A progressive scene starts its scenery as stand-ins, built for real over the first frames (see `rebuild` below).
+  const progressive = Boolean(stage && stage.progressive);
+  const first = (name) => (progressive && SCENERY.includes(name) ? placeholder(name) : makers[name]());
   const layers = [createSky({ uniforms, track })];
   if (world.ground) {
     uniforms.fogBase.value = world.ground.near.water;
     layers.push(createSea(world.ground, { uniforms, track }), makers.terrain());
-    if (plan) layers.push(makers.islands(), makers.forest(), makers.crops(), makers.roadside(), makers.landRows(), makers.scrub(), makers.fieldEdges(), makers.grass(), makers.settlements(), makers.farms(), makers.landmarks(), makers.fauna());
+    if (plan) layers.push(...["islands", "forest", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna"].map(first));
   }
   if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track }));
   if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
-  layers.push(makers.arches(), makers.furniture(), makers.venues(), ...(world.studio ? [makers.studio()] : []), makers.riders(), makers.athletes(), makers.statues(), makers.crowd(), makers.lemons(), makers.highlight(), makers.clouds(), makers.weather(), makers.nightLights());
+  layers.push(...["arches", "furniture", "venues", ...(world.studio ? ["studio"] : []), "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"].map(first));
   for (const layer of layers) scene.add(settle(layer).object);
 
   /** A new layer `name` from the current settings, season and plan, given the rows, bands and light of now. */
@@ -254,6 +267,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     rebuild("islands", "forest", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights");
   };
   setQuality(settings);
+  if (progressive) rebuild(...SCENERY);
 
   /** Puts the sun on its ray from `focus`, the shadow box snapped to shadow texels so it does not shimmer. */
   const placeSun = (focus, half) => {

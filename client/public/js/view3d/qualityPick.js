@@ -25,9 +25,17 @@ export function chooseQuality({ webgl2, deviceMemory, saveData, coarsePointer })
   return deviceMemory >= 8 ? "high" : "medium";
 }
 
-/** Start the optional drone preview only when the rider has explicitly chosen a high level. */
-export function menuUses3d(level, { automatic = false, reducedMotion = false, saveData = false } = {}) {
-  return !automatic && !reducedMotion && !saveData && (level === "high" || level === "ultra");
+/**
+ * Whether the start menu draws the 3D island behind it: by default, on every device whose level is above Low (the
+ * stored level, or on a first visit the one this device would get), unless it has no WebGL 2 or saves data. The
+ * island itself is always drawn at Low, built in the world worker.
+ * @param {string|null} level the stored graphics level, null on a first visit
+ * @param {DeviceSignals} signals
+ */
+export function menuUses3d(level, signals) {
+  if (!signals.webgl2 || signals.saveData) return false;
+  const effective = level ?? chooseQuality(signals);
+  return effective !== "low" && effective !== "2d";
 }
 
 /**

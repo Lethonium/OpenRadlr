@@ -131,16 +131,20 @@ test("a reset drops the partial window and the frame baseline", () => {
 });
 
 
-test("the start screen stays on the light map until a high level is selected manually", () => {
-  assert.equal(menuUses3d(null), false);
-  assert.equal(menuUses3d("high", { automatic: true }), false);
-  assert.equal(menuUses3d("medium"), false);
-  assert.equal(menuUses3d("high"), true);
+test("the start screen shows the 3D island by default, on any level above Low", () => {
+  assert.equal(menuUses3d(null, strong), true, "a first visit on a desktop");
+  assert.equal(menuUses3d(null, { ...strong, deviceMemory: undefined }), true, "a browser that hides its memory (Medium)");
+  assert.equal(menuUses3d("high", strong), true, "picked automatically or by hand alike");
+  assert.equal(menuUses3d("medium", strong), true);
+  assert.equal(menuUses3d("ultra", strong), true);
 });
 
-test("the start screen respects reduced motion and data saving", () => {
-  assert.equal(menuUses3d("ultra", { reducedMotion: true }), false);
-  assert.equal(menuUses3d("ultra", { saveData: true }), false);
+test("the start screen stays on the light map at Low, on a device that would start at Low, without WebGL 2 or when saving data", () => {
+  assert.equal(menuUses3d("low", strong), false, "Low chosen");
+  assert.equal(menuUses3d(null, { ...strong, coarsePointer: true }), false, "a first visit on a phone");
+  assert.equal(menuUses3d(null, { ...strong, webgl2: false }), false);
+  assert.equal(menuUses3d("high", { ...strong, webgl2: false }), false);
+  assert.equal(menuUses3d("high", { ...strong, saveData: true }), false);
 });
 
 test("frames right after the 3D view appears are not judged, while its world compiles and settles", () => {

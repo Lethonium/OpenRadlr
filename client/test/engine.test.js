@@ -299,3 +299,13 @@ test("after a warm-up the new shaders are put to first use a few per frame, not 
   for (let i = 0; i < 7; i += 1) engine.beginFrame();
   assert.deepEqual([...new Set(used)].sort(), [1, 2, 3, 4, 5, 6, 7]);
 });
+
+test("at Low, which draws to the canvas, warm compiles with the frames' tone mapping (it is part of each shader)", async () => {
+  const { engine, fake } = make({}, qualitySettings("low"));
+  fake.toneMapping = THREE.NoToneMapping;
+  let mapping = null;
+  fake.compileAsync = () => ((mapping = fake.toneMapping), Promise.resolve());
+  await engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
+  assert.equal(engine.target, null);
+  assert.equal(mapping, THREE.ACESFilmicToneMapping);
+});

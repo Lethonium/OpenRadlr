@@ -980,19 +980,20 @@ function openStartMenu() {
   app.infoTimer = setInterval(refresh, INFO_REFRESH_MS);
 }
 
+/** What the browser tells about the device, for the graphics level it starts on. */
+function deviceSignals() {
+  return {
+    webgl2: isWebGl2Available(),
+    deviceMemory: globalThis.navigator?.deviceMemory,
+    saveData: Boolean(globalThis.navigator?.connection?.saveData),
+    coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches),
+  };
+}
+
 /** First run only: store a graphics level (or the 2D view) that suits this device; a stored choice stays. */
 function applyFirstRunQuality() {
   if (readSetting(QUALITY_KEY)) return;
-  const pick = firstRunQuality(
-    null,
-    {
-      webgl2: isWebGl2Available(),
-      deviceMemory: globalThis.navigator?.deviceMemory,
-      saveData: Boolean(globalThis.navigator?.connection?.saveData),
-      coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches),
-    },
-    readSetting(VIEW_KEY),
-  );
+  const pick = firstRunQuality(null, deviceSignals(), readSetting(VIEW_KEY));
   if (!pick) return;
   writeSetting(QUALITY_KEY, pick.quality);
   if (pick.auto) writeSetting(QUALITY_AUTO_KEY, "1");
@@ -1037,10 +1038,9 @@ function probeRideQuality(time) {
  */
 function initMenuStage() {
   initSeasonPicker();
-  const saveData = Boolean(globalThis.navigator?.connection?.saveData);
+  // The island by default (a reduced-motion camera holds still over it); a first visit goes by what the device would get.
   const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-  const automatic = readSetting(QUALITY_AUTO_KEY) === "1";
-  const use3d = menuUses3d(readSetting(QUALITY_KEY), { automatic, reducedMotion, saveData }) && isWebGl2Available();
+  const use3d = menuUses3d(readSetting(QUALITY_KEY), deviceSignals());
   const canvas = $("world3d");
   const home = { parent: canvas.parentElement, next: canvas.nextSibling };
   app.menuCanvasHome = home;
@@ -1083,7 +1083,7 @@ function initMenuStage() {
     createView: use3d
       ? (route, scene) => {
           // The menu's drone view is always Low, built so from the start.
-          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality: "low" });
+          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality: "low", progressive: true });
           view.lens = droneLens(scene.overview);
           view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
           return view;

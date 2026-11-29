@@ -324,3 +324,15 @@ test("a staged scene disposed mid-rebuild frees what it had built", () => {
   world.dispose();
   assert.equal(tracker.live(), 0);
 });
+
+test("a progressive scene shows its ground at once and adds the scenery over the next frames", () => {
+  planned();
+  const world = createWorldScene(valley, { settings: qualitySettings("low"), track: createTracker().track, stage: { budgetMs: 0, now: () => 0, progressive: true } });
+  world.setEnvironment(day);
+  for (const name of ["sky", "sea", "terrain", "riders", "nightLights"]) assert.ok(world.scene.getObjectByName(name), `${name} at once`);
+  assert.equal(world.scene.getObjectByName("forest").children.length, 0, "no trees yet");
+  world.setStatues([]);
+  for (let i = 0; i < 40; i += 1) world.update(frame());
+  assert.ok(world.scene.getObjectByName("forest").children.length > 0, "the trees came");
+  assert.equal(world.scene.getObjectByName("forest").matrixWorldAutoUpdate, false);
+});

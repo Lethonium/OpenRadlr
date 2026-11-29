@@ -1154,3 +1154,15 @@ test("slow frames draw the view at a lower resolution, down to the level's floor
   assert.equal(ratio, cap, "the canvas keeps its resolution");
   assert.equal(scale, resolutionFloor, "the scene is drawn at the floor");
 });
+
+test("a progressive view starts with stand-ins for its scenery and builds the real layers over the next frames", () => {
+  const engine = fakeEngine();
+  const gym = testGym();
+  const world = { biome: "temperate", season: "summer", ground: groundFixture(), crowd: { people: [], figure: "person" }, gyms: [gym] };
+  const canvas = { clientWidth: 320, clientHeight: 200, getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 200 }) };
+  const view = new View3D(canvas, null, squareRoute(), world, { engine, progressive: true });
+  view.workoutMode(gym, { reducedMotion: true });
+  const standIn = view.worldScene.scene.getObjectByName("crowd");
+  for (let i = 0; i < 30; i += 1) view.render({ riders: [workoutRider], myId: 7, timeS: 12 + i * 0.016, colors });
+  assert.notEqual(view.worldScene.scene.getObjectByName("crowd"), standIn, "the real crowd layer replaced its stand-in");
+});
