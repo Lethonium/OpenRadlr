@@ -1,7 +1,7 @@
 # Roadside boards
 
 Billboards stand beside the road in the 3D ride view. Design: `docs/superpowers/specs/2026-11-27-roadside-boards-design.md`,
-decision: [ADR 0035](adr/0035-roadside-boards.md).
+decision: [ADR 0037](adr/0037-roadside-boards.md).
 
 ## What riders see
 

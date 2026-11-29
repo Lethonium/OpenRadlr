@@ -1,4 +1,4 @@
-# 0035 — Roadside boards: shared spots, per-screen posters, uploads stay on the device
+# 0037 — Roadside boards: shared spots, per-screen posters, uploads stay on the device
 
 Date: 2026-11-27 · Status: accepted
 
