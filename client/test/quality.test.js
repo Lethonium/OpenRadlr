@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, offSwitchesAt, setQualityOff, qualitySettings, renderPixelRatio, switchDistance } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -240,5 +240,40 @@ test("offSwitchesAt reads the levels as built, whatever switches are applied", (
     assert.ok(offSwitchesAt("medium").includes("ssao"));
   } finally {
     setQualityOff([]);
+  }
+});
+
+test("every level hides no layers unless asked", () => {
+  assert.deepEqual(qualitySettings("medium").hide, []);
+});
+
+test("hidden layers are left out at every level (the bench's cost of each)", () => {
+  try {
+    assert.deepEqual(setHiddenLayers(["grass", "forest"]), ["grass", "forest"]);
+    assert.deepEqual(qualitySettings("medium").hide, ["grass", "forest"]);
+    assert.deepEqual(qualitySettings("ultra").hide, ["grass", "forest"]);
+  } finally {
+    setHiddenLayers([]);
+  }
+});
+
+test("a pixel share draws that share of a level's pixels", () => {
+  const full = renderPixelRatio(1000, 500, 2, qualitySettings("medium"));
+  try {
+    assert.equal(setPixelShare(0.5), 0.5);
+    const half = renderPixelRatio(1000, 500, 2, qualitySettings("medium"));
+    assert.ok(Math.abs(half * half - full * full * 0.5) < 1e-9, `${half} against ${full}`);
+  } finally {
+    setPixelShare(1);
+  }
+});
+
+test("a pixel share outside (0, 1] is the full resolution", () => {
+  try {
+    assert.equal(setPixelShare(0), 1);
+    assert.equal(setPixelShare(3), 1);
+    assert.equal(setPixelShare("x"), 1);
+  } finally {
+    setPixelShare(1);
   }
 });

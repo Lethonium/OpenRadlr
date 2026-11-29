@@ -180,6 +180,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     weather: () => createWeatherLayer(plants()),
     nightLights: () => createNightLights(plan, { ...plants(), ground: world.ground }),
   };
+  // A layer the settings hide (the performance bench's cost of each) is an empty stand-in, rebuilt as one too.
+  for (const [name, maker] of Object.entries(makers)) makers[name] = () => (current.hide?.includes(name) ? placeholder(name) : maker());
   // A progressive scene starts its scenery as stand-ins, built for real over the first frames (see `rebuild` below).
   const progressive = Boolean(stage && stage.progressive);
   const first = (name) => (progressive && SCENERY.includes(name) ? placeholder(name) : makers[name]());

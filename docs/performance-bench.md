@@ -6,8 +6,22 @@ two builds, before and after a change) can be compared. Design: [spec](superpowe
 ## Running it
 
 Open `https://<server>/bench.html` in the device's browser (Chrome on Android, Safari or Chrome on a Mac) and
-tap **Quick run** (every level, about 3 minutes) or **Full run** (every level, then the level picked under
-*Effects at* once with each effect off, about 8 minutes). Then:
+start one of three runs:
+
+- **Levels** (about a minute per level): the levels *from* one *up to* another (Medium to High by default). A level
+  whose median frame misses 60 fps, or that crashes or never gets ready, skips the levels above it.
+- **Effects** (about 8 minutes): the level picked under *at* (Medium by default) as it is, then once with each effect
+  it draws switched off, then once with half its pixels. Half the pixels tells fill rate from the rest: a device whose
+  frames barely change is held back by its CPU or by geometry, not by pixels.
+- **Scenery** (about 13 minutes): that level once without each kind of scenery (grass, 3D trees, far trees, crops,
+  roadside plants, orchards and vines, field edges and scrub, towns, farms, landmarks and islets, animals and props,
+  clouds). The world scene builds a left-out layer as an empty stand-in, so neither its drawing nor its per-frame
+  work is paid for.
+
+Medium is the floor of the look (Low does not look like the game), so the effects and scenery runs measure at
+Medium: what Medium has to give up, and what it can keep, on each device.
+
+Then:
 
 - keep the page in front and the screen on (the page asks for a wake lock where the browser has one);
 - plug the phone or tablet in, close other apps, let a hot device cool down first: a throttled GPU measures
@@ -60,6 +74,12 @@ low     60   16.7  17.1  18.0    24     0   3.1   8.2   49%    180   210k   4.2s
 - The header also gives the GPU's largest texture and whether fragment shaders have full floats (`highp`); a GPU
   without them can draw depth effects with bands and blotches.
 
-A full run adds what each effect costs at the reference level: the GPU time, CPU time and p95 saved when it is
-off. The costliest comes first. On a device without GPU timing the p95 change is the only measure, and it only
-shows when the level is not already at the refresh rate.
+An effects or scenery run adds what each change saves at its level: the GPU time, CPU time and p95 saved, the
+triangles and draw calls saved, and the verdict the level gets with the change (`→ 60`: without it the level holds
+60). The costliest comes first. On a device without GPU timing the p95 change and the verdict are the measures; they
+only move when the level is not already at the refresh rate. Triangles and draw calls are the same on every device
+for the same window shape.
+
+On a Mac, GPU times are soft: Apple GPUs clock down when a frame has time to spare, so the measured time drifts
+towards the budget. For firm numbers quit Chrome and start it uncapped:
+`open -a "Google Chrome" --args --disable-frame-rate-limit --disable-gpu-vsync`.

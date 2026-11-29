@@ -5,26 +5,64 @@ import { QUALITY_LEVELS, offSwitchesAt, qualityLevel } from "../view3d/quality.j
 
 /** Where along the route (share of its length) each measured stretch starts. */
 const SPOT_SHARES = Object.freeze([0.15, 0.5, 0.8]);
+/** A level whose median frame is longer than this (ms) cannot hold 60: the levels above it are not measured. */
+const SKIP_ABOVE_P50 = 20;
+/** The share of pixels the effects run tries (how much of the frame is fill rate). */
+const FEWER_PIXELS = 0.5;
 
 /**
- * @typedef {{level: string, off: string[]}} Variant a graphics level with `?off=` switches applied (besides `dynres`,
- *   which every variant has off)
- * @typedef {{mode: "quick"|"full", ref: string, route: string|null, startedAt: string, variants: Variant[],
- *   results: object[], begun: number|null}} Run
+ * The world scene's scenery layers (worldScene.js `makers`), in groups a scenery run leaves out one at a time: the
+ * cost of each on the device. The small ones share a group.
+ */
+export const SCENERY_GROUPS = Object.freeze(
+  [
+    { label: "grass", layers: ["grass"] },
+    { label: "trees (3D)", layers: ["forest"] },
+    { label: "far trees (impostors)", layers: ["impostors"] }, // i18n-ok
+    { label: "crops", layers: ["crops"] },
+    { label: "roadside plants", layers: ["roadside"] },
+    { label: "orchards and vines", layers: ["landRows"] },
+    { label: "field edges and scrub", layers: ["fieldEdges", "scrub"] },
+    { label: "towns", layers: ["settlements"] },
+    { label: "farms", layers: ["farms"] },
+    { label: "landmarks and islets", layers: ["landmarks", "islands"] },
+    { label: "animals, crowd and props", layers: ["fauna", "crowd", "arches", "furniture", "venues"] }, // i18n-ok
+    { label: "clouds", layers: ["clouds"] },
+  ].map((group) => Object.freeze({ ...group, layers: Object.freeze(group.layers) })),
+);
+
+/**
+ * @typedef {{level: string, off: string[], hide: string[], pixels: number, label: string|null}} Variant a graphics
+ *   level with `?off=` switches applied (besides `dynres`, which every variant has off), layers left out and a share
+ *   of its pixels drawn; `label` says what was changed (null for the level as it is)
+ * @typedef {{mode: "levels"|"effects"|"scenery", from: string, upTo: string, ref: string, route: string|null,
+ *   startedAt: string, variants: Variant[], results: object[], begun: number|null}} Run
  */
 
+const variant = (level, change = {}) => ({ level, off: [], hide: [], pixels: 1, label: null, ...change });
+
+/** Whether a variant is a level as it is (what the others are measured against). */
+export function isBaseline(v) {
+  return v.off.length === 0 && (v.hide ?? []).length === 0 && (v.pixels ?? 1) === 1;
+}
+
 /**
- * The variants of a run: every level as it is; a full run adds the reference level once with each effect it draws
- * switched off (dynamic resolution is off throughout, so it is never one of them).
- * @param {"quick"|"full"} mode
- * @param {string} ref the reference level (unknown ones are Medium)
+ * The variants of a run. "levels": every level from `from` to `upTo`. "effects": the reference level, then once with
+ * each effect it draws switched off, then with half its pixels. "scenery": the reference level, then once without
+ * each group of scenery layers.
+ * @param {{mode: string, from?: string, upTo?: string, ref?: string}} options unknown levels are Medium
  * @returns {Variant[]}
  */
-export function benchVariants(mode, ref) {
-  const levels = QUALITY_LEVELS.map((level) => ({ level, off: [] }));
-  if (mode !== "full") return levels;
+export function benchVariants({ mode, from = "medium", upTo = "medium", ref = "medium" }) {
   const reference = QUALITY_LEVELS.includes(ref) ? ref : "medium";
-  return [...levels, ...offSwitchesAt(reference).filter((name) => name !== "dynres").map((name) => ({ level: reference, off: [name] }))];
+  if (mode === "effects") {
+    const effects = offSwitchesAt(reference).filter((name) => name !== "dynres");
+    return [variant(reference), ...effects.map((name) => variant(reference, { off: [name], label: `${name} off` })), variant(reference, { pixels: FEWER_PIXELS, label: "half the pixels" })];
+  }
+  if (mode === "scenery") return [variant(reference), ...SCENERY_GROUPS.map((group) => variant(reference, { hide: [...group.layers], label: group.label }))];
+  const first = QUALITY_LEVELS.indexOf(qualityLevel(from));
+  const last = Math.max(first, QUALITY_LEVELS.indexOf(qualityLevel(upTo)));
+  return QUALITY_LEVELS.slice(first, last + 1).map((level) => variant(level));
 }
 
 /**
@@ -39,11 +77,11 @@ export function benchSpots(length, stretchM) {
 
 /**
  * A new run.
- * @param {{mode: "quick"|"full", ref: string, route: string|null, startedAt: string}} options
+ * @param {{mode: "levels"|"effects"|"scenery", from?: string, upTo?: string, ref?: string, route: string|null, startedAt: string}} options
  * @returns {Run}
  */
-export function startRun({ mode, ref, route, startedAt }) {
-  return { mode, ref: qualityLevel(ref), route, startedAt, variants: benchVariants(mode, ref), results: [], begun: null };
+export function startRun({ mode, from = "medium", upTo = "medium", ref = "medium", route, startedAt }) {
+  return { mode, from, upTo, ref: qualityLevel(ref), route, startedAt, variants: benchVariants({ mode, from, upTo, ref }), results: [], begun: null };
 }
 
 /** The variant to measure next, null when the run is finished. */
@@ -61,9 +99,19 @@ export function beginVariant(run) {
   return { ...run, begun: run.results.length };
 }
 
-/** The run with the current variant's result. */
+/** Whether a level's result rules out the levels above it: it crashed, never got ready, or cannot hold 60. */
+const outOfReach = (result) => Boolean(result.crashed || result.timedOut || result.error) || (result.summary?.p50 ?? 0) > SKIP_ABOVE_P50;
+
+/**
+ * The run with the current variant's result. In a levels run, a level out of reach skips the levels above it: they
+ * would only be slower.
+ */
 export function recordVariant(run, result) {
-  return { ...run, results: [...run.results, result], begun: null };
+  const results = [...run.results, result];
+  if (run.mode === "levels" && outOfReach(result)) {
+    for (const rest of run.variants.slice(results.length)) results.push({ ...rest, skipped: true });
+  }
+  return { ...run, results, begun: null };
 }
 
 /**
@@ -72,6 +120,5 @@ export function recordVariant(run, result) {
  */
 export function resumeRun(run) {
   if (run.begun === null || run.begun !== run.results.length) return run;
-  const variant = currentVariant(run);
-  return recordVariant(run, { ...variant, crashed: true });
+  return recordVariant(run, { ...currentVariant(run), crashed: true });
 }

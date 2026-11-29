@@ -9,7 +9,7 @@
  */
 import { View3D } from "./view3d/view3d.js";
 import { buildScene } from "./view3d/worldScene.js";
-import { canvasAntialias, renderPixelRatio, qualitySettings, setQualityOff } from "./view3d/quality.js";
+import { canvasAntialias, renderPixelRatio, qualitySettings, setHiddenLayers, setPixelShare, setQualityOff } from "./view3d/quality.js";
 import { RouteGeometry } from "./route/geometry.js";
 import { fetchMapNeighbours, fetchMapNetwork, roadNetworkOf } from "./route/worldMap.js";
 import { biomeForSeason } from "./world/seasons.js";
@@ -165,6 +165,8 @@ const round1 = (values) => values.map((v) => Math.round(v * 10) / 10);
 async function measureVariant(run, label) {
   const variant = currentVariant(run);
   setQualityOff([...variant.off, "dynres"]);
+  setHiddenLayers(variant.hide ?? []);
+  setPixelShare(variant.pixels ?? 1);
   const began = performance.now();
   showStatus(`${label}\nbuilding the world…`); // i18n-ok
   const world = await loadWorld(run.route, variant.level);
@@ -277,7 +279,7 @@ async function continueRun(stored) {
   el("panel").hidden = true;
   keepAwake();
   const variant = currentVariant(run);
-  const label = `${variant.level}${variant.off.length ? ` without ${variant.off.join(", ")}` : ""} · ${run.results.length + 1}/${run.variants.length}`; // i18n-ok
+  const label = `${variant.level}${variant.label ? `, ${variant.label}` : ""} · ${run.results.length + 1}/${run.variants.length}`; // i18n-ok
   run = beginVariant(run);
   saveRun(run);
   let result;
@@ -334,7 +336,7 @@ async function begin(mode) {
   const route = params.get("route");
   const ref = el("ref").value;
   const header = await deviceHeader(mode, ref, route);
-  saveRun({ ...startRun({ mode, ref, route, startedAt: header.started }), header });
+  saveRun({ ...startRun({ mode, from: el("from").value, upTo: el("up-to").value, ref, route, startedAt: header.started }), header });
   location.reload();
 }
 
@@ -353,8 +355,7 @@ el("status").addEventListener("click", () => {
 const stored = readJson(sessionStorage, RUN_KEY);
 if (stored) continueRun(stored);
 else {
-  el("run-quick").addEventListener("click", () => begin("quick"));
-  el("run-full").addEventListener("click", () => begin("full"));
+  for (const mode of ["levels", "effects", "scenery"]) el(`run-${mode}`).addEventListener("click", () => begin(mode));
   const last = readJson(localStorage, LAST_KEY);
   if (last?.header) showReport(last, "Last report"); // i18n-ok
 }

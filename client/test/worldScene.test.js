@@ -190,17 +190,24 @@ test("the sky takes the scene's fog colour and density from the environment", ()
 
 /** A world scene over the valley fixture's plan: towns with lamps, woods, fields and verges. */
 let valley = null;
-function planned(quality = "high") {
+function planned(quality = "high", settings = qualitySettings(quality)) {
   if (!valley) {
     const terrain = valleyWorld();
     const plan = planOf(terrain);
     const ground = buildGroundGrids(terrain.terrain, groundExtent(terrain.terrain), { season: "summer", long: false, regions: terrain.regions, masks: plan.masks });
     valley = { ground, plan, season: "summer" };
   }
-  const world = createWorldScene(valley, { settings: qualitySettings(quality), track: createTracker().track });
+  const world = createWorldScene(valley, { settings, track: createTracker().track });
   world.setEnvironment(day);
   return { world };
 }
+
+test("a hidden layer is built as an empty stand-in (the bench's cost of each)", () => {
+  const shown = planned("medium").world.scene.getObjectByName("forest");
+  const hidden = planned("medium", { ...qualitySettings("medium"), hide: ["forest"] }).world.scene.getObjectByName("forest");
+  assert.ok(shown.children.length > 0, "the valley has woods");
+  assert.equal(hidden.children.length, 0);
+});
 
 test("prepare warms the shaders as lit now, then as lit at night, and leaves the lights as they were", async () => {
   const { world } = planned();

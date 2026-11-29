@@ -55,7 +55,7 @@ export function qualityLevel(stored) {
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
 
 const RINGS = Object.freeze({
   low: rings({ r: 8, dens: 8, w: 0.14, segs: 2 }, { r: 20, dens: 3, w: 0.24, segs: 2 }, { r: 46, dens: 1, w: 0.55, segs: 1, h: 1.05 }, { r: 88, dens: 0.18, w: 1.1, segs: 1, h: 1.1 }),
@@ -87,17 +87,20 @@ const OFF_SWITCHES = Object.freeze({
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
 let NEAR = 1;
+/** The layers left out (`setHiddenLayers`) and the share of pixels drawn (`setPixelShare`): bench aids. */
+let HIDE = [];
+let PIXELS = 1;
 /** The settings in use: SETTINGS, or SETTINGS with `?off=` and `?impostorNear=` applied; one object per level either way. */
 let ACTIVE = SETTINGS;
 
 function applyOverrides() {
-  if (OFF.length === 0 && NEAR === 1) {
+  if (OFF.length === 0 && NEAR === 1 && HIDE.length === 0 && PIXELS === 1) {
     ACTIVE = SETTINGS;
     return;
   }
   const off = Object.assign({}, ...OFF.map((name) => OFF_SWITCHES[name]));
   const near = (name) => ({ ...SETTINGS[name].impostors, near: SETTINGS[name].impostors.near * NEAR, ...(OFF.includes("impostors") ? { reach: 0 } : {}) });
-  ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, level({ ...SETTINGS[name], ...off, impostors: near(name) })])));
+  ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, level({ ...SETTINGS[name], ...off, impostors: near(name), hide: Object.freeze([...HIDE]), pixelShare: PIXELS })])));
 }
 
 /**
@@ -125,6 +128,31 @@ export function offSwitchesAt(name) {
   return Object.keys(OFF_SWITCHES).filter((off) =>
     off === "impostors" ? base.impostors.reach > 0 : Object.entries(OFF_SWITCHES[off]).some(([key, value]) => base[key] !== value),
   );
+}
+
+/**
+ * Leaves the named layers of the world scene out at every level (worldScene.js builds them as empty stand-ins): the
+ * performance bench's cost of each. Names the scene does not have change nothing. An empty list puts them back.
+ * @param {string[]} names
+ * @returns {string[]} the names applied
+ */
+export function setHiddenLayers(names) {
+  HIDE = names.filter((name) => typeof name === "string" && name.length > 0);
+  applyOverrides();
+  return HIDE;
+}
+
+/**
+ * Draws a share of every level's pixels (0.5: half as many, each side × √0.5): the performance bench's test of how
+ * much of a device's frame is fill rate. Anything outside (0, 1] is the full resolution.
+ * @param {unknown} share
+ * @returns {number} the share applied
+ */
+export function setPixelShare(share) {
+  const value = typeof share === "number" ? share : Number.NaN;
+  PIXELS = value > 0 && value <= 1 ? value : 1;
+  applyOverrides();
+  return PIXELS;
 }
 
 /** The `?impostorNear=` factor's bounds: closer than a quarter would draw pictures beside the road, past four undoes them. */
@@ -190,5 +218,5 @@ export function canvasAntialias({ level, coarsePointer }) {
 /** Keep the full CSS viewport while bounding the scene's fill rate on large displays. */
 export function renderPixelRatio(width, height, deviceRatio, settings) {
   const maxPixels = settings === ACTIVE.low ? 998_000 : settings === ACTIVE.medium ? 1_800_000 : 3_000_000;
-  return Math.min(deviceRatio, settings.pixelRatioMax, Math.sqrt(maxPixels / (width * height)));
+  return Math.min(deviceRatio, settings.pixelRatioMax, Math.sqrt(maxPixels / (width * height))) * Math.sqrt(settings.pixelShare ?? 1);
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { benchReport, effectCosts, stutterCauses } from "../public/js/bench/benchReport.js";
+import { benchReport, variantCosts, stutterCauses } from "../public/js/bench/benchReport.js";
 
 const header = {
   started: "2026-11-29T10:00:00.000Z",
@@ -17,7 +17,7 @@ const header = {
 };
 
 const summary = (over) => ({ frames: 1800, p50: 16.7, p95: 17.2, p99: 18.4, max: 24, stutters: 0, over60: 0.01, over30: 0, cpu: 3.1, gpu: 8.2, ...over });
-const result = (level, off, over = {}, extra = {}) => ({ level, off, summary: summary(over), verdict: "60", headroom: 0.49, calls: 180, triangles: 210_000, readyMs: 4200, spots: [], ...extra });
+const result = (level, off, over = {}, extra = {}) => ({ level, off, hide: [], pixels: 1, label: off.length ? `${off[0]} off` : null, summary: summary(over), verdict: "60", headroom: 0.49, calls: 180, triangles: 210_000, readyMs: 4200, spots: [], ...extra });
 
 test("the report opens with the device and the build", () => {
   const text = benchReport(header, []);
@@ -45,37 +45,37 @@ test("a level without GPU times shows a dash for them", () => {
 });
 
 test("a crashed variant says so", () => {
-  const text = benchReport(header, [{ level: "ultra", off: [], crashed: true }]);
+  const text = benchReport(header, [{ level: "ultra", off: [], hide: [], pixels: 1, crashed: true }]);
   assert.match(text, /ultra\s+crashed/);
 });
 
 test("a variant whose world never got ready says so", () => {
-  const text = benchReport(header, [{ level: "high", off: [], timedOut: true, readyMs: 90_000 }]);
+  const text = benchReport(header, [{ level: "high", off: [], hide: [], pixels: 1, timedOut: true, readyMs: 90_000 }]);
   assert.match(text, /high\s+not ready after 90 s/);
 });
 
 test("effect costs are what switching each off saves against the reference", () => {
   const results = [result("medium", [], { gpu: 12, p95: 30 }), result("medium", ["ssao"], { gpu: 8.5, p95: 20 }), result("medium", ["bloom"], { gpu: 11, p95: 29 })];
-  assert.deepEqual(effectCosts(results, "medium"), [
-    { name: "ssao", gpuMs: 3.5, cpuMs: 0, p95Ms: 10 },
-    { name: "bloom", gpuMs: 1, cpuMs: 0, p95Ms: 1 },
+  assert.deepEqual(variantCosts(results, "medium"), [
+    { name: "ssao off", gpuMs: 3.5, cpuMs: 0, p95Ms: 10, triangles: 0, calls: 0, verdict: "60" },
+    { name: "bloom off", gpuMs: 1, cpuMs: 0, p95Ms: 1, triangles: 0, calls: 0, verdict: "60" },
   ]);
 });
 
 test("effect costs are sorted, the costliest first", () => {
   const results = [result("medium", [], { gpu: 12 }), result("medium", ["bloom"], { gpu: 11 }), result("medium", ["ssao"], { gpu: 8 })];
-  assert.deepEqual(effectCosts(results, "medium").map((c) => c.name), ["ssao", "bloom"]);
+  assert.deepEqual(variantCosts(results, "medium").map((c) => c.name), ["ssao off", "bloom off"]);
 });
 
 test("there are no effect costs without the reference measured", () => {
-  assert.deepEqual(effectCosts([result("medium", ["ssao"])], "medium"), []);
+  assert.deepEqual(variantCosts([result("medium", ["ssao"])], "medium"), []);
 });
 
 test("a full report lists the effects at the reference level", () => {
   const results = [result("medium", [], { gpu: 12 }), result("medium", ["ssao"], { gpu: 8.5 })];
-  const text = benchReport({ ...header, ref: "medium" }, results);
+  const text = benchReport({ ...header, mode: "effects", ref: "medium" }, results);
   assert.match(text, /Effects at medium/);
-  assert.match(text, /ssao\s+gpu 3\.5 ms/);
+  assert.match(text, /ssao off\s+gpu 3\.5 ms/);
 });
 
 test("the effect variants are not listed as levels", () => {
@@ -85,7 +85,7 @@ test("the effect variants are not listed as levels", () => {
 });
 
 test("a variant that failed says why", () => {
-  const text = benchReport(header, [{ level: "low", off: [], error: "route default: HTTP 503" }]);
+  const text = benchReport(header, [{ level: "low", off: [], hide: [], pixels: 1, error: "route default: HTTP 503" }]);
   assert.match(text, /low\s+failed: route default: HTTP 503/);
 });
 
@@ -96,9 +96,9 @@ test("a level's second line says what resolution was drawn and how each stretch 
 });
 
 test("an effect variant that crashed is listed under the effects", () => {
-  const results = [result("medium", [], { gpu: 12 }), { level: "medium", off: ["ssao"], crashed: true }];
-  const text = benchReport({ ...header, ref: "medium" }, results);
-  assert.match(text, /\nssao\s+crashed/);
+  const results = [result("medium", [], { gpu: 12 }), { level: "medium", off: ["ssao"], hide: [], pixels: 1, label: "ssao off", crashed: true }];
+  const text = benchReport({ ...header, mode: "effects", ref: "medium" }, results);
+  assert.match(text, /\nssao off\s+crashed/);
 });
 
 test("stutter causes are tallied over the stretches, the commonest first", () => {
@@ -124,4 +124,27 @@ test("a stopped run says how far it got", () => {
 test("the GPU's limits are in the header when known", () => {
   const text = benchReport({ ...header, maxTexture: 4096, highp: false }, []);
   assert.match(text, /max texture 4096 · fragment highp no/);
+});
+
+test("a scenery run's costs are what leaving each group out saves", () => {
+  const results = [result("medium", [], { gpu: 12 }), { ...result("medium", [], { gpu: 9 }), hide: ["grass"], label: "grass" }];
+  const text = benchReport({ ...header, mode: "scenery", ref: "medium" }, results);
+  assert.match(text, /Scenery at medium/);
+  assert.match(text, /\ngrass\s+gpu 3\.0 ms/);
+});
+
+test("fewer pixels is a cost like any other change", () => {
+  const results = [result("medium", [], { gpu: 12 }), { ...result("medium", [], { gpu: 6 }), pixels: 0.5, label: "half the pixels" }];
+  assert.deepEqual(variantCosts(results, "medium").map((c) => [c.name, c.gpuMs]), [["half the pixels", 6]]);
+});
+
+test("a skipped level says why", () => {
+  const text = benchReport(header, [result("medium", []), { level: "high", off: [], hide: [], pixels: 1, label: null, skipped: true }]);
+  assert.match(text, /\nhigh\s+skipped/);
+});
+
+test("a cost line says how many triangles and draw calls the change saved", () => {
+  const results = [result("medium", [], { gpu: 12 }, { triangles: 2_210_000, calls: 180 }), { ...result("medium", [], { gpu: 9 }), hide: ["grass"], label: "grass", triangles: 1_400_000, calls: 140 }];
+  const text = benchReport({ ...header, mode: "scenery", ref: "medium" }, results);
+  assert.match(text, /\ngrass .*tris 810k · calls 40/);
 });

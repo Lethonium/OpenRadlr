@@ -15,6 +15,7 @@ const COLUMNS = "level   fps   p50   p95   p99   max  stut   cpu   gpu  load  ca
  */
 function levelLine(result, label = result.level, width = 7) {
   const name = pad(label, width);
+  if (result.skipped) return `${name} skipped (a level below it is out of reach)`; // i18n-ok
   if (result.crashed) return `${name} crashed (the page died: out of memory or lost GPU)`; // i18n-ok
   if (result.error) return `${name} failed: ${result.error}`; // i18n-ok
   if (result.timedOut) return `${name} not ready after ${Math.round(result.readyMs / 1000)} s`; // i18n-ok
@@ -56,30 +57,48 @@ export function stutterCauses(spots) {
   return [...counts].sort((a, b) => b[1] - a[1]).map(([tag, count]) => `${tag} ${count}`).join(" · ");
 }
 
+/** Whether a result is a level as it is (results saved before scenery runs have no `hide` or `pixels`). */
+const plainLevel = (r) => r.off.length === 0 && (r.hide ?? []).length === 0 && (r.pixels ?? 1) === 1;
+/** What a variant changed, as the report names it. */
+const changeName = (r) => r.label ?? (r.off.length ? `${r.off[0]} off` : r.level);
+/** The labels' column width. */
+const LABEL_WIDTH = 26;
+
 /**
- * What each effect costs at the reference level: the GPU and CPU time (ms, medians) and the p95 frame time saved
- * when it is off, the costliest first (GPU time where timed, else the p95). Empty without the reference measured.
+ * What each change costs at the reference level: the GPU and CPU time (ms, medians) and the p95 frame time saved
+ * when the effect is off, the layers left out or fewer pixels drawn, with the verdict the level gets then; the
+ * costliest first (GPU time where timed, else the p95). Empty without the reference measured.
  * @param {readonly object[]} results
  * @param {string} ref
- * @returns {{name: string, gpuMs: number|null, cpuMs: number|null, p95Ms: number|null}[]}
+ * @returns {{name: string, gpuMs: number|null, cpuMs: number|null, p95Ms: number|null, triangles: number|null, calls: number|null, verdict: string|null}[]}
  */
-export function effectCosts(results, ref) {
-  const base = results.find((r) => r.level === ref && r.off.length === 0 && r.summary);
+export function variantCosts(results, ref) {
+  const base = results.find((r) => r.level === ref && plainLevel(r) && r.summary);
   if (!base) return [];
   const saved = (a, b) => (a === null || a === undefined || b === null || b === undefined ? null : round1(a - b));
   return results
-    .filter((r) => r.level === ref && r.off.length === 1 && r.summary)
+    .filter((r) => r.level === ref && !plainLevel(r) && r.summary)
     .map((r) => ({
-      name: r.off[0],
+      name: changeName(r),
       gpuMs: saved(base.summary.gpu, r.summary.gpu),
       cpuMs: saved(base.summary.cpu, r.summary.cpu),
       p95Ms: saved(base.summary.p95, r.summary.p95),
+      triangles: base.triangles === null || base.triangles === undefined || r.triangles === null || r.triangles === undefined ? null : base.triangles - r.triangles,
+      calls: base.calls === null || base.calls === undefined || r.calls === null || r.calls === undefined ? null : base.calls - r.calls,
+      verdict: r.verdict ?? null,
     }))
     .sort((a, b) => (b.gpuMs ?? b.p95Ms ?? 0) - (a.gpuMs ?? a.p95Ms ?? 0));
 }
 
+/** The costs section's heading by the kind of run. */
+const COSTS_TITLE = Object.freeze({
+  effects: (ref) => `Effects at ${ref} (time saved when off or with fewer pixels; gpu/cpu medians, p95 frame time, fps then):`, // i18n-ok
+  scenery: (ref) => `Scenery at ${ref} (time saved when left out; gpu/cpu medians, p95 frame time, fps then):`, // i18n-ok
+});
+
 /**
- * The report: device and build, a line per level (with its stretches), and for a full run what each effect costs.
+ * The report: device and build, a line per level (with its stretches), and for an effects or scenery run what each
+ * change saves.
  * @param {Record<string, unknown>} header
  * @param {readonly object[]} results
  */
@@ -94,19 +113,19 @@ export function benchReport(header, results) {
     "",
     COLUMNS,
   ];
-  for (const result of results.filter((r) => r.off.length === 0)) {
+  for (const result of results.filter(plainLevel)) {
     lines.push(levelLine(result));
     const spots = spotsLine(result);
     if (spots) lines.push(spots);
     const causes = stutterCauses(result.spots ?? []);
     if (causes) lines.push(`        stutters after: ${causes}`); // i18n-ok
   }
-  const crashedEffects = results.filter((r) => r.off.length > 0 && !r.summary);
-  const costs = effectCosts(results, header.ref);
-  if (costs.length || crashedEffects.length) {
-    lines.push("", `Effects at ${header.ref} (time saved when off; gpu/cpu medians, p95 frame time):`); // i18n-ok
-    for (const cost of costs) lines.push(`${pad(cost.name, 10)} gpu ${ms(cost.gpuMs)} ms · cpu ${ms(cost.cpuMs)} ms · p95 ${ms(cost.p95Ms)} ms`); // i18n-ok
-    for (const r of crashedEffects) lines.push(levelLine(r, r.off[0], 10));
+  const failed = results.filter((r) => !plainLevel(r) && !r.summary);
+  const costs = variantCosts(results, header.ref);
+  if (costs.length || failed.length) {
+    lines.push("", (COSTS_TITLE[header.mode] ?? COSTS_TITLE.effects)(header.ref));
+    for (const cost of costs) lines.push(`${pad(cost.name, LABEL_WIDTH)} gpu ${ms(cost.gpuMs)} ms · cpu ${ms(cost.cpuMs)} ms · p95 ${ms(cost.p95Ms)} ms · tris ${cost.triangles === null ? "-" : `${Math.round(cost.triangles / 1000)}k`} · calls ${cost.calls ?? "-"} → ${cost.verdict ?? "-"}`); // i18n-ok
+    for (const r of failed) lines.push(levelLine(r, changeName(r), LABEL_WIDTH));
   }
   lines.push("", "fps: 60 = p95 ≤ 20 ms, p99 ≤ 34 ms, no stutter; 30 = p95 ≤ 36 ms, no stutter. stut = frames over 50 ms. load = busier of cpu/gpu against 16.7 ms."); // i18n-ok
   return lines.join("\n");

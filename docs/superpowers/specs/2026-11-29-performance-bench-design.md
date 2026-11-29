@@ -69,6 +69,19 @@ changing the work underneath, so two readings are never comparable.
   when off, and the change in p95). Shown on the page with Copy and Save buttons; the screen is kept awake with
   the Wake Lock API where available.
 
+## Revision after the first reports (2026-11-29)
+
+- **Medium is the floor of the look.** The owner judged Low not viable: its sky and world do not look like
+  Medium, High or Ultra. So the bench measures what Medium costs and what it can give up; Low stays measurable but
+  is not a target.
+- **Three runs instead of quick/full:** *Levels* from one level up to another, skipping the levels above one that
+  cannot hold 60 (or that crashes); *Effects* at a level with each effect off and with half its pixels; *Scenery* at
+  a level with each group of scenery layers left out (`setHiddenLayers`, built as empty stand-ins).
+- **Stutter causes:** what the frame before each stutter did (uploads, textures, shaders), from the ride's own
+  `HitchLog` at the bench's 50 ms.
+- **Stopping keeps a partial report**; a lost WebGL context fails the variant; the header gives the GPU's largest
+  texture and fragment `highp`.
+
 ## Left to the builder
 
 Module split, exact on-page layout, file names (`docs/performance-bench.md` documents how to run it).
