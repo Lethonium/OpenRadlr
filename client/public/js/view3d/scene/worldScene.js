@@ -11,6 +11,7 @@ import { NATURE } from "../assets/nature/index.js";
 import { createCloudLayer } from "./cloudLayer.js";
 import { createCropLayer } from "./cropLayer.js";
 import { createForestLayer } from "./forestLayer.js";
+import { createImpostorLayer } from "./impostorLayer.js";
 import { createFaunaLayer } from "./faunaLayer.js";
 import { resolveBiome } from "../biomes/index.js";
 import { createArchLayer } from "./archLayer.js";
@@ -48,7 +49,11 @@ export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, fa
  * neither recomposes its matrix nor makes everything below it recompute (the forest alone has thousands). An object
  * a layer adds later (crop plants) works out its own matrices once, then stays as it is.
  */
-const STATIC_LAYERS = new Set(["forest", "roadside", "scrub", "landRows", "fieldEdges", "crops", "roads"]);
+const STATIC_LAYERS = new Set(["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "crops", "roads"]);
+/** The kinds drawn as impostors beyond their switch (ADR 0036). */
+const IMPOSTOR_KINDS = Object.values(NATURE).filter((asset) => asset.impostor).map((asset) => asset.meta.id);
+/** The layers an atlas changes: the woods and verge lose their far trees, the impostors show them. */
+const IMPOSTOR_LAYERS = ["forest", "roadside", "impostors"];
 /** Fixes a static layer's world matrices where it was built; any other layer is left as it is. */
 const settle = (layer) => {
   if (!STATIC_LAYERS.has(layer.object.name)) return layer;
@@ -116,12 +121,24 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   /** The last highlight bands, sent again to a rebuilt layer. */
   let highlightBands = [];
   const plants = () => ({ settings: current, season, uniforms, track });
+  /** The impostor atlas last baked (`key` its season and tile layout), the bake under way, and how bakes are made. */
+  let atlas = null;
+  let bake = null;
+  let baker = null;
+  let bakeUnavailable = false;
+  /** Atlases replaced by a newer one, freed once no layer draws with them. */
+  const retired = [];
+  const atlasKey = () => `${season}/${current.impostors.grid}/${current.impostors.tile}`;
+  /** The atlas for this season and level, null if there is none (yet): never a stale season's pictures. */
+  const liveAtlas = () => (atlas && atlas.key === atlasKey() && current.impostors.reach > 0 ? atlas.result : null);
+  const impostorHeights = () => new Map([...(liveAtlas()?.layout.kinds ?? [])].map(([id, entry]) => [id, entry.height]));
   /** How each rebuildable layer is made, by the name of its object. */
   const makers = {
     terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan }),
-    forest: () => createForestLayer(plan, { ...plants(), assets: NATURE }),
+    forest: () => createForestLayer(plan, { ...plants(), assets: NATURE, impostorHeights: impostorHeights() }),
+    impostors: () => createImpostorLayer(plan, { ...plants(), atlas: liveAtlas() }),
     crops: () => createCropLayer(plan, { ...plants(), ground: world.ground }),
-    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: NATURE }),
+    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: NATURE, impostorHeights: impostorHeights() }),
     fieldEdges: () => createFieldEdgeLayer(plan, { ...plants(), assets: NATURE }),
     landRows: () => createLandRowLayer(plan, { ...plants(), assets: NATURE }),
     scrub: () => createScrubLayer(plan, { ...plants(), assets: NATURE }),
@@ -149,7 +166,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   if (world.ground) {
     uniforms.fogBase.value = world.ground.near.water;
     layers.push(createSea(world.ground, { uniforms, track }), makers.terrain());
-    if (plan) layers.push(makers.islands(), makers.forest(), makers.crops(), makers.roadside(), makers.landRows(), makers.scrub(), makers.fieldEdges(), makers.grass(), makers.settlements(), makers.farms(), makers.landmarks(), makers.fauna());
+    if (plan) layers.push(makers.islands(), makers.forest(), makers.impostors(), makers.crops(), makers.roadside(), makers.landRows(), makers.scrub(), makers.fieldEdges(), makers.grass(), makers.settlements(), makers.farms(), makers.landmarks(), makers.fauna());
   }
   if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current }));
   if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
@@ -247,7 +264,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
 
   /** A level changed whose layers wait for its plan (`planFollows`): the next `setSeason` or `settleQuality` builds them. */
   let qualityOwed = false;
-  const QUALITY_LAYERS = ["islands", "forest", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
+  const QUALITY_LAYERS = ["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
 
   /**
    * Applies a quality level: the shadow map at once, and every layer rebuilt for it. With `planFollows` (the world is
@@ -269,7 +286,39 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     for (const layer of layers) layer.setQuality?.(next);
     qualityOwed = planFollows;
     if (!planFollows) rebuild(...QUALITY_LAYERS);
+    ensureBake();
   };
+  /** Starts baking the atlas this season and level need, unless it is there, under way, or the device cannot. */
+  function ensureBake() {
+    if (!baker || bakeUnavailable || !plan) return;
+    const key = current.impostors.reach > 0 ? atlasKey() : null;
+    if (bake?.key === key) return;
+    bake?.job.cancel();
+    bake = null;
+    if (key === null || atlas?.key === key) return;
+    const kinds = IMPOSTOR_KINDS.filter((id) => plan.trees?.[id]?.length || plan.roadside?.[id]?.length);
+    if (kinds.length === 0) return;
+    try {
+      bake = { key, kinds, started: baker.now(), job: baker.make({ season, kinds, grid: current.impostors.grid, tile: current.impostors.tile, track }) };
+    } catch (error) {
+      unavailable(error);
+    }
+  }
+  /** The device cannot bake (no render target, context lost): the woods keep their 3D far trees, as before impostors. */
+  function unavailable(error) {
+    bake = null;
+    bakeUnavailable = true;
+    baker.onEvent(`impostors unavailable: ${error?.message ?? error}`); // i18n-ok: a log line
+  }
+  /** Frees the replaced atlases no layer draws with any more. */
+  function freeRetired() {
+    for (let i = retired.length - 1; i >= 0; i -= 1) {
+      const inUse = [...layers, ...(pending?.built.values() ?? [])].some((layer) => layer.atlas === retired[i].result);
+      if (inUse) continue;
+      retired[i].dispose();
+      retired.splice(i, 1);
+    }
+  }
   const settleQuality = () => {
     if (!qualityOwed) return;
     qualityOwed = false;
@@ -349,8 +398,53 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     setSeason(next, nextPlan = plan) {
       season = next;
       plan = nextPlan;
+      ensureBake();
       if (qualityOwed) return settleQuality();
-      if (plan) rebuild("islands", "forest", "crops", "roadside", "landRows", "scrub", "fieldEdges", "settlements", "farms", "landmarks", "fauna", "venues");
+      if (plan) rebuild("islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "settlements", "farms", "landmarks", "fauna", "venues");
+    },
+    /**
+     * How impostor atlases are baked (the view's, on the engine's renderer); starts the first bake. `make` takes
+     * `{season, kinds, grid, tile, track}` and returns a bake (`bake/impostorBake.js`) or throws `BakeUnavailable`;
+     * `onEvent` hears what happened, for the performance log.
+     * @param {(options: object) => {step: (budgetMs?: number) => boolean, result: () => object | null, cancel: () => void, dispose: () => void}} make
+     * @param {{onEvent?: (text: string) => void, now?: () => number}} [options]
+     */
+    setBaker(make, { onEvent = () => {}, now = () => globalThis.performance.now() } = {}) {
+      baker = { make, onEvent, now };
+      ensureBake();
+    },
+    /** Whether an atlas is being baked. */
+    baking: () => bake !== null,
+    /**
+     * Bakes on for `budgetMs`; once the atlas is done the woods, verge and impostors are made again with it: staged
+     * (swapped in warm, like a new season), or at once with `immediate` (the world not shown yet).
+     * @param {number} budgetMs
+     * @param {{immediate?: boolean}} [options]
+     * @returns {boolean} whether the bake goes on
+     */
+    stepBake(budgetMs, { immediate = false } = {}) {
+      freeRetired();
+      if (!bake) return false;
+      let done;
+      try {
+        done = bake.job.step(budgetMs);
+      } catch (error) {
+        bake.job.dispose();
+        unavailable(error);
+        return false;
+      }
+      if (!done) return true;
+      const finished = bake;
+      bake = null;
+      if (atlas) retired.push(atlas);
+      atlas = { key: finished.key, result: finished.job.result(), dispose: () => finished.job.dispose() };
+      const { width, height } = atlas.result.layout;
+      baker.onEvent(`impostors baked in ${Math.round(baker.now() - finished.started)} ms (${finished.kinds.length} kinds, ${width}x${height})`); // i18n-ok: a log line
+      if (qualityOwed || finished.key !== atlasKey()) return false;
+      if (immediate || !staging) for (const name of IMPOSTOR_LAYERS) replace(name, make(name));
+      else rebuild(...IMPOSTOR_LAYERS);
+      freeRetired();
+      return false;
     },
     /** Builds the layers of a level whose plan did not come after all (`setQuality` with `planFollows`). */
     settleQuality,
@@ -418,6 +512,10 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     },
     dispose() {
       disposed = true;
+      bake?.job.cancel();
+      bake = null;
+      atlas?.dispose();
+      for (const old of retired) old.dispose();
       if (pending) for (const layer of pending.built.values()) layer.dispose();
       pending = null;
       for (const layer of layers) layer.dispose();

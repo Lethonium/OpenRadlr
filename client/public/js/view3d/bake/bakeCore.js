@@ -123,13 +123,14 @@ export function createBakeCore({ season, track, uniforms }) {
  * Runs `steps` a frame's budget at a time: each `step()` call runs steps until `budgetMs` is spent (at least one).
  * @param {Iterable<() => void>} steps
  * @param {{budgetMs: number, now: () => number}} options
- * @returns {{step: () => boolean, cancel: () => void}} `step` true once every step has run (or after `cancel`)
+ * @returns {{step: (budgetMs?: number) => boolean, cancel: () => void}} `step` (for this call's budget, if given) true once
+ *   every step has run (or after `cancel`)
  */
-export function stepJob(steps, { budgetMs, now }) {
+export function stepJob(steps, { budgetMs: defaultBudget, now }) {
   const iterator = steps[Symbol.iterator]();
   let finished = false;
   return {
-    step() {
+    step(budgetMs = defaultBudget) {
       if (finished) return true;
       const start = now();
       do {

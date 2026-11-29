@@ -123,7 +123,7 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherFromLocation } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { QUALITY_LEVELS, canvasAntialias, qualityLevel, setQualityOff } from "./view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, qualityLevel, setImpostorNear, setQualityOff } from "./view3d/quality.js";
 import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
@@ -201,6 +201,8 @@ const SEASON_KEY = "openride.season";
 /** View > Frame rate: "on" shows the frame rate readout. */
 const FPS_KEY = "openradlr.fps";
 /** `?off=ssao,bloom,shadows`: effects turned off to find what costs this device the most (see quality.js). */
+/** `?impostorNear=0.5`: the far trees switch to their pictures at half the distance (a test aid, read once; 1 without). */
+const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
 const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 const LAYOUT_KEY = "openride.layout";
@@ -1125,7 +1127,7 @@ function initMenuStage() {
     createView: use3d
       ? (route, scene) => {
           // The menu's drone view is always Low, built so from the start.
-          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality: "low", antialias: worldAntialias() });
+          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality: "low", antialias: worldAntialias(), onEvent: logWorldEvent });
           view.lens = droneLens(scene.overview);
           view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
           return view;
@@ -2809,10 +2811,15 @@ function renderFpsReadout(meter, hitches, time) {
   const level = view?.quality ?? null;
   const scale = view?.drawScale ?? null;
   app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null });
-  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
+  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
 }
 
 /** What the performance log says about this device and setup (the GPU is read when it is saved). */
+/** What the world did (an impostor bake), into the performance log. */
+function logWorldEvent(text) {
+  app.perfLog?.event(performance.now(), text);
+}
+
 function perfHeader() {
   return {
     started: new Date().toISOString(),
@@ -2823,6 +2830,7 @@ function perfHeader() {
     cores: navigator.hardwareConcurrency ?? null,
     graphics: `${readSetting(QUALITY_KEY) ?? "?"}${readSetting(QUALITY_AUTO_KEY) === "1" ? " (auto)" : ""}`,
     off: QUALITY_OFF,
+    impostorNear: IMPOSTOR_NEAR === 1 ? null : IMPOSTOR_NEAR,
     route: app.route?.name ?? null,
   };
 }
@@ -3228,7 +3236,7 @@ function buildStudioWorld() {
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias() });
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
@@ -5938,7 +5946,7 @@ async function fetchNetworkFile(mapId) {
 /** Shows the 3D view once its world is built (or takes the menu's view as it is). */
 function show3d(scene, view = null) {
   try {
-    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias() });
+    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent });
   } catch (error) {
     console.error(error);
     $("view-note").textContent = t("view.unavailable");

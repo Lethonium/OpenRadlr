@@ -81,6 +81,8 @@ const OFF_SWITCHES = Object.freeze({
   msaa: { msaa: 0 },
   dynres: { resolutionFloor: 1 },
   preload: { preloadReach: 0 },
+  // The impostors' reach to 0 (applied with `?impostorNear=` below): no bake, the 3D far trees as before.
+  impostors: {},
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
@@ -94,13 +96,14 @@ function applyOverrides() {
     return;
   }
   const off = Object.assign({}, ...OFF.map((name) => OFF_SWITCHES[name]));
-  const near = (name) => ({ ...SETTINGS[name].impostors, near: SETTINGS[name].impostors.near * NEAR });
+  const near = (name) => ({ ...SETTINGS[name].impostors, near: SETTINGS[name].impostors.near * NEAR, ...(OFF.includes("impostors") ? { reach: 0 } : {}) });
   ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, level({ ...SETTINGS[name], ...off, impostors: near(name) })])));
 }
 
 /**
  * Turns effects off at every level (`?off=ssao,bloom,shadows`, read once at start): `ssao`, `bloom`, `rays` (sun
- * rays), `dof` (depth of field), `shadows`, `msaa`, `dynres` (dynamic resolution) and `preload` (uploading ahead).
+ * rays), `dof` (depth of field), `shadows`, `msaa`, `dynres` (dynamic resolution), `preload` (uploading ahead) and
+ * `impostors` (the far trees' pictures: 3D far trees as before).
  * An empty list puts everything back.
  * @param {string[]} names
  * @returns {string[]} the names applied (unknown ones are left out)

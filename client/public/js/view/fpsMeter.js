@@ -100,11 +100,11 @@ const LEVEL_NAMES = { low: "Low", medium: "Medium", high: "High", ultra: "Ultra"
 
 /**
  * The readout's text.
- * @param {{fps: number, worstMs: number, level: string | null, scale: number | null, hitch?: {ms: number, tags: string[]} | null}} reading
- *   `level` null for the 2D view, `hitch` the last one (`HitchLog.latest`)
+ * @param {{fps: number, worstMs: number, level: string | null, scale: number | null, hitch?: {ms: number, tags: string[]} | null, near?: number}} reading
+ *   `level` null for the 2D view, `hitch` the last one (`HitchLog.latest`), `near` the `?impostorNear=` factor (shown when not 1)
  */
-export function fpsLine({ fps, worstMs, level, scale, hitch = null }) {
+export function fpsLine({ fps, worstMs, level, scale, hitch = null, near = 1 }) {
   const rate = `${Math.round(fps)} fps · max ${Math.round(worstMs)} ms`;
-  const view = level ? `${LEVEL_NAMES[level] ?? level} · ${Math.round((scale ?? 1) * 100)}%` : "2D";
+  const view = level ? `${LEVEL_NAMES[level] ?? level} · ${Math.round((scale ?? 1) * 100)}%${near !== 1 ? ` · near ×${near}` : ""}` : "2D";
   return `${rate} · ${view}${hitch ? ` · hitch ${hitch.ms} ms: ${hitch.tags.join("+")}` : ""}`;
 }

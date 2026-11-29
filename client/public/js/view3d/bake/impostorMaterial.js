@@ -6,8 +6,8 @@
  * by exactly one of them (no gap, no doubled tree), and nothing is blended.
  */
 import * as THREE from "../../three.js";
-import { OCTAHEDRAL_GLSL } from "../bake/octahedral.js";
-import { addHook } from "./materials.js";
+import { OCTAHEDRAL_GLSL } from "./octahedral.js";
+import { addHook } from "../assets/materials.js";
 
 /** The picture's share at a distance (`impostorFade` in quality.js). */
 const FADE_GLSL = /* glsl */ `
@@ -45,8 +45,8 @@ export function impostorDither(material, { near, band }) {
   const hook = (shader) => {
     shader.uniforms.impostorNear = { value: near };
     shader.uniforms.impostorBand = { value: band };
-    shader.vertexShader = `varying float vImpostorDistance;\n${shader.vertexShader.replace("#include <project_vertex>", DITHER_VERTEX)}`;
-    shader.fragmentShader = `varying float vImpostorDistance;\nuniform float impostorNear;\nuniform float impostorBand;\n${FADE_GLSL}${NOISE_GLSL}\n${shader.fragmentShader.replace("#include <clipping_planes_fragment>", DITHER_FRAGMENT)}`;
+    shader.vertexShader = `varying float vImpostorDistance;\n${shader.vertexShader.replace("#include <project_vertex>", DITHER_VERTEX)}`; // i18n-ok: shader code
+    shader.fragmentShader = `varying float vImpostorDistance;\nuniform float impostorNear;\nuniform float impostorBand;\n${FADE_GLSL}${NOISE_GLSL}\n${shader.fragmentShader.replace("#include <clipping_planes_fragment>", DITHER_FRAGMENT)}`; // i18n-ok: shader code
   };
   hook.key = "impostorDither";
   return addHook(material, hook);
@@ -92,7 +92,7 @@ export function impostorMaterial({ atlas, kinds, band, blend }) {
 }
 
 const impostorVertexHead = (count, blend) => /* glsl */ `
-${blend ? "#define IMPOSTOR_BLEND" : ""}
+${blend ? "#define IMPOSTOR_BLEND" : ""} // i18n-ok: shader code
 attribute vec3 impostorFoot;
 attribute vec2 impostorYawScale;
 attribute float impostorKind;

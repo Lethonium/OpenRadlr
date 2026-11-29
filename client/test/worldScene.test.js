@@ -10,6 +10,9 @@ import { qualitySettings } from "../public/js/view3d/quality.js";
 import { groundFixture } from "./support/groundFixture.js";
 import { planOf, valleyWorld } from "./support/planFixture.js";
 import { buildGroundGrids, groundExtent } from "../public/js/view3d/world.js";
+import { createImpostorBake } from "../public/js/view3d/bake/impostorBake.js";
+import { BakeUnavailable } from "../public/js/view3d/bake/bakeCore.js";
+import { fakeRenderer } from "./support/fakeRenderer.js";
 
 const day = environmentAt(resolvePreset("day"), "summer");
 const night = environmentAt(resolvePreset("night"), "summer");
@@ -263,7 +266,7 @@ function stagedValley(quality = "high", tracker = createTracker()) {
   world.setEnvironment(day);
   return { world, tracker };
 }
-const SEASON_LAYERS = ["islands", "forest", "crops", "roadside", "landRows", "scrub", "fieldEdges", "settlements", "farms", "landmarks", "fauna", "venues"];
+const SEASON_LAYERS = ["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "settlements", "farms", "landmarks", "fauna", "venues"];
 const objectsOf = (world, names) => names.map((name) => world.scene.getObjectByName(name));
 
 test("staged, a new season is built a layer per frame while the old layers stay, then swapped in at once", () => {
@@ -365,4 +368,128 @@ test("a staged rebuild says it is under way until it is swapped in", () => {
   assert.equal(world.rebuilding(), true);
   for (let i = 0; i < 40; i += 1) world.update(frame());
   assert.equal(world.rebuilding(), false);
+});
+
+/** A baker on a fake renderer whose clock moves 1 ms per render; records each bake's options. */
+function fakeBaker() {
+  const renderer = fakeRenderer();
+  const clock = { ms: 0 };
+  const render = renderer.render.bind(renderer);
+  renderer.render = (scene, camera) => {
+    clock.ms += 1;
+    render(scene, camera);
+  };
+  const made = [];
+  const make = (options) => {
+    made.push(options);
+    return createImpostorBake({ renderer, now: () => clock.ms, ...options, grid: 2, tile: 8 });
+  };
+  return { make, made, now: () => clock.ms };
+}
+
+const bakeToEnd = (world, options) => {
+  for (let i = 0; i < 100_000 && world.baking(); i += 1) world.stepBake(1000, options);
+  assert.equal(world.baking(), false, "the bake finished");
+};
+const IMPOSTOR_KINDS = ["almond", "birch", "broadleaf", "cypress", "olive", "pine", "poplar", "umbrellaPine"];
+/** The far hull groups of the kinds drawn as impostors. */
+const farParts = (world) => world.scene.getObjectByName("forest").children.filter((group) => IMPOSTOR_KINDS.some((id) => group.name === `${id}-far`)).length;
+
+test("a world scene bakes its atlas before the impostors show", () => {
+  const { world } = planned();
+  const baker = fakeBaker();
+  const events = [];
+  world.setBaker(baker.make, { onEvent: (text) => events.push(text), now: baker.now });
+  assert.equal(world.baking(), true);
+  assert.equal(baker.made[0].season, "summer");
+  assert.ok(baker.made[0].kinds.includes("broadleaf"));
+  assert.equal(world.scene.getObjectByName("impostors").children.length, 0, "nothing drawn before the atlas");
+  assert.ok(farParts(world) > 0, "the 3D far trees meanwhile");
+  bakeToEnd(world, { immediate: true });
+  assert.ok(world.scene.getObjectByName("impostors").children.length > 0);
+  assert.equal(farParts(world), 0, "the impostor kinds' far hulls are gone");
+  assert.match(events.join("\n"), /impostors baked in \d+ ms/);
+  world.dispose();
+});
+
+test("a new season rebakes the atlas and swaps it with the layer", () => {
+  const { world } = planned();
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  bakeToEnd(world, { immediate: true });
+  world.setSeason("winter");
+  assert.equal(baker.made.at(-1).season, "winter");
+  assert.equal(world.scene.getObjectByName("impostors").children.length, 0, "no summer pictures in winter");
+  assert.ok(farParts(world) > 0, "3D far trees until the winter atlas is there");
+  bakeToEnd(world);
+  assert.ok(world.scene.getObjectByName("impostors").children.length > 0);
+  assert.equal(farParts(world), 0);
+  world.dispose();
+});
+
+test("a level with the same tiles keeps its atlas", () => {
+  const { world } = planned("medium");
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  bakeToEnd(world, { immediate: true });
+  world.setQuality(qualitySettings("high"));
+  assert.equal(baker.made.length, 1);
+  assert.equal(world.baking(), false);
+  assert.ok(world.scene.getObjectByName("impostors").children.length > 0);
+  world.dispose();
+});
+
+test("without an atlas the forest keeps its 3D far trees", () => {
+  const { world } = planned();
+  const events = [];
+  world.setBaker(
+    () => {
+      throw new BakeUnavailable(new Error("no render target"));
+    },
+    { onEvent: (text) => events.push(text) },
+  );
+  assert.equal(world.baking(), false);
+  assert.ok(farParts(world) > 0);
+  assert.equal(world.scene.getObjectByName("impostors").children.length, 0);
+  assert.match(events.join("\n"), /impostors unavailable/);
+  world.setSeason("winter");
+  assert.equal(world.baking(), false, "no new try on a device that cannot");
+  world.dispose();
+});
+
+test("a staged world swaps the baked impostors in with the forest", () => {
+  const { world } = stagedValley();
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  bakeToEnd(world);
+  assert.equal(world.rebuilding(), true, "the forest and impostors are rebuilt with the atlas");
+  for (let i = 0; i < 10 && world.rebuilding(); i += 1) world.update(frame());
+  assert.equal(world.rebuilding(), false);
+  assert.ok(world.scene.getObjectByName("impostors").children.length > 0);
+  assert.equal(farParts(world), 0);
+  world.dispose();
+});
+
+test("disposing frees the atlas and any bake under way", () => {
+  const tracker = createTracker();
+  planned();
+  const world = createWorldScene(valley, { settings: qualitySettings("high"), track: tracker.track });
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  bakeToEnd(world, { immediate: true });
+  world.setSeason("winter");
+  world.stepBake(1);
+  world.dispose();
+  assert.equal(tracker.live(), 0);
+});
+
+test("a level without impostors bakes none and keeps the 3D far trees", () => {
+  const { world } = planned();
+  const off = { ...qualitySettings("high"), impostors: { ...qualitySettings("high").impostors, reach: 0 } };
+  world.setQuality(off);
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  assert.equal(world.baking(), false);
+  assert.equal(baker.made.length, 0);
+  world.dispose();
 });

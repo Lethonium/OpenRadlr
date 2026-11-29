@@ -1206,3 +1206,36 @@ test("a rider's cyclist made ahead is uploaded before it is drawn", () => {
   render();
   assert.ok(uploaded.includes(mesh));
 });
+
+test("the first world waits for its impostor bake, then each frame bakes on within 4 ms", () => {
+  const { view, log, render } = worldView();
+  const steps = [];
+  let baking = true;
+  view.worldScene.baking = () => baking;
+  view.worldScene.stepBake = (ms, options) => {
+    steps.push([ms, options?.immediate ?? false]);
+    return baking;
+  };
+  render();
+  assert.ok(steps[0][0] > 4 && steps[0][1] === true, `first bake step ${steps[0]}`);
+  assert.equal(log.includes("beginFrame"), false, "nothing drawn while the first bake runs");
+  baking = false;
+  render();
+  render();
+  assert.ok(log.includes("beginFrame"));
+  assert.deepEqual(steps.at(-1), [4, false]);
+});
+
+test("a first bake that takes too long no longer holds the world back", () => {
+  let clock = 0;
+  const { view, log, render } = worldView();
+  view.now = () => clock;
+  view.worldScene.baking = () => true;
+  view.worldScene.stepBake = () => {
+    clock += 1000;
+    return true;
+  };
+  for (let i = 0; i < 20 && !log.includes("beginFrame"); i += 1) render();
+  assert.ok(log.includes("beginFrame"));
+  assert.ok(clock <= 12_000, `waited ${clock} ms`);
+});

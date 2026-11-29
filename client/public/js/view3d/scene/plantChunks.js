@@ -9,7 +9,7 @@
  * dither out across the switch's band and the impostor layer takes over.
  */
 import * as THREE from "../../three.js";
-import { impostorDither } from "../assets/impostorMaterial.js";
+import { impostorDither } from "../bake/impostorMaterial.js";
 
 /** Metres per chunk edge. */
 export const CHUNK_SIZE = 300;

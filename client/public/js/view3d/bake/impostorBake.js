@@ -99,7 +99,8 @@ void main() {
 /**
  * @param {{renderer: object, season: string, kinds: string[], grid: number, tile: number, now?: () => number,
  *   budgetMs?: number, track?: <T>(resource: T) => T}} options
- * @returns {{step: () => boolean, cancel: () => void, result: () => ImpostorAtlas | null, dispose: () => void}}
+ * @returns {{step: (budgetMs?: number) => boolean, cancel: () => void, result: () => ImpostorAtlas | null, dispose: () => void}}
+ *   `step` bakes on for `budgetMs` (the one given here by default)
  * @throws {BakeUnavailable} when the render targets cannot be made
  */
 export function createImpostorBake({ renderer, season, kinds, grid, tile, now = () => performance.now(), budgetMs = 4, track = (resource) => resource }) {
@@ -274,7 +275,7 @@ export function createImpostorBake({ renderer, season, kinds, grid, tile, now = 
   const lost = () => Boolean(renderer.getContext?.()?.isContextLost?.());
 
   return {
-    step() {
+    step(stepBudget = budgetMs) {
       if (done) return true;
       if (lost()) {
         disposeAll();
@@ -283,7 +284,7 @@ export function createImpostorBake({ renderer, season, kinds, grid, tile, now = 
       const saved = saveRenderer();
       renderer.autoClear = false;
       try {
-        done = job.step();
+        done = job.step(stepBudget);
       } catch (error) {
         disposeAll();
         throw error;

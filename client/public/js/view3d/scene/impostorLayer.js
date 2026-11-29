@@ -10,7 +10,7 @@
  */
 import * as THREE from "../../three.js";
 import { cloudShadows, heightFog, addHook } from "../assets/materials.js";
-import { impostorMaterial } from "../assets/impostorMaterial.js";
+import { impostorMaterial } from "../bake/impostorMaterial.js";
 import { switchDistance } from "../quality.js";
 import { STRIDE } from "./plantChunks.js";
 import { createOwner } from "./tracker.js";
@@ -38,6 +38,7 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
   /** @type {{x0: number, z0: number, x1: number, z1: number, count: number, mesh: import("../../three.js").Mesh}[]} */
   let cells = [];
   let nearest = Infinity;
+  let drawn = null;
 
   function clear() {
     object.clear();
@@ -48,6 +49,7 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
 
   function build(next) {
     clear();
+    drawn = next;
     if (!next) return;
     owner = createOwner(track);
     const { own } = owner;
@@ -131,6 +133,10 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
     object,
     get cells() {
       return cells;
+    },
+    /** The atlas drawn with (null: none). */
+    get atlas() {
+      return drawn;
     },
     /** Whether the pictures are there to draw (an atlas was given). */
     get ready() {

@@ -38,6 +38,7 @@ import { isWebGl2Available } from "./webgl.js";
 export { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, isWebGl2Available };
 import { ResolutionGovernor, drawnScale } from "./engine/resolutionScale.js";
 import { UploadQueue, uploadCandidates } from "./engine/preload.js";
+import { createImpostorBake } from "./bake/impostorBake.js";
 
 export { CAMERA_MODES, TIME_MODES, TIME_PRESETS };
 
@@ -152,6 +153,11 @@ export const BIKE_RACK = Object.freeze({ back: 3, aside: 4.6, gap: 0.7, lift: 0.
 export const SIDE_CAMERA = Object.freeze({ distance: 2.6, up: 1.1, aim: 1, fovY: (55 * Math.PI) / 180, followS: 0.8 });
 /** Crossfade between two clips when a rider's exercise changes (seconds). */
 const CLIP_FADE_S = 0.3;
+/**
+ * The impostor bake's share of a frame (ms): within the ride's frames, and while the first world waits for it (the
+ * loading screen, nothing else to draw); how long the first world waits at most before it shows without the pictures.
+ */
+const BAKE = Object.freeze({ frameMs: 4, firstMs: 40, firstWaitMs: 10_000 });
 
 /** Towards the road from a gym (its riders face that way). */
 const towardsRoad = (gym) => [-Math.sin(gym.yaw), 0, -Math.cos(gym.yaw)];
@@ -293,6 +299,10 @@ export class View3D {
   #resolution;
   /** True until this world's shaders are compiled (see `#warm`); a later level or season warms its own new layers. */
   #needsWarm = true;
+  /** When the first world began waiting for its impostor atlas (ms), null before. */
+  #bakeWaitSince = null;
+  /** The clock (ms) the first bake's wait is timed by. */
+  now = () => globalThis.performance.now();
   /** Compiling the shaders ahead: the view draws nothing meanwhile, so the last picture stays and the page runs on. */
   #warming = null;
   timeMode = "day";
@@ -306,12 +316,13 @@ export class View3D {
    * @param {HTMLElement} labelLayer absolutely positioned element over the canvas
    * @param {import("../route/geometry.js").RouteGeometry} route
    * @param {object} [world] the scene from `buildScene` (built here if missing)
-   * @param {{engine?: object, weather?: object, quality?: string, antialias?: boolean}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
+   * @param {{engine?: object, weather?: object, quality?: string, antialias?: boolean, onEvent?: (text: string) => void}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
    *   the weather follows the season, the map and its UTC day; none means clear) and `override` (a fixed weather, `?weather=`), `quality` the graphics level the
    *   scene is built at (building at one level and switching costs the scene twice), `antialias` the canvas's own MSAA
-   *   if this view makes the canvas's engine (`canvasAntialias`)
+   *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
+   *   for the performance log
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, onEvent = () => {} } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     this.route = route;
@@ -337,6 +348,9 @@ export class View3D {
     // Staged: a new level or season is built over a few frames while this one is still drawn, and swapped in warm.
     this.worldScene = createWorldScene(world, { settings: qualitySettings(this.quality), track: this.tracker.track, stage: true });
     if (typeof this.engine.warm === "function") this.worldScene.setWarm((root) => this.engine.warm(root, this.worldCamera, this.worldScene.scene));
+    // The far trees' pictures are baked on this device, on the engine's own renderer (ADR 0036).
+    const renderer = this.engine.renderer;
+    if (renderer) this.worldScene.setBaker((options) => createImpostorBake({ renderer, ...options }), { onEvent, now: () => this.now() });
     this.worldCamera = new THREE.PerspectiveCamera();
     /** Anything with `eye` and `target`; the chase camera updates itself from my rider. */
     this.camera = new ChaseCamera(route);
@@ -752,6 +766,7 @@ export class View3D {
     if (this.#warm()) return;
     this.engine.beginFrame(env);
     this.worldScene.update({ dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
+    this.worldScene.stepBake?.(BAKE.frameMs);
     this.engine.renderScene(this.worldScene.scene, this.worldCamera);
 
     // The workout's side view: my rider alone (the next spots would stand in the way), into the inset's box.
@@ -819,6 +834,7 @@ export class View3D {
    * where drawing would have stalled on each new shader in turn). An engine that cannot compile ahead never waits.
    */
   #warm() {
+    if (this.#needsWarm && this.#bakeFirst()) return true;
     if (this.#needsWarm && typeof this.engine.warm === "function") {
       this.#needsWarm = false;
       const warming = this.worldScene
@@ -832,6 +848,18 @@ export class View3D {
       this.#warming = warming;
     }
     return Boolean(this.#warming);
+  }
+
+  /**
+   * Whether the first world still waits for its impostor atlas, baking it meanwhile with a loading-screen budget: the
+   * world then shows with its far trees from the start, not with 3D ones swapped for pictures a few seconds in. A
+   * device too slow for it shows the world after `BAKE.firstWaitMs`; the bake then goes on within the frames.
+   */
+  #bakeFirst() {
+    if (!this.worldScene.baking?.()) return false;
+    this.#bakeWaitSince ??= this.now();
+    if (this.now() - this.#bakeWaitSince > BAKE.firstWaitMs) return false;
+    return this.worldScene.stepBake(BAKE.firstMs, { immediate: true });
   }
 
   /** The grade in percent under a rider on a route (0 on a road of the network or on an unknown route). */

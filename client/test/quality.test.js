@@ -216,3 +216,12 @@ test("the impostorNear factor and the off switches apply together", () => {
     setImpostorNear(1);
   }
 });
+
+test("?off=impostors draws no impostors at any level", () => {
+  try {
+    assert.deepEqual(setQualityOff(["impostors"]), ["impostors"]);
+    for (const name of QUALITY_LEVELS) assert.equal(qualitySettings(name).impostors.reach, 0, name);
+  } finally {
+    setQualityOff([]);
+  }
+});

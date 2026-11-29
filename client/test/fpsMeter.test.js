@@ -86,3 +86,9 @@ test("a frame that ends a hitch returns it once (for the log)", () => {
   assert.deepEqual(log.frame(216, { ...quiet, resizes: 3 }), { ms: 200, tags: ["resize"] });
   assert.equal(log.frame(232, { ...quiet, resizes: 3 }), null);
 });
+
+test("the readout names the impostor factor when it is not 1", () => {
+  assert.equal(fpsLine({ fps: 60, worstMs: 17, level: "medium", scale: 1, near: 0.5 }), "60 fps · max 17 ms · Medium · 100% · near ×0.5");
+  assert.equal(fpsLine({ fps: 60, worstMs: 17, level: "medium", scale: 1, near: 1 }), "60 fps · max 17 ms · Medium · 100%");
+  assert.equal(fpsLine({ fps: 60, worstMs: 17, level: null, scale: null, near: 0.5 }), "60 fps · max 17 ms · 2D", "no trees in 2D");
+});
