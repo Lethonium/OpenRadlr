@@ -4,7 +4,7 @@
  * @returns {object} the fake; `calls` holds what it saw
  */
 export function fakeRenderer() {
-  const calls = { clears: [], renders: [], viewports: [], scissors: [], targets: [], renderTargets: [], sizes: [], disposed: 0, cameras: [], scenes: [] };
+  const calls = { clears: [], renders: [], viewports: [], scissors: [], targets: [], renderTargets: [], targetViewports: [], sizes: [], disposed: 0, cameras: [], scenes: [] };
   const state = { scissorTest: false, scissor: null, viewport: null, target: null };
   return {
     calls,
@@ -16,7 +16,16 @@ export function fakeRenderer() {
     setSize(width, height) {
       calls.sizes.push([width, height]);
     },
-    setClearColor() {},
+    setClearColor(color, alpha = 1) {
+      state.clearColor = color;
+      state.clearAlpha = alpha;
+    },
+    getClearColor(target) {
+      return target?.set ? target.set(state.clearColor ?? 0) : state.clearColor;
+    },
+    getClearAlpha() {
+      return state.clearAlpha ?? 1;
+    },
     getRenderTarget() {
       return state.target;
     },
@@ -41,6 +50,8 @@ export function fakeRenderer() {
     render(scene, camera) {
       calls.renders.push(scene.children.map((child) => child.name));
       calls.renderTargets.push(state.target);
+      // A render target carries its own viewport: what it was when this render ran.
+      calls.targetViewports.push(state.target?.viewport ? state.target.viewport.toArray() : null);
       calls.scenes.push(scene);
       calls.cameras.push(camera);
     },
