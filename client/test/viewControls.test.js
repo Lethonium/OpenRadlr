@@ -36,8 +36,8 @@ test("the studio has no seasons (its room looks the same all year)", () => {
   assert.deepEqual(viewControls({ studio: true }).seasons, []);
 });
 
-test("every ride offers the frame rate readout off and on", () => {
-  for (const studio of [false, true]) assert.deepEqual(ids(viewControls({ studio }).fps), ["off", "on"]);
+test("every ride offers the frame rate readout off and on, and saving the performance log", () => {
+  for (const studio of [false, true]) assert.deepEqual(ids(viewControls({ studio }).fps), ["off", "on", "save"]);
 });
 
 test("every ride offers the graphics levels to pick directly, automatic first", () => {

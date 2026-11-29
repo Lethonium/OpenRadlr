@@ -5,8 +5,8 @@
 
 /** Frames are counted over this long (ms). */
 const WINDOW_MS = 500;
-/** A frame later than this (ms) is a gap (a hidden tab), not a slow frame. */
-const GAP_MS = 1000;
+/** A frame later than this (ms) is a gap (a hidden tab), not a slow frame; a freeze of a second or two still counts. */
+const GAP_MS = 3000;
 
 export class FpsMeter {
   #start = null;
@@ -63,13 +63,19 @@ export class HitchLog {
    * One frame: its start time and the work counters after drawing it.
    * @param {number} timeMs
    * @param {FrameWork} work
+   * @returns {{ms: number, tags: string[]} | null} the hitch this frame ended (it started late), once
    */
   frame(timeMs, work) {
     const gap = this.#lastTime === null ? 0 : timeMs - this.#lastTime;
-    if (gap > HITCH_MS && gap <= GAP_MS) this.#hitch = { atMs: timeMs, ms: gap, tags: this.#previousWork.length ? this.#previousWork : ["?"] };
+    let found = null;
+    if (gap > HITCH_MS && gap <= GAP_MS) {
+      this.#hitch = { atMs: timeMs, ms: gap, tags: this.#previousWork.length ? this.#previousWork : ["?"] };
+      found = { ms: Math.round(gap), tags: this.#hitch.tags };
+    }
     this.#previousWork = this.#last ? workTags(this.#last, work) : [];
     this.#last = work;
     this.#lastTime = timeMs;
+    return found;
   }
 
   /** The last hitch while it is recent: its length (ms) and causes ("?" for none known: a GC pause, the GPU). */

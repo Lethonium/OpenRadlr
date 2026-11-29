@@ -1,0 +1,30 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PerfLog } from "../public/js/view/perfLog.js";
+
+test("the log starts with the device and setup, then one line per sample, hitch and event", () => {
+  const log = new PerfLog({ startMs: 1000, header: { device: "Pixel 7", gpu: "Mali-G710", off: ["ssao"] } });
+  log.sample(1500, { fps: 58.4, worstMs: 21.2, level: "medium", scale: 0.8, calls: 612, triangles: 401234 });
+  log.hitch(1700, { ms: 240, tags: ["upload", "texture"] });
+  log.event(2000, "level medium -> low");
+  const lines = log.text().split("\n");
+  assert.equal(lines[0], "OpenRadlr performance log");
+  assert.ok(lines.includes("device: Pixel 7") && lines.includes("gpu: Mali-G710") && lines.includes("off: ssao"));
+  assert.ok(lines.includes("0.5 s  58 fps  max 21 ms  medium  80%  612 calls  401k tris"));
+  assert.ok(lines.includes("0.7 s  HITCH 240 ms: upload+texture"));
+  assert.ok(lines.includes("1.0 s  level medium -> low"));
+});
+
+test("the 2D view samples without level or calls", () => {
+  const log = new PerfLog({ startMs: 0, header: {} });
+  log.sample(500, { fps: 60, worstMs: 17, level: null, scale: null, calls: null, triangles: null });
+  assert.ok(log.text().includes("0.5 s  60 fps  max 17 ms  2D"));
+});
+
+test("a long ride keeps the newest lines and says so", () => {
+  const log = new PerfLog({ startMs: 0, header: {}, maxLines: 3 });
+  for (let i = 0; i < 5; i += 1) log.event(i * 1000, `e${i}`);
+  const text = log.text();
+  assert.ok(!text.includes("e1") && text.includes("e2") && text.includes("e4"));
+  assert.ok(text.includes("(2 older lines dropped)"));
+});

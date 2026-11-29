@@ -34,6 +34,7 @@ export function viewControls({ studio }) {
     seasons: studio ? [] : seasonChoices().map(({ id, label }) => option(id, t(id === "auto" ? "viewPopover.timeAuto" : label))),
     // Picked directly: stepping through the levels rebuilt the world once per step.
     graphics: ["auto", ...QUALITY_LEVELS].map((id) => option(id, t(GRAPHICS_KEYS[id]))),
-    fps: [option("off", t("viewPopover.fpsOff")), option("on", t("viewPopover.fpsOn"))],
+    // "save" is an action, not a state: it downloads the performance log.
+    fps: [option("off", t("viewPopover.fpsOff")), option("on", t("viewPopover.fpsOn")), option("save", t("viewPopover.saveLog"))],
   };
 }

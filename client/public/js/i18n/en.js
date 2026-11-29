@@ -924,6 +924,7 @@ export default {
   "viewPopover.fps": "Frame rate",
   "viewPopover.fpsOff": "Off",
   "viewPopover.fpsOn": "On",
+  "viewPopover.saveLog": "Save log",
   "ride.view": "View",
   "ride.viewTitle": "View: camera, layout, time of day",
   "overview.weightedPower": "Weighted power",

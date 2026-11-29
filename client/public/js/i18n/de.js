@@ -924,6 +924,7 @@ export default {
   "viewPopover.fps": "Bildrate",
   "viewPopover.fpsOff": "Aus",
   "viewPopover.fpsOn": "An",
+  "viewPopover.saveLog": "Protokoll speichern",
   "ride.view": "Ansicht",
   "ride.viewTitle": "Ansicht: Kamera, Layout, Tageszeit",
   "overview.weightedPower": "Gewichtete Leistung",

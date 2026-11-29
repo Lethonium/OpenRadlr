@@ -66,13 +66,45 @@ const SETTINGS = Object.freeze({
   ultra: level({ preloadReach: 3000, roadDetail: { marks: 1500, posts: 900 }, landUse: { rows: 600, edges: 450, scrub: 600 }, cropExtras: { reach: 1000, fields: 2600 }, riders: { full: 16, reach: 600 }, animals: { animateReach: 300, drawReach: Infinity }, lampLights: 12, headlightShadows: true, weather: { rain: 12000, snow: 10000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 8, ssao: { samples: 16, full: true }, sunRays: 40, bloom: true, depthOfField: true, resolutionFloor: 0.75, grassRings: RINGS.ultra, treeLod: { cards: 1300, hulls: 3600 }, leafShadows: true, roadsideReach: 400, cropStalks: { edgeBand: 5, spacing: 0.9, reach: 300, nearReach: 75, interiorReach: 55, interiorSpacing: 1.8 }, buildings: { near: 900, far: 6000 } }),
 });
 
+/** What each `?off=` switch turns off (a test aid: which effect costs a device the most). */
+const OFF_SWITCHES = Object.freeze({
+  ssao: { ssao: null },
+  bloom: { bloom: false },
+  rays: { sunRays: 0 },
+  dof: { depthOfField: false },
+  shadows: { shadows: false, shadowMapSize: 0, headlightShadows: false, leafShadows: false },
+  msaa: { msaa: 0 },
+  dynres: { resolutionFloor: 1 },
+  preload: { preloadReach: 0 },
+});
+/** The settings in use: SETTINGS, or SETTINGS with `?off=` switches applied; one object per level either way. */
+let ACTIVE = SETTINGS;
+
+/**
+ * Turns effects off at every level (`?off=ssao,bloom,shadows`, read once at start): `ssao`, `bloom`, `rays` (sun
+ * rays), `dof` (depth of field), `shadows`, `msaa`, `dynres` (dynamic resolution) and `preload` (uploading ahead).
+ * An empty list puts everything back.
+ * @param {string[]} names
+ * @returns {string[]} the names applied (unknown ones are left out)
+ */
+export function setQualityOff(names) {
+  const applied = names.filter((name) => Object.hasOwn(OFF_SWITCHES, name));
+  if (applied.length === 0) {
+    ACTIVE = SETTINGS;
+    return applied;
+  }
+  const off = Object.assign({}, ...applied.map((name) => OFF_SWITCHES[name]));
+  ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, level({ ...SETTINGS[name], ...off })])));
+  return applied;
+}
+
 /**
  * What a level turns on. An unknown level gets the high settings.
  * @param {string} level
  * @returns {QualitySettings}
  */
 export function qualitySettings(level) {
-  return SETTINGS[qualityLevel(level)];
+  return ACTIVE[qualityLevel(level)];
 }
 
 /**
@@ -87,6 +119,6 @@ export function canvasAntialias({ level, coarsePointer }) {
 
 /** Keep the full CSS viewport while bounding the scene's fill rate on large displays. */
 export function renderPixelRatio(width, height, deviceRatio, settings) {
-  const maxPixels = settings === SETTINGS.low ? 998_000 : settings === SETTINGS.medium ? 1_800_000 : 3_000_000;
+  const maxPixels = settings === ACTIVE.low ? 998_000 : settings === ACTIVE.medium ? 1_800_000 : 3_000_000;
   return Math.min(deviceRatio, settings.pixelRatioMax, Math.sqrt(maxPixels / (width * height)));
 }

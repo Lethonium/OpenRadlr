@@ -78,3 +78,11 @@ test("a hitch is shown for a while, a hidden tab's gap never", () => {
 test("the line names the last hitch and its cause", () => {
   assert.equal(fpsLine({ fps: 58, worstMs: 140, level: "medium", scale: 1, hitch: { ms: 140, tags: ["resize"] } }), "58 fps · max 140 ms · Medium · 100% · hitch 140 ms: resize");
 });
+
+test("a frame that ends a hitch returns it once (for the log)", () => {
+  const log = new HitchLog();
+  assert.equal(log.frame(0, quiet), null);
+  assert.equal(log.frame(16, { ...quiet, resizes: 3 }), null);
+  assert.deepEqual(log.frame(216, { ...quiet, resizes: 3 }), { ms: 200, tags: ["resize"] });
+  assert.equal(log.frame(232, { ...quiet, resizes: 3 }), null);
+});

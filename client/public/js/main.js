@@ -27,6 +27,7 @@ import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoa
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
+import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
 import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
 import { bindKeyboard } from "./input/keyboard.js";
@@ -122,7 +123,7 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherFromLocation } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { QUALITY_LEVELS, canvasAntialias, qualityLevel } from "./view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, qualityLevel, setQualityOff } from "./view3d/quality.js";
 import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
@@ -199,6 +200,8 @@ const BIOME_KEY = "openride.biome";
 const SEASON_KEY = "openride.season";
 /** View > Frame rate: "on" shows the frame rate readout. */
 const FPS_KEY = "openradlr.fps";
+/** `?off=ssao,bloom,shadows`: effects turned off to find what costs this device the most (see quality.js). */
+const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 const LAYOUT_KEY = "openride.layout";
 const ROUTE_KEY = "openride.route";
@@ -271,6 +274,7 @@ function initSeasonPicker() {
  */
 function setSeason(mode) {
   const state = seasonFromLocation("", { season: mode }, new Date());
+  app.perfLog?.event(performance.now(), `season ${state.mode}`);
   applySeason(state);
   writeSetting(SEASON_KEY, state.mode);
   for (const picker of SEASON_PICKERS) {
@@ -483,6 +487,9 @@ const app = {
   milestoneTimer: null,
   /** Hides the "3D world is ready" call (offerWorld). */
   worldCallTimer: null,
+  /** This ride's performance log (View > Frame rate > Save log) and its header. */
+  perfLog: null,
+  perfHeader: null,
   /** Studio distance ridden before a rejoin, which restarts the room's odometer (#73). */
   distanceOffset: 0,
   lastMyDistance: null,
@@ -2765,6 +2772,8 @@ async function startRide() {
   const draw = app.studio ? studioFrame : frame;
   const fpsMeter = new FpsMeter();
   const hitches = new HitchLog();
+  app.perfHeader = perfHeader();
+  app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
   const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
@@ -2784,17 +2793,66 @@ function setShowFps(on) {
   writeSetting(FPS_KEY, on ? "on" : "off");
 }
 
-/** View > Frame rate: the readout follows the setting; its text changes twice a second. */
+/**
+ * The frame rate readout (View > Frame rate) and the performance log: both measured every frame of a ride, the log
+ * whether the readout shows or not, so it can be saved after a stutter; the readout's text changes twice a second.
+ */
 function renderFpsReadout(meter, hitches, time) {
+  const view = app.viewMode === "3d" || app.studio ? app.view3d : null;
+  const hitch = view ? hitches.frame(time, view.frameWork()) : null;
+  if (hitch) app.perfLog?.hitch(time, hitch);
+  const reading = meter.frame(time);
   const readout = $("fps-readout");
   const on = showFps();
   readout.hidden = !on;
-  if (!on) return;
-  const view = app.viewMode === "3d" || app.studio ? app.view3d : null;
-  if (view) hitches.frame(time, view.frameWork());
-  const reading = meter.frame(time);
   if (reading === null) return;
-  readout.textContent = fpsLine({ ...reading, level: view?.quality ?? null, scale: view?.drawScale ?? null, hitch: view ? hitches.latest(time) : null });
+  const level = view?.quality ?? null;
+  const scale = view?.drawScale ?? null;
+  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null });
+  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
+}
+
+/** What the performance log says about this device and setup (the GPU is read when it is saved). */
+function perfHeader() {
+  return {
+    started: new Date().toISOString(),
+    build: app.info?.build ? `${app.info.version ?? ""} ${app.info.build.sha ?? ""}`.trim() : null,
+    device: navigator.userAgent,
+    screen: `${screen.width}x${screen.height} css, ${globalThis.devicePixelRatio ?? 1}x, window ${innerWidth}x${innerHeight}`,
+    memory: navigator.deviceMemory ? `${navigator.deviceMemory} GB` : null,
+    cores: navigator.hardwareConcurrency ?? null,
+    graphics: `${readSetting(QUALITY_KEY) ?? "?"}${readSetting(QUALITY_AUTO_KEY) === "1" ? " (auto)" : ""}`,
+    off: QUALITY_OFF,
+    route: app.route?.name ?? null,
+  };
+}
+
+/** The GPU's name as WebGL reports it, or null. */
+function gpuName() {
+  try {
+    const gl = app.view3d?.engine?.renderer?.getContext?.();
+    if (!gl) return null;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  } catch {
+    return null;
+  }
+}
+
+/** View > Frame rate > Save log: the ride's performance log as a text file. */
+function downloadPerfLog() {
+  if (!app.perfLog) return;
+  app.perfLog.event(performance.now(), "log saved");
+  // The header object is the log's own: the GPU (known once the 3D view exists) goes in now.
+  app.perfHeader.gpu = gpuName();
+  const url = URL.createObjectURL(new Blob([app.perfLog.text()], { type: "text/plain" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `openradlr-perf-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.txt`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** The native journal is authoritative for measured Android rides, including while hidden. */
@@ -5237,6 +5295,7 @@ function initViewPopover() {
       else if (kind === "time") setTimeMode(id);
       else if (kind === "season") setSeason(id);
       else if (kind === "graphics") setGraphics(id);
+      else if (kind === "fps" && id === "save") downloadPerfLog();
       else if (kind === "fps") setShowFps(id === "on");
     },
   });
@@ -6010,6 +6069,7 @@ function renderGraphicsChoice() {
 
 function setQuality(quality) {
   const view = app.view3d;
+  if (view.quality !== quality) app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${quality}`);
   // A level the world's plan was not made for is planned again; the view then rebuilds once, when that plan comes.
   const replan = replanNeeded(view, quality);
   view.setQuality(quality, { planFollows: replan });
@@ -6066,6 +6126,7 @@ function setTimeMode(mode) {
 
 function setViewMode(mode, { remember = true } = {}) {
   const use3d = mode === "3d" && Boolean(app.view3d);
+  if ((use3d ? "3d" : "2d") !== app.viewMode) app.perfLog?.event(performance.now(), `view ${use3d ? "3D" : "2D"}`);
   app.viewMode = use3d ? "3d" : "2d";
   $("world-wrap").hidden = !use3d;
   $("ride-map").hidden = use3d;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, qualityLevel, qualitySettings, renderPixelRatio } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, qualityLevel, setQualityOff, qualitySettings, renderPixelRatio } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -136,4 +136,16 @@ test("the canvas is antialiased on Low and on touch devices, where nothing else 
   assert.equal(canvasAntialias({ level: "low", coarsePointer: false }), true);
   assert.equal(canvasAntialias({ level: "high", coarsePointer: true }), true, "a phone's tile GPU resolves it almost free");
   assert.equal(canvasAntialias({ level: "high", coarsePointer: false }), false, "the scene target has its own MSAA");
+});
+
+test("?off= turns effects off at every level, and a level stays the same object while it is on", () => {
+  const before = qualitySettings("medium");
+  assert.deepEqual(setQualityOff(["ssao", "bloom", "shadows", "nonsense"]), ["ssao", "bloom", "shadows"]);
+  const medium = qualitySettings("medium");
+  assert.deepEqual({ ssao: medium.ssao, bloom: medium.bloom, shadows: medium.shadows, map: medium.shadowMapSize }, { ssao: null, bloom: false, shadows: false, map: 0 });
+  assert.equal(qualitySettings("medium"), medium, "one object per level (the engine compares them)");
+  assert.equal(medium.msaa, before.msaa, "the rest as it was");
+  assert.equal(renderPixelRatio(400, 900, 3, qualitySettings("low")), renderPixelRatio(400, 900, 3, qualitySettings("low")));
+  setQualityOff([]);
+  assert.deepEqual(qualitySettings("medium"), before);
 });
