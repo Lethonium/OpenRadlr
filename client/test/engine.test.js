@@ -454,7 +454,6 @@ test("a level that draws its shadows every second frame asks for them on every o
   assert.deepEqual(asked, [[false, true], [false, false], [false, true], [false, false]]);
 });
 
-test("the scene target stores depth as 24-bit integers unless asked for floats", () => {
-  assert.equal(sceneTarget(4, 4, 0).depthTexture.type, THREE.UnsignedIntType);
-  assert.equal(sceneTarget(4, 4, 0, true).depthTexture.type, THREE.FloatType);
+test("the scene target stores depth as 32-bit floats (an Adreno 540's 24-bit depth striped the occlusion)", () => {
+  assert.equal(sceneTarget(4, 4, 0).depthTexture.type, THREE.FloatType);
 });
