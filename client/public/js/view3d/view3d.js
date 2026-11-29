@@ -392,6 +392,14 @@ export class View3D {
     return { ...dressed, tint: linearOf(own ? hexToRgb(dressed.look.primary) : tint) };
   }
 
+  /**
+   * Whether the view is still settling: compiling shaders ahead, baking its impostors or rebuilding layers for a new level or season. Its
+   * frames then say nothing about what the device affords (the automatic level leaves them out).
+   */
+  get busy() {
+    return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.());
+  }
+
   /** "auto" (by local clock), "day", "golden", "dusk" or "night". */
   setTimeMode(mode) {
     if (TIME_MODES.includes(mode)) this.timeMode = mode;
@@ -725,7 +733,8 @@ export class View3D {
    *   dresses every jersey in the colour code (races and events), else riders wear the looks they chose
    */
   render({ riders, myId, myCadence, timeS, utcSeconds = 0, colors, colourCode = false }) {
-    const dt = this.#lastTime === null ? 0 : Math.min(0.1, timeS - this.#lastTime);
+    const elapsed = this.#lastTime === null ? 0 : timeS - this.#lastTime;
+    const dt = Math.min(0.1, elapsed);
     this.#lastTime = timeS;
 
     const settings = qualitySettings(this.quality);

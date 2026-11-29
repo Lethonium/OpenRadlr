@@ -57,6 +57,19 @@ export function wearsColourCode(state, me, myId) {
   return inRace(state?.race, me, myId) || (state?.event?.phase === "running" && state.event.entered === true);
 }
 
+/**
+ * Whether the HUD's race pill shows: a running race to everyone on the route; a finished one only to its riders (the
+ * server keeps a race finished until the next one, and a rider who joins later has nothing to do with it). The
+ * countdown has its own banner.
+ * @param {{phase?: string, results?: {rider_id: number}[]}} race
+ * @param {number|null} myId
+ */
+export function showsRaceStatus(race, myId) {
+  if (race?.phase === "running") return true;
+  if (race?.phase === "finished") return (race.results ?? []).some((result) => result.rider_id === myId);
+  return false;
+}
+
 /** One-line race status for the HUD. */
 export function raceStatus(race, myLap) {
   switch (race?.phase) {

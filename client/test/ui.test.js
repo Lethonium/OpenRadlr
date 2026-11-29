@@ -4,7 +4,7 @@ import { actionForKey, bindKeyboard } from "../public/js/input/keyboard.js";
 import { DEFAULT_PROFILE, ProfileStore, keepValid, validateProfile } from "../public/js/profile/profileStore.js";
 import { RiderKey } from "../public/js/profile/riderKey.js";
 import { formatDuration, formatGap, formatGrade, formatSpeed, formatWkg } from "../public/js/util/format.js";
-import { describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, riderSections, wearsColourCode } from "../public/js/view/panels.js";
+import { describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, riderSections, showsRaceStatus, wearsColourCode } from "../public/js/view/panels.js";
 import { profileScale } from "../public/js/view/profileView.js";
 import { minimapTransform } from "../public/js/view/minimapView.js";
 import { squareRoute } from "./helpers.js";
@@ -268,4 +268,18 @@ test("the colour code is worn only while I race or ride an event I entered", () 
   assert.equal(wearsColourCode({ event: { phase: "running", entered: true } }, me, 7), true);
   assert.equal(wearsColourCode({ event: { phase: "running", entered: false } }, me, 7), false, "a group ride I'm not in");
   assert.equal(wearsColourCode({ event: { phase: "lobby", entered: true } }, me, 7), false, "waiting in the lobby");
+});
+
+test("a finished race is announced only to its riders, not to everyone who joins later", () => {
+  const finished = { phase: "finished", laps: 2, results: [{ rider_id: 3, name: "Swift Fox", is_bot: true, time_s: 601.2 }] };
+  assert.equal(showsRaceStatus(finished, 3), true, "a rider of the race sees its end");
+  assert.equal(showsRaceStatus(finished, 9), false, "a rider who joined afterwards rides on undisturbed");
+  assert.equal(showsRaceStatus({ phase: "finished", laps: 2 }, 9), false, "no results, nobody's race");
+});
+
+test("a running race shows to everyone; no race and its countdown show no pill", () => {
+  assert.equal(showsRaceStatus({ phase: "running", laps: 2, elapsed_s: 30 }, 9), true);
+  assert.equal(showsRaceStatus({ phase: "countdown", remaining_s: 10 }, 9), false, "the banner shows the countdown");
+  assert.equal(showsRaceStatus({ phase: "idle" }, 9), false);
+  assert.equal(showsRaceStatus({}, 9), false);
 });

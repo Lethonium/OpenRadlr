@@ -217,7 +217,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
    * and uploading it in the frame it turns full was a stutter.
    */
   const prepare = (rider) => {
-    const record = create(rider.id, rider.tint, rider.lookId ?? rider.id, Boolean(rider.classic));
+    const record = create(rider);
     record.cyclist.object.visible = false;
     object.add(record.cyclist.object);
     addFree(record);
