@@ -567,3 +567,100 @@ test("a staged scene says when it is rebuilding, until the new layers are in", (
   for (let i = 0; i < SEASON_LAYERS.length; i += 1) world.update(frame());
   assert.equal(world.rebuilding(), false);
 });
+
+// --- a level built ahead (the start menu builds the ride's) ---------------------------------------
+
+test("a level built ahead is not drawn; asking for it then swaps it in at once", () => {
+  const { world } = stagedValley("low");
+  const forest = world.scene.getObjectByName("forest");
+  const high = qualitySettings("high");
+  world.preloadQuality(high);
+  for (let i = 0; i < 60; i += 1) world.update(frame());
+  assert.equal(world.scene.getObjectByName("forest"), forest, "the low world is still the one drawn");
+  assert.equal(world.preloaded(high), true, "built and waiting");
+  world.setQuality(high);
+  const swapped = world.scene.getObjectByName("forest");
+  assert.notEqual(swapped, forest, "in at once, no frame needed");
+  assert.equal(forest.parent, null, "the low forest is gone");
+  assert.equal(world.rebuilding(), false, "nothing left to build");
+  assert.equal(swapped.matrixWorldAutoUpdate, false, "placed and static like any built layer");
+});
+
+test("a level built ahead only in part is finished like any rebuild", () => {
+  const { world } = stagedValley("low");
+  const forest = world.scene.getObjectByName("forest");
+  const high = qualitySettings("high");
+  world.preloadQuality(high);
+  world.update(frame());
+  world.update(frame());
+  assert.equal(world.preloaded(high), false, "not all built yet");
+  world.setQuality(high);
+  assert.equal(world.rebuilding(), true);
+  for (let i = 0; i < 60; i += 1) world.update(frame());
+  assert.equal(world.rebuilding(), false);
+  assert.notEqual(world.scene.getObjectByName("forest"), forest);
+});
+
+test("asking for another level drops what was built ahead and frees it", () => {
+  const tracker = createTracker();
+  const { world } = stagedValley("low", tracker);
+  world.preloadQuality(qualitySettings("high"));
+  for (let i = 0; i < 60; i += 1) world.update(frame());
+  world.setQuality(qualitySettings("medium"));
+  assert.equal(world.preloaded(qualitySettings("high")), false);
+  for (let i = 0; i < 60; i += 1) world.update(frame());
+  world.dispose();
+  assert.equal(tracker.live(), 0, "nothing of the high build is left");
+});
+
+test("building ahead waits for the scene's own rebuild (the menu's scenery comes first)", () => {
+  planned();
+  const world = createWorldScene(valley, { settings: qualitySettings("low"), track: createTracker().track, stage: { budgetMs: 0, now: () => 0, progressive: true } });
+  world.setEnvironment(day);
+  world.preloadQuality(qualitySettings("high"));
+  world.update(frame());
+  assert.equal(world.rebuilding(), true, "the scenery is still coming");
+  for (let i = 0; i < 200 && world.rebuilding(); i += 1) world.update(frame());
+  assert.ok(world.scene.getObjectByName("forest").children.length > 0, "the menu's own trees came");
+  assert.equal(world.preloaded(qualitySettings("high")), false, "the ride's level only starts after");
+  for (let i = 0; i < 60; i += 1) world.update(frame());
+  assert.equal(world.preloaded(qualitySettings("high")), true);
+});
+
+test("a level built ahead with its own plan brings that plan when it is swapped in", () => {
+  const { world } = stagedValley("low");
+  const high = qualitySettings("high");
+  const plan = planOf(valleyWorld());
+  world.preloadQuality(high, plan);
+  for (let i = 0; i < 60; i += 1) world.update(frame());
+  assert.equal(world.preloaded(high, plan), true);
+  assert.equal(world.preloaded(high), false, "not for the scene's own plan");
+  world.setQuality(high);
+  assert.equal(world.rebuilding(), false);
+});
+
+test("disposing a scene frees what it was building ahead", () => {
+  const tracker = createTracker();
+  const { world } = stagedValley("low", tracker);
+  world.preloadQuality(qualitySettings("high"));
+  world.update(frame());
+  world.update(frame());
+  world.dispose();
+  assert.equal(tracker.live(), 0);
+});
+
+test("a layer built ahead gets the bands of the time it is swapped in, also when they were cleared meanwhile", () => {
+  const { world } = stagedValley("low");
+  const band = { band: { positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]), colors: new Float32Array(9).fill(1) }, glow: 1 };
+  world.setHighlights([band]);
+  const high = qualitySettings("high");
+  world.preloadQuality(high);
+  for (let i = 0; i < 60; i += 1) world.update(frame());
+  // The ride takes over the menu's island: the picked route's glow goes before the level changes.
+  world.setHighlights([]);
+  world.setQuality(high);
+  const highlight = world.scene.getObjectByName("highlight");
+  const meshes = [];
+  highlight.traverse((o) => o.isMesh && meshes.push(o));
+  assert.deepEqual(meshes, [], "no band left over the road");
+});

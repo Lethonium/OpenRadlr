@@ -252,4 +252,3 @@ test("hasClassicRider: true once earned, false without or without state", () => 
   assert.equal(hasClassicRider(null), false);
   assert.equal(hasClassicRider(undefined), false);
 });
-

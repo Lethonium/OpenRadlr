@@ -300,6 +300,10 @@ export class View3D {
   #weatherCache = null;
   /** The share of the resolution drawn, lowered while frames are slow (see resolutionScale.js). */
   #resolution;
+  /** Whether a frame of the world has been drawn (`ready`). */
+  #drawn = false;
+  /** The level being built ahead (`preloadQuality`): `{quality, plan, detail}`, null when none. */
+  #ahead = null;
   /** True until this world's shaders are compiled (see `#warm`); a later level or season warms its own new layers. */
   #needsWarm = true;
   /** When the first world began waiting for its impostor atlas (ms), null before; whether that wait is over for good. */
@@ -402,6 +406,14 @@ export class View3D {
     return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.());
   }
 
+  /**
+   * Whether the view shows its world as it will be: a frame drawn, and no shaders compiling nor layers being built.
+   * A ride that builds its own world keeps the 2D map over the view until then.
+   */
+  get ready() {
+    return this.#drawn && !this.busy;
+  }
+
   /** "auto" (by local clock), "day", "golden", "dusk" or "night". */
   setTimeMode(mode) {
     if (TIME_MODES.includes(mode)) this.timeMode = mode;
@@ -416,8 +428,15 @@ export class View3D {
     if (!QUALITY_LEVELS.includes(quality) || quality === this.quality) return;
     this.quality = quality;
     const settings = qualitySettings(quality);
+    // The level built ahead comes with its own plan: nothing more to wait for.
+    const ahead = this.#ahead?.quality === quality ? this.#ahead : null;
+    this.#ahead = null;
+    if (ahead?.plan) {
+      this.planDetail = ahead.detail;
+      this.sight = { ...this.sight, boxes: plotBoxes(ahead.plan) };
+    }
     this.engine.setQuality(settings);
-    this.worldScene.setQuality(settings, { planFollows });
+    this.worldScene.setQuality(settings, { planFollows: planFollows && !ahead });
     this.#resolution.setFloor(settings.resolutionFloor);
     this.#uploads.setReach(settings.preloadReach);
     // What stays also needs new shaders: another target (Low draws to the canvas) and shadows change every material's.
@@ -438,6 +457,25 @@ export class View3D {
       resizes: this.engine.resizes ?? 0,
       rebuilding: this.worldScene.rebuilding?.() ?? false,
     };
+  }
+
+  /**
+   * Builds `quality`'s world ahead without drawing it (the start menu builds the ride's level while it shows its
+   * island), on `plan` made at `detail` when the view's own plan was made for another level: a later
+   * `setQuality(quality)` then swaps it in at once instead of rebuilding the world on the main thread.
+   * @param {string} quality
+   * @param {object | null} [plan]
+   * @param {string | null} [detail]
+   */
+  preloadQuality(quality, plan = null, detail = null) {
+    if (!QUALITY_LEVELS.includes(quality) || quality === this.quality) return;
+    this.#ahead = { quality, plan, detail };
+    this.worldScene.preloadQuality?.(qualitySettings(quality), plan ?? undefined);
+  }
+
+  /** Whether `quality`'s world is being built ahead (its plan comes with it, so a change to it needs no new plan). */
+  preparedFor(quality) {
+    return this.#ahead?.quality === quality;
   }
 
   /** Builds the world for the current level when the plan `setQuality` waited for will not come. */
@@ -875,6 +913,7 @@ export class View3D {
     // The shaders are compiled for the frame's shadows: a view from the menu's drone had them off.
     this.worldScene.setShadows?.(shadows && lens.shadows);
     if (this.#warm()) return;
+    this.#drawn = true;
     this.engine.beginFrame(env);
     this.worldScene.update({ dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, goalBoards: this.goalBoards, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
     this.worldScene.stepBake?.(BAKE.frameMs);
