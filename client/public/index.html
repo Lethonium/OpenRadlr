@@ -67,6 +67,7 @@
     <link rel="modulepreload" href="js/ride/junction.js" />
     <link rel="modulepreload" href="js/ride/lemons.js" />
     <link rel="modulepreload" href="js/ride/milestones.js" />
+    <link rel="modulepreload" href="js/ride/powerAnalysis.js" />
     <link rel="modulepreload" href="js/ride/rideAutosave.js" />
     <link rel="modulepreload" href="js/ride/rideHistory.js" />
     <link rel="modulepreload" href="js/ride/ridePause.js" />
@@ -116,6 +117,8 @@
     <link rel="modulepreload" href="js/view/profilePage.js" />
     <link rel="modulepreload" href="js/view/profileView.js" />
     <link rel="modulepreload" href="js/view/raceTimelineView.js" />
+    <link rel="modulepreload" href="js/view/rideCharts.js" />
+    <link rel="modulepreload" href="js/view/rideFiles.js" />
     <link rel="modulepreload" href="js/view/rideMapView.js" />
     <link rel="modulepreload" href="js/view/riderSwitcher.js" />
     <link rel="modulepreload" href="js/view/screensDialog.js" />
@@ -167,7 +170,7 @@
     <link rel="modulepreload" href="js/ride/ftpTest.js" />
     <link rel="modulepreload" href="js/ride/liveStats.js" />
     <link rel="modulepreload" href="js/ride/paddleModel.js" />
-    <link rel="modulepreload" href="js/ride/powerAnalysis.js" />
+    <link rel="modulepreload" href="js/ride/rideStreamStore.js" />
     <link rel="modulepreload" href="js/route/network.js" />
     <link rel="modulepreload" href="js/util/emitter.js" />
     <link rel="modulepreload" href="js/view/remoteRiders.js" />
@@ -182,6 +185,7 @@
     <link rel="modulepreload" href="js/world/noise.js" />
     <link rel="modulepreload" href="js/world/roads.js" />
     <link rel="modulepreload" href="js/world/studioLayout.js" />
+    <link rel="modulepreload" href="js/ride/rideStream.js" />
     <link rel="modulepreload" href="js/view3d/biomes/temperate.js" />
     <link rel="modulepreload" href="js/view3d/biomes/winter/index.js" />
     <link rel="modulepreload" href="js/world/vec.js" />
@@ -428,6 +432,10 @@
                   <div class="setting-row">
                     <span class="setting-label" data-i18n="drawer.biome">Season</span>
                     <select id="start-biome" aria-label="Season" data-i18n-attr="aria-label:drawer.biome"></select>
+                  </div>
+                  <div class="setting-row">
+                    <span class="setting-label" data-i18n="weather.label">Weather</span>
+                    <select id="start-weather" aria-label="Weather" data-i18n-attr="aria-label:weather.label"></select>
                   </div>
                   <div class="setting-row ride-only">
                     <label class="setting-label" for="split-mode" data-i18n="rider.splits">Splits</label>
@@ -1256,6 +1264,12 @@
                         <span class="setting-desc" data-i18n="drawer.biomeHint">Season: changes how the world looks, not where anything is</span>
                       </span>
                       <select id="menu-biome" aria-label="Season" data-i18n-attr="aria-label:drawer.biome"></select>
+                    </label>
+                    <label class="setting-row">
+                      <span class="setting-label"><span data-i18n="weather.label">Weather</span>
+                        <span class="setting-desc" data-i18n="weather.hint">Rain, storms and snow, different each day</span>
+                      </span>
+                      <select id="menu-weather" aria-label="Weather" data-i18n-attr="aria-label:weather.label"></select>
                     </label>
                     <div class="setting-row">
                       <span class="setting-label" data-i18n="rider.units">Units</span>

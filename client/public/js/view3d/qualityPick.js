@@ -25,9 +25,18 @@ export function chooseQuality({ webgl2, deviceMemory, saveData, coarsePointer })
   return deviceMemory >= 8 ? "high" : "medium";
 }
 
-/** Start the optional drone preview only when the rider has explicitly chosen a high level. */
-export function menuUses3d(level, { automatic = false, reducedMotion = false, saveData = false } = {}) {
-  return !automatic && !reducedMotion && !saveData && (level === "high" || level === "ultra");
+/**
+ * Whether the start menu draws the 3D island behind it: by default, on every device that rides in 3D. The island is
+ * always drawn at Low, so a stored Low shows it too (chosen, or stepped down to by the automatic level). It stays off
+ * without WebGL 2, when saving data, when the rider rides in the 2D view, and on a first visit from a device that
+ * would start at Low (a phone), which has not shown yet that it draws 3D smoothly.
+ * @param {string|null} level the stored graphics level, null on a first visit
+ * @param {DeviceSignals} signals
+ * @param {string|null} [view] the stored view, "2d" or "3d"
+ */
+export function menuUses3d(level, signals, view = null) {
+  if (!signals.webgl2 || signals.saveData || view === "2d") return false;
+  return level !== null || chooseQuality(signals) !== "low";
 }
 
 /**

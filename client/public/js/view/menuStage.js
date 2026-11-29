@@ -128,6 +128,11 @@ export class MenuStage {
     return `${this.#biome()}/${this.deps.season?.() ?? ""}`;
   }
 
+  /** The rider changed the weather setting: the island on screen draws the new sky (a later one is built with it). */
+  setWeather(weather) {
+    this.#view?.setWeather?.(weather);
+  }
+
   /**
    * The rider picked another biome: rebuild the world behind the menu. The one
    * on screen stays until the new one is ready.

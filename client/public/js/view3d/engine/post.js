@@ -125,6 +125,24 @@ export function createPost(renderer, target, settings) {
   const sun = new THREE.Vector3();
   const eye = new THREE.Vector3();
   return {
+    /**
+     * The chain's materials for compiling ahead (see `Engine.warm`): `offscreen` draw into targets, `screen` (the grade)
+     * onto the canvas. The grade sets its tone mapping defines on its first frame; they are set here as that frame
+     * would (the engine presents with ACES), so the shader compiled now is the one drawn.
+     */
+    warmables() {
+      if (grade._toneMapping !== THREE.ACESFilmicToneMapping || grade._outputColorSpace !== renderer.outputColorSpace) {
+        grade._toneMapping = THREE.ACESFilmicToneMapping;
+        grade._outputColorSpace = renderer.outputColorSpace;
+        grade.material.defines = { ACES_FILMIC_TONE_MAPPING: "" };
+        if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) grade.material.defines.SRGB_TRANSFER = "";
+        grade.material.needsUpdate = true;
+      }
+      const offscreen = [];
+      if (atmos) offscreen.push(atmos.aoMaterial, atmos.compositeMaterial);
+      if (bloom) offscreen.push(bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial, bloom.basic);
+      return { offscreen, screen: [grade.material] };
+    },
     render(camera, env, { ride = false, height = 0 } = {}) {
       if (atmos) {
         atmos.camera = camera;

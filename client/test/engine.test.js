@@ -307,17 +307,6 @@ test("the canvas's antialiasing is asked for when the renderer is made", () => {
   assert.deepEqual(asked, [{ antialias: true }]);
 });
 
-test("on Low, shaders warmed before the first frame get the tone mapping the frames draw with", async () => {
-  // Low draws straight to the canvas, where Three bakes the renderer's tone mapping into each shader: warmed
-  // without it, every shader is compiled again when first drawn (mid-ride for what was out of reach).
-  const fake = fakeRenderer();
-  let warmedWith = null;
-  fake.compileAsync = () => ((warmedWith = fake.toneMapping), Promise.resolve());
-  const engine = engineFor({}, { createRenderer: () => fake, createPost: () => ({ render() {}, setSize() {}, dispose() {} }), settings: qualitySettings("low") });
-  await engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
-  assert.equal(warmedWith, THREE.ACESFilmicToneMapping);
-});
-
 test("the engine counts its resolution changes (the frame rate readout's hitch causes)", () => {
   const { engine } = make();
   engine.resize(200, 100, 2);
@@ -357,4 +346,33 @@ test("preupload draws only the given objects, hidden or out of view, onto nothin
   assert.deepEqual([parent.visible, mesh.frustumCulled, fake.shadowMap.autoUpdate], [false, true, true], "put back");
   assert.equal(mesh.layers.test(new THREE.PerspectiveCamera().layers), true, "still on the main layer");
   assert.equal(engine.target.scissorTest, false);
+});
+
+test("at Low, which draws to the canvas, warm compiles with the frames' tone mapping (it is part of each shader)", async () => {
+  const { engine, fake } = make({}, qualitySettings("low"));
+  fake.toneMapping = THREE.NoToneMapping;
+  let mapping = null;
+  fake.compileAsync = () => ((mapping = fake.toneMapping), Promise.resolve());
+  await engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
+  assert.equal(engine.target, null);
+  assert.equal(mapping, THREE.ACESFilmicToneMapping);
+});
+
+test("warm also compiles the post chain: its offscreen passes for the scene target, its last pass for the canvas", async () => {
+  const fake = fakeRenderer();
+  const offscreen = [new THREE.ShaderMaterial(), new THREE.ShaderMaterial()];
+  const screen = [new THREE.ShaderMaterial()];
+  const createPost = () => ({ render() {}, setSize() {}, dispose() {}, warmables: () => ({ offscreen, screen }) });
+  const engine = engineFor({}, { createRenderer: () => fake, createPost });
+  const compiled = [];
+  fake.compileAsync = (scene) => {
+    const materials = [];
+    scene.traverse((o) => o.material && materials.push(o.material));
+    compiled.push({ materials, target: fake.getRenderTarget() });
+    return Promise.resolve();
+  };
+  await engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
+  const find = (material) => compiled.find((c) => c.materials.includes(material));
+  for (const material of offscreen) assert.equal(find(material)?.target, engine.target, "offscreen into the scene target");
+  assert.equal(find(screen[0])?.target, null, "the last pass onto the canvas");
 });

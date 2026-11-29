@@ -1133,17 +1133,22 @@ test("a new view draws nothing until its world's shaders are ready, then draws",
   assert.equal(log.filter((c) => c === "renderScene").length, 1);
 });
 
-test("a new quality level keeps drawing the old world while the new one is built and warmed", async () => {
+test("a new quality level waits for the whole scene's shaders in their new variants, then builds and warms its new layers", async () => {
   const roots = [];
   const { view, log, render } = worldView({ warm: (root) => (roots.push(root), Promise.resolve()) });
   render();
   await new Promise((resolve) => setImmediate(resolve));
-  render();
   const drawn = () => log.filter((c) => c === "renderScene").length;
+  render();
   const before = drawn();
+  const warmedScene = roots.filter((root) => root === view.worldScene.scene).length;
   view.setQuality("low");
+  render();
+  assert.equal(drawn(), before, "the last picture stays while the shaders compile");
+  assert.ok(roots.filter((root) => root === view.worldScene.scene).length > warmedScene, "the whole scene is warmed again (new target, shadows)");
+  await new Promise((resolve) => setImmediate(resolve));
   for (let i = 0; i < 40; i += 1) render();
-  assert.equal(drawn(), before + 40, "every frame is drawn");
+  assert.equal(drawn(), before + 40, "then every frame is drawn");
   assert.ok(roots.some((root) => root !== view.worldScene.scene), "the new layers were warmed on their own");
 });
 
@@ -1249,4 +1254,42 @@ test("a restored GPU context makes the world bake its impostors again", () => {
   view.worldScene.contextRestored = () => (restored += 1);
   listeners.webglcontextrestored?.({ type: "webglcontextrestored" });
   assert.equal(restored, 1);
+});
+
+test("a progressive view starts with stand-ins for its scenery and builds the real layers over the next frames", () => {
+  const engine = fakeEngine();
+  const gym = testGym();
+  const world = { biome: "temperate", season: "summer", ground: groundFixture(), crowd: { people: [], figure: "person" }, gyms: [gym] };
+  const canvas = { clientWidth: 320, clientHeight: 200, getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 200 }) };
+  const view = new View3D(canvas, null, squareRoute(), world, { engine, progressive: true });
+  view.workoutMode(gym, { reducedMotion: true });
+  const standIn = view.worldScene.scene.getObjectByName("crowd");
+  for (let i = 0; i < 30; i += 1) view.render({ riders: [workoutRider], myId: 7, timeS: 12 + i * 0.016, colors });
+  assert.notEqual(view.worldScene.scene.getObjectByName("crowd"), standIn, "the real crowd layer replaced its stand-in");
+});
+
+test("a new weather applies to the next frame: the daily rain stops when the rider asks for clear skies", () => {
+  const { view, engine, render } = worldView();
+  view.setWeather({ date: null, override: { kind: "rain", strength: 1 } });
+  render();
+  assert.ok(engine.presented.at(-1).env.precipitation > 0, "raining");
+  view.setWeather({ date: null, override: null });
+  render();
+  assert.equal(engine.presented.at(-1).env.precipitation, 0, "dry");
+});
+
+test("a level change after the world has shown never waits for a bake, it bakes on within the frames", () => {
+  const { view, log, render } = worldView();
+  render();
+  const drawn = log.filter((call) => call === "beginFrame").length;
+  assert.ok(drawn > 0, "the world has shown");
+  const steps = [];
+  view.worldScene.baking = () => true;
+  view.worldScene.stepBake = (ms, options) => {
+    steps.push([ms, options?.immediate ?? false]);
+    return true;
+  };
+  view.setQuality("medium");
+  for (let i = 0; i < 3; i += 1) render();
+  assert.equal(steps.some(([, immediate]) => immediate), false, "no loading-screen bake once the world was shown");
 });

@@ -238,7 +238,7 @@ test("the static layers do not work out their thousands of matrices every frame"
   const { world } = planned();
   // A scene root that recomposes each frame forces every matrix under it to be worked out again.
   assert.equal(world.scene.matrixAutoUpdate, false, "the scene root stays where it is");
-  for (const name of ["forest", "roadside", "scrub", "landRows", "fieldEdges", "crops"]) {
+  for (const name of ["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges"]) {
     const layer = world.scene.getObjectByName(name);
     assert.ok(layer, name);
     assert.equal(layer.matrixWorldAutoUpdate, false, `${name} is static`);
@@ -521,4 +521,40 @@ test("a device whose context was lost during a bake tries again once it is back"
   world.contextRestored();
   assert.equal(world.baking(), true);
   world.dispose();
+});
+
+test("a progressive scene shows its ground at once and adds the scenery over the next frames", () => {
+  planned();
+  const world = createWorldScene(valley, { settings: qualitySettings("low"), track: createTracker().track, stage: { budgetMs: 0, now: () => 0, progressive: true } });
+  world.setEnvironment(day);
+  for (const name of ["sky", "sea", "terrain", "riders", "nightLights"]) assert.ok(world.scene.getObjectByName(name), `${name} at once`);
+  assert.equal(world.scene.getObjectByName("forest").children.length, 0, "no trees yet");
+  world.setStatues([]);
+  for (let i = 0; i < 40; i += 1) world.update(frame());
+  assert.ok(world.scene.getObjectByName("forest").children.length > 0, "the trees came");
+  assert.equal(world.scene.getObjectByName("forest").matrixWorldAutoUpdate, false);
+});
+
+test("a frame's matrix update walks none of the static layers' objects, and a moved object still follows", () => {
+  const { world } = planned();
+  const statics = new Set();
+  for (const name of ["forest", "roadside", "scrub", "landRows", "fieldEdges"]) world.scene.getObjectByName(name).traverse((o) => statics.add(o));
+  const walk = THREE.Object3D.prototype.updateMatrixWorld;
+  let walked = 0;
+  THREE.Object3D.prototype.updateMatrixWorld = function (force) {
+    if (statics.has(this)) walked += 1;
+    return walk.call(this, force);
+  };
+  try {
+    // As the renderer does on every frame.
+    world.scene.updateMatrixWorld();
+    world.scene.updateMatrixWorld();
+  } finally {
+    THREE.Object3D.prototype.updateMatrixWorld = walk;
+  }
+  assert.equal(walked, 0, `static objects walked: ${walked}`);
+  const sun = world.scene.getObjectByName("sun");
+  sun.position.set(12, 34, 56);
+  world.scene.updateMatrixWorld();
+  assert.deepEqual(new THREE.Vector3().setFromMatrixPosition(sun.matrixWorld).toArray(), [12, 34, 56]);
 });

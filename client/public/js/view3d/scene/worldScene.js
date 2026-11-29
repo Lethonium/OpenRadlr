@@ -49,19 +49,36 @@ export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, fa
  * neither recomposes its matrix nor makes everything below it recompute (the forest alone has thousands). An object
  * a layer adds later (crop plants) works out its own matrices once, then stays as it is.
  */
-const STATIC_LAYERS = new Set(["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "crops", "roads"]);
+const STATIC_LAYERS = new Set(["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges"]);
 /** The kinds drawn as impostors beyond their switch (ADR 0036). */
 const IMPOSTOR_KINDS = Object.values(NATURE).filter((asset) => asset.impostor).map((asset) => asset.meta.id);
 /** The layers an atlas changes: the woods and verge lose their far trees, the impostors show them. */
 const IMPOSTOR_LAYERS = ["forest", "roadside", "impostors"];
-/** Fixes a static layer's world matrices where it was built; any other layer is left as it is. */
+/** The scenery a progressive scene adds after its first frames (the rest is built at once). */
+const SCENERY = Object.freeze(["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "statues", "crowd", "clouds"]);
+/** An empty stand-in for a layer still to be built: it answers every call a layer gets and draws nothing. */
+const placeholder = (name) => {
+  const object = new THREE.Group();
+  object.name = name;
+  const none = () => {};
+  return { object, update: none, setEnvironment: none, setQuality: none, dispose: none, setRows: none, setBands: none, isolate: none, seatHeads: () => new Map(), aheadOf: () => 0 };
+};
+/** Nothing to do: a static layer's matrices were worked out once (see `settle`). */
+const keepPlaced = () => {};
+/**
+ * Fixes a static layer's matrices where it was built; any other layer is left as it is. Three's per-frame walk
+ * descends into every child even where `matrixWorldAutoUpdate` is off, and recomputes each local matrix that updates
+ * itself: so every object stops updating its own, and the layer's root stops the walk at itself.
+ */
 const settle = (layer) => {
-  if (!STATIC_LAYERS.has(layer.object.name)) return layer;
-  layer.object.updateMatrixWorld(true);
-  layer.object.traverse((object) => {
+  const root = layer.object;
+  if (!STATIC_LAYERS.has(root.name)) return layer;
+  THREE.Object3D.prototype.updateMatrixWorld.call(root, true);
+  root.traverse((object) => {
     object.matrixAutoUpdate = false;
+    object.matrixWorldAutoUpdate = false;
   });
-  layer.object.matrixWorldAutoUpdate = false;
+  root.updateMatrixWorld = keepPlaced;
   return layer;
 };
 /** The layers the workout's side view keeps: backdrop, ground and my athlete. */
@@ -96,18 +113,19 @@ const LIGHTNING = 3;
  * Builds the scene for a built world.
  * @param {{ground?: {near: object, far: object}, roads?: object, rivers?: object, plan?: import("../../world/plan/index.js").WorldPlan, season?: string}} world the scene object from `buildScene`
  * @param {{settings: import("../quality.js").QualitySettings, track: import("./tracker.js").Tracker["track"],
- *   stage?: boolean | {budgetMs?: number, now?: () => number}}} options `stage` rebuilds a new level's or season's layers
- *   over several frames (`budgetMs` of building per frame, at least one layer; `now` the clock in ms) while the old ones
- *   are still drawn, then swaps them in together, once `setWarm`'s compile has their shaders ready; without it a
- *   rebuild happens in the call
+ *   stage?: boolean | {budgetMs?: number, now?: () => number, progressive?: boolean}}} options `stage` rebuilds a new
+ *   level's or season's layers over several frames (`budgetMs` of building per frame, at least one layer; `now` the
+ *   clock in ms) while the old ones are still drawn, then swaps them in together, once `setWarm`'s compile has their
+ *   shaders ready; without it a rebuild happens in the call. `progressive` builds only the ground, sea, sky and roads
+ *   at once and adds the scenery the same way, so the world shows quickly (the start menu's island)
  */
 export function createWorldScene(world, { settings, track, stage = false }) {
   const { own, disposeAll } = createOwner(track);
   const uniforms = createSharedUniforms();
   const grain = own(createGrainTexture());
   const scene = new THREE.Scene();
-  // The root never moves. Left to recompose each frame, it would force every matrix below it to be worked out again,
-  // the static layers' too; this way only objects that move (riders, animals, the camera's grass) do their own.
+  // The scene itself never moves. Left on, Three recomputes its matrix every frame and, taking that as a change,
+  // walks every object below it, the static layers too (see `settle`).
   scene.matrixAutoUpdate = false;
   scene.fog = new THREE.FogExp2(0xffffff, 0.0002);
 
@@ -162,15 +180,18 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     weather: () => createWeatherLayer(plants()),
     nightLights: () => createNightLights(plan, { ...plants(), ground: world.ground }),
   };
+  // A progressive scene starts its scenery as stand-ins, built for real over the first frames (see `rebuild` below).
+  const progressive = Boolean(stage && stage.progressive);
+  const first = (name) => (progressive && SCENERY.includes(name) ? placeholder(name) : makers[name]());
   const layers = [createSky({ uniforms, track })];
   if (world.ground) {
     uniforms.fogBase.value = world.ground.near.water;
     layers.push(createSea(world.ground, { uniforms, track }), makers.terrain());
-    if (plan) layers.push(makers.islands(), makers.forest(), makers.impostors(), makers.crops(), makers.roadside(), makers.landRows(), makers.scrub(), makers.fieldEdges(), makers.grass(), makers.settlements(), makers.farms(), makers.landmarks(), makers.fauna());
+    if (plan) layers.push(...["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna"].map(first));
   }
   if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current }));
   if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
-  layers.push(makers.arches(), makers.furniture(), makers.venues(), ...(world.studio ? [makers.studio()] : []), makers.riders(), makers.athletes(), makers.statues(), makers.crowd(), makers.lemons(), makers.highlight(), makers.clouds(), makers.weather(), makers.nightLights());
+  layers.push(...["arches", "furniture", "venues", ...(world.studio ? ["studio"] : []), "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"].map(first));
   for (const layer of layers) scene.add(settle(layer).object);
 
   /** A new layer `name` from the current settings, season and plan, given the rows, bands and light of now. */
@@ -325,6 +346,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     rebuild(...QUALITY_LAYERS);
   };
   setQuality(settings);
+  if (progressive) rebuild(...SCENERY);
 
   /** Puts the sun on its ray from `focus`, the shadow box snapped to shadow texels so it does not shimmer. */
   const placeSun = (focus, half) => {

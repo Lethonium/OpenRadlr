@@ -299,8 +299,9 @@ export class View3D {
   #resolution;
   /** True until this world's shaders are compiled (see `#warm`); a later level or season warms its own new layers. */
   #needsWarm = true;
-  /** When the first world began waiting for its impostor atlas (ms), null before. */
+  /** When the first world began waiting for its impostor atlas (ms), null before; whether that wait is over for good. */
   #bakeWaitSince = null;
+  #bakeWaitOver = false;
   /** The clock (ms) the first bake's wait is timed by. */
   now = () => globalThis.performance.now();
   /** Compiling the shaders ahead: the view draws nothing meanwhile, so the last picture stays and the page runs on. */
@@ -320,9 +321,9 @@ export class View3D {
    *   the weather follows the season, the map and its UTC day; none means clear) and `override` (a fixed weather, `?weather=`), `quality` the graphics level the
    *   scene is built at (building at one level and switching costs the scene twice), `antialias` the canvas's own MSAA
    *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
-   *   for the performance log
+   *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, onEvent = () => {} } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, onEvent = () => {}, progressive = false } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     this.route = route;
@@ -346,7 +347,8 @@ export class View3D {
     this.#weatherInput = { date: weather?.date ?? null, override: weather?.override ?? null, seed: world.seed ?? world.terrain?.seed ?? 0 };
     /** The world as a Three.js scene: ground, sea, sky and sun, with its riders, athletes and the studio. */
     // Staged: a new level or season is built over a few frames while this one is still drawn, and swapped in warm.
-    this.worldScene = createWorldScene(world, { settings: qualitySettings(this.quality), track: this.tracker.track, stage: true });
+    // `progressive` (the start menu's island): the ground at once, the scenery over the first frames.
+    this.worldScene = createWorldScene(world, { settings: qualitySettings(this.quality), track: this.tracker.track, stage: { progressive } });
     if (typeof this.engine.warm === "function") this.worldScene.setWarm((root) => this.engine.warm(root, this.worldCamera, this.worldScene.scene));
     // The far trees' pictures are baked on this device, on the engine's own renderer (ADR 0036).
     const renderer = this.engine.renderer;
@@ -391,6 +393,8 @@ export class View3D {
     this.worldScene.setQuality(settings, { planFollows });
     this.#resolution.setFloor(settings.resolutionFloor);
     this.#uploads.setReach(settings.preloadReach);
+    // What stays also needs new shaders: another target (Low draws to the canvas) and shadows change every material's.
+    this.#needsWarm = true;
   }
 
   /**
@@ -435,6 +439,17 @@ export class View3D {
     const changed = season !== this.season;
     this.season = season;
     if (changed) this.worldScene.setSeason(season);
+  }
+
+  /**
+   * The weather to draw from now on (the rider's setting changed): `date` rolls the map's weather of that day, none
+   * draws clear skies, `override` a fixed one. The next frame's light and rain follow.
+   * @param {{date?: Date|null, override?: object|null}} weather
+   */
+  setWeather({ date = null, override = null } = {}) {
+    this.#weatherInput = { ...this.#weatherInput, date, override };
+    this.#weatherCache = null;
+    this.#environment = null;
   }
 
   /** The day's weather: the fixed one if given, else the season's roll for this map and UTC day, or none without a date. */
@@ -858,10 +873,16 @@ export class View3D {
    * device too slow for it shows the world after `BAKE.firstWaitMs`; the bake then goes on within the frames.
    */
   #bakeFirst() {
-    if (!this.worldScene.baking?.()) return false;
+    if (this.#bakeWaitOver) return false;
+    if (!this.worldScene.baking?.()) {
+      this.#bakeWaitOver = true;
+      return false;
+    }
     this.#bakeWaitSince ??= this.now();
-    if (this.now() - this.#bakeWaitSince > BAKE.firstWaitMs) return false;
-    return this.worldScene.stepBake(BAKE.firstMs, { immediate: true });
+    const waiting = this.now() - this.#bakeWaitSince <= BAKE.firstWaitMs && this.worldScene.stepBake(BAKE.firstMs, { immediate: true });
+    // Only the first world waits: a later level or season bakes within the frames (it is warmed again, see setQuality).
+    if (!waiting) this.#bakeWaitOver = true;
+    return waiting;
   }
 
   /** The grade in percent under a rider on a route (0 on a road of the network or on an unknown route). */

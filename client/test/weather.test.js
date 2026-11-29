@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WEATHER_KINDS, WEATHER_ODDS, precipitationAt, weatherFor, weatherFromLocation } from "../public/js/world/weather.js";
+import { WEATHER_KINDS, WEATHER_ODDS, precipitationAt, weatherChoices, weatherFor, weatherFromLocation, weatherInput, weatherMode } from "../public/js/world/weather.js";
 import { SEASONS } from "../public/js/world/seasons.js";
 
 const utcDay = (i) => new Date(Date.UTC(2026, 0, 1 + i, 12));
@@ -85,4 +85,25 @@ test("an unknown or missing ?weather keeps the fallback", () => {
   const fallback = { kind: "rain", strength: 0.6 };
   assert.equal(weatherFromLocation("?weather=hail", fallback), fallback);
   assert.equal(weatherFromLocation("", fallback), fallback);
+});
+
+test("the weather setting is clear unless the rider asked for the daily weather", () => {
+  assert.equal(weatherMode(null), "clear", "no rain by default");
+  assert.equal(weatherMode("daily"), "daily");
+  assert.equal(weatherMode("storm"), "clear", "anything else is clear");
+});
+
+test("the setting offers clear skies first, then the daily weather", () => {
+  assert.deepEqual(weatherChoices().map((c) => c.id), ["clear", "daily"]);
+  for (const { label } of weatherChoices()) assert.match(label, /^weather\./);
+});
+
+test("clear skies give a view no day to roll its weather from; the daily weather gives it today", () => {
+  const date = new Date(Date.UTC(2026, 10, 29));
+  assert.deepEqual(weatherInput("clear", "", date), { date: null, override: null });
+  assert.deepEqual(weatherInput("daily", "", date), { date, override: null });
+});
+
+test("?weather= still previews a weather over the setting", () => {
+  assert.deepEqual(weatherInput("clear", "?weather=storm", new Date()).override, { kind: "storm", strength: 1 });
 });
