@@ -574,3 +574,13 @@ test("a staged scene says when it is rebuilding, until the new layers are in", (
   for (let i = 0; i < SEASON_LAYERS.length; i += 1) world.update(frame());
   assert.equal(world.rebuilding(), false);
 });
+
+test("the sun's shadow box is the level's own size", () => {
+  const { world } = make({ quality: "medium" });
+  const lean = createWorldScene({ ground: groundFixture("summer") }, { settings: { ...qualitySettings("medium"), shadowHalf: 80 }, track: createTracker().track });
+  lean.setEnvironment(day);
+  world.update(frame());
+  lean.update(frame());
+  assert.equal(world.sun.shadow.camera.right, 130);
+  assert.equal(lean.sun.shadow.camera.right, 80);
+});

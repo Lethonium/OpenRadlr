@@ -231,7 +231,7 @@ test("offSwitchesAt leaves out the effects a level has off already", () => {
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
@@ -291,4 +291,18 @@ test("the trial switches thin the shadows and shrink the bloom", () => {
   } finally {
     setQualityOff([]);
   }
+});
+
+test("lean shadows shrink the shadow box and leave the leaf cards out", () => {
+  try {
+    setQualityOff(["leanshadow"]);
+    assert.equal(qualitySettings("medium").shadowHalf, 80);
+    assert.equal(qualitySettings("medium").leafShadows, false);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("trees switch to pictures outside the level's own shadow box", () => {
+  assert.equal(switchDistance({ ...qualitySettings("medium"), shadowHalf: 80, impostors: { near: 10 } }, 10), 80);
 });

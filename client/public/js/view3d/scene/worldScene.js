@@ -359,7 +359,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     sun.target.updateMatrixWorld();
   };
   const lastFocus = [0, 0, 0];
-  placeSun(lastFocus, SUN.shadowHalf);
+  placeSun(lastFocus, current.shadowHalf ?? SUN.shadowHalf);
 
   /**
    * Warms `root`'s shaders as lit now, resolving once those are ready, then, in the background, as lit in the other
@@ -393,7 +393,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       uniforms.time.value += frame.dt;
       shadowsOn = frame.shadows !== false;
       sun.castShadow = shadowSize > 0 && shadowsOn;
-      const half = frame.shadowHalf ?? SUN.shadowHalf;
+      const half = frame.shadowHalf ?? current.shadowHalf ?? SUN.shadowHalf;
       const box = sun.shadow.camera;
       if (Math.abs(box.right - half) > 1) {
         box.left = -half;

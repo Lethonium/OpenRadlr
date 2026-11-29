@@ -55,7 +55,7 @@ export function qualityLevel(stored) {
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
 
 const RINGS = Object.freeze({
   low: rings({ r: 8, dens: 8, w: 0.14, segs: 2 }, { r: 20, dens: 3, w: 0.24, segs: 2 }, { r: 46, dens: 1, w: 0.55, segs: 1, h: 1.05 }, { r: 88, dens: 0.18, w: 1.1, segs: 1, h: 1.1 }),
@@ -86,12 +86,14 @@ const OFF_SWITCHES = Object.freeze({
   // Trials (the bench's effects run): look-keeping savings measured before they become a level's own.
   shadow2: { shadowEvery: 2 },
   bloomq: { bloomScale: 0.25 },
+  leanshadow: { shadowHalf: 80, leafShadows: false },
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
   impostors: (base) => base.impostors.reach > 0,
   shadow2: (base) => base.shadows,
   bloomq: (base) => base.bloom,
+  leanshadow: (base) => base.shadows,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
@@ -180,7 +182,7 @@ export function setImpostorNear(factor) {
   return NEAR;
 }
 
-/** Half the sun's shadow box (`SUN.shadowHalf` in worldScene.js): inside it trees cast shadows, so they stay 3D. */
+/** Half the sun's shadow box by default (a level's `shadowHalf`; `SUN.shadowHalf` in worldScene.js): inside it trees cast shadows, so they stay 3D. */
 const SHADOW_HALF = 130;
 
 /**
@@ -191,7 +193,7 @@ const SHADOW_HALF = 130;
  */
 export function switchDistance(settings, height) {
   const distance = settings.impostors.near * (height / 10);
-  return settings.shadows ? Math.max(SHADOW_HALF, distance) : distance;
+  return settings.shadows ? Math.max(settings.shadowHalf ?? SHADOW_HALF, distance) : distance;
 }
 
 /**
