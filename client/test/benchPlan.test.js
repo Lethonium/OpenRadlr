@@ -15,7 +15,7 @@ test("a levels run with the range upside down measures the one level", () => {
 test("an effects run measures the reference, then each effect it draws off, then half its pixels", () => {
   const variants = benchVariants({ mode: "effects", ref: "medium" });
   assert.deepEqual(variants[0], plain("medium"));
-  assert.deepEqual(variants.slice(1).map((v) => v.label), ["ssao off", "bloom off", "shadows off", "msaa off", "preload off", "impostors off", "shadows every 2nd frame", "bloom at quarter size", "lean shadows (80 m box, no leaf cards)", "half the pixels"]);
+  assert.deepEqual(variants.slice(1).map((v) => v.label), ["ssao off", "32-bit float depth", "bloom off", "shadows off", "msaa off", "preload off", "impostors off", "shadows every 2nd frame", "bloom at quarter size", "lean shadows (80 m box, no leaf cards)", "half the pixels"]);
   assert.deepEqual(variants[1], { level: "medium", off: ["ssao"], hide: [], pixels: 1, label: "ssao off" });
   assert.equal(variants.at(-1).pixels, 0.5);
 });

@@ -84,9 +84,12 @@ function shadowStandIns(root) {
 
 const defaultRenderer = (canvas, { antialias = false } = {}) => new THREE.WebGLRenderer({ canvas, antialias, powerPreference: "high-performance" });
 
-/** The scene target: half-float HDR with a depth texture the post chain reads. */
-function sceneTarget(width, height, samples) {
-  const depthTexture = new THREE.DepthTexture(width, height);
+/**
+ * The scene target: half-float HDR with a depth texture the post chain reads. `floatDepth` stores depth as 32-bit
+ * floats: an old Adreno reads the default 24-bit depth so coarsely that the occlusion draws stripes on flat ground.
+ */
+export function sceneTarget(width, height, samples, floatDepth = false) {
+  const depthTexture = new THREE.DepthTexture(width, height, floatDepth ? THREE.FloatType : THREE.UnsignedIntType);
   return new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples, depthTexture });
 }
 
@@ -189,7 +192,7 @@ export class Engine {
     this.target = null;
     if (this.settings === qualitySettings("low")) return;
     const { width, height } = this.size;
-    this.target = sceneTarget(width, height, this.settings.msaa);
+    this.target = sceneTarget(width, height, this.settings.msaa, this.settings.floatDepth);
     this.#post = this.#createPost(this.renderer, this.target, this.settings);
   }
 

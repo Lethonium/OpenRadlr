@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import * as THREE from "../public/js/three.js";
-import { engineFor } from "../public/js/view3d/engine/engine.js";
+import { engineFor, sceneTarget } from "../public/js/view3d/engine/engine.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
 import { fakeRenderer } from "./support/fakeRenderer.js";
 
@@ -452,4 +452,9 @@ test("a level that draws its shadows every second frame asks for them on every o
     asked.push([fake.shadowMap.autoUpdate, fake.shadowMap.needsUpdate]);
   }
   assert.deepEqual(asked, [[false, true], [false, false], [false, true], [false, false]]);
+});
+
+test("the scene target stores depth as 24-bit integers unless asked for floats", () => {
+  assert.equal(sceneTarget(4, 4, 0).depthTexture.type, THREE.UnsignedIntType);
+  assert.equal(sceneTarget(4, 4, 0, true).depthTexture.type, THREE.FloatType);
 });
