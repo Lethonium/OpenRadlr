@@ -1,0 +1,97 @@
+// The performance bench's report (docs/performance-bench.md): plain text to paste into a chat or an issue.
+// English on purpose: a dev page, like the workbench (// i18n-ok throughout). Pure.
+
+/** A number of milliseconds to one place, or a dash. */
+const ms = (value) => (value === null || value === undefined ? "-" : value.toFixed(1));
+const pad = (text, width) => String(text).padEnd(width);
+const padLeft = (text, width) => String(text).padStart(width);
+const round1 = (value) => Math.round(value * 10) / 10;
+
+const COLUMNS = "level   fps   p50   p95   p99   max  stut   cpu   gpu  load  calls   tris  ready"; // i18n-ok
+
+/**
+ * A level's line: its verdict, frame times, CPU and GPU, how busy, what it draws, how long its world took. `label`
+ * starts the line (the level, or the effect switched off), padded to `width`.
+ */
+function levelLine(result, label = result.level, width = 7) {
+  const name = pad(label, width);
+  if (result.crashed) return `${name} crashed (the page died: out of memory or lost GPU)`; // i18n-ok
+  if (result.error) return `${name} failed: ${result.error}`; // i18n-ok
+  if (result.timedOut) return `${name} not ready after ${Math.round(result.readyMs / 1000)} s`; // i18n-ok
+  const s = result.summary;
+  const load = result.headroom === null || result.headroom === undefined ? "-" : `${Math.round(result.headroom * 100)}%`;
+  return [
+    name,
+    pad(result.verdict ?? "-", 4),
+    padLeft(ms(s.p50), 5),
+    padLeft(ms(s.p95), 5),
+    padLeft(ms(s.p99), 5),
+    padLeft(Math.round(s.max ?? 0), 5),
+    padLeft(s.stutters, 5),
+    padLeft(ms(s.cpu), 5),
+    padLeft(ms(s.gpu), 5),
+    padLeft(load, 5),
+    padLeft(result.calls ?? "-", 6),
+    padLeft(result.triangles === null || result.triangles === undefined ? "-" : `${Math.round(result.triangles / 1000)}k`, 6),
+    padLeft(`${(result.readyMs / 1000).toFixed(1)}s`, 6),
+  ].join(" ");
+}
+
+/** The resolution drawn and each stretch's p95 and stutters, so a bad spot shows (a town, a wood). */
+function spotsLine(result) {
+  const parts = (result.spots ?? []).map((spot) => `${(spot.at / 1000).toFixed(1)} km p95 ${ms(spot.summary.p95)} stut ${spot.summary.stutters}`); // i18n-ok
+  if (result.drawn) parts.unshift(`drawn ${result.drawn}`); // i18n-ok
+  return parts.length ? `        ${parts.join(" · ")}` : null;
+}
+
+/**
+ * What each effect costs at the reference level: the GPU and CPU time (ms, medians) and the p95 frame time saved
+ * when it is off, the costliest first (GPU time where timed, else the p95). Empty without the reference measured.
+ * @param {readonly object[]} results
+ * @param {string} ref
+ * @returns {{name: string, gpuMs: number|null, cpuMs: number|null, p95Ms: number|null}[]}
+ */
+export function effectCosts(results, ref) {
+  const base = results.find((r) => r.level === ref && r.off.length === 0 && r.summary);
+  if (!base) return [];
+  const saved = (a, b) => (a === null || a === undefined || b === null || b === undefined ? null : round1(a - b));
+  return results
+    .filter((r) => r.level === ref && r.off.length === 1 && r.summary)
+    .map((r) => ({
+      name: r.off[0],
+      gpuMs: saved(base.summary.gpu, r.summary.gpu),
+      cpuMs: saved(base.summary.cpu, r.summary.cpu),
+      p95Ms: saved(base.summary.p95, r.summary.p95),
+    }))
+    .sort((a, b) => (b.gpuMs ?? b.p95Ms ?? 0) - (a.gpuMs ?? a.p95Ms ?? 0));
+}
+
+/**
+ * The report: device and build, a line per level (with its stretches), and for a full run what each effect costs.
+ * @param {Record<string, unknown>} header
+ * @param {readonly object[]} results
+ */
+export function benchReport(header, results) {
+  const lines = [
+    `OpenRadlr performance bench · ${header.mode} · ${header.started}`, // i18n-ok
+    `build ${header.build ?? "?"} · route ${header.route ?? "default"}`, // i18n-ok
+    `device ${header.device}`, // i18n-ok
+    `GPU ${header.gpu ?? "?"} · ${header.cores ?? "?"} cores · ${header.memory ?? "? GB"} · ${header.screen} · ${header.refreshHz ?? "?"} Hz · GPU timer ${header.gpuTimer ? "yes" : "no"}`, // i18n-ok
+    "",
+    COLUMNS,
+  ];
+  for (const result of results.filter((r) => r.off.length === 0)) {
+    lines.push(levelLine(result));
+    const spots = spotsLine(result);
+    if (spots) lines.push(spots);
+  }
+  const crashedEffects = results.filter((r) => r.off.length > 0 && !r.summary);
+  const costs = effectCosts(results, header.ref);
+  if (costs.length || crashedEffects.length) {
+    lines.push("", `Effects at ${header.ref} (time saved when off; gpu/cpu medians, p95 frame time):`); // i18n-ok
+    for (const cost of costs) lines.push(`${pad(cost.name, 10)} gpu ${ms(cost.gpuMs)} ms · cpu ${ms(cost.cpuMs)} ms · p95 ${ms(cost.p95Ms)} ms`); // i18n-ok
+    for (const r of crashedEffects) lines.push(levelLine(r, r.off[0], 10));
+  }
+  lines.push("", "fps: 60 = p95 ≤ 20 ms, p99 ≤ 34 ms, no stutter; 30 = p95 ≤ 36 ms, no stutter. stut = frames over 50 ms. load = busier of cpu/gpu against 16.7 ms."); // i18n-ok
+  return lines.join("\n");
+}

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, setQualityOff, qualitySettings, renderPixelRatio, switchDistance } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, offSwitchesAt, setQualityOff, qualitySettings, renderPixelRatio, switchDistance } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -221,6 +221,23 @@ test("?off=impostors draws no impostors at any level", () => {
   try {
     assert.deepEqual(setQualityOff(["impostors"]), ["impostors"]);
     for (const name of QUALITY_LEVELS) assert.equal(qualitySettings(name).impostors.reach, 0, name);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("offSwitchesAt leaves out the effects a level has off already", () => {
+  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors"]);
+});
+
+test("offSwitchesAt lists every effect a level draws", () => {
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors"]);
+});
+
+test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
+  try {
+    setQualityOff(["ssao"]);
+    assert.ok(offSwitchesAt("medium").includes("ssao"));
   } finally {
     setQualityOff([]);
   }

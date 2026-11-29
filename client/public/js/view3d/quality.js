@@ -114,6 +114,19 @@ export function setQualityOff(names) {
   return OFF;
 }
 
+/**
+ * The `?off=` switches that change something at a level as built (whatever switches are applied now): the effects
+ * a level draws, for the performance bench's cost of each.
+ * @param {string} name a level
+ * @returns {string[]}
+ */
+export function offSwitchesAt(name) {
+  const base = SETTINGS[qualityLevel(name)];
+  return Object.keys(OFF_SWITCHES).filter((off) =>
+    off === "impostors" ? base.impostors.reach > 0 : Object.entries(OFF_SWITCHES[off]).some(([key, value]) => base[key] !== value),
+  );
+}
+
 /** The `?impostorNear=` factor's bounds: closer than a quarter would draw pictures beside the road, past four undoes them. */
 const NEAR_FACTOR = Object.freeze({ min: 0.25, max: 4 });
 
