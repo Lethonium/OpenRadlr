@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as THREE from "../public/js/three.js";
 import { readFileSync } from "node:fs";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { identity, lookAt, multiply, perspective, placement, rotationXAbout, transformPoint, yawFor } from "../public/js/view3d/math.js";
@@ -1190,4 +1191,18 @@ test("after each frame the world is uploaded ahead a little, every drawable obje
   for (let i = 0; i < 300; i += 1) render();
   assert.ok(uploaded.length > 0);
   assert.equal(new Set(uploaded).size, uploaded.length, "none twice");
+});
+
+test("a rider's cyclist made ahead is uploaded before it is drawn", () => {
+  const { view, engine, render } = worldView();
+  const uploaded = [];
+  engine.preupload = (scene, camera, objects) => uploaded.push(...objects);
+  const made = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  made.add(mesh);
+  made.visible = false;
+  view.worldScene.scene.add(made);
+  view.worldScene.takeFresh = () => [made];
+  render();
+  assert.ok(uploaded.includes(mesh));
 });

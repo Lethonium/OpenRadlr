@@ -23,6 +23,8 @@ import { createRider } from "../assets/riders/rider.js";
 import { createVehicle, seatFit } from "../assets/riders/vehicles.js";
 import { createOwner } from "./tracker.js";
 
+/** How many of the nearest cheap riders may have their cyclist made ahead. */
+const PREPARE_AHEAD = 2;
 /** Seconds a rider may be out of the full set before its cyclist goes to the free list. */
 const POOL_DELAY = 2;
 /** Cyclists kept on the free list. */
@@ -146,6 +148,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   };
 
   const destroy = (record) => {
+    record.cyclist?.object.removeFromParent();
     record.owner.disposeAll();
     record.kit?.disposeAll();
   };
@@ -194,9 +197,29 @@ export function createRiderLayer({ settings, uniforms, track }) {
     return record;
   };
 
+  /** Cyclists made ahead since `takeFresh` last asked (the view sends them to the GPU before they are drawn). */
+  let fresh = [];
+
+  /**
+   * Makes the cyclist of a rider about to turn full, hidden in the scene: building it (its rig, bike and painted kit)
+   * and uploading it in the frame it turns full was a stutter.
+   */
+  const prepare = (rider) => {
+    const record = create(rider.id, rider.tint, rider.lookId ?? rider.id, Boolean(rider.classic));
+    record.cyclist.object.visible = false;
+    object.add(record.cyclist.object);
+    addFree(record);
+    fresh.push(record.cyclist.object);
+  };
+
   const release = (record) => {
     active.delete(record.key);
     object.remove(record.cyclist.object);
+    addFree(record);
+  };
+
+  /** Puts a record on the free list, dropping the oldest past the pool's size. */
+  const addFree = (record) => {
     free.set(record.key, record);
     while (free.size > POOL_SIZE) {
       const [oldest] = free.keys();
@@ -358,6 +381,12 @@ export function createRiderLayer({ settings, uniforms, track }) {
     object,
     /** What was drawn last frame, for tests and the readout. */
     stats: () => ({ ...counts }),
+    /** The cyclists made ahead since the last call, hidden in the scene (to upload before they are drawn). */
+    takeFresh() {
+      const made = fresh;
+      fresh = [];
+      return made;
+    },
     /** The full cyclist drawn for this rider id last frame, or null. */
     cyclistOf: (id) => [active.get(id), active.get(`${id}c`)].find((record) => record?.drawn)?.cyclist ?? null,
     /** The vehicle asset drawn for this vehicle id last frame, or null. */
@@ -395,6 +424,9 @@ export function createRiderLayer({ settings, uniforms, track }) {
         cyclist.ride(frame.dt, { cadence: rider.cadence, speed: rider.speed, grade: rider.grade, t: frame.t, near: true });
         addBlob(rider);
       }
+      // The nearest cheap riders are the next to turn full: one of them gets its cyclist made ahead, one a frame.
+      const next = fullBudget > 0 ? far.slice(0, PREPARE_AHEAD).find(({ rider }) => !active.has(poolKey(rider)) && !free.has(poolKey(rider))) : null;
+      if (next) prepare(next.rider);
       for (const record of [...active.values()]) {
         if (record.drawn) continue;
         record.cyclist.object.visible = false;

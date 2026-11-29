@@ -806,7 +806,10 @@ export class View3D {
       while (node.parent) node = node.parent;
       return node === scene;
     };
-    const batch = this.#uploads.next([x, y, z]).map((c) => c.object).filter(inScene);
+    // What a layer just made ahead (a rider about to turn full) goes first, then the nearest of the world.
+    const fresh = [];
+    for (const root of this.worldScene.takeFresh?.() ?? []) root.traverse((object) => (object.isMesh || object.isPoints || object.isLine) && fresh.push(object));
+    const batch = [...fresh, ...this.#uploads.next([x, y, z]).map((c) => c.object)].filter(inScene);
     if (batch.length) this.engine.preupload(scene, this.worldCamera, batch, this.#uploadLights);
   }
 

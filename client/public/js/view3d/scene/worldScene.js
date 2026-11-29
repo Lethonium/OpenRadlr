@@ -354,6 +354,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     },
     /** Builds the layers of a level whose plan did not come after all (`setQuality` with `planFollows`). */
     settleQuality,
+    /** Objects layers made ahead since the last call (the riders about to turn full), hidden, to upload first. */
+    takeFresh: () => named("riders")?.takeFresh?.() ?? [],
     /** Whether a staged rebuild (a level or season) is being built or warmed and not yet swapped in. */
     rebuilding: () => pending !== null,
     /** Replaces the gyms' statue rows (`{gym, figures, material, figure}`). */
