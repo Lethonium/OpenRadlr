@@ -12,7 +12,8 @@ tap **Quick run** (every level, about 3 minutes) or **Full run** (every level, t
 - keep the page in front and the screen on (the page asks for a wake lock where the browser has one);
 - plug the phone or tablet in, close other apps, let a hot device cool down first: a throttled GPU measures
   slower than a cool one;
-- do not touch the screen: tapping the status line in the corner stops the run.
+- do not touch the screen: tapping the status line in the corner stops the run, and the report then shows the
+  variants measured so far (a device that breaks on High still reports Low and Medium).
 
 `?route=<id>` benches another route than the server's default. The report stays on the device (the start page
 shows the last one) until the next run.
@@ -53,6 +54,11 @@ low     60   16.7  17.1  18.0    24     0   3.1   8.2   49%    180   210k   4.2s
 - **calls / tris**: draw calls and triangles per frame before the post chain; **ready**: seconds from the page's
   start until the world was ready.
 - **drawn**: the scene's resolution in device pixels.
+- **stutters after**: what the frame before each stutter did, tallied: `upload` (geometry sent to the GPU),
+  `texture`, `shaders` (compiled mid-ride), `resize`, `rebuild`, or `?` (nothing counted: the GPU itself, a garbage
+  collection, the browser).
+- The header also gives the GPU's largest texture and whether fragment shaders have full floats (`highp`); a GPU
+  without them can draw depth effects with bands and blotches.
 
 A full run adds what each effect costs at the reference level: the GPU time, CPU time and p95 saved when it is
 off. The costliest comes first. On a device without GPU timing the p95 change is the only measure, and it only
