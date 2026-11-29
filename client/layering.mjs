@@ -24,6 +24,11 @@ const RULES = Object.freeze([
     folder: "js/view3d/scene/",
     allows: (target) => !target.startsWith("js/view3d/engine/"),
   },
+  {
+    // The 2D views: no Three.js of their own; their sprites come from view3d's baker (view3d/bake/spriteBake.js).
+    folder: "js/view2d/",
+    allows: (target) => !target.startsWith("js/view3d/engine/") && !THREE(target),
+  },
 ]);
 
 /**
@@ -39,7 +44,7 @@ export function layerViolations(files, read) {
     if (!rule) continue;
     for (const match of read(file).matchAll(IMPORT)) {
       const target = posix.normalize(posix.join(posix.dirname(file), match[1] ?? match[2]));
-      if (!rule.allows(target)) violations.push(`${file} imports ${target}`);
+      if (!rule.allows(target, file)) violations.push(`${file} imports ${target}`);
     }
   }
   return violations;
