@@ -99,6 +99,10 @@ const OFF_SWITCHES = Object.freeze({
   // trees, nearShadows.js, so the pictures may start inside the shadow box), and the grass without its outer ring.
   nearimpostors: (base) => ({ impostors: { ...base.impostors, near: base.impostors.near * 0.5 }, impostorClamp: false }),
   leangrass: (base) => ({ grassRings: base.grassRings.slice(0, -1) }),
+  // Blades beyond the first ring with two segments fewer (their bend is too small to see there), and the herds drawn
+  // only within 400 m (beyond, an animal is a pixel and a draw call per part).
+  grasslod: (base) => ({ grassRings: base.grassRings.map((ring, i) => (i === 0 ? ring : { ...ring, segs: Math.max(1, ring.segs - 2) })) }),
+  animalreach: (base) => ({ animals: { ...base.animals, drawReach: Math.min(base.animals.drawReach, 400) } }),
   lowshadow: { shadows: true, shadowMapSize: 1024, shadowHalf: 50, leafShadows: false, headlightShadows: false },
 });
 /** Off switches that only change something where a level has what they act on. */
@@ -114,6 +118,8 @@ const APPLIES = Object.freeze({
   phonepack: (base) => base.shadows,
   nearimpostors: (base) => base.impostors.reach > 0,
   leangrass: (base) => base.grassRings.length > 1,
+  grasslod: (base) => base.grassRings.slice(1).some((ring) => ring.segs > 1),
+  animalreach: (base) => base.animals.drawReach > 400,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
