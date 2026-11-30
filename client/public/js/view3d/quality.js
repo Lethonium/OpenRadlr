@@ -244,17 +244,17 @@ const SHADOW_HALF = 130;
 const SHADOW_MARGIN = 40;
 
 /**
- * How far (metres, on the ground) from the shadow box's centre things cast into the sun's shadow map (nearShadows.js):
- * the box's corners and a margin; 0 without shadows.
- * @param {QualitySettings} settings
- */
-/**
  * Whether what moves (riders, animals, the crowd, lemons) casts into the sun's shadow map: not where there is none,
  * nor where it is cached (`shadowCache`), which would keep their shadows where they were; they get contact blobs.
  * @param {QualitySettings} settings
  */
 export const movingShadows = (settings) => Boolean(settings.shadows) && !settings.shadowCache;
 
+/**
+ * How far (metres, on the ground) from the shadow box's centre things cast into the sun's shadow map (nearShadows.js):
+ * the box's corners and a margin; 0 without shadows.
+ * @param {QualitySettings} settings
+ */
 export function shadowReach(settings) {
   return settings.shadows ? Math.round((settings.shadowHalf ?? SHADOW_HALF) * Math.SQRT2 + SHADOW_MARGIN) : 0;
 }

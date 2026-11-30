@@ -107,9 +107,9 @@ export class Engine {
   #disposed = false;
   /** The camera of `preupload`: sees only the layer its objects are put on for it. */
   #uploadCamera = null;
-  /** Compiled shaders not yet put to first use, a few per frame (see `warm`). */
   /** Frames begun, for drawing the shadow map every few frames. */
   #frames = 0;
+  /** Compiled shaders not yet put to first use, a few per frame (see `warm`). */
   #unused = [];
 
   /**
