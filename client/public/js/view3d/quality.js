@@ -95,6 +95,10 @@ const OFF_SWITCHES = Object.freeze({
   pcf: { shadowType: "pcf" },
   pixels60: { pixelShare: 0.6 },
   phonepack: { pixelShare: 0.75, shadowMapSize: 1024, shadowType: "pcf" },
+  // Scenery trials: the trees' baked pictures from half the distance (shadows come from near copies of the 3D
+  // trees, nearShadows.js, so the pictures may start inside the shadow box), and the grass without its outer ring.
+  nearimpostors: (base) => ({ impostors: { ...base.impostors, near: base.impostors.near * 0.5 }, impostorClamp: false }),
+  leangrass: (base) => ({ grassRings: base.grassRings.slice(0, -1) }),
   lowshadow: { shadows: true, shadowMapSize: 1024, shadowHalf: 50, leafShadows: false, headlightShadows: false },
 });
 /** Off switches that only change something where a level has what they act on. */
@@ -108,6 +112,8 @@ const APPLIES = Object.freeze({
   shadow1k: (base) => base.shadowMapSize > 1024,
   pcf: (base) => base.shadows,
   phonepack: (base) => base.shadows,
+  nearimpostors: (base) => base.impostors.reach > 0,
+  leangrass: (base) => base.grassRings.length > 1,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
@@ -123,9 +129,15 @@ function applyOverrides() {
     ACTIVE = SETTINGS;
     return;
   }
-  const off = Object.assign({}, ...OFF.map((name) => OFF_SWITCHES[name]));
-  const near = (name) => ({ ...SETTINGS[name].impostors, near: SETTINGS[name].impostors.near * NEAR, ...(OFF.includes("impostors") ? { reach: 0 } : {}) });
-  ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, level({ ...SETTINGS[name], ...off, impostors: near(name), hide: Object.freeze([...HIDE]), pixelShare: PIXELS })])));
+  // A switch is its settings, or a function of the level's own (one that changes part of a nested setting).
+  const off = (base) => Object.assign({}, ...OFF.map((name) => (typeof OFF_SWITCHES[name] === "function" ? OFF_SWITCHES[name](base) : OFF_SWITCHES[name])));
+  const levelOf = (name) => {
+    const base = { ...SETTINGS[name], ...off(SETTINGS[name]) };
+    const impostors = { ...base.impostors, near: base.impostors.near * NEAR, ...(OFF.includes("impostors") ? { reach: 0 } : {}) };
+    // The `setPixelShare` share and a switch's own multiply: neither overrides the other.
+    return level({ ...base, impostors, hide: Object.freeze([...HIDE]), pixelShare: (base.pixelShare ?? 1) * PIXELS });
+  };
+  ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, levelOf(name)])));
 }
 
 /**
@@ -151,7 +163,7 @@ export function setQualityOff(names) {
 export function offSwitchesAt(name) {
   const base = SETTINGS[qualityLevel(name)];
   return Object.keys(OFF_SWITCHES).filter((off) =>
-    APPLIES[off] ? APPLIES[off](base) : Object.entries(OFF_SWITCHES[off]).some(([key, value]) => base[key] !== value),
+    APPLIES[off] ? APPLIES[off](base) : Object.entries(typeof OFF_SWITCHES[off] === "function" ? OFF_SWITCHES[off](base) : OFF_SWITCHES[off]).some(([key, value]) => base[key] !== value),
   );
 }
 
@@ -219,7 +231,7 @@ export function shadowReach(settings) {
  */
 export function switchDistance(settings, height) {
   const distance = settings.impostors.near * (height / 10);
-  return settings.shadows ? Math.max(settings.shadowHalf ?? SHADOW_HALF, distance) : distance;
+  return settings.shadows && settings.impostorClamp !== false ? Math.max(settings.shadowHalf ?? SHADOW_HALF, distance) : distance;
 }
 
 /**

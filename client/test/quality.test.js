@@ -227,11 +227,11 @@ test("?off=impostors draws no impostors at any level", () => {
 });
 
 test("offSwitchesAt leaves out the effects a level has off already", () => {
-  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "lowhouses", "pixels75", "pixels60", "lowshadow"]);
+  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "lowhouses", "pixels75", "pixels60", "nearimpostors", "leangrass", "lowshadow"]);
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "shadow1k", "pcf", "pixels60", "phonepack"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "shadow1k", "pcf", "pixels60", "phonepack", "nearimpostors", "leangrass"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
@@ -310,4 +310,37 @@ test("trees switch to pictures outside the level's own shadow box", () => {
 test("Low draws straight onto the canvas, the others into a target", () => {
   assert.equal(qualitySettings("low").direct, true);
   assert.equal(qualitySettings("medium").direct, false);
+});
+
+test("a switch's pixel share is kept, not overwritten by the default share", () => {
+  const full = renderPixelRatio(1000, 500, 2, qualitySettings("medium"));
+  try {
+    setQualityOff(["pixels75"]);
+    const less = renderPixelRatio(1000, 500, 2, qualitySettings("medium"));
+    assert.ok(Math.abs(less * less - full * full * 0.75) < 1e-9, `${less} against ${full}`);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("tree pictures from half the distance, even inside the shadow box", () => {
+  try {
+    setQualityOff(["nearimpostors"]);
+    const medium = qualitySettings("medium");
+    assert.equal(medium.impostors.near, 130);
+    assert.equal(switchDistance(medium, 10), 130 / 2 * 2);
+    assert.equal(switchDistance(medium, 5), 65);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("lean grass drops the outermost ring", () => {
+  const rings = qualitySettings("medium").grassRings.length;
+  try {
+    setQualityOff(["leangrass"]);
+    assert.equal(qualitySettings("medium").grassRings.length, rings - 1);
+  } finally {
+    setQualityOff([]);
+  }
 });
