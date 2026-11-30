@@ -434,13 +434,84 @@ test("a new season rebakes the atlas and swaps it with the layer", () => {
   world.dispose();
 });
 
+const pictureMeshes = (world) => world.scene.getObjectByName("fauna").children.filter((child) => child.name === "fauna-pictures");
+
+test("the animals are baked after the trees into an atlas of their own and show as one picture mesh", () => {
+  const { world } = planned();
+  const baker = fakeBaker();
+  const events = [];
+  world.setBaker(baker.make, { onEvent: (text) => events.push(text), now: baker.now });
+  assert.equal(baker.made.length, 2, "trees, then animals");
+  assert.ok(baker.made[0].kinds.includes("broadleaf"));
+  assert.ok(baker.made[1].kinds.every((key) => /^[a-z]+:[0-2]$/.test(key)), baker.made[1].kinds.join());
+  assert.equal(baker.made[1].assets("cow:1").options.seed, 2);
+  assert.equal(pictureMeshes(world).length, 0, "no pictures before the atlas");
+  bakeToEnd(world, { immediate: true });
+  assert.equal(pictureMeshes(world).length, 1);
+  assert.match(events.join("\n"), /animal pictures baked in \d+ ms/);
+  world.dispose();
+});
+
+test("a new season bakes the animals again; their pictures wait for it", () => {
+  const { world } = planned();
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  bakeToEnd(world, { immediate: true });
+  world.setSeason("winter");
+  assert.equal(baker.made.at(-1).season, "winter");
+  assert.equal(pictureMeshes(world).length, 0, "no summer pictures in winter");
+  bakeToEnd(world);
+  assert.equal(pictureMeshes(world).length, 1);
+  world.dispose();
+});
+
+test("a level with no picture reach bakes no animals and keeps its 3D animals", () => {
+  const { world } = planned();
+  world.setQuality({ ...qualitySettings("high"), animals: { ...qualitySettings("high").animals, pictureReach: 0 } });
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  assert.equal(baker.made.filter((options) => options.kinds.every((key) => key.includes(":"))).length, 0);
+  bakeToEnd(world, { immediate: true });
+  assert.equal(pictureMeshes(world).length, 0);
+  world.dispose();
+});
+
+test("a device that cannot bake the animals keeps their 3D animals", () => {
+  const { world } = planned();
+  const events = [];
+  const baker = fakeBaker();
+  world.setBaker(
+    (options) => {
+      if (options.assets) throw new BakeUnavailable(new Error("no render target"));
+      return baker.make(options);
+    },
+    { onEvent: (text) => events.push(text), now: baker.now },
+  );
+  assert.match(events.join("\n"), /animal pictures unavailable/);
+  assert.equal(pictureMeshes(world).length, 0);
+  world.dispose();
+});
+
+test("after the GPU context comes back the animals' atlas is baked again", () => {
+  const { world } = planned();
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  bakeToEnd(world, { immediate: true });
+  world.contextRestored();
+  assert.equal(pictureMeshes(world).length, 0, "the lost atlas is not drawn");
+  assert.equal(world.baking(), true);
+  bakeToEnd(world, { immediate: true });
+  assert.equal(pictureMeshes(world).length, 1);
+  world.dispose();
+});
+
 test("a level with the same tiles keeps its atlas", () => {
   const { world } = planned("medium");
   const baker = fakeBaker();
   world.setBaker(baker.make, { now: baker.now });
   bakeToEnd(world, { immediate: true });
   world.setQuality(qualitySettings("high"));
-  assert.equal(baker.made.length, 1);
+  assert.equal(baker.made.length, 2, "the trees' and the animals', neither again");
   assert.equal(world.baking(), false);
   assert.ok(world.scene.getObjectByName("impostors").children.length > 0);
   world.dispose();
@@ -492,7 +563,7 @@ test("disposing frees the atlas and any bake under way", () => {
 
 test("a level without impostors bakes none and keeps the 3D far trees", () => {
   const { world } = planned();
-  const off = { ...qualitySettings("high"), impostors: { ...qualitySettings("high").impostors, reach: 0 } };
+  const off = { ...qualitySettings("high"), impostors: { ...qualitySettings("high").impostors, reach: 0 }, animals: { ...qualitySettings("high").animals, pictureReach: 0 } };
   world.setQuality(off);
   const baker = fakeBaker();
   world.setBaker(baker.make, { now: baker.now });

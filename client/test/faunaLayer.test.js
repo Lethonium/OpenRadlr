@@ -100,11 +100,15 @@ test("a group of animals all far from the camera has its meshes hidden, one near
   layer.dispose();
 });
 
-test("above Low the animals are drawn from any distance", () => {
+test("without pictures an animal is drawn in 3D up to the level's drawReach and not beyond", () => {
   const layer = make("high");
   layer.setEnvironment(day);
+  const herd = plan.fauna.herds[0];
+  assert.equal(layer.reach3d, qualitySettings("high").animals.drawReach);
+  layer.update(frameAt(herd.x, herd.z));
+  assert.ok(bodiesOf(layer, herd.kind).some((mesh) => mesh.visible), "near: drawn");
   layer.update(frameAt(1e6, 1e6));
-  assert.ok(meshes(layer).every((mesh) => mesh.visible));
+  assert.ok(meshes(layer).every((mesh) => !mesh.visible), "far: no 3D animals at all");
   layer.dispose();
 });
 
@@ -143,13 +147,14 @@ test("every animal is drawn from the start, far ones too", () => {
   layer.dispose();
 });
 
-test("a kind with coats is split over at most three instanced groups", () => {
+test("a kind with coats is split over at most three coats of instanced groups", () => {
   const layer = make("high");
+  // Each coat has its own meshes, in as many squares of the island as it has animals in.
+  const coats = (kind) => new Set(bodiesOf(layer, kind).map((mesh) => mesh.name)).size;
   for (const kind of ["cow", "sheep", "horse", "pig", "chicken", "deer", "bird"]) {
-    const groups = bodiesOf(layer, kind).length;
-    assert.ok(groups <= (["deer", "bird"].includes(kind) ? 1 : 3), `${kind}: ${groups}`);
+    assert.ok(coats(kind) <= (["deer", "bird"].includes(kind) ? 1 : 3), `${kind}: ${coats(kind)}`);
   }
-  assert.ok(bodiesOf(layer, "cow").length > 1, "cows come in more than one coat");
+  assert.ok(coats("cow") > 1, "cows come in more than one coat");
   layer.dispose();
 });
 
@@ -190,7 +195,7 @@ test("butterflies and birds rest at night, walkers sleep, dolphins swim on", () 
 
 test("each level re-poses a wider ring and low keeps the fewest animals", () => {
   assert.deepEqual(QUALITY_LEVELS.map((l) => qualitySettings(l).animals.animateReach), [60, 120, 200, 300]);
-  assert.deepEqual(QUALITY_LEVELS.map((l) => qualitySettings(l).animals.drawReach), [250, Infinity, Infinity, Infinity]);
+  assert.deepEqual(QUALITY_LEVELS.map((l) => qualitySettings(l).animals.drawReach), [250, 300, 350, 400]);
   const totals = ["low", "medium"].map((detail) => createFaunaLayer(planOf(world, { detail }), { season: "summer", settings: qualitySettings(detail), track: createTracker().track, ground }).total);
   assert.ok(totals[0] < totals[1], `low ${totals[0]} < medium ${totals[1]}`);
 });

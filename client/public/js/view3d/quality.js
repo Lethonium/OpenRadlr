@@ -32,7 +32,8 @@ export function qualityLevel(stored) {
  * (metres from a town's or farm's centre) its detailed mesh is drawn (`near`) and its cheap twin (`far`), `weather` the
  * rain streaks and snowflakes in the box round the camera, `lampLights` the street lamps (nearest first) that
  * light the ground at night, `headlightShadows` whether the rider's headlight casts shadows, `animals` how far (metres) from the camera the
- * animals are re-posed each frame (`animateReach`) and how far a kind's animals must be for it to be drawn at all (`drawReach`), `riders` how many road riders are drawn as full cyclists (`full`, the nearest, and
+ * animals are re-posed each frame (`animateReach`), how far 3D animals are drawn when there are no pictures to take over (`drawReach`),
+ * and their baked pictures (ADR 0038): 3D within `pictureFrom` (cross-fading to the picture over the `impostors.band` beyond it), pictures up to `pictureReach`, none beyond (0: no pictures, no bake), `riders` how many road riders are drawn as full cyclists (`full`, the nearest, and
  * always mine) and how far (metres) from the camera any rider is drawn (`reach`; the rest are cheap instanced ones), `roadDetail`
  * how far (metres) the lane markings (`marks`) and the posts and rails (`posts`) are drawn (beyond, sub-pixel but a draw call each),
  * `preloadReach` how far (metres) from the camera the world is sent to the GPU ahead of being drawn (engine/preload.js),
@@ -47,7 +48,7 @@ export function qualityLevel(stored) {
  *   treeLod: Readonly<{cards: number, hulls: number}>, leafShadows: boolean, roadsideReach: number,
  *   landUse: Readonly<{rows: number, edges: number, scrub: number}>, cropExtras: Readonly<{reach: number, fields: number}>,
  *   cropStalks: Readonly<{edgeBand: number, spacing: number, reach: number, nearReach: number, interiorReach: number, interiorSpacing: number}>,
- *   buildings: Readonly<{near: number, far: number}>, weather: Readonly<{rain: number, snow: number}>, lampLights: number, headlightShadows: boolean, animals: Readonly<{animateReach: number, drawReach: number}>, riders: Readonly<{full: number, reach: number}>,
+ *   buildings: Readonly<{near: number, far: number}>, weather: Readonly<{rain: number, snow: number}>, lampLights: number, headlightShadows: boolean, animals: Readonly<{animateReach: number, drawReach: number, pictureFrom: number, pictureReach: number}>, riders: Readonly<{full: number, reach: number}>,
  *   roadDetail: Readonly<{marks: number, posts: number}>, preloadReach: number,
  *   impostors: Readonly<{grid: number, tile: number, near: number, band: number, reach: number, blend: boolean}>}>} QualitySettings
  */
@@ -65,10 +66,10 @@ const RINGS = Object.freeze({
 });
 
 const SETTINGS = Object.freeze({
-  low: level({ direct: true, impostors: { grid: 8, tile: 64, near: 220, band: 0.15, reach: 5000, blend: false }, preloadReach: 1000, roadDetail: { marks: 500, posts: 300 }, landUse: { rows: 150, edges: 120, scrub: 150 }, cropExtras: { reach: 300, fields: 800 }, riders: { full: 1, reach: 300 }, animals: { animateReach: 60, drawReach: 250 }, lampLights: 0, headlightShadows: false, weather: { rain: 1500, snow: 1500 }, pixelRatioMax: 1, shadows: false, detail: false, shadowMapSize: 0, msaa: 0, ssao: null, sunRays: 0, bloom: false, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.low, treeLod: { cards: 420, hulls: 1400 }, leafShadows: false, roadsideReach: 120, cropStalks: { edgeBand: 2, spacing: 1.8, reach: 80, nearReach: 28, interiorReach: 0, interiorSpacing: 0 }, buildings: { near: 400, far: 2500 } }),
-  medium: level({ impostors: { grid: 8, tile: 96, near: 260, band: 0.12, reach: 6500, blend: true }, preloadReach: 1500, roadDetail: { marks: 700, posts: 450 }, landUse: { rows: 250, edges: 200, scrub: 250 }, cropExtras: { reach: 450, fields: 1200 }, riders: { full: 4, reach: 450 }, animals: { animateReach: 120, drawReach: Infinity }, lampLights: 4, headlightShadows: false, weather: { rain: 4000, snow: 3500 }, pixelRatioMax: 1.5, shadows: true, detail: true, shadowMapSize: 2048, msaa: 2, ssao: { samples: 10, full: false }, sunRays: 0, bloom: true, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.medium, treeLod: { cards: 600, hulls: 2000 }, leafShadows: true, roadsideReach: 200, cropStalks: { edgeBand: 3, spacing: 1.3, reach: 130, nearReach: 40, interiorReach: 0, interiorSpacing: 0 }, buildings: { near: 400, far: 2500 } }),
-  high: level({ impostors: { grid: 8, tile: 96, near: 320, band: 0.1, reach: 8000, blend: true }, preloadReach: 2000, roadDetail: { marks: 1000, posts: 600 }, landUse: { rows: 400, edges: 300, scrub: 400 }, cropExtras: { reach: 700, fields: 1800 }, riders: { full: 8, reach: 600 }, animals: { animateReach: 200, drawReach: Infinity }, lampLights: 8, headlightShadows: true, weather: { rain: 7000, snow: 6000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 4, ssao: { samples: 12, full: false }, sunRays: 24, bloom: true, depthOfField: true, resolutionFloor: 0.65, grassRings: RINGS.high, treeLod: { cards: 750, hulls: 2600 }, leafShadows: true, roadsideReach: 300, cropStalks: { edgeBand: 4, spacing: 1, reach: 200, nearReach: 55, interiorReach: 35, interiorSpacing: 2.2 }, buildings: { near: 600, far: 4000 } }),
-  ultra: level({ impostors: { grid: 8, tile: 96, near: 420, band: 0.1, reach: 9000, blend: true }, preloadReach: 3000, roadDetail: { marks: 1500, posts: 900 }, landUse: { rows: 600, edges: 450, scrub: 600 }, cropExtras: { reach: 1000, fields: 2600 }, riders: { full: 16, reach: 600 }, animals: { animateReach: 300, drawReach: Infinity }, lampLights: 12, headlightShadows: true, weather: { rain: 12000, snow: 10000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 8, ssao: { samples: 16, full: true }, sunRays: 40, bloom: true, depthOfField: true, resolutionFloor: 0.75, grassRings: RINGS.ultra, treeLod: { cards: 1300, hulls: 3600 }, leafShadows: true, roadsideReach: 400, cropStalks: { edgeBand: 5, spacing: 0.9, reach: 300, nearReach: 75, interiorReach: 55, interiorSpacing: 1.8 }, buildings: { near: 900, far: 6000 } }),
+  low: level({ direct: true, impostors: { grid: 8, tile: 64, near: 220, band: 0.15, reach: 5000, blend: false }, preloadReach: 1000, roadDetail: { marks: 500, posts: 300 }, landUse: { rows: 150, edges: 120, scrub: 150 }, cropExtras: { reach: 300, fields: 800 }, riders: { full: 1, reach: 300 }, animals: { animateReach: 60, drawReach: 250, pictureFrom: 120, pictureReach: 1500 }, lampLights: 0, headlightShadows: false, weather: { rain: 1500, snow: 1500 }, pixelRatioMax: 1, shadows: false, detail: false, shadowMapSize: 0, msaa: 0, ssao: null, sunRays: 0, bloom: false, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.low, treeLod: { cards: 420, hulls: 1400 }, leafShadows: false, roadsideReach: 120, cropStalks: { edgeBand: 2, spacing: 1.8, reach: 80, nearReach: 28, interiorReach: 0, interiorSpacing: 0 }, buildings: { near: 400, far: 2500 } }),
+  medium: level({ impostors: { grid: 8, tile: 96, near: 260, band: 0.12, reach: 6500, blend: true }, preloadReach: 1500, roadDetail: { marks: 700, posts: 450 }, landUse: { rows: 250, edges: 200, scrub: 250 }, cropExtras: { reach: 450, fields: 1200 }, riders: { full: 4, reach: 450 }, animals: { animateReach: 120, drawReach: 300, pictureFrom: 150, pictureReach: 2500 }, lampLights: 4, headlightShadows: false, weather: { rain: 4000, snow: 3500 }, pixelRatioMax: 1.5, shadows: true, detail: true, shadowMapSize: 2048, msaa: 2, ssao: { samples: 10, full: false }, sunRays: 0, bloom: true, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.medium, treeLod: { cards: 600, hulls: 2000 }, leafShadows: true, roadsideReach: 200, cropStalks: { edgeBand: 3, spacing: 1.3, reach: 130, nearReach: 40, interiorReach: 0, interiorSpacing: 0 }, buildings: { near: 400, far: 2500 } }),
+  high: level({ impostors: { grid: 8, tile: 96, near: 320, band: 0.1, reach: 8000, blend: true }, preloadReach: 2000, roadDetail: { marks: 1000, posts: 600 }, landUse: { rows: 400, edges: 300, scrub: 400 }, cropExtras: { reach: 700, fields: 1800 }, riders: { full: 8, reach: 600 }, animals: { animateReach: 200, drawReach: 350, pictureFrom: 200, pictureReach: 4000 }, lampLights: 8, headlightShadows: true, weather: { rain: 7000, snow: 6000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 4, ssao: { samples: 12, full: false }, sunRays: 24, bloom: true, depthOfField: true, resolutionFloor: 0.65, grassRings: RINGS.high, treeLod: { cards: 750, hulls: 2600 }, leafShadows: true, roadsideReach: 300, cropStalks: { edgeBand: 4, spacing: 1, reach: 200, nearReach: 55, interiorReach: 35, interiorSpacing: 2.2 }, buildings: { near: 600, far: 4000 } }),
+  ultra: level({ impostors: { grid: 8, tile: 96, near: 420, band: 0.1, reach: 9000, blend: true }, preloadReach: 3000, roadDetail: { marks: 1500, posts: 900 }, landUse: { rows: 600, edges: 450, scrub: 600 }, cropExtras: { reach: 1000, fields: 2600 }, riders: { full: 16, reach: 600 }, animals: { animateReach: 300, drawReach: 400, pictureFrom: 250, pictureReach: 6000 }, lampLights: 12, headlightShadows: true, weather: { rain: 12000, snow: 10000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 8, ssao: { samples: 16, full: true }, sunRays: 40, bloom: true, depthOfField: true, resolutionFloor: 0.75, grassRings: RINGS.ultra, treeLod: { cards: 1300, hulls: 3600 }, leafShadows: true, roadsideReach: 400, cropStalks: { edgeBand: 5, spacing: 0.9, reach: 300, nearReach: 75, interiorReach: 55, interiorSpacing: 1.8 }, buildings: { near: 900, far: 6000 } }),
 });
 
 /** What each `?off=` switch turns off (a test aid: which effect costs a device the most). */
@@ -98,10 +99,8 @@ const OFF_SWITCHES = Object.freeze({
   // trees, nearShadows.js, so the pictures may start inside the shadow box), and the grass without its outer ring.
   nearimpostors: (base) => ({ impostors: { ...base.impostors, near: base.impostors.near * 0.5 }, impostorClamp: false }),
   leangrass: (base) => ({ grassRings: base.grassRings.slice(0, -1) }),
-  // Blades beyond the first ring with two segments fewer (their bend is too small to see there), and the herds drawn
-  // only within 400 m (beyond, an animal is a pixel and a draw call per part).
+  // Blades beyond the first ring with two segments fewer (their bend is too small to see there).
   grasslod: (base) => ({ grassRings: base.grassRings.map((ring, i) => (i === 0 ? ring : { ...ring, segs: Math.max(1, ring.segs - 2) })) }),
-  animalreach: (base) => ({ animals: { ...base.animals, drawReach: Math.min(base.animals.drawReach, 400) } }),
   lowshadow: { shadows: true, shadowMapSize: 1024, shadowHalf: 50, leafShadows: false, headlightShadows: false },
 });
 /** Off switches that only change something where a level has what they act on. */
@@ -117,7 +116,6 @@ const APPLIES = Object.freeze({
   nearimpostors: (base) => base.impostors.reach > 0,
   leangrass: (base) => base.grassRings.length > 1,
   grasslod: (base) => base.grassRings.slice(1).some((ring) => ring.segs > 1),
-  animalreach: (base) => base.animals.drawReach > 400,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
@@ -138,8 +136,10 @@ function applyOverrides() {
   const levelOf = (name) => {
     const base = { ...SETTINGS[name], ...off(SETTINGS[name]) };
     const impostors = { ...base.impostors, near: base.impostors.near * NEAR, ...(OFF.includes("impostors") ? { reach: 0 } : {}) };
+    // No impostors: no animal pictures either (the animals draw in 3D up to `drawReach`).
+    const animals = { ...base.animals, ...(OFF.includes("impostors") ? { pictureReach: 0 } : {}) };
     // The `setPixelShare` share and a switch's own multiply: neither overrides the other.
-    return level({ ...base, impostors, hide: Object.freeze([...HIDE]), pixelShare: (base.pixelShare ?? 1) * PIXELS });
+    return level({ ...base, impostors, animals, hide: Object.freeze([...HIDE]), pixelShare: (base.pixelShare ?? 1) * PIXELS });
   };
   ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, levelOf(name)])));
 }
@@ -147,7 +147,7 @@ function applyOverrides() {
 /**
  * Turns effects off at every level (`?off=ssao,bloom,shadows`, read once at start): `ssao`, `bloom`, `rays` (sun
  * rays), `dof` (depth of field), `shadows`, `msaa`, `dynres` (dynamic resolution), `preload` (uploading ahead) and
- * `impostors` (the far trees' pictures: 3D far trees as before).
+ * `impostors` (the far trees' and animals' pictures: 3D far ones as before).
  * An empty list puts everything back.
  * @param {string[]} names
  * @returns {string[]} the names applied (unknown ones are left out)
