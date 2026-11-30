@@ -9,6 +9,7 @@ import * as THREE from "../../three.js";
 import { addHook, cloudShadows, createGrainTexture, grain, heightFog, landPaint } from "../assets/materials.js";
 import { grassFloor } from "./grassFloor.js";
 import { grassWeights } from "./grassField.js";
+import { groundShadeHook } from "./groundShade.js";
 import { createOwner } from "./tracker.js";
 
 /** Cells per tile edge. */
@@ -178,13 +179,15 @@ function paintTextureOf({ rgba, columns, rows }) {
  *   settings: import("../quality.js").QualitySettings,
  *   track: import("./tracker.js").Tracker["track"],
  *   grain?: import("../../three.js").Texture,
- *   plan?: {masks?: import("../../world/plan/masks.js").Masks}}} options `grain` is the scene's shared grain
- *   texture; `plan.masks` keep the grass shading off roads, rivers and fields
+ *   plan?: {masks?: import("../../world/plan/masks.js").Masks},
+ *   shade?: ReturnType<typeof import("./groundShade.js").groundShadeTexture> | null}} options `grain` is the scene's
+ *   shared grain texture; `plan.masks` keep the grass shading off roads, rivers and fields; `shade` darkens the near
+ *   ground under the trees
  * @returns {{object: import("../../three.js").Group, update: (frame: object) => void,
  *   setQuality: (settings: import("../quality.js").QualitySettings) => void,
  *   setEnvironment: (env: object) => void, dispose: () => void}}
  */
-export function createTerrainLayer(ground, { uniforms, settings, track, grain: grainTexture, plan }) {
+export function createTerrainLayer(ground, { uniforms, settings, track, grain: grainTexture, plan, shade = null }) {
   const { own, disposeAll } = createOwner(track);
   const texture = grainTexture ?? own(createGrainTexture());
   const group = new THREE.Group();
@@ -213,6 +216,7 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
   const nearTiles = [];
   const nearGrass = grassWeights(near, plan?.masks);
   const nearMaterial = material(null);
+  if (shade) addHook(nearMaterial, groundShadeHook(shade));
   for (let j0 = 0; j0 < near.rows - 1; j0 += TILE_CELLS) {
     for (let i0 = 0; i0 < near.columns - 1; i0 += TILE_CELLS) {
       const geometry = tileGeometry(near, nearGrass, i0, j0, Math.min(i0 + TILE_CELLS, near.columns - 1), Math.min(j0 + TILE_CELLS, near.rows - 1));

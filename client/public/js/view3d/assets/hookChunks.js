@@ -77,3 +77,8 @@ export const WIND_VERTEX = (amplitude) => `#include <begin_vertex>
 /** Light passing through thin leaves when looking toward the sun. */
 export const TRANSLUCENT_FRAGMENT = (amount) => `#include <emissivemap_fragment>
   { float bl = pow(max(dot(normalize(-vViewPosition), uSunDirV), 0.0), 4.0); totalEmissiveRadiance += diffuseColor.rgb * uSunCol * bl * ${amount.toFixed(3)}; }`;
+
+/** GLSL: the ground's baked shade under the trees kept at world `xz`, 1 outside its box (scene/groundShade.js). */
+export const GROUND_SHADE_GLSL = `uniform sampler2D uGS; uniform vec4 uGSBox;
+  float groundShade(vec2 xz){ vec2 q = (xz - uGSBox.xy) / uGSBox.zw;
+    return (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) ? 1.0 : texture2D(uGS, q).r; }`; // i18n-ok

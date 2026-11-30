@@ -698,3 +698,9 @@ test("with a cached shadow map nothing that moves casts into it", () => {
     world.scene.getObjectByName(name)?.traverse((object) => assert.equal(object.castShadow && object.isMesh, false, `${name}: ${object.name} casts`));
   }
 });
+
+test("a level with the ground's shade darkens the ground under the trees; one without has none", () => {
+  const keys = (world) => world.scene.getObjectByName("terrain").children.find((tile) => tile.name === "terrain-tile").material.userData.hooks.map((hook) => hook.key);
+  assert.ok(keys(planned("low", { ...qualitySettings("low"), groundShade: true }).world).includes("groundShade"));
+  assert.ok(!keys(planned("low").world).includes("groundShade"));
+});

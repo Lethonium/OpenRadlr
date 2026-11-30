@@ -227,7 +227,7 @@ test("?off=impostors draws no impostors at any level", () => {
 });
 
 test("offSwitchesAt leaves out the effects a level has off already", () => {
-  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "pixels75", "pixels60", "nearimpostors", "leangrass", "lowshadow", "cachedshadows", "panorama"]);
+  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "pixels75", "pixels60", "nearimpostors", "leangrass", "lowshadow", "cachedshadows", "groundshade", "panorama"]);
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {

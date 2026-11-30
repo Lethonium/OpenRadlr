@@ -42,7 +42,8 @@ export function qualityLevel(stored) {
  * the cross-fade's width as a share of it, `reach` how far (metres) impostors are drawn, `blend` whether three views
  * are blended (false: the nearest only). `backdrop` the far landscape as a panorama (engine/farBackdrop.js), null
  * where everything is drawn live. `shadowCache` draws the sun's shadow map again only every `step` metres or `turn`
- * radians of the sun (scene/shadowCache.js), null every frame.
+ * radians of the sun (scene/shadowCache.js), null every frame. `groundShade` darkens the ground under the trees, baked
+ * once (scene/groundShade.js).
  * @typedef {Readonly<{pixelRatioMax: number, shadows: boolean, detail: boolean, shadowMapSize: number,
  *   msaa: number, ssao: Readonly<{samples: number, full: boolean}> | null, sunRays: number,
  *   bloom: boolean, depthOfField: boolean, resolutionFloor: number,
@@ -54,13 +55,13 @@ export function qualityLevel(stored) {
  *   roadDetail: Readonly<{marks: number, posts: number}>, preloadReach: number,
  *   impostors: Readonly<{grid: number, tile: number, near: number, band: number, reach: number, blend: boolean}>,
  *   backdrop: Readonly<{split: number, radius: number, blur: number, step: number, jump: number, fadeS: number}> | null,
- *   shadowCache: Readonly<{step: number, turn: number}> | null}>} QualitySettings
+ *   shadowCache: Readonly<{step: number, turn: number}> | null, groundShade: boolean}>} QualitySettings
  */
 
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, backdrop: null, shadowCache: null, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, backdrop: null, shadowCache: null, groundShade: false, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
 
 // Beyond the first ring a blade has two segments fewer: its bend is too small to see there, and the grass was a third
 // of Medium's triangles (measured with the bench; the frame times did not change).
@@ -109,6 +110,8 @@ const OFF_SWITCHES = Object.freeze({
     ...(base.shadows ? {} : { shadows: true, shadowMapSize: 1024, shadowHalf: 80, shadowType: "pcf", leafShadows: false, headlightShadows: false }),
     shadowCache: Object.freeze({ step: 20, turn: 0.03 }),
   }),
+  // Trial for the levels without sun shadows (Low): the ground darkened under the trees, baked once (scene/groundShade.js).
+  groundshade: { groundShade: true },
   // Trial: the far landscape as a panorama beyond `split` metres, rebaked a side a frame (engine/farBackdrop.js).
   panorama: { backdrop: Object.freeze({ split: 2500, radius: 5000, blur: 3, step: 60, jump: 400, fadeS: 1 }) },
 });
@@ -121,6 +124,7 @@ const APPLIES = Object.freeze({
   lowshadow: (base) => base.direct,
   nearimpostors: (base) => base.impostors.reach > 0,
   leangrass: (base) => base.grassRings.length > 1,
+  groundshade: (base) => !base.shadows,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];

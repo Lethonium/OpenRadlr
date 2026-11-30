@@ -9,6 +9,7 @@ import { createTracker } from "../public/js/view3d/scene/tracker.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
 import { buildSceneNow } from "../public/js/view3d/worldScene.js";
 import { groundFixture } from "./support/groundFixture.js";
+import { createShadeWindow } from "../public/js/view3d/scene/groundShade.js";
 
 const make = (ground = groundFixture(), tracker = createTracker()) => ({
   tracker,
@@ -165,4 +166,12 @@ test("tiles near the camera keep their full detail, far ones draw coarser", () =
   assert.equal(strideOf(tile), 1);
   layer.update({ camera: cameraAt(max.x + 5000, max.z) });
   assert.equal(strideOf(tile), TERRAIN_LODS.at(-1).stride);
+});
+
+test("with the ground's shade the near ground is darkened under the crowns", () => {
+  const shade = createShadeWindow([[0, 0, 4, 0.4]]);
+  const shaded = createTerrainLayer(groundFixture(), { uniforms: createSharedUniforms(), settings: qualitySettings("low"), track: createTracker().track, shade });
+  const keys = (layer) => tiles(layer)[0].material.userData.hooks.map((hook) => hook.key);
+  assert.ok(keys(shaded).includes("groundShade"));
+  assert.ok(!keys(make().layer).includes("groundShade"), "none without it");
 });

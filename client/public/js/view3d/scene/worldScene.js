@@ -42,6 +42,7 @@ import { createTerrainLayer } from "./terrainLayer.js";
 import { createWeatherLayer } from "./weatherLayer.js";
 import { createOwner } from "./tracker.js";
 import { shadowRefreshDue } from "./shadowCache.js";
+import { createShadeWindow, shadeCasters } from "./groundShade.js";
 
 /** Sun placement and shadow box, in metres. */
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
@@ -181,9 +182,23 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const live = (set) => (set.atlas && set.atlas.key === set.key() ? set.atlas.result : null);
   const liveAtlas = () => live(treeSet);
   const impostorHeights = () => new Map([...(liveAtlas()?.layout.kinds ?? [])].map(([id, entry]) => [id, entry.height]));
+  /**
+   * The ground's baked shade under the trees round the focus for the level asking for it (`groundShade`), made once
+   * per plan and moved along in `update`.
+   */
+  let shade = null;
+  const shadeFor = () => {
+    if (!current.groundShade || !plan) return null;
+    if (shade?.plan !== plan) {
+      const window = createShadeWindow(shadeCasters(plan));
+      own(window.texture);
+      shade = Object.assign(window, { plan });
+    }
+    return shade;
+  };
   /** How each rebuildable layer is made, by the name of its object. */
   const makers = {
-    terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan }),
+    terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan, shade: shadeFor() }),
     forest: () => createForestLayer(plan, { ...plants(), assets: NATURE, impostorHeights: impostorHeights() }),
     impostors: () => createImpostorLayer(plan, { ...plants(), atlas: liveAtlas() }),
     crops: () => createCropLayer(plan, { ...plants(), ground: world.ground }),
@@ -191,7 +206,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     fieldEdges: () => createFieldEdgeLayer(plan, { ...plants(), assets: NATURE }),
     landRows: () => createLandRowLayer(plan, { ...plants(), assets: NATURE }),
     scrub: () => createScrubLayer(plan, { ...plants(), assets: NATURE }),
-    grass: () => createGrassLayer(world.ground, plan, plants()),
+    grass: () => createGrassLayer(world.ground, plan, { ...plants(), shade: shadeFor() }),
     settlements: () => createSettlementLayer(plan, { ...plants(), grain, ground: world.ground }),
     farms: () => createFarmLayer(plan, { ...plants(), grain, ground: world.ground }),
     landmarks: () => createLandmarkLayer(plan, { ...plants(), grain }),
@@ -222,7 +237,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     layers.push(createSea(world.ground, { uniforms, track }), makers.terrain());
     if (plan) layers.push(...["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna"].map(first));
   }
-  if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current }));
+  if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current, shade: shadeFor() }));
   if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
   layers.push(...["arches", "furniture", "venues", ...(world.studio ? ["studio"] : []), "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"].map(first));
   for (const layer of layers) scene.add(settle(layer).object);
@@ -457,6 +472,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
         shadowPlaced = { focus: [...lastFocus], direction: keyDirection.toArray(), half };
         shadowDue = true;
       }
+      if (current.groundShade) shade?.update(lastFocus);
       // `frame.timings` (the performance bench, bench/timings.js) gets each layer's update time as `scene:<layer>`.
       const { timings } = frame;
       if (timings) for (const layer of layers) timings.time(`scene:${layer.object.name}`, () => layer.update(frame));

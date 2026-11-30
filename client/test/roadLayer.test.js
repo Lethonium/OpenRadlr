@@ -20,6 +20,7 @@ import { RouteGeometry } from "../public/js/route/geometry.js";
 import { squareRoute } from "./helpers.js";
 import { streetStrips } from "../public/js/world/plan/streetStrips.js";
 import { planOf, tinyWorld, valleyWorld } from "./support/planFixture.js";
+import { createShadeWindow } from "../public/js/view3d/scene/groundShade.js";
 
 const high = qualitySettings("high");
 const biome = resolveBiome("temperate");
@@ -215,4 +216,13 @@ test("lane markings are drawn only within the level's reach, the asphalt at any 
 test("every level reaches farther with road detail than the one below", () => {
   const reach = ["low", "medium", "high", "ultra"].map((level) => qualitySettings(level).roadDetail);
   for (let i = 1; i < reach.length; i += 1) assert.ok(reach[i].marks > reach[i - 1].marks && reach[i].posts > reach[i - 1].posts);
+});
+
+test("with the ground's shade the road is darkened under the verge's crowns", () => {
+  const shade = createShadeWindow([[0, 0, 4, 0.4]]);
+  const layer = createRoadLayer(roads(), { ...options(createTracker().track), shade });
+  for (const name of ["road-surface", "road-marks"]) {
+    const mesh = layer.object.children.find((child) => child.name === name);
+    assert.ok(mesh.material.userData.hooks.some((hook) => hook.key === "groundShade"), name);
+  }
 });
