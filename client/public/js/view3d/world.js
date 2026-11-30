@@ -43,7 +43,8 @@ import { inStretch, resolveZones } from "../world/zones.js";
 import { normalize, yawFor } from "./math.js";
 import { resolveBiome, temperate } from "./biomes/index.js";
 import { groundGrid } from "../world/groundGrid.js";
-import { paintLandUse } from "../world/landPaint.js";
+import { paintLandUse, shadeLandPaint } from "../world/landPaint.js";
+import { shadeCasters } from "../world/groundShadeBake.js";
 import { planClouds } from "../world/clouds.js";
 import { planWorld } from "../world/plan/index.js";
 import { junctionPads, roadStrips } from "../world/plan/roadStrips.js";
@@ -96,7 +97,7 @@ export function groundExtent(terrain, { margin = 450, cell = 16, horizon = 4200 
  * The ground as grids for the worker's typed-array hand-over: a fine one over
  * `groundExtent`'s box, plus a coarse one out to the horizon.
  */
-export function buildGroundGrids(terrain, ground, { season, long, regions, landUse }) {
+export function buildGroundGrids(terrain, ground, { season, long, regions, landUse, casters = [] }) {
   const [cx, cz] = ground.center;
   const options = { water: ground.water, season, seed: terrain.seed, regions };
   const farCell = long ? 400 : 140;
@@ -104,7 +105,8 @@ export function buildGroundGrids(terrain, ground, { season, long, regions, landU
   return {
     near: groundGrid(terrain, { ...options, bounds: ground.bounds, cell: ground.huge ? 144 : 16 }),
     far: groundGrid(terrain, { ...options, bounds: { x0: cx - reach, z0: cz - reach, x1: cx + reach, z1: cz + reach }, cell: farCell }),
-    ...(landUse ? { paint: paintLandUse(landUse.parcels, { bounds: ground.bounds, season }) } : {}),
+    // The darkening round the trees, hedges and rows baked into the paint (`casters`, groundShadeBake.js).
+    ...(landUse ? { paint: shadeLandPaint(paintLandUse(landUse.parcels, { bounds: ground.bounds, season }), casters) } : {}),
   };
 }
 
@@ -255,7 +257,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // The roadside boards' sites on the ridden route; their ground is kept clear like the cafés'.
   const boardSitesOnRoute = boardSites(route, { villages: zonesOf.get(route).villages });
   const plan = planWorld({ terrain, roads: terrain.index, rivers, regions, forests: forestPoints(routes, zonesOf), settlements: network?.settlements ?? [], landmarks: network?.landmarks ?? [], clearings: [...cafeRoads.flatMap(({ road, cafeId }) => [cafeClearing(road), gymClearing(road), ...(cafeId === "valley-cafe" ? [studioClearing(road)] : [])]), ...boardClearings(route, boardSitesOnRoute)], routes, seed, season, detail, bounds: ground.bounds });
-  const grids = buildGroundGrids(terrain, ground, { season, long, regions, landUse: plan.landUse });
+  const grids = buildGroundGrids(terrain, ground, { season, long, regions, landUse: plan.landUse, casters: shadeCasters(plan) });
 
   // Ploughed banks flatten out near a fork or corner, so no road's snow
   // shoulder runs across another road's asphalt.

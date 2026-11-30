@@ -2,6 +2,7 @@
  * The land use as one picture of the ground: an RGBA texture over the island's box, a texel per few metres, that
  * the terrain shader blends over the vertex colour. Pure; the bytes are sRGB, alpha says where a parcel is.
  */
+import { bakeGroundShade } from "./groundShadeBake.js";
 import { SNOW } from "./groundGrid.js";
 import { CROP_PAINT, LAND_STYLE } from "./landKinds.js";
 import { SEASON_LOOK } from "./seasons.js";
@@ -10,6 +11,10 @@ import { SEASON_LOOK } from "./seasons.js";
 export const MAX_PAINT_TEXELS = 2048;
 /** Smallest texel, metres. */
 export const MIN_PAINT_CELL = 4;
+/** The most the baked shade darkens the ground (a share of its colour). */
+const SHADE_MAX = 0.28;
+/** The fewest texels a crown's shade reaches, so it shows as a soft blob (`shadeLandPaint`). */
+const SHADE_SPREAD = 2;
 /** How far a parcel's tint shifts its colour (a fraction). */
 const TINT = 0.08;
 
@@ -27,6 +32,7 @@ const TINT = 0.08;
 const MAX_COVER = 0.85;
 /** How far snow whitens a parcel's paint (times the season's snow cover). */
 const SNOW_BLEND = 0.85;
+const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 const SNOW_SRGB = SNOW.map(toSrgb);
 
@@ -95,4 +101,59 @@ function bleed(rgba, columns, rows) {
     }
   }
   rgba.set(out);
+}
+
+/**
+ * Bakes the darkening round `casters` (`[x, z, radius, strength]`, groundShadeBake.js) into `paint`, in place. The
+ * terrain shader draws mix(ground, P, a) for a texel of colour P and alpha a; shaded by s it must draw s times that,
+ * which is again such a mix: alpha 1 - s(1 - a) and colour s·a·P over it (in linear light). Where no parcel is
+ * (a = 0) that is black paint at alpha 1 - s, a plain darkening. So the shade costs a frame nothing: no texture and
+ * no shader code of its own.
+ * @param {LandPaint} paint
+ * @param {number[][]} casters
+ * @returns {LandPaint} the same paint
+ */
+export function shadeLandPaint(paint, casters) {
+  const { x0, z0, cell, columns, rows, rgba } = paint;
+  // A crown about a texel wide would darken one texel, which the texture's filtering draws as a hard diamond: each
+  // is spread over at least `SHADE_SPREAD` texels' radius, its strength lowered by its area's share of that.
+  const reach = SHADE_SPREAD * cell;
+  const soft = casters.map(([x, z, radius, strength]) => (radius >= reach ? [x, z, radius, strength] : [x, z, reach, strength * (radius / reach) ** 2]));
+  const shade = bakeGroundShade({ x0, z0, width: columns * cell, depth: rows * cell }, soft, { cell, maxTexels: Math.max(columns, rows) });
+  // A few metres a texel carry a wood's shade, not a tree's: blurred, the patches of neighbouring crowns do not show
+  // as squares of texels, and capped, the floor of a thick wood stays readable.
+  const dark = blurred(blurred(Float32Array.from(shade.data, (byte) => 1 - byte / 255), columns, rows), columns, rows);
+  for (let k = 0; k < columns * rows; k += 1) {
+    const s = 1 - Math.min(SHADE_MAX, dark[k]);
+    if (s >= 0.999) continue;
+    const a = rgba[k * 4 + 3] / 255;
+    const alpha = 1 - s * (1 - a);
+    for (let ch = 0; ch < 3; ch += 1) rgba[k * 4 + ch] = byte(toSrgb((s * a * toLinear(rgba[k * 4 + ch] / 255)) / alpha));
+    rgba[k * 4 + 3] = byte(alpha);
+  }
+  return paint;
+}
+
+/** Binomial weights of the shade's blur (`blurred`): two texels each side. */
+const BLUR = [1, 4, 6, 4, 1].map((w) => w / 16);
+
+/** `values` (a grid of `columns` × `rows`) blurred along both axes, edges clamped. */
+function blurred(values, columns, rows) {
+  const across = new Float32Array(values.length);
+  const out = new Float32Array(values.length);
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < columns; i += 1) {
+      let sum = 0;
+      for (let t = -2; t <= 2; t += 1) sum += BLUR[t + 2] * values[j * columns + Math.min(columns - 1, Math.max(0, i + t))];
+      across[j * columns + i] = sum;
+    }
+  }
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < columns; i += 1) {
+      let sum = 0;
+      for (let t = -2; t <= 2; t += 1) sum += BLUR[t + 2] * across[Math.min(rows - 1, Math.max(0, j + t)) * columns + i];
+      out[j * columns + i] = sum;
+    }
+  }
+  return out;
 }
