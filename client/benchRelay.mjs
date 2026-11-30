@@ -100,6 +100,8 @@ createServer(async (req, res) => {
     if (req.method === "GET" && path === "/devices") return send(res, 200, hub.list());
     return send(res, 404, { error: "not found" });
   } catch (error) {
-    if (!res.writableEnded) send(res, 400, { error: String(error?.message ?? error) });
+    // The detail stays in the relay's log; the client only hears that its request was refused.
+    console.error(`${req.method} ${path}:`, error);
+    if (!res.writableEnded) send(res, 400, { error: "bad request" });
   }
 }).listen(Number(port), host, () => console.log(`bench relay on ${host}:${port}, reports in ${dir}`));

@@ -152,7 +152,12 @@ function applyOverrides() {
     return;
   }
   // A switch is its settings, or a function of the level's own (one that changes part of a nested setting).
-  const off = (base) => Object.assign({}, ...OFF.map((name) => (typeof OFF_SWITCHES[name] === "function" ? OFF_SWITCHES[name](base) : OFF_SWITCHES[name])));
+  const change = (name, base) => {
+    if (!Object.hasOwn(OFF_SWITCHES, name)) return {};
+    const value = OFF_SWITCHES[name];
+    return typeof value === "function" ? value(base) : value;
+  };
+  const off = (base) => Object.assign({}, ...OFF.map((name) => change(name, base)));
   const levelOf = (name) => {
     const base = { ...SETTINGS[name], ...off(SETTINGS[name]) };
     const impostors = { ...base.impostors, near: base.impostors.near * NEAR, ...(OFF.includes("impostors") ? { reach: 0 } : {}) };
