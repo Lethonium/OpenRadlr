@@ -14,6 +14,7 @@ import { poseAt } from "../public/js/view3d/riderPose.js";
 import { PLINTHS } from "../public/js/view3d/statues.js";
 import { StudioCamera } from "../public/js/view3d/studioCamera.js";
 import { qualitySettings, renderPixelRatio } from "../public/js/view3d/quality.js";
+import { MIN_DRAWN_RATIO } from "../public/js/view3d/engine/resolutionScale.js";
 import { fakeEngine } from "./support/fakeEngine.js";
 import { groundFixture } from "./support/groundFixture.js";
 import { GYM_CAMERA, GymCamera, RIDE_LENS, projectToScreen, SIDE_CAMERA, View3D, gymCameraPose, insetViewport, sideCameraPose } from "../public/js/view3d/view3d.js";
@@ -1204,14 +1205,14 @@ test("a view with its own pixel share (the menu's) draws that share of its level
   assert.ok(Math.abs(ratio * ratio - cap * cap * 0.6) < 1e-9, `${ratio} against ${cap}`);
 });
 
-test("slow frames never draw the view with fewer pixels than the screen's CSS pixels", (t) => {
+test("slow frames draw the view below the screen's CSS pixels, but not into blocks", (t) => {
   const before = globalThis.devicePixelRatio;
   globalThis.devicePixelRatio = 1;
   t.after(() => { globalThis.devicePixelRatio = before; });
   const { view, engine } = gymView([]);
   for (let i = 0; i < 400; i += 1) view.render({ riders: [], myId: null, timeS: 1 + i * 0.05, colors });
   const [, , ratio, scale] = engine.resizes.at(-1);
-  assert.equal(ratio * scale, 1);
+  assert.ok(Math.abs(ratio * scale - MIN_DRAWN_RATIO) < 1e-9, String(ratio * scale));
 });
 
 test("after each frame the world is uploaded ahead a little, every drawable object once", () => {

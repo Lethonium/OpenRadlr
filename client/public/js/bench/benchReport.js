@@ -43,7 +43,9 @@ function levelLine(result, label = result.level, width = 7) {
 
 /** The resolution drawn and each stretch's p95 and stutters, so a bad spot shows (a town, a wood). */
 function spotsLine(result) {
-  const parts = (result.spots ?? []).map((spot) => `${(spot.at / 1000).toFixed(1)} km p95 ${ms(spot.summary.p95)} stut ${spot.summary.stutters}`); // i18n-ok
+  // With the resolution governor on, the scale it drew each stretch at on average.
+  const scale = (spot) => (typeof spot.scale === "number" && spot.scale < 1 ? ` scale ${spot.scale.toFixed(2)}` : "");
+  const parts = (result.spots ?? []).map((spot) => `${(spot.at / 1000).toFixed(1)} km p95 ${ms(spot.summary.p95)} stut ${spot.summary.stutters}${scale(spot)}`); // i18n-ok
   if (result.drawn) parts.unshift(`drawn ${result.drawn}`); // i18n-ok
   return parts.length ? `        ${parts.join(" · ")}` : null;
 }
@@ -106,7 +108,7 @@ const COSTS_TITLE = Object.freeze({
  */
 export function benchReport(header, results) {
   const lines = [
-    `OpenRadlr performance bench · ${header.mode}${header.lens === "drone" ? " · menu drone view" : ""} · ${header.started}`, // i18n-ok
+    `OpenRadlr performance bench · ${header.mode}${header.lens === "drone" ? " · menu drone view" : ""}${header.dynres ? " · resolution governor on" : ""} · ${header.started}`, // i18n-ok
     `build ${header.build ?? "?"} · route ${header.route ?? "default"}`, // i18n-ok
     `device ${header.device}`, // i18n-ok
     `GPU ${header.gpu ?? "?"} · ${header.cores ?? "?"} cores · ${header.memory ?? "? GB"} · ${header.screen} · ${header.refreshHz ?? "?"} Hz · GPU timer ${header.gpuTimer ? "yes" : "no"}`, // i18n-ok

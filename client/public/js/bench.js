@@ -178,7 +178,8 @@ const round1 = (values) => values.map((v) => Math.round(v * 10) / 10);
 /** Measures the run's current variant on this page and returns its result. */
 async function measureVariant(run, label) {
   const variant = currentVariant(run);
-  setQualityOff([...variant.off, "dynres"]);
+  // The resolution governor is off (the frames measure the level as built) unless the run keeps it (`?dynres`).
+  setQualityOff([...variant.off, ...(run.dynres ? [] : ["dynres"])]);
   setHiddenLayers(variant.hide ?? []);
   setPixelShare(variant.pixels ?? 1);
   const began = performance.now();
@@ -251,6 +252,8 @@ async function measureVariant(run, label) {
     let counted;
     let calls;
     let triangles;
+    /** The governor's scales summed over the measured frames (`?dynres`). */
+    let scales;
     /** Starts the stretch's tallies afresh (at its start, and when a hidden page makes it start over). */
     const restart = () => {
       hitches = new HitchLog({ hitchMs: STUTTER_MS });
@@ -261,6 +264,7 @@ async function measureVariant(run, label) {
       counted = 0;
       calls = 0;
       triangles = 0;
+      scales = 0;
     };
     restart();
     const onHide = () => {
@@ -294,13 +298,14 @@ async function measureVariant(run, label) {
         counted += 1;
         calls += view.frameStats.calls;
         triangles += view.frameStats.triangles;
+        scales += view.drawScale ?? 1;
       }
       showStatus(`${label}\nstretch ${index + 1}/${spots.length} at ${(at / 1000).toFixed(1)} km · ${phase}\ntap here to stop`); // i18n-ok
       return phase !== "done";
     });
     document.removeEventListener("visibilitychange", onHide);
     parts.push(...stretchParts);
-    results.push({ at: Math.round(at), ...stretch.result(), stutters, compiled, calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null });
+    results.push({ at: Math.round(at), ...stretch.result(), stutters, compiled, calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null, scale: counted ? Math.round((scales / counted) * 100) / 100 : null });
   }
 
   const all = (key) => results.flatMap((r) => r[key]);
@@ -419,7 +424,10 @@ async function begin(mode, { from, upTo, ref } = pageChoice(), remoteId = null) 
   // `?lens=drone`: measured in the start menu's drone view.
   const lens = params.get("lens") === "drone" ? "drone" : null;
   if (lens) header.lens = lens;
-  saveRun({ ...run, lens, header, remoteId });
+  // `?dynres`: the resolution governor keeps working, as in the app.
+  const dynres = params.has("dynres");
+  if (dynres) header.dynres = true;
+  saveRun({ ...run, lens, dynres, header, remoteId });
   location.reload();
 }
 

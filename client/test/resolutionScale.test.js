@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { ResolutionGovernor, drawnScale } from "../public/js/view3d/engine/resolutionScale.js";
+import { MIN_DRAWN_RATIO, ResolutionGovernor, drawnScale } from "../public/js/view3d/engine/resolutionScale.js";
 
 /** Feeds `seconds` worth of frames of `ms` each; returns the last scale. */
 const run = (governor, ms, seconds) => {
@@ -75,9 +75,14 @@ test("a floor of 1 turns the scaling off", () => {
   assert.equal(run(governor, 80, 10), 1);
 });
 
-test("the drawn scale never puts fewer device pixels than CSS pixels on screen", () => {
-  // A phone on Low draws at 1 device pixel per CSS pixel: shrinking that blurs the picture into blocks.
-  assert.equal(drawnScale(0.6, 1), 1);
-  assert.equal(drawnScale(0.6, 1.5), 1 / 1.5);
+test("the drawn scale goes below one device pixel per CSS pixel, to 0.7 at most", () => {
+  // The tablet on Low draws at 0.87 device pixels per CSS pixel and held 60 everywhere only at about 0.75: the governor
+  // must be able to go there; much lower the picture turns to blocks.
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-12, `${a} against ${b}`);
+  close(drawnScale(0.6, 1), MIN_DRAWN_RATIO);
+  close(drawnScale(0.6, Math.sqrt(0.75)), MIN_DRAWN_RATIO / Math.sqrt(0.75));
+  close(drawnScale(0.4, 1.5), MIN_DRAWN_RATIO / 1.5);
   assert.equal(drawnScale(0.6, 2), 0.6);
+  assert.equal(drawnScale(0.9, 1), 0.9, "above the limit the governor's own");
+  assert.equal(drawnScale(0.6, 0.6), 1, "already below the limit: drawn as it is");
 });

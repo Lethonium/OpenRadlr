@@ -170,3 +170,7 @@ test("a run in the menu's drone view says so in its title", () => {
   assert.match(benchReport({ ...header, lens: "drone" }, []).split("\n")[0], /· menu drone view ·/);
   assert.doesNotMatch(benchReport(header, []).split("\n")[0], /drone/);
 });
+
+test("a run with the resolution governor on says so in its title", () => {
+  assert.match(benchReport({ ...header, dynres: true }, []).split("\n")[0], /· resolution governor on ·/);
+});
