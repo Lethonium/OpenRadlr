@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createBenchHub } from "../benchHub.mjs";
+import { TAKEN_OVER, createBenchHub } from "../benchHub.mjs";
 
 test("a command reaches a device already waiting", async () => {
   const hub = createBenchHub({ now: () => 1000 });
@@ -45,4 +45,29 @@ test("the list shows what a device is running", () => {
   assert.equal(entry.state, "running");
   assert.equal(entry.progress, "low · 2/9");
   assert.equal(entry.agoMs, 1000);
+});
+
+test("a second page under the same name ends the first one's wait as taken over", async () => {
+  const hub = createBenchHub();
+  const first = hub.next("tablet");
+  hub.next("tablet");
+  assert.equal(await first.promise, TAKEN_OVER);
+});
+
+test("a command handed back goes to the device's next wait, before those queued", async () => {
+  const hub = createBenchHub();
+  const lost = hub.command("tablet", { mode: "levels" });
+  const command = await hub.next("tablet").promise;
+  hub.command("tablet", { mode: "scenery" });
+  hub.requeue(command);
+  assert.equal((await hub.next("tablet").promise).id, lost);
+});
+
+test("a command handed back reaches a device already waiting", async () => {
+  const hub = createBenchHub();
+  hub.command("tablet", { mode: "levels" });
+  const command = await hub.next("tablet").promise;
+  const wait = hub.next("tablet");
+  hub.requeue(command);
+  assert.equal((await wait.promise).id, command.id);
 });

@@ -1,5 +1,6 @@
 // The performance bench's report (docs/performance-bench.md): plain text to paste into a chat or an issue.
 // English on purpose: a dev page, like the workbench (// i18n-ok throughout). Pure.
+import { isBaseline } from "./benchPlan.js";
 import { compiledLine } from "./shaderNames.js";
 import { cpuLine } from "./timings.js";
 
@@ -59,8 +60,6 @@ export function stutterCauses(spots) {
   return [...counts].sort((a, b) => b[1] - a[1]).map(([tag, count]) => `${tag} ${count}`).join(" · ");
 }
 
-/** Whether a result is a level as it is (results saved before scenery runs have no `hide` or `pixels`). */
-const plainLevel = (r) => r.off.length === 0 && (r.hide ?? []).length === 0 && (r.pixels ?? 1) === 1;
 /** What a variant changed, as the report names it. */
 const changeName = (r) => r.label ?? (r.off.length ? `${r.off[0]} off` : r.level);
 /** The labels' column width. */
@@ -75,11 +74,11 @@ const LABEL_WIDTH = 26;
  * @returns {{name: string, gpuMs: number|null, cpuMs: number|null, p95Ms: number|null, triangles: number|null, calls: number|null, stutters: number, verdict: string|null}[]}
  */
 export function variantCosts(results, ref) {
-  const base = results.find((r) => r.level === ref && plainLevel(r) && r.summary);
+  const base = results.find((r) => r.level === ref && isBaseline(r) && r.summary);
   if (!base) return [];
   const saved = (a, b) => (a === null || a === undefined || b === null || b === undefined ? null : round1(a - b));
   return results
-    .filter((r) => r.level === ref && !plainLevel(r) && r.summary)
+    .filter((r) => r.level === ref && !isBaseline(r) && r.summary)
     .map((r) => ({
       name: changeName(r),
       gpuMs: saved(base.summary.gpu, r.summary.gpu),
@@ -116,7 +115,7 @@ export function benchReport(header, results) {
     "",
     COLUMNS,
   ];
-  for (const result of results.filter(plainLevel)) {
+  for (const result of results.filter(isBaseline)) {
     lines.push(levelLine(result));
     const spots = spotsLine(result);
     if (spots) lines.push(spots);
@@ -127,7 +126,7 @@ export function benchReport(header, results) {
     const cpu = result.cpuParts ? cpuLine(result.cpuParts) : null;
     if (cpu) lines.push(`        ${cpu}`);
   }
-  const failed = results.filter((r) => !plainLevel(r) && !r.summary);
+  const failed = results.filter((r) => !isBaseline(r) && !r.summary);
   const costs = variantCosts(results, header.ref);
   if (costs.length || failed.length) {
     lines.push("", (COSTS_TITLE[header.mode] ?? COSTS_TITLE.effects)(header.ref));

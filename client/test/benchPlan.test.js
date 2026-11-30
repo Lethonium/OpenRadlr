@@ -118,3 +118,11 @@ test("the run state survives JSON", () => {
 test("an effects run can be limited to some switches", () => {
   assert.deepEqual(benchVariants({ mode: "effects", ref: "medium", only: ["pixels60", "leangrass"] }).map((v) => v.label), [null, "60% of the pixels", "grass without its outer ring", "half the pixels"]);
 });
+
+test("a run keeps the reference level its variants are measured at, also for an unknown one", () => {
+  for (const ref of ["Medium", "ultr", undefined]) {
+    const run = startRun({ mode: "effects", ref, route: null, startedAt: "t" });
+    assert.equal(run.ref, run.variants[0].level, String(ref));
+    assert.equal(run.ref, "medium");
+  }
+});

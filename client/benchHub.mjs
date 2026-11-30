@@ -3,6 +3,9 @@
  * and the reports they sent back. No I/O: the relay hands the waits to its long polls.
  */
 
+/** What a page's wait ends with when another page under the same name takes it over (the relay answers 409). */
+export const TAKEN_OVER = Object.freeze({ takenOver: true });
+
 /** @param {{now?: () => number}} [options] */
 export function createBenchHub({ now = Date.now } = {}) {
   const devices = new Map();
@@ -17,24 +20,36 @@ export function createBenchHub({ now = Date.now } = {}) {
     return devices.get(name);
   };
 
+  /** Hands `command` to the device's page waiting now, else puts it in the device's queue (`first`: at its head). */
+  const deliver = (command, { first = false } = {}) => {
+    const name = command.device;
+    const waiter = nextWaiters.get(name);
+    if (waiter) {
+      nextWaiters.delete(name);
+      waiter.resolve(command);
+      return;
+    }
+    if (!queues.has(name)) queues.set(name, []);
+    if (first) queues.get(name).unshift(command);
+    else queues.get(name).push(command);
+  };
+
   return {
     /** Queues `spec` (`{mode, from?, upTo?, ref?, query?}`) for the device `name`; its id. */
     command(name, spec) {
       count += 1;
       const command = { ...spec, id: `${now().toString(36)}-${count}`, device: name };
-      const waiter = nextWaiters.get(name);
-      if (waiter) {
-        nextWaiters.delete(name);
-        waiter.resolve(command);
-      } else {
-        if (!queues.has(name)) queues.set(name, []);
-        queues.get(name).push(command);
-      }
+      deliver(command);
       return command.id;
+    },
+    /** Gives back a command `next` handed to a page that had gone before it got it: the device's next wait gets it. */
+    requeue(command) {
+      deliver(command, { first: true });
     },
     /**
      * The next command for the device `name` (`info`: what it says about itself): at once if one waits, else when one
-     * comes; `cancel` gives up the wait (null to the promise).
+     * comes; `cancel` gives up the wait (null to the promise), and another page asking under the name ends it with
+     * `TAKEN_OVER`.
      */
     next(name, info = null) {
       const entry = device(name);
@@ -44,8 +59,8 @@ export function createBenchHub({ now = Date.now } = {}) {
       entry.command = null;
       const queued = queues.get(name)?.shift();
       if (queued) return { promise: Promise.resolve(queued), cancel() {} };
-      // A second page under the same name takes over: the first one's wait ends empty.
-      nextWaiters.get(name)?.resolve(null);
+      // A second page under the same name takes over: the first one's wait ends, and it waits a while before asking again.
+      nextWaiters.get(name)?.resolve(TAKEN_OVER);
       const waiter = {};
       const promise = new Promise((resolve) => (waiter.resolve = resolve));
       nextWaiters.set(name, waiter);

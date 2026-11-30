@@ -51,6 +51,8 @@ const COMMAND_KEY = "openradlr.bench.command";
 /** The console's errors and warnings during a remote run. */
 const LOG_KEY = "openradlr.bench.log";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Set when the status line is tapped: the variant being measured ends at its next frame and is not recorded. */
+let stopping = false;
 
 const readJson = (storage, key) => {
   try {
@@ -61,12 +63,12 @@ const readJson = (storage, key) => {
 };
 const saveRun = (run) => sessionStorage.setItem(RUN_KEY, JSON.stringify(run));
 
-/** Calls `onFrame(time)` every animation frame until it returns false. */
+/** Calls `onFrame(time)` every animation frame until it returns false or the run is stopped. */
 function frames(onFrame) {
   return new Promise((resolve, reject) => {
     const step = (time) => {
       try {
-        if (onFrame(time) === false) resolve();
+        if (stopping || onFrame(time) === false) resolve();
         else requestAnimationFrame(step);
       } catch (error) {
         reject(error);
@@ -224,19 +226,32 @@ async function measureVariant(run, label) {
   for (const [index, at] of spots.entries()) {
     const stretch = new Stretch({ settleMs: SETTLE_MS, measureMs: MEASURE_MS });
     // What the frame before each stutter did: new shaders, uploads, textures, or nothing counted ("?").
-    const hitches = new HitchLog({ hitchMs: STUTTER_MS });
+    let hitches;
     const stutters = [];
     const compiled = [];
-    let start = null;
-    let counted = 0;
-    let calls = 0;
-    let triangles = 0;
+    /** This stretch's frames' main-thread time by part (added to the variant's once it is done). */
+    const stretchParts = [];
+    let start;
+    let counted;
+    let calls;
+    let triangles;
+    /** Starts the stretch's tallies afresh (at its start, and when a hidden page makes it start over). */
+    const restart = () => {
+      hitches = new HitchLog({ hitchMs: STUTTER_MS });
+      stutters.length = 0;
+      compiled.length = 0;
+      stretchParts.length = 0;
+      start = null;
+      counted = 0;
+      calls = 0;
+      triangles = 0;
+    };
+    restart();
     const onHide = () => {
       if (document.visibilityState !== "hidden") return;
       stretch.pause();
       gpu.reset();
-      stutters.length = 0;
-      start = null;
+      restart();
     };
     document.addEventListener("visibilitychange", onHide);
     gpu.reset();
@@ -258,7 +273,7 @@ async function measureVariant(run, label) {
       const frameParts = view.timings.take();
       // What the timed parts leave of the frame's drawing: placing riders, the light, starting the frame.
       const timed = Object.values(frameParts).reduce((sum, ms) => sum + ms, 0);
-      if (phase === "measuring") parts.push({ ...frameParts, other: Math.max(0, cpu - timed) });
+      if (phase === "measuring") stretchParts.push({ ...frameParts, other: Math.max(0, cpu - timed) });
       if (phase === "measuring" && view.frameStats) {
         counted += 1;
         calls += view.frameStats.calls;
@@ -268,6 +283,7 @@ async function measureVariant(run, label) {
       return phase !== "done";
     });
     document.removeEventListener("visibilitychange", onHide);
+    parts.push(...stretchParts);
     results.push({ at: Math.round(at), ...stretch.result(), stutters, compiled, calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null });
   }
 
@@ -320,6 +336,8 @@ async function continueRun(stored) {
     console.error(error);
     result = { ...variant, error: String(error?.message ?? error) };
   }
+  // Stopped meanwhile: `finish` has ended the run, which must not be saved again and go on.
+  if (stopping) return;
   saveRun(recordVariant(run, result));
   location.reload();
 }
@@ -379,7 +397,10 @@ async function begin(mode, { from, upTo, ref } = pageChoice(), remoteId = null) 
   if (remoteId) header.remote = remote;
   // `?only=pcf,shadow1k`: an effects run of just these switches.
   const only = (params.get("only") ?? "").split(",").map((name) => name.trim()).filter(Boolean);
-  saveRun({ ...startRun({ mode, from, upTo, ref, only, route, startedAt: header.started }), header, remoteId });
+  const run = startRun({ mode, from, upTo, ref, only, route, startedAt: header.started });
+  // The report finds its reference by the level the run measures at (an unknown `ref` is measured at Medium).
+  header.ref = run.ref;
+  saveRun({ ...run, header, remoteId });
   location.reload();
 }
 
@@ -423,6 +444,8 @@ async function waitForCommands() {
 
 // Tapping the status line stops the run: the report shows the variants measured so far.
 el("status").addEventListener("click", () => {
+  if (stopping) return;
+  stopping = true;
   const run = readJson(sessionStorage, RUN_KEY);
   if (!run?.results.length) {
     sessionStorage.removeItem(RUN_KEY);

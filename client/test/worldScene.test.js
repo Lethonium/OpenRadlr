@@ -699,6 +699,18 @@ test("with a cached shadow map nothing that moves casts into it", () => {
   }
 });
 
+test("with a cached shadow map a layer swapped in draws the map again", () => {
+  const { world } = planned("medium", { ...qualitySettings("medium"), shadowCache: CACHE });
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  world.update(frame());
+  world.update(frame());
+  assert.equal(world.shadowsDue(), false, "the map holds while nothing changes");
+  bakeToEnd(world, { immediate: true });
+  world.update(frame());
+  assert.equal(world.shadowsDue(), true, "the baked layers cast into a new map");
+});
+
 test("a level with the ground's shade darkens the ground under the trees; one without has none", () => {
   const keys = (world) => world.scene.getObjectByName("terrain").children.find((tile) => tile.name === "terrain-tile").material.userData.hooks.map((hook) => hook.key);
   assert.ok(keys(planned("low", { ...qualitySettings("low"), groundShade: true }).world).includes("groundShade"));

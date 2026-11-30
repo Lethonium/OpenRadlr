@@ -36,6 +36,14 @@ test("waiting for a command asks again after an empty answer and after a failure
   assert.deepEqual(slept, [7]);
 });
 
+test("waiting for a command pauses before asking again when another page took the name over", async () => {
+  const answers = [{ status: 409, ok: false }, { status: 200, ok: true, json: async () => ({ id: "b", mode: "levels" }) }];
+  const slept = [];
+  const command = await nextCommand({ fetch: async () => answers.shift(), name: "tablet", sleep: async (ms) => slept.push(ms), retryMs: 7 });
+  assert.equal(command.id, "b");
+  assert.deepEqual(slept, [7]);
+});
+
 test("a report is posted again until the relay takes it", async () => {
   const bodies = [];
   let calls = 0;

@@ -282,6 +282,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     scene.add(layer.object);
     // Rows, bands or light may have changed since it was built.
     fit(name, layer);
+    // A cached sun shadow map (`shadowCache`) still holds the old layer's shadows: drawn again next frame.
+    shadowPlaced = null;
   };
   const staging = stage ? { budgetMs: stage.budgetMs ?? 6, now: stage.now ?? (() => globalThis.performance.now()) } : null;
   /** A staged rebuild under way: the layers still to build, those built, and the shaders' warm-up once all are. */

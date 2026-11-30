@@ -43,10 +43,13 @@ export const SCENERY_GROUPS = Object.freeze(
 
 const variant = (level, change = {}) => ({ level, off: [], hide: [], pixels: 1, label: null, ...change });
 
-/** Whether a variant is a level as it is (what the others are measured against). */
+/** Whether a variant is a level as it is (what the others are measured against; results saved before scenery runs have no `hide` or `pixels`). */
 export function isBaseline(v) {
   return v.off.length === 0 && (v.hide ?? []).length === 0 && (v.pixels ?? 1) === 1;
 }
+
+/** The level a run's effects and scenery are measured at: `ref`, or Medium for an unknown one. */
+const referenceLevel = (ref) => (QUALITY_LEVELS.includes(ref) ? ref : "medium");
 
 /**
  * The variants of a run. "levels": every level from `from` to `upTo`. "effects": the reference level, then once with
@@ -57,7 +60,7 @@ export function isBaseline(v) {
  * @returns {Variant[]}
  */
 export function benchVariants({ mode, from = "medium", upTo = "medium", ref = "medium", only = [] }) {
-  const reference = QUALITY_LEVELS.includes(ref) ? ref : "medium";
+  const reference = referenceLevel(ref);
   if (mode === "effects") {
     const effects = offSwitchesAt(reference).filter((name) => name !== "dynres" && (only.length === 0 || only.includes(name)));
     return [variant(reference), ...effects.map((name) => variant(reference, { off: [name], label: TRIAL_LABELS[name] ?? `${name} off` })), variant(reference, { pixels: FEWER_PIXELS, label: "half the pixels" })];
@@ -84,7 +87,7 @@ export function benchSpots(length, stretchM) {
  * @returns {Run}
  */
 export function startRun({ mode, from = "medium", upTo = "medium", ref = "medium", only = [], route, startedAt }) {
-  return { mode, from, upTo, ref: qualityLevel(ref), route, startedAt, variants: benchVariants({ mode, from, upTo, ref, only }), results: [], begun: null };
+  return { mode, from, upTo, ref: referenceLevel(ref), route, startedAt, variants: benchVariants({ mode, from, upTo, ref, only }), results: [], begun: null };
 }
 
 /** The variant to measure next, null when the run is finished. */

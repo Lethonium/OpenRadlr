@@ -14,7 +14,7 @@ import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createBenchHub } from "./benchHub.mjs";
+import { TAKEN_OVER, createBenchHub } from "./benchHub.mjs";
 
 const [host, port] = (process.env.BENCH_RELAY_BIND ?? "172.17.0.1:8081").split(":");
 const dir = process.env.BENCH_RELAY_DIR ?? join(homedir(), ".cache/openradlr/bench");
@@ -24,7 +24,11 @@ mkdirSync(dir, { recursive: true });
 
 const hub = createBenchHub();
 
+/** Whether the client has gone (or its socket was dropped): nothing more can reach it. */
+const gone = (res) => res.writableEnded || res.destroyed || Boolean(res.socket?.destroyed);
+
 const send = (res, status, body) => {
+  if (gone(res)) return;
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(body === undefined ? "" : JSON.stringify(body));
 };
@@ -35,10 +39,13 @@ const readBody = (req) =>
     const chunks = [];
     req.on("data", (chunk) => {
       size += chunk.length;
-      if (size > MAX_BODY) reject(new Error("too big"));
-      else chunks.push(chunk);
+      if (size <= MAX_BODY) return chunks.push(chunk);
+      // Stop taking the rest of the upload: the connection is dropped, nothing is parsed.
+      reject(new Error("too big"));
+      req.destroy();
     });
     req.on("end", () => {
+      if (size > MAX_BODY) return;
       try {
         resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {});
       } catch (error) {
@@ -48,13 +55,19 @@ const readBody = (req) =>
     req.on("error", reject);
   });
 
-/** Waits on `wait` for up to POLL_MS, then answers 204; gives up when the client goes. */
-const longPoll = async (req, res, wait) => {
+/**
+ * Waits on `wait` for up to POLL_MS, then answers 204 (409 when another page took the wait over); gives up when the
+ * client goes. `unsent` gets back a value the client had gone before it could be sent.
+ */
+const longPoll = async (res, wait, unsent = () => {}) => {
   const timer = setTimeout(() => wait.cancel(), POLL_MS);
-  req.on("close", () => wait.cancel());
+  // The response's close, not the request's: the request closes once its body is read, the response when the client goes.
+  res.on("close", () => wait.cancel());
   const value = await wait.promise;
   clearTimeout(timer);
-  if (!res.writableEnded) send(res, value ? 200 : 204, value ?? undefined);
+  if (value === TAKEN_OVER) return send(res, 409, { error: "another page took over this name" });
+  if (value && gone(res)) return unsent(value);
+  send(res, value ? 200 : 204, value ?? undefined);
 };
 
 const safe = (text) => String(text).replace(/[^\w.-]/g, "_");
@@ -70,7 +83,7 @@ createServer(async (req, res) => {
       const name = url.searchParams.get("device");
       if (!named(name)) return send(res, 400, { error: "device: letters, digits, _ . - (at most 40)" });
       const info = url.searchParams.get("info");
-      return await longPoll(req, res, hub.next(name, info ? JSON.parse(info) : null));
+      return await longPoll(res, hub.next(name, info ? JSON.parse(info) : null), (command) => hub.requeue(command));
     }
     if (req.method === "POST" && path === "/command") {
       const { device, ...spec } = await readBody(req);
@@ -95,13 +108,13 @@ createServer(async (req, res) => {
     }
     if (req.method === "GET" && path === "/result") {
       const wait = hub.result(url.searchParams.get("id"));
-      return await longPoll(req, res, wait);
+      return await longPoll(res, wait);
     }
     if (req.method === "GET" && path === "/devices") return send(res, 200, hub.list());
     return send(res, 404, { error: "not found" });
   } catch (error) {
     // The detail stays in the relay's log; the client only hears that its request was refused.
     console.error(`${req.method} ${path}:`, error);
-    if (!res.writableEnded) send(res, 400, { error: "bad request" });
+    send(res, 400, { error: "bad request" });
   }
 }).listen(Number(port), host, () => console.log(`bench relay on ${host}:${port}, reports in ${dir}`));
