@@ -43,7 +43,7 @@ Apple M4 Pro's Metal GPU (a 1512×900 window at 2× pixels, ride paused at the s
   the scenery over the next frames (staged and warmed like a rebuild). Ready in about 2.4 s instead of 4.5,
   with no main-thread stall over 0.4 s (was 2.9 s).
 
-- **The ride's level built ahead.** While the start menu shows its island (drawn at Low), the world scene
+- **The ride's level built ahead.** While the start menu shows its island (drawn at the ride's level, at most High), the world scene
   builds the ride's level (`preloadQuality`) a few layers per frame, on the island's plan or, for a level it was
   not planned for, on one planned in the worker; joining swaps it in instead of rebuilding about 25 layers on
   the main thread. A swapped-in layer gets the statue rows, route bands and posters of the moment it goes in,

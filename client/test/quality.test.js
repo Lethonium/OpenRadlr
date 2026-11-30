@@ -352,3 +352,8 @@ test("what moves casts into the sun's shadow map unless that map is cached, wher
   assert.equal(movingShadows({ ...qualitySettings("medium"), shadowCache: { step: 20, turn: 0.03 } }), false);
   assert.equal(movingShadows(qualitySettings("low")), false, "no shadows at all");
 });
+
+test("the menu's island is drawn at the ride's level, at most High", async () => {
+  const { menuQuality } = await import("../public/js/view3d/quality.js");
+  assert.deepEqual(["low", "medium", "high", "ultra", "auto"].map(menuQuality), ["low", "medium", "high", "high", "high"]);
+});

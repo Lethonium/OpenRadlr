@@ -15,6 +15,15 @@ export function qualityLevel(stored) {
 }
 
 /**
+ * The start menu's drone view's level for a ride at `rideLevel`: the ride's own, so the island looks like the ride
+ * (and the ride's world needs no second build), at most High: the menu's island is planned at High's detail.
+ */
+export function menuQuality(rideLevel) {
+  const level = qualityLevel(rideLevel);
+  return level === "ultra" ? "high" : level;
+}
+
+/**
  * One level's switches.
  * `detail` is grass and fine scenery, `shadows` the sun's shadow map,
  * `pixelRatioMax` the cap on device pixels per CSS pixel, `shadowMapSize` its
