@@ -482,3 +482,11 @@ test("the canvas grade follows the output conversion and tone maps with ACES", a
   assert.match(chunks.colorspace_fragment, /^gl_FragColor = linearToOutputTexel[\s\S]*#ifdef CUSTOM_TONE_MAPPING/);
   assert.equal(chunks.colorspace_fragment.match(/CUSTOM_TONE_MAPPING/g).length, 1, "installed once");
 });
+
+test("a cached shadow map is drawn only when the scene asks for it", () => {
+  const { engine, fake } = make({}, { ...qualitySettings("medium"), shadowCache: { step: 20, turn: 0.03 } });
+  engine.beginFrame({ background: [0, 0, 0] });
+  assert.deepEqual([fake.shadowMap.autoUpdate, Boolean(fake.shadowMap.needsUpdate)], [false, false]);
+  engine.refreshShadows();
+  assert.equal(fake.shadowMap.needsUpdate, true);
+});

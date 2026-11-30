@@ -667,3 +667,34 @@ test("the sun's shadow box is the level's own size", () => {
   assert.equal(world.sun.shadow.camera.right, 130);
   assert.equal(lean.sun.shadow.camera.right, 80);
 });
+
+const CACHE = Object.freeze({ step: 20, turn: 0.03 });
+
+test("with a cached shadow map the sun stays where it was placed until the focus has moved a step", () => {
+  const world = createWorldScene({ ground: groundFixture("summer") }, { settings: { ...qualitySettings("medium"), shadowCache: CACHE }, track: createTracker().track });
+  world.setEnvironment(day);
+  world.update(frame({ focus: [300, 40, 400] }));
+  assert.equal(world.shadowsDue(), true, "the first frame draws the map");
+  const placed = world.sun.target.position.clone();
+  world.update(frame({ focus: [310, 40, 400] }));
+  world.setEnvironment(day);
+  assert.equal(world.shadowsDue(), false);
+  assert.ok(world.sun.target.position.equals(placed), "the sun holds still, so the map still fits");
+  world.update(frame({ focus: [330, 40, 400] }));
+  assert.equal(world.shadowsDue(), true);
+  assert.ok(Math.abs(world.sun.target.position.x - 330) < 2, "and moves with the focus when redrawn");
+});
+
+test("without a cached shadow map the engine draws the map every frame on its own", () => {
+  const { world } = make({ quality: "medium" });
+  world.update(frame());
+  assert.equal(world.shadowsDue(), false);
+});
+
+test("with a cached shadow map nothing that moves casts into it", () => {
+  const { world } = planned("medium", { ...qualitySettings("medium"), shadowCache: CACHE });
+  world.update(frame());
+  for (const name of ["fauna", "crowd", "lemons", "athletes", "riders"]) {
+    world.scene.getObjectByName(name)?.traverse((object) => assert.equal(object.castShadow && object.isMesh, false, `${name}: ${object.name} casts`));
+  }
+});

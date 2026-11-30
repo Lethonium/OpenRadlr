@@ -41,6 +41,7 @@ import { createSky } from "./sky.js";
 import { createTerrainLayer } from "./terrainLayer.js";
 import { createWeatherLayer } from "./weatherLayer.js";
 import { createOwner } from "./tracker.js";
+import { shadowRefreshDue } from "./shadowCache.js";
 
 /** Sun placement and shadow box, in metres. */
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
@@ -311,6 +312,9 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const keyDirection = new THREE.Vector3(0, 1, 0);
   let shadowSize = 0;
   let shadowsOn = true;
+  /** A cached shadow map's (`shadowCache`): where it was last drawn (null: to draw), and whether this frame draws it. */
+  let shadowPlaced = null;
+  let shadowDue = false;
   let disposed = false;
   /** The layer objects the side view hid, with what they showed before; null outside the side view. */
   let hidden = null;
@@ -327,6 +331,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const setQuality = (next, { planFollows = false } = {}) => {
     const changed = next !== current;
     current = next;
+    shadowPlaced = null;
     const size = next.shadowMapSize;
     if (size !== shadowSize) {
       shadowSize = size;
@@ -393,6 +398,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   };
   const lastFocus = [0, 0, 0];
   placeSun(lastFocus, current.shadowHalf ?? SUN.shadowHalf);
+  /** Whether the sun's shadow map is drawn now and then (`shadowCache`) rather than every frame. */
+  const cachedShadows = () => Boolean(current.shadowCache) && shadowSize > 0 && shadowsOn;
 
   /**
    * Warms `root`'s shaders as lit now, resolving once those are ready, then, in the background, as lit in the other
@@ -421,9 +428,12 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     /** The shared shader uniforms, for assets made outside the layers (the workbench's). */
     uniforms,
     setQuality,
+    /** Whether this frame draws the cached sun shadow map again (`shadowCache`; false where it is drawn every frame). */
+    shadowsDue: () => shadowDue,
     /** @param {Frame} frame */
     update(frame) {
       uniforms.time.value += frame.dt;
+      if (shadowsOn !== (frame.shadows !== false)) shadowPlaced = null;
       shadowsOn = frame.shadows !== false;
       sun.castShadow = shadowSize > 0 && shadowsOn;
       const half = frame.shadowHalf ?? current.shadowHalf ?? SUN.shadowHalf;
@@ -439,7 +449,14 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       lastFocus[0] = frame.focus[0];
       lastFocus[1] = frame.focus[1];
       lastFocus[2] = frame.focus[2];
-      placeSun(lastFocus, half);
+      // A cached map (`shadowCache`) holds the sun and its box still until it is drawn again.
+      shadowDue = false;
+      if (!cachedShadows()) placeSun(lastFocus, half);
+      else if (shadowRefreshDue(shadowPlaced, lastFocus, keyDirection.toArray(), half, current.shadowCache)) {
+        placeSun(lastFocus, half);
+        shadowPlaced = { focus: [...lastFocus], direction: keyDirection.toArray(), half };
+        shadowDue = true;
+      }
       // `frame.timings` (the performance bench, bench/timings.js) gets each layer's update time as `scene:<layer>`.
       const { timings } = frame;
       if (timings) for (const layer of layers) timings.time(`scene:${layer.object.name}`, () => layer.update(frame));
@@ -591,7 +608,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       scene.fog.color.setRGB(...env.fogColor);
       scene.fog.density = env.fogDensity;
       uniforms.cloudShadow.value = (1 - env.night) * CLOUD_SHADOW;
-      placeSun(lastFocus, sun.shadow.camera.right);
+      if (!cachedShadows()) placeSun(lastFocus, sun.shadow.camera.right);
       for (const layer of layers) layer.setEnvironment(env);
     },
     dispose() {

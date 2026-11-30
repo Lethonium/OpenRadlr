@@ -21,6 +21,7 @@ import { kitTexture } from "../assets/riders/kitPainter.js";
 import { lookOf } from "../assets/riders/look.js";
 import { createRider } from "../assets/riders/rider.js";
 import { createVehicle, seatFit } from "../assets/riders/vehicles.js";
+import { movingShadows } from "../quality.js";
 import { createOwner } from "./tracker.js";
 
 /** How many of the nearest cheap riders may have their cyclist made ahead. */
@@ -87,12 +88,19 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const object = new THREE.Group();
   object.name = "riders";
   const { full: fullBudget, reach } = settings.riders;
+  // What moves casts no sun shadow where the map is cached or there is none (`movingShadows`): blobs instead.
+  const casts = movingShadows(settings);
+  /** Takes the sun's shadow off `root`'s meshes where riders do not cast. */
+  const castOrNot = (root) => {
+    if (!casts) root.traverse((child) => child.isMesh && (child.castShadow = false));
+    return root;
+  };
   const cheap = bakeCheapRiders({ own, uniforms });
-  object.add(cheap.object);
+  object.add(castOrNot(cheap.object));
 
   const blobs = own(new THREE.InstancedMesh(own(new THREE.CircleGeometry(0.5, 16).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: BLOB_ALPHA, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), BLOB_CAPACITY));
   Object.assign(blobs, { name: "rider-blobs", frustumCulled: false, count: 0 });
-  if (!settings.shadows) object.add(blobs);
+  if (!casts) object.add(blobs);
 
   /** @type {Map<number, object>} cyclists in the scene by rider id; @type {Map<number, object>} the free list, oldest first */
   const active = new Map();
@@ -142,7 +150,8 @@ export function createRiderLayer({ settings, uniforms, track }) {
     paint(record, tint);
     const look = { ...lookOf(lookId), primary: hexOf(tint) };
     record.cyclist = classic ? createClassicCyclist(look, { own: record.owner.own, uniforms, seed: lookId }) : createCyclist(look, { own: record.owner.own, uniforms, seed: lookId, texture: record.texture });
-    record.cyclist.object.traverse((child) => child.isMesh && record.casts.set(child, child.castShadow));
+    record.cyclist.object.traverse((child) => child.isMesh && record.casts.set(child, child.castShadow && casts));
+    castOrNot(record.cyclist.object);
     record.cyclist.rider.object.traverse((child) => child.isMesh && record.bodyMeshes.push(child));
     return record;
   };
@@ -274,6 +283,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const createVehicleRecord = (entry) => {
     const owner = createOwner(track);
     const vehicle = createVehicle({ kind: entry.kind, layout: entry.layout, own: owner.own, uniforms });
+    castOrNot(vehicle.object);
     return { key: vehicleKey(entry), owner, vehicle, seen: 0, drawn: false, distance: 0, cranks: entry.layout.seats.map(() => 0.6), coasts: entry.layout.seats.map(() => 0), riders: [] };
   };
 
@@ -369,7 +379,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
 
   let blobCount = 0;
   const addBlob = (rider, length = BLOB_LENGTH, width = BLOB_WIDTH) => {
-    if (settings.shadows || blobCount >= BLOB_CAPACITY) return;
+    if (casts || blobCount >= BLOB_CAPACITY) return;
     position.fromArray(rider.position);
     position.y += BLOB_LIFT;
     orient(quaternion, rider.forward);

@@ -809,6 +809,7 @@ export class View3D {
     const timings = this.timings;
     this.worldScene.update({ timings, dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
     this.worldScene.stepBake?.(BAKE.frameMs);
+    if (this.worldScene.shadowsDue?.()) this.engine.refreshShadows?.();
     if (this.#backdrop?.backdrop) this.#backdrop.backdrop.object.visible = Boolean(backdrop);
     if (backdrop) {
       this.#backdropEye.setFromMatrixPosition(this.worldCamera.matrixWorld);

@@ -12,7 +12,7 @@
  * the 3D animals are drawn up to `drawReach`, as before there were pictures.
  */
 import * as THREE from "../../three.js";
-import { shadowReach } from "../quality.js";
+import { movingShadows, shadowReach } from "../quality.js";
 import { CREATURES } from "../assets/creatures/index.js";
 import { impostorDither } from "../bake/impostorMaterial.js";
 import { heightSampler } from "./grassField.js";
@@ -127,7 +127,7 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
       const mesh = own(new THREE.InstancedMesh(geometry, material, list.length));
       mesh.name = name;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = settings.shadows;
+      mesh.castShadow = movingShadows(settings);
       object.add(mesh);
       return mesh;
     };
@@ -284,7 +284,7 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
       const camera = frame.camera.position;
       const focus = frame.focus ?? [camera.x, 0, camera.z];
       // A group spans the map: it casts only while one of its animals is near the shadow box.
-      const castReach2 = shadowReach(settings) ** 2;
+      const castReach2 = movingShadows(settings) ? shadowReach(settings) ** 2 : -1;
       for (const kind of kinds.values()) {
         if (!kind.allowed) continue;
         let touched = false;

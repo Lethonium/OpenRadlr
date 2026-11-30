@@ -13,6 +13,7 @@ import { lookOf } from "../assets/riders/look.js";
 import { dressAsPenguin } from "../assets/riders/penguinOutfit.js";
 import { JOINT_BONES, settleOnRig } from "../assets/riders/retarget.js";
 import { createRider } from "../assets/riders/rider.js";
+import { movingShadows } from "../quality.js";
 import { createOwner } from "./tracker.js";
 
 /** Metres from the camera within which athletes are drawn. */
@@ -46,7 +47,11 @@ const BODY_BONES = [...new Set(Object.values(JOINT_BONES).flat())];
 /**
  * @param {{settings: import("../quality.js").QualitySettings, uniforms?: object, track: import("./tracker.js").Tracker["track"]}} options
  */
-export function createAthleteLayer({ uniforms, track }) {
+export function createAthleteLayer({ settings = null, uniforms, track }) {
+  /** Takes the sun's shadow off `root` where what moves does not cast (`movingShadows`). */
+  const castOrNot = (root) => {
+    if (settings && !movingShadows(settings)) root.traverse((child) => child.isMesh && (child.castShadow = false));
+  };
   const { disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "athletes";
@@ -75,6 +80,7 @@ export function createAthleteLayer({ uniforms, track }) {
     record.rig = createRider(look, { own: record.owner.own, uniforms, texture: record.texture });
     if (entry.figure === "penguin") dressAsPenguin(record.rig, { own: record.owner.own, uniforms, scarf: look.primary });
     record.group.add(record.rig.object);
+    castOrNot(record.group);
     return record;
   };
 
@@ -121,6 +127,7 @@ export function createAthleteLayer({ uniforms, track }) {
       const scale = Math.min(SCALE_RANGE[1], Math.max(SCALE_RANGE[0], look.height / REFERENCE_HEIGHT));
       record.bike = createBike({ type: look.bike, frame: look.frame, accent: look.frameAccent, scale, saddleHeight: record.rig.saddleFor(bikeGeometry(look.bike, { scale })), own: record.owner.own, uniforms });
       record.bike.object.userData.athlete = record.id;
+      castOrNot(record.bike.object);
     }
     if (!record.bike.object.parent) object.add(record.bike.object);
     record.bike.object.visible = true;

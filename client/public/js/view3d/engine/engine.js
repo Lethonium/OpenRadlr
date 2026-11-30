@@ -254,10 +254,12 @@ export class Engine {
   /** Binds and clears the frame's destination. Low draws directly to the canvas. */
   beginFrame(env) {
     const { renderer, target } = this;
-    // The sun's shadow map is drawn every `shadowEvery` frames (a trial saving: one frame old in between).
+    // The sun's shadow map is drawn every `shadowEvery` frames (a trial saving: one frame old in between), or, cached
+    // (`shadowCache`), only when the scene asks (`refreshShadows`).
     const every = this.settings.shadowEvery ?? 1;
-    renderer.shadowMap.autoUpdate = every <= 1;
-    if (every > 1) renderer.shadowMap.needsUpdate = this.#frames % every === 0;
+    const cached = Boolean(this.settings.shadowCache);
+    renderer.shadowMap.autoUpdate = every <= 1 && !cached;
+    if (every > 1 && !cached) renderer.shadowMap.needsUpdate = this.#frames % every === 0;
     this.#frames += 1;
     // A used shader's uniforms are known already: asking again costs nothing.
     if (this.#unused.length) {
@@ -279,6 +281,11 @@ export class Engine {
     renderer.setClearColor(this.clearColor, 1);
     renderer.clear(true, true, true);
     renderer.info?.reset();
+  }
+
+  /** Draws a cached sun shadow map (`settings.shadowCache`) again in this frame. */
+  refreshShadows() {
+    if (this.settings.shadowCache) this.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Draw calls and triangles since the last `beginFrame` (the dev `?stats` readout). */
