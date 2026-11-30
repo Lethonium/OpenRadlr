@@ -275,6 +275,8 @@ export class View3D {
   drawScale = 1;
   /** The last frame's draw calls and triangles before the post chain (the dev `?stats` readout); null before one. */
   frameStats = null;
+  /** Where each frame's main-thread time goes (the performance bench sets it: bench/timings.js); null untimed. */
+  timings = null;
   /** Whether my rider is drawn as the classic rider and bike (the Old School setting). */
   #classicRider = false;
   /** Where the side camera frames, metres ahead of my spot; null until the first side view. */
@@ -792,9 +794,11 @@ export class View3D {
     this.worldScene.setShadows?.(shadows && lens.shadows);
     if (this.#warm()) return;
     this.engine.beginFrame(env);
-    this.worldScene.update({ dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
+    const timings = this.timings;
+    this.worldScene.update({ timings, dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
     this.worldScene.stepBake?.(BAKE.frameMs);
-    this.engine.renderScene(this.worldScene.scene, this.worldCamera);
+    if (timings) timings.time("draw", () => this.engine.renderScene(this.worldScene.scene, this.worldCamera));
+    else this.engine.renderScene(this.worldScene.scene, this.worldCamera);
 
     // The workout's side view: my rider alone (the next spots would stand in the way), into the inset's box.
     if (me?.gym && this.sideView) {
@@ -817,11 +821,19 @@ export class View3D {
       }
     }
 
-    this.#updateLabels(placed, myId, viewProjection, width, height, this.worldScene.seatHeads(), timeS);
+    const labels = () => this.#updateLabels(placed, myId, viewProjection, width, height, this.worldScene.seatHeads(), timeS);
+    if (timings) timings.time("labels", labels);
+    else labels();
     for (const id of this.#clips.keys()) if (!gymSpots.has(id)) this.#clips.delete(id);
     this.frameStats = this.engine.frameStats?.() ?? null;
-    this.engine.present(this.worldCamera, env, { ride: this.camera instanceof ChaseCamera, height: me ? this.worldCamera.position.y - me.position[1] : 0 });
-    this.#preload();
+    const present = () => this.engine.present(this.worldCamera, env, { ride: this.camera instanceof ChaseCamera, height: me ? this.worldCamera.position.y - me.position[1] : 0 });
+    if (timings) {
+      timings.time("post", present);
+      timings.time("preload", () => this.#preload());
+    } else {
+      present();
+      this.#preload();
+    }
   }
 
   /**

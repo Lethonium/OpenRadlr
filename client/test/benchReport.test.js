@@ -154,3 +154,8 @@ test("a cost line says how many stutters the level had with the change", () => {
   const text = benchReport({ ...header, mode: "scenery", ref: "low" }, results);
   assert.match(text, /\ncrowd .*stut 0 →/);
 });
+
+test("a level's CPU line says where its main-thread time went", () => {
+  const text = benchReport(header, [result("low", [], {}, { cpuParts: { draw: 6, "scene:grass": 1 } })]);
+  assert.match(text, /\n {8}cpu draw 6\.0 · scene 1\.0 \(grass 1\.0\)/);
+});

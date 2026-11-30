@@ -438,7 +438,10 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       lastFocus[1] = frame.focus[1];
       lastFocus[2] = frame.focus[2];
       placeSun(lastFocus, half);
-      for (const layer of layers) layer.update(frame);
+      // `frame.timings` (the performance bench, bench/timings.js) gets each layer's update time as `scene:<layer>`.
+      const { timings } = frame;
+      if (timings) for (const layer of layers) timings.time(`scene:${layer.object.name}`, () => layer.update(frame));
+      else for (const layer of layers) layer.update(frame);
       if (staging) buildStaged();
       const bolt = weather().flash ?? 0;
       if (bolt !== flash) {

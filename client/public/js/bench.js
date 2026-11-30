@@ -18,6 +18,7 @@ import { beginVariant, benchSpots, currentVariant, finished, recordVariant, resu
 import { benchReport } from "./bench/benchReport.js";
 import { GpuTimer } from "./bench/gpuTimer.js";
 import { Stretch } from "./bench/stretch.js";
+import { createTimings, medianTimes } from "./bench/timings.js";
 import { HitchLog } from "./view/fpsMeter.js";
 
 /** The run in progress (sessionStorage: it survives the reloads between variants, not the tab). */
@@ -199,6 +200,9 @@ async function measureVariant(run, label) {
   if (view.busy) return { ...variant, timedOut: true, readyMs };
 
   const gpu = new GpuTimer(view.engine.renderer?.getContext?.());
+  view.timings = createTimings(() => performance.now());
+  /** Each measured frame's main-thread time by part. */
+  const parts = [];
   const width = Math.round(canvas.clientWidth);
   const height = Math.round(canvas.clientHeight);
   const ratio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, qualitySettings(variant.level));
@@ -227,10 +231,15 @@ async function measureVariant(run, label) {
       gpu.begin();
       draw(time, at + (SPEED * (time - start)) / 1000);
       gpu.end();
-      const phase = stretch.frame(time, performance.now() - before);
+      const cpu = performance.now() - before;
+      const phase = stretch.frame(time, cpu);
       stretch.gpu(gpu.poll());
       const hitch = hitches.frame(time, view.frameWork());
       if (hitch && phase !== "settling") stutters.push({ at: Math.round(at + (SPEED * (time - start)) / 1000), ms: hitch.ms, tags: hitch.tags });
+      const frameParts = view.timings.take();
+      // What the timed parts leave of the frame's drawing: placing riders, the light, starting the frame.
+      const timed = Object.values(frameParts).reduce((sum, ms) => sum + ms, 0);
+      if (phase === "measuring") parts.push({ ...frameParts, other: Math.max(0, cpu - timed) });
       if (phase === "measuring" && view.frameStats) {
         counted += 1;
         calls += view.frameStats.calls;
@@ -259,6 +268,7 @@ async function measureVariant(run, label) {
     drawn: `${Math.round(width * ratio * view.drawScale)}x${Math.round(height * ratio * view.drawScale)}`, // i18n-ok
     builtMs: Math.round(builtMs),
     readyMs,
+    cpuParts: medianTimes(parts),
     spots: results.map((r) => ({
       at: r.at,
       summary: summarize(r),

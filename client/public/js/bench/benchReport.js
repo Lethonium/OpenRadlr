@@ -1,5 +1,6 @@
 // The performance bench's report (docs/performance-bench.md): plain text to paste into a chat or an issue.
 // English on purpose: a dev page, like the workbench (// i18n-ok throughout). Pure.
+import { cpuLine } from "./timings.js";
 
 /** A number of milliseconds to one place, or a dash. */
 const ms = (value) => (value === null || value === undefined ? "-" : value.toFixed(1));
@@ -120,6 +121,8 @@ export function benchReport(header, results) {
     if (spots) lines.push(spots);
     const causes = stutterCauses(result.spots ?? []);
     if (causes) lines.push(`        stutters after: ${causes}`); // i18n-ok
+    const cpu = result.cpuParts ? cpuLine(result.cpuParts) : null;
+    if (cpu) lines.push(`        ${cpu}`);
   }
   const failed = results.filter((r) => !plainLevel(r) && !r.summary);
   const costs = variantCosts(results, header.ref);
