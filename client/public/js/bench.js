@@ -9,7 +9,7 @@
  */
 import { View3D } from "./view3d/view3d.js";
 import { buildScene } from "./view3d/worldScene.js";
-import { canvasAntialias, renderPixelRatio, qualitySettings, setHiddenLayers, setPixelShare, setQualityOff } from "./view3d/quality.js";
+import { MENU_PIXEL_SHARE, canvasAntialias, renderPixelRatio, qualitySettings, setHiddenLayers, setPixelShare, setQualityOff } from "./view3d/quality.js";
 import { RouteGeometry } from "./route/geometry.js";
 import { fetchMapNeighbours, fetchMapNetwork, roadNetworkOf } from "./route/worldMap.js";
 import { biomeForSeason } from "./world/seasons.js";
@@ -202,6 +202,7 @@ async function measureVariant(run, label) {
   if (drone) {
     view.lens = droneLens(world.scene.overview);
     view.camera = drone;
+    view.pixelShare = MENU_PIXEL_SHARE;
   }
   let lastTime = null;
   const draw = (time, distance) => {
@@ -236,7 +237,7 @@ async function measureVariant(run, label) {
   const parts = [];
   const width = Math.round(canvas.clientWidth);
   const height = Math.round(canvas.clientHeight);
-  const ratio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, qualitySettings(variant.level));
+  const ratio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, qualitySettings(variant.level)) * Math.sqrt(view.pixelShare);
   const results = [];
   for (const [index, at] of spots.entries()) {
     const stretch = new Stretch({ settleMs: SETTLE_MS, measureMs: MEASURE_MS });

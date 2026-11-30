@@ -281,6 +281,11 @@ export class View3D {
   frameStats = null;
   /** Where each frame's main-thread time goes (the performance bench sets it: bench/timings.js); null untimed. */
   timings = null;
+  /**
+   * The share of its level's pixels the view draws (the start menu's drone view draws fewer: `MENU_PIXEL_SHARE`).
+   * Unlike the resolution governor's scale, it may go below one device pixel per CSS pixel.
+   */
+  pixelShare = 1;
   /** The looks riders chose (#25): mine from this device, the others' from the server. */
   #looks = new RiderLooks();
   /** Where the side camera frames, metres ahead of my spot; null until the first side view. */
@@ -793,7 +798,7 @@ export class View3D {
     const width = Math.max(1, Math.round(this.canvas.clientWidth));
     const height = Math.max(1, Math.round(this.canvas.clientHeight));
     // While the shaders compile nothing is drawn, so those frames say nothing about the resolution this GPU affords.
-    const pixelRatio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings);
+    const pixelRatio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings) * Math.sqrt(this.pixelShare);
     const scale = drawnScale(this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000), pixelRatio);
     this.drawScale = scale;
     // Device pixels of the scene as drawn (the inset's box is measured in them).

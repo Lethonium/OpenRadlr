@@ -18,6 +18,12 @@ export function qualityLevel(stored) {
  * The start menu's drone view's level for a ride at `rideLevel`: the ride's own, so the island looks like the ride
  * (and the ride's world needs no second build), at most High: the menu's island is planned at High's detail.
  */
+/**
+ * The share of its level's pixels the menu's drone view draws: a backdrop behind the menu's panels, it shows the
+ * whole island at once, and a phone in desktop mode (a 980 px wide page) held 60 at Medium only with 60 %.
+ */
+export const MENU_PIXEL_SHARE = 0.6;
+
 export function menuQuality(rideLevel) {
   const level = qualityLevel(rideLevel);
   return level === "ultra" ? "high" : level;

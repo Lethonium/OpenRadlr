@@ -1195,6 +1195,15 @@ test("slow frames draw the view at a lower resolution, down to the level's floor
   assert.equal(scale, resolutionFloor, "the scene is drawn at the floor");
 });
 
+test("a view with its own pixel share (the menu's) draws that share of its level's pixels", () => {
+  const { view, engine } = gymView([]);
+  view.pixelShare = 0.6;
+  view.render({ riders: [], myId: null, timeS: 1, colors });
+  const [, , ratio] = engine.resizes.at(-1);
+  const cap = renderPixelRatio(320, 200, globalThis.devicePixelRatio || 1, qualitySettings(view.quality));
+  assert.ok(Math.abs(ratio * ratio - cap * cap * 0.6) < 1e-9, `${ratio} against ${cap}`);
+});
+
 test("slow frames never draw the view with fewer pixels than the screen's CSS pixels", (t) => {
   const before = globalThis.devicePixelRatio;
   globalThis.devicePixelRatio = 1;
