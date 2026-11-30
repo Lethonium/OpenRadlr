@@ -128,10 +128,6 @@ test("Low caps the drawing buffer on large screens while preserving aspect ratio
   assert.ok(Math.round(2560 * scale) * Math.round(1440 * scale) <= 1_000_000);
 });
 
-test("Low keeps a smaller screen at native resolution", () => {
-  assert.equal(renderPixelRatio(900, 600, 1, qualitySettings("low")), 1);
-});
-
 test("the canvas is antialiased on Low and on touch devices, where nothing else smooths the edges or it is cheap", () => {
   assert.equal(canvasAntialias({ level: "low", coarsePointer: false }), true);
   assert.equal(canvasAntialias({ level: "high", coarsePointer: true }), true, "a phone's tile GPU resolves it almost free");
@@ -310,6 +306,12 @@ test("trees switch to pictures outside the level's own shadow box", () => {
 test("Low draws straight onto the canvas, the others into a target", () => {
   assert.equal(qualitySettings("low").direct, true);
   assert.equal(qualitySettings("medium").direct, false);
+});
+
+test("Low draws three quarters of the pixels: the tablet's GPU holds 60 with them, not with all", () => {
+  assert.equal(qualitySettings("low").pixelShare, 0.75);
+  const ratio = renderPixelRatio(1138, 576, 2.25, qualitySettings("low"));
+  assert.ok(Math.abs(ratio * ratio - 0.75) < 1e-9, String(ratio));
 });
 
 test("a switch's pixel share is kept, not overwritten by the default share", () => {
