@@ -40,7 +40,8 @@ export function qualityLevel(stored) {
  * `impostors` the trees drawn as baked pictures beyond the switch (ADR 0036): `grid` × `grid` views per kind, `tile` px per
  * view, `near` the switch distance (metres) for a 10 m tree (scaled by the kind's height, see `switchDistance`), `band`
  * the cross-fade's width as a share of it, `reach` how far (metres) impostors are drawn, `blend` whether three views
- * are blended (false: the nearest only).
+ * are blended (false: the nearest only). `backdrop` the far landscape as a panorama (engine/farBackdrop.js), null
+ * where everything is drawn live.
  * @typedef {Readonly<{pixelRatioMax: number, shadows: boolean, detail: boolean, shadowMapSize: number,
  *   msaa: number, ssao: Readonly<{samples: number, full: boolean}> | null, sunRays: number,
  *   bloom: boolean, depthOfField: boolean, resolutionFloor: number,
@@ -50,13 +51,14 @@ export function qualityLevel(stored) {
  *   cropStalks: Readonly<{edgeBand: number, spacing: number, reach: number, nearReach: number, interiorReach: number, interiorSpacing: number}>,
  *   buildings: Readonly<{near: number, far: number}>, weather: Readonly<{rain: number, snow: number}>, lampLights: number, headlightShadows: boolean, animals: Readonly<{animateReach: number, drawReach: number, pictureFrom: number, pictureReach: number}>, riders: Readonly<{full: number, reach: number}>,
  *   roadDetail: Readonly<{marks: number, posts: number}>, preloadReach: number,
- *   impostors: Readonly<{grid: number, tile: number, near: number, band: number, reach: number, blend: boolean}>}>} QualitySettings
+ *   impostors: Readonly<{grid: number, tile: number, near: number, band: number, reach: number, blend: boolean}>,
+ *   backdrop: Readonly<{split: number, radius: number, size: number, blur: number, step: number, jump: number, fadeS: number}> | null}>} QualitySettings
  */
 
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, backdrop: null, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
 
 // Beyond the first ring a blade has two segments fewer: its bend is too small to see there, and the grass was a third
 // of Medium's triangles (measured with the bench; the frame times did not change).
@@ -90,7 +92,6 @@ const OFF_SWITCHES = Object.freeze({
   shadow2: { shadowEvery: 2 },
   bloomq: { bloomScale: 0.25 },
   leanshadow: { shadowHalf: 80, leafShadows: false },
-  // Trials for Low (the tablet): detailed houses as far as Medium's, and sun shadows close round the rider only.
   // Trials: a share of the pixels (Medium already draws 75%: these multiply it).
   pixels75: (base) => ({ pixelShare: (base.pixelShare ?? 1) * 0.75 }),
   pixels60: (base) => ({ pixelShare: (base.pixelShare ?? 1) * 0.6 }),
@@ -98,7 +99,10 @@ const OFF_SWITCHES = Object.freeze({
   // trees, nearShadows.js, so the pictures may start inside the shadow box), and the grass without its outer ring.
   nearimpostors: (base) => ({ impostors: { ...base.impostors, near: base.impostors.near * 0.5 }, impostorClamp: false }),
   leangrass: (base) => ({ grassRings: base.grassRings.slice(0, -1) }),
+  // Trial for Low (the tablet): sun shadows close round the rider only.
   lowshadow: { shadows: true, shadowMapSize: 1024, shadowHalf: 50, leafShadows: false, headlightShadows: false },
+  // Trial: the far landscape as a panorama beyond `split` metres, rebaked a side a frame (engine/farBackdrop.js).
+  panorama: { backdrop: Object.freeze({ split: 2500, radius: 5000, size: 384, blur: 1.5, step: 60, jump: 400, fadeS: 1 }) },
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({

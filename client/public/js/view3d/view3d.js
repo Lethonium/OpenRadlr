@@ -39,6 +39,7 @@ export { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, isWebGl
 import { ResolutionGovernor, drawnScale } from "./engine/resolutionScale.js";
 import { UploadQueue, uploadCandidates } from "./engine/preload.js";
 import { createImpostorBake } from "./bake/impostorBake.js";
+import { createFarBackdrop } from "./engine/farBackdrop.js";
 
 export { CAMERA_MODES, TIME_MODES, TIME_PRESETS };
 
@@ -281,6 +282,9 @@ export class View3D {
   #classicRider = false;
   /** Where the side camera frames, metres ahead of my spot; null until the first side view. */
   #sideAhead = null;
+  /** The far landscape as a panorama (a trial, `settings.backdrop`; engine/farBackdrop.js), with its settings, or null. */
+  #backdrop = null;
+  #backdropEye = new THREE.Vector3();
   #labels = new Map();
   #labelVisibility = new LabelVisibility();
   /** Statue rows by gym: `{ tops, xs, model, row }` (the layer draws them; this answers `statueTargets`). */
@@ -358,6 +362,7 @@ export class View3D {
     // A restored context brings the baked pictures back empty: the world bakes them again.
     canvas.addEventListener?.("webglcontextrestored", () => this.worldScene.contextRestored?.());
     this.worldCamera = new THREE.PerspectiveCamera();
+    this.#placeBackdrop(qualitySettings(this.quality));
     /** Anything with `eye` and `target`; the chase camera updates itself from my rider. */
     this.camera = new ChaseCamera(route);
     this.overview = world.overview ?? null;
@@ -401,6 +406,7 @@ export class View3D {
     const settings = qualitySettings(quality);
     this.engine.setQuality(settings);
     this.worldScene.setQuality(settings, { planFollows });
+    this.#placeBackdrop(settings);
     this.#resolution.setFloor(settings.resolutionFloor);
     this.#uploads.setReach(settings.preloadReach);
     // What stays also needs new shaders: another target (Low draws to the canvas) and shadows change every material's.
@@ -696,7 +702,10 @@ export class View3D {
     const lens = this.lens;
     const preset = resolvePreset(this.timeMode);
     const [ox, oy] = this.viewOffset;
-    const lensProjection = perspective(SCENE.fovY, width / height, lens.near, lens.far);
+    // With the far landscape as a panorama (the ride lens only: it is baked from the road), the live scene ends at its split.
+    const backdrop = this.#backdrop && lens === RIDE_LENS ? this.#backdrop.backdrop : null;
+    const far = backdrop ? backdrop.split : lens.far;
+    const lensProjection = perspective(SCENE.fovY, width / height, lens.near, far);
     const projection = ox || oy ? multiply(placement([ox, oy, 0]), lensProjection) : lensProjection;
     const view = lookAt(this.camera.eye, this.camera.target);
     const viewProjection = multiply(projection, view);
@@ -789,7 +798,7 @@ export class View3D {
 
     // The Three.js scene into the engine's target (ground, sea, sky, riders, features), then the post chain presents it.
     const env = this.#environmentFor(preset, lens.haze, utcSeconds);
-    this.#aim(this.worldCamera, view, projection, lens, width / height);
+    this.#aim(this.worldCamera, view, projection, lens, width / height, far);
     // The shaders are compiled for the frame's shadows: a view from the menu's drone had them off.
     this.worldScene.setShadows?.(shadows && lens.shadows);
     if (this.#warm()) return;
@@ -797,6 +806,13 @@ export class View3D {
     const timings = this.timings;
     this.worldScene.update({ timings, dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
     this.worldScene.stepBake?.(BAKE.frameMs);
+    if (this.#backdrop) this.#backdrop.backdrop.object.visible = Boolean(backdrop);
+    if (backdrop) {
+      this.#backdropEye.setFromMatrixPosition(this.worldCamera.matrixWorld);
+      const keep = () => backdrop.update(this.worldScene.scene, this.#backdropEye, dt, lens.far);
+      if (timings) timings.time("panorama", keep);
+      else keep();
+    }
     if (timings) timings.time("draw", () => this.engine.renderScene(this.worldScene.scene, this.worldCamera));
     else this.engine.renderScene(this.worldScene.scene, this.worldCamera);
 
@@ -816,7 +832,9 @@ export class View3D {
         this.#aim(this.sideCamera, sideView, sideProjection, lens, rect.width / rect.height);
         // My rider alone: the next spots would stand in the way.
         this.worldScene.isolateAthlete(myId);
+        if (backdrop) backdrop.object.visible = false;
         this.engine.renderScene(this.worldScene.scene, this.sideCamera, rect);
+        if (backdrop) backdrop.object.visible = true;
         this.worldScene.isolateAthlete(null);
       }
     }
@@ -915,12 +933,29 @@ export class View3D {
     return route ? route.gradeAt(rider.distance) : 0;
   }
 
-  /** Points a Three.js camera where the view's matrices look, through the lens' near and far planes. */
-  #aim(camera, view, projection, lens, aspect) {
+  /**
+   * Points a Three.js camera where the view's matrices look, through the lens' near plane and `far` (the lens' own,
+   * or the panorama's split). `userData.worldFar` keeps the lens' far plane: how far the sea and the haze reach.
+   */
+  #aim(camera, view, projection, lens, aspect, far = lens.far) {
     cameraFromMatrices(camera, view, projection);
     camera.near = lens.near;
-    camera.far = lens.far;
+    camera.far = far;
+    camera.userData.worldFar = lens.far;
     camera.aspect = aspect;
+  }
+
+  /** Makes, replaces or drops the panorama for `settings.backdrop`. */
+  #placeBackdrop(settings) {
+    const wanted = settings.backdrop;
+    if (this.#backdrop?.settings === wanted) return;
+    this.#backdrop?.backdrop.dispose();
+    this.#backdrop = null;
+    const renderer = this.engine.renderer;
+    if (!wanted || !renderer) return;
+    const backdrop = createFarBackdrop({ renderer, ...wanted });
+    this.worldScene.scene.add(backdrop.object);
+    this.#backdrop = { settings: wanted, backdrop };
   }
 
   /** The lemons not yet collected near my rider on my route for the scene: `{position, yaw}`, spinning slowly, bobbing at handlebar height. */
@@ -997,6 +1032,8 @@ export class View3D {
     this.#labels.forEach((element) => element.remove());
     this.#labels.clear();
     // The world scene is this view's; the engine stays for the next view on the canvas.
+    this.#backdrop?.backdrop.dispose();
+    this.#backdrop = null;
     this.worldScene.dispose();
     this.tracker.disposeAll();
   }

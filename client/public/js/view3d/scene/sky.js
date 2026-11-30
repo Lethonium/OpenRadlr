@@ -100,7 +100,7 @@ export function createSky({ uniforms, track }) {
     object: mesh,
     update({ camera }) {
       camera.getWorldPosition(mesh.position);
-      shader.uFar.value = camera.far;
+      shader.uFar.value = camera.userData.worldFar ?? camera.far;
     },
     setEnvironment(env) {
       shader.uTop.value.setRGB(...env.skyTop);

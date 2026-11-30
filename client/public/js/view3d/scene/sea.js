@@ -171,8 +171,10 @@ export function createSea(ground, { uniforms, track }) {
     /** Follows the camera in whole vertex steps, so the waves (a function of world position) never swim. */
     update({ camera }) {
       camera.getWorldPosition(eye);
-      const scale = seaScale(camera.far);
-      shader.uFar.value = camera.far;
+      // The lens' own far plane: with the far landscape as a panorama the camera's ends at the split (view3d.js).
+      const far = camera.userData.worldFar ?? camera.far;
+      const scale = seaScale(far);
+      shader.uFar.value = far;
       mesh.scale.set(scale, 1, scale);
       mesh.position.x = Math.round(eye.x / (CELL * scale)) * CELL * scale;
       mesh.position.z = Math.round(eye.z / (CELL * scale)) * CELL * scale;

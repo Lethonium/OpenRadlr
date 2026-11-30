@@ -104,3 +104,13 @@ test("the world's scene carries the map's seed across the worker, for its weathe
 test("the scene says which detail level its plan was built at", () => {
   assert.equal(sceneOf({ detail: "low" }).detail, "low");
 });
+
+test("clouds beyond the camera's far plane are drawn on it, not cut off (the far landscape as a panorama ends the live scene early)", () => {
+  const tracker = createTracker();
+  const layer = createCloudLayer(plan(temperate), { settings: qualitySettings("high"), track: tracker.track });
+  const [mesh] = layer.object.children;
+  const shader = { uniforms: {}, vertexShader: "#include <project_vertex>\n#include <fog_vertex>", fragmentShader: "" };
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /#include <project_vertex>\s*gl_Position\.z = min\(gl_Position\.z, gl_Position\.w\);/);
+  layer.dispose();
+});

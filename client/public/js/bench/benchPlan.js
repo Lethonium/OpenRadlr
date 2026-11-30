@@ -8,7 +8,7 @@ const SPOT_SHARES = Object.freeze([0.15, 0.5, 0.8]);
 /** A level whose median frame is longer than this (ms) cannot hold 60: the levels above it are not measured. */
 const SKIP_ABOVE_P50 = 20;
 /** What the trial switches (quality.js) do, as the report names them. */
-const TRIAL_LABELS = Object.freeze({ shadow2: "shadows every 2nd frame", bloomq: "bloom at quarter size", leanshadow: "lean shadows (80 m box, no leaf cards)", lowshadow: "shadows within 50 m", pixels75: "75% of the pixels", pixels60: "60% of the pixels", nearimpostors: "tree pictures from half the distance", leangrass: "grass without its outer ring" }); // i18n-ok (labels of the bench report)
+const TRIAL_LABELS = Object.freeze({ shadow2: "shadows every 2nd frame", bloomq: "bloom at quarter size", leanshadow: "lean shadows (80 m box, no leaf cards)", lowshadow: "shadows within 50 m", pixels75: "75% of the pixels", pixels60: "60% of the pixels", nearimpostors: "tree pictures from half the distance", leangrass: "grass without its outer ring", panorama: "far landscape as a panorama" }); // i18n-ok (labels of the bench report)
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 
