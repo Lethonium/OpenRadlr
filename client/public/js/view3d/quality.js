@@ -25,7 +25,7 @@ export function qualityLevel(stored) {
  * concentric grass tiles around the camera (outer radius in metres, roots per
  * square metre, blade width, segments, height factor), `treeLod` how far
  * (metres) leaf cards and hulls are drawn, `leafShadows` whether leaf cards
- * cast shadows, `plantMesh` how the forest's trees are built ("chunks": instanced meshes per 300 m cell; "im2": the InstancedMesh2 trial), `landUse` how far (metres) the parcels' rows (orchards, vines), edges (walls, hedges) and scrub are drawn, `roadsideReach` how far (metres) the verge clumps are drawn, `cropExtras` how far (metres) the bales and pumpkins on the fields (`reach`) and the field meshes themselves (`fields`, beyond it the ground paint shows them) are drawn, `cropStalks` the
+ * cast shadows, `landUse` how far (metres) the parcels' rows (orchards, vines), edges (walls, hedges) and scrub are drawn, `roadsideReach` how far (metres) the verge clumps are drawn, `cropExtras` how far (metres) the bales and pumpkins on the fields (`reach`) and the field meshes themselves (`fields`, beyond it the ground paint shows them) are drawn, `cropStalks` the
  * individual crop plants: `edgeBand` metres of plants along every field edge, `spacing` their spacing (1 = the crop's
  * own, larger is sparser), `reach` and `nearReach` how far (metres) the plants are drawn and how far as detailed ones
  * (cheap tufts beyond), `interiorReach` and `interiorSpacing` the plants across the field (0 = only the edges), `buildings` how far
@@ -56,7 +56,7 @@ export function qualityLevel(stored) {
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", plantMesh: "chunks", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
 
 const RINGS = Object.freeze({
   low: rings({ r: 8, dens: 8, w: 0.14, segs: 2 }, { r: 20, dens: 3, w: 0.24, segs: 2 }, { r: 46, dens: 1, w: 0.55, segs: 1, h: 1.05 }, { r: 88, dens: 0.18, w: 1.1, segs: 1, h: 1.1 }),
@@ -102,9 +102,6 @@ const OFF_SWITCHES = Object.freeze({
   // Blades beyond the first ring with two segments fewer (their bend is too small to see there).
   grasslod: (base) => ({ grassRings: base.grassRings.map((ring, i) => (i === 0 ? ring : { ...ring, segs: Math.max(1, ring.segs - 2) })) }),
   lowshadow: { shadows: true, shadowMapSize: 1024, shadowHalf: 50, leafShadows: false, headlightShadows: false },
-  // The forest's trees as InstancedMesh2 meshes (one per kind and part, culled per instance, scene/plantMeshes.js)
-  // instead of 300 m chunks; the page loads the library first (scene/plantMeshLibrary.js).
-  im2: { plantMesh: "im2" },
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
@@ -119,7 +116,6 @@ const APPLIES = Object.freeze({
   nearimpostors: (base) => base.impostors.reach > 0,
   leangrass: (base) => base.grassRings.length > 1,
   grasslod: (base) => base.grassRings.slice(1).some((ring) => ring.segs > 1),
-  im2: (base) => base.treeLod.cards > 0,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];

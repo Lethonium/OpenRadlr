@@ -126,7 +126,6 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { loadInstancedMesh2 } from "./view3d/scene/plantMeshLibrary.js";
 import { QUALITY_LEVELS, canvasAntialias, qualityLevel, setImpostorNear, setQualityOff } from "./view3d/quality.js";
 import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
@@ -210,8 +209,6 @@ const FPS_KEY = "openradlr.fps";
 /** `?impostorNear=0.5`: the far trees switch to their pictures at half the distance (a test aid, read once; 1 without). */
 const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
 const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
-// The InstancedMesh2 trial (`?off=im2`) needs its library before the first world is built.
-if (QUALITY_OFF.includes("im2")) await loadInstancedMesh2();
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 /** "daily" for the map's weather of the day; clear skies otherwise (the default). */
 const WEATHER_KEY = "openride.weather";

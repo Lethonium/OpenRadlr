@@ -227,11 +227,11 @@ test("?off=impostors draws no impostors at any level", () => {
 });
 
 test("offSwitchesAt leaves out the effects a level has off already", () => {
-  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "pixels75", "pixels60", "nearimpostors", "leangrass", "grasslod", "lowshadow", "im2"]);
+  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "pixels75", "pixels60", "nearimpostors", "leangrass", "grasslod", "lowshadow"]);
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "shadow1k", "pcf", "pixels60", "phonepack", "nearimpostors", "leangrass", "grasslod", "im2"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "shadow1k", "pcf", "pixels60", "phonepack", "nearimpostors", "leangrass", "grasslod"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {

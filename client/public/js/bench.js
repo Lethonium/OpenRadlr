@@ -10,7 +10,6 @@
 import { View3D } from "./view3d/view3d.js";
 import { buildScene } from "./view3d/worldScene.js";
 import { canvasAntialias, renderPixelRatio, qualitySettings, setHiddenLayers, setPixelShare, setQualityOff } from "./view3d/quality.js";
-import { loadInstancedMesh2 } from "./view3d/scene/plantMeshLibrary.js";
 import { RouteGeometry } from "./route/geometry.js";
 import { fetchMapNeighbours, fetchMapNetwork, roadNetworkOf } from "./route/worldMap.js";
 import { biomeForSeason } from "./world/seasons.js";
@@ -166,7 +165,6 @@ const round1 = (values) => values.map((v) => Math.round(v * 10) / 10);
 async function measureVariant(run, label) {
   const variant = currentVariant(run);
   setQualityOff([...variant.off, "dynres"]);
-  if (variant.off.includes("im2")) await loadInstancedMesh2();
   setHiddenLayers(variant.hide ?? []);
   setPixelShare(variant.pixels ?? 1);
   const began = performance.now();
