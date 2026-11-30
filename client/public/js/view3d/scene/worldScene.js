@@ -45,12 +45,13 @@ import { createOwner } from "./tracker.js";
 /** Sun placement and shadow box, in metres. */
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
 /**
- * Layers whose objects stay where they were built (their updates only show and hide them, or add new ones): their
- * world matrices are worked out once. Three still walks every object each frame, but one without `matrixAutoUpdate`
- * neither recomposes its matrix nor makes everything below it recompute (the forest alone has thousands). An object
- * a layer adds later (crop plants) works out its own matrices once, then stays as it is.
+ * Layers whose objects stay where they were built (their updates only show and hide them, pick a detail, or add new
+ * ones): their world matrices are worked out once. Three still walks every object each frame, but one without
+ * `matrixAutoUpdate` neither recomposes its matrix nor makes everything below it recompute (the forest alone has
+ * thousands; the road's pieces, the crops and the furniture were another 1,400 a frame). An object a layer adds later
+ * (crop plants) works out its own matrices once, then stays as it is. Farms, towns and landmarks turn sails and beams.
  */
-const STATIC_LAYERS = new Set(["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges"]);
+const STATIC_LAYERS = new Set(["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "roads", "terrain", "crops", "furniture", "venues", "arches", "islands", "rivers"]);
 /** Stands in for a plan without animals when remembering which kinds of pictures it needs. */
 const NO_FAUNA = Object.freeze({});
 /** The kinds drawn as impostors beyond their switch (ADR 0036). */

@@ -241,22 +241,34 @@ test("a scene disposed while warming warms nothing more", async () => {
   assert.equal(calls, 1);
 });
 
+/** A layer whose matrices were worked out once, where it was built, and are not worked out again each frame. */
+function assertStatic(world, name) {
+  const layer = world.scene.getObjectByName(name);
+  assert.ok(layer, name);
+  assert.equal(layer.matrixWorldAutoUpdate, false, `${name} is static`);
+  // Three's walk still visits them, but only an object with matrixAutoUpdate recomposes (and so recomputes below it).
+  layer.traverse((object) => assert.equal(object.matrixAutoUpdate, false, `${name}: ${object.name || object.type} fixed`));
+  // Placed once: every object's world matrix is already its place.
+  layer.traverse((object) => {
+    const expected = object.parent ? object.parent.matrixWorld.clone().multiply(object.matrix) : object.matrix;
+    assert.ok(object.matrixWorld.equals(expected), `${name}: ${object.name || object.type} placed`);
+  });
+}
+
 test("the static layers do not work out their thousands of matrices every frame", () => {
   const { world } = planned();
   // A scene root that recomposes each frame forces every matrix under it to be worked out again.
   assert.equal(world.scene.matrixAutoUpdate, false, "the scene root stays where it is");
-  for (const name of ["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges"]) {
-    const layer = world.scene.getObjectByName(name);
-    assert.ok(layer, name);
-    assert.equal(layer.matrixWorldAutoUpdate, false, `${name} is static`);
-    // Three's walk still visits them, but only an object with matrixAutoUpdate recomposes (and so recomputes below it).
-    layer.traverse((object) => assert.equal(object.matrixAutoUpdate, false, `${name}: ${object.name || object.type} fixed`));
-    // Placed once: every plant's world matrix is already its place.
-    layer.traverse((object) => {
-      const expected = object.parent ? object.parent.matrixWorld.clone().multiply(object.matrix) : object.matrix;
-      assert.ok(object.matrixWorld.equals(expected), `${name}: ${object.name || object.type} placed`);
-    });
-  }
+  for (const name of ["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "terrain", "crops", "furniture", "venues", "arches", "islands"]) assertStatic(world, name);
+});
+
+test("the road and the rivers are static too", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { buildSceneNow } = await import("../public/js/view3d/worldScene.js");
+  const file = JSON.parse(readFileSync(new URL("../../routes/riverside-flats.json", import.meta.url)));
+  const world = createWorldScene(buildSceneNow(file), { settings: qualitySettings("high"), track: createTracker().track });
+  for (const name of ["roads", "rivers"]) assertStatic(world, name);
+  world.dispose();
 });
 
 test("a static layer rebuilt for a new season or level is placed and static too", () => {
