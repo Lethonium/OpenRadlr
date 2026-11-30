@@ -9,7 +9,6 @@
 //   npm install three@<version>
 //   npm run vendor
 //
-// The bench trial's libraries (@three.ez/instanced-mesh and its bvh.js) are copied the same way.
 // test/vendorThree.test.js fails when the copy and package.json drift apart.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -33,14 +32,6 @@ export const ADDONS = Object.freeze([
   "shaders/LuminosityHighPassShader.js",
   "shaders/OutputShader.js",
   "utils/BufferGeometryUtils.js",
-  // InstancedMesh2 sorts its instances with it.
-  "utils/SortUtils.js",
-]);
-
-/** Where each trial library's `build/index.js` goes, relative to public/vendor, with the package it comes from. */
-export const LIBRARIES = Object.freeze([
-  { name: "@three.ez/instanced-mesh", target: "instanced-mesh" },
-  { name: "bvh.js", target: "bvh" },
 ]);
 
 /**
@@ -53,42 +44,6 @@ export function rewriteThreeImports(source, file) {
   const relative = posix.relative(posix.dirname(file), CORE);
   const specifier = relative.startsWith(".") ? relative : `./${relative}`;
   return source.replace(/(\bfrom\s*)(["'])three\2/g, (_match, lead, quote) => `${lead}${quote}${specifier}${quote}`);
-}
-
-/** What a bare import specifier of a vendored library becomes, relative to public/vendor. */
-const BARE = Object.freeze({
-  three: `three/${CORE}`,
-  "three/addons/utils/SortUtils.js": "three/addons/utils/SortUtils.js",
-  "bvh.js": "bvh/index.js",
-});
-
-/**
- * A library's source with its bare imports (`three`, `three/addons/...`, `bvh.js`) pointed at the vendored copies.
- * @param {string} source
- * @param {string} file path relative to public/vendor, e.g. "instanced-mesh/index.js"
- * @returns {string}
- */
-export function rewriteBareImports(source, file) {
-  return source.replace(/(\bfrom\s*)(["'])([^"']+)\2/g, (match, lead, quote, specifier) => {
-    if (!Object.hasOwn(BARE, specifier)) return match;
-    const relative = posix.relative(posix.dirname(file), BARE[specifier]);
-    return `${lead}${quote}${relative.startsWith(".") ? relative : `./${relative}`}${quote}`;
-  });
-}
-
-/** Copies each trial library's build and licence into public/vendor/<target>, imports rewritten. */
-export function vendorLibraries(libraries = LIBRARIES) {
-  const written = [];
-  for (const { name, target } of libraries) {
-    const from = join(HERE, "node_modules", name);
-    const to = join(HERE, "public", "vendor", target);
-    mkdirSync(to, { recursive: true });
-    const source = readFileSync(join(from, "build", "index.js"), "utf8");
-    writeFileSync(join(to, "index.js"), rewriteBareImports(source, posix.join(target, "index.js")));
-    copyFileSync(join(from, "LICENSE"), join(to, "LICENSE"));
-    written.push(posix.join(target, "index.js"), posix.join(target, "LICENSE"));
-  }
-  return written;
 }
 
 /** Copies the core, its licence and the addons into public/vendor/three. */
@@ -109,6 +64,4 @@ export function vendorThree(addons = ADDONS) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const files = vendorThree();
   console.log(`vendored ${files.length} files into public/vendor/three`); // i18n-ok (a dev script)
-  const libraries = vendorLibraries();
-  console.log(`vendored ${libraries.length} files for the trial libraries`); // i18n-ok (a dev script)
 }
