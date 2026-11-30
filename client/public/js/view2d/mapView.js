@@ -18,8 +18,11 @@ export const MAP_RIDER_Y = 0.58;
 export const MAP_RIDER_SCALE = 2.4;
 /** A vehicle (tandem, beer bike) is drawn this much bigger than life. */
 const VEHICLE_SCALE = 1.6;
-/** The cyclist sprite's forward is -x: turn it a quarter to point at the heading. */
-const RIDER_TURN = Math.PI / 2;
+/**
+ * The cyclist's and the vehicles' sprites face +x (the 3D assets face +x, and the top view keeps world x to the
+ * right): turned back a quarter, they point at the heading (0 is up the map).
+ */
+const RIDER_TURN = -Math.PI / 2;
 const SEA = "#1d4a5e";
 const LABEL_FONT = "600 12px system-ui, sans-serif"; // i18n-ok: a css font
 const DEFAULT_COLORS = Object.freeze({ me: "#ff7a1a", text: "#ffffff" });
