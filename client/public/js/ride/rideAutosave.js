@@ -122,5 +122,6 @@ export function continueAllowed(snapshot, { now, serverUrl }) {
 export function unfinishedLabel(snapshot, { now, formatDistance }) {
   const minutes = Math.max(0, Math.round((now - snapshot.savedAt) / 60000));
   const age = minutes < 60 ? t("unfinished.ageMin", { n: minutes }) : t("unfinished.ageHour", { n: Math.round(minutes / 60) });
-  return t(snapshot.finished ? "unfinished.finishedLabel" : "unfinished.label", { route: snapshot.routeName, distance: formatDistance(snapshot.distance), age });
+  const detail = t(snapshot.finished ? "unfinished.finishedLabel" : "unfinished.label", { distance: formatDistance(snapshot.distance), age });
+  return { title: snapshot.routeName, detail };
 }

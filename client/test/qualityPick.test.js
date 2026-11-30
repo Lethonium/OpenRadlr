@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QualityProbe, adjustQuality, chooseQuality, firstRunQuality, menuUses3d } from "../public/js/view3d/qualityPick.js";
+import { QualityProbe, adjustQuality, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel } from "../public/js/view3d/qualityPick.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -77,7 +77,7 @@ test("the first run stores the pick and marks it automatic", () => {
 });
 
 test("a 2D pick also sets the view and asks for the notice", () => {
-  assert.deepEqual(firstRunQuality(null, { ...strong, webgl2: false }, null), { quality: "low", auto: false, view: "2d", notice: true });
+  assert.deepEqual(firstRunQuality(null, { ...strong, webgl2: false }, null), { quality: "low", auto: false, view: "map", notice: true });
 });
 
 test("a stored choice is never overwritten", () => {
@@ -159,4 +159,12 @@ test("frames right after the 3D view appears are not judged, while its world com
   assert.deepEqual(feed(probe, [100, 100.5, 101, 103, 105.9]), [null, null, null, null, null], "slow warm-up frames pass");
   assert.deepEqual(feed(probe, [106, 106.016, 106.032]), [null, null, null], "fast frames after it keep the level");
   assert.deepEqual(feed(probe, [106.2, 106.4]), [null, "medium"], "slow ones after it still count");
+});
+
+test("the level a ride starts at: the stored one, else the device's first pick, and none in 2D", () => {
+  assert.equal(rideStartLevel("medium", null, strong), "medium");
+  assert.equal(rideStartLevel(null, null, strong), "high", "a first visit on a desktop");
+  assert.equal(rideStartLevel(null, null, { ...strong, coarsePointer: true }), "low", "a first visit on a phone");
+  assert.equal(rideStartLevel("high", "2d", strong), null, "riding in 2D");
+  assert.equal(rideStartLevel(null, null, { ...strong, webgl2: false }), null, "no 3D at all");
 });

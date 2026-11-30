@@ -42,7 +42,7 @@ const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE
  * Stand-ins for what the sun's shadow pass draws of `root`: per caster, its own depth material or one like the
  * pass's (packed depth), set up from its material as the pass does (`asShadowPass`), on a mesh of its kind. Three reuses a
  * compiled shader by its key, so compiling these readies the pass's own (it compiles them itself on its first frame,
- * outside `compileAsync`). Skinned and morphed casters are left to that first frame.
+ * outside its compile). Skinned and morphed casters are left to that first frame.
  */
 /** What Three's shadow pass copies from a caster's material onto its depth material (its own one too) before drawing. */
 function asShadowPass(depth, material) {
@@ -217,29 +217,29 @@ export class Engine {
    */
   warm(scene, camera, targetScene = null) {
     const { renderer } = this;
-    if (typeof renderer.compileAsync !== "function") return Promise.resolve();
+    if (typeof renderer.compile !== "function") return Promise.resolve();
     // Three picks a shader's tone mapping and output colours by the bound target: bind the one the frames draw into.
     const bound = renderer.getRenderTarget();
     renderer.setRenderTarget(this.target);
     // Drawing to the canvas (Low) bakes the tone mapping into each shader: the frames' one, which no frame may have set yet.
     renderer.toneMapping = toneMappingFor(this.settings);
-    const compiles = [renderer.compileAsync(scene, camera, targetScene)];
+    const compiles = [this.#compileAhead(scene, camera, targetScene)];
     // The shadow pass draws into its own map (a target, like the scene's) with its own depth shaders.
     // Lit by the scene's lights: their counts are part of every shader's key, the depth shaders' too.
-    // No fog: the pass draws without a scene. `compileAsync` reads both while it is called, so they are put back at once.
+    // No fog: the pass draws without a scene. `compile` reads both while it is called, so they are put back at once.
     if (this.target && this.settings.shadowMapSize > 0) {
       const lights = targetScene ?? scene;
       const fog = lights.fog;
       lights.fog = null;
-      compiles.push(renderer.compileAsync(shadowStandIns(scene), camera, lights));
+      compiles.push(this.#compileAhead(shadowStandIns(scene), camera, lights));
       lights.fog = fog;
     }
     // The post chain's shaders too (bloom alone took 0.7 s on its first frame): its passes into targets, its last onto the canvas.
     const post = this.#post?.warmables?.();
     if (post && !targetScene) {
-      compiles.push(renderer.compileAsync(quads(post.offscreen), QUAD_CAMERA));
+      compiles.push(this.#compileAhead(quads(post.offscreen), QUAD_CAMERA));
       renderer.setRenderTarget(null);
-      compiles.push(renderer.compileAsync(quads(post.screen), QUAD_CAMERA));
+      compiles.push(this.#compileAhead(quads(post.screen), QUAD_CAMERA));
     }
     renderer.setRenderTarget(bound);
     const compiled = Promise.all(compiles);
@@ -248,6 +248,27 @@ export class Engine {
       // Compiled is not used: Three asks each shader for its uniforms on first use, and every answer waits for the
       // driver. Done a few per frame from here, so the frame that first needs them (dusk, say) does not do it all.
       for (const program of renderer.info?.programs ?? []) if (!this.#unused.includes(program)) this.#unused.push(program);
+    });
+  }
+
+  /**
+   * Three's `compileAsync` without its weak spot: compiles `root`'s materials now (in parallel where the browser can)
+   * and resolves once their shaders are ready. A material freed meanwhile (a repainted poster) has no shader any more
+   * and is not waited for, where Three's own poll throws on it and never resolves.
+   */
+  #compileAhead(root, camera, targetScene = null) {
+    const { renderer } = this;
+    const waiting = renderer.compile(root, camera, targetScene);
+    return new Promise((resolve) => {
+      const check = () => {
+        for (const material of waiting) {
+          const program = renderer.properties?.get(material)?.currentProgram;
+          if (!program || program.isReady()) waiting.delete(material);
+        }
+        if (waiting.size === 0) resolve();
+        else this.#setTimeout(check, 10);
+      };
+      check();
     });
   }
 

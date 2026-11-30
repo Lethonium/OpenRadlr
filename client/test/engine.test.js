@@ -228,10 +228,12 @@ test("warm gives up waiting after a while, so a stuck driver never stops the dra
   fake.compileAsync = () => new Promise(() => {});
   const timers = [];
   const engine = engineFor({}, { createRenderer: () => fake, createPost: () => ({ render() {}, setSize() {}, dispose() {} }), setTimeout: (fn, ms) => timers.push({ fn, ms }) });
-  const warming = engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
-  assert.equal(timers.length, 1);
-  assert.ok(timers[0].ms >= 1000);
-  timers[0].fn();
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+  const warming = engine.warm(scene, new THREE.PerspectiveCamera());
+  const timeout = timers.find((timer) => timer.ms >= 1000);
+  assert.ok(timeout, "a time limit");
+  timeout.fn();
   await warming;
 });
 
@@ -489,4 +491,24 @@ test("a cached shadow map is drawn only when the scene asks for it", () => {
   assert.deepEqual([fake.shadowMap.autoUpdate, Boolean(fake.shadowMap.needsUpdate)], [false, false]);
   engine.refreshShadows();
   assert.equal(fake.shadowMap.needsUpdate, true);
+});
+
+test("a material freed while the warm-up waits (a poster repainted) neither stalls nor breaks it", async () => {
+  const { engine, fake } = make();
+  const kept = new THREE.MeshBasicMaterial();
+  const freed = new THREE.MeshBasicMaterial();
+  const programs = new Map([[kept, { isReady: () => true }]]);
+  fake.compile = () => new Set([kept, freed]);
+  fake.properties = { get: (material) => ({ currentProgram: programs.get(material) }) };
+  fake.compileAsync = () => {
+    throw new Error("Three's own poll is not used: it breaks on a freed material");
+  };
+  const timers = [];
+  const local = engineFor({}, { createRenderer: () => fake, createPost: () => ({ render() {}, setSize() {}, dispose() {} }), setTimeout: (fn, ms) => timers.push({ fn, ms }) });
+  let done = false;
+  const warming = local.warm(new THREE.Scene(), new THREE.PerspectiveCamera()).then(() => (done = true));
+  await warming;
+  assert.equal(done, true, "resolved without waiting for the freed material");
+  assert.ok(engine);
+  assert.ok(timers.every((timer) => timer.ms >= 1000), "no poll left running");
 });

@@ -21,6 +21,7 @@ import { assignSpots } from "../public/js/workout/gymSpots.js";
 import { squareRoute } from "./helpers.js";
 import { coachWorld, seatWorld } from "../public/js/view3d/studioLayer.js";
 import { COACH_KIT, INSTRUCTOR, coachId, isCoach } from "../public/js/view3d/studioLayout.js";
+import { encodeLook, rolledChoice } from "../public/js/profile/riderLook.js";
 
 const hexRgb = (hex) => [1, 3, 5].map((k) => Number.parseInt(hex.slice(k, k + 2), 16) / 255);
 const linear = (rgb) => rgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -1087,7 +1088,9 @@ test("a view with a studio disposes without throwing", () => {
   assert.doesNotThrow(() => view.dispose());
 });
 
-test("only my road entry is classic, and only once the classic rider is on", (t) => {
+const lookCode = (changes) => encodeLook({ ...rolledChoice(4), primary: "#00a3c7", ...changes });
+
+test("riders wear the looks they chose; races and events dress everyone in the colour code", (t) => {
   const element = () => ({ style: {}, classList: { toggle() {} }, append() {}, querySelector: () => null, getBoundingClientRect: () => ({ width: 40, height: 16 }) });
   const saved = globalThis.document;
   globalThis.document = { createElement: element };
@@ -1095,29 +1098,47 @@ test("only my road entry is classic, and only once the classic rider is on", (t)
   const { view } = gymView([]);
   view.labelLayer = { append() {} };
   const frames = recordFrames(view);
-  const riders = [{ ...workoutRider, id: 7 }, { ...workoutRider, id: 8, distance: 110 }];
+  const theirs = lookCode({ primary: "#f28c17" });
+  const riders = [{ ...workoutRider, id: 7, look: "1zzz" }, { ...workoutRider, id: 8, distance: 110, look: theirs }, { ...workoutRider, id: 9, distance: 120 }];
   view.render({ riders, myId: 7, timeS: 12, colors });
-  assert.ok(frames.at(-1).riders.every((r) => !r.classic), "off by default");
-  view.setClassicRider(true);
+  const byId = (id) => frames.at(-1).riders.find((r) => r.id === id);
+  assert.equal(byId(7).look, undefined, "my look comes from this device, not the server's echo");
+  assert.equal(byId(8).lookKey, theirs);
+  assert.equal(byId(8).look.primary, "#f28c17");
+  assert.notDeepEqual(byId(8).tint, byId(9).tint, "their own jersey colour, not the colour code");
+  view.setMyLook(lookCode({ style: "classic" }));
   view.render({ riders, myId: 7, timeS: 12.1, colors });
-  const [mine, other] = [7, 8].map((id) => frames.at(-1).riders.find((r) => r.id === id));
-  assert.equal(mine.classic, true);
-  assert.ok(!other.classic, "the others keep the new look");
-  view.setClassicRider(false);
-  view.render({ riders, myId: 7, timeS: 12.2, colors });
-  assert.ok(frames.at(-1).riders.every((r) => !r.classic));
+  assert.equal(byId(7).classic, true);
+  assert.ok(!byId(8).classic && byId(9).look === undefined, "a rider without a look keeps the rolled one");
+  view.render({ riders, myId: 7, timeS: 12.2, colors, colourCode: true });
+  assert.deepEqual(byId(8).tint, byId(9).tint, "in a race the colour code dresses everyone");
+  assert.equal(byId(8).lookKey, theirs, "the rest of the look stays");
 });
 
-test("my studio entry is classic when the classic rider is on, the coach never", () => {
+test("at the gym my athlete wears my look", () => {
+  const gym = testGym();
+  const { view } = gymView([gym], "temperate");
+  view.workoutMode(gym, { reducedMotion: true });
+  const frames = recordFrames(view);
+  const code = lookCode({ primary: "#f28c17" });
+  view.setMyLook(code);
+  view.render({ riders: [workoutRider], myId: 7, timeS: 12, colors });
+  const [entry] = frames.at(-1).athletes;
+  assert.equal(entry.lookKey, code);
+  assert.equal(entry.look.primary, "#f28c17");
+});
+
+test("my studio entry wears my look, the coach never", () => {
   const { view } = gymView([], "temperate", studioSite);
   const frames = recordFrames(view);
-  view.setClassicRider(true);
+  view.setMyLook(lookCode({ style: "classic" }));
   view.camera = fixedCamera([100, 101.5, 90]);
   view.render({ riders: [studioRider(9, 3), studioRider(5, 4)], myId: 9, timeS: 1, colors });
   const entries = frames.at(-1).riders;
   assert.equal(entries.find((r) => r.id === 9).classic, true);
   assert.ok(!entries.find((r) => r.id === 5).classic);
   assert.ok(!entries.find((r) => r.id === coachId(0)).classic);
+  assert.equal(entries.find((r) => r.id === coachId(0)).look, undefined);
 });
 
 test("a new view draws nothing until its world's shaders are ready, then draws", async () => {
@@ -1313,4 +1334,88 @@ test("the warm-up sees the frame's sun shadow, also when the view comes from the
   view.worldScene.update({ dt: 0, t: 0, camera: view.worldCamera, focus: [0, 0, 0], shadows: false });
   render();
   assert.equal(castShadow, true, "the ride's lens casts the sun's shadow at High");
+});
+
+// --- goal boards -----------------------------------------------------------------
+
+function goalView() {
+  const { view } = gymView([], "temperate");
+  const me = { id: 1, name: "Me", distance: 100, lane: 1, speed: 8, power: 200 };
+  return { view, me, frames: recordFrames(view) };
+}
+const goalRide = (rideM) => ({ rideM, durationS: 60, elevationGainM: 0, speedMps: 8 });
+
+test("a goal board in reach stands beside the road with a poster slot, and its text is asked for once", () => {
+  const { view, me, frames } = goalView();
+  const painted = [];
+  view.onGoalPoster = (slot, text) => painted.push([slot, text]);
+  view.setGoalPlan([{ id: "a", text: "Week done!", at: { rideM: 300 } }]);
+  view.setGoalRide(goalRide(0));
+  view.render({ riders: [me], myId: 1, timeS: 1, colors });
+  view.render({ riders: [me], myId: 1, timeS: 2, colors });
+  const [board] = frames.at(-1).goalBoards;
+  assert.equal(board.slot, 0);
+  assert.equal(board.position.length, 3);
+  assert.deepEqual(painted, [[0, "Week done!"]]);
+});
+
+test("a rider on another route sees no goal boards", () => {
+  const { view, me, frames } = goalView();
+  view.setGoalPlan([{ id: "a", text: "x", at: { rideM: 300 } }]);
+  view.setGoalRide(goalRide(0));
+  view.render({ riders: [me], myId: 1, timeS: 0, colors });
+  assert.equal(frames.at(-1).goalBoards.length, 1);
+  view.render({ riders: [{ ...me, route: "somewhere-else" }], myId: 1, timeS: 1, colors });
+  assert.equal(frames.at(-1).goalBoards.length, 0);
+});
+
+test("a stopped rider gets no board for a time goal", () => {
+  const { view, me, frames } = goalView();
+  view.setGoalPlan([{ id: "t", text: "x", at: { pending: { metric: "time", remaining: 100 } } }]);
+  view.setGoalRide({ ...goalRide(0), speedMps: 0.2 });
+  view.render({ riders: [me], myId: 1, timeS: 1, colors });
+  assert.equal(frames.at(-1).goalBoards.length, 0);
+});
+
+test("an empty plan takes the goal boards down", () => {
+  const { view, me, frames } = goalView();
+  view.setGoalPlan([{ id: "a", text: "x", at: { rideM: 300 } }]);
+  view.setGoalRide(goalRide(0));
+  view.render({ riders: [me], myId: 1, timeS: 1, colors });
+  view.setGoalPlan([]);
+  view.render({ riders: [me], myId: 1, timeS: 2, colors });
+  assert.equal(frames.at(-1).goalBoards.length, 0);
+});
+
+test("a level prepared ahead (the menu builds the ride's) is taken over with its plan, so it needs no new one", () => {
+  const { view } = worldView();
+  view.setQuality("low");
+  const plan = { trees: {}, roadside: {}, settlements: [] };
+  assert.equal(view.preparedFor("high"), false);
+  view.preloadQuality("high", plan, "high");
+  assert.equal(view.preparedFor("high"), true);
+  assert.equal(view.preparedFor("medium"), false);
+  view.setQuality("high");
+  assert.equal(view.planDetail, "high", "the plan built ahead is the view's now");
+  assert.equal(view.preparedFor("high"), false, "used up");
+});
+
+test("preparing the level a view already draws does nothing", () => {
+  const { view } = worldView();
+  view.preloadQuality(view.quality);
+  assert.equal(view.preparedFor(view.quality), false);
+});
+
+test("a view is ready once it has drawn its world and nothing is compiling or rebuilding (the 2D map covers it till then)", async () => {
+  let ready;
+  const { view, render } = worldView({ warm: () => new Promise((resolve) => (ready = resolve)) });
+  assert.equal(view.ready, false, "nothing drawn yet");
+  render();
+  assert.equal(view.ready, false, "compiling its shaders");
+  ready();
+  await new Promise((resolve) => setImmediate(resolve));
+  render();
+  assert.equal(view.ready, true);
+  view.setQuality("low");
+  assert.equal(view.ready, false, "a new level on the way");
 });

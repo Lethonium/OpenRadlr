@@ -1742,6 +1742,21 @@ body.riding {
   height: 100%;
 }
 
+/* While a ride's own 3D world gets ready, the 2D map stays over it, then fades out. */
+.canvas-ride-map.covering {
+  transition: opacity 0.4s ease;
+}
+
+.canvas-ride-map.covering.fading {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-ride-map.covering {
+    transition: none;
+  }
+}
+
 /* The training layout leaves the view the upper part, as it does for 3D. */
 .ride[data-layout="training"] .world-wrap {
   bottom: var(--band-height);
@@ -1920,6 +1935,13 @@ body.riding {
 
 .icon-button {
   padding: 0;
+}
+
+/* The OpenRadlr helmet in the ride's Menu button: the brand on every ride, in every layout. */
+.menu-mark {
+  display: block;
+  width: auto;
+  height: 22px;
 }
 
 .icon-button svg,
@@ -2146,12 +2168,13 @@ body.riding {
 /* --- A · cockpit ----------------------------------------------------- */
 
 /* The scrim under the cockpit numbers: eased, so it fades out without a visible start, and
-   down past the HUD's safe-area inset to the screen's edge (no band under the gesture bar). */
+   out past the HUD's safe-area insets to the screen's edges (no band under the gesture bar,
+   no gap beside a camera cutout in landscape). */
 .layout-cockpit::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
+  left: calc(-1 * env(safe-area-inset-left, 0px));
+  right: calc(-1 * env(safe-area-inset-right, 0px));
   bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
   height: calc(var(--cockpit-scrim, 300px) + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(to top, rgba(10, 12, 15, 0.8) 0%, rgba(10, 12, 15, 0.74) 12%, rgba(10, 12, 15, 0.62) 25%, rgba(10, 12, 15, 0.47) 38%, rgba(10, 12, 15, 0.33) 50%, rgba(10, 12, 15, 0.2) 62%, rgba(10, 12, 15, 0.1) 75%, rgba(10, 12, 15, 0.03) 88%, rgba(10, 12, 15, 0) 100%);
@@ -3775,6 +3798,10 @@ body.riding {
   --menu-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M8 3l2 6M16 3l-2 6'/><circle cx='12' cy='15' r='6'/><path d='M12 12.5v5'/></svg>");
 }
 
+[data-menu-nav="boards"] {
+  --menu-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='10' rx='1'/><path d='M8 14v7M16 14v7M7 9h6'/></svg>");
+}
+
 .achievement-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -4224,9 +4251,66 @@ button.danger {
   gap: 10px;
 }
 
-.unfinished-label {
-  margin: 0;
+.unfinished-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  min-width: 0;
+}
+
+/* The way to every ride, quiet beside the title: the card is about this one. */
+.unfinished-rides {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: -6px -8px -6px 0;
+  padding: 6px 4px 6px 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
   font-weight: 600;
+}
+
+.unfinished-rides:hover {
+  border-color: transparent;
+  color: var(--text);
+}
+
+.unfinished-rides svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.unfinished-title {
+  grid-column: 1;
+  grid-row: 1;
+  display: block;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unfinished-detail {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .unfinished .muted {
@@ -4241,6 +4325,29 @@ button.danger {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* The saved ride's downloads join the row beside Discard, not a row of their own. */
+.unfinished-save {
+  display: contents;
+}
+
+/* Discard is the way out, not the next step: a quiet text action at the far end of the row. */
+#discard-unfinished {
+  margin-left: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+#discard-unfinished:hover {
+  color: var(--text);
+}
+
+/* Inside the card, the Strava row needs only the line above it: the card's edge closes it. */
+.unfinished .strava-upload {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 /* --- smaller screens ------------------------------------------------- */
@@ -5722,8 +5829,9 @@ body:not(.riding):not(:has(.start))::after {
     max-height: 92dvh;
   }
 
+  /* Centred on the screen's height, level with a camera cutout at the side. */
   .lane-button {
-    top: 38%;
+    top: calc(50% - 36px);
   }
 
   .sim-stepper {
@@ -7660,6 +7768,55 @@ body.working-out #paddles {
   margin-top: 16px;
 }
 
+/* --- profile · my boards (roadside boards) ----------------------------- */
+
+.my-boards-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-item {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.board-form {
+  display: grid;
+  gap: 12px;
+}
+
+.board-crop-row {
+  display: grid;
+  gap: 8px;
+}
+
+.board-crop {
+  max-width: 512px;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.board-canvas {
+  display: block;
+  width: 100%;
+  max-width: 512px;
+  aspect-ratio: 2 / 1;
+  background: #333;
+}
+
+.board-item .board-canvas {
+  max-width: none;
+}
+
 /* The PIN card reuses the delete card's layout, without its red warning border. */
 .pin-dialog .delete-card {
   border-color: var(--border);
@@ -8338,4 +8495,154 @@ body.working-out #paddles {
   color: var(--text);
   font-family: var(--num);
   font-size: 15px;
+}
+
+/* ---------- Profile: Look (#25) */
+
+[data-menu-nav="look"] {
+  --menu-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M9 3l3 2 3-2 5 3-2 5-2-1v11H8V10l-2 1-2-5z'/></svg>");
+}
+
+.look-panel {
+  --icon-lock: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><rect x='5' y='11' width='14' height='10' rx='2'/><path d='M8 11V7a4 4 0 0 1 8 0v4'/></svg>");
+}
+
+/* The preview stays in sight while the choices scroll under it. */
+.look-stage {
+  position: sticky;
+  top: -18px;
+  z-index: 1;
+  margin: 8px 0 12px;
+  padding-top: 4px;
+  /* the menu card under the panel's tint, opaque so the choices pass under it */
+  background: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04)), rgb(17, 20, 25);
+}
+
+.look-preview {
+  display: block;
+  /* sideways drags turn the rider, up and down still scroll the page */
+  touch-action: pan-y;
+  cursor: grab;
+  width: 100%;
+  height: 210px;
+  border-radius: var(--radius);
+  background: linear-gradient(#7fa9cf, #c9dbe6 70%, #dfe7e3);
+}
+
+.look-stage #look-surprise {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+
+.look-group h3 {
+  margin: 16px 0 6px;
+  font-size: 15px;
+}
+
+.look-slot {
+  display: grid;
+  grid-template-columns: minmax(96px, 9rem) 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 0;
+}
+
+.look-slot-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.look-chips,
+.look-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.look-chip {
+  padding: 4px 10px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+
+.look-chip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.look-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--swatch);
+}
+
+.look-swatch[aria-pressed="true"] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.look-chip.locked,
+.look-swatch.locked {
+  opacity: 0.5;
+  cursor: help;
+}
+
+/* a small padlock after a locked chip's name */
+.look-chip.locked::after {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 5px;
+  background: currentColor;
+  -webkit-mask: var(--icon-lock) center / contain no-repeat;
+  mask: var(--icon-lock) center / contain no-repeat;
+}
+
+.look-note {
+  grid-column: 2;
+  margin: 0;
+  color: var(--lemon);
+  font-size: 12px;
+}
+
+.look-swatch.locked {
+  background: repeating-linear-gradient(45deg, var(--swatch) 0 5px, var(--surface) 5px 8px);
+}
+
+.look-slot input[type="range"] {
+  width: min(100%, 220px);
+}
+
+.look-range-value {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.achievement-unlocks {
+  color: var(--lemon);
+  font-size: 12px;
+}
+
+/* Phones: each label sits above its choices, and the preview takes less height. */
+@media (max-width: 560px) {
+  .look-slot {
+    grid-template-columns: 1fr;
+  }
+
+  .look-note,
+  .look-range-value {
+    grid-column: 1;
+  }
+
+  .look-preview {
+    height: 170px;
+  }
 }

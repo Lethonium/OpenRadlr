@@ -1009,3 +1009,56 @@ test("a new weather reaches the island on screen", async () => {
   stage.setWeather({ date: null, override: null });
   assert.deepEqual(asked, [{ date: null, override: null }]);
 });
+
+// --- the ride's level, built ahead behind the menu -------------------------------------------------
+
+/** A stage whose views record what they are asked to build ahead; `rideLevel` is the level the ride would start at. */
+function preparingStage(rideLevel, detail = "high") {
+  const { stage, log } = fakeStage();
+  const builds = [];
+  const base = stage.deps.buildScene;
+  stage.deps.buildScene = (file, others, options) => {
+    builds.push(options?.detail ?? null);
+    return options?.detail ? Promise.resolve({ plan: { detail: options.detail }, detail: options.detail, season: options.season }) : base(file, others, options);
+  };
+  const created = stage.deps.createView;
+  stage.deps.createView = (route, scene) => {
+    const view = created(route, { ...scene, detail });
+    view.quality = "low";
+    view.prepared = [];
+    view.preloadQuality = (...args) => view.prepared.push(args);
+    return view;
+  };
+  stage.deps.rideLevel = () => rideLevel;
+  return { stage, log, builds };
+}
+
+test("behind the menu the ride's level is built ahead on the island's own plan when that plan suits it", async () => {
+  const { stage, log, builds } = preparingStage("high");
+  await stage.select(listed, "rolling-hills");
+  log.builds[0].resolve();
+  await settle();
+  assert.deepEqual(log.views.at(-1).prepared, [["high"]]);
+  assert.deepEqual(builds.filter(Boolean), [], "no second plan");
+});
+
+test("a ride level the island's plan was not made for is planned in the worker first", async () => {
+  const { stage, log, builds } = preparingStage("medium");
+  await stage.select(listed, "rolling-hills");
+  log.builds[0].resolve();
+  await settle();
+  assert.deepEqual(builds.filter(Boolean), ["medium"]);
+  const [[level, plan, detail]] = log.views.at(-1).prepared;
+  assert.deepEqual([level, plan, detail], ["medium", { detail: "medium" }, "medium"]);
+});
+
+test("nothing is built ahead for a ride at the menu's own level, in 2D, or before the level is known", async () => {
+  for (const level of ["low", null]) {
+    const { stage, log, builds } = preparingStage(level);
+    await stage.select(listed, "rolling-hills");
+    log.builds[0].resolve();
+    await settle();
+    assert.deepEqual(log.views.at(-1).prepared, [], String(level));
+    assert.deepEqual(builds.filter(Boolean), []);
+  }
+});

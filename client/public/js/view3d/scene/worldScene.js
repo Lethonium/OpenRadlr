@@ -17,6 +17,7 @@ import { PICTURE_GRID, PICTURE_TILE, pictureAssets } from "./faunaPictures.js";
 import { resolveBiome } from "../biomes/index.js";
 import { createArchLayer } from "./archLayer.js";
 import { createCrowdLayer } from "./crowdLayer.js";
+import { createBoardLayer } from "./boardLayer.js";
 import { createFurnitureLayer } from "./furnitureLayer.js";
 import { createAthleteLayer } from "./athleteLayer.js";
 import { createLemonLayer } from "./lemonLayer.js";
@@ -112,6 +113,7 @@ const LIGHTNING = 3;
  * @property {import("./riderLayer.js").VehicleEntry[]} [vehicles] the shared vehicles with their seated riders (none when missing)
  * @property {{index: number, yaw: number, lift: number, pose: boolean, flagSwing: number}[]} [crowd] the spectators out, `index` into `world.crowd.people` (none when missing)
  * @property {{position: number[], yaw: number}[]} [lemons] the golden lemons to draw, `position` their centre (none when missing)
+ * @property {{position: number[], yaw: number, slot: 0|1}[]} [goalBoards] the goal boards out, at most two, `position` the base of the board (none when missing)
  * @property {{floors: number, open: number}} [studio] the spin studio's storeys and how many are lit (none when missing: the building stays as it was)
  * @property {{gym: object, index: number} | null} [statueGlow] the statue plinth to light (none when missing)
  */
@@ -145,6 +147,9 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   let statueRows = [];
   /** The last highlight bands, sent again to a rebuilt layer. */
   let highlightBands = [];
+  /** The last board posters (`{atlas, slotOf, slotCount}`) and goal canvas, sent again to a rebuilt layer. */
+  let boardPosters = null;
+  let goalPosters = null;
   const plants = () => ({ settings: current, season, uniforms, track });
   /** How bakes are made, and whether the device cannot. */
   let baker = null;
@@ -214,6 +219,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     fauna: () => createFaunaLayer(plan, { ...plants(), ground: world.ground, atlas: live(animalSet) }),
     arches: () => createArchLayer(world, { ...plants(), biome: resolveBiome(world.biome) }),
     furniture: () => createFurnitureLayer(world, { ...plants(), biome: resolveBiome(world.biome) }),
+    boards: () => createBoardLayer(world, plants()),
     venues: () => createVenueLayer(world, { ...plants(), biome: resolveBiome(world.biome) }),
     studio: () => createStudioBuildingLayer(world.studio, plants()),
     riders: () => createRiderLayer(plants()),
@@ -239,15 +245,31 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   }
   if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current, shade: shadeFor() }));
   if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
-  layers.push(...["arches", "furniture", "venues", ...(world.studio ? ["studio"] : []), "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"].map(first));
+  layers.push(...["arches", "furniture", "boards", "venues", ...(world.studio ? ["studio"] : []), "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"].map(first));
   for (const layer of layers) scene.add(settle(layer).object);
 
+  /** What each built layer was given (rows, bands, posters), so a swap gives it only what changed since. */
+  const given = new WeakMap();
+  /**
+   * Gives `layer` the statue rows, route bands, board posters and light of now: on a new layer what is set, on one
+   * built a while ago (a staged rebuild, a level built ahead) what changed since, cleared ones too.
+   */
+  const fit = (name, layer) => {
+    const had = given.get(layer);
+    const changed = (key, value) => (had ? had[key] !== value : true);
+    if (name === "statues" && changed("rows", statueRows) && (had || statueRows.length)) layer.setRows(statueRows);
+    if (name === "highlight" && changed("bands", highlightBands) && (had || highlightBands.length)) layer.setBands(highlightBands);
+    if (name === "boards") {
+      if (boardPosters && changed("posters", boardPosters)) layer.setPosters(boardPosters.atlas, boardPosters.slotOf, boardPosters.slotCount);
+      if (goalPosters && changed("goals", goalPosters)) layer.setGoalPosters(goalPosters);
+    }
+    given.set(layer, { rows: statueRows, bands: highlightBands, posters: boardPosters, goals: goalPosters });
+    if (environment) layer.setEnvironment(environment);
+  };
   /** A new layer `name` from the current settings, season and plan, given the rows, bands and light of now. */
   const make = (name) => {
     const layer = settle(makers[name]());
-    if (name === "statues" && statueRows.length) layer.setRows(statueRows);
-    if (name === "highlight" && highlightBands.length) layer.setBands(highlightBands);
-    if (environment) layer.setEnvironment(environment);
+    fit(name, layer);
     return layer;
   };
   /** Puts `layer` in the place of the layer of the same name, freeing the old one. */
@@ -259,9 +281,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     layers[at] = layer;
     scene.add(layer.object);
     // Rows, bands or light may have changed since it was built.
-    if (name === "statues" && statueRows.length) layer.setRows(statueRows);
-    if (name === "highlight" && highlightBands.length) layer.setBands(highlightBands);
-    if (environment) layer.setEnvironment(environment);
+    fit(name, layer);
   };
   const staging = stage ? { budgetMs: stage.budgetMs ?? 6, now: stage.now ?? (() => globalThis.performance.now()) } : null;
   /** A staged rebuild under way: the layers still to build, those built, and the shaders' warm-up once all are. */
@@ -311,6 +331,54 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     Promise.all(done.warming).then(swap);
   };
 
+  /**
+   * A level built ahead and held, not drawn (the start menu builds the ride's): `{settings, plan, queue, built}`. It is
+   * built a few layers per frame while the scene has no rebuild of its own, and `setQuality` swaps it in when it asks
+   * for that level. Its impostors draw with the atlas there is, as on any level change, until the level's own bake.
+   */
+  let held = null;
+  /** Builds layer `name` as `settings` and `levelPlan` would; the scene's own level and plan stay as they are. */
+  const makeAs = (name, settings, levelPlan) => {
+    const was = { settings: current, plan };
+    current = settings;
+    plan = levelPlan;
+    try {
+      return make(name);
+    } finally {
+      current = was.settings;
+      plan = was.plan;
+    }
+  };
+  /** Frees what was built ahead. */
+  const dropHeld = () => {
+    if (held) for (const layer of held.built.values()) layer.dispose();
+    held = null;
+  };
+  /** Builds the next layers of the level ahead within the frame's budget, never beside a rebuild of the scene's own. */
+  const buildHeld = () => {
+    if (!held || pending || held.queue.length === 0) return;
+    const start = staging.now();
+    do {
+      const name = held.queue.shift();
+      held.built.set(name, makeAs(name, held.settings, held.plan));
+    } while (held.queue.length && staging.now() - start < staging.budgetMs);
+  };
+  /**
+   * Makes the level built ahead the scene's: its layers go in at once (before the view warms its shaders, so they
+   * are compiled with the rest), or what is still missing is built like any staged rebuild.
+   */
+  const adopt = (ahead) => {
+    plan = ahead.plan;
+    qualityOwed = false;
+    if (ahead.queue.length === 0) {
+      for (const [name, layer] of ahead.built) replace(name, layer);
+    } else {
+      // Not warmed yet (the menu drew another level): warmed with the rest before the swap.
+      const warming = warmRoot ? [...ahead.built.values()].map((layer) => warmLit(warmRoot, layer.object, named("nightLights")).catch(() => {})) : [];
+      pending = { names: [...ahead.built.keys(), ...ahead.queue], queue: ahead.queue, built: ahead.built, warming };
+    }
+  };
+
   const hemisphere = new THREE.HemisphereLight();
   hemisphere.name = "hemisphere";
   scene.add(hemisphere);
@@ -336,7 +404,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
 
   /** A level changed whose layers wait for its plan (`planFollows`): the next `setSeason` or `settleQuality` builds them. */
   let qualityOwed = false;
-  const QUALITY_LAYERS = ["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
+  const QUALITY_LAYERS = ["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "boards", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
 
   /**
    * Applies a quality level: the shadow map at once, and every layer rebuilt for it. With `planFollows` (the world is
@@ -345,6 +413,10 @@ export function createWorldScene(world, { settings, track, stage = false }) {
    */
   const setQuality = (next, { planFollows = false } = {}) => {
     const changed = next !== current;
+    // The level built ahead, when this is it (and no rebuild of the scene's own is under way).
+    const ahead = changed && held?.settings === next && !pending ? held : null;
+    if (ahead) held = null;
+    else if (changed) dropHeld();
     current = next;
     shadowPlaced = null;
     const size = next.shadowMapSize;
@@ -357,8 +429,11 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     sun.castShadow = size > 0 && shadowsOn;
     if (!changed) return;
     for (const layer of layers) layer.setQuality?.(next);
-    qualityOwed = planFollows;
-    if (!planFollows) rebuild(...QUALITY_LAYERS);
+    if (ahead) adopt(ahead);
+    else {
+      qualityOwed = planFollows;
+      if (!planFollows) rebuild(...QUALITY_LAYERS);
+    }
     ensureBake();
   };
   /** Starts baking the atlases this season and level need, unless they are there, under way, or the device cannot. */
@@ -477,7 +552,10 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       const { timings } = frame;
       if (timings) for (const layer of layers) timings.time(`scene:${layer.object.name}`, () => layer.update(frame));
       else for (const layer of layers) layer.update(frame);
-      if (staging) buildStaged();
+      if (staging) {
+        buildStaged();
+        buildHeld();
+      }
       const bolt = weather().flash ?? 0;
       if (bolt !== flash) {
         flash = bolt;
@@ -489,6 +567,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
      * The ground's own colours were baked into the world for the season it was built in.
      */
     setSeason(next, nextPlan = plan) {
+      // What was built ahead was for the old season and plan.
+      dropHeld();
       season = next;
       plan = nextPlan;
       ensureBake();
@@ -579,6 +659,16 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       highlightBands = bands;
       layers.find((layer) => layer.object.name === "highlight").setBands(bands);
     },
+    /** The poster atlas canvas and, per board of `world.boards`, its slot in it. */
+    setBoardPosters(atlas, slotOf, slotCount) {
+      boardPosters = { atlas, slotOf, slotCount };
+      named("boards").setPosters(atlas, slotOf, slotCount);
+    },
+    /** The canvas with the two goal posters side by side (slot 0 left, slot 1 right). */
+    setGoalPosters(canvas) {
+      goalPosters = canvas;
+      named("boards").setGoalPosters(canvas);
+    },
     /** World points above each seated rider's head after the last update, for the view's name labels. */
     seatHeads: () => named("riders").seatHeads(),
     /** How far ahead of its spot the gym athlete `id`'s body lies on average (metres), 0 when not drawn. */
@@ -627,7 +717,21 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       if (!cachedShadows()) placeSun(lastFocus, sun.shadow.camera.right);
       for (const layer of layers) layer.setEnvironment(env);
     },
+    /**
+     * Builds `settings`' layers ahead, on `levelPlan` (the scene's own plan by default), without drawing them, so that
+     * a later `setQuality(settings)` swaps them in at once (the start menu builds the ride's level). Replaces what was
+     * built ahead before; nothing for the scene's own level or without staging.
+     */
+    preloadQuality(settings, levelPlan = plan) {
+      dropHeld();
+      if (!staging || settings === current) return;
+      const names = QUALITY_LAYERS.filter((name) => layers.some((layer) => layer.object.name === name));
+      held = { settings, plan: levelPlan, queue: names, built: new Map() };
+    },
+    /** Whether `settings`' layers (on `levelPlan`, the scene's own by default) are all built ahead and waiting. */
+    preloaded: (settings, levelPlan = plan) => held !== null && held.settings === settings && held.plan === levelPlan && held.queue.length === 0,
     dispose() {
+      dropHeld();
       disposed = true;
       for (const set of sets) {
         set.bake?.job.cancel();

@@ -22,7 +22,10 @@ import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
 import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, timelineModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
-import { AchievementWatch, classicRiderChoice, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
+import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
+import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
+import { lookPageModel, renderLookPage, unlockLine } from "./view/lookPage.js";
+import { lookOf } from "./view3d/assets/riders/look.js";
 import { achievementCards } from "./view/achievementsView.js";
 import { badgeSvg } from "./view/badges.js";
 import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refreshWeekBest, removeGoal, replaceGoal, saveGoals } from "./profile/seasonGoals.js";
@@ -37,6 +40,13 @@ import { bindKeyboard } from "./input/keyboard.js";
 import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RidePause } from "./ride/ridePause.js";
+import { planGoalBoards } from "./ride/goalBoards.js";
+import { createGoalSheet } from "./view3d/posters/goalSheet.js";
+import { createCanvas, paintPoster } from "./view3d/posters/paint.js";
+import { boardPosterPlan, ridePosterPlan } from "./view3d/posters/plan.js";
+import { MAX_BOARDS, cropWindow, prepareImage } from "./profile/myBoards.js";
+import { dragCrop, initialCrop, zoomCrop } from "./view/boardCrop.js";
+import { boardErrorKey, myBoardsLines, thumbSize } from "./view/myBoardsView.js";
 import { joinAtMetres } from "./ride/joinAt.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
@@ -71,7 +81,7 @@ import { LapRun, formatLapGap, ghostAt, timeAt } from "./ride/ghostLap.js";
 import { MilestoneWatch, lifetimeTotals } from "./ride/milestones.js";
 import { rideRecord } from "./ride/rideHistory.js";
 import { RideRecorder, rideFileName } from "./ride/rideRecorder.js";
-import { rideStores } from "./ride/rideStores.js";
+import { rideStores, riderDbNames, useRideStores } from "./ride/rideStores.js";
 import { SPLIT_SETTINGS, computeSplits, resolveSplitMode } from "./ride/splits.js";
 import { toLatLon } from "./route/geo.js";
 import { RouteGeometry } from "./route/geometry.js";
@@ -96,9 +106,10 @@ import {
   splitLabel,
   splitLine,
 } from "./view/hud.js";
-import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections, showsRaceStatus } from "./view/panels.js";
+import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections, showsRaceStatus, wearsColourCode } from "./view/panels.js";
 import { PhotoAlbum, canShareFiles, canvasToPng, composePhoto, composeSummary, downloadBlob, grabScene, photoActions, photoFileName, photoStats } from "./view/photos.js";
 import { drawRideMap } from "./view/rideMapView.js";
+import { nextViewMode } from "./view2d/viewMode.js";
 import { renderSplits } from "./view/splitsView.js";
 import { drawProfile, drawUpcoming } from "./view/profileView.js";
 import { ftpProvenance } from "./view/ftpProvenance.js";
@@ -126,8 +137,8 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { QUALITY_LEVELS, canvasAntialias, qualityLevel, setImpostorNear, setQualityOff } from "./view3d/quality.js";
-import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d } from "./view3d/qualityPick.js";
+import { QUALITY_LEVELS, canvasAntialias, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
+import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
 import { droneLens, gymLens } from "./view3d/lenses.js";
@@ -181,15 +192,18 @@ const QUALITY_AUTO_KEY = "openride.qualityAuto";
 /**
  * The 3D renderer (Three.js) and the world builder, loaded on first use: the
  * menu and its route list come up without them, and a 2D-only device never
- * loads them. `View3D` and `StudioView3D` are set once `load3d` resolves.
+ * loads them. The 2D views come with them: their sprites are baked from the
+ * 3D assets. `View3D`, `StudioView3D` and `View2D` are set once `load3d` resolves.
  */
 let View3D = null;
 let StudioView3D = null;
+let View2D = null;
 let loading3d = null;
 function load3d() {
-  loading3d ??= Promise.all([import("./view3d/view3d.js"), import("./view3d/studioScene.js"), import("./view3d/worldScene.js")]).then(([view, studio, world]) => {
+  loading3d ??= Promise.all([import("./view3d/view3d.js"), import("./view3d/studioScene.js"), import("./view3d/worldScene.js"), import("./view2d/view2d.js")]).then(([view, studio, world, view2d]) => {
     View3D = view.View3D;
     StudioView3D = studio.StudioView3D;
+    View2D = view2d.View2D;
     return world;
   });
   return loading3d;
@@ -218,7 +232,7 @@ const ROUTE_KEY = "openride.route";
 const RIDE_MODE_KEY = "openride.rideMode";
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
-/** "on" when Old School riders ride the classic rider and bike on their own screen (per rider, like the other settings). */
+/** The old "Classic rider" setting, carried into the rider look once (#25). */
 const CLASSIC_RIDER_KEY = "openride.classicRider";
 /** How many golden lemons this browser's rider has collected, all rides together. */
 const LEMONS_KEY = "openradlr.lemons";
@@ -350,6 +364,7 @@ function buildRideWorld() {
       // maps at once are too much for a low-end GPU.
       app.view3d?.dispose();
       app.view3d = null;
+      dispose2d();
       show3d(scene);
     })
     .catch((error) => {
@@ -368,6 +383,8 @@ function showWorldStatus(text) {
 
 /** How long the "3D world is ready" call stays when the ride is on the 2D map. */
 const WORLD_CALL_SECONDS = 15;
+/** How long the 2D map takes to fade out over a 3D world that has become ready (ms, see the `.covering` style). */
+const MAP_COVER_FADE_MS = 400;
 
 /** Offers the 3D view that just finished building while the ride shows the 2D map. */
 function offerWorld() {
@@ -543,6 +560,8 @@ const app = {
   ghosts: stores.ghosts,
   /** Every second of each finished ride, kept to make its files and curves again. */
   streams: stores.streams,
+  /** My own board posters: a picture and/or a line, on this device only. */
+  boards: stores.boards,
   /** Laps on my route and its best lap: `{run, best}`; null off the routes, on routes that aren't loops, in the studio and workouts. */
   ghostLap: null,
   finishSplits: [],
@@ -569,11 +588,16 @@ const app = {
   ftpTest: null,
   workouts: [...PRESET_WORKOUTS],
   view3d: null,
+  /** The 2D views drawn from the 3D world (null where the baker cannot start, or before the world is built). */
+  view2d: null,
   /** The start menu's map, profile and drone view (null once riding). */
   menu: null,
   /** The menu's 3D view, handed over to the ride when it was built for the joined route. */
   menuView: null,
-  viewMode: "2d",
+  /** The 2D map over a 3D world getting ready (`coverWithMap`), null when it is not covering. */
+  mapCover: null,
+  /** "3d", "map" or "side". */
+  viewMode: "map",
   /** The selected time of day, also used by the 2D map when there is no 3D view. */
   timeMode: TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day",
   hud: null,
@@ -809,28 +833,90 @@ function fillSetupFields() {
   $("chainring").value = app.profile.chainring;
   $("cog").value = app.profile.cog;
   fillWorkoutSetup();
-  applyClassicRider();
-  refreshClassicRider();
+  applyMyLook();
+  refreshMyLook();
 }
 
-/** Shows the Classic rider checkbox when the rider has Old School, and gives the views the setting (a stale "on" does nothing without it). */
-function applyClassicRider() {
-  const { available, on } = classicRiderChoice(loadAchievements(browserStorage()), readSetting(CLASSIC_RIDER_KEY));
-  $("classic-rider-row").hidden = !available;
-  $("classic-rider").checked = on;
-  app.view3d?.setClassicRider(on);
-  app.studioView?.setClassicRider(on);
+/** The seed of the active rider's rolled look: their name, so it stays the same ride after ride. */
+function lookSeed() {
+  let hash = 7;
+  for (const char of app.profile?.name ?? "") hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  return hash;
 }
 
-/** Latches the achievements from the kept rides (Old School may be earned by rides never opened in the profile), then shows the setting. */
-function refreshClassicRider() {
+/** The active rider's look code (#25), only pieces they have unlocked; null before they chose one. */
+function myLookCode() {
+  const storage = browserStorage();
+  const earned = loadAchievements(storage).earned;
+  const carried = carriedClassic(loadLook(storage), readSetting(CLASSIC_RIDER_KEY), earned, lookSeed());
+  if (carried) {
+    // The old Classic rider setting becomes the look's style, once.
+    saveLook(storage, carried);
+    writeSetting(CLASSIC_RIDER_KEY, "off");
+  }
+  const kept = loadLook(storage);
+  return kept ? encodeLook(sanitizeLook(kept, earned, lookSeed())) : null;
+}
+
+/** The active rider's look as the Look page shows it: the kept one, else the one rolled for them, only unlocked pieces. */
+function currentLook() {
+  const storage = browserStorage();
+  return sanitizeLook(loadLook(storage) ?? rolledChoice(lookSeed()), loadAchievements(storage).earned, lookSeed());
+}
+
+/** Draws the Look page and its preview; `focus` (`{slot, value}`) is the choice whose control keeps the focus. */
+function renderLook(focus = null) {
+  const choice = currentLook();
+  renderLookPage($("look-choices"), lookPageModel(choice, loadAchievements(browserStorage()).earned, app.profile.units), pickLook, { focus });
+  showLookPreview(choice);
+}
+
+/** Keeps a new look, hands it on, redraws the page and keeps the focus on the piece picked. */
+function keepLook(choice, focus = null) {
+  saveLook(browserStorage(), choice);
+  applyMyLook();
+  renderLook(focus);
+}
+
+function pickLook(slot, value) {
+  keepLook({ ...currentLook(), [slot]: value }, { slot, value });
+}
+
+/** The turning cyclist on the Look page, loaded with the 3D code; a note instead where WebGL 2 is missing. */
+function showLookPreview(choice) {
+  const available = isWebGl2Available();
+  $("look-preview").hidden = !available;
+  $("look-no-preview").hidden = available;
+  if (!available) return;
+  import("./view3d/lookPreview.js")
+    .then(({ LookPreview }) => {
+      if (app.profileDialog?.page !== "look") return;
+      const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+      app.lookPreview ??= new LookPreview($("look-preview"), { reducedMotion });
+      const look = lookFromChoice(choice, lookOf(1));
+      app.lookPreview.setLook(look, look.classic);
+      app.lookPreview.start();
+    })
+    .catch((error) => console.error(error));
+}
+
+/** Gives the views and the server the active rider's look. */
+function applyMyLook() {
+  const code = myLookCode();
+  app.view3d?.setMyLook(code);
+  app.studioView?.setMyLook(code);
+  app.connection?.look(code);
+}
+
+/** Latches the achievements from the kept rides (Old School may be earned by rides never opened in the profile), then applies the look. */
+function refreshMyLook() {
   const generation = app.riderGeneration;
   app.history
     .list()
     .then((records) => {
       if (generation !== app.riderGeneration) return;
       reconcileAchievements(records);
-      applyClassicRider();
+      applyMyLook();
     })
     .catch(() => {});
 }
@@ -860,10 +946,6 @@ function initSetup() {
   // The gears show with a trainer that can change resistance (useTrainer), not before.
   $("gear-settings").hidden = true;
   $("virtual-shifting").addEventListener("change", showShiftingSettings);
-  $("classic-rider").addEventListener("change", (event) => {
-    writeSetting(CLASSIC_RIDER_KEY, event.target.checked ? "on" : "off");
-    applyClassicRider();
-  });
   // Name, weight, FTP and settings are kept as they change, not only when riding.
   $("profile-form").addEventListener("change", keepFormEdits);
   for (const card of document.querySelectorAll(".mode-card")) {
@@ -1106,7 +1188,7 @@ function probeRideQuality(time) {
   if (next === null) return;
   if (next === "2d") {
     writeSetting(QUALITY_AUTO_KEY, "0");
-    setViewMode("2d");
+    setViewMode("map");
     notify(t("quality.picked2d"));
   } else {
     setQuality(next);
@@ -1157,6 +1239,8 @@ function initMenuStage() {
   resized.observe($("menu-profile"));
   resized.observe($("menu-map"));
   app.menu = new MenuStage({
+    // The ride's level is built ahead behind the island, so joining swaps it in rather than building it then.
+    rideLevel: () => rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()),
     fetchRouteFile,
     fetchNetwork: fetchNetworkFile,
     buildScene: use3d ? buildScene : null,
@@ -1167,6 +1251,7 @@ function initMenuStage() {
           // The menu's drone view is always Low, built so from the start.
           const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality: "low", antialias: worldAntialias(), onEvent: logWorldEvent, progressive: true });
           view.lens = droneLens(scene.overview);
+          paintBoardPosters(view, route.id ?? null, []);
           view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
           return view;
         }
@@ -1357,11 +1442,9 @@ function applyRoster(roster) {
   saveRiders(rawStorage, riders);
   // The ride stores follow the active rider; those of the previous one stay with the
   // saves still using them (#115).
-  const own = rideStores(roster.active);
-  app.autosave = own.autosave;
-  app.history = own.history;
-  app.ghosts = own.ghosts;
-  app.streams = own.streams;
+  useRideStores(app, roster.active);
+  // A picture half added belongs to the previous rider.
+  clearBoardDraft();
   // Reads that started for the previous rider are dropped when they finish (loadProfile, refreshUnfinished).
   app.riderGeneration += 1;
   app.profile = profiles.load();
@@ -1437,8 +1520,6 @@ function askForPin(id, { canForget = true } = {}) {
     check: async (pin) => ((await unlock(riders, id, pin, pinDeps())) ? null : t("pin.error.wrong")),
   });
 }
-
-const riderDbNames = (id) => ["openradlr-history", "openradlr-ghosts", "openradlr-autosave", "openradlr-keys", "openradlr-streams"].map((base) => riderDbName(base, id));
 
 /**
  * "Forgot your PIN": deletes rider `id` without the PIN, after the usual confirmation. That is
@@ -2391,6 +2472,7 @@ async function joinRide(restored = null) {
   app.riderId = await connection.join({
     ...app.profile,
     sign: signAsRider,
+    look: myLookCode(),
     vehicleCode,
     routeId: route?.id,
     level: levelOf(app.profile),
@@ -2475,7 +2557,7 @@ async function joinWorkout(profile, errors) {
   const connection = new GameConnection({ url: defaultServerUrl(), ...(createRideSocket && { createSocket: createRideSocket }) });
   wireConnection(connection);
   app.connection = connection;
-  app.riderId = await connection.join({ ...app.profile, sign: signAsRider, routeId, level: levelOf(app.profile), device: "workout" });
+  app.riderId = await connection.join({ ...app.profile, sign: signAsRider, look: myLookCode(), routeId, level: levelOf(app.profile), device: "workout" });
   closeMenuStage(routeId, app.routeFile.map?.id ?? null);
   app.workoutPlan = plan;
   app.workout = new WorkoutSession({ plan, now, wallNow: () => Date.now() });
@@ -2550,6 +2632,7 @@ function endRide() {
   // Leave the trainer on a flat road, not holding the last ERG target.
   if (app.session && canControl(app.trainer)) Promise.resolve(app.trainer.setGrade(0)).catch(() => {});
   app.view3d?.dispose();
+  dispose2d();
   app.studioView?.dispose();
   app.menuView?.dispose();
   if ("speechSynthesis" in globalThis) speechSynthesis.cancel();
@@ -2608,8 +2691,10 @@ function endRide() {
     training: null,
     ftpTest: null,
     view3d: null,
+    view2d: null,
     menuView: null,
-    viewMode: "2d",
+    mapCover: null,
+    viewMode: "map",
     hud: null,
     standing: null,
     workoutPower: { joules: 0, seconds: 0, lastT: null },
@@ -2970,7 +3055,7 @@ function startRoad({ simulated, setSimPower }) {
     powerDown: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(-1) : simulated && setSimPower(app.trainer.power - 10)),
     shiftUp: () => shift(+1),
     shiftDown: () => shift(-1),
-    toggleView: () => setViewMode(app.viewMode === "3d" ? "2d" : "3d"),
+    toggleView: () => setViewMode(nextViewMode(app.viewMode, { has3d: Boolean(app.view3d), hasSide: Boolean(app.view2d) })),
     cycleCamera: () => cycleCamera(),
     cycleTime: () => {
       const next = TIME_MODES[(TIME_MODES.indexOf($("time-mode").value) + 1) % TIME_MODES.length];
@@ -3282,7 +3367,7 @@ function buildStudioWorld() {
       view.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
       view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
       app.view3d = view;
-      applyClassicRider();
+      applyMyLook();
       $("view-note").textContent = "";
     })
     .catch((error) => {
@@ -3309,7 +3394,7 @@ function studioRoomView() {
     app.studioView = new StudioView3D($("world3d"), $("labels3d"), { reducedMotion });
     app.studioView.cameraMode = cameraModeOf(readSetting(STUDIO_CAMERA_KEY));
     app.studioView.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
-    applyClassicRider();
+    applyMyLook();
   } catch (error) {
     console.error(error);
     notify(t("studio.unavailable3d"), "error");
@@ -3724,6 +3809,8 @@ function initProfile() {
       for (const item of root.querySelectorAll("[data-menu-nav]")) item.setAttribute("aria-current", String(item.dataset.menuNav === page));
       // A canvas on a hidden page has no size: draw the chart when its page shows.
       if (page === "overview") renderProfileFtp();
+      if (page === "look") renderLook();
+      else app.lookPreview?.stop();
     },
   });
   app.deleteConfirm = createDeleteConfirm({
@@ -3752,9 +3839,12 @@ function initProfile() {
   $("pin-set").addEventListener("click", () => changeRiderPin(setPinFlow));
   $("pin-change").addEventListener("click", () => changeRiderPin(changePinFlow));
   $("pin-remove").addEventListener("click", () => changeRiderPin(removePinFlow));
+  $("look-surprise").addEventListener("click", () => keepLook(randomChoice(loadAchievements(browserStorage()).earned, Math.random)));
+  relocaliseHooks.push(() => app.profileDialog?.page === "look" && renderLook());
   $("profile-export").addEventListener("click", exportProfileData);
   $("profile-delete-all").addEventListener("click", () => deleteProfileData("everything"));
   $("profile-delete-rider").addEventListener("click", () => deleteActiveRider());
+  initBoardsForm();
   initGoalForm();
   $("profile-goals-link").addEventListener("click", () => app.profileDialog.open("goals"));
   $("profile-rides-more").addEventListener("click", () => {
@@ -3764,6 +3854,194 @@ function initProfile() {
   relocaliseHooks.push(() => {
     if (app.profileDialog.isOpen) renderProfile();
   });
+}
+
+// ------------------------------------------------------- my boards page ---
+
+const BOARD_TEXT_MAX = 80;
+const BOARD_PREVIEW = { width: 512, height: 256 };
+/** CSS width of a thumbnail in the list (the first column of .board-item in styles.css). */
+const BOARD_THUMB_CSS_WIDTH = 96;
+
+/** The picture being added: the chosen file, its decoded image and the crop (profile/myBoards.js's model). */
+let boardDraft = null;
+/** Counts picture picks (and cleared drafts): a decode that finishes after a newer one is dropped. */
+let boardPick = 0;
+
+function showBoardError(reason) {
+  const error = $("boards-error");
+  error.hidden = !reason;
+  error.textContent = reason ? t(boardErrorKey(reason), { max: reason === "tooLong" ? BOARD_TEXT_MAX : MAX_BOARDS }) : "";
+}
+
+/** The part of the draft picture the crop shows, on a canvas of `size`. */
+function croppedDraft(size) {
+  const canvas = createCanvas(size.width, size.height);
+  const { image, crop } = boardDraft;
+  const { sx, sy, sw, sh } = cropWindow(image.width, image.height, crop);
+  canvas.getContext("2d").drawImage(image, sx, sy, sw, sh, 0, 0, size.width, size.height);
+  return canvas;
+}
+
+/** Redraws the crop frame and the board preview (the poster as the ride paints it) from the draft and the text. */
+function renderBoardPreview() {
+  const preview = $("boards-preview");
+  preview.width = BOARD_PREVIEW.width;
+  preview.height = BOARD_PREVIEW.height;
+  const text = $("boards-text").value.trim();
+  const image = boardDraft ? croppedDraft(BOARD_PREVIEW) : null;
+  paintPoster(preview.getContext("2d"), { type: "upload", image: image ?? undefined, text }, BOARD_PREVIEW);
+  if (!image) return;
+  const frame = $("boards-crop-canvas");
+  frame.width = BOARD_PREVIEW.width;
+  frame.height = BOARD_PREVIEW.height;
+  frame.getContext("2d").drawImage(image, 0, 0);
+}
+
+function clearBoardDraft() {
+  boardPick += 1;
+  boardDraft?.image.close?.();
+  boardDraft = null;
+  $("boards-file").value = "";
+  $("boards-text").value = "";
+  $("boards-zoom").value = "1";
+  $("boards-crop-row").hidden = true;
+  renderBoardPreview();
+}
+
+async function chooseBoardPicture() {
+  // A newer pick, a cleared draft or a rider switch supersedes this one while it decodes.
+  const pick = ++boardPick;
+  const file = $("boards-file").files[0];
+  boardDraft?.image.close?.();
+  boardDraft = null;
+  $("boards-crop-row").hidden = true;
+  showBoardError(null);
+  if (file) {
+    const image = await createImageBitmap(file).catch(() => null);
+    if (pick !== boardPick) return image?.close?.();
+    if (image) {
+      boardDraft = { file, image, crop: initialCrop() };
+      $("boards-zoom").value = "1";
+      $("boards-crop-row").hidden = false;
+    } else {
+      $("boards-file").value = "";
+      showBoardError("unreadable");
+    }
+  }
+  renderBoardPreview();
+}
+
+function initBoardsForm() {
+  $("boards-file").addEventListener("change", chooseBoardPicture);
+  $("boards-text").addEventListener("input", renderBoardPreview);
+  $("boards-zoom").addEventListener("input", () => {
+    if (!boardDraft) return;
+    boardDraft.crop = zoomCrop(boardDraft.crop, Number($("boards-zoom").value), { imageW: boardDraft.image.width, imageH: boardDraft.image.height });
+    renderBoardPreview();
+  });
+  const frame = $("boards-crop");
+  let last = null;
+  frame.addEventListener("pointerdown", (event) => {
+    last = { x: event.clientX, y: event.clientY };
+    frame.setPointerCapture?.(event.pointerId);
+  });
+  frame.addEventListener("pointermove", (event) => {
+    if (!last || !boardDraft) return;
+    const { image } = boardDraft;
+    boardDraft.crop = dragCrop(boardDraft.crop, event.clientX - last.x, event.clientY - last.y, { imageW: image.width, imageH: image.height, frameW: frame.clientWidth || BOARD_PREVIEW.width });
+    last = { x: event.clientX, y: event.clientY };
+    renderBoardPreview();
+  });
+  for (const type of ["pointerup", "pointercancel"]) frame.addEventListener(type, () => (last = null));
+  $("boards-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitBoardsForm();
+  });
+  renderBoardPreview();
+}
+
+async function submitBoardsForm() {
+  // The save uses what the form held when it was sent, and the store of the rider who sent it.
+  const generation = app.riderGeneration;
+  const boards = app.boards;
+  const draft = boardDraft;
+  const text = $("boards-text").value;
+  const crop = draft ? { ...draft.crop } : null;
+  const button = $("boards-add");
+  button.disabled = true;
+  showBoardError(null);
+  try {
+    let blob = null;
+    if (draft) {
+      const prepared = await prepareImage(draft.file, crop);
+      if (generation !== app.riderGeneration) return;
+      if (!prepared.ok) return showBoardError(prepared.reason);
+      blob = prepared.blob;
+    }
+    const added = await boards.add({ blob, text, crop });
+    if (generation !== app.riderGeneration) return;
+    if (!added.ok) return showBoardError(added.reason);
+    // A picture picked while this one was saved stays in the form.
+    if (boardDraft === draft) clearBoardDraft();
+  } finally {
+    button.disabled = false;
+    if (generation === app.riderGeneration) await renderProfileBoards();
+  }
+}
+
+/**
+ * The list of the rider's own boards, each as the poster the ride shows, with a remove button. The count and the rows
+ * show as soon as the entries are read; the thumbnails are painted into them afterwards, one by one.
+ */
+async function renderProfileBoards() {
+  const generation = app.riderGeneration;
+  const entries = await app.boards.list();
+  if (generation !== app.riderGeneration) return;
+  const lines = myBoardsLines(entries, { max: MAX_BOARDS });
+  $("boards-count").textContent = lines.count;
+  $("boards-empty").hidden = !lines.empty;
+  $("boards-empty").textContent = lines.empty ?? "";
+  $("boards-add").disabled = !lines.canAdd;
+  if (!lines.canAdd) showBoardError("full");
+  else if ($("boards-error").textContent === t(boardErrorKey("full"), { max: MAX_BOARDS })) showBoardError(null);
+  const items = entries.map((entry) => boardItem(entry, generation));
+  $("boards-list").replaceChildren(...items.map((item) => item.element));
+  await Promise.all(items.map((item) => item.painted));
+}
+
+/** A list row for `entry` at once; `painted` resolves when its thumbnail is on the canvas. */
+function boardItem(entry, generation) {
+  const item = document.createElement("li");
+  item.className = "board-item";
+  const canvas = document.createElement("canvas");
+  canvas.className = "board-canvas";
+  const size = thumbSize(BOARD_THUMB_CSS_WIDTH, window.devicePixelRatio || 1);
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const painted = (async () => {
+    let image;
+    if (entry.blob) {
+      try {
+        image = await createImageBitmap(entry.blob);
+      } catch {
+        image = undefined;
+      }
+    }
+    // The row may have been replaced by a newer list meanwhile.
+    if (generation === app.riderGeneration && canvas.isConnected !== false) paintPoster(canvas.getContext("2d"), { type: "upload", image, text: entry.text }, size);
+    image?.close?.();
+  })();
+  const remove = textElement("button", t("boards.page.remove"));
+  remove.type = "button";
+  remove.className = "secondary small";
+  const boards = app.boards;
+  remove.addEventListener("click", async () => {
+    await boards.remove(entry.id);
+    if (generation === app.riderGeneration) await renderProfileBoards();
+  });
+  item.append(canvas, textElement("span", entry.text), remove);
+  return { element: item, painted };
 }
 
 /** Opens the profile on `page` and fills it from fresh reads of the stores. */
@@ -3796,6 +4074,7 @@ async function loadProfile(keep) {
 function renderProfile() {
   if (!app.profileData) return;
   renderProfileGoals();
+  renderProfileBoards();
   renderProfileOverview();
   renderProfileAchievements();
   renderProfileFtp();
@@ -3829,6 +4108,7 @@ function renderProfileAchievements() {
       item.dataset.state = card.state;
       item.append(achievementBadge(card.id, { hidden: card.state === "secret" }), textElement("strong", card.name));
       if (card.hint) item.append(textElement("span", card.hint));
+      if (card.unlocks) item.append(Object.assign(textElement("span", card.unlocks), { className: "achievement-unlocks" }));
       if (card.date) item.append(textElement("small", card.date));
       return item;
     }),
@@ -4171,6 +4451,9 @@ function startGoals() {
   app.goalData = null;
   app.goalLive = null;
   app.goalLaps = new Map();
+  app.goalBoardPlan = null;
+  app.goalRideAt = 0;
+  app.view3d?.setGoalPlan([]);
   app.goalLapSaves = [];
   app.historySave = null;
   const ride = app.ride;
@@ -4193,7 +4476,7 @@ function liveGoals() {
   if (!app.goalData || !app.recorder || !app.goalLaps) return [];
   const at = Date.now();
   if (!app.goalLive || at - app.goalLive.at >= 1000) {
-    const { distanceM, durationS, elevationGainM } = app.recorder.summary();
+    const { distanceM, durationS, elevationGainM } = app.recorder.totals();
     const live = { distanceM, durationS, elevationGainM, laps: app.goalLaps };
     app.goalLive = { at, entries: goalEntries(at, live).filter(({ week }) => !week.finished) };
   }
@@ -4207,6 +4490,43 @@ function renderGoalLine() {
   const line = rotatingGoal(hudGoalLines(liveGoals(), { routeId: app.route?.id ?? null, racing }), Date.now());
   app.hud.set("goal", line ?? "");
   for (const element of document.querySelectorAll(".hud-goal")) element.hidden = line === null;
+  updateGoalBoards(me, racing);
+}
+
+/**
+ * The goal boards in the world (ride/goalBoards.js): planned from this week's goals once they are read, for the view
+ * and the route of the moment (a season change builds a new view, a turn puts my rider on another route: either plans
+ * again), taken down in a race or event; the ride's pace goes to the view once a second while any are planned.
+ */
+function updateGoalBoards(me, racing) {
+  const view = app.view3d;
+  if (!view) return;
+  const routeId = app.route?.id ?? null;
+  if (racing || !app.route?.length) {
+    if (app.goalBoardPlan) view.setGoalPlan([]);
+    app.goalBoardPlan = null;
+    return;
+  }
+  if (app.goalBoardPlan?.view !== view || app.goalBoardPlan.routeId !== routeId) {
+    if (!app.goalData || !app.recorder) return;
+    const entries = goalEntries().filter(({ week }) => !week.finished);
+    const planned = planGoalBoards(entries, { routeId, routeLength: app.route.length });
+    app.goalSheet ??= createGoalSheet(createCanvas);
+    view.onGoalPoster = (slot, text) => {
+      if (app.goalSheet.paint(slot, text)) view.setGoalPosters(app.goalSheet.canvas);
+    };
+    // A new view gets the sheet as painted so far: the posters it already shows are not painted again.
+    view.setGoalPosters(app.goalSheet.canvas);
+    view.setGoalPlan(planned);
+    app.goalBoardPlan = { view, routeId, boards: planned.length };
+    app.goalRideAt = 0;
+  }
+  if (!app.goalBoardPlan.boards) return;
+  const at = Date.now();
+  if (app.goalRideAt && at - app.goalRideAt < 1000) return;
+  app.goalRideAt = at;
+  const { distanceM, durationS, elevationGainM } = app.recorder.totals();
+  view.setGoalRide({ rideM: distanceM, durationS, elevationGainM, speedMps: me?.speed ?? 0 });
 }
 
 /**
@@ -4429,7 +4749,7 @@ function submitGoalForm() {
 
 /** localStorage and the raw IndexedDB stores, for profile/localData.js. */
 function dataSources() {
-  return { storage: browserStorage(), deviceStorage: deviceStorage(rawStorage), stores: { history: app.history.store, ghosts: app.ghosts.store, autosave: app.autosave.store, streams: app.streams.store } };
+  return { storage: browserStorage(), deviceStorage: deviceStorage(rawStorage), stores: { history: app.history.store, ghosts: app.ghosts.store, autosave: app.autosave.store, streams: app.streams.store, boards: app.boards.store } };
 }
 
 /** The "Your data" page: each item with its count, export and delete. */
@@ -4616,7 +4936,8 @@ function showMilestone(text, achievementIds = []) {
   banner.textContent = text;
   for (const id of achievementIds) {
     if (banner.childNodes.length) banner.append(" · ");
-    const entry = textElement("span", t("achievement.banner", { name: t(`achievement.${id}.name`) }));
+    const unlocks = unlockLine(id);
+    const entry = textElement("span", [t("achievement.banner", { name: t(`achievement.${id}.name`) }), unlocks].filter(Boolean).join(" · "));
     entry.className = "achievement-entry";
     entry.prepend(achievementBadge(id));
     banner.append(entry);
@@ -4970,6 +5291,7 @@ async function rejoin(lost) {
     const riderId = await connection.join({
       ...app.profile,
       sign: signAsRider,
+      look: myLookCode(),
       routeId: app.route.id,
       level: levelOf(app.profile),
       // A workout rider is flagged again by its join, also when the server forgot it.
@@ -5149,7 +5471,9 @@ function renderUnfinished() {
   $("unfinished").hidden = !saved || Boolean(app.ride);
   if (!saved) { app.recoveryUpload?.dispose(); app.recoveryUpload = null; return; }
   if (!$("unfinished-save").hidden) setupRecoveryUpload();
-  $("unfinished-label").textContent = unfinishedLabel(saved, { now: Date.now(), formatDistance: (m) => formatDistanceWithUnit(m, 1) });
+  const label = unfinishedLabel(saved, { now: Date.now(), formatDistance: (m) => formatDistanceWithUnit(m, 1) });
+  $("unfinished-title").textContent = label.title;
+  $("unfinished-detail").textContent = label.detail;
   $("continue-ride").hidden = !continueAllowed(saved, { now: Date.now(), serverUrl: defaultServerUrl() });
 }
 
@@ -5210,6 +5534,7 @@ function initRecovery() {
     saveFiles([{ blob: new Blob([recorder.toFit({ indoor: snapshot.studio })], { type: "application/vnd.ant.fit" }), name: rideFileName(recorder.samples[0].t, snapshot.routeId, "fit") }]);
     kept();
   });
+  $("unfinished-rides").addEventListener("click", () => openProfile("rides"));
   $("unfinished-photos").addEventListener("click", async () => {
     const photos = await app.autosave.photos();
     saveFiles(photos);
@@ -5456,6 +5781,7 @@ function initViewPopover() {
       fps: showFps() ? "on" : "off",
       graphics: graphicsChoice(),
       has3d: Boolean(app.view3d),
+      hasSide: Boolean(app.view2d),
     }),
     onPick: (kind, id) => {
       if (kind === "camera") setCamera(id);
@@ -6058,14 +6384,15 @@ function renderWorkoutProgress(time) {
 
 function initViews() {
   $("view-3d").addEventListener("click", () => setViewMode("3d"));
-  $("view-2d").addEventListener("click", () => setViewMode("2d"));
+  $("view-map").addEventListener("click", () => setViewMode("map"));
+  $("view-side").addEventListener("click", () => setViewMode("side"));
   $("camera-mode").addEventListener("click", () => cycleCamera());
   const graphics = $("quality-mode");
   graphics.replaceChildren(...["auto", ...QUALITY_LEVELS].map((id) => new Option(t("graphics.label", { level: t(GRAPHICS_LABELS[id]) }), id)));
   graphics.addEventListener("change", (e) => setGraphics(e.target.value));
   $("time-mode").addEventListener("change", (e) => setTimeMode(e.target.value));
   $("view-3d").disabled = true;
-  setViewMode("2d", { remember: false });
+  setViewMode("map", { remember: false });
 
   if (!isWebGl2Available()) {
     $("view-note").textContent = t("view.needsWebgl");
@@ -6107,7 +6434,9 @@ async function fetchNetworkFile(mapId) {
 /** Shows the 3D view once its world is built (or takes the menu's view as it is). */
 function show3d(scene, view = null) {
   try {
-    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent });
+    // A world built for the ride comes up under the 2D map (see `coverWithMap`): its scenery can come in over the
+    // first frames there, as the menu's island does. A workout has no map to cover it with.
+    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent, progressive: !app.workout });
   } catch (error) {
     console.error(error);
     $("view-note").textContent = t("view.unavailable");
@@ -6123,7 +6452,8 @@ function show3d(scene, view = null) {
   // Its first seconds compile shaders and settle: not a measure of the device.
   qualityProbe().settle(now(), QUALITY_PROBE_WARMUP_S);
   app.view3d.setLemons(app.lemonHunt?.lemons);
-  applyClassicRider();
+  show2d(app.view3d.world);
+  applyMyLook();
   if (app.view3d.route !== app.route) app.view3d.setRoute(app.route);
   $("view-note").textContent = "";
   if ($("workout-note").textContent === t("workout.buildingGym")) $("workout-note").hidden = true;
@@ -6134,9 +6464,11 @@ function show3d(scene, view = null) {
   setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   setQuality(qualityLevel(readSetting(QUALITY_KEY)));
   setViewMode(startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
+  // A world built for the ride has drawn nothing yet: the map stays over it until it has (a taken-over island has).
+  if (!view && app.viewMode === "3d" && !app.workout) coverWithMap();
   showWorldStatus("");
   // Built during the ride (not taken over from the menu) and the ride stays on the map: say 3D is there now.
-  if (!view && app.viewMode === "2d" && !app.workout) offerWorld();
+  if (!view && app.viewMode !== "3d" && !app.workout) offerWorld();
   // Each gym's statues (also on a view taken over from the menu, which had its own rows).
   // A workout whose café this route does not start at shows its figures at the gym here.
   const rideGym = gymOfRoute(app.view3d.gyms, app.route);
@@ -6246,10 +6578,65 @@ function setQuality(quality) {
   writeSetting(QUALITY_KEY, quality);
   renderGraphicsChoice();
   if (replan) replanRideWorld(quality);
+  // The posters' atlas size goes with the level.
+  paintRideBoardPosters(app.view3d);
+}
+
+/**
+ * Chooses and paints the posters of `view`'s roadside boards into the atlas of its quality and hands them over.
+ * `uploads` are `{id, text, image}` (the rider's own boards, decoded); the menu's view passes none.
+ */
+function paintBoardPosters(view, routeId, uploads) {
+  try {
+    const atlas = qualitySettings(view.quality).boards.atlas;
+    const plan = boardPosterPlan(view.boards, { routeId, uploads, dateKey: isoDate(Date.now()), atlas, makeCanvas: createCanvas });
+    view.setBoardPosters(plan.atlas, plan.slotOf, plan.slotCount);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+/** The ride's last poster atlas (posters/plan.js ridePosterPlan): a quality change with the same posters keeps it. */
+let rideAtlas = null;
+
+/**
+ * The ride view's posters: the default ones plus the rider's own boards (kept on the device, never sent anywhere).
+ * Painted when the view is shown and again when its quality (so its atlas size) changes; only the uploads chosen for a
+ * board are decoded. The menu's drone view and the studio get the defaults only.
+ */
+async function paintRideBoardPosters(view) {
+  if (!view?.boards?.length || app.studio) return;
+  const route = app.route;
+  let entries = [];
+  try {
+    entries = await app.boards.list();
+  } catch (error) {
+    console.error(error);
+  }
+  try {
+    const plan = await ridePosterPlan(view.boards, {
+      routeId: route?.id ?? null,
+      uploads: entries,
+      dateKey: isoDate(Date.now()),
+      atlas: qualitySettings(view.quality).boards.atlas,
+      makeCanvas: createCanvas,
+      decode: (blob) => createImageBitmap(blob),
+      lang: getLocale(),
+      previous: rideAtlas,
+    });
+    // Another view or route came meanwhile: its own paint wins.
+    if (app.view3d !== view || app.route !== route) return;
+    rideAtlas = plan;
+    view.setBoardPosters(plan.atlas, plan.slotOf, plan.slotCount);
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 /** Whether a change of `view` to `quality` plans the ride's world again (see `replanRideWorld`). */
 function replanNeeded(view, quality) {
+  // A level built ahead behind the menu brought its own plan.
+  if (view?.preparedFor?.(quality)) return false;
   return Boolean(view?.planDetail && view.planDetail !== quality && app.ride && app.routeFile && !app.studio);
 }
 
@@ -6288,19 +6675,78 @@ function setTimeMode(mode) {
   app.timeMode = next;
   // The 2D map has no view to configure, but it reads the same setting.
   app.view3d?.setTimeMode(next);
+  app.view2d?.setTimeMode(next);
   $("time-mode").value = next;
   writeSetting(TIME_KEY, next);
   app.viewPopover?.refresh();
 }
 
+/** The 2D views of the built world (the same scene the 3D view draws); none where the sprite baker cannot start. */
+function show2d(scene) {
+  dispose2d();
+  if (!scene) return;
+  const view = new View2D($("ride-map"), app.route, scene, { season: app.season, timeMode: app.timeMode, weather: weatherToday() });
+  if (!view.available) {
+    view.dispose();
+    return;
+  }
+  app.view2d = view;
+}
+
+function dispose2d() {
+  app.view2d?.dispose();
+  app.view2d = null;
+  // The side view goes with the 2D views: fall back to the map and hide its button (the stored choice stays).
+  setViewMode(app.viewMode === "side" ? "map" : app.viewMode, { remember: false });
+}
+
+/** Keeps the 2D map over the 3D view while its new world gets ready (its first frames compile and build). */
+function coverWithMap() {
+  app.mapCover = { fading: false, timer: null };
+  const map = $("ride-map");
+  map.hidden = false;
+  map.classList.add("covering");
+}
+
+/** The 3D world is ready: the map over it fades out (at once with reduced motion), then hides. */
+function uncoverMap() {
+  const cover = app.mapCover;
+  if (!cover || cover.fading) return;
+  cover.fading = true;
+  const map = $("ride-map");
+  map.classList.add("fading");
+  const done = () => endMapCover();
+  if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return done();
+  cover.timer = setTimeout(done, MAP_COVER_FADE_MS);
+}
+
+/** Ends the map's cover: hidden again unless the ride is on the 2D map. */
+function endMapCover() {
+  const map = $("ride-map");
+  // Also after a ride left mid-cover: the next one starts without it.
+  map.classList.remove("covering", "fading");
+  const cover = app.mapCover;
+  if (!cover) return;
+  clearTimeout(cover.timer);
+  app.mapCover = null;
+  map.hidden = app.viewMode === "3d";
+}
+
 function setViewMode(mode, { remember = true } = {}) {
+  // A switch of view ends the map's cover over a world getting ready.
+  endMapCover();
   const use3d = mode === "3d" && Boolean(app.view3d);
-  if ((use3d ? "3d" : "2d") !== app.viewMode) app.perfLog?.event(performance.now(), `view ${use3d ? "3D" : "2D"}`);
-  app.viewMode = use3d ? "3d" : "2d";
+  const side = mode === "side" && Boolean(app.view2d);
+  const next = use3d ? "3d" : side ? "side" : "map";
+  if (next !== app.viewMode) app.perfLog?.event(performance.now(), `view ${next === "3d" ? "3D" : next}`);
+  app.viewMode = next;
+  app.view2d?.setMode(app.viewMode);
   $("world-wrap").hidden = !use3d;
   $("ride-map").hidden = use3d;
   $("view-3d").setAttribute("aria-pressed", String(use3d));
-  $("view-2d").setAttribute("aria-pressed", String(!use3d));
+  $("view-map").setAttribute("aria-pressed", String(app.viewMode === "map"));
+  $("view-side").setAttribute("aria-pressed", String(side));
+  $("view-side").hidden = !app.view2d;
   $("scene-controls").hidden = !use3d;
   if (remember) writeSetting(VIEW_KEY, app.viewMode);
   if (use3d) hideWorldCall();
@@ -6386,6 +6832,7 @@ function switchRoute(route, named = null) {
   app.route = route;
   app.smoother.route = route;
   app.view3d?.setRoute(route);
+  app.view2d?.setRoute(route);
   startLemonHunt(route);
   startGhostLap(route);
   // Distances on the new road don't continue the old one's.
@@ -6592,10 +7039,22 @@ function frame() {
 
   const draft = me ? draftInfo(me, riders, app.route) : null;
   probeRideQuality(time);
+  // The sprite baker starts on the first 2D frame; where it cannot, the old map takes over.
+  if (app.view2d && !app.view2d.available) dispose2d();
+  // The ride in 2D: the 2D views where they draw, else the old map.
+  const draw2d = () => {
+    if (app.view2d) app.view2d.render({ riders, myId: app.riderId, me, myCadence: app.session.latest.cadence, draft, lemons: app.lemonHunt?.lemons, ghost, timeS: time, utcSeconds: Date.now() / 1000, colors });
+    if (!app.view2d?.available) drawRideMap($("ride-map"), { route: app.route, riders: ghost ? [...riders, ghost] : riders, me, draft, lemons: app.lemonHunt?.lemons, colors, network: app.network, routes: app.routes, biome: app.biome, timeMode: app.timeMode });
+  };
   if (app.viewMode === "3d") {
-    app.view3d.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors });
+    app.view3d.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors, colourCode: wearsColourCode(app.state, me, app.riderId) });
+    // The 2D picture over a world still getting ready, until it shows the world as it will be.
+    if (app.mapCover) {
+      if (!app.mapCover.fading) draw2d();
+      if (app.view3d.ready) uncoverMap();
+    }
   } else {
-    drawRideMap($("ride-map"), { route: app.route, riders: ghost ? [...riders, ghost] : riders, me, draft, lemons: app.lemonHunt?.lemons, colors, network: app.network, routes: app.routes, biome: app.biome, timeMode: app.timeMode });
+    draw2d();
   }
   // Read the canvas now: a WebGL buffer is cleared once the frame is shown.
   if (app.sceneRequests.length) {

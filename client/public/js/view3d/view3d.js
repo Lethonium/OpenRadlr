@@ -4,6 +4,7 @@
  * needs no protocol changes.
  */
 import { TEAM_KITS, botKit } from "../view/botKits.js";
+import { RiderLooks } from "./riderLooks.js";
 import { CAMERA_MODES, ChaseCamera } from "./chaseCamera.js";
 import { STATUE_MOMENT, clipFor, mirrorPlant, mirrorPose } from "./clips.js";
 import * as THREE from "../three.js";
@@ -27,6 +28,8 @@ import { seatCadence, layoutOf, placedVehicles } from "./vehicleScene.js";
 import { buildWorld, riddenSurface } from "./world.js";
 import { bikeOnRoad, riderPosition } from "../world/roads.js";
 import { sceneOf } from "./worldScene.js";
+import { goalBoardSpot } from "./boards.js";
+import { anchorGoalBoards, resolvePending } from "../ride/goalBoards.js";
 import { resolveBiome } from "./biomes/index.js";
 import { LabelVisibility, labelLook } from "./labels.js";
 import { groundHeight, labelInSight, plotBoxes } from "./labelSight.js";
@@ -278,8 +281,8 @@ export class View3D {
   frameStats = null;
   /** Where each frame's main-thread time goes (the performance bench sets it: bench/timings.js); null untimed. */
   timings = null;
-  /** Whether my rider is drawn as the classic rider and bike (the Old School setting). */
-  #classicRider = false;
+  /** The looks riders chose (#25): mine from this device, the others' from the server. */
+  #looks = new RiderLooks();
   /** Where the side camera frames, metres ahead of my spot; null until the first side view. */
   #sideAhead = null;
   /**
@@ -306,6 +309,10 @@ export class View3D {
   #weatherCache = null;
   /** The share of the resolution drawn, lowered while frames are slow (see resolutionScale.js). */
   #resolution;
+  /** Whether a frame of the world has been drawn (`ready`). */
+  #drawn = false;
+  /** The level being built ahead (`preloadQuality`): `{quality, plan, detail}`, null when none. */
+  #ahead = null;
   /** True until this world's shaders are compiled (see `#warm`); a later level or season warms its own new layers. */
   #needsWarm = true;
   /** When the first world began waiting for its impostor atlas (ms), null before; whether that wait is over for good. */
@@ -368,16 +375,37 @@ export class View3D {
     this.#placeBackdrop(qualitySettings(this.quality));
     /** Anything with `eye` and `target`; the chase camera updates itself from my rider. */
     this.camera = new ChaseCamera(route);
+    /** The world's scene, which the 2D views draw from too. */
+    this.world = world;
     this.overview = world.overview ?? null;
+    /** The roadside billboard sites of this world (view3d/boards.js), the posters' basis. */
+    this.boards = world.boards ?? [];
     /** The outdoor gyms (#77): where workout riders train. */
     this.gyms = world.gyms ?? [];
     this.#studioSite = world.studio ?? null;
     this.#studio = world.studio ? new StudioFloors(world.studio) : null;
     /** Golden lemons on my route: `{distance, lane, collected}` (ride/lemons.js). */
     this.lemons = [];
+    /** Goal boards on my route for the scene: `{position, yaw, slot}`, set by the ride (ride/goalBoards.js). */
+    this.goalBoards = [];
     this.crowd = world.crowd ?? { people: [], figure: "person" };
     /** What hides a label: the ground and the plots' boxes, built once per world. */
     this.sight = { height: groundHeight(world.ground), boxes: plotBoxes(world.plan) };
+  }
+
+  /** My own look code (#25), drawn at once without waiting for the server; null for the rolled look. */
+  setMyLook(code) {
+    this.#looks.setMine(code);
+  }
+
+  /**
+   * A rider's look for its entry, and its jersey: its own look's colour, or the colour code `tint` when `colourCode`
+   * (races and events) or when the rider chose no look.
+   */
+  #dressed(rider, mine, tint, colourCode, lookId) {
+    const dressed = this.#looks.of(rider, mine, lookId);
+    const own = dressed.look && !colourCode && !rider.ghost;
+    return { ...dressed, tint: linearOf(own ? hexToRgb(dressed.look.primary) : tint) };
   }
 
   /**
@@ -388,9 +416,12 @@ export class View3D {
     return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.());
   }
 
-  /** Draws my own rider as the classic cyclist (the old rider and bike) on this screen; the others keep the new look. */
-  setClassicRider(on) {
-    this.#classicRider = Boolean(on);
+  /**
+   * Whether the view shows its world as it will be: a frame drawn, and no shaders compiling nor layers being built.
+   * A ride that builds its own world keeps the 2D map over the view until then.
+   */
+  get ready() {
+    return this.#drawn && !this.busy;
   }
 
   /** "auto" (by local clock), "day", "golden", "dusk" or "night". */
@@ -407,8 +438,15 @@ export class View3D {
     if (!QUALITY_LEVELS.includes(quality) || quality === this.quality) return;
     this.quality = quality;
     const settings = qualitySettings(quality);
+    // The level built ahead comes with its own plan: nothing more to wait for.
+    const ahead = this.#ahead?.quality === quality ? this.#ahead : null;
+    this.#ahead = null;
+    if (ahead?.plan) {
+      this.planDetail = ahead.detail;
+      this.sight = { ...this.sight, boxes: plotBoxes(ahead.plan) };
+    }
     this.engine.setQuality(settings);
-    this.worldScene.setQuality(settings, { planFollows });
+    this.worldScene.setQuality(settings, { planFollows: planFollows && !ahead });
     this.#placeBackdrop(settings);
     this.#resolution.setFloor(settings.resolutionFloor);
     this.#uploads.setReach(settings.preloadReach);
@@ -430,6 +468,25 @@ export class View3D {
       resizes: this.engine.resizes ?? 0,
       rebuilding: this.worldScene.rebuilding?.() ?? false,
     };
+  }
+
+  /**
+   * Builds `quality`'s world ahead without drawing it (the start menu builds the ride's level while it shows its
+   * island), on `plan` made at `detail` when the view's own plan was made for another level: a later
+   * `setQuality(quality)` then swaps it in at once instead of rebuilding the world on the main thread.
+   * @param {string} quality
+   * @param {object | null} [plan]
+   * @param {string | null} [detail]
+   */
+  preloadQuality(quality, plan = null, detail = null) {
+    if (!QUALITY_LEVELS.includes(quality) || quality === this.quality) return;
+    this.#ahead = { quality, plan, detail };
+    this.worldScene.preloadQuality?.(qualitySettings(quality), plan ?? undefined);
+  }
+
+  /** Whether `quality`'s world is being built ahead (its plan comes with it, so a change to it needs no new plan). */
+  preparedFor(quality) {
+    return this.#ahead?.quality === quality;
   }
 
   /** Builds the world for the current level when the plan `setQuality` waited for will not come. */
@@ -502,6 +559,68 @@ export class View3D {
    */
   setHighlights(bands) {
     this.worldScene.setHighlights(bands.map(({ band, glow = 1 }) => ({ band, glow })));
+  }
+
+  /** The poster atlas canvas and each world board's slot in it (posters/choose.js, posters/paint.js). */
+  setBoardPosters(atlas, slotOf, slotCount) {
+    this.worldScene.setBoardPosters(atlas, slotOf, slotCount);
+  }
+
+  /** The canvas with the two goal posters side by side; `setGoalBoards` says where they stand. */
+  setGoalPosters(canvas) {
+    this.worldScene.setGoalPosters(canvas);
+  }
+
+  /** The goal boards to draw now, `{position, yaw, slot: 0|1}[]` (at most two; none by default). */
+  setGoalBoards(boards) {
+    this.goalBoards = boards ?? [];
+  }
+
+  /** The goal boards of this ride (ride/goalBoards.js planGoalBoards), anchored ahead of my rider as they come into reach; `[]` takes them all down. */
+  setGoalPlan(planned) {
+    this.#goalPlan = planned ?? [];
+    this.#goalAnchors.clear();
+    if (!this.#goalPlan.length) this.goalBoards = [];
+  }
+
+  /** How the ride stands, `{rideM, durationS, elevationGainM, speedMps}`, for placing the boards of a time or climb goal. */
+  setGoalRide(ride) {
+    this.#goalRide = ride;
+  }
+
+  #goalPlan = [];
+  #goalAnchors = new Map();
+  #goalRide = null;
+  #goalSlots = [null, null];
+
+  /** Called with `(slot, text)` when a goal poster needs painting into the sheet that `setGoalPosters` takes. */
+  onGoalPoster = null;
+
+  /** The goal boards now in reach of my rider, standing beside the road like the other boards: `{position, yaw, slot}`. */
+  #goalFrames(me) {
+    const ride = this.#goalRide;
+    if (!ride || (me.route && me.route !== this.route.id)) return [];
+    const planned = [];
+    for (const board of this.#goalPlan) {
+      if (!board.at.pending) planned.push(board);
+      else if (this.#goalAnchors.get(board.id)) planned.push({ ...board, at: { rideM: 0 } });
+      else {
+        const rideM = resolvePending(board, { distanceM: ride.rideM, ...ride });
+        if (rideM !== null) planned.push({ ...board, at: { rideM } });
+      }
+    }
+    const anchored = anchorGoalBoards(planned, this.#goalAnchors, { rideM: ride.rideM, routeId: this.route.id, routeDistance: me.distance, routeLength: this.route.length, loop: Boolean(this.route.loop) });
+    const taken = new Set();
+    return anchored.map(({ text, distance }) => {
+      let slot = this.#goalSlots.findIndex((shown, i) => shown === text && !taken.has(i));
+      if (slot < 0) {
+        slot = [0, 1].find((i) => !taken.has(i));
+        this.#goalSlots[slot] = text;
+        this.onGoalPoster?.(slot, text);
+      }
+      taken.add(slot);
+      return { ...goalBoardSpot(this.route, distance, this.sight.height), slot };
+    });
   }
 
   /**
@@ -660,10 +779,11 @@ export class View3D {
 
   /**
    * Draws one frame.
-   * @param {{riders: object[], myId: number, myCadence?: number, timeS: number, utcSeconds?: number, colors: {me: string, human: string, bot: string}}} frame
-   *   `timeS` is the scene's clock; `utcSeconds` the wall clock (when the showers fall), read by the caller
+   * @param {{riders: object[], myId: number, myCadence?: number, timeS: number, utcSeconds?: number, colors: {me: string, human: string, bot: string}, colourCode?: boolean}} frame
+   *   `timeS` is the scene's clock; `utcSeconds` the wall clock (when the showers fall), read by the caller; `colourCode`
+   *   dresses every jersey in the colour code (races and events), else riders wear the looks they chose
    */
-  render({ riders, myId, myCadence, timeS, utcSeconds = 0, colors }) {
+  render({ riders, myId, myCadence, timeS, utcSeconds = 0, colors, colourCode = false }) {
     const elapsed = this.#lastTime === null ? 0 : timeS - this.#lastTime;
     const dt = Math.min(0.1, elapsed);
     this.#lastTime = timeS;
@@ -726,7 +846,8 @@ export class View3D {
       const cadence = rider.id === myId ? (myCadence ?? 0) : rider.power > 0 ? 85 : 0;
       const tint = rider.ghost ? SCENE.ghost.tint : rider.id === myId ? tints.me : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
       if (!gym) {
-        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, cadence, speed: rider.speed ?? 0, grade: this.#gradeOf(rider), tint: linearOf(tint), ghost: Boolean(rider.ghost), classic: rider.id === myId && this.#classicRider });
+        const mine = rider.id === myId && !rider.ghost;
+        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, cadence, speed: rider.speed ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), ...this.#dressed(rider, mine, tint, colourCode) });
         continue;
       }
       athletes.push({
@@ -734,7 +855,7 @@ export class View3D {
         position: gym.spot.position,
         yaw: gym.spot.yaw,
         ...this.#workoutPose(rider, timeS),
-        tint: linearOf(tint),
+        ...this.#dressed(rider, rider.id === myId, tint, colourCode),
         figure: this.biome.workoutFigure ?? "rider",
         bike: this.#rackBike(gym.gym, gym.slot),
       });
@@ -752,7 +873,8 @@ export class View3D {
       const seats = vehicle.seats.map((rider) => {
         if (!rider) return null;
         const tint = rider.id === myId ? tints.me : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
-        return { id: rider.id, me: rider.id === myId, cadence: rider.id === myId ? (myCadence ?? seatCadence(rider)) : seatCadence(rider), tint: linearOf(tint) };
+        const { look, lookKey, tint: jersey } = this.#dressed(rider, rider.id === myId, tint, colourCode);
+        return { id: rider.id, me: rider.id === myId, cadence: rider.id === myId ? (myCadence ?? seatCadence(rider)) : seatCadence(rider), tint: jersey, look, lookKey };
       });
       vehicles.push({ id: vehicle.id, kind: vehicle.kind, layout, position, forward, speed: vehicle.at.rider.speed ?? 0, seats });
     }
@@ -774,9 +896,8 @@ export class View3D {
           cadence: rider.cadence ?? (rider.power > 0 ? 85 : 0),
           speed: rider.speed ?? 0,
           grade: 0,
-          tint: linearOf(tint),
           ghost: false,
-          classic: mine && this.#classicRider,
+          ...this.#dressed(rider, mine, tint, colourCode || isCoach(rider.id), rider.lookId),
           // In my own point of view the camera sits in my head: the body is left out, the bike stays.
           hideBody: mine && this.camera.mode === "pov",
         });
@@ -798,6 +919,7 @@ export class View3D {
     });
 
     const lemons = me && !me.gym ? this.#lemonFrames(me.rider, timeS) : [];
+    if (this.#goalPlan.length) this.goalBoards = me && !me.gym ? this.#goalFrames(me.rider) : [];
 
     // The Three.js scene into the engine's target (ground, sea, sky, riders, features), then the post chain presents it.
     const env = this.#environmentFor(preset, lens.haze, utcSeconds);
@@ -805,9 +927,10 @@ export class View3D {
     // The shaders are compiled for the frame's shadows: a view from the menu's drone had them off.
     this.worldScene.setShadows?.(shadows && lens.shadows);
     if (this.#warm()) return;
+    this.#drawn = true;
     this.engine.beginFrame(env);
     const timings = this.timings;
-    this.worldScene.update({ timings, dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
+    this.worldScene.update({ timings, dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, goalBoards: this.goalBoards, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
     this.worldScene.stepBake?.(BAKE.frameMs);
     if (this.worldScene.shadowsDue?.()) this.engine.refreshShadows?.();
     if (this.#backdrop?.backdrop) this.#backdrop.backdrop.object.visible = Boolean(backdrop);

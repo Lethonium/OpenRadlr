@@ -1,5 +1,5 @@
-// What the View popover offers on this ride: cameras, layouts, 3D/2D, time
-// of day, season, graphics level and the frame rate readout. Pure: no DOM; labels come translated from i18n.
+// What the View popover offers on this ride: cameras, layouts, 3D, map, side, time of day, season, graphics level
+// and the frame rate readout. Pure: no DOM; labels come translated from i18n.
 import { t } from "../i18n/i18n.js";
 import { CAMERA_MODES } from "../view3d/chaseCamera.js";
 import { TIME_MODES } from "../world/daylight.js";
@@ -27,7 +27,7 @@ export function viewControls({ studio }) {
   return {
     cameras: cameraIds.map((id) => option(id, t(CAMERA_KEYS[id]))),
     layouts: studio ? null : LAYOUT_CHOICES.map((id) => option(id, LAYOUT_LABELS[id])),
-    modes: studio ? [] : [option("3d", "3D"), option("2d", "2D")],
+    modes: studio ? [] : [option("3d", t("view.mode3d")), option("map", t("view.map")), option("side", t("view.side"))],
     showTime: !studio,
     times: studio ? [] : TIME_MODES.map((id) => option(id, t(TIME_KEYS[id]))),
     // In a row headed "Season", "Season: auto" says it twice.
