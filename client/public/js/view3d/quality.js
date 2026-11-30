@@ -55,7 +55,7 @@ export function qualityLevel(stored) {
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
 
 const RINGS = Object.freeze({
   low: rings({ r: 8, dens: 8, w: 0.14, segs: 2 }, { r: 20, dens: 3, w: 0.24, segs: 2 }, { r: 46, dens: 1, w: 0.55, segs: 1, h: 1.05 }, { r: 88, dens: 0.18, w: 1.1, segs: 1, h: 1.1 }),
@@ -89,6 +89,10 @@ const OFF_SWITCHES = Object.freeze({
   leanshadow: { shadowHalf: 80, leafShadows: false },
   // Trials for Low (the tablet): detailed houses as far as Medium's, and sun shadows close round the rider only.
   lowhouses: { buildings: { near: 400, far: 2500 } },
+  // Trials for Medium on a phone: a little fewer pixels, a smaller shadow map, a plainer shadow filter.
+  pixels75: { pixelShare: 0.75 },
+  shadow1k: { shadowMapSize: 1024 },
+  pcf: { shadowType: "pcf" },
   lowshadow: { shadows: true, shadowMapSize: 1024, shadowHalf: 50, leafShadows: false, headlightShadows: false },
 });
 /** Off switches that only change something where a level has what they act on. */
@@ -99,6 +103,8 @@ const APPLIES = Object.freeze({
   leanshadow: (base) => base.shadows,
   lowhouses: (base) => base.direct,
   lowshadow: (base) => base.direct,
+  shadow1k: (base) => base.shadowMapSize > 1024,
+  pcf: (base) => base.shadows,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];

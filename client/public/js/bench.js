@@ -336,7 +336,9 @@ async function begin(mode) {
   const route = params.get("route");
   const ref = el("ref").value;
   const header = await deviceHeader(mode, ref, route);
-  saveRun({ ...startRun({ mode, from: el("from").value, upTo: el("up-to").value, ref, route, startedAt: header.started }), header });
+  // `?only=pcf,shadow1k`: an effects run of just these switches.
+  const only = (params.get("only") ?? "").split(",").map((name) => name.trim()).filter(Boolean);
+  saveRun({ ...startRun({ mode, from: el("from").value, upTo: el("up-to").value, ref, only, route, startedAt: header.started }), header });
   location.reload();
 }
 

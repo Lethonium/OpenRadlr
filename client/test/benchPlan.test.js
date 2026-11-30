@@ -15,7 +15,7 @@ test("a levels run with the range upside down measures the one level", () => {
 test("an effects run measures the reference, then each effect it draws off, then half its pixels", () => {
   const variants = benchVariants({ mode: "effects", ref: "medium" });
   assert.deepEqual(variants[0], plain("medium"));
-  assert.deepEqual(variants.slice(1).map((v) => v.label), ["ssao off", "bloom off", "shadows off", "msaa off", "preload off", "impostors off", "shadows every 2nd frame", "bloom at quarter size", "lean shadows (80 m box, no leaf cards)", "half the pixels"]);
+  assert.deepEqual(variants.slice(1).map((v) => v.label), ["ssao off", "bloom off", "shadows off", "msaa off", "preload off", "impostors off", "shadows every 2nd frame", "bloom at quarter size", "lean shadows (80 m box, no leaf cards)", "75% of the pixels", "shadow map 1024", "plain shadow filter (PCF)", "half the pixels"]);
   assert.deepEqual(variants[1], { level: "medium", off: ["ssao"], hide: [], pixels: 1, label: "ssao off" });
   assert.equal(variants.at(-1).pixels, 0.5);
 });
@@ -113,4 +113,8 @@ test("resuming a run between variants changes nothing", () => {
 test("the run state survives JSON", () => {
   const state = beginVariant(run({ mode: "scenery" }));
   assert.deepEqual(JSON.parse(JSON.stringify(state)), state);
+});
+
+test("an effects run can be limited to some switches", () => {
+  assert.deepEqual(benchVariants({ mode: "effects", ref: "medium", only: ["pcf", "shadow1k"] }).map((v) => v.label), [null, "shadow map 1024", "plain shadow filter (PCF)", "half the pixels"]);
 });

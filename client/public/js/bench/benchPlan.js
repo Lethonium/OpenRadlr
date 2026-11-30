@@ -8,7 +8,7 @@ const SPOT_SHARES = Object.freeze([0.15, 0.5, 0.8]);
 /** A level whose median frame is longer than this (ms) cannot hold 60: the levels above it are not measured. */
 const SKIP_ABOVE_P50 = 20;
 /** What the trial switches (quality.js) do, as the report names them. */
-const TRIAL_LABELS = Object.freeze({ shadow2: "shadows every 2nd frame", bloomq: "bloom at quarter size", leanshadow: "lean shadows (80 m box, no leaf cards)", lowhouses: "houses up close to 400 m", lowshadow: "shadows within 50 m" });
+const TRIAL_LABELS = Object.freeze({ shadow2: "shadows every 2nd frame", bloomq: "bloom at quarter size", leanshadow: "lean shadows (80 m box, no leaf cards)", lowhouses: "houses up close to 400 m", lowshadow: "shadows within 50 m", pixels75: "75% of the pixels", shadow1k: "shadow map 1024", pcf: "plain shadow filter (PCF)" });
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 
@@ -52,13 +52,14 @@ export function isBaseline(v) {
  * The variants of a run. "levels": every level from `from` to `upTo`. "effects": the reference level, then once with
  * each effect it draws switched off, then with half its pixels. "scenery": the reference level, then once without
  * each group of scenery layers.
- * @param {{mode: string, from?: string, upTo?: string, ref?: string}} options unknown levels are Medium
+ * @param {{mode: string, from?: string, upTo?: string, ref?: string, only?: string[]}} options unknown levels are Medium;
+ *   `only` limits an effects run to these switches (the level as it is still comes first; half the pixels last)
  * @returns {Variant[]}
  */
-export function benchVariants({ mode, from = "medium", upTo = "medium", ref = "medium" }) {
+export function benchVariants({ mode, from = "medium", upTo = "medium", ref = "medium", only = [] }) {
   const reference = QUALITY_LEVELS.includes(ref) ? ref : "medium";
   if (mode === "effects") {
-    const effects = offSwitchesAt(reference).filter((name) => name !== "dynres");
+    const effects = offSwitchesAt(reference).filter((name) => name !== "dynres" && (only.length === 0 || only.includes(name)));
     return [variant(reference), ...effects.map((name) => variant(reference, { off: [name], label: TRIAL_LABELS[name] ?? `${name} off` })), variant(reference, { pixels: FEWER_PIXELS, label: "half the pixels" })];
   }
   if (mode === "scenery") return [variant(reference), ...SCENERY_GROUPS.map((group) => variant(reference, { hide: [...group.layers], label: group.label }))];
@@ -82,8 +83,8 @@ export function benchSpots(length, stretchM) {
  * @param {{mode: "levels"|"effects"|"scenery", from?: string, upTo?: string, ref?: string, route: string|null, startedAt: string}} options
  * @returns {Run}
  */
-export function startRun({ mode, from = "medium", upTo = "medium", ref = "medium", route, startedAt }) {
-  return { mode, from, upTo, ref: qualityLevel(ref), route, startedAt, variants: benchVariants({ mode, from, upTo, ref }), results: [], begun: null };
+export function startRun({ mode, from = "medium", upTo = "medium", ref = "medium", only = [], route, startedAt }) {
+  return { mode, from, upTo, ref: qualityLevel(ref), route, startedAt, variants: benchVariants({ mode, from, upTo, ref, only }), results: [], begun: null };
 }
 
 /** The variant to measure next, null when the run is finished. */

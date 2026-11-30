@@ -87,6 +87,9 @@ function shadowStandIns(root) {
 
 const defaultRenderer = (canvas, { antialias = false } = {}) => new THREE.WebGLRenderer({ canvas, antialias, powerPreference: "high-performance" });
 
+/** Three's shadow filter for a level: soft PCF, or plain PCF (fewer lookups per pixel). */
+const shadowMapType = (settings) => (settings.shadowType === "pcf" ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap);
+
 /**
  * The scene target: half-float HDR with a depth texture the post chain reads, stored as 32-bit floats: an Adreno 540
  * reads the default 24-bit depth so coarsely that the occlusion drew stripes and checkers on flat ground.
@@ -132,7 +135,7 @@ export class Engine {
     if (this.renderer.info) this.renderer.info.autoReset = false;
     // The world's sun casts soft shadows; a level without a shadow map just leaves `castShadow` off.
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = shadowMapType(settings);
     // Every frame tone maps with ACES (Low on the canvas in `beginFrame`, with its grade: canvasGrade.js; the others in
     // the chain's last pass). Set from the start: Low's shaders bake it in, and ones warmed before the first frame would
     // otherwise be compiled again.
@@ -186,6 +189,7 @@ export class Engine {
   setQuality(settings) {
     if (settings === this.settings) return;
     this.settings = settings;
+    this.renderer.shadowMap.type = shadowMapType(settings);
     this.#configureTarget();
   }
 
