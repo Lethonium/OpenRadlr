@@ -190,7 +190,8 @@ export class Engine {
     this.target?.dispose();
     this.#post = null;
     this.target = null;
-    if (this.settings === qualitySettings("low")) return;
+    // A level drawn straight onto the canvas (Low) has no target and no chain: no grade, no effects.
+    if (this.settings.direct) return;
     const { width, height } = this.size;
     this.target = sceneTarget(width, height, this.settings.msaa);
     this.#post = this.#createPost(this.renderer, this.target, this.settings);

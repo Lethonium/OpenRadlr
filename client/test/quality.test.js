@@ -227,7 +227,7 @@ test("?off=impostors draws no impostors at any level", () => {
 });
 
 test("offSwitchesAt leaves out the effects a level has off already", () => {
-  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors"]);
+  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "lowgrade"]);
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
@@ -305,4 +305,15 @@ test("lean shadows shrink the shadow box and leave the leaf cards out", () => {
 
 test("trees switch to pictures outside the level's own shadow box", () => {
   assert.equal(switchDistance({ ...qualitySettings("medium"), shadowHalf: 80, impostors: { near: 10 } }, 10), 80);
+});
+
+test("Low draws straight onto the canvas unless it takes Medium's grade", () => {
+  assert.equal(qualitySettings("low").direct, true);
+  assert.equal(qualitySettings("medium").direct, false);
+  try {
+    setQualityOff(["lowgrade"]);
+    assert.equal(qualitySettings("low").direct, false);
+  } finally {
+    setQualityOff([]);
+  }
 });

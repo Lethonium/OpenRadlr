@@ -457,3 +457,9 @@ test("a level that draws its shadows every second frame asks for them on every o
 test("the scene target stores depth as 32-bit floats (an Adreno 540's 24-bit depth striped the occlusion)", () => {
   assert.equal(sceneTarget(4, 4, 0).depthTexture.type, THREE.FloatType);
 });
+
+test("Low with Medium's grade draws into a target and runs the chain", () => {
+  const { engine, posts } = make({}, { ...qualitySettings("low"), direct: false });
+  assert.ok(engine.target);
+  assert.equal(posts.length, 1);
+});

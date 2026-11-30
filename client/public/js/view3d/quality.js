@@ -55,7 +55,7 @@ export function qualityLevel(stored) {
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders) });
 
 const RINGS = Object.freeze({
   low: rings({ r: 8, dens: 8, w: 0.14, segs: 2 }, { r: 20, dens: 3, w: 0.24, segs: 2 }, { r: 46, dens: 1, w: 0.55, segs: 1, h: 1.05 }, { r: 88, dens: 0.18, w: 1.1, segs: 1, h: 1.1 }),
@@ -65,7 +65,7 @@ const RINGS = Object.freeze({
 });
 
 const SETTINGS = Object.freeze({
-  low: level({ impostors: { grid: 8, tile: 64, near: 220, band: 0.15, reach: 5000, blend: false }, preloadReach: 1000, roadDetail: { marks: 500, posts: 300 }, landUse: { rows: 150, edges: 120, scrub: 150 }, cropExtras: { reach: 300, fields: 800 }, riders: { full: 1, reach: 300 }, animals: { animateReach: 60, drawReach: 250 }, lampLights: 0, headlightShadows: false, weather: { rain: 1500, snow: 1500 }, pixelRatioMax: 1, shadows: false, detail: false, shadowMapSize: 0, msaa: 0, ssao: null, sunRays: 0, bloom: false, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.low, treeLod: { cards: 420, hulls: 1400 }, leafShadows: false, roadsideReach: 120, cropStalks: { edgeBand: 2, spacing: 1.8, reach: 80, nearReach: 28, interiorReach: 0, interiorSpacing: 0 }, buildings: { near: 250, far: 1500 } }),
+  low: level({ direct: true, impostors: { grid: 8, tile: 64, near: 220, band: 0.15, reach: 5000, blend: false }, preloadReach: 1000, roadDetail: { marks: 500, posts: 300 }, landUse: { rows: 150, edges: 120, scrub: 150 }, cropExtras: { reach: 300, fields: 800 }, riders: { full: 1, reach: 300 }, animals: { animateReach: 60, drawReach: 250 }, lampLights: 0, headlightShadows: false, weather: { rain: 1500, snow: 1500 }, pixelRatioMax: 1, shadows: false, detail: false, shadowMapSize: 0, msaa: 0, ssao: null, sunRays: 0, bloom: false, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.low, treeLod: { cards: 420, hulls: 1400 }, leafShadows: false, roadsideReach: 120, cropStalks: { edgeBand: 2, spacing: 1.8, reach: 80, nearReach: 28, interiorReach: 0, interiorSpacing: 0 }, buildings: { near: 250, far: 1500 } }),
   medium: level({ impostors: { grid: 8, tile: 96, near: 260, band: 0.12, reach: 6500, blend: true }, preloadReach: 1500, roadDetail: { marks: 700, posts: 450 }, landUse: { rows: 250, edges: 200, scrub: 250 }, cropExtras: { reach: 450, fields: 1200 }, riders: { full: 4, reach: 450 }, animals: { animateReach: 120, drawReach: Infinity }, lampLights: 4, headlightShadows: false, weather: { rain: 4000, snow: 3500 }, pixelRatioMax: 1.5, shadows: true, detail: true, shadowMapSize: 2048, msaa: 2, ssao: { samples: 10, full: false }, sunRays: 0, bloom: true, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.medium, treeLod: { cards: 600, hulls: 2000 }, leafShadows: true, roadsideReach: 200, cropStalks: { edgeBand: 3, spacing: 1.3, reach: 130, nearReach: 40, interiorReach: 0, interiorSpacing: 0 }, buildings: { near: 400, far: 2500 } }),
   high: level({ impostors: { grid: 8, tile: 96, near: 320, band: 0.1, reach: 8000, blend: true }, preloadReach: 2000, roadDetail: { marks: 1000, posts: 600 }, landUse: { rows: 400, edges: 300, scrub: 400 }, cropExtras: { reach: 700, fields: 1800 }, riders: { full: 8, reach: 600 }, animals: { animateReach: 200, drawReach: Infinity }, lampLights: 8, headlightShadows: true, weather: { rain: 7000, snow: 6000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 4, ssao: { samples: 12, full: false }, sunRays: 24, bloom: true, depthOfField: true, resolutionFloor: 0.65, grassRings: RINGS.high, treeLod: { cards: 750, hulls: 2600 }, leafShadows: true, roadsideReach: 300, cropStalks: { edgeBand: 4, spacing: 1, reach: 200, nearReach: 55, interiorReach: 35, interiorSpacing: 2.2 }, buildings: { near: 600, far: 4000 } }),
   ultra: level({ impostors: { grid: 8, tile: 96, near: 420, band: 0.1, reach: 9000, blend: true }, preloadReach: 3000, roadDetail: { marks: 1500, posts: 900 }, landUse: { rows: 600, edges: 450, scrub: 600 }, cropExtras: { reach: 1000, fields: 2600 }, riders: { full: 16, reach: 600 }, animals: { animateReach: 300, drawReach: Infinity }, lampLights: 12, headlightShadows: true, weather: { rain: 12000, snow: 10000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 8, ssao: { samples: 16, full: true }, sunRays: 40, bloom: true, depthOfField: true, resolutionFloor: 0.75, grassRings: RINGS.ultra, treeLod: { cards: 1300, hulls: 3600 }, leafShadows: true, roadsideReach: 400, cropStalks: { edgeBand: 5, spacing: 0.9, reach: 300, nearReach: 75, interiorReach: 55, interiorSpacing: 1.8 }, buildings: { near: 900, far: 6000 } }),
@@ -87,6 +87,8 @@ const OFF_SWITCHES = Object.freeze({
   shadow2: { shadowEvery: 2 },
   bloomq: { bloomScale: 0.25 },
   leanshadow: { shadowHalf: 80, leafShadows: false },
+  // Low drawn through an offscreen target and Medium's colour grade (its look, at the cost of one full-screen pass).
+  lowgrade: { direct: false },
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
@@ -94,6 +96,7 @@ const APPLIES = Object.freeze({
   shadow2: (base) => base.shadows,
   bloomq: (base) => base.bloom,
   leanshadow: (base) => base.shadows,
+  lowgrade: (base) => base.direct,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
