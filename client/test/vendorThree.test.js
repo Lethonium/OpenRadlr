@@ -59,3 +59,48 @@ test("the post-processing addons load in node", async () => {
   assert.equal(typeof composer.EffectComposer, "function");
   assert.equal(typeof bloom.UnrealBloomPass, "function");
 });
+
+// ---- the bench trial's libraries (@three.ez/instanced-mesh and bvh.js)
+
+const LIBRARY_PATHS = { "@three.ez/instanced-mesh": "instanced-mesh", "bvh.js": "bvh" };
+
+test("package.json pins the InstancedMesh2 trial's libraries to the vendored versions", () => {
+  const pkg = JSON.parse(readFileSync(join(CLIENT, "package.json"), "utf8"));
+  assert.equal(pkg.dependencies?.["@three.ez/instanced-mesh"], "0.3.16");
+  assert.equal(pkg.dependencies?.["bvh.js"], "0.0.13");
+});
+
+test("each vendored trial library keeps its MIT licence and has its build", () => {
+  for (const folder of Object.values(LIBRARY_PATHS)) {
+    assert.match(readFileSync(join(CLIENT, "public", "vendor", folder, "LICENSE"), "utf8"), /MIT/, folder);
+    assert.ok(existsSync(join(CLIENT, "public", "vendor", folder, "index.js")), folder);
+  }
+});
+
+test("each vendored trial library is its package's build with only the bare imports rewritten", async () => {
+  const { rewriteBareImports } = await import("../vendor.mjs");
+  for (const [name, folder] of Object.entries(LIBRARY_PATHS)) {
+    const built = readFileSync(join(CLIENT, "node_modules", name, "build", "index.js"), "utf8");
+    const copy = readFileSync(join(CLIENT, "public", "vendor", folder, "index.js"), "utf8");
+    assert.equal(copy, rewriteBareImports(built, `${folder}/index.js`), `${name}: run npm run vendor`);
+  }
+});
+
+test("bare imports of a vendored library point at the vendored copies, relative to it", async () => {
+  const { rewriteBareImports } = await import("../vendor.mjs");
+  const source = 'import { A } from "three";\nimport { radixSort } from "three/addons/utils/SortUtils.js";\nimport { BVH } from "bvh.js";\nimport { x } from "./own.js";';
+  assert.equal(
+    rewriteBareImports(source, "instanced-mesh/index.js"),
+    'import { A } from "../three/three.module.min.js";\nimport { radixSort } from "../three/addons/utils/SortUtils.js";\nimport { BVH } from "../bvh/index.js";\nimport { x } from "./own.js";',
+  );
+});
+
+test("the vendored trial libraries import nothing that is not vendored", () => {
+  for (const folder of Object.values(LIBRARY_PATHS)) {
+    const file = join(CLIENT, "public", "vendor", folder, "index.js");
+    for (const match of readFileSync(file, "utf8").matchAll(/\bfrom\s*["']([^"']+)["']/g)) {
+      assert.ok(match[1].startsWith("."), `${folder} imports ${match[1]}`);
+      assert.ok(existsSync(resolve(dirname(file), match[1])), `${folder} imports ${match[1]}`);
+    }
+  }
+});

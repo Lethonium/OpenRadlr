@@ -25,6 +25,8 @@
     "playwright": "^1.65.1"
   },
   "dependencies": {
+    "@three.ez/instanced-mesh": "0.3.16",
+    "bvh.js": "0.0.13",
     "three": "0.170.0"
   }
 }
