@@ -25,7 +25,7 @@ export function createBenchHub({ now = Date.now } = {}) {
       const waiter = nextWaiters.get(name);
       if (waiter) {
         nextWaiters.delete(name);
-        waiter(command);
+        waiter.resolve(command);
       } else {
         if (!queues.has(name)) queues.set(name, []);
         queues.get(name).push(command);
@@ -44,15 +44,16 @@ export function createBenchHub({ now = Date.now } = {}) {
       entry.command = null;
       const queued = queues.get(name)?.shift();
       if (queued) return { promise: Promise.resolve(queued), cancel() {} };
-      nextWaiters.get(name)?.(null);
-      let resolve;
-      const promise = new Promise((r) => (resolve = r));
-      nextWaiters.set(name, resolve);
+      // A second page under the same name takes over: the first one's wait ends empty.
+      nextWaiters.get(name)?.resolve(null);
+      const waiter = {};
+      const promise = new Promise((resolve) => (waiter.resolve = resolve));
+      nextWaiters.set(name, waiter);
       return {
         promise,
         cancel() {
-          if (nextWaiters.get(name) === resolve) nextWaiters.delete(name);
-          resolve(null);
+          if (nextWaiters.get(name) === waiter) nextWaiters.delete(name);
+          waiter.resolve(null);
         },
       };
     },
@@ -66,22 +67,22 @@ export function createBenchHub({ now = Date.now } = {}) {
       const result = { id, at: now(), ...payload };
       results.set(id, result);
       if (payload.device) Object.assign(device(payload.device), { seen: now(), state: "idle", command: null, progress: null });
-      for (const waiter of resultWaiters.get(id) ?? []) waiter(result);
+      for (const waiter of resultWaiters.get(id) ?? []) waiter.resolve(result);
       resultWaiters.delete(id);
       return result;
     },
     /** Command `id`'s report, at once if it came, else when it comes; `cancel` gives up the wait (null). */
     result(id) {
       if (results.has(id)) return { promise: Promise.resolve(results.get(id)), cancel() {} };
-      let resolve;
-      const promise = new Promise((r) => (resolve = r));
+      const waiter = {};
+      const promise = new Promise((resolve) => (waiter.resolve = resolve));
       if (!resultWaiters.has(id)) resultWaiters.set(id, []);
-      resultWaiters.get(id).push(resolve);
+      resultWaiters.get(id).push(waiter);
       return {
         promise,
         cancel() {
-          resultWaiters.set(id, (resultWaiters.get(id) ?? []).filter((w) => w !== resolve));
-          resolve(null);
+          resultWaiters.set(id, (resultWaiters.get(id) ?? []).filter((w) => w !== waiter));
+          waiter.resolve(null);
         },
       };
     },

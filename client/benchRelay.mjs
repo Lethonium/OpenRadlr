@@ -58,6 +58,9 @@ const longPoll = async (req, res, wait) => {
 };
 
 const safe = (text) => String(text).replace(/[^\w.-]/g, "_");
+/** A device's name as the bench page gives it: letters, digits, `_ . -`, at most 40. */
+const NAME = /^[\w.-]{1,40}$/;
+const named = (name) => typeof name === "string" && NAME.test(name);
 
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://relay");
@@ -65,22 +68,24 @@ createServer(async (req, res) => {
   try {
     if (req.method === "GET" && path === "/next") {
       const name = url.searchParams.get("device");
-      if (!name) return send(res, 400, { error: "device" });
+      if (!named(name)) return send(res, 400, { error: "device: letters, digits, _ . - (at most 40)" });
       const info = url.searchParams.get("info");
       return await longPoll(req, res, hub.next(name, info ? JSON.parse(info) : null));
     }
     if (req.method === "POST" && path === "/command") {
       const { device, ...spec } = await readBody(req);
-      if (!device || !spec.mode) return send(res, 400, { error: "device and mode" });
+      if (!named(device) || !spec.mode) return send(res, 400, { error: "device and mode" });
       return send(res, 200, { id: hub.command(device, spec) });
     }
     if (req.method === "POST" && path === "/progress") {
       const { device, id, label } = await readBody(req);
+      if (!named(device)) return send(res, 400, { error: "device" });
       hub.progress(device, id, label);
       return send(res, 204);
     }
     if (req.method === "POST" && path === "/report") {
       const { id, ...payload } = await readBody(req);
+      if (!named(payload.device) || typeof id !== "string") return send(res, 400, { error: "device and id" });
       const base = join(dir, `${safe(payload.device)}-${safe(id)}`);
       writeFileSync(`${base}.txt`, `${payload.text ?? ""}\n${(payload.log ?? []).join("\n")}\n`);
       if (payload.json) writeFileSync(`${base}.json`, JSON.stringify(payload.json));
