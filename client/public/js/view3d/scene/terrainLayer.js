@@ -2,7 +2,8 @@
  * The ground as Three.js meshes: tiles of 64 x 64 cells cut from the near
  * grid (each frustum-culled on its own, none of open sea), and one mesh for
  * the far grid with a hole under the near one. Heights, normals and colours
- * come from the world worker (`world/groundGrid.js`).
+ * come from the world worker (`world/groundGrid.js`). A tile far from the camera draws only every 2nd or 4th
+ * vertex: at that distance a cell is a few pixels, and its triangles cost a mobile GPU as much as near ones.
  */
 import * as THREE from "../../three.js";
 import { addHook, cloudShadows, createGrainTexture, grain, heightFog, landPaint } from "../assets/materials.js";
@@ -14,18 +15,70 @@ import { createOwner } from "./tracker.js";
 export const TILE_CELLS = 64;
 /** Tiles whose every vertex lies this far below the sea are left out; the sea hides them. */
 export const SEA_SKIP_DEPTH = 3;
+/**
+ * How coarse a tile is drawn by its distance from the camera, in cells (16 m on the usual grid): every `stride`th
+ * vertex from `beyond` on. A coarse tile keeps its border at full detail, so neighbours of any detail meet.
+ */
+export const TERRAIN_LODS = Object.freeze([
+  Object.freeze({ stride: 1, beyond: 0 }),
+  Object.freeze({ stride: 2, beyond: 45 }),
+  Object.freeze({ stride: 4, beyond: 100 }),
+]);
 /** The grain's look on the ground (the reference's values). */
 const GRAIN = Object.freeze({ scale: 0.32, strength: 0.42, scale2: 0.012, strength2: 0.55 });
 /** Pushes the far mesh behind the near tiles where the two overlap at the hole's edge. */
 const FAR_OFFSET = Object.freeze({ factor: 2, units: 2 });
 
-/** Triangle corners of cell (i, j) in a grid `width` vertices wide, same diagonal as the terrain model. */
-function cellTriangles(i, j, width, out) {
-  const a = j * width + i;
-  const b = a + width;
-  const c = b + 1;
-  const d = a + 1;
-  out.push(a, b, d, b, c, d);
+/** Where a tile of `cells` cells is cut into blocks of `stride`: every `stride`th vertex, and its last. */
+function cuts(cells, stride) {
+  const at = [];
+  for (let k = 0; k < cells; k += stride) at.push(k);
+  at.push(cells);
+  return at;
+}
+
+/**
+ * The triangles of a tile `cellsX` by `cellsZ` cells drawn with every `stride`th vertex (indices into its vertices,
+ * row by row). Inner blocks are two triangles; a block on the tile's border is a fan around a vertex inside it,
+ * through every vertex of its border sides, so the border keeps full detail.
+ * @param {number} cellsX
+ * @param {number} cellsZ
+ * @param {number} stride
+ * @returns {number[]}
+ */
+export function tileIndices(cellsX, cellsZ, stride) {
+  const width = cellsX + 1;
+  const at = (i, j) => j * width + i;
+  const indices = [];
+  const xs = cuts(cellsX, stride);
+  const zs = cuts(cellsZ, stride);
+  for (let b = 0; b < zs.length - 1; b += 1) {
+    for (let a = 0; a < xs.length - 1; a += 1) {
+      const [x0, x1, z0, z1] = [xs[a], xs[a + 1], zs[b], zs[b + 1]];
+      const border = { left: x0 === 0, right: x1 === cellsX, near: z0 === 0, far: z1 === cellsZ };
+      if (stride === 1 || !(border.left || border.right || border.near || border.far)) {
+        indices.push(at(x0, z0), at(x0, z1), at(x1, z0), at(x0, z1), at(x1, z1), at(x1, z0));
+        continue;
+      }
+      // Around the block (up its left side, along its far one, down its right one, back along its near one), with
+      // every vertex on a side that is the tile's border and only the corners elsewhere.
+      const ring = [];
+      const side = (full, from, to, point) => {
+        const step = Math.sign(to - from);
+        for (let k = from; k !== to; k += full ? step : to - from) ring.push(point(k));
+      };
+      side(border.left, z0, z1, (k) => at(x0, k));
+      side(border.far, x0, x1, (k) => at(k, z1));
+      side(border.right, z1, z0, (k) => at(x1, k));
+      side(border.near, x1, x0, (k) => at(k, z0));
+      const hub = x1 - x0 >= 2 && z1 - z0 >= 2 ? at(x0 + Math.floor((x1 - x0) / 2), z0 + Math.floor((z1 - z0) / 2)) : ring[0];
+      for (let k = 0; k < ring.length; k += 1) {
+        const next = ring[(k + 1) % ring.length];
+        if (ring[k] !== hub && next !== hub) indices.push(hub, ring[k], next);
+      }
+    }
+  }
+  return indices;
 }
 
 /** One tile's geometry: vertices `i0..i1` by `j0..j1` of the grid, or null when it is all deep sea. */
@@ -49,15 +102,23 @@ function tileGeometry(grid, grass, i0, j0, i1, j1) {
     }
   }
   if (!land) return null;
+  // Every detail in one index buffer; the draw range picks one (`TERRAIN_LODS`).
   const indices = [];
-  for (let j = 0; j < height - 1; j += 1) for (let i = 0; i < width - 1; i += 1) cellTriangles(i, j, width, indices);
+  const lods = TERRAIN_LODS.map(({ stride }) => {
+    const start = indices.length;
+    for (const index of tileIndices(width - 1, height - 1, stride)) indices.push(index);
+    return { start, count: indices.length - start };
+  });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geometry.setAttribute("aGrass", new THREE.BufferAttribute(grasses, 1));
   geometry.setIndex(indices);
+  geometry.setDrawRange(lods[0].start, lods[0].count);
+  geometry.userData.lods = lods;
   geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
   return geometry;
 }
 
@@ -148,6 +209,8 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
   };
 
   const near = ground.near;
+  const eye = new THREE.Vector3();
+  const nearTiles = [];
   const nearGrass = grassWeights(near, plan?.masks);
   const nearMaterial = material(null);
   for (let j0 = 0; j0 < near.rows - 1; j0 += TILE_CELLS) {
@@ -158,6 +221,7 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
       tile.name = "terrain-tile";
       tile.receiveShadow = true;
       group.add(tile);
+      nearTiles.push(tile);
     }
   }
   if (ground.far) {
@@ -168,7 +232,20 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
 
   return {
     object: group,
-    update() {},
+    /** Draws each near tile as coarse as its distance from the camera allows (`TERRAIN_LODS`). */
+    update({ camera }) {
+      eye.setFromMatrixPosition(camera.matrixWorld);
+      for (const tile of nearTiles) {
+        const { boundingBox: box, userData } = tile.geometry;
+        const dx = Math.max(box.min.x - eye.x, 0, eye.x - box.max.x);
+        const dz = Math.max(box.min.z - eye.z, 0, eye.z - box.max.z);
+        const cells = Math.hypot(dx, dz) / near.cell;
+        let level = 0;
+        while (level + 1 < TERRAIN_LODS.length && cells >= TERRAIN_LODS[level + 1].beyond) level += 1;
+        const lod = userData.lods[level];
+        tile.geometry.setDrawRange(lod.start, lod.count);
+      }
+    },
     setQuality,
     setEnvironment() {},
     dispose() {

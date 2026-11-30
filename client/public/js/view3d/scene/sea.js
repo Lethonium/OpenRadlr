@@ -8,8 +8,12 @@ import * as THREE from "../../three.js";
 import { NOISE_GLSL } from "./noiseGlsl.js";
 import { createOwner } from "./tracker.js";
 
-/** Plane size and subdivisions (a vertex every ~73 m, finer than the shortest wave) and the depth the texture covers. */
-export const SEA = Object.freeze({ size: 16000, segments: 220, depthRange: 72 });
+/**
+ * Plane size and subdivisions (a vertex every ~145 m, as a far lens stretches it anyway: the waves are a few tenths
+ * of a metre, the shading's ripples are per pixel; 4x the triangles cost a mobile GPU about a millisecond) and the
+ * depth the texture covers.
+ */
+export const SEA = Object.freeze({ size: 16000, segments: 110, depthRange: 72 });
 const CELL = SEA.size / SEA.segments;
 
 /**
