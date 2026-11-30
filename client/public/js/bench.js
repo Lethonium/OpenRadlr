@@ -21,6 +21,7 @@ import { Stretch } from "./bench/stretch.js";
 import { createTimings, medianTimes } from "./bench/timings.js";
 import { HitchLog } from "./view/fpsMeter.js";
 import { newPrograms, programOwner } from "./bench/shaderNames.js";
+import { appendLog, commandChoice, commandUrl, nextCommand, sendProgress, sendReport } from "./bench/remote.js";
 
 /** The run in progress (sessionStorage: it survives the reloads between variants, not the tab). */
 const RUN_KEY = "openradlr.bench.run";
@@ -43,6 +44,13 @@ const COLORS = Object.freeze({ me: "#ffcf5a", human: "#4fb3ff", bot: "#a0a8b0", 
 const el = (id) => document.getElementById(id);
 const canvas = el("world3d");
 const params = new URLSearchParams(location.search);
+/** The name this page answers to under remote control (`?remote=tablet`), else null. */
+const remote = params.get("remote");
+/** A remote command the page is about to start (kept over the move to its URL). */
+const COMMAND_KEY = "openradlr.bench.command";
+/** The console's errors and warnings during a remote run. */
+const LOG_KEY = "openradlr.bench.log";
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const readJson = (storage, key) => {
   try {
@@ -304,6 +312,7 @@ async function continueRun(stored) {
   const label = `${variant.level}${variant.label ? `, ${variant.label}` : ""} · ${run.results.length + 1}/${run.variants.length}`; // i18n-ok
   run = beginVariant(run);
   saveRun(run);
+  if (run.remoteId) sendProgress(fetch, remote, run.remoteId, label);
   let result;
   try {
     result = await measureVariant(run, label);
@@ -315,7 +324,7 @@ async function continueRun(stored) {
   location.reload();
 }
 
-function finish(run) {
+async function finish(run) {
   sessionStorage.removeItem(RUN_KEY);
   const last = { header: run.header, results: run.results };
   try {
@@ -324,6 +333,13 @@ function finish(run) {
     // Too big for this browser's storage: the report is still shown.
   }
   showReport(last, "This run"); // i18n-ok
+  if (!run.remoteId || !remote) return;
+  el("note").textContent = "Sending the report to the dev machine…"; // i18n-ok
+  const log = readJson(sessionStorage, LOG_KEY) ?? [];
+  const sent = await sendReport({ fetch, sleep, name: remote, id: run.remoteId, text: benchReport(last.header, last.results), json: last, log });
+  sessionStorage.removeItem(LOG_KEY);
+  if (!sent) el("note").textContent = "The report did not reach the dev machine: copy it by hand."; // i18n-ok
+  waitForCommands();
 }
 
 function showReport(last, title) {
@@ -352,16 +368,57 @@ function showReport(last, title) {
   };
 }
 
-async function begin(mode) {
+const pageChoice = () => ({ from: el("from").value, upTo: el("up-to").value, ref: el("ref").value });
+
+/** Starts a run (`remoteId`: the remote command it answers). */
+async function begin(mode, { from, upTo, ref } = pageChoice(), remoteId = null) {
   el("note").textContent = "Measuring the screen…"; // i18n-ok
   for (const button of document.querySelectorAll("button")) button.disabled = true;
   const route = params.get("route");
-  const ref = el("ref").value;
   const header = await deviceHeader(mode, ref, route);
+  if (remoteId) header.remote = remote;
   // `?only=pcf,shadow1k`: an effects run of just these switches.
   const only = (params.get("only") ?? "").split(",").map((name) => name.trim()).filter(Boolean);
-  saveRun({ ...startRun({ mode, from: el("from").value, upTo: el("up-to").value, ref, only, route, startedAt: header.started }), header });
+  saveRun({ ...startRun({ mode, from, upTo, ref, only, route, startedAt: header.started }), header, remoteId });
   location.reload();
+}
+
+/** Keeps the console's errors and warnings for a remote run's report. */
+function keepLog() {
+  const add = (line) => {
+    try {
+      sessionStorage.setItem(LOG_KEY, JSON.stringify(appendLog(readJson(sessionStorage, LOG_KEY) ?? [], line)));
+    } catch {
+      // A full storage loses the line, not the run.
+    }
+  };
+  const text = (value) => (value instanceof Error ? (value.stack ?? value.message) : typeof value === "string" ? value : String(value));
+  for (const kind of ["error", "warn"]) {
+    const original = console[kind].bind(console);
+    console[kind] = (...args) => {
+      add(`${kind}: ${args.map(text).join(" ")}`);
+      original(...args);
+    };
+  }
+  addEventListener("error", (event) => add(`uncaught: ${event.message} at ${event.filename}:${event.lineno}`));
+  addEventListener("unhandledrejection", (event) => add(`unhandled: ${text(event.reason)}`));
+}
+
+/** Under remote control: waits at the relay for the next run, then moves to its URL and starts it there. */
+async function waitForCommands() {
+  keepAwake();
+  const note = el("note");
+  note.textContent = `Remote control as “${remote}”: waiting for a run…`; // i18n-ok
+  const info = { gpu: gpuOfDevice().gpu, agent: navigator.userAgent, screen: `${screen.width}x${screen.height}@${globalThis.devicePixelRatio ?? 1}` };
+  const command = await nextCommand({
+    fetch,
+    sleep,
+    name: remote,
+    info,
+    onWaiting: (ok) => (note.textContent = ok ? `Remote control as “${remote}”: waiting for a run…` : "Remote control: the relay is not reachable, trying again…"), // i18n-ok
+  });
+  sessionStorage.setItem(COMMAND_KEY, JSON.stringify(command));
+  location.href = commandUrl(remote, command);
 }
 
 // Tapping the status line stops the run: the report shows the variants measured so far.
@@ -372,14 +429,20 @@ el("status").addEventListener("click", () => {
     location.reload();
     return;
   }
-  finish({ ...run, header: { ...run.header, stopped: { done: run.results.length, of: run.variants.length } } });
-  location.reload();
+  finish({ ...run, header: { ...run.header, stopped: { done: run.results.length, of: run.variants.length } } }).then(() => location.reload());
 });
 
+if (remote) keepLog();
 const stored = readJson(sessionStorage, RUN_KEY);
+const command = remote ? readJson(sessionStorage, COMMAND_KEY) : null;
+sessionStorage.removeItem(COMMAND_KEY);
 if (stored) continueRun(stored);
-else {
+else if (command) {
+  sessionStorage.removeItem(LOG_KEY);
+  begin(command.mode, commandChoice(command, pageChoice()), command.id);
+} else {
   for (const mode of ["levels", "effects", "scenery"]) el(`run-${mode}`).addEventListener("click", () => begin(mode));
   const last = readJson(localStorage, LAST_KEY);
   if (last?.header) showReport(last, "Last report"); // i18n-ok
+  if (remote) waitForCommands();
 }

@@ -38,6 +38,29 @@ everything, every frame of every stretch.
 Numbers from a machine without a GPU (the dev server, Playwright, SwiftShader) say nothing about any device; they
 only show the bench runs.
 
+## Remote runs
+
+The dev machine can start runs on a device and get the reports back, with nobody at the device:
+
+1. On the dev machine, the relay runs next to the dev server (a container, restarted with Docker):
+   `docker run -d --name bench-relay --restart unless-stopped --network host -v $PWD/client:/app -v ~/.cache/openradlr:/root/.cache/openradlr -w /app node:22-alpine node benchRelay.mjs`
+   (it listens on `172.17.0.1:8081`; the dev proxy routes `/bench-relay/` to it, behind its basic auth).
+2. On the device, open `https://dev.openradlr.com/bench.html?remote=tablet` (any name) and leave it in front, plugged
+   in. It says "waiting for a run".
+3. From the dev machine:
+
+   ```sh
+   R=172.17.0.1:8081/bench-relay
+   curl -s $R/devices                                   # who is waiting, and what each is running
+   curl -s -X POST $R/command -d '{"device":"tablet","mode":"effects","ref":"low","query":"only=groundshade"}'
+   curl -s "$R/result?id=<id>"                          # waits up to 25 s; ask again until it answers
+   ```
+
+   `mode` is `levels` (with `from`, `upTo`), `effects` or `scenery` (with `ref`); `query` is put on the page's URL
+   (`only=…`, `route=…`). The page reloads into that URL, runs, posts the report with its console's errors and
+   warnings, and waits for the next. Reports are also kept in `~/.cache/openradlr/bench/<device>-<id>.txt` (and the
+   frames as `.json`).
+
 ## What it does
 
 Each variant runs on a fresh page (the run is kept in `sessionStorage` and the page reloads in between): it builds
