@@ -32,6 +32,8 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uLight, uAlpha, uIce; unifor
     col *= uLight;
     float d = length(cameraPosition - vW); float fog = 1.0 - exp(-uFogDensity*uFogDensity*d*d);
     gl_FragColor = vec4(mix(col, uFogColor, fog), mix(uAlpha, 1.0, uIce));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`; // i18n-ok
 
 /** Indexed geometry of the ribbons. */

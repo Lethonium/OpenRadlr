@@ -119,6 +119,8 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uFar, uNight, uLight, uWinte
     float fog = 1.0 - exp(-uFogDensity*uFogDensity*dist*dist);
     fog = max(fog, smoothstep(0.7*uFar, 0.95*uFar, dist)); // the far plane cuts the sea: end in the fog colour, not in a ragged edge
     gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`; // i18n-ok
 
 /**

@@ -355,7 +355,7 @@ test("at Low, which draws to the canvas, warm compiles with the frames' tone map
   fake.compileAsync = () => ((mapping = fake.toneMapping), Promise.resolve());
   await engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
   assert.equal(engine.target, null);
-  assert.equal(mapping, THREE.ACESFilmicToneMapping);
+  assert.equal(mapping, THREE.CustomToneMapping);
 });
 
 test("warm also compiles the post chain: its offscreen passes for the scene target, its last pass for the canvas", async () => {
@@ -462,4 +462,23 @@ test("Low with Medium's grade draws into a target and runs the chain", () => {
   const { engine, posts } = make({}, { ...qualitySettings("low"), direct: false });
   assert.ok(engine.target);
   assert.equal(posts.length, 1);
+});
+
+test("Low draws onto the canvas with the graded custom tone mapping, the others with ACES", () => {
+  const low = make({}, qualitySettings("low"));
+  low.engine.beginFrame({ background: [0, 0, 0] });
+  assert.equal(low.fake.toneMapping, THREE.CustomToneMapping);
+  const medium = make({}, qualitySettings("medium"));
+  medium.engine.present(new THREE.PerspectiveCamera(), { exposure: 1 });
+  assert.equal(medium.fake.toneMapping, THREE.ACESFilmicToneMapping);
+});
+
+test("the canvas grade follows the output conversion and tone maps with ACES", async () => {
+  const { installCanvasGrade } = await import("../public/js/view3d/engine/canvasGrade.js");
+  const chunks = { tonemapping_pars_fragment: "vec3 CustomToneMapping( vec3 color ) { return color; }", colorspace_fragment: "gl_FragColor = linearToOutputTexel( gl_FragColor );" };
+  installCanvasGrade(chunks);
+  installCanvasGrade(chunks);
+  assert.match(chunks.tonemapping_pars_fragment, /return ACESFilmicToneMapping\( color \)/);
+  assert.match(chunks.colorspace_fragment, /^gl_FragColor = linearToOutputTexel[\s\S]*#ifdef CUSTOM_TONE_MAPPING/);
+  assert.equal(chunks.colorspace_fragment.match(/CUSTOM_TONE_MAPPING/g).length, 1, "installed once");
 });

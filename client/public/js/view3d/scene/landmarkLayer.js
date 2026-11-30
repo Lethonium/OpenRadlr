@@ -44,6 +44,8 @@ const BEAM_FRAGMENT = `
       fade *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
     #endif
     gl_FragColor = vec4(uColor * fade * uOpacity, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`;
 
 /**

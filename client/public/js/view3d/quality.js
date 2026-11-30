@@ -87,8 +87,6 @@ const OFF_SWITCHES = Object.freeze({
   shadow2: { shadowEvery: 2 },
   bloomq: { bloomScale: 0.25 },
   leanshadow: { shadowHalf: 80, leafShadows: false },
-  // Low drawn through an offscreen target and Medium's colour grade (its look, at the cost of one full-screen pass).
-  lowgrade: { direct: false },
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
@@ -96,7 +94,6 @@ const APPLIES = Object.freeze({
   shadow2: (base) => base.shadows,
   bloomq: (base) => base.bloom,
   leanshadow: (base) => base.shadows,
-  lowgrade: (base) => base.direct,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];

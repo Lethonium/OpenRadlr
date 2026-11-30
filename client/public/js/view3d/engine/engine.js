@@ -6,6 +6,9 @@
  */
 import * as THREE from "../../three.js";
 import { qualitySettings } from "../quality.js";
+import { installCanvasGrade, toneMappingFor } from "./canvasGrade.js";
+
+installCanvasGrade();
 import { createPost } from "./post.js";
 
 const engines = new WeakMap();
@@ -130,9 +133,10 @@ export class Engine {
     // The world's sun casts soft shadows; a level without a shadow map just leaves `castShadow` off.
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    // Every frame tone maps with ACES (Low on the canvas in `beginFrame`, the others in the chain's last pass). Set from
-    // the start: Low's shaders bake it in, and ones warmed before the first frame would otherwise be compiled again.
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // Every frame tone maps with ACES (Low on the canvas in `beginFrame`, with its grade: canvasGrade.js; the others in
+    // the chain's last pass). Set from the start: Low's shaders bake it in, and ones warmed before the first frame would
+    // otherwise be compiled again.
+    this.renderer.toneMapping = toneMappingFor(settings);
     // Sizes are CSS pixels; the ratio scales the drawing buffer.
     this.renderer.setPixelRatio(1);
     this.settings = settings;
@@ -214,7 +218,7 @@ export class Engine {
     const bound = renderer.getRenderTarget();
     renderer.setRenderTarget(this.target);
     // Drawing to the canvas (Low) bakes the tone mapping into each shader: the frames' one, which no frame may have set yet.
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = toneMappingFor(this.settings);
     const compiles = [renderer.compileAsync(scene, camera, targetScene)];
     // The shadow pass draws into its own map (a target, like the scene's) with its own depth shaders.
     // Lit by the scene's lights: their counts are part of every shader's key, the depth shaders' too.
@@ -263,7 +267,7 @@ export class Engine {
     }
     renderer.setRenderTarget(target);
     if (!target) {
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMapping = toneMappingFor(this.settings);
       renderer.toneMappingExposure = env?.exposure ?? 1;
     }
     renderer.setScissorTest(false);
@@ -388,7 +392,7 @@ export class Engine {
    */
   present(camera, env, view = {}) {
     const { renderer } = this;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = toneMappingFor(this.settings);
     renderer.toneMappingExposure = env.exposure;
     renderer.setRenderTarget(null);
     renderer.setScissorTest(false);
