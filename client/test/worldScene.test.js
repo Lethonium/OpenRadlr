@@ -259,7 +259,7 @@ test("the static layers do not work out their thousands of matrices every frame"
   const { world } = planned();
   // A scene root that recomposes each frame forces every matrix under it to be worked out again.
   assert.equal(world.scene.matrixAutoUpdate, false, "the scene root stays where it is");
-  for (const name of ["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "terrain", "crops", "furniture", "venues", "arches", "islands"]) assertStatic(world, name);
+  for (const name of ["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "terrain", "crops", "furniture", "venues", "arches", "islands", "fauna", "grass"]) assertStatic(world, name);
 });
 
 test("the road and the rivers are static too", async () => {

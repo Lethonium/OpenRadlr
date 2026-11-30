@@ -49,9 +49,10 @@ export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, fa
  * ones): their world matrices are worked out once. Three still walks every object each frame, but one without
  * `matrixAutoUpdate` neither recomposes its matrix nor makes everything below it recompute (the forest alone has
  * thousands; the road's pieces, the crops and the furniture were another 1,400 a frame). An object a layer adds later
- * (crop plants) works out its own matrices once, then stays as it is. Farms, towns and landmarks turn sails and beams.
+ * (crop plants) works out its own matrices once, then stays as it is. The animals and the grass blades move in their
+ * instances and shaders, never their meshes. Farms, towns and landmarks turn sails and beams.
  */
-const STATIC_LAYERS = new Set(["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "roads", "terrain", "crops", "furniture", "venues", "arches", "islands", "rivers"]);
+const STATIC_LAYERS = new Set(["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "roads", "terrain", "crops", "furniture", "venues", "arches", "islands", "rivers", "fauna", "grass"]);
 /** Stands in for a plan without animals when remembering which kinds of pictures it needs. */
 const NO_FAUNA = Object.freeze({});
 /** The kinds drawn as impostors beyond their switch (ADR 0036). */
