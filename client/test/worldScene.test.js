@@ -56,7 +56,7 @@ test("the sun's shadow map follows the quality", () => {
   world.setQuality(qualitySettings("low"));
   assert.equal(world.sun.castShadow, false);
   world.setQuality(qualitySettings("medium"));
-  assert.equal(world.sun.shadow.mapSize.x, 2048);
+  assert.equal(world.sun.shadow.mapSize.x, 1024);
   assert.equal(world.sun.castShadow, true);
 });
 

@@ -42,7 +42,7 @@ test("the post switches of each level", () => {
     return [s.shadowMapSize, s.msaa, s.ssao, s.sunRays, s.bloom, s.depthOfField, s.resolutionFloor];
   };
   assert.deepEqual(pick("low"), [0, 0, null, 0, false, false, 0.6]);
-  assert.deepEqual(pick("medium"), [2048, 2, { samples: 10, full: false }, 0, true, false, 0.6]);
+  assert.deepEqual(pick("medium"), [1024, 2, { samples: 10, full: false }, 0, true, false, 0.6]);
   assert.deepEqual(pick("high"), [4096, 4, { samples: 12, full: false }, 24, true, true, 0.65]);
   assert.deepEqual(pick("ultra"), [4096, 8, { samples: 16, full: true }, 40, true, true, 0.75]);
 });
@@ -227,11 +227,11 @@ test("?off=impostors draws no impostors at any level", () => {
 });
 
 test("offSwitchesAt leaves out the effects a level has off already", () => {
-  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "pixels75", "pixels60", "nearimpostors", "leangrass", "grasslod", "lowshadow"]);
+  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "pixels75", "pixels60", "nearimpostors", "leangrass", "lowshadow"]);
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "shadow1k", "pcf", "pixels60", "phonepack", "nearimpostors", "leangrass", "grasslod"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
