@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as THREE from "../public/js/three.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { createOwner } from "../public/js/view3d/assets/owner.js";
-import { BIKE_TYPES, bikeGeometry, createBike } from "../public/js/view3d/assets/riders/bicycle.js";
+import { BIKE_TYPES, bikeGeometry, createBike, createSimpleBike } from "../public/js/view3d/assets/riders/bicycle.js";
 import { createCyclist } from "../public/js/view3d/assets/riders/cyclist.js";
 import { RIDERS } from "../public/js/view3d/assets/riders/index.js";
 import { lookOf } from "../public/js/view3d/assets/riders/look.js";
@@ -152,3 +152,24 @@ test("the lights glow fully until told otherwise, and setLights dims them", () =
   cyclist.setLights(5);
   assert.equal(cyclist.lights, 1);
 });
+
+const trianglesOf = (object) => {
+  let count = 0;
+  object.traverse((mesh) => {
+    if (mesh.isMesh) count += (mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count) / 3;
+  });
+  return count;
+};
+
+for (const type of Object.keys(BIKE_TYPES)) {
+  test(`a simple ${type} bike stands on the full bike's wheels at under an eighth of its triangles`, () => {
+    const simple = createSimpleBike({ type });
+    const full = createBike({ type });
+    for (const bike of [simple, full]) bike.object.updateMatrixWorld(true);
+    const bottom = (object) => new THREE.Box3().setFromObject(object).min.y;
+    assert.ok(Math.abs(bottom(simple.object) - bottom(full.object)) < 0.01, "on the ground");
+    const length = (object) => new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3()).x;
+    assert.ok(Math.abs(length(simple.object) - length(full.object)) < 0.15, "as long");
+    assert.ok(trianglesOf(simple.object) * 8 < trianglesOf(full.object), `${trianglesOf(simple.object)} vs ${trianglesOf(full.object)}`);
+  });
+}

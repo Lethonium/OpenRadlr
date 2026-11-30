@@ -6,7 +6,7 @@ import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { createBikeCafe, CAFE_STYLES } from "../public/js/view3d/assets/buildings/bikeCafe.js";
 import { resolveBiome } from "../public/js/view3d/biomes/index.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
-import { createVenueLayer } from "../public/js/view3d/scene/venueLayer.js";
+import { BIKES, createVenueLayer } from "../public/js/view3d/scene/venueLayer.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
 import { GYM_TOP } from "../public/js/world/venues.js";
 
@@ -80,8 +80,24 @@ test("a layer draws every site, one forecourt mesh, and every gym", () => {
 test("dispose frees everything", () => {
   const { layer, tracker } = make({ cafeSites: [site("valley"), site("beach")], gyms: [gym] });
   assert.ok(tracker.live() > 0);
-  layer.update({});
+  layer.update({ camera: new THREE.PerspectiveCamera() });
   layer.setEnvironment({ night: 0.5 });
   layer.dispose();
   assert.equal(tracker.live(), 0);
+});
+
+test("a café's parked bikes are full up close, simple further off and gone far away", () => {
+  const { layer } = make({ cafeSites: [site("valley")], gyms: [] });
+  const cafe = layer.object.getObjectByName("cafe-valley-cafe");
+  const [full, simple] = ["bikes", "bikes-simple"].map((name) => cafe.getObjectByName(name));
+  const camera = new THREE.PerspectiveCamera();
+  const shownFrom = (away) => {
+    camera.position.set(10 + away, 5, 20);
+    camera.updateMatrixWorld();
+    layer.update({ camera });
+    return [full.visible, simple.visible];
+  };
+  assert.deepEqual(shownFrom(BIKES.full - 10), [true, false]);
+  assert.deepEqual(shownFrom(BIKES.full + 10), [false, true]);
+  assert.deepEqual(shownFrom(BIKES.reach + 10), [false, false]);
 });
