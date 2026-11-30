@@ -5471,7 +5471,9 @@ function renderUnfinished() {
   $("unfinished").hidden = !saved || Boolean(app.ride);
   if (!saved) { app.recoveryUpload?.dispose(); app.recoveryUpload = null; return; }
   if (!$("unfinished-save").hidden) setupRecoveryUpload();
-  $("unfinished-label").textContent = unfinishedLabel(saved, { now: Date.now(), formatDistance: (m) => formatDistanceWithUnit(m, 1) });
+  const label = unfinishedLabel(saved, { now: Date.now(), formatDistance: (m) => formatDistanceWithUnit(m, 1) });
+  $("unfinished-title").textContent = label.title;
+  $("unfinished-detail").textContent = label.detail;
   $("continue-ride").hidden = !continueAllowed(saved, { now: Date.now(), serverUrl: defaultServerUrl() });
 }
 
@@ -5532,6 +5534,7 @@ function initRecovery() {
     saveFiles([{ blob: new Blob([recorder.toFit({ indoor: snapshot.studio })], { type: "application/vnd.ant.fit" }), name: rideFileName(recorder.samples[0].t, snapshot.routeId, "fit") }]);
     kept();
   });
+  $("unfinished-rides").addEventListener("click", () => openProfile("rides"));
   $("unfinished-photos").addEventListener("click", async () => {
     const photos = await app.autosave.photos();
     saveFiles(photos);

@@ -2168,12 +2168,13 @@ body.riding {
 /* --- A · cockpit ----------------------------------------------------- */
 
 /* The scrim under the cockpit numbers: eased, so it fades out without a visible start, and
-   down past the HUD's safe-area inset to the screen's edge (no band under the gesture bar). */
+   out past the HUD's safe-area insets to the screen's edges (no band under the gesture bar,
+   no gap beside a camera cutout in landscape). */
 .layout-cockpit::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
+  left: calc(-1 * env(safe-area-inset-left, 0px));
+  right: calc(-1 * env(safe-area-inset-right, 0px));
   bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
   height: calc(var(--cockpit-scrim, 300px) + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(to top, rgba(10, 12, 15, 0.8) 0%, rgba(10, 12, 15, 0.74) 12%, rgba(10, 12, 15, 0.62) 25%, rgba(10, 12, 15, 0.47) 38%, rgba(10, 12, 15, 0.33) 50%, rgba(10, 12, 15, 0.2) 62%, rgba(10, 12, 15, 0.1) 75%, rgba(10, 12, 15, 0.03) 88%, rgba(10, 12, 15, 0) 100%);
@@ -4250,9 +4251,66 @@ button.danger {
   gap: 10px;
 }
 
-.unfinished-label {
-  margin: 0;
+.unfinished-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  min-width: 0;
+}
+
+/* The way to every ride, quiet beside the title: the card is about this one. */
+.unfinished-rides {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: -6px -8px -6px 0;
+  padding: 6px 4px 6px 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
   font-weight: 600;
+}
+
+.unfinished-rides:hover {
+  border-color: transparent;
+  color: var(--text);
+}
+
+.unfinished-rides svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.unfinished-title {
+  grid-column: 1;
+  grid-row: 1;
+  display: block;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unfinished-detail {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .unfinished .muted {
@@ -4267,6 +4325,29 @@ button.danger {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* The saved ride's downloads join the row beside Discard, not a row of their own. */
+.unfinished-save {
+  display: contents;
+}
+
+/* Discard is the way out, not the next step: a quiet text action at the far end of the row. */
+#discard-unfinished {
+  margin-left: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+#discard-unfinished:hover {
+  color: var(--text);
+}
+
+/* Inside the card, the Strava row needs only the line above it: the card's edge closes it. */
+.unfinished .strava-upload {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 /* --- smaller screens ------------------------------------------------- */
@@ -5748,8 +5829,9 @@ body:not(.riding):not(:has(.start))::after {
     max-height: 92dvh;
   }
 
+  /* Centred on the screen's height, level with a camera cutout at the side. */
   .lane-button {
-    top: 38%;
+    top: calc(50% - 36px);
   }
 
   .sim-stepper {
