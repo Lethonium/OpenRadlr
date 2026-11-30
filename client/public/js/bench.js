@@ -20,6 +20,7 @@ import { GpuTimer } from "./bench/gpuTimer.js";
 import { Stretch } from "./bench/stretch.js";
 import { createTimings, medianTimes } from "./bench/timings.js";
 import { HitchLog } from "./view/fpsMeter.js";
+import { newPrograms, programOwner } from "./bench/shaderNames.js";
 
 /** The run in progress (sessionStorage: it survives the reloads between variants, not the tab). */
 const RUN_KEY = "openradlr.bench.run";
@@ -200,6 +201,11 @@ async function measureVariant(run, label) {
   if (view.busy) return { ...variant, timedOut: true, readyMs };
 
   const gpu = new GpuTimer(view.engine.renderer?.getContext?.());
+  // The shaders compiled from here on, named by the mesh they were compiled for.
+  const renderer = view.engine.renderer;
+  const programs = () => renderer?.info?.programs ?? [];
+  const seenPrograms = new Set(programs());
+  const programOf = (material) => renderer.properties.get(material).currentProgram;
   view.timings = createTimings(() => performance.now());
   /** Each measured frame's main-thread time by part. */
   const parts = [];
@@ -212,6 +218,7 @@ async function measureVariant(run, label) {
     // What the frame before each stutter did: new shaders, uploads, textures, or nothing counted ("?").
     const hitches = new HitchLog({ hitchMs: STUTTER_MS });
     const stutters = [];
+    const compiled = [];
     let start = null;
     let counted = 0;
     let calls = 0;
@@ -236,6 +243,10 @@ async function measureVariant(run, label) {
       stretch.gpu(gpu.poll());
       const hitch = hitches.frame(time, view.frameWork());
       if (hitch && phase !== "settling") stutters.push({ at: Math.round(at + (SPEED * (time - start)) / 1000), ms: hitch.ms, tags: hitch.tags });
+      if (programs().length !== seenPrograms.size) {
+        const here = Math.round(at + (SPEED * (time - start)) / 1000);
+        for (const program of newPrograms(programs(), seenPrograms)) if (phase !== "settling") compiled.push({ at: here, name: programOwner(program, view.worldScene.scene, programOf) });
+      }
       const frameParts = view.timings.take();
       // What the timed parts leave of the frame's drawing: placing riders, the light, starting the frame.
       const timed = Object.values(frameParts).reduce((sum, ms) => sum + ms, 0);
@@ -249,7 +260,7 @@ async function measureVariant(run, label) {
       return phase !== "done";
     });
     document.removeEventListener("visibilitychange", onHide);
-    results.push({ at: Math.round(at), ...stretch.result(), stutters, calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null });
+    results.push({ at: Math.round(at), ...stretch.result(), stutters, compiled, calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null });
   }
 
   const all = (key) => results.flatMap((r) => r[key]);
@@ -274,6 +285,7 @@ async function measureVariant(run, label) {
       summary: summarize(r),
       restarts: r.restarts,
       stutters: r.stutters,
+      compiled: r.compiled,
       frameMs: round1(r.frameMs),
       cpuMs: round1(r.cpuMs),
       gpuMs: round1(r.gpuMs),

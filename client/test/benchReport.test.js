@@ -116,6 +116,12 @@ test("a level with stutters says what the frames before them did", () => {
   assert.match(text, /stutters after: upload 1/);
 });
 
+test("a level whose stretches compiled shaders names them", () => {
+  const spots = [{ at: 3899, summary: summary({ stutters: 1 }), stutters: [{ tags: ["shaders"] }], compiled: [{ at: 3910, name: "crops/stalks" }] }];
+  const text = benchReport(header, [result("low", [], { stutters: 1 }, { spots })]);
+  assert.match(text, /\n {8}compiled: crops\/stalks at 3\.9 km/);
+});
+
 test("a stopped run says how far it got", () => {
   const text = benchReport({ ...header, stopped: { done: 2, of: 4 } }, [result("low", [])]);
   assert.match(text, /stopped after 2 of 4 variants/);
