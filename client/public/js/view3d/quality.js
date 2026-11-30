@@ -93,6 +93,8 @@ const OFF_SWITCHES = Object.freeze({
   pixels75: { pixelShare: 0.75 },
   shadow1k: { shadowMapSize: 1024 },
   pcf: { shadowType: "pcf" },
+  pixels60: { pixelShare: 0.6 },
+  phonepack: { pixelShare: 0.75, shadowMapSize: 1024, shadowType: "pcf" },
   lowshadow: { shadows: true, shadowMapSize: 1024, shadowHalf: 50, leafShadows: false, headlightShadows: false },
 });
 /** Off switches that only change something where a level has what they act on. */
@@ -105,6 +107,7 @@ const APPLIES = Object.freeze({
   lowshadow: (base) => base.direct,
   shadow1k: (base) => base.shadowMapSize > 1024,
   pcf: (base) => base.shadows,
+  phonepack: (base) => base.shadows,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
