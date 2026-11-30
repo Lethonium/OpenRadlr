@@ -87,6 +87,9 @@ const OFF_SWITCHES = Object.freeze({
   shadow2: { shadowEvery: 2 },
   bloomq: { bloomScale: 0.25 },
   leanshadow: { shadowHalf: 80, leafShadows: false },
+  // Trials for Low (the tablet): detailed houses as far as Medium's, and sun shadows close round the rider only.
+  lowhouses: { buildings: { near: 400, far: 2500 } },
+  lowshadow: { shadows: true, shadowMapSize: 1024, shadowHalf: 50, leafShadows: false, headlightShadows: false },
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
@@ -94,6 +97,8 @@ const APPLIES = Object.freeze({
   shadow2: (base) => base.shadows,
   bloomq: (base) => base.bloom,
   leanshadow: (base) => base.shadows,
+  lowhouses: (base) => base.direct,
+  lowshadow: (base) => base.direct,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
