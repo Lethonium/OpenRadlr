@@ -57,7 +57,7 @@ The dev machine can start runs on a device and get the reports back, with nobody
    ```
 
    `mode` is `levels` (with `from`, `upTo`), `effects` or `scenery` (with `ref`); `query` is put on the page's URL
-   (`only=…`, `route=…`). The page reloads into that URL, runs, posts the report with its console's errors and
+   (`only=…`, `route=…`, `lens=drone` to measure the start menu's drone view instead of the ride). The page reloads into that URL, runs, posts the report with its console's errors and
    warnings, and waits for the next. Reports are also kept in `~/.cache/openradlr/bench/<device>-<id>.txt` (and the
    frames as `.json`).
 

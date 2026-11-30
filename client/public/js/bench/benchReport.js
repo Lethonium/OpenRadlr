@@ -106,7 +106,7 @@ const COSTS_TITLE = Object.freeze({
  */
 export function benchReport(header, results) {
   const lines = [
-    `OpenRadlr performance bench · ${header.mode} · ${header.started}`, // i18n-ok
+    `OpenRadlr performance bench · ${header.mode}${header.lens === "drone" ? " · menu drone view" : ""} · ${header.started}`, // i18n-ok
     `build ${header.build ?? "?"} · route ${header.route ?? "default"}`, // i18n-ok
     `device ${header.device}`, // i18n-ok
     `GPU ${header.gpu ?? "?"} · ${header.cores ?? "?"} cores · ${header.memory ?? "? GB"} · ${header.screen} · ${header.refreshHz ?? "?"} Hz · GPU timer ${header.gpuTimer ? "yes" : "no"}`, // i18n-ok

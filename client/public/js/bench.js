@@ -20,6 +20,8 @@ import { GpuTimer } from "./bench/gpuTimer.js";
 import { Stretch } from "./bench/stretch.js";
 import { createTimings, medianTimes } from "./bench/timings.js";
 import { HitchLog } from "./view/fpsMeter.js";
+import { droneLens } from "./view3d/lenses.js";
+import { MenuCamera } from "./view3d/menuCamera.js";
 import { newPrograms, programOwner } from "./bench/shaderNames.js";
 import { appendLog, commandChoice, commandUrl, nextCommand, sendProgress, sendReport } from "./bench/remote.js";
 
@@ -195,8 +197,21 @@ async function measureVariant(run, label) {
   // A GPU out of memory drops the context: the variant ends there, as failed.
   let lost = false;
   canvas.addEventListener("webglcontextlost", () => (lost = true), { once: true });
+  // `?lens=drone`: the start menu's drone view flying its orbit over the island, no riders, instead of the ride.
+  const drone = run.lens === "drone" ? new MenuCamera(world.scene.overview, { intro: false }) : null;
+  if (drone) {
+    view.lens = droneLens(world.scene.overview);
+    view.camera = drone;
+  }
+  let lastTime = null;
   const draw = (time, distance) => {
     if (lost) throw new Error("WebGL context lost (out of GPU memory?)"); // i18n-ok
+    if (drone) {
+      drone.update(lastTime === null ? 0 : (time - lastTime) / 1000);
+      lastTime = time;
+      view.render({ riders: [], myId: null, timeS: time / 1000, utcSeconds: NOON_UTC + time / 1000, colors: COLORS });
+      return;
+    }
     view.render({ riders: [{ id: ME, distance, lane: 0, speed: SPEED, power: 200, cadence: 85 }], myId: ME, myCadence: 85, timeS: time / 1000, utcSeconds: NOON_UTC + time / 1000, colors: COLORS });
   };
 
@@ -400,7 +415,10 @@ async function begin(mode, { from, upTo, ref } = pageChoice(), remoteId = null) 
   const run = startRun({ mode, from, upTo, ref, only, route, startedAt: header.started });
   // The report finds its reference by the level the run measures at (an unknown `ref` is measured at Medium).
   header.ref = run.ref;
-  saveRun({ ...run, header, remoteId });
+  // `?lens=drone`: measured in the start menu's drone view.
+  const lens = params.get("lens") === "drone" ? "drone" : null;
+  if (lens) header.lens = lens;
+  saveRun({ ...run, lens, header, remoteId });
   location.reload();
 }
 
