@@ -282,7 +282,10 @@ export class View3D {
   #classicRider = false;
   /** Where the side camera frames, metres ahead of my spot; null until the first side view. */
   #sideAhead = null;
-  /** The far landscape as a panorama (a trial, `settings.backdrop`; engine/farBackdrop.js), with its settings, or null. */
+  /**
+   * The far landscape as a panorama (a trial, `settings.backdrop`; engine/farBackdrop.js): its settings, and the
+   * backdrop made on the first ride frame as sharp as the screen (`focal`, pixels a radian), or null.
+   */
   #backdrop = null;
   #backdropEye = new THREE.Vector3();
   #labels = new Map();
@@ -703,7 +706,7 @@ export class View3D {
     const preset = resolvePreset(this.timeMode);
     const [ox, oy] = this.viewOffset;
     // With the far landscape as a panorama (the ride lens only: it is baked from the road), the live scene ends at its split.
-    const backdrop = this.#backdrop && lens === RIDE_LENS ? this.#backdrop.backdrop : null;
+    const backdrop = lens === RIDE_LENS && this.#backdrop ? this.#backdropFor(this.engine.size.height / (2 * Math.tan(SCENE.fovY / 2))) : null;
     const far = backdrop ? backdrop.split : lens.far;
     const lensProjection = perspective(SCENE.fovY, width / height, lens.near, far);
     const projection = ox || oy ? multiply(placement([ox, oy, 0]), lensProjection) : lensProjection;
@@ -806,7 +809,7 @@ export class View3D {
     const timings = this.timings;
     this.worldScene.update({ timings, dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
     this.worldScene.stepBake?.(BAKE.frameMs);
-    if (this.#backdrop) this.#backdrop.backdrop.object.visible = Boolean(backdrop);
+    if (this.#backdrop?.backdrop) this.#backdrop.backdrop.object.visible = Boolean(backdrop);
     if (backdrop) {
       this.#backdropEye.setFromMatrixPosition(this.worldCamera.matrixWorld);
       const keep = () => backdrop.update(this.worldScene.scene, this.#backdropEye, dt, lens.far);
@@ -945,17 +948,24 @@ export class View3D {
     camera.aspect = aspect;
   }
 
-  /** Makes, replaces or drops the panorama for `settings.backdrop`. */
+  /** Takes up `settings.backdrop` (the panorama is made on the next ride frame) or drops the panorama. */
   #placeBackdrop(settings) {
     const wanted = settings.backdrop;
     if (this.#backdrop?.settings === wanted) return;
-    this.#backdrop?.backdrop.dispose();
-    this.#backdrop = null;
-    const renderer = this.engine.renderer;
-    if (!wanted || !renderer) return;
-    const backdrop = createFarBackdrop({ renderer, ...wanted });
-    this.worldScene.scene.add(backdrop.object);
-    this.#backdrop = { settings: wanted, backdrop };
+    this.#backdrop?.backdrop?.dispose();
+    this.#backdrop = wanted && this.engine.renderer ? { settings: wanted, backdrop: null, focal: 0 } : null;
+  }
+
+  /** The panorama for a screen drawing `focal` pixels a radian: made again when that changed by a quarter (a turned device). */
+  #backdropFor(focal) {
+    const held = this.#backdrop;
+    if (!held) return null;
+    if (held.backdrop && Math.abs(focal / held.focal - 1) < 0.25) return held.backdrop;
+    held.backdrop?.dispose();
+    held.backdrop = createFarBackdrop({ renderer: this.engine.renderer, focal, ...held.settings });
+    held.focal = focal;
+    this.worldScene.scene.add(held.backdrop.object);
+    return held.backdrop;
   }
 
   /** The lemons not yet collected near my rider on my route for the scene: `{position, yaw}`, spinning slowly, bobbing at handlebar height. */
@@ -1032,7 +1042,7 @@ export class View3D {
     this.#labels.forEach((element) => element.remove());
     this.#labels.clear();
     // The world scene is this view's; the engine stays for the next view on the canvas.
-    this.#backdrop?.backdrop.dispose();
+    this.#backdrop?.backdrop?.dispose();
     this.#backdrop = null;
     this.worldScene.dispose();
     this.tracker.disposeAll();

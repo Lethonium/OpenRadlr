@@ -52,7 +52,7 @@ export function qualityLevel(stored) {
  *   buildings: Readonly<{near: number, far: number}>, weather: Readonly<{rain: number, snow: number}>, lampLights: number, headlightShadows: boolean, animals: Readonly<{animateReach: number, drawReach: number, pictureFrom: number, pictureReach: number}>, riders: Readonly<{full: number, reach: number}>,
  *   roadDetail: Readonly<{marks: number, posts: number}>, preloadReach: number,
  *   impostors: Readonly<{grid: number, tile: number, near: number, band: number, reach: number, blend: boolean}>,
- *   backdrop: Readonly<{split: number, radius: number, size: number, blur: number, step: number, jump: number, fadeS: number}> | null}>} QualitySettings
+ *   backdrop: Readonly<{split: number, radius: number, blur: number, step: number, jump: number, fadeS: number}> | null}>} QualitySettings
  */
 
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
@@ -102,7 +102,7 @@ const OFF_SWITCHES = Object.freeze({
   // Trial for Low (the tablet): sun shadows close round the rider only.
   lowshadow: { shadows: true, shadowMapSize: 1024, shadowHalf: 50, leafShadows: false, headlightShadows: false },
   // Trial: the far landscape as a panorama beyond `split` metres, rebaked a side a frame (engine/farBackdrop.js).
-  panorama: { backdrop: Object.freeze({ split: 2500, radius: 5000, size: 384, blur: 1.5, step: 60, jump: 400, fadeS: 1 }) },
+  panorama: { backdrop: Object.freeze({ split: 2500, radius: 5000, blur: 3, step: 60, jump: 400, fadeS: 1 }) },
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
