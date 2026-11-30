@@ -202,10 +202,13 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
   const paint = ground.paint;
   const paintTexture = paint ? own(paintTextureOf(paint)) : null;
   const material = (offset) => {
-    const made = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, ...(offset ? { polygonOffset: true, polygonOffsetFactor: offset.factor, polygonOffsetUnits: offset.units } : {}) }));
-    addHook(made, grain({ texture, ...GRAIN }));
-    addHook(made, cloudShadows(uniforms));
-    addHook(made, grassFloor(uniforms, outer));
+    // The ground's per-pixel parts, each of which a bench trial leaves out (quality.js: `nograin` and the others).
+    const Material = settings?.groundLambert ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
+    const look = settings?.groundLambert ? {} : { roughness: 0.95, metalness: 0 };
+    const made = own(new Material({ vertexColors: true, ...look, ...(offset ? { polygonOffset: true, polygonOffsetFactor: offset.factor, polygonOffsetUnits: offset.units } : {}) }));
+    if (settings?.groundGrain ?? true) addHook(made, grain({ texture, ...GRAIN }));
+    if (settings?.groundClouds ?? true) addHook(made, cloudShadows(uniforms));
+    if (settings?.groundGrass ?? true) addHook(made, grassFloor(uniforms, outer));
     if (paintTexture) addHook(made, landPaint({ texture: paintTexture, x0: paint.x0, z0: paint.z0, width: paint.columns * paint.cell, depth: paint.rows * paint.cell }));
     addHook(made, heightFog(uniforms));
     return made;

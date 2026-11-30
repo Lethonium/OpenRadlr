@@ -122,8 +122,10 @@ export function createRoadLayer(roads, { uniforms, track, settings = null, shade
   group.name = "roads";
   const palette = kindColors(roads.style);
   const material = (offset, map) => {
-    const made = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: offset.factor, polygonOffsetUnits: offset.units, ...(map ? { map } : {}) }));
-    addHook(made, cloudShadows(uniforms));
+    const Material = settings?.groundLambert ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
+    const look = settings?.groundLambert ? {} : { roughness: 0.95, metalness: 0 };
+    const made = own(new Material({ vertexColors: true, ...look, polygonOffset: true, polygonOffsetFactor: offset.factor, polygonOffsetUnits: offset.units, ...(map ? { map } : {}) }));
+    if (settings?.groundClouds ?? true) addHook(made, cloudShadows(uniforms));
     addHook(made, heightFog(uniforms));
     if (shade) addHook(made, groundShadeHook(shade));
     return made;

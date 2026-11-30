@@ -226,3 +226,10 @@ test("with the ground's shade the road is darkened under the verge's crowns", ()
     assert.ok(mesh.material.userData.hooks.some((hook) => hook.key === "groundShade"), name);
   }
 });
+
+test("the plain ground trial lights the road by Lambert, without cloud shadows", () => {
+  const layer = createRoadLayer(roads(), { ...options(createTracker().track), settings: { ...qualitySettings("low"), groundClouds: false, groundLambert: true } });
+  const surface = layer.object.children.find((child) => child.name === "road-surface");
+  assert.equal(surface.material.type, "MeshLambertMaterial");
+  assert.ok(!surface.material.userData.hooks.some((hook) => hook.key === "cloud"));
+});

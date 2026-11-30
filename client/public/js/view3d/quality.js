@@ -71,14 +71,15 @@ export function menuQuality(rideLevel) {
  *   roadDetail: Readonly<{marks: number, posts: number}>, preloadReach: number,
  *   impostors: Readonly<{grid: number, tile: number, near: number, band: number, reach: number, blend: boolean}>,
  *   backdrop: Readonly<{split: number, radius: number, blur: number, step: number, jump: number, fadeS: number}> | null,
- *   shadowCache: Readonly<{step: number, turn: number}> | null, groundShade: boolean,
+ *   shadowCache: Readonly<{step: number, turn: number}> | null, groundShade: boolean, groundGrain: boolean, groundClouds: boolean,
+ *   groundGrass: boolean, groundLambert: boolean,
  *   boards: Readonly<{atlas: number, detail: boolean}>}>} QualitySettings
  */
 
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, backdrop: null, shadowCache: null, groundShade: false, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders), boards: Object.freeze(settings.boards) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, backdrop: null, shadowCache: null, groundShade: false, groundGrain: true, groundClouds: true, groundGrass: true, groundLambert: false, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), cropStalks: Object.freeze(settings.cropStalks), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders), boards: Object.freeze(settings.boards) });
 
 // Beyond the first ring a blade has two segments fewer: its bend is too small to see there, and the grass was a third
 // of Medium's triangles (measured with the bench; the frame times did not change).
@@ -131,6 +132,14 @@ const OFF_SWITCHES = Object.freeze({
   groundshade: { groundShade: true },
   // Trial: the far landscape as a panorama beyond `split` metres, rebaked a side a frame (engine/farBackdrop.js).
   panorama: { backdrop: Object.freeze({ split: 2500, radius: 5000, blur: 3, step: 60, jump: 400, fadeS: 1 }) },
+  // Trials: what a pixel of the ground and the road costs, a part at a time (the tablet is bound by its pixels):
+  // without the tri-planar grain and its bump, the drifting cloud shadows, the grass floor's shading, with Lambert's
+  // light instead of the physical one, and with all four.
+  nograin: { groundGrain: false },
+  nocloudshade: { groundClouds: false },
+  nograssfloor: { groundGrass: false },
+  lambert: { groundLambert: true },
+  plainground: { groundGrain: false, groundClouds: false, groundGrass: false, groundLambert: true },
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({

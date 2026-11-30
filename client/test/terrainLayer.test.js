@@ -175,3 +175,13 @@ test("with the ground's shade the near ground is darkened under the crowns", () 
   assert.ok(keys(shaded).includes("groundShade"));
   assert.ok(!keys(make().layer).includes("groundShade"), "none without it");
 });
+
+test("the plain ground trial lights the ground by Lambert, without grain, cloud shadows or grass floor", () => {
+  const plain = createTerrainLayer(groundFixture(), { uniforms: createSharedUniforms(), settings: { ...qualitySettings("low"), groundGrain: false, groundClouds: false, groundGrass: false, groundLambert: true }, track: createTracker().track });
+  const material = tiles(plain)[0].material;
+  assert.equal(material.type, "MeshLambertMaterial");
+  assert.deepEqual(material.userData.hooks.map((hook) => hook.key).filter((key) => /^g\d|cloud|gfloor/.test(key)), []);
+  const full = tiles(make().layer)[0].material;
+  assert.equal(full.type, "MeshStandardMaterial");
+  assert.equal(full.userData.hooks.filter((hook) => /^g\d|cloud|gfloor/.test(hook.key)).length, 3);
+});
