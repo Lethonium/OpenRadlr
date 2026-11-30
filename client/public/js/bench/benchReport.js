@@ -70,7 +70,7 @@ const LABEL_WIDTH = 26;
  * costliest first (GPU time where timed, else the p95). Empty without the reference measured.
  * @param {readonly object[]} results
  * @param {string} ref
- * @returns {{name: string, gpuMs: number|null, cpuMs: number|null, p95Ms: number|null, triangles: number|null, calls: number|null, verdict: string|null}[]}
+ * @returns {{name: string, gpuMs: number|null, cpuMs: number|null, p95Ms: number|null, triangles: number|null, calls: number|null, stutters: number, verdict: string|null}[]}
  */
 export function variantCosts(results, ref) {
   const base = results.find((r) => r.level === ref && plainLevel(r) && r.summary);
@@ -85,6 +85,7 @@ export function variantCosts(results, ref) {
       p95Ms: saved(base.summary.p95, r.summary.p95),
       triangles: base.triangles === null || base.triangles === undefined || r.triangles === null || r.triangles === undefined ? null : base.triangles - r.triangles,
       calls: base.calls === null || base.calls === undefined || r.calls === null || r.calls === undefined ? null : base.calls - r.calls,
+      stutters: r.summary.stutters,
       verdict: r.verdict ?? null,
     }))
     .sort((a, b) => (b.gpuMs ?? b.p95Ms ?? 0) - (a.gpuMs ?? a.p95Ms ?? 0));
@@ -124,7 +125,7 @@ export function benchReport(header, results) {
   const costs = variantCosts(results, header.ref);
   if (costs.length || failed.length) {
     lines.push("", (COSTS_TITLE[header.mode] ?? COSTS_TITLE.effects)(header.ref));
-    for (const cost of costs) lines.push(`${pad(cost.name, LABEL_WIDTH)} gpu ${ms(cost.gpuMs)} ms · cpu ${ms(cost.cpuMs)} ms · p95 ${ms(cost.p95Ms)} ms · tris ${cost.triangles === null ? "-" : `${Math.round(cost.triangles / 1000)}k`} · calls ${cost.calls ?? "-"} → ${cost.verdict ?? "-"}`); // i18n-ok
+    for (const cost of costs) lines.push(`${pad(cost.name, LABEL_WIDTH)} gpu ${ms(cost.gpuMs)} ms · cpu ${ms(cost.cpuMs)} ms · p95 ${ms(cost.p95Ms)} ms · tris ${cost.triangles === null ? "-" : `${Math.round(cost.triangles / 1000)}k`} · calls ${cost.calls ?? "-"} · stut ${cost.stutters} → ${cost.verdict ?? "-"}`); // i18n-ok
     for (const r of failed) lines.push(levelLine(r, changeName(r), LABEL_WIDTH));
   }
   lines.push("", "fps: 60 = p95 ≤ 20 ms, p99 ≤ 34 ms, no stutter; 30 = p95 ≤ 36 ms, no stutter. stut = frames over 50 ms. load = busier of cpu/gpu against 16.7 ms."); // i18n-ok

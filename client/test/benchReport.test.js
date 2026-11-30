@@ -57,8 +57,8 @@ test("a variant whose world never got ready says so", () => {
 test("effect costs are what switching each off saves against the reference", () => {
   const results = [result("medium", [], { gpu: 12, p95: 30 }), result("medium", ["ssao"], { gpu: 8.5, p95: 20 }), result("medium", ["bloom"], { gpu: 11, p95: 29 })];
   assert.deepEqual(variantCosts(results, "medium"), [
-    { name: "ssao off", gpuMs: 3.5, cpuMs: 0, p95Ms: 10, triangles: 0, calls: 0, verdict: "60" },
-    { name: "bloom off", gpuMs: 1, cpuMs: 0, p95Ms: 1, triangles: 0, calls: 0, verdict: "60" },
+    { name: "ssao off", gpuMs: 3.5, cpuMs: 0, p95Ms: 10, triangles: 0, calls: 0, stutters: 0, verdict: "60" },
+    { name: "bloom off", gpuMs: 1, cpuMs: 0, p95Ms: 1, triangles: 0, calls: 0, stutters: 0, verdict: "60" },
   ]);
 });
 
@@ -147,4 +147,10 @@ test("a cost line says how many triangles and draw calls the change saved", () =
   const results = [result("medium", [], { gpu: 12 }, { triangles: 2_210_000, calls: 180 }), { ...result("medium", [], { gpu: 9 }), hide: ["grass"], label: "grass", triangles: 1_400_000, calls: 140 }];
   const text = benchReport({ ...header, mode: "scenery", ref: "medium" }, results);
   assert.match(text, /\ngrass .*tris 810k · calls 40/);
+});
+
+test("a cost line says how many stutters the level had with the change", () => {
+  const results = [result("low", [], { stutters: 20 }), { ...result("low", [], { stutters: 0 }), hide: ["crowd"], label: "crowd" }];
+  const text = benchReport({ ...header, mode: "scenery", ref: "low" }, results);
+  assert.match(text, /\ncrowd .*stut 0 →/);
 });
