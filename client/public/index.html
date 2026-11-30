@@ -235,16 +235,19 @@
             <div id="activity-tabs" class="activity-tabs" role="tablist" aria-label="What do you want to do?" hidden data-i18n-attr="aria-label:start.whatDoYouWant"></div>
             <div class="tabs-skeleton" aria-hidden="true"></div>
             <section id="unfinished" class="unfinished card" aria-live="polite" hidden>
-              <p id="unfinished-label" class="unfinished-label"></p>
+              <header class="unfinished-head">
+                <h2 id="unfinished-title" class="unfinished-title"></h2>
+                <p id="unfinished-detail" class="unfinished-detail"></p>
+                <button type="button" id="unfinished-rides" class="unfinished-rides"><span data-i18n="unfinished.allRides">All rides</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
+              </header>
               <div class="unfinished-actions">
                 <button type="button" id="continue-ride" class="primary" data-i18n="unfinished.continue">Continue</button>
                 <button type="button" id="save-unfinished" class="secondary" data-i18n="unfinished.save">Save</button>
+                <span id="unfinished-save" class="unfinished-save" hidden>
+                  <button type="button" id="unfinished-fit" class="secondary" data-i18n="unfinished.downloadFit">Download FIT</button>
+                  <button type="button" id="unfinished-photos" class="secondary" hidden data-i18n="unfinished.downloadPhotos">Download photos</button>
+                </span>
                 <button type="button" id="discard-unfinished" class="secondary" data-i18n="unfinished.discard">Discard</button>
-              </div>
-              <div id="unfinished-save" class="unfinished-actions" hidden>
-                <button type="button" id="unfinished-fit" class="secondary" data-i18n="unfinished.downloadFit">Download FIT</button>
-                <button type="button" id="unfinished-photos" class="secondary" hidden data-i18n="unfinished.downloadPhotos">Download photos</button>
-
               </div>
               <section id="unfinished-strava-panel" class="strava-upload" aria-labelledby="unfinished-strava-panel-title" hidden>
               <div class="strava-row">
