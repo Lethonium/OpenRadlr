@@ -22,14 +22,14 @@ export const CANVAS_GRADE_GLSL = `
     vec3 cc = clamp(c, 0.0, 1.0); c = mix(c, cc * cc * (3.0 - 2.0 * cc), ${glslNumber(GRADE.curve)}); gl_FragColor.rgb = c; }
 #endif`;
 
-const MARK = "/* openradlr canvas grade */";
+const MARK = "/* openradlr canvas grade */"; // i18n-ok (a GLSL marker)
 
 /** Teaches Three's shader chunks the canvas grade (once; every shader compiled afterwards has it). */
 export function installCanvasGrade(chunks = THREE.ShaderChunk) {
   if (chunks.colorspace_fragment.includes(MARK)) return;
   chunks.tonemapping_pars_fragment = chunks.tonemapping_pars_fragment.replace(
-    "vec3 CustomToneMapping( vec3 color ) { return color; }",
-    "vec3 CustomToneMapping( vec3 color ) { return ACESFilmicToneMapping( color ); }",
+    "vec3 CustomToneMapping( vec3 color ) { return color; }", // i18n-ok (GLSL)
+    "vec3 CustomToneMapping( vec3 color ) { return ACESFilmicToneMapping( color ); }", // i18n-ok (GLSL)
   );
   chunks.colorspace_fragment = `${chunks.colorspace_fragment}\n${MARK}${CANVAS_GRADE_GLSL}`;
 }

@@ -28,7 +28,7 @@ export const STRIDE = 5;
  */
 
 /** How tall a plant's near parts stand (metres above its foot). */
-function nearHeight(parts) {
+export function nearHeight(parts) {
   let top = 0;
   for (const { geometry } of parts) {
     if (!geometry.boundingBox) geometry.computeBoundingBox();
