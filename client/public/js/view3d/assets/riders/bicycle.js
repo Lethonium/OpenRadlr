@@ -123,8 +123,8 @@ export function bikeGeometry(type = "road", { scale = 1, saddleHeight = null } =
 export const bucket = () => ({ paint: [], metal: [], rubber: [], glow: [] });
 /** A rod between two vectors. */
 const rodBetween = (a, b, radius, value, segments = 10) => rodArrays(a.toArray(), b.toArray(), radius, colour(value), segments);
-const rodTo = (parts, kind, a, b, radius, value, segments = 10) => parts[kind].push(rodBetween(a, b, radius, value, segments));
-const tubeTo = (parts, kind, points, radius, value, steps = 24, segments = 8) =>
+export const rodTo = (parts, kind, a, b, radius, value, segments = 10) => parts[kind].push(rodBetween(a, b, radius, value, segments));
+export const tubeTo = (parts, kind, points, radius, value, steps = 24, segments = 8) =>
   parts[kind].push(painted(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, radius, segments, false), value));
 
 /** Reads roughness, metalness and glow from the per-vertex `surface` attribute, so one material serves every part. */
@@ -597,7 +597,7 @@ export function createBike({
 
   const steerAxis = up.clone().normalize();
   const bike = {
-    object: root, fit, rearWheel, frontWheel, steer, crank, pedals,
+    object: root, fit, kit, rearWheel, frontWheel, steer, crank, pedals,
     get lights() {
       return lights.value;
     },

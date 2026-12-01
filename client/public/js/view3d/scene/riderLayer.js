@@ -465,7 +465,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
         orient(quaternion, rider.forward);
         cyclist.object.quaternion.copy(quaternion);
         cyclist.setLights(night);
-        cyclist.ride(frame.dt, { cadence: rider.cadence, speed: rider.speed, grade: rider.grade, t: frame.t, near: true });
+        cyclist.ride(frame.dt, { cadence: rider.cadence, speed: rider.speed, grade: rider.grade, t: frame.t, near: true, heading: Math.atan2(-rider.forward[2], rider.forward[0]) });
         addBlob(rider);
       }
       // The nearest cheap riders are the next to turn full: one of them gets its cyclist made ahead, one a frame.
