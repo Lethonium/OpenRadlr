@@ -26,7 +26,7 @@ import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from 
 import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
 import { lookPageModel, renderLookPage, unlockLine } from "./view/lookPage.js";
 import { adventStrip, renderAdvent } from "./view/adventView.js";
-import { adventDoors, adventOpen } from "./profile/advent.js";
+import { adventDoors, adventOpen, adventToday } from "./profile/advent.js";
 import { lookOf } from "./view3d/assets/riders/look.js";
 import { achievementCards } from "./view/achievementsView.js";
 import { badgeSvg } from "./view/badges.js";
@@ -446,6 +446,8 @@ const app = {
   riderGeneration: 0,
   /** The active rider's kept ride records for the advent calendar; null until read. */
   adventRecords: null,
+  // What the active rider's kept rides earned, latched alongside `adventRecords`.
+  adventEarned: {},
   profile: profiles.load(),
   /** The season goals as stored, and the rides and best laps their weeks are computed from. */
   goals: { rhythmStartMs: null, goals: [] },
@@ -1456,6 +1458,7 @@ function applyRoster(roster) {
   loadGoalsState();
   // The calendar waits for the new rider's rides, not the last rider's doors.
   app.adventRecords = null;
+  app.adventEarned = {};
   app.profileData = null;
   app.goalData = null;
   app.lemonHunt = null;
@@ -1763,6 +1766,14 @@ function renderStartMenu() {
   }
 }
 
+/** The doors, worked out again only when the rides or the day changed (the menu redraws every few seconds). */
+let adventCache = { records: null, today: -1, doors: [] };
+function adventDoorsNow(records, nowMs) {
+  const today = adventToday(nowMs);
+  if (adventCache.records !== records || adventCache.today !== today) adventCache = { records, today, doors: adventDoors(records, nowMs) };
+  return adventCache.doors;
+}
+
 /** The advent calendar over the route stage in December, once the active rider's rides are known. */
 function renderAdventMenu(routes = routesOf(app.info)) {
   const nowMs = Date.now();
@@ -1771,11 +1782,11 @@ function renderAdventMenu(routes = routesOf(app.info)) {
   if (section.hidden) return;
   const rideRoutes = routes.filter((route) => activityOf(route) === "ride");
   const strip = adventStrip({
-    doors: adventDoors(app.adventRecords, nowMs),
+    doors: adventDoorsNow(app.adventRecords, nowMs),
     nowMs,
     offered: new Set(rideRoutes.map((route) => route.id)),
     names: new Map(rideRoutes.map((route) => [route.id, route.name])),
-    earned: loadAchievements(browserStorage()).earned,
+    earned: app.adventEarned,
   });
   renderAdvent(section, strip, (routeId) => {
     app.activity = "ride";
@@ -3690,6 +3701,7 @@ function reconcileAchievements(records, rider = riders.active) {
   // The advent calendar is drawn from the same rides.
   if (rider === riders.active) {
     app.adventRecords = records;
+    app.adventEarned = next.earned;
     renderAdventMenu();
   }
   return next;
