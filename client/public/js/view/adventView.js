@@ -27,7 +27,8 @@ const distance = (metres) => formatDistanceWithUnit(metres, 1);
  */
 export function adventStrip({ doors, nowMs, offered, names, earned = {} }) {
   const today = adventToday(nowMs);
-  const nameOf = (door) => names.get(door.routeId) ?? door.name;
+  // A route this server doesn't offer is named from the dictionaries (bundled routes only).
+  const nameOf = (door) => names.get(door.routeId) ?? t(`route.${door.routeId}.name`);
   const shown = doors.map((door) => {
     const state = door.done ? "done" : !door.open ? "shut" : door.day === today ? "today" : "open";
     const open = state !== "shut";
