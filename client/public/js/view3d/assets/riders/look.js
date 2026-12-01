@@ -29,7 +29,7 @@ import { seededRandom } from "../../../world/noise.js";
  * @property {typeof SOCK_HEIGHTS[number]} [sockHeight] How high the socks reach (default `crew`).
  * @property {typeof HAIR_STYLES[number]} [hairStyle] Hair under the helmet (default `short`).
  * @property {boolean} [moustache] A handlebar moustache.
- * @property {typeof HELMET_STYLES[number]} [helmetStyle] Road helmet, aero helmet, cycling cap or lemon (default `road`).
+ * @property {typeof HELMET_STYLES[number]} [helmetStyle] Road helmet, aero helmet, cycling cap, lemon, Santa hat or antlers (default `road`).
  */
 
 /** Skin tones, sRGB hex as the reference's `SKIN`. */
@@ -42,8 +42,8 @@ export const RIDER_SKINS = Object.freeze({
   dark: "#5e3b28",
 });
 
-/** Jersey patterns; `solid` is the plain colour. `rainbow` (five bands) is earned, never rolled. */
-export const RIDER_PATTERNS = Object.freeze(["solid", "hoops", "band", "sash", "panels", "chevron", "dots", "fade", "rainbow"]);
+/** Jersey patterns; `solid` is the plain colour. `rainbow` (five bands) and `snowflakes` (a Christmas jumper) are earned, never rolled. */
+export const RIDER_PATTERNS = Object.freeze(["solid", "hoops", "band", "sash", "panels", "chevron", "dots", "fade", "rainbow", "snowflakes"]);
 /** The patterns `lookOf` rolls. */
 const ROLLED_PATTERNS = RIDER_PATTERNS.slice(0, 8);
 
@@ -51,8 +51,8 @@ const ROLLED_PATTERNS = RIDER_PATTERNS.slice(0, 8);
 export const SOCK_HEIGHTS = Object.freeze(["low", "crew", "tall", "knee"]);
 /** Hair under the helmet. */
 export const HAIR_STYLES = Object.freeze(["short", "long", "ponytail"]);
-/** Head gear: road helmet, aero helmet, cotton cycling cap, lemon helmet. */
-export const HELMET_STYLES = Object.freeze(["road", "aero", "cap", "lemon"]);
+/** Head gear: road helmet, aero helmet, cotton cycling cap, lemon helmet, Santa hat, road helmet with reindeer antlers. */
+export const HELMET_STYLES = Object.freeze(["road", "aero", "cap", "lemon", "santa", "antlers"]);
 
 /** Kit cuts: road jersey and bibs, long sleeves, skinsuit, casual top. */
 export const RIDER_KITS = Object.freeze(["road", "long", "skinsuit", "casual"]);

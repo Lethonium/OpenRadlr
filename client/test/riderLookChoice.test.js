@@ -8,6 +8,7 @@ import {
   encodeLook,
   carriedClassic,
   isUnlocked,
+  piecesOf,
   loadLook,
   lookFromChoice,
   randomChoice,
@@ -126,4 +127,10 @@ test("the old Classic rider setting is carried into the look once", () => {
   assert.equal(carriedClassic(null, "off", { classicRider: 1 }, 4), null);
   assert.equal(carriedClassic(null, "on", {}, 4), null, "a stale on without Old School");
   assert.equal(carriedClassic(rolledChoice(1), "on", { classicRider: 1 }, 4), null, "a kept look wins");
+});
+
+test("the advent calendar's achievements unlock the Christmas pieces", () => {
+  assert.deepEqual(piecesOf("advent6"), [{ slot: "helmetStyle", id: "santa" }]);
+  assert.deepEqual(piecesOf("advent10"), [{ slot: "pattern", id: "snowflakes" }]);
+  assert.deepEqual(piecesOf("advent20"), [{ slot: "helmetStyle", id: "antlers" }]);
 });

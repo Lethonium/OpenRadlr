@@ -307,3 +307,43 @@ test("helmet styles change the helmet's shape and colour", () => {
   for (let i = 0; i < colours.count; i += 1) if (colours.getX(i) > 0.6 && colours.getY(i) > 0.5 && colours.getZ(i) < 0.3) yellow += 1;
   assert.ok(yellow > colours.count * 0.6, "a lemon helmet is lemon yellow whatever the helmet colour");
 });
+
+test("the snowflake jersey paints white flakes over the primary colour", () => {
+  const pixels = paintKit(look({ pattern: "snowflakes", primary: "#c8102e", secondary: "#0b3d91" }), SIZE);
+  assert.notDeepEqual(pixels, paintKit(look({ pattern: "solid", primary: "#c8102e" }), SIZE));
+  let white = 0;
+  for (let u = 0.02; u < 1; u += 0.01) for (let vv = 0.3; vv < 0.95; vv += 0.01) {
+    const [r, g, b] = pixelAt(pixels, KIT_ATLAS.torso, u, vv);
+    if (r > 230 && g > 230 && b > 230) white += 1;
+  }
+  assert.ok(white > 30, `white pixels: ${white}`);
+});
+
+test("the Santa hat is red and white whatever the helmet colour, tall, and has no chin strap", () => {
+  const rig = build(look({ helmetStyle: "santa", helmet: "#0000ff" }));
+  let colours = null;
+  rig.object.traverse((one) => one.name === "helmet" && (colours = one.geometry.attributes.color));
+  let festive = 0;
+  for (let i = 0; i < colours.count; i += 1) {
+    const [r, g, b] = [colours.getX(i), colours.getY(i), colours.getZ(i)];
+    if ((r > 0.4 && g < 0.1 && b < 0.1) || (r > 0.8 && g > 0.8 && b > 0.8)) festive += 1;
+  }
+  assert.ok(festive > colours.count * 0.95, "red and white");
+  const top = (made) => Math.max(...headExtra(made, "helmet").map((p) => p.y));
+  assert.ok(top(rig) > top(build(look({ helmetStyle: "road" }))) + 0.03 * STAND_HEIGHT, "the hat stands up over a helmet");
+  const named = [];
+  rig.object.traverse((one) => named.push(one.name));
+  assert.ok(!named.includes("strap"));
+});
+
+test("antlers stand up from a road helmet, which keeps its strap", () => {
+  const rig = build(look({ helmetStyle: "antlers" }));
+  const road = build(look({ helmetStyle: "road" }));
+  const top = (made) => Math.max(...headExtra(made, "helmet").map((p) => p.y));
+  const wide = (made) => Math.max(...headExtra(made, "helmet").map((p) => Math.abs(p.z)));
+  assert.ok(top(rig) > top(road) + 0.05 * STAND_HEIGHT, "antlers reach up");
+  assert.ok(wide(rig) > wide(road), "and out to the sides");
+  const named = [];
+  rig.object.traverse((one) => named.push(one.name));
+  assert.ok(named.includes("strap"));
+});

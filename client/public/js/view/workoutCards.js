@@ -7,6 +7,7 @@
 import { t } from "../i18n/i18n.js";
 import { planDuration } from "../workout/plan.js";
 import { VENUES } from "../workout/venues.js";
+import { element } from "./dom.js";
 
 /** One colour per exercise: strip segments and figure chips. */
 export const EXERCISE_COLORS = Object.freeze({
@@ -56,13 +57,6 @@ export function workoutCard(plan, { cafeName = "" } = {}) {
     strip: blockStrip(plan),
     figures: exercises.map((exercise) => ({ exercise, label: labelOf(exercise), color: EXERCISE_COLORS[exercise] })),
   };
-}
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 /**

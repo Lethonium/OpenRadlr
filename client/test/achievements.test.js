@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ADVENT_DAYS } from "../public/js/profile/advent.js";
 import { NEW_WORLD_AT, hasClassicRider, ACHIEVEMENTS, ACHIEVEMENTS_KEY, AchievementWatch, achievementFacts, backdate, earnedNow, latch, loadAchievements, reconcile, saveAchievements } from "../public/js/profile/achievements.js";
 
 // Wednesday 10 Nov 2027, 18:00 local: after the new world, and hits none of the time-based ones.
@@ -32,7 +33,7 @@ const weekly = (offsets) => offsets.map((w) => ride({ startedAt: BASE + w * 7 * 
 test("the list has the spec's ids in order", () => {
   assert.deepEqual(
     ACHIEVEMENTS.map((a) => a.id),
-    ["firstRide", "marathon", "century", "climb1000", "climb4000", "everest", "km1000", "croissants", "weeks4", "weeks12", "tourist", "local", "bothWays", "lavaFeet", "lemons10", "summits10", "knowThyself", "stronger", "watts1000", "nightOwl", "earlyBird", "lunchBreak", "cookieBurner", "newYear", "thumbWarrior", "bendy", "crossTrainer", "classicRider"],
+    ["firstRide", "marathon", "century", "climb1000", "climb4000", "everest", "km1000", "croissants", "weeks4", "weeks12", "tourist", "local", "bothWays", "lavaFeet", "lemons10", "summits10", "knowThyself", "stronger", "watts1000", "nightOwl", "earlyBird", "lunchBreak", "cookieBurner", "newYear", "thumbWarrior", "bendy", "crossTrainer", "classicRider", "advent6", "advent10", "advent20", "advent"],
   );
 });
 
@@ -228,6 +229,17 @@ test("lunchBreak is never earned live: the ride may still run past the hour", ()
   assert.deepEqual(watch.update(live({ startedAt: at(2027, 11, 10, 12, 10), durationS: 900 }), NOW), []);
 });
 
+test("advent doors are never earned live: only a kept ride opens a door", () => {
+  const door = ADVENT_DAYS[5];
+  const watch = watchWith([ride()]);
+  assert.deepEqual(watch.update(live({ routeId: door.routeId, distanceM: door.distanceM, startedAt: new Date(2026, 11, 6, 18).getTime() }), NOW), []);
+});
+
+test("advent6: St Nicholas' door of a later December earns it too", () =>
+  yes("advent6", [ride({ routeId: ADVENT_DAYS[5].routeId, distanceM: ADVENT_DAYS[5].distanceM, startedAt: new Date(2027, 11, 6, 18).getTime() })]));
+test("advent10: a run doesn't carry over from one December into the next", () =>
+  no("advent10", [...doors(1, 5), ...doors(6, 10).map((r) => ({ ...r, startedAt: r.startedAt + 365 * DAY }))]));
+
 test("backdate dates only the ids it is asked about", () => {
   assert.deepEqual(Object.keys(backdate({ records: history }, NOW, ["century"])), ["century"]);
 });
@@ -252,3 +264,18 @@ test("hasClassicRider: true once earned, false without or without state", () => 
   assert.equal(hasClassicRider(null), false);
   assert.equal(hasClassicRider(undefined), false);
 });
+
+const doorRide = (day) => {
+  const door = ADVENT_DAYS[day - 1];
+  return ride({ routeId: door.routeId, distanceM: door.distanceM, startedAt: new Date(2026, 11, day, 18).getTime() });
+};
+const doors = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => doorRide(from + i));
+
+test("advent6: St Nicholas' door earns it", () => yes("advent6", [doorRide(6)]));
+test("advent6: another door doesn't", () => no("advent6", [doorRide(5)]));
+test("advent10: 10 doors in a row earn it", () => yes("advent10", doors(3, 12)));
+test("advent10: 9 in a row don't", () => no("advent10", [...doors(1, 9), ...doors(11, 19)]));
+test("advent20: 20 doors in a row earn it", () => yes("advent20", doors(5, 24)));
+test("advent20: 19 in a row don't", () => no("advent20", doors(6, 24)));
+test("advent: all 24 doors earn it", () => yes("advent", doors(1, 24)));
+test("advent: 23 doors don't", () => no("advent", [...doors(1, 11), ...doors(13, 24)]));
