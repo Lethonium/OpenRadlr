@@ -26,17 +26,56 @@ export function chooseQuality({ webgl2, deviceMemory, saveData, coarsePointer })
 }
 
 /**
- * Whether the start menu draws the 3D island behind it: by default, on every device that rides in 3D. The island is
- * always drawn at Low, so a stored Low shows it too (chosen, or stepped down to by the automatic level). It stays off
- * without WebGL 2, when saving data, when the rider rides in the 2D view, and on a first visit from a device that
- * would start at Low (a phone), which has not shown yet that it draws 3D smoothly.
+ * Whether the start menu draws the 3D island behind it: on every device that rides in 3D above Low. A stored Low
+ * (chosen, or stepped down to by the automatic level) shows the flat map: the island stutters there and its world
+ * would share the memory the ride's needs. It also stays off without WebGL 2, when saving data, when the rider rides
+ * in the 2D view, and on a first visit from a device that would start at Low (a phone).
  * @param {string|null} level the stored graphics level, null on a first visit
  * @param {DeviceSignals} signals
  * @param {string|null} [view] the stored view, "2d" or "3d"
  */
 export function menuUses3d(level, signals, view = null) {
   if (!signals.webgl2 || signals.saveData || view === "2d") return false;
+  if (level === "low") return false;
   return level !== null || chooseQuality(signals) !== "low";
+}
+
+/**
+ * Whether the ride takes over the menu's island instead of building its own world: only at the ride's own level and
+ * where two worlds' worth of memory is no risk (more than 4 GB, or a browser that hides it on a device at High or
+ * Ultra). Everywhere else the island is dropped before the ride's world is built.
+ * @param {{viewLevel: string|null|undefined, rideLevel: string|null, deviceMemory?: number}} options
+ */
+export function canTakeOverMenuWorld({ viewLevel, rideLevel, deviceMemory }) {
+  if (!viewLevel || viewLevel !== rideLevel) return false;
+  if (deviceMemory === undefined || deviceMemory === null) return rideLevel === "high" || rideLevel === "ultra";
+  return deviceMemory > 4;
+}
+
+/**
+ * The level after the app stopped during a ride or a load (most likely out of memory): one level down on the
+ * automatic level, null to keep it (no crash, or a level the rider picked).
+ * @param {{marker: boolean, level: string, auto: boolean}} options
+ * @returns {string|null}
+ */
+export function crashStepDown({ marker, level, auto }) {
+  if (!marker || !auto) return null;
+  const index = LEVELS.indexOf(level);
+  return index > 0 ? LEVELS[index - 1] : "low";
+}
+
+/** The lowest share of its pixels a slow ride draws before it goes to the map. */
+export const PIXEL_SHARE_FLOOR = 0.5;
+const PIXEL_SHARE_STEP = 0.15;
+
+/**
+ * The next, lower share of pixels for a ride whose frames are slow, or null at the floor.
+ * @param {number} share
+ * @param {number} [floor]
+ */
+export function nextPixelShare(share, floor = PIXEL_SHARE_FLOOR) {
+  if (share <= floor + 1e-9) return null;
+  return Math.max(floor, Math.round((share - PIXEL_SHARE_STEP) * 100) / 100);
 }
 
 /**
