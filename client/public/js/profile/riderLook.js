@@ -62,9 +62,10 @@ export const LOOK_SLOTS = Object.freeze({
   helmetStyle: { group: "head", options: [...free("road"), earned("aero", "weeks12"), earned("cap", "classicRider"), earned("lemon", "lemons10"), earned("santa", "advent6"), earned("antlers", "advent20")] },
   helmet: { group: "head", colour: true, options: free(...PALETTE) },
   glasses: { group: "head", options: free("off", "on") },
-  bike: { group: "bike", options: [...free("road", "city"), earned("gravel", "tourist")] },
+  bike: { group: "bike", options: [...free("road", "city"), earned("gravel", "tourist"), earned("sleigh", "advent")] },
   frame: { group: "bike", colour: true, options: [...free(...PALETTE), earned(GOLD, "km1000")] },
   frameAccent: { group: "bike", colour: true, options: free(...PALETTE) },
+  trailer: { group: "bike", options: [...free("none"), earned("sleigh", "sleighRide")] },
 });
 
 const SLOT_NAMES = Object.keys(LOOK_SLOTS);
@@ -155,6 +156,7 @@ export function lookFromChoice(choice, base) {
   const look = { ...base, classic: choice.style === "classic" };
   const copy = ["skin", "hair", "hairStyle", "kit", "pattern", "primary", "secondary", "accent", "shorts", "socks", "sockHeight", "shoes", "helmetStyle", "helmet", "bike", "frame", "frameAccent"];
   for (const key of copy) if (choice[key] !== undefined) look[key] = choice[key];
+  look.trailer = choice.trailer === "sleigh" ? "sleigh" : null;
   if (choice.moustache !== undefined) look.moustache = choice.moustache === "handlebar";
   if (choice.gloves !== undefined) look.gloves = choice.gloves === "on";
   if (choice.glasses !== undefined) look.glasses = choice.glasses === "on";
