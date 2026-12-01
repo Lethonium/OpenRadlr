@@ -60,14 +60,19 @@ export function adventToday(nowMs) {
 
 const valid = (r) => r && r.kind !== "workout" && typeof r.routeId === "string" && Number.isFinite(r.distanceM) && Number.isFinite(r.startedAt);
 
-/** The doors done by the kept rides; each ride opens one door, the earliest still shut that it fits. */
+/**
+ * The doors done by the kept rides. Each ride opens one door: its own day's if it fits, else the earliest
+ * missed one it fits, so riding today's route always counts for today.
+ */
 export function adventDone(records) {
   const done = new Set();
   const rides = (records ?? []).filter(valid).sort((a, b) => a.startedAt - b.startedAt);
   for (const r of rides) {
     if (r.startedAt >= closesAt()) continue;
-    const fits = ADVENT_DAYS.find((d) => !done.has(d.day) && d.routeId === r.routeId && r.distanceM >= d.distanceM && r.startedAt >= dayStart(d.day));
-    if (fits) done.add(fits.day);
+    const fits = (d) => !done.has(d.day) && d.routeId === r.routeId && r.distanceM >= d.distanceM && r.startedAt >= dayStart(d.day);
+    const own = ADVENT_DAYS[adventToday(r.startedAt) - 1];
+    const door = own && fits(own) ? own : ADVENT_DAYS.find(fits);
+    if (door) done.add(door.day);
   }
   return done;
 }

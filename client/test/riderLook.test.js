@@ -78,5 +78,5 @@ test("looks roll the new pieces too: sock heights, hair styles, a rare moustache
   assert.ok(new Set(all.map((look) => look.hairStyle)).size >= 2);
   const moustaches = all.filter((look) => look.moustache).length;
   assert.ok(moustaches > 0 && moustaches < 0.15 * all.length, `${moustaches} moustaches`);
-  assert.ok(all.every((look) => look.sockHeight !== "knee" && !["cap", "lemon"].includes(look.helmetStyle)), "the silly pieces are earned, never rolled");
+  assert.ok(all.every((look) => look.sockHeight !== "knee" && !["cap", "lemon", "santa", "antlers"].includes(look.helmetStyle) && look.pattern !== "snowflakes"), "the silly pieces are earned, never rolled");
 });

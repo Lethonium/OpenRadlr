@@ -59,8 +59,9 @@ test("a ride cannot open a door whose day has not come", () => {
   assert.deepEqual(done([ride("rolling-hills", 10_000, at(2026, 12, 1))]), [1]);
 });
 
-test("one ride opens one door: the earliest it fits", () => {
-  assert.deepEqual(done([ride("rolling-hills", 12_000, at(2026, 12, 14)), ride("rolling-hills", 12_000, at(2026, 12, 14, 19))]), [1, 7]);
+test("a ride opens its own day's door first, then the earliest missed one", () => {
+  assert.deepEqual(done([ride("rolling-hills", 12_000, at(2026, 12, 14))]), [14]);
+  assert.deepEqual(done([ride("rolling-hills", 12_000, at(2026, 12, 14)), ride("rolling-hills", 12_000, at(2026, 12, 14, 19))]), [1, 14]);
 });
 
 test("workouts and unreadable records are ignored", () => {

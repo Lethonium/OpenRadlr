@@ -367,6 +367,8 @@ const HELMET_SHAPE = Object.freeze({ road: { tail: 0.25, drop: 0.35, vents: true
 /** A vertex-coloured helmet (or cap) on the head joint (in the bind pose's model space), by style. */
 function helmetGeometry(joints, h, shell, trim, style = "road") {
   if (style === "cap") return capGeometry(joints, h, shell, trim);
+  if (style === "santa") return santaHatGeometry(joints, h);
+  if (style === "antlers") return merge([helmetGeometry(joints, h, shell, trim, "road"), antlerGeometry(joints, h)]);
   const shape = HELMET_SHAPE[style] ?? HELMET_SHAPE.road;
   const lemon = style === "lemon";
   const geometry = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.56).toNonIndexed();
@@ -439,6 +441,52 @@ function capGeometry(joints, h, crownHex, trimHex) {
   brim.deleteAttribute("uv");
   brim.scale(1.35, 1, 1).rotateZ(0.12).translate(joints.head.x + 0.012 * h, 0.95 * h, 0);
   return merge([crown, withColour(brim, crownColour)]);
+}
+
+const SANTA_RED = colour("#c41a24");
+const SANTA_WHITE = colour("#f6f4ef");
+const ANTLER = colour("#8a5a32");
+
+/** A Santa hat: a red cone flopping back over a white fur rim, a white bobble at its tip. */
+function santaHatGeometry(joints, h) {
+  const height = 0.17 * h;
+  const cone = new THREE.CylinderGeometry(0.006 * h, 0.064 * h, height, 20, 10, true).toNonIndexed();
+  cone.deleteAttribute("uv");
+  const position = cone.attributes.position;
+  const tip = new THREE.Vector3();
+  for (let i = 0; i < position.count; i += 1) {
+    const t = position.getY(i) / height + 0.5; // 0 at the rim, 1 at the tip
+    const x = position.getX(i) - t * t * 0.1 * h; // flops back
+    const y = position.getY(i) - t * t * t * 0.04 * h; // and down a little
+    position.setXYZ(i, x, y, position.getZ(i) * 0.9);
+    if (t > 0.999) tip.set(x, y, 0);
+  }
+  cone.computeVertexNormals();
+  const base = (geometry) => geometry.translate(joints.head.x, 0.945 * h + height / 2, 0);
+  const rim = new THREE.TorusGeometry(0.064 * h, 0.016 * h, 8, 24).toNonIndexed();
+  rim.deleteAttribute("uv");
+  rim.rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(joints.head.x, 0.945 * h, 0);
+  const bobble = new THREE.SphereGeometry(0.022 * h, 10, 6).toNonIndexed();
+  bobble.deleteAttribute("uv");
+  bobble.translate(tip.x, tip.y, 0);
+  return merge([withColour(base(cone), SANTA_RED), withColour(rim, SANTA_WHITE), withColour(base(bobble), SANTA_WHITE)]);
+}
+
+/** Reindeer antlers standing up from the top of a helmet: a beam each side with two tines. */
+function antlerGeometry(joints, h) {
+  const at = (x, y, z) => vec(joints.head.x + x * h, y * h, z * h);
+  const rods = [-1, 1].flatMap((side) => {
+    const root = at(-0.01, 1.005, side * 0.035);
+    const bend = at(-0.02, 1.07, side * 0.07);
+    const top = at(-0.045, 1.13, side * 0.085);
+    return [
+      rod(root, bend, 0.008 * h),
+      rod(bend, top, 0.0065 * h),
+      rod(at(-0.016, 1.045, side * 0.055), at(0.025, 1.085, side * 0.06), 0.005 * h),
+      rod(at(-0.03, 1.1, side * 0.078), at(0.005, 1.14, side * 0.09), 0.0045 * h),
+    ];
+  });
+  return withColour(merge(rods.map((one) => one.toNonIndexed())), ANTLER);
 }
 
 /** A ponytail out from under the helmet at the back of the head. */
@@ -628,7 +676,7 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
   helmet.name = "helmet";
   const strapMaterial = own(lit(new THREE.MeshStandardMaterial({ color: "#1d1f24", roughness: 0.8 })));
   const onHead = (geometries) => merge(geometries.map((geometry) => geometry.applyMatrix4(headInverse)));
-  if (look.helmetStyle !== "cap") bones.head.add(Object.assign(new THREE.Mesh(own(onHead(strapGeometries(h))), strapMaterial), { name: "strap" }));
+  if (look.helmetStyle !== "cap" && look.helmetStyle !== "santa") bones.head.add(Object.assign(new THREE.Mesh(own(onHead(strapGeometries(h))), strapMaterial), { name: "strap" }));
   if (look.hairStyle === "ponytail" || look.moustache) {
     const hairMaterial = own(lit(new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.9 })));
     if (look.hairStyle === "ponytail") bones.head.add(Object.assign(new THREE.Mesh(own(onHead([ponytailGeometry(h)])), hairMaterial), { name: "ponytail", castShadow: true }));
