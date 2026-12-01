@@ -322,3 +322,29 @@ test("a hedge's sides are lit as if they leant skyward, so the side away from th
     if (side > 0.3) assert.ok(normal.getY(i) > 0.4, `normal ${i}: ${normal.getY(i).toFixed(2)}`);
   }
 });
+
+const CROWNED = ["broadleaf", "poplar", "birch", "cypress", "olive", "umbrellaPine", "almond"];
+
+test("on Low a leafy tree has no cut-out cards: its crown is a solid body wearing a leaf texture", () => {
+  for (const id of CROWNED) {
+    const near = build(id, "summer", { detail: false }).near;
+    assert.equal(near.some(isCard), false, id);
+    const crown = near.find((part) => part.material.map);
+    assert.ok(crown, `${id} crown`);
+    assert.ok(!crown.material.alphaTest, id);
+    assert.ok(crown.geometry.attributes.uv, `${id} uv`);
+  }
+});
+
+test("Medium and up keep the leaf cards", () => {
+  for (const id of CROWNED) assert.ok(build(id, "summer").near.some(isCard), id);
+});
+
+test("a Low crown fills the crown the cards would: nearly as wide and as tall", () => {
+  for (const id of CROWNED) {
+    const cards = box([build(id, "summer").near.find(isCard)]);
+    const crown = box([build(id, "summer", { detail: false }).near.find((part) => part.material.map)]);
+    const [a, b] = [cards.getSize(new THREE.Vector3()), crown.getSize(new THREE.Vector3())];
+    assert.ok(b.x > a.x * 0.8 && b.y > a.y * 0.8, `${id}: crown ${b.x.toFixed(1)} x ${b.y.toFixed(1)}, cards ${a.x.toFixed(1)} x ${a.y.toFixed(1)}`);
+  }
+});
