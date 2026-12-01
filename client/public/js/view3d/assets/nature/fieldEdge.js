@@ -7,6 +7,8 @@
 import * as THREE from "../../../three.js";
 import { defineAsset } from "./asset.js";
 import { bodyMaterial } from "./foliage.js";
+import { leafMassTexture } from "./foliageTextures.js";
+import { addHook } from "../materials.js";
 import { box, colour, groundAll, lumpy, merge, paint, shadeY } from "../geom.js";
 
 /** Stones of the wall: three courses of boxes, (x from, x to, height) per stone, slightly uneven. */
@@ -19,6 +21,32 @@ const STONES = Object.freeze(["#a89f8c", "#b8b09e", "#968e7c", "#aea592"].map((c
 const WALL_CAP = colour("#c2baa8");
 
 const HEDGE = Object.freeze({ spring: "#5c8f3a", summer: "#3a6a2c", autumn: "#8b5a2b", winter: "#8f8172" }); // winter: frosted grey twigs, a dark brown reads black on snow
+
+/** Metres of hedge one copy of the leaf texture covers. */
+const LEAF_TILE = 1.2;
+
+/**
+ * Lays the map in metres on a unit segment the layer stretches along x: the long sides by (along, up), the ends by
+ * (across, up), the top by (along, across), so the leaves keep their size on a 12 m segment as on a 1 m one.
+ */
+const hedgeUv = Object.assign(
+  (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <uv_vertex>",
+      `#include <uv_vertex>
+  #ifdef USE_MAP
+  { float along = 1.0;
+    #ifdef USE_INSTANCING
+      along = length(instanceMatrix[0].xyz);
+    #endif
+    vec3 n = abs(normal);
+    vec2 side = n.x > n.z ? vec2(position.z, position.y) : vec2(position.x * along, position.y);
+    vMapUv = (n.y > max(n.x, n.z) ? vec2(position.x * along, position.z) : side) / ${LEAF_TILE.toFixed(2)}; }
+  #endif`,
+    );
+  },
+  { key: "hedgeUv" },
+);
 
 /** A stone `x0` to `x1` wide (unit-length coordinates) with its own tilt of shade. */
 function stone(course, n, x0, x1) {
@@ -46,6 +74,8 @@ export const hedge = defineAsset({ id: "hedge", name: "Hedge", description: "Hed
   if (season === "winter") near.scale(1, 0.85, 0.7); // thin twigs: lower and narrower
   groundAll([near]);
   const far = box(1, 1.4, 1, color, 0, 0.7, 0);
-  const material = own(bodyMaterial(uniforms, 0.01));
+  // The leaves are a texture on the solid body, not cut-out cards: the GPU draws each pixel of a hedge once.
+  const material = addHook(own(bodyMaterial(uniforms, 0.01)), hedgeUv);
+  material.map = own(leafMassTexture());
   return { near: [{ geometry: own(shadeY(near, 0.55, 1, 0, 1.4)), material }], far: [{ geometry: own(far), material }] };
 });

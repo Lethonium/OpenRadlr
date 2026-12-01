@@ -245,3 +245,35 @@ test("no prop asks for Math.random", async () => {
   const dir = new URL("../public/js/view3d/assets/props/", import.meta.url);
   for (const file of readdirSync(dir)) assert.ok(!readFileSync(new URL(file, dir), "utf8").includes("Math.random"), file);
 });
+
+test("a hedge wears an opaque leaf texture, no cut-out cards: nothing behind it is drawn for nothing", () => {
+  for (const season of SEASONS) {
+    const [part] = build("hedge", season).near;
+    const { map } = part.material;
+    assert.ok(map, season);
+    assert.ok(!part.material.alphaTest, season);
+    assert.equal(map.wrapS, THREE.RepeatWrapping);
+    const { data } = map.image;
+    for (let i = 3; i < data.length; i += 4) assert.equal(data[i], 255);
+  }
+});
+
+test("the hedge's leaves tile: its texture's opposite edges meet like neighbouring texels", () => {
+  const { map } = build("hedge", "summer").near[0].material;
+  const { data, width, height } = map.image;
+  const grey = (x, y) => data[(y * width + x) * 4 + 1];
+  let seam = 0;
+  let inside = 0;
+  for (let y = 0; y < height; y += 1) {
+    seam += Math.abs(grey(width - 1, y) - grey(0, y));
+    inside += Math.abs(grey(width / 2, y) - grey(width / 2 - 1, y));
+  }
+  assert.ok(seam < inside * 1.5, `seam ${seam}, inside ${inside}`);
+});
+
+test("the hedge's leaves are laid in metres along a segment, however far the segment is stretched", () => {
+  const [part] = build("hedge", "summer").near;
+  const shader = { uniforms: {}, vertexShader: "#include <uv_vertex>", fragmentShader: "" };
+  part.material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /length\(instanceMatrix\[0\]\.xyz\)/);
+});
