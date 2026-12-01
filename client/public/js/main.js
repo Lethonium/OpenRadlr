@@ -288,6 +288,62 @@ function initWeatherPicker() {
   }
 }
 
+/**
+ * The start menu's View settings (#start-settings): the ride's view, graphics level, camera, time of day and frame
+ * rate readout, on the same stored settings as the ride's View popover.
+ */
+function initViewSettings() {
+  const controls = viewControls({ studio: false });
+  const fill = (id, options, value) => {
+    const select = $(id);
+    select.replaceChildren(...options.map((option) => new Option(option.label, option.id)));
+    select.value = value;
+  };
+  const view = readSetting(VIEW_KEY);
+  fill("start-view", controls.modes, controls.modes.some((mode) => mode.id === view) ? view : "3d");
+  fill("start-graphics", controls.graphics, readSetting(QUALITY_AUTO_KEY) === "1" || !readSetting(QUALITY_KEY) ? "auto" : qualityLevel(readSetting(QUALITY_KEY)));
+  fill("start-camera", controls.cameras, CAMERA_MODES[readSetting(CAMERA_KEY)] ? readSetting(CAMERA_KEY) : "chase");
+  fill("start-time", controls.times, TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
+  $("start-fps").checked = showFps();
+  const wire = (id, kind) => {
+    const element = $(id);
+    if (element.viewListening) return;
+    element.addEventListener("change", (event) => applyMenuViewSetting(kind, event.target.type === "checkbox" ? event.target.checked : event.target.value));
+    element.viewListening = true;
+  };
+  wire("start-view", "view");
+  wire("start-graphics", "graphics");
+  wire("start-camera", "camera");
+  wire("start-time", "time");
+  wire("start-fps", "fps");
+}
+
+/** A View setting picked in the start menu: stored for the ride, and the island behind the menu follows it. */
+function applyMenuViewSetting(kind, value) {
+  if (kind === "view") writeSetting(VIEW_KEY, value);
+  else if (kind === "graphics") {
+    writeSetting(QUALITY_AUTO_KEY, value === "auto" ? "1" : "0");
+    writeSetting(QUALITY_KEY, value === "auto" ? deviceQuality() : qualityLevel(value));
+  } else if (kind === "camera") writeSetting(CAMERA_KEY, value);
+  else if (kind === "time") writeSetting(TIME_KEY, value);
+  else if (kind === "fps") setShowFps(Boolean(value));
+  if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
+}
+
+/** Turns the island behind the menu on or off; its canvas moves into the menu's background with it. */
+function setMenu3d(on) {
+  if (!app.menu) return;
+  const canvas = $("world3d");
+  if (on && canvas.parentElement !== $("menu-world")) $("menu-world").append(canvas);
+  $("setup").classList.toggle("world-building", on && !$("setup").classList.contains("world-ready"));
+  app.menu.set3d(on);
+  if (!on) {
+    $("setup").classList.remove("world-building");
+    const { parent, next } = app.menuCanvasHome;
+    if (canvas.parentElement !== parent) parent.insertBefore(canvas, next);
+  }
+}
+
 /** Changes the weather setting: saved, shown in every picker, and drawn from the next frame on. */
 function setWeatherMode(mode) {
   writeSetting(WEATHER_KEY, weatherMode(mode));
@@ -309,6 +365,7 @@ function applySeason({ mode, season }) {
 /** Fills the season pickers and binds them once. */
 function initSeasonPicker() {
   initWeatherPicker();
+  initViewSettings();
   for (const id of SEASON_PICKERS) {
     const select = $(id);
     if (!select) continue;
@@ -1262,23 +1319,22 @@ function initMenuStage() {
   app.menu = new MenuStage({
     fetchRouteFile,
     fetchNetwork: fetchNetworkFile,
-    buildScene: use3d ? buildScene : null,
+    // Always given: the menu's settings can turn the island on later (`set3d`).
+    buildScene,
     biome: () => app.biome,
     season: () => app.season,
-    createView: use3d
-      ? (route, scene) => {
-          // The menu's drone view is drawn at the ride's level (at most High), built so from the start; the canvas
-          // is smoothed as that level wants it.
-          const quality = menuQuality(rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()));
-          const antialias = canvasAntialias({ level: quality, coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
-          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, progressive: true });
-          view.lens = droneLens(scene.overview);
-          view.pixelShare = MENU_PIXEL_SHARE;
-          paintBoardPosters(view, route.id ?? null, []);
-          view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
-          return view;
-        }
-      : null,
+    createView: (route, scene) => {
+      // The menu's drone view is drawn at the ride's level (at most High), built so from the start; the canvas
+      // is smoothed as that level wants it.
+      const quality = menuQuality(rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()));
+      const antialias = canvasAntialias({ level: quality, coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
+      const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, progressive: true });
+      view.lens = droneLens(scene.overview);
+      view.pixelShare = MENU_PIXEL_SHARE;
+      paintBoardPosters(view, route.id ?? null, []);
+      view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
+      return view;
+    },
     lensFor: (kind, overview) => (kind === "gym" || kind === "statue" || kind === "studio" ? gymLens(overview) : droneLens(overview)),
     // The first world opens with a descent from high over the island.
     createCamera: (overview) => new MenuCamera(overview, { reducedMotion, intro: true }),
@@ -1315,6 +1371,8 @@ function initMenuStage() {
       view.render({ riders: [], myId: null, timeS, utcSeconds: Date.now() / 1000, colors: themeColors() });
     },
   });
+  // Off on Low, in the 2D view and wherever the device has not shown it draws 3D smoothly (see `menuUses3d`).
+  if (!use3d) app.menu.set3d(false);
   app.drawMenuStage = drawStage;
 }
 

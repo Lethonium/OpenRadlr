@@ -71,6 +71,8 @@ export class MenuStage {
   #lastTime = null;
   #stopped = false;
   #paused = false;
+  /** Whether the island is wanted (see `set3d`); a stage without builders never draws one. */
+  #wants3d = true;
 
   /**
    * @param {object} deps
@@ -105,7 +107,28 @@ export class MenuStage {
   }
 
   get uses3d() {
-    return Boolean(this.deps.buildScene && this.deps.createView);
+    return this.#wants3d && Boolean(this.deps.buildScene && this.deps.createView);
+  }
+
+  /**
+   * Turns the island behind the menu off (its world is freed, the map shows) or on again (the picked route's island
+   * is built), as the rider's view and graphics settings ask.
+   * @param {boolean} on
+   */
+  set3d(on) {
+    if (on === this.#wants3d) return Promise.resolve();
+    this.#wants3d = on;
+    if (on) return this.#stopped ? Promise.resolve() : this.select(this.#routes, this.#selectedId, { force: true });
+    this.deps.clearTimer(this.#buildTimer);
+    if (this.#frame !== null) this.deps.cancelFrame(this.#frame);
+    this.#frame = null;
+    this.#view?.dispose();
+    this.#view = null;
+    this.#viewRouteId = null;
+    this.#viewBiome = null;
+    this.#buildingKey = null;
+    this.deps.onWorld(false);
+    return Promise.resolve();
   }
 
   /** The route the 3D view on screen was built for (null while building). */

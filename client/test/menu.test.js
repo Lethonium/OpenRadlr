@@ -1035,3 +1035,37 @@ test("the menu builds no ride level ahead", async () => {
   assert.deepEqual(log.views.at(-1).prepared, []);
   assert.deepEqual(builds.filter(Boolean), []);
 });
+
+// --- the island turned off and on from the menu's settings ---------------------------------------
+
+test("set3d(false) disposes the island and reports no world", async () => {
+  const { stage, log } = fakeStage();
+  await stage.select(listed, "rolling-hills");
+  log.builds[0].resolve();
+  await settle();
+  const view = log.views.at(-1);
+  stage.set3d(false);
+  assert.equal(view.disposed, true);
+  assert.equal(log.world.at(-1), false);
+  assert.equal(stage.uses3d, false);
+});
+
+test("set3d(true) builds the picked route's island", async () => {
+  const { stage, log } = fakeStage();
+  stage.set3d(false);
+  await stage.select(listed, "rolling-hills");
+  assert.equal(log.builds.length, 0);
+  await stage.set3d(true);
+  await settle();
+  assert.equal(log.builds.length, 1);
+  assert.equal(log.builds[0].id, "rolling-hills");
+});
+
+test("a stage turned off builds nothing on a new pick", async () => {
+  const { stage, log } = fakeStage();
+  stage.set3d(false);
+  await stage.select(listed, "rolling-hills");
+  await settle();
+  assert.equal(log.builds.length, 0);
+  assert.equal(log.routes.at(-1).route, "rolling-hills", "the map still follows the pick");
+});
