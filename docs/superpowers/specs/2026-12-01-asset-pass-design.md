@@ -38,3 +38,11 @@ Non-goals: new assets, a new art style, image files. Anti-goals: anything that c
 6. **Other buildings and street details** the same way, after the houses.
 
 Branch `feat/asset-pass`, from `feat/perf-bench` (PR #159), its own PR.
+
+## Follow-ups (owner, 2026-12-01)
+
+- **Low trees without leaf cards.** On Low, a tree's crown is its hull wearing a leaf texture (like the hedges: opaque,
+  tiling, tinted by the season's colour) instead of hull plus cut-out leaf cards. No gaps, so no alpha-tested
+  overdraw, and fewer triangles: cheaper on the tablet, which is pixel-bound. Medium and up keep the cards. The hull
+  then needs a rounder, lumpier shape (more detail than the 20-face blob it is today) and UVs that keep the leaves'
+  size; the far body and the tree pictures (impostors) stay as they are.
