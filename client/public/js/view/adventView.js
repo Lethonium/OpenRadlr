@@ -8,6 +8,7 @@ import { t, tn } from "../i18n/i18n.js";
 import { ADVENT_DAYS, adventToday } from "../profile/advent.js";
 import { formatDistanceWithUnit } from "../util/format.js";
 import { badgeSvg } from "./badges.js";
+import { drawWhenChanged, element } from "./dom.js";
 
 /** The rewards in the order they are earned: the look piece each unlocks (or the pin) and what earns it. */
 const REWARDS = Object.freeze([
@@ -62,27 +63,17 @@ export function adventStrip({ doors, nowMs, offered, names, earned = {} }) {
   };
 }
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 /**
- * Writes the calendar into its section; redrawn only when what it shows changed (the menu refreshes every few
- * seconds, and redrawing would drop focus and close nothing but flicker).
+ * Writes the calendar into its section, redrawn only when what it shows changed.
  * @param {HTMLElement} section `#advent`
  * @param {ReturnType<typeof adventStrip>} strip
  * @param {(routeId: string) => void} onPick
  */
 export function renderAdvent(section, strip, onPick) {
-  section.adventPick = onPick;
-  const key = JSON.stringify(strip);
-  if (section.dataset.drawn === key) return;
-  section.dataset.drawn = key;
-  const pick = (routeId) => section.adventPick(routeId);
+  drawWhenChanged(section, JSON.stringify(strip), onPick, (pick) => draw(section, strip, pick));
+}
 
+function draw(section, strip, pick) {
   const head = element("div", "advent-head");
   const badge = element("div", "advent-today-door");
   badge.setAttribute("aria-hidden", "true");

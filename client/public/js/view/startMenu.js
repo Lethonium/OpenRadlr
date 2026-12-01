@@ -9,6 +9,7 @@ import { PRESETS } from "../workout/presets.js";
 import { planDuration } from "../workout/plan.js";
 import { distanceUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation } from "../util/format.js";
 import { t, tn } from "../i18n/i18n.js";
+import { drawWhenChanged, element } from "./dom.js";
 
 /** "3 riding now · 50 max" style status, or a hint when the server is unreachable. */
 export function serverStatus(info) {
@@ -185,35 +186,12 @@ export function routeCharacter(route) {
   return t("menu.route.hilly");
 }
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 /** "3 riders", or "3 riders · 1 📱" when some of them pedal with phone paddles. */
 export function routeRiders(route) {
   const riders = route.players ?? 0;
   const phones = Math.min(route.phone_players ?? 0, riders);
   const text = tn("menu.riders", riders);
   return phones > 0 ? t("menu.riders.withPhones", { riders: text, phones }) : text;
-}
-
-/** The latest select handler per list: a list that isn't redrawn still calls the current one. */
-const handlers = new WeakMap();
-
-/**
- * Rewrites `list` only when what it shows changed. The menu refreshes every few
- * seconds; redrawing unchanged cards under the pointer drops their hover state and
- * focus, which reads as a flicker.
- * @param {(select: (id: string) => void) => void} draw
- */
-function drawWhenChanged(list, key, onSelect, draw) {
-  handlers.set(list, onSelect);
-  if (list.dataset.drawn === key) return;
-  list.dataset.drawn = key;
-  draw((id) => handlers.get(list)(id));
 }
 
 /**
