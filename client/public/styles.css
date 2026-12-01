@@ -9027,3 +9027,53 @@ body.working-out #paddles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* The ride's loading screen (before joining) and its overlay over the 3D view (a mid-ride rebuild). */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.world-loading {
+  position: absolute;
+  z-index: 5;
+  background: rgba(15, 18, 22, 0.92);
+}
+
+.loading-panel {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  width: min(420px, 100%);
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+
+.loading-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.loading-route,
+.loading-step {
+  margin: 0;
+  color: var(--muted);
+}
+
+.loading-route:empty {
+  display: none;
+}
+
+.loading-bar {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}

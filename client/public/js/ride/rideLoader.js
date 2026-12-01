@@ -73,7 +73,7 @@ export async function loadRideWorld(deps, { routeId, wants3d, menuView = null, t
       result.error = error;
       return result;
     }
-    onEvent(`world built ${held.quality ?? ""} ${Math.round(now() - started)} ms`.replace("  ", " "));
+    onEvent(`world built ${held.quality ?? "?"}, ${Math.round(now() - started)} ms`); // i18n-ok: a performance log line
   }
   if (aborted()) return result;
   onStep("warm");
