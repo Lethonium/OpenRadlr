@@ -11,32 +11,35 @@ const DECEMBER = 11;
 
 const door = (day, routeId, km) => Object.freeze({ day, routeId, distanceM: km * 1000 });
 
-/** Short rides on weekdays, longer ones at weekends (1 Dec 2026 is a Tuesday), the Island Tour on the 24th. */
+/**
+ * Easy on purpose: 15–25 minutes on weekdays, a bit longer at weekends (1 Dec 2026 is a Tuesday),
+ * part of the Island Tour on the 24th.
+ */
 export const ADVENT_DAYS = Object.freeze([
-  door(1, "rolling-hills", 7),
-  door(2, "riverside-flats", 8),
-  door(3, "forge-circuit", 9),
-  door(4, "velodrome", 5),
-  door(5, "balcony-road", 12),
-  door(6, "cape-loop", 20),
-  door(7, "rolling-hills", 10),
-  door(8, "herne-hill", 5),
-  door(9, "riverside-flats", 10),
-  door(10, "col-de-la-forge", 12),
-  door(11, "forge-circuit", 9),
-  door(12, "island-tour", 25),
-  door(13, "cape-loop", 20),
-  door(14, "rolling-hills", 12),
-  door(15, "herne-hill-clockwise", 6),
-  door(16, "balcony-road", 12),
-  door(17, "riverside-flats", 12),
-  door(18, "forge-circuit", 10),
-  door(19, "col-de-la-forge", 12),
-  door(20, "island-tour", 30),
-  door(21, "rolling-hills", 15),
-  door(22, "velodrome", 8),
-  door(23, "cape-loop", 20),
-  door(24, "island-tour", 34),
+  door(1, "rolling-hills", 5),
+  door(2, "riverside-flats", 5),
+  door(3, "forge-circuit", 5),
+  door(4, "velodrome", 3),
+  door(5, "balcony-road", 8),
+  door(6, "cape-loop", 10),
+  door(7, "rolling-hills", 6),
+  door(8, "herne-hill", 4),
+  door(9, "riverside-flats", 6),
+  door(10, "col-de-la-forge", 6),
+  door(11, "forge-circuit", 6),
+  door(12, "island-tour", 12),
+  door(13, "cape-loop", 12),
+  door(14, "rolling-hills", 7),
+  door(15, "herne-hill-clockwise", 5),
+  door(16, "balcony-road", 7),
+  door(17, "riverside-flats", 7),
+  door(18, "forge-circuit", 7),
+  door(19, "col-de-la-forge", 8),
+  door(20, "island-tour", 15),
+  door(21, "rolling-hills", 8),
+  door(22, "velodrome", 5),
+  door(23, "cape-loop", 8),
+  door(24, "island-tour", 15),
 ]);
 
 const dayStart = (day) => new Date(YEAR, DECEMBER, day).getTime();
@@ -74,4 +77,15 @@ export function adventDoors(records, nowMs) {
   const done = adventDone(records);
   const today = adventToday(nowMs);
   return ADVENT_DAYS.map((d) => ({ ...d, open: d.day <= today, done: done.has(d.day) }));
+}
+
+/** The longest run of doors done one after another (doors 3–12 is a run of 10), whenever they were ridden. */
+export function adventRun(done) {
+  let best = 0;
+  let run = 0;
+  for (const { day } of ADVENT_DAYS) {
+    run = done.has(day) ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
 }

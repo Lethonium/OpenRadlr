@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { ADVENT_DAYS, adventDone, adventDoors, adventOpen, adventToday } from "../public/js/profile/advent.js";
+import { ADVENT_DAYS, adventDone, adventRun, adventDoors, adventOpen, adventToday } from "../public/js/profile/advent.js";
 
 const at = (y, m, d, h = 18, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 const ride = (routeId, distanceM, startedAt) => ({ routeId, distanceM, startedAt, durationS: 1800 });
@@ -34,11 +34,11 @@ test("adventToday: the newest open door", () => {
 });
 
 test("door 1 is done by its route and distance on its day", () => {
-  assert.deepEqual(done([ride("rolling-hills", 7000, at(2026, 12, 1))]), [1]);
+  assert.deepEqual(done([ride("rolling-hills", 5000, at(2026, 12, 1))]), [1]);
 });
 
 test("a ride short of the door's distance does not open it", () => {
-  assert.deepEqual(done([ride("rolling-hills", 6999, at(2026, 12, 1))]), []);
+  assert.deepEqual(done([ride("rolling-hills", 4999, at(2026, 12, 1))]), []);
 });
 
 test("a ride on another route does not open the door", () => {
@@ -46,13 +46,13 @@ test("a ride on another route does not open the door", () => {
 });
 
 test("a ride before December counts for nothing", () => {
-  assert.deepEqual(done([ride("rolling-hills", 7000, at(2026, 11, 30))]), []);
+  assert.deepEqual(done([ride("rolling-hills", 5000, at(2026, 11, 30))]), []);
 });
 
 test("missed doors can be caught up until New Year's Day", () => {
-  assert.deepEqual(done([ride("riverside-flats", 8000, at(2026, 12, 5))]), [2]);
-  assert.deepEqual(done([ride("rolling-hills", 7000, at(2027, 1, 1))]), [1]);
-  assert.deepEqual(done([ride("rolling-hills", 7000, at(2027, 1, 2, 0, 1))]), []);
+  assert.deepEqual(done([ride("riverside-flats", 5000, at(2026, 12, 5))]), [2]);
+  assert.deepEqual(done([ride("rolling-hills", 5000, at(2027, 1, 1))]), [1]);
+  assert.deepEqual(done([ride("rolling-hills", 5000, at(2027, 1, 2, 0, 1))]), []);
 });
 
 test("a ride cannot open a door whose day has not come", () => {
@@ -80,4 +80,17 @@ test("adventDoors: open up to today, done where a ride opened it", () => {
     ],
   );
   assert.equal(doors[2].routeId, "forge-circuit");
+});
+
+test("the doors are easy: weekdays up to 8 km, weekends and Christmas Eve up to 15 km", () => {
+  for (const door of ADVENT_DAYS) {
+    const weekday = new Date(2026, 11, door.day).getDay() % 6 !== 0 && door.day !== 24;
+    assert.ok(door.distanceM <= (weekday ? 8000 : 15_000), `door ${door.day}`);
+  }
+});
+
+test("adventRun: the longest run of doors done one after another", () => {
+  assert.equal(adventRun(new Set()), 0);
+  assert.equal(adventRun(new Set([1, 2, 3, 5, 6])), 3);
+  assert.equal(adventRun(new Set(Array.from({ length: 10 }, (_, i) => i + 8))), 10);
 });
