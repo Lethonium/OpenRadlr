@@ -25,6 +25,12 @@ function recorder(start = T0) {
 const record = (start) =>
   rideRecord({ recorder: recorder(start), splits: [], splitMode: "5", routeId: "rolling-hills", measured: true, profile: { ftp: 250, weightKg: 70 } });
 
+test("rideRecord keeps the look code the ride was ridden in, or null", () => {
+  const base = { recorder: recorder(T0), splits: [], splitMode: "5", routeId: "rolling-hills", measured: true, profile: {} };
+  assert.equal(rideRecord({ ...base, look: "1abc" }).look, "1abc");
+  assert.equal(rideRecord(base).look, null);
+});
+
 test("rideRecord: totals, identity and settings", () => {
   const r = record();
   assert.equal(r.version, 2);

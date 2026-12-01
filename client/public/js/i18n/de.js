@@ -1040,6 +1040,8 @@ export default {
   "achievement.advent20.hint": "Öffne 20 Türchen des Adventskalenders am Stück.",
   "achievement.advent.name": "Adventsradler",
   "achievement.advent.hint": "Öffne alle 24 Türchen des Adventskalenders.",
+  "achievement.sleighRide.name": "Ho ho ho",
+  "achievement.sleighRide.hint": "Fahre das Schlittenrad mit der Nikolausmütze.",
   "advent.title": "Adventskalender",
   "advent.today": "Tag {day}: {route}, {distance}",
   "advent.todayDone": "Tag {day} ist geschafft. Morgen öffnet sich das nächste Türchen.",

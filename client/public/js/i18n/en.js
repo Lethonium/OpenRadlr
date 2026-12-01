@@ -1040,6 +1040,8 @@ export default {
   "achievement.advent20.hint": "Open 20 advent calendar doors in a row.",
   "achievement.advent.name": "Advent Rider",
   "achievement.advent.hint": "Open all 24 doors of the advent calendar.",
+  "achievement.sleighRide.name": "Ho Ho Ho",
+  "achievement.sleighRide.hint": "Ride the sleigh bike in the Santa hat.",
   "advent.title": "Advent calendar",
   "advent.today": "Day {day}: {route}, {distance}",
   "advent.todayDone": "Day {day} is done. The next door opens tomorrow.",
