@@ -184,11 +184,12 @@ const benchCadence = (speed, grade) => (speed < 0.4 ? 0 : clamp(58 + speed * 3.4
 const BENCH_CLIMB = 8;
 
 /**
- * The workbench's cyclist: a look from the options, ridden in place at `speed` km/h.
- * @param {{track?: (resource: any) => any, uniforms?: ReturnType<typeof createSharedUniforms>, type?: string, frame?: string,
+ * The workbench's cyclist: a look from the options, ridden in place at `speed` km/h. A rider look's own `bike` and
+ * `frameAccent` stand in for `type` and `accent` (the 2D sprite jobs pass the look as it is).
+ * @param {{track?: (resource: any) => any, uniforms?: ReturnType<typeof createSharedUniforms>, type?: string, bike?: string, frame?: string, frameAccent?: string,
  *   accent?: string, speed?: number, standing?: boolean, trailer?: string} & Partial<import("./look.js").RiderLook>} [options]
  */
-export function create({ track, uniforms, type = "road", frame = "#2f5f9e", accent = "#f2efe8", speed = 24, standing = false, trailer = "none", ...options } = {}) {
+export function create({ track, uniforms, bike, type = bike ?? "road", frame = "#2f5f9e", frameAccent, accent = frameAccent ?? "#f2efe8", speed = 24, standing = false, trailer = "none", ...options } = {}) {
   const owner = createOwner(track);
   const { height, weight, kit, pattern, primary, skin, helmetStyle, sockHeight, hairStyle, moustache } = options;
   const chosen = { height, weight, kit, pattern, primary, skin, helmetStyle, sockHeight, hairStyle, moustache };

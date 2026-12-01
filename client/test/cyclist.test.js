@@ -173,3 +173,13 @@ for (const type of Object.keys(BIKE_TYPES)) {
     assert.ok(trianglesOf(simple.object) * 8 < trianglesOf(full.object), `${trianglesOf(simple.object)} vs ${trianglesOf(full.object)}`);
   });
 }
+
+test("the workbench cyclist draws a look's bike, as the 2D sprite jobs pass it", () => {
+  const length = (options) => {
+    const made = RIDERS.cyclist.create({ ...options, speed: 0 });
+    const size = new THREE.Box3().setFromObject(made.object).getSize(new THREE.Vector3());
+    made.dispose();
+    return size.x;
+  };
+  assert.ok(length({ bike: "sleigh" }) > length({ bike: "road" }) + 0.3);
+});
