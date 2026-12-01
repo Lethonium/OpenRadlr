@@ -183,3 +183,17 @@ export function rideStartLevel(storedQuality, storedView, signals) {
   const pick = firstRunQuality(null, signals, null);
   return pick && !pick.view ? pick.quality : null;
 }
+
+/**
+ * What a ride does when the probe finds its frames slow: draw fewer pixels while above the floor (no rebuild, so no
+ * stall and no second world), else go to the map for the rest of the ride and start the next one a level lower
+ * ("2d" from Low: the map from then on).
+ * @param {{level: string, share: number}} options
+ * @returns {{share: number} | {map: true, nextLevel: string}}
+ */
+export function slowFrameAction({ level, share }) {
+  const next = nextPixelShare(share);
+  if (next !== null) return { share: next };
+  const index = LEVELS.indexOf(level);
+  return { map: true, nextLevel: index > 0 ? LEVELS[index - 1] : "2d" };
+}

@@ -563,6 +563,7 @@ export default {
   "view.sideTitle": "Side view with the road's height",
   "view.needsWebgl": "3D needs WebGL 2",
   "quality.picked2d": "Your device works best with the 2D view. You can switch to 3D in the menu.",
+  "quality.nextRide": "Frames were slow: the map for the rest of this ride, “{level}” graphics from the next one.",
   "view.unavailable": "3D view unavailable on this device",
   "view.gymNeeds3d": "The gym needs 3D (WebGL2), which this device lacks. The timer and cues still work.",
   "join.error.network": "No road network for map {mapId} (HTTP {status}).",

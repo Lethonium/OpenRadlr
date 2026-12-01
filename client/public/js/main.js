@@ -140,7 +140,7 @@ import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
 import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
-import { QualityProbe, canTakeOverMenuWorld, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel } from "./view3d/qualityPick.js";
+import { QualityProbe, canTakeOverMenuWorld, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, slowFrameAction } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
 import { droneLens, gymLens } from "./view3d/lenses.js";
@@ -1194,14 +1194,25 @@ function probeRideQuality(time) {
   if (!active) return;
   // Compiling shaders or rebuilding layers (after a step, too) is slow by itself: those frames and the next moments do not count.
   if (app.view3d.busy) return probe.settle(time, QUALITY_PROBE_SETTLE_S);
-  const next = probe.frame(time, app.view3d.quality);
+  const view = app.view3d;
+  const next = probe.frame(time, view.quality);
   if (next === null) return;
-  if (next === "2d") {
+  // Slow: fewer pixels first (live, no rebuild); at the floor the map for this ride and a lower level for the next.
+  const action = slowFrameAction({ level: view.quality, share: view.pixelShare });
+  if (action.share) {
+    view.pixelShare = action.share;
+    app.perfLog?.event(performance.now(), `pixel share ${action.share}`); // i18n-ok: a performance log line
+    return;
+  }
+  if (action.nextLevel === "2d") {
     writeSetting(QUALITY_AUTO_KEY, "0");
     setViewMode("map");
     notify(t("quality.picked2d"));
   } else {
-    setQuality(next);
+    writeSetting(QUALITY_KEY, action.nextLevel);
+    app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${action.nextLevel} from the next ride`); // i18n-ok: a performance log line
+    setViewMode("map", { remember: false });
+    notify(t("quality.nextRide", { level: t(GRAPHICS_LABELS[action.nextLevel]) }));
   }
 }
 
@@ -1330,7 +1341,11 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   const screen = new LoadingScreen($("loading"));
   screen.show(app.route.name);
   const controller = new AbortController();
-  screen.onCancel(() => controller.abort());
+  // Back to the menu at once; a build still under way is dropped when it lands (the loader disposes what it made).
+  screen.onCancel(() => {
+    controller.abort();
+    if (app.ride === ride) endRide();
+  });
   const signal = controller.signal;
   closeMenuStage(app.route.id, app.routeFile.map?.id ?? null);
   const menuView = app.menuView;

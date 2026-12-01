@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QualityProbe, adjustQuality, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, canTakeOverMenuWorld, crashStepDown, nextPixelShare } from "../public/js/view3d/qualityPick.js";
+import { QualityProbe, adjustQuality, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, canTakeOverMenuWorld, crashStepDown, nextPixelShare, slowFrameAction } from "../public/js/view3d/qualityPick.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -203,4 +203,16 @@ test("the pixel share drops in steps to its floor", () => {
   assert.equal(nextPixelShare(1), 0.85);
   assert.equal(nextPixelShare(0.6), 0.5);
   assert.equal(nextPixelShare(0.5), null);
+});
+
+test("slow frames above the floor draw fewer pixels", () => {
+  assert.deepEqual(slowFrameAction({ level: "medium", share: 1 }), { share: 0.85 });
+});
+
+test("slow frames at the floor go to the map and the next ride one level lower", () => {
+  assert.deepEqual(slowFrameAction({ level: "medium", share: 0.5 }), { map: true, nextLevel: "low" });
+});
+
+test("slow frames at the floor on Low go to the map for good", () => {
+  assert.deepEqual(slowFrameAction({ level: "low", share: 0.5 }), { map: true, nextLevel: "2d" });
 });
