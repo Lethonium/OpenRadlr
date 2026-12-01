@@ -31,7 +31,8 @@ export const GRASS_VERTEX_BLADE = `
   vec4 tc = texture2D(uC, tuv);
   float dist = length(p - uCam.xz);
   // The coarse density, cut back to zero on the plan's road, river and built cells (finer than the ground texture).
-  float dens = tc.a * texture2D(uK, (p - uKBox.xy)/uKBox.zw).r;
+  // The clearance filters between its texels and is cut at half: a line along the verge, not 4 m steps.
+  float dens = tc.a * step(0.5, texture2D(uK, (p - uKBox.xy)/uKBox.zw).r);
   float fade = (1.0 - smoothstep(uROut*0.8, uROut, dist)) * (uFadeIn.x < 0.0 ? 1.0 : smoothstep(uFadeIn.x, uFadeIn.y, dist));
   float keep = step(fract(rnd*13.73), dens*fade);
   // A rejected root collapses to a point before the height, wind and colour work: its triangles have no area.

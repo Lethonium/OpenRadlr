@@ -30,7 +30,57 @@ const RIVER_SAMPLE_STEP = 8; // half the path step: gaps between samples never o
  * @property {number} columns
  * @property {number} rows
  * @property {Uint8Array} data row by row, one `MASK` value per cell
+ * @property {Uint8Array} [roadGap] row by row, how far each cell's middle is from the nearest road's grass line (the
+ *   outer edge of its verge), in `ROAD_GAP_REACH` steps: see `roadGapAt`
  */
+
+/** Metres either side of a road's grass line that `roadGap` tells apart; beyond, a cell reads as this far. */
+export const ROAD_GAP_REACH = 12;
+const GAP_SCALE = 255 / (2 * ROAD_GAP_REACH);
+
+/** The byte `roadGap` keeps for a cell `metres` past the grass line (negative: on the road side). */
+export const gapByte = (metres) => Math.round((Math.min(ROAD_GAP_REACH, Math.max(-ROAD_GAP_REACH, metres)) + ROAD_GAP_REACH) * GAP_SCALE);
+
+/** Metres from cell (i, j)'s middle to the nearest road's grass line, negative on the road; far from roads `ROAD_GAP_REACH`. */
+export const roadGapAt = (masks, i, j) => (masks.roadGap ? masks.roadGap[j * masks.columns + i] / GAP_SCALE - ROAD_GAP_REACH : ROAD_GAP_REACH);
+
+/** The last point of a road (its samples stop up to a step short of it). */
+function roadEnd(route) {
+  const { x, y } = route.positionAt(route.length);
+  return { x, z: -y };
+}
+
+/**
+ * Writes into `masks.roadGap` the distance of every cell's middle to the stretches between neighbouring samples of
+ * the same road (the last one on to the road's end), less the road's half width and verge, keeping the nearest road's.
+ */
+function stampRoadGaps(masks, samples) {
+  const { cell, x0, z0, columns, rows } = masks;
+  const gap = new Float32Array(columns * rows).fill(ROAD_GAP_REACH);
+  for (let k = 0; k < samples.length; k += 1) {
+    const a = samples[k];
+    const b = samples[k + 1]?.route === a.route ? samples[k + 1] : roadEnd(a.route);
+    const line = roadHalfWidth(a.route.lanes) + VERGE;
+    const r = line + ROAD_GAP_REACH;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const length2 = dx * dx + dz * dz;
+    const i0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - r - x0) / cell));
+    const i1 = Math.min(columns - 1, Math.floor((Math.max(a.x, b.x) + r - x0) / cell));
+    const j0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - r - z0) / cell));
+    const j1 = Math.min(rows - 1, Math.floor((Math.max(a.z, b.z) + r - z0) / cell));
+    for (let j = j0; j <= j1; j += 1) {
+      const z = z0 + (j + 0.5) * cell;
+      for (let i = i0; i <= i1; i += 1) {
+        const x = x0 + (i + 0.5) * cell;
+        const t = length2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / length2)) : 0;
+        const metres = Math.hypot(x - a.x - dx * t, z - a.z - dz * t) - line;
+        if (metres < gap[j * columns + i]) gap[j * columns + i] = metres;
+      }
+    }
+  }
+  masks.roadGap = Uint8Array.from(gap, gapByte);
+}
 
 /** Marks every cell a disc of radius `r` at (x, z) touches whose value is free, or one of `also`. */
 export function stampDisc(masks, x, z, r, value, also = []) {
@@ -75,6 +125,7 @@ export function buildMasks({ roads, rivers, bounds, cell = 4, maxCells = MAX_CEL
   }
   for (const s of roads.samples) stampDisc(masks, s.x, s.z, roadHalfWidth(s.route.lanes) + VERGE + 0.5, MASK.road);
   for (const s of roads.samples) stampDisc(masks, s.x, s.z, roadHalfWidth(s.route.lanes) + VERGE + ROAD_MARGIN, MASK.verge);
+  stampRoadGaps(masks, roads.samples);
   return masks;
 }
 

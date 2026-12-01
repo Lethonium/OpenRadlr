@@ -67,7 +67,7 @@ async function waitForWorkbench(page) {
   await page.waitForFunction(() => globalThis.Workbench?.ready === true, null, { timeout: TIMEOUT });
 }
 
-/** Joins a ride as "World Check" on the simulator, pauses at the join point and waits for its world. */
+/** Joins a ride as "World Check" on the simulator, pauses at the join point, waits for its world and rides on. */
 async function waitForRideWorld(page) {
   await page.locator("#name").fill("World Check");
   // The simulator, not the thumb paddles a trainerless browser would pick: no paddles or trainer warning over the world.
@@ -87,6 +87,9 @@ async function waitForRideWorld(page) {
   // island (or the 2D map), which is easy to mistake for a finished shot.
   await page.locator("#world-wrap").waitFor({ state: "visible", timeout: TIMEOUT }).catch(() => {});
   await page.waitForFunction(() => !globalThis.document.querySelector("#view-note")?.textContent, null, { timeout: TIMEOUT }).catch(() => {});
+  // The map covers the world until it has drawn; a paused ride looks down from above: ride on for the shot.
+  await page.locator("#ride-map").waitFor({ state: "hidden", timeout: TIMEOUT }).catch(() => {});
+  await page.locator("#pause-ride").click({ timeout: 5000 }).catch(() => {});
 }
 
 /** Runs one shot in its own page and writes its PNG; returns the path. */
