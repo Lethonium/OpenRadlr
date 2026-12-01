@@ -1454,6 +1454,8 @@ function applyRoster(roster) {
   app.profile = profiles.load();
   // Progress: the season goals, and what the profile and goals pages read from the history.
   loadGoalsState();
+  // The calendar waits for the new rider's rides, not the last rider's doors.
+  app.adventRecords = null;
   app.profileData = null;
   app.goalData = null;
   app.lemonHunt = null;

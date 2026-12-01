@@ -8844,7 +8844,7 @@ body.working-out #paddles {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: var(--paper);
+  background: var(--door-paper, var(--paper));
   color: var(--ink);
   box-shadow: inset 0 0 0 1px rgba(42, 31, 23, 0.15), inset 6px 0 10px rgba(42, 31, 23, 0.18);
 }
@@ -8891,15 +8891,22 @@ body.working-out #paddles {
   font-weight: 700;
 }
 
-.advent-door.done {
-  background: radial-gradient(circle at 70% 38%, rgba(233, 196, 106, 0.55) 0 14px, transparent 15px), var(--paper);
+/* a done door: a pale green page with a gold star in a soft gold glow */
+.advent-doors .done {
+  --door-paper: #e3f0dc;
 }
 
 .advent-door.done::after {
-  content: "★";
+  content: "\2605";
   position: absolute;
-  right: 6px;
+  right: 3px;
   top: 3px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(233, 196, 106, 0.6), rgba(233, 196, 106, 0) 70%);
   font-size: 1.05rem;
   color: #c9952a;
 }
