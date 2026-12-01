@@ -20,7 +20,21 @@ const COURSES = Object.freeze([
 const STONES = Object.freeze(["#a89f8c", "#b8b09e", "#968e7c", "#aea592"].map((c) => colour(c)));
 const WALL_CAP = colour("#c2baa8");
 
-const HEDGE = Object.freeze({ spring: "#5c8f3a", summer: "#3a6a2c", autumn: "#8b5a2b", winter: "#8f8172" }); // winter: frosted grey twigs, a dark brown reads black on snow
+const HEDGE = Object.freeze({ spring: "#6a9e44", summer: "#4f8238", autumn: "#9a6a34", winter: "#9a8c7c" }); // winter: frosted grey twigs, a dark brown reads black on snow
+
+/** How far a hedge's side normals lean up (added to y): a leafy side catches the sky, so its shaded side is not black. */
+const SKYWARD = 0.9;
+
+/** Leans every sideways normal up by `lean` (the leaf cards of the trees do the same). */
+function skyward(normal, lean) {
+  for (let i = 0; i < normal.count; i += 1) {
+    const [x, y, z] = [normal.getX(i), normal.getY(i), normal.getZ(i)];
+    if (y < -0.5) continue;
+    const up = y + lean;
+    const length = Math.hypot(x, up, z);
+    normal.setXYZ(i, x / length, up / length, z / length);
+  }
+}
 
 /** Metres of hedge one copy of the leaf texture covers. */
 const LEAF_TILE = 1.2;
@@ -73,6 +87,7 @@ export const hedge = defineAsset({ id: "hedge", name: "Hedge", description: "Hed
   groundAll([near]);
   if (season === "winter") near.scale(1, 0.85, 0.7); // thin twigs: lower and narrower
   groundAll([near]);
+  skyward(near.attributes.normal, SKYWARD);
   const far = box(1, 1.4, 1, color, 0, 0.7, 0);
   // The leaves are a texture on the solid body, not cut-out cards: the GPU draws each pixel of a hedge once.
   const material = addHook(own(bodyMaterial(uniforms, 0.01)), hedgeUv);

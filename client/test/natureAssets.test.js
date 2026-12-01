@@ -258,6 +258,13 @@ test("a hedge wears an opaque leaf texture, no cut-out cards: nothing behind it 
   }
 });
 
+test("a hedge's leaf texture keeps its colour from afar: seen whole, it is nearly white", () => {
+  const { data } = build("hedge", "summer").near[0].material.map.image;
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) sum += data[i + 1];
+  assert.ok(sum / (data.length / 4) > 0.8 * 255, `mean ${(sum / (data.length / 4)).toFixed(0)}`);
+});
+
 test("the hedge's leaves tile: its texture's opposite edges meet like neighbouring texels", () => {
   const { map } = build("hedge", "summer").near[0].material;
   const { data, width, height } = map.image;
@@ -276,4 +283,12 @@ test("the hedge's leaves are laid in metres along a segment, however far the seg
   const shader = { uniforms: {}, vertexShader: "#include <uv_vertex>", fragmentShader: "" };
   part.material.onBeforeCompile(shader);
   assert.match(shader.vertexShader, /length\(instanceMatrix\[0\]\.xyz\)/);
+});
+
+test("a hedge's sides are lit as if they leant skyward, so the side away from the sun still catches the sky", () => {
+  const { normal } = build("hedge", "summer").near[0].geometry.attributes;
+  for (let i = 0; i < normal.count; i += 1) {
+    const side = Math.hypot(normal.getX(i), normal.getZ(i));
+    if (side > 0.3) assert.ok(normal.getY(i) > 0.4, `normal ${i}: ${normal.getY(i).toFixed(2)}`);
+  }
 });

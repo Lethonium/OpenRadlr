@@ -78,13 +78,14 @@ export function leafTexture(size = 128, seed = 11, slenderness = 0.65) {
 export function leafMassTexture(size = 128, seed = 17) {
   const random = seededRandom(seed);
   const data = new Uint8Array(size * size * 4);
-  for (let i = 0; i < size * size; i += 1) data.set([70, 78, 62, 255], i * 4);
+  // Light gaps and leaves: the vertex colour is the hedge's colour, the texture only its play of light.
+  for (let i = 0; i < size * size; i += 1) data.set([190, 198, 178, 255], i * 4);
   for (let i = 0; i < (size * size) / 16; i += 1) {
     const [cx, cy] = [random() * size, random() * size];
     const len = size * (0.045 + random() * 0.035);
-    const [angle, grey] = [random() * Math.PI * 2, 150 + random() * 100];
+    const [angle, grey] = [random() * Math.PI * 2, 218 + random() * 37];
     // Drawn at its place and shifted by a side each way: what falls off one edge comes in at the other.
-    for (const dy of [-size, 0, size]) for (const dx of [-size, 0, size]) leaf(data, size, size, cx + dx, cy + dy, len, len * 0.6, angle, grey, 110);
+    for (const dy of [-size, 0, size]) for (const dx of [-size, 0, size]) leaf(data, size, size, cx + dx, cy + dy, len, len * 0.6, angle, grey, 200);
   }
   const map = texture(data, size, size);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
