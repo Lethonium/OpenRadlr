@@ -10,6 +10,7 @@
  */
 import * as THREE from "../../three.js";
 import { impostorDither } from "../bake/impostorMaterial.js";
+import { createNearShadows } from "./nearShadows.js";
 
 /** Metres per chunk edge. */
 export const CHUNK_SIZE = 300;
@@ -60,12 +61,16 @@ function setInstance(array, n, data, i) {
  * @param {Set<string>} [options.impostorKinds] ids drawn as impostors beyond their switch
  * @param {(id: string, height: number) => number} [options.switchFor] an impostor kind's switch distance (metres) by its height
  * @param {number} [options.band] the switch's cross-fade as a share of it
+ * @param {number} [options.shadowReach] metres around the shadow box's centre the plants cast from, one copy per part
+ *   for all chunks (nearShadows.js); without it every near part casts from its chunk
  */
-export function createPlantChunks(items, { assets, season, detail, leafShadows, reach, uniforms, own, name = "plants", impostorKinds = new Set(), switchFor, band = 0 }) {
+export function createPlantChunks(items, { assets, season, detail, leafShadows, reach, uniforms, own, name = "plants", impostorKinds = new Set(), switchFor, band = 0, shadowReach }) {
   const object = new THREE.Group();
   object.name = name;
   /** @type {PlantChunk[]} */
   const chunks = [];
+  /** The casting near meshes by plant and part, for one shadow copy each. */
+  const casters = new Map();
   for (const [id, data] of Object.entries(items)) {
     const asset = assets[id];
     const total = Math.floor((data?.length ?? 0) / STRIDE);
@@ -97,7 +102,7 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
       for (const lod of ["near", "far"]) {
         if (lodReach[lod] <= 0 && lod === "far") continue;
         chunk[lod].name = `${id}-${lod}`;
-        for (const part of parts[lod]) {
+        for (const [index, part] of parts[lod].entries()) {
           const mesh = own(new THREE.InstancedMesh(part.geometry, part.material, list.length));
           list.forEach((item, n) => setInstance(mesh.instanceMatrix.array, n, data, item));
           const card = Boolean(part.material.alphaTest);
@@ -106,6 +111,7 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
           if (part.depth) mesh.customDepthMaterial = part.depth;
           mesh.computeBoundingSphere();
           chunk[lod].add(mesh);
+          if (mesh.castShadow) casters.set(`${id}/${index}`, [...(casters.get(`${id}/${index}`) ?? []), mesh]);
         }
         chunk[lod].visible = false;
         object.add(chunk[lod]);
@@ -113,12 +119,15 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
       chunks.push(chunk);
     }
   }
+  const shadows = shadowReach === undefined ? null : createNearShadows({ own });
+  for (const list of shadows ? casters.values() : []) shadows.add(list, object);
   return {
     object,
     chunks,
     /** Shows each chunk's near or far parts by its distance from the camera, allocating nothing. */
     update(frame) {
       const { x, z } = frame.camera.position;
+      shadows?.update(frame.focus ?? [x, 0, z], shadowReach);
       for (const chunk of chunks) {
         const dx = Math.max(chunk.x0 - x, 0, x - chunk.x1);
         const dz = Math.max(chunk.z0 - z, 0, z - chunk.z1);

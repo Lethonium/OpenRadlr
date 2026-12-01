@@ -145,3 +145,28 @@ test("the room owns its trainers' instanced mesh, so disposal frees its instance
   const { object } = createStudioRoom({ own: (resource) => (owned.add(resource), resource), uniforms: createSharedUniforms() });
   assert.ok(owned.has(object.getObjectByName("trainer")));
 });
+
+test("nothing of the room faces up flush with the slab's top, where the two would fight in the depth buffer", () => {
+  const { object } = room();
+  object.updateMatrixWorld(true);
+  const flush = [];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  object.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const position = mesh.geometry.getAttribute("position");
+    const index = mesh.geometry.index;
+    const count = index ? index.count : position.count;
+    for (let i = 0; i < count; i += 3) {
+      const [ia, ib, ic] = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+      a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
+      c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
+      normal.subVectors(c, b).cross(a.clone().sub(b)).normalize();
+      if (normal.y > 0.9 && [a, b, c].every((v) => Math.abs(v.y) < 1e-4)) flush.push(mesh.name);
+    }
+  });
+  assert.deepEqual([...new Set(flush)], []);
+});

@@ -7,7 +7,7 @@ import { NATURE } from "../assets/nature/index.js";
 import { PROPS } from "../assets/props/index.js";
 import { createOwner } from "./tracker.js";
 import { createPlantChunks } from "./plantChunks.js";
-import { switchDistance } from "../quality.js";
+import { switchDistance, shadowReach } from "../quality.js";
 
 /**
  * @param {{roadside: Record<string, Float32Array>}} plan
@@ -18,7 +18,7 @@ import { switchDistance } from "../quality.js";
 export function createRoadsideLayer(plan, { assets = { ...NATURE, ...PROPS }, season = "summer", settings, uniforms, track, impostorHeights = new Map() }) {
   const { own, disposeAll } = createOwner(track);
   const reach = { near: settings.roadsideReach, far: 0 };
-  const plants = createPlantChunks(plan.roadside, { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name: "roadside",
+  const plants = createPlantChunks(plan.roadside, { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name: "roadside", shadowReach: shadowReach(settings),
     impostorKinds: new Set(impostorHeights.keys()), switchFor: (id) => switchDistance(settings, impostorHeights.get(id)), band: settings.impostors.band });
   return {
     object: plants.object,

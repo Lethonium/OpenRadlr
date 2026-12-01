@@ -29,6 +29,8 @@ export default [
       "worldShots.mjs",
       "worldShotList.mjs",
       "vendor.mjs",
+      "benchHub.mjs",
+      "benchRelay.mjs",
       "eslint.config.js",
     ],
     languageOptions: {

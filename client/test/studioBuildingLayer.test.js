@@ -81,3 +81,22 @@ test("an open floor's glass is light and clear", () => {
   assert.ok(material.opacity <= 0.18, `opacity ${material.opacity}`);
   assert.ok(material.color.getHSL({}).l >= 0.6);
 });
+
+test("the building stands from the start, so its shaders compile when the world's are warmed, not when it first comes into view", () => {
+  const { layer } = make();
+  assert.ok(layer.object.getObjectByName("studio-building"), "a building before the first frame");
+  assert.equal(panes(layer).length, 1, "one floor until the frame says how many");
+  assert.ok(layer.object.getObjectByName("room-0"));
+});
+
+test("a rebuilt building keeps the previous one's materials until the next rebuild, so their compiled shaders stay for the new ones", () => {
+  const { layer } = make();
+  const first = panes(layer)[0].material;
+  let freed = false;
+  first.addEventListener("dispose", () => (freed = true));
+  layer.update({ studio: { floors: 2, open: 1 } });
+  assert.equal(freed, false, "the one-floor building's shaders, warmed with the world, stay");
+  assert.ok(!panes(layer).some((pane) => pane.material === first), "the old building is gone from the scene");
+  layer.update({ studio: { floors: 3, open: 1 } });
+  assert.equal(freed, true);
+});

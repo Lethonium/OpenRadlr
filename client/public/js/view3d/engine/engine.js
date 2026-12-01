@@ -6,6 +6,9 @@
  */
 import * as THREE from "../../three.js";
 import { qualitySettings } from "../quality.js";
+import { installCanvasGrade, toneMappingFor } from "./canvasGrade.js";
+
+installCanvasGrade();
 import { createPost } from "./post.js";
 
 const engines = new WeakMap();
@@ -84,9 +87,15 @@ function shadowStandIns(root) {
 
 const defaultRenderer = (canvas, { antialias = false } = {}) => new THREE.WebGLRenderer({ canvas, antialias, powerPreference: "high-performance" });
 
-/** The scene target: half-float HDR with a depth texture the post chain reads. */
-function sceneTarget(width, height, samples) {
-  const depthTexture = new THREE.DepthTexture(width, height);
+/** Three's shadow filter for a level: soft PCF, or plain PCF (fewer lookups per pixel). */
+const shadowMapType = (settings) => (settings.shadowType === "pcf" ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap);
+
+/**
+ * The scene target: half-float HDR with a depth texture the post chain reads, stored as 32-bit floats: an Adreno 540
+ * reads the default 24-bit depth so coarsely that the occlusion drew stripes and checkers on flat ground.
+ */
+export function sceneTarget(width, height, samples) {
+  const depthTexture = new THREE.DepthTexture(width, height, THREE.FloatType);
   return new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples, depthTexture });
 }
 
@@ -98,6 +107,8 @@ export class Engine {
   #disposed = false;
   /** The camera of `preupload`: sees only the layer its objects are put on for it. */
   #uploadCamera = null;
+  /** Frames begun, for drawing the shadow map every few frames. */
+  #frames = 0;
   /** Compiled shaders not yet put to first use, a few per frame (see `warm`). */
   #unused = [];
 
@@ -124,10 +135,11 @@ export class Engine {
     if (this.renderer.info) this.renderer.info.autoReset = false;
     // The world's sun casts soft shadows; a level without a shadow map just leaves `castShadow` off.
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    // Every frame tone maps with ACES (Low on the canvas in `beginFrame`, the others in the chain's last pass). Set from
-    // the start: Low's shaders bake it in, and ones warmed before the first frame would otherwise be compiled again.
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.shadowMap.type = shadowMapType(settings);
+    // Every frame tone maps with ACES (Low on the canvas in `beginFrame`, with its grade: canvasGrade.js; the others in
+    // the chain's last pass). Set from the start: Low's shaders bake it in, and ones warmed before the first frame would
+    // otherwise be compiled again.
+    this.renderer.toneMapping = toneMappingFor(settings);
     // Sizes are CSS pixels; the ratio scales the drawing buffer.
     this.renderer.setPixelRatio(1);
     this.settings = settings;
@@ -177,6 +189,7 @@ export class Engine {
   setQuality(settings) {
     if (settings === this.settings) return;
     this.settings = settings;
+    this.renderer.shadowMap.type = shadowMapType(settings);
     this.#configureTarget();
   }
 
@@ -185,7 +198,8 @@ export class Engine {
     this.target?.dispose();
     this.#post = null;
     this.target = null;
-    if (this.settings === qualitySettings("low")) return;
+    // A level drawn straight onto the canvas (Low) has no target and no chain: no grade, no effects.
+    if (this.settings.direct) return;
     const { width, height } = this.size;
     this.target = sceneTarget(width, height, this.settings.msaa);
     this.#post = this.#createPost(this.renderer, this.target, this.settings);
@@ -208,7 +222,7 @@ export class Engine {
     const bound = renderer.getRenderTarget();
     renderer.setRenderTarget(this.target);
     // Drawing to the canvas (Low) bakes the tone mapping into each shader: the frames' one, which no frame may have set yet.
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = toneMappingFor(this.settings);
     const compiles = [this.#compileAhead(scene, camera, targetScene)];
     // The shadow pass draws into its own map (a target, like the scene's) with its own depth shaders.
     // Lit by the scene's lights: their counts are part of every shader's key, the depth shaders' too.
@@ -261,6 +275,13 @@ export class Engine {
   /** Binds and clears the frame's destination. Low draws directly to the canvas. */
   beginFrame(env) {
     const { renderer, target } = this;
+    // The sun's shadow map is drawn every `shadowEvery` frames (a trial saving: one frame old in between), or, cached
+    // (`shadowCache`), only when the scene asks (`refreshShadows`).
+    const every = this.settings.shadowEvery ?? 1;
+    const cached = Boolean(this.settings.shadowCache);
+    renderer.shadowMap.autoUpdate = every <= 1 && !cached;
+    if (every > 1 && !cached) renderer.shadowMap.needsUpdate = this.#frames % every === 0;
+    this.#frames += 1;
     // A used shader's uniforms are known already: asking again costs nothing.
     if (this.#unused.length) {
       // Only shaders still alive: one freed meanwhile (its material disposed) has nothing left to ask.
@@ -273,7 +294,7 @@ export class Engine {
     }
     renderer.setRenderTarget(target);
     if (!target) {
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMapping = toneMappingFor(this.settings);
       renderer.toneMappingExposure = env?.exposure ?? 1;
     }
     renderer.setScissorTest(false);
@@ -281,6 +302,11 @@ export class Engine {
     renderer.setClearColor(this.clearColor, 1);
     renderer.clear(true, true, true);
     renderer.info?.reset();
+  }
+
+  /** Draws a cached sun shadow map (`settings.shadowCache`) again in this frame. */
+  refreshShadows() {
+    if (this.settings.shadowCache) this.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Draw calls and triangles since the last `beginFrame` (the dev `?stats` readout). */
@@ -398,7 +424,7 @@ export class Engine {
    */
   present(camera, env, view = {}) {
     const { renderer } = this;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = toneMappingFor(this.settings);
     renderer.toneMappingExposure = env.exposure;
     renderer.setRenderTarget(null);
     renderer.setScissorTest(false);

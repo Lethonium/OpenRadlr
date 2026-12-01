@@ -54,7 +54,11 @@ export const meta = Object.freeze({
 const C = colour;
 const mesh = (geometry, material, name) => Object.assign(new THREE.Mesh(geometry, material), { name });
 
-/** Oak planks along z: vertex colours that differ plank by plank, from a fixed seed. */
+/**
+ * Oak planks along z: vertex colours that differ plank by plank, from a fixed seed. Their top stands 2 cm above the
+ * floor's zero, the slab's top: flush with it, the two fought in the depth buffer and the floor seen through the
+ * windows from afar showed stripes of oak and slab.
+ */
 function oakFloor(random) {
   const { halfWidth, front, back } = ROOM;
   const count = Math.round((halfWidth * 2) / 0.5);
@@ -62,7 +66,7 @@ function oakFloor(random) {
   const planks = [];
   for (let i = 0; i < count; i += 1) {
     const shade = 0.88 + random() * 0.2;
-    planks.push(box(width - 0.012, 0.04, back - front, C("#d9b98c").multiplyScalar(shade), -halfWidth + (i + 0.5) * width, -0.02, (front + back) / 2));
+    planks.push(box(width - 0.012, 0.04, back - front, C("#d9b98c").multiplyScalar(shade), -halfWidth + (i + 0.5) * width, 0, (front + back) / 2));
   }
   return planks;
 }

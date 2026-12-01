@@ -40,9 +40,11 @@ function clearTexture(masks) {
 /**
  * @param {{near: import("../../world/groundGrid.js").GroundGrid}} ground
  * @param {{masks?: import("../../world/plan/masks.js").Masks}} [plan]
- * @param {{settings: import("../quality.js").QualitySettings, uniforms: object, track: import("./tracker.js").Tracker["track"]}} options
+ * @param {{settings: import("../quality.js").QualitySettings, uniforms: object, track: import("./tracker.js").Tracker["track"],
+ *   shade?: ReturnType<typeof import("./groundShade.js").groundShadeTexture> | null}} options `shade` darkens the
+ *   blades under the trees
  */
-export function createGrassLayer(ground, plan, { settings, uniforms, track }) {
+export function createGrassLayer(ground, plan, { settings, uniforms, track, shade = null }) {
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "grass";
@@ -52,7 +54,7 @@ export function createGrassLayer(ground, plan, { settings, uniforms, track }) {
   const clear = clearTexture(plan?.masks);
   own(clear.texture);
   const random = seededRandom(SEED);
-  const rings = ringSet(settings.grassRings).map((ring) => createGrassRing({ ring, world: baked.world, res: baked.res, heightTex, colorTex, clearTex: clear.texture, clearBox: clear.box, uniforms, random, track: own }));
+  const rings = ringSet(settings.grassRings).map((ring) => createGrassRing({ ring, world: baked.world, res: baked.res, heightTex, colorTex, clearTex: clear.texture, clearBox: clear.box, shade, uniforms, random, track: own }));
   for (const ring of rings) object.add(ring.object);
   const range = groundRange(baked);
   const frustum = new THREE.Frustum();

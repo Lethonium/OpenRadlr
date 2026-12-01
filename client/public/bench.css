@@ -1,0 +1,97 @@
+/* Dev-only performance bench (/bench.html). Not part of the app's styles. */
+:root {
+  color-scheme: dark;
+  --bench-bg: #12161a;
+  --bench-panel: #1b2127;
+  --bench-line: #2a323a;
+  --bench-text: #e8ecef;
+  --bench-muted: #93a0aa;
+  --bench-accent: #ffcf5a;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bench-bg);
+  color: var(--bench-text);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+.bench-canvas,
+.bench-labels {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bench-labels {
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bench-status {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 60%);
+  font: 13px/1.4 ui-monospace, monospace;
+  white-space: pre;
+}
+
+.bench-panel {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px 16px;
+  background: var(--bench-bg);
+}
+
+.bench-panel[hidden] {
+  display: none;
+}
+
+.bench-panel h1 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.bench-hint {
+  max-width: 60ch;
+  color: var(--bench-muted);
+}
+
+.bench-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.bench-actions button {
+  padding: 10px 14px;
+  border: 1px solid var(--bench-line);
+  border-radius: 6px;
+  background: var(--bench-panel);
+  color: var(--bench-text);
+  font: inherit;
+}
+
+.bench-actions button:first-child {
+  border-color: var(--bench-accent);
+}
+
+.bench-report {
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--bench-line);
+  border-radius: 6px;
+  background: var(--bench-panel);
+  font: 12px/1.45 ui-monospace, monospace;
+  user-select: text;
+}

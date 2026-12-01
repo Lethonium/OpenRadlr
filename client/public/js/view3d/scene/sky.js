@@ -62,6 +62,8 @@ const FRAGMENT = `uniform vec3 uTop,uHorizon,uBottom,uSunDir,uMoonDir,uSunColor;
     col = mix(col, uFogColor, 1.0 - smoothstep(0.0, hh, h));
     col += uSunColor*(smoothstep(0.9994,0.99965,sd)*18.0*uDay + pow(sd,9.0)*0.45 + pow(sd,2.5)*0.12);
     gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`; // i18n-ok
 
 /**
@@ -98,7 +100,7 @@ export function createSky({ uniforms, track }) {
     object: mesh,
     update({ camera }) {
       camera.getWorldPosition(mesh.position);
-      shader.uFar.value = camera.far;
+      shader.uFar.value = camera.userData.worldFar ?? camera.far;
     },
     setEnvironment(env) {
       shader.uTop.value.setRGB(...env.skyTop);

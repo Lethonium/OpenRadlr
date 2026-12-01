@@ -369,3 +369,14 @@ test("the next rider to turn full gets its cyclist made ahead, one a frame, hidd
   assert.equal(layer.cyclistOf(2)?.object, made[0]);
   assert.equal(made[0].visible, true);
 });
+
+test("with a cached sun shadow map riders cast none (it would stay behind them) and get contact blobs", () => {
+  const tracker = createTracker();
+  const settings = { ...qualitySettings("medium"), shadowCache: { step: 20, turn: 0.03 } };
+  const layer = createRiderLayer({ settings, uniforms: createSharedUniforms(), track: tracker.track });
+  layer.update(frame([entry("a", 5, { me: true })]));
+  const casting = [];
+  layer.object.traverse((object) => object.isMesh && object.castShadow && casting.push(object.name));
+  assert.deepEqual(casting, []);
+  assert.ok(layer.object.getObjectByName("rider-blobs")?.count > 0, "a blob under the rider");
+});

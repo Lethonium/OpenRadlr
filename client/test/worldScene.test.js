@@ -56,7 +56,7 @@ test("the sun's shadow map follows the quality", () => {
   world.setQuality(qualitySettings("low"));
   assert.equal(world.sun.castShadow, false);
   world.setQuality(qualitySettings("medium"));
-  assert.equal(world.sun.shadow.mapSize.x, 2048);
+  assert.equal(world.sun.shadow.mapSize.x, 1024);
   assert.equal(world.sun.castShadow, true);
 });
 
@@ -190,17 +190,24 @@ test("the sky takes the scene's fog colour and density from the environment", ()
 
 /** A world scene over the valley fixture's plan: towns with lamps, woods, fields and verges. */
 let valley = null;
-function planned(quality = "high") {
+function planned(quality = "high", settings = qualitySettings(quality)) {
   if (!valley) {
     const terrain = valleyWorld();
     const plan = planOf(terrain);
     const ground = buildGroundGrids(terrain.terrain, groundExtent(terrain.terrain), { season: "summer", long: false, regions: terrain.regions, masks: plan.masks });
     valley = { ground, plan, season: "summer" };
   }
-  const world = createWorldScene(valley, { settings: qualitySettings(quality), track: createTracker().track });
+  const world = createWorldScene(valley, { settings, track: createTracker().track });
   world.setEnvironment(day);
   return { world };
 }
+
+test("a hidden layer is built as an empty stand-in (the bench's cost of each)", () => {
+  const shown = planned("medium").world.scene.getObjectByName("forest");
+  const hidden = planned("medium", { ...qualitySettings("medium"), hide: ["forest"] }).world.scene.getObjectByName("forest");
+  assert.ok(shown.children.length > 0, "the valley has woods");
+  assert.equal(hidden.children.length, 0);
+});
 
 test("prepare warms the shaders as lit now, then as lit at night, and leaves the lights as they were", async () => {
   const { world } = planned();
@@ -234,22 +241,34 @@ test("a scene disposed while warming warms nothing more", async () => {
   assert.equal(calls, 1);
 });
 
+/** A layer whose matrices were worked out once, where it was built, and are not worked out again each frame. */
+function assertStatic(world, name) {
+  const layer = world.scene.getObjectByName(name);
+  assert.ok(layer, name);
+  assert.equal(layer.matrixWorldAutoUpdate, false, `${name} is static`);
+  // Three's walk still visits them, but only an object with matrixAutoUpdate recomposes (and so recomputes below it).
+  layer.traverse((object) => assert.equal(object.matrixAutoUpdate, false, `${name}: ${object.name || object.type} fixed`));
+  // Placed once: every object's world matrix is already its place.
+  layer.traverse((object) => {
+    const expected = object.parent ? object.parent.matrixWorld.clone().multiply(object.matrix) : object.matrix;
+    assert.ok(object.matrixWorld.equals(expected), `${name}: ${object.name || object.type} placed`);
+  });
+}
+
 test("the static layers do not work out their thousands of matrices every frame", () => {
   const { world } = planned();
   // A scene root that recomposes each frame forces every matrix under it to be worked out again.
   assert.equal(world.scene.matrixAutoUpdate, false, "the scene root stays where it is");
-  for (const name of ["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges"]) {
-    const layer = world.scene.getObjectByName(name);
-    assert.ok(layer, name);
-    assert.equal(layer.matrixWorldAutoUpdate, false, `${name} is static`);
-    // Three's walk still visits them, but only an object with matrixAutoUpdate recomposes (and so recomputes below it).
-    layer.traverse((object) => assert.equal(object.matrixAutoUpdate, false, `${name}: ${object.name || object.type} fixed`));
-    // Placed once: every plant's world matrix is already its place.
-    layer.traverse((object) => {
-      const expected = object.parent ? object.parent.matrixWorld.clone().multiply(object.matrix) : object.matrix;
-      assert.ok(object.matrixWorld.equals(expected), `${name}: ${object.name || object.type} placed`);
-    });
-  }
+  for (const name of ["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "terrain", "crops", "furniture", "venues", "arches", "islands", "fauna", "grass"]) assertStatic(world, name);
+});
+
+test("the road and the rivers are static too", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { buildSceneNow } = await import("../public/js/view3d/worldScene.js");
+  const file = JSON.parse(readFileSync(new URL("../../routes/riverside-flats.json", import.meta.url)));
+  const world = createWorldScene(buildSceneNow(file), { settings: qualitySettings("high"), track: createTracker().track });
+  for (const name of ["roads", "rivers"]) assertStatic(world, name);
+  world.dispose();
 });
 
 test("a static layer rebuilt for a new season or level is placed and static too", () => {
@@ -427,13 +446,84 @@ test("a new season rebakes the atlas and swaps it with the layer", () => {
   world.dispose();
 });
 
+const pictureMeshes = (world) => world.scene.getObjectByName("fauna").children.filter((child) => child.name === "fauna-pictures");
+
+test("the animals are baked after the trees into an atlas of their own and show as one picture mesh", () => {
+  const { world } = planned();
+  const baker = fakeBaker();
+  const events = [];
+  world.setBaker(baker.make, { onEvent: (text) => events.push(text), now: baker.now });
+  assert.equal(baker.made.length, 2, "trees, then animals");
+  assert.ok(baker.made[0].kinds.includes("broadleaf"));
+  assert.ok(baker.made[1].kinds.every((key) => /^[a-z]+:[0-2]$/.test(key)), baker.made[1].kinds.join());
+  assert.equal(baker.made[1].assets("cow:1").options.seed, 2);
+  assert.equal(pictureMeshes(world).length, 0, "no pictures before the atlas");
+  bakeToEnd(world, { immediate: true });
+  assert.equal(pictureMeshes(world).length, 1);
+  assert.match(events.join("\n"), /animal pictures baked in \d+ ms/);
+  world.dispose();
+});
+
+test("a new season bakes the animals again; their pictures wait for it", () => {
+  const { world } = planned();
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  bakeToEnd(world, { immediate: true });
+  world.setSeason("winter");
+  assert.equal(baker.made.at(-1).season, "winter");
+  assert.equal(pictureMeshes(world).length, 0, "no summer pictures in winter");
+  bakeToEnd(world);
+  assert.equal(pictureMeshes(world).length, 1);
+  world.dispose();
+});
+
+test("a level with no picture reach bakes no animals and keeps its 3D animals", () => {
+  const { world } = planned();
+  world.setQuality({ ...qualitySettings("high"), animals: { ...qualitySettings("high").animals, pictureReach: 0 } });
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  assert.equal(baker.made.filter((options) => options.kinds.every((key) => key.includes(":"))).length, 0);
+  bakeToEnd(world, { immediate: true });
+  assert.equal(pictureMeshes(world).length, 0);
+  world.dispose();
+});
+
+test("a device that cannot bake the animals keeps their 3D animals", () => {
+  const { world } = planned();
+  const events = [];
+  const baker = fakeBaker();
+  world.setBaker(
+    (options) => {
+      if (options.assets) throw new BakeUnavailable(new Error("no render target"));
+      return baker.make(options);
+    },
+    { onEvent: (text) => events.push(text), now: baker.now },
+  );
+  assert.match(events.join("\n"), /animal pictures unavailable/);
+  assert.equal(pictureMeshes(world).length, 0);
+  world.dispose();
+});
+
+test("after the GPU context comes back the animals' atlas is baked again", () => {
+  const { world } = planned();
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  bakeToEnd(world, { immediate: true });
+  world.contextRestored();
+  assert.equal(pictureMeshes(world).length, 0, "the lost atlas is not drawn");
+  assert.equal(world.baking(), true);
+  bakeToEnd(world, { immediate: true });
+  assert.equal(pictureMeshes(world).length, 1);
+  world.dispose();
+});
+
 test("a level with the same tiles keeps its atlas", () => {
   const { world } = planned("medium");
   const baker = fakeBaker();
   world.setBaker(baker.make, { now: baker.now });
   bakeToEnd(world, { immediate: true });
   world.setQuality(qualitySettings("high"));
-  assert.equal(baker.made.length, 1);
+  assert.equal(baker.made.length, 2, "the trees' and the animals', neither again");
   assert.equal(world.baking(), false);
   assert.ok(world.scene.getObjectByName("impostors").children.length > 0);
   world.dispose();
@@ -485,7 +575,7 @@ test("disposing frees the atlas and any bake under way", () => {
 
 test("a level without impostors bakes none and keeps the 3D far trees", () => {
   const { world } = planned();
-  const off = { ...qualitySettings("high"), impostors: { ...qualitySettings("high").impostors, reach: 0 } };
+  const off = { ...qualitySettings("high"), impostors: { ...qualitySettings("high").impostors, reach: 0 }, animals: { ...qualitySettings("high").animals, pictureReach: 0 } };
   world.setQuality(off);
   const baker = fakeBaker();
   world.setBaker(baker.make, { now: baker.now });
@@ -566,6 +656,65 @@ test("a staged scene says when it is rebuilding, until the new layers are in", (
   assert.equal(world.rebuilding(), true);
   for (let i = 0; i < SEASON_LAYERS.length; i += 1) world.update(frame());
   assert.equal(world.rebuilding(), false);
+});
+
+test("the sun's shadow box is the level's own size", () => {
+  const { world } = make({ quality: "medium" });
+  const lean = createWorldScene({ ground: groundFixture("summer") }, { settings: { ...qualitySettings("medium"), shadowHalf: 80 }, track: createTracker().track });
+  lean.setEnvironment(day);
+  world.update(frame());
+  lean.update(frame());
+  assert.equal(world.sun.shadow.camera.right, 130);
+  assert.equal(lean.sun.shadow.camera.right, 80);
+});
+
+const CACHE = Object.freeze({ step: 20, turn: 0.03 });
+
+test("with a cached shadow map the sun stays where it was placed until the focus has moved a step", () => {
+  const world = createWorldScene({ ground: groundFixture("summer") }, { settings: { ...qualitySettings("medium"), shadowCache: CACHE }, track: createTracker().track });
+  world.setEnvironment(day);
+  world.update(frame({ focus: [300, 40, 400] }));
+  assert.equal(world.shadowsDue(), true, "the first frame draws the map");
+  const placed = world.sun.target.position.clone();
+  world.update(frame({ focus: [310, 40, 400] }));
+  world.setEnvironment(day);
+  assert.equal(world.shadowsDue(), false);
+  assert.ok(world.sun.target.position.equals(placed), "the sun holds still, so the map still fits");
+  world.update(frame({ focus: [330, 40, 400] }));
+  assert.equal(world.shadowsDue(), true);
+  assert.ok(Math.abs(world.sun.target.position.x - 330) < 2, "and moves with the focus when redrawn");
+});
+
+test("without a cached shadow map the engine draws the map every frame on its own", () => {
+  const { world } = make({ quality: "medium" });
+  world.update(frame());
+  assert.equal(world.shadowsDue(), false);
+});
+
+test("with a cached shadow map nothing that moves casts into it", () => {
+  const { world } = planned("medium", { ...qualitySettings("medium"), shadowCache: CACHE });
+  world.update(frame());
+  for (const name of ["fauna", "crowd", "lemons", "athletes", "riders"]) {
+    world.scene.getObjectByName(name)?.traverse((object) => assert.equal(object.castShadow && object.isMesh, false, `${name}: ${object.name} casts`));
+  }
+});
+
+test("with a cached shadow map a layer swapped in draws the map again", () => {
+  const { world } = planned("medium", { ...qualitySettings("medium"), shadowCache: CACHE });
+  const baker = fakeBaker();
+  world.setBaker(baker.make, { now: baker.now });
+  world.update(frame());
+  world.update(frame());
+  assert.equal(world.shadowsDue(), false, "the map holds while nothing changes");
+  bakeToEnd(world, { immediate: true });
+  world.update(frame());
+  assert.equal(world.shadowsDue(), true, "the baked layers cast into a new map");
+});
+
+test("a level with the ground's shade darkens the ground under the trees; one without has none", () => {
+  const keys = (world) => world.scene.getObjectByName("terrain").children.find((tile) => tile.name === "terrain-tile").material.userData.hooks.map((hook) => hook.key);
+  assert.ok(keys(planned("low", { ...qualitySettings("low"), groundShade: true }).world).includes("groundShade"));
+  assert.ok(!keys(planned("low").world).includes("groundShade"));
 });
 
 // --- a level built ahead (the start menu builds the ride's) ---------------------------------------
