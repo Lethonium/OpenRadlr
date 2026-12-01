@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import * as THREE from "../public/js/three.js";
-import { ATLAS, FACADE_STYLES, SURFACES, TILES, dressBuilding, drawFacadeAtlas, facadeTint, tileRect, tiledGable } from "../public/js/view3d/assets/buildings/facades.js";
+import { ATLAS, BARN_DOORS, FACADE_STYLES, SURFACES, TILES, dressBuilding, drawFacadeAtlas, facadeTint, tileRect, tiledGable } from "../public/js/view3d/assets/buildings/facades.js";
 import { BUILDINGS } from "../public/js/view3d/assets/buildings/index.js";
 import { createBuildingMaterials } from "../public/js/view3d/scene/buildingMerge.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
@@ -157,4 +157,51 @@ test("the building material reads the atlas once a pixel: no tri-planar grain an
   assert.match(shader.fragmentShader, /textureGrad\(map/);
   assert.match(shader.vertexShader, /attribute float facadeTile/);
   assert.equal(solid.userData.hooks.includes(facadeTint), true);
+});
+
+test("every tile of the atlas has its own place: styles, surfaces and barn doors", () => {
+  const all = [...Object.values(TILES).flatMap((t) => [t.bay, ...t.shutters, t.wall, t.door, t.roof]), ...Object.values(SURFACES).map((s) => s.tile), ...Object.values(BARN_DOORS)];
+  assert.equal(new Set(all).size, all.length);
+  assert.ok(Math.max(...all) < ATLAS.grid * ATLAS.grid);
+});
+
+const tileTexels = (index, pick) => {
+  const { u0, v0, u1, v1 } = tileRect(index);
+  const out = [];
+  for (let v = v0; v < v1; v += (v1 - v0) / 64) for (let u = u0; u < u1; u += (u1 - u0) / 64) out.push(pick(texel(u, v)));
+  return out;
+};
+
+test("a barn door's boards take the barn's colour, its frame and brace keep the trim's", () => {
+  for (const index of Object.values(BARN_DOORS)) {
+    const alphas = tileTexels(index, (t) => t[3]);
+    const painted = alphas.filter((a) => a === 0).length / alphas.length;
+    assert.ok(painted > 0.15 && painted < 0.6, `painted share ${painted.toFixed(2)}`);
+  }
+});
+
+test("planks, stone and metal are tinted surfaces with a pattern: seams, mortar, ribs", () => {
+  for (const name of ["planks", "stone", "metal"]) {
+    const greys = tileTexels(SURFACES[name].tile, (t) => t[1]);
+    assert.ok(tileTexels(SURFACES[name].tile, (t) => t[3]).every((a) => a === 255), name);
+    assert.ok(Math.max(...greys) - Math.min(...greys) > 50, `${name} has a pattern`);
+  }
+});
+
+test("the barn wears planks and painted doors, the shed metal, the castle and cathedral stone", () => {
+  const tilesOf = (id) => {
+    const tiles = new Set();
+    for (const part of BUILDINGS[id].parts({ season: "summer" }).near) for (const v of part.geometry.attributes.facadeTile.array) tiles.add(v);
+    return tiles;
+  };
+  const farm = tilesOf("farmstead");
+  for (const tile of [SURFACES.planks.tile, SURFACES.metal.tile]) assert.ok(farm.has(tile), `farmstead tile ${tile}`);
+  // The doors read the atlas at their own UVs (tile 0), inside the summer barn's dark-trimmed door.
+  const { u0, v0, u1, v1 } = tileRect(BARN_DOORS.dark);
+  const onDoor = BUILDINGS.farmstead.parts({ season: "summer" }).near.some(({ geometry: { attributes: { uv, facadeTile } } }) =>
+    Array.from({ length: uv.count }, (_, i) => i).some((i) => facadeTile.getX(i) === 0 && uv.getX(i) >= u0 - 1e-6 && uv.getX(i) <= u1 + 1e-6 && uv.getY(i) >= v0 - 1e-6 && uv.getY(i) <= v1 + 1e-6),
+  );
+  assert.ok(onDoor, "a barn door");
+  assert.ok(tilesOf("castle").has(SURFACES.stone.tile));
+  assert.ok(tilesOf("cathedral").has(SURFACES.stone.tile));
 });

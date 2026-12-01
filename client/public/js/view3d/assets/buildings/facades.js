@@ -49,9 +49,16 @@ export const TILES = (() => {
  * tri-planar hook (three texture reads), now one read.
  */
 export const SURFACES = (() => {
-  const first = Object.values(TILES).reduce((top, t) => Math.max(top, t.bay, ...t.shutters, t.wall, t.door, t.roof), 0) + 1;
-  return Object.freeze({ grain: Object.freeze({ tile: first, metres: 2 }) });
+  let next = Object.values(TILES).reduce((top, t) => Math.max(top, t.bay, ...t.shutters, t.wall, t.door, t.roof), 0) + 1;
+  const surface = (metres) => Object.freeze({ tile: next++, metres });
+  return Object.freeze({ grain: surface(2), planks: surface(2), stone: surface(3), metal: surface(2) });
 })();
+
+/** Barn doors (boards tinted by the vertex colour, frame and cross brace painted): with light or dark trim. */
+export const BARN_DOORS = Object.freeze({ light: SURFACES.metal.tile + 1, dark: SURFACES.metal.tile + 2 });
+const BARN_TRIM = Object.freeze({ light: "#efe9df", dark: "#7a5a3c" });
+/** Metres a barn door tile covers. */
+const BARN_DOOR = [2.5, 4];
 
 /**
  * The UV rectangle of a tile, kept `INSET` texels inside it.
@@ -202,6 +209,51 @@ function grainIn(paint) {
   }
 }
 
+/** Vertical boards about 0.2 m wide with dark seams and a little grain, tinted. */
+function boardsIn(paint, random) {
+  const width = paint.tile / 10;
+  const shades = Array.from({ length: 10 }, () => 0.86 + random() * 0.14);
+  for (let y = 0; y < paint.tile; y += 1) {
+    for (let x = 0; x < paint.tile; x += 1) {
+      const board = Math.floor(x / width);
+      const seam = x - Math.ceil(board * width) < 1 ? 0.62 : 1;
+      const grain = 0.96 + 0.04 * Math.sin(y * 0.9 + board * 7 + Math.sin(y * 0.13 + board) * 3);
+      const grey = 255 * shades[board] * seam * grain;
+      paint.put(x, y, [grey, grey, grey].map(Math.round), 255);
+    }
+  }
+}
+
+/** Corrugated sheet: vertical ribs as a soft rise and fall of light, tinted. */
+function metalIn(paint) {
+  for (let y = 0; y < paint.tile; y += 1) {
+    for (let x = 0; x < paint.tile; x += 1) {
+      const grey = 255 * (0.76 + 0.24 * (0.5 + 0.5 * Math.cos((x / paint.tile) * Math.PI * 2 * 16)));
+      paint.put(x, y, [grey, grey, grey].map(Math.round), 255);
+    }
+  }
+}
+
+/** A sliding barn door: boards (tinted), a frame round it and a cross brace in the trim colour. */
+function barnDoorIn(paint, trim, random) {
+  boardsIn(paint, random);
+  const [w, h] = BARN_DOOR;
+  const bar = 0.2;
+  for (const y of [bar / 2, h / 2, h - bar / 2]) paint.rect(w / 2, y, w, bar, trim, 0);
+  for (const x of [bar / 2, w - bar / 2]) paint.rect(x, h / 2, bar, h, trim, 0);
+  const [sx, sy] = [paint.tile / w, paint.tile / h];
+  for (let y = 0; y < paint.tile; y += 1) {
+    for (let x = 0; x < paint.tile; x += 1) {
+      const [u, v] = [x / sx, y / sy];
+      const lower = v < h / 2;
+      const [v0, v1] = lower ? [bar, h / 2] : [h / 2, h - bar];
+      const t = (v - v0) / (v1 - v0);
+      const across = Math.min(Math.abs(u - (bar + t * (w - 2 * bar))), Math.abs(u - (w - bar - t * (w - 2 * bar))));
+      if (t >= 0 && t <= 1 && across < bar * 0.6) paint.put(x, y, trim, 0);
+    }
+  }
+}
+
 /**
  * The atlas's texels, RGBA, row 0 at v = 0.
  * @returns {Uint8Array}
@@ -224,7 +276,12 @@ export function drawFacadeAtlas() {
     doorIn(plain(tiles.door), style);
     roofIn(tilePainter(data, tiles.roof, [ROOF_TILE, ROOF_TILE]), style, random);
   }
-  grainIn(tilePainter(data, SURFACES.grain.tile, [SURFACES.grain.metres, SURFACES.grain.metres]));
+  const square = (surface) => tilePainter(data, surface.tile, [surface.metres, surface.metres]);
+  grainIn(square(SURFACES.grain));
+  boardsIn(square(SURFACES.planks), random);
+  surface(square(SURFACES.stone), { surface: "stone" }, random, [SURFACES.stone.metres, SURFACES.stone.metres]);
+  metalIn(square(SURFACES.metal));
+  for (const [kind, index] of Object.entries(BARN_DOORS)) barnDoorIn(tilePainter(data, index, BARN_DOOR), rgb(BARN_TRIM[kind]), random);
   return data;
 }
 

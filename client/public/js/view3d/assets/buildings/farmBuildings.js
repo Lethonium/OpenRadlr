@@ -5,7 +5,8 @@
  * Restyled from the reference farmstead.
  */
 import * as THREE from "../../../three.js";
-import { box, colour, cylinder, paint, rod } from "../geom.js";
+import { box, colour, cylinder, paint } from "../geom.js";
+import { BARN_DOORS, SURFACES, surfaceUv, tileQuad } from "./facades.js";
 import { gable, quad } from "./shapes.js";
 
 const SNOW = "#f6f9fc";
@@ -26,7 +27,8 @@ export function barn(palette, { snowy, detail, width = 14, depth = 24, wallHeigh
   const trim = colour(palette.trim);
   const roof = colour(palette.roof);
   const y0 = wallHeight + 0.25;
-  const near = [box(width + 0.4, 0.9, depth + 0.4, colour("#8f877c"), 0, -0.1, 0), box(width, wallHeight, depth, wall, 0, wallHeight / 2 + 0.25, 0)];
+  const planks = (geometry) => surfaceUv(geometry, SURFACES.planks);
+  const near = [box(width + 0.4, 0.9, depth + 0.4, colour("#8f877c"), 0, -0.1, 0), planks(box(width, wallHeight, depth, wall, 0, wallHeight / 2 + 0.25, 0))];
   const glows = [];
   const profile = [[-hw - 0.55, y0 - 0.4], [-hw * 0.62, y0 + 3.4], [0, y0 + 5], [hw * 0.62, y0 + 3.4], [hw + 0.55, y0 - 0.4]];
   for (let i = 0; i < 4; i += 1) {
@@ -39,19 +41,16 @@ export function barn(palette, { snowy, detail, width = 14, depth = 24, wallHeigh
   }
   near.push(box(0.3, 0.3, depth + 1.4, dim(palette.roof, 0.7), 0, y0 + 5.15, 0));
   const end = [[-hw, y0], [-hw * 0.6, y0 + 3.3], [0, y0 + 4.85], [hw * 0.6, y0 + 3.3], [hw, y0]];
-  near.push(polygon(end, wall).translate(0, 0, depth / 2), polygon(end, wall).rotateY(Math.PI).translate(0, 0, -depth / 2));
-  // Front: two sliding doors with a bar each, the track beam and the hayloft door.
+  near.push(planks(polygon(end, wall).translate(0, 0, depth / 2)), planks(polygon(end, wall).rotateY(Math.PI).translate(0, 0, -depth / 2)));
+  // Front: two sliding doors and the hayloft door, boards with their frame and cross brace painted (a light or dark
+  // trim, whichever the season's is nearer), and the track beam.
   const front = depth / 2 + 0.07;
   const leaf = width * 0.27;
   const doorHeight = 4;
+  const door = trim.getHSL({ h: 0, s: 0, l: 0 }).l > 0.5 ? BARN_DOORS.light : BARN_DOORS.dark;
   near.push(box(width * 0.62, 0.22, 0.2, colour("#3b3530"), 0, doorHeight + 0.55, front + 0.05));
-  for (const side of [-1, 1]) {
-    const cx = (side * leaf) / 2;
-    near.push(box(leaf - 0.05, doorHeight, 0.1, wallDark, cx, doorHeight / 2 + 0.3, front));
-    near.push(quad(leaf, 0.2, trim, cx, doorHeight / 2 + 0.3, front + 0.07), quad(leaf, 0.2, trim, cx, 0.45, front + 0.07), quad(leaf, 0.2, trim, cx, doorHeight + 0.2, front + 0.07));
-    if (detail) near.push(rod([cx - leaf / 2 + 0.2, 0.5, front + 0.07], [cx + leaf / 2 - 0.2, doorHeight - 0.1, front + 0.07], 0.08, trim, 4), rod([cx - leaf / 2 + 0.2, doorHeight - 0.1, front + 0.07], [cx + leaf / 2 - 0.2, 0.5, front + 0.07], 0.08, trim, 4));
-  }
-  near.push(box(2.4, 2.1, 0.1, wallDark, 0, y0 + 1.55, front), quad(2.7, 0.2, trim, 0, y0 + 2.65, front + 0.06), quad(2.7, 0.2, trim, 0, y0 + 0.45, front + 0.06));
+  for (const side of [-1, 1]) near.push(tileQuad(leaf - 0.05, doorHeight, wallDark, door, (side * leaf) / 2, doorHeight / 2 + 0.3, front));
+  near.push(tileQuad(2.4, 2.1, wallDark, door, 0, y0 + 1.55, front));
   if (detail) {
     for (let z = -depth / 2 + 3; z < depth / 2 - 2; z += 4.5) {
       for (const side of [-1, 1]) {
@@ -83,11 +82,12 @@ export function shed(cx, cz, palette, { solar, snowy }) {
   const [width, depth, low, high] = [16, 9, 4.3, 5.7];
   const steel = colour("#7d858c");
   const clad = colour(snowy ? "#8e96a3" : "#7f8a7d");
+  const metal = (geometry) => surfaceUv(geometry, SURFACES.metal);
   const slope = Math.atan2(high - low, depth);
   const run = Math.hypot(depth + 1, high - low);
-  const near = [box(width, 0.12, depth, colour("#9a958c"), cx, 0.05, cz), box(width, high, 0.15, clad, cx, high / 2, cz - depth / 2)];
+  const near = [box(width, 0.12, depth, colour("#9a958c"), cx, 0.05, cz), metal(box(width, high, 0.15, clad, cx, high / 2, cz - depth / 2))];
   for (let x = -width / 2; x <= width / 2 + 0.01; x += 4) near.push(box(0.22, low, 0.22, steel, cx + x, low / 2, cz + depth / 2 - 0.2));
-  for (const side of [-1, 1]) near.push(polygon([[-depth / 2, 0], [depth / 2, 0], [depth / 2, side > 0 ? high : low], [-depth / 2, side > 0 ? low : high]], clad).rotateY(side * (Math.PI / 2)).translate(cx + (side * width) / 2, 0, cz));
+  for (const side of [-1, 1]) near.push(metal(polygon([[-depth / 2, 0], [depth / 2, 0], [depth / 2, side > 0 ? high : low], [-depth / 2, side > 0 ? low : high]], clad).rotateY(side * (Math.PI / 2)).translate(cx + (side * width) / 2, 0, cz)));
   near.push(box(width + 0.6, 0.16, run, colour(snowy ? "#eef3f7" : "#6f767c")).rotateX(slope).translate(cx, (low + high) / 2 + 0.08, cz));
   if (solar && !snowy) near.push(box(width - 1, 0.06, run - 1, colour("#1d2a44")).rotateX(slope).translate(cx, (low + high) / 2 + 0.22, cz));
   return near;
