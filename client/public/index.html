@@ -43,6 +43,7 @@
     <link rel="modulepreload" href="js/net/stravaUpload.js" />
     <link rel="modulepreload" href="js/profile/accountFlow.js" />
     <link rel="modulepreload" href="js/profile/achievements.js" />
+    <link rel="modulepreload" href="js/profile/advent.js" />
     <link rel="modulepreload" href="js/profile/backup.js" />
     <link rel="modulepreload" href="js/profile/level.js" />
     <link rel="modulepreload" href="js/profile/localData.js" />
@@ -94,6 +95,7 @@
     <link rel="modulepreload" href="js/util/wakeLock.js" />
     <link rel="modulepreload" href="js/view/accountView.js" />
     <link rel="modulepreload" href="js/view/achievementsView.js" />
+    <link rel="modulepreload" href="js/view/adventView.js" />
     <link rel="modulepreload" href="js/view/badges.js" />
     <link rel="modulepreload" href="js/view/boardCrop.js" />
     <link rel="modulepreload" href="js/view/canvas.js" />
@@ -268,6 +270,8 @@
             </section>
               <p id="unfinished-status" class="muted"></p>
             </section>
+            <!-- The December advent calendar: today's door and all 24 (adventView.js); drawn from the kept rides. -->
+            <section id="advent" class="advent" aria-label="Advent calendar" hidden data-i18n-attr="aria-label:advent.title"></section>
             <div id="activity-panel" class="activity-panel" role="tabpanel">
               <header class="stage-head">
                 <h1 id="routes-title" data-i18n="menu.routes.title">Where do you want to ride?</h1>
