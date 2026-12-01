@@ -53,13 +53,14 @@ function leaf(data, width, height, cx, cy, len, wid, angle, grey, vein) {
  * @param {number} [size] texels per side
  * @param {number} [seed]
  * @param {number} [slenderness] leaf width relative to its length (narrow for olive)
+ * @param {number} [count] leaves in the cluster: more hide more of what is behind the card
  * @returns {import("../../../three.js").DataTexture}
  */
-export function leafTexture(size = 128, seed = 11, slenderness = 0.65) {
+export function leafTexture(size = 128, seed = 11, slenderness = 0.65, count = 70) {
   const random = seededRandom(seed);
   const data = blank(size, size, [150, 160, 130]);
   const half = size / 2;
-  for (let i = 0; i < 70; i += 1) {
+  for (let i = 0; i < count; i += 1) {
     const a = random() * Math.PI * 2;
     const d = Math.sqrt(random()) * half * 0.75;
     const len = size * (0.05 + random() * 0.045);

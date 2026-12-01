@@ -29,6 +29,9 @@ const FAR_BLOBS = 4;
  * @property {number} up how much card normals lean skyward
  * @property {number} [squash] hull height factor (flat crowns)
  * @property {number} [slender] leaf width relative to its length
+ * @property {number} [leaves] leaves on a card's texture (70): more hide the crown's inside better at no cost
+ * @property {number} [hull] the inner body's radius as a share of its cluster's (0.72)
+ * @property {number} [hullShade] the inner body's brightness relative to the leaves (1): darker reads as shade
  * @property {number} [wind]
  * @property {Record<"spring"|"summer"|"autumn"|"winter", string[]|null>} palette leaf colours per season; null is bare
  * @property {boolean} [evergreen] winter leaves stay, tinted with snow
@@ -54,10 +57,10 @@ function trunkParts(spec, bark) {
 /** Bare winter crown: twigs from the top of the trunk to each cluster. */
 const twigs = (spec, bark, clusters, open) => clusters.map((c) => rod([0, spec.trunkHeight * 0.8, 0], [c.x * 0.9, c.y * 0.92, c.z * 0.9], 0.05, bark, open ? 3 : 5, open));
 
-/** Hull blobs, one per cluster, in the leaf colour. */
-const hull = (spec, clusters, color, detail) =>
+/** Hull blobs, one per cluster, in the leaf colour; `inner` for the core under the cards (the spec's size and shade). */
+const hull = (spec, clusters, color, detail, inner = false) =>
   clusters.map((c) => {
-    const blob = lumpy(ico(c.r * 0.72, detail, color), 0.05);
+    const blob = lumpy(ico(c.r * (inner ? (spec.hull ?? 0.72) : 0.72), detail, color.clone().multiplyScalar(inner ? (spec.hullShade ?? 1) : 1)), 0.05);
     blob.scale(1, spec.squash ?? 1, 1);
     blob.translate(c.x, c.y, c.z);
     return blob;
@@ -75,7 +78,7 @@ function build(spec, { season, detail, uniforms, own }) {
   const material = own(bodyMaterial(uniforms, spec.wind ?? 0.02));
   const shaded = (list) => shadeY(merge(list), 0.5, 0.85, low, high);
   const nearBody = leafy
-    ? merge([trunkParts(spec, bark), shaded(hull(spec, spec.clusters, palette[0], 0))])
+    ? merge([trunkParts(spec, bark), shaded(hull(spec, spec.clusters, palette[0], 0, true))])
     : merge([trunkParts(spec, bark), ...twigs(spec, bark, spec.clusters, false)]);
   const blobs = spread(spec.clusters, FAR_BLOBS);
   const farTrunk = cylinder(spec.trunkRadius[0], spec.trunkRadius[1], spec.trunkHeight, 5, bark, 0, spec.trunkHeight / 2, 0, true);
@@ -85,7 +88,7 @@ function build(spec, { season, detail, uniforms, own }) {
   if (leafy) {
     const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     const cards = leafCards(random, spec.clusters.map((c) => ({ ...c, n: Math.round(c.r * c.r * spec.density * (detail ? 1 : 0.5)) })), { size: spec.card, center: new THREE.Vector3(0, cy, 0), up: spec.up, palette });
-    const map = own(leafTexture(128, spec.seed, spec.slender));
+    const map = own(leafTexture(128, spec.seed, spec.slender, spec.leaves));
     near.push({ geometry: own(cards), material: own(foliageMaterial(map, { wind: spec.wind ?? 0.02, uniforms })), depth: own(foliageDepth(map)) });
   }
   return { near, far };

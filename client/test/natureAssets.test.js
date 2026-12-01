@@ -285,6 +285,36 @@ test("the hedge's leaves are laid in metres along a segment, however far the seg
   assert.match(shader.vertexShader, /length\(instanceMatrix\[0\]\.xyz\)/);
 });
 
+const cardsOf = (id, season = "summer") => build(id, season).near.find(isCard);
+const leafShare = (map) => {
+  const { data } = map.image;
+  let leaf = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) leaf += 1;
+  return leaf / (data.length / 4);
+};
+const meanGrey = (geometry) => {
+  const c = geometry.attributes.color.array;
+  let sum = 0;
+  for (let i = 0; i < c.length; i += 3) sum += (c[i] + c[i + 1] + c[i + 2]) / 3;
+  return sum / (c.length / 3);
+};
+
+test("a birch's crown hides its core with no more cards: each card carries more leaves than a broadleaf's", () => {
+  const cards = cardsOf("birch");
+  assert.ok(triangles(cards.geometry) / 2 <= 67, `${triangles(cards.geometry) / 2} cards`);
+  assert.ok(leafShare(cards.material.map) > leafShare(cardsOf("broadleaf").material.map) * 1.25);
+});
+
+test("a birch's inner body is darker than its leaves, so where it shows it reads as shade in the crown", () => {
+  const [body] = build("birch", "summer").near;
+  const cards = cardsOf("birch");
+  const greens = [];
+  const c = body.geometry.attributes.color.array;
+  for (let i = 0; i < c.length; i += 3) if (c[i + 1] > c[i] * 1.1) greens.push((c[i] + c[i + 1] + c[i + 2]) / 3);
+  const hull = greens.reduce((a, b) => a + b, 0) / greens.length;
+  assert.ok(hull < meanGrey(cards.geometry) * 0.7, `hull ${hull.toFixed(3)}, leaves ${meanGrey(cards.geometry).toFixed(3)}`);
+});
+
 test("a hedge's sides are lit as if they leant skyward, so the side away from the sun still catches the sky", () => {
   const { normal } = build("hedge", "summer").near[0].geometry.attributes;
   for (let i = 0; i < normal.count; i += 1) {
