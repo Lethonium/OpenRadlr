@@ -10,6 +10,14 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-01-advent-calendar-design.md`
 
+> **As built (differs from the plan below; the code and the spec are the reference):** the doors are
+> shorter (3–15 km, see `ADVENT_DAYS` in `profile/advent.js`); the calendar comes back every December,
+> so `adventDone(records, year)` takes the year (`adventYear(nowMs)`); rides are shared out over the
+> doors by a maximum matching rather than greedily; `adventStrip({doors, nowMs, offered, names, earned})`
+> takes one object and also lists the rewards; `renderAdvent` uses `drawWhenChanged` from `view/dom.js`;
+> there are four advent achievements (`advent6`, `advent10`, `advent20`, `advent`), placed after
+> `classicRider` and decided by the kept ride only (`finalOnly`).
+
 ## Global Constraints
 
 - Client only; no server, protocol or storage change.
