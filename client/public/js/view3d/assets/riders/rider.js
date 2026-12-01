@@ -453,14 +453,13 @@ function santaHatGeometry(joints, h) {
   const cone = new THREE.CylinderGeometry(0.006 * h, 0.064 * h, height, 20, 10, true).toNonIndexed();
   cone.deleteAttribute("uv");
   const position = cone.attributes.position;
-  const tip = new THREE.Vector3();
+  const flop = (t) => ({ back: t * t * 0.1 * h, down: t * t * t * 0.04 * h }); // t: 0 at the rim, 1 at the tip
   for (let i = 0; i < position.count; i += 1) {
-    const t = position.getY(i) / height + 0.5; // 0 at the rim, 1 at the tip
-    const x = position.getX(i) - t * t * 0.1 * h; // flops back
-    const y = position.getY(i) - t * t * t * 0.04 * h; // and down a little
-    position.setXYZ(i, x, y, position.getZ(i) * 0.9);
-    if (t > 0.999) tip.set(x, y, 0);
+    const { back, down } = flop(position.getY(i) / height + 0.5);
+    position.setXYZ(i, position.getX(i) - back, position.getY(i) - down, position.getZ(i) * 0.9);
   }
+  // The bobble sits on the tip's axis, where the centre of the cone's top ring flops to.
+  const tip = flop(1);
   cone.computeVertexNormals();
   const base = (geometry) => geometry.translate(joints.head.x, 0.945 * h + height / 2, 0);
   const rim = new THREE.TorusGeometry(0.064 * h, 0.016 * h, 8, 24).toNonIndexed();
@@ -468,7 +467,7 @@ function santaHatGeometry(joints, h) {
   rim.rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(joints.head.x, 0.945 * h, 0);
   const bobble = new THREE.SphereGeometry(0.022 * h, 10, 6).toNonIndexed();
   bobble.deleteAttribute("uv");
-  bobble.translate(tip.x, tip.y, 0);
+  bobble.translate(-tip.back, height / 2 - tip.down, 0);
   return merge([withColour(base(cone), SANTA_RED), withColour(rim, SANTA_WHITE), withColour(base(bobble), SANTA_WHITE)]);
 }
 
