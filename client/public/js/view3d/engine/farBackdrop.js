@@ -12,7 +12,7 @@
  * draws everything nearer (and over a thin strip the panorama keeps before the split, `OVERLAP`, so its soft edge
  * never shows the sky), so nothing shows twice. The lookup aims where the camera's ray meets a sphere of `radius`
  * round the bake point, which keeps the far hills in place as the camera moves away from it. The copy blurs each
- * pixel by its distance (`blurRadius`: sharp at the split, softest from `BLUR.softest` on), once per bake: the far
+ * pixel by its distance (`blurRadius`: sharp at the split, easing in, softest from `BLUR.softest` on), once per bake: the far
  * hills look as the depth of field makes them on the higher levels, at no cost a frame.
  */
 import * as THREE from "../../three.js";
@@ -55,11 +55,13 @@ const TAPS = Object.freeze(
 
 /**
  * The copy's blur radius (texels) at `away` metres: none at the split or nearer, growing to `texels` at `softest`.
+ * It eases in (squared), so the panorama's lower edge stays nearly as sharp as the live scene it meets.
  * @param {number} away
  * @param {{split: number, softest: number, texels: number}} blur
  */
 export function blurRadius(away, { split, softest, texels }) {
-  return texels * Math.min(1, Math.max(0, (away - split) / (softest - split)));
+  const t = Math.min(1, Math.max(0, (away - split) / (softest - split)));
+  return texels * t * t;
 }
 
 /** Slice `i` looks along this yaw (radians from -z towards +x). */
@@ -157,7 +159,8 @@ const COPY_FRAGMENT = `uniform sampler2D uColor, uDepth; uniform float uNear, uF
   void main(){
     float away = awayAt(vUv);
     vec4 sum = tap(vUv);
-    float r = uTexels * clamp((away - uSplit) / (uSoftest - uSplit), 0.0, 1.0);
+    float t = clamp((away - uSplit) / (uSoftest - uSplit), 0.0, 1.0);
+    float r = uTexels * t * t;
     if (r > 0.25) {
       ${TAPS.map(([x, y]) => `sum += tap(vUv + vec2(${x.toFixed(4)}, ${y.toFixed(4)})*r*uTexel);`).join("\n      ")}
       sum /= ${(TAPS.length + 1).toFixed(1)};
