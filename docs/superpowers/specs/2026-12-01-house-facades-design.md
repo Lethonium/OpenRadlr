@@ -36,14 +36,14 @@ metres along the slope.
 
 **Per level:**
 
-- Low and Medium: walls and roofs as textured boxes, and nothing else on the facade: fewer triangles than today.
+- Low and Medium: walls and roofs as textured boxes, and nothing else on the facade: about as many triangles as today (see the asset pass's "As built").
   The door is its bay's tile.
 - High and Ultra: the same textured walls, plus the geometry that has depth: sills, flower boxes, door canopy and step,
   chimneys. The flat quads (frames, panes, shutters, beams, quoins) are gone on every level: the texture has them.
 - Night: the glow quads stay as they are, on the painted glass.
 
 **Cost:** one atlas read per building pixel replaces the tri-planar grain's three, so a house pixel gets cheaper.
-Triangles drop on every level. One material for all houses, so merging and draw calls stay as they are.
+Triangles stay about even (bays and the tiled roof take back what the frames saved). One material for all houses, so merging and draw calls stay as they are.
 
 ## Approaches (decided 2026-12-01)
 

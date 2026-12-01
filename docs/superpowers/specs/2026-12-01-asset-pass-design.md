@@ -46,3 +46,16 @@ Branch `feat/asset-pass`, from `feat/perf-bench` (PR #159), its own PR.
   overdraw, and fewer triangles: cheaper on the tablet, which is pixel-bound. Medium and up keep the cards. The hull
   then needs a rounder, lumpier shape (more detail than the 20-face blob it is today) and UVs that keep the leaves'
   size; the far body and the tree pictures (impostors) stay as they are.
+
+## As built (2026-12-01)
+
+- **Low trees without leaf cards: done.** On Low the crown is 2–3 lumpy ellipsoids (the clusters grouped) wearing the
+  tiling leaf mass texture; Medium and up keep the cards.
+- **Street markings stay geometry.** The asphalt texture repeats every 12 m in both directions, so painted lines would
+  need a texture per lane count, and where two roads overlap at a junction both surfaces would show their lines and
+  flicker. The marks are small quads that cost few pixels, so baking them would save almost nothing.
+- **Triangles.** A Low house is about as cheap as before (88–100 triangles against 94–110), not clearly cheaper: the
+  bays and the tiled roof take back what the dropped frames saved. The gain on Low and Medium is the look, at the
+  same cost, and one texture read for every building's grain instead of three.
+- **Not done:** painted windows on the café and the spin studio (their own layer), Low crowns for the pines
+  (`pine.js`), and a dark band seen behind some fields.

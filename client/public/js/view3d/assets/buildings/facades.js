@@ -307,7 +307,7 @@ export function facadeTexture() {
 export const facadeTint = Object.assign(
   (shader) => {
     const { size, tile, grid } = ATLAS;
-    shader.vertexShader = `attribute float facadeTile; varying float vFacadeTile;\n${shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vFacadeTile = facadeTile;")}`;
+    shader.vertexShader = `attribute float facadeTile; varying float vFacadeTile;\n${shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vFacadeTile = facadeTile;")}`; // i18n-ok (GLSL)
     shader.fragmentShader = `varying float vFacadeTile;\n${shader.fragmentShader
       .replace(
         "#include <map_fragment>",
