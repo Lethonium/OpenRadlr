@@ -42,7 +42,7 @@ test("the post switches of each level", () => {
     return [s.shadowMapSize, s.msaa, s.ssao, s.sunRays, s.bloom, s.depthOfField, s.resolutionFloor];
   };
   assert.deepEqual(pick("low"), [0, 0, null, 0, false, false, 0.6]);
-  assert.deepEqual(pick("medium"), [1024, 2, { samples: 10, full: false }, 0, true, false, 0.6]);
+  assert.deepEqual(pick("medium"), [1024, 2, { samples: 10, full: false }, 0, true, true, 0.6]);
   assert.deepEqual(pick("high"), [4096, 4, { samples: 12, full: false }, 24, true, true, 0.65]);
   assert.deepEqual(pick("ultra"), [4096, 8, { samples: 16, full: true }, 40, true, true, 0.75]);
 });
@@ -371,4 +371,9 @@ test("a level's share of the pixels is for touch screens: a desktop draws all of
   } finally {
     setQualityOff([]);
   }
+});
+
+test("Medium blurs the distance as High and Ultra do: on the phone it costs no frame time (bench, 2026-12-01)", () => {
+  assert.equal(qualitySettings("medium").depthOfField, true);
+  assert.equal(qualitySettings("low").depthOfField, false, "Low draws straight to the canvas, without the final pass");
 });
