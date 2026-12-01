@@ -10,6 +10,7 @@ import { merge } from "../geom.js";
 import { createOwner } from "../owner.js";
 import { seededRandom } from "../../../world/noise.js";
 import { dice } from "./shapes.js";
+import { SURFACES, dressBuilding, facadeTexture, wearFacades } from "./facades.js";
 
 export const SEASONS = Object.freeze(["spring", "summer", "autumn", "winter"]);
 
@@ -51,11 +52,12 @@ const mergedPart = (list, own) => (list.length ? [{ geometry: own(merge(list)) }
 
 /**
  * Builds a building asset from its description and builder.
- * @param {{id: string, name: string, description: string, options?: object}} info
+ * @param {{id: string, name: string, description: string, options?: object, surface?: keyof typeof SURFACES}} info `surface`: what
+ *   the parts without their own UVs wear (the grain unless said)
  * @param {(options: ReturnType<typeof buildingOptions> & {random: () => number, dice: ReturnType<typeof dice>}) => {near: import("../../../three.js").BufferGeometry[], far: import("../../../three.js").BufferGeometry[], glows: import("../../../three.js").BufferGeometry[], width: number, depth: number, eaves: number, door: {x: number, y: number, z: number}, movers?: {name: string, geometries: import("../../../three.js").BufferGeometry[], x: number, y: number, z: number, axis: number[]}[]}} build
  * @returns {Readonly<{meta: object, parts: (options?: BuildingOptions) => BuildingParts, create: (options?: BuildingOptions & {track?: (resource: any) => any}) => {object: import("../../../three.js").Group, dispose: () => void}}>}
  */
-export function defineBuilding({ id, name, description, options = {} }, build) {
+export function defineBuilding({ id, name, description, options = {}, surface: wears = "grain" }, build) {
   const meta = Object.freeze({
     id,
     name,
@@ -67,6 +69,9 @@ export function defineBuilding({ id, name, description, options = {} }, build) {
     const opts = buildingOptions(given);
     const random = seededRandom(opts.seed);
     const made = build({ ...opts, random, dice: dice(random) });
+    // Every part wears the facade atlas: its own UVs (house walls, roofs) or the repeating grain.
+    const surface = SURFACES[wears];
+    for (const list of [made.near, made.far, ...(made.movers ?? []).map((mover) => mover.geometries)]) list.splice(0, list.length, ...list.map((geometry) => dressBuilding(geometry, surface)));
     return {
       near: mergedPart(made.near, opts.own),
       far: mergedPart(made.far, opts.own),
@@ -82,7 +87,7 @@ export function defineBuilding({ id, name, description, options = {} }, build) {
     const owner = createOwner(track);
     const { near, glows, movers } = parts({ ...options, own: owner.own });
     const object = new THREE.Group();
-    const material = owner.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+    const material = wearFacades(owner.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })), owner.own(facadeTexture()));
     for (const part of near) {
       const mesh = new THREE.Mesh(part.geometry, material);
       mesh.castShadow = true;

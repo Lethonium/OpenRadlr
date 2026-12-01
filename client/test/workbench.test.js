@@ -13,11 +13,16 @@ import { WORKBENCH_ASSETS, groundAsset, workbenchState } from "../public/js/work
 const FIRST = Object.keys(NATURE)[0];
 
 test("the workbench starts on the first asset, in summer, by day", () => {
-  assert.deepEqual(workbenchState(""), { asset: FIRST, season: "summer", time: "day" });
+  assert.deepEqual(workbenchState(""), { asset: FIRST, season: "summer", time: "day", quality: "medium" });
 });
 
 test("asset, season and time are read from the address", () => {
-  assert.deepEqual(workbenchState("?asset=olive&season=winter&time=night"), { asset: "olive", season: "winter", time: "night" });
+  assert.deepEqual(workbenchState("?asset=olive&season=winter&time=night"), { asset: "olive", season: "winter", time: "night", quality: "medium" });
+});
+
+test("the quality level is read from the address, an unknown one is medium", () => {
+  assert.equal(workbenchState("?quality=low").quality, "low");
+  assert.equal(workbenchState("?quality=potato").quality, "medium");
 });
 
 test("an unknown asset falls back to the first", () => {

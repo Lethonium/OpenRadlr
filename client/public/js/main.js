@@ -1169,6 +1169,11 @@ function worldAntialias() {
   return canvasAntialias({ level: qualityLevel(readSetting(QUALITY_KEY)), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
 }
 
+/** Whether the screen is a touch screen (a phone or a tablet): it draws its level's share of the pixels (`renderPixelRatio`). */
+function touchScreen() {
+  return Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches);
+}
+
 /** The probe of automatically picked levels (see `probeRideQuality`). */
 function qualityProbe() {
   return (app.qualityProbe ??= new QualityProbe({ frames: QUALITY_PROBE_FRAMES, cooldownS: 6 }));
@@ -1258,7 +1263,7 @@ function initMenuStage() {
           // is smoothed as that level wants it.
           const quality = menuQuality(rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()));
           const antialias = canvasAntialias({ level: quality, coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
-          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, onEvent: logWorldEvent, progressive: true });
+          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, progressive: true });
           view.lens = droneLens(scene.overview);
           view.pixelShare = MENU_PIXEL_SHARE;
           paintBoardPosters(view, route.id ?? null, []);
@@ -3404,7 +3409,7 @@ function buildStudioWorld() {
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent });
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
@@ -6486,7 +6491,7 @@ function show3d(scene, view = null) {
   try {
     // A world built for the ride comes up under the 2D map (see `coverWithMap`): its scenery can come in over the
     // first frames there, as the menu's island does. A workout has no map to cover it with.
-    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), onEvent: logWorldEvent, progressive: !app.workout });
+    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, progressive: !app.workout });
   } catch (error) {
     console.error(error);
     $("view-note").textContent = t("view.unavailable");
