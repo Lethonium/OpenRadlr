@@ -1,5 +1,5 @@
 /**
- * The advent calendar in the start menu: today's door with a button to ride it, the 24 doors,
+ * The advent calendar in the start menu: today's door with a button that picks its route (Start rides it), the 24 doors,
  * and the rewards. `adventStrip` is pure; `renderAdvent` writes it into the section.
  * See docs/superpowers/specs/2026-12-01-advent-calendar-design.md.
  */
@@ -52,7 +52,7 @@ export function adventStrip({ doors, nowMs, offered, names, earned = {} }) {
   else if (todays?.state === "done") line = t(today === doors.length ? "advent.lastDone" : "advent.todayDone", { day: today });
   else if (todays) line = t("advent.today", { day: today, route: todays.route, distance: todays.distance });
   const next = todays?.state === "today" && todays.pickable ? todays : missed.find((door) => door.pickable);
-  const action = next ? { label: next === todays ? t("advent.rideToday") : t("advent.catchUp", { day: next.day }), routeId: next.routeId, day: next.day } : null;
+  const action = next ? { label: next === todays ? t("advent.pickToday") : t("advent.pickMissed", { day: next.day }), routeId: next.routeId, day: next.day } : null;
   return {
     today,
     line,
