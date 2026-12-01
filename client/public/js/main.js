@@ -25,6 +25,8 @@ import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
 import { lookPageModel, renderLookPage, unlockLine } from "./view/lookPage.js";
+import { adventStrip, renderAdvent } from "./view/adventView.js";
+import { adventDoors, adventOpen, adventToday } from "./profile/advent.js";
 import { lookOf } from "./view3d/assets/riders/look.js";
 import { achievementCards } from "./view/achievementsView.js";
 import { badgeSvg } from "./view/badges.js";
@@ -442,6 +444,10 @@ const app = {
   updateDismissed: false,
   /** Counts rider switches: a read that started for an earlier rider must not draw its result (#112). */
   riderGeneration: 0,
+  /** The active rider's kept ride records for the advent calendar; null until read. */
+  adventRecords: null,
+  // What the active rider's kept rides earned, latched alongside `adventRecords`.
+  adventEarned: {},
   profile: profiles.load(),
   /** The season goals as stored, and the rides and best laps their weeks are computed from. */
   goals: { rhythmStartMs: null, goals: [] },
@@ -1454,6 +1460,9 @@ function applyRoster(roster) {
   app.profile = profiles.load();
   // Progress: the season goals, and what the profile and goals pages read from the history.
   loadGoalsState();
+  // The calendar waits for the new rider's rides, not the last rider's doors.
+  app.adventRecords = null;
+  app.adventEarned = {};
   app.profileData = null;
   app.goalData = null;
   app.lemonHunt = null;
@@ -1738,6 +1747,7 @@ function renderStartMenu() {
   app.menu?.select(routes, selected?.id ?? null);
   renderEvents(events);
   renderUnfinished();
+  renderAdventMenu(routes);
   // The workout needs no trainer: its preset picker replaces the devices, bar the heart-rate row.
   const workout = selected?.kind === "workout";
   $("profile-form").classList.toggle("workout", workout);
@@ -1758,6 +1768,36 @@ function renderStartMenu() {
     join.textContent = action.label;
     join.dataset.action = action.kind;
   }
+}
+
+/** The doors, worked out again only when the rides or the day changed (the menu redraws every few seconds). */
+let adventCache = { records: null, today: -1, doors: [] };
+function adventDoorsNow(records, nowMs) {
+  const today = adventToday(nowMs);
+  if (adventCache.records !== records || adventCache.today !== today) adventCache = { records, today, doors: adventDoors(records, nowMs) };
+  return adventCache.doors;
+}
+
+/** The advent calendar over the route stage in December, once the active rider's rides are known. */
+function renderAdventMenu(routes = routesOf(app.info)) {
+  const nowMs = Date.now();
+  const section = $("advent");
+  section.hidden = !adventOpen(nowMs) || !app.adventRecords;
+  if (section.hidden) return;
+  const rideRoutes = routes.filter((route) => activityOf(route) === "ride");
+  const strip = adventStrip({
+    doors: adventDoorsNow(app.adventRecords, nowMs),
+    nowMs,
+    offered: new Set(rideRoutes.map((route) => route.id)),
+    names: new Map(rideRoutes.map((route) => [route.id, route.name])),
+    earned: app.adventEarned,
+  });
+  renderAdvent(section, strip, (routeId) => {
+    app.activity = "ride";
+    app.routeId = routeId;
+    writeSetting(ROUTE_KEY, routeId);
+    renderStartMenu();
+  });
 }
 
 /** The scheduled events from the last /api/info, with the server's clock carried forward. */
@@ -3662,6 +3702,12 @@ function reconcileAchievements(records, rider = riders.active) {
   const state = loadAchievements(storage);
   const next = reconcile(state, achievementSources(records, read), Date.now());
   if (next !== state) saveAchievements(storage, next);
+  // The advent calendar is drawn from the same rides.
+  if (rider === riders.active) {
+    app.adventRecords = records;
+    app.adventEarned = next.earned;
+    renderAdventMenu();
+  }
   return next;
 }
 

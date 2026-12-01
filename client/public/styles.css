@@ -8646,3 +8646,384 @@ body.working-out #paddles {
     height: 170px;
   }
 }
+
+/* ---------------------------------------------------------- advent calendar ---
+   A pine-green card with a little snow; the doors are the one bold thing: red with
+   printed gold numbers while shut, swung open onto paper once their day has come. */
+.advent {
+  --pine: #12392b;
+  --pine-deep: #0a2018;
+  --holly: #b8222d;
+  --holly-deep: #7a1018;
+  --gold: #f2d27c;
+  --paper: #f6f0e2;
+  --ink: #2a1f17;
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(233, 196, 106, 0.28);
+  border-radius: calc(var(--radius) + 4px);
+  /* snow: a few flakes per tile at uneven spots, three tile sizes so no grid shows */
+  background:
+    radial-gradient(circle at 8% 22%, rgba(255, 255, 255, 0.55) 0 1.3px, transparent 1.8px),
+    radial-gradient(circle at 63% 71%, rgba(255, 255, 255, 0.4) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 37% 48%, rgba(255, 255, 255, 0.3) 0 0.8px, transparent 1.3px),
+    radial-gradient(circle at 81% 13%, rgba(255, 255, 255, 0.45) 0 1.1px, transparent 1.6px),
+    radial-gradient(circle at 22% 86%, rgba(255, 255, 255, 0.25) 0 0.9px, transparent 1.4px),
+    linear-gradient(160deg, var(--pine), var(--pine-deep));
+  background-size: 137px 109px, 89px 97px, 61px 53px, 173px 131px, 113px 71px, auto;
+  color: var(--text);
+}
+
+.advent-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+
+.advent-today-door {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 62px;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, var(--holly), var(--holly-deep));
+  box-shadow: inset 0 0 0 3px var(--holly-deep), inset 0 0 0 4px rgba(233, 196, 106, 0.55), 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.advent-today-door::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.advent-today-number,
+.advent-door-number {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  color: var(--gold);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.advent-today-number {
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.advent-text {
+  min-width: 0;
+}
+
+.advent-title {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.05rem;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--gold);
+}
+
+.advent-line {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.advent-meta {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.85rem;
+  color: rgba(232, 236, 241, 0.72);
+}
+
+.advent-missed {
+  color: #ffd9a0;
+}
+
+.advent-action {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.advent-action:hover {
+  filter: brightness(1.08);
+}
+
+.advent-action:focus-visible,
+.advent-door:focus-visible,
+.advent-summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.advent-details {
+  margin-top: 10px;
+}
+
+.advent-summary {
+  width: fit-content;
+  padding: 4px 0;
+  font-size: 0.85rem;
+  color: rgba(232, 236, 241, 0.8);
+  cursor: pointer;
+}
+
+.advent-summary:hover {
+  color: var(--text);
+}
+
+.advent-doors {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.advent-door {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  perspective: 240px;
+}
+
+/* Shut: a red door with an inset gold frame, its number printed in the middle and a knob. */
+.advent-door.shut {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, var(--holly), var(--holly-deep));
+  box-shadow: inset 0 0 0 3px var(--holly-deep), inset 0 0 0 4px rgba(233, 196, 106, 0.45);
+  cursor: default;
+}
+
+.advent-door.shut .advent-door-number {
+  font-size: 1.45rem;
+  text-shadow: 0 1px 0 var(--holly-deep), 0 0 8px rgba(0, 0, 0, 0.35);
+}
+
+.advent-door.shut::after {
+  content: "";
+  position: absolute;
+  right: 9px;
+  top: 52%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+/* Open: paper behind a door swung open on its left hinge. */
+.advent-door.open,
+.advent-door.today,
+.advent-door.done {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--ink);
+}
+
+.advent-door.open,
+.advent-door.today {
+  background: var(--paper);
+}
+
+.advent-door.open,
+.advent-door.done {
+  box-shadow: inset 0 0 0 1px rgba(42, 31, 23, 0.15), inset 6px 0 10px rgba(42, 31, 23, 0.18);
+}
+
+.advent-door.open::before,
+.advent-door.today::before,
+.advent-door.done::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: linear-gradient(90deg, var(--holly-deep), var(--holly));
+  transform-origin: left center;
+  transform: rotateY(-78deg);
+  pointer-events: none;
+}
+
+.advent-door.open .advent-door-number,
+.advent-door.today .advent-door-number,
+.advent-door.done .advent-door-number {
+  position: relative;
+  margin-left: 8px;
+  font-size: 0.95rem;
+  color: var(--holly);
+  text-shadow: none;
+}
+
+.advent-door-inside {
+  position: relative;
+  margin-left: 8px;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.advent-door-route {
+  font-size: 0.72rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.advent-door-distance {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* a done door: a pale green page with a gold star in a soft gold glow */
+.advent-door.done {
+  background: #e3f0dc;
+}
+
+.advent-door.done::after {
+  content: "\2605";
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(233, 196, 106, 0.6), rgba(233, 196, 106, 0) 70%);
+  font-size: 1.05rem;
+  color: #c9952a;
+}
+
+.advent-door.today {
+  box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 2px rgba(233, 196, 106, 0.35);
+  animation: advent-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes advent-glow {
+  50% {
+    box-shadow: inset 0 0 0 2px var(--gold), 0 0 14px 3px rgba(233, 196, 106, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .advent-door.today {
+    animation: none;
+  }
+}
+
+.advent-door:not(.shut):not(:disabled):hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+/* A shut door is disabled but must not look faded: it is the calendar's face. */
+.advent-door.shut:disabled {
+  opacity: 1;
+}
+
+.advent-door:disabled:not(.shut) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.advent-rewards {
+  margin: 14px 0 2px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.advent-reward {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.advent-reward-pin {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.advent-reward-pin svg {
+  width: 100%;
+  height: 100%;
+}
+
+.advent-reward:not(.earned) .advent-reward-pin {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.advent-reward-text {
+  display: grid;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: rgba(232, 236, 241, 0.72);
+}
+
+.advent-reward-text strong {
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .advent-head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .advent-action {
+    grid-column: 1 / -1;
+  }
+
+  /* six to a row on a phone: the doors keep their number and distance, the route name is in the door's label */
+  .advent-doors {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .advent-door {
+    padding: 4px;
+  }
+
+  .advent-door-route,
+  .advent-door.shut::after {
+    display: none;
+  }
+
+  .advent-door-distance {
+    font-size: 0.7rem;
+  }
+
+  .advent-rewards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -2,6 +2,7 @@ import { formatCountdown } from "./events.js";
 import { formatDuration, formatGap } from "../util/format.js";
 import { t, tn } from "../i18n/i18n.js";
 import { isRemote, riderLabel } from "./remoteRiders.js";
+import { element } from "./dom.js";
 
 /**
  * Side panels (rider list, race status, event feed). Pure functions decide
@@ -159,13 +160,6 @@ export function describeEvent(event, myId, myVehicleId = null) {
     default:
       return null;
   }
-}
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 /** Riders on phone paddles get a badge: they tap, they don't pedal. */

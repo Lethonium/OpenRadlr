@@ -31,6 +31,8 @@ const RAINBOW = Object.freeze(["#0a55a8", "#d3202a", "#141414", "#f6c800", "#169
 const SAMPLES = 3;
 
 const WHITE = "#f4f1ea";
+/** The jumper's knitted white, brighter than the eyes' white. */
+const SNOW = "#fbfbfb";
 const WHITE_SHOE = "#f2f2ee";
 const BLACK_SOLE = "#1c1c1e";
 const IRIS = "#2a2420";
@@ -112,6 +114,19 @@ function createSurface(size) {
         return within;
       };
       shape([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], inside, () => colour);
+    },
+    /** A straight stroke between two pixel points, `width` pixels wide with round ends. */
+    line(x0, y0, x1, y1, width, hex) {
+      const colour = bytes(hex);
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const length2 = dx * dx + dy * dy || 1;
+      const r = width / 2;
+      const inside = (px, py) => {
+        const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / length2));
+        return (px - x0 - t * dx) ** 2 + (py - y0 - t * dy) ** 2 <= r * r;
+      };
+      shape([Math.min(x0, x1) - r, Math.min(y0, y1) - r, Math.max(x0, x1) + r, Math.max(y0, y1) + r], inside, () => colour);
     },
     /** An ellipse around a pixel centre. */
     ellipse(cx, cy, rx, ry, hex) {
@@ -217,12 +232,42 @@ function paintPattern(s, pattern, look) {
       }
     }
   }
+  if (pattern === "snowflakes") paintJumper(s, secondary);
   if (pattern === "rainbow") RAINBOW.forEach((hex, i) => s.rect(torso, 0, 1, 0.72 - i * 0.04, 0.76 - i * 0.04, hex));
   if (pattern === "fade") {
     const [, top] = s.pointIn(torso, 0, 1);
     const [, bottom] = s.pointIn(torso, 0, HEM);
     s.verticalGradient(0, top, s.pointIn(torso, 1, 0)[0], bottom, primary, secondary);
   }
+}
+
+/** A Christmas jumper: a knitted zigzag band across the chest between white rows, snowflakes above and below. */
+function paintJumper(s, band) {
+  const { torso } = KIT_ATLAS;
+  s.rect(torso, 0, 1, 0.55, 0.69, band);
+  for (const v of [0.53, 0.695]) s.rect(torso, 0, 1, v, v + 0.018, SNOW);
+  const teeth = 16;
+  for (let i = 0; i < teeth; i += 1) {
+    const u = i / teeth;
+    s.polygon(torso, [[u, 0.575], [u + 0.5 / teeth, 0.665], [u + 1 / teeth, 0.575]], SNOW);
+  }
+  const k = s.scale;
+  for (const [v, offset] of [[0.8, 0], [0.9, 0.5], [0.38, 0.5], [0.22, 0]]) {
+    for (let u = 0; u < 1; u += 0.125) {
+      const [x, y] = s.pointIn(torso, u + 0.0625 * offset + 0.03, v);
+      snowflake(s, x, y, 9 * k, 2.2 * k);
+    }
+  }
+}
+
+/** A six-armed snowflake around a pixel centre. */
+function snowflake(s, cx, cy, r, width) {
+  for (let i = 0; i < 3; i += 1) {
+    const a = (i * Math.PI) / 3 + Math.PI / 2;
+    const [dx, dy] = [Math.cos(a) * r, Math.sin(a) * r];
+    s.line(cx - dx, cy - dy, cx + dx, cy + dy, width, SNOW);
+  }
+  s.ellipse(cx, cy, width, width, SNOW);
 }
 
 /** Hair, eyes, brows and lips on the head region. */

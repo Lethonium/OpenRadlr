@@ -14,6 +14,8 @@ const SHAPES = {
   hexagon: [polygon(6, 47, -90), polygon(6, 39.5, -90)],
   ticket: ["M26 4H74A22 22 0 0 1 96 26V74A22 22 0 0 1 74 96H26A22 22 0 0 1 4 74V26A22 22 0 0 1 26 4Z", "M29 11H71A18 18 0 0 1 89 29V71A18 18 0 0 1 71 89H29A18 18 0 0 1 11 71V29A18 18 0 0 1 29 11Z"],
   burst: [star(14, 48, 42), "M50 13a37 37 0 1 1 0 74a37 37 0 1 1 0-74Z"],
+  // a Christmas bauble: the ball with its cap on top
+  bauble: ["M42 3H58V12A43 43 0 1 1 42 12Z", "M50 17a37 37 0 1 1 0 74a37 37 0 1 1 0-74Z"],
 };
 
 /** Enamel, light to dark, per shape. */
@@ -23,6 +25,7 @@ const ENAMEL = {
   hexagon: ["#6cb4ff", "#2152c2"],
   ticket: ["#8fdf63", "#2c8a36"],
   burst: ["#a57bff", "#4a27a3"],
+  bauble: ["#ff5d5d", "#a3101c"],
 };
 
 function polygon(n, r, startDeg) {
@@ -112,8 +115,41 @@ function spokes(cx, cy, r) {
   return out;
 }
 
+/** Six arms with little branches, for the snowflake. */
+function snowflakeArms(cx, cy, r) {
+  let d = "";
+  for (let i = 0; i < 6; i++) {
+    const a = i * 60 - 90;
+    const [x, y] = at(cx, cy, r, a);
+    const [bx, by] = at(cx, cy, r * 0.58, a);
+    const [l1x, l1y] = at(Number(bx), Number(by), r * 0.32, a - 45);
+    const [l2x, l2y] = at(Number(bx), Number(by), r * 0.32, a + 45);
+    d += `M${cx} ${cy}L${x} ${y}M${bx} ${by}L${l1x} ${l1y}M${bx} ${by}L${l2x} ${l2y}`;
+  }
+  return `<path d="${d}" fill="none"/>`;
+}
+
 /** The drawings, in a 100 × 100 box centred on 50 50. */
 const ICONS = {
+  advent6: `<path d="M27 66C30 44 44 30 62 30C74 30 80 40 78 50C70 42 60 44 56 52L66 66Z" fill="#e8343f" ${LINE}/>
+<path d="M66 66Q76 56 78 50" fill="none" ${LINE}/>
+<rect x="22" y="62" width="50" height="13" rx="6.5" fill="#fff" ${LINE}/>
+<circle cx="78" cy="52" r="8" fill="#fff" ${LINE}/>`,
+  advent10: `<g stroke="${INK}" stroke-width="9" stroke-linecap="round">${snowflakeArms(50, 54, 25)}</g>
+<g stroke="#fff" stroke-width="4.5" stroke-linecap="round">${snowflakeArms(50, 54, 25)}</g>
+<circle cx="50" cy="54" r="5" fill="#cdeeff" ${LINE} stroke-width="2"/>`,
+  advent20: `${outlined("M38 42C34 34 26 32 24 24M33 36C30 32 30 28 31 24M62 42C66 34 74 32 76 24M67 36C70 32 70 28 69 24", "#c48a4a", 4.5)}
+<ellipse cx="50" cy="60" rx="17" ry="20" fill="#a8693a" ${LINE}/>
+<ellipse cx="32" cy="48" rx="7" ry="4" transform="rotate(-25 32 48)" fill="#a8693a" ${LINE} stroke-width="2"/>
+<ellipse cx="68" cy="48" rx="7" ry="4" transform="rotate(25 68 48)" fill="#a8693a" ${LINE} stroke-width="2"/>
+<circle cx="43" cy="55" r="3" fill="${INK}"/><circle cx="57" cy="55" r="3" fill="${INK}"/>
+<circle cx="50" cy="72" r="7" fill="#ff3b3b" ${LINE} stroke-width="2"/><circle cx="48" cy="70" r="2" fill="#fff" opacity=".8"/>`,
+  advent: `<rect x="24" y="44" width="52" height="38" rx="3" fill="#2f9e55" ${LINE}/>
+<rect x="21" y="36" width="58" height="12" rx="3" fill="#36b562" ${LINE}/>
+<rect x="45" y="36" width="10" height="46" fill="#ffd34d" ${LINE} stroke-width="2"/>
+<path d="M50 36C40 22 28 28 36 36ZM50 36C60 22 72 28 64 36Z" fill="#ffd34d" ${LINE} stroke-width="2.2"/>
+${bigText("24", 73, 19)}`,
+
   firstRide: `<circle cx="42" cy="58" r="17" fill="#dfe4ea" ${LINE}/>
 <circle cx="42" cy="58" r="17" fill="none" stroke="${INK}" stroke-width="5" stroke-dasharray="3 3.7"/>
 <circle cx="42" cy="58" r="9" fill="#9aa5b4" ${LINE}/>
@@ -246,6 +282,10 @@ export const BADGE_SHAPES = Object.freeze({
   bendy: "burst",
   crossTrainer: "burst",
   classicRider: "round",
+  advent6: "bauble",
+  advent10: "bauble",
+  advent20: "bauble",
+  advent: "bauble",
 });
 
 let nextUid = 0;
