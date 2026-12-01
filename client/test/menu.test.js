@@ -1069,3 +1069,13 @@ test("a stage turned off builds nothing on a new pick", async () => {
   assert.equal(log.builds.length, 0);
   assert.equal(log.routes.at(-1).route, "rolling-hills", "the map still follows the pick");
 });
+
+test("an island still building when the menu turns 3D off is never shown", async () => {
+  const { stage, log } = fakeStage();
+  await stage.select(listed, "rolling-hills");
+  stage.set3d(false);
+  log.builds[0].resolve();
+  await settle();
+  assert.equal(log.views.length, 0);
+  assert.equal(log.world.includes(true), false);
+});

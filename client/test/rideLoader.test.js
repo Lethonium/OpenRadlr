@@ -18,7 +18,7 @@ function fakeDeps(log, over = {}) {
     fetchNeighbours: async () => (log.push("neighbours"), [{ id: "other" }]),
     fetchNetwork: async () => (log.push("network"), { roads: [] }),
     buildScene: async (file, others, options) => (log.push(`buildScene ${options.detail}`), { plan: {} }),
-    createView: (file, scene) => (log.push("createView"), fakeView("new", log)),
+    createView: () => (log.push("createView"), fakeView("new", log)),
     warmUp: async (view) => log.push(`warmUp ${view.name}`),
     onStep: (step) => log.push(`step ${step}`),
     onEvent: () => {},
@@ -168,4 +168,18 @@ test("a load that is no longer current never builds its view", async () => {
   const result = await loadRideWorld(deps, options());
   assert.equal(result.aborted, true);
   assert.equal(log.includes("createView"), false);
+});
+
+test("a warm-up that throws disposes the view and gives the error", async () => {
+  const log = [];
+  let view = null;
+  const error = new Error("context lost");
+  const deps = fakeDeps(log, {
+    createView: () => (view = fakeView("new", log)),
+    warmUp: async () => Promise.reject(error),
+  });
+  const result = await loadRideWorld(deps, options());
+  assert.equal(result.view, null);
+  assert.equal(result.error, error);
+  assert.equal(view.disposed, 1);
 });

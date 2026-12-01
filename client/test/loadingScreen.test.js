@@ -65,3 +65,13 @@ test("hiding hides the screen", () => {
   screen.hide();
   assert.equal(root.hidden, true);
 });
+
+test("Cancel can be taken away while joining and comes back on the next show", () => {
+  const root = fakeRoot();
+  const screen = new LoadingScreen(root, { t });
+  screen.show("x");
+  screen.cancellable(false);
+  assert.equal(root.parts.cancel.hidden, true);
+  screen.show("y");
+  assert.equal(root.parts.cancel.hidden, false);
+});

@@ -78,7 +78,14 @@ export async function loadRideWorld(deps, { routeId, wants3d, menuView = null, t
   }
   if (aborted()) return result;
   onStep("warm");
-  await deps.warmUp(held);
+  try {
+    await deps.warmUp(held);
+  } catch (error) {
+    // A lost context or a shader that fails on first sight: no world rather than a broken one.
+    drop();
+    result.error = error;
+    return result;
+  }
   if (aborted()) return result;
   result.view = held;
   return result;

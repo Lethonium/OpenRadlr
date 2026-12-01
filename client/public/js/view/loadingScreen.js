@@ -45,7 +45,14 @@ export class LoadingScreen {
     if (bar) bar.value = 0;
     const step = this.#part("step");
     if (step) step.textContent = "";
+    this.cancellable(true);
     this.#root.hidden = false;
+  }
+
+  /** @param {boolean} on whether Cancel is offered (not once the rider is joining) */
+  cancellable(on) {
+    const cancel = this.#part("cancel");
+    if (cancel) cancel.hidden = !on;
   }
 
   /** @param {string} name one of the loader's steps */

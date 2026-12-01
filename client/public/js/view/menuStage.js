@@ -354,7 +354,7 @@ export class MenuStage {
       scene = null;
     }
     if (this.#buildingKey === key) this.#buildingKey = null;
-    if (!scene || this.#stopped || this.#selectedOrFirst() !== id || this.#look() !== biome) return;
+    if (!scene || this.#stopped || !this.uses3d || this.#selectedOrFirst() !== id || this.#look() !== biome) return;
     const route = this.#geometry(file);
     let view;
     try {
