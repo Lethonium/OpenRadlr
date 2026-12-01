@@ -1,18 +1,18 @@
 /**
  * The December advent calendar: a route and a distance for each of the 24 days. A door is
  * done by a kept ride on its route, at least its distance, started on or after its day;
- * missed doors can be caught up until New Year's Day ends. Worked out from the ride
- * records and the clock, nothing stored. Dates are the rider's local ones.
+ * missed doors can be caught up until New Year's Day ends. The same doors come back every
+ * December. Worked out from the ride records and the clock, nothing stored. Dates are the
+ * rider's local ones.
  * See docs/superpowers/specs/2026-12-01-advent-calendar-design.md.
  */
 
-const YEAR = 2026;
 const DECEMBER = 11;
 
 const door = (day, routeId, km) => Object.freeze({ day, routeId, distanceM: km * 1000 });
 
 /**
- * Easy on purpose: 15–25 minutes on weekdays, a bit longer at weekends (1 Dec 2026 is a Tuesday),
+ * Easy on purpose: 15–25 minutes on weekdays, a bit longer at weekends (laid out for 2026, when 1 Dec is a Tuesday),
  * part of the Island Tour on the 24th.
  */
 export const ADVENT_DAYS = Object.freeze([
@@ -42,44 +42,65 @@ export const ADVENT_DAYS = Object.freeze([
   door(24, "island-tour", 15),
 ]);
 
-const dayStart = (day) => new Date(YEAR, DECEMBER, day).getTime();
+/** The December whose calendar is up at `ms`, or comes next; New Year's Day belongs to the one before. */
+export function adventYear(ms) {
+  const date = new Date(ms);
+  return date.getMonth() === 0 && date.getDate() === 1 ? date.getFullYear() - 1 : date.getFullYear();
+}
+
+const dayStart = (year, day) => new Date(year, DECEMBER, day).getTime();
 /** The calendar closes when New Year's Day ends. */
-const closesAt = () => new Date(YEAR + 1, 0, 2).getTime();
+const closesAt = (year) => new Date(year + 1, 0, 2).getTime();
 
 /** Whether the calendar is up: 1 December until New Year's Day ends. */
 export function adventOpen(nowMs) {
-  return nowMs >= dayStart(1) && nowMs < closesAt();
+  const year = adventYear(nowMs);
+  return nowMs >= dayStart(year, 1) && nowMs < closesAt(year);
 }
 
-/** The newest open door: 0 before December, 24 from Christmas Eve on. */
+/** The newest open door: 0 outside the calendar, 24 from Christmas Eve on. */
 export function adventToday(nowMs) {
+  if (!adventOpen(nowMs)) return 0;
+  const year = adventYear(nowMs);
   let today = 0;
-  for (const { day } of ADVENT_DAYS) if (nowMs >= dayStart(day)) today = day;
+  for (const { day } of ADVENT_DAYS) if (nowMs >= dayStart(year, day)) today = day;
   return today;
 }
 
 const valid = (r) => r && r.kind !== "workout" && typeof r.routeId === "string" && Number.isFinite(r.distanceM) && Number.isFinite(r.startedAt);
 
 /**
- * The doors done by the kept rides. Each ride opens one door: its own day's if it fits, else the earliest
- * missed one it fits, so riding today's route always counts for today.
+ * The doors of `year`'s December done by the kept rides. Each ride opens one door it fits (its route, at least its
+ * distance, on or after its day), shared out so that as many doors as possible are done: a ride tries its own
+ * day's door first, then the earliest missed ones, and takes a door from an earlier ride when that ride can move to
+ * another (a maximum matching; 24 doors, so cheap).
  */
-export function adventDone(records) {
-  const done = new Set();
-  const rides = (records ?? []).filter(valid).sort((a, b) => a.startedAt - b.startedAt);
-  for (const r of rides) {
-    if (r.startedAt >= closesAt()) continue;
-    const fits = (d) => !done.has(d.day) && d.routeId === r.routeId && r.distanceM >= d.distanceM && r.startedAt >= dayStart(d.day);
-    const own = ADVENT_DAYS[adventToday(r.startedAt) - 1];
-    const door = own && fits(own) ? own : ADVENT_DAYS.find(fits);
-    if (door) done.add(door.day);
-  }
-  return done;
+export function adventDone(records, year) {
+  const rides = (records ?? []).filter((r) => valid(r) && r.startedAt >= dayStart(year, 1) && r.startedAt < closesAt(year)).sort((a, b) => a.startedAt - b.startedAt);
+  const holder = new Map(); // day -> index into rides
+  const choices = rides.map((r) => {
+    const fits = ADVENT_DAYS.filter((d) => d.routeId === r.routeId && r.distanceM >= d.distanceM && r.startedAt >= dayStart(year, d.day)).map((d) => d.day);
+    const own = adventToday(r.startedAt);
+    return fits.includes(own) ? [own, ...fits.filter((d) => d !== own)] : fits;
+  });
+  const place = (i, seen) => {
+    for (const day of choices[i]) {
+      if (seen.has(day)) continue;
+      seen.add(day);
+      if (!holder.has(day) || place(holder.get(day), seen)) {
+        holder.set(day, i);
+        return true;
+      }
+    }
+    return false;
+  };
+  rides.forEach((_, i) => place(i, new Set()));
+  return new Set(holder.keys());
 }
 
 /** Every door with whether it is open yet and done. */
 export function adventDoors(records, nowMs) {
-  const done = adventDone(records);
+  const done = adventDone(records, adventYear(nowMs));
   const today = adventToday(nowMs);
   return ADVENT_DAYS.map((d) => ({ ...d, open: d.day <= today, done: done.has(d.day) }));
 }

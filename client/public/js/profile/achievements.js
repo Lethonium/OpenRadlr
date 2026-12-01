@@ -7,7 +7,7 @@
 import { weekStart } from "./stats.js";
 import { PRESETS } from "../workout/presets.js";
 import { VENUES } from "../workout/venues.js";
-import { ADVENT_DAYS, adventDone, adventRun } from "./advent.js";
+import { ADVENT_DAYS, adventDone, adventRun, adventYear } from "./advent.js";
 
 /**
  * When the new world landed (the Three.js rider, bikes and scenery): rides that started before it
@@ -58,7 +58,8 @@ export function achievementFacts({ records = [], summits = [], lemons = 0, route
     summits: new Set(summits),
     lemons: num(lemons),
     routes,
-    advent: adventDone(rides),
+    // The doors done in each December the rides reach into.
+    advent: [...new Set(rides.map((r) => adventYear(r.startedAt)))].map((year) => adventDone(rides, year)),
   };
 }
 
@@ -96,11 +97,12 @@ export const ACHIEVEMENTS = Object.freeze([
   def("bendy", (f) => f.workouts.some((w) => YOGA_PLANS.has(w.planId)), true),
   def("crossTrainer", (f) => [...f.workoutWeeks].some((w) => f.rideWeeks.has(w)), true),
   def("classicRider", anyRide((r) => num(r.startedAt) > 0 && r.startedAt < NEW_WORLD_AT)),
-  // The advent calendar (docs/superpowers/specs/2026-12-01-advent-calendar-design.md): St Nicholas' door, runs of doors, all of them.
-  def("advent6", (f) => f.advent.has(6)),
-  def("advent10", (f) => adventRun(f.advent) >= 10),
-  def("advent20", (f) => adventRun(f.advent) >= 20),
-  def("advent", (f) => f.advent.size === ADVENT_DAYS.length),
+  // The advent calendar (docs/superpowers/specs/2026-12-01-advent-calendar-design.md): St Nicholas' door, runs of doors, all of them,
+  // in any one December. Only a kept ride opens a door, so never live.
+  def("advent6", (f) => f.advent.some((done) => done.has(6)), false, true),
+  def("advent10", (f) => f.advent.some((done) => adventRun(done) >= 10), false, true),
+  def("advent20", (f) => f.advent.some((done) => adventRun(done) >= 20), false, true),
+  def("advent", (f) => f.advent.some((done) => done.size === ADVENT_DAYS.length), false, true),
 ]);
 
 /** The ids whose check holds on `sources` ({records, summits, lemons, routes}). */

@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { ADVENT_DAYS, adventDone, adventRun, adventDoors, adventOpen, adventToday } from "../public/js/profile/advent.js";
+import { ADVENT_DAYS, adventDone, adventRun, adventDoors, adventOpen, adventToday, adventYear } from "../public/js/profile/advent.js";
 
 const at = (y, m, d, h = 18, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 const ride = (routeId, distanceM, startedAt) => ({ routeId, distanceM, startedAt, durationS: 1800 });
-const done = (records) => [...adventDone(records)].sort((a, b) => a - b);
+const done = (records, year = 2026) => [...adventDone(records, year)].sort((a, b) => a - b);
 
 test("the table has a door for each of the 24 days, each on a bundled route", () => {
   const routes = new Set(readdirSync(new URL("../../routes/", import.meta.url)).map((f) => f.replace(/\.json$/, "")));
@@ -94,4 +94,34 @@ test("adventRun: the longest run of doors done one after another", () => {
   assert.equal(adventRun(new Set()), 0);
   assert.equal(adventRun(new Set([1, 2, 3, 5, 6])), 3);
   assert.equal(adventRun(new Set(Array.from({ length: 10 }, (_, i) => i + 8))), 10);
+});
+
+test("rides are shared out so that as many doors as possible are done", () => {
+  // The 8 km ride could do door 1 or 7, the 5 km ride only door 1: both doors are done.
+  assert.deepEqual(done([ride("rolling-hills", 8000, at(2026, 12, 8)), ride("rolling-hills", 5000, at(2026, 12, 8, 19))]), [1, 7]);
+});
+
+test("the calendar comes back every December", () => {
+  assert.equal(adventOpen(at(2027, 11, 30, 23, 59)), false);
+  assert.equal(adventOpen(at(2027, 12, 1, 0, 0)), true);
+  assert.equal(adventOpen(at(2028, 1, 1, 23, 59)), true);
+  assert.equal(adventToday(at(2027, 12, 6)), 6);
+  assert.equal(adventToday(at(2028, 1, 1)), 24);
+  assert.equal(adventToday(at(2027, 6, 1)), 0);
+});
+
+test("adventYear: the December whose calendar is up (or next), New Year's Day belonging to the one before", () => {
+  assert.equal(adventYear(at(2026, 12, 1)), 2026);
+  assert.equal(adventYear(at(2027, 1, 1)), 2026);
+  assert.equal(adventYear(at(2027, 6, 1)), 2027);
+});
+
+test("each December is a calendar of its own", () => {
+  const rides = [ride("rolling-hills", 5000, at(2026, 12, 1)), ride("riverside-flats", 5000, at(2027, 12, 2))];
+  assert.deepEqual(done(rides, 2026), [1]);
+  assert.deepEqual(done(rides, 2027), [2]);
+  assert.deepEqual(
+    adventDoors(rides, at(2027, 12, 3)).filter((d) => d.done).map((d) => d.day),
+    [2],
+  );
 });

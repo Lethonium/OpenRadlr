@@ -229,6 +229,17 @@ test("lunchBreak is never earned live: the ride may still run past the hour", ()
   assert.deepEqual(watch.update(live({ startedAt: at(2027, 11, 10, 12, 10), durationS: 900 }), NOW), []);
 });
 
+test("advent doors are never earned live: only a kept ride opens a door", () => {
+  const door = ADVENT_DAYS[5];
+  const watch = watchWith([ride()]);
+  assert.deepEqual(watch.update(live({ routeId: door.routeId, distanceM: door.distanceM, startedAt: new Date(2026, 11, 6, 18).getTime() }), NOW), []);
+});
+
+test("advent6: St Nicholas' door of a later December earns it too", () =>
+  yes("advent6", [ride({ routeId: ADVENT_DAYS[5].routeId, distanceM: ADVENT_DAYS[5].distanceM, startedAt: new Date(2027, 11, 6, 18).getTime() })]));
+test("advent10: a run doesn't carry over from one December into the next", () =>
+  no("advent10", [...doors(1, 5), ...doors(6, 10).map((r) => ({ ...r, startedAt: r.startedAt + 365 * DAY }))]));
+
 test("backdate dates only the ids it is asked about", () => {
   assert.deepEqual(Object.keys(backdate({ records: history }, NOW, ["century"])), ["century"]);
 });
