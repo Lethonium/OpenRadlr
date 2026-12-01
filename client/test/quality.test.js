@@ -357,3 +357,18 @@ test("the menu's island is drawn at the ride's level, at most High", async () =>
   const { menuQuality } = await import("../public/js/view3d/quality.js");
   assert.deepEqual(["low", "medium", "high", "ultra", "auto"].map(menuQuality), ["low", "medium", "high", "high", "high"]);
 });
+
+test("a level's share of the pixels is for touch screens: a desktop draws all of the level's pixels", () => {
+  const settings = qualitySettings("medium");
+  assert.equal(settings.pixelShare, 0.75);
+  const touch = renderPixelRatio(1000, 500, 2, settings);
+  const desk = renderPixelRatio(1000, 500, 2, settings, { touch: false });
+  assert.ok(Math.abs(touch * touch - desk * desk * 0.75) < 1e-9, `${touch} against ${desk}`);
+  try {
+    setQualityOff(["pixels75"]);
+    const trial = renderPixelRatio(1000, 500, 2, qualitySettings("medium"), { touch: false });
+    assert.ok(Math.abs(trial * trial - desk * desk * 0.75) < 1e-9, "a trial's share still applies on a desktop");
+  } finally {
+    setQualityOff([]);
+  }
+});

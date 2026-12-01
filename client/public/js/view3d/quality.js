@@ -76,7 +76,7 @@ export function menuQuality(rideLevel) {
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, backdrop: null, shadowCache: null, groundShade: false, groundGrain: true, groundClouds: true, groundGrass: true, groundLambert: false, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders), boards: Object.freeze(settings.boards) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, extraShare: 1, backdrop: null, shadowCache: null, groundShade: false, groundGrain: true, groundClouds: true, groundGrass: true, groundLambert: false, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders), boards: Object.freeze(settings.boards) });
 
 // Beyond the first ring a blade has two segments fewer: its bend is too small to see there, and the grass was a third
 // of Medium's triangles (measured with the bench; the frame times did not change).
@@ -111,8 +111,8 @@ const OFF_SWITCHES = Object.freeze({
   bloomq: { bloomScale: 0.25 },
   leanshadow: { shadowHalf: 80, leafShadows: false },
   // Trials: a share of the pixels (Medium already draws 75%: these multiply it).
-  pixels75: (base) => ({ pixelShare: (base.pixelShare ?? 1) * 0.75 }),
-  pixels60: (base) => ({ pixelShare: (base.pixelShare ?? 1) * 0.6 }),
+  pixels75: (base) => ({ extraShare: (base.extraShare ?? 1) * 0.75 }),
+  pixels60: (base) => ({ extraShare: (base.extraShare ?? 1) * 0.6 }),
   // Scenery trials: the trees' baked pictures from half the distance (shadows come from near copies of the 3D
   // trees, nearShadows.js, so the pictures may start inside the shadow box), and the grass without its outer ring.
   nearimpostors: (base) => ({ impostors: { ...base.impostors, near: base.impostors.near * 0.5 }, impostorClamp: false }),
@@ -176,7 +176,7 @@ function applyOverrides() {
     // No impostors: no animal pictures either (the animals draw in 3D up to `drawReach`).
     const animals = { ...base.animals, ...(OFF.includes("impostors") ? { pictureReach: 0 } : {}) };
     // The `setPixelShare` share and a switch's own multiply: neither overrides the other.
-    return level({ ...base, impostors, animals, hide: Object.freeze([...HIDE]), pixelShare: (base.pixelShare ?? 1) * PIXELS });
+    return level({ ...base, impostors, animals, hide: Object.freeze([...HIDE]), extraShare: (base.extraShare ?? 1) * PIXELS });
   };
   ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, levelOf(name)])));
 }
@@ -312,8 +312,13 @@ export function canvasAntialias({ level, coarsePointer }) {
   return coarsePointer || level === "low";
 }
 
-/** Keep the full CSS viewport while bounding the scene's fill rate on large displays. */
-export function renderPixelRatio(width, height, deviceRatio, settings) {
+/**
+ * Keep the full CSS viewport while bounding the scene's fill rate on large displays. A level's own share of the pixels
+ * (`pixelShare`) is for touch screens, whose GPUs it was measured on and whose dense pixels hide it; a desktop draws
+ * all of them. A trial's or the bench's share (`extraShare`) applies everywhere.
+ * @param {{touch?: boolean}} [device]
+ */
+export function renderPixelRatio(width, height, deviceRatio, settings, { touch = true } = {}) {
   const maxPixels = settings === ACTIVE.low ? 998_000 : settings === ACTIVE.medium ? 1_800_000 : 3_000_000;
-  return Math.min(deviceRatio, settings.pixelRatioMax, Math.sqrt(maxPixels / (width * height))) * Math.sqrt(settings.pixelShare ?? 1);
+  return Math.min(deviceRatio, settings.pixelRatioMax, Math.sqrt(maxPixels / (width * height))) * Math.sqrt((touch ? settings.pixelShare ?? 1 : 1) * (settings.extraShare ?? 1));
 }

@@ -344,9 +344,11 @@ export class View3D {
    *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
    *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, onEvent = () => {}, progressive = false } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
+    /** A touch screen draws its level's share of the pixels, a desktop all of them (`renderPixelRatio`). */
+    this.touch = touch;
     this.route = route;
     /** The scene's biome, for its sky and lighting overrides. */
     this.biome = resolveBiome(world.biome ?? "temperate");
@@ -798,7 +800,7 @@ export class View3D {
     const width = Math.max(1, Math.round(this.canvas.clientWidth));
     const height = Math.max(1, Math.round(this.canvas.clientHeight));
     // While the shaders compile nothing is drawn, so those frames say nothing about the resolution this GPU affords.
-    const pixelRatio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings) * Math.sqrt(this.pixelShare);
+    const pixelRatio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings, { touch: this.touch }) * Math.sqrt(this.pixelShare);
     const scale = drawnScale(this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000), pixelRatio);
     this.drawScale = scale;
     // Device pixels of the scene as drawn (the inset's box is measured in them).
