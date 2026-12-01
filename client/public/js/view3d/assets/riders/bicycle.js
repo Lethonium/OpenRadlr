@@ -8,6 +8,7 @@
 import * as THREE from "../../../three.js";
 import { mergeGeometries } from "../../../../vendor/three/addons/utils/BufferGeometryUtils.js";
 import { box, colour, cylinder, merge, paint, rod as rodArrays } from "../geom.js";
+import { sleighBells, sleighRunners, santaSack } from "./sleigh.js";
 import { addHook, cloudShadows, createSharedUniforms, heightFog } from "../materials.js";
 
 const DEG = Math.PI / 180;
@@ -26,6 +27,7 @@ export const BIKE_TYPES = Object.freeze({
   city: { R: 0.35, tyre: 0.04, cs: 0.46, bbDrop: 0.07, sta: 70, hta: 69, stack: 0.66, reach: 0.34, ht: 0.22, st: 0.5, step: true, rake: 0.055, bar: "swept", barW: 0.6, stem: 0.07, stemA: 0.6, spacer: 0.09, disc: false, rim: 0.02, spokes: 32, pedal: "flat", rings: [38], fenders: true, rack: true, guard: true, basket: true, lights: true, saddle: "comfort", kickstand: true, tubes: [0.017, 0.022, 0.017, 0.02, 0.011, 0.009], grip: "flat" },
   mtb: { R: 0.372, tyre: 0.058, cs: 0.435, bbDrop: 0.05, sta: 75, hta: 66, stack: 0.625, reach: 0.45, ht: 0.11, st: 0.44, rake: 0.044, bar: "flat", barW: 0.76, stem: 0.05, stemA: 0.05, spacer: 0.02, disc: true, rim: 0.025, spokes: 28, pedal: "flat", rings: [32], knobs: 2, susp: true, saddle: "race", bottles: 1, tubes: [0.019, 0.025, 0.017, 0.023, 0.012, 0.01], grip: "flat" },
   tt: { R: 0.336, tyre: 0.024, cs: 0.405, bbDrop: 0.07, sta: 78, hta: 73, stack: 0.51, reach: 0.42, ht: 0.11, st: 0.52, rake: 0.045, bar: "aero", barW: 0.4, stem: 0.1, stemA: -0.17, spacer: 0.0, disc: true, rim: 0.08, rearDisc: true, spokes: 18, pedal: "clip", rings: [54, 42], saddle: "race", bottles: 0, tubes: [0.017, 0.026, 0.02, 0.022, 0.011, 0.009], grip: "aero" },
+  sleigh: { R: 0.336, tyre: 0.027, cs: 0.41, bbDrop: 0.07, sta: 73.5, hta: 73, stack: 0.565, reach: 0.385, ht: 0.15, st: 0.52, rake: 0.045, bar: "drop", barW: 0.42, stem: 0.1, stemA: -0.1, spacer: 0.03, disc: true, rim: 0.045, spokes: 24, pedal: "clip", rings: [50, 34], saddle: "race", bottles: 2, tubes: [0.016, 0.021, 0.015, 0.02, 0.01, 0.008], grip: "hoods", rack: true, runners: true, bells: true, sack: true },
 });
 
 /** Frame-tube radii are the reference's tube table times this. */
@@ -468,6 +470,8 @@ export function createBike({
   }
   if (T.fenders) parts.paint.push(painted(new THREE.TorusGeometry(T.R + 0.028, 0.012, 5, 36, Math.PI * 0.95), frameColour).scale(1, 1, 2.4).rotateZ(Math.PI * 0.12).translate(rear.x, rear.y, 0));
   if (T.guard) parts.paint.push(box(-rear.x + 0.12, 0.05, 0.012, frameColour, (rear.x + 0.06) / 2, bb.y + 0.06, 0.07));
+  if (T.runners) sleighRunners(parts, fit, { rodTo, tubeTo });
+  if (T.sack) santaSack(parts, fit, T, { tubeTo });
   if (T.kickstand) rodTo(parts, "metal", bb.clone().add(vec(-0.08, -0.02, -0.06)), rear.clone().add(vec(0.12, -0.12, -0.07)), 0.007, black, 6);
 
   // ---- drivetrain: chain runs, derailleurs, calipers
@@ -575,6 +579,7 @@ export function createBike({
     steerParts.rubber.push(box(0.24, 0.012, 0.34, colour("#9a7848"), bp.x, bp.y - 0.2, 0));
     rodTo(steerParts, "metal", bp.clone().add(vec(-0.12, -0.2)), front.clone().add(vec(0.02, 0.05)), 0.004, black, 4);
   }
+  if (T.bells) sleighBells(steerParts, fit, { rodTo });
   if (T.lights) steerParts.metal.push(cylinder(0.022, 0.026, 0.05, 12, black).rotateZ(Math.PI / 2).translate(crown.x + 0.05, crown.y + 0.01, 0));
   if (T.fenders) steerParts.paint.push(painted(new THREE.TorusGeometry(T.R + 0.028, 0.012, 5, 30, Math.PI * 0.7), frameColour).scale(1, 1, 2.4).rotateZ(Math.PI * 0.15).translate(front.x, front.y, 0));
   // head lamp: on the fork crown (city) or under the bar, with a glowing lens
@@ -652,6 +657,10 @@ export function createSimpleBike({ type = "road", frame = "#c8382e", scale = 1, 
   rodTo(parts, "metal", seatTop, saddle, 0.014, black, 4);
   parts.rubber.push(box(0.26, 0.04, 0.12, colour(black), saddle.x - 0.01, saddle.y, 0));
   rodTo(parts, "metal", bb.clone().add(vec(0, 0, -0.09)), bb.clone().add(vec(0, 0, 0.09)), 0.02, "#2a2c2e", 4);
+  if (T.runners) {
+    sleighRunners(parts, fit, { rodTo, tubeTo }, true);
+    if (T.sack) santaSack(parts, fit, T, { tubeTo }, true);
+  }
   flush(parts, root, kit);
   return { object: root, fit };
 }
