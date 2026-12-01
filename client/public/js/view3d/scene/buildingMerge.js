@@ -1,27 +1,25 @@
 /**
  * What the building layers share: parts placed by `{x, y, z, yaw}` and merged into one geometry per group, the
- * near/far twin shown by distance, the shared materials (grain, cloud shadows, height fog), the glow that follows
- * the night and the parts that turn (sails, rotors, wheels).
+ * near/far twin shown by distance, the shared materials (facade atlas, cloud shadows, height fog), the glow that
+ * follows the night and the parts that turn (sails, rotors, wheels).
  */
 import * as THREE from "../../three.js";
 import { merge } from "../assets/geom.js";
-import { addHook, cloudShadows, grain, heightFog } from "../assets/materials.js";
-import { wearFacades } from "../assets/buildings/facades.js";
+import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
+import { dressBuilding, wearFacades } from "../assets/buildings/facades.js";
 
-/** The look of the grain on walls and roofs. */
-const GRAIN = Object.freeze({ scale: 0.5, strength: 0.25, bump: 0 });
 /** The colour of a lit window at full night (linear-ish, warm). */
 const WINDOW = new THREE.Color(1, 0.78, 0.45);
 
 /**
- * The materials a building layer shares: one lit, vertex-coloured material for walls and roofs (wearing the facade
- * atlas when given: the houses' windows, doors and roofs), one flat one for the glows.
- * @param {{uniforms: object, grain?: import("../../three.js").Texture, facades?: import("../../three.js").Texture, own: <T>(resource: T) => T}} options
+ * The materials a building layer shares: one lit, vertex-coloured material for walls and roofs wearing the facade
+ * atlas when given (the houses' windows, doors and roofs, the grain of every other part: one texture read), one flat
+ * one for the glows.
+ * @param {{uniforms: object, facades?: import("../../three.js").Texture, own: <T>(resource: T) => T}} options
  */
-export function createBuildingMaterials({ uniforms, grain: texture, facades, own }) {
+export function createBuildingMaterials({ uniforms, facades, own }) {
   const solid = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }));
   if (facades) wearFacades(solid, facades);
-  if (texture) addHook(solid, grain({ texture, ...GRAIN }));
   addHook(solid, cloudShadows(uniforms));
   addHook(solid, heightFog(uniforms));
   const glow = own(new THREE.MeshBasicMaterial({ color: 0x000000 }));
@@ -63,8 +61,9 @@ export function createCollector() {
     },
     /** Adds loose geometry already in world space to the near list (and the far list when `far`). */
     addWorld(geometries, { far = false } = {}) {
-      lists.near.push(...geometries);
-      if (far) lists.far.push(...geometries.map((geometry) => geometry.clone()));
+      const dressed = geometries.map((geometry) => dressBuilding(geometry));
+      lists.near.push(...dressed);
+      if (far) lists.far.push(...dressed.map((geometry) => geometry.clone()));
     },
     /** One merged geometry per list (null where a list is empty), owned. */
     merged(own) {

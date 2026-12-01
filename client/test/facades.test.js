@@ -1,10 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { ATLAS, FACADE_STYLES, TILES, drawFacadeAtlas, tileRect, tiledGable } from "../public/js/view3d/assets/buildings/facades.js";
+import * as THREE from "../public/js/three.js";
+import { ATLAS, FACADE_STYLES, SURFACES, TILES, dressBuilding, drawFacadeAtlas, facadeTint, tileRect, tiledGable } from "../public/js/view3d/assets/buildings/facades.js";
+import { BUILDINGS } from "../public/js/view3d/assets/buildings/index.js";
+import { createBuildingMaterials } from "../public/js/view3d/scene/buildingMerge.js";
+import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { HOUSE_STYLES, houseGeometry } from "../public/js/view3d/assets/buildings/house.js";
 import { dice } from "../public/js/view3d/assets/buildings/shapes.js";
-import { colour, merge } from "../public/js/view3d/assets/geom.js";
+import { box, colour, merge } from "../public/js/view3d/assets/geom.js";
 import { seededRandom } from "../public/js/world/noise.js";
 
 const atlas = drawFacadeAtlas();
@@ -102,4 +106,55 @@ test("textured and plain parts merge into one, the plain ones on the white tile"
   const merged = merge([...made.near, ...made.far]);
   assert.ok(merged.attributes.uv);
   assert.equal(merged.attributes.uv.count, merged.attributes.position.count);
+});
+
+test("a part without its own UVs wears the grain tile, repeated in metres along its faces", () => {
+  const part = dressBuilding(box(6, 3, 4, colour("#ffffff"), 0, 1.5, 0));
+  const { uv, facadeTile, position, normal } = part.attributes;
+  assert.ok(uv && facadeTile);
+  for (let i = 0; i < position.count; i += 1) {
+    assert.equal(facadeTile.getX(i), SURFACES.grain.tile);
+    const [nx, ny] = [Math.abs(normal.getX(i)), Math.abs(normal.getY(i))];
+    const [a, b] = nx > 0.5 ? [position.getZ(i), position.getY(i)] : ny > 0.5 ? [position.getX(i), position.getZ(i)] : [position.getX(i), position.getY(i)];
+    assert.ok(Math.abs(uv.getX(i) - a / SURFACES.grain.metres) < 1e-6 && Math.abs(uv.getY(i) - b / SURFACES.grain.metres) < 1e-6, `vertex ${i}`);
+  }
+});
+
+test("a part with the atlas's own UVs keeps them, marked as not repeating", () => {
+  const made = house("cottage", false);
+  const wall = made.near.find((g) => g.attributes.uv);
+  const before = [...wall.attributes.uv.array];
+  const dressed = dressBuilding(wall);
+  assert.deepEqual([...dressed.attributes.uv.array], before);
+  assert.ok(dressed.attributes.facadeTile.array.every((v) => v === 0));
+});
+
+test("every building's parts come dressed: one merge of any of them has UVs and a tile on every vertex", () => {
+  for (const [id, asset] of Object.entries(BUILDINGS)) {
+    const { near, far } = asset.parts({ season: "summer" });
+    for (const part of [...near, ...far]) {
+      assert.ok(part.geometry.attributes.uv, `${id} uv`);
+      assert.ok(part.geometry.attributes.facadeTile, `${id} tile`);
+    }
+  }
+});
+
+test("the grain tile darkens a wall only a little: its mean stays near white", () => {
+  const { u0, v0, u1, v1 } = tileRect(SURFACES.grain.tile);
+  let sum = 0;
+  let n = 0;
+  for (let v = v0; v < v1; v += 0.0005) for (let u = u0; u < u1; u += 0.0005) { sum += texel(u, v)[1]; n += 1; }
+  assert.ok(sum / n > 0.9 * 255, `mean ${(sum / n).toFixed(0)}`);
+  assert.equal(texel((u0 + u1) / 2, (v0 + v1) / 2)[3], 255);
+});
+
+test("the building material reads the atlas once a pixel: no tri-planar grain any more", () => {
+  const made = [];
+  const { solid } = createBuildingMaterials({ uniforms: createSharedUniforms(), facades: new THREE.Texture(), own: (r) => (made.push(r), r) });
+  const shader = { uniforms: {}, vertexShader: "#include <uv_vertex>\n#include <project_vertex>", fragmentShader: "#include <map_fragment>\n#include <color_fragment>" };
+  solid.onBeforeCompile(shader);
+  assert.doesNotMatch(shader.fragmentShader, /uGrain/);
+  assert.match(shader.fragmentShader, /textureGrad\(map/);
+  assert.match(shader.vertexShader, /attribute float facadeTile/);
+  assert.equal(solid.userData.hooks.includes(facadeTint), true);
 });

@@ -42,14 +42,14 @@ const churchOf = (settlement) => settlement.props.find((prop) => prop.role === "
 /**
  * @param {{settlements: import("../../world/plan/settlements/plan.js").Settlement[]}} plan
  * @param {{season?: string, settings: import("../quality.js").QualitySettings, uniforms: object, track: import("./tracker.js").Tracker["track"],
- *   grain?: import("../../three.js").Texture, facades?: import("../../three.js").Texture, ground?: {near: import("../../world/groundGrid.js").GroundGrid}}} options
+ *   facades?: import("../../three.js").Texture, ground?: {near: import("../../world/groundGrid.js").GroundGrid}}} options
  *   `ground` gives the height lamps and benches stand on and the sea level the quay and boats float on
  */
-export function createSettlementLayer(plan, { season = "summer", settings, uniforms, track, grain, facades, ground }) {
+export function createSettlementLayer(plan, { season = "summer", settings, uniforms, track, facades, ground }) {
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "settlements";
-  const materials = createBuildingMaterials({ uniforms, grain, facades, own });
+  const materials = createBuildingMaterials({ uniforms, facades, own });
   const reach = settings.buildings;
   const detail = settings.detail;
   const heightAt = ground && heightSampler(ground.near);

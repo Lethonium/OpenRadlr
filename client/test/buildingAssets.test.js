@@ -106,12 +106,14 @@ for (const id of IDS) {
       }
     });
 
-    test(`${label} is vertex-coloured, any UVs in the facade atlas, with panes kept apart in glows`, () => {
+    test(`${label} is vertex-coloured, wears the facade atlas, with panes kept apart in glows`, () => {
       const { near, far, glows } = build(id, variant);
       for (const part of [...near, ...far, ...glows.map((geometry) => ({ geometry }))]) {
         assert.ok(part.geometry.attributes.color, `${label} colours`);
-        const uv = part.geometry.attributes.uv?.array ?? [];
-        assert.ok(uv.every((value) => value >= 0 && value <= 1), `${label} uv inside the atlas`);
+        const { uv, facadeTile } = part.geometry.attributes;
+        if (!uv) continue;
+        // Tile 0: UVs in the atlas itself; a repeating surface counts copies of its tile instead.
+        for (let i = 0; i < uv.count; i += 1) if (!facadeTile?.getX(i)) assert.ok([uv.getX(i), uv.getY(i)].every((value) => value >= 0 && value <= 1), `${label} uv inside the atlas`);
       }
       assert.equal(glows.length > 0 && total(glows) > 0, LIT.includes(id), `${label} lights up as expected`);
     });

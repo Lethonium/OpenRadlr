@@ -5,7 +5,8 @@
  *
  * The alpha channel says how much of a texel takes the vertex colour (the house's plaster or roof colour): 255 for
  * plaster, stone and tiles, 0 for glass, frames, shutters, sills, beams and doors, which keep their painted colour.
- * Tile 0 is plain white and tinted: geometry without UVs reads it and keeps its vertex colour.
+ * Tile 0 is plain white and tinted: geometry without UVs reads it and keeps its vertex colour. `SURFACES` are tiles
+ * that repeat over any part, as the grain every other building part wears.
  */
 import * as THREE from "../../../three.js";
 import { seededRandom } from "../../../world/noise.js";
@@ -40,6 +41,16 @@ export const TILES = (() => {
   return Object.freeze(
     Object.fromEntries(Object.entries(FACADE_STYLES).map(([name, style]) => [name, Object.freeze({ bay: take(), shutters: Object.freeze(style.shutters.map(take)), wall: take(), door: take(), roof: take() })])),
   );
+})();
+
+/**
+ * Surfaces that repeat over any part (in metres along its faces, see `surfaceUv`): their tile and the metres one
+ * copy covers. `grain` is what every building part without its own UVs wears: the fine grain the walls had from a
+ * tri-planar hook (three texture reads), now one read.
+ */
+export const SURFACES = (() => {
+  const first = Object.values(TILES).reduce((top, t) => Math.max(top, t.bay, ...t.shutters, t.wall, t.door, t.roof), 0) + 1;
+  return Object.freeze({ grain: Object.freeze({ tile: first, metres: 2 }) });
 })();
 
 /**
@@ -163,6 +174,34 @@ function roofIn(paint, style, random) {
   }
 }
 
+/** Value noise over a tile that wraps at its edges: `cells` per side, smoothly blended. */
+function tileNoise(size, cells, random) {
+  const grid = Array.from({ length: cells * cells }, () => random());
+  const at = (i, j) => grid[((j + cells) % cells) * cells + ((i + cells) % cells)];
+  const smooth = (t) => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const [gx, gy] = [(x / size) * cells, (y / size) * cells];
+    const [i, j] = [Math.floor(gx), Math.floor(gy)];
+    const [fx, fy] = [smooth(gx - i), smooth(gy - j)];
+    const top = at(i, j) + (at(i + 1, j) - at(i, j)) * fx;
+    const bottom = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx;
+    return top + (bottom - top) * fy;
+  };
+}
+
+/** The fine grain of plaster and weathered paint, tinted, near white: it shades a wall, it does not darken it. */
+function grainIn(paint) {
+  const random = seededRandom(0x6a1);
+  const layers = [[4, 0.4], [8, 0.3], [16, 0.2], [32, 0.1]].map(([cells, weight]) => [tileNoise(paint.tile, cells, random), weight]);
+  for (let y = 0; y < paint.tile; y += 1) {
+    for (let x = 0; x < paint.tile; x += 1) {
+      const n = layers.reduce((sum, [noise, weight]) => sum + noise(x, y) * weight, 0);
+      const grey = 255 * (0.86 + 0.14 * n) + 8;
+      paint.put(x, y, [grey, grey, grey].map((g) => Math.min(255, Math.round(g))), 255);
+    }
+  }
+}
+
 /**
  * The atlas's texels, RGBA, row 0 at v = 0.
  * @returns {Uint8Array}
@@ -185,6 +224,7 @@ export function drawFacadeAtlas() {
     doorIn(plain(tiles.door), style);
     roofIn(tilePainter(data, tiles.roof, [ROOF_TILE, ROOF_TILE]), style, random);
   }
+  grainIn(tilePainter(data, SURFACES.grain.tile, [SURFACES.grain.metres, SURFACES.grain.metres]));
   return data;
 }
 
@@ -201,21 +241,91 @@ export function facadeTexture() {
   return map;
 }
 
-/** The material hook: the vertex colour tints a texel as far as its alpha says (plaster yes, glass no). */
+/**
+ * The material hook. Vertex: passes each vertex's `facadeTile` on. Fragment: a part whose tile is 0 reads the atlas
+ * at its UVs (house walls and roofs, or the plain corner); a part with a tile repeats that tile over its UVs (in
+ * copies, see `surfaceUv`), with the UVs' own derivatives so the seams between copies do not flicker. Then the vertex
+ * colour tints a texel as far as its alpha says (plaster yes, glass no).
+ */
 export const facadeTint = Object.assign(
   (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <color_fragment>",
-      `#if defined( USE_COLOR ) && defined( USE_MAP )
+    const { size, tile, grid } = ATLAS;
+    shader.vertexShader = `attribute float facadeTile; varying float vFacadeTile;\n${shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vFacadeTile = facadeTile;")}`;
+    shader.fragmentShader = `varying float vFacadeTile;\n${shader.fragmentShader
+      .replace(
+        "#include <map_fragment>",
+        `#ifdef USE_MAP
+    vec4 sampledDiffuseColor;
+    if (vFacadeTile > 0.5) {
+      float fk = floor(vFacadeTile + 0.5);
+      vec2 cell = vec2(mod(fk, ${grid.toFixed(1)}), floor(fk / ${grid.toFixed(1)}));
+      float span = ${((tile - 2 * INSET) / size).toFixed(6)};
+      vec2 at = (cell * ${tile.toFixed(1)} + ${INSET.toFixed(1)}) / ${size.toFixed(1)} + fract(vMapUv) * span;
+      sampledDiffuseColor = textureGrad(map, at, dFdx(vMapUv) * span, dFdy(vMapUv) * span);
+    } else {
+      sampledDiffuseColor = texture2D(map, vMapUv);
+    }
+    diffuseColor *= sampledDiffuseColor;
+  #endif`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#if defined( USE_COLOR ) && defined( USE_MAP )
     diffuseColor.rgb *= mix(vec3(1.0), vColor, sampledDiffuseColor.a);
     diffuseColor.a = opacity;
   #else
     #include <color_fragment>
   #endif`,
-    );
+      )}`;
   },
   { key: "facadeTint" },
 );
+
+/**
+ * Gives a part UVs for a repeating surface: per triangle, the two coordinates across its main axis (x: z and y,
+ * y: x and z, z: x and y), in copies of the surface's `metres`, and its tile in `facadeTile`.
+ * @param {import("../../../three.js").BufferGeometry} geometry
+ * @param {{tile: number, metres: number}} surface
+ * @returns {import("../../../three.js").BufferGeometry} non-indexed (a new one if it was indexed)
+ */
+export function surfaceUv(geometry, surface) {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+  if (flat !== geometry) geometry.dispose();
+  const { position } = flat.attributes;
+  const uv = new Float32Array(position.count * 2);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let t = 0; t + 2 < position.count; t += 3) {
+    a.fromBufferAttribute(position, t);
+    b.fromBufferAttribute(position, t + 1).sub(a);
+    c.fromBufferAttribute(position, t + 2).sub(a);
+    const n = b.cross(c);
+    const [nx, ny, nz] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
+    for (let k = t; k < t + 3; k += 1) {
+      const [x, y, z] = [position.getX(k), position.getY(k), position.getZ(k)];
+      const [u, v] = nx >= ny && nx >= nz ? [z, y] : ny >= nz ? [x, z] : [x, y];
+      uv[k * 2] = u / surface.metres;
+      uv[k * 2 + 1] = v / surface.metres;
+    }
+  }
+  flat.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  flat.setAttribute("facadeTile", new THREE.BufferAttribute(new Float32Array(position.count).fill(surface.tile), 1));
+  return flat;
+}
+
+/**
+ * A building part ready for the facade material: one with the atlas's own UVs (house walls, roofs) gets tile 0,
+ * any other the repeating `surface` (the grain unless said).
+ * @param {import("../../../three.js").BufferGeometry} geometry
+ * @param {{tile: number, metres: number}} [surface]
+ */
+export function dressBuilding(geometry, surface = SURFACES.grain) {
+  if (geometry.attributes.facadeTile) return geometry;
+  if (!geometry.attributes.uv) return surfaceUv(geometry, surface);
+  geometry.setAttribute("facadeTile", new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count), 1));
+  return geometry;
+}
 
 /** A vertex-coloured material that wears the facade atlas (`map`, owned by the caller). */
 export function wearFacades(material, map) {

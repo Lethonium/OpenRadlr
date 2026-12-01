@@ -10,7 +10,7 @@ import { merge } from "../geom.js";
 import { createOwner } from "../owner.js";
 import { seededRandom } from "../../../world/noise.js";
 import { dice } from "./shapes.js";
-import { facadeTexture, wearFacades } from "./facades.js";
+import { dressBuilding, facadeTexture, wearFacades } from "./facades.js";
 
 export const SEASONS = Object.freeze(["spring", "summer", "autumn", "winter"]);
 
@@ -68,6 +68,8 @@ export function defineBuilding({ id, name, description, options = {} }, build) {
     const opts = buildingOptions(given);
     const random = seededRandom(opts.seed);
     const made = build({ ...opts, random, dice: dice(random) });
+    // Every part wears the facade atlas: its own UVs (house walls, roofs) or the repeating grain.
+    for (const list of [made.near, made.far, ...(made.movers ?? []).map((mover) => mover.geometries)]) list.splice(0, list.length, ...list.map((geometry) => dressBuilding(geometry)));
     return {
       near: mergedPart(made.near, opts.own),
       far: mergedPart(made.far, opts.own),
