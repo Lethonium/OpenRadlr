@@ -27,7 +27,7 @@ const distance = (metres) => formatDistanceWithUnit(metres, 1);
  */
 export function adventStrip({ doors, nowMs, offered, names, earned = {} }) {
   const today = adventToday(nowMs);
-  const nameOf = (id) => names.get(id) ?? id;
+  const nameOf = (door) => names.get(door.routeId) ?? door.name;
   const shown = doors.map((door) => {
     const state = door.done ? "done" : !door.open ? "shut" : door.day === today ? "today" : "open";
     const open = state !== "shut";
@@ -35,12 +35,12 @@ export function adventStrip({ doors, nowMs, offered, names, earned = {} }) {
       day: door.day,
       state,
       routeId: open ? door.routeId : null,
-      route: open ? nameOf(door.routeId) : null,
+      route: open ? nameOf(door) : null,
       distance: open ? distance(door.distanceM) : null,
       pickable: open && offered.has(door.routeId),
       label: !open
         ? t("advent.door.shut", { day: door.day })
-        : t(door.done ? "advent.door.done" : "advent.door.open", { day: door.day, route: nameOf(door.routeId), distance: distance(door.distanceM) }),
+        : t(door.done ? "advent.door.done" : "advent.door.open", { day: door.day, route: nameOf(door), distance: distance(door.distanceM) }),
     };
   });
   const done = doors.filter((door) => door.done).length;

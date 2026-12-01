@@ -9,7 +9,21 @@
 
 const DECEMBER = 11;
 
-const door = (day, routeId, km) => Object.freeze({ day, routeId, distanceM: km * 1000 });
+/** The bundled routes' names, for a server that doesn't offer the route (it names the ones it does). */
+const NAMES = Object.freeze({
+  "rolling-hills": "Rolling Hills",
+  "riverside-flats": "Riverside Flats",
+  "forge-circuit": "Forge Circuit",
+  velodrome: "Velodrome",
+  "balcony-road": "Balcony Road",
+  "cape-loop": "Cape Loop",
+  "herne-hill": "Herne Hill Velodrome",
+  "herne-hill-clockwise": "Herne Hill Velodrome (clockwise)",
+  "col-de-la-forge": "Col de la Forge",
+  "island-tour": "Island Tour",
+});
+
+const door = (day, routeId, km) => Object.freeze({ day, routeId, name: NAMES[routeId], distanceM: km * 1000 });
 
 /**
  * Easy on purpose: 15–25 minutes on weekdays, a bit longer at weekends (laid out for 2026, when 1 Dec is a Tuesday),

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { ADVENT_DAYS, adventDone, adventRun, adventDoors, adventOpen, adventToday, adventYear } from "../public/js/profile/advent.js";
 
 const at = (y, m, d, h = 18, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -15,6 +15,8 @@ test("the table has a door for each of the 24 days, each on a bundled route", ()
   );
   for (const door of ADVENT_DAYS) {
     assert.ok(routes.has(door.routeId), door.routeId);
+    const bundled = JSON.parse(readFileSync(new URL(`../../routes/${door.routeId}.json`, import.meta.url), "utf8"));
+    assert.equal(door.name, bundled.name, door.routeId);
     assert.ok(door.distanceM > 0);
   }
 });

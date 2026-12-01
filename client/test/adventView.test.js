@@ -77,3 +77,8 @@ test("the rewards show their look piece, what earns it, and whether it's earned"
     ],
   );
 });
+
+test("a door on a route the server doesn't offer is named from the calendar, not its id", () => {
+  const { doors } = strip([], at(12, 7), { offered: new Set(["rolling-hills"]) });
+  assert.equal(doors[5].route, "Cape Loop");
+});
