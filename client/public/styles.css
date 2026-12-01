@@ -8844,8 +8844,16 @@ body.working-out #paddles {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: var(--door-paper, var(--paper));
   color: var(--ink);
+}
+
+.advent-door.open,
+.advent-door.today {
+  background: var(--paper);
+}
+
+.advent-door.open,
+.advent-door.done {
   box-shadow: inset 0 0 0 1px rgba(42, 31, 23, 0.15), inset 6px 0 10px rgba(42, 31, 23, 0.18);
 }
 
@@ -8892,8 +8900,8 @@ body.working-out #paddles {
 }
 
 /* a done door: a pale green page with a gold star in a soft gold glow */
-.advent-doors .done {
-  --door-paper: #e3f0dc;
+.advent-door.done {
+  background: #e3f0dc;
 }
 
 .advent-door.done::after {
@@ -8928,7 +8936,7 @@ body.working-out #paddles {
   }
 }
 
-.advent-door:not(.shut):hover {
+.advent-door:not(.shut):not(:disabled):hover {
   filter: brightness(1.04);
   transform: translateY(-1px);
 }
