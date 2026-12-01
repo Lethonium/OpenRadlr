@@ -363,29 +363,6 @@ export class MenuStage {
     this.#applyLens();
     this.deps.onWorld(true);
     this.#loop();
-    this.#prepareRide(view, scene, { file, others, network, biome });
-  }
-
-  /**
-   * Builds the ride's level ahead behind the island (the view builds it a few layers per frame once its own scenery
-   * is in), so that joining swaps it in instead of rebuilding the world on the main thread. On the island's own plan
-   * when it was made for that level, else on one planned for it in the worker. Nothing for a ride at the island's
-   * own level, in 2D, or while the level is not known.
-   */
-  async #prepareRide(view, scene, { file, others, network, biome }) {
-    const level = this.deps.rideLevel?.() ?? null;
-    if (!level || level === view.quality || typeof view.preloadQuality !== "function") return;
-    if (level === (scene.detail ?? "high")) return view.preloadQuality(level);
-    let planned;
-    try {
-      planned = await this.deps.buildScene(file, others, { network, biome: this.#biome(), season: this.deps.season?.(), detail: level });
-    } catch (error) {
-      console.warn("Ride level not planned ahead:", error);
-      return;
-    }
-    // Another island (a new pick or season) or the ride took over meanwhile: the plan is for nothing on screen.
-    if (this.#view !== view || this.#stopped || this.#look() !== biome || planned.season !== scene.season) return;
-    view.preloadQuality(level, planned.plan, level);
   }
 
   #selectedOrFirst() {

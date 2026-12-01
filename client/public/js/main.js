@@ -1250,8 +1250,6 @@ function initMenuStage() {
   resized.observe($("menu-profile"));
   resized.observe($("menu-map"));
   app.menu = new MenuStage({
-    // The ride's level is built ahead behind the island, so joining swaps it in rather than building it then.
-    rideLevel: () => rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()),
     fetchRouteFile,
     fetchNetwork: fetchNetworkFile,
     buildScene: use3d ? buildScene : null,
