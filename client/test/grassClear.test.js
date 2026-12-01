@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { RouteGeometry } from "../public/js/route/geometry.js";
-import { RoadIndex, roadFrame, roadHalfWidth } from "../public/js/world/roads.js";
-import { MASK, buildMasks } from "../public/js/world/plan/masks.js";
+import { RoadIndex, VERGE, roadFrame, roadHalfWidth } from "../public/js/world/roads.js";
+import { MASK, buildMasks, roadGapAt } from "../public/js/world/plan/masks.js";
 import { bakeGrassClear, grassClearAt } from "../public/js/view3d/scene/grassField.js";
 
 /** A four-lane bend of 90° on a 60 m radius, crossing many 16 m terrain cells at an angle. */
@@ -41,4 +41,41 @@ test("a mask too big for one texture shrinks, and any road in a block clears the
   assert.deepEqual([clear.columns, clear.rows], [4, 1]);
   assert.deepEqual([...clear.data], [255, 0, 255, 255]);
   assert.equal(clear.width, 32);
+});
+
+test("grass grows up to the verge's edge all along a bend, not a step away", () => {
+  const route = bend();
+  const masks = buildMasks({ roads: new RoadIndex([route]), rivers: [], bounds: { x0: -40, z0: -100, x1: 100, z1: 40 } });
+  const clear = bakeGrassClear(masks);
+  const line = roadHalfWidth(route.lanes) + VERGE;
+  let bare = 0;
+  for (let d = 10; d <= route.length - 10; d += 1) {
+    const { center, right } = roadFrame(route, d);
+    for (const side of [-1, 1]) bare += 1 - grassClearAt(clear, center[0] + right[0] * side * (line + 0.4), center[2] + right[2] * side * (line + 0.4));
+  }
+  assert.equal(bare, 0);
+});
+
+test("no blade root on a bend's verge either", () => {
+  const route = bend();
+  const masks = buildMasks({ roads: new RoadIndex([route]), rivers: [], bounds: { x0: -40, z0: -100, x1: 100, z1: 40 } });
+  const clear = bakeGrassClear(masks);
+  const line = roadHalfWidth(route.lanes) + VERGE;
+  let grassy = 0;
+  for (let d = 0; d <= route.length; d += 1) {
+    const { center, right } = roadFrame(route, d);
+    for (const side of [-1, 1]) grassy += grassClearAt(clear, center[0] + right[0] * side * (line - 0.3), center[2] + right[2] * side * (line - 0.3));
+  }
+  assert.equal(grassy, 0);
+});
+
+test("the masks keep how far each cell's middle is from the nearest road's verge edge", () => {
+  const route = new RouteGeometry({ id: "straight", name: "straight", lanes: 2, seed: 1, loop: false, points: [[0, 0, 0], [0, 200, 0]] });
+  const masks = buildMasks({ roads: new RoadIndex([route]), rivers: [], bounds: { x0: -40, z0: -150, x1: 40, z1: -50 } });
+  const line = roadHalfWidth(route.lanes) + VERGE;
+  const j = 10;
+  for (const i of [8, 9, 10, 11, 12]) {
+    const x = masks.x0 + (i + 0.5) * masks.cell;
+    assert.ok(Math.abs(roadGapAt(masks, i, j) - (Math.abs(x) - line)) < 0.1, `cell ${i}`);
+  }
 });

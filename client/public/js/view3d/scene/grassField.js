@@ -53,7 +53,8 @@ export function grassWeights(grid, masks) {
       if (masks) {
         const mask = maskAt(masks, x0 + i * cell, z0 + j * cell);
         const rim = mask === MASK.field && !insideField(masks, x0 + i * cell, z0 + j * cell);
-        if (mask !== MASK.free && mask !== MASK.verge && mask !== MASK.meadow && !rim) continue;
+        // Road cells too: the clearance texture (`bakeGrassClear`) keeps the blades off the asphalt, to the verge's edge.
+        if (mask !== MASK.free && mask !== MASK.verge && mask !== MASK.meadow && mask !== MASK.road && !rim) continue;
       }
       weights[k] = smooth(BEACH_HEIGHT, BEACH_HEIGHT + 2, heights[k] - water) * smooth(ROCK_NORMAL, ROCK_NORMAL + 0.04, normals[k * 3 + 1]);
     }
@@ -104,11 +105,12 @@ export const MAX_CLEAR_TEXELS = 4096;
 const NO_GRASS = new Set([MASK.road, MASK.river, MASK.built]);
 
 /**
- * Where blade roots may stand, at the plan mask's resolution (4 m cells, which
- * cover the asphalt with its verge): 255 where grass may grow, 0 on roads,
- * rivers and built ground. The near grid's weights are 16 m apart and would
- * let blades onto a road that runs between two vertices. A mask wider than
- * `maxTexels` is shrunk by whole blocks, a block cleared if any cell in it is.
+ * Where blade roots may stand, at the plan mask's resolution (4 m cells): a byte per texel that the shader reads
+ * filtered and cuts at half (128). Near a road it is the distance to the road's grass line (`masks.roadGap`), which
+ * filters into a line that follows the verge's edge; rivers and built ground are 0, other ground 255. Masks without
+ * road gaps clear their road cells instead. The near grid's weights are 16 m apart and would let blades onto a road
+ * that runs between two vertices. A mask wider than `maxTexels` is shrunk by whole blocks: a block takes its cells'
+ * mean road gap, and is cleared if any cell in it is river or built.
  * @param {import("../../world/plan/masks.js").Masks} masks
  * @param {number} [maxTexels]
  * @returns {{x0: number, z0: number, width: number, depth: number, columns: number, rows: number, data: Uint8Array}}
@@ -117,25 +119,43 @@ export function bakeGrassClear(masks, maxTexels = MAX_CLEAR_TEXELS) {
   const block = Math.max(1, Math.ceil(Math.max(masks.columns, masks.rows) / maxTexels));
   const columns = Math.ceil(masks.columns / block);
   const rows = Math.ceil(masks.rows / block);
-  const data = new Uint8Array(columns * rows).fill(255);
+  const sum = new Float32Array(columns * rows);
+  const count = new Uint16Array(columns * rows);
+  const blocked = new Uint8Array(columns * rows);
+  const gaps = masks.roadGap;
   for (let j = 0; j < masks.rows; j += 1) {
     for (let i = 0; i < masks.columns; i += 1) {
-      if (NO_GRASS.has(masks.data[j * masks.columns + i])) data[Math.floor(j / block) * columns + Math.floor(i / block)] = 0;
+      const k = j * masks.columns + i;
+      const t = Math.floor(j / block) * columns + Math.floor(i / block);
+      const value = masks.data[k];
+      if (value === MASK.river || value === MASK.built || (!gaps && NO_GRASS.has(value))) blocked[t] = 1;
+      sum[t] += gaps ? gaps[k] : 255;
+      count[t] += 1;
     }
   }
+  const data = Uint8Array.from(sum, (total, t) => (blocked[t] ? 0 : Math.round(total / count[t])));
   const size = masks.cell * block;
   return { x0: masks.x0, z0: masks.z0, width: columns * size, depth: rows * size, columns, rows, data };
 }
 
 /**
- * The clearance at a world point, 0 or 1, as the grass shader reads it
- * (nearest texel, clamped at the edge).
+ * The clearance at a world point, 0 or 1, as the grass shader reads it: filtered between the texels' middles
+ * (clamped at the edge) and cut at half.
  * @param {ReturnType<typeof bakeGrassClear>} clear
  */
 export function grassClearAt(clear, x, z) {
-  const i = Math.min(clear.columns - 1, Math.max(0, Math.floor(((x - clear.x0) / clear.width) * clear.columns)));
-  const j = Math.min(clear.rows - 1, Math.max(0, Math.floor(((z - clear.z0) / clear.depth) * clear.rows)));
-  return clear.data[j * clear.columns + i] / 255;
+  const { columns, rows, data } = clear;
+  const gx = Math.min(columns - 1, Math.max(0, ((x - clear.x0) / clear.width) * columns - 0.5));
+  const gz = Math.min(rows - 1, Math.max(0, ((z - clear.z0) / clear.depth) * rows - 0.5));
+  const i = Math.min(columns - 2, Math.floor(gx));
+  const j = Math.min(rows - 2, Math.floor(gz));
+  const at = (a, b) => data[Math.min(rows - 1, Math.max(0, b)) * columns + Math.min(columns - 1, Math.max(0, a))];
+  const fx = gx - Math.max(0, i);
+  const fz = gz - Math.max(0, j);
+  const [a, b] = [Math.max(0, i), Math.max(0, j)];
+  const top = at(a, b) + (at(a + 1, b) - at(a, b)) * fx;
+  const bottom = at(a, b + 1) + (at(a + 1, b + 1) - at(a, b + 1)) * fx;
+  return top + (bottom - top) * fz >= 127.5 ? 1 : 0;
 }
 
 /**

@@ -24,12 +24,12 @@ function dataTexture(data, res, format) {
   return texture;
 }
 
-/** Where blade roots may stand (`bakeGrassClear`), byte per texel, nearest; no masks: everywhere. */
+/** Where blade roots may stand (`bakeGrassClear`), byte per texel, filtered (the shader cuts it at half); no masks: everywhere. */
 function clearTexture(masks) {
   const clear = masks ? bakeGrassClear(masks) : { x0: -1e6, z0: -1e6, width: 2e6, depth: 2e6, columns: 1, rows: 1, data: Uint8Array.of(255) };
   const texture = new THREE.DataTexture(clear.data, clear.columns, clear.rows, THREE.RedFormat, THREE.UnsignedByteType);
-  texture.minFilter = THREE.NearestFilter;
-  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = false;
   // Rows of single bytes are not 4-aligned.
   texture.unpackAlignment = 1;
