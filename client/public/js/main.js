@@ -140,7 +140,7 @@ import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
 import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
-import { QualityProbe, canTakeOverMenuWorld, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, slowFrameAction } from "./view3d/qualityPick.js";
+import { QualityProbe, canTakeOverMenuWorld, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, slowFrameAction, crashStepDown } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
 import { droneLens, gymLens } from "./view3d/lenses.js";
@@ -183,6 +183,8 @@ const now = () => performance.now() / 1000;
 const AUTOSAVE_INTERVAL_MS = 10_000;
 // Storage keys keep the old "openride." prefix so saved settings survive the rename.
 const VIEW_KEY = "openride.view";
+/** Set while a ride loads or runs, cleared when it ends or the page is left: still set on the next visit, the app crashed. */
+const RIDE_RUNNING_KEY = "openradlr.rideRunning";
 const CAMERA_KEY = "openride.camera";
 const TIME_KEY = "openride.time";
 const QUALITY_KEY = "openride.quality";
@@ -656,6 +658,8 @@ const app = {
   menu: null,
   /** The menu's 3D view, handed over to the ride when it was built for the joined route. */
   menuView: null,
+  /** After a crash on the automatic level: the step down, said when the next ride starts (`stepDownAfterCrash`). */
+  crashNotice: null,
   /** The world loaded behind the loading screen (`loadRideWorld3d`), until `initViews` takes it: `{scene, view}`. */
   loadedWorld: null,
   /** "3d", "map" or "side". */
@@ -1129,6 +1133,7 @@ function watchDockHeight() {
 }
 
 function initStartMenu() {
+  stepDownAfterCrash();
   openStartMenu();
   watchDockHeight();
   // Countdowns tick every second between the (slower) info refreshes; so does the trainer check.
@@ -1218,6 +1223,22 @@ function applyFirstRunQuality() {
   if (pick.auto) writeSetting(QUALITY_AUTO_KEY, "1");
   if (pick.view) writeSetting(VIEW_KEY, pick.view);
   if (pick.notice) notify(t("quality.picked2d"));
+}
+
+/**
+ * The last visit stopped during a ride or its loading (most likely out of memory): on the automatic level, one level
+ * down for the next ride, said once.
+ */
+function stepDownAfterCrash() {
+  const marker = readSetting(RIDE_RUNNING_KEY) === "1";
+  writeSetting(RIDE_RUNNING_KEY, "0");
+  const stored = readSetting(QUALITY_KEY);
+  if (!stored) return;
+  const level = crashStepDown({ marker, level: qualityLevel(stored), auto: readSetting(QUALITY_AUTO_KEY) === "1" });
+  if (!level || level === qualityLevel(stored)) return;
+  writeSetting(QUALITY_KEY, level);
+  // Said in the next ride's feed (the menu has none).
+  app.crashNotice = t("quality.crashStepDown", { level: t(GRAPHICS_LABELS[level]) });
 }
 
 /** The 3D canvas's own antialiasing, chosen once for its WebGL context (see `canvasAntialias`). */
@@ -1396,6 +1417,7 @@ const WARM_UP_RIDER = "warm-up";
 async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   // A first ride picks its level (and the map without WebGL 2) now: the world is built at it.
   applyFirstRunQuality();
+  writeSetting(RIDE_RUNNING_KEY, "1");
   const screen = new LoadingScreen($("loading"));
   screen.show(app.route.name);
   const controller = new AbortController();
@@ -2938,6 +2960,7 @@ function endRide() {
   // The template predates the pickers being filled: build the fresh screen's options too.
   initSeasonPicker();
   document.body.classList.remove("riding");
+  writeSetting(RIDE_RUNNING_KEY, "0");
   $("loading").hidden = true;
   $("setup").hidden = false;
   setNativeImmersive(false);
@@ -3103,6 +3126,8 @@ async function startRide() {
   startAutosave();
   startDisplayFeed();
   notify(t("ride.welcome", { server: info.server_name }));
+  if (app.crashNotice) notify(app.crashNotice);
+  app.crashNotice = null;
   // One loop per ride: it ends with the ride.
   const ride = app.ride;
   const draw = app.studio ? studioFrame : frame;
@@ -3144,7 +3169,8 @@ function renderFpsReadout(meter, hitches, time) {
   if (reading === null) return;
   const level = view?.quality ?? null;
   const scale = view?.drawScale ?? null;
-  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null });
+  const heap = globalThis.performance?.memory?.usedJSHeapSize;
+  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, heapMb: heap ? heap / 1048576 : null });
   if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
 }
 
@@ -5704,6 +5730,8 @@ async function discardUnfinished() {
 function initRecovery() {
   // The page may be gone in a moment (tab closed, phone locked): save now.
   window.addEventListener("pagehide", saveRide);
+  // Closed or reloaded on purpose: not a crash (a page the browser kills for its memory never gets here).
+  window.addEventListener("pagehide", () => writeSetting(RIDE_RUNNING_KEY, "0"));
   window.addEventListener("pagehide", saveWorkoutRecord);
   // Window and tab changes in the device report: devices misbehaving "after switching windows" leave a trace.
   window.addEventListener("blur", () => deviceLog.info("Window lost focus"));

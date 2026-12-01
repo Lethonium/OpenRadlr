@@ -564,6 +564,7 @@ export default {
   "view.needsWebgl": "3D braucht WebGL 2",
   "quality.picked2d": "Dein Gerät läuft am besten mit der 2D-Ansicht. Im Menü kannst du zu 3D wechseln.",
   "quality.nextRide": "Die Bilder kamen zu langsam: für den Rest dieser Fahrt die Karte, ab der nächsten Fahrt Grafik „{level}“.",
+  "quality.crashStepDown": "Die letzte Fahrt endete unerwartet: Grafik auf „{level}“ gestellt.",
   "view.unavailable": "3D-Ansicht auf diesem Gerät nicht verfügbar",
   "view.gymNeeds3d": "Das Gym braucht 3D (WebGL2), das dieses Gerät nicht hat. Timer und Ansagen funktionieren weiter.",
   "join.error.network": "Kein Straßennetz für Karte {mapId} (HTTP {status}).",
