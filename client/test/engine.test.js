@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import * as THREE from "../public/js/three.js";
-import { engineFor } from "../public/js/view3d/engine/engine.js";
+import { engineFor, sceneTarget } from "../public/js/view3d/engine/engine.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
 import { fakeRenderer } from "./support/fakeRenderer.js";
 
@@ -357,7 +357,7 @@ test("at Low, which draws to the canvas, warm compiles with the frames' tone map
   fake.compileAsync = () => ((mapping = fake.toneMapping), Promise.resolve());
   await engine.warm(new THREE.Scene(), new THREE.PerspectiveCamera());
   assert.equal(engine.target, null);
-  assert.equal(mapping, THREE.ACESFilmicToneMapping);
+  assert.equal(mapping, THREE.CustomToneMapping);
 });
 
 test("warm also compiles the post chain: its offscreen passes for the scene target, its last pass for the canvas", async () => {
@@ -438,6 +438,59 @@ test("the shadow stand-ins compile without the scene's fog, as the shadow pass d
   await engine.warm(scene, new THREE.PerspectiveCamera());
   assert.deepEqual(fogs, [null]);
   assert.equal(scene.fog, fog, "the scene keeps its fog");
+});
+
+test("the shadow map is drawn every frame by default", () => {
+  const { engine, fake } = make({}, qualitySettings("medium"));
+  engine.beginFrame({ background: [0, 0, 0] });
+  assert.equal(fake.shadowMap.autoUpdate, true);
+});
+
+test("a level that draws its shadows every second frame asks for them on every other frame", () => {
+  const { engine, fake } = make({}, { ...qualitySettings("medium"), shadowEvery: 2 });
+  const asked = [];
+  for (let i = 0; i < 4; i += 1) {
+    engine.beginFrame({ background: [0, 0, 0] });
+    asked.push([fake.shadowMap.autoUpdate, fake.shadowMap.needsUpdate]);
+  }
+  assert.deepEqual(asked, [[false, true], [false, false], [false, true], [false, false]]);
+});
+
+test("the scene target stores depth as 32-bit floats (an Adreno 540's 24-bit depth striped the occlusion)", () => {
+  assert.equal(sceneTarget(4, 4, 0).depthTexture.type, THREE.FloatType);
+});
+
+test("Low with Medium's grade draws into a target and runs the chain", () => {
+  const { engine, posts } = make({}, { ...qualitySettings("low"), direct: false });
+  assert.ok(engine.target);
+  assert.equal(posts.length, 1);
+});
+
+test("Low draws onto the canvas with the graded custom tone mapping, the others with ACES", () => {
+  const low = make({}, qualitySettings("low"));
+  low.engine.beginFrame({ background: [0, 0, 0] });
+  assert.equal(low.fake.toneMapping, THREE.CustomToneMapping);
+  const medium = make({}, qualitySettings("medium"));
+  medium.engine.present(new THREE.PerspectiveCamera(), { exposure: 1 });
+  assert.equal(medium.fake.toneMapping, THREE.ACESFilmicToneMapping);
+});
+
+test("the canvas grade follows the output conversion and tone maps with ACES", async () => {
+  const { installCanvasGrade } = await import("../public/js/view3d/engine/canvasGrade.js");
+  const chunks = { tonemapping_pars_fragment: "vec3 CustomToneMapping( vec3 color ) { return color; }", colorspace_fragment: "gl_FragColor = linearToOutputTexel( gl_FragColor );" };
+  installCanvasGrade(chunks);
+  installCanvasGrade(chunks);
+  assert.match(chunks.tonemapping_pars_fragment, /return ACESFilmicToneMapping\( color \)/);
+  assert.match(chunks.colorspace_fragment, /^gl_FragColor = linearToOutputTexel[\s\S]*#ifdef CUSTOM_TONE_MAPPING/);
+  assert.equal(chunks.colorspace_fragment.match(/CUSTOM_TONE_MAPPING/g).length, 1, "installed once");
+});
+
+test("a cached shadow map is drawn only when the scene asks for it", () => {
+  const { engine, fake } = make({}, { ...qualitySettings("medium"), shadowCache: { step: 20, turn: 0.03 } });
+  engine.beginFrame({ background: [0, 0, 0] });
+  assert.deepEqual([fake.shadowMap.autoUpdate, Boolean(fake.shadowMap.needsUpdate)], [false, false]);
+  engine.refreshShadows();
+  assert.equal(fake.shadowMap.needsUpdate, true);
 });
 
 test("a material freed while the warm-up waits (a poster repainted) neither stalls nor breaks it", async () => {

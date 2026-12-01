@@ -612,3 +612,46 @@ export function createBike({
   bike.setCrank(0.6);
   return bike;
 }
+
+/**
+ * A bike for the middle distance, where spokes, teeth and cables are below a pixel: the same frame geometry as
+ * `createBike` (wheels, frame, fork, bars, saddle) in coarse tubes and tyres, a few hundred triangles instead of
+ * thousands, one mesh on the bike material. Nothing moves.
+ * @param {{type?: string, frame?: string, scale?: number, own?: (resource: any) => any, uniforms?: object}} [options]
+ * @returns {{object: import("../../../three.js").Group, fit: ReturnType<typeof bikeGeometry>}}
+ */
+export function createSimpleBike({ type = "road", frame = "#c8382e", scale = 1, own = (resource) => resource, uniforms = createSharedUniforms() } = {}) {
+  const fit = bikeGeometry(type, { scale });
+  const T = fit.T;
+  const kit = { own, material: bikeMaterial(own, uniforms, { value: 0 }) };
+  const root = new THREE.Group();
+  const parts = bucket();
+  const { bb, headTop, headBot, rear, front, seatTop, saddle, steererTop } = fit;
+  const black = "#1d1f24";
+  const [topTube, downTube, seatTube, , chainStay, seatStay] = T.tubes.map((radius) => radius * TUBE_SCALE);
+  // Tyre (tan walled where the full bike's are) and the deep dark rim inside it, flattened to the wheel's width.
+  const tyreWidth = T.tyre * 1.22;
+  const rimRadius = T.R - tyreWidth * 0.85;
+  const rimDepth = T.rearDisc ? 0.05 : Math.max(T.rim, 0.025);
+  for (const hub of [rear, front]) {
+    parts.rubber.push(painted(new THREE.TorusGeometry(T.R - tyreWidth / 2, tyreWidth / 2, 4, 24), T.tan ? "#b58a55" : "#1c1c1e").scale(1, 1, 0.8).translate(hub.x, hub.y, 0));
+    parts.metal.push(painted(new THREE.TorusGeometry(rimRadius - rimDepth / 2, rimDepth / 2, 3, 24), black).scale(1, 1, 0.35).translate(hub.x, hub.y, 0));
+  }
+  parts.metal.push(cylinder(T.rings[0] * CHAINRING_TOOTH, T.rings[0] * CHAINRING_TOOTH, 0.01, 10, colour("#2a2c2e")).rotateX(Math.PI / 2).translate(bb.x, bb.y, 0.046));
+  rodTo(parts, "paint", seatTop, headTop, topTube, frame, 4);
+  rodTo(parts, "paint", bb, headBot, downTube, frame, 4);
+  rodTo(parts, "paint", bb, seatTop, seatTube, frame, 4);
+  rodTo(parts, "paint", headTop, headBot, downTube, frame, 4);
+  for (const side of [-1, 1]) {
+    rodTo(parts, "paint", bb, rear.clone().add(vec(0, 0, side * 0.06)), chainStay, frame, 3);
+    rodTo(parts, "paint", seatTop, rear.clone().add(vec(0, 0, side * 0.06)), seatStay, frame, 3);
+    rodTo(parts, "paint", headBot, front.clone().add(vec(0, 0, side * 0.05)), 0.016, black, 3);
+  }
+  rodTo(parts, "metal", headTop, steererTop, 0.019, black, 4);
+  rodTo(parts, "metal", steererTop.clone().add(vec(0, 0, -T.barW / 2)), steererTop.clone().add(vec(0, 0, T.barW / 2)), 0.014, black, 4);
+  rodTo(parts, "metal", seatTop, saddle, 0.014, black, 4);
+  parts.rubber.push(box(0.26, 0.04, 0.12, colour(black), saddle.x - 0.01, saddle.y, 0));
+  rodTo(parts, "metal", bb.clone().add(vec(0, 0, -0.09)), bb.clone().add(vec(0, 0, 0.09)), 0.02, "#2a2c2e", 4);
+  flush(parts, root, kit);
+  return { object: root, fit };
+}

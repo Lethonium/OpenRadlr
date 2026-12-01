@@ -62,11 +62,11 @@ export function impostorDither(material, { near, band }) {
  * Instance attributes: `impostorFoot` (vec3, where the tree stands), `impostorYawScale` (vec2), `impostorKind`
  * (float, the kind's index in the atlas layout).
  * @param {{atlas: import("../bake/impostorBake.js").ImpostorAtlas, kinds: {block: number[], shape: number[], near: number}[],
- *   band: number, blend: boolean}} options per kind (in layout order) its tile origin and size in uv
+ *   band: number, blend: boolean, reach?: number}} options `reach` the distance (m) past which nothing is drawn (default: none); per kind (in layout order) its tile origin and size in uv
  *   (`block`: u0, v0, tile u, tile v), its picture centre and radius (`shape`: x, y, z over the foot, radius) and its switch
  * @returns {import("../../three.js").MeshStandardMaterial}
  */
-export function impostorMaterial({ atlas, kinds, band, blend }) {
+export function impostorMaterial({ atlas, kinds, band, blend, reach = Infinity }) {
   const material = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   const count = Math.max(1, kinds.length);
   const shared = {
@@ -74,6 +74,7 @@ export function impostorMaterial({ atlas, kinds, band, blend }) {
     impostorNormal: { value: atlas.normal },
     impostorGrid: { value: atlas.layout.grid },
     impostorBand: { value: band },
+    impostorReach: { value: Number.isFinite(reach) ? reach : 1e30 },
     impostorBlock: { value: kinds.map((kind) => new THREE.Vector4(...kind.block)) },
     impostorShape: { value: kinds.map((kind) => new THREE.Vector4(...kind.shape)) },
     impostorSwitch: { value: kinds.map((kind) => kind.near) },
@@ -98,6 +99,7 @@ attribute vec2 impostorYawScale;
 attribute float impostorKind;
 uniform float impostorGrid;
 uniform float impostorBand;
+uniform float impostorReach;
 uniform vec4 impostorBlock[${count}];
 uniform vec4 impostorShape[${count}];
 uniform float impostorSwitch[${count}];
@@ -138,6 +140,8 @@ const IMPOSTOR_VERTEX = /* glsl */ `
   vec3 impostorUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec3 impostorCorner = (impostorRight * position.x + impostorUp * position.y) * impostorRadius;
   vec3 transformed = impostorCentre + impostorCorner;
+  // Past the reach the quad collapses to a point: nothing is drawn.
+  if (distance(impostorFoot.xz, cameraPosition.xz) > impostorReach) transformed = impostorCentre;
   // The camera's direction and the corner in the tree's own frame (the bake's).
   vec3 impostorView = impostorTurn(normalize(cameraPosition - impostorCentre), -impostorYaw);
   vec3 impostorLocal = impostorTurn(impostorCorner, -impostorYaw);
@@ -164,6 +168,8 @@ const IMPOSTOR_VERTEX = /* glsl */ `
   vImpostorTile = impostorBlockOf.zw;
   vImpostorYaw = impostorYaw;
   vImpostorFade = impostorFade(distance(impostorFoot.xz, cameraPosition.xz), impostorSwitch[impostorIndex], impostorBand);
+  // Inside its switch the picture is not drawn at all: collapsed, it costs no fragments.
+  if (vImpostorFade <= 0.0) transformed = impostorCentre;
 `;
 
 const IMPOSTOR_FRAGMENT_HEAD = /* glsl */ `

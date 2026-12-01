@@ -8,7 +8,12 @@ import * as THREE from "../../three.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
 import { box, merge } from "../assets/geom.js";
 import { createFaceMaterial, flammeRougeParts, villageSignParts, warningSignParts } from "../assets/props/roadSigns.js";
+import { shadowReach } from "../quality.js";
+import { createNearShadows } from "./nearShadows.js";
 import { createOwner } from "./tracker.js";
+
+/** Side (metres) of the areas the furniture is grouped in, so the camera culls the far ones. */
+const CELL = 300;
 
 /** How much a sign face gives off of its own colour by day, and the most it adds at night. */
 const GLOW = Object.freeze({ day: 0.1, night: 0.6 });
@@ -39,16 +44,40 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
   const faces = hook(createFaceMaterial(own));
   const scratch = { matrix: new THREE.Matrix4(), along: new THREE.Vector3(), across: new THREE.Vector3(), at: new THREE.Vector3(), size: new THREE.Vector3(1, 1, 1), turn: new THREE.Quaternion(), angles: new THREE.Euler(0, 0, 0, "YXZ") };
 
-  /** An instanced mesh of `geometry` with one matrix per entry, `matrixOf(entry, matrix)` writing it. */
-  const instanced = (name, geometry, material, entries, matrixOf) => {
-    const mesh = new THREE.InstancedMesh(own(geometry), material, entries.length);
-    mesh.name = name;
-    mesh.castShadow = settings.shadows;
-    mesh.frustumCulled = false;
-    entries.forEach((entry, i) => mesh.setMatrixAt(i, matrixOf(entry, scratch.matrix)));
-    mesh.instanceMatrix.needsUpdate = true;
-    object.add(mesh);
-    return mesh;
+  /** Each kind's instanced meshes, one per area: the camera culls the ones out of view or beyond `reach`, and their
+   * shadows are cast from near the rider only (nearShadows.js). The route's furniture in one mesh was drawn whole,
+   * every frame, wherever the rider was. */
+  const byKind = [];
+  /**
+   * Instanced meshes of `geometry`, one per `CELL` area, with one matrix per entry (`matrixOf(entry, matrix)` writes
+   * it) and, given `colorOf(entry, color)`, a colour.
+   */
+  const instanced = (name, geometry, material, entries, matrixOf, colorOf = null) => {
+    own(geometry);
+    const areas = new Map();
+    for (const entry of entries) {
+      const elements = matrixOf(entry, scratch.matrix).elements.slice();
+      const key = `${Math.floor(elements[12] / CELL)},${Math.floor(elements[14] / CELL)}`;
+      if (!areas.has(key)) areas.set(key, []);
+      areas.get(key).push({ entry, elements });
+    }
+    const meshes = [];
+    const color = new THREE.Color();
+    for (const list of areas.values()) {
+      const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+      mesh.name = name;
+      list.forEach(({ entry, elements }, i) => {
+        mesh.instanceMatrix.array.set(elements, i * 16);
+        if (colorOf) mesh.setColorAt(i, colorOf(entry, color));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      object.add(mesh);
+      meshes.push(mesh);
+    }
+    byKind.push(meshes);
+    return meshes;
   };
 
   if (rails.length > 0) {
@@ -71,16 +100,14 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
   if (barriers.length > 0) {
     // The board is a unit box along x like a rail's beam; its stripe colour is the instance's.
     const stripe = new THREE.Color();
-    const boards = instanced("barriers", merge([box(1, BOARD.height, BOARD.depth, new THREE.Color().setRGB(1, 1, 1), 0, 0, 0)]), solid(), barriers, ({ a, b }, matrix) => {
+    instanced("barriers", merge([box(1, BOARD.height, BOARD.depth, new THREE.Color().setRGB(1, 1, 1), 0, 0, 0)]), solid(), barriers, ({ a, b }, matrix) => {
       const { along, across, at } = scratch;
       along.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       // Where the road's start cuts a segment to nothing there is nothing to draw.
       if (along.lengthSq() < 1e-9) return matrix.makeScale(0, 0, 0);
       across.crossVectors(along, UP).normalize();
       return matrix.makeBasis(along, UP, across).setPosition(at.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + BOARD.lift, (a[2] + b[2]) / 2));
-    });
-    barriers.forEach(({ color }, i) => boards.setColorAt(i, stripe.setRGB(...color)));
-    boards.instanceColor.needsUpdate = true;
+    }, ({ color }, out) => out.copy(stripe.setRGB(...color)));
     const post = box(BARRIER_POST.width, BARRIER_POST.height, BARRIER_POST.width, linear(biome.road.barrier.post), 0, BARRIER_POST.height / 2, 0);
     instanced("barrier-posts", merge([post]), solid(), barriers, ({ a }, matrix) => matrix.makeTranslation(a[0], a[1], a[2]));
   }
@@ -109,9 +136,26 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
     object.add(group);
   }
 
+  const shadows = createNearShadows({ own });
+  for (const meshes of byKind) {
+    if (settings.shadows) shadows.add(meshes, object);
+    else for (const mesh of meshes) mesh.castShadow = false;
+  }
+  /** How far (metres) the furniture is drawn: the level's posts and rails. */
+  const reach = settings.roadDetail?.posts ?? Infinity;
   return {
     object,
-    update() {},
+    update(frame) {
+      const eye = frame.camera?.position;
+      shadows.update(frame.focus ?? [eye?.x ?? 0, 0, eye?.z ?? 0], shadowReach(settings));
+      if (!eye) return;
+      for (const meshes of byKind) {
+        for (const mesh of meshes) {
+          const { center, radius } = mesh.boundingSphere;
+          mesh.visible = Math.hypot(center.x - eye.x, center.y - eye.y, center.z - eye.z) - radius <= reach;
+        }
+      }
+    },
     setEnvironment(env) {
       faces.emissiveIntensity = GLOW.day + GLOW.night * Math.min(1, Math.max(0, env.night ?? 0));
     },

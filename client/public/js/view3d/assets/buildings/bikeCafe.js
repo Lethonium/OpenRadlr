@@ -14,7 +14,7 @@ import { createOwner } from "../owner.js";
 import { addHook, cloudShadows, createSharedUniforms, heightFog } from "../materials.js";
 import { box, colour, cylinder, merge, paint, rod } from "../geom.js";
 import { createFaceMaterial } from "../props/roadSigns.js";
-import { createBike } from "../riders/bicycle.js";
+import { createBike, createSimpleBike } from "../riders/bicycle.js";
 import { textTexture, toSrgb } from "../textTexture.js";
 import { gable } from "./shapes.js";
 
@@ -203,27 +203,35 @@ function parkedBikes(spots, random, { own, uniforms }) {
   };
   const types = ["road", "gravel"];
   const frames = ["#c8382e", "#2f5f9e", "#1d1f24"];
-  const pieces = [];
-  let material = null;
-  spots.forEach((spot, k) => {
-    const bike = createBike({ type: types[Math.floor(random() * types.length)], frame: frames[k % frames.length], own: keep, uniforms });
-    bike.object.rotation.y = Math.PI / 2 + (random() - 0.5) * 0.12;
-    bike.object.position.set(spot.x, 0, spot.z);
-    bike.object.updateMatrixWorld(true);
-    bike.object.traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      material ??= mesh.material;
-      const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-      pieces.push(geometry.applyMatrix4(mesh.matrixWorld));
-    });
-  });
-  const baked = new THREE.Mesh(own(mergeGeometries(pieces)), own(material));
-  for (const piece of pieces) piece.dispose();
-  for (const resource of scrap) if (resource !== material) resource.dispose();
-  baked.name = "bikes";
-  baked.castShadow = true;
-  baked.receiveShadow = true;
-  return baked;
+  const stands = spots.map((spot, k) => ({ spot, type: types[Math.floor(random() * types.length)], frame: frames[k % frames.length], turn: Math.PI / 2 + (random() - 0.5) * 0.12 }));
+  const bake = (name, make) => {
+    const pieces = [];
+    let material = null;
+    for (const { spot, type, frame, turn } of stands) {
+      const bike = make({ type, frame, own: keep, uniforms });
+      bike.object.rotation.y = turn;
+      bike.object.position.set(spot.x, 0, spot.z);
+      bike.object.updateMatrixWorld(true);
+      bike.object.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        material ??= mesh.material;
+        const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+        pieces.push(geometry.applyMatrix4(mesh.matrixWorld));
+      });
+    }
+    const baked = new THREE.Mesh(own(mergeGeometries(pieces)), own(material));
+    for (const piece of pieces) piece.dispose();
+    baked.name = name;
+    baked.castShadow = true;
+    baked.receiveShadow = true;
+    return baked;
+  };
+  const full = bake("bikes", createBike);
+  const simple = bake("bikes-simple", createSimpleBike);
+  simple.visible = false;
+  const kept = new Set([full.material, simple.material]);
+  for (const resource of scrap) if (!kept.has(resource)) resource.dispose();
+  return [full, simple];
 }
 
 /**
@@ -253,7 +261,7 @@ export function createBikeCafe({ style = "valley", name = "Valley Café" /* i18n
   const panes = new THREE.Mesh(own(merge(glassParts)), hook(glow));
   panes.name = "glass";
   group.add(panes);
-  group.add(parkedBikes(bikes, random, { own, uniforms }));
+  group.add(...parkedBikes(bikes, random, { own, uniforms }));
 
   const map = textTexture(name, { background: toSrgb(BOARD_BACK), ink: toSrgb(BOARD_INK), width: BOARD.texels, height: Math.round(BOARD.texels / BOARD.ratio) }, own);
   const face = new THREE.Mesh(own(new THREE.PlaneGeometry(board.width, height)), hook(own(new THREE.MeshStandardMaterial({ map, roughness: 0.7 }))));

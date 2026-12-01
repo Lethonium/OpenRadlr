@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, setQualityOff, qualitySettings, renderPixelRatio, switchDistance } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -42,7 +42,7 @@ test("the post switches of each level", () => {
     return [s.shadowMapSize, s.msaa, s.ssao, s.sunRays, s.bloom, s.depthOfField, s.resolutionFloor];
   };
   assert.deepEqual(pick("low"), [0, 0, null, 0, false, false, 0.6]);
-  assert.deepEqual(pick("medium"), [2048, 2, { samples: 10, full: false }, 0, true, false, 0.6]);
+  assert.deepEqual(pick("medium"), [1024, 2, { samples: 10, full: false }, 0, true, false, 0.6]);
   assert.deepEqual(pick("high"), [4096, 4, { samples: 12, full: false }, 24, true, true, 0.65]);
   assert.deepEqual(pick("ultra"), [4096, 8, { samples: 16, full: true }, 40, true, true, 0.75]);
 });
@@ -126,10 +126,6 @@ test("Low caps the drawing buffer on large screens while preserving aspect ratio
   const scale = renderPixelRatio(2560, 1440, 2, qualitySettings("low"));
   assert.ok(scale < 1);
   assert.ok(Math.round(2560 * scale) * Math.round(1440 * scale) <= 1_000_000);
-});
-
-test("Low keeps a smaller screen at native resolution", () => {
-  assert.equal(renderPixelRatio(900, 600, 1, qualitySettings("low")), 1);
 });
 
 test("the canvas is antialiased on Low and on touch devices, where nothing else smooths the edges or it is cheap", () => {
@@ -224,4 +220,140 @@ test("?off=impostors draws no impostors at any level", () => {
   } finally {
     setQualityOff([]);
   }
+});
+
+test("offSwitchesAt leaves out the effects a level has off already", () => {
+  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "pixels75", "pixels60", "nearimpostors", "leangrass", "lowshadow", "cachedshadows", "groundshade", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
+});
+
+test("offSwitchesAt lists every effect a level draws", () => {
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
+});
+
+test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
+  try {
+    setQualityOff(["ssao"]);
+    assert.ok(offSwitchesAt("medium").includes("ssao"));
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("every level hides no layers unless asked", () => {
+  assert.deepEqual(qualitySettings("medium").hide, []);
+});
+
+test("hidden layers are left out at every level (the bench's cost of each)", () => {
+  try {
+    assert.deepEqual(setHiddenLayers(["grass", "forest"]), ["grass", "forest"]);
+    assert.deepEqual(qualitySettings("medium").hide, ["grass", "forest"]);
+    assert.deepEqual(qualitySettings("ultra").hide, ["grass", "forest"]);
+  } finally {
+    setHiddenLayers([]);
+  }
+});
+
+test("a pixel share draws that share of a level's pixels", () => {
+  const full = renderPixelRatio(1000, 500, 2, qualitySettings("medium"));
+  try {
+    assert.equal(setPixelShare(0.5), 0.5);
+    const half = renderPixelRatio(1000, 500, 2, qualitySettings("medium"));
+    assert.ok(Math.abs(half * half - full * full * 0.5) < 1e-9, `${half} against ${full}`);
+  } finally {
+    setPixelShare(1);
+  }
+});
+
+test("a pixel share outside (0, 1] is the full resolution", () => {
+  try {
+    assert.equal(setPixelShare(0), 1);
+    assert.equal(setPixelShare(3), 1);
+    assert.equal(setPixelShare("x"), 1);
+  } finally {
+    setPixelShare(1);
+  }
+});
+
+test("every level redraws its shadows every frame and blooms at half size unless asked", () => {
+  assert.equal(qualitySettings("medium").shadowEvery, 1);
+  assert.equal(qualitySettings("medium").bloomScale, 0.5);
+});
+
+test("the trial switches thin the shadows and shrink the bloom", () => {
+  try {
+    setQualityOff(["shadow2", "bloomq"]);
+    assert.equal(qualitySettings("medium").shadowEvery, 2);
+    assert.equal(qualitySettings("medium").bloomScale, 0.25);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("lean shadows shrink the shadow box and leave the leaf cards out", () => {
+  try {
+    setQualityOff(["leanshadow"]);
+    assert.equal(qualitySettings("medium").shadowHalf, 80);
+    assert.equal(qualitySettings("medium").leafShadows, false);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("trees switch to pictures outside the level's own shadow box", () => {
+  assert.equal(switchDistance({ ...qualitySettings("medium"), shadowHalf: 80, impostors: { near: 10 } }, 10), 80);
+});
+
+test("Low draws straight onto the canvas, the others into a target", () => {
+  assert.equal(qualitySettings("low").direct, true);
+  assert.equal(qualitySettings("medium").direct, false);
+});
+
+test("Low draws three quarters of the pixels: the tablet's GPU holds 60 with them, not with all", () => {
+  assert.equal(qualitySettings("low").pixelShare, 0.75);
+  const ratio = renderPixelRatio(1138, 576, 2.25, qualitySettings("low"));
+  assert.ok(Math.abs(ratio * ratio - 0.75) < 1e-9, String(ratio));
+});
+
+test("a switch's pixel share is kept, not overwritten by the default share", () => {
+  const full = renderPixelRatio(1000, 500, 2, qualitySettings("medium"));
+  try {
+    setQualityOff(["pixels75"]);
+    const less = renderPixelRatio(1000, 500, 2, qualitySettings("medium"));
+    assert.ok(Math.abs(less * less - full * full * 0.75) < 1e-9, `${less} against ${full}`);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("tree pictures from half the distance, even inside the shadow box", () => {
+  try {
+    setQualityOff(["nearimpostors"]);
+    const medium = qualitySettings("medium");
+    assert.equal(medium.impostors.near, 130);
+    assert.equal(switchDistance(medium, 10), 130 / 2 * 2);
+    assert.equal(switchDistance(medium, 5), 65);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("lean grass drops the outermost ring", () => {
+  const rings = qualitySettings("medium").grassRings.length;
+  try {
+    setQualityOff(["leangrass"]);
+    assert.equal(qualitySettings("medium").grassRings.length, rings - 1);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
+test("what moves casts into the sun's shadow map unless that map is cached, where its shadow would stay behind", () => {
+  assert.equal(movingShadows(qualitySettings("medium")), true);
+  assert.equal(movingShadows({ ...qualitySettings("medium"), shadowCache: { step: 20, turn: 0.03 } }), false);
+  assert.equal(movingShadows(qualitySettings("low")), false, "no shadows at all");
+});
+
+test("the menu's island is drawn at the ride's level, at most High", async () => {
+  const { menuQuality } = await import("../public/js/view3d/quality.js");
+  assert.deepEqual(["low", "medium", "high", "ultra", "auto"].map(menuQuality), ["low", "medium", "high", "high", "high"]);
 });

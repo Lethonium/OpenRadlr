@@ -8,8 +8,12 @@ import * as THREE from "../../three.js";
 import { NOISE_GLSL } from "./noiseGlsl.js";
 import { createOwner } from "./tracker.js";
 
-/** Plane size and subdivisions (a vertex every ~73 m, finer than the shortest wave) and the depth the texture covers. */
-export const SEA = Object.freeze({ size: 16000, segments: 220, depthRange: 72 });
+/**
+ * Plane size and subdivisions (a vertex every ~145 m, as a far lens stretches it anyway: the waves are a few tenths
+ * of a metre, the shading's ripples are per pixel; 4x the triangles cost a mobile GPU about a millisecond) and the
+ * depth the texture covers.
+ */
+export const SEA = Object.freeze({ size: 16000, segments: 110, depthRange: 72 });
 const CELL = SEA.size / SEA.segments;
 
 /**
@@ -119,6 +123,8 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uFar, uNight, uLight, uWinte
     float fog = 1.0 - exp(-uFogDensity*uFogDensity*dist*dist);
     fog = max(fog, smoothstep(0.7*uFar, 0.95*uFar, dist)); // the far plane cuts the sea: end in the fog colour, not in a ragged edge
     gl_FragColor = vec4(mix(col, uFogColor, fog), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`; // i18n-ok
 
 /**
@@ -165,8 +171,10 @@ export function createSea(ground, { uniforms, track }) {
     /** Follows the camera in whole vertex steps, so the waves (a function of world position) never swim. */
     update({ camera }) {
       camera.getWorldPosition(eye);
-      const scale = seaScale(camera.far);
-      shader.uFar.value = camera.far;
+      // The lens' own far plane: with the far landscape as a panorama the camera's ends at the split (view3d.js).
+      const far = camera.userData.worldFar ?? camera.far;
+      const scale = seaScale(far);
+      shader.uFar.value = far;
       mesh.scale.set(scale, 1, scale);
       mesh.position.x = Math.round(eye.x / (CELL * scale)) * CELL * scale;
       mesh.position.z = Math.round(eye.z / (CELL * scale)) * CELL * scale;

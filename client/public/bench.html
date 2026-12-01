@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>OpenRadlr performance bench</title>
+    <link rel="stylesheet" href="bench.css" />
+  </head>
+  <body>
+    <canvas id="world3d" class="bench-canvas"></canvas>
+    <div id="labels3d" class="bench-labels" aria-hidden="true"></div>
+    <div id="status" class="bench-status" role="status" hidden></div>
+    <main id="panel" class="bench-panel">
+      <h1>Performance bench</h1>
+      <p class="bench-hint">
+        Rides the 3D world alone over the same three stretches at every graphics level, with nothing adapting
+        underneath, and reports what this device holds. Keep the screen on and the page in front; plug a phone in
+        and close other apps. A dev aid, not part of the app.
+      </p>
+      <div class="bench-actions">
+        <button id="run-levels" type="button">Levels</button>
+        <label>from <select id="from"><option>low</option><option selected>medium</option><option>high</option><option>ultra</option></select></label>
+        <label>up to <select id="up-to"><option>low</option><option>medium</option><option selected>high</option><option>ultra</option></select></label>
+      </div>
+      <p class="bench-hint">Each level about a minute; the levels above one that cannot hold 60 are skipped.</p>
+      <div class="bench-actions">
+        <button id="run-effects" type="button">Effects</button>
+        <button id="run-scenery" type="button">Scenery</button>
+        <label>at <select id="ref"><option>low</option><option selected>medium</option><option>high</option><option>ultra</option></select></label>
+      </div>
+      <p class="bench-hint">
+        Effects: the level once with each effect off and once with half its pixels (about 8 minutes). Scenery: the
+        level once without each kind of scenery (about 13 minutes). Both say what each one costs on this device.
+      </p>
+      <section id="result" hidden>
+        <h2 id="result-title">Last report</h2>
+        <pre id="report" class="bench-report"></pre>
+        <div class="bench-actions">
+          <button id="copy" type="button">Copy report</button>
+          <button id="save" type="button">Save JSON (every frame)</button>
+        </div>
+      </section>
+      <p id="note" class="bench-hint" role="status"></p>
+    </main>
+    <script type="module" src="js/bench.js"></script>
+  </body>
+</html>

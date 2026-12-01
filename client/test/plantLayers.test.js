@@ -17,6 +17,7 @@ import { seededRandom } from "../public/js/world/noise.js";
 import { MASK, insideField, maskAt, stampField } from "../public/js/world/plan/masks.js";
 import { environmentAt, resolvePreset } from "../public/js/world/daylight.js";
 import { planOf, tinyWorld } from "./support/planFixture.js";
+import { createShadeWindow } from "../public/js/view3d/scene/groundShade.js";
 
 const world = tinyWorld();
 const plan = planOf(world);
@@ -67,19 +68,21 @@ test("cards near, hulls far, nothing beyond", () => {
   layer.dispose();
 });
 
-test("low has no leaf shadows, high has", () => {
-  const cards = (settings) => {
+test("low has no leaf shadows, high has, cast from a near copy of the cards", () => {
+  const cardCopies = (settings) => {
     const layer = createForestLayer(plan, options(settings));
-    const list = layer.chunks.flatMap((c) => meshesOf(c.near)).filter((m) => m.material.alphaTest);
+    const copies = layer.object.children.filter((m) => m.name.endsWith("-shadow") && m.material.alphaTest);
     layer.dispose();
-    return list;
+    return copies;
   };
-  const lowCards = cards(low);
-  assert.ok(lowCards.length > 0);
-  assert.ok(lowCards.every((m) => !m.castShadow));
-  const highCards = cards(high);
-  assert.ok(highCards.length > 0);
-  assert.ok(highCards.every((m) => m.castShadow));
+  assert.equal(cardCopies(low).length, 0);
+  assert.ok(cardCopies(high).length > 0);
+});
+
+test("the drawn trees no longer cast: their near copies do (nearShadows.js)", () => {
+  const layer = createForestLayer(plan, options(high));
+  assert.ok(layer.chunks.flatMap((c) => meshesOf(c.near)).every((m) => !m.castShadow));
+  layer.dispose();
 });
 
 test("the roadside layer skips ids without an asset and draws plants and props", () => {
@@ -373,4 +376,23 @@ test("a forest without impostor kinds keeps its far hulls", () => {
   const layer = createForestLayer(plan, options(high));
   assert.ok(layer.chunks.some((chunk) => chunk.far.children.length > 0));
   layer.dispose();
+});
+
+/** A grass ring's vertex shader as compiled, and its program key. */
+const grassShader = (layer) => {
+  const mesh = layer.rings[0].object.children[0];
+  const shader = { uniforms: {}, vertexShader: "#define STANDARD\n#include <beginnormal_vertex>\n#include <begin_vertex>\n#include <color_vertex>", fragmentShader: "#include <color_fragment>\n#include <normal_fragment_begin>\n#include <dithering_fragment>\n#include <emissivemap_fragment>" };
+  mesh.material.onBeforeCompile(shader);
+  return { shader, key: mesh.material.customProgramCacheKey() };
+};
+
+test("with the ground's shade the grass blades take it at their roots, without it their shader has none", () => {
+  const shade = createShadeWindow([[0, 0, 4, 0.4]]);
+  const shaded = grassShader(createGrassLayer(ground, plan, options(high, { shade })));
+  const plain = grassShader(createGrassLayer(ground, plan, options()));
+  assert.match(shaded.shader.vertexShader, /vGCol \*= groundShade\(p\);/);
+  for (const line of shaded.shader.vertexShader.split("\n")) assert.ok(!/\S.*#(define|include|ifdef)/.test(line), `a directive mid-line: ${line}`);
+  assert.equal(shaded.shader.uniforms.uGS.value, shade.texture);
+  assert.doesNotMatch(plain.shader.vertexShader, /groundShade/);
+  assert.notEqual(shaded.key, plain.key, "two programs");
 });

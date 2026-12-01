@@ -1,14 +1,23 @@
 /**
- * The island's animals as instanced meshes: one for each kind's body and one for each of its limbs, every instance
- * an animal. Poses come from `faunaMotion.js`; an animal is re-posed only while within `settings.animals.animateReach`
- * of the camera (every animal starts in its pose at t = 0), the others keep their last pose.
+ * The island's animals as instanced meshes: for each kind and coat in each `CELL` metre square of the island, one
+ * for the body and one for each limb, every instance an animal. Poses come from `faunaMotion.js`; an animal is
+ * re-posed only while within `settings.animals.animateReach` of the camera (every animal starts in its pose at
+ * t = 0), the others keep their last pose.
  * Wild animals step away when the camera comes within `FLEE` metres. At night every kind but the dolphins is hidden;
  * birds and butterflies are also hidden while it rains or snows.
+ *
+ * Far animals are baked pictures (ADR 0038, `faunaPictures.js`): with an atlas, an animal is 3D within
+ * `settings.animals.pictureFrom` and fades into its picture over the band beyond it, all the pictures one draw call;
+ * a group with no animal within that reach draws nothing. Without an atlas (not baked yet, or the device cannot)
+ * the 3D animals are drawn up to `drawReach`, as before there were pictures.
  */
 import * as THREE from "../../three.js";
+import { movingShadows, shadowReach } from "../quality.js";
 import { CREATURES } from "../assets/creatures/index.js";
+import { impostorDither } from "../bake/impostorMaterial.js";
 import { heightSampler } from "./grassField.js";
 import { butterflyPose, dolphinPose, flockPose, grazePose, limbAngle } from "./faunaMotion.js";
+import { createFaunaPictures, pictureKey } from "./faunaPictures.js";
 import { createOwner } from "./tracker.js";
 
 /** Wild animals flee from a camera this close (metres), up to `FLEE_MAX` away from where they grazed, at this many times their walking speed. */
@@ -22,11 +31,15 @@ const DARK = 0.5;
 const SHELTER = 0.3;
 /** Metres added to the sphere round a group's animals for their own size and the limbs' swing. */
 const PAD = 6;
+/** Metres per edge of the squares the animals are grouped in, so groups out of reach or out of view are not drawn. */
+const CELL = 250;
 
 /** Kinds with coat variants, and how many coats each has (the animal's plan seed picks one). */
 const COATS = 3;
 const COATED = Object.freeze(["cow", "horse", "pig", "sheep", "chicken"]);
 
+/** The animal's coat: its plan seed picks one for the kinds that have them. */
+const coatOf = (animal) => (COATED.includes(animal.kind) ? animal.seed % COATS : 0);
 /** @param {string} id */
 const hiddenAtNight = (id) => id !== "dolphin";
 /** Dolphins to a pod, and how far apart they swim (metres). */
@@ -56,10 +69,20 @@ function gather(fauna) {
 }
 
 /**
- * @param {{fauna?: import("../../world/plan/fauna.js").Fauna}|undefined} plan
- * @param {{season?: string, settings: import("../quality.js").QualitySettings, uniforms?: object, track: import("./tracker.js").Tracker["track"], ground?: {near: object}}} options
+ * The atlas entries (`cow:1`: kind and coat) the plan's animals need pictures of, sorted.
+ * @param {import("../../world/plan/fauna.js").Fauna | undefined} fauna
+ * @returns {string[]}
  */
-export function createFaunaLayer(plan, { season = "summer", settings, track, ground }) {
+export function faunaKinds(fauna) {
+  return [...new Set(gather(fauna).map((animal) => pictureKey(animal.kind, coatOf(animal))))].sort();
+}
+
+/**
+ * @param {{fauna?: import("../../world/plan/fauna.js").Fauna}|undefined} plan
+ * @param {{season?: string, settings: import("../quality.js").QualitySettings, uniforms?: object, track: import("./tracker.js").Tracker["track"], ground?: {near: object},
+ *   atlas?: import("../bake/impostorBake.js").ImpostorAtlas | null}} options `atlas` the animals' baked pictures (null: none)
+ */
+export function createFaunaLayer(plan, { season = "summer", settings, track, ground, atlas = null }) {
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "fauna";
@@ -67,29 +90,44 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
   const water = ground?.near.water ?? 0;
   const material = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
   const reach2 = settings.animals.animateReach ** 2;
-  const drawReach2 = settings.animals.drawReach ** 2;
+  const { band } = settings.impostors;
+  const withPictures = atlas !== null && settings.animals.pictureReach > 0;
+  // With pictures the 3D animals are gone where they have faded out; without them they go on to `drawReach`.
+  const reach3d = withPictures ? Math.min(settings.animals.drawReach, settings.animals.pictureFrom * (1 + band)) : settings.animals.drawReach;
+  const drawReach2 = reach3d ** 2;
+  if (withPictures) impostorDither(material, { near: settings.animals.pictureFrom, band });
 
   const animals = gather(plan?.fauna);
-  const byKind = new Map();
-  for (const animal of animals) {
-    animal.coat = COATED.includes(animal.kind) ? animal.seed % COATS : 0;
-    const key = `${animal.kind}:${animal.coat}`;
-    if (!byKind.has(key)) byKind.set(key, []);
-    byKind.get(key).push(animal);
-  }
+  /** The animals by kind, coat and square. */
+  const byGroup = new Map();
+  animals.forEach((animal, slot) => {
+    animal.slot = slot;
+    animal.coat = coatOf(animal);
+    animal.key = pictureKey(animal.kind, animal.coat);
+    const group = `${animal.key}@${Math.floor(animal.entry.x / CELL)},${Math.floor(animal.entry.z / CELL)}`;
+    if (!byGroup.has(group)) byGroup.set(group, []);
+    byGroup.get(group).push(animal);
+  });
+  /** The geometries of each kind and coat, shared by all its groups. */
+  const partsByKey = new Map();
+  const partsOf = (id, coat) => {
+    const key = pictureKey(id, coat);
+    if (!partsByKey.has(key)) partsByKey.set(key, CREATURES[id].parts({ season, detail: settings.detail, seed: 1 + coat, own }));
+    return partsByKey.get(key);
+  };
 
   /** @type {Map<string, {id: string, parts: ReturnType<typeof CREATURES.cow.parts>, meshes: THREE.InstancedMesh[], limbs: object[], animals: object[]}>} */
   const kinds = new Map();
-  for (const [key, list] of byKind) {
-    const [id, coatText] = key.split(":");
+  for (const [group, list] of byGroup) {
+    const [id, coatText] = group.split("@")[0].split(":");
     const coat = Number(coatText);
     const label = coat ? `${id}-${coat}` : id;
-    const parts = CREATURES[id].parts({ season, detail: settings.detail, seed: 1 + coat, own });
+    const parts = partsOf(id, coat);
     const make = (geometry, name) => {
       const mesh = own(new THREE.InstancedMesh(geometry, material, list.length));
       mesh.name = name;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = settings.shadows;
+      mesh.castShadow = movingShadows(settings);
       object.add(mesh);
       return mesh;
     };
@@ -99,8 +137,11 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
       return { limb, mesh: make(limb.geometry, `${label}-limb-${k}`), to: new THREE.Matrix4().makeTranslation(px, py, pz), back: new THREE.Matrix4().makeTranslation(-px, -py, -pz) };
     });
     const spots = new Float32Array(list.length * 3);
-    kinds.set(key, { id, parts, body, limbs, animals: list, spots, sphere: new THREE.Sphere(), allowed: true });
+    kinds.set(group, { id, parts, body, limbs, animals: list, spots, sphere: new THREE.Sphere(), allowed: true });
   }
+
+  const pictures = withPictures ? createFaunaPictures(animals, { atlas, settings, own, centred: (key) => partsByKey.get(key)?.centred ?? false }) : null;
+  if (pictures) object.add(pictures.object);
 
   const dummy = new THREE.Object3D();
   dummy.rotation.order = "YXZ";
@@ -148,7 +189,7 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
     return { pose, y };
   }
 
-  /** Writes the animal's body and limb matrices. */
+  /** Writes the animal's body and limb matrices, and moves its picture to where it stands. */
   function place(kind, animal, i, t, dt, camera) {
     const { pose, y } = poseOf(animal, kind, t, dt, camera);
     dummy.position.set(pose.x, y, pose.z);
@@ -157,6 +198,7 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
     base.copy(dummy.matrix);
     kind.body.setMatrixAt(i, base);
     kind.spots.set([pose.x, y, pose.z], i * 3);
+    pictures?.place(animal.slot, pose.x, y, pose.z, pose.yaw);
     for (const { limb, mesh, to, back } of kind.limbs) {
       const angle = limbAngle(limb, pose);
       if (limb.swing === "wing") turn.makeRotationZ(angle);
@@ -195,34 +237,54 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
     flush(kind);
     fitSphere(kind);
   }
+  pictures?.flush();
 
   const writes = { posed: 0 };
   let night = 0;
   let falling = 0;
-  /** A group is drawn when the weather and daylight allow it and one of its animals is within `drawReach` of the camera. */
+  /** A group is drawn when the weather and daylight allow it and one of its animals is within the 3D reach of the camera. */
   const show = (kind) => {
     const visible = kind.allowed && kind.near !== false;
     for (const mesh of meshesOf(kind)) mesh.visible = visible;
   };
+  const sleeps = (id) => night > DARK && hiddenAtNight(id);
+  const shelter = (id) => falling > SHELTER && shelters(id);
+  /** What the pictures were last hidden for (`night`, `falling` as booleans): they are rewritten when it changes. */
+  let pictureRules = "";
   const applyVisibility = () => {
     for (const kind of kinds.values()) {
-      kind.allowed = !(night > DARK && hiddenAtNight(kind.id)) && !(falling > SHELTER && shelters(kind.id));
+      kind.allowed = !sleeps(kind.id) && !shelter(kind.id);
       show(kind);
     }
+    if (!pictures) return;
+    const rules = `${night > DARK}/${falling > SHELTER}`;
+    if (rules === pictureRules) return;
+    pictureRules = rules;
+    pictures.setHidden((slot) => sleeps(animals[slot].kind) || shelter(animals[slot].kind));
+    pictures.flush();
   };
 
   return {
     object,
-    /** Animals in the plan, instanced mesh groups (one per kind and coat), and how many `update` posed last time. */
+    /** Animals in the plan, instanced mesh groups (one per kind, coat and square), and how many `update` posed last time. */
     groups: kinds.size,
     total: animals.length,
     get posed() {
       return writes.posed;
     },
+    /** The picture mesh (one draw call for every animal's picture), null without an atlas. */
+    pictures: pictures?.object ?? null,
+    /** The atlas the pictures are drawn from (null: none). */
+    atlas: pictures ? atlas : null,
+    /** How far (metres) 3D animals are drawn. */
+    reach3d,
     groundAt: heightAt,
     update(frame) {
       writes.posed = 0;
       const camera = frame.camera.position;
+      const focus = frame.focus ?? [camera.x, 0, camera.z];
+      // A group spans the map: it casts only while one of its animals is near the shadow box.
+      const castReach2 = movingShadows(settings) ? shadowReach(settings) ** 2 : -1;
       for (const kind of kinds.values()) {
         if (!kind.allowed) continue;
         let touched = false;
@@ -240,8 +302,12 @@ export function createFaunaLayer(plan, { season = "summer", settings, track, gro
         const { spots } = kind;
         kind.near = false;
         for (let i = 0; i < spots.length && !kind.near; i += 3) kind.near = (spots[i] - camera.x) ** 2 + (spots[i + 2] - camera.z) ** 2 <= drawReach2;
+        let casts = false;
+        for (let i = 0; i < spots.length && !casts; i += 3) casts = (spots[i] - focus[0]) ** 2 + (spots[i + 2] - focus[2]) ** 2 <= castReach2;
+        for (const mesh of meshesOf(kind)) mesh.castShadow = casts;
         show(kind);
       }
+      pictures?.flush();
     },
     setEnvironment(env) {
       night = env.night;

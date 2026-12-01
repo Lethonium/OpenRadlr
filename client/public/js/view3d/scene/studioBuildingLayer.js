@@ -1,6 +1,6 @@
 /**
  * The spin studio in the valley: the shell (plinth, a storey per floor, roof with its sign) and one room per storey,
- * stacked at the studio's site. The floor count follows the frame (`frame.studio = {floors, open}`: the studio's rooms,
+ * stacked at the studio's site, one dark floor from the start. The floor count follows the frame (`frame.studio = {floors, open}`: the studio's rooms,
  * or more where a rider sits higher), so nothing of it is baked into the world; the shell and rooms are rebuilt only
  * when the count changes. Floors below `open` are lit, the others dark behind darker glass. The riders and the coaches
  * are ordinary entries of the rider layer.
@@ -25,13 +25,21 @@ export function createStudioBuildingLayer(site, { settings, uniforms, track }) {
   object.rotation.y = site.yaw;
 
   let built = null;
+  /**
+   * The building before the last rebuild, out of the scene but not yet freed: freeing a material frees its compiled
+   * shader once nothing else uses it, and the new building's materials, of the same kinds, would compile again the
+   * first time it came into view (a stutter mid-ride). Freed at the next rebuild.
+   */
+  let retired = null;
   let floors = 0;
   let open = -1;
 
+  const free = (building) => building?.owner.disposeAll();
   const clear = () => {
     if (!built) return;
     object.remove(built.group);
-    built.owner.disposeAll();
+    free(retired);
+    retired = built;
     built = null;
   };
 
@@ -73,6 +81,12 @@ export function createStudioBuildingLayer(site, { settings, uniforms, track }) {
     });
   };
 
+  // One dark floor from the start: the world's shaders are warmed when the layer is made, before its first frame,
+  // and a building made only then compiled its own the first time it came into view (a stutter mid-ride). A frame
+  // with more floors builds them again from the same kinds of material, whose shaders are ready.
+  build(1);
+  light(0);
+
   return {
     object,
     /** @param {{studio?: {floors: number, open: number}}} frame */
@@ -85,6 +99,8 @@ export function createStudioBuildingLayer(site, { settings, uniforms, track }) {
     setEnvironment() {},
     dispose() {
       clear();
+      free(retired);
+      retired = null;
       object.clear();
     },
   };

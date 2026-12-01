@@ -22,7 +22,8 @@ export const DEVICE_KEYS = [
   // The frame rate readout is about this device's speed, like the graphics level.
   "openradlr.fps",
 ];
-export const DEVICE_PREFIXES = ["openradlr.strava-upload."];
+// The performance bench (bench.html) measures this device; it reads storage directly, not through a rider.
+export const DEVICE_PREFIXES = ["openradlr.strava-upload.", "openradlr.bench."];
 export const RIDER_PREFIX = "openradlr.rider.";
 
 const OURS = /^open(radlr|ride)\./;

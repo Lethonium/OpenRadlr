@@ -11,6 +11,7 @@ import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
 import { asphaltTexture, kindColors } from "../assets/road.js";
 import { roadPostGeometry } from "../assets/props/roadPost.js";
 import { ROAD_KIND } from "../../world/plan/roadStrips.js";
+import { groundShadeHook } from "./groundShade.js";
 import { createOwner } from "./tracker.js";
 
 /** Side (metres) of the square areas the road is cut into. */
@@ -112,17 +113,21 @@ function addPosts(posts, style, group, own) {
  * @param {{strips: import("../../world/plan/strips.js").Strips, style: import("../roadStyle.js").RoadStyle,
  *   posts?: import("../roadPosts.js").PostPlacement[] | null}} roads
  * @param {{uniforms: ReturnType<typeof import("../assets/materials.js").createSharedUniforms>, track: import("./tracker.js").Tracker["track"],
- *   settings?: import("../quality.js").QualitySettings}} options `settings.roadDetail` how far the markings and posts are drawn
+ *   settings?: import("../quality.js").QualitySettings, shade?: ReturnType<typeof import("./groundShade.js").groundShadeTexture> | null}} options
+ *   `settings.roadDetail` how far the markings and posts are drawn; `shade` darkens the road under the verge's trees
  */
-export function createRoadLayer(roads, { uniforms, track, settings = null }) {
+export function createRoadLayer(roads, { uniforms, track, settings = null, shade = null }) {
   const { own, disposeAll } = createOwner(track);
   const group = new THREE.Group();
   group.name = "roads";
   const palette = kindColors(roads.style);
   const material = (offset, map) => {
-    const made = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: offset.factor, polygonOffsetUnits: offset.units, ...(map ? { map } : {}) }));
-    addHook(made, cloudShadows(uniforms));
+    const Material = settings?.groundLambert ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
+    const look = settings?.groundLambert ? {} : { roughness: 0.95, metalness: 0 };
+    const made = own(new Material({ vertexColors: true, ...look, polygonOffset: true, polygonOffsetFactor: offset.factor, polygonOffsetUnits: offset.units, ...(map ? { map } : {}) }));
+    if (settings?.groundClouds ?? true) addHook(made, cloudShadows(uniforms));
     addHook(made, heightFog(uniforms));
+    if (shade) addHook(made, groundShadeHook(shade));
     return made;
   };
   const surface = material(SURFACE_OFFSET, own(asphaltTexture()));

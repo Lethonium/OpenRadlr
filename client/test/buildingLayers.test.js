@@ -110,10 +110,10 @@ test("far buildings stay within the level's budget on the valley", () => {
   assert.ok(measured.low.nearCity < measured.medium.nearCity);
 });
 
-test("each level has building reaches that grow with it", () => {
+test("each level has building reaches that grow with it (Low has Medium's: detailed houses cost the tablet nothing)", () => {
   const reaches = QUALITY_LEVELS.map((level) => qualitySettings(level).buildings);
-  assert.deepEqual(reaches.map((r) => r.near), [250, 400, 600, 900]);
-  assert.deepEqual(reaches.map((r) => r.far), [1500, 2500, 4000, 6000]);
+  assert.deepEqual(reaches.map((r) => r.near), [400, 400, 600, 900]);
+  assert.deepEqual(reaches.map((r) => r.far), [2500, 2500, 4000, 6000]);
 });
 
 test("windows glow only at night", () => {

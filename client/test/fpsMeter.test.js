@@ -92,3 +92,11 @@ test("the readout names the impostor factor when it is not 1", () => {
   assert.equal(fpsLine({ fps: 60, worstMs: 17, level: "medium", scale: 1, near: 1 }), "60 fps · max 17 ms · Medium · 100%");
   assert.equal(fpsLine({ fps: 60, worstMs: 17, level: null, scale: null, near: 0.5 }), "60 fps · max 17 ms · 2D", "no trees in 2D");
 });
+
+test("a hitch log can count shorter frames as hitches (the bench's 50 ms stutters)", () => {
+  const log = new HitchLog({ hitchMs: 50 });
+  const work = { shaders: 1, geometries: 1, textures: 1, resizes: 0, rebuilding: false };
+  log.frame(0, work);
+  log.frame(16, { ...work, geometries: 2 });
+  assert.deepEqual(log.frame(80, { ...work, geometries: 2 }), { ms: 64, tags: ["upload"] });
+});

@@ -66,3 +66,14 @@ test("dispose frees everything", () => {
   layer.dispose();
   assert.equal(tracker.live(), 0);
 });
+
+test("rails far apart are separate meshes, and the ones beyond the level's reach are not drawn", () => {
+  const far = { ...furniture, rails: [{ a: [0, 1, 0], b: [4, 1, 0] }, { a: [5000, 1, 0], b: [5004, 1, 0] }], signs: [], flammeRouge: null };
+  const { layer } = make({ biome: "temperate", furniture: far });
+  const rails = layer.object.children.filter((child) => child.name === "rails");
+  assert.equal(rails.length, 2);
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 2, 0);
+  layer.update({ camera, focus: [0, 0, 0] });
+  assert.deepEqual(rails.map((mesh) => mesh.visible), [true, false]);
+});

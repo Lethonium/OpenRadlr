@@ -46,6 +46,7 @@ const FLAP = 14;
  * @property {CreatureLimb[]} limbs
  * @property {number} speed metres per second at a walk (flight or swim speed for the others)
  * @property {number} size nose to tail in metres
+ * @property {boolean} centred the origin is the box centre (flyers and swimmers), not the feet
  */
 
 /** A limb as a builder lists it: geometries that move together about `pivot`. */
@@ -120,6 +121,7 @@ export function defineCreature({ id, name, description, speed, size, centred = f
       body: own(merge(made.body)),
       limbs: made.limbs.map((one) => ({ geometry: own(merge(one.geometries)), pivot: one.pivot, swing: one.swing, phase: one.phase })),
       speed,
+      centred,
       size,
     };
   };

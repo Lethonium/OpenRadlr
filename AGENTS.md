@@ -46,6 +46,12 @@ repeat it. Here is the operational knowledge on top of that.
 - Client *tests* stay plain node (no browser); Playwright is for ad-hoc UI
   verification, not the test suite.
 
+## Performance (frame rate)
+- `/bench.html` is the measuring stick for the 3D world: the owner runs it on their
+  phone, tablet and Mac and pastes the report (`docs/performance-bench.md`). Judge a
+  performance change by a before/after bench run on a real device, never by headless
+  Chromium here (no GPU: software GL at ~1 fps).
+
 ## Issues and pull requests (via `gh`)
 - Repo: `github.com:Lethonium/OpenRadlr` (local dir may be named Open-Ride).
 - Issues are referenced by number in code comments and PR descriptions (`#73`).

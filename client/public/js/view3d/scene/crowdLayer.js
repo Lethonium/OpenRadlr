@@ -6,6 +6,7 @@
  */
 import * as THREE from "../../three.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
+import { movingShadows } from "../quality.js";
 import { FLAG_HAND, flagGeometry, spectatorGeometry } from "../assets/people/spectator.js";
 import { createOwner } from "./tracker.js";
 
@@ -29,7 +30,7 @@ export function createCrowdLayer(world, { settings, uniforms, track }) {
     const mesh = new THREE.InstancedMesh(own(geometry), material, capacity);
     mesh.name = name;
     mesh.count = 0;
-    mesh.castShadow = settings.shadows;
+    mesh.castShadow = movingShadows(settings);
     mesh.frustumCulled = false;
     if (coloured) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     object.add(mesh);

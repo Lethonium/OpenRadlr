@@ -19,7 +19,7 @@ import { createOwner } from "./tracker.js";
 export const IMPOSTOR_CELL = 1500;
 
 /** The quad every instance draws: corners at ±1 (scaled to the picture's radius in the shader). */
-function quad(geometry) {
+export function quad(geometry) {
   geometry.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   geometry.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);

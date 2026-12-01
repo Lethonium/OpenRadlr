@@ -12,7 +12,8 @@ import { createCloudLayer } from "./cloudLayer.js";
 import { createCropLayer } from "./cropLayer.js";
 import { createForestLayer } from "./forestLayer.js";
 import { createImpostorLayer } from "./impostorLayer.js";
-import { createFaunaLayer } from "./faunaLayer.js";
+import { createFaunaLayer, faunaKinds } from "./faunaLayer.js";
+import { PICTURE_GRID, PICTURE_TILE, pictureAssets } from "./faunaPictures.js";
 import { resolveBiome } from "../biomes/index.js";
 import { createArchLayer } from "./archLayer.js";
 import { createCrowdLayer } from "./crowdLayer.js";
@@ -41,16 +42,22 @@ import { createSky } from "./sky.js";
 import { createTerrainLayer } from "./terrainLayer.js";
 import { createWeatherLayer } from "./weatherLayer.js";
 import { createOwner } from "./tracker.js";
+import { shadowRefreshDue } from "./shadowCache.js";
+import { createShadeWindow, shadeCasters } from "./groundShade.js";
 
 /** Sun placement and shadow box, in metres. */
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
 /**
- * Layers whose objects stay where they were built (their updates only show and hide them, or add new ones): their
- * world matrices are worked out once. Three still walks every object each frame, but one without `matrixAutoUpdate`
- * neither recomposes its matrix nor makes everything below it recompute (the forest alone has thousands). An object
- * a layer adds later (crop plants) works out its own matrices once, then stays as it is.
+ * Layers whose objects stay where they were built (their updates only show and hide them, pick a detail, or add new
+ * ones): their world matrices are worked out once. Three still walks every object each frame, but one without
+ * `matrixAutoUpdate` neither recomposes its matrix nor makes everything below it recompute (the forest alone has
+ * thousands; the road's pieces, the crops and the furniture were another 1,400 a frame). An object a layer adds later
+ * (crop plants) works out its own matrices once, then stays as it is. The animals and the grass blades move in their
+ * instances and shaders, never their meshes. Farms, towns and landmarks turn sails and beams.
  */
-const STATIC_LAYERS = new Set(["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges"]);
+const STATIC_LAYERS = new Set(["forest", "impostors", "roadside", "scrub", "landRows", "fieldEdges", "roads", "terrain", "crops", "furniture", "venues", "arches", "islands", "rivers", "fauna", "grass"]);
+/** Stands in for a plan without animals when remembering which kinds of pictures it needs. */
+const NO_FAUNA = Object.freeze({});
 /** The kinds drawn as impostors beyond their switch (ADR 0036). */
 const IMPOSTOR_KINDS = Object.values(NATURE).filter((asset) => asset.impostor).map((asset) => asset.meta.id);
 /** The layers an atlas changes: the woods and verge lose their far trees, the impostors show them. */
@@ -144,20 +151,59 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   let boardPosters = null;
   let goalPosters = null;
   const plants = () => ({ settings: current, season, uniforms, track });
-  /** The impostor atlas last baked (`key` its season and tile layout), the bake under way, and how bakes are made. */
-  let atlas = null;
-  let bake = null;
+  /** How bakes are made, and whether the device cannot. */
   let baker = null;
   let bakeUnavailable = false;
+  const animalKindsOf = new WeakMap();
+  /** The atlas entries the plan's animals need, found once per plan. */
+  const animalKinds = () => {
+    const fauna = plan?.fauna ?? NO_FAUNA;
+    if (!animalKindsOf.has(fauna)) animalKindsOf.set(fauna, faunaKinds(fauna));
+    return animalKindsOf.get(fauna);
+  };
+  /** The sets of pictures baked, in the order they are baked: each with its atlas last baked (`key` what it was baked for) and its bake under way. */
+  const sets = [
+    {
+      label: "impostors",
+      layers: IMPOSTOR_LAYERS,
+      // Every tree kind is one entry; the season and the tile layout decide the pictures.
+      key: () => (current.impostors.reach > 0 ? `${season}/${current.impostors.grid}/${current.impostors.tile}` : null),
+      kinds: () => IMPOSTOR_KINDS.filter((id) => plan.trees?.[id]?.length || plan.roadside?.[id]?.length),
+      options: () => ({ grid: current.impostors.grid, tile: current.impostors.tile }),
+    },
+    {
+      label: "animal pictures",
+      layers: ["fauna"],
+      // Every kind and coat of the plan's animals is one entry (ADR 0038); the season and the detail decide their looks.
+      key: () => (current.animals.pictureReach > 0 ? `${season}/${current.detail}/${animalKinds().join(",")}` : null),
+      kinds: () => animalKinds(),
+      options: () => ({ grid: PICTURE_GRID, tile: PICTURE_TILE, assets: pictureAssets(current.detail) }),
+    },
+  ].map((set) => ({ ...set, atlas: null, bake: null }));
+  const [treeSet, animalSet] = sets;
   /** Atlases replaced by a newer one, freed once no layer draws with them. */
   const retired = [];
-  const atlasKey = () => `${season}/${current.impostors.grid}/${current.impostors.tile}`;
-  /** The atlas for this season and level, null if there is none (yet): never a stale season's pictures. */
-  const liveAtlas = () => (atlas && atlas.key === atlasKey() && current.impostors.reach > 0 ? atlas.result : null);
+  /** The set's atlas for this season and level, null if there is none (yet): never a stale season's pictures. */
+  const live = (set) => (set.atlas && set.atlas.key === set.key() ? set.atlas.result : null);
+  const liveAtlas = () => live(treeSet);
   const impostorHeights = () => new Map([...(liveAtlas()?.layout.kinds ?? [])].map(([id, entry]) => [id, entry.height]));
+  /**
+   * The ground's baked shade under the trees round the focus for the level asking for it (`groundShade`), made once
+   * per plan and moved along in `update`.
+   */
+  let shade = null;
+  const shadeFor = () => {
+    if (!current.groundShade || !plan) return null;
+    if (shade?.plan !== plan) {
+      const window = createShadeWindow(shadeCasters(plan));
+      own(window.texture);
+      shade = Object.assign(window, { plan });
+    }
+    return shade;
+  };
   /** How each rebuildable layer is made, by the name of its object. */
   const makers = {
-    terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan }),
+    terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan, shade: shadeFor() }),
     forest: () => createForestLayer(plan, { ...plants(), assets: NATURE, impostorHeights: impostorHeights() }),
     impostors: () => createImpostorLayer(plan, { ...plants(), atlas: liveAtlas() }),
     crops: () => createCropLayer(plan, { ...plants(), ground: world.ground }),
@@ -165,12 +211,12 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     fieldEdges: () => createFieldEdgeLayer(plan, { ...plants(), assets: NATURE }),
     landRows: () => createLandRowLayer(plan, { ...plants(), assets: NATURE }),
     scrub: () => createScrubLayer(plan, { ...plants(), assets: NATURE }),
-    grass: () => createGrassLayer(world.ground, plan, plants()),
+    grass: () => createGrassLayer(world.ground, plan, { ...plants(), shade: shadeFor() }),
     settlements: () => createSettlementLayer(plan, { ...plants(), grain, ground: world.ground }),
     farms: () => createFarmLayer(plan, { ...plants(), grain, ground: world.ground }),
     landmarks: () => createLandmarkLayer(plan, { ...plants(), grain }),
     islands: () => createIslandLayer(plan, plants()),
-    fauna: () => createFaunaLayer(plan, { ...plants(), ground: world.ground }),
+    fauna: () => createFaunaLayer(plan, { ...plants(), ground: world.ground, atlas: live(animalSet) }),
     arches: () => createArchLayer(world, { ...plants(), biome: resolveBiome(world.biome) }),
     furniture: () => createFurnitureLayer(world, { ...plants(), biome: resolveBiome(world.biome) }),
     boards: () => createBoardLayer(world, plants()),
@@ -186,6 +232,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     weather: () => createWeatherLayer(plants()),
     nightLights: () => createNightLights(plan, { ...plants(), ground: world.ground }),
   };
+  // A layer the settings hide (the performance bench's cost of each) is an empty stand-in, rebuilt as one too.
+  for (const [name, maker] of Object.entries(makers)) makers[name] = () => (current.hide?.includes(name) ? placeholder(name) : maker());
   // A progressive scene starts its scenery as stand-ins, built for real over the first frames (see `rebuild` below).
   const progressive = Boolean(stage && stage.progressive);
   const first = (name) => (progressive && SCENERY.includes(name) ? placeholder(name) : makers[name]());
@@ -195,7 +243,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     layers.push(createSea(world.ground, { uniforms, track }), makers.terrain());
     if (plan) layers.push(...["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna"].map(first));
   }
-  if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current }));
+  if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current, shade: shadeFor() }));
   if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
   layers.push(...["arches", "furniture", "boards", "venues", ...(world.studio ? ["studio"] : []), "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"].map(first));
   for (const layer of layers) scene.add(settle(layer).object);
@@ -234,6 +282,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     scene.add(layer.object);
     // Rows, bands or light may have changed since it was built.
     fit(name, layer);
+    // A cached sun shadow map (`shadowCache`) still holds the old layer's shadows: drawn again next frame.
+    shadowPlaced = null;
   };
   const staging = stage ? { budgetMs: stage.budgetMs ?? 6, now: stage.now ?? (() => globalThis.performance.now()) } : null;
   /** A staged rebuild under way: the layers still to build, those built, and the shaders' warm-up once all are. */
@@ -347,6 +397,9 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const keyDirection = new THREE.Vector3(0, 1, 0);
   let shadowSize = 0;
   let shadowsOn = true;
+  /** A cached shadow map's (`shadowCache`): where it was last drawn (null: to draw), and whether this frame draws it. */
+  let shadowPlaced = null;
+  let shadowDue = false;
   let disposed = false;
   /** The layer objects the side view hid, with what they showed before; null outside the side view. */
   let hidden = null;
@@ -367,6 +420,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     if (ahead) held = null;
     else if (changed) dropHeld();
     current = next;
+    shadowPlaced = null;
     const size = next.shadowMapSize;
     if (size !== shadowSize) {
       shadowSize = size;
@@ -384,27 +438,30 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     }
     ensureBake();
   };
-  /** Starts baking the atlas this season and level need, unless it is there, under way, or the device cannot. */
+  /** Starts baking the atlases this season and level need, unless they are there, under way, or the device cannot. */
   function ensureBake() {
     if (!baker || bakeUnavailable || !plan) return;
-    const key = current.impostors.reach > 0 ? atlasKey() : null;
-    if (bake?.key === key) return;
-    bake?.job.cancel();
-    bake = null;
-    if (key === null || atlas?.key === key) return;
-    const kinds = IMPOSTOR_KINDS.filter((id) => plan.trees?.[id]?.length || plan.roadside?.[id]?.length);
-    if (kinds.length === 0) return;
-    try {
-      bake = { key, kinds, started: baker.now(), job: baker.make({ season, kinds, grid: current.impostors.grid, tile: current.impostors.tile, track }) };
-    } catch (error) {
-      unavailable(error);
+    for (const set of sets) {
+      const key = set.key();
+      if (set.bake?.key === key) continue;
+      set.bake?.job.cancel();
+      set.bake = null;
+      if (key === null || set.atlas?.key === key) continue;
+      const kinds = set.kinds();
+      if (kinds.length === 0) continue;
+      try {
+        set.bake = { key, kinds, started: baker.now(), job: baker.make({ season, kinds, ...set.options(), track }) };
+      } catch (error) {
+        unavailable(error, set);
+        return;
+      }
     }
   }
-  /** The device cannot bake (no render target, context lost): the woods keep their 3D far trees, as before impostors. */
-  function unavailable(error) {
-    bake = null;
+  /** The device cannot bake (no render target, context lost): the woods keep their 3D far trees and the animals their 3D far herds, as before pictures. */
+  function unavailable(error, set) {
+    set.bake = null;
     bakeUnavailable = true;
-    baker.onEvent(`impostors unavailable: ${error?.message ?? error}`); // i18n-ok: a log line
+    baker.onEvent(`${set.label} unavailable: ${error?.message ?? error}`); // i18n-ok: a log line
   }
   /** Frees the replaced atlases no layer draws with any more. */
   function freeRetired() {
@@ -432,7 +489,9 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     sun.target.updateMatrixWorld();
   };
   const lastFocus = [0, 0, 0];
-  placeSun(lastFocus, SUN.shadowHalf);
+  placeSun(lastFocus, current.shadowHalf ?? SUN.shadowHalf);
+  /** Whether the sun's shadow map is drawn now and then (`shadowCache`) rather than every frame. */
+  const cachedShadows = () => Boolean(current.shadowCache) && shadowSize > 0 && shadowsOn;
 
   /**
    * Warms `root`'s shaders as lit now, resolving once those are ready, then, in the background, as lit in the other
@@ -461,12 +520,15 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     /** The shared shader uniforms, for assets made outside the layers (the workbench's). */
     uniforms,
     setQuality,
+    /** Whether this frame draws the cached sun shadow map again (`shadowCache`; false where it is drawn every frame). */
+    shadowsDue: () => shadowDue,
     /** @param {Frame} frame */
     update(frame) {
       uniforms.time.value += frame.dt;
+      if (shadowsOn !== (frame.shadows !== false)) shadowPlaced = null;
       shadowsOn = frame.shadows !== false;
       sun.castShadow = shadowSize > 0 && shadowsOn;
-      const half = frame.shadowHalf ?? SUN.shadowHalf;
+      const half = frame.shadowHalf ?? current.shadowHalf ?? SUN.shadowHalf;
       const box = sun.shadow.camera;
       if (Math.abs(box.right - half) > 1) {
         box.left = -half;
@@ -479,8 +541,19 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       lastFocus[0] = frame.focus[0];
       lastFocus[1] = frame.focus[1];
       lastFocus[2] = frame.focus[2];
-      placeSun(lastFocus, half);
-      for (const layer of layers) layer.update(frame);
+      // A cached map (`shadowCache`) holds the sun and its box still until it is drawn again.
+      shadowDue = false;
+      if (!cachedShadows()) placeSun(lastFocus, half);
+      else if (shadowRefreshDue(shadowPlaced, lastFocus, keyDirection.toArray(), half, current.shadowCache)) {
+        placeSun(lastFocus, half);
+        shadowPlaced = { focus: [...lastFocus], direction: keyDirection.toArray(), half };
+        shadowDue = true;
+      }
+      if (current.groundShade) shade?.update(lastFocus);
+      // `frame.timings` (the performance bench, bench/timings.js) gets each layer's update time as `scene:<layer>`.
+      const { timings } = frame;
+      if (timings) for (const layer of layers) timings.time(`scene:${layer.object.name}`, () => layer.update(frame));
+      else for (const layer of layers) layer.update(frame);
       if (staging) {
         buildStaged();
         buildHeld();
@@ -521,17 +594,19 @@ export function createWorldScene(world, { settings, track, stage = false }) {
      * earlier bake was cut short by the loss.
      */
     contextRestored() {
-      bake?.job.cancel();
-      bake = null;
-      if (atlas) retired.push(atlas);
-      atlas = null;
+      for (const set of sets) {
+        set.bake?.job.cancel();
+        set.bake = null;
+        if (set.atlas) retired.push(set.atlas);
+        set.atlas = null;
+      }
       bakeUnavailable = false;
-      if (plan) for (const name of IMPOSTOR_LAYERS) replace(name, make(name));
+      if (plan) for (const name of new Set(sets.flatMap((set) => set.layers))) replace(name, make(name));
       freeRetired();
       ensureBake();
     },
     /** Whether an atlas is being baked. */
-    baking: () => bake !== null,
+    baking: () => sets.some((set) => set.bake),
     /**
      * Bakes on for `budgetMs`; once the atlas is done the woods, verge and impostors are made again with it: staged
      * (swapped in warm, like a new season), or at once with `immediate` (the world not shown yet).
@@ -541,27 +616,29 @@ export function createWorldScene(world, { settings, track, stage = false }) {
      */
     stepBake(budgetMs, { immediate = false } = {}) {
       freeRetired();
-      if (!bake) return false;
+      const set = sets.find((each) => each.bake);
+      if (!set) return false;
       let done;
       try {
-        done = bake.job.step(budgetMs);
+        done = set.bake.job.step(budgetMs);
       } catch (error) {
-        bake.job.dispose();
-        unavailable(error);
+        set.bake.job.dispose();
+        unavailable(error, set);
         return false;
       }
       if (!done) return true;
-      const finished = bake;
-      bake = null;
-      if (atlas) retired.push(atlas);
-      atlas = { key: finished.key, result: finished.job.result(), dispose: () => finished.job.dispose() };
-      const { width, height } = atlas.result.layout;
-      baker.onEvent(`impostors baked in ${Math.round(baker.now() - finished.started)} ms (${finished.kinds.length} kinds, ${width}x${height})`); // i18n-ok: a log line
-      if (qualityOwed || finished.key !== atlasKey()) return false;
-      if (immediate || !staging) for (const name of IMPOSTOR_LAYERS) replace(name, make(name));
-      else rebuild(...IMPOSTOR_LAYERS);
+      const finished = set.bake;
+      set.bake = null;
+      if (set.atlas) retired.push(set.atlas);
+      set.atlas = { key: finished.key, result: finished.job.result(), dispose: () => finished.job.dispose() };
+      const { width, height } = set.atlas.result.layout;
+      baker.onEvent(`${set.label} baked in ${Math.round(baker.now() - finished.started)} ms (${finished.kinds.length} kinds, ${width}x${height})`); // i18n-ok: a log line
+      const more = () => sets.some((each) => each.bake);
+      if (qualityOwed || finished.key !== set.key()) return more();
+      if (immediate || !staging) for (const name of set.layers) replace(name, make(name));
+      else rebuild(...set.layers);
       freeRetired();
-      return false;
+      return more();
     },
     /** Builds the layers of a level whose plan did not come after all (`setQuality` with `planFollows`). */
     settleQuality,
@@ -639,7 +716,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       scene.fog.color.setRGB(...env.fogColor);
       scene.fog.density = env.fogDensity;
       uniforms.cloudShadow.value = (1 - env.night) * CLOUD_SHADOW;
-      placeSun(lastFocus, sun.shadow.camera.right);
+      if (!cachedShadows()) placeSun(lastFocus, sun.shadow.camera.right);
       for (const layer of layers) layer.setEnvironment(env);
     },
     /**
@@ -658,9 +735,11 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     dispose() {
       dropHeld();
       disposed = true;
-      bake?.job.cancel();
-      bake = null;
-      atlas?.dispose();
+      for (const set of sets) {
+        set.bake?.job.cancel();
+        set.bake = null;
+        set.atlas?.dispose();
+      }
       for (const old of retired) old.dispose();
       if (pending) for (const layer of pending.built.values()) layer.dispose();
       pending = null;

@@ -8,6 +8,7 @@
  * random roots are injected, flowers are left out.
  */
 import * as THREE from "../../../three.js";
+import { GROUND_SHADE_GLSL } from "../hookChunks.js";
 import { createOwner } from "../owner.js";
 import { GRASS_EMISSIVE, GRASS_FRAGMENT_HEAD, GRASS_VERTEX_BLADE, GRASS_VERTEX_HEAD } from "./grassShader.js";
 
@@ -74,7 +75,7 @@ function everywhere() {
  * @param {number} [options.bladeHeight] metres of a full-density blade
  * @returns {{object: import("../../../three.js").Mesh, uniforms: object, update: (camera: import("../../../three.js").Vector3) => void, dispose: () => void}}
  */
-export function createGrassRing({ ring, world, res, heightTex, colorTex, clearTex = null, clearBox = null, uniforms: shared, random, track, bladeHeight = 0.5 }) {
+export function createGrassRing({ ring, world, res, heightTex, colorTex, clearTex = null, clearBox = null, shade = null, uniforms: shared, random, track, bladeHeight = 0.5 }) {
   const owner = createOwner(track);
   const tile = ring.r * 2;
   const count = Math.max(1, Math.round(ring.dens * tile * tile));
@@ -110,14 +111,17 @@ export function createGrassRing({ ring, world, res, heightTex, colorTex, clearTe
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = GRASS_VERTEX_HEAD + shader.vertexShader.replace("#include <color_vertex>", "").replace("#include <beginnormal_vertex>", GRASS_VERTEX_BLADE).replace("#include <begin_vertex>", "vec3 transformed = gPos;"); // i18n-ok
+    // The ground's shade under the trees (`shade`, scene/groundShade.js), read once at each blade's root.
+    const blade = shade ? GRASS_VERTEX_BLADE.replace("vGCol *= cloudShade(p, uTime, uCSK);", "vGCol *= cloudShade(p, uTime, uCSK);\n    vGCol *= groundShade(p);") : GRASS_VERTEX_BLADE; // i18n-ok
+    if (shade) Object.assign(shader.uniforms, { uGS: { value: shade.texture }, uGSBox: { value: shade.box } });
+    shader.vertexShader = GRASS_VERTEX_HEAD + (shade ? `${GROUND_SHADE_GLSL}\n` : "") + shader.vertexShader.replace("#include <color_vertex>", "").replace("#include <beginnormal_vertex>", blade).replace("#include <begin_vertex>", "vec3 transformed = gPos;"); // i18n-ok
     shader.fragmentShader = GRASS_FRAGMENT_HEAD + shader.fragmentShader
       .replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb = vGCol;")
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n normal = normalize(vNormal);")
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n gl_FragColor = clamp(gl_FragColor, vec4(0.0), vec4(8.0, 8.0, 8.0, 1.0));")
       .replace("#include <emissivemap_fragment>", GRASS_EMISSIVE); // i18n-ok
   };
-  material.customProgramCacheKey = () => `grass${ring.segs}`;
+  material.customProgramCacheKey = () => `grass${ring.segs}${shade ? "s" : ""}`;
   const object = new THREE.Group();
   const tiles = [];
   for (const [b, roots] of bins.entries()) {

@@ -6,6 +6,7 @@
 import * as THREE from "../../three.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
 import { LEMON_COLORS, lemonGeometry } from "../assets/props/lemon.js";
+import { movingShadows } from "../quality.js";
 import { createOwner } from "./tracker.js";
 
 /** Most lemons drawn at once; any more are cut. */
@@ -26,7 +27,7 @@ export function createLemonLayer({ settings, uniforms, track }) {
   const object = new THREE.InstancedMesh(own(lemonGeometry()), material, CAPACITY);
   object.name = "lemons";
   object.count = 0;
-  object.castShadow = settings.shadows;
+  object.castShadow = movingShadows(settings);
   object.frustumCulled = false;
   const matrix = new THREE.Matrix4();
   const turn = new THREE.Quaternion();

@@ -14,6 +14,11 @@ import { createOwner } from "./tracker.js";
 
 /** How much the glass gives off of its own colour by day, and the most it adds at night. */
 const GLOW = Object.freeze({ day: 0.05, night: 0.7 });
+/**
+ * How far from the camera (metres) a café's parked bikes are drawn in full (three are 36k triangles, the spokes and
+ * teeth a pixel at most beyond), and simple (`createSimpleBike`) up to `reach`, where three bikes are a few pixels.
+ */
+export const BIKES = Object.freeze({ full: 50, reach: 250 });
 /** How far the forecourt's kerb reaches below its surface (metres). */
 const KERB = 0.4;
 
@@ -77,6 +82,9 @@ export function createVenueLayer(world, { season = "summer", settings, uniforms,
   object.name = "venues";
   const hook = (material) => (uniforms ? addHook(addHook(material, cloudShadows(uniforms)), heightFog(uniforms)) : material);
   const glows = [];
+  /** Each café's parked bikes and where they stand. */
+  const parked = [];
+  const eye = new THREE.Vector3();
 
   cafeSites.forEach((site, i) => {
     const cafe = createBikeCafe({ style: site.style, name: site.name, snow: season === "winter", own, uniforms });
@@ -86,6 +94,8 @@ export function createVenueLayer(world, { season = "summer", settings, uniforms,
     cafe.rotation.y = site.yaw + Math.PI;
     glows.push(cafe.userData.glow);
     object.add(cafe);
+    const full = cafe.getObjectByName("bikes");
+    if (full) parked.push({ full, simple: cafe.getObjectByName("bikes-simple"), at: cafe.position });
   });
 
   if (cafeSites.length > 0) {
@@ -109,7 +119,14 @@ export function createVenueLayer(world, { season = "summer", settings, uniforms,
 
   return {
     object,
-    update() {},
+    update({ camera }) {
+      eye.setFromMatrixPosition(camera.matrixWorld);
+      for (const { full, simple, at } of parked) {
+        const away = at.distanceTo(eye);
+        full.visible = away < BIKES.full;
+        simple.visible = away >= BIKES.full && away < BIKES.reach;
+      }
+    },
     setEnvironment(env) {
       const night = Math.min(1, Math.max(0, env.night ?? 0));
       for (const glow of glows) glow.emissiveIntensity = GLOW.day + GLOW.night * night;

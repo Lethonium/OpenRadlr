@@ -5,6 +5,7 @@
  */
 import * as THREE from "../../three.js";
 import { cloudGeometry } from "../assets/cloud.js";
+import { addHook } from "../assets/materials.js";
 import { createOwner } from "./tracker.js";
 
 /** The sun's height (its y) below which it tints the clouds, and above which they stay white. */
@@ -15,6 +16,17 @@ const OVERCAST_GREY = Object.freeze([0.55, 0.58, 0.64]);
 const OVERCAST_PULL = 0.5;
 /** The darkest a night cloud is, per channel (a dim moonlit blue). */
 const NIGHT_CEILING = 0.3;
+/**
+ * Draws what lies beyond the camera's far plane on it instead of cutting it off: the clouds float far out, past where
+ * the live scene ends when the far landscape is a panorama (engine/farBackdrop.js), which then covers them where a
+ * far hill stands in front.
+ */
+const atMostFar = Object.assign(
+  (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n gl_Position.z = min(gl_Position.z, gl_Position.w);"); // i18n-ok
+  },
+  { key: "atMostFar" },
+);
 /** Rings and segments of a puff when the quality draws no fine detail. */
 const COARSE = Object.freeze([3, 6]);
 
@@ -44,7 +56,7 @@ export function createCloudLayer(plan, { settings, track }) {
   const object = new THREE.Group();
   object.name = "clouds";
   const geometry = plan ? cloudGeometry(plan, settings.detail ? {} : { segments: COARSE }) : null;
-  const material = own(new THREE.MeshBasicMaterial({ vertexColors: true, flatShading: true, fog: true }));
+  const material = own(addHook(new THREE.MeshBasicMaterial({ vertexColors: true, flatShading: true, fog: true }), atMostFar));
   if (geometry) {
     const mesh = new THREE.Mesh(own(geometry), material);
     mesh.name = "clouds-puffs";
