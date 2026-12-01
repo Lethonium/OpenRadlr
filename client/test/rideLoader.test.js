@@ -137,3 +137,35 @@ test("a route that fails to load drops the menu's world and throws", async () =>
   await assert.rejects(loadRideWorld(deps, options({ menuView, takeOver: true })), /404/);
   assert.equal(menuView.disposed, 1);
 });
+
+test("a newer load makes an older one dispose its view", async () => {
+  const log = [];
+  let current = true;
+  let view = null;
+  const deps = fakeDeps(log, {
+    createView: () => (view = fakeView("old", log)),
+    warmUp: async () => {
+      current = false; // a newer load started meanwhile
+    },
+    isCurrent: () => current,
+  });
+  const result = await loadRideWorld(deps, options());
+  assert.equal(result.view, null);
+  assert.equal(result.aborted, true);
+  assert.equal(view.disposed, 1);
+});
+
+test("a load that is no longer current never builds its view", async () => {
+  const log = [];
+  let current = true;
+  const deps = fakeDeps(log, {
+    buildScene: async () => {
+      current = false;
+      return { plan: {} };
+    },
+    isCurrent: () => current,
+  });
+  const result = await loadRideWorld(deps, options());
+  assert.equal(result.aborted, true);
+  assert.equal(log.includes("createView"), false);
+});

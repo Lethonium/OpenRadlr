@@ -1,7 +1,8 @@
 /**
  * Loads a ride's world before the rider joins (the loading screen): the route and its map, then the 3D world built,
  * its scenery made and its first frames warmed up, so the ride's first frames are its steady ones. Only one world is
- * held at a time: the menu's island is dropped before a new world is built, unless the ride takes it over.
+ * held at a time: the menu's island is dropped before a new world is built, unless the ride takes it over. A load
+ * that is cancelled or no longer current (`isCurrent`: a newer one started) disposes what it made and shows nothing.
  */
 
 /** The loading screen's steps, in order ("join" is the caller's, once the world is loaded). */
@@ -17,7 +18,7 @@ export const STEPS = Object.freeze(["route", "world", "scenery", "warm", "join"]
  * @param {{fetchRoute: (id: string|undefined) => Promise<object>, fetchNeighbours: (file: object) => Promise<object[]>,
  *   fetchNetwork: (file: object) => Promise<object|null>, buildScene: (file: object, others: object[], options: object) => Promise<object>,
  *   createView: (file: object, scene: object|null) => DisposableView, warmUp: (view: DisposableView) => Promise<unknown>,
- *   onStep?: (step: string) => void, onEvent?: (text: string) => void, now?: () => number}} deps
+ *   onStep?: (step: string) => void, isCurrent?: () => boolean, onEvent?: (text: string) => void, now?: () => number}} deps
  * @param {{routeId?: string, wants3d: boolean, menuView?: DisposableView|null, takeOver?: boolean,
  *   sceneOptions?: object, signal?: AbortSignal}} options
  * @returns {Promise<LoadResult>}
@@ -31,7 +32,7 @@ export async function loadRideWorld(deps, { routeId, wants3d, menuView = null, t
     held = null;
   };
   const aborted = () => {
-    if (!signal?.aborted) return false;
+    if (!signal?.aborted && (deps.isCurrent?.() ?? true)) return false;
     drop();
     result.view = null;
     result.aborted = true;
