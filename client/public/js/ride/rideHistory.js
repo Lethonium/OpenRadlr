@@ -12,9 +12,9 @@ const PREFIX = "ride:";
 
 /**
  * The record of a ride.
- * @param {{recorder: import("./rideRecorder.js").RideRecorder, splits: object[], splitMode: string, routeId: ?string, measured: boolean, profile: {ftp?: number, weightKg?: number}, test?: ?string, testFtp?: ?number, device?: ?string}} ride
+ * @param {{recorder: import("./rideRecorder.js").RideRecorder, splits: object[], splitMode: string, routeId: ?string, measured: boolean, profile: {ftp?: number, weightKg?: number}, test?: ?string, testFtp?: ?number, device?: ?string, look?: ?string}} ride
  */
-export function rideRecord({ recorder, splits, splitMode, routeId, measured, profile, test = null, testFtp = null, device = null }) {
+export function rideRecord({ recorder, splits, splitMode, routeId, measured, profile, test = null, testFtp = null, device = null, look = null }) {
   const first = recorder.samples[0];
   const last = recorder.samples.at(-1);
   const summary = recorder.summary();
@@ -28,6 +28,8 @@ export function rideRecord({ recorder, splits, splitMode, routeId, measured, pro
     measured: Boolean(measured),
     // "trainer", "paddle" or "sim" (ble/devices.js deviceKind); missing on older records.
     device,
+    // The look code the ride was ridden in (profile/riderLook.js); null when the rider never chose one, missing on older records.
+    look,
     ftp: profile.ftp ?? null,
     weightKg: profile.weightKg ?? null,
     ...summary,

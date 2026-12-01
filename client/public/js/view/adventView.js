@@ -15,7 +15,7 @@ const REWARDS = Object.freeze([
   { id: "advent6", name: "look.option.helmetStyle.santa", condition: ["advent.reward.door", { day: 6 }] },
   { id: "advent10", name: "look.option.pattern.snowflakes", condition: ["advent.reward.run", { n: 10 }] },
   { id: "advent20", name: "look.option.helmetStyle.antlers", condition: ["advent.reward.run", { n: 20 }] },
-  { id: "advent", name: "advent.reward.pin", condition: ["advent.reward.all", { n: ADVENT_DAYS.length }] },
+  { id: "advent", name: "advent.reward.all24", condition: ["advent.reward.all", { n: ADVENT_DAYS.length }] },
 ]);
 
 const distance = (metres) => formatDistanceWithUnit(metres, 1);

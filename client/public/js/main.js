@@ -5162,6 +5162,7 @@ function saveFinishedRide() {
     test: app.ftpTest?.testFlag ?? null,
     testFtp: app.ftpTest?.testFtp ?? null,
     device: deviceKind(app.trainer),
+    look: myLookCode(),
   });
   // The rider who finished: the follow-ups read and write their data even once they have
   // returned to the menu and another rider is active (#115).
