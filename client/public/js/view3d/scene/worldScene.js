@@ -27,6 +27,7 @@ import { createHighlightLayer } from "./highlightLayer.js";
 import { createStatueLayer } from "./statueLayer.js";
 import { createRiderLayer } from "./riderLayer.js";
 import { createFarmLayer } from "./farmLayer.js";
+import { facadeTexture } from "../assets/buildings/facades.js";
 import { createGrassLayer } from "./grassLayer.js";
 import { createIslandLayer } from "./islandLayer.js";
 import { createNightLights } from "./nightLights.js";
@@ -132,6 +133,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const { own, disposeAll } = createOwner(track);
   const uniforms = createSharedUniforms();
   const grain = own(createGrainTexture());
+  // The houses' facades: one atlas for every building layer.
+  const facades = own(facadeTexture());
   const scene = new THREE.Scene();
   // The scene itself never moves. Left on, Three recomputes its matrix every frame and, taking that as a change,
   // walks every object below it, the static layers too (see `settle`).
@@ -212,9 +215,9 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     landRows: () => createLandRowLayer(plan, { ...plants(), assets: NATURE }),
     scrub: () => createScrubLayer(plan, { ...plants(), assets: NATURE }),
     grass: () => createGrassLayer(world.ground, plan, { ...plants(), shade: shadeFor() }),
-    settlements: () => createSettlementLayer(plan, { ...plants(), grain, ground: world.ground }),
-    farms: () => createFarmLayer(plan, { ...plants(), grain, ground: world.ground }),
-    landmarks: () => createLandmarkLayer(plan, { ...plants(), grain }),
+    settlements: () => createSettlementLayer(plan, { ...plants(), grain, facades, ground: world.ground }),
+    farms: () => createFarmLayer(plan, { ...plants(), grain, facades, ground: world.ground }),
+    landmarks: () => createLandmarkLayer(plan, { ...plants(), grain, facades }),
     islands: () => createIslandLayer(plan, plants()),
     fauna: () => createFaunaLayer(plan, { ...plants(), ground: world.ground, atlas: live(animalSet) }),
     arches: () => createArchLayer(world, { ...plants(), biome: resolveBiome(world.biome) }),

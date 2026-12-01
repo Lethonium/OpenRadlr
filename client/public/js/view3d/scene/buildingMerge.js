@@ -6,6 +6,7 @@
 import * as THREE from "../../three.js";
 import { merge } from "../assets/geom.js";
 import { addHook, cloudShadows, grain, heightFog } from "../assets/materials.js";
+import { wearFacades } from "../assets/buildings/facades.js";
 
 /** The look of the grain on walls and roofs. */
 const GRAIN = Object.freeze({ scale: 0.5, strength: 0.25, bump: 0 });
@@ -13,12 +14,13 @@ const GRAIN = Object.freeze({ scale: 0.5, strength: 0.25, bump: 0 });
 const WINDOW = new THREE.Color(1, 0.78, 0.45);
 
 /**
- * The materials a building layer shares: one lit, vertex-coloured material for walls and roofs, one flat one for
- * the glows.
- * @param {{uniforms: object, grain?: import("../../three.js").Texture, own: <T>(resource: T) => T}} options
+ * The materials a building layer shares: one lit, vertex-coloured material for walls and roofs (wearing the facade
+ * atlas when given: the houses' windows, doors and roofs), one flat one for the glows.
+ * @param {{uniforms: object, grain?: import("../../three.js").Texture, facades?: import("../../three.js").Texture, own: <T>(resource: T) => T}} options
  */
-export function createBuildingMaterials({ uniforms, grain: texture, own }) {
+export function createBuildingMaterials({ uniforms, grain: texture, facades, own }) {
   const solid = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }));
+  if (facades) wearFacades(solid, facades);
   if (texture) addHook(solid, grain({ texture, ...GRAIN }));
   addHook(solid, cloudShadows(uniforms));
   addHook(solid, heightFog(uniforms));

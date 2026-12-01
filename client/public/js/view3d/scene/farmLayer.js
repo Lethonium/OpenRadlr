@@ -20,13 +20,13 @@ const ROTOR = 1.1;
 /**
  * @param {{farms: import("../../world/plan/farms.js").Farm[], turbines: import("../../world/plan/turbines.js").Turbine[]}} plan
  * @param {{season?: string, settings: import("../quality.js").QualitySettings, uniforms: object, track: import("./tracker.js").Tracker["track"],
- *   grain?: import("../../three.js").Texture, ground?: {near: import("../../world/groundGrid.js").GroundGrid}}} options
+ *   grain?: import("../../three.js").Texture, facades?: import("../../three.js").Texture, ground?: {near: import("../../world/groundGrid.js").GroundGrid}}} options
  */
-export function createFarmLayer(plan, { season = "summer", settings, uniforms, track, grain, ground }) {
+export function createFarmLayer(plan, { season = "summer", settings, uniforms, track, grain, facades, ground }) {
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "farms";
-  const materials = createBuildingMaterials({ uniforms, grain, own });
+  const materials = createBuildingMaterials({ uniforms, grain, facades, own });
   const reach = settings.buildings;
   const detail = settings.detail;
   const heightAt = ground && heightSampler(ground.near);

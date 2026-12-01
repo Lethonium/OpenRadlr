@@ -10,6 +10,7 @@ import { merge } from "../geom.js";
 import { createOwner } from "../owner.js";
 import { seededRandom } from "../../../world/noise.js";
 import { dice } from "./shapes.js";
+import { facadeTexture, wearFacades } from "./facades.js";
 
 export const SEASONS = Object.freeze(["spring", "summer", "autumn", "winter"]);
 
@@ -82,7 +83,7 @@ export function defineBuilding({ id, name, description, options = {} }, build) {
     const owner = createOwner(track);
     const { near, glows, movers } = parts({ ...options, own: owner.own });
     const object = new THREE.Group();
-    const material = owner.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+    const material = wearFacades(owner.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })), owner.own(facadeTexture()));
     for (const part of near) {
       const mesh = new THREE.Mesh(part.geometry, material);
       mesh.castShadow = true;

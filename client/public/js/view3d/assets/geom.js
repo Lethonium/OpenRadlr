@@ -96,6 +96,13 @@ export function lumpy(geometry, amount = 0.06) {
  * @returns {import("../../three.js").BufferGeometry}
  */
 export function merge(list) {
+  // Textured parts (house walls) and plain ones merge into one: the plain ones get UVs at (0, 0), the facade atlas's
+  // plain white corner, so they keep their vertex colour.
+  if (list.some((geometry) => geometry.attributes.uv) && list.some((geometry) => !geometry.attributes.uv)) {
+    for (const geometry of list) {
+      if (!geometry.attributes.uv) geometry.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count * 2), 2));
+    }
+  }
   const merged = mergeGeometries(list, false);
   for (const geometry of list) geometry.dispose();
   return merged;
