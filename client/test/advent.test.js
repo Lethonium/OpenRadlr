@@ -1,0 +1,83 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { ADVENT_DAYS, adventDone, adventDoors, adventOpen, adventToday } from "../public/js/profile/advent.js";
+
+const at = (y, m, d, h = 18, min = 0) => new Date(y, m - 1, d, h, min).getTime();
+const ride = (routeId, distanceM, startedAt) => ({ routeId, distanceM, startedAt, durationS: 1800 });
+const done = (records) => [...adventDone(records)].sort((a, b) => a - b);
+
+test("the table has a door for each of the 24 days, each on a bundled route", () => {
+  const routes = new Set(readdirSync(new URL("../../routes/", import.meta.url)).map((f) => f.replace(/\.json$/, "")));
+  assert.deepEqual(
+    ADVENT_DAYS.map((d) => d.day),
+    Array.from({ length: 24 }, (_, i) => i + 1),
+  );
+  for (const door of ADVENT_DAYS) {
+    assert.ok(routes.has(door.routeId), door.routeId);
+    assert.ok(door.distanceM > 0);
+  }
+});
+
+test("adventOpen: from 1 December until New Year's Day ends", () => {
+  assert.equal(adventOpen(at(2026, 11, 30, 23, 59)), false);
+  assert.equal(adventOpen(at(2026, 12, 1, 0, 0)), true);
+  assert.equal(adventOpen(at(2027, 1, 1, 23, 59)), true);
+  assert.equal(adventOpen(at(2027, 1, 2, 0, 0)), false);
+});
+
+test("adventToday: the newest open door", () => {
+  assert.equal(adventToday(at(2026, 11, 30)), 0);
+  assert.equal(adventToday(at(2026, 12, 1, 0, 0)), 1);
+  assert.equal(adventToday(at(2026, 12, 7)), 7);
+  assert.equal(adventToday(at(2026, 12, 28)), 24);
+});
+
+test("door 1 is done by its route and distance on its day", () => {
+  assert.deepEqual(done([ride("rolling-hills", 7000, at(2026, 12, 1))]), [1]);
+});
+
+test("a ride short of the door's distance does not open it", () => {
+  assert.deepEqual(done([ride("rolling-hills", 6999, at(2026, 12, 1))]), []);
+});
+
+test("a ride on another route does not open the door", () => {
+  assert.deepEqual(done([ride("cape-loop", 30_000, at(2026, 12, 1))]), []);
+});
+
+test("a ride before December counts for nothing", () => {
+  assert.deepEqual(done([ride("rolling-hills", 7000, at(2026, 11, 30))]), []);
+});
+
+test("missed doors can be caught up until New Year's Day", () => {
+  assert.deepEqual(done([ride("riverside-flats", 8000, at(2026, 12, 5))]), [2]);
+  assert.deepEqual(done([ride("rolling-hills", 7000, at(2027, 1, 1))]), [1]);
+  assert.deepEqual(done([ride("rolling-hills", 7000, at(2027, 1, 2, 0, 1))]), []);
+});
+
+test("a ride cannot open a door whose day has not come", () => {
+  assert.deepEqual(done([ride("rolling-hills", 10_000, at(2026, 12, 1))]), [1]);
+});
+
+test("one ride opens one door: the earliest it fits", () => {
+  assert.deepEqual(done([ride("rolling-hills", 12_000, at(2026, 12, 14)), ride("rolling-hills", 12_000, at(2026, 12, 14, 19))]), [1, 7]);
+});
+
+test("workouts and unreadable records are ignored", () => {
+  assert.deepEqual(done([{}, null, { kind: "workout", routeId: "rolling-hills", distanceM: 9e9, startedAt: at(2026, 12, 1) }, ride("rolling-hills", Number.NaN, at(2026, 12, 1))]), []);
+});
+
+test("adventDoors: open up to today, done where a ride opened it", () => {
+  const doors = adventDoors([ride("rolling-hills", 7000, at(2026, 12, 2))], at(2026, 12, 3));
+  assert.equal(doors.length, 24);
+  assert.deepEqual(
+    doors.slice(0, 4).map((d) => [d.day, d.open, d.done]),
+    [
+      [1, true, true],
+      [2, true, false],
+      [3, true, false],
+      [4, false, false],
+    ],
+  );
+  assert.equal(doors[2].routeId, "forge-circuit");
+});
