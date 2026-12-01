@@ -431,3 +431,47 @@ test("riders far outside the rotated view ask for no sprite and get no label; on
   assert.ok(asked.every((priority) => priority < 100));
   assert.equal(screen.calls.fillText, 0, "the near one is off screen too: no label drawn");
 });
+
+/**
+ * A context that follows the transform and records, for each rider sprite drawn, where the sprite's +x (the
+ * cyclist's forward: the 3D cyclist faces +x and the top view keeps world x to the right) points on the screen.
+ */
+function headingCtx() {
+  const fronts = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  const stack = [];
+  const times = ([a, b, c, d, e, f], [a2, b2, c2, d2, e2, f2]) => [a * a2 + c * b2, b * a2 + d * b2, a * c2 + c * d2, b * c2 + d * d2, a * e2 + c * f2 + e, b * e2 + d * f2 + f];
+  const ctx = new Proxy({}, {
+    get: (_, name) => {
+      if (name === "measureText") return () => ({ width: 20 });
+      if (name === "createRadialGradient" || name === "createLinearGradient") return () => ({ addColorStop() {} });
+      if (name === "save") return () => stack.push(m);
+      if (name === "restore") return () => (m = stack.pop() ?? m);
+      if (name === "translate") return (x, y) => (m = times(m, [1, 0, 0, 1, x, y]));
+      if (name === "rotate") return (r) => (m = times(m, [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]));
+      if (name === "scale") return (x, y) => (m = times(m, [x, 0, 0, y, 0, 0]));
+      if (name === "setTransform") return (a, b, c, d, e, f) => (m = [a, b, c, d, e, f]);
+      if (name === "drawImage") return (image) => {
+        if (image?.name !== "rider") return;
+        const length = Math.hypot(m[0], m[1]);
+        fronts.push([m[0] / length, m[1] / length]);
+      };
+      return () => {};
+    },
+    set: () => true,
+  });
+  return { ctx, fronts };
+}
+
+test("a rider on the map faces the way they ride: up the screen along my heading, right when heading east of it", () => {
+  for (const heading of [0, 1.1]) {
+    const { view } = make();
+    const { ctx, fronts } = headingCtx();
+    const mine = { ...me, heading };
+    view.draw(ctx, { width: 800, height: 600, me: mine, riders: [{ ...rider("a", 0, 0, { mine: true }), heading }, { ...rider("b", 3, -6), heading: heading + Math.PI / 2 }], look: DAY, t: 0 });
+    assert.equal(fronts.length, 2);
+    const [ahead, east] = fronts;
+    assert.ok(Math.abs(ahead[0]) < 1e-9 && Math.abs(ahead[1] + 1) < 1e-9, `heading ${heading}: my rider faces up, not ${ahead}`);
+    assert.ok(Math.abs(east[0] - 1) < 1e-9 && Math.abs(east[1]) < 1e-9, `heading ${heading}: a rider a quarter right of me faces right, not ${east}`);
+  }
+});
