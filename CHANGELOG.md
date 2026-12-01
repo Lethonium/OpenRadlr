@@ -5,6 +5,43 @@ Conventional Commit titles of the pull requests merged since the last one
 (see [docs/releases.md](docs/releases.md)). Don't edit it by hand; a clear PR
 title is the release note.
 
+## [0.3.0](https://github.com/Lethonium/OpenRadlr/compare/v0.2.0...v0.3.0) (2026-12-01)
+
+
+### Features
+
+* **client:** Add an optional PIN lock per rider profile ([#128](https://github.com/Lethonium/OpenRadlr/issues/128)) ([5333705](https://github.com/Lethonium/OpenRadlr/commit/5333705eb0c8159c273d9e1b963f0e6c6ff78cf0))
+* **client:** Chart a ride's power curve and its power, heart rate and elevation ([#143](https://github.com/Lethonium/OpenRadlr/issues/143)) ([6dae991](https://github.com/Lethonium/OpenRadlr/commit/6dae9915ec809ada46a580b961f7be954cd2c25a))
+* **client:** Keep every second of a finished ride on the device ([#141](https://github.com/Lethonium/OpenRadlr/issues/141)) ([a94cf2b](https://github.com/Lethonium/OpenRadlr/commit/a94cf2b9af8b201ecf9733e88a2670dc5fb538ff))
+* **client:** Offer the files and a finer power curve of past rides ([#142](https://github.com/Lethonium/OpenRadlr/issues/142)) ([6b87008](https://github.com/Lethonium/OpenRadlr/commit/6b87008c97e0a4a294234553cb1e6047d97a8ba0))
+* **client:** Put motivational billboards beside the road, with your own posters ([#147](https://github.com/Lethonium/OpenRadlr/issues/147)) ([92dd853](https://github.com/Lethonium/OpenRadlr/commit/92dd85335c48f90afe0a3dcd0af4dfd7ee3b2b76))
+* **client:** Rebuild the 3D world on Three.js with seasons, weather, night and a living island ([#144](https://github.com/Lethonium/OpenRadlr/issues/144)) ([950e699](https://github.com/Lethonium/OpenRadlr/commit/950e699eda95527e373489f01a9afd42477fc869))
+* **client:** Ride in a 2D map or side view drawn from the 3D world ([#145](https://github.com/Lethonium/OpenRadlr/issues/145)) ([b9063c9](https://github.com/Lethonium/OpenRadlr/commit/b9063c9b306fef4f13e5604794777862609af58c))
+* **client:** Save rider progress in an account ([#137](https://github.com/Lethonium/OpenRadlr/issues/137)) ([1e228a3](https://github.com/Lethonium/OpenRadlr/commit/1e228a3f91a6bd2a86dba9a86cba0c756879909d))
+* **client:** Show rides as cards with their figures and best power ([#134](https://github.com/Lethonium/OpenRadlr/issues/134)) ([7f0f75f](https://github.com/Lethonium/OpenRadlr/commit/7f0f75fbb209c7a104fffb53637b259e5d746c42))
+* **client:** Show the OpenRadlr helmet in the ride's Menu button ([#154](https://github.com/Lethonium/OpenRadlr/issues/154)) ([ce4047f](https://github.com/Lethonium/OpenRadlr/commit/ce4047f2bfe0bdd6e31380241fcd027d21cb49fa))
+* Let riders customise their look, with fun pieces unlocked by achievements ([#146](https://github.com/Lethonium/OpenRadlr/issues/146)) ([f6ca460](https://github.com/Lethonium/OpenRadlr/commit/f6ca460a3f6426b8b33f3c36169e676efb44331f))
+* Prove the rider key when joining and keep it unreadable ([#135](https://github.com/Lethonium/OpenRadlr/issues/135)) ([007edc7](https://github.com/Lethonium/OpenRadlr/commit/007edc75fd25e8044200556af0442e6c8e28ab05))
+* **server:** Offer accounts with email codes, passkeys and rider backups ([#136](https://github.com/Lethonium/OpenRadlr/issues/136)) ([29bdb0d](https://github.com/Lethonium/OpenRadlr/commit/29bdb0d2a8ccf81a3319f2209a40d836694d3da6))
+
+
+### Bug Fixes
+
+* **client:** Fit the cockpit around a camera cutout on landscape phones ([#152](https://github.com/Lethonium/OpenRadlr/issues/152)) ([5314f03](https://github.com/Lethonium/OpenRadlr/commit/5314f0338be643be13f6a1d9f9cc6049d3fd5b67))
+* **client:** Keep an opened ride inside the screen on phones ([#139](https://github.com/Lethonium/OpenRadlr/issues/139)) ([68e1457](https://github.com/Lethonium/OpenRadlr/commit/68e1457d9b0324077dae0df919938ba6a965a62c))
+* **client:** Tidy the finished-ride card on phones ([#153](https://github.com/Lethonium/OpenRadlr/issues/153)) ([9e0f1c8](https://github.com/Lethonium/OpenRadlr/commit/9e0f1c840f31ddcf0d2c812ca57a5a84268cf5ad))
+* **client:** Turn riders on the 2D map the way they ride ([#158](https://github.com/Lethonium/OpenRadlr/issues/158)) ([561f118](https://github.com/Lethonium/OpenRadlr/commit/561f11886609466e28016d528663ff68fd9bcb99))
+* **deploy:** Label a build from make update with the commit it pulled ([#140](https://github.com/Lethonium/OpenRadlr/issues/140)) ([e0cdcd7](https://github.com/Lethonium/OpenRadlr/commit/e0cdcd7fd84dcb03a631d2eaa5cb933697dfb948))
+* **deploy:** Pass the account settings to the server in Docker Compose ([#138](https://github.com/Lethonium/OpenRadlr/issues/138)) ([7f1b439](https://github.com/Lethonium/OpenRadlr/commit/7f1b439469896d1263cee758ff668b6c2b4bf9a2))
+* **deps:** Update vulnerable lint and SQLite dependencies ([#126](https://github.com/Lethonium/OpenRadlr/issues/126)) ([e736fff](https://github.com/Lethonium/OpenRadlr/commit/e736fff1c5fdca5afc6b5916d9d2c35e602400c9))
+
+
+### Performance Improvements
+
+* **app:** Reduce Android release size with R8 ([#125](https://github.com/Lethonium/OpenRadlr/issues/125)) ([522b4f6](https://github.com/Lethonium/OpenRadlr/commit/522b4f6e0c6537d67519f4fec90f9938acb497e9))
+* **client:** Build the ride's world ahead behind the start menu ([#151](https://github.com/Lethonium/OpenRadlr/issues/151)) ([0a8d197](https://github.com/Lethonium/OpenRadlr/commit/0a8d1979d94cf36bea4f8a41ece6e2759a40d01e))
+* **client:** Hold 60 fps on more devices, measured with a new performance bench ([#159](https://github.com/Lethonium/OpenRadlr/issues/159)) ([a5eff2e](https://github.com/Lethonium/OpenRadlr/commit/a5eff2eea00d1cfcccd4659423dd783395a8ec76))
+
 ## [0.2.0](https://github.com/Lethonium/OpenRadlr/compare/v0.1.0...v0.2.0) (2026-11-17)
 
 
