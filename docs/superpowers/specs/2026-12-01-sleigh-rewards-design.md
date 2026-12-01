@@ -55,7 +55,7 @@ trailer can follow later in the same place.
   practice that's from 24 December, since that's when the bike can first be earned.
 - **Which look a record stores:** the code the ride joined with (`myLookCode()`, the active
   rider's kept look, or null when they never chose one). A rolled look can't hold the
-  sleigh bike, so null loses nothing. Workout records store it too, but only rides are checked.
+  sleigh bike, so null loses nothing. Workout records don't store it (nothing reads it there).
 - **Classic style (Old School)** keeps drawing its classic bike, with no trailer. The secret is
   decided by the look's choices (bike and headgear), whatever the style.
 - **Locked pieces** show as other unlocks do: locked chips with their hint. The trailer's

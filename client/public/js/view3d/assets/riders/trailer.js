@@ -52,7 +52,8 @@ export function createSleighTrailer(fit, kit) {
   const { rear, T } = fit;
   const parts = bucket();
   const hitch = vec(rear.x, rear.y, -0.08);
-  const x0 = rear.x - T.R - 0.22; // front of the sleigh
+  // front of the sleigh; behind a bike on runners it hangs further back, so the two pairs of curls stay clear in bends
+  const x0 = rear.x - T.R - 0.22 - (T.runners ? 0.2 : 0);
   const L = 0.8;
   const x1 = x0 - L;
   const W = 0.24; // half width

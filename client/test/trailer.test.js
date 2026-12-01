@@ -89,3 +89,21 @@ test("the swing stays bounded when the heading wraps by a full turn or the bike 
   for (let i = 0; i < 10; i += 1) cyclist.ride(1 / 30, { cadence: 0, speed: 0, heading: 1 });
   assert.ok(Math.abs(cyclist.trailer.rotation.y) <= Math.PI, `${cyclist.trailer.rotation.y}`);
 });
+
+test("behind the sleigh bike the trailer's runners start well clear of the bike's runners", () => {
+  const bike = createBike({ type: "sleigh", uniforms });
+  const { object } = createSleighTrailer(bike.fit, bike.kit);
+  object.updateMatrixWorld(true);
+  let front = -Infinity;
+  const v = new THREE.Vector3();
+  object.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const at = mesh.geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
+      if (v.y < 0.2) front = Math.max(front, v.x); // the runners, below the towbar
+    }
+  });
+  const bikeRunnersEnd = bike.fit.rear.x - 0.44;
+  assert.ok(front < bikeRunnersEnd - 0.1, `trailer runners reach ${front.toFixed(3)}, bike runners end at ${bikeRunnersEnd.toFixed(3)}`);
+});
