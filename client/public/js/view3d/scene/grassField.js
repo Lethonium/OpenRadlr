@@ -62,6 +62,28 @@ export function grassWeights(grid, masks) {
   return weights;
 }
 
+/** Masks whose ground is bare soil by the road, and those whose ground is grass. */
+const BY_ROAD = new Set([MASK.road, MASK.verge]);
+const GRASSY = new Set([MASK.free, MASK.meadow, MASK.field]);
+
+/** The blades' colour at vertex (i, j): its own, or by a road the mean of its grassy neighbours' (if it has any). */
+function bladeColour(grid, masks, i, j) {
+  const { x0, z0, cell, columns, rows, colors } = grid;
+  const k = j * columns + i;
+  if (!BY_ROAD.has(maskAt(masks, x0 + i * cell, z0 + j * cell))) return colors.subarray(k * 3, k * 3 + 3);
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (let b = Math.max(0, j - 1); b <= Math.min(rows - 1, j + 1); b += 1) {
+    for (let a = Math.max(0, i - 1); a <= Math.min(columns - 1, i + 1); a += 1) {
+      if (!GRASSY.has(maskAt(masks, x0 + a * cell, z0 + b * cell))) continue;
+      const m = b * columns + a;
+      for (let c = 0; c < 3; c += 1) sum[c] += colors[m * 3 + c];
+      n += 1;
+    }
+  }
+  return n ? sum.map((c) => c / n) : colors.subarray(k * 3, k * 3 + 3);
+}
+
 /** Most texels per side of the grass textures. */
 export const MAX_GROUND_TEXELS = 1024;
 
@@ -69,10 +91,14 @@ export const MAX_GROUND_TEXELS = 1024;
  * The near grid resampled onto a square centred on the origin (what the grass
  * shader samples): ground height, and ground colour with the grass weight.
  * @param {import("../../world/groundGrid.js").GroundGrid} near
+ * The blades on a road or verge vertex (grass grows up to the verge's edge, see `bakeGrassClear`) take the mean
+ * colour of the grass vertices round it: the ground there is bare soil, and blades of that colour would show as
+ * brown squares of the grid along every road.
  * @param {Float32Array} weights `grassWeights(near, masks)`
+ * @param {import("../../world/plan/masks.js").Masks} [masks]
  * @returns {{world: number, res: number, heights: Float32Array, colors: Float32Array}} colors are RGBA, 4 per texel
  */
-export function bakeGroundTextures(near, weights) {
+export function bakeGroundTextures(near, weights, masks) {
   const { x0, z0, cell, columns, rows } = near;
   const half = Math.max(Math.abs(x0), Math.abs(z0), Math.abs(x0 + (columns - 1) * cell), Math.abs(z0 + (rows - 1) * cell));
   const world = Math.max(2 * cell, 2 * Math.ceil(half / cell) * cell);
@@ -91,7 +117,7 @@ export function bakeGroundTextures(near, weights) {
       const vj = Math.round((z - z0) / cell);
       if (vi < 0 || vj < 0 || vi >= columns || vj >= rows) continue;
       const k = vj * columns + vi;
-      colors.set(near.colors.subarray(k * 3, k * 3 + 3), t * 4);
+      colors.set(masks ? bladeColour(near, masks, vi, vj) : near.colors.subarray(k * 3, k * 3 + 3), t * 4);
       colors[t * 4 + 3] = weights[k];
     }
   }

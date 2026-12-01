@@ -48,7 +48,7 @@ export function createGrassLayer(ground, plan, { settings, uniforms, track, shad
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "grass";
-  const baked = bakeGroundTextures(ground.near, grassWeights(ground.near, plan?.masks));
+  const baked = bakeGroundTextures(ground.near, grassWeights(ground.near, plan?.masks), plan?.masks);
   const heightTex = own(dataTexture(baked.heights, baked.res, THREE.RedFormat));
   const colorTex = own(dataTexture(baked.colors, baked.res, THREE.RGBAFormat));
   const clear = clearTexture(plan?.masks);

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { RoadIndex, VERGE, roadFrame, roadHalfWidth } from "../public/js/world/roads.js";
 import { MASK, buildMasks, roadGapAt } from "../public/js/world/plan/masks.js";
-import { bakeGrassClear, grassClearAt } from "../public/js/view3d/scene/grassField.js";
+import { bakeGrassClear, bakeGroundTextures, grassClearAt } from "../public/js/view3d/scene/grassField.js";
 
 /** A four-lane bend of 90° on a 60 m radius, crossing many 16 m terrain cells at an angle. */
 function bend() {
@@ -78,4 +78,19 @@ test("the masks keep how far each cell's middle is from the nearest road's verge
     const x = masks.x0 + (i + 0.5) * masks.cell;
     assert.ok(Math.abs(roadGapAt(masks, i, j) - (Math.abs(x) - line)) < 0.1, `cell ${i}`);
   }
+});
+
+test("blades by the road take the grass's colour beside it, not the verge's bare soil", () => {
+  const [green, soil] = [[0.1, 0.5, 0.1], [0.4, 0.25, 0.1]];
+  const columns = 5;
+  // A road along z through x = 0: its vertices carry the soil colour, as the ground grid gives the verge.
+  const flat = new Float32Array(columns * columns * 3);
+  for (let k = 0; k < columns * columns; k += 1) flat.set(k % columns === 2 ? soil : green, k * 3);
+  const grid = { x0: -32, z0: -32, cell: 16, columns, rows: columns, colors: flat, heights: new Float32Array(columns * columns).fill(5) };
+  const masks = { cell: 4, x0: -40, z0: -40, columns: 20, rows: 20, data: new Uint8Array(400) };
+  for (let j = 0; j < 20; j += 1) masks.data.fill(MASK.road, j * 20 + 9, j * 20 + 11);
+  const baked = bakeGroundTextures(grid, new Float32Array(columns * columns).fill(1), masks);
+  const t = 2 * baked.res + 2;
+  const got = Array.from(baked.colors.subarray(t * 4, t * 4 + 3));
+  green.forEach((c, i) => assert.ok(Math.abs(got[i] - c) < 1e-6, `${got} is the grass's colour`));
 });
