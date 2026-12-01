@@ -62,35 +62,23 @@ const toWorld = ({ x, z, yaw }) => {
   return (lx, lz) => [x + lx * c - lz * s, z + lx * s + lz * c];
 };
 
-/** Share of the crop's height the ground-level edge of a field with plants keeps: the plants stand there, not a wall. */
-const EDGE_DIP = 0.22;
-
-/**
- * The coordinates of one axis of the field grid: every `step` metres, with a line at `band` and at half of it from
- * both ends, so the dipped edge has vertices where it ramps.
- */
-function axis(length, step, band) {
+/** The coordinates of one axis of the field grid: every `step` metres, at least two cells. */
+function axis(length, step) {
   const n = Math.max(2, Math.ceil(length / step));
-  const list = Array.from({ length: n + 1 }, (_, i) => -length / 2 + (i * length) / n);
-  if (band > 0 && band < length / 2 - 0.5) {
-    for (const edge of [0.5, 1]) list.push(-length / 2 + band * edge, length / 2 - band * edge);
-  }
-  const sorted = list.sort((a, b) => a - b);
-  return sorted.filter((v, i) => i === 0 || v - sorted[i - 1] > 0.4);
+  return Array.from({ length: n + 1 }, (_, i) => -length / 2 + (i * length) / n);
 }
 
 /**
  * A field rectangle draped over the ground.
- * @param {{width: number, depth: number, x?: number, z?: number, yaw?: number, crop: string, heightAt?: (x: number, z: number) => number, step?: number, edgeBand?: number}} field
- *   `width` runs along `yaw`; `heightAt` is the ground height in world space; `edgeBand` metres along the edges
- *   where individual plants stand: the canopy dips there, so they are not hidden behind a wall
+ * @param {{width: number, depth: number, x?: number, z?: number, yaw?: number, crop: string, heightAt?: (x: number, z: number) => number, step?: number}} field
+ *   `width` runs along `yaw`; `heightAt` is the ground height in world space
  * @returns {import("../../../three.js").BufferGeometry} non-indexed with an `aF` attribute (row coordinate, along, wall)
  */
-export function fieldGeometry({ width: w, depth: d, x = 0, z = 0, yaw = 0, crop, heightAt = () => 0, step = 4, edgeBand = 0 }) {
+export function fieldGeometry({ width: w, depth: d, x = 0, z = 0, yaw = 0, crop, heightAt = () => 0, step = 4 }) {
   const p = CROPS[crop];
   const tall = Boolean(p.walls);
-  const xs = axis(w, step, edgeBand);
-  const zs = axis(d, step, edgeBand);
+  const xs = axis(w, step);
+  const zs = axis(d, step);
   const [nx, nz] = [xs.length - 1, zs.length - 1];
   const world = toWorld({ x, z, yaw });
   const pos = [];
@@ -106,9 +94,7 @@ export function fieldGeometry({ width: w, depth: d, x = 0, z = 0, yaw = 0, crop,
     const nxs = heightAt(px - e, pz) - heightAt(px + e, pz);
     const nzs = heightAt(px, pz - e) - heightAt(px, pz + e);
     const l = Math.hypot(nxs, 2 * e, nzs);
-    const inside = edgeBand > 0 ? Math.min(1, Math.min(w / 2 + lx, w / 2 - lx, d / 2 + lz, d / 2 - lz) / edgeBand) : 1;
-    const dip = EDGE_DIP + (1 - EDGE_DIP) * inside * inside * (3 - 2 * inside);
-    return { x: px, z: pz, y: g + lift * dip + bump * dip, g, n: [nxs / l, (2 * e) / l, nzs / l] };
+    return { x: px, z: pz, y: g + lift + bump, g, n: [nxs / l, (2 * e) / l, nzs / l] };
   };
   for (let j = 0; j <= nz; j += 1) {
     for (let i = 0; i <= nx; i += 1) {

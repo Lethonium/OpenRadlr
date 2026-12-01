@@ -8,8 +8,6 @@ import { baleGeometry, cropMaterial, fieldExtras, fieldGeometry, pumpkinGeometry
 import { bodyMaterial } from "../assets/nature/foliage.js";
 import { colour } from "../assets/geom.js";
 import { heightSampler } from "./grassField.js";
-import { STALK_CROPS } from "../../world/plan/stalks.js";
-import { createStalkLayer } from "./stalkLayer.js";
 import { createOwner } from "./tracker.js";
 
 /** Seed of the scatter on the fields. */
@@ -83,7 +81,7 @@ export function createCropLayer(plan, { ground, uniforms, track, settings }) {
   for (const field of plan.fields) {
     const key = `${field.crop}|${Math.floor(field.x / CELL)},${Math.floor(field.z / CELL)}`;
     if (!chunks.has(key)) chunks.set(key, { crop: field.crop, geometries: [] });
-    chunks.get(key).geometries.push(fieldGeometry({ ...field, heightAt, edgeBand: STALK_CROPS[field.crop] ? (settings?.cropStalks?.edgeBand ?? 0) : 0 }));
+    chunks.get(key).geometries.push(fieldGeometry({ ...field, heightAt }));
     const extras = fieldExtras({ ...field, heightAt, random });
     pumpkins.push(...extras.pumpkins);
     bales.push(...extras.bales);
@@ -119,15 +117,12 @@ export function createCropLayer(plan, { ground, uniforms, track, settings }) {
   const extrasReach = settings?.cropExtras?.reach ?? Infinity;
   const fieldsReach = settings?.cropExtras?.fields ?? Infinity;
   for (const mesh of fields) mesh.geometry.computeBoundingSphere();
-  const stalks = settings?.cropStalks && createStalkLayer(plan.fields, { settings: settings.cropStalks, heightAt, uniforms, own });
-  if (stalks) object.add(stalks.object);
   return {
     object,
     fields,
-    stalks,
     /** How many field meshes are drawn: one per crop and area. */
     stats: () => ({ meshes: fields.length }),
-    /** Plants the fields near the camera, and draws the bales, pumpkins and field meshes of the areas within reach (farther fields are only ground paint). */
+    /** Draws the bales, pumpkins and field meshes of the areas within reach (farther fields are only ground paint). */
     update(frame) {
       const { position } = frame.camera;
       for (const mesh of extras) {
@@ -138,7 +133,6 @@ export function createCropLayer(plan, { ground, uniforms, track, settings }) {
         const { center, radius } = mesh.geometry.boundingSphere;
         mesh.visible = Math.hypot(center.x - position.x, center.y - position.y, center.z - position.z) - radius <= fieldsReach;
       }
-      stalks?.update(frame.camera.position);
     },
     setEnvironment() {},
     dispose() {
