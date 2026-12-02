@@ -42,6 +42,17 @@ const defaultCanvas = (w, h) => {
   return canvas;
 };
 
+/**
+ * How far along the road (m) a rider can be and still show on the map: its 95 m tall window, turned any way, is well
+ * inside it. Riders beyond are not placed at all (a busy server has a hundred, each placed every frame).
+ */
+const MAP_REACH_M = 300;
+
+/** The riders within `reachM` of `me` along `route` (either way, across a loop's start). */
+export function ridersInReach(route, riders, me, reachM) {
+  return riders.filter((rider) => Math.abs(route.signedGap(me.distance, rider.distance)) <= reachM);
+}
+
 export class View2D {
   /** False when WebGL2 is missing or the baker failed to start: render then draws nothing. */
   available = false;
@@ -283,7 +294,7 @@ export class View2D {
         t: timeS,
         colors,
         me: { x: here.x, z: here.z, heading: here.heading, distance: mine.distance, lane: mine.lane, id: mine.id },
-        riders: everyone.map((rider) => this.#onMap(rider, myId, colors)),
+        riders: ridersInReach(this.#route, everyone, mine, MAP_REACH_M).map((rider) => this.#onMap(rider, myId, colors)),
         draft,
         lemons,
       });

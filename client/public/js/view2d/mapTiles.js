@@ -175,14 +175,25 @@ export function createMapTiles({ scene, index, sampler, store, createCanvas }) {
   const roadColors = roadPalette(scene.roads.style);
   const size = MAP_TILE_M * MAP_TILE_PPM;
 
+  /** One pixel buffer and one colour for every tile's ground: a tile is 384² pixels, painted as the rider moves on. */
+  let groundImage = null;
+  const rgb = [0, 0, 0];
+  const nightChannel = (v, grey) => Math.min(1, (v + (grey - v) * NIGHT_DESATURATE) * NIGHT_BRIGHTEN);
+
   function paintGround(ctx, tx, tz, sun, night) {
-    const image = ctx.createImageData(size, size);
+    groundImage ??= ctx.createImageData(size, size);
+    const image = groundImage;
     for (let py = 0; py < size; py += STEP) {
       for (let px = 0; px < size; px += STEP) {
-        let [r, g, b] = sampler.color(tx * MAP_TILE_M + px / MAP_TILE_PPM, tz * MAP_TILE_M + py / MAP_TILE_PPM, sun);
+        sampler.color(tx * MAP_TILE_M + px / MAP_TILE_PPM, tz * MAP_TILE_M + py / MAP_TILE_PPM, sun, undefined, rgb);
+        let r = rgb[0];
+        let g = rgb[1];
+        let b = rgb[2];
         if (night) {
           const grey = (r + g + b) / 3;
-          [r, g, b] = [r, g, b].map((v) => Math.min(1, (v + (grey - v) * NIGHT_DESATURATE) * NIGHT_BRIGHTEN));
+          r = nightChannel(r, grey);
+          g = nightChannel(g, grey);
+          b = nightChannel(b, grey);
         }
         for (let oy = 0; oy < STEP; oy += 1) {
           for (let ox = 0; ox < STEP; ox += 1) {

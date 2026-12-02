@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RouteGeometry } from "../public/js/route/geometry.js";
-import { View2D } from "../public/js/view2d/view2d.js";
+import { View2D, ridersInReach } from "../public/js/view2d/view2d.js";
 import { SpriteBakerUnavailable } from "../public/js/view3d/bake/spriteBake.js";
 import { VIEW_MODES, nextViewMode, viewModeOf } from "../public/js/view2d/viewMode.js";
 import { startingViewMode } from "../public/js/view/workoutStudioView.js";
@@ -296,4 +296,12 @@ test("the 2D views count the canvas memory they hold: sprites, map tiles and sid
   assert.ok(view.canvasBytes() > mapOnly, "the side view's bands too");
   view.dispose();
   assert.equal(view.canvasBytes(), 0, "nothing after dispose");
+});
+
+test("only riders within reach along the road are placed: the rest cost nothing a frame", () => {
+  const me = rider(1, 100);
+  const near = [rider(2, 40), rider(3, 350)];
+  const far = [rider(4, 700), rider(5, 1200)];
+  assert.deepEqual(ridersInReach(route, [me, ...near, ...far], me, 300).map((r) => r.id), [1, 2, 3]);
+  assert.deepEqual(ridersInReach(route, [me, rider(6, route.length - 50)], me, 300).map((r) => r.id), [1, 6], "across the loop's start");
 });
