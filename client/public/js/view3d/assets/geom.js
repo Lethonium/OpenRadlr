@@ -95,7 +95,18 @@ export function lumpy(geometry, amount = 0.06) {
  * @param {import("../../three.js").BufferGeometry[]} list
  * @returns {import("../../three.js").BufferGeometry}
  */
+/** Attributes a part may lack when merged with parts that have them (see `merge`). */
+const FILLED = new Set(["uv", "facadeTile"]);
+
 export function merge(list) {
+  // Parts with and without UVs or a facade tile merge into one: those without get zeros (for the facade atlas: UVs at its
+  // plain white corner, tile 0, so they keep their vertex colour).
+  const sizes = new Map(list.flatMap((geometry) => Object.entries(geometry.attributes).filter(([name]) => FILLED.has(name)).map(([name, attribute]) => [name, attribute.itemSize])));
+  for (const geometry of list) {
+    for (const [name, size] of sizes) {
+      if (!geometry.attributes[name]) geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * size), size));
+    }
+  }
   const merged = mergeGeometries(list, false);
   for (const geometry of list) geometry.dispose();
   return merged;

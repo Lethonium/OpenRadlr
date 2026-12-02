@@ -46,14 +46,14 @@ test("a done door can still be picked to ride again", () => {
   assert.equal(strip([ride("rolling-hills", 5, at(12, 1))], at(12, 3)).doors[0].pickable, true);
 });
 
-test("the button rides today's door while it is still shut", () => {
-  assert.deepEqual(strip([], at(12, 3)).action, { label: "Ride today's door", routeId: "forge-circuit", day: 3 });
+test("the button picks today's route while its door is still shut", () => {
+  assert.deepEqual(strip([], at(12, 3)).action, { label: "Choose today's route", routeId: "forge-circuit", day: 3 });
 });
 
-test("with today's door done, the button catches up on the earliest missed one", () => {
+test("with today's door done, the button picks the earliest missed door's route", () => {
   const records = [ride("forge-circuit", 5, at(12, 3))];
   const { action, line, missed } = strip(records, at(12, 3));
-  assert.deepEqual(action, { label: "Catch up on day 1", routeId: "rolling-hills", day: 1 });
+  assert.deepEqual(action, { label: "Choose day 1's route", routeId: "rolling-hills", day: 1 });
   assert.equal(line, "Day 3 is done. The next door opens tomorrow.");
   assert.equal(missed, "2 missed doors to catch up until New Year");
 });
@@ -73,7 +73,7 @@ test("the rewards show their look piece, what earns it, and whether it's earned"
       ["advent6", "Santa hat", "Door 6", true],
       ["advent10", "Snowflake jumper", "10 doors in a row", false],
       ["advent20", "Reindeer antlers", "20 doors in a row", false],
-      ["advent", "Advent Rider pin", "All 24 doors", false],
+      ["advent", "Sleigh bike, Advent Rider pin", "All 24 doors", false],
     ],
   );
 });

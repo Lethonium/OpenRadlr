@@ -245,3 +245,106 @@ test("no prop asks for Math.random", async () => {
   const dir = new URL("../public/js/view3d/assets/props/", import.meta.url);
   for (const file of readdirSync(dir)) assert.ok(!readFileSync(new URL(file, dir), "utf8").includes("Math.random"), file);
 });
+
+test("a hedge wears an opaque leaf texture, no cut-out cards: nothing behind it is drawn for nothing", () => {
+  for (const season of SEASONS) {
+    const [part] = build("hedge", season).near;
+    const { map } = part.material;
+    assert.ok(map, season);
+    assert.ok(!part.material.alphaTest, season);
+    assert.equal(map.wrapS, THREE.RepeatWrapping);
+    const { data } = map.image;
+    for (let i = 3; i < data.length; i += 4) assert.equal(data[i], 255);
+  }
+});
+
+test("a hedge's leaf texture keeps its colour from afar: seen whole, it is nearly white", () => {
+  const { data } = build("hedge", "summer").near[0].material.map.image;
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) sum += data[i + 1];
+  assert.ok(sum / (data.length / 4) > 0.8 * 255, `mean ${(sum / (data.length / 4)).toFixed(0)}`);
+});
+
+test("the hedge's leaves tile: its texture's opposite edges meet like neighbouring texels", () => {
+  const { map } = build("hedge", "summer").near[0].material;
+  const { data, width, height } = map.image;
+  const grey = (x, y) => data[(y * width + x) * 4 + 1];
+  let seam = 0;
+  let inside = 0;
+  for (let y = 0; y < height; y += 1) {
+    seam += Math.abs(grey(width - 1, y) - grey(0, y));
+    inside += Math.abs(grey(width / 2, y) - grey(width / 2 - 1, y));
+  }
+  assert.ok(seam < inside * 1.5, `seam ${seam}, inside ${inside}`);
+});
+
+test("the hedge's leaves are laid in metres along a segment, however far the segment is stretched", () => {
+  const [part] = build("hedge", "summer").near;
+  const shader = { uniforms: {}, vertexShader: "#include <uv_vertex>", fragmentShader: "" };
+  part.material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /length\(instanceMatrix\[0\]\.xyz\)/);
+});
+
+const cardsOf = (id, season = "summer") => build(id, season).near.find(isCard);
+const leafShare = (map) => {
+  const { data } = map.image;
+  let leaf = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) leaf += 1;
+  return leaf / (data.length / 4);
+};
+const meanGrey = (geometry) => {
+  const c = geometry.attributes.color.array;
+  let sum = 0;
+  for (let i = 0; i < c.length; i += 3) sum += (c[i] + c[i + 1] + c[i + 2]) / 3;
+  return sum / (c.length / 3);
+};
+
+test("a birch's crown hides its core with no more cards: each card carries more leaves than a broadleaf's", () => {
+  const cards = cardsOf("birch");
+  assert.ok(triangles(cards.geometry) / 2 <= 67, `${triangles(cards.geometry) / 2} cards`);
+  assert.ok(leafShare(cards.material.map) > leafShare(cardsOf("broadleaf").material.map) * 1.25);
+});
+
+test("a birch's inner body is darker than its leaves, so where it shows it reads as shade in the crown", () => {
+  const [body] = build("birch", "summer").near;
+  const cards = cardsOf("birch");
+  const greens = [];
+  const c = body.geometry.attributes.color.array;
+  for (let i = 0; i < c.length; i += 3) if (c[i + 1] > c[i] * 1.1) greens.push((c[i] + c[i + 1] + c[i + 2]) / 3);
+  const hull = greens.reduce((a, b) => a + b, 0) / greens.length;
+  assert.ok(hull < meanGrey(cards.geometry) * 0.7, `hull ${hull.toFixed(3)}, leaves ${meanGrey(cards.geometry).toFixed(3)}`);
+});
+
+test("a hedge's sides are lit as if they leant skyward, so the side away from the sun still catches the sky", () => {
+  const { normal } = build("hedge", "summer").near[0].geometry.attributes;
+  for (let i = 0; i < normal.count; i += 1) {
+    const side = Math.hypot(normal.getX(i), normal.getZ(i));
+    if (side > 0.3) assert.ok(normal.getY(i) > 0.4, `normal ${i}: ${normal.getY(i).toFixed(2)}`);
+  }
+});
+
+const CROWNED = ["broadleaf", "poplar", "birch", "cypress", "olive", "umbrellaPine", "almond"];
+
+test("on Low a leafy tree has no cut-out cards: its crown is a solid body wearing a leaf texture", () => {
+  for (const id of CROWNED) {
+    const near = build(id, "summer", { detail: false }).near;
+    assert.equal(near.some(isCard), false, id);
+    const crown = near.find((part) => part.material.map);
+    assert.ok(crown, `${id} crown`);
+    assert.ok(!crown.material.alphaTest, id);
+    assert.ok(crown.geometry.attributes.uv, `${id} uv`);
+  }
+});
+
+test("Medium and up keep the leaf cards", () => {
+  for (const id of CROWNED) assert.ok(build(id, "summer").near.some(isCard), id);
+});
+
+test("a Low crown fills the crown the cards would: nearly as wide and as tall", () => {
+  for (const id of CROWNED) {
+    const cards = box([build(id, "summer").near.find(isCard)]);
+    const crown = box([build(id, "summer", { detail: false }).near.find((part) => part.material.map)]);
+    const [a, b] = [cards.getSize(new THREE.Vector3()), crown.getSize(new THREE.Vector3())];
+    assert.ok(b.x > a.x * 0.8 && b.y > a.y * 0.8, `${id}: crown ${b.x.toFixed(1)} x ${b.y.toFixed(1)}, cards ${a.x.toFixed(1)} x ${a.y.toFixed(1)}`);
+  }
+});

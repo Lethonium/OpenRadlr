@@ -7,6 +7,7 @@
 import { weekStart } from "./stats.js";
 import { PRESETS } from "../workout/presets.js";
 import { VENUES } from "../workout/venues.js";
+import { decodeLook } from "./riderLook.js";
 import { ADVENT_DAYS, adventDone, adventRun, adventYear } from "./advent.js";
 
 /**
@@ -103,6 +104,16 @@ export const ACHIEVEMENTS = Object.freeze([
   def("advent10", (f) => f.advent.some((done) => adventRun(done) >= 10), false, true),
   def("advent20", (f) => f.advent.some((done) => adventRun(done) >= 20), false, true),
   def("advent", (f) => f.advent.some((done) => done.size === ADVENT_DAYS.length), false, true),
+  // One kept ride on the sleigh bike in the Santa hat (the look code each ride record keeps); unlocks the sleigh trailer.
+  def(
+    "sleighRide",
+    anyRide((r) => {
+      const look = decodeLook(r.look);
+      return look?.bike === "sleigh" && look?.helmetStyle === "santa";
+    }),
+    true,
+    true,
+  ),
 ]);
 
 /** The ids whose check holds on `sources` ({records, summits, lemons, routes}). */

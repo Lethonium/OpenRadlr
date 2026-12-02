@@ -71,6 +71,8 @@ export class MenuStage {
   #lastTime = null;
   #stopped = false;
   #paused = false;
+  /** Whether the island is wanted (see `set3d`); a stage without builders never draws one. */
+  #wants3d = true;
 
   /**
    * @param {object} deps
@@ -105,7 +107,28 @@ export class MenuStage {
   }
 
   get uses3d() {
-    return Boolean(this.deps.buildScene && this.deps.createView);
+    return this.#wants3d && Boolean(this.deps.buildScene && this.deps.createView);
+  }
+
+  /**
+   * Turns the island behind the menu off (its world is freed, the map shows) or on again (the picked route's island
+   * is built), as the rider's view and graphics settings ask.
+   * @param {boolean} on
+   */
+  set3d(on) {
+    if (on === this.#wants3d) return Promise.resolve();
+    this.#wants3d = on;
+    if (on) return this.#stopped ? Promise.resolve() : this.select(this.#routes, this.#selectedId, { force: true });
+    this.deps.clearTimer(this.#buildTimer);
+    if (this.#frame !== null) this.deps.cancelFrame(this.#frame);
+    this.#frame = null;
+    this.#view?.dispose();
+    this.#view = null;
+    this.#viewRouteId = null;
+    this.#viewBiome = null;
+    this.#buildingKey = null;
+    this.deps.onWorld(false);
+    return Promise.resolve();
   }
 
   /** The route the 3D view on screen was built for (null while building). */
@@ -331,7 +354,7 @@ export class MenuStage {
       scene = null;
     }
     if (this.#buildingKey === key) this.#buildingKey = null;
-    if (!scene || this.#stopped || this.#selectedOrFirst() !== id || this.#look() !== biome) return;
+    if (!scene || this.#stopped || !this.uses3d || this.#selectedOrFirst() !== id || this.#look() !== biome) return;
     const route = this.#geometry(file);
     let view;
     try {
@@ -363,29 +386,6 @@ export class MenuStage {
     this.#applyLens();
     this.deps.onWorld(true);
     this.#loop();
-    this.#prepareRide(view, scene, { file, others, network, biome });
-  }
-
-  /**
-   * Builds the ride's level ahead behind the island (the view builds it a few layers per frame once its own scenery
-   * is in), so that joining swaps it in instead of rebuilding the world on the main thread. On the island's own plan
-   * when it was made for that level, else on one planned for it in the worker. Nothing for a ride at the island's
-   * own level, in 2D, or while the level is not known.
-   */
-  async #prepareRide(view, scene, { file, others, network, biome }) {
-    const level = this.deps.rideLevel?.() ?? null;
-    if (!level || level === view.quality || typeof view.preloadQuality !== "function") return;
-    if (level === (scene.detail ?? "high")) return view.preloadQuality(level);
-    let planned;
-    try {
-      planned = await this.deps.buildScene(file, others, { network, biome: this.#biome(), season: this.deps.season?.(), detail: level });
-    } catch (error) {
-      console.warn("Ride level not planned ahead:", error);
-      return;
-    }
-    // Another island (a new pick or season) or the ride took over meanwhile: the plan is for nothing on screen.
-    if (this.#view !== view || this.#stopped || this.#look() !== biome || planned.season !== scene.season) return;
-    view.preloadQuality(level, planned.plan, level);
   }
 
   #selectedOrFirst() {

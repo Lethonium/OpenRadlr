@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ADVENT_DAYS } from "../public/js/profile/advent.js";
+import { encodeLook, rolledChoice } from "../public/js/profile/riderLook.js";
 import { NEW_WORLD_AT, hasClassicRider, ACHIEVEMENTS, ACHIEVEMENTS_KEY, AchievementWatch, achievementFacts, backdate, earnedNow, latch, loadAchievements, reconcile, saveAchievements } from "../public/js/profile/achievements.js";
 
 // Wednesday 10 Nov 2027, 18:00 local: after the new world, and hits none of the time-based ones.
@@ -33,14 +34,14 @@ const weekly = (offsets) => offsets.map((w) => ride({ startedAt: BASE + w * 7 * 
 test("the list has the spec's ids in order", () => {
   assert.deepEqual(
     ACHIEVEMENTS.map((a) => a.id),
-    ["firstRide", "marathon", "century", "climb1000", "climb4000", "everest", "km1000", "croissants", "weeks4", "weeks12", "tourist", "local", "bothWays", "lavaFeet", "lemons10", "summits10", "knowThyself", "stronger", "watts1000", "nightOwl", "earlyBird", "lunchBreak", "cookieBurner", "newYear", "thumbWarrior", "bendy", "crossTrainer", "classicRider", "advent6", "advent10", "advent20", "advent"],
+    ["firstRide", "marathon", "century", "climb1000", "climb4000", "everest", "km1000", "croissants", "weeks4", "weeks12", "tourist", "local", "bothWays", "lavaFeet", "lemons10", "summits10", "knowThyself", "stronger", "watts1000", "nightOwl", "earlyBird", "lunchBreak", "cookieBurner", "newYear", "thumbWarrior", "bendy", "crossTrainer", "classicRider", "advent6", "advent10", "advent20", "advent", "sleighRide"],
   );
 });
 
 test("the funny time and device ones are secret", () => {
   assert.deepEqual(
     ACHIEVEMENTS.filter((a) => a.secret).map((a) => a.id),
-    ["nightOwl", "earlyBird", "lunchBreak", "cookieBurner", "newYear", "thumbWarrior", "bendy", "crossTrainer"],
+    ["nightOwl", "earlyBird", "lunchBreak", "cookieBurner", "newYear", "thumbWarrior", "bendy", "crossTrainer", "sleighRide"],
   );
 });
 
@@ -279,3 +280,15 @@ test("advent20: 20 doors in a row earn it", () => yes("advent20", doors(5, 24)))
 test("advent20: 19 in a row don't", () => no("advent20", doors(6, 24)));
 test("advent: all 24 doors earn it", () => yes("advent", doors(1, 24)));
 test("advent: 23 doors don't", () => no("advent", [...doors(1, 11), ...doors(13, 24)]));
+
+test("sleighRide: a kept ride on the sleigh bike in the Santa hat earns it", () =>
+  yes("sleighRide", [ride({ look: encodeLook({ ...rolledChoice(1), bike: "sleigh", helmetStyle: "santa" }) })]));
+test("sleighRide: the sleigh bike in another headgear doesn't", () =>
+  no("sleighRide", [ride({ look: encodeLook({ ...rolledChoice(1), bike: "sleigh", helmetStyle: "road" }) })]));
+test("sleighRide: the Santa hat on another bike doesn't", () =>
+  no("sleighRide", [ride({ look: encodeLook({ ...rolledChoice(1), bike: "road", helmetStyle: "santa" }) })]));
+test("sleighRide: a record without a look, with none kept, or with an unreadable one doesn't, and doesn't throw", () => {
+  no("sleighRide", [ride({ look: null })]);
+  no("sleighRide", [ride()]);
+  no("sleighRide", [ride({ look: "zzz" })]);
+});

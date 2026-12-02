@@ -97,3 +97,9 @@ test("the panorama is sharp where it starts and softer the further away, as a de
   assert.equal(blurRadius(6000, blur), 3);
   assert.equal(blurRadius(9000, blur), 3, "no softer than the softest");
 });
+
+test("the panorama's lower edge eases into its blur, so no step shows where the sharp live scene ends", () => {
+  const blur = { split: 2500, softest: 6000, texels: 3 };
+  assert.ok(blurRadius(3500, blur) < 0.25 * 3, "a kilometre past the split, still under a quarter of the blur");
+  assert.ok(blurRadius(4250, blur) <= 0.5 * 3, "halfway, at most half");
+});

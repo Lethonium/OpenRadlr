@@ -219,6 +219,44 @@ test("setRoute places the riders on the new route and keeps the store", () => {
   assert.ok(baker.jobs.length >= baked);
 });
 
+test("prepare draws a view off screen and bakes what it asked for: the screen stays untouched", () => {
+  const { view, baker, screen } = make();
+  view.prepare("side", frame(), { width: 800, height: 600, ratio: 1 });
+  assert.ok(viewsBaked(baker).has("side"));
+  assert.equal(screen.calls.fillRect, 0);
+  assert.equal(screen.canvas.width, 0);
+});
+
+test("prepare says how many sprites still wait, and none once they are baked", () => {
+  const { view } = make({ baker: fakeBaker({ cost: 10 }) });
+  const first = view.prepare("map", frame(), { width: 800, height: 600, ratio: 1 });
+  assert.ok(first > 0);
+  let left = first;
+  for (let i = 0; i < 200 && left > 0; i++) left = view.prepare("map", frame(), { width: 800, height: 600, ratio: 1 });
+  assert.equal(left, 0);
+});
+
+test("prepare keeps the shown view: the next frame draws the mode that was set", () => {
+  const { view, baker } = make();
+  view.prepare("side", frame(), { width: 800, height: 600, ratio: 1 });
+  baker.jobs.length = 0;
+  view.render(frame({ riders: [rider(1, 10), rider(7, 30)], me: rider(1, 10) }));
+  assert.ok(baker.jobs.every((job) => job.view !== "side"), "the map is shown");
+});
+
+test("a view prepared at the screen's size still sizes the screen on its first frame", () => {
+  const { view, screen } = make();
+  view.prepare("map", frame(), { width: 800, height: 600, ratio: 1 });
+  view.render(frame());
+  assert.equal(screen.canvas.width, 800);
+  assert.equal(screen.canvas.height, 600);
+});
+
+test("prepare without WebGL2 does nothing and leaves nothing waiting", () => {
+  const { view } = make({ unavailable: true });
+  assert.equal(view.prepare("map", frame(), { width: 800, height: 600, ratio: 1 }), 0);
+});
+
 test("dispose frees the baker once", () => {
   const { view, baker } = make();
   view.render(frame());

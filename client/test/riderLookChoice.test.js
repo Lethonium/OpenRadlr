@@ -48,6 +48,44 @@ test("every slot has a free option first, and the fun pieces are earned", () => 
   assert.equal(unlockOf("sockHeight", "crew"), undefined);
 });
 
+test("the sleigh bike and the trailer sit at the end, behind the advent and sleighRide achievements", () => {
+  const unlockOf = (slot, id) => LOOK_SLOTS[slot].options.find((o) => o.id === id).unlock;
+  assert.equal(unlockOf("bike", "sleigh"), "advent");
+  assert.equal(unlockOf("trailer", "sleigh"), "sleighRide");
+  assert.equal(Object.keys(LOOK_SLOTS).at(-1), "trailer");
+  assert.equal(LOOK_SLOTS.bike.options.at(-1).id, "sleigh");
+});
+
+test("the sleigh bike and trailer survive the code", () => {
+  const decoded = decodeLook(encodeLook({ ...rolledChoice(2), bike: "sleigh", trailer: "sleigh" }));
+  assert.deepEqual([decoded.bike, decoded.trailer], ["sleigh", "sleigh"]);
+});
+
+test("a code from a client without the trailer slot has no trailer, and draws none", () => {
+  const code = encodeLook({ ...rolledChoice(2), trailer: "sleigh" }).slice(0, -1);
+  const decoded = decodeLook(code);
+  assert.equal("trailer" in decoded, false);
+  assert.equal(lookFromChoice(decoded, lookOf(2)).trailer, null);
+});
+
+test("a catalogue without the sleigh bike leaves the bike out of a code that names it", () => {
+  const code = encodeLook({ ...rolledChoice(2), bike: "sleigh" });
+  const options = LOOK_SLOTS.bike.options;
+  const sleigh = options.pop();
+  try {
+    assert.equal(sleigh.id, "sleigh");
+    assert.equal("bike" in decodeLook(code), false);
+  } finally {
+    options.push(sleigh);
+  }
+});
+
+test("lookFromChoice turns the trailer choice into the rig's trailer", () => {
+  assert.equal(lookFromChoice({ trailer: "sleigh" }, lookOf(2)).trailer, "sleigh");
+  assert.equal(lookFromChoice({ trailer: "none" }, lookOf(2)).trailer, null);
+  assert.equal(lookFromChoice({}, lookOf(2)).trailer, null);
+});
+
 test("isUnlocked follows the earned achievements", () => {
   const knee = LOOK_SLOTS.sockHeight.options.find((o) => o.id === "knee");
   assert.equal(isUnlocked(knee, {}), false);
@@ -107,7 +145,7 @@ test("a choice turns into the look the rig draws", () => {
   assert.equal(look.gloves, false);
   assert.equal(look.classic, true);
   const partial = lookFromChoice({ kit: "long" }, base);
-  assert.deepEqual({ ...partial, kit: base.kit }, { ...base, classic: false });
+  assert.deepEqual({ ...partial, kit: base.kit }, { ...base, classic: false, trailer: null });
 });
 
 test("the look is kept in the rider's storage", () => {
