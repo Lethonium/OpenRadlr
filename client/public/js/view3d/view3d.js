@@ -33,6 +33,8 @@ import { goalBoardSpot } from "./boards.js";
 import { anchorGoalBoards, resolvePending } from "../ride/goalBoards.js";
 import { resolveBiome } from "./biomes/index.js";
 import { LabelVisibility, labelLook } from "./labels.js";
+import { WHEEL_GAP, wheelGaps } from "./wheelGaps.js";
+import { formatWheelGap } from "../util/format.js";
 import { groundHeight, labelInSight, plotBoxes } from "./labelSight.js";
 import { isRemote } from "../view/remoteRiders.js";
 import { QUALITY_LEVELS, qualitySettings, renderPixelRatio } from "./quality.js";
@@ -309,6 +311,11 @@ export class View3D {
   #backdrop = null;
   #backdropEye = new THREE.Vector3();
   #labels = new Map();
+  /** First person: the gap tags on the backs ahead by rider id, and the lists reused to find them each frame. */
+  #gapTags = new Map();
+  #gapRiders = [];
+  #gapPlaced = new Map();
+  #gaps = [];
   #labelVisibility = new LabelVisibility();
   /** Statue rows by gym: `{ tops, xs, model, row }` (the layer draws them; this answers `statueTargets`). */
   #statues = new Map();
@@ -998,7 +1005,10 @@ export class View3D {
       }
     }
 
-    const labels = () => this.#updateLabels(placed, myId, viewProjection, width, height, this.worldScene.seatHeads(), timeS);
+    const labels = () => {
+      this.#updateLabels(placed, myId, viewProjection, width, height, this.worldScene.seatHeads(), timeS);
+      this.#updateGaps(firstPerson && me && !myVehicle ? me : null, placed, viewProjection, width, height);
+    };
     if (timings) timings.time("labels", labels);
     else labels();
     for (const id of this.#clips.keys()) if (!gymSpots.has(id)) this.#clips.delete(id);
@@ -1177,6 +1187,50 @@ export class View3D {
     }
   }
 
+  /**
+   * First person: the wheel gap on the back of each rider just ahead of `me` (my placed rider; null takes them all
+   * down). A tag goes where its rider is behind the camera or off the screen.
+   */
+  #updateGaps(me, placed, viewProjection, width, height) {
+    if (!me && this.#gapTags.size === 0) return;
+    const riders = this.#gapRiders;
+    const byId = this.#gapPlaced;
+    riders.length = 0;
+    byId.clear();
+    if (me) {
+      for (const p of placed) {
+        if (p.gym) continue;
+        riders.push(p.rider);
+        byId.set(p.rider.id, p);
+      }
+      wheelGaps(this.route, me.rider, riders, this.#gaps);
+    } else this.#gaps.length = 0;
+    const used = new Set();
+    for (const { rider, gapM } of this.#gaps) {
+      const { position, forward } = byId.get(rider.id);
+      const back = [position[0] - forward[0] * 0.35, position[1] + 1.05, position[2] - forward[2] * 0.35];
+      const screen = projectToScreen(viewProjection, back, width, height);
+      if (!screen) continue;
+      let tag = this.#gapTags.get(rider.id);
+      if (!tag) {
+        tag = document.createElement("div");
+        tag.className = "gap3d";
+        this.labelLayer.append(tag);
+        this.#gapTags.set(rider.id, tag);
+      }
+      const text = formatWheelGap(gapM);
+      if (tag.textContent !== text) tag.textContent = text;
+      const look = labelLook(Math.hypot(back[0] - this.camera.eye[0], back[1] - this.camera.eye[1], back[2] - this.camera.eye[2]), WHEEL_GAP.maxM + 5);
+      tag.style.transform = `translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px) translate(-50%, -50%) scale(${look.scale.toFixed(3)})`;
+      used.add(rider.id);
+    }
+    for (const [id, tag] of this.#gapTags) {
+      if (used.has(id)) continue;
+      tag.remove();
+      this.#gapTags.delete(id);
+    }
+  }
+
   #label(rider, myId) {
     let element = this.#labels.get(rider.id);
     if (!element) {
@@ -1197,6 +1251,8 @@ export class View3D {
   dispose() {
     this.#labels.forEach((element) => element.remove());
     this.#labels.clear();
+    this.#gapTags.forEach((tag) => tag.remove());
+    this.#gapTags.clear();
     // The world scene is this view's; the engine stays for the next view on the canvas.
     this.#backdrop?.backdrop?.dispose();
     this.#backdrop = null;

@@ -1465,3 +1465,22 @@ test("in my own view on the road only my rider is in first person, and the rider
   assert.equal(pov.find((r) => r.id === 2).firstPerson ?? false, false);
   assert.equal(entries("chase").find((r) => r.id === 1).firstPerson ?? false, false);
 });
+
+test("in my own view the rider just ahead carries the wheel gap, gone in the chase camera", (t) => {
+  const route = new RouteGeometry({ ...squareRoute(), lanes: 2, points: [[0, 0, 100], [250, 0, 100], [250, 250, 110], [0, 250, 110]] });
+  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, route, { biome: "temperate", crowd: { people: [], figure: "person" } }, { engine: fakeEngine() });
+  const { layer, labels } = labelDom(t);
+  view.labelLayer = layer;
+  const rider = (id, distance) => ({ id, name: "R", distance, lane: 1, speed: 10, power: 200 });
+  const render = (mode) => {
+    view.setCameraMode(mode);
+    view.render({ riders: [rider(1, 120), rider(2, 124), rider(3, 140)], myId: 1, timeS: 1, colors });
+  };
+  render("pov");
+  const tags = labels.filter((el) => el.className === "gap3d");
+  assert.deepEqual(tags.map((tag) => tag.textContent), ["2.3 m"], "one tag, for the rider 4 m ahead");
+  let removed = false;
+  tags[0].remove = () => (removed = true);
+  render("chase");
+  assert.ok(removed, "the tag goes with the camera");
+});
