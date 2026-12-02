@@ -121,6 +121,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const blobScale = new THREE.Vector3(BLOB_LENGTH, 1, BLOB_WIDTH);
   const position = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
+  const headScratch = new THREE.Vector3();
 
   /**
    * Yaw so that +x lands on `forward` (rotation about y takes +x to (cos, 0, -sin)), pitch up with its slope, then
@@ -452,6 +453,16 @@ export function createRiderLayer({ settings, uniforms, track }) {
     cyclistOf: (id) => {
       const record = active.get(keyById.get(id));
       return record?.drawn ? record.cyclist : null;
+    },
+    /**
+     * The head of the full cyclist drawn for this rider id last frame as [metres ahead, metres up] in its bike's frame
+     * (the first-person eye), or null.
+     */
+    headOf: (id) => {
+      const record = active.get(keyById.get(id));
+      if (!record?.drawn || !record.cyclist.rider?.headPos) return null;
+      const head = record.cyclist.rider.headPos(headScratch);
+      return [head.x, head.y];
     },
     /** The vehicle asset drawn for this vehicle id last frame, or null. */
     vehicleOf: (id) => [...vehicles.values()].find((record) => record.drawn && record.key.startsWith(`${id}|`))?.vehicle ?? null,

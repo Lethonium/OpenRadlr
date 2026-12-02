@@ -440,3 +440,13 @@ test("leaving first person shows body and bike again", () => {
   assert.ok(bikeMeshes(cyclist).every((mesh) => shown(mesh)), "the bike is back");
   assert.ok(!shown(hands), "the hands alone are hidden again");
 });
+
+test("my head is given in my bike's frame, ahead and up", () => {
+  const { layer } = make();
+  assert.equal(layer.headOf(1), null, "nothing drawn yet");
+  layer.update(frame([entry(1, 3, { me: true, firstPerson: true, forward: [0, 0, -1] })]));
+  const head = layer.cyclistOf(1).rider.headPos();
+  const [ahead, up] = layer.headOf(1);
+  assert.ok(Math.abs(ahead - head.x) < 1e-9 && Math.abs(up - head.y) < 1e-9, `${ahead},${up} vs ${head.x},${head.y}`);
+  assert.ok(up > 1 && up < 2, "a head's height");
+});

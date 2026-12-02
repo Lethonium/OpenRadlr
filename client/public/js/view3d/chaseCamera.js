@@ -13,8 +13,10 @@ export const CAMERA_MODES = Object.freeze({
   close: { label: "Close", back: 3.0, up: 1.55, lookAhead: 8, lookUp: 1.2 }, // i18n-ok (English id label; the UI translates by mode)
   drone: { label: "Drone", back: 15, up: 7.5, lookAhead: 16, lookUp: 0.5 }, // i18n-ok (English id label; the UI translates by mode)
   side: { label: "TV side", side: true, ahead: 3, up: 1.7, lookUp: 1.0 }, // i18n-ok (English id label; the UI translates by mode)
-  // In my own head on the hoods: rolls a share of my lean, rocks a little on hard efforts (radians), a wider lens.
-  pov: { label: "My view", pov: true, up: 1.42, ahead: 0.18, lookAhead: 12, lookUp: 1.0, rollShare: 1 / 3, rock: 0.01, fovY: (66 * Math.PI) / 180 }, // i18n-ok (English id label; the UI translates by mode)
+  // In my own head: `head` (metres ahead, up) is a road rider's until my rig's is known; the eye sits `back` behind and
+  // `rise` over it, looking `pitch` down, so my hands on the bar show at the bottom. Rolls a share of my lean and rocks a
+  // little on hard efforts (radians); a wider lens.
+  pov: { label: "My view", pov: true, head: [0.24, 1.33], back: 0.55, rise: 0.2, pitch: (14 * Math.PI) / 180, lookAhead: 12, rollShare: 1 / 3, rock: 0.01, fovY: (70 * Math.PI) / 180 }, // i18n-ok (English id label; the UI translates by mode)
 });
 
 /** Backwards-compatible default (chase). */
@@ -39,14 +41,17 @@ const EFFORT_W = Object.freeze([200, 400]);
 
 /**
  * The first-person pose from my placed rider (`position` on the road, unit `forward`, `lean` in radians, positive
- * tipping right): the eye stays in the leaned head; the view rolls `rollShare` of `roll`, plus `rock`.
+ * tipping right; `head` its rig's head, metres ahead and up in the bike's frame): the eye leans with the head; the view
+ * rolls `rollShare` of `roll`, plus `rock`.
  */
 export function povPose(me, settings, { roll = me.lean, rock = 0 } = {}) {
+  const [headAhead, headUp] = me.head ?? settings.head;
   const forward = me.forward;
   const right = normalize(cross(forward, UP));
-  const headUp = add(scale(UP, Math.cos(me.lean)), scale(right, Math.sin(me.lean)));
-  const eye = add(add(me.position, scale(forward, settings.ahead)), scale(headUp, settings.up));
-  const target = add(add(me.position, scale(forward, settings.lookAhead)), [0, settings.lookUp, 0]);
+  const leaned = add(scale(UP, Math.cos(me.lean)), scale(right, Math.sin(me.lean)));
+  const eye = add(add(me.position, scale(forward, headAhead - settings.back)), scale(leaned, headUp + settings.rise));
+  const look = add(scale(forward, Math.cos(settings.pitch)), scale(UP, -Math.sin(settings.pitch)));
+  const target = add(eye, scale(look, settings.lookAhead));
   const tilt = settings.rollShare * roll + rock;
   const up = tilt === 0 ? [...UP] : add(scale(UP, Math.cos(tilt)), scale(right, Math.sin(tilt)));
   return { eye, target, up };
@@ -112,7 +117,7 @@ export class ChaseCamera {
 
   /**
    * Follows a rider given by distance and continuous lane; `vehicle` is the layout when aboard one. `me` is my placed
-   * rider for the first-person camera: `{position, forward, lean, cadence, power}`.
+   * rider for the first-person camera: `{position, forward, lean, cadence, power, head}` (`head` as in `povPose`, or null).
    */
   update(distance, lane, dt, vehicle = null, me = null) {
     const step = Math.max(0, dt);

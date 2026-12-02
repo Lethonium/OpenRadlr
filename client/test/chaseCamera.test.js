@@ -17,18 +17,26 @@ test("the chase camera's eye follows the riding line", () => {
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
 const flat = { position: [0, 0, 0], forward: [1, 0, 0], lean: 0 };
 
-test("the pov eye sits in the head above my rider", () => {
-  const { eye, target, up } = povPose(flat, CAMERA_MODES.pov);
-  assert.ok(near(eye[0], CAMERA_MODES.pov.ahead) && near(eye[1], CAMERA_MODES.pov.up) && near(eye[2], 0));
-  assert.ok(target[0] > eye[0]);
+test("the pov eye sits just behind and over my rider's head, looking a little down the road", () => {
+  const pov = CAMERA_MODES.pov;
+  const { eye, target, up } = povPose({ ...flat, head: [0.3, 1.4] }, pov);
+  assert.ok(near(eye[0], 0.3 - pov.back) && near(eye[1], 1.4 + pov.rise) && near(eye[2], 0), `${eye}`);
+  assert.ok(near(Math.atan2(eye[1] - target[1], target[0] - eye[0]), pov.pitch), "pitched down");
   assert.ok(near(up[0], 0) && near(up[1], 1) && near(up[2], 0));
 });
 
+test("without my rig's head the pov eye takes a road rider's", () => {
+  const pov = CAMERA_MODES.pov;
+  const { eye } = povPose(flat, pov);
+  assert.ok(near(eye[0], pov.head[0] - pov.back) && near(eye[1], pov.head[1] + pov.rise));
+});
+
 test("the pov eye follows the leaned head, not the road centre", () => {
-  const { eye } = povPose({ ...flat, lean: 0.3 }, CAMERA_MODES.pov);
+  const height = 1.4 + CAMERA_MODES.pov.rise;
+  const { eye } = povPose({ ...flat, lean: 0.3, head: [0.3, 1.4] }, CAMERA_MODES.pov);
   // Heading +x, the rider's right is +z.
-  assert.ok(near(eye[2], Math.sin(0.3) * CAMERA_MODES.pov.up));
-  assert.ok(near(eye[1], Math.cos(0.3) * CAMERA_MODES.pov.up));
+  assert.ok(near(eye[2], Math.sin(0.3) * height));
+  assert.ok(near(eye[1], Math.cos(0.3) * height));
 });
 
 test("the pov camera rolls a third of the lean", () => {

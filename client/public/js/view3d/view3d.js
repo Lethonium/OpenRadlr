@@ -851,7 +851,7 @@ export class View3D {
     } else if (me) {
       // My lean is eased here once a frame; the riders below reuse it.
       myLean = me.gym ? 0 : this.#leans.update(myId, leanAngle(me.rider.speed ?? 0, me.curvature ?? 0), dt);
-      this.camera.update(me.rider.distance, me.rider.lane, dt, myVehicle, { position: me.position, forward: me.forward, lean: myLean, cadence: myCadence ?? 0, power: me.rider.power ?? 0 });
+      this.camera.update(me.rider.distance, me.rider.lane, dt, myVehicle, { position: me.position, forward: me.forward, lean: myLean, cadence: myCadence ?? 0, power: me.rider.power ?? 0, head: this.worldScene.headOf?.(myId) ?? null });
     }
     if (!this.camera.eye) return;
 
