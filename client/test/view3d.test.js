@@ -204,7 +204,7 @@ test("camera modes: drone is high, side looks at the rider from the road side", 
   const midway = camera.eye[0];
   camera.update(100, 1.5, 1);
   assert.ok(Math.abs(camera.eye[0] - (100 - 3)) < 1e-3 && midway < camera.eye[0], "the switch blends in");
-  for (let i = 0; i < 4; i += 1) camera.cycle();
+  for (let i = 0; i < 5; i += 1) camera.cycle();
   assert.equal(camera.mode, "close", "cycling wraps around");
 });
 
