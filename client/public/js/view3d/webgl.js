@@ -13,7 +13,7 @@ const answers = new WeakMap();
  */
 export function isWebGl2Available(doc = globalThis.document) {
   if (doc && answers.has(doc)) return answers.get(doc);
-  let available = false;
+  let available;
   try {
     const gl = doc.createElement("canvas").getContext("webgl2");
     available = Boolean(gl?.getExtension("EXT_color_buffer_float"));

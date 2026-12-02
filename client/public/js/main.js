@@ -464,7 +464,7 @@ async function rebuildRideWorld(mode = null) {
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
         buildScene,
         createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent }),
-        warmUp: (view) => warmUpView(view, { device: deviceKind(app.trainer), startM: me?.distance ?? 0, signal: controller.signal }),
+        warmUp: (view) => warmUpView(view, { device: deviceKind(app.trainer), startM: me?.distance ?? 0, signal: controller.signal, live: true }),
         onStep: (step) => current() && overlay.step(step),
         onEvent: logWorldEvent,
         isCurrent: current,
@@ -1451,7 +1451,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   writeSetting(RIDE_RUNNING_KEY, "1");
   // A rebuild from the last ride may still be freeing its world: never two on the canvas.
   await rideWorldDone;
-  const screen = new LoadingScreen($("loading"));
+  const screen = new LoadingScreen($("loading"), { motion: !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, keyboard: !touchScreen() });
   screen.show(app.route.name);
   const controller = new AbortController();
   // Back to the menu at once; a build still under way is dropped when it lands (the loader disposes what it made).
@@ -1513,25 +1513,97 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   return result;
 }
 
+/** Most the 2D views' sprites may take to bake behind the loading screen (ms); the rest bake as they show. */
+const WARM_UP_2D_CAP_MS = 6000;
+
 /**
- * Draws `view`'s first frames behind the loading screen, following a stand-in of my rider where the ride starts, until
- * the view is ready and its frames are steady (see ride/warmUp.js).
+ * Draws `view`'s first frames behind the loading screen until the view is ready and its frames are steady (see
+ * ride/warmUp.js): dressed first (my look, the gyms' statues, the boards' posters), so nothing is made after it shows.
+ * Before joining it follows a stand-in of my rider where the ride starts; `live` (a rebuild mid-ride) draws the ride
+ * as it is, my rider and the others where they are now. Then the 2D views are made and their sprites baked, so the
+ * first switch to the map or the side view has nothing left to make.
  */
-function warmUpView(view, { device, startM, signal }) {
+async function warmUpView(view, { device, startM, signal, live = false }) {
   view.rideMode();
   if (view.route !== app.route) view.setRoute(app.route);
   const camera = readSetting(CAMERA_KEY);
   if (CAMERA_MODES[camera]) view.setCameraMode(camera);
   view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
-  const rider = { id: WARM_UP_RIDER, name: app.profile.name ?? "", route: app.route.id, distance: startM, lane: 1, speed: 0, power: 0, cadence: 0, device, exercise: null };
+  await dressRideView(view);
+  if (signal?.aborted) return;
+  const standIn = { id: WARM_UP_RIDER, name: app.profile.name ?? "", route: app.route.id, distance: startM, lane: 1, speed: 0, power: 0, cadence: 0, device, exercise: null };
+  const rideNow = () => {
+    const riders = live && app.smoother ? app.smoother.sample(now()) : [];
+    const me = riders.find((rider) => rider.id === app.riderId);
+    return me ? { riders, myId: app.riderId, me } : { riders: [standIn], myId: WARM_UP_RIDER, me: standIn };
+  };
   const colors = themeColors();
-  return warmUp({
-    render: () => view.render({ riders: [rider], myId: WARM_UP_RIDER, myCadence: 0, timeS: performance.now() / 1000, utcSeconds: Date.now() / 1000, colors }),
+  const clock = { now: () => performance.now(), nextFrame: () => new Promise((resolve) => requestAnimationFrame(resolve)), signal };
+  const result = await warmUp({
+    render: () => {
+      const { riders, myId } = rideNow();
+      view.render({ riders, myId, myCadence: 0, timeS: performance.now() / 1000, utcSeconds: Date.now() / 1000, colors });
+    },
     ready: () => view.ready,
-    now: () => performance.now(),
-    nextFrame: () => new Promise((resolve) => requestAnimationFrame(resolve)),
-    signal,
-  }).then((result) => logWorldEvent(`warm-up ${result.frames} frames, ${Math.round(result.ms)} ms${result.steady ? "" : " (cap)"}`)); // i18n-ok: a performance log line
+    ...clock,
+  });
+  logWorldEvent(`warm-up ${result.frames} frames, ${Math.round(result.ms)} ms${result.steady ? "" : " (cap)"}`); // i18n-ok: a performance log line
+  if (result.aborted) return;
+  const view2d = make2d(view.world);
+  if (!view2d) return;
+  own2d(view, view2d);
+  // The 2D views show where the 3D view does, at its size.
+  const box = $("world3d");
+  const size = { width: box.clientWidth, height: box.clientHeight };
+  let waiting = Infinity;
+  const baked = await warmUp({
+    render: (i) => {
+      const { riders, myId, me } = rideNow();
+      waiting = view2d.prepare(i % 2 ? "side" : "map", { riders: riders.filter(onMyRoute), myId, me, timeS: performance.now() / 1000, utcSeconds: Date.now() / 1000, colors }, size);
+    },
+    ready: () => waiting === 0,
+    capMs: WARM_UP_2D_CAP_MS,
+    ...clock,
+  });
+  logWorldEvent(`2D sprites ${baked.frames} frames, ${Math.round(baked.ms)} ms${baked.steady ? "" : `, ${waiting} left`}`); // i18n-ok: a performance log line
+}
+
+/** The 2D views made for a 3D view while it loaded; they go with it unless `show2d` took them. */
+const prepared2d = new WeakMap();
+
+/** Ties `view2d` to `view`: disposing the 3D view (a cancelled load, a rebuild, the ride's end) frees it too. */
+function own2d(view, view2d) {
+  prepared2d.set(view, view2d);
+  const dispose = view.dispose.bind(view);
+  view.dispose = () => {
+    prepared2d.get(view)?.dispose();
+    prepared2d.delete(view);
+    dispose();
+  };
+}
+
+/** The statue rows each view was given, so showing it does not make them again. */
+const dressedStatues = new WeakMap();
+const statueKey = (rows) => JSON.stringify(rows.map((row) => [row.gym.cafeId, row.figures, row.material]));
+
+/**
+ * The gyms' statue rows for the ride's view (#77). A workout whose café this route does not start at shows its
+ * figures at the gym here.
+ */
+function rideStatueRows(view) {
+  const rideGym = gymOfRoute(view.gyms, app.route);
+  const plan = app.workoutPlan;
+  const override = app.workout && rideGym && plan && rideGym.cafeId !== plan.venue ? { gym: rideGym, plan } : null;
+  return statueRows(view.gyms, PRESETS, override);
+}
+
+/** Gives the ride's view my look, the statues and the posters (before its warm-up: made then, not in the ride). */
+async function dressRideView(view) {
+  view.setMyLook(myLookCode());
+  const rows = rideStatueRows(view);
+  view.setStatues(rows);
+  dressedStatues.set(view, statueKey(rows));
+  await paintRideBoardPosters(view, { isCurrent: () => true });
 }
 
 /** Ends the menu; keeps its 3D view for the ride if it shows `routeId` or a route of `map`. */
@@ -6722,7 +6794,7 @@ function show3d(scene, view, mode = null) {
   // Its first seconds compile shaders and settle: not a measure of the device.
   qualityProbe().settle(now(), QUALITY_PROBE_WARMUP_S);
   app.view3d.setLemons(app.lemonHunt?.lemons);
-  show2d(app.view3d.world);
+  show2d(app.view3d.world, view);
   applyMyLook();
   if (app.view3d.route !== app.route) app.view3d.setRoute(app.route);
   $("view-note").textContent = "";
@@ -6735,13 +6807,11 @@ function show3d(scene, view, mode = null) {
   // The stored level changed since this world was loaded: it is being built again at that level.
   if (app.view3d !== view) return;
   setViewMode(mode ?? startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
-  // Each gym's statues (also on a view taken over from the menu, which had its own rows).
-  // A workout whose café this route does not start at shows its figures at the gym here.
+  // Each gym's statues, unless the loading gave the view these rows already (a workout's may differ).
+  const rows = rideStatueRows(app.view3d);
+  if (dressedStatues.get(app.view3d) !== statueKey(rows)) app.view3d.setStatues(rows);
+  dressedStatues.set(app.view3d, statueKey(rows));
   const rideGym = gymOfRoute(app.view3d.gyms, app.route);
-  const plan = app.workoutPlan;
-  const override = app.workout && rideGym && plan && rideGym.cafeId !== plan.venue ? { gym: rideGym, plan } : null;
-  const rows = statueRows(app.view3d.gyms, PRESETS, override);
-  app.view3d.setStatues(rows);
   app.workoutGym = app.workout ? rideGym : null;
   app.workoutRowFigures = app.workout ? (rows.find((row) => row.gym === rideGym)?.figures ?? []) : [];
   // The workout watches my avatar on the gym mat (#77), from the front and, in the side-view box, from the side.
@@ -6844,8 +6914,8 @@ function setQuality(quality) {
   // Another level on the road is a new world, built (the old one freed first) under the overlay; the studio's changes in place.
   if (changed && !app.studio && app.routeFile) return rebuildRideWorld(app.viewMode === "map" ? null : app.viewMode);
   view.setQuality(quality);
-  // The posters' atlas size goes with the level.
-  paintRideBoardPosters(view);
+  // The posters' atlas size goes with the level (the loading painted the first ones).
+  if (changed) paintRideBoardPosters(view);
 }
 
 /**
@@ -6870,7 +6940,7 @@ let rideAtlas = null;
  * Painted when the view is shown and again when its quality (so its atlas size) changes; only the uploads chosen for a
  * board are decoded. The menu's drone view and the studio get the defaults only.
  */
-async function paintRideBoardPosters(view) {
+async function paintRideBoardPosters(view, { isCurrent = () => app.view3d === view } = {}) {
   if (!view?.boards?.length || app.studio) return;
   const route = app.route;
   let entries = [];
@@ -6891,7 +6961,7 @@ async function paintRideBoardPosters(view) {
       previous: rideAtlas,
     });
     // Another view or route came meanwhile: its own paint wins.
-    if (app.view3d !== view || app.route !== route) return;
+    if (!isCurrent() || app.route !== route) return;
     rideAtlas = plan;
     view.setBoardPosters(plan.atlas, plan.slotOf, plan.slotCount);
   } catch (error) {
@@ -6910,15 +6980,24 @@ function setTimeMode(mode) {
   app.viewPopover?.refresh();
 }
 
-/** The 2D views of the built world (the same scene the 3D view draws); none where the sprite baker cannot start. */
-function show2d(scene) {
-  dispose2d();
-  if (!scene) return;
+/** The 2D views of a built world (the same scene the 3D view draws); null where the sprite baker cannot start. */
+function make2d(scene) {
+  if (!scene) return null;
   const view = new View2D($("ride-map"), app.route, scene, { season: app.season, timeMode: app.timeMode, weather: weatherToday() });
-  if (!view.available) {
-    view.dispose();
-    return;
-  }
+  if (view.available) return view;
+  view.dispose();
+  return null;
+}
+
+/** Shows the 2D views of `view3d`'s world: the ones its loading made, or new ones. */
+function show2d(scene, view3d = null) {
+  const prepared = view3d ? prepared2d.get(view3d) : null;
+  if (view3d) prepared2d.delete(view3d);
+  dispose2d();
+  const view = prepared ?? make2d(scene);
+  if (!view) return;
+  view.setRoute(app.route);
+  view.setTimeMode(app.timeMode);
   app.view2d = view;
 }
 
