@@ -28,3 +28,15 @@ test("a long ride keeps the newest lines and says so", () => {
   assert.ok(!text.includes("e1") && text.includes("e2") && text.includes("e4"));
   assert.ok(text.includes("(2 older lines dropped)"));
 });
+
+test("a sample with the heap size writes it", () => {
+  const log = new PerfLog({ startMs: 0, header: {} });
+  log.sample(500, { fps: 60, worstMs: 17, level: "low", scale: 1, calls: null, triangles: null, heapMb: 312.4 });
+  assert.ok(log.text().includes("0.5 s  60 fps  max 17 ms  low  100%  heap 312 MB"));
+});
+
+test("a sample without the heap size writes none", () => {
+  const log = new PerfLog({ startMs: 0, header: {} });
+  log.sample(500, { fps: 60, worstMs: 17, level: "low", scale: 1, calls: null, triangles: null });
+  assert.equal(log.text().includes("heap"), false);
+});

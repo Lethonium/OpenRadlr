@@ -1010,55 +1010,72 @@ test("a new weather reaches the island on screen", async () => {
   assert.deepEqual(asked, [{ date: null, override: null }]);
 });
 
-// --- the ride's level, built ahead behind the menu -------------------------------------------------
+// --- the ride's level is not built behind the menu (the loading screen builds it) -----------------
 
-/** A stage whose views record what they are asked to build ahead; `rideLevel` is the level the ride would start at. */
-function preparingStage(rideLevel, detail = "high") {
+test("the menu builds no ride level ahead", async () => {
   const { stage, log } = fakeStage();
   const builds = [];
   const base = stage.deps.buildScene;
   stage.deps.buildScene = (file, others, options) => {
     builds.push(options?.detail ?? null);
-    return options?.detail ? Promise.resolve({ plan: { detail: options.detail }, detail: options.detail, season: options.season }) : base(file, others, options);
+    return base(file, others, options);
   };
   const created = stage.deps.createView;
   stage.deps.createView = (route, scene) => {
-    const view = created(route, { ...scene, detail });
+    const view = created(route, scene);
     view.quality = "low";
     view.prepared = [];
     view.preloadQuality = (...args) => view.prepared.push(args);
     return view;
   };
-  stage.deps.rideLevel = () => rideLevel;
-  return { stage, log, builds };
-}
-
-test("behind the menu the ride's level is built ahead on the island's own plan when that plan suits it", async () => {
-  const { stage, log, builds } = preparingStage("high");
+  stage.deps.rideLevel = () => "high";
   await stage.select(listed, "rolling-hills");
   log.builds[0].resolve();
   await settle();
-  assert.deepEqual(log.views.at(-1).prepared, [["high"]]);
-  assert.deepEqual(builds.filter(Boolean), [], "no second plan");
+  assert.deepEqual(log.views.at(-1).prepared, []);
+  assert.deepEqual(builds.filter(Boolean), []);
 });
 
-test("a ride level the island's plan was not made for is planned in the worker first", async () => {
-  const { stage, log, builds } = preparingStage("medium");
+// --- the island turned off and on from the menu's settings ---------------------------------------
+
+test("set3d(false) disposes the island and reports no world", async () => {
+  const { stage, log } = fakeStage();
   await stage.select(listed, "rolling-hills");
   log.builds[0].resolve();
   await settle();
-  assert.deepEqual(builds.filter(Boolean), ["medium"]);
-  const [[level, plan, detail]] = log.views.at(-1).prepared;
-  assert.deepEqual([level, plan, detail], ["medium", { detail: "medium" }, "medium"]);
+  const view = log.views.at(-1);
+  stage.set3d(false);
+  assert.equal(view.disposed, true);
+  assert.equal(log.world.at(-1), false);
+  assert.equal(stage.uses3d, false);
 });
 
-test("nothing is built ahead for a ride at the menu's own level, in 2D, or before the level is known", async () => {
-  for (const level of ["low", null]) {
-    const { stage, log, builds } = preparingStage(level);
-    await stage.select(listed, "rolling-hills");
-    log.builds[0].resolve();
-    await settle();
-    assert.deepEqual(log.views.at(-1).prepared, [], String(level));
-    assert.deepEqual(builds.filter(Boolean), []);
-  }
+test("set3d(true) builds the picked route's island", async () => {
+  const { stage, log } = fakeStage();
+  stage.set3d(false);
+  await stage.select(listed, "rolling-hills");
+  assert.equal(log.builds.length, 0);
+  await stage.set3d(true);
+  await settle();
+  assert.equal(log.builds.length, 1);
+  assert.equal(log.builds[0].id, "rolling-hills");
+});
+
+test("a stage turned off builds nothing on a new pick", async () => {
+  const { stage, log } = fakeStage();
+  stage.set3d(false);
+  await stage.select(listed, "rolling-hills");
+  await settle();
+  assert.equal(log.builds.length, 0);
+  assert.equal(log.routes.at(-1).route, "rolling-hills", "the map still follows the pick");
+});
+
+test("an island still building when the menu turns 3D off is never shown", async () => {
+  const { stage, log } = fakeStage();
+  await stage.select(listed, "rolling-hills");
+  stage.set3d(false);
+  log.builds[0].resolve();
+  await settle();
+  assert.equal(log.views.length, 0);
+  assert.equal(log.world.includes(true), false);
 });

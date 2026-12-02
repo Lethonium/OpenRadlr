@@ -140,11 +140,14 @@ import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
 import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
-import { QualityProbe, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel } from "./view3d/qualityPick.js";
+import { QualityProbe, canTakeOverMenuWorld, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, slowFrameAction, crashStepDown } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
 import { droneLens, gymLens } from "./view3d/lenses.js";
 import { isWebGl2Available } from "./view3d/webgl.js";
+import { loadRideWorld } from "./ride/rideLoader.js";
+import { warmUp } from "./ride/warmUp.js";
+import { LoadingScreen } from "./view/loadingScreen.js";
 import { INSTRUCTOR } from "./view3d/studioLayout.js";
 import { elsewhereName, onRoute, ridesElsewhere } from "./ride/roadRiders.js";
 import { STUDIO_CAMERAS, StudioCamera, cameraModeOf } from "./view3d/studioCamera.js";
@@ -180,6 +183,8 @@ const now = () => performance.now() / 1000;
 const AUTOSAVE_INTERVAL_MS = 10_000;
 // Storage keys keep the old "openride." prefix so saved settings survive the rename.
 const VIEW_KEY = "openride.view";
+/** Set while a ride loads or runs, cleared when it ends or the page is left: still set on the next visit, the app crashed. */
+const RIDE_RUNNING_KEY = "openradlr.rideRunning";
 const CAMERA_KEY = "openride.camera";
 const TIME_KEY = "openride.time";
 const QUALITY_KEY = "openride.quality";
@@ -285,6 +290,62 @@ function initWeatherPicker() {
   }
 }
 
+/**
+ * The start menu's View settings (#start-settings): the ride's view, graphics level, camera, time of day and frame
+ * rate readout, on the same stored settings as the ride's View popover.
+ */
+function initViewSettings() {
+  const controls = viewControls({ studio: false });
+  const fill = (id, options, value) => {
+    const select = $(id);
+    select.replaceChildren(...options.map((option) => new Option(option.label, option.id)));
+    select.value = value;
+  };
+  const view = readSetting(VIEW_KEY);
+  fill("start-view", controls.modes, controls.modes.some((mode) => mode.id === view) ? view : "3d");
+  fill("start-graphics", controls.graphics, readSetting(QUALITY_AUTO_KEY) === "1" || !readSetting(QUALITY_KEY) ? "auto" : qualityLevel(readSetting(QUALITY_KEY)));
+  fill("start-camera", controls.cameras, CAMERA_MODES[readSetting(CAMERA_KEY)] ? readSetting(CAMERA_KEY) : "chase");
+  fill("start-time", controls.times, TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
+  $("start-fps").checked = showFps();
+  const wire = (id, kind) => {
+    const element = $(id);
+    if (element.viewListening) return;
+    element.addEventListener("change", (event) => applyMenuViewSetting(kind, event.target.type === "checkbox" ? event.target.checked : event.target.value));
+    element.viewListening = true;
+  };
+  wire("start-view", "view");
+  wire("start-graphics", "graphics");
+  wire("start-camera", "camera");
+  wire("start-time", "time");
+  wire("start-fps", "fps");
+}
+
+/** A View setting picked in the start menu: stored for the ride, and the island behind the menu follows it. */
+function applyMenuViewSetting(kind, value) {
+  if (kind === "view") writeSetting(VIEW_KEY, value);
+  else if (kind === "graphics") {
+    writeSetting(QUALITY_AUTO_KEY, value === "auto" ? "1" : "0");
+    writeSetting(QUALITY_KEY, value === "auto" ? deviceQuality() : qualityLevel(value));
+  } else if (kind === "camera") writeSetting(CAMERA_KEY, value);
+  else if (kind === "time") writeSetting(TIME_KEY, value);
+  else if (kind === "fps") setShowFps(Boolean(value));
+  if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
+}
+
+/** Turns the island behind the menu on or off; its canvas moves into the menu's background with it. */
+function setMenu3d(on) {
+  if (!app.menu) return;
+  const canvas = $("world3d");
+  if (on && canvas.parentElement !== $("menu-world")) $("menu-world").append(canvas);
+  $("setup").classList.toggle("world-building", on && !$("setup").classList.contains("world-ready"));
+  app.menu.set3d(on);
+  if (!on) {
+    $("setup").classList.remove("world-building");
+    const { parent, next } = app.menuCanvasHome;
+    if (canvas.parentElement !== parent) parent.insertBefore(canvas, next);
+  }
+}
+
 /** Changes the weather setting: saved, shown in every picker, and drawn from the next frame on. */
 function setWeatherMode(mode) {
   writeSetting(WEATHER_KEY, weatherMode(mode));
@@ -306,6 +367,7 @@ function applySeason({ mode, season }) {
 /** Fills the season pickers and binds them once. */
 function initSeasonPicker() {
   initWeatherPicker();
+  initViewSettings();
   for (const id of SEASON_PICKERS) {
     const select = $(id);
     if (!select) continue;
@@ -334,71 +396,100 @@ function setSeason(mode) {
     if (select) select.value = state.mode;
   }
   if (app.studio) return;
-  if (app.view3d) buildRideWorld();
+  if (app.view3d || rideWorldBuilding) rebuildRideWorld(app.viewMode === "map" ? null : app.viewMode);
   else app.menu?.biomeChanged();
 }
 
 /** The newest ride-world build; a later request makes an earlier one's result stale. */
 let rideWorldBuild = 0;
+/** Whether a ride-world build is under way (its overlay covers the 3D view). */
+let rideWorldBuilding = false;
+/** Stops the ride-world build under way (a newer one or the ride's end supersedes it). */
+let rideWorldAbort = null;
+/** Settles once the last ride-world build has finished and freed whatever it made: the next waits for it. */
+let rideWorldDone = Promise.resolve();
+
+/** Whether the ride can load its 3D world on request (a road ride on the map, on a device with WebGL 2). */
+function canLoadWorld() {
+  return Boolean(app.ride && app.routeFile && !app.studio && !app.workout && isWebGl2Available());
+}
+
+/** Drops a ride-world build under way: it frees what it made and shows nothing (the ride ended). */
+function stopRideWorldBuild() {
+  rideWorldAbort?.abort();
+  rideWorldAbort = null;
+  rideWorldBuild++;
+  rideWorldBuilding = false;
+}
 
 /**
- * Builds the ride's world for the current biome and swaps it in. Only the latest
- * request may swap, and it drops whatever view is on screen then, not the one
- * that was there when it started.
+ * Builds the ride's world again (another season or graphics level, or the 3D view asked for from the map) under an
+ * overlay over the 3D view while the HUD and the ride go on. The old world goes first: two worlds at once are too
+ * much for a small device. Only the newest build may show; an older one disposes what it made.
+ * @param {string} [mode] the view to show once built ("3d" or "side"); the stored view otherwise
  */
-function buildRideWorld() {
+async function rebuildRideWorld(mode = null) {
   const ride = app.ride;
-  const routeFile = app.routeFile;
-  const biome = app.biome;
-  const season = app.season;
-  if (!ride || !routeFile) return;
+  if (!ride || !app.routeFile || app.studio || !isWebGl2Available()) return;
   const build = ++rideWorldBuild;
-  $("view-note").textContent = t("view.building");
-  // On the 2D map say so on screen too (the note is in the menu); a 3D view keeps drawing the old world meanwhile.
-  showWorldStatus(app.viewMode === "3d" && app.view3d ? "" : t("view.building"));
-  Promise.all([fetchMapNeighbours(app.route, routesOf(app.info), fetchRouteFile), fetchMapNetwork(app.route, fetchNetworkFile)])
-    .then(([others, network]) => buildScene(routeFile, others, { network, biome, season, detail: qualityLevel(readSetting(QUALITY_KEY)) }))
-    .then((scene) => {
-      if (app.ride !== ride || build !== rideWorldBuild) return;
-      // The season changed while this was building: build the picked one instead.
-      if (app.season !== season) return buildRideWorld();
-      // Drop the old world's buffers before the new one is uploaded: two full
-      // maps at once are too much for a low-end GPU.
-      app.view3d?.dispose();
-      app.view3d = null;
-      dispose2d();
-      show3d(scene);
-    })
-    .catch((error) => {
-      if (app.ride !== ride || build !== rideWorldBuild) return;
-      console.error(error);
-      $("view-note").textContent = t("view.unavailable");
-      showWorldStatus("");
-    });
-}
-
-/** The ride's on-screen line while the 3D world builds; "" hides it. */
-function showWorldStatus(text) {
-  $("world-status").textContent = text;
-  $("world-status").hidden = !text;
-}
-
-/** How long the "3D world is ready" call stays when the ride is on the 2D map. */
-const WORLD_CALL_SECONDS = 15;
-/** How long the 2D map takes to fade out over a 3D world that has become ready (ms, see the `.covering` style). */
-const MAP_COVER_FADE_MS = 400;
-
-/** Offers the 3D view that just finished building while the ride shows the 2D map. */
-function offerWorld() {
-  clearTimeout(app.worldCallTimer);
-  $("world-call").hidden = false;
-  app.worldCallTimer = setTimeout(hideWorldCall, WORLD_CALL_SECONDS * 1000);
-}
-
-function hideWorldCall() {
-  clearTimeout(app.worldCallTimer);
-  app.worldCallTimer = null;
-  $("world-call").hidden = true;
+  rideWorldBuilding = true;
+  // An older build stops, and this one waits until it has freed its world: never two on the canvas.
+  rideWorldAbort?.abort();
+  const controller = new AbortController();
+  rideWorldAbort = controller;
+  const previous = rideWorldDone;
+  let finished = () => {};
+  rideWorldDone = new Promise((resolve) => (finished = resolve));
+  const overlay = new LoadingScreen($("world-loading"));
+  overlay.show();
+  const me = app.state ? myRider(app.state.riders) : null;
+  const old = app.view3d;
+  app.view3d = null;
+  app.view2d?.dispose();
+  app.view2d = null;
+  old?.dispose();
+  if (old) logWorldEvent("world disposed"); // i18n-ok: a performance log line
+  // The 3D view's box stays on screen under the overlay: the warm-up draws at its real size.
+  $("world-wrap").hidden = false;
+  $("ride-map").hidden = true;
+  const level = qualityLevel(readSetting(QUALITY_KEY));
+  const current = () => app.ride === ride && build === rideWorldBuild;
+  let result = null;
+  try {
+    await previous;
+    result = await loadRideWorld(
+      {
+        fetchRoute: async () => app.routeFile,
+        fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
+        fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
+        buildScene,
+        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent }),
+        warmUp: (view) => warmUpView(view, { device: deviceKind(app.trainer), startM: me?.distance ?? 0, signal: controller.signal, live: true }),
+        onStep: (step) => current() && overlay.step(step),
+        onEvent: logWorldEvent,
+        isCurrent: current,
+      },
+      { routeId: app.route.id, wants3d: true, sceneOptions: { biome: app.biome, season: app.season, detail: level }, signal: controller.signal },
+    );
+  } catch (error) {
+    console.error(error);
+  } finally {
+    finished();
+  }
+  if (!current()) {
+    result?.view?.dispose();
+    return;
+  }
+  rideWorldAbort = null;
+  rideWorldBuilding = false;
+  overlay.hide();
+  if (!result?.view) {
+    if (result?.error) console.error(result.error);
+    $("view-note").textContent = t("view.unavailable");
+    setViewMode("map", { remember: false });
+    return;
+  }
+  show3d(result.scene, result.view, mode);
 }
 
 /** localStorage, or undefined where even touching it throws. */
@@ -544,8 +635,6 @@ const app = {
   rideClimbedM: 0,
   milestoneReadAt: 0,
   milestoneTimer: null,
-  /** Hides the "3D world is ready" call (offerWorld). */
-  worldCallTimer: null,
   /** This ride's performance log (View > Frame rate > Save log) and its header. */
   perfLog: null,
   perfHeader: null,
@@ -600,8 +689,10 @@ const app = {
   menu: null,
   /** The menu's 3D view, handed over to the ride when it was built for the joined route. */
   menuView: null,
-  /** The 2D map over a 3D world getting ready (`coverWithMap`), null when it is not covering. */
-  mapCover: null,
+  /** After a crash on the automatic level: the step down, said when the next ride starts (`stepDownAfterCrash`). */
+  crashNotice: null,
+  /** The world loaded behind the loading screen (`loadRideWorld3d`), until `initViews` takes it: `{scene, view}`. */
+  loadedWorld: null,
   /** "3d", "map" or "side". */
   viewMode: "map",
   /** The selected time of day, also used by the 2D map when there is no 3D view. */
@@ -1073,6 +1164,7 @@ function watchDockHeight() {
 }
 
 function initStartMenu() {
+  stepDownAfterCrash();
   openStartMenu();
   watchDockHeight();
   // Countdowns tick every second between the (slower) info refreshes; so does the trainer check.
@@ -1164,6 +1256,22 @@ function applyFirstRunQuality() {
   if (pick.notice) notify(t("quality.picked2d"));
 }
 
+/**
+ * The last visit stopped during a ride or its loading (most likely out of memory): on the automatic level, one level
+ * down for the next ride, said once.
+ */
+function stepDownAfterCrash() {
+  const marker = readSetting(RIDE_RUNNING_KEY) === "1";
+  writeSetting(RIDE_RUNNING_KEY, "0");
+  const stored = readSetting(QUALITY_KEY);
+  if (!stored) return;
+  const level = crashStepDown({ marker, level: qualityLevel(stored), auto: readSetting(QUALITY_AUTO_KEY) === "1" });
+  if (!level || level === qualityLevel(stored)) return;
+  writeSetting(QUALITY_KEY, level);
+  // Said in the next ride's feed (the menu has none).
+  app.crashNotice = t("quality.crashStepDown", { level: t(GRAPHICS_LABELS[level]) });
+}
+
 /** The 3D canvas's own antialiasing, chosen once for its WebGL context (see `canvasAntialias`). */
 function worldAntialias() {
   return canvasAntialias({ level: qualityLevel(readSetting(QUALITY_KEY)), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
@@ -1195,14 +1303,25 @@ function probeRideQuality(time) {
   if (!active) return;
   // Compiling shaders or rebuilding layers (after a step, too) is slow by itself: those frames and the next moments do not count.
   if (app.view3d.busy) return probe.settle(time, QUALITY_PROBE_SETTLE_S);
-  const next = probe.frame(time, app.view3d.quality);
+  const view = app.view3d;
+  const next = probe.frame(time, view.quality);
   if (next === null) return;
-  if (next === "2d") {
+  // Slow: fewer pixels first (live, no rebuild); at the floor the map for this ride and a lower level for the next.
+  const action = slowFrameAction({ level: view.quality, share: view.pixelShare });
+  if (action.share) {
+    view.pixelShare = action.share;
+    app.perfLog?.event(performance.now(), `pixel share ${action.share}`); // i18n-ok: a performance log line
+    return;
+  }
+  if (action.nextLevel === "2d") {
     writeSetting(QUALITY_AUTO_KEY, "0");
     setViewMode("map");
     notify(t("quality.picked2d"));
   } else {
-    setQuality(next);
+    writeSetting(QUALITY_KEY, action.nextLevel);
+    app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${action.nextLevel} from the next ride`); // i18n-ok: a performance log line
+    setViewMode("map", { remember: false });
+    notify(t("quality.nextRide", { level: t(GRAPHICS_LABELS[action.nextLevel]) }));
   }
 }
 
@@ -1250,27 +1369,24 @@ function initMenuStage() {
   resized.observe($("menu-profile"));
   resized.observe($("menu-map"));
   app.menu = new MenuStage({
-    // The ride's level is built ahead behind the island, so joining swaps it in rather than building it then.
-    rideLevel: () => rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()),
     fetchRouteFile,
     fetchNetwork: fetchNetworkFile,
-    buildScene: use3d ? buildScene : null,
+    // Always given: the menu's settings can turn the island on later (`set3d`).
+    buildScene,
     biome: () => app.biome,
     season: () => app.season,
-    createView: use3d
-      ? (route, scene) => {
-          // The menu's drone view is drawn at the ride's level (at most High), built so from the start; the canvas
-          // is smoothed as that level wants it.
-          const quality = menuQuality(rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()));
-          const antialias = canvasAntialias({ level: quality, coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
-          const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, progressive: true });
-          view.lens = droneLens(scene.overview);
-          view.pixelShare = MENU_PIXEL_SHARE;
-          paintBoardPosters(view, route.id ?? null, []);
-          view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
-          return view;
-        }
-      : null,
+    createView: (route, scene) => {
+      // The menu's drone view is drawn at the ride's level (at most High), built so from the start; the canvas
+      // is smoothed as that level wants it.
+      const quality = menuQuality(rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()));
+      const antialias = canvasAntialias({ level: quality, coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
+      const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, progressive: true });
+      view.lens = droneLens(scene.overview);
+      view.pixelShare = MENU_PIXEL_SHARE;
+      paintBoardPosters(view, route.id ?? null, []);
+      view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
+      return view;
+    },
     lensFor: (kind, overview) => (kind === "gym" || kind === "statue" || kind === "studio" ? gymLens(overview) : droneLens(overview)),
     // The first world opens with a descent from high over the island.
     createCamera: (overview) => new MenuCamera(overview, { reducedMotion, intro: true }),
@@ -1307,6 +1423,8 @@ function initMenuStage() {
       view.render({ riders: [], myId: null, timeS, utcSeconds: Date.now() / 1000, colors: themeColors() });
     },
   });
+  // Off on Low, in the 2D view and wherever the device has not shown it draws 3D smoothly (see `menuUses3d`).
+  if (!use3d) app.menu.set3d(false);
   app.drawMenuStage = drawStage;
 }
 
@@ -1315,6 +1433,177 @@ function stageOffset(stage) {
   const rect = stage.getBoundingClientRect();
   const clamp = (v) => Math.max(-0.85, Math.min(0.85, v));
   return [clamp(((rect.left + rect.width / 2) / window.innerWidth) * 2 - 1), clamp(1 - ((rect.top + rect.height / 2) / window.innerHeight) * 2)];
+}
+
+/** The rider stand-in the loading screen's warm-up frames follow (never a server id). */
+const WARM_UP_RIDER = "warm-up";
+
+/**
+ * The loading screen: the menu stops, then the ride's world is built, baked and warmed up behind the screen, before
+ * the rider joins. Sets `app.loadedWorld` (its view null in 2D or when the world could not be built) and returns the
+ * loader's result, or null when the rider cancelled (the menu is back then).
+ * @param {object} ride the join's ride record
+ * @param {{device: string, startM: number, workout?: boolean}} options where the warm-up camera follows the rider
+ */
+async function loadRideWorld3d(ride, { device, startM, workout = false }) {
+  // A first ride picks its level (and the map without WebGL 2) now: the world is built at it.
+  applyFirstRunQuality();
+  writeSetting(RIDE_RUNNING_KEY, "1");
+  // A rebuild from the last ride may still be freeing its world: never two on the canvas.
+  await rideWorldDone;
+  const screen = new LoadingScreen($("loading"), { motion: !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, keyboard: !touchScreen() });
+  screen.show(app.route.name);
+  const controller = new AbortController();
+  // Back to the menu at once; a build still under way is dropped when it lands (the loader disposes what it made).
+  screen.onCancel(() => {
+    controller.abort();
+    if (app.ride === ride) endRide();
+  });
+  const signal = controller.signal;
+  closeMenuStage(app.route.id, app.routeFile.map?.id ?? null);
+  const menuView = app.menuView;
+  app.menuView = null;
+  // The ride's screen comes up behind the loading screen: the warm-up draws into the real canvas at its real size.
+  $("setup").hidden = true;
+  $("ride").hidden = false;
+  const wants3d = isWebGl2Available() && (workout || readSetting(VIEW_KEY) !== "map");
+  $("world-wrap").hidden = !wants3d;
+  const level = qualityLevel(readSetting(QUALITY_KEY));
+  let result;
+  try {
+    result = await loadRideWorld(
+      {
+        fetchRoute: async () => app.routeFile,
+        fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
+        fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
+        buildScene,
+        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent }),
+        warmUp: (view) => warmUpView(view, { device, startM, signal }),
+        onStep: (step) => !signal.aborted && screen.step(step),
+        onEvent: logWorldEvent,
+      },
+      {
+        routeId: app.route.id,
+        wants3d,
+        menuView,
+        takeOver: canTakeOverMenuWorld({ viewLevel: menuView?.quality, rideLevel: level, deviceMemory: globalThis.navigator?.deviceMemory }),
+        sceneOptions: { biome: app.biome, season: app.season, detail: level },
+        signal,
+      },
+    );
+  } catch (error) {
+    screen.hide();
+    throw error;
+  }
+  if (result.aborted || app.ride !== ride) {
+    result.view?.dispose();
+    // A newer Join may show its own loading screen meanwhile: leave it.
+    if (app.ride === ride) endRide();
+    else if (!app.ride) screen.hide();
+    return null;
+  }
+  if (result.error) {
+    console.error(result.error);
+    $("view-note").textContent = t("view.unavailable");
+  }
+  app.loadedWorld = { scene: result.scene, view: result.view };
+  screen.step("join");
+  // Joining cannot be taken back halfway: the server has the rider in a moment.
+  screen.cancellable(false);
+  return result;
+}
+
+/** Most the 2D views' sprites may take to bake behind the loading screen (ms); the rest bake as they show. */
+const WARM_UP_2D_CAP_MS = 6000;
+
+/**
+ * Draws `view`'s first frames behind the loading screen until the view is ready and its frames are steady (see
+ * ride/warmUp.js): dressed first (my look, the gyms' statues, the boards' posters), so nothing is made after it shows.
+ * Before joining it follows a stand-in of my rider where the ride starts; `live` (a rebuild mid-ride) draws the ride
+ * as it is, my rider and the others where they are now. Then the 2D views are made and their sprites baked, so the
+ * first switch to the map or the side view has nothing left to make.
+ */
+async function warmUpView(view, { device, startM, signal, live = false }) {
+  view.rideMode();
+  if (view.route !== app.route) view.setRoute(app.route);
+  const camera = readSetting(CAMERA_KEY);
+  if (CAMERA_MODES[camera]) view.setCameraMode(camera);
+  view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
+  await dressRideView(view);
+  if (signal?.aborted) return;
+  const standIn = { id: WARM_UP_RIDER, name: app.profile.name ?? "", route: app.route.id, distance: startM, lane: 1, speed: 0, power: 0, cadence: 0, device, exercise: null };
+  const rideNow = () => {
+    const riders = live && app.smoother ? app.smoother.sample(now()) : [];
+    const me = riders.find((rider) => rider.id === app.riderId);
+    return me ? { riders, myId: app.riderId, me } : { riders: [standIn], myId: WARM_UP_RIDER, me: standIn };
+  };
+  const colors = themeColors();
+  const clock = { now: () => performance.now(), nextFrame: () => new Promise((resolve) => requestAnimationFrame(resolve)), signal };
+  const result = await warmUp({
+    render: () => {
+      const { riders, myId } = rideNow();
+      view.render({ riders, myId, myCadence: 0, timeS: performance.now() / 1000, utcSeconds: Date.now() / 1000, colors });
+    },
+    ready: () => view.ready,
+    ...clock,
+  });
+  logWorldEvent(`warm-up ${result.frames} frames, ${Math.round(result.ms)} ms${result.steady ? "" : " (cap)"}`); // i18n-ok: a performance log line
+  if (result.aborted) return;
+  const view2d = make2d(view.world);
+  if (!view2d) return;
+  own2d(view, view2d);
+  // The 2D views show where the 3D view does, at its size.
+  const box = $("world3d");
+  const size = { width: box.clientWidth, height: box.clientHeight };
+  let waiting = Infinity;
+  const baked = await warmUp({
+    render: (i) => {
+      const { riders, myId, me } = rideNow();
+      waiting = view2d.prepare(i % 2 ? "side" : "map", { riders: riders.filter(onMyRoute), myId, me, timeS: performance.now() / 1000, utcSeconds: Date.now() / 1000, colors }, size);
+    },
+    ready: () => waiting === 0,
+    capMs: WARM_UP_2D_CAP_MS,
+    ...clock,
+  });
+  logWorldEvent(`2D sprites ${baked.frames} frames, ${Math.round(baked.ms)} ms${baked.steady ? "" : `, ${waiting} left`}`); // i18n-ok: a performance log line
+}
+
+/** The 2D views made for a 3D view while it loaded; they go with it unless `show2d` took them. */
+const prepared2d = new WeakMap();
+
+/** Ties `view2d` to `view`: disposing the 3D view (a cancelled load, a rebuild, the ride's end) frees it too. */
+function own2d(view, view2d) {
+  prepared2d.set(view, view2d);
+  const dispose = view.dispose.bind(view);
+  view.dispose = () => {
+    prepared2d.get(view)?.dispose();
+    prepared2d.delete(view);
+    dispose();
+  };
+}
+
+/** The statue rows each view was given, so showing it does not make them again. */
+const dressedStatues = new WeakMap();
+const statueKey = (rows) => JSON.stringify(rows.map((row) => [row.gym.cafeId, row.figures, row.material]));
+
+/**
+ * The gyms' statue rows for the ride's view (#77). A workout whose café this route does not start at shows its
+ * figures at the gym here.
+ */
+function rideStatueRows(view) {
+  const rideGym = gymOfRoute(view.gyms, app.route);
+  const plan = app.workoutPlan;
+  const override = app.workout && rideGym && plan && rideGym.cafeId !== plan.venue ? { gym: rideGym, plan } : null;
+  return statueRows(view.gyms, PRESETS, override);
+}
+
+/** Gives the ride's view my look, the statues and the posters (before its warm-up: made then, not in the ride). */
+async function dressRideView(view) {
+  view.setMyLook(myLookCode());
+  const rows = rideStatueRows(view);
+  view.setStatues(rows);
+  dressedStatues.set(view, statueKey(rows));
+  await paintRideBoardPosters(view, { isCurrent: () => true });
 }
 
 /** Ends the menu; keeps its 3D view for the ride if it shows `routeId` or a route of `map`. */
@@ -2499,17 +2788,13 @@ async function joinRide(restored = null) {
     // The map's routes: its riders all ride one world (#14), each on their own route.
     app.rideRoute = app.route;
     app.routes = new Map([[app.route.id, app.route]]);
-    fetchMapNeighbours(app.routeFile, routesOf(app.info), fetchRouteFile)
-      .then((files) => app.ride === ride && files.forEach((file) => app.routes.set(file.id, new RouteGeometry(file))))
-      .catch(() => {});
-    // The network's junctions are where riders can turn (#15).
-    fetchMapNetwork(app.routeFile, fetchNetworkFile)
-      .then((file) => {
-        if (app.ride !== ride) return;
-        app.network = file ? roadNetworkOf(file) : null;
-        if (app.view3d) app.view3d.network = app.network;
-      })
-      .catch(() => {});
+    // The world is built, baked and warmed up before joining: the ride starts on its steady frames.
+    const start = joinAtMetres(location.search) ?? (restored?.snapshot.resumePoint?.routeId === app.route.id ? restored.snapshot.resumePoint.distanceM : 0);
+    const loaded = await loadRideWorld3d(ride, { device: deviceKind(app.trainer), startM: start });
+    if (!loaded) return;
+    // The map's routes: its riders all ride one world (#14), each on their own route; its junctions are where riders can turn (#15).
+    loaded.others.forEach((file) => app.routes.set(file.id, new RouteGeometry(file)));
+    app.network = loaded.network ? roadNetworkOf(loaded.network) : null;
     app.smoother = new RiderSmoother(app.route, { routeOf: (rider) => app.routes.get(rider.route), laneDelayOf: ownLaneNow });
   }
 
@@ -2538,8 +2823,9 @@ async function joinRide(restored = null) {
           ? restored.snapshot.resumePoint
           : null,
   });
-  const studio = route?.kind === "studio";
-  closeMenuStage(studio ? null : route?.id, studio ? null : (app.routeFile.map?.id ?? null));
+  // Left meanwhile (the ride ended while joining): this join is for nothing.
+  if (app.ride !== ride) return connection.leave();
+  if (route?.kind === "studio") closeMenuStage(null, null);
   if (app.pendingEventId) {
     connection.joinEvent(app.pendingEventId);
     app.pendingEventId = null;
@@ -2602,18 +2888,24 @@ async function joinWorkout(profile, errors) {
   app.rideRoute = app.route;
   app.routes = new Map([[app.route.id, app.route]]);
   app.smoother = new RiderSmoother(app.route, { routeOf: (rider) => app.routes.get(rider.route), laneDelayOf: ownLaneNow });
+  // The gym's world is built and warmed up before joining (a workout has no 2D view to start on).
+  const loaded = await loadRideWorld3d(ride, { device: "workout", startM: 0, workout: true });
+  if (!loaded) return;
 
   const connection = new GameConnection({ url: defaultServerUrl(), ...(createRideSocket && { createSocket: createRideSocket }) });
   wireConnection(connection);
   app.connection = connection;
   app.riderId = await connection.join({ ...app.profile, sign: signAsRider, look: myLookCode(), routeId, level: levelOf(app.profile), device: "workout" });
-  closeMenuStage(routeId, app.routeFile.map?.id ?? null);
+  if (app.ride !== ride) return connection.leave();
   app.workoutPlan = plan;
   app.workout = new WorkoutSession({ plan, now, wallNow: () => Date.now() });
   startRide();
 }
 
 function joinFailed(error) {
+  // A world loaded for the ride goes with it.
+  app.loadedWorld?.view?.dispose();
+  app.loadedWorld = null;
   endRide();
   showSetupError(vehicleErrorLine(error.code) ?? error.message);
 }
@@ -2680,6 +2972,8 @@ function endRide() {
   document.body.classList.remove("paddling");
   // Leave the trainer on a flat road, not holding the last ERG target.
   if (app.session && canControl(app.trainer)) Promise.resolve(app.trainer.setGrade(0)).catch(() => {});
+  stopRideWorldBuild();
+  app.loadedWorld?.view?.dispose();
   app.view3d?.dispose();
   dispose2d();
   app.studioView?.dispose();
@@ -2730,7 +3024,6 @@ function endRide() {
     rideClimbedM: 0,
     milestoneReadAt: 0,
     milestoneTimer: (clearTimeout(app.milestoneTimer), ($("milestone-banner").hidden = true), null),
-    worldCallTimer: (clearTimeout(app.worldCallTimer), ($("world-call").hidden = true), ($("world-status").hidden = true), null),
     distanceOffset: 0,
     lastMyDistance: null,
     lastOnRoute: null,
@@ -2742,7 +3035,7 @@ function endRide() {
     view3d: null,
     view2d: null,
     menuView: null,
-    mapCover: null,
+    loadedWorld: null,
     viewMode: "map",
     hud: null,
     standing: null,
@@ -2780,6 +3073,8 @@ function endRide() {
   // The template predates the pickers being filled: build the fresh screen's options too.
   initSeasonPicker();
   document.body.classList.remove("riding");
+  writeSetting(RIDE_RUNNING_KEY, "0");
+  $("loading").hidden = true;
   $("setup").hidden = false;
   setNativeImmersive(false);
   delete $("join").dataset.busy;
@@ -2874,6 +3169,8 @@ function stampExercise(rider) {
 }
 
 async function startRide() {
+  // Its world is loaded and warmed up behind the loading screen: the ride comes out from under it.
+  $("loading").hidden = true;
   applyFirstRunQuality();
   const info = app.connection.serverInfo;
   $("server-label").textContent = app.studio ? `${info.server_name} · ${app.route.name}` : `${info.server_name} · ${app.route.name} · ${formatDistanceWithUnit(app.route.length, 1)}`;
@@ -2942,6 +3239,8 @@ async function startRide() {
   startAutosave();
   startDisplayFeed();
   notify(t("ride.welcome", { server: info.server_name }));
+  if (app.crashNotice) notify(app.crashNotice);
+  app.crashNotice = null;
   // One loop per ride: it ends with the ride.
   const ride = app.ride;
   const draw = app.studio ? studioFrame : frame;
@@ -2983,7 +3282,8 @@ function renderFpsReadout(meter, hitches, time) {
   if (reading === null) return;
   const level = view?.quality ?? null;
   const scale = view?.drawScale ?? null;
-  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null });
+  const heap = globalThis.performance?.memory?.usedJSHeapSize;
+  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, heapMb: heap ? heap / 1048576 : null });
   if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
 }
 
@@ -3086,7 +3386,6 @@ function startRoad({ simulated, setSimPower }) {
   $("leave-race").addEventListener("click", () => app.connection.leaveRace());
   $("race-call-button").addEventListener("click", () => toggleRace());
   $("event-call-button").addEventListener("click", () => toggleRace());
-  $("world-call-button").addEventListener("click", () => setViewMode("3d"));
   initViews();
   initTraining({ simulated, setSimPower });
   initHud();
@@ -3104,7 +3403,7 @@ function startRoad({ simulated, setSimPower }) {
     powerDown: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(-1) : simulated && setSimPower(app.trainer.power - 10)),
     shiftUp: () => shift(+1),
     shiftDown: () => shift(-1),
-    toggleView: () => setViewMode(nextViewMode(app.viewMode, { has3d: Boolean(app.view3d), hasSide: Boolean(app.view2d) })),
+    toggleView: () => setViewMode(nextViewMode(app.viewMode, { has3d: Boolean(app.view3d) || canLoadWorld(), hasSide: Boolean(app.view2d) || canLoadWorld() })),
     cycleCamera: () => cycleCamera(),
     cycleTime: () => {
       const next = TIME_MODES[(TIME_MODES.indexOf($("time-mode").value) + 1) % TIME_MODES.length];
@@ -3309,7 +3608,8 @@ function workoutFrame() {
   if (app.state && app.viewMode === "3d") {
     // My avatar keeps step with my timer: its exercise and clip start with the block, not when the server echoed it.
     const riders = app.smoother.sample(time).map((rider) => (rider.id === app.riderId ? ownAvatar(rider, workout, blockStart) : rider));
-    app.view3d.render({ riders, myId: app.riderId, myCadence: 0, timeS: time, utcSeconds: Date.now() / 1000, colors: themeColors() });
+    // Null while the gym's world is rebuilt under its overlay.
+    app.view3d?.render({ riders, myId: app.riderId, myCadence: 0, timeS: time, utcSeconds: Date.now() / 1000, colors: themeColors() });
   }
 }
 
@@ -5545,6 +5845,8 @@ async function discardUnfinished() {
 function initRecovery() {
   // The page may be gone in a moment (tab closed, phone locked): save now.
   window.addEventListener("pagehide", saveRide);
+  // Closed or reloaded on purpose: not a crash (a page the browser kills for its memory never gets here).
+  window.addEventListener("pagehide", () => writeSetting(RIDE_RUNNING_KEY, "0"));
   window.addEventListener("pagehide", saveWorkoutRecord);
   // Window and tab changes in the device report: devices misbehaving "after switching windows" leave a trace.
   window.addEventListener("blur", () => deviceLog.info("Window lost focus"));
@@ -5836,8 +6138,8 @@ function initViewPopover() {
       season: app.seasonMode,
       fps: showFps() ? "on" : "off",
       graphics: graphicsChoice(),
-      has3d: Boolean(app.view3d),
-      hasSide: Boolean(app.view2d),
+      has3d: Boolean(app.view3d) || canLoadWorld(),
+      hasSide: Boolean(app.view2d) || canLoadWorld(),
     }),
     onPick: (kind, id) => {
       if (kind === "camera") setCamera(id);
@@ -6454,23 +6756,17 @@ function initViews() {
     $("view-note").textContent = t("view.needsWebgl");
     return;
   }
-  // Built in the menu already: ready right away.
-  if (app.menuView) {
-    const view = app.menuView;
-    app.menuView = null;
-    view.rideMode();
-    show3d(null, view);
-    return;
-  }
-  // Building the world (with the other routes on its map) takes a moment,
-  // off the main thread where possible; ride in 2D meanwhile. A season changed
-  // meanwhile is picked up when this build lands.
-  if (app.workout) {
-    // A workout has no 2D view: say what the empty screen is waiting for.
-    $("workout-note").textContent = t("workout.buildingGym");
+  // A ride on the map can ask for 3D: its world is loaded then.
+  $("view-3d").disabled = !canLoadWorld();
+  $("view-side").hidden = !canLoadWorld();
+  // Loaded behind the loading screen: built, baked and warmed up already.
+  const loaded = app.loadedWorld;
+  app.loadedWorld = null;
+  if (loaded?.view) show3d(loaded.scene, loaded.view);
+  else if (app.workout) {
+    $("workout-note").textContent = t("view.gymNeeds3d");
     $("workout-note").hidden = false;
   }
-  buildRideWorld();
 }
 
 /** A route file from the server (the default route without an id). */
@@ -6488,50 +6784,35 @@ async function fetchNetworkFile(mapId) {
 }
 
 /** Shows the 3D view once its world is built (or takes the menu's view as it is). */
-function show3d(scene, view = null) {
-  try {
-    // A world built for the ride comes up under the 2D map (see `coverWithMap`): its scenery can come in over the
-    // first frames there, as the menu's island does. A workout has no map to cover it with.
-    app.view3d = view ?? new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, progressive: !app.workout });
-  } catch (error) {
-    console.error(error);
-    $("view-note").textContent = t("view.unavailable");
-    // The workout screen has no 2D view: say so where it is visible.
-    if (app.workout) {
-      $("workout-note").textContent = t("view.gymNeeds3d");
-      $("workout-note").hidden = false;
-    }
-    return;
-  }
+/**
+ * Shows the ride's 3D view, loaded and warmed up already (see `loadRideWorld3d`, `rebuildRideWorld`), in `mode` or
+ * the stored view.
+ */
+function show3d(scene, view, mode = null) {
+  app.view3d = view;
   app.view3d.routes = app.routes;
   app.view3d.network = app.network;
   // Its first seconds compile shaders and settle: not a measure of the device.
   qualityProbe().settle(now(), QUALITY_PROBE_WARMUP_S);
   app.view3d.setLemons(app.lemonHunt?.lemons);
-  show2d(app.view3d.world);
+  show2d(app.view3d.world, view);
   applyMyLook();
   if (app.view3d.route !== app.route) app.view3d.setRoute(app.route);
   $("view-note").textContent = "";
-  if ($("workout-note").textContent === t("workout.buildingGym")) $("workout-note").hidden = true;
   $("view-3d").disabled = false;
   const camera = readSetting(CAMERA_KEY);
   if (CAMERA_MODES[camera]) app.view3d.setCameraMode(camera);
   renderCameraButton();
   setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   setQuality(qualityLevel(readSetting(QUALITY_KEY)));
-  setViewMode(startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
-  // A world built for the ride has drawn nothing yet: the map stays over it until it has (a taken-over island has).
-  if (!view && app.viewMode === "3d" && !app.workout) coverWithMap();
-  showWorldStatus("");
-  // Built during the ride (not taken over from the menu) and the ride stays on the map: say 3D is there now.
-  if (!view && app.viewMode !== "3d" && !app.workout) offerWorld();
-  // Each gym's statues (also on a view taken over from the menu, which had its own rows).
-  // A workout whose café this route does not start at shows its figures at the gym here.
+  // The stored level changed since this world was loaded: it is being built again at that level.
+  if (app.view3d !== view) return;
+  setViewMode(mode ?? startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
+  // Each gym's statues, unless the loading gave the view these rows already (a workout's may differ).
+  const rows = rideStatueRows(app.view3d);
+  if (dressedStatues.get(app.view3d) !== statueKey(rows)) app.view3d.setStatues(rows);
+  dressedStatues.set(app.view3d, statueKey(rows));
   const rideGym = gymOfRoute(app.view3d.gyms, app.route);
-  const plan = app.workoutPlan;
-  const override = app.workout && rideGym && plan && rideGym.cafeId !== plan.venue ? { gym: rideGym, plan } : null;
-  const rows = statueRows(app.view3d.gyms, PRESETS, override);
-  app.view3d.setStatues(rows);
   app.workoutGym = app.workout ? rideGym : null;
   app.workoutRowFigures = app.workout ? (rows.find((row) => row.gym === rideGym)?.figures ?? []) : [];
   // The workout watches my avatar on the gym mat (#77), from the front and, in the side-view box, from the side.
@@ -6626,16 +6907,16 @@ function renderGraphicsChoice() {
 
 function setQuality(quality) {
   const view = app.view3d;
-  if (view.quality !== quality) app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${quality}`);
-  // A level the world's plan was not made for is planned again; the view then rebuilds once, when that plan comes.
-  const replan = replanNeeded(view, quality);
-  view.setQuality(quality, { planFollows: replan });
+  const changed = view.quality !== quality;
+  if (changed) app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${quality}`);
   $("ride").dataset.quality = quality;
   writeSetting(QUALITY_KEY, quality);
   renderGraphicsChoice();
-  if (replan) replanRideWorld(quality);
-  // The posters' atlas size goes with the level.
-  paintRideBoardPosters(app.view3d);
+  // Another level on the road is a new world, built (the old one freed first) under the overlay; the studio's changes in place.
+  if (changed && !app.studio && app.routeFile) return rebuildRideWorld(app.viewMode === "map" ? null : app.viewMode);
+  view.setQuality(quality);
+  // The posters' atlas size goes with the level (the loading painted the first ones).
+  if (changed) paintRideBoardPosters(view);
 }
 
 /**
@@ -6660,7 +6941,7 @@ let rideAtlas = null;
  * Painted when the view is shown and again when its quality (so its atlas size) changes; only the uploads chosen for a
  * board are decoded. The menu's drone view and the studio get the defaults only.
  */
-async function paintRideBoardPosters(view) {
+async function paintRideBoardPosters(view, { isCurrent = () => app.view3d === view } = {}) {
   if (!view?.boards?.length || app.studio) return;
   const route = app.route;
   let entries = [];
@@ -6681,49 +6962,12 @@ async function paintRideBoardPosters(view) {
       previous: rideAtlas,
     });
     // Another view or route came meanwhile: its own paint wins.
-    if (app.view3d !== view || app.route !== route) return;
+    if (!isCurrent() || app.route !== route) return;
     rideAtlas = plan;
     view.setBoardPosters(plan.atlas, plan.slotOf, plan.slotCount);
   } catch (error) {
     console.error(error);
   }
-}
-
-/** Whether a change of `view` to `quality` plans the ride's world again (see `replanRideWorld`). */
-function replanNeeded(view, quality) {
-  // A level built ahead behind the menu brought its own plan.
-  if (view?.preparedFor?.(quality)) return false;
-  return Boolean(view?.planDetail && view.planDetail !== quality && app.ride && app.routeFile && !app.studio);
-}
-
-/** The newest ride-world replan; a later request makes an earlier one's result stale. */
-let rideReplan = 0;
-
-/**
- * The world's plan budgets its trees, roadside and animals for one quality
- * level, so a quality change alone keeps the old level's populations. Plans
- * the ride's world again for `quality` in the background and swaps the new
- * plan into the same view.
- */
-function replanRideWorld(quality) {
-  const view = app.view3d;
-  const { routeFile, biome, season } = app;
-  const build = ++rideReplan;
-  // Only the newest replan may touch the view, and only while the view still shows this level.
-  const current = () => build === rideReplan && app.view3d === view && view.quality === quality;
-  Promise.all([fetchMapNeighbours(app.route, routesOf(app.info), fetchRouteFile), fetchMapNetwork(app.route, fetchNetworkFile)])
-    .then(([others, network]) => buildScene(routeFile, others, { network, biome, season, detail: quality }))
-    .then((scene) => {
-      if (!current()) return;
-      // Another season meanwhile builds the whole world again; the view waits for that instead.
-      if (scene.season !== view.season) return view.settleQuality();
-      view.setPlan(scene.plan, quality);
-    })
-    .catch((error) => {
-      console.error(error);
-      // No plan for this level: build it on the old one rather than not at all.
-      if (current()) view.settleQuality();
-    });
 }
 
 function setTimeMode(mode) {
@@ -6737,15 +6981,24 @@ function setTimeMode(mode) {
   app.viewPopover?.refresh();
 }
 
-/** The 2D views of the built world (the same scene the 3D view draws); none where the sprite baker cannot start. */
-function show2d(scene) {
-  dispose2d();
-  if (!scene) return;
+/** The 2D views of a built world (the same scene the 3D view draws); null where the sprite baker cannot start. */
+function make2d(scene) {
+  if (!scene) return null;
   const view = new View2D($("ride-map"), app.route, scene, { season: app.season, timeMode: app.timeMode, weather: weatherToday() });
-  if (!view.available) {
-    view.dispose();
-    return;
-  }
+  if (view.available) return view;
+  view.dispose();
+  return null;
+}
+
+/** Shows the 2D views of `view3d`'s world: the ones its loading made, or new ones. */
+function show2d(scene, view3d = null) {
+  const prepared = view3d ? prepared2d.get(view3d) : null;
+  if (view3d) prepared2d.delete(view3d);
+  dispose2d();
+  const view = prepared ?? make2d(scene);
+  if (!view) return;
+  view.setRoute(app.route);
+  view.setTimeMode(app.timeMode);
   app.view2d = view;
 }
 
@@ -6756,41 +7009,13 @@ function dispose2d() {
   setViewMode(app.viewMode === "side" ? "map" : app.viewMode, { remember: false });
 }
 
-/** Keeps the 2D map over the 3D view while its new world gets ready (its first frames compile and build). */
-function coverWithMap() {
-  app.mapCover = { fading: false, timer: null };
-  const map = $("ride-map");
-  map.hidden = false;
-  map.classList.add("covering");
-}
-
-/** The 3D world is ready: the map over it fades out (at once with reduced motion), then hides. */
-function uncoverMap() {
-  const cover = app.mapCover;
-  if (!cover || cover.fading) return;
-  cover.fading = true;
-  const map = $("ride-map");
-  map.classList.add("fading");
-  const done = () => endMapCover();
-  if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return done();
-  cover.timer = setTimeout(done, MAP_COVER_FADE_MS);
-}
-
-/** Ends the map's cover: hidden again unless the ride is on the 2D map. */
-function endMapCover() {
-  const map = $("ride-map");
-  // Also after a ride left mid-cover: the next one starts without it.
-  map.classList.remove("covering", "fading");
-  const cover = app.mapCover;
-  if (!cover) return;
-  clearTimeout(cover.timer);
-  app.mapCover = null;
-  map.hidden = app.viewMode === "3d";
-}
-
 function setViewMode(mode, { remember = true } = {}) {
-  // A switch of view ends the map's cover over a world getting ready.
-  endMapCover();
+  // The 3D or side view asked for on the map, with no world loaded (the ride started on the map): load it.
+  if ((mode === "3d" || mode === "side") && !app.view3d && !rideWorldBuilding && app.ride && !app.studio && !app.workout && app.routeFile && isWebGl2Available()) {
+    if (remember) writeSetting(VIEW_KEY, mode);
+    rebuildRideWorld(mode);
+    return;
+  }
   const use3d = mode === "3d" && Boolean(app.view3d);
   const side = mode === "side" && Boolean(app.view2d);
   const next = use3d ? "3d" : side ? "side" : "map";
@@ -6802,10 +7027,9 @@ function setViewMode(mode, { remember = true } = {}) {
   $("view-3d").setAttribute("aria-pressed", String(use3d));
   $("view-map").setAttribute("aria-pressed", String(app.viewMode === "map"));
   $("view-side").setAttribute("aria-pressed", String(side));
-  $("view-side").hidden = !app.view2d;
+  $("view-side").hidden = !app.view2d && !canLoadWorld();
   $("scene-controls").hidden = !use3d;
   if (remember) writeSetting(VIEW_KEY, app.viewMode);
-  if (use3d) hideWorldCall();
   app.viewPopover?.refresh();
 }
 
@@ -7103,12 +7327,8 @@ function frame() {
     if (!app.view2d?.available) drawRideMap($("ride-map"), { route: app.route, riders: ghost ? [...riders, ghost] : riders, me, draft, lemons: app.lemonHunt?.lemons, colors, network: app.network, routes: app.routes, biome: app.biome, timeMode: app.timeMode });
   };
   if (app.viewMode === "3d") {
-    app.view3d.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors, colourCode: wearsColourCode(app.state, me, app.riderId) });
-    // The 2D picture over a world still getting ready, until it shows the world as it will be.
-    if (app.mapCover) {
-      if (!app.mapCover.fading) draw2d();
-      if (app.view3d.ready) uncoverMap();
-    }
+    // Null while the world is rebuilt under its overlay.
+    app.view3d?.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors, colourCode: wearsColourCode(app.state, me, app.riderId) });
   } else {
     draw2d();
   }
