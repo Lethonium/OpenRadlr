@@ -73,7 +73,7 @@ test("the rewards show their look piece, what earns it, and whether it's earned"
       ["advent6", "Santa hat", "Door 6", true],
       ["advent10", "Snowflake jumper", "10 doors in a row", false],
       ["advent20", "Reindeer antlers", "20 doors in a row", false],
-      ["advent", "Advent Rider pin", "All 24 doors", false],
+      ["advent", "Sleigh bike, Advent Rider pin", "All 24 doors", false],
     ],
   );
 });

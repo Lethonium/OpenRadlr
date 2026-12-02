@@ -24,6 +24,7 @@ import { seededRandom } from "../../../world/noise.js";
  * @property {boolean} gloves Whether the rider wears gloves.
  * @property {string} gloveColor Glove colour, `#rrggbb`.
  * @property {typeof BIKE_TYPES_FOR_LOOKS[number]} bike
+ * @property {"sleigh" | null} [trailer] a sleigh of presents hung behind the bike (earned, never rolled)
  * @property {string} frame Frame colour, `#rrggbb`.
  * @property {string} frameAccent Frame trim colour, `#rrggbb`.
  * @property {typeof SOCK_HEIGHTS[number]} [sockHeight] How high the socks reach (default `crew`).
