@@ -14,6 +14,10 @@ Its store URL lives in `src/site.ts`.
 - Colours and fonts follow the app (`client/public/styles.css`).
 - Screenshots in `src/assets/` come from the real game; Astro turns them into
   AVIF/WebP in several sizes.
+- The clips in `public/media/` (`<name>.webm` + `<name>.mp4`, muted loops) come
+  from the real game too. `src/components/Clip.astro` shows one with a poster
+  from `src/assets/`; it loads only once scrolled into view and stays a still
+  for visitors who prefer reduced motion. Keep each clip under 1.5 MB.
 
 ## Build and run
 
