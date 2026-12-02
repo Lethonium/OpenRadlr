@@ -1095,6 +1095,9 @@ function initStartMenu() {
       document.body.dataset.triangles = String(stats.triangles);
     }, 1000);
   }
+  // Dev aid: `?shot=<device>` lets the dev machine's bench relay take screenshots and clips here (bench/shots.js).
+  const shotDevice = new URLSearchParams(location.search).get("shot");
+  if (shotDevice) import("./bench/shots.js").then(({ runShots }) => runShots(shotDevice, { store: riderStore }));
 
   // Coming back from Strava: show what happened, then tidy the address bar.
   const params = new URLSearchParams(location.search);
