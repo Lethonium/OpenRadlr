@@ -846,7 +846,7 @@ export default {
   "start.zwiftCogOrOne": "Zwift Cog or one fixed gear",
   "start.chainOn": "Chain on",
   "start.teeth": "teeth",
-  "start.rideWithYourThumbs": "Ride with your thumbs: tap the left and right paddles in turn, like pedal strokes. A steady rhythm keeps you rolling, sprinting drains your energy. Paddle rides stay in OpenRadlr: no Strava upload and no ride files.",
+  "start.rideWithYourThumbs": "Ride with your thumbs: tap the left and right paddles in turn, like pedal strokes. A steady rhythm keeps you rolling, sprinting drains your energy. Paddle rides stay in OpenRadlr: no Strava upload and no ride files. They don't open advent doors or earn achievements.",
   "start.add": "Add",
   "start.controller": "Controller",
   "start.zwiftClickPlayOr": "Zwift or OpenBikeControl",

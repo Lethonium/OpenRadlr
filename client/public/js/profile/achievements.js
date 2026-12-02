@@ -1,6 +1,7 @@
 /**
  * Achievements (#27): worked out from the kept ride records, summits and lemons, then
  * latched with the date they were earned so they stay earned when rides are deleted.
+ * Phone paddle rides count for Thumb Warrior only: the rest are for rides on a trainer.
  * Pure; storage and the clock come in.
  */
 
@@ -41,12 +42,13 @@ function longestWeekRun(weeks) {
 /** Everything the checks need, worked out once. */
 export function achievementFacts({ records = [], summits = [], lemons = 0, routes = null }) {
   const sorted = [...records].filter((r) => Number.isFinite(r?.startedAt)).sort((a, b) => a.startedAt - b.startedAt);
-  const rides = sorted.filter((r) => r.kind !== "workout");
+  const rides = sorted.filter((r) => r.kind !== "workout" && r.device !== "paddle");
   const workouts = sorted.filter((r) => r.kind === "workout");
   const sum = (key) => rides.reduce((total, r) => total + num(r[key]), 0);
   const rideWeeks = new Set(rides.map((r) => weekStart(r.startedAt)));
   return {
     rides,
+    paddleRides: sorted.some((r) => r.kind !== "workout" && r.device === "paddle"),
     workouts,
     distanceM: sum("distanceM"),
     climbM: sum("elevationGainM"),
@@ -94,7 +96,7 @@ export const ACHIEVEMENTS = Object.freeze([
   def("lunchBreak", anyRide((r) => local(r).getDay() % 6 !== 0 && hour(r) === 12 && num(r.durationS) >= 900 && num(r.durationS) < 3600), true, true),
   def("cookieBurner", anyRide((r) => onDay(r, 11, [24, 25, 26])), true),
   def("newYear", anyRide((r) => onDay(r, 0, [1])), true),
-  def("thumbWarrior", anyRide((r) => r.device === "paddle"), true),
+  def("thumbWarrior", (f) => f.paddleRides, true),
   def("bendy", (f) => f.workouts.some((w) => YOGA_PLANS.has(w.planId)), true),
   def("crossTrainer", (f) => [...f.workoutWeeks].some((w) => f.rideWeeks.has(w)), true),
   def("classicRider", anyRide((r) => num(r.startedAt) > 0 && r.startedAt < NEW_WORLD_AT)),
