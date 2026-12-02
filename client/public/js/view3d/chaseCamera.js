@@ -1,11 +1,12 @@
 /**
- * Ride cameras. All of them are placed relative to the road (not in free
+ * Ride cameras. All of them are placed relative to the riding line (not in free
  * space), so they follow corners and climbs without lagging. Only the
  * sideways offset is smoothed, so lane changes glide instead of jump.
  * Switching modes blends between the old and the new pose.
  */
 import { add, lerp3, scale } from "./math.js";
-import { LANE_WIDTH, roadFrame, roadHalfWidth } from "../world/roads.js";
+import { LANE_WIDTH, roadHalfWidth } from "../world/roads.js";
+import { ridingFrame } from "../world/ridingLine.js";
 
 export const CAMERA_MODES = Object.freeze({
   chase: { label: "Chase", back: 5.5, up: 2.2, lookAhead: 9, lookUp: 1.1 }, // i18n-ok (English id label; the UI translates by mode)
@@ -36,16 +37,16 @@ const TRANSITION_S = 0.8;
  */
 export function cameraPose(route, distance, lateral, settings = CAMERA) {
   if (settings.side) {
-    const at = roadFrame(route, distance + settings.ahead);
-    const rider = roadFrame(route, distance);
+    const at = ridingFrame(route, distance + settings.ahead);
+    const rider = ridingFrame(route, distance);
     const offset = roadHalfWidth(route.lanes) + 3.5;
     return {
       eye: add(add(at.center, scale(at.right, offset)), [0, settings.up, 0]),
       target: add(add(rider.center, scale(rider.right, lateral)), [0, settings.lookUp, 0]),
     };
   }
-  const behind = roadFrame(route, distance - settings.back);
-  const ahead = roadFrame(route, distance + settings.lookAhead);
+  const behind = ridingFrame(route, distance - settings.back);
+  const ahead = ridingFrame(route, distance + settings.lookAhead);
   return {
     eye: add(add(behind.center, scale(behind.right, lateral)), [0, settings.up, 0]),
     target: add(add(ahead.center, scale(ahead.right, lateral)), [0, settings.lookUp, 0]),

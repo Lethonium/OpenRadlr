@@ -4,10 +4,20 @@
  * snapping at every point. Here each corner is rounded with a quadratic
  * Bézier from halfway along the shorter neighbouring piece, through the
  * corner, to as far along the next one, so the heading turns continuously
- * and the rider cuts a little inside, like a racing line. Only where riders
+ * and the rider cuts a little inside, like a racing line. A sharp corner
+ * between long pieces is rounded only as far as keeps that cut within
+ * RIDING_LINE.maxCut (else a sparse route's right angle would put riders far
+ * off the road), and a near U-turn stays a point. Only where riders
  * are drawn changes: distances stay the route's (and the server's).
  */
 import { normalize } from "./vec.js";
+
+export const RIDING_LINE = Object.freeze({
+  /** Metres the line may cut inside a corner at most: well within a lane and a half. */
+  maxCut: 1,
+  /** Corners turning more than this (radians) stay sharp: a U-turn has no curve to round it with. */
+  maxTurn: (170 * Math.PI) / 180,
+});
 
 /** @type {WeakMap<object, (object | null)[]>} each route's corners, by node index */
 const cornersOf = new WeakMap();
@@ -27,8 +37,12 @@ function corners(route) {
   const corner = (k, before, after) => {
     const into = piece(before);
     const out = piece(after);
-    const h = Math.min(into.length, out.length) / 2;
-    if (!into.dir || !out.dir || !(h > 0)) return null;
+    if (!into.dir || !out.dir) return null;
+    const turn = Math.acos(Math.max(-1, Math.min(1, into.dir[0] * out.dir[0] + into.dir[1] * out.dir[1])));
+    if (!(turn > 0) || turn > RIDING_LINE.maxTurn) return null;
+    // The Bézier's apex lies h·sin(turn/2)/2 inside the corner.
+    const h = Math.min(into.length / 2, out.length / 2, (2 * RIDING_LINE.maxCut) / Math.sin(turn / 2));
+    if (!(h > 0)) return null;
     const { x, y } = nodes[k];
     return { at: cumulative[k], h, p0: [x - h * into.dir[0], y - h * into.dir[1]], p1: [x, y], p2: [x + h * out.dir[0], y + h * out.dir[1]] };
   };
