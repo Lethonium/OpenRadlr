@@ -98,9 +98,12 @@ export function createCyclist(look, { own = (resource) => resource, uniforms = c
     return "hoods";
   }
 
-  /** Moves the hands toward `grip`, unless they are already there or on their way. */
+  /**
+   * Moves the hands toward `grip`, unless they are already there or on their way. A change waits for the one under way
+   * to end (half a second at most): starting over mid-glide would snap the hands to where the last one was going.
+   */
   function reachFor(grip) {
-    if (grip === hands.grip || !bike.fit.grips[grip]) return;
+    if (grip === hands.grip || !bike.fit.grips[grip] || hands.mix < 1) return;
     hands.from = hands.grip;
     hands.grip = grip;
     hands.mix = 0;

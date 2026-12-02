@@ -235,3 +235,21 @@ test("the hand changes are the same for the same seed", () => {
   };
   assert.deepEqual(trace(), trace());
 });
+
+test("a hand change waits for the hands to finish the one under way", () => {
+  const cyclist = onBike("road", 5);
+  // Just under the tuck: the hands change freely, and one step faster tips the tuck over.
+  let i = 0;
+  for (; i < 300; i += 1) cyclist.ride(0.1, state({ t: i * 0.1, speed: 11.2, power: 50, near: false }));
+  const before = cyclist.grip;
+  for (; cyclist.grip === before || cyclist.grip === "drops"; i += 1) {
+    assert.ok(i < 20000, "no hand change happened");
+    cyclist.ride(0.1, state({ t: i * 0.1, speed: 11.2, power: 50, near: false }));
+  }
+  const gliding = cyclist.grip;
+  cyclist.ride(0.1, state({ t: i * 0.1, speed: 14, power: 50, near: false }));
+  assert.ok(cyclist.tuck > 0.5);
+  assert.equal(cyclist.grip, gliding, "mid-glide the hands keep their way");
+  for (let k = 1; k <= 6; k += 1) cyclist.ride(0.1, state({ t: (i + k) * 0.1, speed: 14, power: 50, near: false }));
+  assert.equal(cyclist.grip, "drops");
+});
