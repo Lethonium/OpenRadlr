@@ -922,6 +922,48 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
   };
 }
 
+// ---------- first person: my hands alone
+
+/** The arm bones whose skin stays in my own point of view. */
+const HAND_BONES = Object.freeze(["forearm_L", "hand_L", "forearm_R", "hand_R"]);
+
+/**
+ * The triangles of a skinned `geometry` whose three vertices all lean most on one of the `bones` (indices): a new
+ * index over the same attributes.
+ */
+export function handsGeometry(geometry, bones) {
+  const keep = new Set(bones);
+  const skinIndex = geometry.attributes.skinIndex.array;
+  const skinWeight = geometry.attributes.skinWeight.array;
+  const ours = (v) => {
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight[v * 4 + k] > skinWeight[v * 4 + best]) best = k;
+    return keep.has(skinIndex[v * 4 + best]);
+  };
+  const source = geometry.index ? geometry.index.array : Array.from({ length: geometry.attributes.position.count }, (_, i) => i);
+  const kept = [];
+  for (let i = 0; i + 2 < source.length; i += 3) {
+    if (ours(source[i]) && ours(source[i + 1]) && ours(source[i + 2])) kept.push(source[i], source[i + 1], source[i + 2]);
+  }
+  const hands = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) hands.setAttribute(name, attribute);
+  hands.setIndex(kept);
+  return hands;
+}
+
+/**
+ * My forearms and gloves on their own, for my own point of view: the rider's skin over the hand bones, posed by the
+ * same skeleton and dressed in the same kit. Hidden until asked for; it casts no shadow (the body still does not).
+ */
+export function createHandsMesh(rider, own = (resource) => resource) {
+  const { mesh } = rider;
+  const hands = new THREE.SkinnedMesh(own(handsGeometry(mesh.geometry, HAND_BONES.map((name) => RIG_BONES.indexOf(name)))), mesh.material);
+  Object.assign(hands, { name: "hands", castShadow: false, receiveShadow: true, frustumCulled: false, visible: false });
+  hands.bind(mesh.skeleton, mesh.bindMatrix);
+  mesh.parent.add(hands);
+  return hands;
+}
+
 // ---------- the workbench pair
 
 /** The default workbench rider: the plan's 1.78 m, 70 kg rider in a red banded jersey. */

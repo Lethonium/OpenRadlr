@@ -1447,3 +1447,21 @@ test("a road ridden backwards turns the other way", async () => {
   const at = { position: [1, 2, 3], forward: [1, 0, 0], curvature: 0.2 };
   assert.deepEqual(backwards(at), { position: [1, 2, 3], forward: [-1, -0, -0], curvature: -0.2 });
 });
+
+test("in my own view on the road only my rider is in first person, and the rider just ahead stays drawn", (t) => {
+  const route = new RouteGeometry({ ...squareRoute(), lanes: 2, points: [[0, 0, 100], [250, 0, 100], [250, 250, 110], [0, 250, 110]] });
+  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, route, { biome: "temperate", crowd: { people: [], figure: "person" } }, { engine: fakeEngine() });
+  view.labelLayer = labelDom(t).layer;
+  const frames = recordFrames(view);
+  const rider = (id, distance) => ({ id, name: "R", distance, lane: 1, speed: 10, power: 200 });
+  const entries = (mode) => {
+    view.setCameraMode(mode);
+    view.render({ riders: [rider(1, 120), rider(2, 122.5)], myId: 1, timeS: 1, colors });
+    return frames.at(-1).riders;
+  };
+  const pov = entries("pov");
+  assert.equal(pov.find((r) => r.id === 1).firstPerson, true);
+  assert.ok(pov.find((r) => r.id === 2), "the wheel in front is drawn");
+  assert.equal(pov.find((r) => r.id === 2).firstPerson ?? false, false);
+  assert.equal(entries("chase").find((r) => r.id === 1).firstPerson ?? false, false);
+});

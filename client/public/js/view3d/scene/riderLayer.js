@@ -19,7 +19,7 @@ import { createClassicCyclist } from "../assets/riders/classicCyclist.js";
 import { bakeCheapRiders } from "../assets/riders/cheapRider.js";
 import { kitTexture } from "../assets/riders/kitPainter.js";
 import { lookOf } from "../assets/riders/look.js";
-import { createRider } from "../assets/riders/rider.js";
+import { createHandsMesh, createRider } from "../assets/riders/rider.js";
 import { createVehicle, seatFit } from "../assets/riders/vehicles.js";
 import { movingShadows } from "../quality.js";
 import { createOwner } from "./tracker.js";
@@ -68,6 +68,7 @@ const hexOf = (tint) => `#${new THREE.Color().setRGB(tint[0], tint[1], tint[2], 
  * @property {import("../assets/riders/look.js").RiderLook} [look] the rider's own look (#25) instead of the one rolled from `lookId`
  * @property {string} [lookKey] names `look` (its code): a new key builds the cyclist anew
  * @property {boolean} [hideBody] the rider is not drawn, its bike is (my own point of view in the studio)
+ * @property {boolean} [firstPerson] my own point of view on the road: only my forearms and hands, no body, no bike
  */
 
 /**
@@ -203,6 +204,18 @@ export function createRiderLayer({ settings, uniforms, track }) {
     for (const mesh of record.bodyMeshes) mesh.visible = shown;
   };
 
+  /**
+   * My own point of view on the road: the bike goes and my hands alone stay (built the first time; the classic rider
+   * has no rig, so no hands).
+   */
+  const setFirstPerson = (record, on) => {
+    if (Boolean(record.firstPerson) === on) return;
+    record.firstPerson = on;
+    record.cyclist.bike.object.visible = !on;
+    if (on && !record.hands && record.cyclist.rider?.mesh?.isSkinnedMesh) record.hands = createHandsMesh(record.cyclist.rider, record.owner.own);
+    if (record.hands) record.hands.visible = on;
+  };
+
   /** The cyclist for this entry: the one in the scene, one off the free list, or a new one. */
   const acquire = (rider) => {
     const key = poolKey(rider);
@@ -220,7 +233,8 @@ export function createRiderLayer({ settings, uniforms, track }) {
     }
     paint(record, rider.tint);
     setGhost(record, rider.ghost);
-    setBody(record, !rider.hideBody);
+    setBody(record, !rider.hideBody && !rider.firstPerson);
+    setFirstPerson(record, Boolean(rider.firstPerson));
     return record;
   };
 
