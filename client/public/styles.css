@@ -9078,9 +9078,30 @@ body.working-out #paddles {
   object-fit: cover;
 }
 
+/* The first shot stays; the others fade in over it in turn, 6 s each. */
 .loading-shots img + img {
   opacity: 0;
-  animation: loading-shots 18s ease-in-out infinite;
+  animation: loading-shots 36s ease-in-out infinite;
+}
+
+.loading-shots img:nth-child(2) {
+  animation-delay: 6s;
+}
+
+.loading-shots img:nth-child(3) {
+  animation-delay: 12s;
+}
+
+.loading-shots img:nth-child(4) {
+  animation-delay: 18s;
+}
+
+.loading-shots img:nth-child(5) {
+  animation-delay: 24s;
+}
+
+.loading-shots img:nth-child(6) {
+  animation-delay: 30s;
 }
 
 .loading-shots::after {
@@ -9091,16 +9112,16 @@ body.working-out #paddles {
 }
 
 @keyframes loading-shots {
-  0%,
-  42% {
+  0% {
     opacity: 0;
   }
 
-  50%,
-  92% {
+  3%,
+  17% {
     opacity: 1;
   }
 
+  20%,
   100% {
     opacity: 0;
   }
