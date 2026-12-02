@@ -165,3 +165,11 @@ test("a refused snapshot doesn't hold the rides back", async () => {
   assert.deepEqual(await instance.run(), { ok: false, rides: 1, reason: "quota_exceeded" });
   assert.deepEqual([...account.state.rides.keys()], ["1"]);
 });
+
+test("a backed-up ride leaves out the heart rate, of the ride and of each split", async () => {
+  const records = [{ id: "1", avgPower: 180, avgHeartRate: 142, splits: [{ avgPower: 170, avgHeartRate: 138 }] }];
+  const { instance, account, storage } = backup({ records });
+  storage.setItem(ACCOUNT_RIDER_KEY, "rider-1");
+  await instance.run();
+  assert.deepEqual(account.state.rides.get("1"), { id: "1", avgPower: 180, splits: [{ avgPower: 170 }] });
+});

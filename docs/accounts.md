@@ -2,7 +2,7 @@
 
 Riders can keep their progress in an account: they sign in with an emailed
 code or a passkey, and each rider they save is backed up there (profile,
-goals, progress, settings, best laps and rides). Why and how:
+goals, progress, settings, best laps and rides, without heart rate). Why and how:
 [ADR 0032](adr/0032-accounts-with-signed-rider-keys.md) and the
 [design spec](superpowers/specs/2026-11-24-account-and-backup-design.md).
 
@@ -67,7 +67,10 @@ ride is a few KB) and a single ride at most 256 KB.
 | Passkeys | their public key and name | when removed or with the account |
 | Saved riders | public key, name, backups (profile, goals, progress, settings, best laps, rides) | with the account |
 
-Rider keys' private halves never leave the device.
+Rider keys' private halves never leave the device. Neither does heart rate: it is
+health data (Art. 9 GDPR), so the client leaves it out of the rides it backs up,
+and the server removes any it is sent (`avgHeartRate` of a ride and of its
+splits) and, once on opening, from rides stored before.
 
 ## Privacy policy
 
@@ -76,7 +79,8 @@ legal advice):
 
 > **Accounts (optional).** If you save your progress in an account, we store
 > your email address and, for each rider you save, their profile (name,
-> weight, FTP and settings), goals, progress, best laps and rides. We use your
+> weight, FTP and settings), goals, progress, best laps and rides, without
+> heart rate, which stays on your device. We use your
 > email address only to send you sign-in codes and notices about your account
 > (a new passkey, the account's deletion). Legal basis: performance of the
 > contract you enter by creating the account (Art. 6(1)(b) GDPR). Mails are
@@ -89,7 +93,8 @@ legal advice):
 > **Konten (optional).** Wenn du deinen Fortschritt in einem Konto sicherst,
 > speichern wir deine E-Mail-Adresse und, für jeden gesicherten Fahrer, sein
 > Profil (Name, Gewicht, FTP und Einstellungen), Ziele, Fortschritt,
-> Bestrunden und Fahrten. Deine E-Mail-Adresse nutzen wir nur für
+> Bestrunden und Fahrten, ohne Herzfrequenz, die auf deinem Gerät bleibt.
+> Deine E-Mail-Adresse nutzen wir nur für
 > Anmeldecodes und Hinweise zu deinem Konto (ein neuer Passkey, die Löschung
 > des Kontos). Rechtsgrundlage: die Erfüllung des Vertrags, den du mit dem
 > Anlegen des Kontos eingehst (Art. 6 Abs. 1 lit. b DSGVO). Die Mails

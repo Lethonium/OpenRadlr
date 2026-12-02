@@ -593,6 +593,8 @@ impl IdService {
         if !body.is_object() {
             return Err(IdError::BadRequest("not_an_object"));
         }
+        let mut body = body.clone();
+        crate::store::remove_heart_rate(&mut body);
         if self.store.ride(rider_id, ride_id)?.is_none() && self.store.ride_count(rider_id)? >= MAX_RIDES {
             return Err(IdError::Full("too_many_rides"));
         }
@@ -1150,6 +1152,17 @@ mod tests {
         );
         assert!(f.service.snapshot(&anna, &rider).unwrap().contains("250"));
         assert!(f.service.ride(&anna, &rider, "1700000000000").unwrap().contains("20"));
+    }
+
+    #[tokio::test]
+    async fn a_ride_is_backed_up_without_its_heart_rate() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        let ride = json!({"avgPower": 180, "avgHeartRate": 142, "splits": [{"avgPower": 170, "avgHeartRate": 138}]});
+        f.service.put_ride(&anna, &rider, "1", &ride).unwrap();
+        let stored: Value = serde_json::from_str(&f.service.ride(&anna, &rider, "1").unwrap()).unwrap();
+        assert_eq!(stored, json!({"avgPower": 180, "splits": [{"avgPower": 170}]}));
     }
 
     #[tokio::test]

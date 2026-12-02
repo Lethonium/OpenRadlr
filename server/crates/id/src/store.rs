@@ -10,6 +10,19 @@ use sha2::{Digest as _, Sha256};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
+/// Removes the heart rate from a ride record, of the ride and of each split; true if there was any.
+/// Heart rate is health data: it stays on the rider's device and is not kept in backups.
+pub fn remove_heart_rate(ride: &mut serde_json::Value) -> bool {
+    let Some(ride) = ride.as_object_mut() else { return false };
+    let mut removed = ride.remove("avgHeartRate").is_some();
+    if let Some(splits) = ride.get_mut("splits").and_then(serde_json::Value::as_array_mut) {
+        for split in splits.iter_mut().filter_map(serde_json::Value::as_object_mut) {
+            removed |= split.remove("avgHeartRate").is_some();
+        }
+    }
+    removed
+}
+
 const SCHEMA: &str = "
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS accounts (
@@ -142,7 +155,37 @@ impl Store {
 
     fn with(db: Connection) -> Result<Self> {
         db.execute_batch(SCHEMA)?;
-        Ok(Self { db: Mutex::new(db) })
+        let mut store = Self { db: Mutex::new(db) };
+        store.migrate()?;
+        Ok(store)
+    }
+
+    /// Brings a file from an older version up to date, once (tracked in `user_version`).
+    fn migrate(&mut self) -> Result<()> {
+        let db = self.db.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version < 1 {
+            // Version 1: heart rate is health data and is no longer kept in backups.
+            let tx = db.transaction()?;
+            let rides: Vec<(String, String, String)> = tx
+                .prepare("SELECT rider_id, ride_id, body FROM rides")?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+                .collect::<rusqlite::Result<_>>()?;
+            for (rider_id, ride_id, body) in rides {
+                let Ok(mut ride) = serde_json::from_str(&body) else {
+                    continue;
+                };
+                if remove_heart_rate(&mut ride) {
+                    tx.execute(
+                        "UPDATE rides SET body = ?3 WHERE rider_id = ?1 AND ride_id = ?2",
+                        params![rider_id, ride_id, ride.to_string()],
+                    )?;
+                }
+            }
+            tx.execute_batch("PRAGMA user_version = 1")?;
+            tx.commit()?;
+        }
+        Ok(())
     }
 
     fn db(&self) -> MutexGuard<'_, Connection> {
@@ -540,6 +583,25 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rides_stored_with_heart_rate_lose_it_when_the_store_opens() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(SCHEMA).unwrap();
+        db.execute_batch(
+            r#"INSERT INTO accounts (id, email, created_s) VALUES ('a1', 'anna@example.org', 1);
+               INSERT INTO riders (rider_id, account_id, public_key, name, linked_s) VALUES ('r1', 'a1', 'pk', 'Anna', 1);
+               INSERT INTO rides (rider_id, ride_id, body, stored_s) VALUES
+                 ('r1', '1', '{"avgPower":180,"avgHeartRate":142,"splits":[{"avgPower":170,"avgHeartRate":138}]}', 1);"#,
+        )
+        .unwrap();
+        let store = Store::with(db).unwrap();
+        let ride: serde_json::Value = serde_json::from_str(&store.ride("r1", "1").unwrap().unwrap()).unwrap();
+        assert_eq!(
+            ride,
+            serde_json::json!({"avgPower": 180, "splits": [{"avgPower": 170}]})
+        );
+    }
 
     fn store_with_anna() -> Store {
         let store = Store::in_memory().unwrap();
