@@ -88,3 +88,11 @@ test("a U-turn stays a sharp point", () => {
   assert.equal(frame.curvature, 0);
   assert.ok(frame.forward.every(Number.isFinite));
 });
+
+test("a corner too tight for the outermost lane stays sharp", () => {
+  const wide = new RouteGeometry({ id: "w", name: "w", lanes: 4, seed: 1, points: [[0, 0, 0], [20, 0, 0], [20, 20, 0], [0, 20, 0]] });
+  const frame = ridingFrame(wide, 20);
+  near(frame.center[0], 20);
+  near(frame.center[2], 0);
+  assert.equal(frame.curvature, 0);
+});

@@ -7,9 +7,12 @@
  * and the rider cuts a little inside, like a racing line. A sharp corner
  * between long pieces is rounded only as far as keeps that cut within
  * RIDING_LINE.maxCut (else a sparse route's right angle would put riders far
- * off the road), and a near U-turn stays a point. Only where riders
+ * off the road), and a near U-turn stays a point. So does a corner whose
+ * rounding would be tighter than the outermost lane's offset: that lane's
+ * line would loop backwards round it. Only where riders
  * are drawn changes: distances stay the route's (and the server's).
  */
+import { LANE_WIDTH } from "./roads.js";
 import { normalize } from "./vec.js";
 
 export const RIDING_LINE = Object.freeze({
@@ -17,6 +20,8 @@ export const RIDING_LINE = Object.freeze({
   maxCut: 1,
   /** Corners turning more than this (radians) stay sharp: a U-turn has no curve to round it with. */
   maxTurn: (170 * Math.PI) / 180,
+  /** Metres a rounded corner's tightest radius must exceed the outermost lane's offset by. */
+  laneMargin: 0.5,
 });
 
 /** @type {WeakMap<object, (object | null)[]>} each route's corners, by node index */
@@ -43,6 +48,9 @@ function corners(route) {
     // The Bézier's apex lies h·sin(turn/2)/2 inside the corner.
     const h = Math.min(into.length / 2, out.length / 2, (2 * RIDING_LINE.maxCut) / Math.sin(turn / 2));
     if (!(h > 0)) return null;
+    // The Bézier's tightest radius, at its apex: h·cos²(turn/2) / sin(turn/2).
+    const radius = (h * Math.cos(turn / 2) ** 2) / Math.sin(turn / 2);
+    if (radius < ((route.lanes - 1) / 2) * LANE_WIDTH + RIDING_LINE.laneMargin) return null;
     const { x, y } = nodes[k];
     return { at: cumulative[k], h, p0: [x - h * into.dir[0], y - h * into.dir[1]], p1: [x, y], p2: [x + h * out.dir[0], y + h * out.dir[1]] };
   };
