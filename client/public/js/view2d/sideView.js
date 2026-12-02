@@ -5,7 +5,7 @@
  * and bike lights after dark, the weather, and the route strip along the bottom.
  */
 import { soloRiders, vehicleMarkers } from "../ride/vehicle.js";
-import { laneOffset } from "../view/rideMapView.js";
+import { laneOffset } from "./roadMarks.js";
 import { drawBeams, drawGlows, drawTint, drawWeather } from "./overlays.js";
 import { css, mix, toSrgb } from "./look2d.js";
 import { drawProfileStrip, profileStrip } from "./profileStrip.js";
