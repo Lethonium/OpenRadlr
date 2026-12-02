@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import * as THREE from "../public/js/three.js";
-import { ATLAS, BARN_DOORS, FACADE_STYLES, SURFACES, TILES, dressBuilding, drawFacadeAtlas, facadeTint, tileRect, tiledGable } from "../public/js/view3d/assets/buildings/facades.js";
+import { ATLAS, BARN_DOORS, FACADE_STYLES, SURFACES, TILES, dressBuilding, drawFacadeAtlas, facadeTexture, facadeTint, tileRect, tiledGable } from "../public/js/view3d/assets/buildings/facades.js";
 import { BUILDINGS } from "../public/js/view3d/assets/buildings/index.js";
 import { createBuildingMaterials } from "../public/js/view3d/scene/buildingMerge.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
@@ -204,4 +204,14 @@ test("the barn wears planks and painted doors, the shed metal, the castle and ca
   assert.ok(onDoor, "a barn door");
   assert.ok(tilesOf("castle").has(SURFACES.stone.tile));
   assert.ok(tilesOf("cathedral").has(SURFACES.stone.tile));
+});
+
+test("the atlas is painted once a page: every facade texture (a baked sprite's building too) reads the same texels", () => {
+  const a = facadeTexture();
+  const b = facadeTexture();
+  assert.notEqual(a, b, "each owner gets its own texture to dispose");
+  assert.equal(a.image.data, b.image.data);
+  assert.deepEqual(a.image.data.subarray(0, 64), drawFacadeAtlas().subarray(0, 64));
+  a.dispose();
+  b.dispose();
 });
