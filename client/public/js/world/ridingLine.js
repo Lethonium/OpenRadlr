@@ -1,0 +1,105 @@
+/**
+ * The line a rider takes along a route. A route is straight pieces joined at
+ * corners; riding them exactly looks like riding on rails, the heading
+ * snapping at every point. Here each corner is rounded with a quadratic
+ * Bézier from halfway along the shorter neighbouring piece, through the
+ * corner, to as far along the next one, so the heading turns continuously
+ * and the rider cuts a little inside, like a racing line. Only where riders
+ * are drawn changes: distances stay the route's (and the server's).
+ */
+import { normalize } from "./vec.js";
+
+/** @type {WeakMap<object, (object | null)[]>} each route's corners, by node index */
+const cornersOf = new WeakMap();
+
+/** The rounded corner at each node (null at the ends of an open road and where a piece has no length). */
+function corners(route) {
+  let list = cornersOf.get(route);
+  if (list) return list;
+  const { nodes, cumulative } = route;
+  const last = nodes.length - 1;
+  const piece = (i) => {
+    const a = nodes[i];
+    const b = nodes[i + 1];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    return { length, dir: length > 0 ? [(b.x - a.x) / length, (b.y - a.y) / length] : null };
+  };
+  const corner = (k, before, after) => {
+    const into = piece(before);
+    const out = piece(after);
+    const h = Math.min(into.length, out.length) / 2;
+    if (!into.dir || !out.dir || !(h > 0)) return null;
+    const { x, y } = nodes[k];
+    return { at: cumulative[k], h, p0: [x - h * into.dir[0], y - h * into.dir[1]], p1: [x, y], p2: [x + h * out.dir[0], y + h * out.dir[1]] };
+  };
+  list = nodes.map((_, k) => {
+    if (k > 0 && k < last) return corner(k, k - 1, k);
+    // A loop's last node is its first: one corner joins the closing piece to the first.
+    return route.loop ? corner(0, last - 1, 0) : null;
+  });
+  cornersOf.set(route, list);
+  return list;
+}
+
+/** The piece `distance` lies on (the index of its first node). */
+function pieceAt(route, d) {
+  const { cumulative } = route;
+  let lo = 0;
+  let hi = cumulative.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (cumulative[mid] <= d) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Point, tangent and signed curvature (left positive) on a corner's Bézier, `s` metres from the corner (−h…h). */
+function onCorner({ h, p0, p1, p2 }, s) {
+  const t = (s + h) / (2 * h);
+  const u = 1 - t;
+  const point = [0, 1].map((i) => u * u * p0[i] + 2 * u * t * p1[i] + t * t * p2[i]);
+  const d1 = [0, 1].map((i) => 2 * u * (p1[i] - p0[i]) + 2 * t * (p2[i] - p1[i]));
+  const d2 = [0, 1].map((i) => 2 * (p2[i] - 2 * p1[i] + p0[i]));
+  const speed = Math.hypot(d1[0], d1[1]);
+  return { point, tangent: [d1[0] / speed, d1[1] / speed], curvature: (d1[0] * d2[1] - d1[1] * d2[0]) / speed ** 3 };
+}
+
+/**
+ * Where a rider at `distance` is drawn, and how the line turns there.
+ * @param {import("../route/geometry.js").RouteGeometry} route
+ * @param {number} distance
+ * @returns {{center: number[], forward: number[], right: number[], curvature: number}} `curvature` in 1/m, positive turning left
+ */
+export function ridingFrame(route, distance) {
+  const d = route.wrap(distance);
+  const list = corners(route);
+  const i = pieceAt(route, d);
+  let at = null;
+  for (const k of [i, i + 1]) {
+    const corner = list[k];
+    if (!corner) continue;
+    const s = route.loop ? route.signedGap(corner.at, d) : d - corner.at;
+    if (Math.abs(s) < corner.h) {
+      at = onCorner(corner, s);
+      break;
+    }
+  }
+  if (!at) {
+    const { x, y } = route.positionAt(d);
+    const a = route.nodes[i];
+    const b = route.nodes[i + 1];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    at = { point: [x, y], tangent: length > 0 ? [(b.x - a.x) / length, (b.y - a.y) / length] : [1, 0], curvature: 0 };
+  }
+  // The slope as the road frame measures it: over 4 m, from inside the ends of an open road.
+  const along = route.loop === false ? Math.min(route.length - 2, Math.max(2, d)) : d;
+  const slope = (route.elevationAt(along + 2) - route.elevationAt(along - 2)) / 4;
+  const flat = [at.tangent[0], 0, -at.tangent[1]];
+  return {
+    center: [at.point[0], route.elevationAt(d), -at.point[1]],
+    forward: normalize([flat[0], slope, flat[2]]),
+    right: [-flat[2], 0, flat[0]],
+    curvature: at.curvature,
+  };
+}
