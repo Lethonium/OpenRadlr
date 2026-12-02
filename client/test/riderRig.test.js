@@ -347,3 +347,34 @@ test("antlers stand up from a road helmet, which keeps its strap", () => {
   rig.object.traverse((one) => named.push(one.name));
   assert.ok(named.includes("strap"));
 });
+
+test("hands glide between grips: halfway is halfway", () => {
+  const rig = build();
+  const fit = roadFit();
+  const palmAt = (state) => {
+    rig.poseRide(fit, { crank: 0.6, ...state });
+    return along(rig, "hand_R", 0.083).clone();
+  };
+  const hoods = palmAt({ grip: "hoods" });
+  const drops = palmAt({ grip: "drops" });
+  const half = palmAt({ grip: "drops", gripFrom: "hoods", gripMix: 0.5 });
+  assert.ok(half.distanceTo(hoods.clone().lerp(drops, 0.5)) < 0.01, `${half.distanceTo(hoods.clone().lerp(drops, 0.5))}`);
+});
+
+test("a tucked rider gets lower", () => {
+  const rig = build();
+  const fit = roadFit();
+  rig.poseRide(fit, { crank: 0.6, grip: "drops" });
+  const upright = rig.boneWorld("head", v(0, 0, 0)).y;
+  rig.poseRide(fit, { crank: 0.6, grip: "drops", tuck: 1 });
+  assert.ok(rig.boneWorld("head", v(0, 0, 0)).y < upright - 0.02);
+});
+
+test("without the new inputs the pose is as before", () => {
+  const rig = build();
+  const fit = roadFit();
+  rig.poseRide(fit, { crank: 0.6 });
+  const before = rig.boneWorld("head", v(0, 0, 0)).clone();
+  rig.poseRide(fit, { crank: 0.6, tuck: 0, gripMix: 1, counterRoll: 0 });
+  assert.ok(rig.boneWorld("head", v(0, 0, 0)).distanceTo(before) < 1e-9);
+});
