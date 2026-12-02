@@ -36,7 +36,7 @@ import { LabelVisibility, labelLook } from "./labels.js";
 import { groundHeight, labelInSight, plotBoxes } from "./labelSight.js";
 import { isRemote } from "../view/remoteRiders.js";
 import { QUALITY_LEVELS, qualitySettings, renderPixelRatio } from "./quality.js";
-import { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens } from "./lenses.js";
+import { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, lensFor } from "./lenses.js";
 import { isWebGl2Available } from "./webgl.js";
 
 export { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, isWebGl2Available };
@@ -46,6 +46,10 @@ import { createImpostorBake } from "./bake/impostorBake.js";
 import { createFarBackdrop } from "./engine/farBackdrop.js";
 
 export { CAMERA_MODES, TIME_MODES, TIME_PRESETS };
+
+const WORLD_UP = Object.freeze([0, 1, 0]);
+/** In first person only riders this close to my eye are hidden (metres): the wheel in front is a metre or two off. */
+const FIRST_PERSON_NEAR_HIDE = 0.3;
 
 const SCENE = Object.freeze({
   fovY: (58 * Math.PI) / 180,
@@ -352,7 +356,7 @@ export class View3D {
    *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
    *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     /** A touch screen draws its level's share of the pixels, a desktop all of them (`renderPixelRatio`). */
@@ -389,7 +393,9 @@ export class View3D {
     this.worldCamera = new THREE.PerspectiveCamera();
     this.#placeBackdrop(qualitySettings(this.quality));
     /** Anything with `eye` and `target`; the chase camera updates itself from my rider. */
-    this.camera = new ChaseCamera(route);
+    /** Whether the rider asked for less motion: the first-person camera then keeps the horizon level. */
+    this.reducedMotion = reducedMotion;
+    this.camera = new ChaseCamera(route, undefined, { reducedMotion });
     /** The world's scene, which the 2D views draw from too. */
     this.world = world;
     this.overview = world.overview ?? null;
@@ -694,7 +700,7 @@ export class View3D {
 
   rideMode() {
     this.sideView = null;
-    this.camera = new ChaseCamera(this.route);
+    this.camera = new ChaseCamera(this.route, undefined, { reducedMotion: this.reducedMotion });
     this.lens = RIDE_LENS;
     this.viewOffset = [0, 0];
     this.setHighlights([]);
@@ -827,6 +833,7 @@ export class View3D {
     });
     const me = placed.find((p) => p.rider.id === myId);
     const myVehicle = me?.rider.vehicle ? layoutOf(me.rider.vehicle.kind, me.rider.vehicle.seats) : null;
+    let myLean = null;
     if (me?.gym && this.camera instanceof GymCamera) this.camera.focusOn(me.gym.spot.position);
     if (this.camera instanceof StudioCamera) {
       // A class in the building: my rider sits in a room, not on the road.
@@ -834,18 +841,26 @@ export class View3D {
       if (seat) this.camera.place(seat.room, seat.seat);
       this.camera.cadence = myCadence ?? 0;
       this.camera.update(0, 0, dt);
-    } else if (me) this.camera.update(me.rider.distance, me.rider.lane, dt, myVehicle);
+    } else if (me) {
+      // My lean is eased here once a frame; the riders below reuse it.
+      myLean = me.gym ? 0 : this.#leans.update(myId, leanAngle(me.rider.speed ?? 0, me.curvature ?? 0), dt);
+      this.camera.update(me.rider.distance, me.rider.lane, dt, myVehicle, { position: me.position, forward: me.forward, lean: myLean, cadence: myCadence ?? 0, power: me.rider.power ?? 0 });
+    }
     if (!this.camera.eye) return;
 
-    const lens = this.lens;
+    const lens = lensFor(this.lens, this.camera.mode);
+    const firstPerson = this.camera.mode === "pov" && !(this.camera instanceof StudioCamera);
+    // In my own head, the riders right beside and in front of me stay drawn.
+    const nearHide = firstPerson ? FIRST_PERSON_NEAR_HIDE : SCENE.nearCameraHide;
+    const fovY = this.camera.fovY ?? SCENE.fovY;
     const preset = resolvePreset(this.timeMode);
     const [ox, oy] = this.viewOffset;
     // With the far landscape as a panorama (the ride lens only: it is baked from the road), the live scene ends at its split.
-    const backdrop = lens === RIDE_LENS && this.#backdrop ? this.#backdropFor(this.engine.size.height / (2 * Math.tan(SCENE.fovY / 2))) : null;
+    const backdrop = this.lens === RIDE_LENS && this.#backdrop ? this.#backdropFor(this.engine.size.height / (2 * Math.tan(fovY / 2))) : null;
     const far = backdrop ? backdrop.split : lens.far;
-    const lensProjection = perspective(SCENE.fovY, width / height, lens.near, far);
+    const lensProjection = perspective(fovY, width / height, lens.near, far);
     const projection = ox || oy ? multiply(placement([ox, oy, 0]), lensProjection) : lensProjection;
-    const view = lookAt(this.camera.eye, this.camera.target);
+    const view = lookAt(this.camera.eye, this.camera.target, this.camera.up ?? WORLD_UP);
     const viewProjection = multiply(projection, view);
 
     const tints = { me: hexToRgb(colors.me), human: hexToRgb(colors.human), bot: hexToRgb(colors.bot), remote: hexToRgb(colors.remote ?? colors.human) };
@@ -857,12 +872,12 @@ export class View3D {
     for (const { rider, position, forward, curvature, gym } of placed.filter((p) => !p.rider.vehicle)) {
       const fromCamera = Math.hypot(position[0] - this.camera.eye[0], position[2] - this.camera.eye[2]);
       // Far riders are invisible anyway; riders right at the camera would block the view.
-      if (fromCamera > 600 || (fromCamera < SCENE.nearCameraHide && rider.id !== myId)) continue;
+      if (fromCamera > 600 || (fromCamera < nearHide && rider.id !== myId)) continue;
       const cadence = rider.id === myId ? (myCadence ?? 0) : rider.power > 0 ? 85 : 0;
       const tint = rider.ghost ? SCENE.ghost.tint : rider.id === myId ? tints.me : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
       if (!gym) {
         const mine = rider.id === myId && !rider.ghost;
-        const lean = this.#leans.update(rider.id, leanAngle(rider.speed ?? 0, curvature ?? 0), dt);
+        const lean = rider.id === myId && myLean !== null ? myLean : this.#leans.update(rider.id, leanAngle(rider.speed ?? 0, curvature ?? 0), dt);
         roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, lean, cadence, speed: rider.speed ?? 0, power: rider.power ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), ...this.#dressed(rider, mine, tint, colourCode) });
         continue;
       }

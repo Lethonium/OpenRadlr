@@ -11,6 +11,11 @@
  */
 export const RIDE_LENS = Object.freeze({ near: 1, far: 9000, haze: 1, shadows: true });
 export const DRONE_LENS = Object.freeze({ near: 20, far: 16000, haze: 1.3, shadows: false });
+/** The ride's lens in my own head: my hands on the hoods are half a metre away. */
+export const POV_LENS = Object.freeze({ ...RIDE_LENS, near: 0.1 });
+
+/** The lens to draw with: the ride lens in first person draws from close up. */
+export const lensFor = (lens, cameraMode) => (lens === RIDE_LENS && cameraMode === "pov" ? POV_LENS : lens);
 /** The drone's haze before it thickened: its draw reach (`reach`) is still what this clearer air gave. */
 const CLEAR_HAZE = 2.6;
 
