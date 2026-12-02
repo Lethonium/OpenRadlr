@@ -51,11 +51,14 @@ some motion so the new world shows that it is alive.
 
 ## Decided
 
-- Seasons clip = four pinned-camera stills of one spot (summer, autumn, winter, night), crossfaded with a slow
-  push-in; ~8 s loop. Cheap to make here and exactly what the app renders.
-- Ride clip = real recorded gameplay (slow-motion recording, played back at real speed), ~6–8 s loop,
-  desktop 16:9 with the HUD.
-- Screenshot section: the two clips plus a new studio still (and a new ride still as the ride clip's poster).
+- Owner, 2026-12-01: the hero is a drone view of a natural, loosely spread group on road bikes (never the city bike),
+  the soft hazy ridge behind, golden light, rendered on the owner's Mac at Ultra.
+- Media is rendered on a fast device through the bench relay (`?shot=<device>`, docs/performance-bench.md, "Remote
+  shots") instead of software GL here; the dev server runs more riders for it.
+- Seasons clip = real clips of the group at the same spot in summer, autumn, winter and at night (5 s each from the
+  Mac), 2 s of each crossfaded into a seamless ~10 s loop.
+- The ride clip became a ride still with the HUD (canvas recordings carry no HUD; the page keeps one picture of the
+  ride screen). Screenshot section: the seasons loop across the full width, the ride and the studio below.
 
 ## Left to the builder
 

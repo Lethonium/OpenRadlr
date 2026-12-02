@@ -2,10 +2,12 @@
 import { Picture } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import Profile from "../components/Profile.astro";
+import Clip from "../components/Clip.astro";
 import { site, appHost } from "../site";
-import hero from "../assets/hero.png";
-import ride from "../assets/ride.png";
-import studio from "../assets/studio.png";
+import hero from "../assets/hero.jpg";
+import ride from "../assets/ride.jpg";
+import studio from "../assets/studio.jpg";
+import seasons from "../assets/seasons.jpg";
 
 const devicesUrl = `${site.githubUrl}/blob/main/docs/devices.md`;
 
@@ -93,9 +95,9 @@ const faq = [
       src={hero}
       formats={["avif", "webp"]}
       fallbackFormat="jpg"
-      widths={[800, 1280, 1920]}
+      widths={[800, 1280, 1920, 2400]}
       sizes="100vw"
-      alt="A rider in the OpenRadlr 3D world on a winding country road in evening light, seen from the drone camera."
+      alt="A group of riders on road bikes strung out along a country road in OpenRadlr's 3D world, a green ridge in the evening haze behind them."
       loading="eager"
       fetchpriority="high"
     />
@@ -134,16 +136,24 @@ const faq = [
     </div>
   </section>
 
-  <section class="section shots" aria-label="Screenshots">
+  <section class="section shots" aria-label="Screenshots and clips from the game">
     <div class="wrap shots-grid">
+      <Clip
+        name="seasons"
+        still={seasons}
+        sizes="(min-width: 68rem) 68rem, 100vw"
+        alt="A group of riders on the same road in OpenRadlr in summer, autumn, winter and at night, blending into each other."
+        caption="One island through the year: summer, autumn, winter, and the night."
+      />
       <figure>
         <Picture
           src={ride}
           formats={["avif", "webp"]}
           fallbackFormat="jpg"
-          widths={[640, 1080, 1600]}
+          widths={[640, 1080, 1280]}
           sizes="(min-width: 68rem) 34rem, 100vw"
-          alt="A ride in OpenRadlr: the rider on a country road, with power, speed, cadence and gradient on screen."
+          alt="A ride in OpenRadlr: riders ahead on a climb through the trees, with power, speed, cadence and gradient on screen."
+          loading="lazy"
         />
         <figcaption>On the road: watts, speed, gradient, and the next sprint or climb.</figcaption>
       </figure>
@@ -154,7 +164,8 @@ const faq = [
           fallbackFormat="jpg"
           widths={[640, 1080, 1600]}
           sizes="(min-width: 68rem) 34rem, 100vw"
-          alt="The OpenRadlr spin studio: Coach Lemon on stage, riders side by side, the room board and the class plan with target and power."
+          alt="The OpenRadlr spin studio: the coach on stage in front of the windows, riders side by side, the room board and the class plan with target and power."
+          loading="lazy"
         />
         <figcaption>In the spin studio: a class every half hour, bikes side by side.</figcaption>
       </figure>
@@ -269,8 +280,14 @@ make up</code></pre>
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 60% 40%;
+    /* The rider stands right of the headline on wide screens and in the middle on phones. */
+    object-position: 10% 40%;
     z-index: -2;
+  }
+  @media (max-width: 48rem) {
+    .hero :global(.hero-shot) {
+      object-position: 58% 40%;
+    }
   }
   .hero::before {
     content: "";
@@ -370,8 +387,12 @@ make up</code></pre>
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     gap: 1.5rem;
   }
-  .shots figure {
+  .shots :global(figure) {
     margin: 0;
+  }
+  /* The seasons loop leads across the full width; the ride and the studio share the row below. */
+  .shots-grid > :global(figure:first-child) {
+    grid-column: 1 / -1;
   }
   .shots :global(img) {
     display: block;
@@ -380,7 +401,7 @@ make up</code></pre>
     border-radius: var(--radius);
     border: 1px solid var(--border);
   }
-  .shots figcaption {
+  .shots :global(figcaption) {
     margin-top: 0.75rem;
     color: var(--muted);
     font-size: 0.9375rem;
