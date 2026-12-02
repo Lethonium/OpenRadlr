@@ -22,6 +22,11 @@ const TOP_DIRECTION = Object.freeze([0, 1, 0]);
 const CATCHER_REACH = 2.6;
 const CATCHER_OPACITY = 0.32;
 const SHADOW_BOX_REACH = 1.5;
+/**
+ * The world's look at High, with a 1024 shadow map: High's 4096 one is 128 MB of GPU memory (its texture and depth
+ * buffer) for sprites of at most `MAX_PIXELS`, which a 1024 map still covers more finely than their pixels.
+ */
+const BAKE_SETTINGS = Object.freeze({ ...qualitySettings("high"), shadowMapSize: 1024 });
 
 /** The baker could not start or go on (no WebGL2, context lost): the shared core's error, by the name the 2D views know. */
 export const SpriteBakerUnavailable = BakeUnavailable;
@@ -62,7 +67,7 @@ export function createSpriteBaker({ season, createRenderer = defaultRenderer, cr
   renderer.setClearColor(0x000000, 0);
 
   const tracker = createTracker();
-  const world = createWorldScene({ season }, { settings: qualitySettings("high"), track: tracker.track });
+  const world = createWorldScene({ season }, { settings: BAKE_SETTINGS, track: tracker.track });
   for (const child of world.scene.children) if (["sky", "clouds", "weather"].includes(child.name)) child.visible = false;
   const fog = world.scene.fog; // the world's environment sets its colour; sprites are drawn without it
   world.scene.fog = null;
