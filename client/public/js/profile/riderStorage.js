@@ -21,9 +21,12 @@ export const DEVICE_KEYS = [
   "openride.qualityAuto",
   // The frame rate readout is about this device's speed, like the graphics level.
   "openradlr.fps",
+  // A ride that loads or runs: still set on the next visit, this device crashed (most likely out of memory).
+  "openradlr.rideRunning",
 ];
-// The performance bench (bench.html) measures this device; it reads storage directly, not through a rider.
-export const DEVICE_PREFIXES = ["openradlr.strava-upload.", "openradlr.bench."];
+// The performance bench (bench.html) measures this device; it reads storage directly, not through a rider. Remote shots
+// (bench/shots.js) keep their state for this tab, in session storage.
+export const DEVICE_PREFIXES = ["openradlr.strava-upload.", "openradlr.bench.", "openradlr.shot."];
 export const RIDER_PREFIX = "openradlr.rider.";
 
 const OURS = /^open(radlr|ride)\./;

@@ -190,5 +190,8 @@ export function createSpriteStore({ bake, start = null, now, budgetMs = 6, maxBy
     return count;
   }
 
-  return { want, get, rider, pump, setNight, bytes: () => total, failed: () => [...failedKeys] };
+  /** How many jobs are asked for and not baked yet (the one being baked included). */
+  const waiting = () => pending.size + (current ? 1 : 0);
+
+  return { want, get, rider, pump, setNight, waiting, bytes: () => total, failed: () => [...failedKeys] };
 }

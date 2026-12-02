@@ -74,6 +74,7 @@
     <link rel="modulepreload" href="js/ride/powerAnalysis.js" />
     <link rel="modulepreload" href="js/ride/rideAutosave.js" />
     <link rel="modulepreload" href="js/ride/rideHistory.js" />
+    <link rel="modulepreload" href="js/ride/rideLoader.js" />
     <link rel="modulepreload" href="js/ride/ridePause.js" />
     <link rel="modulepreload" href="js/ride/rideRecorder.js" />
     <link rel="modulepreload" href="js/ride/rideSession.js" />
@@ -84,6 +85,7 @@
     <link rel="modulepreload" href="js/ride/trainingControl.js" />
     <link rel="modulepreload" href="js/ride/vehicle.js" />
     <link rel="modulepreload" href="js/ride/virtualShifting.js" />
+    <link rel="modulepreload" href="js/ride/warmUp.js" />
     <link rel="modulepreload" href="js/ride/workout.js" />
     <link rel="modulepreload" href="js/route/geo.js" />
     <link rel="modulepreload" href="js/route/geometry.js" />
@@ -109,6 +111,7 @@
     <link rel="modulepreload" href="js/view/ftpTestView.js" />
     <link rel="modulepreload" href="js/view/goalsView.js" />
     <link rel="modulepreload" href="js/view/hud.js" />
+    <link rel="modulepreload" href="js/view/loadingScreen.js" />
     <link rel="modulepreload" href="js/view/lookPage.js" />
     <link rel="modulepreload" href="js/view/mapPreview.js" />
     <link rel="modulepreload" href="js/view/menuDialog.js" />
@@ -459,6 +462,26 @@
                     <span class="setting-label" data-i18n="weather.label">Weather</span>
                     <select id="start-weather" aria-label="Weather" data-i18n-attr="aria-label:weather.label"></select>
                   </div>
+                  <div class="setting-row">
+                    <label class="setting-label" for="start-view" data-i18n="viewPopover.mode">Display</label>
+                    <select id="start-view"></select>
+                  </div>
+                  <div class="setting-row">
+                    <label class="setting-label" for="start-graphics" data-i18n="viewPopover.graphics">Graphics</label>
+                    <select id="start-graphics"></select>
+                  </div>
+                  <div class="setting-row">
+                    <label class="setting-label" for="start-camera" data-i18n="viewPopover.camera">Camera</label>
+                    <select id="start-camera"></select>
+                  </div>
+                  <div class="setting-row">
+                    <label class="setting-label" for="start-time" data-i18n="drawer.timeOfDay">Time of day</label>
+                    <select id="start-time"></select>
+                  </div>
+                  <label class="setting-row">
+                    <span class="setting-label" data-i18n="viewPopover.fps">Frame rate</span>
+                    <input id="start-fps" type="checkbox" />
+                  </label>
                   <div class="setting-row ride-only">
                     <label class="setting-label" for="split-mode" data-i18n="rider.splits">Splits</label>
                     <select id="split-mode" name="split-mode">
@@ -801,11 +824,39 @@
         </div>
       </section>
 
+      <!-- Loading: the ride's world is built, baked and warmed up behind this before the rider joins. -->
+      <section id="loading" class="loading-screen loading-ride" role="status" aria-live="polite" hidden>
+        <div class="loading-shots" aria-hidden="true">
+          <img src="img/loading/ride-dense.jpg" alt="" loading="lazy" decoding="async" />
+          <img src="img/loading/ride-close.jpg" alt="" loading="lazy" decoding="async" />
+          <img src="img/loading/ride-autumn.jpg" alt="" loading="lazy" decoding="async" />
+          <img src="img/loading/ride-winter.jpg" alt="" loading="lazy" decoding="async" />
+          <img src="img/loading/ride-night.jpg" alt="" loading="lazy" decoding="async" />
+          <img src="img/loading/ride-side.jpg" alt="" loading="lazy" decoding="async" />
+        </div>
+        <div class="loading-panel">
+          <video class="loading-mascot" data-loading="mascot" src="img/loading/mascot.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <h1 class="loading-title" data-i18n="loading.title">Getting your ride ready</h1>
+          <p class="loading-route" data-loading="route"></p>
+          <progress class="loading-bar" data-loading="bar" max="1" value="0"></progress>
+          <p class="loading-step" data-loading="step"></p>
+          <p class="loading-tip"><span class="loading-tip-label" data-i18n="loading.tipLabel">Tip</span> <span data-loading="tip"></span></p>
+          <button type="button" class="secondary" data-loading="cancel" data-i18n="loading.cancel">Cancel</button>
+        </div>
+      </section>
+
       <!-- Ride: the world fills the screen, the HUD floats on top. -->
       <section id="ride" class="ride" data-layout="cockpit" hidden>
         <div id="world-wrap" class="world-wrap" hidden>
           <canvas id="world3d" class="canvas-world" aria-label="3D view of the road behind your rider" data-i18n-attr="aria-label:ride.3dViewOfThe"></canvas>
           <div id="labels3d" class="labels3d" aria-hidden="true"></div>
+          <div id="world-loading" class="loading-screen world-loading" role="status" aria-live="polite" hidden>
+            <div class="loading-panel">
+              <p class="loading-title" data-i18n="loading.applying">Applying graphics…</p>
+              <progress class="loading-bar" data-loading="bar" max="1" value="0"></progress>
+              <p class="loading-step" data-loading="step"></p>
+            </div>
+          </div>
         </div>
         <canvas id="ride-map" class="canvas-ride-map" aria-label="Top-down map of the road around you" data-i18n-attr="aria-label:ride.mapOfTheRoad"></canvas>
 
@@ -929,7 +980,6 @@
               <span id="ghost-gap" class="pill glass pill-ghost" title="Your gap to your best lap on this route" hidden data-i18n-attr="title:ghost.gapTitle"></span>
               <span id="group-gap" class="pill glass" hidden></span>
               <span id="sharing-line" class="pill glass" hidden></span>
-              <span id="world-status" class="pill glass" role="status" hidden></span>
               <span id="power-only" class="pill glass" title="Your trainer only sends power: resistance won't follow the road" hidden data-i18n="ride.powerOnly" data-i18n-attr="title:ride.yourTrainerOnlySends">Power only</span>
             </div>
 
@@ -947,12 +997,6 @@
             <div id="event-call" class="race-call event-call glass route-only" hidden>
               <span id="event-call-text"></span>
               <button type="button" id="event-call-button" class="primary-small" data-i18n="ride.joinJ">Join (J)</button>
-            </div>
-
-            <!-- The 3D world finished building while the ride shows the 2D map -->
-            <div id="world-call" class="race-call world-call glass" role="status" hidden>
-              <span data-i18n="view.ready3d">The 3D world is ready</span>
-              <button type="button" id="world-call-button" class="primary-small" data-i18n="view.show3d">Show 3D</button>
             </div>
 
             <p id="milestone-banner" class="milestone-banner" aria-live="polite" hidden></p>

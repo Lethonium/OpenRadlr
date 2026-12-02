@@ -1,0 +1,75 @@
+---
+// A short muted loop from the game, shown like a screenshot. Until it plays,
+// the visitor sees its still: a lazy picture, so nothing of the clip loads
+// before it scrolls near. The video lies over the still, starts once it is in
+// view, pauses when it leaves, and never plays for visitors who asked for
+// reduced motion: they keep the still.
+import { Picture } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  /** Files in public/media: <name>.webm and <name>.mp4. */
+  name: string;
+  /** A frame of the clip, shown until it plays. */
+  still: ImageMetadata;
+  alt: string;
+  caption: string;
+  /** The `sizes` of the still, as for any screenshot. */
+  sizes: string;
+}
+
+const { name, still, alt, caption, sizes } = Astro.props;
+---
+
+<figure class="clip">
+  <div class="frame">
+    <Picture src={still} formats={["avif", "webp"]} fallbackFormat="jpg" widths={[640, 1080, 1600, 1920]} {sizes} {alt} loading="lazy" />
+    <video muted loop playsinline disablepictureinpicture preload="none" aria-hidden="true" tabindex="-1" data-clip>
+      <source src={`/media/${name}.webm`} type="video/webm" />
+      <source src={`/media/${name}.mp4`} type="video/mp4" />
+    </video>
+  </div>
+  <figcaption>{caption}</figcaption>
+</figure>
+
+<script>
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const clips = document.querySelectorAll<HTMLVideoElement>("video[data-clip]");
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        const video = target as HTMLVideoElement;
+        if (isIntersecting && !calm.matches) video.play().catch(() => {});
+        else video.pause();
+      }
+    },
+    { threshold: 0.25 },
+  );
+  for (const video of clips) {
+    video.addEventListener("playing", () => video.classList.add("on"), { once: true });
+    seen.observe(video);
+  }
+  calm.addEventListener("change", () => {
+    if (calm.matches) clips.forEach((video) => video.pause());
+  });
+</script>
+
+<style>
+  .frame {
+    position: relative;
+  }
+  video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  video.on {
+    opacity: 1;
+  }
+</style>
