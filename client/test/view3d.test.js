@@ -1484,3 +1484,10 @@ test("in my own view the rider just ahead carries the wheel gap, gone in the cha
   render("chase");
   assert.ok(removed, "the tag goes with the camera");
 });
+
+test("the studio's own point of view keeps the ride lens", () => {
+  const { view } = gymView([], "temperate", studioSite);
+  view.camera = new StudioCamera(studioSite, 0, 3, "pov");
+  view.render({ riders: [studioRider(9, 3)], myId: 9, myCadence: 80, timeS: 1, colors });
+  assert.ok(Math.abs(view.worldCamera.near - RIDE_LENS.near) < 1e-6, `near ${view.worldCamera.near}`);
+});

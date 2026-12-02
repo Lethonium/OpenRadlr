@@ -70,3 +70,29 @@ test("the chase camera keeps its up straight", () => {
   camera.update(10, 0.5, 1 / 30, null, { ...flat, lean: 0.3 });
   assert.deepEqual(camera.up, [0, 1, 0]);
 });
+
+test("switching into and out of my own view cuts instead of blending", () => {
+  const square = new RouteGeometry({ id: "sq", name: "sq", lanes: 2, seed: 1, points: [[0, 0, 0], [40, 0, 0], [40, 40, 0], [0, 40, 0]] });
+  const camera = new ChaseCamera(square, CAMERA);
+  camera.update(10, 0.5, 1 / 30, null, flat);
+  camera.setMode("pov");
+  camera.update(10, 0.5, 1 / 30, null, flat);
+  assert.deepEqual(camera.eye, povPose(flat, CAMERA_MODES.pov).eye, "in my head at once");
+  camera.setMode("chase");
+  camera.update(10, 0.5, 1 / 30, null, flat);
+  const chase = cameraPose(square, 10, 0, CAMERA_MODES.chase);
+  for (let k = 0; k < 3; k++) assert.ok(near(camera.eye[k], chase.eye[k], 1e-6), "behind me at once");
+});
+
+test("a new cadence does not jolt the rocking view", () => {
+  const square = new RouteGeometry({ id: "sq", name: "sq", lanes: 2, seed: 1, points: [[0, 0, 0], [40, 0, 0], [40, 40, 0], [0, 40, 0]] });
+  const camera = new ChaseCamera(square, CAMERA);
+  camera.setMode("pov");
+  const ride = (cadence, dt) => camera.update(10, 0.5, dt, null, { ...flat, cadence, power: 500 });
+  // Ten minutes in, then a sensor update brings 100 rpm: the rock goes on from where it was.
+  for (let i = 0; i < 600 * 30 + 11; i++) ride(90, 1 / 30);
+  const before = Math.atan2(camera.up[2], camera.up[1]);
+  ride(100, 1 / 60);
+  const after = Math.atan2(camera.up[2], camera.up[1]);
+  assert.ok(Math.abs(after - before) < 0.0025, `jumped ${after - before} rad`);
+});

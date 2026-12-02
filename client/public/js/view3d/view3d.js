@@ -855,11 +855,12 @@ export class View3D {
     }
     if (!this.camera.eye) return;
 
-    const lens = lensFor(this.lens, this.camera.mode);
-    const firstPerson = this.camera.mode === "pov" && !(this.camera instanceof StudioCamera);
+    // My own head on the road; aboard a vehicle the camera looks as the close one.
+    const firstPerson = this.camera instanceof ChaseCamera && this.camera.mode === "pov" && Boolean(me) && !myVehicle;
+    const lens = lensFor(this.lens, firstPerson);
     // In my own head, the riders right beside and in front of me stay drawn.
     const nearHide = firstPerson ? FIRST_PERSON_NEAR_HIDE : SCENE.nearCameraHide;
-    const fovY = this.camera.fovY ?? SCENE.fovY;
+    const fovY = (firstPerson && this.camera.fovY) || SCENE.fovY;
     const preset = resolvePreset(this.timeMode);
     const [ox, oy] = this.viewOffset;
     // With the far landscape as a panorama (the ride lens only: it is baked from the road), the live scene ends at its split.
@@ -1007,7 +1008,7 @@ export class View3D {
 
     const labels = () => {
       this.#updateLabels(placed, myId, viewProjection, width, height, this.worldScene.seatHeads(), timeS);
-      this.#updateGaps(firstPerson && me && !myVehicle ? me : null, placed, viewProjection, width, height);
+      this.#updateGaps(firstPerson ? me : null, placed, viewProjection, width, height);
     };
     if (timings) timings.time("labels", labels);
     else labels();

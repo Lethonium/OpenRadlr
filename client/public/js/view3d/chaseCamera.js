@@ -85,7 +85,8 @@ export class ChaseCamera {
   /** The view's up: straight, but for the first-person roll. */
   up = [0, 1, 0];
   mode = "chase";
-  #timeS = 0;
+  /** The pedal stroke's phase (radians), for the first-person rock: integrated, so a new cadence goes on smoothly. */
+  #phase = 0;
   #lateral = null;
   #previous = null;
   #blend = 1;
@@ -103,8 +104,10 @@ export class ChaseCamera {
 
   setMode(mode) {
     if (!CAMERA_MODES[mode] || mode === this.mode) return;
-    this.#previous = this.mode;
-    this.#blend = 0;
+    // Into or out of my own head it cuts: half-way my body and bike would show sliced, or be gone from a camera behind me.
+    const cut = CAMERA_MODES[mode].pov || CAMERA_MODES[this.mode].pov;
+    this.#previous = cut ? null : this.mode;
+    this.#blend = cut ? 1 : 0;
     this.mode = mode;
   }
 
@@ -121,7 +124,7 @@ export class ChaseCamera {
    */
   update(distance, lane, dt, vehicle = null, me = null) {
     const step = Math.max(0, dt);
-    this.#timeS += step;
+    this.#phase = (this.#phase + 2 * Math.PI * ((me?.cadence ?? 0) / 60) * step) % (2 * Math.PI);
     // Half-way between the rider's lane and the road centre for behind-cameras;
     // the TV camera aims at the rider itself.
     const riderLateral = (lane - (this.route.lanes - 1) / 2) * LANE_WIDTH;
@@ -148,7 +151,7 @@ export class ChaseCamera {
     if (settings.pov && me && !vehicle) {
       const still = this.reducedMotion;
       const effort = Math.min(1, Math.max(0, ((me.power ?? 0) - EFFORT_W[0]) / (EFFORT_W[1] - EFFORT_W[0])));
-      const rock = still ? 0 : settings.rock * effort * Math.sin(2 * Math.PI * ((me.cadence ?? 0) / 60) * this.#timeS);
+      const rock = still ? 0 : settings.rock * effort * Math.sin(this.#phase);
       return povPose(me, settings, { roll: still ? 0 : me.lean, rock });
     }
     const pose = cameraPose(this.route, distance, this.#lateral, vehicleSettings(settings.pov ? CAMERA_MODES.close : settings, vehicle));
