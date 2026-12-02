@@ -20,6 +20,8 @@ function fakeDeps(log, over = {}) {
     buildScene: async (file, others, options) => (log.push(`buildScene ${options.detail}`), { plan: {} }),
     createView: () => (log.push("createView"), fakeView("new", log)),
     warmUp: async (view) => log.push(`warmUp ${view.name}`),
+    create2d: () => (log.push("create2d"), fakeView("2d", log)),
+    warmUp2d: async (view) => log.push(`warmUp2d ${view.name}`),
     onStep: (step) => log.push(`step ${step}`),
     onEvent: () => {},
     ...over,
@@ -70,6 +72,41 @@ test("the map view loads no world and drops the menu's", async () => {
   assert.equal(log.some((line) => line.startsWith("buildScene")), false);
   assert.equal(result.view, null);
   assert.equal(menuView.disposed, 1);
+});
+
+test("the 2D views build the world's plan and bake their sprites, with no 3D view", async () => {
+  const log = [];
+  const menuView = fakeView("menu", log);
+  const result = await loadRideWorld(fakeDeps(log), options({ wants3d: false, wants2d: true, menuView }));
+  assert.deepEqual(
+    log.filter((line) => /^(step|buildScene|create|warmUp|dispose)/.test(line)),
+    ["step route", "dispose menu", "step world", "buildScene low", "step scenery", "create2d", "step warm", "warmUp2d 2d"],
+  );
+  assert.equal(result.view, null);
+  assert.equal(result.view2d.name, "2d");
+  assert.deepEqual(result.scene, { plan: {} });
+});
+
+test("2D views that cannot start (no sprite baker) still give the plan", async () => {
+  const log = [];
+  const result = await loadRideWorld(fakeDeps(log, { create2d: () => null }), options({ wants3d: false, wants2d: true }));
+  assert.equal(result.view2d, null);
+  assert.deepEqual(result.scene, { plan: {} });
+  assert.equal(log.some((line) => line.startsWith("warmUp2d")), false);
+});
+
+test("cancel while the 2D sprites bake disposes the 2D views", async () => {
+  const log = [];
+  const controller = new AbortController();
+  let view2d = null;
+  const deps = fakeDeps(log, {
+    create2d: () => (view2d = fakeView("2d", log)),
+    warmUp2d: async () => controller.abort(),
+  });
+  const result = await loadRideWorld(deps, options({ wants3d: false, wants2d: true, signal: controller.signal }));
+  assert.equal(result.aborted, true);
+  assert.equal(result.view2d, null);
+  assert.equal(view2d.disposed, 1);
 });
 
 test("a missing neighbour or network loads without them", async () => {
