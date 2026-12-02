@@ -12,10 +12,13 @@ const exerciseDuration = (plan) => plan.blocks.reduce((sum, block) => sum + (blo
 /**
  * The view a screen opens in: the workout is the 3D gym whatever 2D/3D
  * preference was saved (its HUD sits on the world, the 2D map has nothing
- * to show), the ride follows the saved preference.
+ * to show), the ride follows the saved preference. A route with footage
+ * (`video`, ADR 0030) opens in it unless the rider chose 3D or 2D before.
  */
-export function startingViewMode(saved, { workout = false } = {}) {
-  return workout || saved !== "2d" ? "3d" : "2d";
+export function startingViewMode(saved, { workout = false, video = false } = {}) {
+  if (workout) return "3d";
+  if (video && saved !== "3d" && saved !== "2d") return "video";
+  return saved !== "2d" ? "3d" : "2d";
 }
 
 /**

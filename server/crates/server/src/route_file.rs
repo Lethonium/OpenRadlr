@@ -49,6 +49,30 @@ pub struct RouteFile {
     /// (ADR 0010, #14): where riders of different routes share a road.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub walk: Vec<WalkStepFile>,
+    /// Footage of the route for the client's video mode (ADR 0030). Passed
+    /// through unchanged; the server never opens the manifest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<RouteVideo>,
+}
+
+/// Where a route's video manifest lies, as a path below `/media/`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RouteVideo {
+    pub manifest: String,
+}
+
+impl RouteVideo {
+    /// A relative path that stays inside the media directory.
+    fn is_valid(&self) -> bool {
+        let path = self.manifest.as_str();
+        !path.is_empty()
+            && !path.starts_with('/')
+            && !path.contains('\\')
+            && !path.contains(':')
+            && path
+                .split('/')
+                .all(|part| !part.is_empty() && part != "." && part != "..")
+    }
 }
 
 /// One road of the walk: the route's stretch `from`–`to` rides road `edge`
@@ -121,6 +145,8 @@ pub enum RouteFileError {
     Invalid(RouteError),
     /// `openbikenet` without a positive `openbikenet_length`.
     SharedLength,
+    /// `video.manifest` is not a relative path inside the media directory.
+    VideoManifest,
 }
 
 impl fmt::Display for RouteFileError {
@@ -131,6 +157,9 @@ impl fmt::Display for RouteFileError {
             RouteFileError::Invalid(e) => write!(f, "route is invalid: {e}"),
             RouteFileError::SharedLength => {
                 write!(f, "a route with openbikenet needs a positive openbikenet_length")
+            }
+            RouteFileError::VideoManifest => {
+                write!(f, "video.manifest must be a relative path below the media directory")
             }
         }
     }
@@ -144,6 +173,9 @@ impl RouteFile {
         let length_ok = file.openbikenet_length.is_some_and(|m| m.is_finite() && m > 0.0);
         if file.openbikenet.is_some() && !length_ok {
             return Err(RouteFileError::SharedLength);
+        }
+        if file.video.as_ref().is_some_and(|video| !video.is_valid()) {
+            return Err(RouteFileError::VideoManifest);
         }
         Ok(file)
     }
@@ -277,6 +309,42 @@ mod tests {
         assert_eq!(route.lanes(), 4);
         assert!(route.length() > 1500.0);
         assert_eq!(route.markers()[1].kind, MarkerKind::Sprint { length: 300.0 });
+    }
+
+    #[test]
+    fn a_video_manifest_is_passed_through_unchanged() {
+        let json = r#"{"id":"v","name":"v","lanes":2,"seed":1,"points":[[0,0,0],[100,0,0]],
+            "video":{"manifest":"valley/video.json"}}"#;
+        let file = RouteFile::parse(json).unwrap();
+        assert_eq!(file.video.as_ref().unwrap().manifest, "valley/video.json");
+        let out = serde_json::to_string(&file).unwrap();
+        assert!(out.contains(r#""video":{"manifest":"valley/video.json"}"#), "{out}");
+    }
+
+    #[test]
+    fn a_route_without_video_serialises_without_the_field() {
+        let out = serde_json::to_string(&RouteFile::parse(SAMPLE).unwrap()).unwrap();
+        assert!(!out.contains("video"), "{out}");
+    }
+
+    #[test]
+    fn a_video_manifest_outside_the_media_directory_is_rejected() {
+        for manifest in [
+            "../secret.json",
+            "/etc/passwd",
+            "a/../../b.json",
+            "https://example.org/v.json",
+            "",
+            "a//b.json",
+        ] {
+            let json = format!(
+                r#"{{"id":"v","name":"v","lanes":2,"seed":1,"points":[[0,0,0],[100,0,0]],"video":{{"manifest":"{manifest}"}}}}"#
+            );
+            assert!(
+                matches!(RouteFile::parse(&json), Err(RouteFileError::VideoManifest)),
+                "{manifest}"
+            );
+        }
     }
 
     #[test]

@@ -174,6 +174,20 @@ the ride already shows the 2D view. <kbd>V</kbd> toggles 3D and 2D, <kbd>C</kbd>
 cycles cameras, <kbd>T</kbd> cycles the time of day; *Graphics: Low* turns off the
 shadow map and grass for weaker GPUs. Devices without WebGL 2 fall back to 2D.
 
+### Video view
+
+On a route with footage (`video` in the route file, ADR 0030) the 3D canvas
+can show the filmed road instead of the world. `route/videoTrack.js` maps my
+distance to a video frame and a phase towards the next one.
+`view/video/frameSource.js` fetches frames by byte range from `/media/` and
+decodes them with WebCodecs, a few around the one on screen
+(`frameWindow.js` decides which). `view/video/videoPicture.js` draws the frame,
+or a frame in between two, warped along the optical flow baked into a strip
+beside the picture. `View3D.setBackdrop` then draws the riders near me over
+it, with the camera `view/video/videoCamera.js` stands on the route where the
+filming camera was. `view/video/videoMode.js` puts these together for
+`main.js`. See [video routes](video-routes.md) for making one.
+
 ### 2D view
 
 `view/rideMapView.js` draws the alternative view: a top-down map around the

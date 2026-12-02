@@ -219,7 +219,9 @@ test("a route card: name, character, figures and riders; its description waits u
     active: true,
     special: false,
     shared: false,
+    video: false,
   });
+  assert.equal(routeCard({ ...routes[0], has_video: true }).video, true);
   assert.equal(routeCard({ id: "workout", kind: "workout", name: "Workout" }).riders, null);
   assert.equal(routeCard({ ...studio, kind: "studio" }).tag, "Class");
 });

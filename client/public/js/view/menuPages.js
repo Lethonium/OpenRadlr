@@ -32,6 +32,7 @@ export function pageStatus(id, ctx) {
   switch (id) {
     case "view":
       return ctx.viewMode === "2d" ? t("menuPage.status.view2d")
+        : ctx.viewMode === "video" ? t("view.video")
         : t("menuPage.status.view3d", { camera: ctx.cameraLabel });
     case "vehicle":
       return ctx.vehicleLabel ?? t("menuPage.status.notBoarded");

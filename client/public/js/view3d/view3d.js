@@ -340,6 +340,10 @@ export class View3D {
   /** Per workout rider: the exercise shown, the pose it fades from and when it changed. */
   #clips = new Map();
   #lastTime = null;
+  /** Video mode's footage and camera (ADR 0030), null in the 3D world. */
+  #backdrop = null;
+  /** What this frame is seen through: the camera, or the footage's camera. */
+  #view = null;
   timeMode = "day";
   quality = "high";
   lens = RIDE_LENS;
@@ -520,6 +524,16 @@ export class View3D {
     /** The element whose box on the canvas shows my rider from the side, or null. */
     this.sideView = sideView;
     this.#sideAhead = null;
+  }
+
+  /**
+   * Shows footage instead of the world (ADR 0030), or the world again with null.
+   * @param {{draw: () => void, pose: (distance: number, aspect: number) => {eye: number[], target: number[], fovY: number},
+   *          reach?: number, fade?: number} | null} backdrop
+   *   `draw` fills the canvas; riders beyond `reach` metres are left out and fade over the last `fade`.
+   */
+  setBackdrop(backdrop) {
+    this.#backdrop = backdrop ? { reach: 150, fade: 30, bend: 60, bendFade: 20, covers: () => true, ...backdrop } : null;
   }
 
   setCameraMode(mode) {
@@ -737,26 +751,34 @@ export class View3D {
       this.camera.update(0, 0, dt);
     } else if (me) this.camera.update(me.rider.distance, me.rider.lane, dt, myVehicle);
     if (!this.camera.eye) return;
+    // Video mode (ADR 0030): the filming camera's place on the road instead of the chase camera.
+    const filmed = this.#backdrop && me && !me.gym && me.rider.route !== null && this.camera instanceof ChaseCamera && this.#backdrop.covers(me.rider.distance);
+    const video = filmed ? this.#backdrop : null;
+    this.#view = video ? video.pose(me.rider.distance, width / height) : this.camera;
 
     const lens = this.lens;
     const preset = resolvePreset(this.timeMode);
     const light = resolvedLight(preset, this.biome, lens.haze);
     const [ox, oy] = this.viewOffset;
-    const lensProjection = perspective(SCENE.fovY, width / height, lens.near, lens.far);
+    const lensProjection = perspective(video ? this.#view.fovY : SCENE.fovY, width / height, lens.near, lens.far);
     const projection = ox || oy ? multiply(placement([ox, oy, 0]), lensProjection) : lensProjection;
-    const viewProjection = multiply(projection, lookAt(this.camera.eye, this.camera.target));
+    const viewProjection = multiply(projection, lookAt(this.#view.eye, this.#view.target));
     const inverseViewProjection = invert(viewProjection);
 
     const tints = { me: hexToRgb(colors.me), human: hexToRgb(colors.human), bot: hexToRgb(colors.bot), remote: hexToRgb(colors.remote ?? colors.human) };
     const visible = [];
     for (const { rider, position, forward, gym } of placed.filter((p) => !p.rider.vehicle)) {
-      const fromCamera = Math.hypot(position[0] - this.camera.eye[0], position[2] - this.camera.eye[2]);
+      const fromCamera = Math.hypot(position[0] - this.#view.eye[0], position[2] - this.#view.eye[2]);
       // Far riders are invisible anyway; riders right at the camera would block the view.
       if (fromCamera > 600 || (fromCamera < SCENE.nearCameraHide && rider.id !== myId)) continue;
+      // Over footage the camera is my eyes, and only riders up the filmed road belong in the picture.
+      const shown = video && rider.id !== myId ? this.#shownOver(video, me.rider, rider, forward) : 1;
+      if (video && (rider.id === myId || shown <= 0)) continue;
       const cadence = rider.id === myId ? (myCadence ?? 0) : rider.power > 0 ? 85 : 0;
       const tint = rider.ghost ? SCENE.ghost.tint : rider.id === myId ? tints.me : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
       const parts = gym ? this.#workoutParts(rider, gym, timeS) : this.#riderParts(rider, position, forward, cadence, dt);
-      visible.push({ rider, position, forward, fromCamera, tint, ghost: Boolean(rider.ghost), ...parts });
+      const alpha = video ? shown : 1;
+      visible.push({ rider, position, forward, fromCamera, tint, alpha, ghost: Boolean(rider.ghost), ...parts });
     }
 
     // Seated riders are drawn through their vehicle, once per vehicle.
@@ -764,9 +786,10 @@ export class View3D {
     const seatHeads = new Map();
     for (const vehicle of placedVehicles(placed)) {
       const { position } = vehicle.at;
-      const fromCamera = Math.hypot(position[0] - this.camera.eye[0], position[2] - this.camera.eye[2]);
+      const fromCamera = Math.hypot(position[0] - this.#view.eye[0], position[2] - this.#view.eye[2]);
       const mine = vehicle.seats.some((r) => r?.id === myId);
       if (fromCamera > 600 || (fromCamera < SCENE.nearCameraHide && !mine)) continue;
+      if (video && (mine || this.#shownOver(video, me.rider, vehicle.seats.find(Boolean), vehicle.at.forward) <= 0)) continue;
       const parts = this.#vehicleParts(vehicle, dt, tints, myId);
       if (!parts) continue;
       vehicles.push({ ...parts, fromCamera });
@@ -777,7 +800,7 @@ export class View3D {
     if (this.#studio) {
       const seated = this.#studio.riders(riders);
       for (const { rider, position, forward, yaw } of [...seated, ...this.#studio.coaches()]) {
-        const fromCamera = Math.hypot(position[0] - this.camera.eye[0], position[2] - this.camera.eye[2]);
+        const fromCamera = Math.hypot(position[0] - this.#view.eye[0], position[2] - this.#view.eye[2]);
         const mine = rider.id === myId;
         if (fromCamera > 600 || (fromCamera < STUDIO_NEAR_HIDE && !mine && rider.id !== INSTRUCTOR.id)) continue;
         const tint = rider.id === INSTRUCTOR.id ? tints.bot : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
@@ -788,8 +811,8 @@ export class View3D {
       }
     }
 
-    const eye = this.camera.eye;
-    const forward = normalize(sub(this.camera.target, eye));
+    const eye = this.#view.eye;
+    const forward = normalize(sub(this.#view.target, eye));
     const rotorMatrices = this.rotors
       .filter((r) => Math.hypot(r.hub[0] - eye[0], r.hub[2] - eye[2]) < SCENE.rotorDistance)
       .map((r) => ({ hub: r.hub, model: multiply(placement(r.hub, r.yaw), rotationXAbout([0, 0, 0], r.phase + timeS * r.speed)) }));
@@ -813,8 +836,8 @@ export class View3D {
     const lemons = me && !me.gym ? this.#lemonModels(me.rider, timeS) : [];
 
     // Pass 0: shadow map around my rider (or the camera target), nearby chunks only.
-    if (this.shadowsEnabled && high && lens.shadows) {
-      const focus = me ? me.position : this.camera.target;
+    if (this.shadowsEnabled && high && lens.shadows && !video) {
+      const focus = me ? me.position : this.#view.target;
       const lightMatrix = sunShadowMatrix(light.sun, focus, { halfSize: SCENE.shadowRange, mapSize: SCENE.shadowMapSize });
       this.renderer.beginShadows(lightMatrix);
       for (const group of ["scenery", "structures"]) {
@@ -854,15 +877,18 @@ export class View3D {
 
     // Passes 1 to 3: sky, the lit world, then the sea and soft contact shadows.
     const scene = { light, lens, high, visible, vehicles, crowd, lemons, rotorMatrices };
-    this.#drawWorld(scene, { viewProjection, inverseViewProjection, eye, forward });
+    if (video) this.#drawOverBackdrop(video, scene, { viewProjection, inverseViewProjection, eye });
+    else this.#drawWorld(scene, { viewProjection, inverseViewProjection, eye, forward });
 
     // Which riders that could get a label are in sight, for the next frames' labels.
-    const probes = this.#labelProbes(placed, myId, seatHeads);
+    // Over footage only the riders in the picture are labelled.
+    const labelled = video ? placed.filter((p) => visible.some((v) => v.rider === p.rider) || seatHeads.has(p.rider.id)) : placed;
+    const probes = this.#labelProbes(labelled, myId, seatHeads);
     if (this.renderer.queryOcclusion) {
       for (const [id, at] of probes) this.renderer.queryOcclusion(id, this.labelProbe, placement(at));
     }
 
-    if (this.weather && this.biome.weather && this.renderer.drawWeather) {
+    if (!video && this.weather && this.biome.weather && this.renderer.drawWeather) {
       let right = cross(forward, [0, 1, 0]);
       if (Math.hypot(...right) < 1e-4) right = [1, 0, 0];
       right = normalize(right);
@@ -926,19 +952,7 @@ export class View3D {
       if (p.flagModel) this.renderer.draw(this.flagMesh, p.flagModel, p.flag);
     }
     for (const model of lemons) this.renderer.drawBright(this.lemonMesh, model, 0.5);
-    for (const part of visible) {
-      if (part.ghost) continue;
-      this.renderer.draw(this.bodies[part.variant], part.model, part.tint);
-      for (const piece of part.torso) this.renderer.draw(piece.mesh, piece.model, part.tint);
-      for (const limb of part.limbs) this.renderer.draw(limb.mesh, limb.model);
-      for (const wheel of part.wheels) this.renderer.draw(this.wheel, wheel);
-    }
-    for (const v of vehicles) {
-      this.renderer.draw(v.frame, v.base);
-      for (const body of v.bodies) this.renderer.draw(this.seatedBodies[body.variant], body.model, body.tint);
-      for (const limb of v.limbs) this.renderer.draw(limb.mesh, limb.model);
-      for (const wheel of v.wheels) this.renderer.draw(this.wheel, wheel);
-    }
+    this.#drawRiders(visible, vehicles);
 
     for (const [gym, { handle, glows, model }] of this.#statues) {
       this.renderer.draw(handle, model);
@@ -957,13 +971,49 @@ export class View3D {
     }
     this.#studio?.draw("glass", eye);
     // Ghosts last, see-through over everything else.
+    for (const part of visible) if (part.ghost) this.#drawSeeThrough(part, { ...SCENE.ghost, tint: part.tint });
+  }
+
+  /** The riders and vehicles that are neither ghosts nor fading. */
+  #drawRiders(visible, vehicles) {
     for (const part of visible) {
-      if (!part.ghost) continue;
-      const look = { ...SCENE.ghost, tint: part.tint };
-      this.renderer.drawTransparent(this.bodies[part.variant], part.model, look);
-      for (const piece of part.torso) this.renderer.drawTransparent(piece.mesh, piece.model, look);
-      for (const limb of part.limbs) this.renderer.drawTransparent(limb.mesh, limb.model, look);
-      for (const wheel of part.wheels) this.renderer.drawTransparent(this.wheel, wheel, look);
+      if (part.ghost || part.alpha < 1) continue;
+      this.renderer.draw(this.bodies[part.variant], part.model, part.tint);
+      for (const piece of part.torso) this.renderer.draw(piece.mesh, piece.model, part.tint);
+      for (const limb of part.limbs) this.renderer.draw(limb.mesh, limb.model);
+      for (const wheel of part.wheels) this.renderer.draw(this.wheel, wheel);
+    }
+    for (const v of vehicles) {
+      this.renderer.draw(v.frame, v.base);
+      for (const body of v.bodies) this.renderer.draw(this.seatedBodies[body.variant], body.model, body.tint);
+      for (const limb of v.limbs) this.renderer.draw(limb.mesh, limb.model);
+      for (const wheel of v.wheels) this.renderer.draw(this.wheel, wheel);
+    }
+  }
+
+  #drawSeeThrough(part, look) {
+    this.renderer.drawTransparent(this.bodies[part.variant], part.model, look);
+    for (const piece of part.torso) this.renderer.drawTransparent(piece.mesh, piece.model, look);
+    for (const limb of part.limbs) this.renderer.drawTransparent(limb.mesh, limb.model, look);
+    for (const wheel of part.wheels) this.renderer.drawTransparent(this.wheel, wheel, look);
+  }
+
+  /**
+   * Video mode: the footage fills the canvas, then the riders near me with
+   * their ground shadows. No sky, terrain, scenery or sun shadows: the footage
+   * has its own.
+   */
+  #drawOverBackdrop(backdrop, { light, visible, vehicles }, { viewProjection, inverseViewProjection, eye }) {
+    backdrop.draw();
+    this.renderer.beginOver({ viewProjection, inverseViewProjection, camera: eye, ...light, fog: [1e6, 2e6], shadowStrength: 0 });
+    this.#drawRiders(visible, vehicles);
+    for (const part of visible) {
+      if (part.ghost) continue;
+      this.renderer.drawTransparent(this.riderShadow, placement(part.position, yawFor(part.forward), 0), { alpha: 0.3 * part.alpha, unlit: 1 });
+    }
+    for (const part of visible) {
+      if (part.ghost) this.#drawSeeThrough(part, { ...SCENE.ghost, tint: part.tint });
+      else if (part.alpha < 1) this.#drawSeeThrough(part, { alpha: part.alpha, tint: part.tint });
     }
   }
 
@@ -983,12 +1033,29 @@ export class View3D {
     return models;
   }
 
+  /**
+   * How solid a rider stands in the footage, 0 (left out) to 1. Only riders up
+   * my road belong in the picture: ahead of me along the route (a straight
+   * line would also reach another stretch of the loop, behind the filmed
+   * trees), on the filmed stretch, within reach, and not round a corner, where
+   * something filmed would hide them and their place is least certain.
+   */
+  #shownOver(video, mine, rider, forward) {
+    if (!rider || (rider.route ?? null) !== (mine.route ?? null) || !video.covers(rider.distance)) return 0;
+    const gap = this.route.signedGap(mine.distance, rider.distance);
+    if (gap < 0 || gap > video.reach) return 0;
+    const look = sub(this.#view.target, this.#view.eye);
+    const along = (look[0] * forward[0] + look[2] * forward[2]) / (Math.hypot(look[0], look[2]) * Math.hypot(forward[0], forward[2]) || 1);
+    const turned = (Math.acos(Math.max(-1, Math.min(1, along))) * 180) / Math.PI;
+    return Math.max(0, Math.min(1, (video.reach - gap) / video.fade, (video.bend - turned) / video.bendFade));
+  }
+
   /** Riders near enough for a label (not mine), with where their probe stands: at the bike, or below a seated rider's head. */
   #labelProbes(placed, myId, seatHeads) {
     const probes = new Map();
     for (const { rider, position } of placed) {
       if (rider.id === myId) continue;
-      if (Math.hypot(...position.map((v, i) => v - this.camera.eye[i])) > SCENE.labelDistance) continue;
+      if (Math.hypot(...position.map((v, i) => v - this.#view.eye[i])) > SCENE.labelDistance) continue;
       const head = seatHeads.get(rider.id);
       probes.set(rider.id, head ? [head[0], head[1] - 1.6, head[2]] : position);
     }
@@ -1006,7 +1073,7 @@ export class View3D {
       if (!probes.has(rider.id)) continue;
       const seen = this.renderer.occlusion ? this.renderer.occlusion(rider.id) : true;
       if (!this.#labelVisibility.update(rider.id, seen, timeS)) continue;
-      const distance = Math.hypot(...position.map((v, i) => v - this.camera.eye[i]));
+      const distance = Math.hypot(...position.map((v, i) => v - this.#view.eye[i]));
       const head = seatHeads.get(rider.id) ?? [position[0], position[1] + RIDER_GEOMETRY.headHeight + 0.55, position[2]];
       const screen = projectToScreen(viewProjection, head, width, height);
       if (screen) candidates.push({ rider, distance, screen });

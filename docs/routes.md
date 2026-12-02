@@ -51,6 +51,7 @@ world of its own and is not confirmed against the official course yet (see
 | `geo` | Optional: `{ "lat", "lon" }` of the route's (0, 0) for exported rides. Without it, the world origin below. |
 | `openbikenet` | Optional: the id of the OpenBikeNet track the route is shared on (the velodrome: `velodrome-250`). Riders of other apps ride it too, so the route has no bots (the other routes of its world keep theirs, ADR 0027). Passed through unchanged. |
 | `openbikenet_length` | Required with `openbikenet`: that track's length in metres as OpenBikeNet publishes it (`250`). Positions are scaled between it and this route's length. |
+| `video` | Optional: `{ "manifest" }`, the path below `/media/` of the route's footage manifest (see [video routes](video-routes.md)). Passed through unchanged; a path that leaves the media directory fails loading. |
 | `zones` | Optional scenery: `village`, `forest` and `cliff` (with `from`/`to`; a cliff gets a guard rail on the sea side), `river` (with `at`, where it crosses under a bridge). |
 
 Zones are pure decoration: the server passes them through, clients build the

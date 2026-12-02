@@ -47,6 +47,8 @@ pub struct Config {
     pub routes_dir: Option<PathBuf>,
     /// Directory with the browser client. `None` disables static hosting.
     pub static_dir: Option<PathBuf>,
+    /// Directory with route footage, served at `/media/` (ADR 0030). `None`: no video routes.
+    pub media_dir: Option<PathBuf>,
     pub server_name: String,
     /// Native releases allowed separate aggregate counters (platform/version/build).
     pub app_metric_releases: String,
@@ -421,6 +423,10 @@ impl Config {
                 .raw("OPENRADLR_STATIC_DIR")
                 .filter(|s| !s.is_empty())
                 .map(PathBuf::from),
+            media_dir: reader
+                .raw("OPENRADLR_MEDIA_DIR")
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from),
             server_name,
             app_metric_releases,
             tick_hz,
@@ -606,6 +612,14 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(explicit.stats_file, Some(PathBuf::from("/var/km.json")));
+    }
+
+    #[test]
+    fn the_media_directory_is_optional() {
+        assert_eq!(config(&[]).unwrap().media_dir, None);
+        assert_eq!(config(&[("OPENRADLR_MEDIA_DIR", "")]).unwrap().media_dir, None);
+        let c = config(&[("OPENRADLR_MEDIA_DIR", "/srv/media")]).unwrap();
+        assert_eq!(c.media_dir, Some(PathBuf::from("/srv/media")));
     }
 
     #[test]

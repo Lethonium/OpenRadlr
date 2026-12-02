@@ -33,6 +33,9 @@ export class RouteGeometry {
     const valid = geo && typeof geo === "object" && Number.isFinite(geo.lat) && Number.isFinite(geo.lon) && Math.abs(geo.lat) <= 90 && Math.abs(geo.lon) <= 180;
     this.geo = valid ? { lat: geo.lat, lon: geo.lon } : WORLD_ORIGIN;
 
+    // Footage of the route for the video mode (ADR 0030): the manifest's path below /media/.
+    this.video = typeof file.video?.manifest === "string" && file.video.manifest ? file.video.manifest : null;
+
     this.loop = file.loop !== false;
     const nodes = file.points.map(([x, y, elevation]) => ({ x, y, elevation }));
     const first = nodes[0];

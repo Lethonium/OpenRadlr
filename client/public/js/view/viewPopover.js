@@ -84,10 +84,13 @@ export function createViewPopover({
     // (the workout's gym camera) cannot be changed, so the row goes.
     const flat = current.mode === "2d";
     const offered = controls.cameras.some((camera) => camera.id === current.camera);
-    if (rows.camera) rows.camera.hidden = (flat && controls.modes.length > 0) || !offered;
-    if (rows.time) rows.time.hidden = flat;
+    // Footage has its own camera and its own light.
+    const filmed = current.mode === "video";
+    if (rows.camera) rows.camera.hidden = ((flat || filmed) && controls.modes.length > 0) || !offered;
+    if (rows.time) rows.time.hidden = flat || filmed;
     for (const option of options) {
       if (option.dataset.kind === "mode" && option.dataset.id === "3d") option.disabled = current.has3d === false;
+      if (option.dataset.kind === "mode" && option.dataset.id === "video") option.disabled = current.hasVideo === false;
     }
     root.setAttribute("data-sheet", String(Boolean(matchNarrow.matches)));
   }

@@ -356,7 +356,14 @@ class StubRenderer {
   }
   drawBright() {}
   drawCloudLayer() {}
-  drawTransparent() {}
+  transparents = [];
+  drawTransparent(handle, model, look) {
+    this.transparents.push({ handle, model, look });
+  }
+  overs = [];
+  beginOver(frame) {
+    this.overs.push(frame);
+  }
   uploadWeather(data) {
     return { data };
   }
@@ -1009,4 +1016,125 @@ test("a studio camera follows my seat in the studio, without a road rider of min
   view.render({ riders: [{ id: 9, route: null, studio: { room: 1, seat: 7 }, power: 100 }], myId: 9, timeS: 1, colors });
   assert.ok(view.camera.eye[1] > before[1] + 4, "moved up a floor");
   assert.ok(renderer.draws.length > 0);
+});
+
+// --- video backdrop (ADR 0030) -----------------------------------------------
+
+/** A backdrop whose camera stands on the square route's first side, looking along it. */
+function backdropView(over = {}) {
+  const { view, renderer } = gymView([]);
+  const backdrop = { draws: 0 };
+  view.setBackdrop({
+    draw: () => {
+      backdrop.draws += 1;
+    },
+    pose: (distance) => ({ eye: [distance, 101.3, 0], target: [distance + 1, 101.3, 0], fovY: 1 }),
+    ...over,
+  });
+  return { view, renderer, backdrop };
+}
+const onRoad = (id, distance, extra = {}) => ({ id, name: `R${id}`, route: "square", distance, lane: 1, speed: 8, power: 200, ...extra });
+const bikeOf = (view, id) => view.bodies[riderLook(id).variant];
+// The riders ahead stand beyond the label distance: these tests have no page for labels.
+
+test("over footage the world is not drawn, only the picture and what stands on it", () => {
+  const { view, renderer, backdrop } = backdropView();
+  view.render({ riders: [onRoad(1, 20), onRoad(2, 110)], myId: 1, timeS: 1, colors });
+  assert.equal(backdrop.draws, 1);
+  assert.equal(renderer.begins, 0, "no sky, no cleared colour");
+  assert.equal(renderer.overs.length, 1);
+  assert.equal(renderer.weather, undefined);
+});
+
+test("over footage the rider ahead is drawn and my own is not", () => {
+  const { view, renderer } = backdropView();
+  view.render({ riders: [onRoad(1, 20), onRoad(2, 110)], myId: 1, timeS: 1, colors });
+  const frames = renderer.draws.filter((d) => view.bodies.includes(d.handle));
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].handle, bikeOf(view, 2));
+});
+
+test("over footage the camera is the footage's, at my distance", () => {
+  const seen = [];
+  const { view, renderer } = backdropView({
+    pose: (distance, aspect) => {
+      seen.push({ distance, aspect });
+      return { eye: [distance, 101.3, 0], target: [distance + 1, 101.3, 0], fovY: 1 };
+    },
+  });
+  view.render({ riders: [onRoad(1, 20)], myId: 1, timeS: 1, colors });
+  assert.deepEqual(seen, [{ distance: 20, aspect: 1.6 }]);
+  assert.deepEqual(renderer.overs[0].camera, [20, 101.3, 0]);
+});
+
+test("over footage a rider far up the road is left out and one near the limit fades", () => {
+  const { view, renderer } = backdropView({ reach: 100, fade: 20 });
+  view.render({ riders: [onRoad(1, 20), onRoad(2, 110), onRoad(3, 130)], myId: 1, timeS: 1, colors });
+  assert.equal(renderer.draws.filter((d) => view.bodies.includes(d.handle)).length, 0, "nobody solid");
+  const faded = renderer.transparents.filter((d) => view.bodies.includes(d.handle));
+  assert.equal(faded.length, 1);
+  assert.equal(faded[0].handle, bikeOf(view, 2));
+  close(faded[0].look.alpha, 0.5, 1e-3);
+});
+
+test("over footage every drawn rider gets a ground shadow", () => {
+  const { view, renderer } = backdropView();
+  view.render({ riders: [onRoad(1, 20), onRoad(2, 110), onRoad(3, 125)], myId: 1, timeS: 1, colors });
+  assert.equal(renderer.transparents.filter((d) => d.handle === view.riderShadow).length, 2);
+});
+
+test("without a backdrop the world is drawn as before", () => {
+  const { view, renderer } = backdropView();
+  view.setBackdrop(null);
+  view.camera.update(20, 1, 0);
+  view.render({ riders: [onRoad(1, 20), onRoad(2, 110)], myId: 1, timeS: 1, colors });
+  assert.equal(renderer.begins, 1);
+  assert.equal(renderer.overs.length, 0);
+  assert.equal(renderer.draws.filter((d) => view.bodies.includes(d.handle)).length, 2);
+});
+
+test("in a workout the gym is shown, not the footage", () => {
+  const gym = testGym();
+  const { view, renderer } = gymView([gym]);
+  let draws = 0;
+  view.setBackdrop({ draw: () => (draws += 1), pose: () => ({ eye: [0, 0, 0], target: [1, 0, 0], fovY: 1 }) });
+  view.workoutMode(gym, { reducedMotion: true });
+  view.render({ riders: [workoutRider], myId: 7, timeS: 12, colors });
+  assert.equal(draws, 0);
+  assert.equal(renderer.begins, 1);
+});
+
+test("over footage a rider on another stretch of the loop is left out, however near in a straight line", () => {
+  const { view, renderer } = backdropView();
+  // 120 m behind me along the road, but about 100 m away across the loop's corner.
+  view.render({ riders: [onRoad(1, 20), onRoad(2, 900)], myId: 1, timeS: 1, colors });
+  assert.equal(renderer.draws.filter((d) => view.bodies.includes(d.handle)).length, 0);
+  assert.equal(renderer.transparents.filter((d) => d.handle === view.riderShadow).length, 0);
+});
+
+test("over footage a rider ahead across the start line is drawn", () => {
+  const { view, renderer } = backdropView({ reach: 300, bend: 180, pose: () => ({ eye: [0, 101.3, 50], target: [0, 101.3, 49], fovY: 1 }) });
+  view.render({ riders: [onRoad(1, 950), onRoad(2, 90)], myId: 1, timeS: 1, colors });
+  assert.equal(renderer.draws.filter((d) => view.bodies.includes(d.handle)).length, 1);
+});
+
+test("beyond the filmed stretch the world is drawn instead of a stale picture", () => {
+  const { view, renderer, backdrop } = backdropView({ covers: (distance) => distance < 400 });
+  view.render({ riders: [onRoad(1, 500), onRoad(2, 590)], myId: 1, timeS: 1, colors });
+  assert.equal(backdrop.draws, 0);
+  assert.equal(renderer.begins, 1);
+});
+
+test("over footage a rider beyond the filmed stretch is left out", () => {
+  const { view, renderer } = backdropView({ covers: (distance) => distance < 100 });
+  view.render({ riders: [onRoad(1, 20), onRoad(2, 110)], myId: 1, timeS: 1, colors });
+  assert.equal(renderer.draws.filter((d) => view.bodies.includes(d.handle)).length, 0);
+});
+
+test("over footage a rider round a corner is left out and one in a bend fades", () => {
+  // The square's corner is at 250 m: the road beyond it runs across the picture.
+  const { view, renderer } = backdropView({ reach: 400, pose: () => ({ eye: [150, 101.3, 0], target: [151, 101.3, 0], fovY: 1 }) });
+  view.render({ riders: [onRoad(1, 150), onRoad(2, 340)], myId: 1, timeS: 1, colors });
+  assert.equal(renderer.draws.filter((d) => view.bodies.includes(d.handle)).length, 0);
+  assert.equal(renderer.transparents.filter((d) => view.bodies.includes(d.handle)).length, 0);
 });

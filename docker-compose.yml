@@ -34,6 +34,7 @@ services:
       OPENRADLR_BOT_SEED: ${OPENRADLR_BOT_SEED:-}
       OPENRADLR_AUTH_MODE: ${OPENRADLR_AUTH_MODE:-open}
       OPENRADLR_ROUTES_DIR: /app/routes
+      OPENRADLR_MEDIA_DIR: /app/media
       OPENRADLR_PUBLIC_URL: ${OPENRADLR_PUBLIC_URL:-}
       OPENRADLR_TRUST_PROXY: ${OPENRADLR_TRUST_PROXY:-false}
       OPENRADLR_MAX_CONNECTIONS_PER_IP: ${OPENRADLR_MAX_CONNECTIONS_PER_IP:-4}
@@ -60,6 +61,8 @@ services:
     volumes:
       # Routes are mounted so new routes need no rebuild.
       - ./routes:/app/routes:ro
+      # Footage of video routes (docs/video-routes.md); empty unless you add some.
+      - ./media:/app/media:ro
       # Strava logins (SQLite), so they survive `make update`. Back this volume up.
       - data:/app/data
     read_only: true

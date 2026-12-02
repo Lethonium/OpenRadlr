@@ -112,6 +112,8 @@
     <link rel="modulepreload" href="js/view/stravaUploadView.js" />
     <link rel="modulepreload" href="js/view/studioWorld.js" />
     <link rel="modulepreload" href="js/view/vehicleView.js" />
+    <link rel="modulepreload" href="js/view/video/frameSource.js" />
+    <link rel="modulepreload" href="js/view/video/videoMode.js" />
     <link rel="modulepreload" href="js/view/viewControls.js" />
     <link rel="modulepreload" href="js/view/viewPopover.js" />
     <link rel="modulepreload" href="js/view/workoutCards.js" />
@@ -149,11 +151,15 @@
     <link rel="modulepreload" href="js/ride/paddleModel.js" />
     <link rel="modulepreload" href="js/ride/powerAnalysis.js" />
     <link rel="modulepreload" href="js/route/network.js" />
+    <link rel="modulepreload" href="js/route/videoTrack.js" />
     <link rel="modulepreload" href="js/util/emitter.js" />
     <link rel="modulepreload" href="js/view/botKits.js" />
     <link rel="modulepreload" href="js/view/remoteRiders.js" />
     <link rel="modulepreload" href="js/view/rideMapDecor.js" />
     <link rel="modulepreload" href="js/view/rideMapTheme.js" />
+    <link rel="modulepreload" href="js/view/video/frameWindow.js" />
+    <link rel="modulepreload" href="js/view/video/videoCamera.js" />
+    <link rel="modulepreload" href="js/view/video/videoPicture.js" />
     <link rel="modulepreload" href="js/view3d/biomes/temperate.js" />
     <link rel="modulepreload" href="js/view3d/biomes/winter/index.js" />
     <link rel="modulepreload" href="js/view3d/chaseCamera.js" />
@@ -1019,6 +1025,7 @@
                       </select>
                     </label>
                     <div class="view-switch" role="group" aria-label="View" data-i18n-attr="aria-label:drawer.view">
+                      <button type="button" id="view-video" class="toggle" aria-pressed="false" data-i18n="view.video" hidden>Video</button>
                       <button type="button" id="view-3d" class="toggle" aria-pressed="true">3D</button>
                       <button type="button" id="view-2d" class="toggle" aria-pressed="false">2D</button>
                       <span id="view-note" class="view-note"></span>

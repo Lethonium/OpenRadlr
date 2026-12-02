@@ -309,6 +309,7 @@ export function routeCard(route) {
     active: (route.players ?? 0) > 0,
     special: studio || workout,
     shared: route.shared === true,
+    video: route.has_video === true,
   };
 }
 
@@ -333,6 +334,7 @@ export function renderRoutes(list, routes, selectedId, onSelect) {
         const head = element("span", "route-head");
         head.append(element("strong", "route-name", card.name), element("span", "route-tag", card.tag));
         if (card.shared) head.append(element("span", "route-tag route-shared", t("menu.shared")));
+        if (card.video) head.append(element("span", "route-tag route-video", t("menu.video")));
         button.append(head);
         if (card.description) button.append(element("span", "route-description", card.description));
         const foot = element("span", "route-foot");

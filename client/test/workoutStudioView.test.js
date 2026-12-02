@@ -210,6 +210,15 @@ test("the workout opens in 3D whatever view was saved; a ride follows the saved 
   assert.equal(startingViewMode(null), "3d");
 });
 
+test("a route with footage opens in video unless the rider chose 3D or 2D", () => {
+  assert.equal(startingViewMode(null, { video: true }), "video");
+  assert.equal(startingViewMode("video", { video: true }), "video");
+  assert.equal(startingViewMode("3d", { video: true }), "3d");
+  assert.equal(startingViewMode("2d", { video: true }), "2d");
+  assert.equal(startingViewMode("video", { video: false }), "3d");
+  assert.equal(startingViewMode("video", { workout: true, video: true }), "3d");
+});
+
 const yogaAt = (elapsed) =>
   planPositionAt(
     withGetReady(

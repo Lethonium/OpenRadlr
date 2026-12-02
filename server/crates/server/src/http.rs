@@ -172,6 +172,9 @@ pub struct RouteSummary {
     /// Riders of other apps ride this route too (OpenBikeNet is connected); absent otherwise.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub shared: bool,
+    /// The route has footage for the video mode (ADR 0030); absent otherwise.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub has_video: bool,
 }
 
 impl RouteSummary {
@@ -185,6 +188,7 @@ impl RouteSummary {
             players: entry.game.players_on(&entry.file.id),
             phone_players: entry.game.phones_on(&entry.file.id),
             shared: entry.shared,
+            has_video: entry.file.video.is_some(),
         }
     }
 }
@@ -296,7 +300,12 @@ pub struct RouteQuery {
 }
 
 /// `headers` (see [`crate::headers`]) go on every response that doesn't set them itself.
-pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::HeaderName, String)]) -> Router {
+pub fn router(
+    state: AppState,
+    static_dir: Option<&Path>,
+    media_dir: Option<&Path>,
+    headers: &[(header::HeaderName, String)],
+) -> Router {
     let client_requests = state.client_requests.clone();
     let router = Router::new()
         .route("/healthz", get(healthz))
@@ -335,8 +344,21 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
     });
     // Brotli or gzip, whichever the browser accepts: the client and the route data shrink to
     // about a quarter. Not-modified answers and the WebSocket upgrade have no body to compress.
+    let router = router.layer(CompressionLayer::new().br(true).gzip(true));
+    // Footage for the video mode (ADR 0030), added after the compression layer so it is
+    // never compressed: the client fetches frames by byte range, and video does not shrink.
+    let router = match media_dir {
+        Some(dir) => router.nest_service(
+            "/media",
+            SetResponseHeader::overriding(
+                ServeDir::new(dir),
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("public, max-age=3600"),
+            ),
+        ),
+        None => router,
+    };
     router
-        .layer(CompressionLayer::new().br(true).gzip(true))
         .layer(TraceLayer::new_for_http())
         .layer(middleware::from_fn_with_state(client_requests, count_client_request))
 }

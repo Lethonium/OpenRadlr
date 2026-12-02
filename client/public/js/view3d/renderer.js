@@ -407,7 +407,8 @@ export class Renderer {
    *          zenith: number[], horizon: number[], ground: number[], sun: number[], sunColor: number[], fog: number[],
    *          shadowStrength?: number}} frame
    */
-  begin({ viewProjection, inverseViewProjection, camera, zenith, horizon, ground, sun, sunColor, fog, shadowStrength = 0.6 }) {
+  begin(frame) {
+    const { inverseViewProjection, camera, zenith, horizon, sun, sunColor } = frame;
     const gl = this.gl;
     gl.clearColor(horizon[0], horizon[1], horizon[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -425,6 +426,21 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true);
 
+    this.#lit(frame);
+  }
+
+  /**
+   * Starts a frame over a picture that is already in the canvas (video mode,
+   * ADR 0030): keeps the colours, clears the depth and sets the shared uniforms.
+   */
+  beginOver(frame) {
+    this.gl.clear(this.gl.DEPTH_BUFFER_BIT);
+    this.#lit(frame);
+  }
+
+  /** The mesh program with the frame's camera and light. */
+  #lit({ viewProjection, camera, zenith, horizon, ground, sun, sunColor, fog, shadowStrength = 0.6 }) {
+    const gl = this.gl;
     gl.useProgram(this.program);
     const u = this.uniforms;
     gl.uniformMatrix4fv(u.u_viewProjection, false, viewProjection);

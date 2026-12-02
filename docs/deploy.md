@@ -250,6 +250,14 @@ Every `*.json` file in `routes/` becomes a world riders can pick on the start
 screen; `OPENRADLR_ROUTE` is the default and listed first. Routes are mounted
 read-only, so a new file only needs `make restart`. See [routes](routes.md).
 
+## Video routes
+
+A route can be ridden through real footage (see [video routes](video-routes.md)).
+The footage is large and never part of the image: put it in `media/` beside
+`docker-compose.yml`. The directory is mounted read-only and served at
+`/media/`. Outside Docker, set `OPENRADLR_MEDIA_DIR` to the directory; without
+it the server has no `/media/` and video routes are ridden in 3D.
+
 ## Without your own proxy
 
 For a server without a reverse proxy, the bundled Caddy can handle TLS:

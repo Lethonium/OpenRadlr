@@ -108,6 +108,8 @@ import { startKeepalive } from "./workout/keepalive.js";
 import { createCue } from "./workout/cue.js";
 import { gymOfRoute } from "./workout/gymSpots.js";
 import { statueRows } from "./workout/venues.js";
+import { loadVideoMode, nextViewMode, resolveViewMode } from "./view/video/videoMode.js";
+import { canDecodeVideo } from "./view/video/frameSource.js";
 import { WorkoutStudioView, blockProgress, highlightedFigure, resyncWorkout, startingViewMode, summaryText, workoutHudText } from "./view/workoutStudioView.js";
 import { drawWorkout, drawWorkoutPreview } from "./view/workoutView.js";
 import { HIGHLIGHT, buildHighlight } from "./view3d/highlight.js";
@@ -264,6 +266,7 @@ function buildRideWorld() {
       if (app.biome !== biome) return buildRideWorld();
       // Drop the old world's buffers before the new one is uploaded: two full
       // maps at once are too much for a low-end GPU.
+      dropVideo();
       app.view3d?.dispose();
       app.view3d = null;
       show3d(scene);
@@ -452,6 +455,11 @@ const app = {
   menu: null,
   /** The menu's 3D view, handed over to the ride when it was built for the joined route. */
   menuView: null,
+  /** The route's footage behind the riders in video mode (ADR 0030), once loaded. */
+  video: null,
+  videoLoading: null,
+  /** The footage could not be played on this ride: the mode is no longer offered. */
+  videoFailed: false,
   viewMode: "2d",
   /** The selected time of day, also used by the 2D map when there is no 3D view. */
   timeMode: TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day",
@@ -2141,6 +2149,8 @@ function endRide() {
   document.body.classList.remove("paddling");
   // Leave the trainer on a flat road, not holding the last ERG target.
   if (app.session && canControl(app.trainer)) Promise.resolve(app.trainer.setGrade(0)).catch(() => {});
+  dropVideo();
+  app.videoFailed = false;
   app.view3d?.dispose();
   app.studioView?.dispose();
   app.menuView?.dispose();
@@ -2200,6 +2210,9 @@ function endRide() {
     ftpTest: null,
     view3d: null,
     menuView: null,
+    video: null,
+    videoLoading: null,
+    videoFailed: false,
     viewMode: "2d",
     hud: null,
     standing: null,
@@ -2477,7 +2490,7 @@ function startRoad({ simulated, setSimPower }) {
     powerDown: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(-1) : simulated && setSimPower(app.trainer.power - 10)),
     shiftUp: () => shift(+1),
     shiftDown: () => shift(-1),
-    toggleView: () => setViewMode(app.viewMode === "3d" ? "2d" : "3d"),
+    toggleView: () => setViewMode(nextViewMode(app.viewMode, viewSupport())),
     cycleCamera: () => cycleCamera(),
     cycleTime: () => {
       const next = TIME_MODES[(TIME_MODES.indexOf($("time-mode").value) + 1) % TIME_MODES.length];
@@ -4576,7 +4589,7 @@ function initViewPopover() {
   app.viewPopover = createViewPopover({
     root: $("view-popover"),
     button: $("hud-view"),
-    controls: viewControls({ studio: Boolean(app.studio) }),
+    controls: viewControls({ studio: Boolean(app.studio), video: routeHasVideo() }),
     stack: panels,
     matchNarrow: matchMedia(MENU_NARROW_QUERY),
     selected: () => ({
@@ -4585,6 +4598,7 @@ function initViewPopover() {
       mode: app.viewMode,
       time: $("time-mode").value,
       has3d: Boolean(app.view3d),
+      hasVideo: viewSupport().video,
     }),
     onPick: (kind, id) => {
       if (kind === "camera") setCamera(id);
@@ -5175,6 +5189,8 @@ function renderWorkoutProgress(time) {
 function initViews() {
   $("view-3d").addEventListener("click", () => setViewMode("3d"));
   $("view-2d").addEventListener("click", () => setViewMode("2d"));
+  $("view-video").addEventListener("click", () => setViewMode("video"));
+  $("view-video").hidden = !routeHasVideo();
   $("camera-mode").addEventListener("click", () => cycleCamera());
   $("quality-mode").addEventListener("click", () => setQuality(app.view3d.quality === "high" ? "low" : "high"));
   $("time-mode").addEventListener("change", (e) => setTimeMode(e.target.value));
@@ -5244,7 +5260,7 @@ function show3d(scene, view = null) {
   renderCameraButton();
   setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   setQuality(readSetting(QUALITY_KEY) === "low" ? "low" : "high");
-  setViewMode(startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
+  setViewMode(startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout), video: viewSupport().video }), { remember: false });
   // Each gym's statues (also on a view taken over from the menu, which had its own rows).
   // A workout whose café this route does not start at shows its figures at the gym here.
   const rideGym = gymOfRoute(app.view3d.gyms, app.route);
@@ -5324,16 +5340,65 @@ function setTimeMode(mode) {
   app.viewPopover?.refresh();
 }
 
+/** Does this ride's route have footage this browser can play (ADR 0030)? */
+function routeHasVideo() {
+  return Boolean(app.route?.video) && !app.studio && !app.workout && canDecodeVideo();
+}
+
+/** What the view modes can build on right now. */
+function viewSupport() {
+  return { has3d: Boolean(app.view3d), video: routeHasVideo() && !app.videoFailed };
+}
+
 function setViewMode(mode, { remember = true } = {}) {
-  const use3d = mode === "3d" && Boolean(app.view3d);
-  app.viewMode = use3d ? "3d" : "2d";
-  $("world-wrap").hidden = !use3d;
-  $("ride-map").hidden = use3d;
-  $("view-3d").setAttribute("aria-pressed", String(use3d));
-  $("view-2d").setAttribute("aria-pressed", String(!use3d));
-  $("scene-controls").hidden = !use3d;
+  app.viewMode = resolveViewMode(mode, viewSupport());
+  // Video is drawn into the 3D canvas, behind the 3D view's riders.
+  const canvas3d = app.viewMode !== "2d";
+  $("world-wrap").hidden = !canvas3d;
+  $("ride-map").hidden = canvas3d;
+  for (const id of ["3d", "2d", "video"]) $(`view-${id}`).setAttribute("aria-pressed", String(app.viewMode === id));
+  $("scene-controls").hidden = app.viewMode !== "3d";
+  if (app.viewMode === "video") showVideo();
+  else app.view3d?.setBackdrop(null);
   if (remember) writeSetting(VIEW_KEY, app.viewMode);
   app.viewPopover?.refresh();
+}
+
+/** Puts the route's footage behind the riders, loading it on first use; until then the 3D world shows. */
+function showVideo() {
+  if (app.video) {
+    app.view3d.setBackdrop(app.video.backdrop());
+    return;
+  }
+  if (app.videoLoading) return;
+  const ride = app.ride;
+  const view = app.view3d;
+  const failed = (error) => {
+    if (app.ride !== ride || app.videoFailed) return;
+    console.error(error);
+    app.videoFailed = true;
+    dropVideo();
+    notify(t("video.unavailable"));
+    if (app.viewMode === "video") setViewMode("3d", { remember: false });
+  };
+  app.videoLoading = loadVideoMode({ manifestUrl: `/media/${app.route.video}`, gl: view.renderer.gl, route: app.route, onError: failed })
+    .then((video) => {
+      // The ride ended or the world was rebuilt meanwhile: its context is gone.
+      if (app.ride !== ride || app.view3d !== view) return video.dispose();
+      app.video = video;
+      if (app.viewMode === "video") view.setBackdrop(video.backdrop());
+    })
+    .catch(failed)
+    .finally(() => {
+      app.videoLoading = null;
+    });
+}
+
+/** Frees the footage's decoder and textures (they belong to one 3D view's context). */
+function dropVideo() {
+  app.view3d?.setBackdrop(null);
+  app.video?.dispose();
+  app.video = null;
 }
 
 function myRider(riders) {
@@ -5606,14 +5671,15 @@ function frame() {
   const ghost = me && !app.finished ? updateGhostLap(me, time) : null;
 
   const draft = me ? draftInfo(me, riders, app.route) : null;
-  if (app.viewMode === "3d") {
+  if (app.viewMode !== "2d") {
+    if (app.viewMode === "video" && me) app.video?.update(me.distance);
     app.view3d.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, colors });
   } else {
     drawRideMap($("ride-map"), { route: app.route, riders: ghost ? [...riders, ghost] : riders, me, draft, lemons: app.lemonHunt?.lemons, colors, network: app.network, routes: app.routes, biome: app.biome, timeMode: app.timeMode });
   }
   // Read the canvas now: a WebGL buffer is cleared once the frame is shown.
   if (app.sceneRequests.length) {
-    const scene = grabScene(app.viewMode === "3d" ? $("world3d") : $("ride-map"));
+    const scene = grabScene(app.viewMode !== "2d" ? $("world3d") : $("ride-map"));
     for (const callback of app.sceneRequests.splice(0)) callback(scene);
   }
 

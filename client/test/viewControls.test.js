@@ -27,3 +27,11 @@ test("every option carries a label", () => {
     assert.deepEqual(all.filter((item) => typeof item.label !== "string" || item.label === ""), []);
   }
 });
+
+test("a route with footage offers video first", () => {
+  assert.deepEqual(ids(viewControls({ studio: false, video: true }).modes), ["video", "3d", "2d"]);
+});
+
+test("the studio has no video", () => {
+  assert.deepEqual(viewControls({ studio: true, video: true }).modes, []);
+});

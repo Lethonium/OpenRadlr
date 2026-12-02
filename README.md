@@ -55,7 +55,7 @@ trainer (or pick *Simulated trainer*) and join. The first `make up` copies
 | `J` | join a race during its countdown / leave it |
 | `L` | cycle the HUD layout: auto, cockpit, broadcast, training, race |
 | `M` / `Esc` | open the menu (overview, view, race, training, settings) / close panels |
-| `V` | switch between 3D and 2D view |
+| `V` | switch between 3D, 2D and (on a route with footage) video view |
 | `C` / `T` | cycle camera (chase, close, drone, TV side) / time of day |
 | `P` | take a photo (find them under *Menu → Finish ride*) |
 | `↑` / `↓` in ERG mode | target ±5 W, or intensity ±5 % during a workout |
@@ -84,7 +84,7 @@ uploaded to Strava.
   e.g. Wahoo KICKR Core, Van Rysel D500) and heart rate straps, a simulated trainer,
   trainer difficulty, virtual shifting (for Zwift Cog and single-gear setups), a
   ERG mode with structured workouts (built-in presets and `.zwo` import),
-  low-poly 3D view with chase camera, a top-down 2D map view, an elevation profile, a
+  low-poly 3D view with chase camera, a top-down 2D map view, [video routes](docs/video-routes.md) through your own footage, an elevation profile, a
   minimap, nearby riders, race panel and chat; live player counts in the start
   menu and during the ride; ride photos and a summary image; ride summary with
   `.tcx`/`.gpx`/`.fit` download and Strava upload (as a virtual ride with its climbing), placed on the map in a virtual world off Mallorca;

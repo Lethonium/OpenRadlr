@@ -589,6 +589,84 @@ fn header_value<'a>(head: &'a str, name: &str) -> Option<&'a str> {
     head.lines().find_map(|line| line.strip_prefix(&format!("{name}: ")))
 }
 
+/// A fresh directory under the system's temp directory, named after the test.
+fn temp_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("openradlr-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[tokio::test]
+async fn media_is_served_by_byte_range_and_never_compressed() {
+    let media = temp_dir("media-range");
+    std::fs::write(media.join("clip.bin"), "0123456789".repeat(400)).unwrap();
+    let config = Config {
+        media_dir: Some(media),
+        ..client_config()
+    };
+    let addr = start_server_with(config).await;
+
+    let (head, body) = raw_request(
+        addr,
+        "/media/clip.bin",
+        "Range: bytes=2-5\r\nAccept-Encoding: gzip, br\r\n",
+    )
+    .await;
+    assert!(head.starts_with("http/1.1 206"), "{head}");
+    assert_eq!(header_value(&head, "content-range"), Some("bytes 2-5/4000"), "{head}");
+    assert_eq!(header_value(&head, "content-encoding"), None, "{head}");
+    assert_eq!(body, b"2345");
+
+    let (head, body) = raw_request(addr, "/media/clip.bin", "Accept-Encoding: gzip, br\r\n").await;
+    assert!(head.starts_with("http/1.1 200"), "{head}");
+    assert_eq!(header_value(&head, "content-encoding"), None, "{head}");
+    assert_eq!(header_value(&head, "accept-ranges"), Some("bytes"), "{head}");
+    assert_eq!(
+        header_value(&head, "cache-control"),
+        Some("public, max-age=3600"),
+        "{head}"
+    );
+    assert_eq!(body.len(), 4000);
+}
+
+#[tokio::test]
+async fn without_a_media_directory_there_is_no_media() {
+    let addr = start_server_with(test_config(0)).await;
+    let (head, _) = raw_request(addr, "/media/clip.bin", "").await;
+    assert!(head.starts_with("http/1.1 404"), "{head}");
+}
+
+#[tokio::test]
+async fn api_info_marks_routes_with_video() {
+    let routes = temp_dir("video-routes");
+    std::fs::write(
+        routes.join("filmed.json"),
+        r#"{"id":"filmed","name":"Filmed","lanes":2,"seed":1,
+            "points":[[0,0,0],[400,0,0],[400,400,0],[0,400,0]],
+            "video":{"manifest":"filmed/video.json"}}"#,
+    )
+    .unwrap();
+    let config = Config {
+        routes_dir: Some(routes),
+        ..test_config(0)
+    };
+    let addr = start_server_with(config).await;
+    let (_, body) = raw_request(addr, "/api/info", "").await;
+    let info: Value = serde_json::from_slice(&body).expect("JSON");
+    let routes = info["routes"].as_array().unwrap();
+    let filmed = routes.iter().find(|r| r["id"] == "filmed").expect("the filmed route");
+    assert_eq!(filmed["has_video"], true, "{filmed}");
+    assert!(routes
+        .iter()
+        .filter(|r| r["id"] != "filmed")
+        .all(|r| r.get("has_video").is_none()));
+
+    let (_, body) = raw_request(addr, "/api/route?id=filmed", "").await;
+    let route: Value = serde_json::from_slice(&body).expect("JSON");
+    assert_eq!(route["video"]["manifest"], "filmed/video.json");
+}
+
 fn client_config() -> Config {
     Config {
         static_dir: Some(PathBuf::from(concat!(

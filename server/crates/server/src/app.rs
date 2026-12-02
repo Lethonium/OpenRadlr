@@ -350,7 +350,15 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         screens: crate::screens::Screens::new(),
     };
     let headers = crate::headers::security_headers(config.analytics.as_ref(), config.public_url.as_deref());
-    Ok((router(state, config.static_dir.as_deref(), &headers), stats))
+    Ok((
+        router(
+            state,
+            config.static_dir.as_deref(),
+            config.media_dir.as_deref(),
+            &headers,
+        ),
+        stats,
+    ))
 }
 
 pub fn unix_now_s() -> f64 {

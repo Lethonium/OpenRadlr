@@ -92,3 +92,11 @@ test("the Lanzarote route has its climbs in course order", async () => {
     assert.ok(Math.abs(route.gradeAt(d)) <= 12, `grade ${route.gradeAt(d)} at ${d}`);
   }
 });
+
+test("a route knows its footage's manifest", () => {
+  const points = [[0, 0, 0], [100, 0, 0], [100, 100, 0]];
+  const base = { id: "v", name: "v", lanes: 2, seed: 1, points };
+  assert.equal(new RouteGeometry({ ...base, video: { manifest: "valley/video.json" } }).video, "valley/video.json");
+  assert.equal(new RouteGeometry(base).video, null);
+  assert.equal(new RouteGeometry({ ...base, video: { manifest: 7 } }).video, null);
+});

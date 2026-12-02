@@ -26,7 +26,8 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-const isLive = (url) => url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/") || url.pathname === "/ws";
+// Footage (/media/, ADR 0030) is fetched in byte ranges and is far too large to keep.
+const isLive = (url) => url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/") || url.pathname.startsWith("/media/") || url.pathname === "/ws";
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
