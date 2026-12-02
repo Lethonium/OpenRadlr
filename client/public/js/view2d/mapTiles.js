@@ -10,6 +10,9 @@ import { css, toSrgb } from "./look2d.js";
 import { drawSprite } from "./drawSprite.js";
 import { HOUSE_YAWS, BUILDING_SPRITES, spriteJobs } from "./sprites/catalog.js";
 
+/** A canvas's backing store: four bytes a pixel. */
+export const canvasBytes = (canvas) => (canvas ? canvas.width * canvas.height * 4 : 0);
+
 export const MAP_TILE_M = 64;
 export const MAP_TILE_PPM = 6;
 export const MAP_TILE_CACHE = 32;
@@ -367,6 +370,12 @@ export function createMapTiles({ scene, index, sampler, store, createCanvas }) {
         compose(tile, tx, tz, look, priority);
       }
       dirty = [];
+    },
+    /** The bytes of the tiles' canvases (each a tile and its kept ground). */
+    bytes() {
+      let total = 0;
+      for (const tile of tiles.values()) total += canvasBytes(tile.canvas) + canvasBytes(tile.ground);
+      return total;
     },
     clear() {
       tiles.clear();

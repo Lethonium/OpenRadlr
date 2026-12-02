@@ -35,6 +35,7 @@ import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoa
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
+import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
 import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
@@ -167,6 +168,10 @@ import { createPasskey, getPasskey, passkeysAvailable } from "./net/passkeys.js"
 import { AccountFlow } from "./profile/accountFlow.js";
 import { Backup } from "./profile/backup.js";
 import { accountMenuItem, finishOffer, renderAccount as renderAccountCard, riderBadge } from "./view/accountView.js";
+
+// Every WebGL context from here on (the 3D world, the impostor and sprite bakers) is counted for the memory readout.
+installGlMemory(globalThis.HTMLCanvasElement?.prototype);
+installGlMemory(globalThis.OffscreenCanvas?.prototype);
 
 // Inside the OpenRadlr app: native Bluetooth, wake lock and file saving (docs/app.md).
 const nativeApp = installNativeApp();
@@ -3371,9 +3376,16 @@ function renderFpsReadout(meter, hitches, time) {
   if (reading === null) return;
   const level = view?.quality ?? null;
   const scale = view?.drawScale ?? null;
+  const memory = memoryNow();
+  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
+  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
+}
+
+const MB = 1048576;
+/** The memory in use (MB): the JS heap where the browser tells it (Chrome), the GPU's estimate, the 2D views' canvases. */
+function memoryNow() {
   const heap = globalThis.performance?.memory?.usedJSHeapSize;
-  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, heapMb: heap ? heap / 1048576 : null });
-  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
+  return { heapMb: heap ? heap / MB : null, glMb: glMemoryBytes().total / MB, canvasMb: (app.view2d?.canvasBytes() ?? 0) / MB };
 }
 
 /** What the performance log says about this device and setup (the GPU is read when it is saved). */

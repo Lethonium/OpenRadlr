@@ -298,7 +298,13 @@ export class View2D {
     }
   }
 
+  /** The bytes the 2D views hold in canvases (outside the JS heap): baked sprites, map tiles and side bands. */
+  canvasBytes() {
+    return (this.#store?.bytes() ?? 0) + (this.#views?.map?.bytes() ?? 0) + (this.#views?.side?.bytes() ?? 0);
+  }
+
   dispose() {
+    this.#store = null;
     this.#views?.map?.dispose();
     this.#views?.side?.dispose();
     this.#views = null;

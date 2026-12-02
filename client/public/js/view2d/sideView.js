@@ -489,6 +489,8 @@ export function createSideView({ scene, route, sampler, createCanvas, index = nu
       pendingRoute = next;
     },
     resize: () => bands.resize(),
+    /** The bytes of its cached land images. */
+    bytes: () => bands?.bytes() ?? 0,
     dispose: () => bands.resize(),
   };
 }

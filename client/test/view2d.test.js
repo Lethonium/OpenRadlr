@@ -284,3 +284,16 @@ test("the view key cycles through what is offered", () => {
   assert.equal(nextViewMode("3d", { has3d: true, hasSide: false }), "map");
   assert.equal(nextViewMode("map", { has3d: false, hasSide: false }), "map");
 });
+
+test("the 2D views count the canvas memory they hold: sprites, map tiles and side bands", () => {
+  const { view } = make();
+  assert.equal(view.canvasBytes(), 0, "nothing before the first frame");
+  view.render(frame());
+  const mapOnly = view.canvasBytes();
+  assert.ok(mapOnly > 0, "the map's tiles and sprites");
+  view.setMode("side");
+  view.render(frame());
+  assert.ok(view.canvasBytes() > mapOnly, "the side view's bands too");
+  view.dispose();
+  assert.equal(view.canvasBytes(), 0, "nothing after dispose");
+});

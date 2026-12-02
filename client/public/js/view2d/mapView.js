@@ -249,6 +249,8 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
     setRoute: (next) => (route = next),
     /** The canvas changed size or pixel ratio: the tiles are the world's, at a fixed scale, and stay. */
     resize() {},
+    /** The bytes of its tiles' canvases. */
+    bytes: () => tiles.bytes(),
     dispose: () => tiles.clear(),
   };
 }

@@ -100,3 +100,14 @@ test("a hitch log can count shorter frames as hitches (the bench's 50 ms stutter
   log.frame(16, { ...work, geometries: 2 });
   assert.deepEqual(log.frame(80, { ...work, geometries: 2 }), { ms: 64, tags: ["upload"] });
 });
+
+test("the readout ends with the memory in use: the JS heap, the GPU's estimate and the 2D views' canvases", () => {
+  assert.equal(
+    fpsLine({ fps: 60, worstMs: 17, level: null, scale: null, memory: { heapMb: 84.6, glMb: 12.2, canvasMb: 40 } }),
+    "60 fps · max 17 ms · 2D · mem JS 85 · GPU 12 · 2D 40 MB",
+  );
+});
+
+test("memory the browser does not tell is left out", () => {
+  assert.equal(fpsLine({ fps: 60, worstMs: 17, level: "low", scale: 1, memory: { heapMb: null, glMb: 210, canvasMb: 0 } }), "60 fps · max 17 ms · Low · 100% · mem GPU 210 MB");
+});
