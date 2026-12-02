@@ -861,7 +861,7 @@ export class View3D {
       if (!gym) {
         const mine = rider.id === myId && !rider.ghost;
         const lean = this.#leans.update(rider.id, leanAngle(rider.speed ?? 0, curvature ?? 0), dt);
-        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, lean, cadence, speed: rider.speed ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), ...this.#dressed(rider, mine, tint, colourCode) });
+        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, lean, cadence, speed: rider.speed ?? 0, power: rider.power ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), ...this.#dressed(rider, mine, tint, colourCode) });
         continue;
       }
       athletes.push({

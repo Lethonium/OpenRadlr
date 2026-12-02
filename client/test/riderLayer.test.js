@@ -401,3 +401,17 @@ test("with a cached sun shadow map riders cast none (it would stay behind them) 
   assert.deepEqual(casting, []);
   assert.ok(layer.object.getObjectByName("rider-blobs")?.count > 0, "a blob under the rider");
 });
+
+test("a full rider's effort rocks its bike; without power it holds still", () => {
+  const { layer } = make("high");
+  let most = { hard: 0, easy: 0 };
+  for (let i = 0; i < 200; i += 1) {
+    layer.update(frame([entry(1, 10, { forward: [1, 0, 0], power: 450 }), entry(2, 12, { forward: [1, 0, 0] })], 0.05));
+    most = {
+      hard: Math.max(most.hard, Math.abs(layer.cyclistOf(1).object.children[0].rotation.x)),
+      easy: Math.max(most.easy, Math.abs(layer.cyclistOf(2).object.children[0].rotation.x)),
+    };
+  }
+  assert.ok(most.hard > 0.02, `hard ${most.hard}`);
+  assert.equal(most.easy, 0);
+});

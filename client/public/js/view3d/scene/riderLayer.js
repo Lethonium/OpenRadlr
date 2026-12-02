@@ -59,6 +59,7 @@ const hexOf = (tint) => `#${new THREE.Color().setRGB(tint[0], tint[1], tint[2], 
  * @property {number} [lean] roll into a bend, radians, positive to the rider's right (view3d/lean.js); none: upright
  * @property {number} cadence rpm
  * @property {number} speed m/s
+ * @property {number} [power] watts: a hard effort rocks the bike (none: 0)
  * @property {number} grade percent
  * @property {number[]} tint linear 0-1 jersey colour
  * @property {boolean} ghost
@@ -470,7 +471,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
         orient(quaternion, rider.forward, rider.lean ?? 0);
         cyclist.object.quaternion.copy(quaternion);
         cyclist.setLights(night);
-        cyclist.ride(frame.dt, { cadence: rider.cadence, speed: rider.speed, grade: rider.grade, t: frame.t, near: true });
+        cyclist.ride(frame.dt, { cadence: rider.cadence, speed: rider.speed, grade: rider.grade, power: rider.power ?? 0, t: frame.t, near: true });
         addBlob(rider);
       }
       // The nearest cheap riders are the next to turn full: one of them gets its cyclist made ahead, one a frame.
