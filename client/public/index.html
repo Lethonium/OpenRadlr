@@ -825,12 +825,18 @@
       </section>
 
       <!-- Loading: the ride's world is built, baked and warmed up behind this before the rider joins. -->
-      <section id="loading" class="loading-screen" role="status" aria-live="polite" hidden>
+      <section id="loading" class="loading-screen loading-ride" role="status" aria-live="polite" hidden>
+        <div class="loading-shots" aria-hidden="true">
+          <img src="img/loading/ride-dense.jpg" alt="" loading="lazy" decoding="async" />
+          <img src="img/loading/ride-natural.jpg" alt="" loading="lazy" decoding="async" />
+        </div>
         <div class="loading-panel">
+          <video class="loading-mascot" data-loading="mascot" src="img/loading/mascot.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
           <h1 class="loading-title" data-i18n="loading.title">Getting your ride ready</h1>
           <p class="loading-route" data-loading="route"></p>
           <progress class="loading-bar" data-loading="bar" max="1" value="0"></progress>
           <p class="loading-step" data-loading="step"></p>
+          <p class="loading-tip"><span class="loading-tip-label" data-i18n="loading.tipLabel">Tip</span> <span data-loading="tip"></span></p>
           <button type="button" class="secondary" data-loading="cancel" data-i18n="loading.cancel">Cancel</button>
         </div>
       </section>

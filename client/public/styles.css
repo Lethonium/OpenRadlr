@@ -9062,3 +9062,96 @@ body.working-out #paddles {
   height: 8px;
   accent-color: var(--accent);
 }
+
+/* The ride's loading screen: shots of the island behind, the mascot riding in the panel (its video's background is the panel's colour). */
+.loading-shots {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.loading-shots img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.loading-shots img + img {
+  opacity: 0;
+  animation: loading-shots 18s ease-in-out infinite;
+}
+
+.loading-shots::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(10, 12, 14, 0.25), rgba(10, 12, 14, 0.6));
+}
+
+@keyframes loading-shots {
+  0%,
+  42% {
+    opacity: 0;
+  }
+
+  50%,
+  92% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.loading-ride .loading-panel {
+  position: relative;
+  width: min(460px, 100%);
+  border-color: rgba(255, 255, 255, 0.12);
+  background: #1c2024;
+  color: #f3f4f5;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.loading-ride .loading-route,
+.loading-ride .loading-step {
+  color: rgba(243, 244, 245, 0.72);
+}
+
+.loading-mascot {
+  width: 160px;
+  height: 160px;
+  margin: -8px 0 -4px;
+  /* The video's edge fades into the panel. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent), linear-gradient(transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent), linear-gradient(transparent, #000 8%, #000 92%, transparent);
+  mask-composite: intersect;
+}
+
+.loading-tip {
+  min-height: 3.2em;
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  text-align: center;
+  color: rgba(243, 244, 245, 0.9);
+}
+
+.loading-tip-label {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #1c2024;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-shots img + img {
+    animation: none;
+  }
+}

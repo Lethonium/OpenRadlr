@@ -1,10 +1,44 @@
 import { t as translate } from "../i18n/i18n.js";
 
 /**
- * The loading screen before a ride (and its overlay while a ride rebuilds its world): the route's name, a bar and
- * the step under way. Its markup marks the parts with `data-loading="route|bar|step|cancel"`; the overlay has no
- * route or Cancel.
+ * The loading screen before a ride (and its overlay while a ride rebuilds its world): the route's name, a bar, the
+ * step under way, a tip that changes every few seconds and the mascot riding (a looping video). Its markup marks the
+ * parts with `data-loading="route|bar|step|tip|mascot|cancel"`; the overlay has only the bar and the step.
  */
+
+/** The tips the loading screen shows, one at a time. */
+export const LOADING_TIPS = Object.freeze([
+  "loading.tip.draft",
+  "loading.tip.lemons",
+  "loading.tip.ghost",
+  "loading.tip.junction",
+  "loading.tip.view",
+  "loading.tip.photo",
+  "loading.tip.race",
+  "loading.tip.boards",
+  "loading.tip.tandem",
+  "loading.tip.goals",
+  "loading.tip.settings",
+  "loading.tip.climbFeel",
+  "loading.tip.strava",
+  "loading.tip.advent",
+]);
+
+/** The tips that name a key: left out without a keyboard. */
+const KEY_TIPS = new Set(["loading.tip.view", "loading.tip.photo", "loading.tip.race"]);
+
+/** How long a tip stays (ms). */
+const TIP_MS = 7000;
+
+/**
+ * Another tip than `shown` of `count`, picked by `random` (0 ≤ random < 1).
+ * @returns {number} an index into the tips
+ */
+export function nextTip(shown, random, count = LOADING_TIPS.length) {
+  const others = count - 1;
+  const step = 1 + Math.min(others - 1, Math.floor(random * others));
+  return (shown + step) % count;
+}
 
 const PROGRESS = Object.freeze({
   route: { fraction: 0.1, key: "loading.route" },
@@ -26,11 +60,25 @@ export function loadingProgress(step) {
 export class LoadingScreen {
   #root;
   #t;
+  #timers;
+  #random;
+  #tip = -1;
+  #tipTimer = null;
+  #motion;
+  #tips;
 
-  /** @param {{hidden: boolean, querySelector: (selector: string) => any}} root @param {{t?: typeof translate}} [options] */
-  constructor(root, { t = translate } = {}) {
+  /**
+   * @param {{hidden: boolean, querySelector: (selector: string) => any}} root
+   * @param {{t?: typeof translate, timers?: {setInterval: Function, clearInterval: Function}, random?: () => number, motion?: boolean, keyboard?: boolean}} [options]
+   *   `motion` false (the rider asked for reduced motion): the mascot stands still; `keyboard` false (a touch screen): no tips about keys
+   */
+  constructor(root, { t = translate, timers = globalThis, random = Math.random, motion = true, keyboard = true } = {}) {
     this.#root = root;
     this.#t = t;
+    this.#timers = timers;
+    this.#random = random;
+    this.#motion = motion;
+    this.#tips = keyboard ? LOADING_TIPS : LOADING_TIPS.filter((key) => !KEY_TIPS.has(key));
   }
 
   #part(name) {
@@ -47,6 +95,21 @@ export class LoadingScreen {
     if (step) step.textContent = "";
     this.cancellable(true);
     this.#root.hidden = false;
+    this.#startTips();
+    // A browser that refuses to play shows the video's first frame: the mascot still stands there.
+    if (this.#motion) this.#part("mascot")?.play()?.catch?.(() => {});
+  }
+
+  #startTips() {
+    const tip = this.#part("tip");
+    if (!tip) return;
+    const show = (index) => {
+      this.#tip = index;
+      tip.textContent = this.#t(this.#tips[index]);
+    };
+    const count = this.#tips.length;
+    show(this.#tip < 0 ? Math.floor(this.#random() * count) : nextTip(this.#tip, this.#random(), count));
+    if (this.#tipTimer === null) this.#tipTimer = this.#timers.setInterval(() => show(nextTip(this.#tip, this.#random(), count)), TIP_MS);
   }
 
   /** @param {boolean} on whether Cancel is offered (not once the rider is joining) */
@@ -71,5 +134,8 @@ export class LoadingScreen {
 
   hide() {
     this.#root.hidden = true;
+    if (this.#tipTimer !== null) this.#timers.clearInterval(this.#tipTimer);
+    this.#tipTimer = null;
+    this.#part("mascot")?.pause();
   }
 }
