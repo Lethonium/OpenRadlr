@@ -292,3 +292,9 @@ test("sleighRide: a record without a look, with none kept, or with an unreadable
   no("sleighRide", [ride()]);
   no("sleighRide", [ride({ look: "zzz" })]);
 });
+
+test("a paddle ride counts for no achievement but Thumb Warrior", () => {
+  assert.deepEqual(earnedNow({ records: [ride({ device: "paddle", measured: false, distanceM: 100_000 })], summits: [], lemons: 0, routes: null }), ["thumbWarrior"]);
+});
+test("an older ride without a device still counts", () => yes("firstRide", [ride({ device: undefined })]));
+test("a live paddle ride shows no achievement but Thumb Warrior", () => assert.deepEqual(watchWith([]).update(live({ device: "paddle" }), NOW), ["thumbWarrior"]));
