@@ -1,5 +1,5 @@
 /**
- * The advent calendar in the start menu: today's door with a button to ride it, the 24 doors,
+ * The advent calendar in the start menu: today's door with a button that picks its route (Start rides it), the 24 doors,
  * and the rewards. `adventStrip` is pure; `renderAdvent` writes it into the section.
  * See docs/superpowers/specs/2026-12-01-advent-calendar-design.md.
  */
@@ -15,7 +15,7 @@ const REWARDS = Object.freeze([
   { id: "advent6", name: "look.option.helmetStyle.santa", condition: ["advent.reward.door", { day: 6 }] },
   { id: "advent10", name: "look.option.pattern.snowflakes", condition: ["advent.reward.run", { n: 10 }] },
   { id: "advent20", name: "look.option.helmetStyle.antlers", condition: ["advent.reward.run", { n: 20 }] },
-  { id: "advent", name: "advent.reward.pin", condition: ["advent.reward.all", { n: ADVENT_DAYS.length }] },
+  { id: "advent", name: "advent.reward.all24", condition: ["advent.reward.all", { n: ADVENT_DAYS.length }] },
 ]);
 
 const distance = (metres) => formatDistanceWithUnit(metres, 1);
@@ -52,7 +52,7 @@ export function adventStrip({ doors, nowMs, offered, names, earned = {} }) {
   else if (todays?.state === "done") line = t(today === doors.length ? "advent.lastDone" : "advent.todayDone", { day: today });
   else if (todays) line = t("advent.today", { day: today, route: todays.route, distance: todays.distance });
   const next = todays?.state === "today" && todays.pickable ? todays : missed.find((door) => door.pickable);
-  const action = next ? { label: next === todays ? t("advent.rideToday") : t("advent.catchUp", { day: next.day }), routeId: next.routeId, day: next.day } : null;
+  const action = next ? { label: next === todays ? t("advent.pickToday") : t("advent.pickMissed", { day: next.day }), routeId: next.routeId, day: next.day } : null;
   return {
     today,
     line,

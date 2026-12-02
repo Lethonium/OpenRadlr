@@ -115,3 +115,23 @@ test("a plan without edges draws nothing", () => {
   assert.equal(layer.chunks.length, 0);
   layer.dispose();
 });
+
+test("given the ground, each segment sits on it at both ends, through a valley its corners do not know of", () => {
+  // A 3 x 3 ground grid (16 m cells) with a 6 m deep valley along x = 0; the parcel's corners stand on its rims.
+  const ground = { near: { x0: -16, z0: -16, cell: 16, columns: 3, rows: 3, heights: Float32Array.from([5, -1, 5, 5, -1, 5, 5, -1, 5]) } };
+  const edges = parcelEdges([parcel(0, 0, { w: 24, d: 10, edge: "hedge" })]);
+  const layer = createFieldEdgeLayer({ landEdges: edges }, { settings, ground, uniforms: createSharedUniforms(), track: createTracker().track });
+  const matrix = new THREE.Matrix4();
+  const ground_ = (x) => 5 - 6 * (1 - Math.abs(x) / 16);
+  let checked = 0;
+  for (const { mesh } of layer.chunks) for (let n = 0; n < mesh.count; n += 1) {
+    mesh.getMatrixAt(n, matrix);
+    // The unit segment's ends (x = ±0.5) in the world.
+    const [a, b] = [-0.5, 0.5].map((x) => new THREE.Vector3(x, 0, 0).applyMatrix4(matrix));
+    if (Math.abs(a.z - b.z) > 1e-3) continue;
+    for (const end of [a, b]) assert.ok(Math.abs(end.y + 0.1 - ground_(end.x)) < 0.05, `end at x ${end.x.toFixed(2)}: ${end.y.toFixed(2)} vs ground ${ground_(end.x).toFixed(2)}`);
+    checked += 1;
+  }
+  assert.ok(checked >= 4, `${checked} segments along x`);
+  layer.dispose();
+});

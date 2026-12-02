@@ -121,7 +121,11 @@ export class LookPreview {
     this.#cyclist = cyclist;
     this.#owner = owner;
     cyclist.object.traverse((child) => child.isMesh && (child.castShadow = true));
-    cyclist.object.position.z = 0.15;
+    // A trailer makes the rider about 3 m long: centre it on the stand and step the camera back so it all shows.
+    const towing = !!cyclist.trailer;
+    cyclist.object.position.set(towing ? 0.45 : 0, 0, 0.15);
+    this.#camera.position.set(0.2, 1.45, towing ? 5.8 : 4.6);
+    this.#camera.lookAt(0.1, 0.8, 0);
     this.#stand.add(cyclist.object);
     cyclist.ride(0, this.#rideState());
     this.#draw();

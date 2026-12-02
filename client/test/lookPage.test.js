@@ -27,6 +27,12 @@ test("the chosen piece is selected, locked pieces say what unlocks them", () => 
   assert.equal(slotOf(lookPageModel(rolledChoice(1), { weeks4: 1 }), "sockHeight").options.find((o) => o.id === "tall").locked, false);
 });
 
+test("a locked trailer chip keeps the secret, the locked sleigh bike names Advent Rider", () => {
+  const model = lookPageModel(rolledChoice(1), {});
+  assert.equal(slotOf(model, "trailer").options.find((o) => o.id === "sleigh").hint, en["look.unlockSecret"]);
+  assert.match(slotOf(model, "bike").options.find((o) => o.id === "sleigh").hint, new RegExp(en["achievement.advent.name"]));
+});
+
 test("colours and skins are swatches, height a range", () => {
   const model = lookPageModel({ ...rolledChoice(1), height: 180 }, {}, "imperial");
   assert.equal(slotOf(model, "primary").kind, "colour");

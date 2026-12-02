@@ -191,6 +191,7 @@ async function measureVariant(run, label) {
     weather: { date: null, override: null },
     quality: variant.level,
     antialias: canvasAntialias({ level: variant.level, coarsePointer }),
+    touch: coarsePointer,
   });
   view.routes = world.routes;
   view.network = world.network;
@@ -238,7 +239,7 @@ async function measureVariant(run, label) {
   const parts = [];
   const width = Math.round(canvas.clientWidth);
   const height = Math.round(canvas.clientHeight);
-  const ratio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, qualitySettings(variant.level)) * Math.sqrt(view.pixelShare);
+  const ratio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, qualitySettings(variant.level), { touch: view.touch }) * Math.sqrt(view.pixelShare);
   const results = [];
   for (const [index, at] of spots.entries()) {
     const stretch = new Stretch({ settleMs: SETTLE_MS, measureMs: MEASURE_MS });

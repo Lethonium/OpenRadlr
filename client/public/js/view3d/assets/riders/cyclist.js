@@ -12,6 +12,7 @@ import { createOwner } from "../owner.js";
 import { BIKE_TYPES, bikeGeometry, createBike } from "./bicycle.js";
 import { HAIR_STYLES, HELMET_STYLES, RIDER_KITS, RIDER_PATTERNS, SOCK_HEIGHTS } from "./look.js";
 import { BENCH_LOOK, createRider } from "./rider.js";
+import { createSleighTrailer, towedYaw, TOW_LENGTH } from "./trailer.js";
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -48,6 +49,7 @@ const TUCK_SPEED = Object.freeze([10, 12.5]);
  * @property {import("./rider.js").RiderRig} rider
  * @property {import("./bicycle.js").Bike} bike
  * @property {number} crank the crank angle in radians; pedalling forward makes it decrease
+ * @property {import("../../../three.js").Group | null} trailer the sleigh towed behind the bike, or null
  * @property {number} standing 0 seated .. 1 out of the saddle
  * @property {(dt: number, state?: RideInput) => void} ride
  * @property {(texture: import("../../../three.js").Texture) => void} setKit swaps the rider's painted kit
@@ -62,6 +64,8 @@ const TUCK_SPEED = Object.freeze([10, 12.5]);
  * @property {number} [grade] road grade in percent
  * @property {number} [t] time in seconds for the small sways
  * @property {boolean} [near] false animates only the wheels and the cranks
+ * @property {number} [heading] the rider's world yaw in radians; a trailer swings from it, and stays straight without it
+ * @property {number} [lean] the roll the rider layer gives the cyclist in a bend, radians; a trailer is held upright against it
  * @property {boolean | null} [standing] forces standing (true) or sitting (false); null leaves it to the seeded chance
  */
 
@@ -83,6 +87,10 @@ export function createCyclist(look, { own = (resource) => resource, uniforms = c
   const tilt = new THREE.Group();
   root.add(tilt);
   tilt.add(bike.object, rider.object);
+  const trailer = look.trailer === "sleigh" && !look.classic ? createSleighTrailer(bike.fit, bike.kit).object : null;
+  if (trailer) root.add(trailer);
+  /** World yaw of the trailer, null until the first heading arrives. */
+  let trailerYaw = null;
 
   const state = { distance: 0, crank: 0.6, coast: 0, stand: 0, standWant: 0, standIn: 4, look: 0, lookIn: 5, lookWant: 0, effort: 0, tuck: 0 };
   const grips = CHANGING_GRIPS.filter((grip) => bike.fit.grips[grip]);
@@ -129,6 +137,7 @@ export function createCyclist(look, { own = (resource) => resource, uniforms = c
     object: root,
     rider,
     bike,
+    trailer,
     get crank() {
       return state.crank;
     },
@@ -143,7 +152,14 @@ export function createCyclist(look, { own = (resource) => resource, uniforms = c
     get tuck() {
       return state.tuck;
     },
-    ride(dt, { cadence = 0, speed = 0, grade = 0, t = 0, near = true, standing = null, power = 0 } = {}) {
+    ride(dt, { cadence = 0, speed = 0, grade = 0, t = 0, near = true, standing = null, power = 0, heading = null, lean = 0 } = {}) {
+      if (trailer && heading !== null) {
+        trailerYaw = trailerYaw === null ? heading : towedYaw(trailerYaw, heading, speed * dt, TOW_LENGTH);
+        const swing = trailerYaw - heading;
+        trailer.rotation.y = Math.atan2(Math.sin(swing), Math.cos(swing));
+        // The rider layer rolls the whole cyclist into a bend; a sleigh doesn't lean, so it rolls back upright.
+        trailer.rotation.x = -lean;
+      }
       state.distance += speed * dt;
       bike.setWheels(state.distance);
       const coasting = cadence < COAST_CADENCE;
@@ -219,6 +235,7 @@ export const meta = Object.freeze({
     primary: Object.freeze({ type: "color", default: "#e8473f" }),
     speed: Object.freeze({ type: "range", min: 0, max: 50, step: 1, default: 24 }),
     standing: Object.freeze({ type: "bool", default: false }),
+    trailer: Object.freeze({ type: "select", values: Object.freeze(["none", "sleigh"]), default: "none" }),
   }),
 });
 
@@ -228,15 +245,16 @@ const benchCadence = (speed, grade) => (speed < 0.4 ? 0 : clamp(58 + speed * 3.4
 const BENCH_CLIMB = 8;
 
 /**
- * The workbench's cyclist: a look from the options, ridden in place at `speed` km/h.
- * @param {{track?: (resource: any) => any, uniforms?: ReturnType<typeof createSharedUniforms>, type?: string, frame?: string,
- *   accent?: string, speed?: number, standing?: boolean} & Partial<import("./look.js").RiderLook>} [options]
+ * The workbench's cyclist: a look from the options, ridden in place at `speed` km/h. A rider look's own `bike` and
+ * `frameAccent` stand in for `type` and `accent` (the 2D sprite jobs pass the look as it is).
+ * @param {{track?: (resource: any) => any, uniforms?: ReturnType<typeof createSharedUniforms>, type?: string, bike?: string, frame?: string, frameAccent?: string,
+ *   accent?: string, speed?: number, standing?: boolean, trailer?: string} & Partial<import("./look.js").RiderLook>} [options]
  */
-export function create({ track, uniforms, type = "road", frame = "#2f5f9e", accent = "#f2efe8", speed = 24, standing = false, ...options } = {}) {
+export function create({ track, uniforms, bike, type = bike ?? "road", frame = "#2f5f9e", frameAccent, accent = frameAccent ?? "#f2efe8", speed = 24, standing = false, trailer = "none", ...options } = {}) {
   const owner = createOwner(track);
   const { height, weight, kit, pattern, primary, skin, helmetStyle, sockHeight, hairStyle, moustache } = options;
   const chosen = { height, weight, kit, pattern, primary, skin, helmetStyle, sockHeight, hairStyle, moustache };
-  const look = { ...BENCH_LOOK, bike: type, frame, frameAccent: accent, ...Object.fromEntries(Object.entries(chosen).filter(([, value]) => value !== undefined)) };
+  const look = { ...BENCH_LOOK, bike: type, trailer: trailer === "sleigh" ? "sleigh" : null, frame, frameAccent: accent, ...Object.fromEntries(Object.entries(chosen).filter(([, value]) => value !== undefined)) };
   const cyclist = createCyclist(look, { own: owner.own, uniforms, seed: 1 });
   const grade = standing ? BENCH_CLIMB : 0;
   const metres = speed / 3.6;

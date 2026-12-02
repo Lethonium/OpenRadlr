@@ -149,6 +149,11 @@ const ICONS = {
 <rect x="45" y="36" width="10" height="46" fill="#ffd34d" ${LINE} stroke-width="2"/>
 <path d="M50 36C40 22 28 28 36 36ZM50 36C60 22 72 28 64 36Z" fill="#ffd34d" ${LINE} stroke-width="2.2"/>
 ${bigText("24", 73, 19)}`,
+  sleighRide: `<path d="M24 40C24 34 34 34 36 40L72 40C80 40 84 44 82 50" fill="none" stroke="#c9302c" stroke-width="5" stroke-linecap="round"/>
+<path d="M30 46L74 46L68 66L36 66Z" fill="#c9302c" ${LINE}/>
+<path d="M22 74L80 74C86 74 88 68 84 66" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M38 66L38 74M66 66L66 74" ${LINE}/>
+<circle cx="52" cy="38" r="6" fill="#ffd34d" ${LINE} stroke-width="2.2"/>`,
 
   firstRide: `<circle cx="42" cy="58" r="17" fill="#dfe4ea" ${LINE}/>
 <circle cx="42" cy="58" r="17" fill="none" stroke="${INK}" stroke-width="5" stroke-dasharray="3 3.7"/>
@@ -286,6 +291,7 @@ export const BADGE_SHAPES = Object.freeze({
   advent10: "bauble",
   advent20: "bauble",
   advent: "bauble",
+  sleighRide: "burst",
 });
 
 let nextUid = 0;

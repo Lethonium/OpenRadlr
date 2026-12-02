@@ -27,7 +27,7 @@ const SIDES = Object.freeze([
 const GATE = Object.freeze({ x: -HALF[0] + 2 * HALF[0] * 0.375, z: HALF[1] });
 
 export const castle = defineBuilding(
-  { id: "castle", name: "Castle ruin", description: "A broken curtain wall with a gate, stub towers and one tall keep." }, // i18n-ok
+  { id: "castle", name: "Castle ruin", description: "A broken curtain wall with a gate, stub towers and one tall keep.", surface: "stone" }, // i18n-ok
   ({ detail, season, dice }) => {
     const stones = ["#a29d90", "#ada48c", "#8f8a80"].map(colour);
     const dark = colour("#3b3935");

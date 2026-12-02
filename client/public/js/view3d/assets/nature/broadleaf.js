@@ -52,6 +52,10 @@ const BIRCH = {
   birch: true,
   card: [0.9, 1.4],
   density: 12,
+  // As many cards, each fuller, and a smaller, shaded core: the white trunk shows, the inside of the crown does not.
+  leaves: 120,
+  hull: 0.45,
+  hullShade: 0.8,
   up: 0.25,
   palette: { spring: ["#8ab352", "#7ea84a", "#97bd5c"], summer: ["#78a64a", "#6c9a42", "#85b055"], autumn: ["#e2b23c", "#d9a030", "#c99a36"], winter: null },
   description: "Slim white-barked tree with light leaves, golden in autumn.", // i18n-ok

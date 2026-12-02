@@ -253,3 +253,23 @@ test("a hand change waits for the hands to finish the one under way", () => {
   for (let k = 1; k <= 6; k += 1) cyclist.ride(0.1, state({ t: (i + k) * 0.1, speed: 14, power: 50, near: false }));
   assert.equal(cyclist.grip, "drops");
 });
+
+test("the workbench cyclist draws a look's bike, as the 2D sprite jobs pass it", () => {
+  const length = (options) => {
+    const made = RIDERS.cyclist.create({ ...options, speed: 0 });
+    const size = new THREE.Box3().setFromObject(made.object).getSize(new THREE.Vector3());
+    made.dispose();
+    return size.x;
+  };
+  assert.ok(length({ bike: "sleigh" }) > length({ bike: "road" }) + 0.3);
+});
+
+test("a towed sleigh stays upright while the bike leans into a bend", () => {
+  const cyclist = createCyclist({ ...lookOf(1), bike: "road", trailer: "sleigh" }, { uniforms, seed: 3 });
+  // As the rider layer turns it: heading +x, rolled 0.3 rad to the right.
+  cyclist.object.quaternion.setFromEuler(new THREE.Euler(0.3, 0, 0, "YZX"));
+  cyclist.ride(0.05, state({ heading: 0, lean: 0.3 }));
+  cyclist.object.updateMatrixWorld(true);
+  const up = new THREE.Vector3().setFromMatrixColumn(cyclist.trailer.matrixWorld, 1).normalize();
+  assert.ok(up.distanceTo(new THREE.Vector3(0, 1, 0)) < 1e-6, `${up.toArray()}`);
+});

@@ -78,13 +78,13 @@ export function balloonAt({ x, z, y, radius, phase, speed }, t) {
 /**
  * @param {{landmarks: import("../../world/plan/landmarks.js").Landmark[]}} plan
  * @param {{season?: string, settings: import("../quality.js").QualitySettings, uniforms: object, track: import("./tracker.js").Tracker["track"],
- *   grain?: import("../../three.js").Texture}} options
+ *   facades?: import("../../three.js").Texture}} options
  */
-export function createLandmarkLayer(plan, { season = "summer", settings, uniforms, track, grain }) {
+export function createLandmarkLayer(plan, { season = "summer", settings, uniforms, track, facades }) {
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "landmarks";
-  const materials = createBuildingMaterials({ uniforms, grain, own });
+  const materials = createBuildingMaterials({ uniforms, facades, own });
   const reach = settings.buildings;
   const detail = settings.detail;
   const turners = createTurners(object, materials.solid, own);
