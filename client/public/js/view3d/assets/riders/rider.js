@@ -65,6 +65,10 @@ const BONE_INDEX = Object.freeze(Object.fromEntries(RIG_BONES.map((name, index) 
  * @typedef {object} RideState
  * @property {number} [crank] crank angle in radians (the right pedal's, 0 = forward)
  * @property {string} [grip] hand position, one of the fit's `grips`
+ * @property {string} [gripFrom] the grip the hands are leaving for `grip` (none: they are on it)
+ * @property {number} [gripMix] how far from `gripFrom` to `grip` the hands are, 0..1
+ * @property {number} [tuck] 0 normal .. 1 made small at speed (elbows bent, back low)
+ * @property {number} [counterRoll] extra torso roll, radians, against the bike's own rock
  * @property {number} [standing] 0 seated .. 1 out of the saddle
  * @property {boolean} [coast] feet level, no pedalling
  * @property {number} [lookYaw] head turn in radians
@@ -768,6 +772,15 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
     const standing = state.standing ?? 0;
     const t = state.t ?? 0;
     const grip = (fit.grips[state.grip] ? state.grip : null) || fit.T.grip || Object.keys(fit.grips)[0];
+    // Hands gliding over to `grip` from `gripFrom` (`gripMix` of the way there); a plain grip when not moving.
+    const from = fit.grips[state.gripFrom] && state.gripFrom !== grip && grip !== "aero" && state.gripFrom !== "aero" ? state.gripFrom : grip;
+    const mix = from === grip ? 1 : clamp(state.gripMix ?? 1, 0, 1);
+    const tuck = clamp(state.tuck ?? 0, 0, 1);
+    const mixed = (table, key) => {
+      const a = table[from] ?? table.hoods;
+      const b = table[key] ?? table.hoods;
+      return vec(...a.map((value, i) => value + (b[i] - value) * mix));
+    };
     const pitchOf = (angle) => (state.coast ? 0.22 : 0.3 - 0.2 * Math.sin(angle) - 0.05 * Math.cos(angle));
     // hips: on the saddle, or up over the bottom bracket when standing; a little rock with the pedal stroke
     const seat = fit.saddle.clone().add(vec(-0.02, hipAboveSaddle, 0));
@@ -775,12 +788,13 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
     const hipsAt = seat.lerp(up, standing);
     hipsAt.z += Math.sin(crank) * (0.006 + standing * 0.03);
     hipsAt.y += Math.abs(Math.cos(crank)) * standing * 0.025;
-    const roll = Math.sin(crank) * (0.025 + standing * 0.06);
+    const roll = Math.sin(crank) * (0.025 + standing * 0.06) + (state.counterRoll ?? 0);
     // lean: bisect until the arms reach the grips with a soft elbow
-    const handOffset = vec(...(WRIST_OFFSET[grip] ?? WRIST_OFFSET.hoods));
-    const wrists = [0, 1].map((i) => fit.grips[grip][i].clone().add(handOffset));
+    const handOffset = mixed(WRIST_OFFSET, grip);
+    const wrists = [0, 1].map((i) => fit.grips[from][i].clone().lerp(fit.grips[grip][i], mix).add(handOffset));
     const aero = grip === "aero" && fit.grips.pads;
-    const reach = aero ? upperArm * 0.98 : (upperArm + foreArm) * (grip === "flat" ? 0.86 : 0.8) + 0.018 * h;
+    // A tuck bends the elbows: a shorter reach brings the back down.
+    const reach = (aero ? upperArm * 0.98 : (upperArm + foreArm) * (grip === "flat" ? 0.86 : 0.8) + 0.018 * h) * (1 - 0.12 * tuck);
     const targets = aero ? fit.grips.pads.map((pad) => pad.clone().add(vec(0, 0.035, 0))) : wrists;
     let low = -0.1;
     let high = 1.5;
@@ -808,7 +822,7 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
         return;
       }
       const pole = pose[`shoulder_${side}`].clone().add(vec(-0.25, -0.35, sign * 0.55));
-      arm(side, pose, wrists[i], pole, vec(...(HAND_DIRECTION[grip] ?? HAND_DIRECTION.hoods)));
+      arm(side, pose, wrists[i], pole, mixed(HAND_DIRECTION, grip));
     });
     const pitch = {};
     for (const [sign, side] of SIDES) {
