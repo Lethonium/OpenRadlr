@@ -173,3 +173,65 @@ for (const type of Object.keys(BIKE_TYPES)) {
     assert.ok(trianglesOf(simple.object) * 8 < trianglesOf(full.object), `${trianglesOf(simple.object)} vs ${trianglesOf(full.object)}`);
   });
 }
+
+const onBike = (bike, seed = 3) => createCyclist({ ...lookOf(1), bike }, { uniforms, seed });
+const tiltOf = (cyclist) => cyclist.object.children[0];
+/** The largest bike rock over one crank turn after `warm` seconds of riding as `extra`. */
+function maxRock(cyclist, extra, warm = 6) {
+  const dt = 0.02;
+  for (let t = 0; t < warm; t += dt) cyclist.ride(dt, state({ t, ...extra }));
+  let most = 0;
+  for (let t = 0; t < 60 / (extra.cadence ?? 90); t += dt) {
+    cyclist.ride(dt, state({ t: warm + t, ...extra }));
+    most = Math.max(most, Math.abs(tiltOf(cyclist).rotation.x));
+  }
+  return most;
+}
+
+test("hard efforts rock the bike while seated", () => {
+  assert.ok(Math.abs(maxRock(onBike("road"), { power: 400 }) - 0.035) < 0.003);
+});
+
+test("an easy effort keeps the bike still", () => {
+  assert.ok(maxRock(onBike("road"), { power: 150 }) < 1e-9);
+});
+
+test("a road rider changes hands from time to time", () => {
+  const cyclist = onBike("road");
+  const used = new Set();
+  for (let i = 0; i < 600 * 10; i += 1) {
+    cyclist.ride(0.1, state({ t: i * 0.1, power: 200, near: false }));
+    used.add(cyclist.grip);
+  }
+  assert.ok(used.size >= 2, [...used].join());
+});
+
+test("a time-trial rider stays on the aero bars", () => {
+  const cyclist = onBike("tt");
+  const used = new Set();
+  for (let i = 0; i < 600 * 10; i += 1) {
+    cyclist.ride(0.1, state({ t: i * 0.1, power: 200, near: false }));
+    used.add(cyclist.grip);
+  }
+  assert.deepEqual([...used], ["aero"]);
+});
+
+test("at speed a road rider tucks on the drops", () => {
+  const cyclist = onBike("road");
+  for (let i = 0; i < 300; i += 1) cyclist.ride(0.1, state({ t: i * 0.1, speed: 13, power: 250, near: false }));
+  assert.equal(cyclist.grip, "drops");
+  assert.ok(cyclist.tuck > 0.95);
+});
+
+test("the hand changes are the same for the same seed", () => {
+  const trace = () => {
+    const cyclist = onBike("road", 11);
+    const out = [];
+    for (let i = 0; i < 3000; i += 1) {
+      cyclist.ride(0.1, state({ t: i * 0.1, power: 180, near: false }));
+      out.push(cyclist.grip);
+    }
+    return out;
+  };
+  assert.deepEqual(trace(), trace());
+});

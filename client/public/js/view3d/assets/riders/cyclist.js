@@ -29,6 +29,18 @@ const STAND_CHANCE = 0.45;
 const STAND_MIN_GRADE = 4;
 /** How far the bike rocks side to side when the rider is out of the saddle, radians. */
 const ROCK = 0.12;
+/** Seated, a hard effort rocks the bike with the stroke: none up to EFFORT_W[0] watts, EFFORT_ROCK radians from EFFORT_W[1]. */
+const EFFORT_ROCK = 0.035;
+const EFFORT_W = Object.freeze([200, 400]);
+/** The share of the bike's effort rock the torso rolls back against, so the bike moves more than the rider. */
+const COUNTER_ROLL = 0.6;
+/** The hands move to another grip every so often (seconds, from..to), and glide there over GRIP_GLIDE_S. */
+const GRIP_EVERY_S = Object.freeze([20, 60]);
+const GRIP_GLIDE_S = 0.5;
+/** The grips a rider changes between; bikes with fewer of them (flat bars, aero bars) keep theirs. */
+const CHANGING_GRIPS = Object.freeze(["hoods", "tops", "drops"]);
+/** A rider makes themselves small from TUCK_SPEED[0] m/s, fully at TUCK_SPEED[1]. */
+const TUCK_SPEED = Object.freeze([10, 12.5]);
 
 /**
  * @typedef {object} Cyclist
@@ -72,15 +84,39 @@ export function createCyclist(look, { own = (resource) => resource, uniforms = c
   root.add(tilt);
   tilt.add(bike.object, rider.object);
 
-  const state = { distance: 0, crank: 0.6, coast: 0, stand: 0, standWant: 0, standIn: 4, look: 0, lookIn: 5, lookWant: 0 };
+  const state = { distance: 0, crank: 0.6, coast: 0, stand: 0, standWant: 0, standIn: 4, look: 0, lookIn: 5, lookWant: 0, effort: 0, tuck: 0 };
+  const grips = CHANGING_GRIPS.filter((grip) => bike.fit.grips[grip]);
+  const changes = grips.length > 1 && CHANGING_GRIPS.includes(bike.fit.T.grip);
+  const hands = { grip: bike.fit.T.grip || Object.keys(bike.fit.grips)[0], from: null, mix: 1, in: GRIP_EVERY_S[0] * random() };
+
+  /** The grip a rider picks now: tops when easy or climbing, drops when pushing, else mostly the hoods. */
+  function pickGrip(power, grade) {
+    const weights = { tops: power < 120 || grade > 4 ? 0.45 : 0.1, drops: power > 300 ? 0.4 : 0.15 };
+    const roll = random();
+    if (roll < weights.tops) return "tops";
+    if (roll < weights.tops + weights.drops) return "drops";
+    return "hoods";
+  }
+
+  /** Moves the hands toward `grip`, unless they are already there or on their way. */
+  function reachFor(grip) {
+    if (grip === hands.grip || !bike.fit.grips[grip]) return;
+    hands.from = hands.grip;
+    hands.grip = grip;
+    hands.mix = 0;
+  }
 
   /** Poses the rider (when near) and the bike's moving parts for the current crank. */
   function pose(near, t) {
-    const rock = state.stand * ROCK * Math.sin(state.crank);
+    const seated = (1 - state.stand) * EFFORT_ROCK * state.effort * Math.sin(state.crank);
+    const rock = state.stand * ROCK * Math.sin(state.crank) + seated;
     tilt.rotation.x = rock;
     bike.setSteer(Math.sin(t * 0.9) * 0.012 - rock * 0.25);
     if (near) {
-      const feet = rider.poseRide(bike.fit, { crank: state.crank, standing: state.stand, t, coast: state.coast > 0.5, lookYaw: state.look });
+      const feet = rider.poseRide(bike.fit, {
+        crank: state.crank, standing: state.stand, t, coast: state.coast > 0.5, lookYaw: state.look,
+        grip: hands.grip, gripFrom: hands.from, gripMix: hands.mix, tuck: state.tuck, counterRoll: -COUNTER_ROLL * seated,
+      });
       bike.setCrank(state.crank, feet.pitchL, feet.pitchR);
     } else bike.setCrank(state.crank);
   }
@@ -96,7 +132,15 @@ export function createCyclist(look, { own = (resource) => resource, uniforms = c
     get standing() {
       return state.stand;
     },
-    ride(dt, { cadence = 0, speed = 0, grade = 0, t = 0, near = true, standing = null } = {}) {
+    /** The grip the hands are on, or on their way to. */
+    get grip() {
+      return hands.grip;
+    },
+    /** 0 normal .. 1 made small at speed. */
+    get tuck() {
+      return state.tuck;
+    },
+    ride(dt, { cadence = 0, speed = 0, grade = 0, t = 0, near = true, standing = null, power = 0 } = {}) {
       state.distance += speed * dt;
       bike.setWheels(state.distance);
       const coasting = cadence < COAST_CADENCE;
@@ -122,6 +166,17 @@ export function createCyclist(look, { own = (resource) => resource, uniforms = c
         state.lookIn = 2 + random() * 5;
       }
       state.look = lerp(state.look, state.lookWant, Math.min(1, dt * 2));
+      const effort = coasting ? 0 : clamp((power - EFFORT_W[0]) / (EFFORT_W[1] - EFFORT_W[0]), 0, 1);
+      state.effort = lerp(state.effort, effort, Math.min(1, dt * 1.5));
+      const fast = clamp((speed - TUCK_SPEED[0]) / (TUCK_SPEED[1] - TUCK_SPEED[0]), 0, 1);
+      state.tuck = lerp(state.tuck, fast * fast * (3 - 2 * fast), Math.min(1, dt));
+      if (changes) {
+        hands.in -= dt;
+        if (state.tuck > 0.5) reachFor("drops");
+        else if (hands.in < 0) reachFor(pickGrip(power, grade));
+        if (hands.in < 0) hands.in = GRIP_EVERY_S[0] + random() * (GRIP_EVERY_S[1] - GRIP_EVERY_S[0]);
+        hands.mix = Math.min(1, hands.mix + dt / GRIP_GLIDE_S);
+      }
       pose(near, t);
     },
     get lights() {
