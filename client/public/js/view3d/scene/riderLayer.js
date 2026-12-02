@@ -56,6 +56,7 @@ const hexOf = (tint) => `#${new THREE.Color().setRGB(tint[0], tint[1], tint[2], 
  * @property {boolean} me
  * @property {number[]} position road point under the rider, world metres
  * @property {number[]} forward unit direction of travel (may climb)
+ * @property {number} [lean] roll into a bend, radians, positive to the rider's right (view3d/lean.js); none: upright
  * @property {number} cadence rpm
  * @property {number} speed m/s
  * @property {number} grade percent
@@ -119,10 +120,14 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const position = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
 
-  /** Yaw so that +x lands on `forward` (rotation about y takes +x to (cos, 0, -sin)), pitch up with its slope. */
-  const orient = (target, forward) => {
+  /**
+   * Yaw so that +x lands on `forward` (rotation about y takes +x to (cos, 0, -sin)), pitch up with its slope, then
+   * `roll` about the bike's own length (YZX applies x first): positive tips it to its right (+z). The origin sits on
+   * the road, so a leaning bike pivots on its tyres.
+   */
+  const orient = (target, forward, roll = 0) => {
     direction.fromArray(forward);
-    euler.set(0, Math.atan2(-direction.z, direction.x), Math.asin(THREE.MathUtils.clamp(direction.y / (direction.length() || 1), -1, 1)));
+    euler.set(roll, Math.atan2(-direction.z, direction.x), Math.asin(THREE.MathUtils.clamp(direction.y / (direction.length() || 1), -1, 1)));
     return target.setFromEuler(euler);
   };
 
@@ -462,7 +467,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
         record.seen = frame.t;
         cyclist.object.visible = true;
         cyclist.object.position.fromArray(rider.position);
-        orient(quaternion, rider.forward);
+        orient(quaternion, rider.forward, rider.lean ?? 0);
         cyclist.object.quaternion.copy(quaternion);
         cyclist.setLights(night);
         cyclist.ride(frame.dt, { cadence: rider.cadence, speed: rider.speed, grade: rider.grade, t: frame.t, near: true });
@@ -497,9 +502,10 @@ export function createRiderLayer({ settings, uniforms, track }) {
       cheap.set(
         far.map(({ rider }) => {
           position.fromArray(rider.position);
-          orient(quaternion, rider.forward);
+          orient(quaternion, rider.forward, rider.lean ?? 0);
+          const pose = new THREE.Matrix4().compose(position, quaternion, scale);
           addBlob(rider);
-          return { matrix: new THREE.Matrix4().compose(position, quaternion, scale), crank: rider.cadence > 0 ? frame.t * (rider.cadence / 60) * Math.PI * 2 + crankPhase(rider.id) : 0, tint: rider.tint };
+          return { matrix: pose, crank: rider.cadence > 0 ? frame.t * (rider.cadence / 60) * Math.PI * 2 + crankPhase(rider.id) : 0, tint: rider.tint };
         }),
       );
       blobs.count = blobCount;

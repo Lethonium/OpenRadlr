@@ -105,6 +105,27 @@ test("a rider on a slope is pitched with the road", () => {
   assert.ok(direction.distanceTo(new THREE.Vector3(...forward)) < 0.01);
 });
 
+test("a leaning rider tips toward its lean, wheels still in line", () => {
+  const { layer } = make("high");
+  layer.update(frame([entry(1, 10, { forward: [1, 0, 0], lean: 0.3 })]));
+  const cyclist = layer.cyclistOf(1);
+  cyclist.object.updateMatrixWorld(true);
+  const direction = cyclist.bike.frontWheel.getWorldPosition(new THREE.Vector3()).sub(cyclist.bike.rearWheel.getWorldPosition(new THREE.Vector3())).normalize();
+  assert.ok(direction.distanceTo(new THREE.Vector3(1, 0, 0)) < 0.01, `${direction.toArray()}`);
+  // Heading +x, the rider's right is +z.
+  const up = new THREE.Vector3().setFromMatrixColumn(cyclist.object.matrixWorld, 1).normalize();
+  assert.ok(up.distanceTo(new THREE.Vector3(0, Math.cos(0.3), Math.sin(0.3))) < 0.01, `${up.toArray()}`);
+});
+
+test("riders without a lean stand upright", () => {
+  const { layer } = make("high");
+  layer.update(frame([entry(1, 10, { forward: [1, 0, 0] })]));
+  const cyclist = layer.cyclistOf(1);
+  cyclist.object.updateMatrixWorld(true);
+  const up = new THREE.Vector3().setFromMatrixColumn(cyclist.object.matrixWorld, 1).normalize();
+  assert.ok(up.distanceTo(new THREE.Vector3(0, 1, 0)) < 0.01);
+});
+
 test("a ghost is see-through", () => {
   const { layer } = make("high");
   layer.update(frame([entry(1, 10, { ghost: true }), entry(2, 12)]));
