@@ -192,10 +192,12 @@ sprites rendered on the device from the real 3D assets
 `sprite-probe.html` times the bake on a device; `view2d.html` shows either view
 for a season, time and weather without a server ride.
 
-Devices without WebGL 2 cannot bake and keep `view/rideMapView.js`: a top-down
-map around the rider with the island's coast and hillshade, tree dots and
-outline houses, every road, the lemons, the draft gap and the ghost, coloured
-by `view/rideMapTheme.js` from the biome's 2D palette and the time of day.
+A ride in 2D builds the world's plan and the 2D views only, never a `View3D`
+(`ride/rideLoader.js`, `wants2d`): a small device has no memory for both. The
+3D world is loaded when the rider switches to 3D. Devices without WebGL 2
+cannot bake sprites and get no ride view (the old canvas map is gone); the
+`view2d/roadMarks.js` helpers (lanes, lemons, the draft band) are what is left
+of it.
 
 ### Ride screen
 

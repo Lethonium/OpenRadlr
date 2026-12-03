@@ -27,6 +27,7 @@ import { assignSpots, nearestGym } from "../workout/gymSpots.js";
 import { seatCadence, layoutOf, placedVehicles } from "./vehicleScene.js";
 import { buildWorld, riddenSurface } from "./world.js";
 import { bikeOnRoad, riderPosition } from "../world/roads.js";
+import { LeanEaser, leanAngle } from "./lean.js";
 import { sceneOf } from "./worldScene.js";
 import { goalBoardSpot } from "./boards.js";
 import { anchorGoalBoards, resolvePending } from "../ride/goalBoards.js";
@@ -261,10 +262,17 @@ export class GymCamera {
   }
 }
 
+/** A place on a road ridden against its direction: facing the other way, and its bends turn the other way. */
+export function backwards(at) {
+  return { ...at, forward: scale(at.forward, -1), curvature: -(at.curvature ?? 0) };
+}
+
 /** In the studio, riders this close to the camera (bikes stand 1.4 m apart) would fill the screen. */
 const STUDIO_NEAR_HIDE = 1.2;
 
 export class View3D {
+  /** Each road rider's eased lean into bends. */
+  #leans = new LeanEaser();
   /** The workout's side-view box (see `workoutMode`), null while riding. */
   sideView = null;
   /** The world's objects still to send to the GPU ahead of the camera (`#preload`). */
@@ -726,7 +734,7 @@ export class View3D {
     // Lanes count from the left in riding direction.
     const lane = back ? road.lanes - 1 - rider.lane : rider.lane;
     const at = bikeOnRoad(road, back ? road.length - offset : offset, lane, riddenSurface(this.route));
-    return { rider, ...at, forward: back ? scale(at.forward, -1) : at.forward };
+    return { rider, ...(back ? backwards(at) : at) };
   }
 
   /**
@@ -846,7 +854,7 @@ export class View3D {
     // Road riders go to the world scene's rider layer, workout riders (at the gym) to its athlete layer.
     const roadRiders = [];
     const athletes = [];
-    for (const { rider, position, forward, gym } of placed.filter((p) => !p.rider.vehicle)) {
+    for (const { rider, position, forward, curvature, gym } of placed.filter((p) => !p.rider.vehicle)) {
       const fromCamera = Math.hypot(position[0] - this.camera.eye[0], position[2] - this.camera.eye[2]);
       // Far riders are invisible anyway; riders right at the camera would block the view.
       if (fromCamera > 600 || (fromCamera < SCENE.nearCameraHide && rider.id !== myId)) continue;
@@ -854,7 +862,8 @@ export class View3D {
       const tint = rider.ghost ? SCENE.ghost.tint : rider.id === myId ? tints.me : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
       if (!gym) {
         const mine = rider.id === myId && !rider.ghost;
-        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, cadence, speed: rider.speed ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), ...this.#dressed(rider, mine, tint, colourCode) });
+        const lean = this.#leans.update(rider.id, leanAngle(rider.speed ?? 0, curvature ?? 0), dt);
+        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, lean, cadence, speed: rider.speed ?? 0, power: rider.power ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), ...this.#dressed(rider, mine, tint, colourCode) });
         continue;
       }
       athletes.push({
@@ -870,6 +879,7 @@ export class View3D {
 
     // Seated riders are drawn through their vehicle, once per vehicle, by the world scene's rider layer.
     const vehicles = [];
+    this.#leans.forget(new Set(roadRiders.map((r) => r.id)));
     for (const vehicle of placedVehicles(placed)) {
       const { position, forward } = vehicle.at;
       const fromCamera = Math.hypot(position[0] - this.camera.eye[0], position[2] - this.camera.eye[2]);

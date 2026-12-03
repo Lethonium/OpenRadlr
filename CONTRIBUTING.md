@@ -112,6 +112,26 @@ Dependencies are passed in, never reached for globally:
 - **Protocol changes:** update `docs/protocol.md`, both sides, and bump
   `PROTOCOL_VERSION` for breaking changes.
 
+## Memory in hot paths
+
+JavaScript frees memory itself, but the garbage collector is lazy: a phone lets the heap grow by hundreds of MB
+before it cleans up, and a 3 GB device runs out at such a peak or stutters while collecting. So the code that runs
+every frame, for every rider or for every pixel should not make garbage. Everywhere else, write plain readable code.
+
+1. **Don't compute what isn't shown.** Narrow the list before the work (the 2D map places only riders within
+   300 m along the road). The biggest win, and it saves CPU too.
+2. **Make big buffers once.** Keep an `ImageData`, typed array or canvas and reuse it (`buffer ??= …`), and paint
+   deterministic data once per page (the facade atlas).
+3. **In a hot loop, write into a kept object** instead of returning a new one, as Three.js does
+   (`getWorldPosition(target)`, our `color(x, z, sun, grain, out)`). Only where the profile points, with a comment
+   saying why, so nobody turns it back.
+4. **Measure first:** `cd client && npm run allocations -- [url] [--view map|side|3d]` rides on the simulated
+   trainer and prints the heap each second and the functions that allocated most. No object pools or manual
+   lifetimes: they cost more to maintain than they save.
+
+GPU resources are the exception: Three.js geometries, textures, materials and render targets are not collected and
+need `dispose()`. View > Frame rate shows the memory in use (JS heap, the GPU estimate and the 2D views' canvases).
+
 ## User-facing text
 
 New UI text goes through the i18n module: `data-i18n` / `data-i18n-attr` in

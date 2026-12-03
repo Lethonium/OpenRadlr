@@ -1429,3 +1429,21 @@ test("a view is ready once it has drawn its world and nothing is compiling or re
   view.setQuality("low");
   assert.equal(view.ready, false, "a new level on the way");
 });
+
+test("a rider in a left bend leans left, on a straight upright", () => {
+  // Two lanes: the four-lane square's corners are too tight to round for its outer lanes.
+  const route = new RouteGeometry({ ...squareRoute(), lanes: 2, points: [[0, 0, 100], [250, 0, 100], [250, 250, 110], [0, 250, 110]] });
+  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, route, { biome: "temperate", crowd: { people: [], figure: "person" } }, { engine: fakeEngine() });
+  const frames = recordFrames(view);
+  const rider = (id, distance) => ({ id, name: "R", distance, lane: 1, speed: 10, power: 200 });
+  view.render({ riders: [rider(1, 120), rider(2, 250)], myId: 1, timeS: 1, colors });
+  const lean = (id) => frames.at(-1).riders.find((r) => r.id === id).lean;
+  assert.equal(lean(1), 0);
+  assert.ok(lean(2) < 0, `lean ${lean(2)}`);
+});
+
+test("a road ridden backwards turns the other way", async () => {
+  const { backwards } = await import("../public/js/view3d/view3d.js");
+  const at = { position: [1, 2, 3], forward: [1, 0, 0], curvature: 0.2 };
+  assert.deepEqual(backwards(at), { position: [1, 2, 3], forward: [-1, -0, -0], curvature: -0.2 });
+});

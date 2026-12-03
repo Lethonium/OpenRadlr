@@ -54,6 +54,16 @@ test("baker: a top sprite is shot from above with a shadow catcher in the scene"
   baker.dispose();
 });
 
+test("baker: the sun's shadow map is no bigger than 1024, enough for sprites of at most 512 px", () => {
+  const { baker, renderer } = bakerWith();
+  baker.bake(job("broadleaf", "top"));
+  const shadowed = [];
+  renderer.calls.scenes[0].traverse((object) => object.isLight && object.castShadow && shadowed.push(object.shadow.mapSize.x));
+  assert.ok(shadowed.length > 0, "the sun casts shadows");
+  assert.ok(shadowed.every((size) => size <= 1024), `shadow maps ${shadowed.join(", ")}`);
+  baker.dispose();
+});
+
 test("baker: the asset is disposed after baking", () => {
   const { baker } = bakerWith();
   const before = baker.liveResources();

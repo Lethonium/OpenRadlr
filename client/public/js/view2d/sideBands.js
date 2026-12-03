@@ -5,6 +5,7 @@
  * heights from sea level so a climb moves a chunk but never remakes it. Both are dropped on a resize and when
  * the look changes. Deterministic.
  */
+import { canvasBytes } from "./mapTiles.js";
 import { css, mix } from "./look2d.js";
 
 export const FAR_LATERALS = Object.freeze([-5200, -3600, -2600, -1900, -1400]);
@@ -181,6 +182,12 @@ export function createSideBands({ route, sampler, createCanvas }) {
   return {
     drawFar,
     drawSlice,
+    /** The bytes of the cached images (the far slices and the middle chunks). */
+    bytes() {
+      let total = canvasBytes(far?.canvas);
+      for (const chunk of chunks.values()) total += canvasBytes(chunk.canvas);
+      return total;
+    },
     /** The canvas changed size or pixel ratio: the images at the old scale go. */
     resize() {
       far = null;

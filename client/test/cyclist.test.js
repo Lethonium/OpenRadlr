@@ -174,6 +174,86 @@ for (const type of Object.keys(BIKE_TYPES)) {
   });
 }
 
+const onBike = (bike, seed = 3) => createCyclist({ ...lookOf(1), bike }, { uniforms, seed });
+const tiltOf = (cyclist) => cyclist.object.children[0];
+/** The largest bike rock over one crank turn after `warm` seconds of riding as `extra`. */
+function maxRock(cyclist, extra, warm = 6) {
+  const dt = 0.02;
+  for (let t = 0; t < warm; t += dt) cyclist.ride(dt, state({ t, ...extra }));
+  let most = 0;
+  for (let t = 0; t < 60 / (extra.cadence ?? 90); t += dt) {
+    cyclist.ride(dt, state({ t: warm + t, ...extra }));
+    most = Math.max(most, Math.abs(tiltOf(cyclist).rotation.x));
+  }
+  return most;
+}
+
+test("hard efforts rock the bike while seated", () => {
+  assert.ok(Math.abs(maxRock(onBike("road"), { power: 400 }) - 0.035) < 0.003);
+});
+
+test("an easy effort keeps the bike still", () => {
+  assert.ok(maxRock(onBike("road"), { power: 150 }) < 1e-9);
+});
+
+test("a road rider changes hands from time to time", () => {
+  const cyclist = onBike("road");
+  const used = new Set();
+  for (let i = 0; i < 600 * 10; i += 1) {
+    cyclist.ride(0.1, state({ t: i * 0.1, power: 200, near: false }));
+    used.add(cyclist.grip);
+  }
+  assert.ok(used.size >= 2, [...used].join());
+});
+
+test("a time-trial rider stays on the aero bars", () => {
+  const cyclist = onBike("tt");
+  const used = new Set();
+  for (let i = 0; i < 600 * 10; i += 1) {
+    cyclist.ride(0.1, state({ t: i * 0.1, power: 200, near: false }));
+    used.add(cyclist.grip);
+  }
+  assert.deepEqual([...used], ["aero"]);
+});
+
+test("at speed a road rider tucks on the drops", () => {
+  const cyclist = onBike("road");
+  for (let i = 0; i < 300; i += 1) cyclist.ride(0.1, state({ t: i * 0.1, speed: 13, power: 250, near: false }));
+  assert.equal(cyclist.grip, "drops");
+  assert.ok(cyclist.tuck > 0.95);
+});
+
+test("the hand changes are the same for the same seed", () => {
+  const trace = () => {
+    const cyclist = onBike("road", 11);
+    const out = [];
+    for (let i = 0; i < 3000; i += 1) {
+      cyclist.ride(0.1, state({ t: i * 0.1, power: 180, near: false }));
+      out.push(cyclist.grip);
+    }
+    return out;
+  };
+  assert.deepEqual(trace(), trace());
+});
+
+test("a hand change waits for the hands to finish the one under way", () => {
+  const cyclist = onBike("road", 5);
+  // Just under the tuck: the hands change freely, and one step faster tips the tuck over.
+  let i = 0;
+  for (; i < 300; i += 1) cyclist.ride(0.1, state({ t: i * 0.1, speed: 11.2, power: 50, near: false }));
+  const before = cyclist.grip;
+  for (; cyclist.grip === before || cyclist.grip === "drops"; i += 1) {
+    assert.ok(i < 20000, "no hand change happened");
+    cyclist.ride(0.1, state({ t: i * 0.1, speed: 11.2, power: 50, near: false }));
+  }
+  const gliding = cyclist.grip;
+  cyclist.ride(0.1, state({ t: i * 0.1, speed: 14, power: 50, near: false }));
+  assert.ok(cyclist.tuck > 0.5);
+  assert.equal(cyclist.grip, gliding, "mid-glide the hands keep their way");
+  for (let k = 1; k <= 6; k += 1) cyclist.ride(0.1, state({ t: (i + k) * 0.1, speed: 14, power: 50, near: false }));
+  assert.equal(cyclist.grip, "drops");
+});
+
 test("the workbench cyclist draws a look's bike, as the 2D sprite jobs pass it", () => {
   const length = (options) => {
     const made = RIDERS.cyclist.create({ ...options, speed: 0 });
@@ -182,4 +262,14 @@ test("the workbench cyclist draws a look's bike, as the 2D sprite jobs pass it",
     return size.x;
   };
   assert.ok(length({ bike: "sleigh" }) > length({ bike: "road" }) + 0.3);
+});
+
+test("a towed sleigh stays upright while the bike leans into a bend", () => {
+  const cyclist = createCyclist({ ...lookOf(1), bike: "road", trailer: "sleigh" }, { uniforms, seed: 3 });
+  // As the rider layer turns it: heading +x, rolled 0.3 rad to the right.
+  cyclist.object.quaternion.setFromEuler(new THREE.Euler(0.3, 0, 0, "YZX"));
+  cyclist.ride(0.05, state({ heading: 0, lean: 0.3 }));
+  cyclist.object.updateMatrixWorld(true);
+  const up = new THREE.Vector3().setFromMatrixColumn(cyclist.trailer.matrixWorld, 1).normalize();
+  assert.ok(up.distanceTo(new THREE.Vector3(0, 1, 0)) < 1e-6, `${up.toArray()}`);
 });

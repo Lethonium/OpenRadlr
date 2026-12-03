@@ -28,16 +28,20 @@ export class PerfLog {
   /**
    * A half second's reading.
    * @param {number} timeMs
-   * @param {{fps: number, worstMs: number, level: string | null, scale: number | null, calls: number | null, triangles: number | null}} reading
-   *   `level` null for the 2D view
+   * @param {{fps: number, worstMs: number, level: string | null, scale: number | null, calls: number | null, triangles: number | null, heapMb?: number | null, glMb?: number | null, canvasMb?: number | null}} reading
+   *   `level` null for the 2D view; `heapMb` the page's JavaScript heap where the browser tells it; `glMb` the GPU's
+   *   estimate (util/glMemory.js); `canvasMb` the 2D views' canvases
    */
-  sample(timeMs, { fps, worstMs, level, scale, calls, triangles }) {
+  sample(timeMs, { fps, worstMs, level, scale, calls, triangles, heapMb = null, glMb = null, canvasMb = null }) {
     const parts = [`${Math.round(fps)} fps`, `max ${Math.round(worstMs)} ms`];
     if (level) {
       parts.push(level, `${Math.round((scale ?? 1) * 100)}%`);
       if (calls !== null && calls !== undefined) parts.push(`${calls} calls`);
       if (triangles !== null && triangles !== undefined) parts.push(`${Math.round(triangles / 1000)}k tris`);
     } else parts.push("2D");
+    if (heapMb !== null && heapMb !== undefined) parts.push(`heap ${Math.round(heapMb)} MB`);
+    if (glMb) parts.push(`gpu ${Math.round(glMb)} MB`);
+    if (canvasMb) parts.push(`2d ${Math.round(canvasMb)} MB`);
     this.#add(timeMs, parts.join("  "));
   }
 

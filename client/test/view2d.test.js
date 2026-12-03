@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RouteGeometry } from "../public/js/route/geometry.js";
-import { View2D } from "../public/js/view2d/view2d.js";
+import { View2D, ridersInReach } from "../public/js/view2d/view2d.js";
 import { SpriteBakerUnavailable } from "../public/js/view3d/bake/spriteBake.js";
 import { VIEW_MODES, nextViewMode, viewModeOf } from "../public/js/view2d/viewMode.js";
 import { startingViewMode } from "../public/js/view/workoutStudioView.js";
@@ -219,6 +219,44 @@ test("setRoute places the riders on the new route and keeps the store", () => {
   assert.ok(baker.jobs.length >= baked);
 });
 
+test("prepare draws a view off screen and bakes what it asked for: the screen stays untouched", () => {
+  const { view, baker, screen } = make();
+  view.prepare("side", frame(), { width: 800, height: 600, ratio: 1 });
+  assert.ok(viewsBaked(baker).has("side"));
+  assert.equal(screen.calls.fillRect, 0);
+  assert.equal(screen.canvas.width, 0);
+});
+
+test("prepare says how many sprites still wait, and none once they are baked", () => {
+  const { view } = make({ baker: fakeBaker({ cost: 10 }) });
+  const first = view.prepare("map", frame(), { width: 800, height: 600, ratio: 1 });
+  assert.ok(first > 0);
+  let left = first;
+  for (let i = 0; i < 200 && left > 0; i++) left = view.prepare("map", frame(), { width: 800, height: 600, ratio: 1 });
+  assert.equal(left, 0);
+});
+
+test("prepare keeps the shown view: the next frame draws the mode that was set", () => {
+  const { view, baker } = make();
+  view.prepare("side", frame(), { width: 800, height: 600, ratio: 1 });
+  baker.jobs.length = 0;
+  view.render(frame({ riders: [rider(1, 10), rider(7, 30)], me: rider(1, 10) }));
+  assert.ok(baker.jobs.every((job) => job.view !== "side"), "the map is shown");
+});
+
+test("a view prepared at the screen's size still sizes the screen on its first frame", () => {
+  const { view, screen } = make();
+  view.prepare("map", frame(), { width: 800, height: 600, ratio: 1 });
+  view.render(frame());
+  assert.equal(screen.canvas.width, 800);
+  assert.equal(screen.canvas.height, 600);
+});
+
+test("prepare without WebGL2 does nothing and leaves nothing waiting", () => {
+  const { view } = make({ unavailable: true });
+  assert.equal(view.prepare("map", frame(), { width: 800, height: 600, ratio: 1 }), 0);
+});
+
 test("dispose frees the baker once", () => {
   const { view, baker } = make();
   view.render(frame());
@@ -245,4 +283,25 @@ test("the view key cycles through what is offered", () => {
   assert.equal(nextViewMode("map", { has3d: true, hasSide: false }), "3d");
   assert.equal(nextViewMode("3d", { has3d: true, hasSide: false }), "map");
   assert.equal(nextViewMode("map", { has3d: false, hasSide: false }), "map");
+});
+
+test("the 2D views count the canvas memory they hold: sprites, map tiles and side bands", () => {
+  const { view } = make();
+  assert.equal(view.canvasBytes(), 0, "nothing before the first frame");
+  view.render(frame());
+  const mapOnly = view.canvasBytes();
+  assert.ok(mapOnly > 0, "the map's tiles and sprites");
+  view.setMode("side");
+  view.render(frame());
+  assert.ok(view.canvasBytes() > mapOnly, "the side view's bands too");
+  view.dispose();
+  assert.equal(view.canvasBytes(), 0, "nothing after dispose");
+});
+
+test("only riders within reach along the road are placed: the rest cost nothing a frame", () => {
+  const me = rider(1, 100);
+  const near = [rider(2, 40), rider(3, 350)];
+  const far = [rider(4, 700), rider(5, 1200)];
+  assert.deepEqual(ridersInReach(route, [me, ...near, ...far], me, 300).map((r) => r.id), [1, 2, 3]);
+  assert.deepEqual(ridersInReach(route, [me, rider(6, route.length - 50)], me, 300).map((r) => r.id), [1, 6], "across the loop's start");
 });

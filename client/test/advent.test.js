@@ -128,3 +128,9 @@ test("each December is a calendar of its own", () => {
     [2],
   );
 });
+
+test("a paddle ride opens no door", () => assert.deepEqual(done([{ ...ride("rolling-hills", 5000, at(2026, 12, 1)), device: "paddle" }]), []));
+
+test("simulator rides and older rides without a device still open doors", () => {
+  assert.deepEqual(done([{ ...ride("rolling-hills", 5000, at(2026, 12, 1)), device: "sim" }, ride("riverside-flats", 5000, at(2026, 12, 2))]), [1, 2]);
+});

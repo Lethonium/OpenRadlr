@@ -6,7 +6,7 @@
  * and the weather.
  */
 import { soloRiders, vehicleMarkers } from "../ride/vehicle.js";
-import { drawDraft, drawLemons } from "../view/rideMapView.js";
+import { drawDraft, drawLemons } from "./roadMarks.js";
 import { MAP_TILES_PER_FRAME, MAP_TILE_M, createMapTiles } from "./mapTiles.js";
 import { drawBeams, drawGlows, drawTint, drawWeather } from "./overlays.js";
 import { drawSprite } from "./drawSprite.js";
@@ -249,6 +249,8 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
     setRoute: (next) => (route = next),
     /** The canvas changed size or pixel ratio: the tiles are the world's, at a fixed scale, and stay. */
     resize() {},
+    /** The bytes of its tiles' canvases. */
+    bytes: () => tiles.bytes(),
     dispose: () => tiles.clear(),
   };
 }

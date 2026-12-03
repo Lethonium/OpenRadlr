@@ -21,7 +21,7 @@ export const site = {
   plausibleDomain: env.PUBLIC_PLAUSIBLE_DOMAIN || "",
   plausibleScript: env.PUBLIC_PLAUSIBLE_SCRIPT || "https://plausible.io/js/script.js",
   description:
-    "Free, open-source indoor cycling in your browser or on Android. Connect your smart trainer and ride an island world together with friends and bots.",
+    "Free, open-source indoor cycling in your browser or on Android. Connect your smart trainer and ride a 3D island through the seasons, day and night, with friends and bots.",
 };
 
 /** The app's address without the scheme, for button captions. */
