@@ -420,17 +420,17 @@ test("a full rider's effort rocks its bike; without power it holds still", () =>
 
 const handsOf = (cyclist) => cyclist.rider.object.getObjectByName("hands");
 
-test("first person hides my body and bike and shows my hands", () => {
+test("first person hides my body, keeps my bike and shows my hands", () => {
   const { layer } = make();
   layer.update(frame([entry(1, 3, { me: true, firstPerson: true })]));
   const cyclist = layer.cyclistOf(1);
   const hands = handsOf(cyclist);
   assert.ok(hands && shown(hands), "the hands show");
   assert.ok(riderMeshes(cyclist).filter((mesh) => mesh !== hands).every((mesh) => !shown(mesh)), "the body is hidden");
-  assert.ok(bikeMeshes(cyclist).every((mesh) => !shown(mesh)), "the bike is hidden");
+  assert.ok(bikeMeshes(cyclist).every((mesh) => shown(mesh)), "the bike and its bar stay");
 });
 
-test("leaving first person shows body and bike again", () => {
+test("leaving first person shows the body again and hides the hands alone", () => {
   const { layer } = make();
   layer.update(frame([entry(1, 3, { me: true, firstPerson: true })]));
   layer.update(frame([entry(1, 3, { me: true })]));

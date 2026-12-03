@@ -68,7 +68,7 @@ const hexOf = (tint) => `#${new THREE.Color().setRGB(tint[0], tint[1], tint[2], 
  * @property {import("../assets/riders/look.js").RiderLook} [look] the rider's own look (#25) instead of the one rolled from `lookId`
  * @property {string} [lookKey] names `look` (its code): a new key builds the cyclist anew
  * @property {boolean} [hideBody] the rider is not drawn, its bike is (my own point of view in the studio)
- * @property {boolean} [firstPerson] my own point of view on the road: only my forearms and hands, no body, no bike
+ * @property {boolean} [firstPerson] my own point of view on the road: my bike and only my forearms and hands, no body
  */
 
 /**
@@ -206,13 +206,12 @@ export function createRiderLayer({ settings, uniforms, track }) {
   };
 
   /**
-   * My own point of view on the road: the bike goes and my hands alone stay (built the first time; the classic rider
-   * has no rig, so no hands).
+   * My own point of view on the road: the body goes, the bike with its bar and my hands alone stay (the hands are built
+   * the first time; the classic rider has no rig, so no hands).
    */
   const setFirstPerson = (record, on) => {
     if (Boolean(record.firstPerson) === on) return;
     record.firstPerson = on;
-    record.cyclist.bike.object.visible = !on;
     if (on && !record.hands && record.cyclist.rider?.mesh?.isSkinnedMesh) record.hands = createHandsMesh(record.cyclist.rider, record.owner.own);
     if (record.hands) record.hands.visible = on;
   };

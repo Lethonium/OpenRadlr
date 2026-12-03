@@ -19,8 +19,9 @@ the backs of the riders just ahead.
 - A fifth road camera, **First person**, in the same cycle and start-menu choice as the
   others (`CAMERA_MODES` in `view3d/chaseCamera.js`), saved like them.
 - Eye in my rider's head on the hoods, looking down the road ahead.
-- My body and bike are hidden; my **hands and forearms on the hoods** stay, at the
-  bottom edge of the picture.
+- My body is hidden; my bike with its handlebar and my **hands and forearms on the
+  hoods** stay, at the bottom edge of the picture (the owner asked for the bar after
+  trying it, 2026-12-03).
 - The camera follows my rider's motion from #168 a little: a fraction of the bend lean
   (roll) and a hint of the pedalling rock. Both are off with reduced motion, as the
   studio POV bob is.
@@ -46,7 +47,7 @@ the backs of the riders just ahead.
 1. **New mode in `ChaseCamera` (picked).** Add `pov` to `CAMERA_MODES`; the pose comes from
    my rider's riding frame at head height, plus the eased lean and rock the rider layer
    already computes. The view hides my body (the existing `hideBody` path, extended so
-   that it can keep the hands and forearms) and my bike. Gap tags are DOM overlays
+   that it can keep the hands and forearms). Gap tags are DOM overlays
    like the name labels. It reuses every path that is already there.
 2. *Separate camera class like `StudioCamera`.* Cleaner on its own, but it duplicates
    lane smoothing, mode blending and vehicle handling. Dropped.
