@@ -676,8 +676,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     },
     /** World points above each seated rider's head after the last update, for the view's name labels. */
     seatHeads: () => named("riders").seatHeads(),
-    /** My rider's head last frame in its bike's frame ([ahead, up] metres), for the first-person eye; null if not drawn. */
-    headOf: (id) => named("riders").headOf(id),
+    /** My rider's head, elbows and wrists last frame in its bike's frame, for the first-person eye; null if not drawn. */
+    povRig: (id) => named("riders").povRig(id),
     /** How far ahead of its spot the gym athlete `id`'s body lies on average (metres), 0 when not drawn. */
     athleteAhead: (id) => named("athletes").aheadOf(id),
     /**

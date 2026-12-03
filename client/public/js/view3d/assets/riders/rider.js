@@ -928,8 +928,8 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
 const HAND_BONES = Object.freeze(["forearm_L", "hand_L", "forearm_R", "hand_R"]);
 
 /**
- * The triangles of a skinned `geometry` whose three vertices all lean most on one of the `bones` (indices): a new
- * index over the same attributes.
+ * The triangles of a skinned `geometry` whose three vertices all lean most on one of the `bones` (indices), each also
+ * facing the other way: a new index over the same attributes.
  */
 export function handsGeometry(geometry, bones) {
   const keep = new Set(bones);
@@ -945,6 +945,8 @@ export function handsGeometry(geometry, bones) {
   for (let i = 0; i + 2 < source.length; i += 3) {
     if (ours(source[i]) && ours(source[i + 1]) && ours(source[i + 2])) kept.push(source[i], source[i + 1], source[i + 2]);
   }
+  // Each triangle once more the other way round: where the sleeve ends in sight, its inside is drawn, not a hole.
+  for (let i = 0, n = kept.length; i < n; i += 3) kept.push(kept[i + 2], kept[i + 1], kept[i]);
   const hands = new THREE.BufferGeometry();
   for (const [name, attribute] of Object.entries(geometry.attributes)) hands.setAttribute(name, attribute);
   hands.setIndex(kept);
@@ -953,7 +955,8 @@ export function handsGeometry(geometry, bones) {
 
 /**
  * My forearms and gloves on their own, for my own point of view: the rider's skin over the hand bones, posed by the
- * same skeleton and dressed in the same kit. Hidden until asked for; it casts no shadow (the body still does not).
+ * same skeleton and dressed in the same kit. Hidden until asked for; it casts no shadow (the body still does not). It
+ * shares the body's attributes: it is disposed with the body (the same owner), never on its own.
  */
 export function createHandsMesh(rider, own = (resource) => resource) {
   const { mesh } = rider;

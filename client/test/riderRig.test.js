@@ -387,11 +387,20 @@ test("the hands mesh keeps only forearm and hand triangles", () => {
   const index = hands.geometry.index.array;
   assert.ok(index.length > 0, "some triangles stay");
   const bodyTriangles = (rider.mesh.geometry.index?.count ?? rider.mesh.geometry.attributes.position.count) / 3;
-  assert.ok(index.length / 3 < bodyTriangles / 4, `${index.length / 3} of ${bodyTriangles}`);
+  // Each triangle is there twice (both ways round), see the next test.
+  assert.ok(index.length / 6 < bodyTriangles / 4, `${index.length / 6} of ${bodyTriangles}`);
   for (const v of index) {
     let best = 0;
     for (let k = 1; k < 4; k++) if (skinWeight.getComponent(v, k) > skinWeight.getComponent(v, best)) best = k;
     assert.ok(wanted.has(skinIndex.getComponent(v, best)), `vertex ${v}`);
   }
   assert.equal(hands.skeleton, rider.mesh.skeleton);
+});
+
+test("the hands mesh has an inside, so a cut sleeve never shows through", () => {
+  const hands = createHandsMesh(build());
+  const index = hands.geometry.index.array;
+  const faces = new Set();
+  for (let i = 0; i < index.length; i += 3) faces.add(`${index[i]},${index[i + 1]},${index[i + 2]}`);
+  for (let i = 0; i < index.length; i += 3) assert.ok(faces.has(`${index[i + 2]},${index[i + 1]},${index[i]}`), `triangle ${i / 3} has no back`);
 });

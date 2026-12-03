@@ -121,7 +121,8 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const blobScale = new THREE.Vector3(BLOB_LENGTH, 1, BLOB_WIDTH);
   const position = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
-  const headScratch = new THREE.Vector3();
+  const rigA = new THREE.Vector3();
+  const rigB = new THREE.Vector3();
 
   /**
    * Yaw so that +x lands on `forward` (rotation about y takes +x to (cos, 0, -sin)), pitch up with its slope, then
@@ -454,14 +455,21 @@ export function createRiderLayer({ settings, uniforms, track }) {
       return record?.drawn ? record.cyclist : null;
     },
     /**
-     * The head of the full cyclist drawn for this rider id last frame as [metres ahead, metres up] in its bike's frame
-     * (the first-person eye), or null.
+     * The head, elbows and wrists (each pair's middle) of the full cyclist drawn for this rider id last frame, as
+     * [metres ahead, metres up] in its bike's frame: where the first-person eye goes and how far it looks down. Null
+     * when not drawn or without a rig (the classic rider).
      */
-    headOf: (id) => {
+    povRig: (id) => {
       const record = active.get(keyById.get(id));
-      if (!record?.drawn || !record.cyclist.rider?.headPos) return null;
-      const head = record.cyclist.rider.headPos(headScratch);
-      return [head.x, head.y];
+      const rider = record?.drawn ? record.cyclist.rider : null;
+      if (!rider?.boneWorld) return null;
+      const pair = (left, right) => {
+        rider.boneWorld(left, rigA);
+        rider.boneWorld(right, rigB);
+        return [(rigA.x + rigB.x) / 2, (rigA.y + rigB.y) / 2];
+      };
+      const head = rider.headPos(rigA);
+      return { head: [head.x, head.y], elbow: pair("forearm_L", "forearm_R"), wrist: pair("hand_L", "hand_R") };
     },
     /** The vehicle asset drawn for this vehicle id last frame, or null. */
     vehicleOf: (id) => [...vehicles.values()].find((record) => record.drawn && record.key.startsWith(`${id}|`))?.vehicle ?? null,

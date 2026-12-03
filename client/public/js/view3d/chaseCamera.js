@@ -14,9 +14,9 @@ export const CAMERA_MODES = Object.freeze({
   drone: { label: "Drone", back: 15, up: 7.5, lookAhead: 16, lookUp: 0.5 }, // i18n-ok (English id label; the UI translates by mode)
   side: { label: "TV side", side: true, ahead: 3, up: 1.7, lookUp: 1.0 }, // i18n-ok (English id label; the UI translates by mode)
   // In my own head: `head` (metres ahead, up) is a road rider's until my rig's is known; the eye sits `back` behind and
-  // `rise` over it, looking `pitch` down, so my hands on the bar show at the bottom. Rolls a share of my lean and rocks a
-  // little on hard efforts (radians); a wider lens.
-  pov: { label: "My view", pov: true, head: [0.24, 1.33], back: 0.55, rise: 0.2, pitch: (14 * Math.PI) / 180, lookAhead: 12, rollShare: 1 / 3, rock: 0.01, fovY: (70 * Math.PI) / 180 }, // i18n-ok (English id label; the UI translates by mode)
+  // `rise` over it. It looks down so that my elbows sit just under the picture and my hands on the bar in it (`povPitch`),
+  // or `pitch` without my rig. Rolls a share of my lean and rocks a little on hard efforts (radians); a wider lens.
+  pov: { label: "My view", pov: true, head: [0.24, 1.33], back: 0.45, rise: 0.15, pitch: (10 * Math.PI) / 180, lookAhead: 12, rollShare: 1 / 3, rock: 0.01, fovY: (70 * Math.PI) / 180 }, // i18n-ok (English id label; the UI translates by mode)
 });
 
 /** Backwards-compatible default (chase). */
@@ -38,19 +38,41 @@ const TRANSITION_S = 0.8;
 const UP = Object.freeze([0, 1, 0]);
 /** A hard effort rocks the view: none up to EFFORT_W[0] watts, fully from EFFORT_W[1] (as the cyclist's bike). */
 const EFFORT_W = Object.freeze([200, 400]);
+/** How far under the picture's bottom edge my elbows go (radians), and how far down it my wrists may sit (share of the half height). */
+const ELBOW_MARGIN = (5 * Math.PI) / 180;
+const WRIST_SHARE = 0.85;
+/** The furthest the first-person view looks down (radians): the road stays in the picture. */
+const MAX_PITCH = (16 * Math.PI) / 180;
+/** How fast the first-person tilt follows my arms, per second (exponential approach). */
+const PITCH_RATE = 3;
+
+/**
+ * How far the first-person view looks down (radians) for my rig (`{head, elbow, wrist}`, each [metres ahead, up] in
+ * the bike's frame): my forearms come up out of the picture's bottom edge, their cut ends at the elbows out of sight,
+ * and my hands are in it. If both can't be had, the hands win. Without elbows and wrists: `settings.pitch`.
+ */
+export function povPitch(rig, settings) {
+  if (!rig?.elbow || !rig?.wrist) return settings.pitch;
+  const eye = [rig.head[0] - settings.back, rig.head[1] + settings.rise];
+  const below = (p) => Math.atan2(eye[1] - p[1], p[0] - eye[0]);
+  const half = settings.fovY / 2;
+  const elbowsHidden = below(rig.elbow) - half - ELBOW_MARGIN;
+  const handsShown = below(rig.wrist) - Math.atan(WRIST_SHARE * Math.tan(half));
+  return Math.min(MAX_PITCH, Math.max(0, handsShown, elbowsHidden));
+}
 
 /**
  * The first-person pose from my placed rider (`position` on the road, unit `forward`, `lean` in radians, positive
- * tipping right; `head` its rig's head, metres ahead and up in the bike's frame): the eye leans with the head; the view
- * rolls `rollShare` of `roll`, plus `rock`.
+ * tipping right; `rig` its rig's head, elbows and wrists as in `povPitch`, or null): the eye leans with the head, looks
+ * `pitch` down; the view rolls `rollShare` of `roll`, plus `rock`.
  */
-export function povPose(me, settings, { roll = me.lean, rock = 0 } = {}) {
-  const [headAhead, headUp] = me.head ?? settings.head;
+export function povPose(me, settings, { roll = me.lean, rock = 0, pitch = povPitch(me.rig, settings) } = {}) {
+  const [headAhead, headUp] = me.rig?.head ?? settings.head;
   const forward = me.forward;
   const right = normalize(cross(forward, UP));
   const leaned = add(scale(UP, Math.cos(me.lean)), scale(right, Math.sin(me.lean)));
   const eye = add(add(me.position, scale(forward, headAhead - settings.back)), scale(leaned, headUp + settings.rise));
-  const look = add(scale(forward, Math.cos(settings.pitch)), scale(UP, -Math.sin(settings.pitch)));
+  const look = add(scale(forward, Math.cos(pitch)), scale(UP, -Math.sin(pitch)));
   const target = add(eye, scale(look, settings.lookAhead));
   const tilt = settings.rollShare * roll + rock;
   const up = tilt === 0 ? [...UP] : add(scale(UP, Math.cos(tilt)), scale(right, Math.sin(tilt)));
@@ -87,6 +109,9 @@ export class ChaseCamera {
   mode = "chase";
   /** The pedal stroke's phase (radians), for the first-person rock: integrated, so a new cadence goes on smoothly. */
   #phase = 0;
+  /** The first-person tilt, eased toward `povPitch` (null until the first first-person frame). */
+  #pitch = null;
+  #step = 0;
   #lateral = null;
   #previous = null;
   #blend = 1;
@@ -120,10 +145,11 @@ export class ChaseCamera {
 
   /**
    * Follows a rider given by distance and continuous lane; `vehicle` is the layout when aboard one. `me` is my placed
-   * rider for the first-person camera: `{position, forward, lean, cadence, power, head}` (`head` as in `povPose`, or null).
+   * rider for the first-person camera: `{position, forward, lean, cadence, power, head}` (`rig` as in `povPitch`, or null).
    */
   update(distance, lane, dt, vehicle = null, me = null) {
     const step = Math.max(0, dt);
+    this.#step = step;
     this.#phase = (this.#phase + 2 * Math.PI * ((me?.cadence ?? 0) / 60) * step) % (2 * Math.PI);
     // Half-way between the rider's lane and the road centre for behind-cameras;
     // the TV camera aims at the rider itself.
@@ -152,7 +178,9 @@ export class ChaseCamera {
       const still = this.reducedMotion;
       const effort = Math.min(1, Math.max(0, ((me.power ?? 0) - EFFORT_W[0]) / (EFFORT_W[1] - EFFORT_W[0])));
       const rock = still ? 0 : settings.rock * effort * Math.sin(this.#phase);
-      return povPose(me, settings, { roll: still ? 0 : me.lean, rock });
+      const wanted = povPitch(me.rig, settings);
+      this.#pitch = this.#pitch === null ? wanted : this.#pitch + (wanted - this.#pitch) * (1 - Math.exp(-PITCH_RATE * this.#step));
+      return povPose(me, settings, { roll: still ? 0 : me.lean, rock, pitch: this.#pitch });
     }
     const pose = cameraPose(this.route, distance, this.#lateral, vehicleSettings(settings.pov ? CAMERA_MODES.close : settings, vehicle));
     return { ...pose, up: [...UP] };
