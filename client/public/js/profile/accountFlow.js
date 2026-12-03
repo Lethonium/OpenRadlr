@@ -21,6 +21,12 @@ const ERRORS = {
   no_key: "account.error.noKey",
 };
 
+/**
+ * The version of the wording a rider consents to when backing up their heart rate
+ * ("account.heartRate" and its detail). Change it whenever that wording changes.
+ */
+export const HEART_RATE_TERMS = "hr-1";
+
 /** The text key for a failure. */
 export const errorKey = (error) => ERRORS[error?.code ?? error?.message] ?? "account.error.generic";
 
@@ -40,7 +46,7 @@ export class AccountFlow {
    */
   constructor({ client, backup, rider, passkeys, lang, onChange = () => {} }) {
     Object.assign(this, { client, backup, rider, passkeys, lang, onChange });
-    this.state = { phase: "loading", email: "", sends: 0, me: null, linked: false, created: false, busy: false, error: null, backup: null };
+    this.state = { phase: "loading", email: "", sends: 0, me: null, linked: false, heartRate: false, created: false, busy: false, error: null, backup: null };
   }
 
   #set(patch) {
@@ -60,7 +66,12 @@ export class AccountFlow {
   }
 
   #signedIn(me) {
-    this.#set({ phase: "signedIn", me, linked: this.backup().linkedTo(me) });
+    const backup = this.backup();
+    const linked = backup.linkedTo(me);
+    // The account holds the consent; this device mirrors it, so a choice made elsewhere applies here too.
+    const heartRate = linked && Boolean(me.riders.find((rider) => rider.rider_id === backup.riderId())?.heart_rate);
+    if (linked) backup.setHeartRate(heartRate);
+    this.#set({ phase: "signedIn", me, linked, heartRate });
   }
 
   /**
@@ -147,9 +158,9 @@ export class AccountFlow {
     await this.#runBackup(backup);
   }
 
-  async #runBackup(backup = this.backup()) {
+  async #runBackup(backup = this.backup(), options = undefined) {
     this.#set({ backup: { running: true } });
-    const result = await backup.run();
+    const result = await backup.run(options);
     this.#set({ backup: { running: false, ...result } });
   }
 
@@ -162,6 +173,27 @@ export class AccountFlow {
   async backupNow() {
     if (this.state.phase !== "signedIn" || !this.state.linked) return;
     await this.#runBackup();
+  }
+
+  /** The rider consents to backing up their heart rate: recorded first, then every ride goes again with it. */
+  async allowHeartRate() {
+    await this.#step(async () => {
+      const backup = this.backup();
+      await this.client.allowHeartRate(backup.riderId(), HEART_RATE_TERMS);
+      this.#signedIn(await this.client.me());
+      await this.#runBackup(backup, { all: true });
+    });
+  }
+
+  /** Withdraws the consent: this device stops sending heart rate at once, then the account deletes what it holds. */
+  async withdrawHeartRate() {
+    await this.#step(async () => {
+      const backup = this.backup();
+      backup.setHeartRate(false);
+      this.#set({ heartRate: false });
+      await this.client.withdrawHeartRate(backup.riderId());
+      this.#signedIn(await this.client.me());
+    });
   }
 
   async addPasskey(name) {

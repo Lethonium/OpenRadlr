@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Backup, ACCOUNT_RIDER_KEY, BACKED_UP_KEY, BACKED_UP_RIDES_KEY } from "../public/js/profile/backup.js";
+import { Backup, ACCOUNT_RIDER_KEY, BACKED_UP_KEY, BACKED_UP_RIDES_KEY, HEART_RATE_KEY } from "../public/js/profile/backup.js";
 
 function memoryStorage() {
   const map = new Map();
@@ -172,4 +172,33 @@ test("a backed-up ride leaves out the heart rate, of the ride and of each split"
   storage.setItem(ACCOUNT_RIDER_KEY, "rider-1");
   await instance.run();
   assert.deepEqual(account.state.rides.get("1"), { id: "1", avgPower: 180, splits: [{ avgPower: 170 }] });
+});
+
+test("a rider who allowed it backs up rides with their heart rate", async () => {
+  const records = [{ id: "1", avgHeartRate: 142, splits: [{ avgHeartRate: 138 }] }];
+  const { instance, account, storage } = backup({ records });
+  storage.setItem(ACCOUNT_RIDER_KEY, "rider-1");
+  instance.setHeartRate(true);
+  await instance.run();
+  assert.deepEqual(account.state.rides.get("1"), records[0]);
+});
+
+test("a run for every ride sends the ones the account already holds again", async () => {
+  const account = fakeAccount();
+  account.state.rides.set("1", { id: "1" });
+  const { instance, storage } = backup({ account, records: [{ id: "1", avgHeartRate: 142 }] });
+  storage.setItem(ACCOUNT_RIDER_KEY, "rider-1");
+  instance.setHeartRate(true);
+  assert.equal((await instance.run({ all: true })).rides, 1);
+  assert.deepEqual(account.state.rides.get("1"), { id: "1", avgHeartRate: 142 });
+  assert.equal((await instance.run()).rides, 0);
+});
+
+test("forgetting the link forgets the heart-rate choice too", () => {
+  const { instance, storage } = backup();
+  instance.setHeartRate(true);
+  assert.equal(instance.heartRate(), true);
+  instance.forget();
+  assert.equal(storage.getItem(HEART_RATE_KEY), null);
+  assert.equal(instance.heartRate(), false);
 });

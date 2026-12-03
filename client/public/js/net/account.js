@@ -113,6 +113,16 @@ export class AccountClient {
     return (await this.#request("GET", `/riders/${enc(riderId)}/rides`)).ids;
   }
 
+  /** Records the rider's consent to backing up their heart rate, to the wording version `terms`. */
+  allowHeartRate(riderId, terms) {
+    return this.#request("PUT", `/riders/${enc(riderId)}/heart-rate`, { terms });
+  }
+
+  /** Withdraws that consent: the account deletes the heart rate it holds. */
+  withdrawHeartRate(riderId) {
+    return this.#request("DELETE", `/riders/${enc(riderId)}/heart-rate`);
+  }
+
   putRide(riderId, rideId, ride) {
     return this.#request("PUT", `/riders/${enc(riderId)}/rides/${enc(rideId)}`, ride);
   }
