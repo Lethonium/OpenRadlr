@@ -5,7 +5,9 @@
  * signs it, and the service remembers the key under a rider id, which is kept
  * in the rider's own storage. A backup then sends the snapshot (profile, goals,
  * progress, settings, best laps; see localData.backupSnapshot) and every saved
- * ride the account doesn't have yet. Nothing is deleted at the service.
+ * ride the account doesn't have yet. Heart rate is health data: it goes along only
+ * when the rider consented (kept by the account, mirrored in HEART_RATE_KEY);
+ * otherwise rides are sent without it. Nothing is deleted at the service.
  *
  * Runs never overlap: one asked for while another runs is folded into a single
  * run after it. A run never throws; it says how far it got.
@@ -19,12 +21,27 @@ export const ACCOUNT_RIDER_KEY = "openradlr.account.rider";
 export const BACKED_UP_KEY = "openradlr.account.backedUp";
 /** The ids of the rides the account holds, as last seen (a rider key): the ride list marks them. */
 export const BACKED_UP_RIDES_KEY = "openradlr.account.rides";
+/** "1" while the rider consents to backing up their heart rate, as the account last said (a rider key). */
+export const HEART_RATE_KEY = "openradlr.account.heartRate";
 
 const codeOf = (error) => error?.code ?? "failed";
+
+/** A ride as the account keeps it: the record without the heart rate of the ride and of its splits. */
+export function withoutHeartRate(record) {
+  const without = (item) => {
+    const copy = { ...item };
+    delete copy.avgHeartRate;
+    return copy;
+  };
+  const ride = without(record);
+  if (Array.isArray(ride.splits)) ride.splits = ride.splits.map(without);
+  return ride;
+}
 
 export class Backup {
   #running = null;
   #again = false;
+  #all = false;
 
   /**
    * @param {{
@@ -61,6 +78,17 @@ export class Backup {
     }
   }
 
+  /** Whether rides go to the account with their heart rate. */
+  heartRate() {
+    return this.storage.getItem(HEART_RATE_KEY) === "1";
+  }
+
+  /** Mirrors the rider's consent as the account holds it. */
+  setHeartRate(on) {
+    if (on) this.storage.setItem(HEART_RATE_KEY, "1");
+    else this.storage.removeItem(HEART_RATE_KEY);
+  }
+
   /** Whether `me` (the signed-in account) holds this rider. */
   linkedTo(me) {
     const id = this.riderId();
@@ -83,10 +111,15 @@ export class Backup {
     this.storage.removeItem(ACCOUNT_RIDER_KEY);
     this.storage.removeItem(BACKED_UP_KEY);
     this.storage.removeItem(BACKED_UP_RIDES_KEY);
+    this.storage.removeItem(HEART_RATE_KEY);
   }
 
-  /** @returns {Promise<{ok: boolean, rides: number, reason?: string}>} */
-  run() {
+  /**
+   * @param {{all?: boolean}} [options] `all` sends every ride again, not only the missing ones (after consenting to heart rate).
+   * @returns {Promise<{ok: boolean, rides: number, reason?: string}>}
+   */
+  run({ all = false } = {}) {
+    this.#all ||= all;
     if (this.#running) {
       this.#again = true;
       return this.#running;
@@ -105,7 +138,10 @@ export class Backup {
 
   async #once() {
     const riderId = this.riderId();
+    const all = this.#all;
+    this.#all = false;
     if (!riderId) return { ok: false, rides: 0, reason: "not_linked" };
+    const heartRate = this.heartRate();
     let sent = 0;
     let failure = null;
     let held = null;
@@ -118,10 +154,10 @@ export class Backup {
         failure = codeOf(error);
       }
       held = new Set((await this.account.rideIds(riderId)).map(String));
-      const missing = (await this.history.list()).filter((record) => record?.id !== undefined && !held.has(String(record.id)));
+      const missing = (await this.history.list()).filter((record) => record?.id !== undefined && (all || !held.has(String(record.id))));
       for (const record of missing) {
         try {
-          await this.account.putRide(riderId, String(record.id), record);
+          await this.account.putRide(riderId, String(record.id), heartRate ? record : withoutHeartRate(record));
           held.add(String(record.id));
           sent += 1;
         } catch (error) {

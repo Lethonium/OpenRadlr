@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AccountFlow, errorKey } from "../public/js/profile/accountFlow.js";
+import { AccountFlow, errorKey, HEART_RATE_TERMS } from "../public/js/profile/accountFlow.js";
 import { AccountError } from "../public/js/net/account.js";
 
 const ANNA = { email: "anna@example.org", passkeys: [], riders: [] };
@@ -20,6 +20,8 @@ function fakeClient(overrides = {}) {
     passkeyRegisterOptions: record("passkeyRegisterOptions", { challenge: "c" }),
     passkeyRegister: record("passkeyRegister", { ...ANNA, passkeys: [{ id: "p1", name: "Laptop" }] }),
     deletePasskey: record("deletePasskey", null),
+    allowHeartRate: record("allowHeartRate", null),
+    withdrawHeartRate: record("withdrawHeartRate", null),
     ...overrides,
   };
 }
@@ -29,11 +31,15 @@ function fakeBackup({ linked = false } = {}) {
     linkedRider: linked ? "rider-1" : null,
     links: 0,
     runs: 0,
+    runOptions: [],
+    heart: false,
     forgotten: 0,
     riderId: () => backup.linkedRider,
     linkedTo: (me) => Boolean(backup.linkedRider && me?.riders?.some((r) => r.rider_id === backup.linkedRider)),
     link: async () => ((backup.links += 1), (backup.linkedRider = "rider-1")),
-    run: async () => ((backup.runs += 1), { ok: true, rides: 2 }),
+    run: async (options) => ((backup.runs += 1), backup.runOptions.push(options), { ok: true, rides: 2 }),
+    heartRate: () => backup.heart,
+    setHeartRate: (on) => void (backup.heart = on),
     forget: () => ((backup.forgotten += 1), (backup.linkedRider = null)),
     backedUpAt: () => null,
   };
@@ -249,4 +255,38 @@ test("a new code goes to the same address and is counted", async () => {
   assert.deepEqual(client.calls.map((c) => c.slice(0, 2)), [["startEmail", "anna@example.org"], ["startEmail", "anna@example.org"]]);
   assert.equal(instance.state.sends, 2);
   assert.equal(instance.state.phase, "codeSent");
+});
+
+const savedRider = (heart_rate) => ({ ...ANNA, riders: [{ rider_id: "rider-1", heart_rate }] });
+
+test("signing in takes the saved rider's heart-rate choice from the account", async () => {
+  const { instance, backup } = flow({ client: fakeClient({ me: async () => savedRider(true) }), backup: fakeBackup({ linked: true }) });
+  await instance.refresh();
+  assert.equal(backup.heart, true);
+  assert.equal(instance.state.heartRate, true);
+});
+
+test("allowing heart rate records the consent with its wording, then backs up every ride again", async () => {
+  let me = savedRider(false);
+  const client = fakeClient({ me: async () => me, allowHeartRate: async (...args) => (client.calls.push(["allowHeartRate", ...args]), (me = savedRider(true)), null) });
+  const { instance, backup } = flow({ client, backup: fakeBackup({ linked: true }) });
+  await instance.refresh();
+  await instance.allowHeartRate();
+  assert.deepEqual(client.calls.find((c) => c[0] === "allowHeartRate"), ["allowHeartRate", "rider-1", HEART_RATE_TERMS]);
+  assert.equal(backup.heart, true);
+  assert.deepEqual(backup.runOptions.at(-1), { all: true });
+});
+
+test("withdrawing stops sending heart rate before the account deletes it", async () => {
+  let me = savedRider(true);
+  const { instance, backup, client } = flow({ backup: fakeBackup({ linked: true }) });
+  client.me = async () => me;
+  client.withdrawHeartRate = async (id) => {
+    client.calls.push(["withdrawHeartRate", id, backup.heart]);
+    me = savedRider(false);
+  };
+  await instance.refresh();
+  await instance.withdrawHeartRate();
+  assert.deepEqual(client.calls.find((c) => c[0] === "withdrawHeartRate"), ["withdrawHeartRate", "rider-1", false]);
+  assert.equal(instance.state.heartRate, false);
 });

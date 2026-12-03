@@ -8076,6 +8076,17 @@ body.working-out #paddles {
   line-height: 1.45;
 }
 
+/* Consent to backing up heart rate: a tick, its explanation indented under the label. */
+.account-heart-rate {
+  display: grid;
+  gap: 2px;
+  margin: 0 2px;
+}
+
+.account-heart-rate .account-fine {
+  margin: 0 0 0 26px;
+}
+
 /* A list: rows in one rounded box, separated by hairlines. */
 .account-list,
 .account-rider {

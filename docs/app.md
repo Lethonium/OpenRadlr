@@ -303,11 +303,16 @@ because their signatures differ: uninstall the debug build first.
      cadence, position) go to the server for the ride and are processed in
      memory only; heart rate stays on the device unless a second screen is
      paired, and then passes through the server to that screen only (ADR
-     0026); with Strava, the athlete ID
+     0026), or the rider allows it in the account backup (below); with Strava, the athlete ID
      and name are stored until logout (30 days at most). Nothing is shared or
      sold; uploads to Strava happen only when you press *Upload to Strava*.
-     All traffic is encrypted (https). There are no accounts to delete:
-     *Log out* deletes the Strava login.
+     With an optional account, the email address and a backup of the
+     rider (profile, goals, progress, settings, best laps, ride summaries;
+     their average heart rate only if the rider ticks *Back up my heart rate
+     too*, and deleted when they untick it) are stored until the account is
+     deleted, which riders
+     do in the app under *Profile → Account*. All traffic is encrypted
+     (https). *Log out* deletes the Strava login.
    - Health apps: fitness (indoor cycling with a trainer and heart rate).
 4. **Store listing**: category *Health & Fitness*, type *App*. Title, short
    and full description and release notes, in English and German, are in
