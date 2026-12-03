@@ -31,6 +31,7 @@ export default [
       "vendor.mjs",
       "benchHub.mjs",
       "benchRelay.mjs",
+      "allocations.mjs",
       "eslint.config.js",
     ],
     languageOptions: {

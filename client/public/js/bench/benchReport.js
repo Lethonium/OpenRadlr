@@ -41,11 +41,13 @@ function levelLine(result, label = result.level, width = 7) {
   ].join(" ");
 }
 
-/** The resolution drawn and each stretch's p95 and stutters, so a bad spot shows (a town, a wood). */
+/** The resolution drawn, the most memory held (JS heap, GPU estimate) and each stretch's p95 and stutters, so a bad spot shows (a town, a wood). */
 function spotsLine(result) {
   // With the resolution governor on, the scale it drew each stretch at on average.
   const scale = (spot) => (typeof spot.scale === "number" && spot.scale < 1 ? ` scale ${spot.scale.toFixed(2)}` : "");
   const parts = (result.spots ?? []).map((spot) => `${(spot.at / 1000).toFixed(1)} km p95 ${ms(spot.summary.p95)} stut ${spot.summary.stutters}${scale(spot)}`); // i18n-ok
+  const memory = result.memory ? [["JS", result.memory.heapMb], ["GPU", result.memory.glMb]].filter(([, mb]) => mb > 0) : [];
+  if (memory.length) parts.unshift(`mem ${memory.map(([name, mb]) => `${name} ${Math.round(mb)}`).join(" · ")} MB`); // i18n-ok
   if (result.drawn) parts.unshift(`drawn ${result.drawn}`); // i18n-ok
   return parts.length ? `        ${parts.join(" · ")}` : null;
 }

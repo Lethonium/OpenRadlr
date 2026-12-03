@@ -58,6 +58,19 @@ test("smoother blends small corrections and snaps big jumps", () => {
   assert.equal(smoother.sample(0.2)[0].distance, 600);
 });
 
+test("between server updates a rider is the same object, moved on: frames make no new riders", () => {
+  const smoother = new RiderSmoother(squareRoute(), { correctionRate: 1, maxExtrapolationS: 1 });
+  smoother.update([{ id: 1, name: "Ana", distance: 100, lane: 0, speed: 10 }], 0);
+  const [first] = smoother.sample(0);
+  const [second] = smoother.sample(0.5);
+  assert.equal(second, first);
+  assert.ok(second.distance > 100, `moved on to ${second.distance}`);
+  assert.equal(second.name, "Ana");
+  smoother.update([{ id: 1, name: "Ana", distance: 106, lane: 1, speed: 10 }], 0.6);
+  const [updated] = smoother.sample(0.6);
+  assert.notEqual(updated, first, "a new state from the server is a new rider");
+});
+
 test("smoother wraps riders of other routes at their own route's line (#14)", () => {
   const short = { length: 300, wrap: (d) => ((d % 300) + 300) % 300, signedGap: (a, b) => ((((b - a) % 300) + 450) % 300) - 150 };
   const smoother = new RiderSmoother(squareRoute(), { correctionRate: 1000, routeOf: (r) => (r.route === "short" ? short : undefined) });

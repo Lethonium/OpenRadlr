@@ -153,6 +153,11 @@ test("the start screen stays on the light map without WebGL 2, when saving data,
   assert.equal(menuUses3d("high", strong, "3d"), true);
 });
 
+test("the start screen draws no island for a rider on the 2D map or side view", () => {
+  assert.equal(menuUses3d("high", strong, "map"), false);
+  assert.equal(menuUses3d("high", strong, "side"), false);
+});
+
 test("frames right after the 3D view appears are not judged, while its world compiles and settles", () => {
   const probe = new QualityProbe({ frames: 2 });
   probe.settle(100, 6);
@@ -167,6 +172,11 @@ test("the level a ride starts at: the stored one, else the device's first pick, 
   assert.equal(rideStartLevel(null, null, { ...strong, coarsePointer: true }), "low", "a first visit on a phone");
   assert.equal(rideStartLevel("high", "2d", strong), null, "riding in 2D");
   assert.equal(rideStartLevel(null, null, { ...strong, webgl2: false }), null, "no 3D at all");
+});
+
+test("a ride on the 2D map or side view builds no 3D world ahead", () => {
+  assert.equal(rideStartLevel("high", "map", strong), null);
+  assert.equal(rideStartLevel("high", "side", strong), null);
 });
 
 test("the menu's world is taken over at the same level on a device with more than 4 GB", () => {
@@ -188,7 +198,16 @@ test("unknown memory takes over High and Ultra only", () => {
 
 test("a crash on the automatic level steps down once", () => {
   assert.equal(crashStepDown({ marker: true, level: "medium", auto: true }), "low");
-  assert.equal(crashStepDown({ marker: true, level: "low", auto: true }), "low");
+});
+
+test("a crash at Low sends the next ride to the 2D map, picked or automatic: there is no lower level", () => {
+  assert.equal(crashStepDown({ marker: true, level: "low", auto: true }), "2d");
+  assert.equal(crashStepDown({ marker: true, level: "low", auto: false }), "2d");
+});
+
+test("a crash while riding in 2D leaves the 3D level alone", () => {
+  assert.equal(crashStepDown({ marker: true, level: "medium", auto: true, view: "map" }), null);
+  assert.equal(crashStepDown({ marker: true, level: "low", auto: true, view: "side" }), null);
 });
 
 test("a crash on a picked level keeps it", () => {

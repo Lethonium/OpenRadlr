@@ -40,3 +40,9 @@ test("a sample without the heap size writes none", () => {
   log.sample(500, { fps: 60, worstMs: 17, level: "low", scale: 1, calls: null, triangles: null });
   assert.equal(log.text().includes("heap"), false);
 });
+
+test("a sample writes the GPU's estimate and the 2D canvases when known", () => {
+  const log = new PerfLog({ startMs: 0, header: {} });
+  log.sample(500, { fps: 60, worstMs: 17, level: null, scale: null, calls: null, triangles: null, heapMb: 80, glMb: 150.4, canvasMb: 41.6 });
+  assert.ok(log.text().includes("2D  heap 80 MB  gpu 150 MB  2d 42 MB"));
+});
