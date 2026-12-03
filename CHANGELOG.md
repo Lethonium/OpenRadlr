@@ -5,6 +5,25 @@ Conventional Commit titles of the pull requests merged since the last one
 (see [docs/releases.md](docs/releases.md)). Don't edit it by hand; a clear PR
 title is the release note.
 
+## [0.4.0](https://github.com/Lethonium/OpenRadlr/compare/v0.3.0...v0.4.0) (2026-12-03)
+
+
+### Features
+
+* **client:** Earn a sleigh bike for all 24 advent doors, and a secret sleigh trailer ([#166](https://github.com/Lethonium/OpenRadlr/issues/166)) ([eea5995](https://github.com/Lethonium/OpenRadlr/commit/eea59953fc03e1d0e03cd56410f138771bc5ee1f))
+* **client:** Load the ride's world before it starts, so rides begin without stutters ([#167](https://github.com/Lethonium/OpenRadlr/issues/167)) ([f584af2](https://github.com/Lethonium/OpenRadlr/commit/f584af285a76964ea27ee96ce8415bba2e2240ff))
+* **client:** Open advent doors and earn achievements with trainer rides only, not phone paddles ([#171](https://github.com/Lethonium/OpenRadlr/issues/171)) ([8f1a0b8](https://github.com/Lethonium/OpenRadlr/commit/8f1a0b84a950bd4a4f9e207f3c7de9204d57895a))
+* **client:** Paint windows and leaves into textures, and let grass reach the road ([#160](https://github.com/Lethonium/OpenRadlr/issues/160)) ([a02223f](https://github.com/Lethonium/OpenRadlr/commit/a02223f06fa9172826a61fc9ff28b70d85eb6877))
+* **client:** Ride a December advent calendar: a route a day, catch up until New Year ([#161](https://github.com/Lethonium/OpenRadlr/issues/161)) ([963704c](https://github.com/Lethonium/OpenRadlr/commit/963704c0b73cfabcba2fd4cc258feab76a3ef43a))
+* **client:** Ride smoothly through bends, lean into them and move more naturally ([#168](https://github.com/Lethonium/OpenRadlr/issues/168)) ([45da272](https://github.com/Lethonium/OpenRadlr/commit/45da272e4f2105c0c71c948119cbc7d2e98fae03))
+* **landing:** Show the new 3D world with a riding pack, a seasons loop and what's new ([#169](https://github.com/Lethonium/OpenRadlr/issues/169)) ([2c97dc9](https://github.com/Lethonium/OpenRadlr/commit/2c97dc93b7558a05098ff8a06b67c3f5c4d71203))
+
+
+### Bug Fixes
+
+* **client:** Name the advent calendar button for what it does: choose the door's route ([#165](https://github.com/Lethonium/OpenRadlr/issues/165)) ([97a799f](https://github.com/Lethonium/OpenRadlr/commit/97a799f57f0e62c1df1801ba645aab8caa2627dd))
+* **client:** Ride in 2D on low-memory devices without building the 3D world, and show memory next to the frame rate ([#173](https://github.com/Lethonium/OpenRadlr/issues/173)) ([347037a](https://github.com/Lethonium/OpenRadlr/commit/347037aaa407f145011b65f9604858ad8ceb3706))
+
 ## [0.3.0](https://github.com/Lethonium/OpenRadlr/compare/v0.2.0...v0.3.0) (2026-12-01)
 
 
