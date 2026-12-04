@@ -480,6 +480,7 @@ function startRideVideo() {
         if (app.rideVideo !== ride) return;
         app.videoOverlay = createOverlay($("ride-video-overlay"), { route: app.route, track: ride.track });
         app.videoOverlay.setMyLook(myLookCode());
+        paintVideoPosters(app.videoOverlay, ride.track);
       })
       .catch((error) => {
         console.error(error);
@@ -490,6 +491,35 @@ function startRideVideo() {
       console.error(error);
       fail();
     });
+}
+
+/**
+ * The posters on the boards over the video, chosen as on the 3D road (the language, the daily pick, my own boards)
+ * and painted at the High atlas size: the video is sharp.
+ */
+async function paintVideoPosters(overlay, track) {
+  if (!track.boards?.length) return;
+  let entries = [];
+  try {
+    entries = await app.boards.list();
+  } catch (error) {
+    console.error(error);
+  }
+  try {
+    const plan = await ridePosterPlan(track.boards, {
+      routeId: track.route,
+      uploads: entries,
+      dateKey: isoDate(Date.now()),
+      atlas: qualitySettings("high").boards.atlas,
+      makeCanvas: createCanvas,
+      decode: (blob) => createImageBitmap(blob),
+      lang: getLocale(),
+    });
+    // The view (or its quality) changed meanwhile: that overlay paints its own.
+    if (app.videoOverlay === overlay) overlay.setPosters(plan.atlas, plan.slotOf);
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 function stopRideVideo() {

@@ -1,7 +1,8 @@
 /**
  * The Video view's overlay (#174): riders and lemons drawn live over a route's recorded video, with the camera of the
  * frame on screen (its track, bench/filmRun.js), lit by the recording's sun and casting real shadows onto a strip of
- * road that shows nothing but them (video/shadowStrip.js). Arches, trees and the rest are in the video.
+ * road that shows nothing but them (video/shadowStrip.js), and the boards' posters (video/posterLayer.js). Arches,
+ * trees and the boards themselves are in the video.
  *
  * Riders are placed as View3D places road riders: on the riding line in their lane, wheels on the drawn asphalt,
  * leaning into bends, dressed in their looks. Vehicles, the gym and riders on other routes are not drawn.
@@ -20,6 +21,7 @@ import { bikeOnRoad, riderPosition, roadHalfWidth } from "../world/roads.js";
 import { TIME_PRESETS, environmentAt } from "../world/daylight.js";
 import { isRemote } from "../view/remoteRiders.js";
 import { roadStrip } from "./shadowStrip.js";
+import { createPosterLayer } from "./posterLayer.js";
 
 /** How dark the riders' shadows fall on the recorded road (tuned against the recording, see the match test). */
 export const SHADOW_OPACITY = 0.45;
@@ -67,7 +69,8 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
   const uniforms = createSharedUniforms();
   const riders = createRiderLayer({ settings, uniforms, track: tracker });
   const lemons = createLemonLayer({ settings, uniforms, track: tracker });
-  scene.add(riders.object, lemons.object);
+  const posters = createPosterLayer(track.boards ?? []);
+  scene.add(riders.object, lemons.object, posters.object);
 
   const stripMaterial = own(new THREE.ShadowMaterial({ opacity: SHADOW_OPACITY, side: THREE.DoubleSide }));
   const strip = new THREE.Mesh(new THREE.BufferGeometry(), stripMaterial);
@@ -95,6 +98,10 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
   return {
     setMyLook(code) {
       looks.setMine(code);
+    },
+    /** The boards' posters: the atlas canvas and each of the track's boards' slot in it. */
+    setPosters(atlas, slotOf) {
+      posters.setPosters(atlas, slotOf);
     },
     /**
      * Draws frame `frame` (showing `shown` m): `riders` as the ride has them (distances already moved onto the shown
@@ -151,6 +158,7 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
       sun.position.copy(sun.target.position).addScaledVector(sunDirection, SUN_DISTANCE);
       sun.target.updateMatrixWorld();
       placeStrip(shown);
+      posters.update(shown, route);
 
       const layerFrame = { riders: entries, vehicles: [], lemons: lemonFrames, camera, dt, t: timeS };
       riders.update(layerFrame);
@@ -163,6 +171,7 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
     dispose() {
       riders.dispose();
       lemons.dispose();
+      posters.dispose();
       strip.geometry.dispose();
       disposeAll();
       if (!renderer) gl.dispose();
