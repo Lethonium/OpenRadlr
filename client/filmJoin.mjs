@@ -3,7 +3,7 @@
  * dev aid. Needs ffmpeg (docs/performance-bench.md "Film recordings" runs it in a container that has it):
  *
  *   node filmJoin.mjs menu             → <out>/menu/island.mp4 + island.jpg
- *   node filmJoin.mjs rolling-hills    → <out>/routes/rolling-hills/video.mp4 + track.json
+ *   node filmJoin.mjs rolling-hills    → <out>/routes/rolling-hills/video-1080.mp4, video-720.mp4 + track.json
  *
  * `--out dir` (default ~/.cache/openradlr/videos). The videos stay out of git.
  */
@@ -11,7 +11,10 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { assembleTrack, menuFfmpegArgs, orderedParts, posterArgs, routeFfmpegArgs } from "./filmJoinPlan.mjs";
+import { assembleTrack, ladderArgs, menuFfmpegArgs, orderedParts, posterArgs, routeFfmpegArgs } from "./filmJoinPlan.mjs";
+
+/** The lower qualities made from a route's recording, with their bit rates. */
+const LADDER = [{ height: 720, bitrate: "5M" }];
 
 const [name, ...rest] = process.argv.slice(2);
 if (!name) {
@@ -41,10 +44,21 @@ if (name === "menu") {
 } else {
   const at = join(out, "routes", name);
   mkdirSync(at, { recursive: true });
-  ffmpeg(routeFfmpegArgs(input, join(at, "video.mp4"), { jpeg }));
-  // Frame i is the road at i × metresPerFrame: a lost frame (B-frames across a part's seam) would shift the rest.
-  const counted = spawnSync("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", join(at, "video.mp4")], { encoding: "utf8" });
-  if (Number(counted.stdout.trim()) !== total) throw new Error(`video.mp4 has ${counted.stdout.trim()} frames, not ${total}: record without B-frames`);
+  // Frame i is the road at the track's i-th distance: a lost frame (B-frames across a part's seam) would shift the rest.
+  const check = (file) => {
+    const counted = spawnSync("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", join(at, file)], { encoding: "utf8" });
+    if (Number(counted.stdout.trim()) !== total) throw new Error(`${file} has ${counted.stdout.trim()} frames, not ${total}: record without B-frames`);
+  };
+  const top = `video-${parts[0].height}.mp4`;
+  ffmpeg(routeFfmpegArgs(input, join(at, top), { jpeg, fps: parts[0].fps }));
+  check(top);
+  const files = [top];
+  for (const { height, bitrate } of LADDER.filter((q) => q.height < parts[0].height)) {
+    const file = `video-${height}.mp4`;
+    ffmpeg(ladderArgs(join(at, top), join(at, file), { height, bitrate, fps: parts[0].fps }));
+    check(file);
+    files.push(file);
+  }
   writeFileSync(join(at, "track.json"), JSON.stringify(assembleTrack(parts)));
-  console.log(`${at}: video.mp4, track.json (${total} frames)`);
+  console.log(`${at}: ${files.join(", ")}, track.json (${total} frames)`);
 }

@@ -137,7 +137,9 @@ towards the budget. For firm numbers quit Chrome and start it uncapped:
 Video mode (#174) plays the world as a video recorded ahead of time on a fast device. The bench page records it frame
 by frame, so the device's frame rate does not matter: every frame waits until the world is fully built, then goes to
 a WebCodecs H.264 encoder (no B-frames; JPEG frames where the browser has no H.264 encoder). Riders, lemons,
-highlights, the crowd and weather are left out (drawn live over the video). Each part is one remote command, so a
+highlights, the crowd and weather are left out (drawn live over the video); the boards stand with blank faces (their
+posters are drawn over the video). A route has as many frames as one every 12.5 cm, spaced by the climb (denser
+uphill), at 60 fps and 1920×1080; the world's clock runs at a calm 25 km/h. Each part is one remote command, so a
 reload or a sleeping laptop loses at most one part. Keep the bench tab in front and the laptop plugged in.
 
 1. On the recording device open `/bench.html?remote=mac` (dev.openradlr.com: first `/video-mode` while the branch
@@ -151,7 +153,7 @@ reload or a sleeping laptop loses at most one part. Keep the bench tab in front 
 3. Join them into `~/.cache/openradlr/videos/` (the server's `OPENRADLR_VIDEO_DIR`):
 
        docker run ... node filmJoin.mjs menu            # menu/island.mp4 + island.jpg (loop with a 1 s crossfade)
-       docker run ... node filmJoin.mjs rolling-hills   # routes/rolling-hills/video.mp4 + track.json
+       docker run ... node filmJoin.mjs rolling-hills   # routes/rolling-hills/video-1080.mp4, video-720.mp4 + track.json
 
 `openradlr-film` is `node:22` with ffmpeg (`FROM node:22` + `apt-get install -y ffmpeg`). Videos never go into git
 (`.gitignore`); copy them to a server's video directory by hand.

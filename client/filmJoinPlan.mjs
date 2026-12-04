@@ -3,7 +3,9 @@
  * arguments. The parts are the bench page's film reports (public/js/bench/filmRun.js); filmJoin.mjs does the I/O.
  */
 
+/** The menu loop plays at 30 fps, a route at 60 (video/film.js). */
 const FPS = "30";
+const ROUTE_FPS = 60;
 
 /** The part indices of `0..partCount-1` none of `reports` (`{part}`) is. */
 export function missingParts(reports, partCount) {
@@ -25,13 +27,23 @@ export function assembleTrack(reports) {
   const parts = orderedParts(reports);
   const { meta } = parts[0];
   if (!meta) throw new Error("part 0 has no meta");
-  return { version: 1, ...meta, width: parts[0].width, height: parts[0].height, frames: parts.flatMap((p) => p.rows ?? []) };
+  return { version: 2, ...meta, width: parts[0].width, height: parts[0].height, frames: parts.flatMap((p) => p.rows ?? []) };
 }
 
 /** A route's video from its joined H.264 parts, or from JPEG frames (`jpeg`, encoded here). */
-export function routeFfmpegArgs(input, output, { jpeg = false } = {}) {
-  if (jpeg) return ["-y", "-f", "image2pipe", "-framerate", FPS, "-i", input, "-c:v", "libx264", "-preset", "slow", "-b:v", "4M", "-g", FPS, "-pix_fmt", "yuv420p", "-movflags", "+faststart", output];
-  return ["-y", "-f", "h264", "-framerate", FPS, "-i", input, "-c", "copy", "-movflags", "+faststart", output];
+export function routeFfmpegArgs(input, output, { jpeg = false, fps = ROUTE_FPS } = {}) {
+  const rate = String(fps);
+  if (jpeg) return ["-y", "-f", "image2pipe", "-framerate", rate, "-i", input, "-c:v", "libx264", "-preset", "slow", "-b:v", "12M", "-g", rate, "-bf", "0", "-pix_fmt", "yuv420p", "-movflags", "+faststart", output];
+  return ["-y", "-f", "h264", "-framerate", rate, "-i", input, "-c", "copy", "-movflags", "+faststart", output];
+}
+
+/**
+ * A lower quality of a route's video: the same frames scaled to `height` (so one track serves both), a key frame a
+ * second for cheap jumps, no B-frames.
+ */
+export function ladderArgs(input, output, { height, bitrate, fps = ROUTE_FPS }) {
+  const rate = String(fps);
+  return ["-y", "-i", input, "-vf", `scale=-2:${height}`, "-c:v", "libx264", "-preset", "medium", "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", bitrate.replace(/\d+/, (n) => String(2 * Number(n))), "-g", rate, "-bf", "0", "-pix_fmt", "yuv420p", "-movflags", "+faststart", output];
 }
 
 /**
