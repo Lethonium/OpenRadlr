@@ -78,7 +78,7 @@ Test `test/filmJoinPlan.test.js`.
 
 - Route frames at `frameDistances(world.route)`; `timeS = d / CALM_SPEED`; the hidden rider's speed
   `steadySpeed(grade)`; warm frames at `d_from − (60−k)·0.125`; 60 fps timestamps, key frame each 60.
-- Defaults: route 1920×1080, 12 Mbit/s, partSize 900 (≈25 MB base64 < relay 32 MB). Menu as before.
+- Defaults: route 1920×1080, 12 Mbit/s, partSize 600 (≈20 MB base64 < relay 32 MB). Menu as before.
 - Boards are no longer painted or hidden; `meta` = `{route, length, fps: 60, lane, fovY, near, far, timeMode,
   season, arches, boards: [{kind, distance, position (cm), yaw}]}`; `assembleTrack` sets `version: 2`.
 - `routeFfmpegArgs(input, output, {jpeg, fps})`; `ladderArgs(input, output, {height: 720, bitrate: "5M"})`

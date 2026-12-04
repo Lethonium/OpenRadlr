@@ -4,7 +4,7 @@
  * `~/.cache/openradlr/film/<menu|route id>/part-<n>.json`. Run again to record only what is missing.
  *
  *   node filmSend.mjs menu --device mac
- *   node filmSend.mjs route --route rolling-hills --device mac [--part-size 900] [--bitrate 4000000] [--parts 3,4]
+ *   node filmSend.mjs route --route rolling-hills --device mac [--part-size 600] [--bitrate 12000000] [--parts 3,4]
  */
 import { copyFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -23,7 +23,7 @@ if (film !== "menu" && film !== "route") {
 }
 const device = option("device", "mac");
 const route = film === "route" ? option("route", "rolling-hills") : null;
-const partSize = Number(option("part-size", film === "menu" ? 600 : 900));
+const partSize = Number(option("part-size", 600));
 const only = option("parts", null)?.split(",").map(Number) ?? null;
 const extra = Object.fromEntries(["width", "height", "bitrate", "renderScale"].filter((k) => option(k)).map((k) => [k, Number(option(k))]));
 const dir = join(homedir(), ".cache/openradlr/film", route ?? "menu");

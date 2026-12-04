@@ -81,7 +81,7 @@ function collectingEncoder(config) {
  */
 export async function runFilm(command, { canvas, loadWorld, progress = () => {}, noonUtc }) {
   const film = command.film === "menu" ? "menu" : "route";
-  const { width = 1920, height = 1080, partSize = 900, bitrate = film === "menu" ? 6_000_000 : 12_000_000, renderScale = 2 } = command;
+  const { width = 1920, height = 1080, partSize = 600, bitrate = film === "menu" ? 6_000_000 : 12_000_000, renderScale = 2 } = command;
   const fps = film === "menu" ? MENU_FPS : ROUTE_FPS;
   setQualityOff(["dynres"]);
   setHiddenLayers([...FILM_HIDDEN]);
