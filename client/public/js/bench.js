@@ -134,7 +134,7 @@ function gpuOfDevice() {
 }
 
 async function deviceHeader(mode, ref, route) {
-  const info = await fetch("/api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const info = await fetch("api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const build = info?.build ? `${info.version ?? ""} ${info.build.sha ?? ""}`.trim() : (info?.version ?? null);
   return {
     started: new Date().toISOString(),
@@ -154,20 +154,20 @@ async function deviceHeader(mode, ref, route) {
 // ---- the world
 
 async function fetchRouteFile(id) {
-  const response = await fetch(id ? `/api/route?id=${encodeURIComponent(id)}` : "/api/route");
+  const response = await fetch(id ? `api/route?id=${encodeURIComponent(id)}` : "api/route");
   if (!response.ok) throw new Error(`route ${id ?? "default"}: HTTP ${response.status}`); // i18n-ok
   return response.json();
 }
 
 async function fetchNetworkFile(mapId) {
-  const response = await fetch(`/api/map?id=${encodeURIComponent(mapId)}`);
+  const response = await fetch(`api/map?id=${encodeURIComponent(mapId)}`);
   if (!response.ok) throw new Error(`map ${mapId}: HTTP ${response.status}`); // i18n-ok
   return response.json();
 }
 
 /** The ride's world for `routeId` at `level`, built as a ride builds it (in the world worker). */
 async function loadWorld(routeId, level) {
-  const info = await fetch("/api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const info = await fetch("api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const listed = Array.isArray(info?.routes) ? info.routes : [];
   const routeFile = await fetchRouteFile(routeId);
   const [others, network] = await Promise.all([fetchMapNeighbours(routeFile, listed, fetchRouteFile), fetchMapNetwork(routeFile, fetchNetworkFile)]);
