@@ -29,6 +29,7 @@ const ROWS = [
   { kind: "time", heading: "drawer.timeOfDay", items: (c) => (c.showTime ? c.times : []) },
   { kind: "season", heading: "drawer.biome", items: (c) => c.seasons ?? [] },
   { kind: "graphics", heading: "viewPopover.graphics", items: (c) => c.graphics ?? [] },
+  { kind: "videoQuality", heading: "viewPopover.videoQuality", items: (c) => c.videoQuality ?? [] },
   { kind: "fps", heading: "viewPopover.fps", items: (c) => c.fps ?? [] },
 ];
 
@@ -90,6 +91,7 @@ export function createViewPopover({
     const offered = controls.cameras.some((camera) => camera.id === current.camera);
     if (rows.camera) rows.camera.hidden = (flat && controls.modes.length > 0) || !offered;
     if (rows.graphics) rows.graphics.hidden = flat;
+    if (rows.videoQuality) rows.videoQuality.hidden = current.mode !== "video";
     for (const option of options) {
       if (option.dataset.kind !== "mode") continue;
       if (option.dataset.id === "3d") option.disabled = current.has3d === false;

@@ -7,8 +7,8 @@ import { frameOf, shownDistance, steer } from "./playback.js";
 /** Camera tracks by route, kept for the session (a second pick of the view doesn't fetch it again). */
 const TRACKS = new Map();
 
-/** Where the server keeps a route's video and its camera track. */
-export const routeVideoUrls = (routeId) => ({ video: `/video/routes/${encodeURIComponent(routeId)}/video.mp4`, track: `/video/routes/${encodeURIComponent(routeId)}/track.json` });
+/** Where the server keeps a route's video in a quality (its height) and its camera track. */
+export const routeVideoUrls = (routeId, quality = 720) => ({ video: `/video/routes/${encodeURIComponent(routeId)}/video-${quality}.mp4`, track: `/video/routes/${encodeURIComponent(routeId)}/track.json` });
 
 async function trackFor(routeId, fetch) {
   if (TRACKS.has(routeId)) return TRACKS.get(routeId);
@@ -25,11 +25,11 @@ async function trackFor(routeId, fetch) {
 }
 
 /**
- * Starts `routeId`'s video in `video`. `onFrame({frame, shown, track})` for every frame the browser shows; `onFail`
+ * Starts `routeId`'s video in `video`, in `quality` (a height the server lists). `onFrame({frame, shown, track})` for every frame the browser shows; `onFail`
  * once with "track" or "video" when it can't go on (null is returned when it never started).
  * @returns {Promise<{routeId: string, track: object, update: (me: {distance: number, speed: number}) => void, dispose: () => void}|null>}
  */
-export async function createRideVideo({ video, fetch, routeId, onFrame = () => {}, onFail = () => {} }) {
+export async function createRideVideo({ video, fetch, routeId, quality = 720, onFrame = () => {}, onFail = () => {} }) {
   const track = await trackFor(routeId, fetch);
   if (!track) {
     onFail("track");
@@ -48,7 +48,7 @@ export async function createRideVideo({ video, fetch, routeId, onFrame = () => {
     onFail("video");
   };
   video.addEventListener("error", onError);
-  video.src = routeVideoUrls(routeId).video;
+  video.src = routeVideoUrls(routeId, quality).video;
   const frameCount = track.frames.length;
   /** The frame on screen, once the browser has said so. */
   let presented = null;

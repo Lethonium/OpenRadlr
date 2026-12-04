@@ -197,3 +197,14 @@ test("the Video view hides the camera and graphics rows, as the map does", () =>
   popover.open();
   assert.deepEqual([rowHidden(root, "camera"), rowHidden(root, "graphics")], [true, true]);
 });
+
+test("the video quality row shows only in the Video view, and a pick calls onPick", () => {
+  const map = setup({ selected: () => ({ camera: "chase", mode: "map", hasVideo: true }) });
+  map.popover.open();
+  assert.equal(rowHidden(map.root, "videoQuality"), true);
+  const video = setup({ selected: () => ({ camera: "chase", mode: "video", hasVideo: true, videoQuality: "auto" }) });
+  video.popover.open();
+  assert.equal(rowHidden(video.root, "videoQuality"), false);
+  video.option("videoQuality", "1080").fire("click");
+  assert.deepEqual(video.picks.at(-1), ["videoQuality", "1080"]);
+});

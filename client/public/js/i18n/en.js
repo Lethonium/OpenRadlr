@@ -971,6 +971,7 @@ export default {
   "viewPopover.mode": "Display",
   "viewPopover.graphics": "Graphics",
   "viewPopover.fps": "Frame rate",
+  "viewPopover.videoQuality": "Video quality",
   "viewPopover.fpsOff": "Off",
   "viewPopover.fpsOn": "On",
   "viewPopover.saveLog": "Save log",

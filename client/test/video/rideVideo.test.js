@@ -71,8 +71,8 @@ test("without its track the video doesn't start, and says why", async () => {
 test("a video that can't play says so once", async () => {
   const video = fakeVideo();
   const fails = [];
-  await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", onFail: (why) => fails.push(why) });
-  assert.equal(video.src, "/video/routes/rolling-hills/video.mp4");
+  await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", quality: 1080, onFail: (why) => fails.push(why) });
+  assert.equal(video.src, "/video/routes/rolling-hills/video-1080.mp4");
   video.fire("error");
   video.fire("error");
   assert.deepEqual(fails, ["video"]);

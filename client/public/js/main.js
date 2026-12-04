@@ -142,6 +142,7 @@ import { MenuCamera, springTo } from "./view3d/menuCamera.js";
 import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
 import { menuVideoWanted, mountMenuVideo } from "./video/menuVideo.js";
 import { createRideVideo } from "./video/rideVideo.js";
+import { pickVideoQuality } from "./video/quality.js";
 import { overlayDistances, overlayShift } from "./video/playback.js";
 import { QualityProbe, canTakeOverMenuWorld, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, slowFrameAction, crashStepDown } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
@@ -233,6 +234,8 @@ const BIOME_KEY = "openride.biome";
 const SEASON_KEY = "openride.season";
 /** View > Frame rate: "on" shows the frame rate readout. */
 const FPS_KEY = "openradlr.fps";
+/** The Video view's quality: "auto", "720" or "1080" (#174). */
+const VIDEO_QUALITY_KEY = "openradlr.videoQuality";
 /** `?off=ssao,bloom,shadows`: effects turned off to find what costs this device the most (see quality.js). */
 /** `?impostorNear=0.5`: the far trees switch to their pictures at half the distance (a test aid, read once; 1 without). */
 const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
@@ -424,7 +427,34 @@ let rideWorldDone = Promise.resolve();
 /** Whether the ride can load its 3D world on request (a road ride on the map, on a device with WebGL 2). */
 /** Whether the ride's route has a recorded video (#174) the Video view can play. */
 function routeHasVideo() {
-  return Boolean(app.ride && app.routeFile && !app.studio && !app.workout && app.info?.videos?.routes?.includes(app.routeFile.id));
+  return Boolean(app.ride && app.routeFile && !app.studio && !app.workout && routeVideoQualities().length);
+}
+
+/** The qualities (heights) the ride's route has a video in, as the server lists them. */
+function routeVideoQualities() {
+  return app.info?.videos?.routes?.find((r) => r.id === app.routeFile?.id)?.qualities ?? [];
+}
+
+/** The quality to play: the rider's pick, or Auto by the screen, data saver and memory. */
+function rideVideoQuality() {
+  const signals = deviceSignals();
+  const screen = globalThis.screen ?? { width: 0, height: 0 };
+  return pickVideoQuality(routeVideoQualities(), {
+    choice: readSetting(VIDEO_QUALITY_KEY) ?? "auto",
+    shortSidePx: Math.min(screen.width, screen.height) * (globalThis.devicePixelRatio || 1),
+    saveData: signals.saveData,
+    deviceMemory: signals.deviceMemory,
+  });
+}
+
+/** A video quality picked in the View menu; a playing video starts again in it at the same spot. */
+function setVideoQuality(choice) {
+  writeSetting(VIDEO_QUALITY_KEY, choice);
+  if (app.viewMode === "video" && (app.rideVideo || app.rideVideoStarting)) {
+    stopRideVideo();
+    startRideVideo();
+  }
+  app.viewPopover?.refresh();
 }
 
 /** Starts the Video view's player on the ride's route; on a failure the ride goes back to the map, saying why. */
@@ -437,7 +467,7 @@ function startRideVideo() {
     $("view-note").textContent = t("view.videoFailed");
     if (app.viewMode === "video") setViewMode("map", { remember: false });
   };
-  createRideVideo({ video: $("ride-video-el"), fetch, routeId, onFail: fail })
+  createRideVideo({ video: $("ride-video-el"), fetch, routeId, quality: rideVideoQuality(), onFail: fail })
     .then((ride) => {
     // Left the view (or the ride) while the track loaded.
     if (!app.rideVideoStarting) return ride?.dispose();
@@ -6365,6 +6395,7 @@ function initViewPopover() {
       has3d: Boolean(app.view3d) || canLoadWorld(),
       hasSide: Boolean(app.view2d) || canLoadWorld(),
       hasVideo: routeHasVideo(),
+      videoQuality: readSetting(VIDEO_QUALITY_KEY) ?? "auto",
     }),
     onPick: (kind, id) => {
       if (kind === "camera") setCamera(id);
@@ -6373,6 +6404,7 @@ function initViewPopover() {
       else if (kind === "time") setTimeMode(id);
       else if (kind === "season") setSeason(id);
       else if (kind === "graphics") setGraphics(id);
+      else if (kind === "videoQuality") setVideoQuality(id);
       else if (kind === "fps" && id === "save") downloadPerfLog();
       else if (kind === "fps") setShowFps(id === "on");
     },
