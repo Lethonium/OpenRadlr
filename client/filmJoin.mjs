@@ -4,6 +4,7 @@
  *
  *   node filmJoin.mjs menu             → <out>/menu/island.mp4 + island.jpg
  *   node filmJoin.mjs rolling-hills    → <out>/routes/rolling-hills/video-1080.mp4, video-720.mp4 + track.json
+ *                                        (from a 4K recording: video-2160.mp4 too)
  *
  * `--out dir` (default ~/.cache/openradlr/videos). The videos stay out of git.
  */
@@ -13,8 +14,11 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { assembleTrack, ladderArgs, menuFfmpegArgs, orderedParts, posterArgs, routeFfmpegArgs } from "./filmJoinPlan.mjs";
 
-/** The lower qualities made from a route's recording, with their bit rates. */
-const LADDER = [{ height: 720, bitrate: "5M" }];
+/** The lower qualities made from a route's recording (those below its own height), with their bit rates. */
+const LADDER = [
+  { height: 1080, bitrate: "12M" },
+  { height: 720, bitrate: "5M" },
+];
 
 const [name, ...rest] = process.argv.slice(2);
 if (!name) {

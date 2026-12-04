@@ -4,6 +4,8 @@
  */
 import { frameOf, shownDistance, steer } from "./playback.js";
 
+/** How far a recording's route length may be off the route's (m) before it counts as a recording of another path. */
+const STALE_M = 1;
 /** Camera tracks by route, kept for the session (a second pick of the view doesn't fetch it again). */
 const TRACKS = new Map();
 
@@ -25,13 +27,15 @@ async function trackFor(routeId, fetch) {
 }
 
 /**
- * Starts `routeId`'s video in `video`, in `quality` (a height the server lists). `onFrame({frame, shown, track})` for every frame the browser shows; `onFail`
+ * Starts `routeId`'s video in `video`, in `quality` (a height the server lists), unless its track was recorded on
+ * a route of another length than `routeLength` (the route changed since). `onFrame({frame, shown, track})` for every frame the browser shows; `onFail`
  * once with "track" or "video" when it can't go on (null is returned when it never started).
  * @returns {Promise<{routeId: string, track: object, update: (me: {distance: number, speed: number}) => void, dispose: () => void}|null>}
  */
-export async function createRideVideo({ video, fetch, routeId, quality = 720, onFrame = () => {}, onFail = () => {} }) {
+export async function createRideVideo({ video, fetch, routeId, routeLength = null, quality = 720, onFrame = () => {}, onFail = () => {} }) {
   const track = await trackFor(routeId, fetch);
-  if (!track) {
+  // A recording of the route before its path changed would draw riders off the road: refused like a missing one.
+  if (!track || (routeLength !== null && Math.abs(track.length - routeLength) > STALE_M)) {
     onFail("track");
     return null;
   }

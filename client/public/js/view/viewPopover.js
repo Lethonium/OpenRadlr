@@ -102,6 +102,11 @@ export function createViewPopover({
       // Only on a route with a recording (#174).
       if (option.dataset.id === "video") option.hidden = current.hasVideo !== true;
     }
+    // Only the qualities the route's recording comes in (Auto always).
+    for (const option of options) {
+      if (option.dataset.kind !== "videoQuality" || option.dataset.id === "auto") continue;
+      option.hidden = Array.isArray(current.videoQualities) && !current.videoQualities.includes(Number(option.dataset.id));
+    }
     root.setAttribute("data-sheet", String(Boolean(matchNarrow.matches)));
   }
 

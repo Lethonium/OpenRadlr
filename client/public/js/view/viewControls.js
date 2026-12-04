@@ -37,7 +37,7 @@ export function viewControls({ studio }) {
     graphics: ["auto", ...QUALITY_LEVELS].map((id) => option(id, t(GRAPHICS_KEYS[id]))),
     // "save" is an action, not a state: it downloads the performance log.
     // The Video view's quality (#174), shown only in that view.
-    videoQuality: studio ? [] : VIDEO_QUALITY_CHOICES.map((id) => option(id, id === "auto" ? t("viewPopover.timeAuto") : `${id}p`)),
+    videoQuality: studio ? [] : VIDEO_QUALITY_CHOICES.map((id) => option(id, id === "auto" ? t("viewPopover.timeAuto") : id === "2160" ? "4K" : `${id}p`)),
     fps: [option("off", t("viewPopover.fpsOff")), option("on", t("viewPopover.fpsOn")), option("save", t("viewPopover.saveLog"))],
   };
 }

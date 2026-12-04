@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SPACING, encoderConfig, filmParts, frameDistances, isKeyFrame, menuFrameCount, steadySpeed, trackRow } from "../../public/js/video/film.js";
+import { SPACING, encoderConfig, filmDefaults, filmParts, frameDistances, isKeyFrame, menuFrameCount, steadySpeed, trackRow } from "../../public/js/video/film.js";
 
 test("a 200 W rider rides about 33 km/h on the flat", () => {
   assert.ok(Math.abs(steadySpeed(0) - 9.2) < 0.6, String(steadySpeed(0)));
@@ -59,11 +59,17 @@ test("every part starts with a key frame, then one a second", () => {
   assert.deepEqual([isKeyFrame(30, 60), isKeyFrame(60, 60)], [false, true]);
 });
 
-test("1080p at 60 fps is labelled level 4.2", () => {
+test("1080p at 60 fps is labelled level 4.2, 4K at 60 level 5.2", () => {
   assert.equal(encoderConfig({ width: 1920, height: 1080, bitrate: 12e6, fps: 60 }).codec, "avc1.64002A");
+  assert.equal(encoderConfig({ width: 3840, height: 2160, bitrate: 40e6, fps: 60 }).codec, "avc1.640034");
 });
 
 test("the encoder writes plain H.264 the dev machine can join", () => {
   const config = encoderConfig({ width: 1280, height: 720, bitrate: 4e6 });
   assert.deepEqual(config, { codec: "avc1.640028", width: 1280, height: 720, bitrate: 4e6, framerate: 30, avc: { format: "annexb" }, latencyMode: "quality" });
+});
+
+test("a 4K recording draws each pixel once at 40 Mbit/s in parts of 200 frames, under the relay's 32 MB", () => {
+  assert.deepEqual(filmDefaults(2160), { partSize: 200, bitrate: 40_000_000, renderScale: 1 });
+  assert.deepEqual(filmDefaults(1080), { partSize: 600, bitrate: 12_000_000, renderScale: 2 });
 });

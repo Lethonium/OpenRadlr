@@ -155,5 +155,12 @@ reload or a sleeping laptop loses at most one part. Keep the bench tab in front 
        docker run ... node filmJoin.mjs menu            # menu/island.mp4 + island.jpg (loop with a 1 s crossfade)
        docker run ... node filmJoin.mjs rolling-hills   # routes/rolling-hills/video-1080.mp4, video-720.mp4 + track.json
 
+   For 4K, record with `--width 3840 --height 2160` (parts of 200 frames at 40 Mbit/s, each pixel drawn once); the
+   join then writes `video-2160.mp4` and makes 1080p and 720p from it.
+
+A route is offered in the Video view as soon as the server's `OPENRADLR_VIDEO_DIR` holds its `track.json` and at
+least one `video-<720|1080|2160>.mp4` (read on every `/api/info`, no restart, no release). A recording whose route
+length differs from the live route's by more than 1 m (the route changed since) is refused: record it again.
+
 `openradlr-film` is `node:22` with ffmpeg (`FROM node:22` + `apt-get install -y ffmpeg`). Videos never go into git
 (`.gitignore`); copy them to a server's video directory by hand.

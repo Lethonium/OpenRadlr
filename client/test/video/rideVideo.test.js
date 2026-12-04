@@ -68,6 +68,20 @@ test("without its track the video doesn't start, and says why", async () => {
   assert.deepEqual([fails, video.src], [["track"], ""]);
 });
 
+test("a recording of a route that has changed since is refused, as without a track", async () => {
+  const video = fakeVideo();
+  const fails = [];
+  const ride = await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", routeLength: 7850, onFail: (why) => fails.push(why) });
+  assert.equal(ride, null);
+  assert.deepEqual([fails, video.src], [["track"], ""]);
+});
+
+test("a recording of the route as it is starts", async () => {
+  const video = fakeVideo();
+  const ride = await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", routeLength: 7797.9 });
+  assert.notEqual(ride, null);
+});
+
 test("a video that can't play says so once", async () => {
   const video = fakeVideo();
   const fails = [];

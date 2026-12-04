@@ -63,6 +63,14 @@ export function frameDistances(route, { budget = Math.floor(route.length / FRAME
   return Float64Array.from(out);
 }
 
+/**
+ * A route recording's defaults by its height: 4K draws each pixel once (2× would be 8K) at a higher bit rate, in
+ * shorter parts so each part's report stays under the bench relay's 32 MB.
+ */
+export function filmDefaults(height) {
+  return height > 1080 ? { partSize: 200, bitrate: 40_000_000, renderScale: 1 } : { partSize: 600, bitrate: 12_000_000, renderScale: 2 };
+}
+
 /** Frames of one full menu orbit turning `orbitRate` radians a second. */
 export function menuFrameCount(orbitRate, fps = MENU_FPS) {
   return Math.round(((2 * Math.PI) / orbitRate) * fps);
@@ -94,8 +102,9 @@ export function trackRow(distance, eye, target, seen = []) {
 
 /** The WebCodecs encoder settings: H.264 High in Annex B (raw parts the dev machine joins with ffmpeg). */
 export function encoderConfig({ width, height, bitrate, fps = MENU_FPS }) {
-  // Level 4.0 carries 1080p at 30 fps; 1080p at 60 needs 4.2 (decoders pick by the level).
-  return { codec: fps > 30 && height > 720 ? "avc1.64002A" : "avc1.640028", width, height, bitrate, framerate: fps, avc: { format: "annexb" }, latencyMode: "quality" };
+  // Level 4.0 carries 1080p at 30 fps; 1080p at 60 needs 4.2, 4K at 60 5.2 (decoders pick by the level).
+  const codec = height > 1080 ? "avc1.640034" : fps > 30 && height > 720 ? "avc1.64002A" : "avc1.640028";
+  return { codec, width, height, bitrate, framerate: fps, avc: { format: "annexb" }, latencyMode: "quality" };
 }
 
 /** Whether the `frameInPart`th frame of a part is a key frame: the first, then one a second (seeking stays cheap). */

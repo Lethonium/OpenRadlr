@@ -11,7 +11,7 @@
  *
  * English on purpose (`// i18n-ok`): a dev page.
  */
-import { CALM_SPEED, FRAME_STEP_M, MENU_FPS, ROUTE_FPS, encoderConfig, filmParts, frameDistances, isKeyFrame, menuFrameCount, steadySpeed, trackRow } from "../video/film.js";
+import { CALM_SPEED, FRAME_STEP_M, MENU_FPS, filmDefaults, ROUTE_FPS, encoderConfig, filmParts, frameDistances, isKeyFrame, menuFrameCount, steadySpeed, trackRow } from "../video/film.js";
 import { seenBoards } from "../video/boardSight.js";
 import { sampleGoalGround } from "../video/goalGround.js";
 import { groundHeight } from "../view3d/labelSight.js";
@@ -90,7 +90,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     return { film: "ground", route: world.route.id, count: 0, goalGround: sampleGoalGround(world.route, groundHeight(world.scene.ground)) };
   }
   const film = command.film === "menu" ? "menu" : "route";
-  const { width = 1920, height = 1080, partSize = 600, bitrate = film === "menu" ? 6_000_000 : 12_000_000, renderScale = 2 } = command;
+  const defaults = filmDefaults(command.height ?? 1080);
+  const { width = 1920, height = 1080, partSize = defaults.partSize, bitrate = film === "menu" ? 6_000_000 : defaults.bitrate, renderScale = defaults.renderScale } = command;
   const fps = film === "menu" ? MENU_FPS : ROUTE_FPS;
   setQualityOff(["dynres"]);
   setHiddenLayers([...FILM_HIDDEN]);

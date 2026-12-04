@@ -4,12 +4,12 @@
  * `~/.cache/openradlr/film/<menu|route id>/part-<n>.json`. Run again to record only what is missing.
  *
  *   node filmSend.mjs menu --device mac
- *   node filmSend.mjs route --route rolling-hills --device mac [--part-size 600] [--bitrate 12000000] [--parts 3,4]
+ *   node filmSend.mjs route --route rolling-hills --device mac [--width 3840 --height 2160] [--part-size 600 (200 for 4K)] [--bitrate 12000000 (40000000 for 4K)] [--parts 3,4]
  */
 import { copyFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { filmParts } from "./public/js/video/film.js";
+import { filmDefaults, filmParts } from "./public/js/video/film.js";
 
 const RELAY = process.env.BENCH_RELAY_URL ?? "http://172.17.0.1:8081/bench-relay";
 const [film, ...rest] = process.argv.slice(2);
@@ -23,7 +23,7 @@ if (film !== "menu" && film !== "route") {
 }
 const device = option("device", "mac");
 const route = film === "route" ? option("route", "rolling-hills") : null;
-const partSize = Number(option("part-size", 600));
+const partSize = Number(option("part-size", filmDefaults(Number(option("height", 1080))).partSize));
 const only = option("parts", null)?.split(",").map(Number) ?? null;
 const extra = Object.fromEntries(["width", "height", "bitrate", "renderScale"].filter((k) => option(k)).map((k) => [k, Number(option(k))]));
 const dir = join(homedir(), ".cache/openradlr/film", route ?? "menu");

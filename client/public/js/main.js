@@ -442,6 +442,8 @@ function rideVideoQuality() {
   return pickVideoQuality(routeVideoQualities(), {
     choice: readSetting(VIDEO_QUALITY_KEY) ?? "auto",
     shortSideCss: Math.min(screen.width, screen.height),
+    pixelRatio: globalThis.devicePixelRatio || 1,
+    coarsePointer: signals.coarsePointer,
     saveData: signals.saveData,
     deviceMemory: signals.deviceMemory,
   });
@@ -467,7 +469,7 @@ function startRideVideo() {
     $("view-note").textContent = t("view.videoFailed");
     if (app.viewMode === "video") setViewMode("map", { remember: false });
   };
-  createRideVideo({ video: $("ride-video-el"), fetch, routeId, quality: rideVideoQuality(), onFail: fail })
+  createRideVideo({ video: $("ride-video-el"), fetch, routeId, routeLength: app.route.length, quality: rideVideoQuality(), onFail: fail })
     .then((ride) => {
     // Left the view (or the ride) while the track loaded.
     if (!app.rideVideoStarting) return ride?.dispose();
@@ -6427,6 +6429,7 @@ function initViewPopover() {
       hasSide: Boolean(app.view2d) || canLoadWorld(),
       hasVideo: routeHasVideo(),
       videoQuality: readSetting(VIDEO_QUALITY_KEY) ?? "auto",
+      videoQualities: routeVideoQualities(),
     }),
     onPick: (kind, id) => {
       if (kind === "camera") setCamera(id);

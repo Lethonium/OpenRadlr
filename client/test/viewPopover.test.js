@@ -208,3 +208,10 @@ test("the video quality row shows only in the Video view, and a pick calls onPic
   video.option("videoQuality", "1080").fire("click");
   assert.deepEqual(video.picks.at(-1), ["videoQuality", "1080"]);
 });
+
+test("only the qualities the route's recording comes in are offered, 4K by that name", () => {
+  const { popover, option } = setup({ selected: () => ({ camera: "chase", mode: "video", hasVideo: true, videoQuality: "auto", videoQualities: [720, 1080] }) });
+  popover.open();
+  assert.deepEqual(["auto", "720", "1080", "2160"].map((id) => Boolean(option("videoQuality", id).hidden)), [false, false, false, true]);
+  assert.equal(option("videoQuality", "2160").children.at(-1).textContent, "4K");
+});
