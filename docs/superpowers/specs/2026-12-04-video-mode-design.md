@@ -266,3 +266,14 @@ To work out when we build it:
   styled like the rest of the app.
 - **Settings expander padding:** on desktop and tablets the expandable settings section looks like it's missing its
   bottom padding.
+
+## Later: real filmed routes (owner's question, 2026-12-04)
+
+The player only needs each frame's distance along the route (`track.json`), so filmed rides fit it too:
+- **Distance per frame** from the camera's GPS, matched to a route built from the same GPS track. Frames where the
+  filmer stood still are dropped, so distances only rise.
+- **Riders over real footage** need each frame's camera pose. Recordings store it; real footage would need it
+  estimated (GPS plus heading and a fixed camera height, or worked out from the footage). A first version can play
+  real videos without riders drawn over them, or with simple markers.
+- **Frame spacing** is set by the filmer's speed (about 30 cm at 30 km/h and 30 fps), so slow climbs stutter
+  unless the footage was ridden slowly there.
