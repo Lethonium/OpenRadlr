@@ -158,7 +158,7 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
       sun.position.copy(sun.target.position).addScaledVector(sunDirection, SUN_DISTANCE);
       sun.target.updateMatrixWorld();
       placeStrip(shown);
-      posters.update(shown, route);
+      posters.update(row.slice(7));
 
       const layerFrame = { riders: entries, vehicles: [], lemons: lemonFrames, camera, dt, t: timeS };
       riders.update(layerFrame);

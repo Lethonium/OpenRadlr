@@ -51,11 +51,16 @@ test("parts already recorded are left out", () => {
 
 test("a camera row is the frame's distance, eye and target to the centimetre", () => {
   assert.deepEqual(trackRow(10.126, [1.234, 2, 3], [4, 5.678, 6]), [10.13, 1.23, 2, 3, 4, 5.68, 6]);
+  assert.deepEqual(trackRow(1, [0, 0, 0], [0, 0, 1], [4, 7]), [1, 0, 0, 0, 0, 0, 1, 4, 7]);
 });
 
 test("every part starts with a key frame, then one a second", () => {
   assert.deepEqual([isKeyFrame(0), isKeyFrame(29), isKeyFrame(30)], [true, false, true]);
   assert.deepEqual([isKeyFrame(30, 60), isKeyFrame(60, 60)], [false, true]);
+});
+
+test("1080p at 60 fps is labelled level 4.2", () => {
+  assert.equal(encoderConfig({ width: 1920, height: 1080, bitrate: 12e6, fps: 60 }).codec, "avc1.64002A");
 });
 
 test("the encoder writes plain H.264 the dev machine can join", () => {

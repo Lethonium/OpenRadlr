@@ -84,14 +84,18 @@ export function filmParts(frameCount, partSize, done = []) {
 
 const cm = (v) => Math.round(v * 100) / 100;
 
-/** A frame as stored in a track: the road it shows (m), its camera's eye and target, to the centimetre. */
-export function trackRow(distance, eye, target) {
-  return [distance, ...eye, ...target].map(cm);
+/**
+ * A frame as stored in a track: the road it shows (m), its camera's eye and target, to the centimetre, then the
+ * indices of the track's boards it sees (video/boardSight.js).
+ */
+export function trackRow(distance, eye, target, seen = []) {
+  return [...[distance, ...eye, ...target].map(cm), ...seen];
 }
 
 /** The WebCodecs encoder settings: H.264 High in Annex B (raw parts the dev machine joins with ffmpeg). */
 export function encoderConfig({ width, height, bitrate, fps = MENU_FPS }) {
-  return { codec: "avc1.640028", width, height, bitrate, framerate: fps, avc: { format: "annexb" }, latencyMode: "quality" };
+  // Level 4.0 carries 1080p at 30 fps; 1080p at 60 needs 4.2 (decoders pick by the level).
+  return { codec: fps > 30 && height > 720 ? "avc1.64002A" : "avc1.640028", width, height, bitrate, framerate: fps, avc: { format: "annexb" }, latencyMode: "quality" };
 }
 
 /** Whether the `frameInPart`th frame of a part is a key frame: the first, then one a second (seeking stays cheap). */

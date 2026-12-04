@@ -12,6 +12,7 @@
  * English on purpose (`// i18n-ok`): a dev page.
  */
 import { CALM_SPEED, FRAME_STEP_M, MENU_FPS, ROUTE_FPS, encoderConfig, filmParts, frameDistances, isKeyFrame, menuFrameCount, steadySpeed, trackRow } from "../video/film.js";
+import { seenBoards } from "../video/boardSight.js";
 import { setHiddenLayers, setPixelShare, setQualityOff } from "../view3d/quality.js";
 import { View3D } from "../view3d/view3d.js";
 import { droneLens } from "../view3d/lenses.js";
@@ -101,6 +102,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   const part = filmParts(frameCount, partSize).find((p) => p.index === command.part);
   if (!part) throw new Error(`part ${command.part}: the film has ${Math.ceil(frameCount / partSize)} parts`); // i18n-ok
   const lane = Math.floor(world.route.lanes / 2);
+  const boards = world.scene.boards ?? [];
   const drone = film === "menu" ? new MenuCamera(world.scene.overview, { intro: false }) : null;
   if (drone) {
     view.lens = droneLens(world.scene.overview);
@@ -140,7 +142,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     }
     // In the same task as the draw: a WebGL canvas's picture is gone once it has been shown.
     context.drawImage(canvas, 0, 0, width, height);
-    if (!drone) rows.push(trackRow(distances[i], view.camera.eye, view.camera.target));
+    if (!drone) rows.push(trackRow(distances[i], view.camera.eye, view.camera.target, seenBoards(view.camera.eye, distances[i], boards, world.route, view.sight)));
     if (encoder) {
       const frame = new VideoFrame(out, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
       encoder.encode(frame, isKeyFrame(k, fps));

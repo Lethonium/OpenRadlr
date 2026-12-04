@@ -1,15 +1,13 @@
 /**
  * The boards' posters over a route's video (#174): the recording shows the boards with blank faces (and their real
  * shadows); this draws each poster quad exactly on its face, from the rider's own atlas (view3d/posters/plan.js: the
- * language, the daily pick, my uploads). Only boards near the shown road get theirs, so a poster never floats in front
- * of the hill that hides its board far ahead.
+ * language, the daily pick, my uploads). Only the boards the frame's camera sees get theirs (the track row lists them,
+ * video/boardSight.js), so a poster never floats over the hill that hides its board.
  */
 import * as THREE from "../three.js";
 import { posterQuad } from "../view3d/assets/props/billboard.js";
 import { slotUv } from "../view3d/posters/paint.js";
 
-/** Boards drawn from this far behind to this far ahead of the shown road (m). */
-export const POSTER_REACH = Object.freeze({ behind: 30, ahead: 300 });
 /** How much a poster gives off of its own colour by day, as view3d/scene/boardLayer.js. */
 const DAY_GLOW = 0.1;
 
@@ -77,15 +75,11 @@ export function createPosterLayer(boards) {
       slots = slotOf;
       drawnKey = null;
     },
-    /** Puts up the posters of the boards near `shown` m (rewritten only when that set changes). */
-    update(shown, route) {
+    /** Puts up the posters of the boards `seen` (indices; rewritten only when that set changes). */
+    update(seen) {
       if (!slots) return;
       object.visible = true;
-      const chosen = [];
-      boards.forEach((board, i) => {
-        const gap = route.signedGap(shown, board.distance);
-        if (gap >= -POSTER_REACH.behind && gap <= POSTER_REACH.ahead) chosen.push(i);
-      });
+      const chosen = seen.filter((i) => i >= 0 && i < boards.length);
       const key = chosen.join(",");
       if (key === drawnKey) return;
       drawnKey = key;
