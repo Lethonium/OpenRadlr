@@ -140,6 +140,7 @@ import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
 import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
+import { menuVideoWanted, mountMenuVideo } from "./video/menuVideo.js";
 import { QualityProbe, canTakeOverMenuWorld, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, slowFrameAction, crashStepDown } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
@@ -343,6 +344,8 @@ function setMenu3d(on) {
   if (on && canvas.parentElement !== $("menu-world")) $("menu-world").append(canvas);
   $("setup").classList.toggle("world-building", on && !$("setup").classList.contains("world-ready"));
   app.menu.set3d(on);
+  app.menuUses3d = on;
+  syncMenuVideo();
   if (!on) {
     $("setup").classList.remove("world-building");
     const { parent, next } = app.menuCanvasHome;
@@ -748,6 +751,9 @@ const app = {
   menu: null,
   /** The menu's 3D view, handed over to the ride when it was built for the joined route. */
   menuView: null,
+  /** Whether the menu draws the island live, and the recorded one playing where it doesn't (#174). */
+  menuUses3d: false,
+  menuVideo: null,
   /** After a crash on the automatic level: the step down, said when the next ride starts (`stepDownAfterCrash`). */
   crashNotice: null,
   /** The world loaded behind the loading screen (`loadRideWorld3d`), until `initViews` takes it: `{scene, view}`. */
@@ -1286,6 +1292,7 @@ function openStartMenu() {
     app.infoLoaded = true;
     // Second screens need a server that relays them (ADR 0026).
     $("screens").hidden = !app.info?.screens;
+    syncMenuVideo();
     renderStartMenu();
   };
   initMenuStage();
@@ -1414,7 +1421,10 @@ function initMenuStage() {
   // frame), and eased, so a reflow or a scroll glides the view instead of jerking it.
   let stageGoal = null;
   let stageEased = null;
-  const measureStage = () => (stageGoal = stageOffset($("menu-stage")));
+  const measureStage = () => {
+    stageGoal = stageOffset($("menu-stage"));
+    app.menuVideo?.setOffset(stageGoal);
+  };
   new ResizeObserver(measureStage).observe($("setup"));
   window.addEventListener("resize", measureStage);
   window.addEventListener("scroll", measureStage, { passive: true });
@@ -1493,8 +1503,32 @@ function initMenuStage() {
     },
   });
   // Off on Low, in the 2D view and wherever the device has not shown it draws 3D smoothly (see `menuUses3d`).
+  app.menuUses3d = use3d;
   if (!use3d) app.menu.set3d(false);
   app.drawMenuStage = drawStage;
+}
+
+/**
+ * The recorded island behind the menu (#174) where it isn't drawn live: started once the server says it has the video,
+ * put away when the live island comes back or the menu closes.
+ */
+function syncMenuVideo() {
+  const wanted = Boolean(app.menu) && menuVideoWanted({ use3d: app.menuUses3d, saveData: deviceSignals().saveData, videos: app.info?.videos });
+  if (wanted === Boolean(app.menuVideo)) return;
+  if (!wanted) {
+    app.menuVideo.dispose();
+    app.menuVideo = null;
+    if (!app.menuUses3d) $("setup").classList.remove("world-ready");
+    return;
+  }
+  app.menuVideo = mountMenuVideo($("menu-video"), {
+    onShown: () => $("setup").classList.add("world-ready"),
+    onFail: () => {
+      app.menuVideo = null;
+      $("setup").classList.remove("world-ready");
+    },
+  });
+  app.menuVideo.setOffset(stageOffset($("menu-stage")));
 }
 
 /** Where the stage sits on screen, as an offset that centres the 3D view on it. */
@@ -1705,6 +1739,7 @@ function closeMenuStage(routeId, map = null) {
   if (!app.menu) return;
   app.menuView = app.menu.takeView(routeId, map);
   app.menu = null;
+  syncMenuVideo();
   clearTimeout(app.mapDockTimer);
   $("setup").classList.remove("world-ready", "map-docked", "world-building");
   const canvas = $("world3d");

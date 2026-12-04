@@ -220,7 +220,10 @@
       <!-- Start menu -->
       <section id="setup" class="start loading">
         <!-- The 3D island from a drone, behind the menu (the ride's canvas moves in here until joining). -->
-        <div id="menu-world" class="menu-world" aria-hidden="true"></div>
+        <div id="menu-world" class="menu-world" aria-hidden="true">
+          <!-- Where the island isn't drawn live: its recorded flight (#174, js/video/menuVideo.js). -->
+          <video id="menu-video" class="menu-video" muted playsinline loop preload="metadata" hidden></video>
+        </div>
         <header class="start-head">
           <div class="brand">
             <img class="brand-mark" src="icons/brand-mark.png" alt="" width="69" height="54" />
