@@ -142,7 +142,7 @@ import { MenuCamera, springTo } from "./view3d/menuCamera.js";
 import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
 import { menuVideoWanted, mountMenuVideo } from "./video/menuVideo.js";
 import { createRideVideo } from "./video/rideVideo.js";
-import { overlayDistances } from "./video/playback.js";
+import { overlayDistances, overlayShift } from "./video/playback.js";
 import { QualityProbe, canTakeOverMenuWorld, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, slowFrameAction, crashStepDown } from "./view3d/qualityPick.js";
 import { CAMERA_MODES } from "./view3d/chaseCamera.js";
 import { TIME_MODES } from "./world/daylight.js";
@@ -437,7 +437,8 @@ function startRideVideo() {
     $("view-note").textContent = t("view.videoFailed");
     if (app.viewMode === "video") setViewMode("map", { remember: false });
   };
-  createRideVideo({ video: $("ride-video-el"), fetch, routeId, onFrame: drawVideoOverlay, onFail: fail }).then((ride) => {
+  createRideVideo({ video: $("ride-video-el"), fetch, routeId, onFail: fail })
+    .then((ride) => {
     // Left the view (or the ride) while the track loaded.
     if (!app.rideVideoStarting) return ride?.dispose();
     app.rideVideoStarting = false;
@@ -454,7 +455,11 @@ function startRideVideo() {
         console.error(error);
         fail();
       });
-  });
+    })
+    .catch((error) => {
+      console.error(error);
+      fail();
+    });
 }
 
 function stopRideVideo() {
@@ -467,11 +472,16 @@ function stopRideVideo() {
 }
 
 /** Riders, lemons and arches over the frame the video shows (video/overlay.js). */
-function drawVideoOverlay({ frame, shown }) {
+function drawVideoOverlay() {
   const scene = app.videoScene;
-  if (!app.videoOverlay || !scene || !app.route) return;
-  const riders = overlayDistances(scene.riders, app.riderId, shown, app.route.length);
-  app.videoOverlay.draw({ frame, shown, riders, myId: app.riderId, lemons: app.lemonHunt?.lemons ?? [], timeS: scene.timeS, colors: scene.colors, colourCode: scene.colourCode });
+  if (!app.videoOverlay || !app.rideVideo || !scene || !app.route) return;
+  // Every ride frame, with the frame on screen: riders move on smoothly also while the video plays slowly or stands.
+  const { frame, shown } = app.rideVideo.current();
+  const length = app.route.length;
+  const riders = overlayDistances(scene.riders, app.riderId, shown, length);
+  const shift = overlayShift(scene.riders, app.riderId, shown, length);
+  const lemons = (app.lemonHunt?.lemons ?? []).map((lemon) => ({ ...lemon, distance: app.route.wrap(lemon.distance + shift) }));
+  app.videoOverlay.draw({ frame, shown, riders, myId: app.riderId, lemons, timeS: scene.timeS, colors: scene.colors, colourCode: scene.colourCode });
 }
 
 function canLoadWorld() {
@@ -814,6 +824,9 @@ const app = {
   /** Riders drawn over the video (video/overlay.js), and what the last frame of the ride had for it. */
   videoOverlay: null,
   videoScene: null,
+  /** The route the Video button was last shown or hidden for; whether the menu's video failed this session. */
+  videoButtonFor: null,
+  menuVideoFailed: false,
   /** After a crash on the automatic level: the step down, said when the next ride starts (`stepDownAfterCrash`). */
   crashNotice: null,
   /** The world loaded behind the loading screen (`loadRideWorld3d`), until `initViews` takes it: `{scene, view}`. */
@@ -1574,19 +1587,32 @@ function initMenuStage() {
  * put away when the live island comes back or the menu closes.
  */
 function syncMenuVideo() {
-  const wanted = Boolean(app.menu) && menuVideoWanted({ use3d: app.menuUses3d, saveData: deviceSignals().saveData, videos: app.info?.videos });
+  const wanted = Boolean(app.menu) && menuVideoWanted({ use3d: app.menuUses3d, saveData: deviceSignals().saveData, videos: app.info?.videos, failed: app.menuVideoFailed });
   if (wanted === Boolean(app.menuVideo)) return;
   if (!wanted) {
     app.menuVideo.dispose();
     app.menuVideo = null;
-    if (!app.menuUses3d) $("setup").classList.remove("world-ready");
+    // The live island takes over (or the menu closes): it shows "building" until its first frame, as on a fresh menu.
+    $("setup").classList.remove("world-ready", "map-docked");
+    $("setup").classList.toggle("world-building", Boolean(app.menu) && app.menuUses3d);
     return;
   }
   app.menuVideo = mountMenuVideo($("menu-video"), {
-    onShown: () => $("setup").classList.add("world-ready"),
+    onShown: () => {
+      const setup = $("setup");
+      setup.classList.add("world-ready");
+      // The route map docks beside the island, as it does over the live one.
+      clearTimeout(app.mapDockTimer);
+      app.mapDockTimer = setTimeout(() => {
+        setup.classList.add("map-docked");
+        app.drawMenuStage?.();
+      }, 1800);
+    },
     onFail: () => {
       app.menuVideo = null;
-      $("setup").classList.remove("world-ready");
+      // Not again this session: the next refresh of the server's info would fetch it anew.
+      app.menuVideoFailed = true;
+      $("setup").classList.remove("world-ready", "map-docked");
     },
   });
   app.menuVideo.setOffset(stageOffset($("menu-stage")));
@@ -7227,8 +7253,17 @@ function setViewMode(mode, { remember = true } = {}) {
   const side = mode === "side" && Boolean(app.view2d);
   const video = mode === "video" && routeHasVideo();
   const next = use3d ? "3d" : side ? "side" : video ? "video" : "map";
-  if (video) startRideVideo();
-  else stopRideVideo();
+  if (video) {
+    startRideVideo();
+    // The 3D world isn't drawn under the video: freed, it leaves the memory to the weak device this view is for.
+    // The 2D views stay, so the map is there at once when the video fails. Back in 3D the world is built again.
+    if (app.view3d && !rideWorldBuilding) {
+      const old = app.view3d;
+      app.view3d = null;
+      old.dispose();
+      logWorldEvent("world disposed for the video"); // i18n-ok: a performance log line
+    }
+  } else stopRideVideo();
   if (next !== app.viewMode) app.perfLog?.event(performance.now(), `view ${next === "3d" ? "3D" : next}`);
   app.viewMode = next;
   app.view2d?.setMode(app.viewMode);
@@ -7539,11 +7574,19 @@ function frame() {
     $("view-note").textContent = t("view.unavailable");
   }
   const draw2d = () => app.view2d?.render({ riders, myId: app.riderId, me, myCadence: app.session.latest.cadence, draft, lemons: app.lemonHunt?.lemons, ghost, timeS: time, utcSeconds: Date.now() / 1000, colors });
-  // Off the route the video shows (a turn at a junction): back to the map.
-  if (app.viewMode === "video" && app.rideVideo && app.rideVideo.routeId !== app.routeFile?.id) setViewMode("map", { remember: false });
+  // Another route (a turn at a junction): the Video button for it, and off the video's route back to the map.
+  if (app.videoButtonFor !== (app.routeFile?.id ?? null)) {
+    app.videoButtonFor = app.routeFile?.id ?? null;
+    $("view-video").hidden = !routeHasVideo();
+  }
+  if (app.viewMode === "video" && app.rideVideo && app.rideVideo.routeId !== app.routeFile?.id) {
+    $("view-note").textContent = t("view.videoOffRoute");
+    setViewMode("map", { remember: false });
+  }
   if (app.viewMode === "video") {
     if (me) app.rideVideo?.update({ distance: me.distance, speed: me.speed ?? 0 });
     app.videoScene = { riders: ghost ? [...everyone, ghost] : everyone, me, timeS: time, colors, colourCode: wearsColourCode(app.state, me, app.riderId) };
+    drawVideoOverlay();
   } else if (app.viewMode === "3d") {
     // Null while the world is rebuilt under its overlay.
     app.view3d?.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors, colourCode: wearsColourCode(app.state, me, app.riderId) });

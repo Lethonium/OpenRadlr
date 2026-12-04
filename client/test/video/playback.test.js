@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RATE_MAX, frameOf, overlayDistances, shownDistance, steer, videoTimeOf } from "../../public/js/video/playback.js";
+import { RATE_MAX, frameOf, overlayDistances, overlayShift, shownDistance, steer, videoTimeOf } from "../../public/js/video/playback.js";
 
 const TRACK = { length: 7797.5, metresPerFrame: 0.5, fps: 30 };
 const DURATION = 15595 / 30;
@@ -55,4 +55,10 @@ test("my rider sits on the shown road, the others keep their gaps to me", () => 
   assert.equal(out[0].distance, 7792);
   near(out[1].distance, 7);
   assert.equal(riders[0].distance, 7790);
+});
+
+test("lemons and riders move by the same shift onto the shown road, over the seam too", () => {
+  near(overlayShift([{ id: 1, distance: 7790 }], 1, 7792, TRACK.length), 2);
+  near(overlayShift([{ id: 1, distance: 7796 }], 1, 2, TRACK.length), 3.5);
+  assert.equal(overlayShift([], 1, 5, TRACK.length), 0);
 });

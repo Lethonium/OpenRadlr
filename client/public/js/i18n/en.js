@@ -579,6 +579,7 @@ export default {
   "view.video": "Video",
   "view.videoTitle": "The route recorded in the best graphics",
   "view.videoFailed": "The video can't play here: back to the map.",
+  "view.videoOffRoute": "Off the recorded route: back to the map.",
   "view.needsWebgl": "3D needs WebGL 2",
   "quality.picked2d": "Your device works best with the 2D view. You can switch to 3D in the menu.",
   "quality.nextRide": "Frames were slow: the map for the rest of this ride, “{level}” graphics from the next one.",

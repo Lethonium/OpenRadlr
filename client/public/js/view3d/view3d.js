@@ -3,7 +3,7 @@
  * floating name labels. Same inputs as the 2D views (smoothed riders), so it
  * needs no protocol changes.
  */
-import { TEAM_KITS, botKit } from "../view/botKits.js";
+import { botTint, hexToRgb, linearOf } from "./tints.js";
 import { RiderLooks } from "./riderLooks.js";
 import { CAMERA_MODES, ChaseCamera } from "./chaseCamera.js";
 import { STATUE_MOMENT, clipFor, mirrorPlant, mirrorPose } from "./clips.js";
@@ -60,26 +60,7 @@ const SCENE = Object.freeze({
   nearCameraHide: 4,
 });
 
-export function hexToRgb(hex) {
-  const value = hex.trim().replace("#", "");
-  const full = value.length === 3 ? [...value].map((c) => c + c).join("") : value;
-  const n = Number.parseInt(full, 16);
-  if (!Number.isFinite(n) || full.length !== 6) return [0.6, 0.6, 0.6];
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
-
-/** A colour code's sRGB tint as the linear colour the world scene's rider layer takes. */
-export function linearOf(tint) {
-  return tint.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-}
-
-/** Bot teams' kit colours as tints (#64). */
-const KIT_TINTS = new Map(Object.entries(TEAM_KITS).map(([team, hex]) => [team, hexToRgb(hex)]));
-
-/** A bot's jersey: its team's kit, else the bot grey. */
-export function botTint(rider, tints) {
-  return (botKit(rider) && KIT_TINTS.get(rider.team)) || tints.bot;
-}
+export { botTint, hexToRgb, linearOf };
 
 /**
  * Projects a world point to CSS pixels. Returns null when it is behind the camera.

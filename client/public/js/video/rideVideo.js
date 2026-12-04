@@ -35,6 +35,11 @@ export async function createRideVideo({ video, fetch, routeId, onFrame = () => {
     onFail("track");
     return null;
   }
+  // Without being told which frame is shown, riders can't be drawn with its camera.
+  if (typeof video.requestVideoFrameCallback !== "function") {
+    onFail("video");
+    return null;
+  }
   let failed = false;
   let disposed = false;
   const onError = () => {
@@ -45,9 +50,12 @@ export async function createRideVideo({ video, fetch, routeId, onFrame = () => {
   video.addEventListener("error", onError);
   video.src = routeVideoUrls(routeId).video;
   const frameCount = track.frames.length;
+  /** The frame on screen, once the browser has said so. */
+  let presented = null;
   const shown = (_now, metadata) => {
     if (disposed) return;
     const frame = frameOf(metadata.mediaTime, track.fps, frameCount);
+    presented = frame;
     onFrame({ frame, shown: shownDistance(frame, track.metresPerFrame), track });
     video.requestVideoFrameCallback(shown);
   };
@@ -67,6 +75,11 @@ export async function createRideVideo({ video, fetch, routeId, onFrame = () => {
   return {
     routeId,
     track,
+    /** The frame on screen and the road it shows (for drawing on every ride frame, also while the video stands). */
+    current() {
+      const frame = presented ?? frameOf(video.currentTime, track.fps, frameCount);
+      return { frame, shown: shownDistance(frame, track.metresPerFrame), track };
+    },
     update({ distance, speed }) {
       if (failed || disposed) return;
       const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : frameCount / track.fps;
@@ -76,7 +89,8 @@ export async function createRideVideo({ video, fetch, routeId, onFrame = () => {
         if (!video.paused) video.pause();
         return;
       }
-      if (video.playbackRate !== next.rate) setRate(next.rate);
+      // A small change is left: changing the rate every frame makes some decoders stutter.
+      if (Math.abs(video.playbackRate - next.rate) > 0.02 * next.rate) setRate(next.rate);
       if (video.paused) Promise.resolve(video.play()).catch(() => {});
     },
     dispose() {

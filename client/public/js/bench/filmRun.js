@@ -124,6 +124,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     const began = performance.now();
     draw(i);
     while (view.busy && performance.now() - began < SETTLE_LIMIT_MS) {
+      // A hidden tab draws nothing: the part fails (and is recorded again) rather than taking a half-built frame.
+      if (document.hidden) throw new Error("the tab was hidden while recording: keep it in front"); // i18n-ok
       await nextFrame();
       draw(i);
     }
@@ -140,6 +142,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     if (k % 30 === 0) progress(`frame ${k + 1}/${part.count}`);
     // Lets the page breathe (and the relay's progress go out) without waiting a whole frame each time.
     if (k % 10 === 9) await nextFrame();
+    if (document.hidden) throw new Error("the tab was hidden while recording: keep it in front"); // i18n-ok
   }
   const json = { film, part: part.index, from: part.from, count: part.count, frameCount, width, height, fps: FILM_FPS };
   if (encoder) json.h264 = await base64(await encoder.finish());

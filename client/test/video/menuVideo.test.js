@@ -105,3 +105,7 @@ test("the picture's position is set as the stage moves", () => {
   mountMenuVideo(video, { src: "/v.mp4", poster: null }).setOffset([0, 0]);
   assert.equal(video.style.objectPosition, "50% 50%");
 });
+
+test("after the video failed once the menu doesn't fetch it again", () => {
+  assert.equal(menuVideoWanted({ use3d: false, saveData: false, videos: VIDEOS, failed: true }), false);
+});

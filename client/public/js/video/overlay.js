@@ -14,7 +14,7 @@ import { createSharedUniforms } from "../view3d/assets/materials.js";
 import { videoOverlaySettings } from "../view3d/quality.js";
 import { RiderLooks } from "../view3d/riderLooks.js";
 import { LeanEaser, leanAngle } from "../view3d/lean.js";
-import { botTint, hexToRgb, linearOf } from "../view3d/view3d.js";
+import { botTint, hexToRgb, linearOf } from "../view3d/tints.js";
 import { riddenSurface } from "../view3d/world.js";
 import { bikeOnRoad, riderPosition, roadHalfWidth } from "../world/roads.js";
 import { TIME_PRESETS, environmentAt } from "../world/daylight.js";
@@ -70,7 +70,7 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
   scene.add(riders.object, lemons.object);
 
   const stripMaterial = own(new THREE.ShadowMaterial({ opacity: SHADOW_OPACITY, side: THREE.DoubleSide }));
-  const strip = new THREE.Mesh(own(new THREE.BufferGeometry()), stripMaterial);
+  const strip = new THREE.Mesh(new THREE.BufferGeometry(), stripMaterial);
   strip.receiveShadow = true;
   strip.frustumCulled = false;
   scene.add(strip);
@@ -79,8 +79,9 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
     if (stripAt !== null && Math.abs(route.signedGap(stripAt, shown)) < STRIP_REBUILD_M) return;
     stripAt = shown;
     const { positions, indices } = roadStrip(route, shown, { halfWidth: roadHalfWidth(route.lanes) });
+    // Not owned: each one is freed here when the next replaces it (owning them would keep every one till the end).
     strip.geometry.dispose();
-    strip.geometry = own(new THREE.BufferGeometry());
+    strip.geometry = new THREE.BufferGeometry();
     strip.geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     strip.geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     strip.geometry.computeVertexNormals();

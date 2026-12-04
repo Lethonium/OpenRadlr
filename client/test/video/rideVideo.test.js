@@ -119,3 +119,22 @@ test("a rate the browser refuses doesn't stop the ride", async () => {
   assert.doesNotThrow(() => ride.update({ distance: 300, speed: 50 }));
   assert.ok(video.playbackRate <= 2);
 });
+
+test("the overlay can draw on every ride frame: the last shown frame stays current", async () => {
+  const video = fakeVideo();
+  const ride = await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills" });
+  video.currentTime = 1;
+  assert.deepEqual([ride.current().frame, ride.current().shown], [30, 15]);
+  video.present(2);
+  video.currentTime = 2.2;
+  assert.deepEqual([ride.current().frame, ride.current().shown], [60, 30]);
+});
+
+test("a browser that can't tell shown frames fails the view instead of leaving it black", async () => {
+  const video = fakeVideo();
+  delete video.requestVideoFrameCallback;
+  video.requestVideoFrameCallback = undefined;
+  const fails = [];
+  const ride = await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", onFail: (why) => fails.push(why) });
+  assert.deepEqual([ride, fails], [null, ["video"]]);
+});

@@ -48,12 +48,17 @@ export function steer({ distance, speed, currentTime, duration }, track) {
   return { pause, rate: Math.max(RATE_MIN, Math.min(RATE_MAX, base + behind * CATCH_UP_PER_S)), seekTo: null };
 }
 
+/** How far everything is moved to put my rider on the shown road (m; 0 without my rider). Lemons move by it too. */
+export function overlayShift(riders, myId, shown, length) {
+  const mine = riders.find((r) => r.id === myId);
+  return mine ? signedGap(mine.distance, shown, length) : 0;
+}
+
 /**
  * The riders as drawn over the video showing `shown` metres: my rider on the shown road (so it never slides against
  * the picture), everyone else moved by as much, so the gaps between us stay right, also across the loop's seam.
  */
 export function overlayDistances(riders, myId, shown, length) {
-  const mine = riders.find((r) => r.id === myId);
-  const shift = mine ? signedGap(mine.distance, shown, length) : 0;
+  const shift = overlayShift(riders, myId, shown, length);
   return riders.map((r) => ({ ...r, distance: r.id === myId ? shown : wrap(r.distance + shift, length) }));
 }

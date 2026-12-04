@@ -579,6 +579,7 @@ export default {
   "view.video": "Video",
   "view.videoTitle": "Die Strecke, aufgenommen in der besten Grafik",
   "view.videoFailed": "Das Video lässt sich hier nicht abspielen: zurück zur Karte.",
+  "view.videoOffRoute": "Weg von der aufgenommenen Strecke: zurück zur Karte.",
   "view.needsWebgl": "3D braucht WebGL 2",
   "quality.picked2d": "Dein Gerät läuft am besten mit der 2D-Ansicht. Im Menü kannst du zu 3D wechseln.",
   "quality.nextRide": "Die Bilder kamen zu langsam: für den Rest dieser Fahrt die Karte, ab der nächsten Fahrt Grafik „{level}“.",

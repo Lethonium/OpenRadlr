@@ -9,9 +9,9 @@ export const MENU_VIDEO = Object.freeze({ src: "/video/menu/island.mp4", poster:
 /** How far the picture follows the menu stage (the live view centres the island on it; a cropped video can only shift within its margin). */
 const FOLLOW = 0.5;
 
-/** Whether the menu plays the island video: no live island, no data saver, and a server that has the video. */
-export function menuVideoWanted({ use3d, saveData, videos }) {
-  return !use3d && !saveData && videos?.menu === true;
+/** Whether the menu plays the island video: no live island, no data saver, not failed before, and a server that has it. */
+export function menuVideoWanted({ use3d, saveData, videos, failed = false }) {
+  return !use3d && !saveData && !failed && videos?.menu === true;
 }
 
 const percent = (v) => `${Math.round(Math.max(0, Math.min(100, v)) * 10) / 10}%`;
