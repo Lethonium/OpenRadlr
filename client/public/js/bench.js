@@ -478,7 +478,7 @@ async function filmCommand(command) {
   let json;
   try {
     json = await runFilm(command, { canvas, loadWorld, progress, noonUtc: NOON_UTC });
-    text = `${label}: ${json.count} frames ${json.width}x${json.height}${json.jpeg ? " (JPEG, no H.264 encoder)" : ""}`; // i18n-ok
+    text = json.film === "ground" ? `${label}: ${json.goalGround.length} ground samples` : `${label}: ${json.count} frames ${json.width}x${json.height}${json.jpeg ? " (JPEG, no H.264 encoder)" : ""}`; // i18n-ok
   } catch (error) {
     text = `${label} failed: ${error.message}`; // i18n-ok
     console.error(error);
