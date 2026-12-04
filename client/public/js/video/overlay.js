@@ -98,9 +98,10 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
     },
     /**
      * Draws frame `frame` (showing `shown` m): `riders` as the ride has them (distances already moved onto the shown
-     * road, video/playback.js `overlayDistances`), my lemons, the scene's clock.
+     * road, video/playback.js `overlayDistances`), my cadence (riders' states carry none), my lemons, the scene's
+     * clock. Returns the riders as drawn.
      */
-    draw({ frame, shown, riders: all, myId, lemons: myLemons = [], timeS, colors, colourCode = false }) {
+    draw({ frame, shown, riders: all, myId, myCadence = 0, lemons: myLemons = [], timeS, colors, colourCode = false }) {
       const row = track.frames[Math.min(track.frames.length - 1, frame)];
       camera.position.set(row[0], row[1], row[2]);
       camera.lookAt(row[3], row[4], row[5]);
@@ -123,7 +124,7 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
           position: at.position,
           forward: at.forward,
           lean: leans.update(rider.id, leanAngle(rider.speed ?? 0, at.curvature ?? 0), dt),
-          cadence: mine ? (rider.cadence ?? 0) : rider.power > 0 ? 85 : 0,
+          cadence: mine ? myCadence : rider.power > 0 ? 85 : 0,
           speed: rider.speed ?? 0,
           power: rider.power ?? 0,
           grade: route.gradeAt(rider.distance),
@@ -155,6 +156,7 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
       riders.update(layerFrame);
       lemons.update(layerFrame);
       gl.render(scene, camera);
+      return entries;
     },
     dispose() {
       riders.dispose();

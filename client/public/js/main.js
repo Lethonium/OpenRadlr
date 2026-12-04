@@ -481,7 +481,7 @@ function drawVideoOverlay() {
   const riders = overlayDistances(scene.riders, app.riderId, shown, length);
   const shift = overlayShift(scene.riders, app.riderId, shown, length);
   const lemons = (app.lemonHunt?.lemons ?? []).map((lemon) => ({ ...lemon, distance: app.route.wrap(lemon.distance + shift) }));
-  app.videoOverlay.draw({ frame, shown, riders, myId: app.riderId, lemons, timeS: scene.timeS, colors: scene.colors, colourCode: scene.colourCode });
+  app.videoOverlay.draw({ frame, shown, riders, myId: app.riderId, myCadence: app.session?.latest.cadence ?? 0, lemons, timeS: scene.timeS, colors: scene.colors, colourCode: scene.colourCode });
 }
 
 function canLoadWorld() {
@@ -6364,6 +6364,7 @@ function initViewPopover() {
       graphics: graphicsChoice(),
       has3d: Boolean(app.view3d) || canLoadWorld(),
       hasSide: Boolean(app.view2d) || canLoadWorld(),
+      hasVideo: routeHasVideo(),
     }),
     onPick: (kind, id) => {
       if (kind === "camera") setCamera(id);

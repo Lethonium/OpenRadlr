@@ -45,3 +45,11 @@ test("my rider is in the overlay's scene, the shadow strip under it", () => {
   assert.ok(strip?.receiveShadow && strip.geometry.getAttribute("position").count > 0);
   overlay.dispose();
 });
+
+test("my rider pedals at my cadence, other riders at theirs when they push", () => {
+  const renderer = fakeRenderer();
+  const overlay = createOverlay(null, { route, track: trackAt(300), renderer });
+  const drawn = overlay.draw({ frame: 600, shown: 300, riders: [{ id: 1, distance: 300, lane: 2, speed: 10, power: 200 }, { id: 2, distance: 310, lane: 1, speed: 10, power: 150 }], myId: 1, myCadence: 92, timeS: 1, colors: COLORS });
+  assert.deepEqual(drawn.map((e) => [e.id, e.cadence]), [[1, 92], [2, 85]]);
+  overlay.dispose();
+});

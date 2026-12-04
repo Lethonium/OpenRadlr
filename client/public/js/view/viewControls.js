@@ -27,7 +27,7 @@ export function viewControls({ studio }) {
   return {
     cameras: cameraIds.map((id) => option(id, t(CAMERA_KEYS[id]))),
     layouts: studio ? null : LAYOUT_CHOICES.map((id) => option(id, LAYOUT_LABELS[id])),
-    modes: studio ? [] : [option("3d", t("view.mode3d")), option("map", t("view.map")), option("side", t("view.side"))],
+    modes: studio ? [] : [option("3d", t("view.mode3d")), option("map", t("view.map")), option("side", t("view.side")), option("video", t("view.video"))],
     showTime: !studio,
     times: studio ? [] : TIME_MODES.map((id) => option(id, t(TIME_KEYS[id]))),
     // In a row headed "Season", "Season: auto" says it twice.

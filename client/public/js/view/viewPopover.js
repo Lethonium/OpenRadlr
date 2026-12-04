@@ -86,7 +86,7 @@ export function createViewPopover({
     }
     // The camera and the graphics level belong to the 3D view; a camera not offered here (the workout's gym camera)
     // cannot be changed, so the row goes. The time of day and the season show in every view.
-    const flat = current.mode === "map" || current.mode === "side";
+    const flat = current.mode === "map" || current.mode === "side" || current.mode === "video";
     const offered = controls.cameras.some((camera) => camera.id === current.camera);
     if (rows.camera) rows.camera.hidden = (flat && controls.modes.length > 0) || !offered;
     if (rows.graphics) rows.graphics.hidden = flat;
@@ -94,6 +94,8 @@ export function createViewPopover({
       if (option.dataset.kind !== "mode") continue;
       if (option.dataset.id === "3d") option.disabled = current.has3d === false;
       if (option.dataset.id === "side") option.hidden = current.hasSide === false;
+      // Only on a route with a recording (#174).
+      if (option.dataset.id === "video") option.hidden = current.hasVideo !== true;
     }
     root.setAttribute("data-sheet", String(Boolean(matchNarrow.matches)));
   }

@@ -182,3 +182,18 @@ test("a camera the popover does not offer hides the camera row", () => {
   popover.open();
   assert.equal(rowHidden(root, "camera"), true);
 });
+
+test("Video is offered only on a route with a recording", () => {
+  const without = setup({ selected: () => ({ mode: "map", hasVideo: false }) });
+  without.popover.open();
+  assert.equal(without.option("mode", "video").hidden, true);
+  const withVideo = setup({ selected: () => ({ mode: "map", hasVideo: true }) });
+  withVideo.popover.open();
+  assert.equal(Boolean(withVideo.option("mode", "video").hidden), false);
+});
+
+test("the Video view hides the camera and graphics rows, as the map does", () => {
+  const { popover, root } = setup({ selected: () => ({ camera: "chase", mode: "video", hasVideo: true }) });
+  popover.open();
+  assert.deepEqual([rowHidden(root, "camera"), rowHidden(root, "graphics")], [true, true]);
+});
