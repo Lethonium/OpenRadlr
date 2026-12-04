@@ -24,6 +24,7 @@ import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { droneLens } from "./view3d/lenses.js";
 import { MenuCamera } from "./view3d/menuCamera.js";
 import { newPrograms, programOwner } from "./bench/shaderNames.js";
+import { runFilm } from "./bench/filmRun.js";
 
 // Every WebGL context is counted: the report says how much GPU memory a level holds (util/glMemory.js).
 installGlMemory(globalThis.HTMLCanvasElement?.prototype);
@@ -464,6 +465,29 @@ function keepLog() {
   addEventListener("unhandledrejection", (event) => add(`unhandled: ${text(event.reason)}`));
 }
 
+/** Records one part of a film (bench/filmRun.js) and sends it back as the command's report, then waits for the next. */
+async function filmCommand(command) {
+  keepAwake();
+  sessionStorage.removeItem(LOG_KEY);
+  const label = `film ${command.film} part ${command.part}`;
+  const progress = (text) => {
+    el("note").textContent = `${label}: ${text}`;
+    sendProgress(fetch, remote, command.id, text);
+  };
+  let text;
+  let json;
+  try {
+    json = await runFilm(command, { canvas, loadWorld, progress, noonUtc: NOON_UTC });
+    text = `${label}: ${json.count} frames ${json.width}x${json.height}${json.jpeg ? " (JPEG, no H.264 encoder)" : ""}`; // i18n-ok
+  } catch (error) {
+    text = `${label} failed: ${error.message}`; // i18n-ok
+    console.error(error);
+  }
+  el("note").textContent = "sending"; // i18n-ok
+  await sendReport({ fetch, sleep, name: remote, id: command.id, text, json, log: readJson(sessionStorage, LOG_KEY) ?? [] });
+  location.replace(commandUrl(remote, {}));
+}
+
 /** Under remote control: waits at the relay for the next run, then moves to its URL and starts it there. */
 async function waitForCommands() {
   keepAwake();
@@ -499,6 +523,7 @@ const stored = readJson(sessionStorage, RUN_KEY);
 const command = remote ? readJson(sessionStorage, COMMAND_KEY) : null;
 sessionStorage.removeItem(COMMAND_KEY);
 if (stored) continueRun(stored);
+else if (command?.mode === "film") filmCommand(command);
 else if (command) {
   sessionStorage.removeItem(LOG_KEY);
   begin(command.mode, commandChoice(command, pageChoice()), command.id);
