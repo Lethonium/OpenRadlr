@@ -240,3 +240,20 @@ Lemons work (one per ~1.5 km, none passed yet). Open points, decided with the ow
 Next session: plan these as tasks (playback by stored distances + steering, recorder with graded spacing and
 calm time, boards hidden + overlay boards, transcode ladder + quality setting + `/api/info`), then one
 re-recording of Rolling Hills (720p + 1080p) and the menu stays as it is.
+
+## Later: stitching streets and junction turns (owner's idea, 2026-12-04)
+
+Record the network once instead of each route: every street between two junctions (once per direction it is ridden)
+and every turn through a junction as its own clip, each with its own track. A route is then a playlist of clips, and
+a turn away from my route at a junction plays that junction's turn clip, then the street I turned into, from where
+the turn ends. Routes sharing streets share their recordings.
+
+To work out when we build it:
+- **Seamless joins:** play the clips back to back without a gap. Options are Media Source Extensions (append each
+  clip's segments to one stream; each clip starts on a key frame) or two video elements handing over.
+- **Camera at the seams:** the chase camera lags and leans, so a clip's last frame and the next clip's first frame
+  must match. Record each clip with warm-up frames from the road before it, and end it with the same camera state
+  the next clip starts with.
+- **World time at the seams:** clouds and shadows are drawn at each frame's clock. A clip's clock must not depend on
+  its route, or clouds jump at a join. Fix the clouds per clip, or keep the sky calm enough that a jump isn't seen.
+- **Turns:** a junction with n roads has up to n·(n−1) turn clips. Record only the turns the network allows.
