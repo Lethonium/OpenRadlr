@@ -158,6 +158,8 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
       gl.render(scene, camera);
       return entries;
     },
+    /** What the last frame drew: riders (full and cheap) and lemons. */
+    stats: () => ({ riders: riders.stats(), lemons: lemons.stats() }),
     dispose() {
       riders.dispose();
       lemons.dispose();

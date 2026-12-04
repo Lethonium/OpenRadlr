@@ -53,3 +53,18 @@ test("my rider pedals at my cadence, other riders at theirs when they push", () 
   assert.deepEqual(drawn.map((e) => [e.id, e.cadence]), [[1, 92], [2, 85]]);
   overlay.dispose();
 });
+
+test("bots further down the road are drawn too, as in 3D", () => {
+  const overlay = createOverlay(null, { route, track: trackAt(300), renderer: fakeRenderer() });
+  overlay.draw({ frame: 600, shown: 300, riders: [{ id: 1, distance: 300, lane: 2, speed: 10 }, { id: 2, distance: 450, lane: 1, speed: 10, power: 150, is_bot: true }], myId: 1, timeS: 1, colors: COLORS });
+  const { full, cheap } = overlay.stats().riders;
+  assert.equal(full + cheap, 2);
+  overlay.dispose();
+});
+
+test("a lemon ahead floats over the road", () => {
+  const overlay = createOverlay(null, { route, track: trackAt(300), renderer: fakeRenderer() });
+  overlay.draw({ frame: 600, shown: 300, riders: [{ id: 1, distance: 300, lane: 2, speed: 10 }], myId: 1, lemons: [{ id: "a", distance: 380, lane: 1 }], timeS: 1, colors: COLORS });
+  assert.equal(overlay.stats().lemons.drawn, 1);
+  overlay.dispose();
+});

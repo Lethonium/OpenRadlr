@@ -304,10 +304,11 @@ export function qualitySettings(level) {
 
 /**
  * The Video view's overlay (#174, video/overlay.js): only riders and lemons over a recorded world, so Low's settings
- * with real sun shadows in a small box and riders' full look close by. Not a level riders pick.
+ * with real sun shadows in a small box; riders drawn as far as at Low, the nearest four in their full look. Not a level
+ * riders pick.
  */
 export function videoOverlaySettings() {
-  return Object.freeze({ ...SETTINGS.low, shadows: true, shadowMapSize: 1024, shadowHalf: 30, shadowCache: null, riders: Object.freeze({ full: 4, reach: 60 }) });
+  return Object.freeze({ ...SETTINGS.low, shadows: true, shadowMapSize: 1024, shadowHalf: 30, shadowCache: null, riders: Object.freeze({ full: 4, reach: 300 }) });
 }
 
 /**
