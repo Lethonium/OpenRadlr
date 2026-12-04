@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRideVideo } from "../../public/js/video/rideVideo.js";
 
-const TRACK = { route: "rolling-hills", length: 7797.5, metresPerFrame: 0.5, fps: 30, frames: Array.from({ length: 15595 }, () => [0, 0, 0, 0, 0, 1]) };
+const TRACK = { route: "rolling-hills", length: 7797.5, fps: 30, frames: Array.from({ length: 15595 }, (_, i) => [i * 0.5, 0, 0, 0, 0, 0, 1]) };
 
 const okFetch = (body = TRACK) => async (url) => ({ ok: true, status: 200, url, json: async () => body });
 const missing = async () => ({ ok: false, status: 404, json: async () => ({}) });

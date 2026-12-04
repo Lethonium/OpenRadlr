@@ -103,8 +103,8 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
      */
     draw({ frame, shown, riders: all, myId, myCadence = 0, lemons: myLemons = [], timeS, colors, colourCode = false }) {
       const row = track.frames[Math.min(track.frames.length - 1, frame)];
-      camera.position.set(row[0], row[1], row[2]);
-      camera.lookAt(row[3], row[4], row[5]);
+      camera.position.set(row[1], row[2], row[3]);
+      camera.lookAt(row[4], row[5], row[6]);
       camera.updateMatrixWorld();
       const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, timeS - lastT));
       lastT = timeS;

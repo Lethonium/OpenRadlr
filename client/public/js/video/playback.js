@@ -1,7 +1,8 @@
 /**
  * Riding a route's recorded video (#174), the pure part: the video's time for a distance, how fast it plays to stay
- * with the rider, and where riders are drawn over it. A recording has a frame every `metresPerFrame` metres at `fps`
- * (bench/filmRun.js), so at 1× it rides `metresPerFrame × fps` m/s. The video plays continuously, steered by its rate;
+ * with the rider, and where riders are drawn over it. A recording's frames are spaced by the climb (video/film.js), each
+ * one's distance stored in its track row (`[d, eye, target]`), so at 1× it rides `spacing × fps` m/s, faster where the
+ * frames are sparse. The video plays continuously, steered by its rate;
  * it only jumps when far off (a join, the loop's end), since seeking a video frame by frame is slow.
  */
 
@@ -20,9 +21,29 @@ const signedGap = (from, to, period) => {
   return gap > period / 2 ? gap - period : gap;
 };
 
+/** The (fractional) frame showing `distance` metres along the route; past the last frame it runs on to the loop's end. */
+export function frameAt(distance, { length, frames }) {
+  const d = wrap(distance, length);
+  let lo = 0;
+  let hi = frames.length - 1;
+  if (d >= frames[hi][0]) return hi + (d - frames[hi][0]) / Math.max(1e-9, length - frames[hi][0]);
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (frames[mid][0] <= d) lo = mid;
+    else hi = mid;
+  }
+  return lo + (d - frames[lo][0]) / (frames[hi][0] - frames[lo][0]);
+}
+
+/** The road (m) between frame `frame` and the next (the last one's: to the loop's end). */
+export function spacingAt(frame, { length, frames }) {
+  const i = Math.max(0, Math.min(frames.length - 1, Math.floor(frame)));
+  return (i + 1 < frames.length ? frames[i + 1][0] : length) - frames[i][0];
+}
+
 /** The video's time (s) showing `distance` metres along the route. */
-export function videoTimeOf(distance, { length, metresPerFrame, fps }) {
-  return wrap(distance, length) / metresPerFrame / fps;
+export function videoTimeOf(distance, track) {
+  return frameAt(distance, track) / track.fps;
 }
 
 /** The frame a video shows at `mediaTime` (s). */
@@ -31,8 +52,8 @@ export function frameOf(mediaTime, fps, frameCount) {
 }
 
 /** The road (metres along the route) frame `frame` shows. */
-export function shownDistance(frame, metresPerFrame) {
-  return frame * metresPerFrame;
+export function shownDistance(frame, { frames }) {
+  return frames[Math.max(0, Math.min(frames.length - 1, frame))][0];
 }
 
 /**
@@ -40,9 +61,10 @@ export function shownDistance(frame, metresPerFrame) {
  * `{pause, rate, seekTo}` (`seekTo` null: no jump).
  */
 export function steer({ distance, speed, currentTime, duration }, track) {
-  const target = Math.min(videoTimeOf(distance, track), duration);
+  const frame = frameAt(distance, track);
+  const target = Math.min(frame / track.fps, duration);
   const behind = signedGap(currentTime, target, duration);
-  const base = speed / (track.metresPerFrame * track.fps);
+  const base = Math.max(0, speed) / (spacingAt(frame, track) * track.fps);
   if (Math.abs(behind) > SEEK_AFTER_S) return { pause: base < RATE_MIN, rate: Math.max(RATE_MIN, Math.min(RATE_MAX, base)), seekTo: target };
   const pause = base < RATE_MIN && behind < 1 / track.fps;
   return { pause, rate: Math.max(RATE_MIN, Math.min(RATE_MAX, base + behind * CATCH_UP_PER_S)), seekTo: null };

@@ -12,7 +12,7 @@ const COLORS = { me: "#ffcf5a", human: "#4fb3ff", bot: "#a0a8b0" };
 function trackAt(shown) {
   const { center, forward } = roadFrame(route, shown);
   const eye = [center[0] - forward[0] * 6, center[1] + 2.2, center[2] - forward[2] * 6];
-  const frames = Array.from({ length: 700 }, () => [...eye, ...center]);
+  const frames = Array.from({ length: 700 }, (_, i) => [i * 0.5, ...eye, ...center]);
   return { width: 1280, height: 720, fovY: (58 * Math.PI) / 180, lane: 2, timeMode: "day", season: "summer", frames };
 }
 
@@ -28,7 +28,7 @@ test("each frame is drawn from the recorded camera of the frame shown", () => {
   const overlay = createOverlay(null, { route, track, renderer });
   overlay.draw({ frame: 600, shown: 300, riders: [{ id: 1, distance: 300, lane: 2, speed: 10, power: 200 }], myId: 1, timeS: 1, colors: COLORS });
   assert.equal(renderer.drawn.length, 1);
-  assert.deepEqual(renderer.drawn[0].camera.map((v) => Math.round(v * 100) / 100), track.frames[600].slice(0, 3).map((v) => Math.round(v * 100) / 100));
+  assert.deepEqual(renderer.drawn[0].camera.map((v) => Math.round(v * 100) / 100), track.frames[600].slice(1, 4).map((v) => Math.round(v * 100) / 100));
   overlay.dispose();
 });
 

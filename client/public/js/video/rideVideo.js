@@ -56,7 +56,7 @@ export async function createRideVideo({ video, fetch, routeId, onFrame = () => {
     if (disposed) return;
     const frame = frameOf(metadata.mediaTime, track.fps, frameCount);
     presented = frame;
-    onFrame({ frame, shown: shownDistance(frame, track.metresPerFrame), track });
+    onFrame({ frame, shown: shownDistance(frame, track), track });
     video.requestVideoFrameCallback(shown);
   };
   video.requestVideoFrameCallback(shown);
@@ -78,7 +78,7 @@ export async function createRideVideo({ video, fetch, routeId, onFrame = () => {
     /** The frame on screen and the road it shows (for drawing on every ride frame, also while the video stands). */
     current() {
       const frame = presented ?? frameOf(video.currentTime, track.fps, frameCount);
-      return { frame, shown: shownDistance(frame, track.metresPerFrame), track };
+      return { frame, shown: shownDistance(frame, track), track };
     },
     update({ distance, speed }) {
       if (failed || disposed) return;
