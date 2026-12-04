@@ -9,7 +9,7 @@
  * `--out dir` (default ~/.cache/openradlr/videos). The videos stay out of git.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { assembleTrack, ladderArgs, menuFfmpegArgs, orderedParts, posterArgs, routeFfmpegArgs } from "./filmJoinPlan.mjs";
@@ -28,14 +28,27 @@ if (!name) {
 const outAt = rest.indexOf("--out");
 const out = outAt >= 0 ? rest[outAt + 1] : join(homedir(), ".cache/openradlr/videos");
 const dir = join(homedir(), ".cache/openradlr/film", name);
-const parts = orderedParts(readdirSync(dir).filter((f) => /^part-\d+\.json$/.test(f)).map((f) => JSON.parse(readFileSync(join(dir, f), "utf8"))));
+// One part at a time (a 4K route's parts are gigabytes of base64 together): its pictures go straight into the joined
+// file, the rest (rows, meta) is kept.
+const files = readdirSync(dir)
+  .filter((f) => /^part-\d+\.json$/.test(f))
+  .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
+if (files.length === 0) throw new Error(`no parts in ${dir}`);
+const jpeg = Boolean(JSON.parse(readFileSync(join(dir, files[0]), "utf8")).jpeg);
+const input = join(dir, jpeg ? "joined.mjpeg" : "joined.h264");
+const joined = openSync(input, "w");
+const parts = orderedParts(
+  files.map((f) => {
+    const { h264, jpeg: frames, ...part } = JSON.parse(readFileSync(join(dir, f), "utf8"));
+    if (Boolean(frames) !== jpeg) throw new Error("mixed H.264 and JPEG parts: record them one way");
+    for (const b64 of jpeg ? frames : [h264]) writeSync(joined, Buffer.from(b64, "base64"));
+    return part;
+  }),
+);
+closeSync(joined);
 const total = parts.reduce((sum, p) => sum + p.count, 0);
 if (total !== parts[0].frameCount) throw new Error(`${total} of ${parts[0].frameCount} frames recorded`);
-const jpeg = parts.some((p) => p.jpeg);
-if (jpeg && !parts.every((p) => p.jpeg)) throw new Error("mixed H.264 and JPEG parts: record them one way");
 
-const input = join(dir, jpeg ? "joined.mjpeg" : "joined.h264");
-writeFileSync(input, Buffer.concat(parts.flatMap((p) => (jpeg ? p.jpeg : [p.h264]).map((b64) => Buffer.from(b64, "base64")))));
 const ffmpeg = (args) => {
   const run = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", ...args], { stdio: "inherit" });
   if (run.status !== 0) throw new Error(`ffmpeg ${args.join(" ")} failed`);
