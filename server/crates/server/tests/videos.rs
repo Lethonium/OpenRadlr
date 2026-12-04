@@ -16,7 +16,7 @@ fn video_dir(name: &str) -> PathBuf {
     std::fs::create_dir_all(dir.join("menu")).unwrap();
     std::fs::create_dir_all(dir.join("routes/rolling-hills")).unwrap();
     std::fs::write(dir.join("menu/island.mp4"), vec![7u8; 4096]).unwrap();
-    std::fs::write(dir.join("routes/rolling-hills/video.mp4"), vec![7u8; 4096]).unwrap();
+    std::fs::write(dir.join("routes/rolling-hills/video-720.mp4"), vec![7u8; 4096]).unwrap();
     std::fs::write(
         dir.join("routes/rolling-hills/track.json"),
         format!("[{}]", "1.0,".repeat(2000) + "1.0"),
@@ -66,7 +66,7 @@ async fn video_is_not_compressed() {
     let addr = start(Some(video_dir("plain"))).await;
     let (status, head, _) = get(
         addr,
-        "/video/routes/rolling-hills/video.mp4",
+        "/video/routes/rolling-hills/video-720.mp4",
         "Accept-Encoding: br, gzip\r\n",
     )
     .await;
@@ -100,7 +100,10 @@ async fn info_lists_videos() {
     let (_, _, body) = get(addr, "/api/info", "").await;
     let info: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(info["videos"]["menu"], Value::Bool(true));
-    assert_eq!(info["videos"]["routes"], serde_json::json!(["rolling-hills"]));
+    assert_eq!(
+        info["videos"]["routes"],
+        serde_json::json!([{"id": "rolling-hills", "qualities": [720]}])
+    );
 }
 
 #[tokio::test]
