@@ -441,7 +441,7 @@ function rideVideoQuality() {
   const screen = globalThis.screen ?? { width: 0, height: 0 };
   return pickVideoQuality(routeVideoQualities(), {
     choice: readSetting(VIDEO_QUALITY_KEY) ?? "auto",
-    shortSidePx: Math.min(screen.width, screen.height) * (globalThis.devicePixelRatio || 1),
+    shortSideCss: Math.min(screen.width, screen.height),
     saveData: signals.saveData,
     deviceMemory: signals.deviceMemory,
   });
