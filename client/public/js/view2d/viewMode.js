@@ -3,9 +3,10 @@
 /** Every view, in the order the view key cycles through them. */
 export const VIEW_MODES = Object.freeze(["3d", "map", "side"]);
 
-/** A stored choice as a view: the old "2d" is the map; anything unknown is 3D. */
+/** A stored choice as a view: the old "2d" is the map; the Video view (#174, not in the toggle's cycle); anything unknown is 3D. */
 export function viewModeOf(saved) {
   if (saved === "2d") return "map";
+  if (saved === "video") return "video";
   return VIEW_MODES.includes(saved) ? saved : "3d";
 }
 

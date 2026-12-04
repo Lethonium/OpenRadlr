@@ -192,10 +192,10 @@ test("Video is offered only on a route with a recording", () => {
   assert.equal(Boolean(withVideo.option("mode", "video").hidden), false);
 });
 
-test("the Video view hides the camera and graphics rows, as the map does", () => {
+test("the Video view hides the camera and graphics rows, as the map does, and the recording's time and season", () => {
   const { popover, root } = setup({ selected: () => ({ camera: "chase", mode: "video", hasVideo: true }) });
   popover.open();
-  assert.deepEqual([rowHidden(root, "camera"), rowHidden(root, "graphics")], [true, true]);
+  assert.deepEqual(["camera", "graphics", "time", "season"].map((kind) => rowHidden(root, kind)), [true, true, true, true]);
 });
 
 test("the video quality row shows only in the Video view, and a pick calls onPick", () => {

@@ -86,12 +86,15 @@ export function createViewPopover({
       option.setAttribute("aria-pressed", String(current[option.dataset.kind] === option.dataset.id));
     }
     // The camera and the graphics level belong to the 3D view; a camera not offered here (the workout's gym camera)
-    // cannot be changed, so the row goes. The time of day and the season show in every view.
+    // cannot be changed, so the row goes. The time of day and the season show in every view but Video.
     const flat = current.mode === "map" || current.mode === "side" || current.mode === "video";
     const offered = controls.cameras.some((camera) => camera.id === current.camera);
     if (rows.camera) rows.camera.hidden = (flat && controls.modes.length > 0) || !offered;
     if (rows.graphics) rows.graphics.hidden = flat;
     if (rows.videoQuality) rows.videoQuality.hidden = current.mode !== "video";
+    // The recording is a summer's day: its time of day and season can't be changed.
+    if (rows.time) rows.time.hidden = current.mode === "video";
+    if (rows.season) rows.season.hidden = current.mode === "video";
     for (const option of options) {
       if (option.dataset.kind !== "mode") continue;
       if (option.dataset.id === "3d") option.disabled = current.has3d === false;

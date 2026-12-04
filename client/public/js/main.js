@@ -7340,8 +7340,8 @@ function setViewMode(mode, { remember = true } = {}) {
   $("view-side").setAttribute("aria-pressed", String(side));
   $("view-side").hidden = !app.view2d && !canLoadWorld();
   $("scene-controls").hidden = !use3d;
-  // The Video view isn't kept yet (#174): a ride starts in 2D or 3D as before.
-  if (remember && !video) writeSetting(VIEW_KEY, app.viewMode);
+  // Video is kept too (#174): a ride on a route without a recording starts on the map and stays there.
+  if (remember) writeSetting(VIEW_KEY, app.viewMode);
   app.viewPopover?.refresh();
 }
 
@@ -7637,10 +7637,14 @@ function frame() {
     $("view-note").textContent = t("view.unavailable");
   }
   const draw2d = () => app.view2d?.render({ riders, myId: app.riderId, me, myCadence: app.session.latest.cadence, draft, lemons: app.lemonHunt?.lemons, ghost, timeS: time, utcSeconds: Date.now() / 1000, colors });
-  // Another route (a turn at a junction): the Video button for it, and off the video's route back to the map.
-  if (app.videoButtonFor !== (app.routeFile?.id ?? null)) {
-    app.videoButtonFor = app.routeFile?.id ?? null;
+  // Another route (a turn at a junction) or its recording just listed: the Video button for it, and the Video view
+  // when that is the stored choice (a ride starts on the map until it knows its route has a recording).
+  const videoKey = `${app.routeFile?.id ?? ""}:${routeHasVideo()}`;
+  if (app.videoButtonFor !== videoKey) {
+    app.videoButtonFor = videoKey;
     $("view-video").hidden = !routeHasVideo();
+    app.viewPopover?.refresh();
+    if (routeHasVideo() && app.viewMode === "map" && readSetting(VIEW_KEY) === "video") setViewMode("video", { remember: false });
   }
   if (app.viewMode === "video" && app.rideVideo && app.rideVideo.routeId !== app.routeFile?.id) {
     $("view-note").textContent = t("view.videoOffRoute");
