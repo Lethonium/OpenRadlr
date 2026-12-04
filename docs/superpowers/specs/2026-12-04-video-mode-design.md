@@ -201,3 +201,42 @@ frame by frame, so frame rate does not matter.
   with no riders and place the chase camera from the riding line directly).
 - The size of the overlay's shadow map and road strip.
 - Whether `track.json` stores every frame or every n-th.
+
+## Round 2 (after the owner's first device test, 2026-12-04)
+
+What the first test showed: the menu video and the Video view work, with shadows. Fixed already: my rider didn't
+pedal (cadence), bots past 60 m weren't drawn (reach now 300 m as Low), Video is in the top bar's View menu.
+Lemons work (one per ~1.5 km, none passed yet). Open points, decided with the owner:
+
+1. **Boards: drawn live over the video (option A, owner's pick).** The recording showed blank cream boards (the
+   recorder painted no posters). The next recording hides the `boards` layer; the overlay draws the board frames
+   and posters like 3D (`boardLayer`, `paintBoardPosters`: language, daily pick, my uploads, goal boards). Board
+   placements go into `track.json` (from `world.scene.boards`, as arches are). No profile notice needed.
+2. **Compression artifacts:** visible at 720p / 4 Mbit/s (grass). Higher bit rates in the next recording.
+3. **Quality setting (owner's idea):** record once at the top quality, the dev machine transcodes it to
+   720p / 1080p (/ 4K later) with identical frames, so one `track.json` serves all. A "Video quality" row in the
+   View menu while in Video: Auto (by screen size; 720p with data saver), 720p, 1080p (4K later). Switching keeps
+   the spot. `/api/info` lists the qualities per route. *Proposed: 720p + 1080p now, 4K later as an overnight
+   recording; owner hasn't confirmed the 4K timing yet.* 4K parts exceed the relay's 32 MB body limit: make
+   `MAX_BODY` a setting and restart `bench-relay` when 4K comes.
+4. **Stutter when slow (owner found it below ~20 km/h):** a frame every 0.5 m shows only speed/0.5 distinct frames
+   a second (7 km/h → 4). Fix: far more frames, and **spaced by the climb (owner's idea)**: the same total as one
+   every 12.5 cm over the lap (Rolling Hills ≈ 62,400 frames), but denser where riders are slow (uphill) and
+   sparser where they are fast (downhill). Spacing at distance d ∝ expected speed at the grade there (e.g. a
+   ~200 W rider from the sim's physics), so every spot gets about the same number of distinct frames per second at
+   its typical speed; clamped (e.g. 4–50 cm), then scaled so the frames add up to the budget. The file plays at
+   60 fps.
+   - `track.json` then stores each frame's distance (`frames[i] = [d, eye3, target3]`); `metresPerFrame` goes.
+   - Playback maps distance → frame by binary search over those distances, and video time = frame / fps; the
+     rate is `speed / (local spacing × fps)`; `shownDistance` reads the frame's stored distance.
+   - At high speed the browser drops frames it can't show (fine).
+5. **Clouds, wind, animals:** each frame is drawn at a world time tied to its distance (today frame i at i/30 s,
+   as if riding 54 km/h), so they move in slow motion when slow and freeze when stopped. Next recording ties the
+   world's time to a calm pace (~25 km/h) so their motion looks natural at normal speeds. Drawing clouds live
+   over the video was rejected: horizon clouds would cover hills.
+6. **No bots in the recording** (confirmed): the bench has no game server; the camera's own rider, lemons,
+   spectators, highlights and weather are hidden. Animals and arches are in the video.
+
+Next session: plan these as tasks (playback by stored distances + steering, recorder with graded spacing and
+calm time, boards hidden + overlay boards, transcode ladder + quality setting + `/api/info`), then one
+re-recording of Rolling Hills (720p + 1080p) and the menu stays as it is.
