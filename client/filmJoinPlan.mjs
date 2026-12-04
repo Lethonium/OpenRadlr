@@ -43,7 +43,7 @@ export function routeFfmpegArgs(input, output, { jpeg = false, fps = ROUTE_FPS }
  */
 export function ladderArgs(input, output, { height, bitrate, fps = ROUTE_FPS }) {
   const rate = String(fps);
-  return ["-y", "-i", input, "-vf", `scale=-2:${height}`, "-c:v", "libx264", "-preset", "medium", "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", bitrate.replace(/\d+/, (n) => String(2 * Number(n))), "-g", rate, "-bf", "0", "-pix_fmt", "yuv420p", "-movflags", "+faststart", output];
+  return ["-y", "-i", input, "-vf", `scale=-2:${height}`, "-fps_mode", "passthrough", "-c:v", "libx264", "-preset", "medium", "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", bitrate.replace(/\d+/, (n) => String(2 * Number(n))), "-g", rate, "-bf", "0", "-pix_fmt", "yuv420p", "-movflags", "+faststart", output];
 }
 
 /**

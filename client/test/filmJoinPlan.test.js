@@ -49,5 +49,7 @@ test("a lower quality is the same frames scaled down, a key frame a second and n
   assert.equal(args[args.indexOf("-b:v") + 1], "5M");
   assert.equal(args[args.indexOf("-g") + 1], "60");
   assert.equal(args[args.indexOf("-bf") + 1], "0");
+  // Frame for frame: no frame doubled or dropped to fit a frame rate.
+  assert.equal(args[args.indexOf("-fps_mode") + 1], "passthrough");
   assert.equal(args.at(-1), "video-720.mp4");
 });
