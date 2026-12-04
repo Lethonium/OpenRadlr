@@ -1,0 +1,90 @@
+/**
+ * The ride's Video view (#174): plays a route's recording (bench/filmRun.js) in step with my distance and speed
+ * (video/playback.js), and tells the overlay each shown frame, so riders are drawn with that frame's camera.
+ */
+import { frameOf, shownDistance, steer } from "./playback.js";
+
+/** Camera tracks by route, kept for the session (a second pick of the view doesn't fetch it again). */
+const TRACKS = new Map();
+
+/** Where the server keeps a route's video and its camera track. */
+export const routeVideoUrls = (routeId) => ({ video: `/video/routes/${encodeURIComponent(routeId)}/video.mp4`, track: `/video/routes/${encodeURIComponent(routeId)}/track.json` });
+
+async function trackFor(routeId, fetch) {
+  if (TRACKS.has(routeId)) return TRACKS.get(routeId);
+  try {
+    const response = await fetch(routeVideoUrls(routeId).track);
+    if (!response.ok) return null;
+    const track = await response.json();
+    if (!Array.isArray(track?.frames) || !track.frames.length) return null;
+    TRACKS.set(routeId, track);
+    return track;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Starts `routeId`'s video in `video`. `onFrame({frame, shown, track})` for every frame the browser shows; `onFail`
+ * once with "track" or "video" when it can't go on (null is returned when it never started).
+ * @returns {Promise<{routeId: string, track: object, update: (me: {distance: number, speed: number}) => void, dispose: () => void}|null>}
+ */
+export async function createRideVideo({ video, fetch, routeId, onFrame = () => {}, onFail = () => {} }) {
+  const track = await trackFor(routeId, fetch);
+  if (!track) {
+    onFail("track");
+    return null;
+  }
+  let failed = false;
+  let disposed = false;
+  const onError = () => {
+    if (failed || disposed) return;
+    failed = true;
+    onFail("video");
+  };
+  video.addEventListener("error", onError);
+  video.src = routeVideoUrls(routeId).video;
+  const frameCount = track.frames.length;
+  const shown = (_now, metadata) => {
+    if (disposed) return;
+    const frame = frameOf(metadata.mediaTime, track.fps, frameCount);
+    onFrame({ frame, shown: shownDistance(frame, track.metresPerFrame), track });
+    video.requestVideoFrameCallback(shown);
+  };
+  video.requestVideoFrameCallback(shown);
+  const setRate = (rate) => {
+    try {
+      video.playbackRate = rate;
+    } catch {
+      // Outside what this browser plays: as fast as it goes, it catches up by jumping.
+      try {
+        video.playbackRate = Math.min(2, Math.max(0.5, rate));
+      } catch {
+        // Left as it was.
+      }
+    }
+  };
+  return {
+    routeId,
+    track,
+    update({ distance, speed }) {
+      if (failed || disposed) return;
+      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : frameCount / track.fps;
+      const next = steer({ distance, speed, currentTime: video.currentTime, duration }, track);
+      if (next.seekTo !== null) video.currentTime = next.seekTo;
+      if (next.pause) {
+        if (!video.paused) video.pause();
+        return;
+      }
+      if (video.playbackRate !== next.rate) setRate(next.rate);
+      if (video.paused) Promise.resolve(video.play()).catch(() => {});
+    },
+    dispose() {
+      disposed = true;
+      video.removeEventListener("error", onError);
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    },
+  };
+}

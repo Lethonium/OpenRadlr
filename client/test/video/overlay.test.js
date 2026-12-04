@@ -1,0 +1,47 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { RouteGeometry } from "../../public/js/route/geometry.js";
+import { createOverlay } from "../../public/js/video/overlay.js";
+import { roadFrame } from "../../public/js/world/roads.js";
+
+const route = new RouteGeometry(JSON.parse(readFileSync(new URL("../../../routes/rolling-hills.json", import.meta.url), "utf8")));
+const COLORS = { me: "#ffcf5a", human: "#4fb3ff", bot: "#a0a8b0" };
+
+/** A track whose frame 600 looks from behind and above at the road 300 m along. */
+function trackAt(shown) {
+  const { center, forward } = roadFrame(route, shown);
+  const eye = [center[0] - forward[0] * 6, center[1] + 2.2, center[2] - forward[2] * 6];
+  const frames = Array.from({ length: 700 }, () => [...eye, ...center]);
+  return { width: 1280, height: 720, fovY: (58 * Math.PI) / 180, lane: 2, timeMode: "day", season: "summer", frames };
+}
+
+function fakeRenderer() {
+  return { shadowMap: {}, drawn: [], setPixelRatio() {}, setSize() {}, setClearColor() {}, render(scene, camera) {
+    this.drawn.push({ scene, camera: camera.position.toArray() });
+  }, dispose() {} };
+}
+
+test("each frame is drawn from the recorded camera of the frame shown", () => {
+  const renderer = fakeRenderer();
+  const track = trackAt(300);
+  const overlay = createOverlay(null, { route, track, renderer });
+  overlay.draw({ frame: 600, shown: 300, riders: [{ id: 1, distance: 300, lane: 2, speed: 10, power: 200 }], myId: 1, timeS: 1, colors: COLORS });
+  assert.equal(renderer.drawn.length, 1);
+  assert.deepEqual(renderer.drawn[0].camera.map((v) => Math.round(v * 100) / 100), track.frames[600].slice(0, 3).map((v) => Math.round(v * 100) / 100));
+  overlay.dispose();
+});
+
+test("my rider is in the overlay's scene, the shadow strip under it", () => {
+  const renderer = fakeRenderer();
+  const overlay = createOverlay(null, { route, track: trackAt(300), renderer });
+  overlay.draw({ frame: 600, shown: 300, riders: [{ id: 1, distance: 300, lane: 2, speed: 10, power: 200 }], myId: 1, timeS: 1, colors: COLORS });
+  const { scene } = renderer.drawn[0];
+  const riders = scene.children.find((c) => c.name === "riders");
+  let meshes = 0;
+  riders.traverse((o) => (meshes += o.isMesh || o.isSkinnedMesh ? 1 : 0));
+  assert.ok(meshes > 0, "no rider drawn");
+  const strip = scene.children.find((c) => c.material?.isShadowMaterial);
+  assert.ok(strip?.receiveShadow && strip.geometry.getAttribute("position").count > 0);
+  overlay.dispose();
+});

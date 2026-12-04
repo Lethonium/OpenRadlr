@@ -77,7 +77,7 @@ export function linearOf(tint) {
 const KIT_TINTS = new Map(Object.entries(TEAM_KITS).map(([team, hex]) => [team, hexToRgb(hex)]));
 
 /** A bot's jersey: its team's kit, else the bot grey. */
-function botTint(rider, tints) {
+export function botTint(rider, tints) {
   return (botKit(rider) && KIT_TINTS.get(rider.team)) || tints.bot;
 }
 

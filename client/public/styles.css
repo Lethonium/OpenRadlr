@@ -1734,7 +1734,8 @@ body.riding {
 }
 
 .world-wrap,
-.canvas-ride-map {
+.canvas-ride-map,
+.ride-video {
   position: absolute;
   inset: 0;
 }
@@ -1752,8 +1753,23 @@ body.riding {
 }
 
 /* The training layout leaves the view the upper part, as it does for 3D. */
-.ride[data-layout="training"] .world-wrap {
+.ride[data-layout="training"] .world-wrap,
+.ride[data-layout="training"] .ride-video {
   bottom: var(--band-height);
+}
+
+/* The video and the riders drawn over it share one box: cropped alike, so the overlay's camera fits the picture. */
+.ride-video {
+  z-index: 0;
+  background: #000;
+}
+
+.ride-video-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .ride[data-layout="training"] .canvas-ride-map {

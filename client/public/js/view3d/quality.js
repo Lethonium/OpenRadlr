@@ -303,6 +303,14 @@ export function qualitySettings(level) {
 }
 
 /**
+ * The Video view's overlay (#174, video/overlay.js): only riders and lemons over a recorded world, so Low's settings
+ * with real sun shadows in a small box and riders' full look close by. Not a level riders pick.
+ */
+export function videoOverlaySettings() {
+  return Object.freeze({ ...SETTINGS.low, shadows: true, shadowMapSize: 1024, shadowHalf: 30, shadowCache: null, riders: Object.freeze({ full: 4, reach: 60 }) });
+}
+
+/**
  * Whether the canvas itself is antialiased (MSAA in the browser's framebuffer). Low draws straight to the canvas,
  * so nothing else smooths its edges; a touch device's tile GPU resolves it almost free. Above Low the scene target
  * has its own MSAA, so on a desktop the canvas's would be paid for twice. Fixed when the WebGL context is made.
