@@ -5138,7 +5138,8 @@ function renderGoalLine() {
  * again), taken down in a race or event; the ride's pace goes to the view once a second while any are planned.
  */
 function updateGoalBoards(me, racing) {
-  const view = app.view3d;
+  // The 3D view, or the Video view's overlay (#174): both take the same goal plan.
+  const view = app.view3d ?? (app.viewMode === "video" ? app.videoOverlay : null);
   if (!view) return;
   const routeId = app.route?.id ?? null;
   if (racing || !app.route?.length) {

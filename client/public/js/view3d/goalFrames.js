@@ -34,7 +34,7 @@ export class GoalFrames {
 
   /**
    * The goal boards now in reach of my rider `me` (`{distance, route}`) on `route`, standing beside the road like the
-   * other boards on `ground` (a height sampler, or null for the road's height): `{position, yaw, slot}`.
+   * other boards on `ground` (a height sampler, or null for the road's height): `{position, yaw, slot, distance}`.
    */
   frames(me, route, ground) {
     const ride = this.#ride;
@@ -58,7 +58,7 @@ export class GoalFrames {
         this.onPoster(slot, text);
       }
       taken.add(slot);
-      return { ...goalBoardSpot(route, distance, ground), slot };
+      return { ...goalBoardSpot(route, distance, ground), slot, distance };
     });
   }
 }

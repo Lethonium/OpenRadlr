@@ -68,3 +68,30 @@ test("a lemon ahead floats over the road", () => {
   assert.equal(overlay.stats().lemons.drawn, 1);
   overlay.dispose();
 });
+
+test("a goal board ahead stands beside the road over the video, on the recorded ground, its poster asked for", () => {
+  const renderer = fakeRenderer();
+  const track = { ...trackAt(300), goalGround: Array.from({ length: Math.ceil(route.length / 5) }, () => 42) };
+  const overlay = createOverlay(null, { route, track, renderer });
+  const painted = [];
+  overlay.onGoalPoster = (slot, text) => painted.push([slot, text]);
+  overlay.setGoalPlan([{ id: "g1", text: "100 km this week", at: { rideM: 100 } }]);
+  overlay.setGoalRide({ rideM: 0, durationS: 0, elevationGainM: 0, speedMps: 10 });
+  overlay.draw({ frame: 600, shown: 300, riders: [{ id: 1, distance: 300, lane: 2, speed: 10 }], myId: 1, timeS: 1, colors: COLORS });
+  assert.equal(overlay.stats().goals, 1);
+  assert.deepEqual(painted, [[0, "100 km this week"]]);
+  const frames = renderer.drawn[0].scene.getObjectByName("board-frames");
+  const m = new frames.matrix.constructor();
+  frames.getMatrixAt(0, m);
+  assert.equal(Math.round(m.elements[13]), 42);
+  overlay.dispose();
+});
+
+test("a goal board further than the video shows boards stays down", () => {
+  const overlay = createOverlay(null, { route, track: trackAt(300), renderer: fakeRenderer() });
+  overlay.setGoalPlan([{ id: "g1", text: "Far", at: { rideM: 900 } }]);
+  overlay.setGoalRide({ rideM: 0, durationS: 0, elevationGainM: 0, speedMps: 10 });
+  overlay.draw({ frame: 600, shown: 300, riders: [{ id: 1, distance: 300, lane: 2, speed: 10 }], myId: 1, timeS: 1, colors: COLORS });
+  assert.equal(overlay.stats().goals, 0);
+  overlay.dispose();
+});

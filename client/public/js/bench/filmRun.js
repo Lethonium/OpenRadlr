@@ -13,6 +13,8 @@
  */
 import { CALM_SPEED, FRAME_STEP_M, MENU_FPS, ROUTE_FPS, encoderConfig, filmParts, frameDistances, isKeyFrame, menuFrameCount, steadySpeed, trackRow } from "../video/film.js";
 import { seenBoards } from "../video/boardSight.js";
+import { sampleGoalGround } from "../video/goalGround.js";
+import { groundHeight } from "../view3d/labelSight.js";
 import { setHiddenLayers, setPixelShare, setQualityOff } from "../view3d/quality.js";
 import { View3D } from "../view3d/view3d.js";
 import { droneLens } from "../view3d/lenses.js";
@@ -81,6 +83,12 @@ function collectingEncoder(config) {
  * builds the ride's world as the bench does; `progress(label)` tells the relay how far it got.
  */
 export async function runFilm(command, { canvas, loadWorld, progress = () => {}, noonUtc }) {
+  // `film: "ground"`: no frames, only the ground under goal boards along the route, for a track recorded without it.
+  if (command.film === "ground") {
+    progress("building the world");
+    const world = await loadWorld(command.route ?? null, "ultra");
+    return { film: "ground", route: world.route.id, count: 0, goalGround: sampleGoalGround(world.route, groundHeight(world.scene.ground)) };
+  }
   const film = command.film === "menu" ? "menu" : "route";
   const { width = 1920, height = 1080, partSize = 600, bitrate = film === "menu" ? 6_000_000 : 12_000_000, renderScale = 2 } = command;
   const fps = film === "menu" ? MENU_FPS : ROUTE_FPS;
@@ -162,7 +170,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   if (part.index === 0) {
     json.meta = drone
       ? { orbitRate: MENU_CAMERA.orbitRate }
-      : { route: world.route.id, length: world.route.length, fps, lane, fovY: FOV_Y, near: 1, far: 9000, timeMode: "day", season: "summer", arches: world.scene.arches ?? [], boards: trackBoards(world.scene.boards) };
+      : { route: world.route.id, length: world.route.length, fps, lane, fovY: FOV_Y, near: 1, far: 9000, timeMode: "day", season: "summer", arches: world.scene.arches ?? [], boards: trackBoards(world.scene.boards), goalGround: sampleGoalGround(world.route, view.sight.height) };
   }
   view.dispose();
   return json;

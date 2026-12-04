@@ -22,6 +22,9 @@ import { TIME_PRESETS, environmentAt } from "../world/daylight.js";
 import { isRemote } from "../view/remoteRiders.js";
 import { roadStrip } from "./shadowStrip.js";
 import { createPosterLayer } from "./posterLayer.js";
+import { goalGroundAt } from "./goalGround.js";
+import { createBoardLayer } from "../view3d/scene/boardLayer.js";
+import { GoalFrames } from "../view3d/goalFrames.js";
 
 /** How dark the riders' shadows fall on the recorded road (tuned against the recording, see the match test). */
 export const SHADOW_OPACITY = 0.45;
@@ -29,6 +32,8 @@ export const SHADOW_OPACITY = 0.45;
 const STRIP_REBUILD_M = 20;
 /** Lemons in reach of my rider (m), as in View3D. */
 const LEMON_REACH = Object.freeze({ behind: 30, ahead: 400 });
+/** Goal boards are drawn this far ahead at most (the overlay can't tell which hill hides one further on) (m). */
+const GOAL_AHEAD_M = 300;
 /** Where the sun sits above the riders, for its shadow camera (m). */
 const SUN_DISTANCE = 80;
 
@@ -70,7 +75,13 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
   const riders = createRiderLayer({ settings, uniforms, track: tracker });
   const lemons = createLemonLayer({ settings, uniforms, track: tracker });
   const posters = createPosterLayer(track.boards ?? []);
-  scene.add(riders.object, lemons.object, posters.object);
+  // Goal boards aren't in the recording: drawn whole, frame and poster, on the ground the recorder sampled.
+  const goalBoards = createBoardLayer({ boards: [] }, { settings, track: tracker });
+  goalBoards.setEnvironment({ night: 0 });
+  let goalCount = 0;
+  const overlay = {};
+  const goals = new GoalFrames((slot, text) => overlay.onGoalPoster?.(slot, text));
+  scene.add(riders.object, lemons.object, posters.object, goalBoards.object);
 
   const stripMaterial = own(new THREE.ShadowMaterial({ opacity: SHADOW_OPACITY, side: THREE.DoubleSide }));
   const strip = new THREE.Mesh(new THREE.BufferGeometry(), stripMaterial);
@@ -95,7 +106,20 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
   const surface = riddenSurface(route);
   let lastT = null;
 
-  return {
+  return Object.assign(overlay, {
+    /** Called with `(slot, text)` when a goal poster needs painting into the sheet that `setGoalPosters` takes. */
+    onGoalPoster: null,
+    /** The goal boards of this ride, as View3D takes them (view3d/goalFrames.js). */
+    setGoalPlan(planned) {
+      goals.setPlan(planned);
+    },
+    setGoalRide(ride) {
+      goals.setRide(ride);
+    },
+    /** The canvas with the two goal posters side by side. */
+    setGoalPosters(canvas) {
+      goalBoards.setGoalPosters(canvas);
+    },
     setMyLook(code) {
       looks.setMine(code);
     },
@@ -159,6 +183,14 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
       sun.target.updateMatrixWorld();
       placeStrip(shown);
       posters.update(row.slice(7));
+      const goalFrames = goals.active
+        ? goals
+            .frames({ distance: shown, route: route.id }, route, null)
+            .filter((g) => route.signedGap(shown, g.distance) <= GOAL_AHEAD_M)
+            .map((g) => (track.goalGround ? { ...g, position: [g.position[0], goalGroundAt(track.goalGround, g.distance, route), g.position[2]] } : g))
+        : [];
+      goalCount = goalFrames.length;
+      goalBoards.update({ goalBoards: goalFrames });
 
       const layerFrame = { riders: entries, vehicles: [], lemons: lemonFrames, camera, dt, t: timeS };
       riders.update(layerFrame);
@@ -167,14 +199,15 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
       return entries;
     },
     /** What the last frame drew: riders (full and cheap) and lemons. */
-    stats: () => ({ riders: riders.stats(), lemons: lemons.stats() }),
+    stats: () => ({ riders: riders.stats(), lemons: lemons.stats(), goals: goalCount }),
     dispose() {
       riders.dispose();
       lemons.dispose();
       posters.dispose();
+      goalBoards.dispose();
       strip.geometry.dispose();
       disposeAll();
       if (!renderer) gl.dispose();
     },
-  };
+  });
 }
