@@ -1,0 +1,177 @@
+# Video mode: ride a pre-rendered video of the route (design)
+
+Issue #174. First version: one route (Rolling Hills), recorded on the owner's MacBook at Ultra, streamed from the dev
+server, ridden on the owner's devices.
+
+## Intent
+
+The weakest devices should still get a beautiful ride. Instead of building the world on the device, the route is
+rendered once on a strong machine, saved as a video, and the device plays it at the rider's speed. Everything
+interactive (my rider, other riders, lemons, arches) is drawn live on top of it.
+
+The longer-term point (owner's words): because the video is rendered ahead of time, it never has to run in real
+time. Later, a special "film" level can go far beyond Ultra (more detail, supersampling, motion blur, eventually a
+slow renderer), and every device streams the result. The recorder built here is the foundation for that: it renders
+frame by frame, so frame rate does not matter.
+
+## Goals
+
+- A recorder that renders Rolling Hills (7.8 km loop) frame by frame on the Mac at Ultra, summer day, with a
+  frame every 0.5 m. It saves the camera for every frame and the light (sun direction and colours) used.
+- The video served from the dev server with range requests (streaming, seeking), so it plays on the owner's devices
+  at dev.openradlr.com.
+- A **Video** choice in the ride's View menu, offered only on a route that has a video. It plays the video in step
+  with my distance and speed. A small 3D layer on top draws my rider, other riders, lemons and arches. Their shadows
+  fall on the road from the recording's sun, so they look like they belong to the world.
+- The memory readout from #173 works in video mode, so the owner can compare it with 2D and 3D Low on the 3 GB tablet.
+
+## Non-goals (for this version)
+
+- Other routes, seasons, times of day, weather. One look: summer day.
+- The "film" level beyond Ultra. The recorder only leaves room for it (render scale is a setting).
+- Riders hidden behind trees or houses (would need a depth video). Accepted; on a road it rarely shows.
+- Junction turns onto another route, CDN hosting, offline caching, versioning videos against world changes.
+- Self-hosters: nothing changes for them unless they set the new video directory.
+
+## Anti-goals
+
+- Riders that look pasted on: no shadows, shadows pointing the wrong way, or much lighter or darker than the world's
+  shadows. The owner named this as the thing that has to be believable.
+- My rider sliding forwards or backwards against the picture (the camera and my rider out of step).
+- Jerky playback on slow climbs at the bit rates we serve.
+- Video mode becoming heavier than 2D on the weak device it is for.
+
+## Approaches considered (overlay)
+
+- **A. A small 3D layer over the video (picked by the owner).** A see-through WebGL canvas over a `<video>`, drawn
+  with the recorded camera of the frame on screen. Only riders, lemons and arches, plus an invisible road strip that
+  only catches their shadows, lit with the recording's sun. Real shadow shapes and perspective. Costs one WebGL
+  context and the rider models, still far below 3D Low (no world plan, terrain, plants).
+- B. 2D sprites with blob shadows. Cheapest, but the 2D sprites are drawn for the top-down map, not a view from
+  behind, and dark ovals are exactly the unbelievable shadows the owner ruled out.
+- C. Riders baked into the video: impossible, they move live.
+
+## Design
+
+### 1. Recorder (on the Mac, through the bench relay)
+
+- A new remote-shot step, or a mode next to `shot`, driven from the dev machine through the bench relay
+  (`docs/performance-bench.md` "Remote shots"; `client/public/js/bench/shots.js`). It builds the world like
+  `bench.js` does: View3D with the route from `/api/route`, no game server needed.
+- For frame `i`: distance `d = i × 0.5 m`, game time `t = i / 30 s` (wind, clouds and animals move as they would at
+  15 m/s). The camera is the chase camera on the riding line in the default lane, placed for a rider at `d`.
+  That rider is **not drawn** (the road is empty in the video). The camera is the chase camera's *ideal* pose: no
+  sideways smoothing, no speed lean, no effort rock, in the route's middle lane (lane index `floor(lanes / 2)`; my
+  call). The overlay uses the same pose function, so the recorded camera and my rider agree exactly.
+  Time mode fixed to the **Day** preset (not Auto), so the sun does not move during the recording and one `light`
+  object in `track.json` is enough. No other riders, no lemons, no arches, no labels,
+  no HUD. Dynamic resolution off; the frame is drawn completely before it is grabbed. Weather off, summer, day preset.
+- Render scale: the world is drawn at 2× the output size (2560×1440) and scaled down to 1280×720 (smoother edges).
+  A setting, so the film level can raise it.
+- Encoding on the Mac with WebCodecs `VideoEncoder`: H.264, 1280×720, 30 fps, a keyframe every 30 frames (seeking
+  and rate correction stay cheap), ~4 Mbps. Frames go in at fixed timestamps, so nothing is dropped however slow a
+  frame is.
+- Work in parts: one command records a range of frames (e.g. 900 = 450 m) and posts the encoded chunks (raw H.264)
+  plus the camera rows back to the relay. The relay stores each part on disk. A part that fails is recorded again; a
+  reload loses at most one part. The tab must stay in front (a hidden tab's frames are throttled).
+- If WebCodecs H.264 encoding turns out unavailable or unreliable in the Mac's browser (Chrome on Apple silicon has
+  it, so not expected), fall back to posting JPEG frames to the relay and encoding with ffmpeg on the dev machine
+  (my call: acceptable, only slower to transfer).
+- On the dev machine, a script joins the parts with ffmpeg (`-c copy`, no re-encode) into one MP4 with `faststart`,
+  and writes the camera track as JSON next to it.
+
+### 2. What is stored for a route
+
+`<video dir>/rolling-hills/` holds:
+
+- `video.mp4`: H.264 720p, 30 fps, about 15,600 frames, ~8.7 min, roughly 250 MB.
+- `track.json`: `{route, version, metresPerFrame: 0.5, fps: 30, lane, width, height, light: {sun, sunColor,
+  sunIntensity, hemisphere colours, shadowStrength}, frames: [[eye(3), target(3), up(3), fovY], ...]}`. Numbers
+  rounded to cm / 1e-4. Around 2 MB raw, much less compressed; if too big, store every 5th frame and interpolate.
+
+### 3. Serving
+
+- New server setting `OPENRADLR_VIDEO_DIR`. When set, `/video/*` serves that directory with `ServeDir` (range
+  requests are built in). Videos stay out of the repo.
+- `/api/info` lists the routes that have a video, so the client knows when to offer the Video view.
+- The compression layer must not compress `video/mp4` (it would break range requests and gains nothing).
+  `track.json` should still be compressed.
+- On the dev machine: the videos live in `~/.cache/openradlr/videos/`; the dev server for this branch runs with
+  that directory. How it is put on dev.openradlr.com (the 8080 server, or a second port with a Caddy route like the
+  old-world cookie) is decided when deploying; see Shared checkout in memory notes.
+
+### 4. Playback tied to my speed
+
+- The video's time for distance `d` is `d / 0.5 / 30` seconds. Base rate: `speed / 15 m/s` (36 km/h ≈ 0.67×).
+- Play continuously and steer `playbackRate`; never seek per frame. Each tick: rate = base rate + a small correction
+  towards where the video should be. Seek only when it is more than about 2 s off (a join, a jump, the loop's end).
+- Below the browser's minimum rate (Chrome 0.0625×, about 3.4 km/h) pause; stopped is paused.
+- The loop: video and overlay work with my distance modulo the route length. At the end, seek to the start; the
+  world (clouds, animals) does not match across the seam and a short hitch is accepted for now. Riders and shadows
+  don't jump, because they are placed by distance modulo length on both sides of the seam.
+
+### 5. Overlay (approach A)
+
+- A transparent WebGL canvas over the `<video>`, same size and aspect (letterboxed together).
+- Drawn on `requestVideoFrameCallback`: the frame's `mediaTime` gives the frame index, which gives the camera from
+  `track.json`. The overlay always matches the picture on screen, not the game's clock.
+- **My rider** is drawn at the shown frame's distance (in my lane), not at my true distance. So my rider never
+  slides against the picture. Other riders are drawn at their own distance plus (shown − true) of mine, so gaps
+  between us stay right.
+- Riders, lemons and arches come from the existing layers (`riderLayer`, `lemonLayer`, `archLayer`) in a scene of
+  their own. Quality: Low's settings, except riders get their full look within a short reach (e.g. 60 m, a few
+  riders), since riders are all that is drawn (my call; tuned on the tablet). Only those layers and the engine are
+  built, none of the world's scenery.
+- **Shadows:** one directional light from the recorded sun direction, with a small shadow map that follows my rider
+  (riders near the camera only). A strip of road around the camera, built from the route geometry (with the road's
+  height and slope), uses a shadow-only material: invisible, only darkened where a shadow falls. Shadow darkness and
+  light colours come from `track.json`, so they match the recording.
+- **Matching the look:** the same tone mapping and colour grade as the world where it is cheap (no SSAO, bloom or
+  depth of field on the overlay). Check it with a match test: record one short clip **with** a rider in the world,
+  and the same clip empty with the overlay drawing that rider; compare them side by side, and tune shadow opacity
+  and rider brightness until they look the same.
+- Labels (names over riders) as in 3D, projected with the same camera.
+
+- `/video/*` is public like the client's static files: no login, same origin, so no CORS.
+
+### 6. In the ride
+
+- The View menu offers **Video** when `/api/info` says the ride's route has one. Picking it builds no 3D world and
+  no 2D map; it loads the overlay layer and the video.
+- If the video can't load or play, or I leave the route (junction turn), the ride falls back to the 2D map with a
+  short note.
+- The frame rate and memory readout (#173) work in video mode, including the GPU memory of the overlay canvas.
+
+## How we judge it (my call)
+
+- Memory in video mode at or below the 2D map on the same device (#173 readout: ~230 MB total on the phone).
+- On the device: no visible drift of my rider against the road, smooth on a slow climb and a fast descent,
+  shadows that read as part of the world in the match test. Judged by the owner on the 3 GB tablet, phone and Mac.
+- Dev server only: the production Deployment (nginx, Docker) gets no `/video` route in this version.
+
+## Constraints
+
+- Plain ES modules, no build step, no new client dependencies (WebCodecs and ffmpeg cover encoding and muxing).
+- Pure, injected logic tested in node (CONTRIBUTING.md): frame ↔ distance, rate steering, track lookup and
+  interpolation, the shown-distance offset for riders, the part plan of the recorder, `/api/info` listing, the
+  server's video route and its non-compression.
+- UI text in `js/i18n/en.js` and `de.js`.
+- Judge looks and smoothness on the owner's devices, not in headless Chromium here (no GPU).
+
+## Order of work (one PR, ordered commits)
+
+1. Server: `OPENRADLR_VIDEO_DIR`, `/video/*` with ranges and no compression, routes with a video in `/api/info`.
+2. Recorder: deterministic frame stepping, camera and light export, WebCodecs encoding in parts, relay storage,
+   ffmpeg join script. Record Rolling Hills on the Mac.
+3. Playback: the Video view, speed-tied playback, fallback to 2D.
+4. Overlay: riders, lemons, arches, labels, shadows; the match test and tuning.
+5. Deploy to dev.openradlr.com; the owner tests on the 3 GB tablet, the phone and the Mac.
+
+## Left to the builder
+
+- Exact bit rate, keyframe interval, and how the encoded parts travel (base64 in the report like `record`, or a
+  binary upload endpoint on the relay if the reports get too big).
+- How the recorder hides my rider and every interactive layer (layer switches as in `setHiddenLayers`, or render
+  with no riders and place the chase camera from the riding line directly).
+- The size of the overlay's shadow map and road strip.
+- Whether `track.json` stores every frame or every n-th.
