@@ -1,7 +1,8 @@
-# Video mode: ride a pre-rendered video of the route (design)
+# Video mode: the menu island and one route as pre-rendered video (design)
 
 Issue #174. First version: one route (Rolling Hills), recorded on the owner's MacBook at Ultra, streamed from the dev
-server, ridden on the owner's devices.
+server, ridden on the owner's devices. Before it, as the first and simplest use of the same recorder: the start
+menu's drone orbit over the island as a looping video, for devices that show no island today.
 
 ## Intent
 
@@ -16,6 +17,10 @@ frame by frame, so frame rate does not matter.
 
 ## Goals
 
+- **Menu island video (first).** The start menu's drone orbit over the island, recorded at Ultra on the Mac as one
+  full circle that loops, shown as the menu's background on devices that get no 3D island today (`menuUses3d`
+  false: Low, the 2D views, no WebGL 2). Nothing changes on devices that show the live island. No flight to the
+  route on picking it: the orbit just keeps turning.
 - A recorder that renders Rolling Hills (7.8 km loop) frame by frame on the Mac at Ultra, summer day, with a
   frame every 0.5 m. It saves the camera for every frame and the light (sun direction and colours) used.
 - The video served from the dev server with range requests (streaming, seeking), so it plays on the owner's devices
@@ -27,7 +32,10 @@ frame by frame, so frame rate does not matter.
 
 ## Non-goals (for this version)
 
-- Other routes, seasons, times of day, weather. One look: summer day.
+- Other routes, seasons, times of day, weather. One look: summer day. In the menu video the season picker does not
+  change the island (one summer video).
+- The menu video on phones and tablets that show the live island (option B, declined for now: it would need a
+  video per season).
 - The "film" level beyond Ultra. The recorder only leaves room for it (render scale is a setting).
 - Riders hidden behind trees or houses (would need a depth video). Accepted; on a road it rarely shows.
 - Junction turns onto another route, CDN hosting, offline caching, versioning videos against world changes.
@@ -52,6 +60,22 @@ frame by frame, so frame rate does not matter.
 - C. Riders baked into the video: impossible, they move live.
 
 ## Design
+
+### 0. Menu island video
+
+- Recorded with the same frame-by-frame recorder (section 1), but the camera is the menu camera's orbit
+  (`MenuCamera`, `MENU_CAMERA.orbitRate` 0.025 rad/s: one circle ≈ 251 s ≈ 7,540 frames at 30 fps), with the
+  intro, flights and route following off. World at Ultra, Day preset, summer, no riders.
+- Frame: wide, 1920×1080 output (drawn at 2× and scaled down), the island centred. On screen it fills the menu
+  like `object-fit: cover`; `object-position` follows the menu stage's offset (`stageOffset`) as the live view's
+  `viewOffset` does, as far as cropping allows.
+- Loop: the camera closes the circle by construction; clouds and sea do not. The last second crossfades into
+  the first (in the recording, so the file itself loops cleanly), and the `<video>` plays with `loop`.
+- Size: a slow orbit compresses well; aim at ~2 Mbps (≈ 60 MB for the circle). Streamed with range requests, so a
+  phone only fetches what it shows. `preload="metadata"`, muted, `playsinline`, autoplay. With data saver on, or
+  when the video can't play: a still picture (one frame of the recording, as an image) or today's plain menu.
+- Stored as `<video dir>/menu/island.mp4` (+ `island.jpg`); `/api/info` says whether the menu video exists.
+- Memory readout as in the ride, so the owner can see it costs next to nothing on the 3 GB tablet.
 
 ### 1. Recorder (on the Mac, through the bench relay)
 
@@ -162,10 +186,12 @@ frame by frame, so frame rate does not matter.
 
 1. Server: `OPENRADLR_VIDEO_DIR`, `/video/*` with ranges and no compression, routes with a video in `/api/info`.
 2. Recorder: deterministic frame stepping, camera and light export, WebCodecs encoding in parts, relay storage,
-   ffmpeg join script. Record Rolling Hills on the Mac.
-3. Playback: the Video view, speed-tied playback, fallback to 2D.
-4. Overlay: riders, lemons, arches, labels, shadows; the match test and tuning.
-5. Deploy to dev.openradlr.com; the owner tests on the 3 GB tablet, the phone and the Mac.
+   ffmpeg join script. Record the menu orbit on the Mac first.
+3. Menu island video on devices without the live island; deploy to dev.openradlr.com, the owner checks it.
+4. Record Rolling Hills on the Mac.
+5. Playback: the Video view, speed-tied playback, fallback to 2D.
+6. Overlay: riders, lemons, arches, labels, shadows; the match test and tuning.
+7. Deploy to dev.openradlr.com; the owner tests on the 3 GB tablet, the phone and the Mac.
 
 ## Left to the builder
 
