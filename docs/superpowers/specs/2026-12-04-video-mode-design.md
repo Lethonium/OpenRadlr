@@ -257,3 +257,12 @@ To work out when we build it:
 - **World time at the seams:** clouds and shadows are drawn at each frame's clock. A clip's clock must not depend on
   its route, or clouds jump at a join. Fix the clouds per clip, or keep the sky calm enough that a jump isn't seen.
 - **Turns:** a junction with n roads has up to n·(n−1) turn clips. Record only the turns the network allows.
+
+## Owner's notes during the re-recording (2026-12-04), for later
+
+- **Video in the start menu's View picker:** the game menu's View only offers 3D, Map and Side. Video belongs there
+  too, on routes with a recording.
+- **Styled drop-downs (whole app):** the menus' drop-downs are the operating system's native ones. They should be
+  styled like the rest of the app.
+- **Settings expander padding:** on desktop and tablets the expandable settings section looks like it's missing its
+  bottom padding.
