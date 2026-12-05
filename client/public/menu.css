@@ -317,6 +317,14 @@ label.m-btn { color: var(--m-ink); }
 .route-card:hover { border-color: var(--m-line-strong); }
 .route-card[aria-pressed="true"] { border-color: var(--m-accent); background: var(--m-accent-soft); }
 
+/* A summary card over the ride (finish, workout): centred glass, scrolls inside; full screen on phones (styles.css) */
+.m-modal {
+  width: min(720px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--m-s6); display: grid; gap: var(--m-s4); color: var(--m-ink); background: rgba(16,20,26,.9);
+}
+.m-modal .m-display { font-size: var(--m-t-2xl); }
+.m-modal h3 { margin: 0; font-size: var(--m-t-lg); }
+
 /* Profile pages: goals, overview, achievements */
 .goal-cards, .profile-list { display: grid; gap: var(--m-s3); margin: 0; padding: 0; list-style: none; }
 .goal-cards:empty { display: none; }
@@ -370,6 +378,7 @@ label.m-btn { color: var(--m-ink); }
   padding: var(--m-s5); display: grid; gap: var(--m-s4); background: rgba(16,20,26,.92); box-shadow: 0 30px 80px rgba(0,0,0,.6);
 }
 .m-confirm .m-display { font-size: var(--m-t-xl); }
+.m-confirm .pin-input { text-align: center; font-size: var(--m-t-xl); letter-spacing: .4em; }
 .m-confirm p { margin: 0; color: var(--m-ink-2); }
 .m-confirm .m-row .m-btn { flex: 1 1 140px; }
 

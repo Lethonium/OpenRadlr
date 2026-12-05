@@ -853,12 +853,12 @@
         </div>
         <div class="loading-panel">
           <video class="loading-mascot" data-loading="mascot" src="img/loading/mascot.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
-          <h1 class="loading-title" data-i18n="loading.title">Getting your ride ready</h1>
+          <h1 class="loading-title m-display" data-i18n="loading.title">Getting your ride ready</h1>
           <p class="loading-route" data-loading="route"></p>
           <progress class="loading-bar" data-loading="bar" max="1" value="0"></progress>
           <p class="loading-step" data-loading="step"></p>
           <p class="loading-tip"><span class="loading-tip-label" data-i18n="loading.tipLabel">Tip</span> <span data-loading="tip"></span></p>
-          <button type="button" class="secondary" data-loading="cancel" data-i18n="loading.cancel">Cancel</button>
+          <button type="button" class="m-btn" data-loading="cancel" data-i18n="loading.cancel">Cancel</button>
         </div>
       </section>
 
@@ -928,9 +928,9 @@
           </div>
         </div>
         <p id="workout-note" class="workout-note glass" role="alert" hidden></p>
-        <div id="workout-summary" class="modal" role="dialog" aria-modal="true" aria-labelledby="workout-summary-title" hidden>
-          <div class="modal-card">
-            <h2 id="workout-summary-title" data-i18n="ride.workoutComplete">Workout complete</h2>
+        <div id="workout-summary" class="modal m-modal-host" role="dialog" aria-modal="true" aria-labelledby="workout-summary-title" hidden>
+          <div class="modal-card m-modal m-glass">
+            <h2 id="workout-summary-title" class="m-display" data-i18n="ride.workoutComplete">Workout complete</h2>
             <p id="workout-summary-plan" class="muted"></p>
             <dl id="workout-summary-list" class="summary">
               <div><dt data-i18n="ride.worked">Worked</dt><dd id="workout-summary-worked">–</dd></div>
@@ -938,7 +938,7 @@
               <div id="workout-summary-hr-row"><dt data-i18n="ride.heartRate">Heart rate</dt><dd id="workout-summary-hr">–</dd></div>
             </dl>
             <p id="workout-summary-none" class="muted" hidden data-i18n="ride.noExerciseBlockWas">No exercise block was finished, so nothing was saved.</p>
-            <div class="modal-actions"><button type="button" id="workout-back" class="primary-small" data-i18n="ride.backToMenu">Back to menu</button></div>
+            <div class="modal-actions"><button type="button" id="workout-back" class="m-btn m-primary" data-i18n="ride.backToMenu">Back to menu</button></div>
           </div>
         </div>
 
@@ -1443,9 +1443,9 @@
             </div>
         </div>
 
-        <div id="finish" class="modal" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>
-          <div class="modal-card">
-            <h2 id="finish-title" tabindex="-1" data-i18n="ride.rideComplete">Ride complete</h2>
+        <div id="finish" class="modal m-modal-host" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>
+          <div class="modal-card m-modal m-glass">
+            <h2 id="finish-title" class="m-display" tabindex="-1" data-i18n="ride.rideComplete">Ride complete</h2>
             <p id="finish-route" class="muted"></p>
             <dl id="finish-summary" class="summary"></dl>
             <p id="finish-goals" class="finish-goals" hidden></p>
@@ -1455,13 +1455,13 @@
               <p id="ftp-prompt-title" class="ftp-prompt-title"></p>
               <p id="ftp-prompt-detail" class="muted"></p>
               <div class="ftp-prompt-actions">
-                <button type="button" id="ftp-prompt-use" class="primary" data-i18n="ride.useIt">Use it</button>
-                <button type="button" id="ftp-prompt-dismiss" class="secondary" data-i18n="ride.notNow">Not now</button>
+                <button type="button" id="ftp-prompt-use" class="m-btn m-strong" data-i18n="ride.useIt">Use it</button>
+                <button type="button" id="ftp-prompt-dismiss" class="m-btn m-quiet" data-i18n="ride.notNow">Not now</button>
               </div>
             </section>
             <section id="finish-account" class="finish-account" hidden>
               <p data-i18n="account.finish.text">This ride is only on this device. Save your progress in an account to keep it safe.</p>
-              <button type="button" id="finish-account-save" class="primary" data-i18n="account.finish.save">Save your progress</button>
+              <button type="button" id="finish-account-save" class="m-btn m-strong" data-i18n="account.finish.save">Save your progress</button>
             </section>
             <section id="finish-strava" class="strava-upload" aria-labelledby="finish-strava-title" hidden>
               <div class="strava-row">
@@ -1483,9 +1483,9 @@
             <details id="finish-files" class="finish-files">
               <summary data-i18n="finish.saveFiles">Download ride file</summary>
               <div class="modal-actions">
-                <button type="button" id="download-tcx" class="secondary" data-i18n="ride.downloadTcx">Download .tcx</button>
-                <button type="button" id="download-gpx" class="secondary" data-i18n="ride.downloadGpx">Download .gpx</button>
-                <button type="button" id="download-fit" class="secondary" data-i18n="ride.downloadFit">Download .fit</button>
+                <button type="button" id="download-tcx" class="m-btn m-small" data-i18n="ride.downloadTcx">Download .tcx</button>
+                <button type="button" id="download-gpx" class="m-btn m-small" data-i18n="ride.downloadGpx">Download .gpx</button>
+                <button type="button" id="download-fit" class="m-btn m-small" data-i18n="ride.downloadFit">Download .fit</button>
               </div>
             </details>
             <p id="finish-note" class="field-hint"></p>
@@ -1496,14 +1496,14 @@
               <ul id="photo-list" class="photo-list"></ul>
               <p class="field-hint" data-i18n="photos.stravaHint">Add images manually in Strava.</p>
               <div class="modal-actions">
-                <button type="button" id="download-summary" class="secondary" disabled data-i18n="photos.saveSummary">Save summary image</button>
-                <button type="button" id="download-photos" class="secondary" data-i18n="photos.downloadAll">Download all images</button>
-                <button type="button" id="share-photos" class="secondary" hidden data-i18n="photos.share">Share…</button>
+                <button type="button" id="download-summary" class="m-btn m-small" disabled data-i18n="photos.saveSummary">Save summary image</button>
+                <button type="button" id="download-photos" class="m-btn m-small" data-i18n="photos.downloadAll">Download all images</button>
+                <button type="button" id="share-photos" class="m-btn m-small" hidden data-i18n="photos.share">Share…</button>
               </div>
             </section>
 
             <div class="modal-actions modal-nav">
-              <button type="button" id="back-to-start" class="secondary" data-i18n="ride.backToMenu">Back to menu</button>
+              <button type="button" id="back-to-start" class="m-btn m-primary" data-i18n="ride.backToMenu">Back to menu</button>
             </div>
           </div>
         </div>
@@ -1511,12 +1511,15 @@
         <div id="photo-flash" class="photo-flash" aria-hidden="true" hidden></div>
         <p id="trainer-warning" class="warning toast-warning" hidden data-i18n="ride.noDataFromYour">No data from your trainer. Check that no other app (Zwift, phone app) is connected to it, then reload.</p>
         <div id="pause-pill" class="pause-pill" role="status" hidden></div>
-        <div id="afk-prompt" class="afk-prompt" role="alertdialog" aria-labelledby="afk-title" aria-describedby="afk-text" hidden>
-          <h2 id="afk-title" data-i18n="afk.title">Still riding?</h2>
+        <div id="afk-prompt" class="m-host m-confirm-host afk-prompt" role="alertdialog" aria-labelledby="afk-title" aria-describedby="afk-text" hidden>
+          <div class="m-confirm-scrim"></div>
+          <div class="m-confirm m-glass">
+          <h2 id="afk-title" class="m-display" data-i18n="afk.title">Still riding?</h2>
           <p id="afk-text"></p>
-          <div class="workout-actions">
-            <button type="button" id="afk-stay" class="primary" data-i18n="afk.stay">Stay</button>
-            <button type="button" id="afk-leave" class="secondary" data-i18n="afk.leave">Leave now</button>
+          <div class="m-row">
+            <button type="button" id="afk-leave" class="m-btn" data-i18n="afk.leave">Leave now</button>
+            <button type="button" id="afk-stay" class="m-btn m-primary" data-i18n="afk.stay">Stay</button>
+          </div>
           </div>
         </div>
         <div id="reconnecting" class="reconnecting" role="status" hidden data-i18n="ride.reconnecting">Reconnecting…</div>
@@ -1528,16 +1531,17 @@
       </section>
     </main>
     <!-- A locked rider asks for the PIN here (view/pinDialog.js); a lock in the UI, not encryption -->
-    <div id="pin-dialog" class="delete-confirm pin-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-dialog-title" aria-describedby="pin-dialog-hint" hidden>
-      <form id="pin-dialog-form" class="delete-card" novalidate autocomplete="off">
-        <h2 id="pin-dialog-title"></h2>
-        <p id="pin-dialog-hint" class="field-hint"></p>
-        <input id="pin-dialog-input" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="PIN" data-i18n-attr="aria-label:pin.input" />
-        <p id="pin-dialog-error" class="error" role="alert" hidden></p>
+    <div id="pin-dialog" class="m-host m-confirm-host pin-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-dialog-title" aria-describedby="pin-dialog-hint" hidden>
+      <div class="m-confirm-scrim"></div>
+      <form id="pin-dialog-form" class="m-confirm m-glass" novalidate autocomplete="off">
+        <h2 id="pin-dialog-title" class="m-display"></h2>
+        <p id="pin-dialog-hint" class="m-hint"></p>
+        <input id="pin-dialog-input" class="m-input pin-input" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="PIN" data-i18n-attr="aria-label:pin.input" />
+        <p id="pin-dialog-error" class="m-error" role="alert" hidden></p>
         <button type="button" id="pin-dialog-forgot" class="goal-link" hidden></button>
-        <div class="delete-actions">
-          <button type="button" id="pin-dialog-cancel" class="secondary" data-i18n="pin.cancel">Cancel</button>
-          <button type="submit" id="pin-dialog-go" class="primary"></button>
+        <div class="m-row">
+          <button type="button" id="pin-dialog-cancel" class="m-btn" data-i18n="pin.cancel">Cancel</button>
+          <button type="submit" id="pin-dialog-go" class="m-btn m-primary"></button>
         </div>
       </form>
     </div>
