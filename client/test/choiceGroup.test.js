@@ -87,3 +87,10 @@ test("dispose removes the listener", () => {
   group.dispose();
   assert.equal(root.listenerCount("click"), 0);
 });
+
+test("focus() puts the focus on the pressed option", () => {
+  const { group, button } = setup();
+  group.focus();
+  assert.equal(button("b").focused, 1);
+  assert.equal(button("a").focused, undefined);
+});

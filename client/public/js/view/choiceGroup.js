@@ -120,6 +120,11 @@ export function createChoiceGroup({ root, kind, options, value, onPick, label, d
       render();
     },
     setOptions,
+    /** Focuses the picked option (or the first one), as focusing a select would. */
+    focus() {
+      const buttons = [...root.children].filter((node) => node.tagName === "BUTTON");
+      (buttons.find((node) => node.dataset.id === current) ?? buttons[0])?.focus();
+    },
     dispose() {
       root.removeEventListener("click", onClick);
     },
