@@ -1,0 +1,4 @@
+[
+  { "name": "start", "start": "menu" },
+  { "name": "profile-look", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-look" }] }
+]
