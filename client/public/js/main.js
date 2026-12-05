@@ -237,6 +237,8 @@ const FPS_KEY = "openradlr.fps";
 const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
 const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
+/** The selects already shown as kit controls: a second ride on this page must not add a second control. */
+const upgradedSelects = new WeakSet();
 /** "daily" for the map's weather of the day; clear skies otherwise (the default). */
 const WEATHER_KEY = "openride.weather";
 const WEATHER_PICKERS = ["start-weather", "menu-weather"];
@@ -1091,6 +1093,7 @@ function refreshMyLook() {
 function initSetup() {
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
+  upgradeOnce($("lang-select"), { kind: "seg" });
   fillSetupFields();
   // Delegated: the ride screen (and its Units buttons) is rebuilt for every ride.
   document.addEventListener("click", (event) => {
@@ -6312,10 +6315,16 @@ function initHud() {
 
 /** The ride menu's selects as the kit's controls (the same season pictures as the View page). */
 function initMenuChoices() {
-  upgradeSelect($("race-laps"), { kind: "seg" });
-  upgradeSelect($("workout-select"), { kind: "cards" });
-  upgradeSelect($("menu-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
-  upgradeSelect($("menu-weather"), { kind: "seg" });
+  upgradeOnce($("race-laps"), { kind: "seg" });
+  upgradeOnce($("workout-select"), { kind: "cards" });
+  upgradeOnce($("menu-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
+  upgradeOnce($("menu-weather"), { kind: "seg" });
+}
+
+function upgradeOnce(select, options) {
+  if (upgradedSelects.has(select)) return;
+  upgradedSelects.add(select);
+  upgradeSelect(select, options);
 }
 
 /** The left drawer (riders and chat); the menu is a dialog, see toggleMenu. */

@@ -223,7 +223,7 @@
   <body>
     <main>
       <!-- Start menu -->
-      <section id="setup" class="start loading">
+      <section id="setup" class="start m-start loading">
         <!-- The 3D island from a drone, behind the menu (the ride's canvas moves in here until joining). -->
         <div id="menu-world" class="menu-world" aria-hidden="true"></div>
         <header class="start-head">
@@ -231,7 +231,7 @@
             <img class="brand-mark" src="icons/brand-mark.png" alt="" width="69" height="54" />
             <span class="brand-word">Open<span>Radlr</span></span>
           </div>
-          <select id="lang-select" class="lang-select" aria-label="Language" data-i18n-attr="aria-label:menu.language"></select>
+          <div class="m-lang"><select id="lang-select" class="lang-select" aria-label="Language" data-i18n-attr="aria-label:menu.language"></select></div>
           <div class="server-status" aria-live="polite">
             <span id="server-dot" class="status-dot" aria-hidden="true"></span>
             <strong id="server-label" data-i18n="menu.server.connecting">Connecting…</strong>
@@ -242,9 +242,9 @@
 
         <div class="start-grid">
           <section class="start-routes" aria-labelledby="routes-title">
-            <div id="activity-tabs" class="activity-tabs" role="tablist" aria-label="What do you want to do?" hidden data-i18n-attr="aria-label:start.whatDoYouWant"></div>
+            <div id="activity-tabs" class="m-tabs activity-tabs" role="tablist" aria-label="What do you want to do?" hidden data-i18n-attr="aria-label:start.whatDoYouWant"></div>
             <div class="tabs-skeleton" aria-hidden="true"></div>
-            <section id="unfinished" class="unfinished card" aria-live="polite" hidden>
+            <section id="unfinished" class="unfinished m-panel m-glass" aria-live="polite" hidden>
               <header class="unfinished-head">
                 <h2 id="unfinished-title" class="unfinished-title"></h2>
                 <p id="unfinished-detail" class="unfinished-detail"></p>
@@ -282,9 +282,9 @@
             <section id="advent" class="advent" aria-label="Advent calendar" hidden data-i18n-attr="aria-label:advent.title"></section>
             <div id="activity-panel" class="activity-panel" role="tabpanel">
               <header class="stage-head">
-                <h1 id="routes-title" data-i18n="menu.routes.title">Where do you want to ride?</h1>
+                <h1 id="routes-title" class="m-display" data-i18n="menu.routes.title">Where do you want to ride?</h1>
                 <p id="stage-stats" class="stage-stats"></p>
-                <div id="route-directions" class="figure-chips route-directions" role="group" aria-label="Which way round" data-i18n-attr="aria-label:menu.direction.label" hidden></div>
+                <div id="route-directions" class="m-seg route-directions" role="group" aria-label="Which way round" data-i18n-attr="aria-label:menu.direction.label" hidden></div>
                 <p id="shared-note" class="lede shared-note" hidden></p>
                 <p id="routes-lede" class="lede" data-i18n="menu.stage.rideLede">Everyone on the same route rides together — friends, strangers and bots.</p>
               </header>
@@ -305,7 +305,7 @@
             </div>
           </section>
 
-          <form id="profile-form" class="card start-panel" novalidate>
+          <form id="profile-form" class="m-panel m-glass start-panel" novalidate>
             <fieldset>
               <legend class="rider-heading"><span data-i18n="rider.title">Rider</span></legend>
               <!-- Who is riding: one row with the rider and where their progress is kept; it opens the
@@ -438,7 +438,7 @@
             <!-- Always in reach: sticks to the bottom of the panel (or of the screen on phones). -->
             <div class="dock-actions">
               <p id="setup-error" class="error" role="alert"></p>
-              <button type="submit" id="join" class="primary" data-i18n="menu.join">Ride</button>
+              <button type="submit" id="join" class="m-btn m-primary" data-i18n="menu.join">Ride</button>
               <!-- A friend's tandem or beer bike: a valid code turns Ride into Board -->
               <div id="board-start" class="board-line">
                 <label for="board-code" data-i18n="start.joiningAFriendS">Joining a friend's tandem or beer bike?</label>

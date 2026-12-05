@@ -409,53 +409,6 @@ kbd {
 }
 
 /* Activity tabs: what you do (ride, studio, workout, events) before where. */
-.activity-tabs {
-  display: flex;
-  gap: 6px;
-  margin: 0 0 18px;
-  padding: 4px;
-  width: max-content;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.activity-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.activity-tab {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.activity-tab:hover {
-  color: var(--text);
-}
-
-.activity-tab[aria-selected="true"] {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-.activity-tab:focus-visible {
-  outline: 2px solid var(--lemon);
-  outline-offset: 2px;
-}
 
 .tab-count {
   font-size: 12px;
@@ -523,23 +476,9 @@ kbd {
 }
 
 @media (max-width: 520px) {
-  .activity-tabs {
-    margin-bottom: 14px;
-  }
 
   /* Phones: the tabs share the row (no clipped last tab to scroll to), a touch smaller. */
-  .activity-tabs {
-    width: 100%;
-    gap: 2px;
-  }
 
-  .activity-tab {
-    flex: 1 1 auto;
-    justify-content: center;
-    padding: 8px 8px;
-    font-size: 14px;
-    gap: 4px;
-  }
 }
 
 .visually-hidden {
@@ -759,28 +698,6 @@ kbd {
   margin: 16px 0 0;
 }
 
-.route-card {
-  width: 100%;
-  min-height: 92px;
-  text-align: left;
-  display: grid;
-  align-content: space-between;
-  gap: 10px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-
-.route-card:hover {
-  border-color: var(--muted);
-}
-
-.route-card[aria-pressed="true"] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent) inset, 0 8px 30px rgba(255, 122, 26, 0.12);
-}
-
 .route-head {
   display: flex;
   justify-content: space-between;
@@ -845,13 +762,6 @@ kbd {
   .start-routes h1 {
     font-size: 26px;
   }
-}
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 24px;
 }
 
 .lede {
@@ -4963,16 +4873,6 @@ body:not(.riding):not(:has(.start))::after {
     flex-basis: 100%;
   }
 
-  .route-card {
-    height: 100%;
-    min-height: 132px;
-    padding: 14px 16px;
-  }
-
-  .card {
-    padding: 16px;
-  }
-
   .device-row {
     flex-wrap: wrap;
   }
@@ -6226,9 +6126,6 @@ body.working-out #paddles {
     margin-top: 0;
   }
 
-  .activity-tabs {
-    margin-bottom: 16px;
-  }
 }
 
 /* Finish/recovery account row uses the same quiet treatment as the start menu. */

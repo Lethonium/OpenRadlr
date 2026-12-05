@@ -260,7 +260,7 @@ export function renderDirections(list, directions, onSelect) {
   drawWhenChanged(list, JSON.stringify(directions), onSelect, (select) =>
     list.replaceChildren(
       ...directions.map((direction) => {
-        const button = element("button", "figure-chip");
+        const button = element("button");
         button.type = "button";
         button.setAttribute("aria-pressed", String(direction.picked));
         button.append(element("strong", null, direction.label), element("span", "muted", direction.riders));
