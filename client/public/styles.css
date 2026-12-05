@@ -1029,6 +1029,22 @@ label output {
   font-weight: 600;
 }
 
+/* First person: the wheel gap painted on the back of a rider just ahead. */
+.gap3d {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #fff;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 22px;
+  font-weight: 600;
+  opacity: 0.8;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform;
+}
+
 .label3d .badge {
   background: transparent;
   border-color: rgba(255, 255, 255, 0.4);
