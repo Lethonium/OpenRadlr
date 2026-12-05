@@ -3599,8 +3599,19 @@ function initVehicle() {
   });
   app.seatsView = new VehicleView($("hud-seats"), {}, { compact: true });
   // Assigned as properties: the ride's DOM outlives a ride, listeners would pile up.
-  $("vehicle-create-open").onclick = () => app.vehicleView.showCreate();
-  $("vehicle-board-open").onclick = () => app.vehicleView.showBoard();
+  const { kind, seats } = app.vehicleView.selects;
+  upgradeOnce(kind, { kind: "cards", art: (id) => `img/choices/vehicle-${id}.webp` });
+  upgradeOnce(seats, { kind: "seg" });
+  // The create form shows from the start, with the vehicles' pictures; each button offers the other form.
+  const showVehicleForm = (form) => {
+    if (form === "board") app.vehicleView.showBoard();
+    else app.vehicleView.showCreate();
+    $("vehicle-create-open").hidden = form !== "board";
+    $("vehicle-board-open").hidden = form === "board";
+  };
+  $("vehicle-create-open").onclick = () => showVehicleForm("create");
+  $("vehicle-board-open").onclick = () => showVehicleForm("board");
+  showVehicleForm("create");
 }
 
 const notCaptain = () => Boolean(app.state?.vehicle) && !isCaptain(app.state.vehicle, app.riderId);
