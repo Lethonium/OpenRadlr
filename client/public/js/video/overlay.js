@@ -37,19 +37,46 @@ const GOAL_AHEAD_M = 300;
 /** Where the sun sits above the riders, for its shadow camera (m). */
 const SUN_DISTANCE = 80;
 
+/** A screen's pixels count at most this many per CSS pixel: sharper is not seen over a video, and costs a weak device. */
+const MAX_PIXEL_RATIO = 2;
+
 /**
- * Draws onto `canvas` (sized like the video by CSS, `object-fit: cover`) at the recording's resolution.
- * @param {HTMLCanvasElement} canvas
- * @param {{route: object, track: object, renderer?: object}} options `renderer` for tests
+ * The overlay's drawing size: the recording's shape at the pixels its box shows (`object-fit: cover`, so the box's
+ * longer side decides), never sharper than the recording or the quality played (`maxHeight`). A box not laid out
+ * yet (0×0) gets the quality played.
+ * @param {{width: number, height: number}} recording
+ * @param {{width: number, height: number}} box CSS px
+ * @param {{pixelRatio: number, maxHeight: number}} screen
  */
-export function createOverlay(canvas, { route, track, renderer = null }) {
+export function overlaySize(recording, box, { pixelRatio, maxHeight }) {
+  const top = Math.min(recording.height, maxHeight);
+  const scale = Math.max(box.width / recording.width, box.height / recording.height) * Math.min(pixelRatio, MAX_PIXEL_RATIO);
+  const height = scale > 0 ? Math.min(top, Math.round(recording.height * scale)) : top;
+  return { width: Math.round((height * recording.width) / recording.height), height };
+}
+
+/**
+ * Draws onto `canvas` (sized like the video by CSS, `object-fit: cover`) at the pixels it shows (`overlaySize`).
+ * @param {HTMLCanvasElement} canvas
+ * @param {{route: object, track: object, maxHeight?: number, pixelRatio?: number, antialias?: boolean, renderer?: object}} options
+ *   `maxHeight` the quality played; `renderer` for tests
+ */
+export function createOverlay(canvas, { route, track, maxHeight = track.height, pixelRatio = globalThis.devicePixelRatio || 1, antialias = true, renderer = null }) {
   const settings = videoOverlaySettings();
   const { own, disposeAll } = createOwner();
   // The layers free what they make themselves.
   const tracker = (resource) => resource;
-  const gl = renderer ?? new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
+  const gl = renderer ?? new THREE.WebGLRenderer({ canvas, alpha: true, antialias, premultipliedAlpha: true, powerPreference: "low-power" });
   gl.setPixelRatio(1);
-  gl.setSize(track.width, track.height, false);
+  let size = null;
+  /** Follows the box the canvas is shown in (a turned phone, a resized window). */
+  const fit = () => {
+    const next = overlaySize(track, { width: canvas?.clientWidth ?? 0, height: canvas?.clientHeight ?? 0 }, { pixelRatio, maxHeight });
+    if (size && size.width === next.width && size.height === next.height) return;
+    size = next;
+    gl.setSize(size.width, size.height, false);
+  };
+  fit();
   gl.setClearColor(0x000000, 0);
   gl.toneMapping = THREE.ACESFilmicToneMapping;
   gl.outputColorSpace = THREE.SRGBColorSpace;
@@ -195,6 +222,7 @@ export function createOverlay(canvas, { route, track, renderer = null }) {
       const layerFrame = { riders: entries, vehicles: [], lemons: lemonFrames, camera, dt, t: timeS };
       riders.update(layerFrame);
       lemons.update(layerFrame);
+      fit();
       gl.render(scene, camera);
       return entries;
     },

@@ -110,22 +110,6 @@ test("standing still pauses it", async () => {
   assert.equal(video.paused, true);
 });
 
-test("each shown frame tells which road it shows", async () => {
-  const video = fakeVideo();
-  const frames = [];
-  await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", onFrame: (f) => frames.push(f) });
-  video.present(2);
-  video.present(2.5);
-  assert.deepEqual(
-    frames.map(({ frame, shown }) => [frame, shown]),
-    [
-      [60, 30],
-      [75, 37.5],
-    ],
-  );
-  assert.equal(frames[0].track.route, "rolling-hills");
-});
-
 test("a rate the browser refuses doesn't stop the ride", async () => {
   const video = fakeVideo({ rateThrows: true });
   const ride = await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills" });
@@ -151,4 +135,27 @@ test("a browser that can't tell shown frames fails the view instead of leaving i
   const fails = [];
   const ride = await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", onFail: (why) => fails.push(why) });
   assert.deepEqual([ride, fails], [null, ["video"]]);
+});
+
+test("a video whose length doesn't fit its track is refused, as one that can't play", async () => {
+  const video = fakeVideo();
+  const fails = [];
+  await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", onFail: (why) => fails.push(why) });
+  video.duration = 15000 / 30;
+  video.fire("loadedmetadata");
+  assert.deepEqual(fails, ["video"]);
+});
+
+test("a video as long as its track plays on", async () => {
+  const video = fakeVideo();
+  const fails = [];
+  await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", onFail: (why) => fails.push(why) });
+  video.fire("loadedmetadata");
+  assert.deepEqual(fails, []);
+});
+
+test("the video loads from where I am, not from its start", async () => {
+  const video = fakeVideo();
+  await createRideVideo({ video, fetch: okFetch(), routeId: "rolling-hills", startDistance: 300 });
+  assert.equal(video.src, "/video/routes/rolling-hills/video-720.mp4#t=20.00");
 });

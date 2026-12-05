@@ -234,7 +234,7 @@ const BIOME_KEY = "openride.biome";
 const SEASON_KEY = "openride.season";
 /** View > Frame rate: "on" shows the frame rate readout. */
 const FPS_KEY = "openradlr.fps";
-/** The Video view's quality: "auto", "720" or "1080" (#174). */
+/** The Video view's quality: "auto", "720", "1080" or "2160" (#174). */
 const VIDEO_QUALITY_KEY = "openradlr.videoQuality";
 /** `?off=ssao,bloom,shadows`: effects turned off to find what costs this device the most (see quality.js). */
 /** `?impostorNear=0.5`: the far trees switch to their pictures at half the distance (a test aid, read once; 1 without). */
@@ -469,7 +469,9 @@ function startRideVideo() {
     $("view-note").textContent = t("view.videoFailed");
     if (app.viewMode === "video") setViewMode("map", { remember: false });
   };
-  createRideVideo({ video: $("ride-video-el"), fetch, routeId, routeLength: app.route.length, quality: rideVideoQuality(), onFail: fail })
+  const quality = rideVideoQuality();
+  const startDistance = app.state ? (myRider(app.state.riders)?.distance ?? null) : null;
+  createRideVideo({ video: $("ride-video-el"), fetch, routeId, routeLength: app.route.length, quality, startDistance, onFail: fail })
     .then((ride) => {
     // Left the view (or the ride) while the track loaded.
     if (!app.rideVideoStarting) return ride?.dispose();
@@ -480,7 +482,11 @@ function startRideVideo() {
     import("./video/overlay.js")
       .then(({ createOverlay }) => {
         if (app.rideVideo !== ride) return;
-        app.videoOverlay = createOverlay($("ride-video-overlay"), { route: app.route, track: ride.track });
+        // A fresh canvas for each overlay: a new renderer on the last one's would take over its GL state.
+        const used = $("ride-video-overlay");
+        const canvas = used.cloneNode(false);
+        used.replaceWith(canvas);
+        app.videoOverlay = createOverlay(canvas, { route: app.route, track: ride.track, maxHeight: quality, antialias: worldAntialias() });
         app.videoOverlay.setMyLook(myLookCode());
         paintVideoPosters(app.videoOverlay, ride.track);
       })
@@ -628,7 +634,8 @@ async function rebuildRideWorld(mode = null) {
     setViewMode("map", { remember: false });
     return;
   }
-  show3d(result.scene, result.view, mode);
+  // Video was picked while the world was building: it stays, and frees the world it doesn't draw.
+  show3d(result.scene, result.view, app.viewMode === "video" ? "video" : mode);
 }
 
 /**
@@ -7103,6 +7110,8 @@ function show3d(scene, view, mode = null) {
   // The stored level changed since this world was loaded: it is being built again at that level.
   if (app.view3d !== view) return;
   setViewMode(mode ?? startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
+  // Into Video: the world was freed, the 2D views made from it stay.
+  if (app.view3d !== view) return;
   // Each gym's statues, unless the loading gave the view these rows already (a workout's may differ).
   const rows = rideStatueRows(app.view3d);
   if (dressedStatues.get(app.view3d) !== statueKey(rows)) app.view3d.setStatues(rows);

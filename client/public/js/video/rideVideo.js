@@ -2,10 +2,12 @@
  * The ride's Video view (#174): plays a route's recording (bench/filmRun.js) in step with my distance and speed
  * (video/playback.js), and tells the overlay each shown frame, so riders are drawn with that frame's camera.
  */
-import { frameOf, shownDistance, steer } from "./playback.js";
+import { frameOf, shownDistance, steer, videoTimeOf } from "./playback.js";
 
 /** How far a recording's route length may be off the route's (m) before it counts as a recording of another path. */
 const STALE_M = 1;
+/** How many frames a video may be off its track's (rounding of its length) before they count as two recordings. */
+const FRAMES_OFF = 2;
 /** Camera tracks by route, kept for the session (a second pick of the view doesn't fetch it again). */
 const TRACKS = new Map();
 
@@ -28,11 +30,12 @@ async function trackFor(routeId, fetch) {
 
 /**
  * Starts `routeId`'s video in `video`, in `quality` (a height the server lists), unless its track was recorded on
- * a route of another length than `routeLength` (the route changed since). `onFrame({frame, shown, track})` for every frame the browser shows; `onFail`
- * once with "track" or "video" when it can't go on (null is returned when it never started).
+ * a route of another length than `routeLength` (the route changed since). It loads from `startDistance` (m) on, where
+ * the rider is. `onFail` once with "track" or "video" when it can't go on (null is returned when it never started), also
+ * when the video's length doesn't fit its track (one of the two replaced without the other).
  * @returns {Promise<{routeId: string, track: object, update: (me: {distance: number, speed: number}) => void, dispose: () => void}|null>}
  */
-export async function createRideVideo({ video, fetch, routeId, routeLength = null, quality = 720, onFrame = () => {}, onFail = () => {} }) {
+export async function createRideVideo({ video, fetch, routeId, routeLength = null, quality = 720, startDistance = null, onFail = () => {} }) {
   const track = await trackFor(routeId, fetch);
   // A recording of the route before its path changed would draw riders off the road: refused like a missing one.
   if (!track || (routeLength !== null && Math.abs(track.length - routeLength) > STALE_M)) {
@@ -51,16 +54,22 @@ export async function createRideVideo({ video, fetch, routeId, routeLength = nul
     failed = true;
     onFail("video");
   };
-  video.addEventListener("error", onError);
-  video.src = routeVideoUrls(routeId, quality).video;
   const frameCount = track.frames.length;
+  // Its frames must be the track's, or riders are drawn with another frame's camera, off the road.
+  const onMetadata = () => {
+    if (Number.isFinite(video.duration) && Math.abs(Math.round(video.duration * track.fps) - frameCount) > FRAMES_OFF) onError();
+  };
+  video.addEventListener("error", onError);
+  video.addEventListener("loadedmetadata", onMetadata);
+  // A media fragment: the browser fetches from there, not the video's start the first update would jump away from.
+  const start = startDistance === null ? "" : `#t=${videoTimeOf(startDistance, track).toFixed(2)}`;
+  video.src = routeVideoUrls(routeId, quality).video + start;
   /** The frame on screen, once the browser has said so. */
   let presented = null;
   const shown = (_now, metadata) => {
     if (disposed) return;
     const frame = frameOf(metadata.mediaTime, track.fps, frameCount);
     presented = frame;
-    onFrame({ frame, shown: shownDistance(frame, track), track });
     video.requestVideoFrameCallback(shown);
   };
   video.requestVideoFrameCallback(shown);
@@ -100,6 +109,7 @@ export async function createRideVideo({ video, fetch, routeId, routeLength = nul
     dispose() {
       disposed = true;
       video.removeEventListener("error", onError);
+      video.removeEventListener("loadedmetadata", onMetadata);
       video.pause();
       video.removeAttribute("src");
       video.load();
