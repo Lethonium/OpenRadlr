@@ -141,6 +141,7 @@
     <link rel="modulepreload" href="js/view/stravaUploadView.js" />
     <link rel="modulepreload" href="js/view/studioWorld.js" />
     <link rel="modulepreload" href="js/view/vehicleView.js" />
+    <link rel="modulepreload" href="js/view/viewChoices.js" />
     <link rel="modulepreload" href="js/view/viewControls.js" />
     <link rel="modulepreload" href="js/view/viewPopover.js" />
     <link rel="modulepreload" href="js/view/workoutCards.js" />
@@ -193,6 +194,7 @@
     <link rel="modulepreload" href="js/util/emitter.js" />
     <link rel="modulepreload" href="js/view/choiceGroup.js" />
     <link rel="modulepreload" href="js/view/dom.js" />
+    <link rel="modulepreload" href="js/view/icons.js" />
     <link rel="modulepreload" href="js/view/remoteRiders.js" />
     <link rel="modulepreload" href="js/view/rideMapTheme.js" />
     <link rel="modulepreload" href="js/view3d/biomes/index.js" />
@@ -209,7 +211,6 @@
     <link rel="modulepreload" href="js/world/roads.js" />
     <link rel="modulepreload" href="js/world/studioLayout.js" />
     <link rel="modulepreload" href="js/ride/rideStream.js" />
-    <link rel="modulepreload" href="js/view/icons.js" />
     <link rel="modulepreload" href="js/view3d/biomes/temperate.js" />
     <link rel="modulepreload" href="js/view3d/biomes/winter/index.js" />
     <link rel="modulepreload" href="js/world/vec.js" />
@@ -973,7 +974,7 @@
             </button>
           </div>
 
-          <div class="view-popover glass" id="view-popover" role="dialog" aria-label="View" data-i18n-attr="aria-label:drawer.view" hidden></div>
+          <div class="view-popover m-host m-glass m-quick" id="view-popover" role="dialog" aria-label="View" data-i18n-attr="aria-label:drawer.view" hidden></div>
 
           <div class="hud-gear glass" id="hud-gear-tile" hidden>
             <button type="button" id="shift-down" class="gear-button" aria-label="Easier gear (Q)" data-i18n-attr="aria-label:ride.easierGearQ">−</button>
@@ -1243,8 +1244,12 @@
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="view" role="region" aria-labelledby="menu-nav-view-title" hidden>
-                  <div class="panel route-only">
-                    <h2 data-i18n="drawer.view">View</h2>
+                  <header class="m-page-head route-only"><div><h2 class="m-display" data-i18n="drawer.view">View</h2><p id="view-note" class="view-note" aria-live="polite"></p></div></header>
+                  <section class="m-panel m-glass route-only">
+                    <div id="view-page-choices" class="m-view-sections"></div>
+                  </section>
+                  <!-- The controls the ride's code reads and sets; the page above shows them as the kit's controls. -->
+                  <div class="view-legacy" hidden>
                     <label><span data-i18n="drawer.layout">Layout</span>
                       <select id="layout-mode">
                         <option value="auto" data-i18n="drawer.layoutAuto">Auto (follows your ride)</option>
@@ -1258,7 +1263,6 @@
                       <button type="button" id="view-3d" class="toggle" aria-pressed="true">3D</button>
                       <button type="button" id="view-map" class="toggle" aria-pressed="false" title="Top-down map" data-i18n="view.map" data-i18n-attr="title:view.mapTitle">Map</button>
                       <button type="button" id="view-side" class="toggle" aria-pressed="false" title="Side view with the road's height" data-i18n="view.side" data-i18n-attr="title:view.sideTitle" hidden>Side</button>
-                      <span id="view-note" class="view-note"></span>
                     </div>
                     <div id="scene-controls" class="scene-controls">
                       <button type="button" id="camera-mode" class="toggle" title="Camera (C)" data-i18n="drawer.cameraChase" data-i18n-attr="title:ride.cameraC">Camera: Chase</button>

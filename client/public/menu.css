@@ -208,7 +208,8 @@ label.m-btn { color: var(--m-ink); }
 @media (hover: hover) { .m-card:hover { border-color: var(--m-line-strong); } }
 .m-card:active { transform: scale(.98); }
 .m-card .m-art { width: 100%; aspect-ratio: 16 / 10; border-radius: 8px; background: rgba(0,0,0,.3); display: grid; place-items: center; overflow: hidden; }
-.m-card .m-art svg { width: 90%; height: 90%; }
+.m-card .m-art svg { width: min(90%, 72px); height: min(90%, 72px); }
+.m-card .m-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* A card with no picture has its label at the top, next to the pressed or lock badge: keep clear of it. */
 .m-card:not(:has(.m-art)) .m-card-label { padding-inline: var(--m-s6); }
 .m-card small { color: var(--m-ink-3); font-weight: 500; font-size: var(--m-t-xs); }
@@ -287,6 +288,14 @@ label.m-btn { color: var(--m-ink); }
 .m-look-options .m-cards { --m-card-min: 104px; }
 .m-look-options .m-card .m-art { aspect-ratio: 1; }
 
+/* View settings: the ride's quick sheet and the menu's View page share these sections */
+.m-quick-sections, .m-view-sections { display: grid; gap: var(--m-s5); }
+/* The ride's View sheet: kit styles, but not a size container of its own (its width is not the app's) */
+.view-popover.m-host { container-type: normal; }
+.m-view-sections .m-cards { --m-card-min: 120px; }
+.m-view-sections h3 { margin: 0; }
+.view-note:empty { display: none; }
+
 /* Profile pages: goals, overview, achievements */
 .goal-cards, .profile-list { display: grid; gap: var(--m-s3); margin: 0; padding: 0; list-style: none; }
 .goal-cards:empty { display: none; }
@@ -327,7 +336,7 @@ label.m-btn { color: var(--m-ink); }
 @keyframes drop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 .m-quick-head { display: flex; align-items: center; justify-content: space-between; }
 .m-quick-head .m-display { font-size: var(--m-t-lg); }
-.m-quick .m-cards { --m-card-min: 70px; grid-template-columns: repeat(4, 1fr); }
+.m-quick .m-cards { --m-card-min: 56px; gap: var(--m-s2); }
 .m-quick .m-card { padding: var(--m-s2); font-size: var(--m-t-xs); }
 .m-quick .m-card .m-art { aspect-ratio: 4/3; }
 .m-quick .m-seg button { min-height: 40px; padding: 0 10px; }

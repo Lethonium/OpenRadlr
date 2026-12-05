@@ -35,6 +35,7 @@ import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refre
 import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoalLine, parseGoalForm, rotatingGoal } from "./view/goalsView.js";
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
+import { mountViewSections } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
@@ -656,6 +657,8 @@ const app = {
   menuDialog: null,
   /** The top bar's View popover; created per ride like the menu. */
   viewPopover: null,
+  /** The menu's View page: the same view settings as the sheet, all of them. */
+  viewPage: null,
   /** The menu's Overview page and phone stat strip; created per ride like the menu. */
   overviewView: null,
   /** Stops the Overview following the phone/wide layout switch. */
@@ -6249,36 +6252,52 @@ function initHudCommon() {
   initViewPopover();
 }
 
-/** The View popover: camera, layout, 3D/2D and time of day, for roads and the studio. */
+/** What the view shows now, for the View sheet and the menu's View page. */
+function viewSelected() {
+  return {
+    camera: studioCameraMode() ?? app.view3d?.camera.mode,
+    layout: app.layoutChoice,
+    mode: app.viewMode,
+    time: $("time-mode").value,
+    season: app.seasonMode,
+    fps: showFps() ? "on" : "off",
+    graphics: graphicsChoice(),
+    has3d: Boolean(app.view3d) || canLoadWorld(),
+    hasSide: Boolean(app.view2d) || canLoadWorld(),
+  };
+}
+
+function pickView(kind, id) {
+  if (kind === "camera") setCamera(id);
+  else if (kind === "layout") setLayoutChoice(id);
+  else if (kind === "mode") setViewMode(id);
+  else if (kind === "time") setTimeMode(id);
+  else if (kind === "season") setSeason(id);
+  else if (kind === "graphics") setGraphics(id);
+  else if (kind === "fps" && id === "save") downloadPerfLog();
+  else if (kind === "fps") setShowFps(id === "on");
+}
+
+/** After a key or the ride changed the view: the sheet and the page show it. */
+function refreshViewChoices() {
+  app.viewPopover?.refresh();
+  app.viewPage?.refresh();
+}
+
+/** The View sheet (camera, 3D/map, time of day, season) and the menu's View page (all of it), for roads and the studio. */
 function initViewPopover() {
+  const controls = viewControls({ studio: Boolean(app.studio) });
   app.viewPopover = createViewPopover({
     root: $("view-popover"),
     button: $("hud-view"),
-    controls: viewControls({ studio: Boolean(app.studio) }),
+    controls,
     stack: panels,
     matchNarrow: matchMedia(MENU_NARROW_QUERY),
-    selected: () => ({
-      camera: studioCameraMode() ?? app.view3d?.camera.mode,
-      layout: app.layoutChoice,
-      mode: app.viewMode,
-      time: $("time-mode").value,
-      season: app.seasonMode,
-      fps: showFps() ? "on" : "off",
-      graphics: graphicsChoice(),
-      has3d: Boolean(app.view3d) || canLoadWorld(),
-      hasSide: Boolean(app.view2d) || canLoadWorld(),
-    }),
-    onPick: (kind, id) => {
-      if (kind === "camera") setCamera(id);
-      else if (kind === "layout") setLayoutChoice(id);
-      else if (kind === "mode") setViewMode(id);
-      else if (kind === "time") setTimeMode(id);
-      else if (kind === "season") setSeason(id);
-      else if (kind === "graphics") setGraphics(id);
-      else if (kind === "fps" && id === "save") downloadPerfLog();
-      else if (kind === "fps") setShowFps(id === "on");
-    },
+    selected: viewSelected,
+    onPick: pickView,
+    onMore: () => openMenu("view"),
   });
+  app.viewPage = mountViewSections($("view-page-choices"), { controls, full: true, selected: viewSelected, onPick: pickView });
 }
 
 function initHud() {
@@ -6340,6 +6359,7 @@ function initMenu() {
     onPage: (page) => {
       syncOverview(page);
       if (page === "goals") renderMenuGoals();
+      if (page === "view") app.viewPage?.refresh();
     },
     onChange: ({ open, confirming }) => {
       syncOverview(app.menuDialog?.page ?? null);
@@ -6479,7 +6499,7 @@ function setLayoutChoice(choice, { remember = true } = {}) {
   $("layout-mode").value = app.layoutChoice;
   if (remember) writeSetting(LAYOUT_KEY, app.layoutChoice);
   updateLayout();
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 /** Applies the layout for the current choice and ride state. */
@@ -6984,7 +7004,7 @@ function setCamera(id) {
     if (CAMERA_MODES[app.view3d.camera.mode]) writeSetting(CAMERA_KEY, app.view3d.camera.mode);
     renderCameraButton();
   }
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 /** A road camera mode's name; the workout's gym camera is not one of the ride's modes. */
@@ -7030,7 +7050,7 @@ function deviceQuality() {
 
 function renderGraphicsChoice() {
   $("quality-mode").value = graphicsChoice();
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 function setQuality(quality) {
@@ -7106,7 +7126,7 @@ function setTimeMode(mode) {
   app.view2d?.setTimeMode(next);
   $("time-mode").value = next;
   writeSetting(TIME_KEY, next);
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 /** The 2D views of a built world (the same scene the 3D view draws); null where the sprite baker cannot start. */
@@ -7163,7 +7183,7 @@ function setViewMode(mode, { remember = true } = {}) {
   $("view-side").hidden = !app.view2d && !canLoadWorld();
   $("scene-controls").hidden = !use3d;
   if (remember) writeSetting(VIEW_KEY, app.viewMode);
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 function myRider(riders) {

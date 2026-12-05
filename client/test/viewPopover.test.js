@@ -5,26 +5,31 @@ import { createPanelStack } from "../public/js/input/panelStack.js";
 import { viewControls } from "../public/js/view/viewControls.js";
 import { fakeDoc, fakeEl, fakeNarrow } from "./fakeDom.js";
 
+const sectionOf = (root, kind) => root.all().find((el) => el.className === `m-field m-view-${kind}`);
+
 function setup({ studio = false, selected } = {}) {
   const doc = fakeDoc();
   const root = fakeEl();
   const button = fakeEl("button");
   const stack = createPanelStack();
   const picks = [];
+  const calls = { more: 0 };
   const popover = createViewPopover({
     root, button, controls: viewControls({ studio }), stack, matchNarrow: fakeNarrow(false),
-    onPick: (kind, id) => picks.push([kind, id]), doc, ...(selected ? { selected } : {}),
+    onPick: (kind, id) => picks.push([kind, id]), onMore: () => { calls.more += 1; }, doc, ...(selected ? { selected } : {}),
   });
-  const option = (kind, id) => root.all().find((el) => el.dataset.kind === kind && el.dataset.id === id);
-  return { doc, root, button, stack, picks, popover, option };
+  const option = (kind, id) => sectionOf(root, kind)?.all().find((el) => el.tagName === "BUTTON" && el.dataset.id === id);
+  // Clicks are delegated to the control's group (the section's second child).
+  const pick = (kind, id) => sectionOf(root, kind).children[1].fire("click", { target: option(kind, id) });
+  return { doc, root, button, stack, picks, popover, option, pick, calls };
 }
 
 test("picking calls onPick and keeps the popover open", () => {
-  const { popover, picks, option } = setup();
+  const { popover, picks, pick } = setup();
   popover.open();
-  option("camera", "drone").fire("click");
-  option("layout", "race").fire("click");
-  assert.deepEqual({ picks, open: popover.isOpen }, { picks: [["camera", "drone"], ["layout", "race"]], open: true });
+  pick("camera", "drone");
+  pick("time", "dusk");
+  assert.deepEqual({ picks, open: popover.isOpen }, { picks: [["camera", "drone"], ["time", "dusk"]], open: true });
 });
 
 test("a tap outside and closing through the stack close it", () => {
@@ -64,9 +69,17 @@ test("the button toggles the popover", () => {
   assert.deepEqual([opened, popover.isOpen, button.getAttribute("aria-expanded")], [true, false, "false"]);
 });
 
-test("the studio popover has no layout row", () => {
-  const { root, option } = setup({ studio: true });
-  assert.deepEqual([option("camera", "coach") !== undefined, root.all().some((el) => el.dataset.kind === "layout")], [true, false]);
+test("the studio sheet offers its own cameras", () => {
+  const { option } = setup({ studio: true, selected: () => ({ camera: "wide" }) });
+  assert.notEqual(option("camera", "coach"), undefined);
+});
+
+test("\"All view settings\" calls onMore and closes the sheet", () => {
+  const { popover, root, calls } = setup();
+  popover.open();
+  const more = root.all().find((el) => el.dataset.more !== undefined);
+  more.fire("click");
+  assert.deepEqual([calls.more, popover.isOpen], [1, false]);
 });
 
 test("the current choices show as pressed", () => {
@@ -74,11 +87,11 @@ test("the current choices show as pressed", () => {
   const root = fakeEl();
   const popover = createViewPopover({
     root, button: fakeEl("button"), controls: viewControls({ studio: false }), stack: createPanelStack(),
-    matchNarrow: fakeNarrow(false), onPick() {}, doc, selected: () => ({ camera: "side", layout: "auto", mode: "3d", time: "dusk", season: "winter", fps: "on", graphics: "auto" }),
+    matchNarrow: fakeNarrow(false), onPick() {}, doc, selected: () => ({ camera: "side", mode: "3d", time: "dusk", season: "winter" }),
   });
   popover.open();
-  const pressed = root.all().filter((el) => el.getAttribute("aria-pressed") === "true").map((el) => `${el.dataset.kind}:${el.dataset.id}`);
-  assert.deepEqual(pressed, ["camera:side", "layout:auto", "mode:3d", "time:dusk", "season:winter", "graphics:auto", "fps:on"]);
+  const pressed = ["camera", "mode", "time", "season"].map((kind) => sectionOf(root, kind).all().find((el) => el.getAttribute("aria-pressed") === "true")?.dataset.id);
+  assert.deepEqual(pressed, ["side", "3d", "dusk", "winter"]);
 });
 
 test("a narrow screen shows it as a bottom sheet", () => {
@@ -92,12 +105,12 @@ test("a narrow screen shows it as a bottom sheet", () => {
   assert.equal(root.getAttribute("data-sheet"), "true");
 });
 
-const rowHidden = (root, kind) => root.children.find((section) => section.all().some((el) => el.dataset.kind === kind)).hidden;
+const rowHidden = (root, kind) => sectionOf(root, kind).hidden;
 
 test("closing with focus inside returns it to the View button", () => {
   const { popover, doc, button, root } = setup();
   popover.open();
-  doc.activeElement = root.all().find((el) => el.dataset.kind === "layout");
+  doc.activeElement = root.all().find((el) => el.tagName === "BUTTON");
   popover.close();
   assert.equal(button.focused, 1);
 });
@@ -114,38 +127,27 @@ test("the map and the side view hide the camera row and keep the time row", () =
   for (const mode of ["map", "side"]) {
     const { popover, root } = setup({ selected: () => ({ camera: "chase", mode }) });
     popover.open();
-    assert.deepEqual([rowHidden(root, "camera"), rowHidden(root, "time"), rowHidden(root, "layout")], [true, false, false]);
+    assert.deepEqual([rowHidden(root, "camera"), rowHidden(root, "time"), rowHidden(root, "season")], [true, false, false]);
   }
 });
 
 test("without the 2D views' sprites the side option is hidden", () => {
   const { popover, option } = setup({ selected: () => ({ mode: "map", hasSide: false }) });
   popover.open();
-  assert.deepEqual([option("mode", "side").hidden, Boolean(option("mode", "map").hidden)], [true, false]);
+  assert.deepEqual([option("mode", "side"), Boolean(option("mode", "map"))], [undefined, true]);
 });
 
-test("the map and the side view hide the graphics row and keep the season and frame rate rows", () => {
-  for (const mode of ["map", "side"]) {
-    const { popover, root } = setup({ selected: () => ({ camera: "chase", mode }) });
-    popover.open();
-    const hidden = ["camera", "time", "season", "graphics", "layout", "fps"].map((kind) => rowHidden(root, kind));
-    assert.deepEqual(hidden, [true, false, false, true, false, false], mode);
-  }
-});
-
-test("picking a season, a graphics level or the frame rate calls onPick", () => {
-  const { popover, picks, option } = setup();
+test("picking a season calls onPick", () => {
+  const { popover, picks, pick } = setup();
   popover.open();
-  option("season", "summer").fire("click");
-  option("graphics", "low").fire("click");
-  option("fps", "on").fire("click");
-  assert.deepEqual(picks, [["season", "summer"], ["graphics", "low"], ["fps", "on"]]);
+  pick("season", "summer");
+  assert.deepEqual(picks, [["season", "summer"]]);
 });
 
 test("without a 3D view the 3D option is disabled", () => {
   const { popover, option } = setup({ selected: () => ({ mode: "map", has3d: false }) });
   popover.open();
-  assert.deepEqual([option("mode", "3d").disabled, Boolean(option("mode", "map").disabled)], [true, false]);
+  assert.deepEqual([option("mode", "3d").getAttribute("aria-disabled"), option("mode", "map").getAttribute("aria-disabled")], ["true", null]);
 });
 
 test("a camera the popover does not offer hides the camera row", () => {

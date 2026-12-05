@@ -970,6 +970,7 @@ export default {
   "viewPopover.layout": "Layout",
   "viewPopover.mode": "Darstellung",
   "viewPopover.graphics": "Grafik",
+  "viewPopover.more": "Alle Ansichtseinstellungen ›",
   "viewPopover.fps": "Bildrate",
   "viewPopover.fpsOff": "Aus",
   "viewPopover.fpsOn": "An",
