@@ -3465,6 +3465,7 @@ body.riding {
 /* Discard is the way out, not the next step: a quiet text action at the far end of the row. */
 #discard-unfinished {
   margin-left: auto;
+  padding-inline: var(--m-s2);
   border-color: transparent;
   background: transparent;
   color: var(--muted);
