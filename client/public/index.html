@@ -251,13 +251,13 @@
                 <button type="button" id="unfinished-rides" class="unfinished-rides"><span data-i18n="unfinished.allRides">All rides</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
               </header>
               <div class="unfinished-actions">
-                <button type="button" id="continue-ride" class="primary" data-i18n="unfinished.continue">Continue</button>
-                <button type="button" id="save-unfinished" class="secondary" data-i18n="unfinished.save">Save</button>
+                <button type="button" id="continue-ride" class="m-btn m-strong" data-i18n="unfinished.continue">Continue</button>
+                <button type="button" id="save-unfinished" class="m-btn" data-i18n="unfinished.save">Save</button>
                 <span id="unfinished-save" class="unfinished-save" hidden>
-                  <button type="button" id="unfinished-fit" class="secondary" data-i18n="unfinished.downloadFit">Download FIT</button>
-                  <button type="button" id="unfinished-photos" class="secondary" hidden data-i18n="unfinished.downloadPhotos">Download photos</button>
+                  <button type="button" id="unfinished-fit" class="m-btn m-small" data-i18n="unfinished.downloadFit">Download FIT</button>
+                  <button type="button" id="unfinished-photos" class="m-btn m-small" hidden data-i18n="unfinished.downloadPhotos">Download photos</button>
                 </span>
-                <button type="button" id="discard-unfinished" class="secondary" data-i18n="unfinished.discard">Discard</button>
+                <button type="button" id="discard-unfinished" class="m-btn m-quiet" data-i18n="unfinished.discard">Discard</button>
               </div>
               <section id="unfinished-strava-panel" class="strava-upload" aria-labelledby="unfinished-strava-panel-title" hidden>
               <div class="strava-row">
@@ -450,45 +450,45 @@
               <summary data-i18n="start.settings">Settings</summary>
               <fieldset>
                 <legend class="visually-hidden" data-i18n="start.rideSettings">Ride settings</legend>
-                <div class="settings-list">
-                  <div class="setting-row">
-                    <span class="setting-label" data-i18n="rider.units">Units</span>
-                    <div class="unit-switch" role="group" aria-label="Units" data-i18n-attr="aria-label:rider.units">
-                      <button type="button" class="toggle" data-units="metric" aria-pressed="true" data-i18n="drawer.kmKg">km · kg</button>
-                      <button type="button" class="toggle" data-units="imperial" aria-pressed="false" data-i18n="drawer.miLb">mi · lb</button>
+                <div class="m-settings">
+                  <div class="m-field">
+                    <span class="m-field-label" data-i18n="rider.units">Units</span>
+                    <div class="m-seg unit-switch" role="group" aria-label="Units" data-i18n-attr="aria-label:rider.units">
+                      <button type="button" data-units="metric" aria-pressed="true" data-i18n="drawer.kmKg">km · kg</button>
+                      <button type="button" data-units="imperial" aria-pressed="false" data-i18n="drawer.miLb">mi · lb</button>
                     </div>
                   </div>
-                  <div class="setting-row">
-                    <span class="setting-label" data-i18n="drawer.biome">Season</span>
-                    <select id="start-biome" aria-label="Season" data-i18n-attr="aria-label:drawer.biome"></select>
+                  <div class="m-field">
+                    <span id="start-biome-label" class="m-field-label" data-i18n="drawer.biome">Season</span>
+                    <select id="start-biome" aria-labelledby="start-biome-label"></select>
                   </div>
-                  <div class="setting-row">
-                    <span class="setting-label" data-i18n="weather.label">Weather</span>
-                    <select id="start-weather" aria-label="Weather" data-i18n-attr="aria-label:weather.label"></select>
+                  <div class="m-field">
+                    <span id="start-weather-label" class="m-field-label" data-i18n="weather.label">Weather</span>
+                    <select id="start-weather" aria-labelledby="start-weather-label"></select>
                   </div>
-                  <div class="setting-row">
-                    <label class="setting-label" for="start-view" data-i18n="viewPopover.mode">Display</label>
-                    <select id="start-view"></select>
+                  <div class="m-field">
+                    <span id="start-view-label" class="m-field-label" data-i18n="viewPopover.mode">Display</span>
+                    <select id="start-view" aria-labelledby="start-view-label"></select>
                   </div>
-                  <div class="setting-row">
-                    <label class="setting-label" for="start-graphics" data-i18n="viewPopover.graphics">Graphics</label>
-                    <select id="start-graphics"></select>
+                  <div class="m-field">
+                    <span id="start-graphics-label" class="m-field-label" data-i18n="viewPopover.graphics">Graphics</span>
+                    <select id="start-graphics" aria-labelledby="start-graphics-label"></select>
                   </div>
-                  <div class="setting-row">
-                    <label class="setting-label" for="start-camera" data-i18n="viewPopover.camera">Camera</label>
-                    <select id="start-camera"></select>
+                  <div class="m-field">
+                    <span id="start-camera-label" class="m-field-label" data-i18n="viewPopover.camera">Camera</span>
+                    <select id="start-camera" aria-labelledby="start-camera-label"></select>
                   </div>
-                  <div class="setting-row">
-                    <label class="setting-label" for="start-time" data-i18n="drawer.timeOfDay">Time of day</label>
-                    <select id="start-time"></select>
+                  <div class="m-field">
+                    <span id="start-time-label" class="m-field-label" data-i18n="drawer.timeOfDay">Time of day</span>
+                    <select id="start-time" aria-labelledby="start-time-label"></select>
                   </div>
-                  <label class="setting-row">
-                    <span class="setting-label" data-i18n="viewPopover.fps">Frame rate</span>
-                    <input id="start-fps" type="checkbox" />
+                  <label class="m-switch-row">
+                    <span class="m-field-label" data-i18n="viewPopover.fps">Frame rate</span>
+                    <input id="start-fps" class="m-switch" type="checkbox" role="switch" />
                   </label>
-                  <div class="setting-row ride-only">
-                    <label class="setting-label" for="split-mode" data-i18n="rider.splits">Splits</label>
-                    <select id="split-mode" name="split-mode">
+                  <div class="m-field ride-only">
+                    <span id="split-mode-label" class="m-field-label" data-i18n="rider.splits">Splits</span>
+                    <select id="split-mode" aria-labelledby="split-mode-label" name="split-mode">
                       <option value="auto" data-i18n="layout.auto">Auto</option>
                       <option value="lap" data-i18n="rider.split.lap">Every lap</option>
                       <option value="1"></option>
@@ -497,14 +497,14 @@
                       <option value="off" data-i18n="rider.split.off">Off</option>
                     </select>
                   </div>
-                  <label class="setting-row">
-                    <span class="setting-label" data-i18n="rider.autoPause">Auto-pause when I stop</span>
-                    <input id="auto-pause" type="checkbox" />
+                  <label class="m-switch-row">
+                    <span class="m-field-label" data-i18n="rider.autoPause">Auto-pause when I stop</span>
+                    <input id="auto-pause" class="m-switch" type="checkbox" role="switch" />
                   </label>
-                  <div class="setting-row setting-row-wide ride-only" id="difficulty-row">
-                    <span class="setting-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
+                  <div class="m-field ride-only" id="difficulty-row">
+                    <span class="m-field-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
                     <input id="difficulty" name="difficulty" type="range" min="0" max="100" step="5" aria-labelledby="difficulty-label" aria-describedby="difficulty-hint" />
-                    <span id="difficulty-hint" class="field-hint" data-i18n="settings.climbFeelHint">How much of each climb the trainer simulates — 100 % is the real gradient. Your speed stays the same. Also in the ride menu. Not used with virtual shifting: the gears do it.</span>
+                    <span id="difficulty-hint" class="m-hint" data-i18n="settings.climbFeelHint">How much of each climb the trainer simulates — 100 % is the real gradient. Your speed stays the same. Also in the ride menu. Not used with virtual shifting: the gears do it.</span>
                   </div>
                 </div>
                 <details id="diagnostics" class="diagnostics">
