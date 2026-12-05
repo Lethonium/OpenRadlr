@@ -57,13 +57,16 @@
 /* A menu screen over the game (the ride menu, the profile): the ride or the start menu stays visible behind its scrim. */
 .menu-dialog.m-host { position: fixed; inset: 0; z-index: 30; }
 .menu-dialog.m-host[hidden] { display: none; }
+/* A confirm over everything, the menu included */
+.m-confirm-host { position: fixed; inset: 0; z-index: 31; }
+.m-confirm-host[hidden] { display: none; }
 .m-spacer { flex: 1; }
 /* .m-world is the live 3D canvas or menu world behind the screen; the preview uses screenshots. */
 .m-world { position: absolute; inset: 0; background: center / cover no-repeat; }
 
 /* Headings: the logo's heavy italic is the game's voice */
 .m-display {
-  font-weight: 800; font-style: italic; letter-spacing: -0.02em; line-height: 1.05; margin: 0; text-transform: none;
+  font-weight: 800; font-style: italic; letter-spacing: -0.02em; line-height: 1.05; margin: 0; text-transform: none; color: var(--m-ink);
 }
 .m-eyebrow { font-size: var(--m-t-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--m-ink-3); margin: 0; }
 
@@ -133,6 +136,14 @@
 .m-field-label { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--m-t-sm); font-weight: 600; color: var(--m-ink-2); }
 .m-field-label output { color: var(--m-ink); font-variant-numeric: tabular-nums; }
 .m-hint { font-size: var(--m-t-sm); color: var(--m-ink-3); margin: 0; }
+.m-error { margin: 0; font-size: var(--m-t-sm); font-weight: 600; color: var(--m-danger); }
+/* A row of buttons: the safe one first, the one that acts last */
+.m-row { display: flex; gap: var(--m-s3); justify-content: flex-end; flex-wrap: wrap; }
+.m-input {
+  min-height: var(--m-tap); padding: 0 var(--m-s4); border-radius: var(--m-r-md); border: 1px solid var(--m-line-strong);
+  background: var(--m-glass-2); color: var(--m-ink); font: inherit; font-size: var(--m-t-md); width: 100%; box-sizing: border-box;
+}
+.m-input:focus-visible { outline: 2px solid var(--m-accent); outline-offset: 2px; }
 
 /* Footer action bar */
 .m-screen-foot {
@@ -158,6 +169,8 @@
 }
 @media (hover: hover) { .m-btn:hover { border-color: rgba(255,255,255,.4); } }
 .m-btn:active { transform: scale(.97); }
+/* A label that works as a button (a file picker) takes no colour from the page's labels */
+label.m-btn { color: var(--m-ink); }
 .m-btn svg { width: 20px; height: 20px; }
 .m-btn.m-primary { background: var(--m-accent); border-color: var(--m-accent); color: var(--m-accent-ink); font-weight: 800; font-style: italic; font-size: var(--m-t-lg); padding: 0 var(--m-s6); }
 .m-btn.m-primary kbd { color: var(--m-accent-ink); border-color: rgba(0,0,0,.35); font-style: normal; }
@@ -184,6 +197,8 @@
 
 /* Cards: picture choices (camera, layout, kit pattern, items) */
 .m-cards { display: grid; gap: var(--m-s3); grid-template-columns: repeat(auto-fit, minmax(var(--m-card-min, 128px), 1fr)); }
+/* Cards with words only (a goal's kind, an end date) need the width of a short phrase */
+.m-cards:not(:has(.m-art)) { --m-card-min: 176px; }
 .m-card {
   position: relative; display: grid; gap: var(--m-s2); justify-items: center; align-content: start;
   padding: var(--m-s3) var(--m-s3) var(--m-s3); border-radius: var(--m-r-md); border: 2px solid var(--m-line);
@@ -231,11 +246,11 @@
 .m-switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--m-s4); min-height: var(--m-tap); }
 .m-switch {
   width: 52px; height: 32px; border-radius: var(--m-r-pill); border: 0; padding: 0; background: rgba(255,255,255,.18);
-  position: relative; cursor: pointer; transition: background .2s; flex: none;
+  position: relative; cursor: pointer; transition: background .2s; flex: none; appearance: none; margin: 0;
 }
 .m-switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s var(--m-ease); }
-.m-switch[aria-checked="true"] { background: var(--m-accent); }
-.m-switch[aria-checked="true"]::after { transform: translateX(20px); }
+.m-switch[aria-checked="true"], .m-switch:checked { background: var(--m-accent); }
+.m-switch[aria-checked="true"]::after, .m-switch:checked::after { transform: translateX(20px); }
 
 /* Slider */
 .m-host input[type="range"] { width: 100%; accent-color: var(--m-accent); height: 32px; margin: 0; }
@@ -272,6 +287,36 @@
 .m-look-options .m-cards { --m-card-min: 104px; }
 .m-look-options .m-card .m-art { aspect-ratio: 1; }
 
+/* Profile pages: goals, overview, achievements */
+.goal-cards, .profile-list { display: grid; gap: var(--m-s3); margin: 0; padding: 0; list-style: none; }
+.goal-cards:empty { display: none; }
+.goal-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--m-s2) var(--m-s4);
+  padding: var(--m-s4); border-radius: var(--m-r-md); background: var(--m-glass-2); border: 1px solid var(--m-line);
+}
+/* Title and progress share the first row; the bar, the week, the note and the buttons span it. */
+.goal-card > :not(.goal-card-title, .goal-card-progress) { grid-column: 1 / -1; }
+.goal-card-title { font-weight: 700; }
+.goal-card-progress { color: var(--m-ink-2); font-variant-numeric: tabular-nums; font-size: var(--m-t-sm); }
+.goal-card-week, .goal-card-note { margin: 0; }
+.goal-card-week.done { color: var(--m-accent); }
+.goal-card-actions { display: flex; flex-wrap: wrap; gap: var(--m-s2); }
+.goal-link { justify-self: start; padding: 0; border: 0; background: none; color: var(--m-accent); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.profile-rider { margin: 0; font-size: var(--m-t-xl); font-weight: 800; }
+.profile-totals { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--m-s2) var(--m-s5); margin: 0; }
+.profile-totals dt { color: var(--m-ink-2); }
+.profile-totals dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.achievement-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--m-s3); margin: 0; padding: 0; list-style: none; }
+.achievement-card {
+  display: grid; justify-items: center; align-content: start; gap: var(--m-s1); padding: var(--m-s4) var(--m-s2);
+  border: 1px solid var(--m-line); border-radius: var(--m-r-md); background: var(--m-glass-2); text-align: center; font-size: var(--m-t-sm);
+}
+.achievement-card .achievement-badge { margin-bottom: var(--m-s1); font-size: 4.5rem; }
+.achievement-card[data-state="earned"] { border-color: var(--m-lemon); background: rgba(240,164,0,.1); }
+.achievement-card:not([data-state="earned"]) { opacity: .55; filter: grayscale(1); }
+.achievement-card:not([data-state="earned"]) .achievement-badge { filter: brightness(.7); }
+.achievement-card small { color: var(--m-ink-3); }
+
 /* ============================================================
    6. QUICK SHEET (the View button's sheet)
    ============================================================ */
@@ -296,7 +341,6 @@
 }
 .m-confirm .m-display { font-size: var(--m-t-xl); }
 .m-confirm p { margin: 0; color: var(--m-ink-2); }
-.m-confirm .m-row { display: flex; gap: var(--m-s3); justify-content: flex-end; flex-wrap: wrap; }
 .m-confirm .m-row .m-btn { flex: 1 1 140px; }
 
 

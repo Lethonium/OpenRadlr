@@ -14,6 +14,7 @@ import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
+import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
 import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
@@ -4239,17 +4240,29 @@ function bindAccount() {
   $("account-save-rider").addEventListener("click", () => app.account?.saveRider());
   $("account-backup").addEventListener("click", () => app.account?.backupNow());
   $("account-sign-out").addEventListener("click", () => app.account?.signOut());
+  // The confirm sits over the whole menu: Escape (the panel stack) and Cancel close it, back on the button.
+  let closeAccountDelete = null;
+  const hideAccountDelete = () => {
+    closeAccountDelete?.();
+    closeAccountDelete = null;
+    $("account-delete-confirm").hidden = true;
+  };
   $("account-delete").addEventListener("click", () => {
     $("account-delete-confirm").hidden = false;
+    closeAccountDelete = panels.push({ close: () => {
+      closeAccountDelete = null;
+      $("account-delete-confirm").hidden = true;
+      $("account-delete").focus();
+    } });
     $("account-delete-cancel").focus();
   });
   $("account-delete-cancel").addEventListener("click", () => {
-    $("account-delete-confirm").hidden = true;
+    hideAccountDelete();
     $("account-delete").focus();
   });
   $("account-delete-go").addEventListener("click", async () => {
     await app.account?.deleteAccount();
-    $("account-delete-confirm").hidden = true;
+    hideAccountDelete();
   });
   // From the summary: back to the menu (asking first if the ride isn't saved), then the card.
   $("finish-account-save").addEventListener("click", () => {
@@ -4268,7 +4281,7 @@ function initProfile() {
     stack: panels,
     pages: PROFILE_PAGES,
     // While a delete asks for confirmation, Tab stays in its card.
-    focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : root),
+    focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : $("account-delete-confirm").hidden ? root : $("account-delete-confirm")),
     onPage: (page) => {
       // A canvas on a hidden page has no size: draw the chart when its page shows.
       if (page === "overview") renderProfileFtp();
@@ -5063,7 +5076,7 @@ function goalCardElement({ goal, week }, routes, { edit = true } = {}) {
   }
   if (card.note) {
     const note = textElement("p", card.note);
-    note.className = "field-hint goal-card-note";
+    note.className = "m-hint goal-card-note";
     item.append(note);
   }
   const actions = document.createElement("div");
@@ -5071,14 +5084,14 @@ function goalCardElement({ goal, week }, routes, { edit = true } = {}) {
   if (!week.finished) {
     const change = textElement("button", t("goals.change"));
     change.type = "button";
-    change.className = "secondary small";
+    change.className = "m-btn m-small";
     change.setAttribute("aria-label", `${t("goals.change")}: ${card.title}`);
     change.addEventListener("click", () => openGoalForm(goal));
     actions.append(change);
   }
   const remove = textElement("button", t("goals.remove"));
   remove.type = "button";
-  remove.className = "secondary small profile-ride-delete";
+  remove.className = "m-btn m-small m-danger";
   remove.setAttribute("aria-label", `${t("goals.remove")}: ${card.title}`);
   remove.addEventListener("click", () => removeGoalAsked(goal, card.title));
   actions.append(remove);
@@ -5102,7 +5115,13 @@ async function removeGoalAsked(goal, title) {
 
 const GOAL_END_KEYS = { winter: "goals.end.winter", weeks8: "goals.end.weeks8", weeks12: "goals.end.weeks12", yearEnd: "goals.end.yearEnd" };
 
+/** The goal form's choices, shown as the menu kit's controls over their selects. */
+const goalChoices = {};
+
 function initGoalForm() {
+  for (const [id, kind] of [["goal-kind", "cards"], ["goal-metric", "seg"], ["goal-route", "cards"], ["goal-end", "cards"], ["goal-image", "cards"]]) {
+    goalChoices[id] = upgradeSelect($(id), { kind });
+  }
   $("profile-goal-new").addEventListener("click", () => openGoalForm(null));
   $("goal-cancel").addEventListener("click", closeGoalForm);
   $("goal-kind").addEventListener("change", syncGoalForm);
@@ -5143,7 +5162,7 @@ function openGoalForm(goal) {
   form.hidden = false;
   syncGoalForm();
   renderProfileGoals();
-  $("goal-kind").focus();
+  goalChoices["goal-kind"].focus();
 }
 
 function closeGoalForm() {
@@ -5234,7 +5253,7 @@ function renderProfileData() {
     if (row.canDelete) {
       const remove = textElement("button", row.action);
       remove.type = "button";
-      remove.className = "secondary small profile-ride-delete";
+      remove.className = "m-btn m-small m-danger";
       remove.setAttribute("aria-label", row.actionLabel);
       remove.addEventListener("click", () => deleteProfileData(row.id));
       item.append(remove);

@@ -2826,11 +2826,6 @@ body.riding {
 }
 
 /* --- profile dialog --------------------------------------------------- */
-.profile-rider {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-}
 
 /* The FTP chart's two lines: checked for colour-blind separation against the card. */
 .profile-dialog {
@@ -3082,22 +3077,6 @@ body.riding {
 
 .rider-picker button[aria-checked="true"] {
   border-color: var(--accent);
-}
-
-.profile-totals {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 16px;
-  margin: 0;
-}
-
-.profile-totals dt {
-  color: var(--muted);
-}
-
-.profile-totals dd {
-  margin: 0;
-  font-family: var(--num);
 }
 
 .profile-rides {
@@ -3376,79 +3355,6 @@ body.riding {
   font-size: 13px;
 }
 
-.profile-data-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.profile-list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.achievement-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.achievement-card {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-  padding: 12px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  text-align: center;
-  font-size: 0.85rem;
-}
-
-.achievement-card .achievement-badge {
-  margin-bottom: 4px;
-  font-size: 4.5rem;
-}
-
-.achievement-card[data-state="earned"] {
-  border-color: #f0a400;
-  background: rgba(240, 164, 0, 0.1);
-}
-
-.achievement-card:not([data-state="earned"]) {
-  opacity: 0.55;
-  filter: grayscale(1);
-}
-
-.achievement-card:not([data-state="earned"]) .achievement-badge {
-  filter: brightness(0.7);
-}
-
-.achievement-card small {
-  opacity: 0.75;
-}
-
-.delete-confirm {
-  position: fixed;
-  inset: 0;
-  z-index: 31;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(8, 10, 13, 0.6);
-}
-
-.delete-confirm[hidden] {
-  display: none;
-}
-
 .delete-card {
   width: min(460px, 100%);
   display: grid;
@@ -3489,11 +3395,6 @@ button.danger {
   border-color: var(--danger);
   color: #fff;
   font-weight: 600;
-}
-
-.profile-ride-delete {
-  justify-self: start;
-  color: var(--danger);
 }
 
 /* --- View popover ---------------------------------------------------- */
@@ -7268,83 +7169,11 @@ body.working-out #paddles {
   }
 }
 
-/* --- profile · goals (#99) -------------------------------------------- */
-
-.goal-cards {
-  display: grid;
-  gap: 4px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-
-.goal-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 8px 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-/* Title and progress share the first row; the bar, the week, the note and the buttons span it. */
-.goal-card > :not(.goal-card-title, .goal-card-progress) {
-  grid-column: 1 / -1;
-}
-
-.goal-card-title {
-  font-weight: 600;
-}
-
-.goal-card-progress {
-  color: var(--muted);
-  font-family: var(--num);
-  font-size: 13px;
-}
-
-.goal-card-week,
-.goal-card-note {
-  margin: 0;
-}
-
-.goal-card-week.done {
-  color: #3ddc97;
-}
-
-.goal-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.goal-form {
-  display: grid;
-  gap: 12px;
-}
-
-.goal-form h3 {
-  margin: 0;
-}
-
-.goal-link {
-  justify-self: start;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font-weight: 600;
-  text-align: left;
-}
-
 /* The finish screen's goal line: gold, as on the summary image. */
 .finish-goals {
   margin: 8px 0 0;
   color: #f2c14e;
   font-weight: 600;
-}
-
-.goal-image-row {
-  margin-top: 16px;
 }
 
 /* --- profile · my boards (roadside boards) ----------------------------- */
@@ -7410,12 +7239,6 @@ body.working-out #paddles {
 
 .pin-dialog .delete-actions .primary {
   width: auto;
-}
-
-.pin-settings {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
 }
 
 /* While a locked rider's PIN is pending, the start menu is not drawn at all. */
@@ -7829,12 +7652,6 @@ body.working-out #paddles {
   color: var(--danger);
 }
 
-.account-confirm-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
 .account-error {
   text-align: center;
 }
@@ -7853,7 +7670,6 @@ body.working-out #paddles {
   line-height: 1.45;
 }
 
-.account-confirm,
 .finish-account {
   margin: 12px 0;
   padding: 12px;
@@ -7863,7 +7679,6 @@ body.working-out #paddles {
   border-radius: 8px;
 }
 
-.account-confirm p,
 .finish-account p {
   margin: 0;
 }

@@ -135,6 +135,7 @@
     <link rel="modulepreload" href="js/view/riderSwitcher.js" />
     <link rel="modulepreload" href="js/view/screensDialog.js" />
     <link rel="modulepreload" href="js/view/seasonPicker.js" />
+    <link rel="modulepreload" href="js/view/selectChoices.js" />
     <link rel="modulepreload" href="js/view/splitsView.js" />
     <link rel="modulepreload" href="js/view/startMenu.js" />
     <link rel="modulepreload" href="js/view/stravaUploadView.js" />
@@ -190,6 +191,7 @@
     <link rel="modulepreload" href="js/ride/rideStreamStore.js" />
     <link rel="modulepreload" href="js/route/network.js" />
     <link rel="modulepreload" href="js/util/emitter.js" />
+    <link rel="modulepreload" href="js/view/choiceGroup.js" />
     <link rel="modulepreload" href="js/view/dom.js" />
     <link rel="modulepreload" href="js/view/remoteRiders.js" />
     <link rel="modulepreload" href="js/view/rideMapTheme.js" />
@@ -207,6 +209,7 @@
     <link rel="modulepreload" href="js/world/roads.js" />
     <link rel="modulepreload" href="js/world/studioLayout.js" />
     <link rel="modulepreload" href="js/ride/rideStream.js" />
+    <link rel="modulepreload" href="js/view/icons.js" />
     <link rel="modulepreload" href="js/view3d/biomes/temperate.js" />
     <link rel="modulepreload" href="js/view3d/biomes/winter/index.js" />
     <link rel="modulepreload" href="js/world/vec.js" />
@@ -571,81 +574,93 @@
               </nav>
               <main class="m-main menu-pages">
                 <div class="menu-page" data-menu-page="goals" role="region" aria-labelledby="profile-nav-goals" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="goals.page">Goals</h2>
-                    <p id="profile-goals-empty" class="field-hint" hidden data-i18n="goals.empty">No goals yet. Set one for the season and every ride counts towards it: OpenRadlr turns it into a step for each week, with an easy week every fourth.</p>
-                    <ul id="profile-goals" class="goal-cards"></ul>
-                    <button type="button" id="profile-goal-new" class="secondary" data-i18n="goals.new">Set a goal</button>
-                    <label id="goal-image-row" class="goal-image-row" hidden><span data-i18n="goals.image.label">On the ride's summary image</span>
-                      <select id="goal-image">
-                        <option value="reached" data-i18n="goals.image.reached">Reached goals</option>
-                        <option value="progress" data-i18n="goals.image.progress">Goals and this week's progress</option>
-                        <option value="off" data-i18n="goals.image.off">Nothing</option>
-                      </select>
-                    </label>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="goals.page">Goals</h2></header>
+                  <div class="m-panels">
+                    <section class="m-panel m-glass">
+                      <p id="profile-goals-empty" class="m-hint" hidden data-i18n="goals.empty">No goals yet. Set one for the season and every ride counts towards it: OpenRadlr turns it into a step for each week, with an easy week every fourth.</p>
+                      <ul id="profile-goals" class="goal-cards"></ul>
+                      <div class="m-row"><button type="button" id="profile-goal-new" class="m-btn" data-i18n="goals.new">Set a goal</button></div>
+                      <div id="goal-image-row" class="m-field" hidden>
+                        <span id="goal-image-label" class="m-field-label" data-i18n="goals.image.label">On the ride's summary image</span>
+                        <select id="goal-image" aria-labelledby="goal-image-label">
+                          <option value="reached" data-i18n="goals.image.reached">Reached goals</option>
+                          <option value="progress" data-i18n="goals.image.progress">Goals and this week's progress</option>
+                          <option value="off" data-i18n="goals.image.off">Nothing</option>
+                        </select>
+                      </div>
+                    </section>
+                    <form id="goal-form" class="m-panel m-glass" hidden novalidate>
+                      <h3 id="goal-form-title" data-i18n="goals.form.new">New goal</h3>
+                      <div class="m-field">
+                        <span id="goal-kind-label" class="m-field-label" data-i18n="goals.form.kind">Kind</span>
+                        <select id="goal-kind" aria-labelledby="goal-kind-label">
+                          <option value="total" data-i18n="goals.kind.total">A total over the season</option>
+                          <option value="long" data-i18n="goals.kind.long">One long ride</option>
+                          <option value="lap" data-i18n="goals.kind.lap">A lap time on a route</option>
+                        </select>
+                      </div>
+                      <div id="goal-metric-row" class="m-field">
+                        <span id="goal-metric-label" class="m-field-label" data-i18n="goals.form.metric">Count</span>
+                        <select id="goal-metric" aria-labelledby="goal-metric-label">
+                          <option value="distance" data-i18n="goals.metric.distance">Distance</option>
+                          <option value="time" data-i18n="goals.metric.time">Riding time</option>
+                          <option value="climb" data-i18n="goals.metric.climb">Climbing</option>
+                        </select>
+                      </div>
+                      <div id="goal-route-row" class="m-field" hidden>
+                        <span id="goal-route-label" class="m-field-label" data-i18n="goals.form.route">Route</span>
+                        <select id="goal-route" aria-labelledby="goal-route-label"></select>
+                      </div>
+                      <p id="goal-no-routes" class="m-hint" hidden data-i18n="goals.form.noRoutes">Ride a full lap of a loop route first: a lap goal starts from your best lap.</p>
+                      <label class="m-field"><span class="m-field-label"><span><span data-i18n="goals.form.target">Target</span> (<span id="goal-target-unit"></span>)</span></span> <input id="goal-target" class="m-input" inputmode="decimal" autocomplete="off" /></label>
+                      <div class="m-field">
+                        <span id="goal-end-label" class="m-field-label" data-i18n="goals.form.end">By</span>
+                        <select id="goal-end" aria-labelledby="goal-end-label"></select>
+                      </div>
+                      <label id="goal-date-row" class="m-field" hidden><span class="m-field-label" data-i18n="goals.form.date">Date</span> <input id="goal-date" class="m-input" type="date" /></label>
+                      <p id="goal-form-error" class="m-error" role="alert" hidden></p>
+                      <div class="m-row">
+                        <button type="button" id="goal-cancel" class="m-btn" data-i18n="goals.form.cancel">Cancel</button>
+                        <button type="submit" class="m-btn m-primary" data-i18n="goals.form.save">Save goal</button>
+                      </div>
+                    </form>
                   </div>
-                  <form id="goal-form" class="panel goal-form" hidden novalidate>
-                    <h3 id="goal-form-title" data-i18n="goals.form.new">New goal</h3>
-                    <label><span data-i18n="goals.form.kind">Kind</span>
-                      <select id="goal-kind">
-                        <option value="total" data-i18n="goals.kind.total">A total over the season</option>
-                        <option value="long" data-i18n="goals.kind.long">One long ride</option>
-                        <option value="lap" data-i18n="goals.kind.lap">A lap time on a route</option>
-                      </select>
-                    </label>
-                    <label id="goal-metric-row"><span data-i18n="goals.form.metric">Count</span>
-                      <select id="goal-metric">
-                        <option value="distance" data-i18n="goals.metric.distance">Distance</option>
-                        <option value="time" data-i18n="goals.metric.time">Riding time</option>
-                        <option value="climb" data-i18n="goals.metric.climb">Climbing</option>
-                      </select>
-                    </label>
-                    <label id="goal-route-row" hidden><span data-i18n="goals.form.route">Route</span> <select id="goal-route"></select></label>
-                    <p id="goal-no-routes" class="field-hint" hidden data-i18n="goals.form.noRoutes">Ride a full lap of a loop route first: a lap goal starts from your best lap.</p>
-                    <label><span class="label-text"><span data-i18n="goals.form.target">Target</span> (<span id="goal-target-unit"></span>)</span> <input id="goal-target" inputmode="decimal" autocomplete="off" /></label>
-                    <label><span data-i18n="goals.form.end">By</span> <select id="goal-end"></select></label>
-                    <label id="goal-date-row" hidden><span data-i18n="goals.form.date">Date</span> <input id="goal-date" type="date" /></label>
-                    <p id="goal-form-error" class="error" role="alert" hidden></p>
-                    <div class="profile-data-actions">
-                      <button type="submit" data-i18n="goals.form.save">Save goal</button>
-                      <button type="button" id="goal-cancel" class="secondary" data-i18n="goals.form.cancel">Cancel</button>
-                    </div>
-                  </form>
                 </div>
                 <div class="menu-page" data-menu-page="overview" role="region" aria-labelledby="profile-nav-overview" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.overview">Overview</h2>
-                    <p id="profile-rider" class="profile-rider"></p>
-                    <p id="profile-ftp" class="muted"></p>
-                    <button type="button" id="profile-goals-link" class="goal-link" hidden></button>
-                    <p id="profile-empty" class="field-hint" hidden></p>
-                  </div>
-                  <div id="profile-totals-panel" class="panel">
-                    <h3 data-i18n="profilePage.totals">Totals</h3>
-                    <dl id="profile-totals" class="profile-totals"></dl>
-                  </div>
-                  <div id="profile-ftp-panel" class="panel">
-                    <h3 data-i18n="profilePage.ftp.title">FTP over time</h3>
-                    <canvas id="profile-ftp-chart" class="profile-ftp-chart" role="img"></canvas>
-                    <ul id="profile-ftp-legend" class="profile-legend">
-                      <li class="legend-set" data-i18n="profilePage.ftp.legendSet">Set FTP</li>
-                      <li class="legend-estimate" data-i18n="profilePage.ftp.legendEstimate">Estimated from your rides</li>
-                      <li class="legend-test" data-i18n="profilePage.ftp.legendTest">FTP test</li>
-                    </ul>
-                    <p id="profile-ftp-note" class="field-hint" hidden data-i18n="profilePage.ftp.notEnough">Ride with a power meter or smart trainer for a few weeks to see your FTP move.</p>
-                  </div>
-                  <div class="panel">
-                    <h3 data-i18n="profilePage.bestLaps">Best laps</h3>
-                    <ul id="profile-bests" class="profile-list"></ul>
-                    <p id="profile-bests-none" class="field-hint" hidden data-i18n="profilePage.bestLaps.none">No best laps yet. Ride a full lap of a loop route to set one.</p>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="profilePage.overview">Overview</h2></header>
+                  <div class="m-panels">
+                    <section class="m-panel m-glass m-wide">
+                      <p id="profile-rider" class="profile-rider"></p>
+                      <p id="profile-ftp" class="m-hint"></p>
+                      <button type="button" id="profile-goals-link" class="goal-link" hidden></button>
+                      <p id="profile-empty" class="m-hint" hidden></p>
+                    </section>
+                    <section id="profile-totals-panel" class="m-panel m-glass">
+                      <h3 data-i18n="profilePage.totals">Totals</h3>
+                      <dl id="profile-totals" class="profile-totals"></dl>
+                    </section>
+                    <section id="profile-ftp-panel" class="m-panel m-glass">
+                      <h3 data-i18n="profilePage.ftp.title">FTP over time</h3>
+                      <canvas id="profile-ftp-chart" class="profile-ftp-chart" role="img"></canvas>
+                      <ul id="profile-ftp-legend" class="profile-legend">
+                        <li class="legend-set" data-i18n="profilePage.ftp.legendSet">Set FTP</li>
+                        <li class="legend-estimate" data-i18n="profilePage.ftp.legendEstimate">Estimated from your rides</li>
+                        <li class="legend-test" data-i18n="profilePage.ftp.legendTest">FTP test</li>
+                      </ul>
+                      <p id="profile-ftp-note" class="m-hint" hidden data-i18n="profilePage.ftp.notEnough">Ride with a power meter or smart trainer for a few weeks to see your FTP move.</p>
+                    </section>
+                    <section class="m-panel m-glass">
+                      <h3 data-i18n="profilePage.bestLaps">Best laps</h3>
+                      <ul id="profile-bests" class="profile-list"></ul>
+                      <p id="profile-bests-none" class="m-hint" hidden data-i18n="profilePage.bestLaps.none">No best laps yet. Ride a full lap of a loop route to set one.</p>
+                    </section>
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="achievements" role="region" aria-labelledby="profile-nav-achievements" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.achievements">Achievements</h2>
-                    <p id="profile-achievements-count" class="muted"></p>
+                  <header class="m-page-head"><div><h2 class="m-display" data-i18n="profilePage.achievements">Achievements</h2><p id="profile-achievements-count"></p></div></header>
+                  <section class="m-panel m-glass">
                     <ul id="profile-achievements" class="achievement-grid"></ul>
-                  </div>
+                  </section>
                 </div>
                 <div class="menu-page" data-menu-page="look" role="region" aria-labelledby="profile-nav-look" hidden>
                   <div class="m-look">
@@ -662,38 +677,40 @@
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="boards" role="region" aria-labelledby="profile-nav-boards" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.tab.boards">My boards</h2>
-                    <p class="field-hint" data-i18n="boards.page.intro">Put your own pictures and lines on the billboards by the road. They stay on this device and only you see them.</p>
-                    <p id="boards-count" class="field-hint"></p>
-                    <p id="boards-empty" class="field-hint" hidden></p>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="profilePage.tab.boards">My boards</h2></header>
+                  <div class="m-panels">
+                  <section class="m-panel m-glass">
+                    <p class="m-hint" data-i18n="boards.page.intro">Put your own pictures and lines on the billboards by the road. They stay on this device and only you see them.</p>
+                    <p id="boards-count" class="m-hint"></p>
+                    <p id="boards-empty" class="m-hint" hidden></p>
                     <ul id="boards-list" class="my-boards-list"></ul>
-                  </div>
-                  <form id="boards-form" class="panel board-form" novalidate>
-                    <label><span data-i18n="boards.page.picture">Picture</span> <input id="boards-file" type="file" accept="image/*" /></label>
+                  </section>
+                  <form id="boards-form" class="m-panel m-glass board-form" novalidate>
+                    <div class="m-field"><span class="m-field-label" data-i18n="boards.page.picture">Picture</span> <label class="m-btn board-file"><input id="boards-file" class="visually-hidden" type="file" accept="image/*" /><span data-i18n="boards.page.choose">Choose a picture</span></label></div>
                     <div id="boards-crop-row" class="board-crop-row" hidden>
                       <div id="boards-crop" class="board-crop" aria-label="Drag the picture to move it" data-i18n-attr="aria-label:boards.page.drag">
                         <canvas id="boards-crop-canvas" class="board-canvas"></canvas>
                       </div>
-                      <label><span data-i18n="boards.page.zoom">Zoom</span> <input id="boards-zoom" type="range" min="1" max="8" step="0.05" value="1" /></label>
+                      <label class="m-field"><span class="m-field-label" data-i18n="boards.page.zoom">Zoom</span> <input id="boards-zoom" type="range" min="1" max="8" step="0.05" value="1" /></label>
                     </div>
-                    <label><span data-i18n="boards.page.text">Line of text</span> <input id="boards-text" type="text" maxlength="80" autocomplete="off" /></label>
+                    <label class="m-field"><span class="m-field-label" data-i18n="boards.page.text">Line of text</span> <input id="boards-text" class="m-input" type="text" maxlength="80" autocomplete="off" /></label>
                     <canvas id="boards-preview" class="board-canvas" role="img" aria-label="Preview of the board" data-i18n-attr="aria-label:boards.page.preview"></canvas>
-                    <p id="boards-error" class="error" role="alert" hidden></p>
-                    <button type="submit" id="boards-add" data-i18n="boards.page.add">Add</button>
+                    <p id="boards-error" class="m-error" role="alert" hidden></p>
+                    <div class="m-row"><button type="submit" id="boards-add" class="m-btn m-primary" data-i18n="boards.page.add">Add</button></div>
                   </form>
-                </div>
-                <div class="menu-page" data-menu-page="rides" role="region" aria-labelledby="profile-nav-rides" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.rides.title">Rides</h2>
-                    <p id="profile-rides-empty" class="field-hint" hidden data-i18n="profilePage.rides.empty">No rides yet. Every ride you finish shows up here.</p>
-                    <ul id="profile-rides" class="profile-rides"></ul>
-                    <button type="button" id="profile-rides-more" class="secondary small" hidden data-i18n="profilePage.rides.more">Show more</button>
                   </div>
                 </div>
+                <div class="menu-page" data-menu-page="rides" role="region" aria-labelledby="profile-nav-rides" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="profilePage.rides.title">Rides</h2></header>
+                  <section class="m-panel m-glass">
+                    <p id="profile-rides-empty" class="m-hint" hidden data-i18n="profilePage.rides.empty">No rides yet. Every ride you finish shows up here.</p>
+                    <ul id="profile-rides" class="profile-rides"></ul>
+                    <div class="m-row"><button type="button" id="profile-rides-more" class="m-btn m-small" hidden data-i18n="profilePage.rides.more">Show more</button></div>
+                  </section>
+                </div>
                 <div class="menu-page" data-menu-page="account" role="region" aria-labelledby="profile-nav-account" hidden>
-                  <div class="panel account-panel">
-                    <h2 class="visually-hidden" data-i18n="account.title">Account</h2>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="account.title">Account</h2></header>
+                  <div class="m-panel m-glass account-panel">
                     <!-- Signed out: one field, then the code; a passkey for those who have one -->
                     <div id="account-signed-out" class="account-auth">
                       <div class="account-hero">
@@ -704,8 +721,8 @@
                       <form id="account-email-form" class="account-form" novalidate>
                         <label class="visually-hidden" for="account-email" data-i18n="account.email">Email</label>
                         <div class="account-inline">
-                          <input id="account-email" type="email" autocomplete="email" inputmode="email" maxlength="254" required placeholder="name@example.org" data-i18n-attr="placeholder:account.email.placeholder" />
-                          <button type="submit" id="account-email-send" class="primary" data-i18n="account.email.send">Continue</button>
+                          <input id="account-email" class="m-input" type="email" autocomplete="email" inputmode="email" maxlength="254" required placeholder="name@example.org" data-i18n-attr="placeholder:account.email.placeholder" />
+                          <button type="submit" id="account-email-send" class="m-btn m-primary" data-i18n="account.email.send">Continue</button>
                         </div>
                         <p class="account-fine" data-i18n="account.email.hint">No password: we email you a code. New here? It creates your account.</p>
                         <div id="account-passkey-or" class="account-or"><span data-i18n="account.or">or</span></div>
@@ -713,8 +730,8 @@
                       </form>
                       <form id="account-code-form" class="account-form" novalidate hidden>
                         <p id="account-code-sent" class="account-code-sent"></p>
-                        <input id="account-code" class="account-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="000000" aria-label="Code" data-i18n-attr="aria-label:account.code" />
-                        <button type="submit" id="account-code-verify" class="primary" data-i18n="account.code.verify">Sign in</button>
+                        <input id="account-code" class="m-input account-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="000000" aria-label="Code" data-i18n-attr="aria-label:account.code" />
+                        <button type="submit" id="account-code-verify" class="m-btn m-primary" data-i18n="account.code.verify">Sign in</button>
                         <p class="account-links">
                           <button type="button" id="account-code-resend" class="account-link" data-i18n="account.code.resend">Send a new code</button>
                           <span aria-hidden="true">·</span>
@@ -730,7 +747,7 @@
                           <p id="account-who" class="account-email"></p>
                           <p id="account-since" class="account-fine"></p>
                         </div>
-                        <button type="button" id="account-sign-out" class="secondary small" data-i18n="account.signOut">Sign out</button>
+                        <button type="button" id="account-sign-out" class="m-btn m-small" data-i18n="account.signOut">Sign out</button>
                       </div>
 
                       <section class="account-group" aria-labelledby="account-backup-title">
@@ -741,8 +758,8 @@
                             <p id="account-rider-status" class="account-row-title"></p>
                             <p id="account-rider-detail" class="account-fine"></p>
                           </div>
-                          <button type="button" id="account-save-rider" class="primary small account-row-action" hidden data-i18n="account.saveRider">Save this rider</button>
-                          <button type="button" id="account-backup" class="secondary small account-row-action" hidden data-i18n="account.backupNow">Back up now</button>
+                          <button type="button" id="account-save-rider" class="m-btn m-primary m-small account-row-action" hidden data-i18n="account.saveRider">Save this rider</button>
+                          <button type="button" id="account-backup" class="m-btn m-small account-row-action" hidden data-i18n="account.backupNow">Back up now</button>
                         </div>
                         <p class="account-group-note" data-i18n="account.note">Your email address and, for each rider you save, their profile, goals, progress, settings, best laps and rides. Never the private half of your rider key.</p>
                       </section>
@@ -779,16 +796,9 @@
                             <span class="account-fine" data-i18n="account.delete.hint">Deletes the account and its backups. What is on this device stays.</span>
                           </span>
                         </button>
-                        <div id="account-delete-confirm" class="account-confirm" role="alertdialog" aria-labelledby="account-delete-text" hidden>
-                          <p id="account-delete-text" data-i18n="account.delete.confirm">Delete your account and everything backed up in it? What is on this device stays.</p>
-                          <div class="account-confirm-actions">
-                            <button type="button" id="account-delete-cancel" class="secondary small" data-i18n="pin.cancel">Cancel</button>
-                            <button type="button" id="account-delete-go" class="danger small" data-i18n="account.delete.go">Delete for good</button>
-                          </div>
-                        </div>
                       </section>
                     </div>
-                    <p id="account-error" class="error account-error" role="alert" hidden></p>
+                    <p id="account-error" class="m-error account-error" role="alert" hidden></p>
                     <details id="account-note" class="account-note">
                       <summary data-i18n="account.note.title">What does the account keep?</summary>
                       <p data-i18n="account.note">Your email address and, for each rider you save, their profile, goals, progress, settings, best laps and rides. Never the private half of your rider key.</p>
@@ -796,27 +806,28 @@
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="data" role="region" aria-labelledby="profile-nav-data" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.data">Your data</h2>
-                    <p class="field-hint" data-i18n="profilePage.data.lede">What OpenRadlr keeps in this browser. It stays on this device.</p>
+                  <header class="m-page-head"><div><h2 class="m-display" data-i18n="profilePage.data">Your data</h2><p data-i18n="profilePage.data.lede">What OpenRadlr keeps in this browser. It stays on this device.</p></div></header>
+                  <div class="m-panels">
+                  <section class="m-panel m-glass m-wide">
                     <ul id="profile-data" class="profile-data"></ul>
-                    <p id="profile-data-error" class="error" role="alert" hidden></p>
-                    <div class="profile-data-actions">
-                      <button type="button" id="profile-export" class="secondary" data-i18n="profilePage.data.export">Export as a file</button>
-                      <button type="button" id="profile-delete-all" class="secondary profile-ride-delete" data-i18n="profilePage.data.deleteAll">Delete everything on this device</button>
-                      <button type="button" id="profile-delete-rider" class="secondary profile-ride-delete" hidden data-i18n="profilePage.data.deleteRider">Delete this rider</button>
+                    <p id="profile-data-error" class="m-error" role="alert" hidden></p>
+                    <div class="m-row">
+                      <button type="button" id="profile-export" class="m-btn" data-i18n="profilePage.data.export">Export as a file</button>
+                      <button type="button" id="profile-delete-all" class="m-btn m-danger" data-i18n="profilePage.data.deleteAll">Delete everything on this device</button>
+                      <button type="button" id="profile-delete-rider" class="m-btn m-danger" hidden data-i18n="profilePage.data.deleteRider">Delete this rider</button>
                     </div>
-                    <div id="pin-settings" class="pin-settings">
+                  </section>
+                    <section id="pin-settings" class="m-panel m-glass pin-settings">
                       <h3 data-i18n="pin.settings.title">PIN lock</h3>
-                      <p class="field-hint" data-i18n="pin.settings.lede">Keeps others from opening your profile by accident. It is not encryption: your data stays in this browser.</p>
-                      <p id="pin-status" class="field-hint"></p>
-                      <div class="profile-data-actions">
-                        <button type="button" id="pin-set" class="secondary" data-i18n="pin.button.set">Set a PIN</button>
-                        <button type="button" id="pin-change" class="secondary" data-i18n="pin.button.change">Change PIN</button>
-                        <button type="button" id="pin-remove" class="secondary" data-i18n="pin.button.remove">Remove PIN</button>
+                      <p class="m-hint" data-i18n="pin.settings.lede">Keeps others from opening your profile by accident. It is not encryption: your data stays in this browser.</p>
+                      <p id="pin-status" class="m-hint"></p>
+                      <div class="m-row">
+                        <button type="button" id="pin-set" class="m-btn" data-i18n="pin.button.set">Set a PIN</button>
+                        <button type="button" id="pin-change" class="m-btn" data-i18n="pin.button.change">Change PIN</button>
+                        <button type="button" id="pin-remove" class="m-btn" data-i18n="pin.button.remove">Remove PIN</button>
                       </div>
-                    </div>
-                    <p class="field-hint" data-i18n="profilePage.data.note">What leaves this device: while you ride, the server gets your name, weight, riding level and rider key, and your live ride. A ride goes to Strava only when you upload it, and to an account only once you save this rider there. Everything else stays here.</p>
+                    </section>
+                    <section class="m-panel m-glass"><p class="m-hint" data-i18n="profilePage.data.note">What leaves this device: while you ride, the server gets your name, weight, riding level and rider key, and your live ride. A ride goes to Strava only when you upload it, and to an account only once you save this rider there. Everything else stays here.</p></section>
                   </div>
                 </div>
               </main>
@@ -1520,16 +1531,28 @@
       </form>
     </div>
     <!-- Every delete in the profile asks here first: what goes, what changes, what stays (view/deleteConfirm.js) -->
-    <div id="delete-confirm" class="delete-confirm" role="alertdialog" aria-modal="true" aria-labelledby="delete-confirm-title" aria-describedby="delete-confirm-lines" hidden>
-      <div class="delete-card">
-        <h2 id="delete-confirm-title"></h2>
+    <div id="account-delete-confirm" class="m-host m-confirm-host" role="alertdialog" aria-modal="true" aria-labelledby="account-delete-title" aria-describedby="account-delete-text" hidden>
+      <div class="m-confirm-scrim"></div>
+      <div class="m-confirm m-glass">
+        <h2 id="account-delete-title" class="m-display" data-i18n="account.delete.title">Delete your account?</h2>
+        <p id="account-delete-text" data-i18n="account.delete.confirm">Everything backed up in it goes for good. What is on this device stays.</p>
+        <div class="m-row">
+          <button type="button" id="account-delete-cancel" class="m-btn" data-i18n="pin.cancel">Cancel</button>
+          <button type="button" id="account-delete-go" class="m-btn m-danger" data-i18n="account.delete.go">Delete for good</button>
+        </div>
+      </div>
+    </div>
+    <div id="delete-confirm" class="m-host m-confirm-host" role="alertdialog" aria-modal="true" aria-labelledby="delete-confirm-title" aria-describedby="delete-confirm-lines" hidden>
+      <div class="m-confirm-scrim"></div>
+      <div class="m-confirm m-glass">
+        <h2 id="delete-confirm-title" class="m-display"></h2>
         <ul id="delete-confirm-lines" class="delete-lines"></ul>
-        <label id="delete-confirm-tick-row" class="check" hidden><input id="delete-confirm-tick" type="checkbox" /> <span data-i18n="profilePage.delete.everything.tick">I understand this cannot be undone</span></label>
-        <p id="delete-confirm-error" class="error" role="alert" hidden></p>
-        <div class="delete-actions">
-          <button type="button" id="delete-confirm-export" class="secondary" data-i18n="profilePage.delete.export">Export first</button>
-          <button type="button" id="delete-confirm-cancel" class="secondary" data-i18n="profilePage.delete.cancel">Cancel</button>
-          <button type="button" id="delete-confirm-go" class="danger"></button>
+        <label id="delete-confirm-tick-row" class="m-switch-row" hidden><span data-i18n="profilePage.delete.everything.tick">I understand this cannot be undone</span> <input id="delete-confirm-tick" class="m-switch" type="checkbox" role="switch" /></label>
+        <p id="delete-confirm-error" class="m-error" role="alert" hidden></p>
+        <div class="m-row">
+          <button type="button" id="delete-confirm-export" class="m-btn m-quiet" data-i18n="profilePage.delete.export">Export first</button>
+          <button type="button" id="delete-confirm-cancel" class="m-btn" data-i18n="profilePage.delete.cancel">Cancel</button>
+          <button type="button" id="delete-confirm-go" class="m-btn m-danger"></button>
         </div>
       </div>
     </div>

@@ -18,8 +18,10 @@
   { "name": "profile-look-end", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-look" }, { "scroll": "#look-choices" }] },
   { "name": "profile-boards", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-boards" }] },
   { "name": "profile-rides", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-rides" }] },
+  { "name": "profile-account", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-account" }] },
   { "name": "profile-data", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-data" }] },
   { "name": "profile-delete-confirm", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-data" }, { "click": "#profile-delete-all" }] },
+  { "name": "account-delete-confirm", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-account" }, { "unhide": "#account-delete-confirm" }] },
   { "name": "pin-dialog", "start": "menu", "steps": [{ "unhide": "#pin-dialog" }] },
 
   { "name": "ride-hud", "start": "ride" },
