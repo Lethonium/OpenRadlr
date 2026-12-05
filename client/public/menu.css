@@ -316,12 +316,10 @@ label.m-btn { color: var(--m-ink); }
 .m-start .m-tabs { margin: 0 0 var(--m-s4); }
 .m-start .m-tabs button { display: inline-flex; align-items: center; gap: var(--m-s2); }
 .m-start .route-directions button { display: grid; justify-items: center; line-height: 1.2; padding-block: var(--m-s1); }
-.m-lang { margin-left: auto; }
 .m-settings { display: grid; gap: var(--m-s5); }
 /* The rider panel holds the phone's fixed Ride dock: a backdrop-filter would make the panel the dock's frame, so it
    gets a denser glass without one. */
 .start-panel.m-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(16,20,26,.88); }
-.m-lang .m-seg button { min-height: 36px; padding: 0 var(--m-s3); font-size: var(--m-t-sm); }
 .route-card {
   position: relative; width: 100%; min-height: 92px; text-align: left; display: grid; align-content: space-between; gap: var(--m-s3);
   padding: var(--m-s4) var(--m-s5); border-radius: var(--m-r-md); background: var(--m-glass-2); border: 2px solid var(--m-line);

@@ -5345,23 +5345,31 @@ body.paddling .lane-button {
   margin-top: 8px;
 }
 
-/* Auto width (Chrome/Safari), so a longer language name still fits. */
+/* Auto width (Chrome/Safari), so a longer language name still fits. A small pill in the menu kit's colours. */
 .lang-select {
   field-sizing: content;
   width: auto;
   flex: none;
   margin-left: auto;
   appearance: none;
-  padding: 6px 28px 6px 12px;
-  font-size: 13px;
-  color: var(--muted);
-  background-color: var(--surface);
+  min-height: 36px;
+  padding: 0 30px 0 14px;
+  font: inherit;
+  font-size: var(--m-t-sm);
+  font-weight: 600;
+  color: var(--m-ink-2);
+  background-color: var(--m-glass-2);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%239aa3ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 11px center;
-  border: 1px solid var(--border);
+  background-position: right 12px center;
+  border: 1px solid var(--m-line);
   border-radius: 999px;
   cursor: pointer;
+}
+
+.lang-select:hover {
+  border-color: var(--m-line-strong);
+  color: var(--m-ink);
 }
 
 /* Phones: the logo and language share a row; the server status gets the next one whole. */

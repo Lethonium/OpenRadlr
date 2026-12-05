@@ -1093,7 +1093,6 @@ function refreshMyLook() {
 function initSetup() {
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
-  upgradeOnce($("lang-select"), { kind: "seg" });
   // The start settings: the same controls and pictures as the ride's View page.
   upgradeOnce($("start-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
   upgradeOnce($("start-weather"), { kind: "seg" });
