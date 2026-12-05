@@ -12,7 +12,7 @@
  * - `fill: css, text`: types `text` into it.
  * - `press: key`: presses a key ("Escape").
  * - `waitFor: css`: waits until it is visible.
- * - `scroll: css`: scrolls it to its end (the `-end` shots of long pages).
+ * - `scroll: css`: scrolls it and every scrolling box around it to their ends (the `-end` shots of long pages).
  * - `unhide: css`: drops its `hidden`, only for passing states no click holds still (loading screens, the
  *   still-riding prompt).
  *
