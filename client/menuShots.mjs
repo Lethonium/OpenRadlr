@@ -70,10 +70,12 @@ async function runStep(page, step) {
   else if (step.press) await page.keyboard.press(step.press);
   else if (step.waitFor) await page.locator(step.waitFor).first().waitFor({ state: "visible", timeout: TIMEOUT });
   else if (step.scroll) {
-    // The element and every box around it that scrolls, to their ends: the same selector then works whichever
-    // of them scrolls in a menu's old and new markup.
+    // The element and every box in or around it that scrolls, to their ends: the same selector then works
+    // whichever of them scrolls in a menu's old and new markup.
     await page.locator(step.scroll).first().evaluate((el) => {
-      for (let box = el; box; box = box.parentElement) if (box.scrollHeight > box.clientHeight) box.scrollTop = box.scrollHeight;
+      const around = [];
+      for (let box = el.parentElement; box; box = box.parentElement) around.push(box);
+      for (const box of [el, ...el.querySelectorAll("*"), ...around]) if (box.scrollHeight > box.clientHeight) box.scrollTop = box.scrollHeight;
     });
   }
   else if (step.unhide) await page.locator(step.unhide).first().evaluate((el) => { el.hidden = false; });
