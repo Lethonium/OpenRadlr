@@ -1,13 +1,11 @@
-// The in-game menu dialog: open/close, page navigation, confirm step, focus
-// handling. No markup or user-visible strings here; the markup (Task 8)
-// provides these hooks inside `root`:
+// A full menu screen (the ride menu, the profile): open/close, page navigation, confirm step, focus
+// handling. No markup or user-visible strings here; the markup provides these hooks inside `root`:
 //   [data-menu-page="<id>"]   page containers (hidden unless active)
-//   [data-menu-nav="<id>"]    page list entries (click opens the page)
+//   [data-menu-nav="<id>"]    the nav's entries (click opens the page; the open one is aria-current)
 //   [data-menu-backdrop]      dimmed backdrop (click on it closes)
-//   [data-menu-back]          back arrow on a phone's page screen
-//   [data-menu-close]         close button
-// State is exposed on root for CSS: `hidden`, `aria-modal`, `data-screen`
-// ("list" | "page"), `data-page` (open page id) and `data-confirm`.
+//   [data-menu-close]         buttons that close it (the round close button, the footer's primary)
+// The nav is always on screen (a rail, or a tab bar at the bottom of a phone), so a page is always open.
+// State is exposed on root for CSS: `hidden`, `aria-modal`, `data-page` (open page id) and `data-confirm`.
 // `onChange({ open, confirming })` reports every open/close and confirm step,
 // however it happened (Esc, backdrop, close button), so callers can sync
 // their own state (the opener's aria-expanded, the confirm card).
@@ -21,7 +19,7 @@ function defaultFocusables(root) {
 }
 
 export function createMenuDialog({
-  root, stack, matchNarrow, onPage = () => {}, onChange = () => {}, pages = [],
+  root, stack, onPage = () => {}, onChange = () => {}, pages = [],
   getActiveElement = () => document.activeElement,
   focusables = defaultFocusables(root),
 }) {
@@ -30,8 +28,7 @@ export function createMenuDialog({
   const pageEls = [...root.querySelectorAll("[data-menu-page]")];
   const navEls = [...root.querySelectorAll("[data-menu-nav]")];
   const backdrop = root.querySelector("[data-menu-backdrop]");
-  const backEl = root.querySelector("[data-menu-back]");
-  const closeEl = root.querySelector("[data-menu-close]");
+  const closeEls = [...root.querySelectorAll("[data-menu-close]")];
   let open = false;
   let confirming = false;
   let opener = null;
@@ -39,19 +36,22 @@ export function createMenuDialog({
   let removeConfirm = null;
   let reported = null;
 
-  const narrow = () => !!matchNarrow.matches;
-  const currentPage = () => (!open ? null : narrow() ? nav.page : (nav.page ?? pageIds[0] ?? null));
+  const currentPage = () => (!open ? null : (nav.page ?? pageIds[0] ?? null));
 
   function render() {
     const page = currentPage();
     root.hidden = !open;
     root.setAttribute("aria-modal", "true");
-    root.setAttribute("data-screen", page === null ? "list" : "page");
     if (page === null) root.removeAttribute("data-page"); else root.setAttribute("data-page", page);
     for (const el of pageEls) el.hidden = el.dataset.menuPage !== page || !pageIds.includes(page);
-    for (const el of navEls) el.hidden = !pageIds.includes(el.dataset.menuNav);
+    for (const el of navEls) {
+      el.hidden = !pageIds.includes(el.dataset.menuNav);
+      if (el.dataset.menuNav === page) el.setAttribute("aria-current", "page"); else el.removeAttribute("aria-current");
+    }
     if (page !== reported) {
       reported = page;
+      // On a phone the nav is a tab bar that scrolls sideways: keep the open page's tab in sight.
+      navEls.find((el) => el.dataset.menuNav === page)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       onPage(page);
     }
   }
@@ -77,22 +77,12 @@ export function createMenuDialog({
     opener = null;
   }
 
-  /** On a phone, a page goes back to the page list; false when there is no such step. */
-  function backToList() {
-    if (!narrow() || nav.page === null) return false;
-    const left = nav.page;
-    nav.back();
-    render();
-    navEls.find((el) => el.dataset.menuNav === left)?.focus();
-    return true;
-  }
-
   function openDialog(pageId) {
     if (!open) {
       open = true;
       opener = getActiveElement();
-      removeDialog = stack.push({ close, back: backToList });
-      if (!narrow()) nav.open(pageIds[0]); else nav.back();
+      removeDialog = stack.push({ close });
+      nav.open(pageIds[0]);
       render();
       onChange({ open, confirming });
     }
@@ -107,11 +97,6 @@ export function createMenuDialog({
     root.setAttribute("data-confirm", "");
     removeConfirm = stack.push({ close: cancelConfirm });
     onChange({ open, confirming });
-  }
-
-  function onNarrowChange() {
-    if (open && !narrow() && nav.page === null) nav.open(pageIds[0]);
-    render();
   }
 
   function onKeydown(event) {
@@ -138,18 +123,13 @@ export function createMenuDialog({
   }
   on(root, "keydown", onKeydown);
   on(backdrop, "click", (event) => { if (event.target === backdrop) close(); });
-  // On a phone the list and the page swap places, so the tapped entry (or the
-  // back button) disappears: focus moves to what is shown in its place.
-  on(backEl, "click", () => backToList());
-  on(closeEl, "click", () => close());
+  for (const el of closeEls) on(el, "click", () => close());
   for (const el of navEls) {
     on(el, "click", () => {
       nav.open(el.dataset.menuNav);
       render();
-      if (narrow()) backEl?.focus();
     });
   }
-  matchNarrow.addEventListener("change", onNarrowChange);
 
   render();
 
@@ -166,7 +146,6 @@ export function createMenuDialog({
     get isOpen() { return open; },
     get page() { return currentPage(); },
     dispose() {
-      matchNarrow.removeEventListener("change", onNarrowChange);
       for (const off of bound.splice(0)) off();
       removeConfirm?.();
       removeDialog?.();

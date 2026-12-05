@@ -3279,6 +3279,7 @@ async function startRide() {
   $("power-only").textContent = app.trainer?.controlBlocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
   document.body.classList.add("riding");
   $("hud-route").textContent = app.route.name;
+  $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
   app.rideStartedAt = now();
   app.pause = app.studio || app.workout ? null : new RidePause({ autoPause: Boolean(app.profile.autoPause) });
   app.parkedSince = new Map();
@@ -3746,6 +3747,7 @@ function startStudio({ simulated, setSimPower }) {
   const studio = app.studio;
   $("ride").dataset.mode = "studio";
   $("hud-route").textContent = app.route.name;
+  $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
   $("world-wrap").hidden = false;
   $("sim-panel").hidden = !simulated;
 
@@ -4257,12 +4259,10 @@ function initProfile() {
   app.profileDialog = createMenuDialog({
     root,
     stack: panels,
-    matchNarrow: matchMedia(MENU_NARROW_QUERY),
     pages: PROFILE_PAGES,
     // While a delete asks for confirmation, Tab stays in its card.
     focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : root),
     onPage: (page) => {
-      for (const item of root.querySelectorAll("[data-menu-nav]")) item.setAttribute("aria-current", String(item.dataset.menuNav === page));
       // A canvas on a hidden page has no size: draw the chart when its page shows.
       if (page === "overview") renderProfileFtp();
       if (page === "look") renderLook();
@@ -6309,11 +6309,9 @@ function initMenu() {
   app.menuDialog = createMenuDialog({
     root: $("menu"),
     stack: panels,
-    matchNarrow,
     pages: menuPages(),
     focusables: () => focusableIn($("menu")),
     onPage: (page) => {
-      for (const item of $("menu").querySelectorAll("[data-menu-nav]")) item.setAttribute("aria-current", String(item.dataset.menuNav === page));
       syncOverview(page);
       if (page === "goals") renderMenuGoals();
     },
@@ -6380,7 +6378,7 @@ function renderMenuStatus() {
   const ctx = menuStatusContext();
   for (const item of $("menu").querySelectorAll("[data-menu-nav]")) {
     const id = item.dataset.menuNav;
-    setText(item.querySelector(".menu-nav-title"), pageTitle(id));
+    setText(item.querySelector(".m-n-title"), pageTitle(id));
     setText(item.querySelector(".menu-nav-status"), pageStatus(id, ctx));
   }
   if (app.menuDialog?.page === "goals") renderMenuGoals();

@@ -52,12 +52,16 @@
   container: app / inline-size;
   font-size: var(--m-t-md); line-height: 1.4;
 }
+/* A menu screen over the game (the ride menu, the profile): the ride or the start menu stays visible behind its scrim. */
+.menu-dialog.m-host { position: fixed; inset: 0; z-index: 30; }
+.menu-dialog.m-host[hidden] { display: none; }
+.m-spacer { flex: 1; }
 /* .m-world is the live 3D canvas or menu world behind the screen; the preview uses screenshots. */
 .m-world { position: absolute; inset: 0; background: center / cover no-repeat; }
 
 /* Headings: the logo's heavy italic is the game's voice */
 .m-display {
-  font-weight: 800; font-style: italic; letter-spacing: -0.02em; line-height: 1.05; margin: 0;
+  font-weight: 800; font-style: italic; letter-spacing: -0.02em; line-height: 1.05; margin: 0; text-transform: none;
 }
 .m-eyebrow { font-size: var(--m-t-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--m-ink-3); margin: 0; }
 
@@ -134,12 +138,11 @@
   padding: var(--m-s4) var(--m-s6) var(--m-s5); border-top: 1px solid var(--m-line);
   background: linear-gradient(transparent, rgba(0,0,0,.25));
 }
-.m-screen-foot .m-spacer { flex: 1; }
 
 /* ============================================================
    4. CONTROLS — one control per kind of choice
    ============================================================ */
-kbd {
+.m-host kbd {
   font: 700 var(--m-t-xs) / 1 system-ui; padding: 4px 6px; border-radius: 6px; min-width: 22px; text-align: center;
   border: 1px solid var(--m-line-strong); border-bottom-width: 2px; color: var(--m-ink-2); display: inline-block;
 }
@@ -231,7 +234,7 @@ kbd {
 .m-switch[aria-checked="true"]::after { transform: translateX(20px); }
 
 /* Slider */
-input[type="range"] { width: 100%; accent-color: var(--m-accent); height: 32px; margin: 0; }
+.m-host input[type="range"] { width: 100%; accent-color: var(--m-accent); height: 32px; margin: 0; }
 
 /* Tabs (inside a page) */
 .m-tabs { display: flex; gap: var(--m-s1); border-bottom: 1px solid var(--m-line); overflow-x: auto; scrollbar-width: none; }
@@ -338,11 +341,10 @@ input[type="range"] { width: 100%; accent-color: var(--m-accent); height: 32px; 
   .m-look-side { overflow: visible; }
   .m-look-options { overflow: visible; padding: var(--m-s4); }
   .m-look-options .m-cards { --m-card-min: 92px; }
-  .m-main.m-look-main { padding: 0 var(--m-s4) var(--m-s4); }
   .m-quick { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; padding-bottom: calc(var(--m-s5) + env(safe-area-inset-bottom)); transform-origin: bottom; animation: sheet .26s var(--m-ease); }
   .m-quick::before { content: ""; justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--m-line-strong); margin: -8px 0 -8px; }
   .m-screen:has(.m-page-head) .m-screen-head .m-display { display: none; }
-  .m-screen-head .m-eyebrow, kbd, .m-screen-foot .m-hint, .m-stage-actions .m-rotate { display: none; }
+  .m-screen-head .m-eyebrow, .m-host kbd, .m-screen-foot .m-hint, .m-stage-actions .m-rotate { display: none; }
   .m-confirm { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; }
 }
 @keyframes sheet { from { transform: translateY(30%); opacity: 0; } }

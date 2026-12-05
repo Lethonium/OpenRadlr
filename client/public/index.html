@@ -552,25 +552,24 @@
         </div>
 
         <!-- Profile: the in-game menu's dialog over the start menu (pages left, page right; a phone shows the list first) -->
-        <div id="profile-dialog" class="menu-dialog profile-dialog" role="dialog" aria-label="Profile" hidden data-i18n-attr="aria-label:profilePage.title">
-          <div class="menu-backdrop" data-menu-backdrop>
-            <div class="menu-card">
-              <div class="menu-head">
-                <button type="button" class="icon-button menu-back" data-menu-back aria-label="Back to the menu pages" data-i18n-attr="aria-label:menuDialog.back">‹</button>
-                <h2 data-i18n="profilePage.title">Profile</h2>
-                <button type="button" class="icon-button" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close">×</button>
-              </div>
-              <nav class="menu-nav" aria-label="Profile pages" data-i18n-attr="aria-label:profilePage.pages">
-                <button type="button" id="profile-nav-goals" class="menu-nav-item" data-menu-nav="goals"><span class="menu-nav-title" data-i18n="goals.page">Goals</span></button>
-                <button type="button" id="profile-nav-overview" class="menu-nav-item" data-menu-nav="overview"><span class="menu-nav-title" data-i18n="profilePage.overview">Overview</span></button>
-                <button type="button" id="profile-nav-achievements" class="menu-nav-item" data-menu-nav="achievements"><span class="menu-nav-title" data-i18n="profilePage.achievements">Achievements</span></button>
-                <button type="button" id="profile-nav-look" class="menu-nav-item" data-menu-nav="look"><span class="menu-nav-title" data-i18n="look.page">Look</span></button>
-                <button type="button" id="profile-nav-boards" class="menu-nav-item" data-menu-nav="boards"><span class="menu-nav-title" data-i18n="profilePage.tab.boards">My boards</span></button>
-                <button type="button" id="profile-nav-rides" class="menu-nav-item" data-menu-nav="rides"><span class="menu-nav-title" data-i18n="profilePage.rides.title">Rides</span></button>
-                <button type="button" id="profile-nav-account" class="menu-nav-item" data-menu-nav="account" hidden><span class="menu-nav-title" data-i18n="account.title">Account</span></button>
-                <button type="button" id="profile-nav-data" class="menu-nav-item" data-menu-nav="data"><span class="menu-nav-title" data-i18n="profilePage.data">Your data</span></button>
+        <div id="profile-dialog" class="menu-dialog profile-dialog m-host" role="dialog" aria-label="Profile" hidden data-i18n-attr="aria-label:profilePage.title">
+            <div class="m-screen">
+              <header class="m-screen-head">
+                <div><p class="m-eyebrow" data-i18n="menuDialog.profileEyebrow">Your profile</p><h2 class="m-display" data-i18n="profilePage.title">Profile</h2></div>
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-icon-btn" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+              </header>
+              <nav class="m-nav" aria-label="Profile pages" data-i18n-attr="aria-label:profilePage.pages">
+                <button type="button" id="profile-nav-goals" data-menu-nav="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span class="m-n-title" data-i18n="goals.page">Goals</span></button>
+                <button type="button" id="profile-nav-overview" data-menu-nav="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="m-n-title" data-i18n="profilePage.overview">Overview</span></button>
+                <button type="button" id="profile-nav-achievements" data-menu-nav="achievements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="M8.5 10 6 2h4l2 5 2-5h4l-2.5 8"/></svg><span class="m-n-title" data-i18n="profilePage.achievements">Achievements</span></button>
+                <button type="button" id="profile-nav-look" data-menu-nav="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0z"/></svg><span class="m-n-title" data-i18n="look.page">Look</span></button>
+                <button type="button" id="profile-nav-boards" data-menu-nav="boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="11" rx="1"/><path d="M8 14v7M16 14v7M7 8h6"/></svg><span class="m-n-title" data-i18n="profilePage.tab.boards">My boards</span></button>
+                <button type="button" id="profile-nav-rides" data-menu-nav="rides"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="m-n-title" data-i18n="profilePage.rides.title">Rides</span></button>
+                <button type="button" id="profile-nav-account" data-menu-nav="account" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/><path d="m9 13 2 2 4-4"/></svg><span class="m-n-title" data-i18n="account.title">Account</span></button>
+                <button type="button" id="profile-nav-data" data-menu-nav="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="m-n-title" data-i18n="profilePage.data">Your data</span></button>
               </nav>
-              <div class="menu-pages">
+              <main class="m-main menu-pages">
                 <div class="menu-page" data-menu-page="goals" role="region" aria-labelledby="profile-nav-goals" hidden>
                   <div class="panel">
                     <h2 data-i18n="goals.page">Goals</h2>
@@ -818,9 +817,12 @@
                     <p class="field-hint" data-i18n="profilePage.data.note">What leaves this device: while you ride, the server gets your name, weight, riding level and rider key, and your live ride. A ride goes to Strava only when you upload it, and to an account only once you save this rider there. Everything else stays here.</p>
                   </div>
                 </div>
-              </div>
+              </main>
+              <footer class="m-screen-foot">
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-primary" data-menu-close data-i18n="menuDialog.done">Done</button>
+              </footer>
             </div>
-          </div>
         </div>
       </section>
 
@@ -1200,26 +1202,24 @@
         </aside>
 
         <!-- In-game menu: a dialog over the dimmed ride; page list left, page right (a phone shows the list first) -->
-        <div id="menu" class="menu-dialog" role="dialog" aria-label="Menu" hidden data-i18n-attr="aria-label:ride.menu">
-          <div id="menu-backdrop" class="menu-backdrop" data-menu-backdrop>
-            <div class="menu-card">
-              <div class="menu-head">
-                <button type="button" class="icon-button menu-back" data-menu-back aria-label="Back to the menu pages" data-i18n-attr="aria-label:menuDialog.back">‹</button>
-                <h2 data-i18n="ride.menu">Menu</h2>
-                <button type="button" class="icon-button" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close">×</button>
-              </div>
-              <div id="menu-strip" class="menu-strip" role="group" aria-label="Live power, speed and grade" data-i18n-attr="aria-label:overview.strip"></div>
-              <nav class="menu-nav" aria-label="Menu pages" data-i18n-attr="aria-label:menuDialog.pages">
-                <button type="button" id="menu-nav-overview" class="menu-nav-item" data-menu-nav="overview"><span id="menu-nav-overview-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-view" class="menu-nav-item" data-menu-nav="view"><span id="menu-nav-view-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-vehicle" class="menu-nav-item" data-menu-nav="vehicle"><span id="menu-nav-vehicle-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-race" class="menu-nav-item" data-menu-nav="race"><span id="menu-nav-race-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-events" class="menu-nav-item" data-menu-nav="events"><span id="menu-nav-events-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-training" class="menu-nav-item" data-menu-nav="training"><span id="menu-nav-training-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-goals" class="menu-nav-item" data-menu-nav="goals"><span id="menu-nav-goals-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-settings" class="menu-nav-item" data-menu-nav="settings"><span id="menu-nav-settings-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
+        <div id="menu" class="menu-dialog m-host" role="dialog" aria-label="Menu" hidden data-i18n-attr="aria-label:ride.menu">
+            <div class="m-screen">
+              <header class="m-screen-head">
+                <div><p id="menu-eyebrow" class="m-eyebrow"></p><h2 class="m-display" data-i18n="ride.menu">Menu</h2></div>
+                <div id="menu-strip" class="menu-strip" role="group" aria-label="Live power, speed and grade" data-i18n-attr="aria-label:overview.strip"></div>
+                <button type="button" class="m-btn m-icon-btn" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+              </header>
+              <nav class="m-nav" aria-label="Menu pages" data-i18n-attr="aria-label:menuDialog.pages">
+                <button type="button" id="menu-nav-overview" data-menu-nav="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span id="menu-nav-overview-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-view" data-menu-nav="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="menu-nav-view-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-vehicle" data-menu-nav="vehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M15 6h2l1.5 11M5.5 17 9 9h7l-4.5 8H5.5"/></svg><span id="menu-nav-vehicle-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-race" data-menu-nav="race"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4m0 0h13l-2 4 2 4H4"/></svg><span id="menu-nav-race-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-events" data-menu-nav="events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="menu-nav-events-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-training" data-menu-nav="training"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span id="menu-nav-training-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-goals" data-menu-nav="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span id="menu-nav-goals-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-settings" data-menu-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span id="menu-nav-settings-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
               </nav>
-              <div class="menu-pages">
+              <main class="m-main menu-pages">
                 <div class="menu-page" data-menu-page="overview" role="region" aria-labelledby="menu-nav-overview-title" hidden>
                   <div class="panel">
                     <h2 data-i18n="menuPage.overview">Overview</h2>
@@ -1400,8 +1400,8 @@
                     </dl>
                   </div>
                 </div>
-              </div>
-              <div class="menu-foot">
+              </main>
+              <footer class="m-screen-foot menu-foot">
                 <div id="finish-confirm" class="finish-confirm" role="alertdialog" aria-labelledby="finish-confirm-text" hidden>
                   <p id="finish-confirm-text" data-i18n="drawer.finishConfirm">Finish this ride? You can't continue it afterwards.</p>
                   <p class="field-hint" data-i18n="drawer.showsYourSummaryAnd">Shows your summary and photos; download the ride or upload it to Strava.</p>
@@ -1410,13 +1410,12 @@
                     <button type="button" id="finish-confirm-ok" class="primary" data-i18n="drawer.finishRide">Finish ride</button>
                   </div>
                 </div>
-                <div class="menu-foot-actions">
-                  <button type="button" id="menu-foot-photo" class="secondary" data-i18n="ride.takeAPhotoP">Take a photo (P)</button>
-                  <button type="button" id="finish-ride" class="primary" data-i18n="drawer.finishRide">Finish ride</button>
-                </div>
-              </div>
+                <button type="button" id="menu-foot-photo" class="m-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="m-label" data-i18n="ride.takeAPhoto">Take a photo</span> <kbd>P</kbd></button>
+                <button type="button" id="finish-ride" class="m-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4m0 0h16v9H4"/><path d="M8 4v9M12 4v9M16 4v9M4 8.5h16"/></svg><span class="m-label" data-i18n="drawer.finishRide">Finish ride</span></button>
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-primary" data-menu-close data-i18n="menuDialog.rideOn">Ride on</button>
+              </footer>
             </div>
-          </div>
         </div>
 
         <div id="finish" class="modal" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>
