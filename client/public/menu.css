@@ -139,6 +139,7 @@
 .m-error { margin: 0; font-size: var(--m-t-sm); font-weight: 600; color: var(--m-danger); }
 /* A row of buttons: the safe one first, the one that acts last */
 .m-row { display: flex; gap: var(--m-s3); justify-content: flex-end; flex-wrap: wrap; }
+.m-row.m-row-start { justify-content: flex-start; }
 .m-input {
   min-height: var(--m-tap); padding: 0 var(--m-s4); border-radius: var(--m-r-md); border: 1px solid var(--m-line-strong);
   background: var(--m-glass-2); color: var(--m-ink); font: inherit; font-size: var(--m-t-md); width: 100%; box-sizing: border-box;
@@ -175,6 +176,8 @@ label.m-btn { color: var(--m-ink); }
 .m-btn.m-primary { background: var(--m-accent); border-color: var(--m-accent); color: var(--m-accent-ink); font-weight: 800; font-style: italic; font-size: var(--m-t-lg); padding: 0 var(--m-s6); }
 .m-btn.m-primary kbd { color: var(--m-accent-ink); border-color: rgba(0,0,0,.35); font-style: normal; }
 .m-btn.m-danger { color: #ff8a8a; border-color: rgba(255,93,93,.4); background: rgba(255,93,93,.08); }
+/* The page's own action where the screen's primary is elsewhere (Start workout next to Ride on) */
+.m-btn.m-strong { border-color: var(--m-accent); color: var(--m-accent); }
 .m-btn.m-quiet { background: none; border-color: transparent; }
 .m-btn.m-small { min-height: 40px; padding: 0 var(--m-s4); font-size: var(--m-t-sm); }
 .m-icon-btn { width: var(--m-tap); height: var(--m-tap); padding: 0; border-radius: var(--m-r-pill); }

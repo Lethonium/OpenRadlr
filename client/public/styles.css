@@ -1627,15 +1627,6 @@ button.small {
 }
 
 /* Training / ERG */
-.mode-switch {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 10px;
-}
-
-.mode-switch .toggle {
-  flex: 1;
-}
 
 .erg-row {
   display: grid;
@@ -3557,18 +3548,6 @@ button.danger {
 
 .dot.remote {
   background: var(--remote);
-}
-
-.race-controls {
-  display: flex;
-  gap: 8px;
-  align-items: end;
-  margin-bottom: 8px;
-}
-
-.race-controls label {
-  grid-template-columns: auto auto;
-  align-items: center;
 }
 
 .feed {
@@ -5671,12 +5650,6 @@ body.paddling .lane-button {
   color: var(--accent);
 }
 
-.vehicle-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .vehicle-view {
   margin-top: 10px;
 }
@@ -6156,15 +6129,6 @@ body.working-out #paddles {
 
 .afk-prompt h2,
 .afk-prompt p {
-  margin: 0;
-}
-
-.finish-confirm {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.finish-confirm p {
   margin: 0;
 }
 

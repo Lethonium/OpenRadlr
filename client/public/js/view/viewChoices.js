@@ -32,7 +32,7 @@ const CAMERA_ART = {
   coach: drawing(`${ROOM}<circle cx="24" cy="10" r="2.5" />${LENS(24, 25)}`),
 };
 /** A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render. */
-function artFor(kind, id) {
+export function viewArt(kind, id) {
   if ((kind === "time" || kind === "season") && id === "auto") return icon("rotate");
   if (kind === "camera") return RENDERED_CAMERAS.includes(id) ? `${CHOICES}/camera-${id}.webp` : (CAMERA_ART[id] ?? icon("camera"));
   if (kind === "time") return id === "day" ? `${CHOICES}/season-summer.webp` : `${CHOICES}/time-${id}.webp`;
@@ -70,7 +70,7 @@ export function viewSections(controls, { full, selected }) {
       value: String(current[row.kind] ?? ""),
       hidden,
       options: items.map((item) => {
-        const art = row.control === "cards" ? artFor(row.kind, item.id) : undefined;
+        const art = row.control === "cards" ? viewArt(row.kind, item.id) : undefined;
         return art ? { ...item, art } : { ...item };
       }),
     });

@@ -33,7 +33,6 @@
   { "name": "ride-menu-race", "start": "ride", "steps": [{ "click": "#open-menu" }, { "click": "#menu-nav-race" }] },
   { "name": "ride-menu-events", "start": "ride", "steps": [{ "click": "#open-menu" }, { "click": "#menu-nav-events" }] },
   { "name": "ride-menu-training", "start": "ride", "steps": [{ "click": "#open-menu" }, { "click": "#menu-nav-training" }] },
-  { "name": "ride-menu-goals", "start": "ride", "steps": [{ "click": "#open-menu" }, { "click": "#menu-nav-goals" }] },
   { "name": "ride-menu-settings", "start": "ride", "steps": [{ "click": "#open-menu" }, { "click": "#menu-nav-settings" }] },
   { "name": "finish-confirm", "start": "ride", "steps": [{ "click": "#open-menu" }, { "click": "#finish-ride" }] },
   { "name": "finish-summary", "start": "ride", "steps": [{ "click": "#open-menu" }, { "click": "#finish-ride" }, { "click": "#finish-confirm-ok" }, { "waitFor": "#finish" }] },

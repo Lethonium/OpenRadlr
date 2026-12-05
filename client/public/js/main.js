@@ -35,7 +35,7 @@ import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refre
 import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoalLine, parseGoalForm, rotatingGoal } from "./view/goalsView.js";
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
-import { mountViewSections } from "./view/viewChoices.js";
+import { mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
@@ -3502,6 +3502,7 @@ function startRoad({ simulated, setSimPower }) {
   initViews();
   initTraining({ simulated, setSimPower });
   initHud();
+  initMenuChoices();
   initVehicle();
   startLemonHunt(app.route);
   startGhostLap(app.route);
@@ -6309,6 +6310,14 @@ function initHud() {
   setLayoutChoice(readSetting(LAYOUT_KEY) ?? "auto", { remember: false });
 }
 
+/** The ride menu's selects as the kit's controls (the same season pictures as the View page). */
+function initMenuChoices() {
+  upgradeSelect($("race-laps"), { kind: "seg" });
+  upgradeSelect($("workout-select"), { kind: "cards" });
+  upgradeSelect($("menu-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
+  upgradeSelect($("menu-weather"), { kind: "seg" });
+}
+
 /** The left drawer (riders and chat); the menu is a dialog, see toggleMenu. */
 function toggleDrawer(id) {
   const drawer = $(id);
@@ -6355,7 +6364,8 @@ function initMenu() {
     root: $("menu"),
     stack: panels,
     pages: menuPages(),
-    focusables: () => focusableIn($("menu")),
+    // While the finish confirm asks, Tab stays in its card.
+    focusables: () => focusableIn($("finish-confirm").hidden ? $("menu") : $("finish-confirm")),
     onPage: (page) => {
       syncOverview(page);
       if (page === "goals") renderMenuGoals();
