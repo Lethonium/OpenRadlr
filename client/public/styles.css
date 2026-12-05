@@ -802,13 +802,6 @@ label output {
   float: right;
 }
 
-.device-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
 .device-status {
   color: var(--muted);
   font-size: 14px;
@@ -864,12 +857,6 @@ label output {
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;
-}
-
-.muted-count {
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
 }
 
 /* 3D view */
@@ -1514,15 +1501,6 @@ button.small {
   /* A fixed height, like .canvas-workout: a percentage would grow with the backing store. */
   width: 100%;
   height: 56px;
-}
-
-.workout-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.workout-actions button {
-  flex: 1;
 }
 
 .muted {
@@ -2644,18 +2622,6 @@ body.riding {
 .menu-dialog .scene-controls select {
   padding: 6px 10px;
   font-size: 13px;
-}
-
-/* Footer: the confirmation card above Photo and Finish ride. */
-.menu-foot .finish-confirm {
-  padding: 12px 14px;
-  border: 1px solid rgba(255, 122, 26, 0.35);
-  border-radius: var(--radius);
-  background: rgba(255, 122, 26, 0.08);
-}
-
-.menu-foot .finish-confirm[hidden] {
-  display: none;
 }
 
 /* --- profile dialog --------------------------------------------------- */
@@ -4744,14 +4710,6 @@ body:not(.riding):not(:has(.start))::after {
   }
 
   .route-list > li:only-child {
-    flex-basis: 100%;
-  }
-
-  .device-row {
-    flex-wrap: wrap;
-  }
-
-  .device-row .device-status {
     flex-basis: 100%;
   }
 
@@ -7042,10 +7000,6 @@ body.working-out #paddles {
   color: var(--text);
 }
 
-.account-link.danger-link:hover {
-  color: var(--danger, #ff6b6b);
-}
-
 /* Signed in: the account at the top, then grouped lists like a settings page. */
 .account-home {
   display: grid;
@@ -7309,10 +7263,6 @@ body.working-out #paddles {
   background: var(--terrain-edge);
   -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M17.5 19H8a5 5 0 1 1 .9-9.9A6 6 0 0 1 20 11a4 4 0 0 1-2.5 8z'/><path d='M10 14l2 2 3.5-3.5'/></svg>") center / contain no-repeat;
   mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M17.5 19H8a5 5 0 1 1 .9-9.9A6 6 0 0 1 20 11a4 4 0 0 1-2.5 8z'/><path d='M10 14l2 2 3.5-3.5'/></svg>") center / contain no-repeat;
-}
-
-.account-danger .account-confirm {
-  border-color: color-mix(in srgb, var(--danger) 70%, var(--border));
 }
 
 /* The splits of an opened ride: a box of their own that scrolls sideways on a phone. */
