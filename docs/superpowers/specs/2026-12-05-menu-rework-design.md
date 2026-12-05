@@ -13,7 +13,7 @@ menus to feel like a proper game and be fully usable on desktop, tablet and phon
 
 ## What was decided
 
-- **The design system** is the skill `.claude/skills/openradlr-menu-ui/` (rules) with `kit.css` (tokens and
+- **The design system** is the skill `.claude/skills/openradlr-menu-ui/` (rules) with `client/public/menu.css` (tokens and
   controls, prefixed `m-` / `--m-`). The clickable reference is
   `docs/superpowers/specs/2026-12-05-menu-style-preview.html` (opens in a browser; also served at
   `dev.openradlr.com/ui-preview/openradlr-menu-preview.html`). The owner approved the direction; the
@@ -26,7 +26,7 @@ menus to feel like a proper game and be fully usable on desktop, tablet and phon
   (320×200; Day reuses `season-summer`). Render scripts: `~/.cache/openradlr/scripts/choices*.cjs`.
 - **One pull request for all menus**, built as ordered commits (refactorings separate from behaviour
   changes, as usual), in this order:
-  1. **Foundation**: `kit.css` into the app (`client/public/`, linked from `index.html`), the shared menu
+  1. **Foundation**: the kit into the app as `client/public/menu.css` (linked from `index.html`), the shared menu
      frame (`.menu-dialog` → `.m-screen`), screenshot tooling and the *before* shots.
   2. **Profile menu**: the Look page as a character screen first (big turnable rider, Body / Kit / Bike tabs,
      cards and swatches, locked pieces say which achievement unlocks them), then Goals, Overview,
@@ -71,7 +71,7 @@ iterate from the PR.
 - Look unlocks come from achievements (`profile/riderLook.js`: `option.unlock` = achievement id,
   `isUnlocked`), with existing strings `look.unlock` ("unlock with {name}") and `look.unlockSecret`. There
   is **no level system**: the preview's "Level 3" badge was invented; show achievements progress instead.
-- `kit.css` classes don't collide with `styles.css`; remove each old rule set once nothing uses it (no
+- `menu.css` classes don't collide with `styles.css`; remove each old rule set once nothing uses it (no
   duplicate selectors, no overridden properties; ESLint only, never Prettier).
 - Old styles and new kit coexist during the PR; by its end every menu uses the kit.
 
@@ -88,8 +88,8 @@ commits inside each step.
 - Preview server: container `ui-preview` (node:22-alpine, `~/.cache/openradlr/ui-preview-server.mjs`,
   serving `~/.cache/openradlr/ui-preview/` on 172.17.0.1:8084), Caddy route `/ui-preview/*` in
   `/root/projects/reverse-proxy/Caddyfile`, ufw rule for 8084. Remove all three when the PR is done.
-- Preview sources: `~/.cache/openradlr/ui-preview/{src.html,kit.css,build.py}` (`python3 build.py` inlines
-  the kit and images). The skill's `kit.css` is the copy that counts; keep them in sync.
+- Preview sources: `~/.cache/openradlr/ui-preview/{src.html,build.py}` (`python3 build.py` inlines
+  `client/public/menu.css` and the images; preview-only rules live in `src.html`).
 - Screenshot recipes: Playwright `mcr.microsoft.com/playwright:v1.65.1-noble`, scripts outside the repo in
   `~/.cache/openradlr/scripts/`, `client/node_modules` mounted at `/nm` (AGENTS.md, "UI verification").
   A game server for the worktree: `/root/projects/Open-Ride/server/target/debug/openradlr-server` with the

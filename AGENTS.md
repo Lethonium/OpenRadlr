@@ -31,7 +31,7 @@ repeat it. Here is the operational knowledge on top of that.
 ## Menu design
 - Menus (start, profile, ride menu, popovers, dialogs; not the HUD) follow one design
   system: read `.claude/skills/openradlr-menu-ui/SKILL.md` before building or changing
-  one. Tokens and controls are in `kit.css` next to it; the clickable reference is
+  one. Tokens and controls are in `client/public/menu.css`; the clickable reference is
   `docs/superpowers/specs/2026-12-05-menu-style-preview.html`.
 
 ## UI verification (screenshots)

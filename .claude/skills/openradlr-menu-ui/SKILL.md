@@ -14,7 +14,7 @@ The HUD already looks like this; menus must look like they belong to the same ga
 
 Two files are the source of truth. Open them before you design anything:
 
-- **`kit.css`** (next to this file): tokens and every control, prefixed `m-` / `--m-`.
+- **`client/public/menu.css`**: tokens and every control, prefixed `m-` / `--m-`; the app loads it.
   Port from it; never invent a size, colour, radius or breakpoint.
 - **`docs/superpowers/specs/2026-12-05-menu-style-preview.html`**: the same kit,
   clickable, with the ride menu's View page, the View button sheet, the profile's
@@ -36,7 +36,7 @@ Out of scope: the HUD (`.hud`, its `.glass`, `--glass*`). Don't restyle it.
 | Touch | `--m-tap` 48px: the minimum for anything pressed (segments 44px inside their track) |
 
 A value not in this table means the design is wrong, not the table. If something
-truly needs a new token, add it to `kit.css` and the preview together.
+truly needs a new token, add it to `menu.css`, then rebuild the preview (it inlines `menu.css`).
 
 ## Screen recipe
 
@@ -98,7 +98,7 @@ an existing shot may already fit. Keep each picture's `alt=""` because the card'
 ## Usable everywhere
 
 - **Responsive by container**, not device: the `@container app` rules at 1200 / 860 / 640px
-  in `kit.css`. Desktop: wide nav rail. Tablet: icon rail. Phone: bottom tab bar,
+  in `menu.css`. Desktop: wide nav rail. Tablet: icon rail. Phone: bottom tab bar,
   stacked layout, sheets from the bottom, no `<kbd>` hints, safe-area padding.
   Don't add `@media (pointer…)` or new breakpoints.
 - Nothing slides over controls: no sticky preview on top of a scrolling list; give each
