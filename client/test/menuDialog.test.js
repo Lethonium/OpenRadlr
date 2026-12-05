@@ -188,6 +188,23 @@ test("Tab cycles inside the dialog", () => {
   assert.equal(first.focused, 2, "a Tab from the middle is left to the browser");
 });
 
+test("Tab also stays in a confirm that sits outside the dialog", () => {
+  const root = fakeRoot();
+  const confirm = fakeEl();
+  const cancel = fakeEl(), go = fakeEl();
+  const dialog = createMenuDialog({
+    root, stack: createPanelStack(), pages: ALL, trapAlso: [confirm],
+    getActiveElement: () => fakeEl.active, focusables: () => [cancel, go],
+  });
+  dialog.open();
+  fakeEl.active = go;
+  const event = {};
+  confirm.fire("keydown", Object.assign(event, { key: "Tab", shiftKey: false }));
+  assert.deepEqual([cancel.focused, event.prevented], [2, true], "open focused it once, the Tab once more");
+  dialog.dispose();
+  assert.equal(confirm.listenerCount(), 0);
+});
+
 test("onChange reports opening, the confirm step and closing", () => {
   const changes = [];
   const stack = createPanelStack();

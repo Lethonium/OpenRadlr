@@ -4,7 +4,8 @@
  * - the select is hidden and the group goes right after it,
  * - a pick sets `select.value` and fires the select's `change` event, as a pick in the select would,
  * - setting `select.value` from code moves the pressed option (without an event),
- * - options added, removed or relabelled (another language) show at once.
+ * - options added, removed or relabelled (another language) show at once,
+ * - `select.hidden` from code shows or hides the group; the select itself stays hidden.
  * A disabled option shows as locked, with its `title` as what unlocks it; a hidden option is left out.
  */
 import { createChoiceGroup } from "./choiceGroup.js";
@@ -62,7 +63,14 @@ export function upgradeSelect(select, {
       group.set(native.get.call(select));
     },
   });
-  select.hidden = true;
+  Object.defineProperty(select, "hidden", {
+    configurable: true,
+    get: () => root.hidden,
+    set: (hidden) => {
+      root.hidden = Boolean(hidden);
+    },
+  });
+  select.setAttribute("hidden", "");
   select.after(root, group.note);
   observe(select, () => group.setOptions(read(), native.get.call(select)));
   return group;

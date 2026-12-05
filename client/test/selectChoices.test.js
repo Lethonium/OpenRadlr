@@ -46,7 +46,7 @@ function setup(options = [["a", "A"], ["b", "B"], ["c", "C"]], value = "b") {
 
 test("the select hides and a group with its options takes its place", () => {
   const { select, root, button } = setup();
-  assert.equal(select.hidden, true);
+  assert.equal(select.getAttribute("hidden"), "");
   assert.equal(root.className, "m-seg");
   assert.equal(root.getAttribute("aria-labelledby"), "goal-kind-label");
   assert.deepEqual(root.children.map((el) => el.dataset.id), ["a", "b", "c"]);
@@ -87,4 +87,12 @@ test("a hidden option is left out of the group", () => {
   select.options[2].hidden = true;
   for (const callback of observers) callback();
   assert.deepEqual(root.children.map((el) => el.dataset.id), ["a", "b"]);
+});
+
+test("showing or hiding the select from code shows or hides its group, never the select", () => {
+  const { select, root } = setup();
+  select.hidden = false;
+  assert.deepEqual([select.getAttribute("hidden"), root.hidden], ["", false]);
+  select.hidden = true;
+  assert.deepEqual([select.getAttribute("hidden"), root.hidden, select.hidden], ["", true, true]);
 });

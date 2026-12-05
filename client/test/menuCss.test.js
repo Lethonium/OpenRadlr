@@ -67,3 +67,29 @@ test("menu.css only uses the kit's breakpoints", () => {
   assert.deepEqual(widths.filter((width) => ![1200, 860, 640].includes(width)), []);
   assert.doesNotMatch(css, /@media[^{]*(max-width|min-width|pointer)/);
 });
+
+test("the menu header keeps clear of the notch at every size", () => {
+  const paddings = rules(css)
+    .filter(([, selector]) => selector === ".m-screen-head")
+    .flatMap(([scope, , body]) => [...body.matchAll(/padding\s*:([^;]+)/g)].map((match) => [scope, match[1].trim()]));
+  assert.ok(paddings.length > 1);
+  for (const [scope, value] of paddings) assert.match(value, /safe-area-inset-top/, `${scope || "top level"}: ${value}`);
+});
+
+test("a button's label hides only from sight, so screen readers still name it", () => {
+  const hiding = rules(css).filter(([, selector, body]) => /\.m-label\b/.test(selector) && /display\s*:\s*none/.test(body));
+  assert.deepEqual(hiding.map(([scope, selector]) => `${scope} ${selector}`), []);
+});
+
+test("a segment row that scrolls fades at the edge it scrolls to", () => {
+  const seg = rules(css).find(([scope, selector]) => scope === "" && selector === ".m-seg");
+  assert.match(seg[2], /mask-image:[^;]*--m-fade-r/);
+  const driven = rules(css).find(([scope, selector, body]) => scope.startsWith("@supports (animation-timeline") && selector === ".m-seg" && /animation-timeline:\s*scroll\(self inline\)/.test(body));
+  assert.ok(driven, "the fade runs only where scroll timelines exist");
+});
+
+test("a card's label breaks a long word instead of running out of its card", () => {
+  const label = rules(css).find(([scope, selector]) => scope === "" && selector === ".m-card-label");
+  assert.ok(label, "a top-level .m-card-label rule");
+  assert.match(label[2], /overflow-wrap:\s*anywhere/);
+});

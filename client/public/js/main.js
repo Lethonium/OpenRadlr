@@ -4297,6 +4297,7 @@ function initProfile() {
     pages: PROFILE_PAGES,
     // While a delete asks for confirmation, Tab stays in its card.
     focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : $("account-delete-confirm").hidden ? root : $("account-delete-confirm")),
+    trapAlso: [$("delete-confirm"), $("account-delete-confirm")],
     onPage: (page) => {
       // A canvas on a hidden page has no size: draw the chart when its page shows.
       if (page === "overview") renderProfileFtp();

@@ -1,5 +1,4 @@
 :root {
-  color-scheme: dark;
   --bg: #0f1216;
   --surface: #171b21;
   --surface-2: #1f252d;
@@ -182,7 +181,6 @@ kbd {
  * edges (worse with a blur inside a blur) and takes GPU time from the drone view.
  */
 /* Surfaces ease into their glass when the island arrives, instead of switching in one frame. */
-.route-card,
 .event-row,
 .activity-tabs,
 .server-status,
@@ -2591,13 +2589,13 @@ body.riding {
   border-top: 1px solid var(--border);
 }
 
-.menu-page h2 {
+.menu-page h2:not(.m-display) {
   margin-bottom: 10px;
   font-size: 11px;
   letter-spacing: 0.08em;
 }
 
-.menu-page h3 {
+.menu-page h3:not(.m-field-label) {
   margin: 14px 0 6px;
   font-size: 13px;
 }

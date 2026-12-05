@@ -185,6 +185,20 @@ label.m-btn { color: var(--m-ink); }
 .m-seg {
   display: flex; width: fit-content; max-width: 100%; gap: 2px; padding: 4px; border-radius: var(--m-r-md); background: rgba(0,0,0,.35);
   border: 1px solid var(--m-line); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  /* A row too wide for its box scrolls; its scroll position drives the fades, so a row that fits has none. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--m-fade-l, 0px), #000 calc(100% - var(--m-fade-r, 0px)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--m-fade-l, 0px), #000 calc(100% - var(--m-fade-r, 0px)), transparent);
+}
+/* Without scroll timelines the animation would run once and leave a fade on every row. */
+@supports (animation-timeline: scroll()) {
+  .m-seg { animation: seg-fade linear both; animation-timeline: scroll(self inline); }
+}
+@property --m-fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --m-fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes seg-fade {
+  0% { --m-fade-l: 0px; --m-fade-r: 28px; }
+  8%, 92% { --m-fade-l: 28px; --m-fade-r: 28px; }
+  100% { --m-fade-l: 28px; --m-fade-r: 0px; }
 }
 .m-seg button {
   flex: 1 0 auto; min-width: 64px; min-height: 44px; padding: 0 var(--m-s4); border: 0; border-radius: 10px; background: none;
@@ -212,6 +226,7 @@ label.m-btn { color: var(--m-ink); }
 .m-card .m-art svg { width: min(90%, 72px); height: min(90%, 72px); }
 .m-card .m-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* A card with no picture has its label at the top, next to the pressed or lock badge: keep clear of it. */
+.m-card-label { overflow-wrap: anywhere; hyphens: auto; }
 .m-card:not(:has(.m-art)) .m-card-label { padding-inline: var(--m-s6); }
 .m-card small { color: var(--m-ink-3); font-weight: 500; font-size: var(--m-t-xs); }
 .m-card[aria-pressed="true"] { border-color: var(--m-accent); background: var(--m-accent-soft); }
@@ -404,7 +419,7 @@ label.m-btn { color: var(--m-ink); }
     grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto;
     grid-template-areas: "head" "main" "foot" "nav";
   }
-  .m-screen-head { padding: var(--m-s4) var(--m-s4) var(--m-s2); }
+  .m-screen-head { padding: max(var(--m-s4), env(safe-area-inset-top)) max(var(--m-s4), env(safe-area-inset-right)) var(--m-s2) max(var(--m-s4), env(safe-area-inset-left)); }
   .m-screen-head .m-display { font-size: var(--m-t-lg); }
   .m-live span { min-width: 0; padding: var(--m-s1) var(--m-s3); }
   .m-live b { font-size: var(--m-t-md); }
@@ -419,7 +434,7 @@ label.m-btn { color: var(--m-ink); }
   .m-page-head p { display: none; }
   .m-panel { padding: var(--m-s4); gap: var(--m-s4); border-radius: var(--m-r-md); }
   .m-screen-foot { padding: var(--m-s3) var(--m-s4); border-top: 0; background: none; }
-  .m-screen-foot .m-btn:not(.m-primary) .m-label { display: none; }
+  .m-screen-foot .m-btn:not(.m-primary) .m-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .m-screen-foot .m-btn:not(.m-primary) { width: var(--m-tap); padding: 0; }
   .m-screen-foot .m-btn.m-primary { flex: 1; }
   .m-screen-foot .m-spacer { display: none; }

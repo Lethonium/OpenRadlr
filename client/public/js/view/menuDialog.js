@@ -22,6 +22,8 @@ export function createMenuDialog({
   root, stack, onPage = () => {}, onChange = () => {}, pages = [],
   getActiveElement = () => document.activeElement,
   focusables = defaultFocusables(root),
+  // Confirms that sit outside `root` (a backdrop-filter would trap their fixed overlay); Tab in them is kept in too.
+  trapAlso = [],
 }) {
   let pageIds = [...pages];
   const nav = createMenuNav(pageIds);
@@ -122,6 +124,7 @@ export function createMenuDialog({
     bound.push(() => el.removeEventListener(type, fn));
   }
   on(root, "keydown", onKeydown);
+  for (const el of trapAlso) on(el, "keydown", onKeydown);
   on(backdrop, "click", (event) => { if (event.target === backdrop) close(); });
   for (const el of closeEls) on(el, "click", () => close());
   for (const el of navEls) {
