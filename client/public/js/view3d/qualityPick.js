@@ -35,7 +35,7 @@ export function chooseQuality({ webgl2, deviceMemory, saveData, coarsePointer })
  * @param {string|null} [view] the stored view, "2d" or "3d"
  */
 export function menuUses3d(level, signals, view = null) {
-  if (!signals.webgl2 || signals.saveData || view === "2d") return false;
+  if (!signals.webgl2 || signals.saveData || isView2d(view)) return false;
   if (level === "low") return false;
   return level !== null || chooseQuality(signals) !== "low";
 }
@@ -54,14 +54,22 @@ export function canTakeOverMenuWorld({ viewLevel, rideLevel, deviceMemory }) {
 
 /**
  * The level after the app stopped during a ride or a load (most likely out of memory): one level down on the
- * automatic level, null to keep it (no crash, or a level the rider picked).
- * @param {{marker: boolean, level: string, auto: boolean}} options
+ * automatic level, "2d" (the map) after a crash at Low, picked or not, and null to keep it (no crash, a level the
+ * rider picked, or a crash while riding in 2D, which the 3D level did not cause).
+ * @param {{marker: boolean, level: string, auto: boolean, view?: string|null}} options the stored view as `view`
  * @returns {string|null}
  */
-export function crashStepDown({ marker, level, auto }) {
-  if (!marker || !auto) return null;
+export function crashStepDown({ marker, level, auto, view = null }) {
+  if (!marker || isView2d(view)) return null;
   const index = LEVELS.indexOf(level);
-  return index > 0 ? LEVELS[index - 1] : "low";
+  // Nothing is lower than Low: the next ride goes to the 2D map, or it would crash again on every join.
+  if (index <= 0) return "2d";
+  return auto ? LEVELS[index - 1] : null;
+}
+
+/** Whether a stored view is one of the 2D views (the map or the side view; "2d" before the side view existed). */
+export function isView2d(view) {
+  return view === "2d" || view === "map" || view === "side";
 }
 
 /** The lowest share of its pixels a slow ride draws before it goes to the map. */
@@ -178,7 +186,7 @@ export class QualityProbe {
  * @returns {string|null}
  */
 export function rideStartLevel(storedQuality, storedView, signals) {
-  if (storedView === "2d") return null;
+  if (isView2d(storedView)) return null;
   if (storedQuality) return LEVELS.includes(storedQuality) ? storedQuality : "high";
   const pick = firstRunQuality(null, signals, null);
   return pick && !pick.view ? pick.quality : null;

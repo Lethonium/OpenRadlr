@@ -95,7 +95,7 @@ off and nothing steps the level down, so the work per frame stays the level's ow
 ```
 level   fps   p50   p95   p99   max  stut   cpu   gpu  load  calls   tris  ready
 low     60   16.7  17.1  18.0    24     0   3.1   8.2   49%    180   210k   4.2s
-        drawn 1280x800 · 1.5 km p95 17.1 stut 0 · 5.0 km p95 17.2 stut 0 · 8.0 km p95 17.0 stut 0
+        drawn 1280x800 · mem JS 212 · GPU 389 MB · 1.5 km p95 17.1 stut 0 · 5.0 km p95 17.2 stut 0 · 8.0 km p95 17.0 stut 0
 ```
 
 - **fps**: `60` when p95 ≤ 20 ms, p99 ≤ 34 ms and not one stutter; `30` when p95 ≤ 36 ms and no stutter;
@@ -111,6 +111,11 @@ low     60   16.7  17.1  18.0    24     0   3.1   8.2   49%    180   210k   4.2s
 - **calls / tris**: draw calls and triangles per frame before the post chain; **ready**: seconds from the page's
   start until the world was ready.
 - **drawn**: the scene's resolution in device pixels.
+- **mem**: the most memory the level held. **JS** is the page's JavaScript heap where the browser tells it (Chrome;
+  rounded coarsely unless Chrome runs with `--enable-precise-memory-info`); **GPU** is an estimate, the WebGL
+  allocations counted as they happen (`util/glMemory.js`: buffers, textures with their mip levels, render buffers),
+  which drivers pad. Typed arrays (the world's plan) and canvases are in neither. In a ride, View > Frame rate shows
+  the same live, plus the 2D views' canvases (`2D`).
 - **stutters after**: what the frame before each stutter did, tallied: `upload` (geometry sent to the GPU),
   `texture`, `shaders` (compiled mid-ride), `resize`, `rebuild`, or `?` (nothing counted: the GPU itself, a garbage
   collection, the browser).

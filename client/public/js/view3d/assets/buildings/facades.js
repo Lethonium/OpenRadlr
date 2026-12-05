@@ -285,9 +285,13 @@ export function drawFacadeAtlas() {
   return data;
 }
 
-/** The atlas as a mipmapped sRGB texture. */
+/** The atlas's texels, painted on first use and shared: a 2D ride bakes many buildings, each wanting the atlas. */
+let atlasTexels = null;
+
+/** The atlas as a mipmapped sRGB texture (its own, to dispose; the texels are the page's one copy, never written). */
 export function facadeTexture() {
-  const map = new THREE.DataTexture(drawFacadeAtlas(), ATLAS.size, ATLAS.size, THREE.RGBAFormat);
+  atlasTexels ??= drawFacadeAtlas();
+  const map = new THREE.DataTexture(atlasTexels, ATLAS.size, ATLAS.size, THREE.RGBAFormat);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
   map.magFilter = THREE.LinearFilter;

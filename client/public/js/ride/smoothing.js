@@ -62,7 +62,8 @@ export class RiderSmoother {
   }
 
   /**
-   * Returns riders with smoothed `distance` and `lane` for the given time.
+   * Returns riders with smoothed `distance` and `lane` for the given time. Between server updates a rider is the same
+   * object as in the last call, moved on: read it, don't keep it to compare with a later frame.
    * @param {number} nowS
    */
   sample(nowS) {
@@ -81,9 +82,18 @@ export class RiderSmoother {
       this.#glideLane(entry, nowS, dt);
       entry.sampledAt = nowS;
 
-      const smoothed = { ...snapshot, distance: entry.display, lane: entry.lane };
+      // One rider object per server state, moved on in place each frame: called every frame for every rider, a copy
+      // each time was most of a busy ride's garbage. A new state from the server makes a new one.
+      if (entry.smoothedOf !== snapshot) {
+        entry.smoothed = { ...snapshot };
+        if (snapshot.road) entry.smoothed.road = { ...snapshot.road };
+        entry.smoothedOf = snapshot;
+      }
+      const smoothed = entry.smoothed;
+      smoothed.distance = entry.display;
+      smoothed.lane = entry.lane;
       // Off every route a rider is placed by road: move them along it the same way.
-      if (snapshot.route === null && snapshot.road) smoothed.road = { ...snapshot.road, offset: snapshot.road.offset + (entry.display - snapshot.distance) };
+      if (snapshot.route === null && snapshot.road) smoothed.road.offset = snapshot.road.offset + (entry.display - snapshot.distance);
       result.push(smoothed);
     }
     return result;

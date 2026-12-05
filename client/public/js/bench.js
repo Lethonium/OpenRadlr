@@ -20,9 +20,14 @@ import { GpuTimer } from "./bench/gpuTimer.js";
 import { Stretch } from "./bench/stretch.js";
 import { createTimings, medianTimes } from "./bench/timings.js";
 import { HitchLog } from "./view/fpsMeter.js";
+import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { droneLens } from "./view3d/lenses.js";
 import { MenuCamera } from "./view3d/menuCamera.js";
 import { newPrograms, programOwner } from "./bench/shaderNames.js";
+
+// Every WebGL context is counted: the report says how much GPU memory a level holds (util/glMemory.js).
+installGlMemory(globalThis.HTMLCanvasElement?.prototype);
+installGlMemory(globalThis.OffscreenCanvas?.prototype);
 import { appendLog, commandChoice, commandUrl, nextCommand, sendProgress, sendReport } from "./bench/remote.js";
 
 /** The run in progress (sessionStorage: it survives the reloads between variants, not the tab). */
@@ -207,8 +212,13 @@ async function measureVariant(run, label) {
     view.pixelShare = MENU_PIXEL_SHARE;
   }
   let lastTime = null;
+  /** The most memory the variant held (MB): the JS heap where the browser tells it, the GPU's estimate. */
+  const memory = { heapMb: null, glMb: 0 };
   const draw = (time, distance) => {
     if (lost) throw new Error("WebGL context lost (out of GPU memory?)"); // i18n-ok
+    const heap = globalThis.performance?.memory?.usedJSHeapSize;
+    if (heap) memory.heapMb = Math.max(memory.heapMb ?? 0, Math.round(heap / 1048576));
+    memory.glMb = Math.max(memory.glMb, Math.round(glMemoryBytes().total / 1048576));
     if (drone) {
       drone.update(lastTime === null ? 0 : (time - lastTime) / 1000);
       lastTime = time;
@@ -323,6 +333,7 @@ async function measureVariant(run, label) {
     calls: mean("calls"),
     triangles: mean("triangles"),
     drawn: `${Math.round(width * ratio * view.drawScale)}x${Math.round(height * ratio * view.drawScale)}`, // i18n-ok
+    memory,
     builtMs: Math.round(builtMs),
     readyMs,
     cpuParts: medianTimes(parts),

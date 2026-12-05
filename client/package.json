@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "check": "npm run lint && npm test",
     "screenshot": "node screenshot.mjs",
+    "allocations": "node allocations.mjs",
     "world-shots": "node worldShots.mjs",
     "vendor": "node vendor.mjs",
     "preload": "node preload.mjs"

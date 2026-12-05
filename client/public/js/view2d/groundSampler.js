@@ -32,8 +32,10 @@ export function groundSampler(ground) {
     const j = Math.floor(v);
     const fu = u - i;
     const fv = v - j;
-    const at = (a, b) => array[(b * columns + a) * stride + channel];
-    return (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv;
+    // Called for every pixel a map tile paints: plain index arithmetic, nothing allocated.
+    const k00 = (j * columns + i) * stride + channel;
+    const k01 = k00 + columns * stride;
+    return (array[k00] * (1 - fu) + array[k00 + stride] * fu) * (1 - fv) + (array[k01] * (1 - fu) + array[k01 + stride] * fu) * fv;
   };
 
   const height = (x, z) => bilinear(near.heights, 1, 0, x, z);
@@ -43,10 +45,19 @@ export function groundSampler(ground) {
     return h > water - FOAM_DEPTH ? mix(colour, FOAM, 0.5) : colour;
   };
 
-  /** sRGB 0–1 of the ground at (x, z) lit from `sun` (a unit vector towards the light, y up); `grain` is the share of random brightness. */
-  const color = (x, z, sun, grain = GRAIN) => {
+  /**
+   * sRGB 0–1 of the ground at (x, z) lit from `sun` (a unit vector towards the light, y up); `grain` is the share of
+   * random brightness. Written into `out` when given (a map tile paints thousands of points, each a new array else).
+   */
+  const color = (x, z, sun, grain = GRAIN, out = [0, 0, 0]) => {
     const h = height(x, z);
-    if (h < water + EDGE) return sea(h);
+    if (h < water + EDGE) {
+      const [r, g, b] = sea(h);
+      out[0] = r;
+      out[1] = g;
+      out[2] = b;
+      return out;
+    }
     let r = toSrgb(bilinear(near.colors, 3, 0, x, z));
     let g = toSrgb(bilinear(near.colors, 3, 1, x, z));
     let b = toSrgb(bilinear(near.colors, 3, 2, x, z));
@@ -68,7 +79,10 @@ export function groundSampler(ground) {
     const lit = 0.72 + 0.5 * Math.max(0, nx * sun[0] + ny * sun[1] - nz * sun[2]) - 0.25 * (1 - ny);
     const noise = (Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
     const k = lit * (1 + noise * grain);
-    return [Math.min(1, r * k), Math.min(1, g * k), Math.min(1, b * k)];
+    out[0] = Math.min(1, r * k);
+    out[1] = Math.min(1, g * k);
+    out[2] = Math.min(1, b * k);
+    return out;
   };
 
   return { height, color, water };
