@@ -830,25 +830,19 @@ label output {
 }
 
 .diagnostics {
-  margin-top: 16px;
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.diagnostics summary {
-  cursor: pointer;
-}
-
-.diagnostics-hint {
-  margin: 8px 0;
+  display: grid;
+  justify-items: start;
+  gap: var(--m-s3);
 }
 
 .diagnostics-log {
+  justify-self: stretch;
+  margin: 0;
   max-height: 220px;
   overflow: auto;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-r-sm);
   padding: 8px;
   font-size: 12px;
   white-space: pre-wrap;
@@ -1230,31 +1224,11 @@ button.small {
   display: block;
 }
 
-/* Set-once settings: folded away under the Ride button. */
-.start-settings {
-  margin-top: 18px;
-  border-top: 1px solid var(--border);
-  padding-top: 14px;
+/* Set-once settings: a button under Ride that opens them in the menu frame. */
+.start-settings-open {
+  justify-self: start;
+  margin-top: var(--m-s4);
 }
-
-.start-settings > summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.start-settings[open] > summary {
-  margin-bottom: 14px;
-  color: var(--text);
-}
-
-.start-settings fieldset {
-  margin-bottom: 14px;
-}
-
-/* Setting rows: one setting per row, its control on the right. */
-
-/* The slider row: label with its live value on the left, the slider right. */
 
 /* Key help as a scannable grid of key caps. */
 .kbd-grid {
@@ -1440,7 +1414,8 @@ button.small {
 
 /* The workout card needs no trainer: only the heart-rate row of the devices stays. */
 #profile-form.workout .trainer-only,
-#profile-form.workout .ride-only {
+#profile-form.workout .ride-only,
+body:has(#profile-form.workout) .settings-dialog .ride-only {
   display: none;
 }
 

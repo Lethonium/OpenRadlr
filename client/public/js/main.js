@@ -299,7 +299,7 @@ function initWeatherPicker() {
 }
 
 /**
- * The start menu's View settings (#start-settings): the ride's view, graphics level, camera, time of day and frame
+ * The start menu's View settings (#settings-dialog): the ride's view, graphics level, camera, time of day and frame
  * rate readout, on the same stored settings as the ride's View popover.
  */
 function initViewSettings() {
@@ -1174,6 +1174,7 @@ function initSetup() {
     joinRide().catch(joinFailed);
   });
   initProfile();
+  initSettingsDialog();
   bindAccount();
 }
 
@@ -4547,6 +4548,12 @@ function boardItem(entry, generation) {
 }
 
 /** Opens the profile on `page` and fills it from fresh reads of the stores. */
+/** The start menu's settings: the in-game menu's frame over the start menu, with its View, Ride and Devices pages. */
+function initSettingsDialog() {
+  app.settingsDialog = createMenuDialog({ root: $("settings-dialog"), stack: panels, pages: ["view", "ride", "devices"] });
+  $("start-settings-open").addEventListener("click", () => app.settingsDialog.open());
+}
+
 function openProfile(page) {
   app.profileDialog.open(page);
   return loadProfile();

@@ -446,91 +446,7 @@
               </div>
             </div>
 
-            <details id="start-settings" class="start-settings">
-              <summary data-i18n="start.settings">Settings</summary>
-              <fieldset>
-                <legend class="visually-hidden" data-i18n="start.rideSettings">Ride settings</legend>
-                <div class="m-settings">
-                  <div class="m-field">
-                    <span class="m-field-label" data-i18n="rider.units">Units</span>
-                    <div class="m-seg unit-switch" role="group" aria-label="Units" data-i18n-attr="aria-label:rider.units">
-                      <button type="button" data-units="metric" aria-pressed="true" data-i18n="drawer.kmKg">km · kg</button>
-                      <button type="button" data-units="imperial" aria-pressed="false" data-i18n="drawer.miLb">mi · lb</button>
-                    </div>
-                  </div>
-                  <div class="m-field">
-                    <span id="start-biome-label" class="m-field-label" data-i18n="drawer.biome">Season</span>
-                    <select id="start-biome" aria-labelledby="start-biome-label"></select>
-                  </div>
-                  <div class="m-field">
-                    <span id="start-weather-label" class="m-field-label" data-i18n="weather.label">Weather</span>
-                    <select id="start-weather" aria-labelledby="start-weather-label"></select>
-                  </div>
-                  <div class="m-field">
-                    <span id="start-view-label" class="m-field-label" data-i18n="viewPopover.mode">Display</span>
-                    <select id="start-view" aria-labelledby="start-view-label"></select>
-                  </div>
-                  <div class="m-field">
-                    <span id="start-graphics-label" class="m-field-label" data-i18n="viewPopover.graphics">Graphics</span>
-                    <select id="start-graphics" aria-labelledby="start-graphics-label"></select>
-                  </div>
-                  <div class="m-field">
-                    <span id="start-camera-label" class="m-field-label" data-i18n="viewPopover.camera">Camera</span>
-                    <select id="start-camera" aria-labelledby="start-camera-label"></select>
-                  </div>
-                  <div class="m-field">
-                    <span id="start-time-label" class="m-field-label" data-i18n="drawer.timeOfDay">Time of day</span>
-                    <select id="start-time" aria-labelledby="start-time-label"></select>
-                  </div>
-                  <label class="m-switch-row">
-                    <span class="m-field-label" data-i18n="viewPopover.fps">Frame rate</span>
-                    <input id="start-fps" class="m-switch" type="checkbox" role="switch" />
-                  </label>
-                  <div class="m-field ride-only">
-                    <span id="split-mode-label" class="m-field-label" data-i18n="rider.splits">Splits</span>
-                    <select id="split-mode" aria-labelledby="split-mode-label" name="split-mode">
-                      <option value="auto" data-i18n="layout.auto">Auto</option>
-                      <option value="lap" data-i18n="rider.split.lap">Every lap</option>
-                      <option value="1"></option>
-                      <option value="5"></option>
-                      <option value="10"></option>
-                      <option value="off" data-i18n="rider.split.off">Off</option>
-                    </select>
-                  </div>
-                  <label class="m-switch-row">
-                    <span class="m-field-label" data-i18n="rider.autoPause">Auto-pause when I stop</span>
-                    <input id="auto-pause" class="m-switch" type="checkbox" role="switch" />
-                  </label>
-                  <div class="m-field ride-only" id="difficulty-row">
-                    <span class="m-field-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
-                    <input id="difficulty" name="difficulty" type="range" min="0" max="100" step="5" aria-labelledby="difficulty-label" aria-describedby="difficulty-hint" />
-                    <span id="difficulty-hint" class="m-hint" data-i18n="settings.climbFeelHint">How much of each climb the trainer simulates — 100 % is the real gradient. Your speed stays the same. Also in the ride menu. Not used with virtual shifting: the gears do it.</span>
-                  </div>
-                </div>
-                <details id="diagnostics" class="diagnostics">
-                  <summary data-i18n="diagnostics.title">Device diagnostics</summary>
-                  <p class="diagnostics-hint" data-i18n="diagnostics.hint">If your trainer shows no power, pedal for a few seconds, then copy this report and attach it to a bug report.</p>
-                  <pre id="diagnostics-log" class="diagnostics-log" data-i18n="diagnostics.empty">No device connected yet.</pre>
-                  <button type="button" id="copy-diagnostics" class="secondary" data-i18n="diagnostics.copy">Copy report</button>
-                </details>
-                <details id="screens" class="diagnostics" hidden>
-                  <summary data-i18n="screens.title">Second screen</summary>
-                  <p class="diagnostics-hint" data-i18n="screens.hint">Show your ride on a phone, or use this device as a cockpit for another tablet.</p>
-                  <button type="button" id="screens-pair" class="secondary" data-i18n="screens.pair">Pair a second screen</button>
-                  <button type="button" id="screens-cockpit" class="secondary" data-i18n="screens.useAsCockpit">Use this device as a cockpit</button>
-                  <dialog id="screens-dialog" aria-labelledby="screens-dialog-title">
-                    <h2 id="screens-dialog-title" data-i18n="screens.dialogTitle">Pair a second screen</h2>
-                    <p data-i18n="screens.dialogHint">On the phone, choose “Use this device as a cockpit” in the settings and enter this code.</p>
-                    <p id="screens-code" class="screens-code" aria-live="polite"></p>
-                    <p id="screens-countdown" class="hint"></p>
-                    <p id="screens-status" class="hint" role="status"></p>
-                    <button type="button" id="screens-renew" class="secondary" data-i18n="screens.renew" hidden>New code</button>
-                    <button type="button" id="screens-unpair" class="secondary" data-i18n="screens.unpair">Unpair all</button>
-                    <button type="button" id="screens-close" data-i18n="screens.close">Close</button>
-                  </dialog>
-                </details>
-              </fieldset>
-            </details>
+            <button type="button" id="start-settings-open" class="m-btn start-settings-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span data-i18n="start.settings">Settings</span></button>
           </form>
         </div>
         <footer class="build-line">
@@ -553,6 +469,120 @@
           <span data-i18n="menu.build.updateText">A new version is available.</span>
           <button type="button" id="build-reload" class="update-reload" data-nav-skip data-i18n="menu.build.reload">Reload</button>
           <button type="button" id="update-later" class="update-later" data-nav-skip data-i18n="menu.build.later">Later</button>
+        </div>
+
+        <!-- Settings before a ride: the in-game menu's frame, with the View, Ride and Devices pages -->
+        <div id="settings-dialog" class="menu-dialog settings-dialog m-host" role="dialog" aria-label="Settings" hidden data-i18n-attr="aria-label:start.settings">
+            <div class="m-screen">
+              <header class="m-screen-head">
+                <div><p class="m-eyebrow" data-i18n="settingsDialog.eyebrow">Before you ride</p><h2 class="m-display" data-i18n="start.settings">Settings</h2></div>
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-icon-btn" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+              </header>
+              <nav class="m-nav" aria-label="Settings pages" data-i18n-attr="aria-label:settingsDialog.pages">
+                <button type="button" id="settings-nav-view" data-menu-nav="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="m-n-title" data-i18n="settingsDialog.view">View</span></button>
+                <button type="button" id="settings-nav-ride" data-menu-nav="ride"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="m-n-title" data-i18n="settingsDialog.ride">Ride</span></button>
+                <button type="button" id="settings-nav-devices" data-menu-nav="devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4m-3 14h2"/></svg><span class="m-n-title" data-i18n="settingsDialog.devices">Devices</span></button>
+              </nav>
+              <main class="m-main menu-pages">
+                <div class="menu-page" data-menu-page="view" role="region" aria-labelledby="settings-nav-view" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="settingsDialog.view">View</h2></header>
+                  <section class="m-panel m-glass m-settings">
+                    <div class="m-field">
+                      <span id="start-view-label" class="m-field-label" data-i18n="viewPopover.mode">Display</span>
+                      <select id="start-view" aria-labelledby="start-view-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span id="start-camera-label" class="m-field-label" data-i18n="viewPopover.camera">Camera</span>
+                      <select id="start-camera" aria-labelledby="start-camera-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span id="start-time-label" class="m-field-label" data-i18n="drawer.timeOfDay">Time of day</span>
+                      <select id="start-time" aria-labelledby="start-time-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span id="start-biome-label" class="m-field-label" data-i18n="drawer.biome">Season</span>
+                      <select id="start-biome" aria-labelledby="start-biome-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span id="start-weather-label" class="m-field-label" data-i18n="weather.label">Weather</span>
+                      <select id="start-weather" aria-labelledby="start-weather-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span id="start-graphics-label" class="m-field-label" data-i18n="viewPopover.graphics">Graphics</span>
+                      <select id="start-graphics" aria-labelledby="start-graphics-label"></select>
+                    </div>
+                    <label class="m-switch-row">
+                      <span class="m-field-label" data-i18n="viewPopover.fps">Frame rate</span>
+                      <input id="start-fps" class="m-switch" type="checkbox" role="switch" />
+                    </label>
+                  </section>
+                </div>
+                <div class="menu-page" data-menu-page="ride" role="region" aria-labelledby="settings-nav-ride" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="settingsDialog.ride">Ride</h2></header>
+                  <section class="m-panel m-glass m-settings">
+                    <div class="m-field">
+                      <span class="m-field-label" data-i18n="rider.units">Units</span>
+                      <div class="m-seg unit-switch" role="group" aria-label="Units" data-i18n-attr="aria-label:rider.units">
+                        <button type="button" data-units="metric" aria-pressed="true" data-i18n="drawer.kmKg">km · kg</button>
+                        <button type="button" data-units="imperial" aria-pressed="false" data-i18n="drawer.miLb">mi · lb</button>
+                      </div>
+                    </div>
+                    <div class="m-field ride-only">
+                      <span id="split-mode-label" class="m-field-label" data-i18n="rider.splits">Splits</span>
+                      <select id="split-mode" aria-labelledby="split-mode-label" name="split-mode">
+                        <option value="auto" data-i18n="layout.auto">Auto</option>
+                        <option value="lap" data-i18n="rider.split.lap">Every lap</option>
+                        <option value="1"></option>
+                        <option value="5"></option>
+                        <option value="10"></option>
+                        <option value="off" data-i18n="rider.split.off">Off</option>
+                      </select>
+                    </div>
+                    <label class="m-switch-row">
+                      <span class="m-field-label" data-i18n="rider.autoPause">Auto-pause when I stop</span>
+                      <input id="auto-pause" class="m-switch" type="checkbox" role="switch" />
+                    </label>
+                    <div class="m-field ride-only" id="difficulty-row">
+                      <span class="m-field-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
+                      <input id="difficulty" name="difficulty" type="range" min="0" max="100" step="5" aria-labelledby="difficulty-label" aria-describedby="difficulty-hint" />
+                      <span id="difficulty-hint" class="m-hint" data-i18n="settings.climbFeelHint">How much of each climb the trainer simulates — 100 % is the real gradient. Your speed stays the same. Also in the ride menu. Not used with virtual shifting: the gears do it.</span>
+                    </div>
+                  </section>
+                </div>
+                <div class="menu-page" data-menu-page="devices" role="region" aria-labelledby="settings-nav-devices" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="settingsDialog.devices">Devices</h2></header>
+                  <div class="m-panels">
+                    <section id="diagnostics" class="m-panel m-glass diagnostics">
+                    <h3 class="m-field-label" data-i18n="diagnostics.title">Device diagnostics</h3>
+                    <p class="m-hint" data-i18n="diagnostics.hint">If your trainer shows no power, pedal for a few seconds, then copy this report and attach it to a bug report.</p>
+                    <pre id="diagnostics-log" class="diagnostics-log" data-i18n="diagnostics.empty">No device connected yet.</pre>
+                    <button type="button" id="copy-diagnostics" class="m-btn" data-i18n="diagnostics.copy">Copy report</button>
+                  </section>
+                  <section id="screens" class="m-panel m-glass diagnostics" hidden>
+                    <h3 class="m-field-label" data-i18n="screens.title">Second screen</h3>
+                    <p class="m-hint" data-i18n="screens.hint">Show your ride on a phone, or use this device as a cockpit for another tablet.</p>
+                    <button type="button" id="screens-pair" class="m-btn" data-i18n="screens.pair">Pair a second screen</button>
+                    <button type="button" id="screens-cockpit" class="m-btn" data-i18n="screens.useAsCockpit">Use this device as a cockpit</button>
+                    <dialog id="screens-dialog" aria-labelledby="screens-dialog-title">
+                      <h2 id="screens-dialog-title" data-i18n="screens.dialogTitle">Pair a second screen</h2>
+                      <p data-i18n="screens.dialogHint">On the phone, choose “Use this device as a cockpit” in the settings and enter this code.</p>
+                      <p id="screens-code" class="screens-code" aria-live="polite"></p>
+                      <p id="screens-countdown" class="hint"></p>
+                      <p id="screens-status" class="hint" role="status"></p>
+                      <button type="button" id="screens-renew" class="secondary" data-i18n="screens.renew" hidden>New code</button>
+                      <button type="button" id="screens-unpair" class="secondary" data-i18n="screens.unpair">Unpair all</button>
+                      <button type="button" id="screens-close" data-i18n="screens.close">Close</button>
+                    </dialog>
+                  </section>
+                  </div>
+                </div>
+              </main>
+              <footer class="m-screen-foot">
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-primary" data-menu-close data-i18n="menuDialog.done">Done</button>
+              </footer>
+            </div>
         </div>
 
         <!-- Profile: the in-game menu's dialog over the start menu (pages left, page right; a phone shows the list first) -->
