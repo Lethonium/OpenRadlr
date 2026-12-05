@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 
-import { parseMenuShotList, SHOT_SIZES, shotFile } from "./menuShotList.mjs";
+import { decodeSeedValue, parseMenuShotList, SHOT_SIZES, shotFile } from "./menuShotList.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_OUT_DIR = path.join(os.homedir(), ".cache", "openradlr", "screenshots", "menu");
@@ -64,6 +64,31 @@ async function joinRide(page) {
   await page.addStyleTag({ content: "#ride-map { display: none !important; }" });
 }
 
+/** Writes seed `name` (menuShotSeeds/<name>.json) into the page's localStorage and IndexedDB. */
+async function writeSeed(page, name) {
+  const seed = JSON.parse(readFileSync(path.join(HERE, "menuShotSeeds", `${name}.json`), "utf8"));
+  await page.evaluate(async ({ seed, decodeSource }) => {
+    const decode = (0, eval)(`(${decodeSource})`);
+    for (const [key, value] of Object.entries(seed.localStorage ?? {})) localStorage.setItem(key, value);
+    for (const [dbName, records] of Object.entries(seed.indexedDB ?? {})) {
+      // The app's kv store: version 1, one "kv" object store, out-of-line keys (ride/rideAutosave.js).
+      const db = await new Promise((resolve, reject) => {
+        const request = globalThis.indexedDB.open(dbName, 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("kv");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("kv", "readwrite");
+        for (const [key, value] of Object.entries(records)) tx.objectStore("kv").put(decode(value), key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    }
+  }, { seed, decodeSource: decodeSeedValue.toString() });
+}
+
 async function runStep(page, step) {
   if (step.click) await page.locator(step.click).nth(step.nth ?? 0).click({ timeout: 60_000 });
   else if (step.fill) await page.locator(step.fill).first().fill(step.text);
@@ -98,6 +123,7 @@ async function shoot(browser, shot, size, opts) {
       localStorage.setItem("openradlr.locale", lang);
       for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
     }, { storage: shot.storage ?? {}, lang: opts.lang });
+    if (shot.seed) await writeSeed(page, shot.seed);
     await page.reload();
     await waitForMenu(page);
     if (shot.start === "ride") await joinRide(page);

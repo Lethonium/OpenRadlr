@@ -17,6 +17,9 @@
  *   still-riding prompt).
  *
  * `storage` holds localStorage entries (strings) written before the app loads, e.g. a second rider with a PIN.
+ * `seed` names a fixture in `menuShotSeeds/` (`rides` → `menuShotSeeds/rides.json`): a rider's localStorage and
+ * IndexedDB records, written before the app loads too, for the states with data in them (rides, boards, an
+ * unfinished ride). Its bytes and blobs are tagged base64, see `decodeSeedValue`.
  */
 
 export const SHOT_STARTS = Object.freeze(["menu", "ride"]);
@@ -65,6 +68,10 @@ export function parseMenuShotList(json) {
       if (!ok) throw new Error(`shot "${name}" has an invalid storage`);
       shot.storage = entry.storage;
     }
+    if (entry.seed !== undefined) {
+      if (typeof entry.seed !== "string" || !/^[a-z0-9-]+$/.test(entry.seed)) throw new Error(`shot "${name}" has an invalid seed`);
+      shot.seed = entry.seed;
+    }
     if (entry.steps !== undefined && !Array.isArray(entry.steps)) throw new Error(`shot "${name}" needs steps as an array`);
     shot.steps = (entry.steps ?? []).map((step, index) => parseStep(name, step, index));
     return shot;
@@ -79,4 +86,19 @@ export function parseMenuShotList(json) {
  */
 export function shotFile(name, size, lang) {
   return `${name}-${size}${lang === "en" ? "" : `-${lang}`}.png`;
+}
+
+/**
+ * A seed record's value as the app stored it: `{$u8: base64}` back to a Uint8Array, `{$blob: base64, type}` to a
+ * Blob, anywhere in it. Self-contained, because the shot runner hands its source to the page.
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+export function decodeSeedValue(value) {
+  const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  if (Array.isArray(value)) return value.map(decodeSeedValue);
+  if (!value || typeof value !== "object") return value;
+  if (typeof value.$u8 === "string") return bytes(value.$u8);
+  if (typeof value.$blob === "string") return new Blob([bytes(value.$blob)], { type: value.type ?? "" });
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, decodeSeedValue(inner)]));
 }
