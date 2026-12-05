@@ -88,8 +88,9 @@ test("a segment row that scrolls fades at the edge it scrolls to", () => {
   assert.ok(driven, "the fade runs only where scroll timelines exist");
 });
 
-test("a card's label breaks a long word instead of running out of its card", () => {
+test("a card's label hyphenates a long word, never splits it anywhere", () => {
   const label = rules(css).find(([scope, selector]) => scope === "" && selector === ".m-card-label");
   assert.ok(label, "a top-level .m-card-label rule");
-  assert.match(label[2], /overflow-wrap:\s*anywhere/);
+  assert.match(label[2], /hyphens:\s*auto/);
+  assert.doesNotMatch(label[2], /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
 });
