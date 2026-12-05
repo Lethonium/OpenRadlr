@@ -8,7 +8,6 @@
   { "name": "start-events", "start": "menu", "steps": [{ "click": "#tab-events" }] },
   { "name": "start-advent", "start": "menu", "steps": [{ "click": "#advent summary" }] },
   { "name": "start-unfinished", "start": "menu", "steps": [{ "unhide": "#unfinished" }] },
-  { "name": "screens-dialog", "start": "menu", "steps": [{ "click": "#start-settings summary" }, { "click": "#screens-pair" }] },
   { "name": "ride-loading", "start": "menu", "steps": [{ "unhide": "#loading" }] },
 
   { "name": "profile-goals", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-goals" }] },
