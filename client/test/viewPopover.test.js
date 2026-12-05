@@ -3,36 +3,7 @@ import assert from "node:assert/strict";
 import { createViewPopover } from "../public/js/view/viewPopover.js";
 import { createPanelStack } from "../public/js/input/panelStack.js";
 import { viewControls } from "../public/js/view/viewControls.js";
-
-function fakeEl(tag = "div") {
-  const listeners = new Map();
-  const attrs = new Map();
-  const el = {
-    tagName: tag.toUpperCase(), dataset: {}, hidden: false, children: [], parent: null, textContent: "", innerHTML: "", className: "",
-    addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(fn); },
-    removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
-    setAttribute(name, value) { attrs.set(name, String(value)); },
-    removeAttribute(name) { attrs.delete(name); },
-    getAttribute(name) { return attrs.has(name) ? attrs.get(name) : null; },
-    append(...kids) { for (const kid of kids) { kid.parent = el; el.children.push(kid); } },
-    replaceChildren(...kids) { el.children = []; el.append(...kids); },
-    contains(other) { for (let node = other; node; node = node.parent) if (node === el) return true; return false; },
-    focus() { el.focused = (el.focused ?? 0) + 1; el.ownerDoc && (el.ownerDoc.activeElement = el); },
-    fire(type, event = {}) { for (const fn of [...(listeners.get(type) ?? [])]) fn({ target: el, ...event }); },
-    listenerCount(type) { return listeners.get(type)?.size ?? 0; },
-    all() { return el.children.flatMap((kid) => [kid, ...kid.all()]); },
-  };
-  return el;
-}
-
-function fakeDoc() {
-  const doc = fakeEl("document");
-  doc.createElement = (tag) => fakeEl(tag);
-  doc.body = fakeEl("body");
-  return doc;
-}
-
-const fakeNarrow = (matches) => ({ matches, addEventListener() {}, removeEventListener() {} });
+import { fakeDoc, fakeEl, fakeNarrow } from "./fakeDom.js";
 
 function setup({ studio = false, selected } = {}) {
   const doc = fakeDoc();
