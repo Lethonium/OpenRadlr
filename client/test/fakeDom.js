@@ -25,7 +25,12 @@ export function fakeEl(tag = "div") {
 
 export function fakeDoc() {
   const doc = fakeEl("document");
-  doc.createElement = (tag) => fakeEl(tag);
+  doc.createElement = (tag) => {
+    const el = fakeEl(tag);
+    el.ownerDocument = doc;
+    el.ownerDoc = doc;
+    return el;
+  };
   doc.body = fakeEl("body");
   return doc;
 }

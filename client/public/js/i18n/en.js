@@ -1509,6 +1509,8 @@ export default {
   "look.page": "Look",
   "look.intro": "How your rider looks on the road, to you and everyone else. In races and events the jerseys show the colour code again.",
   "look.surprise": "Surprise me",
+  "look.achievements": "{earned} of {total} achievements",
+  "look.dragToTurn": "Drag to turn",
   "look.noPreview": "No preview on this device: it can't draw the 3D world. Your choices still count.",
   "look.colour": "Colour {n}",
   "look.unlock": "unlock with {name}",

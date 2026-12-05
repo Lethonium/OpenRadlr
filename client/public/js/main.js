@@ -24,7 +24,7 @@ import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, t
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
-import { lookPageModel, renderLookPage, unlockLine } from "./view/lookPage.js";
+import { achievementProgress, lookPageModel, renderLookPage, unlockLine } from "./view/lookPage.js";
 import { adventStrip, renderAdvent } from "./view/adventView.js";
 import { adventDoors, adventOpen, adventToday } from "./profile/advent.js";
 import { lookOf } from "./view3d/assets/riders/look.js";
@@ -1023,7 +1023,14 @@ function currentLook() {
 /** Draws the Look page and its preview; `focus` (`{slot, value}`) is the choice whose control keeps the focus. */
 function renderLook(focus = null) {
   const choice = currentLook();
-  renderLookPage($("look-choices"), lookPageModel(choice, loadAchievements(browserStorage()).earned, app.profile.units), pickLook, { focus });
+  const { earned } = loadAchievements(browserStorage());
+  const onTab = (tab) => {
+    app.lookTab = tab;
+    renderLook();
+    $(`look-tab-${tab}`)?.focus();
+  };
+  renderLookPage($("look-choices"), lookPageModel(choice, earned, app.profile.units), pickLook, { focus, tab: app.lookTab, onTab });
+  $("look-achievements").textContent = t("look.achievements", achievementProgress(earned));
   showLookPreview(choice);
 }
 

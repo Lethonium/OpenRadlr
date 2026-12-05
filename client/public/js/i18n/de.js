@@ -1509,6 +1509,8 @@ export default {
   "look.page": "Aussehen",
   "look.intro": "So sieht dein Fahrer auf der Straße aus, für dich und alle anderen. In Rennen und Events zeigen die Trikots wieder die Farbcodes.",
   "look.surprise": "Überrasch mich",
+  "look.achievements": "{earned} von {total} Erfolgen",
+  "look.dragToTurn": "Zum Drehen ziehen",
   "look.noPreview": "Keine Vorschau auf diesem Gerät: Es kann die 3D-Welt nicht zeichnen. Deine Auswahl gilt trotzdem.",
   "look.colour": "Farbe {n}",
   "look.unlock": "freischalten mit {name}",
