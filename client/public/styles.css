@@ -182,7 +182,6 @@ kbd {
  */
 /* Surfaces ease into their glass when the island arrives, instead of switching in one frame. */
 .event-row,
-.activity-tabs,
 .server-status,
 .menu-profile,
 .start-panel,
@@ -195,7 +194,6 @@ kbd {
 
 .start.world-ready .route-card,
 .start.world-ready .event-row,
-.start.world-ready .activity-tabs,
 .start.world-ready .server-status,
 .start.world-ready .menu-profile {
   background: rgba(20, 24, 30, 0.86);

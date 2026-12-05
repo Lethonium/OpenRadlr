@@ -66,7 +66,7 @@ question, one sentence on what happens, safe button first, then the primary).
 | On/off | `.m-switch` (`role="switch"`) | a two-option segment, a checkbox |
 | Number in a range | `input[type=range]` + live `<output>` in the label | number input |
 | Locked item | the same control, `aria-disabled="true"`, lock icon, **what unlocks it** in lemon ("Ride 100 km") | hiding it, greying it without a reason |
-| Big page with groups | `.m-tabs` inside a panel (Body / Kit / Bike) | one long scroll |
+| Big page with groups, or what to do (Ride / Studio / Workout) | `.m-tabs`: a rounded pill bar, the chosen tab filled (Body / Kit / Bike) | one long scroll; an underline-only tab row |
 
 Selected state is always accent: `aria-pressed="true"` on segments, cards, swatches;
 `aria-checked` on switches; `aria-current="page"` in the nav; `aria-selected` on tabs.

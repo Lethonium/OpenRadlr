@@ -273,12 +273,17 @@ label.m-btn { color: var(--m-ink); }
 .m-host input[type="range"] { width: 100%; accent-color: var(--m-accent); height: 32px; margin: 0; }
 
 /* Tabs (inside a page) */
-.m-tabs { display: flex; gap: var(--m-s1); border-bottom: 1px solid var(--m-line); overflow-x: auto; scrollbar-width: none; }
+/* A rounded bar of pills, the chosen one filled: it reads as one control over a busy picture too. */
+.m-tabs {
+  display: flex; gap: var(--m-s1); width: fit-content; max-width: 100%; padding: 4px; border-radius: 999px;
+  background: rgba(16,20,26,.86); border: 1px solid var(--m-line); overflow-x: auto; scrollbar-width: none;
+}
 .m-tabs button {
-  min-height: var(--m-tap); padding: 0 var(--m-s4); background: none; border: 0; border-bottom: 3px solid transparent;
+  flex: none; min-height: 44px; padding: 0 var(--m-s4); background: none; border: 0; border-radius: 999px;
   font-weight: 700; color: var(--m-ink-3); cursor: pointer; font-size: var(--m-t-md); white-space: nowrap;
 }
-.m-tabs button[aria-selected="true"] { color: var(--m-ink); border-bottom-color: var(--m-accent); }
+@media (hover: hover) { .m-tabs button:hover { color: var(--m-ink); } }
+.m-tabs button[aria-selected="true"] { background: var(--m-accent); color: var(--m-accent-ink); }
 
 /* ============================================================
    5. LOOK — a character screen
@@ -299,7 +304,7 @@ label.m-btn { color: var(--m-ink); }
 .m-stage-actions .m-rotate { margin-left: auto; color: rgba(255,255,255,.8); font-size: var(--m-t-sm); display: flex; gap: var(--m-s2); align-items: center; }
 .m-stage-actions .m-rotate svg { width: 18px; height: 18px; }
 .m-look-side { display: grid; grid-template-rows: auto 1fr; min-height: 0; overflow: hidden; }
-.m-look-side .m-tabs { padding: 0 var(--m-s4); }
+.m-look-side .m-tabs { margin: var(--m-s4) var(--m-s4) 0; }
 .m-look-options { overflow-y: auto; padding: var(--m-s5); display: grid; gap: var(--m-s5); align-content: start; scrollbar-width: thin; }
 .m-look-options .m-cards { --m-card-min: 104px; }
 .m-look-options .m-card .m-art { aspect-ratio: 1; }
@@ -437,11 +442,10 @@ label.m-btn { color: var(--m-ink); }
   .m-screen-foot .m-btn.m-primary { flex: 1; }
   .m-screen-foot .m-spacer { display: none; }
   .m-cards { --m-card-min: 96px; }
-  .m-look { grid-template-columns: 1fr; grid-template-rows: 300px 1fr; height: auto; min-height: 100%; }
-  .m-main > :has(> .m-look) { height: auto; }
+  /* The rider stays in sight above the choices, which scroll on their own: a change shows without scrolling back up. */
+  .m-look { grid-template-columns: 1fr; grid-template-rows: clamp(180px, 32vh, 260px) minmax(0, 1fr); }
   .m-look-stage { min-height: 0; }
-  .m-look-side { overflow: visible; }
-  .m-look-options { overflow: visible; padding: var(--m-s4); }
+  .m-look-options { padding: var(--m-s4); }
   .m-look-options .m-cards { --m-card-min: 92px; }
   .m-quick { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; padding-bottom: calc(var(--m-s5) + env(safe-area-inset-bottom)); transform-origin: bottom; animation: sheet .26s var(--m-ease); }
   .m-quick::before { content: ""; justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--m-line-strong); margin: -8px 0 -8px; }
