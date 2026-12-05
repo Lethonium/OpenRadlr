@@ -1,8 +1,9 @@
 /**
- * The Profile dialog's Look page (#25): the rider look's choices grouped as Body, Kit, Head and Bike, each piece open
- * or locked behind its achievement. `lookPageModel` is pure; `renderLookPage` writes it into a container.
+ * The Profile dialog's Look page (#25): the rider look's choices on tabs (Body, Kit, Head, Bike), each piece open
+ * or locked behind its achievement. `lookPageModel` is pure; `renderLookPage` writes one tab into a container.
  */
 import { t } from "../i18n/i18n.js";
+import { createChoiceGroup } from "./choiceGroup.js";
 import { ACHIEVEMENTS } from "../profile/achievements.js";
 import { GOLD, LOOK_SLOTS, isUnlocked, piecesOf } from "../profile/riderLook.js";
 import { RIDER_SKINS } from "../view3d/assets/riders/look.js";
@@ -10,6 +11,9 @@ import { RIDER_SKINS } from "../view3d/assets/riders/look.js";
 export const LOOK_GROUPS = ["body", "kit", "head", "bike"];
 const SECRET = new Set(ACHIEVEMENTS.filter((a) => a.secret).map((a) => a.id));
 const CM_PER_INCH = 2.54;
+/** A segment row holds at most this many options, each at most this many characters; more is a set of cards. */
+const SEG_MAX_OPTIONS = 4;
+const SEG_MAX_LABEL = 14;
 
 /** "1.80 m", or 5′11″ in imperial units. */
 export function heightLabel(cm, units = "metric") {
@@ -44,13 +48,9 @@ export function lookPageModel(choice, earned, units = "metric") {
       .filter(([, slot]) => slot.group === group)
       .map(([id, slot]) => {
         const label = t(`look.slot.${id}`);
-        if (slot.range) return { id, label, kind: "range", min: slot.range[0], max: slot.range[1], value: choice[id], text: heightLabel(choice[id], units), units };
+        if (slot.range) return { id, label, kind: "range", control: "range", min: slot.range[0], max: slot.range[1], value: choice[id], text: heightLabel(choice[id], units), units };
         const swatches = slot.colour || id === "skin";
-        return {
-          id,
-          label,
-          kind: swatches ? "colour" : "chips",
-          options: slot.options.map((option, index) => {
+        const options = slot.options.map((option, index) => {
             const locked = !isUnlocked(option, earned);
             return {
               id: option.id,
@@ -60,22 +60,37 @@ export function lookPageModel(choice, earned, units = "metric") {
               locked,
               hint: locked ? lockHint(option.unlock) : "",
             };
-          }),
-        };
+          });
+        const fitsRow = options.length <= SEG_MAX_OPTIONS && options.every((option) => option.label.length <= SEG_MAX_LABEL);
+        return { id, label, kind: swatches ? "colour" : "chips", control: swatches ? "swatches" : fitsRow ? "seg" : "cards", options };
       }),
   }));
 }
 
 /**
- * Writes the model into `container` (replacing what was there); `onPick(slot, value)` gets every choice made.
- * `focus` (`{slot, value}`, the choice just made) puts the keyboard focus back on its control in the new page: the
- * picked chip or swatch, or the slider itself, so arrow keys keep moving it.
+ * How many achievements the rider has, out of how many they can see: a secret one counts once it is earned.
+ * @param {Record<string, number>} earned
+ * @returns {{earned: number, total: number}}
+ */
+export function achievementProgress(earned) {
+  const has = (achievement) => Boolean(earned[achievement.id]);
+  return {
+    earned: ACHIEVEMENTS.filter(has).length,
+    total: ACHIEVEMENTS.filter((achievement) => !achievement.secret || has(achievement)).length,
+  };
+}
+
+/**
+ * Writes one tab of the model into `container` (replacing what was there): the tab bar, then that group's slots.
+ * `onPick(slot, value)` gets every choice made, `onTab(group)` every tab asked for. `focus` (`{slot, value}`, the
+ * choice just made) puts the keyboard focus back on its control in the new page: the picked option, or the slider
+ * itself, so arrow keys keep moving it.
  * @param {HTMLElement} container
  * @param {ReturnType<typeof lookPageModel>} model
  * @param {(slot: string, value: string | number) => void} onPick
- * @param {{focus?: {slot: string, value: string | number} | null}} [options]
+ * @param {{focus?: {slot: string, value: string | number} | null, tab?: string, onTab?: (group: string) => void}} [options]
  */
-export function renderLookPage(container, model, onPick, { focus = null } = {}) {
+export function renderLookPage(container, model, onPick, { focus = null, tab = LOOK_GROUPS[0], onTab = () => {} } = {}) {
   const doc = container.ownerDocument;
   const el = (tag, className, text) => {
     const node = doc.createElement(tag);
@@ -83,61 +98,59 @@ export function renderLookPage(container, model, onPick, { focus = null } = {}) 
     if (text !== undefined) node.textContent = text;
     return node;
   };
+  const active = model.find((group) => group.id === tab) ?? model[0];
+  const tabs = el("div", "m-tabs");
+  tabs.setAttribute("role", "tablist");
+  for (const group of model) {
+    const button = el("button", "", group.title);
+    button.type = "button";
+    button.dataset.tab = group.id;
+    button.id = `look-tab-${group.id}`;
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", String(group === active));
+    button.addEventListener("click", () => group !== active && onTab(group.id));
+    tabs.append(button);
+  }
+  const panel = el("div", "m-look-options");
+  panel.setAttribute("role", "tabpanel");
+  panel.setAttribute("aria-labelledby", `look-tab-${active.id}`);
   let focusTarget = null;
-  const groups = model.map((group) => {
-    const section = el("section", "look-group");
-    section.append(el("h3", "", group.title));
-    for (const slot of group.slots) {
-      const row = el("div", "look-slot");
-      const name = el("span", "look-slot-label", slot.label);
-      name.id = `look-slot-${slot.id}`;
-      row.append(name);
-      if (slot.kind === "range") {
-        const input = el("input");
-        Object.assign(input, { type: "range", min: String(slot.min), max: String(slot.max), step: "1", value: String(slot.value) });
-        input.setAttribute("aria-labelledby", name.id);
-        input.dataset.slot = slot.id;
-        if (focus?.slot === slot.id) focusTarget = input;
-        const output = el("output", "look-range-value", slot.text);
-        input.addEventListener("input", () => (output.textContent = heightLabel(Number(input.value), slot.units)));
-        input.addEventListener("change", () => onPick(slot.id, Number(input.value)));
-        row.append(input, output);
-      } else {
-        const options = el("div", slot.kind === "colour" ? "look-swatches" : "look-chips");
-        // A tap on a locked piece says what unlocks it, here under the row (touch has no tooltips).
-        const note = el("p", "look-note");
-        note.setAttribute("aria-live", "polite");
-        note.hidden = true;
-        options.setAttribute("role", "group");
-        options.setAttribute("aria-labelledby", name.id);
-        for (const option of slot.options) {
-          const button = el("button", slot.kind === "colour" ? "look-swatch" : "look-chip", slot.kind === "colour" ? "" : option.label);
-          button.type = "button";
-          Object.assign(button.dataset, { slot: slot.id, option: option.id });
-          if (focus?.slot === slot.id && focus.value === option.id) focusTarget = button;
-          button.setAttribute("aria-pressed", String(option.selected));
-          if (slot.kind === "colour") {
-            button.style.setProperty("--swatch", option.colour);
-            button.setAttribute("aria-label", option.label);
-          }
-          if (option.locked) {
-            button.setAttribute("aria-disabled", "true");
-            button.classList.add("locked");
-            button.title = option.hint;
-            button.setAttribute("aria-label", `${option.label}: ${option.hint}`);
-            button.addEventListener("click", () => {
-              note.textContent = `${option.label}: ${option.hint}`;
-              note.hidden = false;
-            });
-          } else button.addEventListener("click", () => onPick(slot.id, option.id));
-          options.append(button);
-        }
-        row.append(options, note);
-      }
-      section.append(row);
+  for (const slot of active.slots) {
+    const field = el("div", "m-field");
+    const name = el("span", "m-field-label");
+    const text = el("span", "", slot.label);
+    text.id = `look-slot-${slot.id}`;
+    name.append(text);
+    field.append(name);
+    if (slot.control === "range") {
+      const output = el("output", "", slot.text);
+      name.append(output);
+      const input = el("input");
+      Object.assign(input, { type: "range", min: String(slot.min), max: String(slot.max), step: "1", value: String(slot.value) });
+      input.setAttribute("aria-labelledby", text.id);
+      input.dataset.slot = slot.id;
+      if (focus?.slot === slot.id) focusTarget = input;
+      input.addEventListener("input", () => (output.textContent = heightLabel(Number(input.value), slot.units)));
+      input.addEventListener("change", () => onPick(slot.id, Number(input.value)));
+      field.append(input);
+    } else {
+      const root = el("div");
+      root.dataset.slot = slot.id;
+      const selected = slot.options.find((option) => option.selected)?.id ?? "";
+      const group = createChoiceGroup({
+        root,
+        kind: slot.control,
+        options: slot.options.map(({ id, label, colour, locked, hint }) => ({ id, label, colour, locked, hint })),
+        value: selected,
+        label: slot.label,
+        onPick: (value) => onPick(slot.id, value),
+        doc,
+      });
+      field.append(root, group.note);
+      if (focus?.slot === slot.id) focusTarget = [...root.children].find((button) => button.dataset.id === focus.value) ?? null;
     }
-    return section;
-  });
-  container.replaceChildren(...groups);
+    panel.append(field);
+  }
+  container.replaceChildren(tabs, panel);
   focusTarget?.focus();
 }

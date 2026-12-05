@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { LOOK_GROUPS, heightLabel, lookPageModel, renderLookPage, unlockLine } from "../public/js/view/lookPage.js";
+import { LOOK_GROUPS, achievementProgress, heightLabel, lookPageModel, renderLookPage, unlockLine } from "../public/js/view/lookPage.js";
+import { ACHIEVEMENTS } from "../public/js/profile/achievements.js";
+import { fakeDoc } from "./fakeDom.js";
 import { LOOK_SLOTS, rolledChoice } from "../public/js/profile/riderLook.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
@@ -43,6 +45,26 @@ test("colours and skins are swatches, height a range", () => {
   assert.deepEqual([height.kind, height.min, height.max, height.value, height.text], ["range", 150, 205, 180, "5′11″"]);
 });
 
+test("slots pick their control by kind and count", () => {
+  const model = lookPageModel(rolledChoice(1), {});
+  assert.equal(slotOf(model, "skin").control, "swatches");
+  assert.equal(slotOf(model, "frame").control, "swatches");
+  assert.equal(slotOf(model, "height").control, "range");
+  assert.equal(slotOf(model, "gloves").control, "seg");
+  assert.equal(slotOf(model, "hairStyle").control, "seg");
+  assert.equal(slotOf(model, "helmetStyle").control, "cards", "six helmets are too many for one row");
+  assert.equal(slotOf(model, "style").control, "cards", "a long label does not fit a segment");
+});
+
+test("achievementProgress counts secrets only once earned", () => {
+  const secret = ACHIEVEMENTS.find((a) => a.secret);
+  const open = ACHIEVEMENTS.find((a) => !a.secret);
+  const total = ACHIEVEMENTS.filter((a) => !a.secret).length;
+  assert.deepEqual(achievementProgress({}), { earned: 0, total });
+  assert.deepEqual(achievementProgress({ [open.id]: 1 }), { earned: 1, total });
+  assert.deepEqual(achievementProgress({ [secret.id]: 1 }), { earned: 1, total: total + 1 });
+});
+
 test("heights read in metres or feet and inches", () => {
   assert.equal(heightLabel(180), "1.80 m");
   assert.equal(heightLabel(152, "imperial"), "5′0″");
@@ -64,47 +86,54 @@ test("the gold frame has its own name in the unlock line", () => {
   assert.equal(unlockLine("km1000"), "Unlocks for your look: Gold frame");
 });
 
-/** Just enough of a document for renderLookPage: elements with children, dataset, attributes, events and focus. */
-function fakeDocument() {
-  const doc = { activeElement: null };
-  doc.createElement = (tag) => {
-    const listeners = {};
-    const node = {
-      tagName: tag.toUpperCase(),
-      ownerDocument: doc,
-      children: [],
-      dataset: {},
-      attributes: {},
-      style: { setProperty() {} },
-      classList: { add() {} },
-      setAttribute(name, value) {
-        this.attributes[name] = value;
-      },
-      append(...nodes) {
-        this.children.push(...nodes);
-      },
-      replaceChildren(...nodes) {
-        this.children = nodes;
-      },
-      addEventListener(type, listener) {
-        (listeners[type] ??= []).push(listener);
-      },
-      dispatch(type) {
-        for (const listener of listeners[type] ?? []) listener();
-      },
-      focus() {
-        doc.activeElement = node;
-      },
-    };
-    return node;
-  };
-  return doc;
-}
-
 const allNodes = (node) => [node, ...node.children.flatMap(allNodes)];
 
+function drawn({ choice = rolledChoice(1), earned = {}, tab = "body", focus = null } = {}) {
+  const doc = fakeDoc();
+  const container = doc.createElement("div");
+  const picks = [];
+  const tabs = [];
+  renderLookPage(container, lookPageModel(choice, earned), (slot, value) => picks.push([slot, value]), { focus, tab, onTab: (id) => tabs.push(id) });
+  const tabButton = (id) => allNodes(container).find((node) => node.getAttribute?.("role") === "tab" && node.dataset.tab === id);
+  const option = (slot, id) => allNodes(container).find((node) => node.dataset?.slot === slot)?.children.find((kid) => kid.dataset.id === id);
+  const group = (slot) => allNodes(container).find((node) => node.dataset?.slot === slot);
+  return { doc, container, picks, tabs, tabButton, option, group };
+}
+
+test("the active tab shows only its group's slots", () => {
+  const { container, tabButton } = drawn({ tab: "kit" });
+  const shown = new Set(allNodes(container).map((node) => node.dataset?.slot).filter(Boolean));
+  assert.ok(shown.has("kit") && shown.has("primary"));
+  assert.ok(!shown.has("skin") && !shown.has("bike"));
+  assert.equal(tabButton("kit").getAttribute("aria-selected"), "true");
+  assert.equal(tabButton("body").getAttribute("aria-selected"), "false");
+  assert.deepEqual(LOOK_GROUPS.map((id) => Boolean(tabButton(id))), LOOK_GROUPS.map(() => true));
+});
+
+test("a tab click reports the tab and does not pick", () => {
+  const { picks, tabs, tabButton } = drawn();
+  tabButton("bike").fire("click");
+  assert.deepEqual(tabs, ["bike"]);
+  assert.deepEqual(picks, []);
+});
+
+test("a pick reports its slot and value", () => {
+  const { picks, group, option } = drawn({ tab: "kit", choice: { ...rolledChoice(1), gloves: "on" } });
+  group("gloves").fire("click", { target: option("gloves", "off") });
+  assert.deepEqual(picks, [["gloves", "off"]]);
+});
+
+test("a locked piece keeps its unlock hint and never picks", () => {
+  const { picks, group, option } = drawn({ tab: "kit", choice: { ...rolledChoice(1), sockHeight: "crew" } });
+  const tall = option("sockHeight", "tall");
+  assert.equal(tall.getAttribute("aria-disabled"), "true");
+  group("sockHeight").fire("click", { target: tall });
+  assert.deepEqual(picks, []);
+  assert.match(tall.getAttribute("aria-label"), new RegExp(en["achievement.weeks4.name"]));
+});
+
 test("the height slider keeps the focus through two keyboard steps in a row", () => {
-  const doc = fakeDocument();
+  const doc = fakeDoc();
   const container = doc.createElement("div");
   let choice = rolledChoice(1);
   const picks = [];
@@ -122,15 +151,13 @@ test("the height slider keeps the focus through two keyboard steps in a row", ()
     const focused = doc.activeElement;
     assert.equal(focused?.type, "range", `focus on the slider before step ${step}`);
     focused.value = String(Number(focused.value) + 1);
-    focused.dispatch("change");
+    focused.fire("change");
   }
   assert.deepEqual(picks, [choice.height - 1, choice.height]);
   assert.equal(doc.activeElement, slider());
 });
 
-test("a picked chip gets the focus back after the page is drawn again", () => {
-  const doc = fakeDocument();
-  const container = doc.createElement("div");
-  renderLookPage(container, lookPageModel(rolledChoice(1), {}), () => {}, { focus: { slot: "sockHeight", value: "crew" } });
-  assert.deepEqual([doc.activeElement?.dataset.slot, doc.activeElement?.dataset.option], ["sockHeight", "crew"]);
+test("a picked option gets the focus back after the page is drawn again", () => {
+  const { doc, option } = drawn({ tab: "kit", choice: { ...rolledChoice(1), sockHeight: "crew" }, focus: { slot: "sockHeight", value: "crew" } });
+  assert.equal(doc.activeElement, option("sockHeight", "crew"));
 });

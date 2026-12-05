@@ -14,6 +14,7 @@ import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
+import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
 import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
@@ -24,7 +25,7 @@ import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, t
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
-import { lookPageModel, renderLookPage, unlockLine } from "./view/lookPage.js";
+import { achievementProgress, lookPageModel, renderLookPage, unlockLine } from "./view/lookPage.js";
 import { adventStrip, renderAdvent } from "./view/adventView.js";
 import { adventDoors, adventOpen, adventToday } from "./profile/advent.js";
 import { lookOf } from "./view3d/assets/riders/look.js";
@@ -34,6 +35,7 @@ import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refre
 import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoalLine, parseGoalForm, rotatingGoal } from "./view/goalsView.js";
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
+import { mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
@@ -235,6 +237,8 @@ const FPS_KEY = "openradlr.fps";
 const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
 const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
+/** The selects already shown as kit controls: a second ride on this page must not add a second control. */
+const upgradedSelects = new WeakSet();
 /** "daily" for the map's weather of the day; clear skies otherwise (the default). */
 const WEATHER_KEY = "openride.weather";
 const WEATHER_PICKERS = ["start-weather", "menu-weather"];
@@ -295,7 +299,7 @@ function initWeatherPicker() {
 }
 
 /**
- * The start menu's View settings (#start-settings): the ride's view, graphics level, camera, time of day and frame
+ * The start menu's View settings (#settings-dialog): the ride's view, graphics level, camera, time of day and frame
  * rate readout, on the same stored settings as the ride's View popover.
  */
 function initViewSettings() {
@@ -655,6 +659,8 @@ const app = {
   menuDialog: null,
   /** The top bar's View popover; created per ride like the menu. */
   viewPopover: null,
+  /** The menu's View page: the same view settings as the sheet, all of them. */
+  viewPage: null,
   /** The menu's Overview page and phone stat strip; created per ride like the menu. */
   overviewView: null,
   /** Stops the Overview following the phone/wide layout switch. */
@@ -1023,7 +1029,14 @@ function currentLook() {
 /** Draws the Look page and its preview; `focus` (`{slot, value}`) is the choice whose control keeps the focus. */
 function renderLook(focus = null) {
   const choice = currentLook();
-  renderLookPage($("look-choices"), lookPageModel(choice, loadAchievements(browserStorage()).earned, app.profile.units), pickLook, { focus });
+  const { earned } = loadAchievements(browserStorage());
+  const onTab = (tab) => {
+    app.lookTab = tab;
+    renderLook();
+    $(`look-tab-${tab}`)?.focus();
+  };
+  renderLookPage($("look-choices"), lookPageModel(choice, earned, app.profile.units), pickLook, { focus, tab: app.lookTab, onTab });
+  $("look-achievements").textContent = t("look.achievements", achievementProgress(earned));
   showLookPreview(choice);
 }
 
@@ -1080,6 +1093,14 @@ function refreshMyLook() {
 function initSetup() {
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
+  // The start settings: the same controls and pictures as the ride's View page.
+  upgradeOnce($("start-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
+  upgradeOnce($("start-weather"), { kind: "seg" });
+  upgradeOnce($("start-view"), { kind: "seg" });
+  upgradeOnce($("start-graphics"), { kind: "seg" });
+  upgradeOnce($("start-camera"), { kind: "cards", art: (id) => viewArt("camera", id) });
+  upgradeOnce($("start-time"), { kind: "cards", art: (id) => viewArt("time", id) });
+  upgradeOnce($("split-mode"), { kind: "cards" });
   fillSetupFields();
   // Delegated: the ride screen (and its Units buttons) is rebuilt for every ride.
   document.addEventListener("click", (event) => {
@@ -1153,6 +1174,7 @@ function initSetup() {
     joinRide().catch(joinFailed);
   });
   initProfile();
+  initSettingsDialog();
   bindAccount();
 }
 
@@ -3279,6 +3301,7 @@ async function startRide() {
   $("power-only").textContent = app.trainer?.controlBlocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
   document.body.classList.add("riding");
   $("hud-route").textContent = app.route.name;
+  $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
   app.rideStartedAt = now();
   app.pause = app.studio || app.workout ? null : new RidePause({ autoPause: Boolean(app.profile.autoPause) });
   app.parkedSince = new Map();
@@ -3490,6 +3513,7 @@ function startRoad({ simulated, setSimPower }) {
   initViews();
   initTraining({ simulated, setSimPower });
   initHud();
+  initMenuChoices();
   initVehicle();
   startLemonHunt(app.route);
   startGhostLap(app.route);
@@ -3576,8 +3600,19 @@ function initVehicle() {
   });
   app.seatsView = new VehicleView($("hud-seats"), {}, { compact: true });
   // Assigned as properties: the ride's DOM outlives a ride, listeners would pile up.
-  $("vehicle-create-open").onclick = () => app.vehicleView.showCreate();
-  $("vehicle-board-open").onclick = () => app.vehicleView.showBoard();
+  const { kind, seats } = app.vehicleView.selects;
+  upgradeOnce(kind, { kind: "cards", art: (id) => `img/choices/vehicle-${id}.webp` });
+  upgradeOnce(seats, { kind: "seg" });
+  // The create form shows from the start, with the vehicles' pictures; each button offers the other form.
+  const showVehicleForm = (form) => {
+    if (form === "board") app.vehicleView.showBoard();
+    else app.vehicleView.showCreate();
+    $("vehicle-create-open").hidden = form !== "board";
+    $("vehicle-board-open").hidden = form === "board";
+  };
+  $("vehicle-create-open").onclick = () => showVehicleForm("create");
+  $("vehicle-board-open").onclick = () => showVehicleForm("board");
+  showVehicleForm("create");
 }
 
 const notCaptain = () => Boolean(app.state?.vehicle) && !isCaptain(app.state.vehicle, app.riderId);
@@ -3746,6 +3781,7 @@ function startStudio({ simulated, setSimPower }) {
   const studio = app.studio;
   $("ride").dataset.mode = "studio";
   $("hud-route").textContent = app.route.name;
+  $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
   $("world-wrap").hidden = false;
   $("sim-panel").hidden = !simulated;
 
@@ -4230,17 +4266,29 @@ function bindAccount() {
   $("account-save-rider").addEventListener("click", () => app.account?.saveRider());
   $("account-backup").addEventListener("click", () => app.account?.backupNow());
   $("account-sign-out").addEventListener("click", () => app.account?.signOut());
+  // The confirm sits over the whole menu: Escape (the panel stack) and Cancel close it, back on the button.
+  let closeAccountDelete = null;
+  const hideAccountDelete = () => {
+    closeAccountDelete?.();
+    closeAccountDelete = null;
+    $("account-delete-confirm").hidden = true;
+  };
   $("account-delete").addEventListener("click", () => {
     $("account-delete-confirm").hidden = false;
+    closeAccountDelete = panels.push({ close: () => {
+      closeAccountDelete = null;
+      $("account-delete-confirm").hidden = true;
+      $("account-delete").focus();
+    } });
     $("account-delete-cancel").focus();
   });
   $("account-delete-cancel").addEventListener("click", () => {
-    $("account-delete-confirm").hidden = true;
+    hideAccountDelete();
     $("account-delete").focus();
   });
   $("account-delete-go").addEventListener("click", async () => {
     await app.account?.deleteAccount();
-    $("account-delete-confirm").hidden = true;
+    hideAccountDelete();
   });
   // From the summary: back to the menu (asking first if the ride isn't saved), then the card.
   $("finish-account-save").addEventListener("click", () => {
@@ -4257,12 +4305,11 @@ function initProfile() {
   app.profileDialog = createMenuDialog({
     root,
     stack: panels,
-    matchNarrow: matchMedia(MENU_NARROW_QUERY),
     pages: PROFILE_PAGES,
     // While a delete asks for confirmation, Tab stays in its card.
-    focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : root),
+    focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : $("account-delete-confirm").hidden ? root : $("account-delete-confirm")),
+    trapAlso: [$("delete-confirm"), $("account-delete-confirm")],
     onPage: (page) => {
-      for (const item of root.querySelectorAll("[data-menu-nav]")) item.setAttribute("aria-current", String(item.dataset.menuNav === page));
       // A canvas on a hidden page has no size: draw the chart when its page shows.
       if (page === "overview") renderProfileFtp();
       if (page === "look") renderLook();
@@ -4501,6 +4548,12 @@ function boardItem(entry, generation) {
 }
 
 /** Opens the profile on `page` and fills it from fresh reads of the stores. */
+/** The start menu's settings: the in-game menu's frame over the start menu, with its View, Ride and Devices pages. */
+function initSettingsDialog() {
+  app.settingsDialog = createMenuDialog({ root: $("settings-dialog"), stack: panels, pages: ["view", "ride", "devices"] });
+  $("start-settings-open").addEventListener("click", () => app.settingsDialog.open());
+}
+
 function openProfile(page) {
   app.profileDialog.open(page);
   return loadProfile();
@@ -5056,7 +5109,7 @@ function goalCardElement({ goal, week }, routes, { edit = true } = {}) {
   }
   if (card.note) {
     const note = textElement("p", card.note);
-    note.className = "field-hint goal-card-note";
+    note.className = "m-hint goal-card-note";
     item.append(note);
   }
   const actions = document.createElement("div");
@@ -5064,14 +5117,14 @@ function goalCardElement({ goal, week }, routes, { edit = true } = {}) {
   if (!week.finished) {
     const change = textElement("button", t("goals.change"));
     change.type = "button";
-    change.className = "secondary small";
+    change.className = "m-btn m-small";
     change.setAttribute("aria-label", `${t("goals.change")}: ${card.title}`);
     change.addEventListener("click", () => openGoalForm(goal));
     actions.append(change);
   }
   const remove = textElement("button", t("goals.remove"));
   remove.type = "button";
-  remove.className = "secondary small profile-ride-delete";
+  remove.className = "m-btn m-small m-danger";
   remove.setAttribute("aria-label", `${t("goals.remove")}: ${card.title}`);
   remove.addEventListener("click", () => removeGoalAsked(goal, card.title));
   actions.append(remove);
@@ -5095,7 +5148,13 @@ async function removeGoalAsked(goal, title) {
 
 const GOAL_END_KEYS = { winter: "goals.end.winter", weeks8: "goals.end.weeks8", weeks12: "goals.end.weeks12", yearEnd: "goals.end.yearEnd" };
 
+/** The goal form's choices, shown as the menu kit's controls over their selects. */
+const goalChoices = {};
+
 function initGoalForm() {
+  for (const [id, kind] of [["goal-kind", "cards"], ["goal-metric", "seg"], ["goal-route", "cards"], ["goal-end", "cards"], ["goal-image", "cards"]]) {
+    goalChoices[id] = upgradeSelect($(id), { kind });
+  }
   $("profile-goal-new").addEventListener("click", () => openGoalForm(null));
   $("goal-cancel").addEventListener("click", closeGoalForm);
   $("goal-kind").addEventListener("change", syncGoalForm);
@@ -5136,7 +5195,7 @@ function openGoalForm(goal) {
   form.hidden = false;
   syncGoalForm();
   renderProfileGoals();
-  $("goal-kind").focus();
+  goalChoices["goal-kind"].focus();
 }
 
 function closeGoalForm() {
@@ -5227,7 +5286,7 @@ function renderProfileData() {
     if (row.canDelete) {
       const remove = textElement("button", row.action);
       remove.type = "button";
-      remove.className = "secondary small profile-ride-delete";
+      remove.className = "m-btn m-small m-danger";
       remove.setAttribute("aria-label", row.actionLabel);
       remove.addEventListener("click", () => deleteProfileData(row.id));
       item.append(remove);
@@ -6223,36 +6282,52 @@ function initHudCommon() {
   initViewPopover();
 }
 
-/** The View popover: camera, layout, 3D/2D and time of day, for roads and the studio. */
+/** What the view shows now, for the View sheet and the menu's View page. */
+function viewSelected() {
+  return {
+    camera: studioCameraMode() ?? app.view3d?.camera.mode,
+    layout: app.layoutChoice,
+    mode: app.viewMode,
+    time: $("time-mode").value,
+    season: app.seasonMode,
+    fps: showFps() ? "on" : "off",
+    graphics: graphicsChoice(),
+    has3d: Boolean(app.view3d) || canLoadWorld(),
+    hasSide: Boolean(app.view2d) || canLoadWorld(),
+  };
+}
+
+function pickView(kind, id) {
+  if (kind === "camera") setCamera(id);
+  else if (kind === "layout") setLayoutChoice(id);
+  else if (kind === "mode") setViewMode(id);
+  else if (kind === "time") setTimeMode(id);
+  else if (kind === "season") setSeason(id);
+  else if (kind === "graphics") setGraphics(id);
+  else if (kind === "fps" && id === "save") downloadPerfLog();
+  else if (kind === "fps") setShowFps(id === "on");
+}
+
+/** After a key or the ride changed the view: the sheet and the page show it. */
+function refreshViewChoices() {
+  app.viewPopover?.refresh();
+  app.viewPage?.refresh();
+}
+
+/** The View sheet (camera, 3D/map, time of day, season) and the menu's View page (all of it), for roads and the studio. */
 function initViewPopover() {
+  const controls = viewControls({ studio: Boolean(app.studio) });
   app.viewPopover = createViewPopover({
     root: $("view-popover"),
     button: $("hud-view"),
-    controls: viewControls({ studio: Boolean(app.studio) }),
+    controls,
     stack: panels,
     matchNarrow: matchMedia(MENU_NARROW_QUERY),
-    selected: () => ({
-      camera: studioCameraMode() ?? app.view3d?.camera.mode,
-      layout: app.layoutChoice,
-      mode: app.viewMode,
-      time: $("time-mode").value,
-      season: app.seasonMode,
-      fps: showFps() ? "on" : "off",
-      graphics: graphicsChoice(),
-      has3d: Boolean(app.view3d) || canLoadWorld(),
-      hasSide: Boolean(app.view2d) || canLoadWorld(),
-    }),
-    onPick: (kind, id) => {
-      if (kind === "camera") setCamera(id);
-      else if (kind === "layout") setLayoutChoice(id);
-      else if (kind === "mode") setViewMode(id);
-      else if (kind === "time") setTimeMode(id);
-      else if (kind === "season") setSeason(id);
-      else if (kind === "graphics") setGraphics(id);
-      else if (kind === "fps" && id === "save") downloadPerfLog();
-      else if (kind === "fps") setShowFps(id === "on");
-    },
+    selected: viewSelected,
+    onPick: pickView,
+    onMore: () => openMenu("view"),
   });
+  app.viewPage = mountViewSections($("view-page-choices"), { controls, full: true, selected: viewSelected, onPick: pickView });
 }
 
 function initHud() {
@@ -6262,6 +6337,20 @@ function initHud() {
   $("hud-intensity-up").addEventListener("click", () => adjustErg(+1));
   $("hud-intensity-down").addEventListener("click", () => adjustErg(-1));
   setLayoutChoice(readSetting(LAYOUT_KEY) ?? "auto", { remember: false });
+}
+
+/** The ride menu's selects as the kit's controls (the same season pictures as the View page). */
+function initMenuChoices() {
+  upgradeOnce($("race-laps"), { kind: "seg" });
+  upgradeOnce($("workout-select"), { kind: "cards" });
+  upgradeOnce($("menu-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
+  upgradeOnce($("menu-weather"), { kind: "seg" });
+}
+
+function upgradeOnce(select, options) {
+  if (upgradedSelects.has(select)) return;
+  upgradedSelects.add(select);
+  upgradeSelect(select, options);
 }
 
 /** The left drawer (riders and chat); the menu is a dialog, see toggleMenu. */
@@ -6309,13 +6398,13 @@ function initMenu() {
   app.menuDialog = createMenuDialog({
     root: $("menu"),
     stack: panels,
-    matchNarrow,
     pages: menuPages(),
-    focusables: () => focusableIn($("menu")),
+    // While the finish confirm asks, Tab stays in its card.
+    focusables: () => focusableIn($("finish-confirm").hidden ? $("menu") : $("finish-confirm")),
     onPage: (page) => {
-      for (const item of $("menu").querySelectorAll("[data-menu-nav]")) item.setAttribute("aria-current", String(item.dataset.menuNav === page));
       syncOverview(page);
       if (page === "goals") renderMenuGoals();
+      if (page === "view") app.viewPage?.refresh();
     },
     onChange: ({ open, confirming }) => {
       syncOverview(app.menuDialog?.page ?? null);
@@ -6380,7 +6469,7 @@ function renderMenuStatus() {
   const ctx = menuStatusContext();
   for (const item of $("menu").querySelectorAll("[data-menu-nav]")) {
     const id = item.dataset.menuNav;
-    setText(item.querySelector(".menu-nav-title"), pageTitle(id));
+    setText(item.querySelector(".m-n-title"), pageTitle(id));
     setText(item.querySelector(".menu-nav-status"), pageStatus(id, ctx));
   }
   if (app.menuDialog?.page === "goals") renderMenuGoals();
@@ -6455,7 +6544,7 @@ function setLayoutChoice(choice, { remember = true } = {}) {
   $("layout-mode").value = app.layoutChoice;
   if (remember) writeSetting(LAYOUT_KEY, app.layoutChoice);
   updateLayout();
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 /** Applies the layout for the current choice and ride state. */
@@ -6960,7 +7049,7 @@ function setCamera(id) {
     if (CAMERA_MODES[app.view3d.camera.mode]) writeSetting(CAMERA_KEY, app.view3d.camera.mode);
     renderCameraButton();
   }
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 /** A road camera mode's name; the workout's gym camera is not one of the ride's modes. */
@@ -7006,7 +7095,7 @@ function deviceQuality() {
 
 function renderGraphicsChoice() {
   $("quality-mode").value = graphicsChoice();
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 function setQuality(quality) {
@@ -7082,7 +7171,7 @@ function setTimeMode(mode) {
   app.view2d?.setTimeMode(next);
   $("time-mode").value = next;
   writeSetting(TIME_KEY, next);
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 /** The 2D views of a built world (the same scene the 3D view draws); null where the sprite baker cannot start. */
@@ -7139,7 +7228,7 @@ function setViewMode(mode, { remember = true } = {}) {
   $("view-side").hidden = !app.view2d && !canLoadWorld();
   $("scene-controls").hidden = !use3d;
   if (remember) writeSetting(VIEW_KEY, app.viewMode);
-  app.viewPopover?.refresh();
+  refreshViewChoices();
 }
 
 function myRider(riders) {
