@@ -96,6 +96,10 @@
     <link rel="modulepreload" href="js/util/format.js" />
     <link rel="modulepreload" href="js/util/glMemory.js" />
     <link rel="modulepreload" href="js/util/wakeLock.js" />
+    <link rel="modulepreload" href="js/video/menuVideo.js" />
+    <link rel="modulepreload" href="js/video/playback.js" />
+    <link rel="modulepreload" href="js/video/quality.js" />
+    <link rel="modulepreload" href="js/video/rideVideo.js" />
     <link rel="modulepreload" href="js/view/accountView.js" />
     <link rel="modulepreload" href="js/view/achievementsView.js" />
     <link rel="modulepreload" href="js/view/adventView.js" />
@@ -220,7 +224,10 @@
       <!-- Start menu -->
       <section id="setup" class="start loading">
         <!-- The 3D island from a drone, behind the menu (the ride's canvas moves in here until joining). -->
-        <div id="menu-world" class="menu-world" aria-hidden="true"></div>
+        <div id="menu-world" class="menu-world" aria-hidden="true">
+          <!-- Where the island isn't drawn live: its recorded flight (#174, js/video/menuVideo.js). -->
+          <video id="menu-video" class="menu-video" muted playsinline loop preload="metadata" hidden></video>
+        </div>
         <header class="start-head">
           <div class="brand">
             <img class="brand-mark" src="icons/brand-mark.png" alt="" width="69" height="54" />
@@ -858,6 +865,11 @@
           </div>
         </div>
         <canvas id="ride-map" class="canvas-ride-map" aria-label="Top-down map of the road around you" data-i18n-attr="aria-label:ride.mapOfTheRoad"></canvas>
+        <!-- Video view (#174): the route recorded at its best, riders and lemons drawn live over it. -->
+        <div id="ride-video" class="ride-video" hidden>
+          <video id="ride-video-el" class="ride-video-picture" muted playsinline preload="auto"></video>
+          <canvas id="ride-video-overlay" class="ride-video-picture" aria-hidden="true"></canvas>
+        </div>
 
         <!-- Phone paddles: tap left and right in turn; swipe above them for lanes -->
         <div id="paddles" class="paddles" data-zone="idle" hidden>
@@ -1243,6 +1255,7 @@
                       <button type="button" id="view-3d" class="toggle" aria-pressed="true">3D</button>
                       <button type="button" id="view-map" class="toggle" aria-pressed="false" title="Top-down map" data-i18n="view.map" data-i18n-attr="title:view.mapTitle">Map</button>
                       <button type="button" id="view-side" class="toggle" aria-pressed="false" title="Side view with the road's height" data-i18n="view.side" data-i18n-attr="title:view.sideTitle" hidden>Side</button>
+                      <button type="button" id="view-video" class="toggle" aria-pressed="false" title="The route recorded in the best graphics" data-i18n="view.video" data-i18n-attr="title:view.videoTitle" hidden>Video</button>
                       <span id="view-note" class="view-note"></span>
                     </div>
                     <div id="scene-controls" class="scene-controls">

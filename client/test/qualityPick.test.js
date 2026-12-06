@@ -235,3 +235,9 @@ test("slow frames at the floor go to the map and the next ride one level lower",
 test("slow frames at the floor on Low go to the map for good", () => {
   assert.deepEqual(slowFrameAction({ level: "low", share: 0.5 }), { map: true, nextLevel: "2d" });
 });
+
+test("a stored Video view keeps the menu and the ride off the 3D world", () => {
+  const signals = { webgl2: true, deviceMemory: 8, saveData: false, coarsePointer: false };
+  assert.equal(menuUses3d("high", signals, "video"), false);
+  assert.equal(rideStartLevel("high", "video", signals), null);
+});

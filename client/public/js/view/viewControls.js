@@ -7,6 +7,7 @@ import { STUDIO_CAMERAS } from "../view3d/studioCamera.js";
 import { LAYOUT_CHOICES, LAYOUT_LABELS } from "./hud.js";
 import { seasonChoices } from "./seasonPicker.js";
 import { QUALITY_LEVELS } from "../view3d/quality.js";
+import { VIDEO_QUALITY_CHOICES } from "../video/quality.js";
 
 const CAMERA_KEYS = {
   chase: "camera.chase", close: "camera.close", drone: "camera.drone", side: "camera.side",
@@ -19,7 +20,7 @@ const GRAPHICS_KEYS = { auto: "viewPopover.timeAuto", low: "graphics.low", mediu
 const option = (id, label) => ({ id, label });
 
 /**
- * `{ cameras, layouts, modes, showTime, times, seasons, graphics, fps }`. The spin studio
+ * `{ cameras, layouts, modes, showTime, times, seasons, graphics, videoQuality, fps }`. The spin studio
  * has its own cameras, no layouts, only a 3D view, no time of day and no season.
  */
 export function viewControls({ studio }) {
@@ -27,7 +28,7 @@ export function viewControls({ studio }) {
   return {
     cameras: cameraIds.map((id) => option(id, t(CAMERA_KEYS[id]))),
     layouts: studio ? null : LAYOUT_CHOICES.map((id) => option(id, LAYOUT_LABELS[id])),
-    modes: studio ? [] : [option("3d", t("view.mode3d")), option("map", t("view.map")), option("side", t("view.side"))],
+    modes: studio ? [] : [option("3d", t("view.mode3d")), option("map", t("view.map")), option("side", t("view.side")), option("video", t("view.video"))],
     showTime: !studio,
     times: studio ? [] : TIME_MODES.map((id) => option(id, t(TIME_KEYS[id]))),
     // In a row headed "Season", "Season: auto" says it twice.
@@ -35,6 +36,8 @@ export function viewControls({ studio }) {
     // Picked directly: stepping through the levels rebuilt the world once per step.
     graphics: ["auto", ...QUALITY_LEVELS].map((id) => option(id, t(GRAPHICS_KEYS[id]))),
     // "save" is an action, not a state: it downloads the performance log.
+    // The Video view's quality (#174), shown only in that view.
+    videoQuality: studio ? [] : VIDEO_QUALITY_CHOICES.map((id) => option(id, id === "auto" ? t("viewPopover.timeAuto") : id === "2160" ? "4K" : `${id}p`)),
     fps: [option("off", t("viewPopover.fpsOff")), option("on", t("viewPopover.fpsOn")), option("save", t("viewPopover.saveLog"))],
   };
 }
