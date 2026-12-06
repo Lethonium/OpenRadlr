@@ -1,8 +1,9 @@
 // The top bar's View sheet: the quick view settings (camera, 3D/map, time of day, season) as the menu kit's
 // controls, from the same `viewSections` as the menu's View page, and "All view settings" (`onMore`), which
-// opens that page. A pick applies at once (`onPick(kind, id)`) and the sheet stays open until a tap outside,
-// the button again, or Esc (it sits on the panel stack). Anchored under the button, a bottom sheet when narrow:
-// `data-sheet` on root tells the CSS which.
+// opens that page. Where there is no such page (`onMore: null`, the studio), the sheet shows every setting.
+// A pick applies at once (`onPick(kind, id)`) and the sheet stays open until a tap outside, the button again,
+// or Esc (it sits on the panel stack). Anchored under the button, a bottom sheet when narrow: `data-sheet` on
+// root tells the CSS which.
 import { t } from "../i18n/i18n.js";
 import { mountViewSections } from "./viewChoices.js";
 
@@ -15,7 +16,11 @@ export function createViewPopover({
   function build() {
     const list = doc.createElement("div");
     list.className = "m-quick-sections";
-    sections = mountViewSections(list, { controls, full: false, selected, onPick, doc });
+    sections = mountViewSections(list, { controls, full: !onMore, selected, onPick, doc });
+    if (!onMore) {
+      root.replaceChildren(list);
+      return;
+    }
     const more = doc.createElement("button");
     more.type = "button";
     more.className = "m-btn m-more";

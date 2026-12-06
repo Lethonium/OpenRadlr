@@ -192,3 +192,12 @@ test("leaving a vehicle brings back the create form", () => {
   assert.equal(root.hidden, false);
   assert.equal(byClass(root, "vehicle-form")[0].hidden, false);
 });
+
+test("onForm hears which form shows, also when leaving brings back the create form", () => {
+  const forms = [];
+  const { view } = setup({ onForm: (form) => forms.push(form) });
+  view.showBoard();
+  view.update(state, 11);
+  view.update(null, 11);
+  assert.deepEqual(forms, ["board", "create"]);
+});

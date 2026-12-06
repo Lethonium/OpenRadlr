@@ -3011,7 +3011,7 @@ function initDiagnostics() {
       await navigator.clipboard.writeText(text);
       button.textContent = t("diagnostics.copied");
     } catch {
-      $("diagnostics").open = true;
+      // The report stays on show in the Devices page, ready to select.
       button.textContent = t("diagnostics.selectText");
     }
     setTimeout(() => (button.textContent = t(button.dataset.i18n)), 2000);
@@ -3270,6 +3270,8 @@ function endRide() {
   app.overviewUnwatch = null;
   app.viewPopover?.dispose();
   app.viewPopover = null;
+  app.viewPage?.dispose();
+  app.viewPage = null;
   $("reconnecting").hidden = true;
   $("disconnected").hidden = true;
   learnLevel();
@@ -3806,22 +3808,21 @@ function initVehicle() {
       app.connection.boardVehicle(code);
     },
     onLeave: () => app.connection.leaveVehicle(),
+    // Each button offers the other form, also when leaving a vehicle brings back the create form.
+    onForm: (form) => {
+      $("vehicle-create-open").hidden = form !== "board";
+      $("vehicle-board-open").hidden = form === "board";
+    },
   });
   app.seatsView = new VehicleView($("hud-seats"), {}, { compact: true });
   // Assigned as properties: the ride's DOM outlives a ride, listeners would pile up.
   const { kind, seats } = app.vehicleView.selects;
   upgradeOnce(kind, { kind: "cards", art: (id) => `img/choices/vehicle-${id}.webp` });
   upgradeOnce(seats, { kind: "seg" });
-  // The create form shows from the start, with the vehicles' pictures; each button offers the other form.
-  const showVehicleForm = (form) => {
-    if (form === "board") app.vehicleView.showBoard();
-    else app.vehicleView.showCreate();
-    $("vehicle-create-open").hidden = form !== "board";
-    $("vehicle-board-open").hidden = form === "board";
-  };
-  $("vehicle-create-open").onclick = () => showVehicleForm("create");
-  $("vehicle-board-open").onclick = () => showVehicleForm("board");
-  showVehicleForm("create");
+  // The create form shows from the start, with the vehicles' pictures.
+  $("vehicle-create-open").onclick = () => app.vehicleView.showCreate();
+  $("vehicle-board-open").onclick = () => app.vehicleView.showBoard();
+  app.vehicleView.showCreate();
 }
 
 const notCaptain = () => Boolean(app.state?.vehicle) && !isCaptain(app.state.vehicle, app.riderId);
@@ -4756,13 +4757,13 @@ function boardItem(entry, generation) {
   return { element: item, painted };
 }
 
-/** Opens the profile on `page` and fills it from fresh reads of the stores. */
 /** The start menu's settings: the in-game menu's frame over the start menu, with its View, Ride and Devices pages. */
 function initSettingsDialog() {
   app.settingsDialog = createMenuDialog({ root: $("settings-dialog"), stack: panels, pages: ["view", "ride", "devices"] });
   $("start-settings-open").addEventListener("click", () => app.settingsDialog.open());
 }
 
+/** Opens the profile on `page` and fills it from fresh reads of the stores. */
 function openProfile(page) {
   app.profileDialog.open(page);
   return loadProfile();
@@ -6539,7 +6540,8 @@ function initViewPopover() {
     matchNarrow: matchMedia(MENU_NARROW_QUERY),
     selected: viewSelected,
     onPick: pickView,
-    onMore: () => openMenu("view"),
+    // The studio's menu has no View page (menuPages.js): its sheet has everything.
+    onMore: app.studio ? null : () => openMenu("view"),
   });
   app.viewPage = mountViewSections($("view-page-choices"), { controls, full: true, selected: viewSelected, onPick: pickView });
 }

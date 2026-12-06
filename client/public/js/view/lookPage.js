@@ -80,6 +80,15 @@ export function achievementProgress(earned) {
   };
 }
 
+/** The tab an arrow key, Home or End goes to from tab `index` of `count`, wrapping around; null for other keys. */
+function tabKey(key, index, count) {
+  if (key === "ArrowRight") return (index + 1) % count;
+  if (key === "ArrowLeft") return (index - 1 + count) % count;
+  if (key === "Home") return 0; // i18n-ok (a key name, not text)
+  if (key === "End") return count - 1; // i18n-ok (a key name, not text)
+  return null;
+}
+
 /**
  * Writes one tab of the model into `container` (replacing what was there): the tab bar, then that group's slots.
  * `onPick(slot, value)` gets every choice made, `onTab(group)` every tab asked for. `focus` (`{slot, value}`, the
@@ -108,7 +117,15 @@ export function renderLookPage(container, model, onPick, { focus = null, tab = L
     button.id = `look-tab-${group.id}`;
     button.setAttribute("role", "tab");
     button.setAttribute("aria-selected", String(group === active));
+    // One Tab stop for the tab list; the arrow keys, Home and End move between the tabs (the ARIA tabs pattern).
+    button.tabIndex = group === active ? 0 : -1;
     button.addEventListener("click", () => group !== active && onTab(group.id));
+    button.addEventListener("keydown", (event) => {
+      const next = tabKey(event.key, model.indexOf(group), model.length);
+      if (next === null) return;
+      event.preventDefault();
+      if (model[next] !== active) onTab(model[next].id);
+    });
     tabs.append(button);
   }
   const panel = el("div", "m-look-options");

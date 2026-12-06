@@ -27,15 +27,16 @@ class FakeSelect {
   }
 }
 
-function setup(options = [["a", "A"], ["b", "B"], ["c", "C"]], value = "b") {
+function setup(options = [["a", "A"], ["b", "B"], ["c", "C"]], value = "b", { labelledBy = "goal-kind-label", label } = {}) {
   const doc = fakeDoc();
   const select = new FakeSelect(doc, options, value);
+  if (label) select.setAttribute("aria-label", label);
   const observers = [];
   const changes = [];
   select.addEventListener("change", () => changes.push(select.value));
   const group = upgradeSelect(select, {
     kind: "seg",
-    labelledBy: "goal-kind-label",
+    labelledBy,
     observe: (target, callback) => observers.push(callback),
     Event: class { constructor(type, init) { Object.assign(this, { type, ...init }); } },
   });
@@ -95,4 +96,12 @@ test("showing or hiding the select from code shows or hides its group, never the
   assert.deepEqual([select.getAttribute("hidden"), root.hidden], ["", false]);
   select.hidden = true;
   assert.deepEqual([select.getAttribute("hidden"), root.hidden, select.hidden], ["", true, true]);
+});
+
+test("a select named by aria-label keeps the group's name in step when it is translated", () => {
+  const { select, root, observers } = setup(undefined, "b", { labelledBy: null, label: "Workout" });
+  assert.equal(root.getAttribute("aria-label"), "Workout");
+  select.setAttribute("aria-label", "Training");
+  for (const callback of observers) callback();
+  assert.equal(root.getAttribute("aria-label"), "Training");
 });

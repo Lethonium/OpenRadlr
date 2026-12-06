@@ -7,7 +7,7 @@ import { fakeDoc, fakeEl, fakeNarrow } from "./fakeDom.js";
 
 const sectionOf = (root, kind) => root.all().find((el) => el.className === `m-field m-view-${kind}`);
 
-function setup({ studio = false, selected } = {}) {
+function setup({ studio = false, selected, withMore = true } = {}) {
   const doc = fakeDoc();
   const root = fakeEl();
   const button = fakeEl("button");
@@ -16,7 +16,7 @@ function setup({ studio = false, selected } = {}) {
   const calls = { more: 0 };
   const popover = createViewPopover({
     root, button, controls: viewControls({ studio }), stack, matchNarrow: fakeNarrow(false),
-    onPick: (kind, id) => picks.push([kind, id]), onMore: () => { calls.more += 1; }, doc, ...(selected ? { selected } : {}),
+    onPick: (kind, id) => picks.push([kind, id]), onMore: withMore ? () => { calls.more += 1; } : null, doc, ...(selected ? { selected } : {}),
   });
   const option = (kind, id) => sectionOf(root, kind)?.all().find((el) => el.tagName === "BUTTON" && el.dataset.id === id);
   // Clicks are delegated to the control's group (the section's second child).
@@ -72,6 +72,13 @@ test("the button toggles the popover", () => {
 test("the studio sheet offers its own cameras", () => {
   const { option } = setup({ studio: true, selected: () => ({ camera: "wide" }) });
   assert.notEqual(option("camera", "coach"), undefined);
+});
+
+test("without a View page (the studio) the sheet shows every setting and no \"All view settings\"", () => {
+  const { popover, root } = setup({ studio: true, withMore: false, selected: () => ({ camera: "wide", graphics: "auto", fps: "off" }) });
+  popover.open();
+  assert.deepEqual(["camera", "graphics", "fps"].map((kind) => Boolean(sectionOf(root, kind)) && !sectionOf(root, kind).hidden), [true, true, true]);
+  assert.equal(root.all().some((el) => el.dataset.more !== undefined), false);
 });
 
 test("\"All view settings\" calls onMore and closes the sheet", () => {

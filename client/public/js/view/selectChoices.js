@@ -32,7 +32,7 @@ export function upgradeSelect(select, {
   kind = "seg",
   labelledBy = select.getAttribute("aria-labelledby") ?? undefined,
   art = () => undefined,
-  observe = (target, callback) => new MutationObserver(callback).observe(target, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "title"] }),
+  observe = (target, callback) => new MutationObserver(callback).observe(target, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "title", "aria-label"] }),
   Event = globalThis.Event,
 } = {}) {
   const doc = select.ownerDocument;
@@ -72,6 +72,10 @@ export function upgradeSelect(select, {
   });
   select.setAttribute("hidden", "");
   select.after(root, group.note);
-  observe(select, () => group.setOptions(read(), native.get.call(select)));
+  observe(select, () => {
+    group.setOptions(read(), native.get.call(select));
+    // A language change translates the select's aria-label (data-i18n-attr): its group says it too.
+    if (!labelledBy) root.setAttribute("aria-label", select.getAttribute("aria-label") ?? "");
+  });
   return group;
 }

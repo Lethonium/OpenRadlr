@@ -161,3 +161,15 @@ test("a picked option gets the focus back after the page is drawn again", () => 
   const { doc, option } = drawn({ tab: "kit", choice: { ...rolledChoice(1), sockHeight: "crew" }, focus: { slot: "sockHeight", value: "crew" } });
   assert.equal(doc.activeElement, option("sockHeight", "crew"));
 });
+
+test("the tabs are one Tab stop: only the active tab is in the tab order", () => {
+  const { tabButton } = drawn({ tab: "kit" });
+  assert.deepEqual(LOOK_GROUPS.map((id) => tabButton(id).tabIndex), LOOK_GROUPS.map((id) => (id === "kit" ? 0 : -1)));
+});
+
+test("arrow keys, Home and End ask for the next, previous, first and last tab, wrapping around", () => {
+  const { tabs, tabButton } = drawn({ tab: LOOK_GROUPS[0] });
+  const press = (key) => tabButton(LOOK_GROUPS[0]).fire("keydown", { key, preventDefault() {} });
+  for (const key of ["ArrowRight", "ArrowLeft", "End", "Home", "Enter"]) press(key);
+  assert.deepEqual(tabs, [LOOK_GROUPS[1], LOOK_GROUPS.at(-1), LOOK_GROUPS.at(-1)]);
+});

@@ -16,7 +16,8 @@ export class VehicleView {
 
   /**
    * @param {HTMLElement} root
-   * @param {{ onCreate?: (v: {kind: string, seats: number, bots: boolean}) => void, onBoard?: (code: string) => void, onLeave?: () => void }} handlers
+   * @param {{ onCreate?: (v: {kind: string, seats: number, bots: boolean}) => void, onBoard?: (code: string) => void, onLeave?: () => void, onForm?: (form: "create" | "board") => void }} handlers
+   *   onForm: the create or board form just showed (the buttons that offer the other one follow it)
    * @param {{ compact?: boolean }} options compact: seats only (broadcast panel), no forms, code or Leave
    */
   constructor(root, handlers = {}, { compact = false } = {}) {
@@ -97,6 +98,7 @@ export class VehicleView {
   }
 
   #showOnly(name) {
+    if (name === "create" || name === "board") this.#handlers.onForm?.(name);
     for (const key of ["create", "board", "aboard"]) {
       if (this.#nodes[key]) this.#nodes[key].hidden = key !== name;
     }
