@@ -29,6 +29,7 @@ const ROWS = [
   { kind: "time", heading: "drawer.timeOfDay", items: (c) => (c.showTime ? c.times : []) },
   { kind: "season", heading: "drawer.biome", items: (c) => c.seasons ?? [] },
   { kind: "graphics", heading: "viewPopover.graphics", items: (c) => c.graphics ?? [] },
+  { kind: "videoQuality", heading: "viewPopover.videoQuality", items: (c) => c.videoQuality ?? [] },
   { kind: "fps", heading: "viewPopover.fps", items: (c) => c.fps ?? [] },
 ];
 
@@ -85,15 +86,26 @@ export function createViewPopover({
       option.setAttribute("aria-pressed", String(current[option.dataset.kind] === option.dataset.id));
     }
     // The camera and the graphics level belong to the 3D view; a camera not offered here (the workout's gym camera)
-    // cannot be changed, so the row goes. The time of day and the season show in every view.
-    const flat = current.mode === "map" || current.mode === "side";
+    // cannot be changed, so the row goes. The time of day and the season show in every view but Video.
+    const flat = current.mode === "map" || current.mode === "side" || current.mode === "video";
     const offered = controls.cameras.some((camera) => camera.id === current.camera);
     if (rows.camera) rows.camera.hidden = (flat && controls.modes.length > 0) || !offered;
     if (rows.graphics) rows.graphics.hidden = flat;
+    if (rows.videoQuality) rows.videoQuality.hidden = current.mode !== "video";
+    // The recording is a summer's day: its time of day and season can't be changed.
+    if (rows.time) rows.time.hidden = current.mode === "video";
+    if (rows.season) rows.season.hidden = current.mode === "video";
     for (const option of options) {
       if (option.dataset.kind !== "mode") continue;
       if (option.dataset.id === "3d") option.disabled = current.has3d === false;
       if (option.dataset.id === "side") option.hidden = current.hasSide === false;
+      // Only on a route with a recording (#174).
+      if (option.dataset.id === "video") option.hidden = current.hasVideo !== true;
+    }
+    // Only the qualities the route's recording comes in (Auto always).
+    for (const option of options) {
+      if (option.dataset.kind !== "videoQuality" || option.dataset.id === "auto") continue;
+      option.hidden = Array.isArray(current.videoQualities) && !current.videoQualities.includes(Number(option.dataset.id));
     }
     root.setAttribute("data-sheet", String(Boolean(matchNarrow.matches)));
   }

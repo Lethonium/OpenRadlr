@@ -3,7 +3,7 @@
  * floating name labels. Same inputs as the 2D views (smoothed riders), so it
  * needs no protocol changes.
  */
-import { TEAM_KITS, botKit } from "../view/botKits.js";
+import { botTint, hexToRgb, linearOf } from "./tints.js";
 import { RiderLooks } from "./riderLooks.js";
 import { CAMERA_MODES, ChaseCamera } from "./chaseCamera.js";
 import { STATUE_MOMENT, clipFor, mirrorPlant, mirrorPose } from "./clips.js";
@@ -29,8 +29,7 @@ import { buildWorld, riddenSurface } from "./world.js";
 import { bikeOnRoad, riderPosition } from "../world/roads.js";
 import { LeanEaser, leanAngle } from "./lean.js";
 import { sceneOf } from "./worldScene.js";
-import { goalBoardSpot } from "./boards.js";
-import { anchorGoalBoards, resolvePending } from "../ride/goalBoards.js";
+import { GoalFrames } from "./goalFrames.js";
 import { resolveBiome } from "./biomes/index.js";
 import { LabelVisibility, labelLook } from "./labels.js";
 import { WHEEL_GAP, wheelGaps } from "./wheelGaps.js";
@@ -66,26 +65,7 @@ const SCENE = Object.freeze({
   nearCameraHide: 4,
 });
 
-export function hexToRgb(hex) {
-  const value = hex.trim().replace("#", "");
-  const full = value.length === 3 ? [...value].map((c) => c + c).join("") : value;
-  const n = Number.parseInt(full, 16);
-  if (!Number.isFinite(n) || full.length !== 6) return [0.6, 0.6, 0.6];
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
-
-/** A colour code's sRGB tint as the linear colour the world scene's rider layer takes. */
-export function linearOf(tint) {
-  return tint.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-}
-
-/** Bot teams' kit colours as tints (#64). */
-const KIT_TINTS = new Map(Object.entries(TEAM_KITS).map(([team, hex]) => [team, hexToRgb(hex)]));
-
-/** A bot's jersey: its team's kit, else the bot grey. */
-function botTint(rider, tints) {
-  return (botKit(rider) && KIT_TINTS.get(rider.team)) || tints.bot;
-}
+export { botTint, hexToRgb, linearOf };
 
 /**
  * Projects a world point to CSS pixels. Returns null when it is behind the camera.
@@ -300,6 +280,8 @@ export class View3D {
    * Unlike the resolution governor's scale, it may go below one device pixel per CSS pixel.
    */
   pixelShare = 1;
+  /** Device pixels per CSS pixel regardless of the level and screen (film recordings draw at a fixed 2×); null: as the level allows. */
+  fixedPixelRatio = null;
   /** The looks riders chose (#25): mine from this device, the others' from the server. */
   #looks = new RiderLooks();
   /** Where the side camera frames, metres ahead of my spot; null until the first side view. */
@@ -606,50 +588,19 @@ export class View3D {
 
   /** The goal boards of this ride (ride/goalBoards.js planGoalBoards), anchored ahead of my rider as they come into reach; `[]` takes them all down. */
   setGoalPlan(planned) {
-    this.#goalPlan = planned ?? [];
-    this.#goalAnchors.clear();
-    if (!this.#goalPlan.length) this.goalBoards = [];
+    this.#goals.setPlan(planned);
+    if (!this.#goals.active) this.goalBoards = [];
   }
 
   /** How the ride stands, `{rideM, durationS, elevationGainM, speedMps}`, for placing the boards of a time or climb goal. */
   setGoalRide(ride) {
-    this.#goalRide = ride;
+    this.#goals.setRide(ride);
   }
-
-  #goalPlan = [];
-  #goalAnchors = new Map();
-  #goalRide = null;
-  #goalSlots = [null, null];
 
   /** Called with `(slot, text)` when a goal poster needs painting into the sheet that `setGoalPosters` takes. */
   onGoalPoster = null;
 
-  /** The goal boards now in reach of my rider, standing beside the road like the other boards: `{position, yaw, slot}`. */
-  #goalFrames(me) {
-    const ride = this.#goalRide;
-    if (!ride || (me.route && me.route !== this.route.id)) return [];
-    const planned = [];
-    for (const board of this.#goalPlan) {
-      if (!board.at.pending) planned.push(board);
-      else if (this.#goalAnchors.get(board.id)) planned.push({ ...board, at: { rideM: 0 } });
-      else {
-        const rideM = resolvePending(board, { distanceM: ride.rideM, ...ride });
-        if (rideM !== null) planned.push({ ...board, at: { rideM } });
-      }
-    }
-    const anchored = anchorGoalBoards(planned, this.#goalAnchors, { rideM: ride.rideM, routeId: this.route.id, routeDistance: me.distance, routeLength: this.route.length, loop: Boolean(this.route.loop) });
-    const taken = new Set();
-    return anchored.map(({ text, distance }) => {
-      let slot = this.#goalSlots.findIndex((shown, i) => shown === text && !taken.has(i));
-      if (slot < 0) {
-        slot = [0, 1].find((i) => !taken.has(i));
-        this.#goalSlots[slot] = text;
-        this.onGoalPoster?.(slot, text);
-      }
-      taken.add(slot);
-      return { ...goalBoardSpot(this.route, distance, this.sight.height), slot };
-    });
-  }
+  #goals = new GoalFrames((slot, text) => this.onGoalPoster?.(slot, text));
 
   /**
    * The gyms' statue rows (#77), replacing the previous ones.
@@ -821,7 +772,7 @@ export class View3D {
     const width = Math.max(1, Math.round(this.canvas.clientWidth));
     const height = Math.max(1, Math.round(this.canvas.clientHeight));
     // While the shaders compile nothing is drawn, so those frames say nothing about the resolution this GPU affords.
-    const pixelRatio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings, { touch: this.touch }) * Math.sqrt(this.pixelShare);
+    const pixelRatio = (this.fixedPixelRatio ?? renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings, { touch: this.touch })) * Math.sqrt(this.pixelShare);
     const scale = drawnScale(this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000), pixelRatio);
     this.drawScale = scale;
     // Device pixels of the scene as drawn (the inset's box is measured in them).
@@ -959,7 +910,7 @@ export class View3D {
     });
 
     const lemons = me && !me.gym ? this.#lemonFrames(me.rider, timeS) : [];
-    if (this.#goalPlan.length) this.goalBoards = me && !me.gym ? this.#goalFrames(me.rider) : [];
+    if (this.#goals.active) this.goalBoards = me && !me.gym ? this.#goals.frames(me.rider, this.route, this.sight.height) : [];
 
     // The Three.js scene into the engine's target (ground, sea, sky, riders, features), then the post chain presents it.
     const env = this.#environmentFor(preset, lens.haze, utcSeconds);

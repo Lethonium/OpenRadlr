@@ -24,6 +24,7 @@ import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { droneLens } from "./view3d/lenses.js";
 import { MenuCamera } from "./view3d/menuCamera.js";
 import { newPrograms, programOwner } from "./bench/shaderNames.js";
+import { runFilm } from "./bench/filmRun.js";
 
 // Every WebGL context is counted: the report says how much GPU memory a level holds (util/glMemory.js).
 installGlMemory(globalThis.HTMLCanvasElement?.prototype);
@@ -133,7 +134,7 @@ function gpuOfDevice() {
 }
 
 async function deviceHeader(mode, ref, route) {
-  const info = await fetch("/api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const info = await fetch("api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const build = info?.build ? `${info.version ?? ""} ${info.build.sha ?? ""}`.trim() : (info?.version ?? null);
   return {
     started: new Date().toISOString(),
@@ -153,20 +154,20 @@ async function deviceHeader(mode, ref, route) {
 // ---- the world
 
 async function fetchRouteFile(id) {
-  const response = await fetch(id ? `/api/route?id=${encodeURIComponent(id)}` : "/api/route");
+  const response = await fetch(id ? `api/route?id=${encodeURIComponent(id)}` : "api/route");
   if (!response.ok) throw new Error(`route ${id ?? "default"}: HTTP ${response.status}`); // i18n-ok
   return response.json();
 }
 
 async function fetchNetworkFile(mapId) {
-  const response = await fetch(`/api/map?id=${encodeURIComponent(mapId)}`);
+  const response = await fetch(`api/map?id=${encodeURIComponent(mapId)}`);
   if (!response.ok) throw new Error(`map ${mapId}: HTTP ${response.status}`); // i18n-ok
   return response.json();
 }
 
 /** The ride's world for `routeId` at `level`, built as a ride builds it (in the world worker). */
 async function loadWorld(routeId, level) {
-  const info = await fetch("/api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const info = await fetch("api/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const listed = Array.isArray(info?.routes) ? info.routes : [];
   const routeFile = await fetchRouteFile(routeId);
   const [others, network] = await Promise.all([fetchMapNeighbours(routeFile, listed, fetchRouteFile), fetchMapNetwork(routeFile, fetchNetworkFile)]);
@@ -464,6 +465,29 @@ function keepLog() {
   addEventListener("unhandledrejection", (event) => add(`unhandled: ${text(event.reason)}`));
 }
 
+/** Records one part of a film (bench/filmRun.js) and sends it back as the command's report, then waits for the next. */
+async function filmCommand(command) {
+  keepAwake();
+  sessionStorage.removeItem(LOG_KEY);
+  const label = `film ${command.film} part ${command.part}`;
+  const progress = (text) => {
+    el("note").textContent = `${label}: ${text}`;
+    sendProgress(fetch, remote, command.id, text);
+  };
+  let text;
+  let json;
+  try {
+    json = await runFilm(command, { canvas, loadWorld, progress, noonUtc: NOON_UTC });
+    text = json.film === "ground" ? `${label}: ${json.goalGround.length} ground samples` : `${label}: ${json.count} frames ${json.width}x${json.height}${json.jpeg ? " (JPEG, no H.264 encoder)" : ""}`; // i18n-ok
+  } catch (error) {
+    text = `${label} failed: ${error.message}`; // i18n-ok
+    console.error(error);
+  }
+  el("note").textContent = "sending"; // i18n-ok
+  await sendReport({ fetch, sleep, name: remote, id: command.id, text, json, log: readJson(sessionStorage, LOG_KEY) ?? [] });
+  location.replace(commandUrl(remote, {}));
+}
+
 /** Under remote control: waits at the relay for the next run, then moves to its URL and starts it there. */
 async function waitForCommands() {
   keepAwake();
@@ -499,6 +523,7 @@ const stored = readJson(sessionStorage, RUN_KEY);
 const command = remote ? readJson(sessionStorage, COMMAND_KEY) : null;
 sessionStorage.removeItem(COMMAND_KEY);
 if (stored) continueRun(stored);
+else if (command?.mode === "film") filmCommand(command);
 else if (command) {
   sessionStorage.removeItem(LOG_KEY);
   begin(command.mode, commandChoice(command, pageChoice()), command.id);

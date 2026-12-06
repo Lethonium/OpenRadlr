@@ -182,3 +182,36 @@ test("a camera the popover does not offer hides the camera row", () => {
   popover.open();
   assert.equal(rowHidden(root, "camera"), true);
 });
+
+test("Video is offered only on a route with a recording", () => {
+  const without = setup({ selected: () => ({ mode: "map", hasVideo: false }) });
+  without.popover.open();
+  assert.equal(without.option("mode", "video").hidden, true);
+  const withVideo = setup({ selected: () => ({ mode: "map", hasVideo: true }) });
+  withVideo.popover.open();
+  assert.equal(Boolean(withVideo.option("mode", "video").hidden), false);
+});
+
+test("the Video view hides the camera and graphics rows, as the map does, and the recording's time and season", () => {
+  const { popover, root } = setup({ selected: () => ({ camera: "chase", mode: "video", hasVideo: true }) });
+  popover.open();
+  assert.deepEqual(["camera", "graphics", "time", "season"].map((kind) => rowHidden(root, kind)), [true, true, true, true]);
+});
+
+test("the video quality row shows only in the Video view, and a pick calls onPick", () => {
+  const map = setup({ selected: () => ({ camera: "chase", mode: "map", hasVideo: true }) });
+  map.popover.open();
+  assert.equal(rowHidden(map.root, "videoQuality"), true);
+  const video = setup({ selected: () => ({ camera: "chase", mode: "video", hasVideo: true, videoQuality: "auto" }) });
+  video.popover.open();
+  assert.equal(rowHidden(video.root, "videoQuality"), false);
+  video.option("videoQuality", "1080").fire("click");
+  assert.deepEqual(video.picks.at(-1), ["videoQuality", "1080"]);
+});
+
+test("only the qualities the route's recording comes in are offered, 4K by that name", () => {
+  const { popover, option } = setup({ selected: () => ({ camera: "chase", mode: "video", hasVideo: true, videoQuality: "auto", videoQualities: [720, 1080] }) });
+  popover.open();
+  assert.deepEqual(["auto", "720", "1080", "2160"].map((id) => Boolean(option("videoQuality", id).hidden)), [false, false, false, true]);
+  assert.equal(option("videoQuality", "2160").children.at(-1).textContent, "4K");
+});

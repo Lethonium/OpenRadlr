@@ -250,6 +250,24 @@ Every `*.json` file in `routes/` becomes a world riders can pick on the start
 screen; `OPENRADLR_ROUTE` is the default and listed first. Routes are mounted
 read-only, so a new file only needs `make restart`. See [routes](routes.md).
 
+## Videos
+
+Weak devices can ride a route as a recorded video (#174). The recordings are
+large and not in git: copy them by hand into `videos/` next to
+`docker-compose.yml` (or the folder `OPENRADLR_VIDEO_DIR` names in `.env`),
+which is mounted read-only into the server:
+
+```
+videos/menu/island.mp4, island.jpg
+videos/routes/<route id>/track.json
+videos/routes/<route id>/video-720.mp4, video-1080.mp4, video-2160.mp4
+```
+
+A route needs its `track.json` and at least one quality. The server looks at
+the folder on every `/api/info`, so new videos need no restart; without the
+folder there are none. How they are recorded: [performance bench](performance-bench.md),
+"Film recordings".
+
 ## Without your own proxy
 
 For a server without a reverse proxy, the bundled Caddy can handle TLS:
