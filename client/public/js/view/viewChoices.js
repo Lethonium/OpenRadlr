@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 const ROWS = [
   { kind: "camera", heading: "viewPopover.camera", items: (c) => c.cameras, control: "cards", quick: true },
   { kind: "layout", heading: "viewPopover.layout", items: (c) => c.layouts ?? [], control: "cards" },
-  { kind: "mode", heading: "viewPopover.mode", items: (c) => c.modes, control: "seg", quick: true },
+  { kind: "mode", heading: "viewPopover.mode", items: (c) => c.modes, control: "cards", quick: true },
   { kind: "time", heading: "drawer.timeOfDay", items: (c) => (c.showTime ? c.times : []), control: "cards", quick: true },
   { kind: "season", heading: "drawer.biome", items: (c) => c.seasons ?? [], control: "cards", quick: true },
   { kind: "graphics", heading: "viewPopover.graphics", items: (c) => c.graphics ?? [], control: "seg" },
@@ -31,12 +31,22 @@ const CAMERA_ART = {
   wide: drawing(`${ROOM}<circle cx="24" cy="20" r="2" />${LENS(24, 9)}`),
   coach: drawing(`${ROOM}<circle cx="24" cy="10" r="2.5" />${LENS(24, 25)}`),
 };
+/**
+ * Whether a View setting matters only in the 3D view: the camera and the graphics level. The flat views (map, side)
+ * hide them; the time of day, the season and the weather show in every view.
+ * @param {string} kind
+ */
+export function only3d(kind) {
+  return kind === "camera" || kind === "graphics";
+}
+
 /** A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render. */
 export function viewArt(kind, id) {
   if ((kind === "time" || kind === "season") && id === "auto") return icon("rotate");
   if (kind === "camera") return RENDERED_CAMERAS.includes(id) ? `${CHOICES}/camera-${id}.webp` : (CAMERA_ART[id] ?? icon("camera"));
   if (kind === "time") return id === "day" ? `${CHOICES}/season-summer.webp` : `${CHOICES}/time-${id}.webp`;
   if (kind === "season") return `${CHOICES}/season-${id}.webp`;
+  if (kind === "mode") return `${CHOICES}/mode-${id}.webp`;
   return undefined;
 }
 
@@ -48,8 +58,8 @@ export function viewArt(kind, id) {
  */
 export function viewSections(controls, { full, selected }) {
   const current = selected();
-  // The camera and the graphics level belong to the 3D view; a camera not offered here (the workout's gym camera)
-  // cannot be changed, so its section goes. The time of day and the season show in every view.
+  // The camera and the graphics level belong to the 3D view (`only3d`); a camera not offered here (the workout's gym
+  // camera) cannot be changed, so its section goes.
   const flat = current.mode === "map" || current.mode === "side";
   const offered = controls.cameras.some((camera) => camera.id === current.camera);
   const sections = [];
@@ -62,7 +72,8 @@ export function viewSections(controls, { full, selected }) {
         .filter((item) => item.id !== "side" || current.hasSide !== false)
         .map((item) => (item.id === "3d" && current.has3d === false ? { ...item, locked: true, hint: t("view.unavailable") } : item));
     }
-    const hidden = (row.kind === "camera" && ((flat && controls.modes.length > 0) || !offered)) || (row.kind === "graphics" && flat);
+    // The studio has no flat views (no modes), so its camera stays.
+    const hidden = (flat && controls.modes.length > 0 && only3d(row.kind)) || (row.kind === "camera" && !offered);
     sections.push({
       kind: row.kind,
       title: t(row.heading),

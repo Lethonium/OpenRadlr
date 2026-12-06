@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { viewSections } from "../public/js/view/viewChoices.js";
+import { only3d, viewSections } from "../public/js/view/viewChoices.js";
 import { viewControls } from "../public/js/view/viewControls.js";
 
 const SELECTED = { camera: "chase", layout: "auto", mode: "3d", time: "night", season: "summer", graphics: "auto", fps: "off", has3d: true, hasSide: true };
@@ -26,6 +26,15 @@ test("the map view hides camera and graphics", () => {
   assert.deepEqual([section(list, "camera").hidden, section(list, "graphics").hidden, section(list, "time").hidden], [true, true, false]);
 });
 
+test("the side view hides camera and graphics too", () => {
+  const list = sections(true, { ...SELECTED, mode: "side" });
+  assert.deepEqual([section(list, "camera").hidden, section(list, "graphics").hidden, section(list, "season").hidden], [true, true, false]);
+});
+
+test("only3d names the settings that matter only in 3D", () => {
+  assert.deepEqual(["camera", "graphics", "time", "season", "weather", "fps"].filter(only3d), ["camera", "graphics"]);
+});
+
 test("studio has no layout", () => {
   const list = sections(true, { ...SELECTED, camera: "wide" }, true);
   assert.equal(shown(list).includes("layout"), false);
@@ -41,7 +50,8 @@ test("cards carry renders, day reuses summer", () => {
   assert.equal(art("time", "night"), "img/choices/time-night.webp");
   assert.equal(art("season", "winter"), "img/choices/season-winter.webp");
   assert.match(art("time", "auto"), /^<svg/);
-  assert.equal(section(list, "mode").control, "seg");
+  assert.equal(section(list, "mode").control, "cards");
+  assert.deepEqual(["3d", "map", "side"].map((id) => art("mode", id)), ["img/choices/mode-3d.webp", "img/choices/mode-map.webp", "img/choices/mode-side.webp"]);
 });
 
 test("a camera this ride doesn't offer hides the camera section", () => {

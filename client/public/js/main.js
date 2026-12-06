@@ -35,7 +35,7 @@ import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refre
 import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoalLine, parseGoalForm, rotatingGoal } from "./view/goalsView.js";
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
-import { mountViewSections, viewArt } from "./view/viewChoices.js";
+import { mountViewSections, only3d, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
@@ -326,6 +326,13 @@ function initViewSettings() {
   wire("start-camera", "camera");
   wire("start-time", "time");
   wire("start-fps", "fps");
+  showStartViewFields();
+}
+
+/** The start settings show the camera and the graphics level only for the 3D view, like the ride's View page. */
+function showStartViewFields() {
+  const flat = $("start-view").value !== "3d";
+  for (const [kind, id] of [["camera", "start-camera"], ["graphics", "start-graphics"]]) $(id).closest(".m-field").hidden = flat && only3d(kind);
 }
 
 /** A View setting picked in the start menu: stored for the ride, and the island behind the menu follows it. */
@@ -337,6 +344,7 @@ function applyMenuViewSetting(kind, value) {
   } else if (kind === "camera") writeSetting(CAMERA_KEY, value);
   else if (kind === "time") writeSetting(TIME_KEY, value);
   else if (kind === "fps") setShowFps(Boolean(value));
+  if (kind === "view") showStartViewFields();
   if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
 }
 
@@ -1096,7 +1104,7 @@ function initSetup() {
   // The start settings: the same controls and pictures as the ride's View page.
   upgradeOnce($("start-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
   upgradeOnce($("start-weather"), { kind: "seg" });
-  upgradeOnce($("start-view"), { kind: "seg" });
+  upgradeOnce($("start-view"), { kind: "cards", art: (id) => viewArt("mode", id) });
   upgradeOnce($("start-graphics"), { kind: "seg" });
   upgradeOnce($("start-camera"), { kind: "cards", art: (id) => viewArt("camera", id) });
   upgradeOnce($("start-time"), { kind: "cards", art: (id) => viewArt("time", id) });

@@ -3,6 +3,7 @@
   { "name": "start-route-picked", "start": "menu", "steps": [{ "click": "#route-list button", "nth": 1 }] },
   { "name": "start-rider-picker", "start": "menu", "steps": [{ "click": "#rider-switch" }] },
   { "name": "start-settings", "start": "menu", "steps": [{ "click": "#start-settings-open" }] },
+  { "name": "start-settings-map", "start": "menu", "steps": [{ "click": "#start-settings-open" }, { "click": "#settings-dialog [data-id='map']" }] },
   { "name": "start-settings-ride", "start": "menu", "steps": [{ "click": "#start-settings-open" }, { "click": "#settings-nav-ride" }] },
   { "name": "start-settings-devices", "start": "menu", "steps": [{ "click": "#start-settings-open" }, { "click": "#settings-nav-devices" }] },
   { "name": "start-studio", "start": "menu", "steps": [{ "click": "#tab-studio" }] },
