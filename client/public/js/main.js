@@ -634,8 +634,15 @@ async function rebuildRideWorld(mode = null) {
     setViewMode("map", { remember: false });
     return;
   }
-  // Video was picked while the world was building: it stays, and frees the world it doesn't draw.
-  show3d(result.scene, result.view, app.viewMode === "video" ? "video" : mode);
+  if (app.viewMode === "video") {
+    // Video was picked while the world was building: it stays. As when it's picked with a world showing, only the 2D
+    // views made from the world are kept (the map for a video that fails), and the world is freed.
+    show2d(result.view.world, result.view);
+    result.view.dispose();
+    logWorldEvent("world disposed for the video"); // i18n-ok: a performance log line
+    return;
+  }
+  show3d(result.scene, result.view, mode);
 }
 
 /**
@@ -7110,8 +7117,6 @@ function show3d(scene, view, mode = null) {
   // The stored level changed since this world was loaded: it is being built again at that level.
   if (app.view3d !== view) return;
   setViewMode(mode ?? startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
-  // Into Video: the world was freed, the 2D views made from it stay.
-  if (app.view3d !== view) return;
   // Each gym's statues, unless the loading gave the view these rows already (a workout's may differ).
   const rows = rideStatueRows(app.view3d);
   if (dressedStatues.get(app.view3d) !== statueKey(rows)) app.view3d.setStatues(rows);
