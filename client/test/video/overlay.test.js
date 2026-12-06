@@ -127,3 +127,48 @@ test("the overlay's canvas follows the box it is shown in", () => {
   assert.ok(renderer.sizes.every(([w, h]) => w <= 1280 && h <= 720));
   overlay.dispose();
 });
+
+test("the overlay measures its box only after the box was resized, not on every frame", () => {
+  const observers = [];
+  const saved = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    constructor(callback) {
+      this.callback = callback;
+      this.disconnected = false;
+      observers.push(this);
+    }
+    observe() {}
+    disconnect() {
+      this.disconnected = true;
+    }
+  };
+  try {
+    let reads = 0;
+    const box = { width: 844, height: 390 };
+    const canvas = {
+      get clientWidth() {
+        reads += 1;
+        return box.width;
+      },
+      get clientHeight() {
+        return box.height;
+      },
+    };
+    const renderer = fakeRenderer();
+    const overlay = createOverlay(canvas, { route, track: { ...trackAt(300), ...UHD }, renderer, pixelRatio: 1, maxHeight: 2160 });
+    const draw = () => overlay.draw({ frame: 600, shown: 300, riders: [], myId: 1, timeS: 1, colors: COLORS });
+    draw();
+    const settled = reads;
+    draw();
+    draw();
+    assert.equal(reads, settled, "no layout reads while the box stays");
+    Object.assign(box, { width: 1920, height: 1080 });
+    observers[0].callback([]);
+    draw();
+    assert.deepEqual(renderer.sizes.at(-1), [1920, 1080]);
+    overlay.dispose();
+    assert.ok(observers[0].disconnected);
+  } finally {
+    globalThis.ResizeObserver = saved;
+  }
+});

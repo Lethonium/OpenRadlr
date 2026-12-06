@@ -76,6 +76,11 @@ export function createOverlay(canvas, { route, track, maxHeight = track.height, 
     size = next;
     gl.setSize(size.width, size.height, false);
   };
+  // Measured again only once the box was resized: reading its size every frame can force a layout after the HUD's
+  // DOM writes. Without a ResizeObserver it is measured every frame.
+  let resized = false;
+  const observer = canvas && globalThis.ResizeObserver ? new ResizeObserver(() => (resized = true)) : null;
+  observer?.observe(canvas);
   fit();
   gl.setClearColor(0x000000, 0);
   gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -222,13 +227,17 @@ export function createOverlay(canvas, { route, track, maxHeight = track.height, 
       const layerFrame = { riders: entries, vehicles: [], lemons: lemonFrames, camera, dt, t: timeS };
       riders.update(layerFrame);
       lemons.update(layerFrame);
-      fit();
+      if (resized || !observer) {
+        resized = false;
+        fit();
+      }
       gl.render(scene, camera);
       return entries;
     },
     /** What the last frame drew: riders (full and cheap) and lemons. */
     stats: () => ({ riders: riders.stats(), lemons: lemons.stats(), goals: goalCount }),
     dispose() {
+      observer?.disconnect();
       riders.dispose();
       lemons.dispose();
       posters.dispose();

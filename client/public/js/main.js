@@ -639,6 +639,8 @@ async function rebuildRideWorld(mode = null) {
     // views made from the world are kept (the map for a video that fails), and the world is freed.
     show2d(result.view.world, result.view);
     result.view.dispose();
+    // The build showed the 3D view's box under its overlay: Video shows its own.
+    $("world-wrap").hidden = true;
     logWorldEvent("world disposed for the video"); // i18n-ok: a performance log line
     return;
   }
