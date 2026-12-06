@@ -354,6 +354,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         pair_codes: crate::pair_codes::PairCodes::new(),
         screens: crate::screens::Screens::new(),
         id,
+        video_dir: config.video_dir.clone().map(Arc::new),
     };
     let headers = crate::headers::security_headers(config.analytics.as_ref(), config.public_url.as_deref());
     Ok((router(state, config.static_dir.as_deref(), &headers), stats))

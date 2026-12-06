@@ -15,6 +15,7 @@ const ROWS = [
   { kind: "time", heading: "drawer.timeOfDay", items: (c) => (c.showTime ? c.times : []), control: "cards", quick: true },
   { kind: "season", heading: "drawer.biome", items: (c) => c.seasons ?? [], control: "cards", quick: true },
   { kind: "graphics", heading: "viewPopover.graphics", items: (c) => c.graphics ?? [], control: "seg" },
+  { kind: "videoQuality", heading: "viewPopover.videoQuality", items: (c) => c.videoQuality ?? [], control: "seg", quick: true },
   { kind: "fps", heading: "viewPopover.fps", items: (c) => c.fps ?? [], control: "seg" },
 ];
 
@@ -32,8 +33,8 @@ const CAMERA_ART = {
   coach: drawing(`${ROOM}<circle cx="24" cy="10" r="2.5" />${LENS(24, 25)}`),
 };
 /**
- * Whether a View setting matters only in the 3D view: the camera and the graphics level. The flat views (map, side)
- * hide them; the time of day, the season and the weather show in every view.
+ * Whether a View setting matters only in the 3D view: the camera and the graphics level. The flat views (map, side,
+ * video) hide them; the time of day, the season and the weather show in every view but Video.
  * @param {string} kind
  */
 export function only3d(kind) {
@@ -46,7 +47,8 @@ export function viewArt(kind, id) {
   if (kind === "camera") return RENDERED_CAMERAS.includes(id) ? `${CHOICES}/camera-${id}.webp` : (CAMERA_ART[id] ?? icon("camera"));
   if (kind === "time") return id === "day" ? `${CHOICES}/season-summer.webp` : `${CHOICES}/time-${id}.webp`;
   if (kind === "season") return `${CHOICES}/season-${id}.webp`;
-  if (kind === "mode") return `${CHOICES}/mode-${id}.webp`;
+  // The Video view has no render of its own yet.
+  if (kind === "mode") return id === "video" ? icon("play") : `${CHOICES}/mode-${id}.webp`;
   return undefined;
 }
 
@@ -60,7 +62,9 @@ export function viewSections(controls, { full, selected }) {
   const current = selected();
   // The camera and the graphics level belong to the 3D view (`only3d`); a camera not offered here (the workout's gym
   // camera) cannot be changed, so its section goes.
-  const flat = current.mode === "map" || current.mode === "side";
+  // The recording (#174) is a summer's day: its time of day and season can't be changed, and its quality shows only there.
+  const video = current.mode === "video";
+  const flat = current.mode === "map" || current.mode === "side" || video;
   const offered = controls.cameras.some((camera) => camera.id === current.camera);
   const sections = [];
   for (const row of ROWS) {
@@ -70,10 +74,17 @@ export function viewSections(controls, { full, selected }) {
     if (row.kind === "mode") {
       items = items
         .filter((item) => item.id !== "side" || current.hasSide !== false)
+        // Only on a route with a recording (#174).
+        .filter((item) => item.id !== "video" || current.hasVideo === true)
         .map((item) => (item.id === "3d" && current.has3d === false ? { ...item, locked: true, hint: t("view.unavailable") } : item));
     }
+    // Only the qualities the route's recording comes in (Auto always).
+    if (row.kind === "videoQuality" && Array.isArray(current.videoQualities)) {
+      items = items.filter((item) => item.id === "auto" || current.videoQualities.includes(Number(item.id)));
+    }
     // The studio has no flat views (no modes), so its camera stays.
-    const hidden = (flat && controls.modes.length > 0 && only3d(row.kind)) || (row.kind === "camera" && !offered);
+    const hidden = (flat && controls.modes.length > 0 && only3d(row.kind)) || (row.kind === "camera" && !offered)
+      || (video && (row.kind === "time" || row.kind === "season")) || (row.kind === "videoQuality" && !video);
     sections.push({
       kind: row.kind,
       title: t(row.heading),

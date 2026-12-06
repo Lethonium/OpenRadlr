@@ -63,3 +63,36 @@ test("3D is locked while the world can't load, side goes when there is no side v
   assert.equal(mode.options.find((option) => option.id === "3d").locked, true);
   assert.equal(mode.options.some((option) => option.id === "side"), false);
 });
+
+test("Video is offered only on a route with a recording", () => {
+  const modes = (hasVideo) => section(sections(false, { ...SELECTED, mode: "map", hasVideo }), "mode").options.map((option) => option.id);
+  assert.equal(modes(false).includes("video"), false);
+  assert.equal(modes(true).includes("video"), true);
+});
+
+test("the Video view hides the camera and graphics, as the map does, and the recording's time and season", () => {
+  const list = sections(true, { ...SELECTED, mode: "video", hasVideo: true });
+  assert.deepEqual(["camera", "graphics", "time", "season"].map((kind) => section(list, kind).hidden), [true, true, true, true]);
+});
+
+test("the video quality shows only in the Video view, in the sheet and on the page", () => {
+  assert.equal(section(sections(true, { ...SELECTED, mode: "map", hasVideo: true }), "videoQuality").hidden, true);
+  const video = { ...SELECTED, mode: "video", hasVideo: true, videoQuality: "1080" };
+  for (const full of [false, true]) {
+    const quality = section(sections(full, video), "videoQuality");
+    assert.deepEqual([quality.hidden, quality.value], [false, "1080"]);
+  }
+});
+
+test("only the qualities the route's recording comes in are offered, 4K by that name", () => {
+  const list = sections(true, { ...SELECTED, mode: "video", hasVideo: true, videoQuality: "auto", videoQualities: [720, 1080] });
+  const options = section(list, "videoQuality").options;
+  assert.deepEqual(options.map((option) => option.id), ["auto", "720", "1080"]);
+  const all = section(sections(true, { ...SELECTED, mode: "video", hasVideo: true, videoQualities: [2160] }), "videoQuality").options;
+  assert.equal(all.find((option) => option.id === "2160").label, "4K");
+});
+
+test("the Video card has a picture", () => {
+  const list = sections(false, { ...SELECTED, hasVideo: true });
+  assert.match(section(list, "mode").options.find((option) => option.id === "video").art, /^<svg/);
+});
