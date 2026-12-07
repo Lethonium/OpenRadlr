@@ -854,7 +854,7 @@ export default {
   "start.zwiftCogOrOne": "Zwift Cog oder ein fester Gang",
   "start.chainOn": "Kette auf",
   "start.teeth": "Zähne",
-  "start.rideWithYourThumbs": "Fahre mit den Daumen: Tippe abwechselnd auf das linke und rechte Paddle, wie bei Pedaltritten. Ein gleichmäßiger Rhythmus hält dich in Fahrt, Sprints kosten Energie. Paddle-Fahrten bleiben in OpenRadlr: kein Strava-Upload und keine Fahrtdateien. Sie öffnen keine Adventstürchen und bringen keine Erfolge.",
+  "start.rideWithYourThumbs": "Fahre mit den Daumen: Tippe abwechselnd auf das linke und rechte Paddle, wie bei Pedaltritten. Ein gleichmäßiger Rhythmus hält dich in Fahrt, Sprints kosten Energie. Paddle-Fahrten bleiben in OpenRadlr: kein Strava-Upload und keine Fahrtdateien. Sie öffnen keine Adventstürchen, bringen keine Erfolge und zählen für keine Ziele.",
   "start.add": "Hinzufügen",
   "start.controller": "Controller",
   "start.zwiftClickPlayOr": "Zwift oder OpenBikeControl",

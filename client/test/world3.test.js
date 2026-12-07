@@ -434,12 +434,14 @@ test("the map terrain is defined everywhere, out to the horizon", () => {
 // --- no flicker: stacked surfaces stay apart (#24) ---------------------------
 
 import { DRONE_LENS, RIDE_LENS, depthStep } from "../public/js/view3d/view3d.js";
+import { POV_LENS } from "../public/js/view3d/lenses.js";
 import { ROAD_LIFT } from "../public/js/world/roads.js";
 
 test("other roads' markings stay under the ridden road's asphalt where they cross it", () => {
   const gap = ROAD_LIFT.ridden - (ROAD_LIFT.other + ROAD_LIFT.marking);
   assert.ok(gap > depthStep(RIDE_LENS, 600), `${gap} m apart flickers within 600 m`);
   assert.ok(gap > depthStep(DRONE_LENS, 3000), `${gap} m apart flickers from the drone`);
+  assert.ok(gap > depthStep(POV_LENS, 600), `${gap} m apart flickers within 600 m in first person`);
 });
 
 test("depth steps grow with distance and shrink with a larger near plane", () => {
