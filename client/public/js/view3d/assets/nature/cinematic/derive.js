@@ -2,6 +2,7 @@
  * One growth per kind and season, and the versions derived from it: every level that draws a grown tree draws the
  * same individual (one seed per kind), only simplified. Pure data, no geometry: the callers build the meshes.
  */
+import * as THREE from "../../../../three.js";
 import { cinematicBroadleaf } from "./broadleaf.js";
 import { growTree } from "./grow.js";
 import { SPECIES } from "./species.js";
@@ -60,4 +61,72 @@ export function thinned(tree, { keep, grow, twig }) {
     leaves: [...fewer(tree.leaves.filter((leaf) => !leaf.flower)), ...fewer(tree.leaves.filter((leaf) => leaf.flower))],
     cores: tree.cores,
   };
+}
+
+/**
+ * @typedef {{centre: THREE.Vector3, out: THREE.Vector3, extent: number, leaves: number[]}} Spray a twig's leaves:
+ *   their centre, the unit vector from the crown's centre out to it, the radius holding 90 % of their bases
+ * @typedef {{centre: THREE.Vector3, out: THREE.Vector3, size: number, weight: number}} Card one or more sprays as
+ *   one leaf card: `size` its radius (m), `weight` its leaves
+ */
+
+/**
+ * A growth's leaves grouped by the twig they grew on.
+ * @param {{leaves: {p: THREE.Vector3, twig: number}[], crown: {c: THREE.Vector3}}} tree
+ * @returns {Spray[]}
+ */
+export function sprays(tree) {
+  const byTwig = new Map();
+  tree.leaves.forEach((leaf, i) => {
+    if (!byTwig.has(leaf.twig)) byTwig.set(leaf.twig, []);
+    byTwig.get(leaf.twig).push(i);
+  });
+  return [...byTwig.values()].map((leaves) => {
+    const centre = new THREE.Vector3();
+    for (const i of leaves) centre.add(tree.leaves[i].p);
+    centre.divideScalar(leaves.length);
+    const reach = leaves.map((i) => tree.leaves[i].p.distanceTo(centre)).sort((a, b) => a - b);
+    const out = centre.clone().sub(tree.crown.c);
+    if (out.lengthSq() < 1e-8) out.set(0, 1, 0);
+    return { centre, out: out.normalize(), extent: Math.max(0.05, reach[Math.min(reach.length - 1, Math.floor(reach.length * 0.9))]), leaves };
+  });
+}
+
+/**
+ * Lays `count` cards over the sprays (one per spray if there are fewer): the two nearest are merged, weighted by
+ * their leaves, until `count` remain. Build time only (quadratic in the sprays).
+ * @param {Spray[]} list
+ * @param {number} count
+ * @returns {Card[]}
+ */
+export function cardLayout(list, count) {
+  const cards = list.map((spray) => ({ centre: spray.centre.clone(), out: spray.out.clone(), size: spray.extent, weight: spray.leaves.length }));
+  const alive = cards.map(() => true);
+  const near = new Int32Array(cards.length);
+  const gap = new Float64Array(cards.length);
+  const nearest = (i) => {
+    let best = -1, d = Infinity;
+    for (let j = 0; j < cards.length; j++) {
+      if (j === i || !alive[j]) continue;
+      const dj = cards[i].centre.distanceToSquared(cards[j].centre);
+      if (dj < d) [best, d] = [j, dj];
+    }
+    near[i] = best;
+    gap[i] = d;
+  };
+  for (let i = 0; i < cards.length; i++) nearest(i);
+  for (let left = cards.length; left > count; left--) {
+    let a = -1;
+    for (let i = 0; i < cards.length; i++) if (alive[i] && (a < 0 || gap[i] < gap[a])) a = i;
+    const b = near[a];
+    const [p, q] = [cards[a], cards[b]];
+    const weight = p.weight + q.weight;
+    const centre = p.centre.clone().multiplyScalar(p.weight / weight).addScaledVector(q.centre, q.weight / weight);
+    const size = Math.max(centre.distanceTo(p.centre) + p.size, centre.distanceTo(q.centre) + q.size);
+    const out = p.out.clone().multiplyScalar(p.weight).addScaledVector(q.out, q.weight);
+    cards[a] = { centre, out: out.lengthSq() > 1e-8 ? out.normalize() : p.out.clone(), size, weight };
+    alive[b] = false;
+    for (let i = 0; i < cards.length; i++) if (alive[i] && (i === a || near[i] === a || near[i] === b)) nearest(i);
+  }
+  return cards.filter((_, i) => alive[i]);
 }

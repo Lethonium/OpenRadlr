@@ -317,11 +317,13 @@ export function growTree(rules, seed, season = "summer") {
 
   /** Leaves along the young wood, a spray of them at each twig's end, and a dark core inside the spray. */
   function addFoliage(at, length, level, endDir) {
+    // The branch the leaves grow on (just pushed): the sprays a card tree draws are grouped by it.
+    const twig = branches.length - 1;
     const along = Math.round((length * (level === maxLevel ? perMetre : perMetreInner)) * rules.leafDensity);
     for (let i = 0; i < along; i++) {
       const s = at(R(0.3, 1));
       if (crown.outerness(s.p) < minShell || (clip && !crown.inside(s.p, 1.1))) continue;
-      addLeaf(s.p, spread(s.d, THREE.MathUtils.degToRad(R(45, 80)), i * GOLDEN), s.r);
+      addLeaf(s.p, spread(s.d, THREE.MathUtils.degToRad(R(45, 80)), i * GOLDEN), s.r, twig);
     }
     if (level !== maxLevel) return;
     const tip = at(1);
@@ -335,14 +337,14 @@ export function growTree(rules, seed, season = "summer") {
       const u = new THREE.Vector3(R(-1, 1), R(-0.6, 1), R(-1, 1)).normalize().addScaledVector(endDir, 0.5).normalize();
       const p = centre.clone().addScaledVector(u, sprayR * Math.sqrt(R(0.15, 1)));
       if (clip && !crown.inside(p, 1.12)) continue;
-      addLeaf(p, u, 0.004);
+      addLeaf(p, u, 0.004, twig);
       placed += 1;
     }
     // A core only where its spray is full enough to hide it.
     if (rules.cores > 0 && placed >= n * 0.6) cores.push({ p: centre.clone().addScaledVector(endDir, -sprayR * 0.3), r: sprayR * 0.5 * rules.cores * (season === "autumn" ? 0.6 : 1), outer: crown.outerness(centre), tone: random() });
   }
 
-  function addLeaf(p, out, twigRadius) {
+  function addLeaf(p, out, twigRadius, twig) {
     const f = out.clone().lerp(new THREE.Vector3(0, -1, 0), rules.leafHang * R(0.2, 0.7)).add(new THREE.Vector3(R(-1, 1), R(-1, 1), R(-1, 1)).multiplyScalar(0.3)).normalize();
     const n = UP.clone().addScaledVector(f, -UP.dot(f));
     if (n.lengthSq() < 1e-4) perpendicular(f, n);
@@ -350,7 +352,7 @@ export function growTree(rules, seed, season = "summer") {
     const base = p.clone().addScaledVector(out, twigRadius + 0.015);
     const top = THREE.MathUtils.clamp((base.y - crown.c.y) / crown.top * 0.5 + 0.5, 0, 1);
     const flower = blossomOn && random() < rules.blossom.share;
-    leaves.push({ p: base, f, n, size: leafLen * R(0.75, 1.2) * (flower ? rules.blossom.size : 1), outer: crown.outerness(base), top, tone: random(), flower });
+    leaves.push({ p: base, f, n, size: leafLen * R(0.75, 1.2) * (flower ? rules.blossom.size : 1), outer: crown.outerness(base), top, tone: random(), flower, twig });
   }
 
   const lean = new THREE.Vector3(R(-1, 1), 0, R(-1, 1)).multiplyScalar(rules.lean);

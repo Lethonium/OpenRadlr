@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { LIGHT, growth, grownRules, thinned } from "../public/js/view3d/assets/nature/cinematic/derive.js";
+import { LIGHT, cardLayout, growth, grownRules, sprays, thinned } from "../public/js/view3d/assets/nature/cinematic/derive.js";
 import { growTree } from "../public/js/view3d/assets/nature/cinematic/grow.js";
+import * as THREE from "../public/js/three.js";
 
 test("only kinds with a grown tree shape have growth rules", () => {
   assert.equal(grownRules("lavender"), null);
@@ -51,3 +52,26 @@ test("kinds without a grown tree have no grown asset", async () => {
   assert.equal(grownAsset("lavender"), null);
 });
 
+test("every leaf belongs to exactly one spray", () => {
+  const { grown } = growth("broadleaf", "summer");
+  const seen = new Uint8Array(grown.leaves.length);
+  for (const spray of sprays(grown)) for (const i of spray.leaves) seen[i] += 1;
+  assert.ok(seen.every((n) => n === 1));
+});
+
+test("cards lie over the crown, as many as asked", () => {
+  const { grown } = growth("broadleaf", "summer");
+  const all = sprays(grown);
+  const cards = cardLayout(all, 150);
+  assert.equal(cards.length, 150);
+  const box = new THREE.Box3();
+  for (const leaf of grown.leaves) box.expandByPoint(leaf.p);
+  box.expandByScalar(0.5);
+  assert.ok(cards.every((card) => box.containsPoint(card.centre) && card.size > 0));
+  assert.ok(cards.every((card) => Math.abs(card.out.length() - 1) < 1e-6));
+});
+
+test("no more cards than sprays", () => {
+  const all = sprays(growth("bush", "summer").grown);
+  assert.equal(cardLayout(all, 10_000).length, all.length);
+});
