@@ -33,12 +33,18 @@ const CAMERA_ART = {
   coach: drawing(`${ROOM}<circle cx="24" cy="10" r="2.5" />${LENS(24, 25)}`),
 };
 /**
- * Whether a View setting matters only in the 3D view: the camera and the graphics level. The flat views (map, side,
- * video) hide them; the time of day, the season and the weather show in every view but Video.
+ * Whether the view `mode` hides the View setting `kind`: the camera and the graphics level change only the 3D view,
+ * so the flat views (map, side, video) hide them. The recording (#174) is a summer's day, so Video also hides the time
+ * of day, the season and the weather; its quality shows only there.
  * @param {string} kind
+ * @param {string} mode
  */
-export function only3d(kind) {
-  return kind === "camera" || kind === "graphics";
+export function hiddenInMode(kind, mode) {
+  const flat = mode === "map" || mode === "side" || mode === "video";
+  if (kind === "camera" || kind === "graphics") return flat;
+  if (kind === "time" || kind === "season" || kind === "weather") return mode === "video";
+  if (kind === "videoQuality") return mode !== "video";
+  return false;
 }
 
 /** A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render. */
@@ -60,11 +66,8 @@ export function viewArt(kind, id) {
  */
 export function viewSections(controls, { full, selected }) {
   const current = selected();
-  // The camera and the graphics level belong to the 3D view (`only3d`); a camera not offered here (the workout's gym
-  // camera) cannot be changed, so its section goes.
-  // The recording (#174) is a summer's day: its time of day and season can't be changed, and its quality shows only there.
-  const video = current.mode === "video";
-  const flat = current.mode === "map" || current.mode === "side" || video;
+  // What each view hides is `hiddenInMode`; a camera not offered here (the workout's gym camera) cannot be changed,
+  // so its section goes.
   const offered = controls.cameras.some((camera) => camera.id === current.camera);
   const sections = [];
   for (const row of ROWS) {
@@ -82,9 +85,8 @@ export function viewSections(controls, { full, selected }) {
     if (row.kind === "videoQuality" && Array.isArray(current.videoQualities)) {
       items = items.filter((item) => item.id === "auto" || current.videoQualities.includes(Number(item.id)));
     }
-    // The studio has no flat views (no modes), so its camera stays.
-    const hidden = (flat && controls.modes.length > 0 && only3d(row.kind)) || (row.kind === "camera" && !offered)
-      || (video && (row.kind === "time" || row.kind === "season")) || (row.kind === "videoQuality" && !video);
+    // The studio has no views to pick (no modes), so its camera stays.
+    const hidden = (controls.modes.length > 0 && hiddenInMode(row.kind, current.mode)) || (row.kind === "camera" && !offered);
     sections.push({
       kind: row.kind,
       title: t(row.heading),

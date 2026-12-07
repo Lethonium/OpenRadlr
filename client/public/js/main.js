@@ -35,7 +35,7 @@ import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refre
 import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoalLine, parseGoalForm, rotatingGoal } from "./view/goalsView.js";
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
-import { mountViewSections, only3d, viewArt } from "./view/viewChoices.js";
+import { hiddenInMode, mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
@@ -335,10 +335,11 @@ function initViewSettings() {
   showStartViewFields();
 }
 
-/** The start settings show the camera and the graphics level only for the 3D view, like the ride's View page. */
+/** The start settings hide what the picked view doesn't use (`hiddenInMode`), like the ride's View page. */
 function showStartViewFields() {
-  const flat = $("start-view").value !== "3d";
-  for (const [kind, id] of [["camera", "start-camera"], ["graphics", "start-graphics"]]) $(id).closest(".m-field").hidden = flat && only3d(kind);
+  const mode = $("start-view").value;
+  const fields = { camera: "start-camera", graphics: "start-graphics", time: "start-time", season: "start-biome", weather: "start-weather" };
+  for (const [kind, id] of Object.entries(fields)) $(id).closest(".m-field").hidden = hiddenInMode(kind, mode);
 }
 
 /** A View setting picked in the start menu: stored for the ride, and the island behind the menu follows it. */

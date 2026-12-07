@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { only3d, viewSections } from "../public/js/view/viewChoices.js";
+import { hiddenInMode, viewSections } from "../public/js/view/viewChoices.js";
 import { viewControls } from "../public/js/view/viewControls.js";
 
 const SELECTED = { camera: "chase", layout: "auto", mode: "3d", time: "night", season: "summer", graphics: "auto", fps: "off", has3d: true, hasSide: true };
@@ -31,8 +31,13 @@ test("the side view hides camera and graphics too", () => {
   assert.deepEqual([section(list, "camera").hidden, section(list, "graphics").hidden, section(list, "season").hidden], [true, true, false]);
 });
 
-test("only3d names the settings that matter only in 3D", () => {
-  assert.deepEqual(["camera", "graphics", "time", "season", "weather", "fps"].filter(only3d), ["camera", "graphics"]);
+test("hiddenInMode: the flat views hide camera and graphics, Video also time, season and weather", () => {
+  const kinds = ["camera", "graphics", "time", "season", "weather", "videoQuality", "fps"];
+  const hidden = (mode) => kinds.filter((kind) => hiddenInMode(kind, mode));
+  assert.deepEqual(hidden("3d"), ["videoQuality"]);
+  assert.deepEqual(hidden("map"), ["camera", "graphics", "videoQuality"]);
+  assert.deepEqual(hidden("side"), ["camera", "graphics", "videoQuality"]);
+  assert.deepEqual(hidden("video"), ["camera", "graphics", "time", "season", "weather"]);
 });
 
 test("studio has no layout", () => {
