@@ -157,7 +157,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   const fps = film === "menu" ? MENU_FPS : ROUTE_FPS;
   setQualityOff(["dynres", ...(command.cinematic?.off ?? [])]);
   setImpostorNear(command.cinematic?.impostorNear ?? 1);
-  setHiddenLayers([...FILM_HIDDEN]);
+  // `cinematic.rider`: keeps the recording's own rider in the picture (a test: for size against the trees).
+  setHiddenLayers(FILM_HIDDEN.filter((name) => !(command.cinematic?.rider && name === "riders")));
   setPixelShare(1);
   // The canvas at the output size in CSS pixels, drawn at `renderScale` device pixels each (Ultra allows 2).
   Object.assign(canvas.style, { width: `${width}px`, height: `${height}px`, position: "fixed", left: "0", top: "0" });
