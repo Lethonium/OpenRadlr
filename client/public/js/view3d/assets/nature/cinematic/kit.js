@@ -33,6 +33,8 @@ export function setCinematicClose(distance = 40) {
 }
 /** The light version: every `keep`-th leaf, `grow` times as long; branches thinner than `twig` (m) left out. */
 export const LIGHT = Object.freeze({ keep: 5, grow: Math.sqrt(5), twig: 0.02 });
+/** The version only the shadow map sees (its shadows are soft anyway): thinner again. */
+export const SHADOW = Object.freeze({ keep: 12, grow: Math.sqrt(12), twig: 0.05 });
 /** Moves the fades' dither pattern; a recording sets it anew every sample. */
 export const CINE_SEED = { value: 0 };
 
@@ -76,26 +78,30 @@ function closeFade(material, side) {
   return addHook(material, hook);
 }
 
-/** The light version of a grown tree, from the same growth as `out` (its materials, faded in). */
-function lightParts(asset, out, season) {
+/**
+ * A thinned version of a grown tree (`LIGHT` or `SHADOW`), from the same growth as `out`: its materials, faded in
+ * across the close band when `fade`.
+ */
+function lightParts(asset, out, season, thin = LIGHT, fade = true) {
+  const faded = (material) => (fade ? closeFade(material, "in") : material);
   const all = asset.species;
   const { grown } = out;
   const [barkPart] = out.near;
   const leafPart = out.near.find((part) => part.leaves);
   const corePart = out.near.find((part, i) => i > 0 && !part.leaves);
   const own = out.own;
-  const branches = grown.branches.filter((branch) => branch.level === 0 || branch.radii[0] >= LIGHT.twig);
-  const parts = [{ geometry: own(branchGeometry(branches, all.bark, all, grown.random)), material: closeFade(barkPart.material, "in") }];
+  const branches = grown.branches.filter((branch) => branch.level === 0 || branch.radii[0] >= thin.twig);
+  const parts = [{ geometry: own(branchGeometry(branches, all.bark, all, grown.random)), material: faded(barkPart.material) }];
   const palette = all.palette[season];
   if (palette && leafPart) {
     const snow = season === "winter" && Boolean(all.evergreen);
-    const thin = (list) => list.filter((_, i) => i % LIGHT.keep === 0).map((leaf) => ({ ...leaf, size: leaf.size * LIGHT.grow }));
-    const blades = thin(grown.leaves.filter((leaf) => !leaf.flower));
-    const flowers = thin(grown.leaves.filter((leaf) => leaf.flower));
-    const material = closeFade(leafPart.material, "in");
+    const fewer = (list) => list.filter((_, i) => i % thin.keep === 0).map((leaf) => ({ ...leaf, size: leaf.size * thin.grow }));
+    const blades = fewer(grown.leaves.filter((leaf) => !leaf.flower));
+    const flowers = fewer(grown.leaves.filter((leaf) => leaf.flower));
+    const material = faded(leafPart.material);
     parts.push({ geometry: own(all.leafShape === "needle" ? needleGeometry(blades, palette, all.tint, snow, all.needleWidth) : leafGeometry(blades, palette, all.leafAspect, all.tint, snow)), material, leaves: true });
     if (flowers.length) parts.push({ geometry: own(flowerGeometry(flowers, all.blossom.colours, all.blossom.heart)), material, leaves: true });
-    if (corePart && grown.cores.length) parts.push({ geometry: own(coreGeometry(grown.cores, palette, all.tint, all.coreSquash)), material: closeFade(corePart.material, "in") });
+    if (corePart && grown.cores.length) parts.push({ geometry: own(coreGeometry(grown.cores, palette, all.tint, all.coreSquash)), material: faded(corePart.material) });
   }
   return parts;
 }
@@ -115,7 +121,9 @@ function wrap(id, base) {
     // A second growth of the same seed: the same tree, with materials of its own to fade the other way.
     const twin = grown.parts({ ...options, seed: SEED });
     for (const part of full.near) closeFade(part.material, "out");
-    return { near: lightParts(grown, { ...twin, own }, season), far: [], close: { parts: full.near, distance: CLOSE.distance, band: CLOSE.band } };
+    // The shadow version is drawn with a shadow-only material of its own (scene/nearShadows.js): any material does.
+    const shadow = lightParts(grown, { ...full, own }, season, SHADOW, false);
+    return { near: lightParts(grown, { ...twin, own }, season), far: [], close: { parts: full.near, distance: CLOSE.distance, band: CLOSE.band }, shadow };
   };
   // The workbench and the impostor bake show the full tree.
   const create = ({ track, ...options } = {}) => {

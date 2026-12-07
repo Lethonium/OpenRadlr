@@ -166,7 +166,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   // moved by part of an output pixel and lit from another point of the sun's disc (radians across).
   // `suns`: the sun's points per frame (its shadow map is drawn once for each); `close`: the full trees' reach (m);
   // `camera`: the ride camera's mode (chase, close, drone, side).
-  const cine = command.cinematic ? { samples: 16, sunDisk: 0.035, suns: 4, close: 40, gpu: true, ...command.cinematic } : null;
+  const cine = command.cinematic ? { samples: 8, sunDisk: 0.035, suns: 4, close: 40, gpu: true, ...command.cinematic } : null;
   setCinematicPlants(Boolean(cine) && cine.grown !== false);
   setCinematicClose(cine?.close ?? 40);
   progress("building the world");
