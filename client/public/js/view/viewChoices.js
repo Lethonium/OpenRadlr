@@ -47,14 +47,20 @@ export function hiddenInMode(kind, mode) {
   return false;
 }
 
-/** A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render. */
-export function viewArt(kind, id) {
+/**
+ * A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render. The studio's own view
+ * ("pov" there too) looks round the gym, not down the road, so it keeps its drawing.
+ * @param {string} kind
+ * @param {string} id
+ * @param {{ studio?: boolean }} [options]
+ */
+export function viewArt(kind, id, { studio = false } = {}) {
   if ((kind === "time" || kind === "season") && id === "auto") return icon("rotate");
-  if (kind === "camera") return RENDERED_CAMERAS.includes(id) ? `${CHOICES}/camera-${id}.webp` : (CAMERA_ART[id] ?? icon("camera"));
+  const rendered = RENDERED_CAMERAS.includes(id) || (id === "pov" && !studio);
+  if (kind === "camera") return rendered ? `${CHOICES}/camera-${id}.webp` : (CAMERA_ART[id] ?? icon("camera"));
   if (kind === "time") return id === "day" ? `${CHOICES}/season-summer.webp` : `${CHOICES}/time-${id}.webp`;
   if (kind === "season") return `${CHOICES}/season-${id}.webp`;
-  // The Video view has no render of its own yet.
-  if (kind === "mode") return id === "video" ? icon("play") : `${CHOICES}/mode-${id}.webp`;
+  if (kind === "mode") return `${CHOICES}/mode-${id}.webp`;
   return undefined;
 }
 
@@ -94,7 +100,7 @@ export function viewSections(controls, { full, selected }) {
       value: String(current[row.kind] ?? ""),
       hidden,
       options: items.map((item) => {
-        const art = row.control === "cards" ? viewArt(row.kind, item.id) : undefined;
+        const art = row.control === "cards" ? viewArt(row.kind, item.id, { studio: controls.modes.length === 0 }) : undefined;
         return art ? { ...item, art } : { ...item };
       }),
     });

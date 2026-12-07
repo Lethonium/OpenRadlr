@@ -40,6 +40,14 @@ test("hiddenInMode: the flat views hide camera and graphics, Video also time, se
   assert.deepEqual(hidden("video"), ["camera", "graphics", "time", "season", "weather"]);
 });
 
+test("Video and my own view have renders; the studio's own view keeps its drawing", () => {
+  const art = (list, kind, id) => section(list, kind).options.find((option) => option.id === id)?.art;
+  const ride = sections(true, { ...SELECTED, hasVideo: true });
+  assert.equal(art(ride, "mode", "video"), "img/choices/mode-video.webp");
+  assert.equal(art(ride, "camera", "pov"), "img/choices/camera-pov.webp");
+  assert.match(art(sections(true, { ...SELECTED, camera: "pov" }, true), "camera", "pov"), /^<svg/);
+});
+
 test("studio has no layout", () => {
   const list = sections(true, { ...SELECTED, camera: "wide" }, true);
   assert.equal(shown(list).includes("layout"), false);
@@ -95,9 +103,4 @@ test("only the qualities the route's recording comes in are offered, 4K by that 
   assert.deepEqual(options.map((option) => option.id), ["auto", "720", "1080"]);
   const all = section(sections(true, { ...SELECTED, mode: "video", hasVideo: true, videoQualities: [2160] }), "videoQuality").options;
   assert.equal(all.find((option) => option.id === "2160").label, "4K");
-});
-
-test("the Video card has a picture", () => {
-  const list = sections(false, { ...SELECTED, hasVideo: true });
-  assert.match(section(list, "mode").options.find((option) => option.id === "video").art, /^<svg/);
 });
