@@ -699,8 +699,12 @@ app.addEventListener('click', (e) => {
     nav.querySelectorAll('button').forEach(b => b.removeAttribute('aria-current'));
     t.setAttribute('aria-current', 'page');
     const known = (screen === 'menu' && t.dataset.nav === 'view') || (screen === 'look' && t.dataset.nav === 'look');
-    if (!known) app.querySelector('.m-main').innerHTML = `<div class="m-page-head"><h2 class="m-display">${t.querySelector('.m-n-title').textContent}</h2></div><div class="m-panel m-glass m-todo">Not part of this preview.<br>Same shell, same controls.</div>`;
-    else render();
+    if (!known) {
+      const main = app.querySelector('.m-main');
+      main.innerHTML = `<div class="m-page-head"><h2 class="m-display"></h2></div><div class="m-panel m-glass m-todo">Not part of this preview.<br>Same shell, same controls.</div>`;
+      // The page's name goes in as text, never as HTML.
+      main.querySelector('.m-display').textContent = t.querySelector('.m-n-title').textContent;
+    } else render();
     return;
   }
   if (t.dataset.confirm) {
