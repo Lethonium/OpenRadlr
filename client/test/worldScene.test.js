@@ -13,6 +13,7 @@ import { buildGroundGrids, groundExtent } from "../public/js/view3d/world.js";
 import { createImpostorBake } from "../public/js/view3d/bake/impostorBake.js";
 import { BakeUnavailable } from "../public/js/view3d/bake/bakeCore.js";
 import { fakeRenderer } from "./support/fakeRenderer.js";
+import { NATURE } from "../public/js/view3d/assets/nature/index.js";
 
 const day = environmentAt(resolvePreset("day"), "summer");
 const night = environmentAt(resolvePreset("night"), "summer");
@@ -494,7 +495,8 @@ test("a device that cannot bake the animals keeps their 3D animals", () => {
   const baker = fakeBaker();
   world.setBaker(
     (options) => {
-      if (options.assets) throw new BakeUnavailable(new Error("no render target"));
+      // The animals' set: its kinds are pictures of animals, not trees.
+      if (options.kinds.some((kind) => !(kind in NATURE))) throw new BakeUnavailable(new Error("no render target"));
       return baker.make(options);
     },
     { onEvent: (text) => events.push(text), now: baker.now },

@@ -38,3 +38,16 @@ test("the light version leaves out the twigs", () => {
   assert.ok(light.branches.every((branch) => branch.level === 0 || branch.radii[0] >= 0.02));
   assert.equal(light.cores, grown.cores);
 });
+
+test("winter broadleaf grows bare: wood only", async () => {
+  const { grownAsset } = await import("../public/js/view3d/assets/nature/cinematic/kit.js");
+  const { object, dispose } = grownAsset("broadleaf").create({ season: "winter", version: "light" });
+  assert.equal(object.children.length, 1);
+  dispose();
+});
+
+test("kinds without a grown tree have no grown asset", async () => {
+  const { grownAsset } = await import("../public/js/view3d/assets/nature/cinematic/kit.js");
+  assert.equal(grownAsset("lavender"), null);
+});
+

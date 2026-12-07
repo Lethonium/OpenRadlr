@@ -8,7 +8,7 @@ import * as THREE from "../../three.js";
 import { createGrainTexture, createSharedUniforms } from "../assets/materials.js";
 import { createSea } from "./sea.js";
 import { NATURE } from "../assets/nature/index.js";
-import { plantKit } from "../assets/nature/cinematic/kit.js";
+import { grownAsset, plantKit } from "../assets/nature/cinematic/kit.js";
 import { createCloudLayer } from "./cloudLayer.js";
 import { createCropLayer } from "./cropLayer.js";
 import { createForestLayer } from "./forestLayer.js";
@@ -175,10 +175,11 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     {
       label: "impostors",
       layers: IMPOSTOR_LAYERS,
-      // Every tree kind is one entry; the season and the tile layout decide the pictures.
-      key: () => (current.impostors.reach > 0 ? `${season}/${current.impostors.grid}/${current.impostors.tile}` : null),
+      // Every tree kind is one entry; the season, the tile layout and whether the level grows its trees (from Medium
+      // up: the pictures show the grown tree's light version) decide the pictures.
+      key: () => (current.impostors.reach > 0 ? `${season}/${current.impostors.grid}/${current.impostors.tile}${current.trees ? "/grown" : ""}` : null),
       kinds: () => IMPOSTOR_KINDS.filter((id) => plan.trees?.[id]?.length || plan.roadside?.[id]?.length),
-      options: () => ({ grid: current.impostors.grid, tile: current.impostors.tile }),
+      options: () => ({ grid: current.impostors.grid, tile: current.impostors.tile, assets: (kind) => (current.trees && grownAsset(kind) ? { id: kind, options: { version: "light", grown: true } } : { id: kind }) }),
     },
     {
       label: "animal pictures",

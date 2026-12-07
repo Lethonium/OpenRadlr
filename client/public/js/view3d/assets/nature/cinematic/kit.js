@@ -13,7 +13,7 @@
 import * as THREE from "../../../../three.js";
 import { addHook } from "../../materials.js";
 import { createOwner } from "../../owner.js";
-import { GROWN, LIGHT, SEED, SHADOW, thinned } from "./derive.js";
+import { GROWN, LIGHT, SEED, SHADOW, grownRules, thinned } from "./derive.js";
 import { branchGeometry, coreGeometry, flowerGeometry, leafGeometry, needleGeometry } from "./grow.js";
 
 let on = false;
@@ -114,19 +114,48 @@ function wrap(id, base) {
   const create = ({ track, ...options } = {}) => {
     const owner = createOwner(track);
     const { near } = grown.parts({ ...options, seed: SEED, own: owner.own });
-    const object = new THREE.Group();
-    for (const part of near) {
-      const mesh = new THREE.Mesh(part.geometry, part.material);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      if (part.depth) mesh.customDepthMaterial = part.depth;
-      object.add(mesh);
-    }
+    const object = group(near);
     return { object, dispose: () => owner.disposeAll() };
   };
   const asset = Object.freeze({ meta: base.meta, parts, create, impostor: base.impostor });
   wrapped.set(id, asset);
   return asset;
+}
+
+/** The parts as meshes in one group, all casting and taking shadows. */
+function group(parts) {
+  const object = new THREE.Group();
+  for (const part of parts) {
+    const mesh = new THREE.Mesh(part.geometry, part.material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    if (part.depth) mesh.customDepthMaterial = part.depth;
+    object.add(mesh);
+  }
+  return object;
+}
+
+const grownAssets = new Map();
+/**
+ * A kind's grown tree as one object, for the impostor bake and the workbench at any level: `version` "full" (every
+ * leaf) or "light" (`LIGHT`: what a picture of a far tree needs). Null for kinds without a grown tree shape.
+ * @param {string} id
+ * @returns {{create: (options?: {season?: string, version?: "full"|"light", track?: Function, uniforms?: object}) => {object: THREE.Group, dispose: () => void}} | null}
+ */
+export function grownAsset(id) {
+  if (!grownRules(id)) return null;
+  if (!grownAssets.has(id)) {
+    const grown = GROWN[id];
+    const create = ({ track, version = "full", season = "summer", ...options } = {}) => {
+      const owner = createOwner(track);
+      const full = grown.parts({ ...options, season, seed: SEED, own: owner.own });
+      const parts = version === "light" ? lightParts(grown, { ...full, own: owner.own }, season, LIGHT, false) : full.near;
+      // The full parts left out of the light version are freed with the rest.
+      return { object: group(parts), dispose: () => owner.disposeAll() };
+    };
+    grownAssets.set(id, Object.freeze({ meta: grown.meta, create }));
+  }
+  return grownAssets.get(id);
 }
 
 /** `assets` with every kind that has a grown species swapped for it while the cinematic plants are on. */

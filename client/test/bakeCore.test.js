@@ -65,3 +65,14 @@ test("bakeCore: a cancelled step job runs nothing more", () => {
   assert.equal(job.step(), true);
   assert.deepEqual(done, [0]);
 });
+
+test("bakeCore: stages the grown light tree when asked", () => {
+  const tracker = createTracker();
+  const core = createBakeCore({ season: "summer", track: tracker.track });
+  const grown = core.stage("broadleaf", { grown: true, version: "light" });
+  const today = core.stage("broadleaf");
+  assert.ok(Math.abs(grown.size.y / 10.8 - 1) < 0.05, `grown ${grown.size.y}`);
+  assert.ok(Math.abs(today.size.y / 7.4 - 1) < 0.05, `today ${today.size.y}`);
+  grown.dispose();
+  today.dispose();
+});
