@@ -20,7 +20,7 @@ import { FullScreenQuad } from "../../vendor/three/addons/postprocessing/Pass.js
 import { setHiddenLayers, setImpostorNear, setPixelShare, setQualityOff } from "../view3d/quality.js";
 import { View3D } from "../view3d/view3d.js";
 import { halton } from "../view3d/cinematic.js";
-import { setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
+import { CINE_SEED, setCinematicClose, setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
 import { setSunJitter } from "../view3d/scene/worldScene.js";
 import { droneLens } from "../view3d/lenses.js";
 import { MENU_CAMERA, MenuCamera } from "../view3d/menuCamera.js";
@@ -163,14 +163,18 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   Object.assign(canvas.style, { width: `${width}px`, height: `${height}px`, position: "fixed", left: "0", top: "0" });
   // `cinematic: {samples, sunDisk}` (a test): grown plants, and every frame the average of `samples` draws, each
   // moved by part of an output pixel and lit from another point of the sun's disc (radians across).
-  const cine = command.cinematic ? { samples: 32, sunDisk: 0.035, ...command.cinematic } : null;
+  // `suns`: the sun's points per frame (its shadow map is drawn once for each); `close`: the full trees' reach (m);
+  // `camera`: the ride camera's mode (chase, close, drone, side).
+  const cine = command.cinematic ? { samples: 16, sunDisk: 0.035, suns: 4, close: 40, gpu: true, ...command.cinematic } : null;
   setCinematicPlants(Boolean(cine) && cine.grown !== false);
+  setCinematicClose(cine?.close ?? 40);
   progress("building the world");
   const world = await loadWorld(command.route ?? null, "ultra");
   const view = new View3D(canvas, document.getElementById("labels3d"), world.route, world.scene, { weather: { date: null, override: null }, quality: "ultra", antialias: true, touch: false });
   view.routes = world.routes;
   view.network = world.network;
   view.setTimeMode("day");
+  if (cine?.camera && film === "route") view.camera.setMode?.(cine.camera);
   view.fixedPixelRatio = renderScale;
 
   const distances = film === "menu" ? null : frameDistances(world.route);
@@ -222,18 +226,28 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   const accumulateGpu = (i) => {
     const base = [...view.viewOffset];
     gpu.reset();
+    let sun = -1;
     for (let s = 0; s < cine.samples; s++) {
-      let t = performance.now();
-      if (s > 0) {
-        jitter(s, base);
-        draw(i);
+      const t = performance.now();
+      view.viewOffset = [base[0] + (2 * (halton(s + 1, 2) - 0.5)) / width, base[1] + (2 * (halton(s + 1, 3) - 0.5)) / height];
+      CINE_SEED.value = halton(s + 1, 11);
+      // The sun moves `suns` times a frame; its shadow map is drawn again only then.
+      const at = Math.floor((s * cine.suns) / cine.samples);
+      if (at !== sun) {
+        sun = at;
+        const r = cine.sunDisk * 0.5 * Math.sqrt(halton(at + 1, 5));
+        const a = 2 * Math.PI * halton(at + 1, 7);
+        setSunJitter(r * Math.cos(a), 0, r * Math.sin(a));
       }
+      view.engine.shadowHold = s === 0 || at !== Math.floor(((s - 1) * cine.suns) / cine.samples);
+      draw(i);
       const t1 = performance.now();
       gpu.add();
       timing.draw += t1 - t;
       timing.add += performance.now() - t1;
     }
     view.viewOffset = base;
+    view.engine.shadowHold = null;
     setSunJitter(0, 0, 0);
     gpu.show();
     // Waits for the GPU (a one-pixel read), so the frame's time is what the GPU took.
@@ -332,5 +346,6 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   }
   gpu?.dispose();
   setImpostorNear(1);
+  setCinematicClose(40);
   return json;
 }

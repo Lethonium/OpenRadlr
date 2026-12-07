@@ -71,11 +71,27 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
   const chunks = [];
   /** The casting near meshes by plant and part, for one shadow copy each. */
   const casters = new Map();
+  /** Cinematic full trees (assets/nature/cinematic/kit.js `close`): one mesh per part, of the items near the camera. */
+  const closeSets = [];
   for (const [id, data] of Object.entries(items)) {
     const asset = assets[id];
     const total = Math.floor((data?.length ?? 0) / STRIDE);
     if (!asset || total === 0) continue;
     const parts = asset.parts({ season, detail, uniforms, own });
+    if (parts.close) {
+      const meshes = parts.close.parts.map((part) => {
+        const mesh = own(new THREE.InstancedMesh(part.geometry, part.material, total));
+        mesh.count = 0;
+        mesh.frustumCulled = false;
+        // The light version casts every tree's shadow, the full one none.
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        mesh.name = `${id}-close`;
+        object.add(mesh);
+        return mesh;
+      });
+      closeSets.push({ data, total, meshes, reach: parts.close.distance * (1 + parts.close.band) });
+    }
     const impostor = impostorKinds.has(id);
     const lodReach = { ...reach };
     if (impostor) {
@@ -128,6 +144,21 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
     update(frame) {
       const { x, z } = frame.camera.position;
       shadows?.update(frame.focus ?? [x, 0, z], shadowReach);
+      for (const set of closeSets) {
+        let n = 0;
+        const r2 = set.reach * set.reach;
+        for (let i = 0; i < set.total; i += 1) {
+          const dx = set.data[i * STRIDE] - x;
+          const dz = set.data[i * STRIDE + 2] - z;
+          if (dx * dx + dz * dz > r2) continue;
+          for (const mesh of set.meshes) setInstance(mesh.instanceMatrix.array, n, set.data, i);
+          n += 1;
+        }
+        for (const mesh of set.meshes) {
+          mesh.count = n;
+          mesh.instanceMatrix.needsUpdate = true;
+        }
+      }
       for (const chunk of chunks) {
         const dx = Math.max(chunk.x0 - x, 0, x - chunk.x1);
         const dz = Math.max(chunk.z0 - z, 0, z - chunk.z1);

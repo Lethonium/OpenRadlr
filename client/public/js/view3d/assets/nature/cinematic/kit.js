@@ -3,10 +3,18 @@
  * world's plant layers and the impostor bake take the grown species instead of the real-time ones, wrapped in the
  * plants' contract (`{meta, parts, create, impostor}`). One seed per species for now: every tree of a kind is the
  * same individual, turned and scaled by the plan.
+ *
+ * A grown tree has two versions of the same individual: the full one within `close` metres of the camera
+ * (`parts().close`, drawn by plantChunks.js from the trees near the camera only) and a light one everywhere else
+ * (`parts().near`): its branches without the twigs, and every `LIGHT.keep`-th leaf, grown to cover the same area.
+ * Across `close`…`close × (1 + band)` the full one dithers out as the light one dithers in; the dither moves every
+ * sample (`CINE_SEED`), so the average of a recording's samples is a smooth blend.
  */
 import * as THREE from "../../../../three.js";
+import { addHook } from "../../materials.js";
 import { createOwner } from "../../owner.js";
 import { cinematicBroadleaf } from "./broadleaf.js";
+import { branchGeometry, coreGeometry, flowerGeometry, leafGeometry, needleGeometry } from "./grow.js";
 import { SPECIES } from "./species.js";
 import { PROPS } from "./props.js";
 
@@ -17,6 +25,17 @@ export function setCinematicPlants(value) {
 }
 export const cinematicPlants = () => on;
 
+/** Where the full trees give way to the light ones (m) and the fade's width as a share of it. */
+export const CLOSE = { distance: 40, band: 0.25 };
+/** Sets the full trees' reach for worlds built from now on (m; Infinity: full trees everywhere). */
+export function setCinematicClose(distance = 40) {
+  CLOSE.distance = distance;
+}
+/** The light version: every `keep`-th leaf, `grow` times as long; branches thinner than `twig` (m) left out. */
+export const LIGHT = Object.freeze({ keep: 5, grow: Math.sqrt(5), twig: 0.02 });
+/** Moves the fades' dither pattern; a recording sets it anew every sample. */
+export const CINE_SEED = { value: 0 };
+
 const GROWN = {
   broadleaf: cinematicBroadleaf,
   ...Object.fromEntries(Object.entries(SPECIES).map(([id, { asset }]) => [id, asset])),
@@ -25,18 +44,83 @@ const GROWN = {
 /** The seed every plant of a kind is grown from. */
 const SEED = 1;
 
+const FADE_VERTEX = /* glsl */ `#include <project_vertex>
+#ifdef USE_INSTANCING
+  vec3 cineFoot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#else
+  vec3 cineFoot = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#endif
+  vCineDistance = distance(cineFoot.xz, cameraPosition.xz);`;
+
+/**
+ * Fades a material across the close band: `"out"` (the full tree) is gone past it, `"in"` (the light tree) appears
+ * across it and is not even rasterised inside it.
+ */
+function closeFade(material, side) {
+  const hook = (shader) => {
+    shader.uniforms.cineClose = { value: CLOSE.distance };
+    shader.uniforms.cineBand = { value: CLOSE.band };
+    shader.uniforms.cineSeed = CINE_SEED;
+    const skip = side === "in" ? "\n  if (vCineDistance < cineClose) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);" : "";
+    shader.vertexShader = `varying float vCineDistance;\nuniform float cineClose;\n${shader.vertexShader.replace("#include <project_vertex>", FADE_VERTEX + skip)}`;
+    const test = side === "in" ? ">=" : "<";
+    shader.fragmentShader = `varying float vCineDistance;\nuniform float cineClose;\nuniform float cineBand;\nuniform float cineSeed;\n${shader.fragmentShader.replace(
+      "#include <clipping_planes_fragment>",
+      `#include <clipping_planes_fragment>
+  float cineFade = clamp((vCineDistance - cineClose) / (cineClose * cineBand), 0.0, 1.0);
+  float cineNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + cineSeed);
+  if (cineNoise ${test} cineFade) discard;`,
+    )}`;
+  };
+  hook.key = `cineFade-${side}`;
+  return addHook(material, hook);
+}
+
+/** The light version of a grown tree, from the same growth as `out` (its materials, faded in). */
+function lightParts(asset, out, season) {
+  const all = asset.species;
+  const { grown } = out;
+  const [barkPart] = out.near;
+  const leafPart = out.near.find((part) => part.leaves);
+  const corePart = out.near.find((part, i) => i > 0 && !part.leaves);
+  const own = out.own;
+  const branches = grown.branches.filter((branch) => branch.level === 0 || branch.radii[0] >= LIGHT.twig);
+  const parts = [{ geometry: own(branchGeometry(branches, all.bark, all, grown.random)), material: closeFade(barkPart.material, "in") }];
+  const palette = all.palette[season];
+  if (palette && leafPart) {
+    const snow = season === "winter" && Boolean(all.evergreen);
+    const thin = (list) => list.filter((_, i) => i % LIGHT.keep === 0).map((leaf) => ({ ...leaf, size: leaf.size * LIGHT.grow }));
+    const blades = thin(grown.leaves.filter((leaf) => !leaf.flower));
+    const flowers = thin(grown.leaves.filter((leaf) => leaf.flower));
+    const material = closeFade(leafPart.material, "in");
+    parts.push({ geometry: own(all.leafShape === "needle" ? needleGeometry(blades, palette, all.tint, snow, all.needleWidth) : leafGeometry(blades, palette, all.leafAspect, all.tint, snow)), material, leaves: true });
+    if (flowers.length) parts.push({ geometry: own(flowerGeometry(flowers, all.blossom.colours, all.blossom.heart)), material, leaves: true });
+    if (corePart && grown.cores.length) parts.push({ geometry: own(coreGeometry(grown.cores, palette, all.tint, all.coreSquash)), material: closeFade(corePart.material, "in") });
+  }
+  return parts;
+}
+
 const wrapped = new Map();
 function wrap(id, base) {
   const grown = GROWN[id];
   if (!grown) return base;
   if (wrapped.has(id)) return wrapped.get(id);
+  // Trees (grow.js) have a light version; the other props are light already.
+  const tree = Boolean(grown.species?.palette);
   const parts = (options = {}) => {
-    const { near } = grown.parts({ ...options, seed: SEED });
-    return { near, far: [] };
+    const own = options.own ?? ((x) => x);
+    const season = options.season ?? "summer";
+    const full = grown.parts({ ...options, seed: SEED });
+    if (!tree || !Number.isFinite(CLOSE.distance)) return { near: full.near, far: [] };
+    // A second growth of the same seed: the same tree, with materials of its own to fade the other way.
+    const twin = grown.parts({ ...options, seed: SEED });
+    for (const part of full.near) closeFade(part.material, "out");
+    return { near: lightParts(grown, { ...twin, own }, season), far: [], close: { parts: full.near, distance: CLOSE.distance, band: CLOSE.band } };
   };
+  // The workbench and the impostor bake show the full tree.
   const create = ({ track, ...options } = {}) => {
     const owner = createOwner(track);
-    const { near } = parts({ ...options, own: owner.own });
+    const { near } = grown.parts({ ...options, seed: SEED, own: owner.own });
     const object = new THREE.Group();
     for (const part of near) {
       const mesh = new THREE.Mesh(part.geometry, part.material);
