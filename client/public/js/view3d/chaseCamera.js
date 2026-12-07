@@ -107,6 +107,8 @@ export class ChaseCamera {
   /** The view's up: straight, but for the first-person roll. */
   up = [0, 1, 0];
   mode = "chase";
+  /** A test's changes to a mode's settings, by mode (a cinematic recording trying drone heights). */
+  override = null;
   /** The pedal stroke's phase (radians), for the first-person rock: integrated, so a new cadence goes on smoothly. */
   #phase = 0;
   /** The first-person tilt, eased toward `povPitch` (null until the first first-person frame). */
@@ -173,7 +175,7 @@ export class ChaseCamera {
 
   /** A mode's pose; first person without my rider placed, or aboard a vehicle, looks as the close camera. */
   #pose(mode, distance, vehicle, me) {
-    const settings = CAMERA_MODES[mode];
+    const settings = this.override?.[mode] ? { ...CAMERA_MODES[mode], ...this.override[mode] } : CAMERA_MODES[mode];
     if (settings.pov && me && !vehicle) {
       const still = this.reducedMotion;
       const effort = Math.min(1, Math.max(0, ((me.power ?? 0) - EFFORT_W[0]) / (EFFORT_W[1] - EFFORT_W[0])));

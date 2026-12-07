@@ -176,6 +176,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   view.network = world.network;
   view.setTimeMode("day");
   if (cine?.camera && film === "route") view.camera.setMode?.(cine.camera);
+  if (cine?.rig && cine.camera && film === "route") view.camera.override = { [cine.camera]: cine.rig };
   view.fixedPixelRatio = renderScale;
 
   const distances = film === "menu" ? null : frameDistances(world.route);
