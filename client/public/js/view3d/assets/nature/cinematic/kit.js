@@ -13,10 +13,8 @@
 import * as THREE from "../../../../three.js";
 import { addHook } from "../../materials.js";
 import { createOwner } from "../../owner.js";
-import { cinematicBroadleaf } from "./broadleaf.js";
+import { GROWN, LIGHT, SEED, SHADOW, thinned } from "./derive.js";
 import { branchGeometry, coreGeometry, flowerGeometry, leafGeometry, needleGeometry } from "./grow.js";
-import { SPECIES } from "./species.js";
-import { PROPS } from "./props.js";
 
 let on = false;
 /** Turns the grown plants on or off for worlds built from now on. */
@@ -31,20 +29,8 @@ export const CLOSE = { distance: 40, band: 0.25 };
 export function setCinematicClose(distance = 40) {
   CLOSE.distance = distance;
 }
-/** The light version: every `keep`-th leaf, `grow` times as long; branches thinner than `twig` (m) left out. */
-export const LIGHT = Object.freeze({ keep: 5, grow: Math.sqrt(5), twig: 0.02 });
-/** The version only the shadow map sees (its shadows are soft anyway): thinner again. */
-export const SHADOW = Object.freeze({ keep: 12, grow: Math.sqrt(12), twig: 0.05 });
 /** Moves the fades' dither pattern; a recording sets it anew every sample. */
 export const CINE_SEED = { value: 0 };
-
-const GROWN = {
-  broadleaf: cinematicBroadleaf,
-  ...Object.fromEntries(Object.entries(SPECIES).map(([id, { asset }]) => [id, asset])),
-  ...Object.fromEntries(Object.entries(PROPS).map(([id, { asset }]) => [id, asset])),
-};
-/** The seed every plant of a kind is grown from. */
-const SEED = 1;
 
 const FADE_VERTEX = /* glsl */ `#include <project_vertex>
 #ifdef USE_INSTANCING
@@ -90,18 +76,17 @@ function lightParts(asset, out, season, thin = LIGHT, fade = true) {
   const leafPart = out.near.find((part) => part.leaves);
   const corePart = out.near.find((part, i) => i > 0 && !part.leaves);
   const own = out.own;
-  const branches = grown.branches.filter((branch) => branch.level === 0 || branch.radii[0] >= thin.twig);
-  const parts = [{ geometry: own(branchGeometry(branches, all.bark, all, grown.random)), material: faded(barkPart.material) }];
+  const kept = thinned(grown, thin);
+  const parts = [{ geometry: own(branchGeometry(kept.branches, all.bark, all, grown.random)), material: faded(barkPart.material) }];
   const palette = all.palette[season];
   if (palette && leafPart) {
     const snow = season === "winter" && Boolean(all.evergreen);
-    const fewer = (list) => list.filter((_, i) => i % thin.keep === 0).map((leaf) => ({ ...leaf, size: leaf.size * thin.grow }));
-    const blades = fewer(grown.leaves.filter((leaf) => !leaf.flower));
-    const flowers = fewer(grown.leaves.filter((leaf) => leaf.flower));
+    const blades = kept.leaves.filter((leaf) => !leaf.flower);
+    const flowers = kept.leaves.filter((leaf) => leaf.flower);
     const material = faded(leafPart.material);
     parts.push({ geometry: own(all.leafShape === "needle" ? needleGeometry(blades, palette, all.tint, snow, all.needleWidth) : leafGeometry(blades, palette, all.leafAspect, all.tint, snow)), material, leaves: true });
     if (flowers.length) parts.push({ geometry: own(flowerGeometry(flowers, all.blossom.colours, all.blossom.heart)), material, leaves: true });
-    if (corePart && grown.cores.length) parts.push({ geometry: own(coreGeometry(grown.cores, palette, all.tint, all.coreSquash)), material: faded(corePart.material) });
+    if (corePart && kept.cores.length) parts.push({ geometry: own(coreGeometry(kept.cores, palette, all.tint, all.coreSquash)), material: faded(corePart.material) });
   }
   return parts;
 }
