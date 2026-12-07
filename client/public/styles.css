@@ -1298,7 +1298,8 @@ button.small {
   justify-items: start;
   margin: 18px -24px 0;
   padding: 12px 24px;
-  background: inherit;
+  /* Its own, nearly opaque: the panel is see-through until the island arrives, and rows scroll under the dock. */
+  background: rgba(16, 20, 26, 0.97);
 }
 
 .dock-actions #join {
@@ -1368,8 +1369,9 @@ button.small {
 
 /* Two columns: the panel is never taller than the screen; it scrolls inside, Ride stays put. */
 @media (min-width: 901px) {
-  /* It starts below the header (about 140 px) and sticks 16 px from the top once scrolled. */
-  .start-panel {
+  /* It starts below the header (about 140 px) and sticks 16 px from the top once scrolled. With the kit's panel
+     padding at the bottom, the sticky dock would stop above the edge and rows would show below it. */
+  .start-panel.m-panel {
     max-height: max(420px, calc(100dvh - 150px));
     overflow-y: auto;
     padding-bottom: 0;
