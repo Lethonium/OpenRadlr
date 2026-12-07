@@ -15,6 +15,8 @@
     "screenshot": "node screenshot.mjs",
     "allocations": "node allocations.mjs",
     "world-shots": "node worldShots.mjs",
+    "menu-shots": "node menuShots.mjs",
+    "menu-shot-pairs": "node menuShotPairs.mjs",
     "vendor": "node vendor.mjs",
     "preload": "node preload.mjs"
   },

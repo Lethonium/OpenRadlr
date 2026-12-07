@@ -14,6 +14,7 @@
     <link rel="icon" href="icons/favicon-64.png" type="image/png" sizes="64x64" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="menu.css" />
     <script type="module" src="js/main.js"></script>
     <!-- modulepreload: written by `npm run preload` (client/preload.mjs) -->
     <link rel="modulepreload" href="js/analytics.js" />
@@ -138,11 +139,13 @@
     <link rel="modulepreload" href="js/view/riderSwitcher.js" />
     <link rel="modulepreload" href="js/view/screensDialog.js" />
     <link rel="modulepreload" href="js/view/seasonPicker.js" />
+    <link rel="modulepreload" href="js/view/selectChoices.js" />
     <link rel="modulepreload" href="js/view/splitsView.js" />
     <link rel="modulepreload" href="js/view/startMenu.js" />
     <link rel="modulepreload" href="js/view/stravaUploadView.js" />
     <link rel="modulepreload" href="js/view/studioWorld.js" />
     <link rel="modulepreload" href="js/view/vehicleView.js" />
+    <link rel="modulepreload" href="js/view/viewChoices.js" />
     <link rel="modulepreload" href="js/view/viewControls.js" />
     <link rel="modulepreload" href="js/view/viewPopover.js" />
     <link rel="modulepreload" href="js/view/workoutCards.js" />
@@ -193,7 +196,9 @@
     <link rel="modulepreload" href="js/ride/rideStreamStore.js" />
     <link rel="modulepreload" href="js/route/network.js" />
     <link rel="modulepreload" href="js/util/emitter.js" />
+    <link rel="modulepreload" href="js/view/choiceGroup.js" />
     <link rel="modulepreload" href="js/view/dom.js" />
+    <link rel="modulepreload" href="js/view/icons.js" />
     <link rel="modulepreload" href="js/view/remoteRiders.js" />
     <link rel="modulepreload" href="js/view/rideMapTheme.js" />
     <link rel="modulepreload" href="js/view3d/biomes/index.js" />
@@ -222,7 +227,7 @@
   <body>
     <main>
       <!-- Start menu -->
-      <section id="setup" class="start loading">
+      <section id="setup" class="start m-start loading">
         <!-- The 3D island from a drone, behind the menu (the ride's canvas moves in here until joining). -->
         <div id="menu-world" class="menu-world" aria-hidden="true">
           <!-- Where the island isn't drawn live: its recorded flight (#174, js/video/menuVideo.js). -->
@@ -244,22 +249,22 @@
 
         <div class="start-grid">
           <section class="start-routes" aria-labelledby="routes-title">
-            <div id="activity-tabs" class="activity-tabs" role="tablist" aria-label="What do you want to do?" hidden data-i18n-attr="aria-label:start.whatDoYouWant"></div>
+            <div id="activity-tabs" class="m-tabs activity-tabs" role="tablist" aria-label="What do you want to do?" hidden data-i18n-attr="aria-label:start.whatDoYouWant"></div>
             <div class="tabs-skeleton" aria-hidden="true"></div>
-            <section id="unfinished" class="unfinished card" aria-live="polite" hidden>
+            <section id="unfinished" class="unfinished m-panel m-glass" aria-live="polite" hidden>
               <header class="unfinished-head">
                 <h2 id="unfinished-title" class="unfinished-title"></h2>
                 <p id="unfinished-detail" class="unfinished-detail"></p>
                 <button type="button" id="unfinished-rides" class="unfinished-rides"><span data-i18n="unfinished.allRides">All rides</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
               </header>
               <div class="unfinished-actions">
-                <button type="button" id="continue-ride" class="primary" data-i18n="unfinished.continue">Continue</button>
-                <button type="button" id="save-unfinished" class="secondary" data-i18n="unfinished.save">Save</button>
+                <button type="button" id="continue-ride" class="m-btn m-strong" data-i18n="unfinished.continue">Continue</button>
+                <button type="button" id="save-unfinished" class="m-btn" data-i18n="unfinished.save">Save</button>
                 <span id="unfinished-save" class="unfinished-save" hidden>
-                  <button type="button" id="unfinished-fit" class="secondary" data-i18n="unfinished.downloadFit">Download FIT</button>
-                  <button type="button" id="unfinished-photos" class="secondary" hidden data-i18n="unfinished.downloadPhotos">Download photos</button>
+                  <button type="button" id="unfinished-fit" class="m-btn m-small" data-i18n="unfinished.downloadFit">Download FIT</button>
+                  <button type="button" id="unfinished-photos" class="m-btn m-small" hidden data-i18n="unfinished.downloadPhotos">Download photos</button>
                 </span>
-                <button type="button" id="discard-unfinished" class="secondary" data-i18n="unfinished.discard">Discard</button>
+                <button type="button" id="discard-unfinished" class="m-btn m-quiet" data-i18n="unfinished.discard">Discard</button>
               </div>
               <section id="unfinished-strava-panel" class="strava-upload" aria-labelledby="unfinished-strava-panel-title" hidden>
               <div class="strava-row">
@@ -284,9 +289,9 @@
             <section id="advent" class="advent" aria-label="Advent calendar" hidden data-i18n-attr="aria-label:advent.title"></section>
             <div id="activity-panel" class="activity-panel" role="tabpanel">
               <header class="stage-head">
-                <h1 id="routes-title" data-i18n="menu.routes.title">Where do you want to ride?</h1>
+                <h1 id="routes-title" class="m-display" data-i18n="menu.routes.title">Where do you want to ride?</h1>
                 <p id="stage-stats" class="stage-stats"></p>
-                <div id="route-directions" class="figure-chips route-directions" role="group" aria-label="Which way round" data-i18n-attr="aria-label:menu.direction.label" hidden></div>
+                <div id="route-directions" class="m-seg route-directions" role="group" aria-label="Which way round" data-i18n-attr="aria-label:menu.direction.label" hidden></div>
                 <p id="shared-note" class="lede shared-note" hidden></p>
                 <p id="routes-lede" class="lede" data-i18n="menu.stage.rideLede">Everyone on the same route rides together — friends, strangers and bots.</p>
               </header>
@@ -307,7 +312,7 @@
             </div>
           </section>
 
-          <form id="profile-form" class="card start-panel" novalidate>
+          <form id="profile-form" class="m-panel m-glass start-panel" novalidate>
             <fieldset>
               <legend class="rider-heading"><span data-i18n="rider.title">Rider</span></legend>
               <!-- Who is riding: one row with the rider and where their progress is kept; it opens the
@@ -440,7 +445,7 @@
             <!-- Always in reach: sticks to the bottom of the panel (or of the screen on phones). -->
             <div class="dock-actions">
               <p id="setup-error" class="error" role="alert"></p>
-              <button type="submit" id="join" class="primary" data-i18n="menu.join">Ride</button>
+              <button type="submit" id="join" class="m-btn m-primary" data-i18n="menu.join">Ride</button>
               <!-- A friend's tandem or beer bike: a valid code turns Ride into Board -->
               <div id="board-start" class="board-line">
                 <label for="board-code" data-i18n="start.joiningAFriendS">Joining a friend's tandem or beer bike?</label>
@@ -448,91 +453,7 @@
               </div>
             </div>
 
-            <details id="start-settings" class="start-settings">
-              <summary data-i18n="start.settings">Settings</summary>
-              <fieldset>
-                <legend class="visually-hidden" data-i18n="start.rideSettings">Ride settings</legend>
-                <div class="settings-list">
-                  <div class="setting-row">
-                    <span class="setting-label" data-i18n="rider.units">Units</span>
-                    <div class="unit-switch" role="group" aria-label="Units" data-i18n-attr="aria-label:rider.units">
-                      <button type="button" class="toggle" data-units="metric" aria-pressed="true" data-i18n="drawer.kmKg">km · kg</button>
-                      <button type="button" class="toggle" data-units="imperial" aria-pressed="false" data-i18n="drawer.miLb">mi · lb</button>
-                    </div>
-                  </div>
-                  <div class="setting-row">
-                    <span class="setting-label" data-i18n="drawer.biome">Season</span>
-                    <select id="start-biome" aria-label="Season" data-i18n-attr="aria-label:drawer.biome"></select>
-                  </div>
-                  <div class="setting-row">
-                    <span class="setting-label" data-i18n="weather.label">Weather</span>
-                    <select id="start-weather" aria-label="Weather" data-i18n-attr="aria-label:weather.label"></select>
-                  </div>
-                  <div class="setting-row">
-                    <label class="setting-label" for="start-view" data-i18n="viewPopover.mode">Display</label>
-                    <select id="start-view"></select>
-                  </div>
-                  <div class="setting-row">
-                    <label class="setting-label" for="start-graphics" data-i18n="viewPopover.graphics">Graphics</label>
-                    <select id="start-graphics"></select>
-                  </div>
-                  <div class="setting-row">
-                    <label class="setting-label" for="start-camera" data-i18n="viewPopover.camera">Camera</label>
-                    <select id="start-camera"></select>
-                  </div>
-                  <div class="setting-row">
-                    <label class="setting-label" for="start-time" data-i18n="drawer.timeOfDay">Time of day</label>
-                    <select id="start-time"></select>
-                  </div>
-                  <label class="setting-row">
-                    <span class="setting-label" data-i18n="viewPopover.fps">Frame rate</span>
-                    <input id="start-fps" type="checkbox" />
-                  </label>
-                  <div class="setting-row ride-only">
-                    <label class="setting-label" for="split-mode" data-i18n="rider.splits">Splits</label>
-                    <select id="split-mode" name="split-mode">
-                      <option value="auto" data-i18n="layout.auto">Auto</option>
-                      <option value="lap" data-i18n="rider.split.lap">Every lap</option>
-                      <option value="1"></option>
-                      <option value="5"></option>
-                      <option value="10"></option>
-                      <option value="off" data-i18n="rider.split.off">Off</option>
-                    </select>
-                  </div>
-                  <label class="setting-row">
-                    <span class="setting-label" data-i18n="rider.autoPause">Auto-pause when I stop</span>
-                    <input id="auto-pause" type="checkbox" />
-                  </label>
-                  <div class="setting-row setting-row-wide ride-only" id="difficulty-row">
-                    <span class="setting-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
-                    <input id="difficulty" name="difficulty" type="range" min="0" max="100" step="5" aria-labelledby="difficulty-label" aria-describedby="difficulty-hint" />
-                    <span id="difficulty-hint" class="field-hint" data-i18n="settings.climbFeelHint">How much of each climb the trainer simulates — 100 % is the real gradient. Your speed stays the same. Also in the ride menu. Not used with virtual shifting: the gears do it.</span>
-                  </div>
-                </div>
-                <details id="diagnostics" class="diagnostics">
-                  <summary data-i18n="diagnostics.title">Device diagnostics</summary>
-                  <p class="diagnostics-hint" data-i18n="diagnostics.hint">If your trainer shows no power, pedal for a few seconds, then copy this report and attach it to a bug report.</p>
-                  <pre id="diagnostics-log" class="diagnostics-log" data-i18n="diagnostics.empty">No device connected yet.</pre>
-                  <button type="button" id="copy-diagnostics" class="secondary" data-i18n="diagnostics.copy">Copy report</button>
-                </details>
-                <details id="screens" class="diagnostics" hidden>
-                  <summary data-i18n="screens.title">Second screen</summary>
-                  <p class="diagnostics-hint" data-i18n="screens.hint">Show your ride on a phone, or use this device as a cockpit for another tablet.</p>
-                  <button type="button" id="screens-pair" class="secondary" data-i18n="screens.pair">Pair a second screen</button>
-                  <button type="button" id="screens-cockpit" class="secondary" data-i18n="screens.useAsCockpit">Use this device as a cockpit</button>
-                  <dialog id="screens-dialog" aria-labelledby="screens-dialog-title">
-                    <h2 id="screens-dialog-title" data-i18n="screens.dialogTitle">Pair a second screen</h2>
-                    <p data-i18n="screens.dialogHint">On the phone, choose “Use this device as a cockpit” in the settings and enter this code.</p>
-                    <p id="screens-code" class="screens-code" aria-live="polite"></p>
-                    <p id="screens-countdown" class="hint"></p>
-                    <p id="screens-status" class="hint" role="status"></p>
-                    <button type="button" id="screens-renew" class="secondary" data-i18n="screens.renew" hidden>New code</button>
-                    <button type="button" id="screens-unpair" class="secondary" data-i18n="screens.unpair">Unpair all</button>
-                    <button type="button" id="screens-close" data-i18n="screens.close">Close</button>
-                  </dialog>
-                </details>
-              </fieldset>
-            </details>
+            <button type="button" id="start-settings-open" class="m-btn start-settings-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span data-i18n="start.settings">Settings</span></button>
           </form>
         </div>
         <footer class="build-line">
@@ -557,148 +478,277 @@
           <button type="button" id="update-later" class="update-later" data-nav-skip data-i18n="menu.build.later">Later</button>
         </div>
 
-        <!-- Profile: the in-game menu's dialog over the start menu (pages left, page right; a phone shows the list first) -->
-        <div id="profile-dialog" class="menu-dialog profile-dialog" role="dialog" aria-label="Profile" hidden data-i18n-attr="aria-label:profilePage.title">
-          <div class="menu-backdrop" data-menu-backdrop>
-            <div class="menu-card">
-              <div class="menu-head">
-                <button type="button" class="icon-button menu-back" data-menu-back aria-label="Back to the menu pages" data-i18n-attr="aria-label:menuDialog.back">‹</button>
-                <h2 data-i18n="profilePage.title">Profile</h2>
-                <button type="button" class="icon-button" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close">×</button>
-              </div>
-              <nav class="menu-nav" aria-label="Profile pages" data-i18n-attr="aria-label:profilePage.pages">
-                <button type="button" id="profile-nav-goals" class="menu-nav-item" data-menu-nav="goals"><span class="menu-nav-title" data-i18n="goals.page">Goals</span></button>
-                <button type="button" id="profile-nav-overview" class="menu-nav-item" data-menu-nav="overview"><span class="menu-nav-title" data-i18n="profilePage.overview">Overview</span></button>
-                <button type="button" id="profile-nav-achievements" class="menu-nav-item" data-menu-nav="achievements"><span class="menu-nav-title" data-i18n="profilePage.achievements">Achievements</span></button>
-                <button type="button" id="profile-nav-look" class="menu-nav-item" data-menu-nav="look"><span class="menu-nav-title" data-i18n="look.page">Look</span></button>
-                <button type="button" id="profile-nav-boards" class="menu-nav-item" data-menu-nav="boards"><span class="menu-nav-title" data-i18n="profilePage.tab.boards">My boards</span></button>
-                <button type="button" id="profile-nav-rides" class="menu-nav-item" data-menu-nav="rides"><span class="menu-nav-title" data-i18n="profilePage.rides.title">Rides</span></button>
-                <button type="button" id="profile-nav-account" class="menu-nav-item" data-menu-nav="account" hidden><span class="menu-nav-title" data-i18n="account.title">Account</span></button>
-                <button type="button" id="profile-nav-data" class="menu-nav-item" data-menu-nav="data"><span class="menu-nav-title" data-i18n="profilePage.data">Your data</span></button>
+        <!-- Settings before a ride: the in-game menu's frame, with the View, Ride and Devices pages -->
+        <div id="settings-dialog" class="menu-dialog settings-dialog m-host" role="dialog" aria-label="Settings" hidden data-i18n-attr="aria-label:start.settings">
+            <div class="m-screen">
+              <header class="m-screen-head">
+                <div><p class="m-eyebrow" data-i18n="settingsDialog.eyebrow">Before you ride</p><h2 class="m-display" data-i18n="start.settings">Settings</h2></div>
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-icon-btn" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+              </header>
+              <nav class="m-nav" aria-label="Settings pages" data-i18n-attr="aria-label:settingsDialog.pages">
+                <button type="button" id="settings-nav-view" data-menu-nav="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="m-n-title" data-i18n="settingsDialog.view">View</span></button>
+                <button type="button" id="settings-nav-ride" data-menu-nav="ride"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="m-n-title" data-i18n="settingsDialog.ride">Ride</span></button>
+                <button type="button" id="settings-nav-devices" data-menu-nav="devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4m-3 14h2"/></svg><span class="m-n-title" data-i18n="settingsDialog.devices">Devices</span></button>
               </nav>
-              <div class="menu-pages">
-                <div class="menu-page" data-menu-page="goals" role="region" aria-labelledby="profile-nav-goals" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="goals.page">Goals</h2>
-                    <p id="profile-goals-empty" class="field-hint" hidden data-i18n="goals.empty">No goals yet. Set one for the season and every ride counts towards it: OpenRadlr turns it into a step for each week, with an easy week every fourth.</p>
-                    <ul id="profile-goals" class="goal-cards"></ul>
-                    <button type="button" id="profile-goal-new" class="secondary" data-i18n="goals.new">Set a goal</button>
-                    <label id="goal-image-row" class="goal-image-row" hidden><span data-i18n="goals.image.label">On the ride's summary image</span>
-                      <select id="goal-image">
-                        <option value="reached" data-i18n="goals.image.reached">Reached goals</option>
-                        <option value="progress" data-i18n="goals.image.progress">Goals and this week's progress</option>
-                        <option value="off" data-i18n="goals.image.off">Nothing</option>
-                      </select>
-                    </label>
-                  </div>
-                  <form id="goal-form" class="panel goal-form" hidden novalidate>
-                    <h3 id="goal-form-title" data-i18n="goals.form.new">New goal</h3>
-                    <label><span data-i18n="goals.form.kind">Kind</span>
-                      <select id="goal-kind">
-                        <option value="total" data-i18n="goals.kind.total">A total over the season</option>
-                        <option value="long" data-i18n="goals.kind.long">One long ride</option>
-                        <option value="lap" data-i18n="goals.kind.lap">A lap time on a route</option>
-                      </select>
-                    </label>
-                    <label id="goal-metric-row"><span data-i18n="goals.form.metric">Count</span>
-                      <select id="goal-metric">
-                        <option value="distance" data-i18n="goals.metric.distance">Distance</option>
-                        <option value="time" data-i18n="goals.metric.time">Riding time</option>
-                        <option value="climb" data-i18n="goals.metric.climb">Climbing</option>
-                      </select>
-                    </label>
-                    <label id="goal-route-row" hidden><span data-i18n="goals.form.route">Route</span> <select id="goal-route"></select></label>
-                    <p id="goal-no-routes" class="field-hint" hidden data-i18n="goals.form.noRoutes">Ride a full lap of a loop route first: a lap goal starts from your best lap.</p>
-                    <label><span class="label-text"><span data-i18n="goals.form.target">Target</span> (<span id="goal-target-unit"></span>)</span> <input id="goal-target" inputmode="decimal" autocomplete="off" /></label>
-                    <label><span data-i18n="goals.form.end">By</span> <select id="goal-end"></select></label>
-                    <label id="goal-date-row" hidden><span data-i18n="goals.form.date">Date</span> <input id="goal-date" type="date" /></label>
-                    <p id="goal-form-error" class="error" role="alert" hidden></p>
-                    <div class="profile-data-actions">
-                      <button type="submit" data-i18n="goals.form.save">Save goal</button>
-                      <button type="button" id="goal-cancel" class="secondary" data-i18n="goals.form.cancel">Cancel</button>
+              <main class="m-main menu-pages">
+                <div class="menu-page" data-menu-page="view" role="region" aria-labelledby="settings-nav-view" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="settingsDialog.view">View</h2></header>
+                  <section class="m-panel m-glass m-settings">
+                    <div class="m-field">
+                      <span id="start-view-label" class="m-field-label" data-i18n="viewPopover.mode">Display</span>
+                      <select id="start-view" aria-labelledby="start-view-label"></select>
                     </div>
-                  </form>
+                    <div class="m-field">
+                      <span id="start-camera-label" class="m-field-label" data-i18n="viewPopover.camera">Camera</span>
+                      <select id="start-camera" aria-labelledby="start-camera-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span id="start-time-label" class="m-field-label" data-i18n="drawer.timeOfDay">Time of day</span>
+                      <select id="start-time" aria-labelledby="start-time-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span id="start-biome-label" class="m-field-label" data-i18n="drawer.biome">Season</span>
+                      <select id="start-biome" aria-labelledby="start-biome-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span id="start-weather-label" class="m-field-label" data-i18n="weather.label">Weather</span>
+                      <select id="start-weather" aria-labelledby="start-weather-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span id="start-graphics-label" class="m-field-label" data-i18n="viewPopover.graphics">Graphics</span>
+                      <select id="start-graphics" aria-labelledby="start-graphics-label"></select>
+                    </div>
+                    <label class="m-switch-row">
+                      <span class="m-field-label" data-i18n="viewPopover.fps">Frame rate</span>
+                      <input id="start-fps" class="m-switch" type="checkbox" role="switch" />
+                    </label>
+                  </section>
+                </div>
+                <div class="menu-page" data-menu-page="ride" role="region" aria-labelledby="settings-nav-ride" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="settingsDialog.ride">Ride</h2></header>
+                  <section class="m-panel m-glass m-settings">
+                    <div class="m-field">
+                      <span class="m-field-label" data-i18n="rider.units">Units</span>
+                      <div class="m-seg unit-switch" role="group" aria-label="Units" data-i18n-attr="aria-label:rider.units">
+                        <button type="button" data-units="metric" aria-pressed="true" data-i18n="drawer.kmKg">km · kg</button>
+                        <button type="button" data-units="imperial" aria-pressed="false" data-i18n="drawer.miLb">mi · lb</button>
+                      </div>
+                    </div>
+                    <div class="m-field ride-only">
+                      <span id="split-mode-label" class="m-field-label" data-i18n="rider.splits">Splits</span>
+                      <select id="split-mode" aria-labelledby="split-mode-label" name="split-mode">
+                        <option value="auto" data-i18n="layout.auto">Auto</option>
+                        <option value="lap" data-i18n="rider.split.lap">Every lap</option>
+                        <option value="1"></option>
+                        <option value="5"></option>
+                        <option value="10"></option>
+                        <option value="off" data-i18n="rider.split.off">Off</option>
+                      </select>
+                    </div>
+                    <label class="m-switch-row">
+                      <span class="m-field-label" data-i18n="rider.autoPause">Auto-pause when I stop</span>
+                      <input id="auto-pause" class="m-switch" type="checkbox" role="switch" />
+                    </label>
+                    <div class="m-field ride-only" id="difficulty-row">
+                      <span class="m-field-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
+                      <input id="difficulty" name="difficulty" type="range" min="0" max="100" step="5" aria-labelledby="difficulty-label" aria-describedby="difficulty-hint" />
+                      <span id="difficulty-hint" class="m-hint" data-i18n="settings.climbFeelHint">How much of each climb the trainer simulates — 100 % is the real gradient. Your speed stays the same. Also in the ride menu. Not used with virtual shifting: the gears do it.</span>
+                    </div>
+                  </section>
+                </div>
+                <div class="menu-page" data-menu-page="devices" role="region" aria-labelledby="settings-nav-devices" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="settingsDialog.devices">Devices</h2></header>
+                  <div class="m-panels">
+                    <section id="diagnostics" class="m-panel m-glass diagnostics">
+                    <h3 class="m-field-label" data-i18n="diagnostics.title">Device diagnostics</h3>
+                    <p class="m-hint" data-i18n="diagnostics.hint">If your trainer shows no power, pedal for a few seconds, then copy this report and attach it to a bug report.</p>
+                    <pre id="diagnostics-log" class="diagnostics-log" data-i18n="diagnostics.empty">No device connected yet.</pre>
+                    <button type="button" id="copy-diagnostics" class="m-btn" data-i18n="diagnostics.copy">Copy report</button>
+                  </section>
+                  <section id="screens" class="m-panel m-glass diagnostics" hidden>
+                    <h3 class="m-field-label" data-i18n="screens.title">Second screen</h3>
+                    <p class="m-hint" data-i18n="screens.hint">Show your ride on a phone, or use this device as a cockpit for another tablet.</p>
+                    <button type="button" id="screens-pair" class="m-btn" data-i18n="screens.pair">Pair a second screen</button>
+                    <button type="button" id="screens-cockpit" class="m-btn" data-i18n="screens.useAsCockpit">Use this device as a cockpit</button>
+                    <dialog id="screens-dialog" aria-labelledby="screens-dialog-title">
+                      <h2 id="screens-dialog-title" data-i18n="screens.dialogTitle">Pair a second screen</h2>
+                      <p data-i18n="screens.dialogHint">On the phone, choose “Use this device as a cockpit” in the settings and enter this code.</p>
+                      <p id="screens-code" class="screens-code" aria-live="polite"></p>
+                      <p id="screens-countdown" class="hint"></p>
+                      <p id="screens-status" class="hint" role="status"></p>
+                      <button type="button" id="screens-renew" class="secondary" data-i18n="screens.renew" hidden>New code</button>
+                      <button type="button" id="screens-unpair" class="secondary" data-i18n="screens.unpair">Unpair all</button>
+                      <button type="button" id="screens-close" data-i18n="screens.close">Close</button>
+                    </dialog>
+                  </section>
+                  </div>
+                </div>
+              </main>
+              <footer class="m-screen-foot">
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-primary" data-menu-close data-i18n="menuDialog.done">Done</button>
+              </footer>
+            </div>
+        </div>
+
+        <!-- Profile: the in-game menu's dialog over the start menu (pages left, page right; a phone shows the list first) -->
+        <div id="profile-dialog" class="menu-dialog profile-dialog m-host" role="dialog" aria-label="Profile" hidden data-i18n-attr="aria-label:profilePage.title">
+            <div class="m-screen">
+              <header class="m-screen-head">
+                <div><p class="m-eyebrow" data-i18n="menuDialog.profileEyebrow">Your profile</p><h2 class="m-display" data-i18n="profilePage.title">Profile</h2></div>
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-icon-btn" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+              </header>
+              <nav class="m-nav" aria-label="Profile pages" data-i18n-attr="aria-label:profilePage.pages">
+                <button type="button" id="profile-nav-goals" data-menu-nav="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span class="m-n-title" data-i18n="goals.page">Goals</span></button>
+                <button type="button" id="profile-nav-overview" data-menu-nav="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="m-n-title" data-i18n="profilePage.overview">Overview</span></button>
+                <button type="button" id="profile-nav-achievements" data-menu-nav="achievements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="M8.5 10 6 2h4l2 5 2-5h4l-2.5 8"/></svg><span class="m-n-title" data-i18n="profilePage.achievements">Achievements</span></button>
+                <button type="button" id="profile-nav-look" data-menu-nav="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0z"/></svg><span class="m-n-title" data-i18n="look.page">Look</span></button>
+                <button type="button" id="profile-nav-boards" data-menu-nav="boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="11" rx="1"/><path d="M8 14v7M16 14v7M7 8h6"/></svg><span class="m-n-title" data-i18n="profilePage.tab.boards">My boards</span></button>
+                <button type="button" id="profile-nav-rides" data-menu-nav="rides"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="m-n-title" data-i18n="profilePage.rides.title">Rides</span></button>
+                <button type="button" id="profile-nav-account" data-menu-nav="account" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/><path d="m9 13 2 2 4-4"/></svg><span class="m-n-title" data-i18n="account.title">Account</span></button>
+                <button type="button" id="profile-nav-data" data-menu-nav="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="m-n-title" data-i18n="profilePage.data">Your data</span></button>
+              </nav>
+              <main class="m-main menu-pages">
+                <div class="menu-page" data-menu-page="goals" role="region" aria-labelledby="profile-nav-goals" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="goals.page">Goals</h2></header>
+                  <div class="m-panels">
+                    <section class="m-panel m-glass">
+                      <p id="profile-goals-empty" class="m-hint" hidden data-i18n="goals.empty">No goals yet. Set one for the season and every ride counts towards it: OpenRadlr turns it into a step for each week, with an easy week every fourth.</p>
+                      <ul id="profile-goals" class="goal-cards"></ul>
+                      <div class="m-row"><button type="button" id="profile-goal-new" class="m-btn" data-i18n="goals.new">Set a goal</button></div>
+                      <div id="goal-image-row" class="m-field" hidden>
+                        <span id="goal-image-label" class="m-field-label" data-i18n="goals.image.label">On the ride's summary image</span>
+                        <select id="goal-image" aria-labelledby="goal-image-label">
+                          <option value="reached" data-i18n="goals.image.reached">Reached goals</option>
+                          <option value="progress" data-i18n="goals.image.progress">Goals and this week's progress</option>
+                          <option value="off" data-i18n="goals.image.off">Nothing</option>
+                        </select>
+                      </div>
+                    </section>
+                    <form id="goal-form" class="m-panel m-glass" hidden novalidate>
+                      <h3 id="goal-form-title" data-i18n="goals.form.new">New goal</h3>
+                      <div class="m-field">
+                        <span id="goal-kind-label" class="m-field-label" data-i18n="goals.form.kind">Kind</span>
+                        <select id="goal-kind" aria-labelledby="goal-kind-label">
+                          <option value="total" data-i18n="goals.kind.total">A total over the season</option>
+                          <option value="long" data-i18n="goals.kind.long">One long ride</option>
+                          <option value="lap" data-i18n="goals.kind.lap">A lap time on a route</option>
+                        </select>
+                      </div>
+                      <div id="goal-metric-row" class="m-field">
+                        <span id="goal-metric-label" class="m-field-label" data-i18n="goals.form.metric">Count</span>
+                        <select id="goal-metric" aria-labelledby="goal-metric-label">
+                          <option value="distance" data-i18n="goals.metric.distance">Distance</option>
+                          <option value="time" data-i18n="goals.metric.time">Riding time</option>
+                          <option value="climb" data-i18n="goals.metric.climb">Climbing</option>
+                        </select>
+                      </div>
+                      <div id="goal-route-row" class="m-field" hidden>
+                        <span id="goal-route-label" class="m-field-label" data-i18n="goals.form.route">Route</span>
+                        <select id="goal-route" aria-labelledby="goal-route-label"></select>
+                      </div>
+                      <p id="goal-no-routes" class="m-hint" hidden data-i18n="goals.form.noRoutes">Ride a full lap of a loop route first: a lap goal starts from your best lap.</p>
+                      <label class="m-field"><span class="m-field-label"><span><span data-i18n="goals.form.target">Target</span> (<span id="goal-target-unit"></span>)</span></span> <input id="goal-target" class="m-input" inputmode="decimal" autocomplete="off" /></label>
+                      <div class="m-field">
+                        <span id="goal-end-label" class="m-field-label" data-i18n="goals.form.end">By</span>
+                        <select id="goal-end" aria-labelledby="goal-end-label"></select>
+                      </div>
+                      <label id="goal-date-row" class="m-field" hidden><span class="m-field-label" data-i18n="goals.form.date">Date</span> <input id="goal-date" class="m-input" type="date" /></label>
+                      <p id="goal-form-error" class="m-error" role="alert" hidden></p>
+                      <div class="m-row">
+                        <button type="button" id="goal-cancel" class="m-btn" data-i18n="goals.form.cancel">Cancel</button>
+                        <button type="submit" class="m-btn m-primary" data-i18n="goals.form.save">Save goal</button>
+                      </div>
+                    </form>
+                  </div>
                 </div>
                 <div class="menu-page" data-menu-page="overview" role="region" aria-labelledby="profile-nav-overview" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.overview">Overview</h2>
-                    <p id="profile-rider" class="profile-rider"></p>
-                    <p id="profile-ftp" class="muted"></p>
-                    <button type="button" id="profile-goals-link" class="goal-link" hidden></button>
-                    <p id="profile-empty" class="field-hint" hidden></p>
-                  </div>
-                  <div id="profile-totals-panel" class="panel">
-                    <h3 data-i18n="profilePage.totals">Totals</h3>
-                    <dl id="profile-totals" class="profile-totals"></dl>
-                  </div>
-                  <div id="profile-ftp-panel" class="panel">
-                    <h3 data-i18n="profilePage.ftp.title">FTP over time</h3>
-                    <canvas id="profile-ftp-chart" class="profile-ftp-chart" role="img"></canvas>
-                    <ul id="profile-ftp-legend" class="profile-legend">
-                      <li class="legend-set" data-i18n="profilePage.ftp.legendSet">Set FTP</li>
-                      <li class="legend-estimate" data-i18n="profilePage.ftp.legendEstimate">Estimated from your rides</li>
-                      <li class="legend-test" data-i18n="profilePage.ftp.legendTest">FTP test</li>
-                    </ul>
-                    <p id="profile-ftp-note" class="field-hint" hidden data-i18n="profilePage.ftp.notEnough">Ride with a power meter or smart trainer for a few weeks to see your FTP move.</p>
-                  </div>
-                  <div class="panel">
-                    <h3 data-i18n="profilePage.bestLaps">Best laps</h3>
-                    <ul id="profile-bests" class="profile-list"></ul>
-                    <p id="profile-bests-none" class="field-hint" hidden data-i18n="profilePage.bestLaps.none">No best laps yet. Ride a full lap of a loop route to set one.</p>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="profilePage.overview">Overview</h2></header>
+                  <div class="m-panels">
+                    <section class="m-panel m-glass m-wide">
+                      <p id="profile-rider" class="profile-rider"></p>
+                      <p id="profile-ftp" class="m-hint"></p>
+                      <button type="button" id="profile-goals-link" class="goal-link" hidden></button>
+                      <p id="profile-empty" class="m-hint" hidden></p>
+                    </section>
+                    <section id="profile-totals-panel" class="m-panel m-glass">
+                      <h3 data-i18n="profilePage.totals">Totals</h3>
+                      <dl id="profile-totals" class="profile-totals"></dl>
+                    </section>
+                    <section id="profile-ftp-panel" class="m-panel m-glass">
+                      <h3 data-i18n="profilePage.ftp.title">FTP over time</h3>
+                      <canvas id="profile-ftp-chart" class="profile-ftp-chart" role="img"></canvas>
+                      <ul id="profile-ftp-legend" class="profile-legend">
+                        <li class="legend-set" data-i18n="profilePage.ftp.legendSet">Set FTP</li>
+                        <li class="legend-estimate" data-i18n="profilePage.ftp.legendEstimate">Estimated from your rides</li>
+                        <li class="legend-test" data-i18n="profilePage.ftp.legendTest">FTP test</li>
+                      </ul>
+                      <p id="profile-ftp-note" class="m-hint" hidden data-i18n="profilePage.ftp.notEnough">Ride with a power meter or smart trainer for a few weeks to see your FTP move.</p>
+                    </section>
+                    <section class="m-panel m-glass">
+                      <h3 data-i18n="profilePage.bestLaps">Best laps</h3>
+                      <ul id="profile-bests" class="profile-list"></ul>
+                      <p id="profile-bests-none" class="m-hint" hidden data-i18n="profilePage.bestLaps.none">No best laps yet. Ride a full lap of a loop route to set one.</p>
+                    </section>
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="achievements" role="region" aria-labelledby="profile-nav-achievements" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.achievements">Achievements</h2>
-                    <p id="profile-achievements-count" class="muted"></p>
+                  <header class="m-page-head"><div><h2 class="m-display" data-i18n="profilePage.achievements">Achievements</h2><p id="profile-achievements-count"></p></div></header>
+                  <section class="m-panel m-glass">
                     <ul id="profile-achievements" class="achievement-grid"></ul>
-                  </div>
+                  </section>
                 </div>
                 <div class="menu-page" data-menu-page="look" role="region" aria-labelledby="profile-nav-look" hidden>
-                  <div class="panel look-panel">
-                    <h2 data-i18n="look.page">Look</h2>
-                    <p class="field-hint" data-i18n="look.intro">How your rider looks on the road, to you and everyone else. In races and events the jerseys show the colour code again.</p>
-                    <div class="look-stage">
-                      <canvas id="look-preview" class="look-preview" aria-hidden="true"></canvas>
-                      <p id="look-no-preview" class="field-hint" hidden data-i18n="look.noPreview">No preview on this device: it can't draw the 3D world. Your choices still count.</p>
-                      <button type="button" id="look-surprise" class="secondary small" data-i18n="look.surprise">Surprise me</button>
+                  <div class="m-look">
+                    <div class="m-look-stage">
+                      <canvas id="look-preview" aria-hidden="true"></canvas>
+                      <p id="look-no-preview" class="m-stage-note" hidden data-i18n="look.noPreview">No preview on this device: it can't draw the 3D world. Your choices still count.</p>
+                      <div class="m-stage-top"><p id="look-achievements" class="m-achv m-glass"></p></div>
+                      <div class="m-stage-actions">
+                        <button type="button" id="look-surprise" class="m-btn m-small"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span data-i18n="look.surprise">Surprise me</span></button>
+                        <span class="m-rotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg><span data-i18n="look.dragToTurn">Drag to turn</span></span>
+                      </div>
                     </div>
-                    <div id="look-choices" class="look-choices"></div>
+                    <section id="look-choices" class="m-look-side m-glass" aria-label="Look" data-i18n-attr="aria-label:look.page"></section>
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="boards" role="region" aria-labelledby="profile-nav-boards" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.tab.boards">My boards</h2>
-                    <p class="field-hint" data-i18n="boards.page.intro">Put your own pictures and lines on the billboards by the road. They stay on this device and only you see them.</p>
-                    <p id="boards-count" class="field-hint"></p>
-                    <p id="boards-empty" class="field-hint" hidden></p>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="profilePage.tab.boards">My boards</h2></header>
+                  <div class="m-panels">
+                  <section class="m-panel m-glass">
+                    <p class="m-hint" data-i18n="boards.page.intro">Put your own pictures and lines on the billboards by the road. They stay on this device and only you see them.</p>
+                    <p id="boards-count" class="m-hint"></p>
+                    <p id="boards-empty" class="m-hint" hidden></p>
                     <ul id="boards-list" class="my-boards-list"></ul>
-                  </div>
-                  <form id="boards-form" class="panel board-form" novalidate>
-                    <label><span data-i18n="boards.page.picture">Picture</span> <input id="boards-file" type="file" accept="image/*" /></label>
+                  </section>
+                  <form id="boards-form" class="m-panel m-glass board-form" novalidate>
+                    <div class="m-field"><span class="m-field-label" data-i18n="boards.page.picture">Picture</span> <label class="m-btn board-file"><input id="boards-file" class="visually-hidden" type="file" accept="image/*" /><span data-i18n="boards.page.choose">Choose a picture</span></label></div>
                     <div id="boards-crop-row" class="board-crop-row" hidden>
                       <div id="boards-crop" class="board-crop" aria-label="Drag the picture to move it" data-i18n-attr="aria-label:boards.page.drag">
                         <canvas id="boards-crop-canvas" class="board-canvas"></canvas>
                       </div>
-                      <label><span data-i18n="boards.page.zoom">Zoom</span> <input id="boards-zoom" type="range" min="1" max="8" step="0.05" value="1" /></label>
+                      <label class="m-field"><span class="m-field-label" data-i18n="boards.page.zoom">Zoom</span> <input id="boards-zoom" type="range" min="1" max="8" step="0.05" value="1" /></label>
                     </div>
-                    <label><span data-i18n="boards.page.text">Line of text</span> <input id="boards-text" type="text" maxlength="80" autocomplete="off" /></label>
+                    <label class="m-field"><span class="m-field-label" data-i18n="boards.page.text">Line of text</span> <input id="boards-text" class="m-input" type="text" maxlength="80" autocomplete="off" /></label>
                     <canvas id="boards-preview" class="board-canvas" role="img" aria-label="Preview of the board" data-i18n-attr="aria-label:boards.page.preview"></canvas>
-                    <p id="boards-error" class="error" role="alert" hidden></p>
-                    <button type="submit" id="boards-add" data-i18n="boards.page.add">Add</button>
+                    <p id="boards-error" class="m-error" role="alert" hidden></p>
+                    <div class="m-row"><button type="submit" id="boards-add" class="m-btn m-primary" data-i18n="boards.page.add">Add</button></div>
                   </form>
-                </div>
-                <div class="menu-page" data-menu-page="rides" role="region" aria-labelledby="profile-nav-rides" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.rides.title">Rides</h2>
-                    <p id="profile-rides-empty" class="field-hint" hidden data-i18n="profilePage.rides.empty">No rides yet. Every ride you finish shows up here.</p>
-                    <ul id="profile-rides" class="profile-rides"></ul>
-                    <button type="button" id="profile-rides-more" class="secondary small" hidden data-i18n="profilePage.rides.more">Show more</button>
                   </div>
                 </div>
+                <div class="menu-page" data-menu-page="rides" role="region" aria-labelledby="profile-nav-rides" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="profilePage.rides.title">Rides</h2></header>
+                  <section class="m-panel m-glass">
+                    <p id="profile-rides-empty" class="m-hint" hidden data-i18n="profilePage.rides.empty">No rides yet. Every ride you finish shows up here.</p>
+                    <ul id="profile-rides" class="profile-rides"></ul>
+                    <div class="m-row"><button type="button" id="profile-rides-more" class="m-btn m-small" hidden data-i18n="profilePage.rides.more">Show more</button></div>
+                  </section>
+                </div>
                 <div class="menu-page" data-menu-page="account" role="region" aria-labelledby="profile-nav-account" hidden>
-                  <div class="panel account-panel">
-                    <h2 class="visually-hidden" data-i18n="account.title">Account</h2>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="account.title">Account</h2></header>
+                  <div class="m-panel m-glass account-panel">
                     <!-- Signed out: one field, then the code; a passkey for those who have one -->
                     <div id="account-signed-out" class="account-auth">
                       <div class="account-hero">
@@ -709,8 +759,8 @@
                       <form id="account-email-form" class="account-form" novalidate>
                         <label class="visually-hidden" for="account-email" data-i18n="account.email">Email</label>
                         <div class="account-inline">
-                          <input id="account-email" type="email" autocomplete="email" inputmode="email" maxlength="254" required placeholder="name@example.org" data-i18n-attr="placeholder:account.email.placeholder" />
-                          <button type="submit" id="account-email-send" class="primary" data-i18n="account.email.send">Continue</button>
+                          <input id="account-email" class="m-input" type="email" autocomplete="email" inputmode="email" maxlength="254" required placeholder="name@example.org" data-i18n-attr="placeholder:account.email.placeholder" />
+                          <button type="submit" id="account-email-send" class="m-btn m-primary" data-i18n="account.email.send">Continue</button>
                         </div>
                         <p class="account-fine" data-i18n="account.email.hint">No password: we email you a code. New here? It creates your account.</p>
                         <div id="account-passkey-or" class="account-or"><span data-i18n="account.or">or</span></div>
@@ -718,8 +768,8 @@
                       </form>
                       <form id="account-code-form" class="account-form" novalidate hidden>
                         <p id="account-code-sent" class="account-code-sent"></p>
-                        <input id="account-code" class="account-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="000000" aria-label="Code" data-i18n-attr="aria-label:account.code" />
-                        <button type="submit" id="account-code-verify" class="primary" data-i18n="account.code.verify">Sign in</button>
+                        <input id="account-code" class="m-input account-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="000000" aria-label="Code" data-i18n-attr="aria-label:account.code" />
+                        <button type="submit" id="account-code-verify" class="m-btn m-primary" data-i18n="account.code.verify">Sign in</button>
                         <p class="account-links">
                           <button type="button" id="account-code-resend" class="account-link" data-i18n="account.code.resend">Send a new code</button>
                           <span aria-hidden="true">·</span>
@@ -735,7 +785,7 @@
                           <p id="account-who" class="account-email"></p>
                           <p id="account-since" class="account-fine"></p>
                         </div>
-                        <button type="button" id="account-sign-out" class="secondary small" data-i18n="account.signOut">Sign out</button>
+                        <button type="button" id="account-sign-out" class="m-btn m-small" data-i18n="account.signOut">Sign out</button>
                       </div>
 
                       <section class="account-group" aria-labelledby="account-backup-title">
@@ -746,8 +796,8 @@
                             <p id="account-rider-status" class="account-row-title"></p>
                             <p id="account-rider-detail" class="account-fine"></p>
                           </div>
-                          <button type="button" id="account-save-rider" class="primary small account-row-action" hidden data-i18n="account.saveRider">Save this rider</button>
-                          <button type="button" id="account-backup" class="secondary small account-row-action" hidden data-i18n="account.backupNow">Back up now</button>
+                          <button type="button" id="account-save-rider" class="m-btn m-primary m-small account-row-action" hidden data-i18n="account.saveRider">Save this rider</button>
+                          <button type="button" id="account-backup" class="m-btn m-small account-row-action" hidden data-i18n="account.backupNow">Back up now</button>
                         </div>
                         <p class="account-group-note" data-i18n="account.note">Your email address and, for each rider you save, their profile, goals, progress, settings, best laps and rides. Never the private half of your rider key.</p>
                       </section>
@@ -784,16 +834,9 @@
                             <span class="account-fine" data-i18n="account.delete.hint">Deletes the account and its backups. What is on this device stays.</span>
                           </span>
                         </button>
-                        <div id="account-delete-confirm" class="account-confirm" role="alertdialog" aria-labelledby="account-delete-text" hidden>
-                          <p id="account-delete-text" data-i18n="account.delete.confirm">Delete your account and everything backed up in it? What is on this device stays.</p>
-                          <div class="account-confirm-actions">
-                            <button type="button" id="account-delete-cancel" class="secondary small" data-i18n="pin.cancel">Cancel</button>
-                            <button type="button" id="account-delete-go" class="danger small" data-i18n="account.delete.go">Delete for good</button>
-                          </div>
-                        </div>
                       </section>
                     </div>
-                    <p id="account-error" class="error account-error" role="alert" hidden></p>
+                    <p id="account-error" class="m-error account-error" role="alert" hidden></p>
                     <details id="account-note" class="account-note">
                       <summary data-i18n="account.note.title">What does the account keep?</summary>
                       <p data-i18n="account.note">Your email address and, for each rider you save, their profile, goals, progress, settings, best laps and rides. Never the private half of your rider key.</p>
@@ -801,32 +844,37 @@
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="data" role="region" aria-labelledby="profile-nav-data" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="profilePage.data">Your data</h2>
-                    <p class="field-hint" data-i18n="profilePage.data.lede">What OpenRadlr keeps in this browser. It stays on this device.</p>
+                  <header class="m-page-head"><div><h2 class="m-display" data-i18n="profilePage.data">Your data</h2><p data-i18n="profilePage.data.lede">What OpenRadlr keeps in this browser. It stays on this device.</p></div></header>
+                  <div class="m-panels">
+                  <section class="m-panel m-glass m-wide">
                     <ul id="profile-data" class="profile-data"></ul>
-                    <p id="profile-data-error" class="error" role="alert" hidden></p>
-                    <div class="profile-data-actions">
-                      <button type="button" id="profile-export" class="secondary" data-i18n="profilePage.data.export">Export as a file</button>
-                      <button type="button" id="profile-delete-all" class="secondary profile-ride-delete" data-i18n="profilePage.data.deleteAll">Delete everything on this device</button>
-                      <button type="button" id="profile-delete-rider" class="secondary profile-ride-delete" hidden data-i18n="profilePage.data.deleteRider">Delete this rider</button>
+                    <p id="profile-data-error" class="m-error" role="alert" hidden></p>
+                    <div class="m-row">
+                      <button type="button" id="profile-export" class="m-btn" data-i18n="profilePage.data.export">Export as a file</button>
+                      <button type="button" id="profile-delete-all" class="m-btn m-danger" data-i18n="profilePage.data.deleteAll">Delete everything on this device</button>
+                      <button type="button" id="profile-delete-rider" class="m-btn m-danger" hidden data-i18n="profilePage.data.deleteRider">Delete this rider</button>
                     </div>
-                    <div id="pin-settings" class="pin-settings">
+                  </section>
+                    <section id="pin-settings" class="m-panel m-glass pin-settings">
                       <h3 data-i18n="pin.settings.title">PIN lock</h3>
-                      <p class="field-hint" data-i18n="pin.settings.lede">Keeps others from opening your profile by accident. It is not encryption: your data stays in this browser.</p>
-                      <p id="pin-status" class="field-hint"></p>
-                      <div class="profile-data-actions">
-                        <button type="button" id="pin-set" class="secondary" data-i18n="pin.button.set">Set a PIN</button>
-                        <button type="button" id="pin-change" class="secondary" data-i18n="pin.button.change">Change PIN</button>
-                        <button type="button" id="pin-remove" class="secondary" data-i18n="pin.button.remove">Remove PIN</button>
+                      <p class="m-hint" data-i18n="pin.settings.lede">Keeps others from opening your profile by accident. It is not encryption: your data stays in this browser.</p>
+                      <p id="pin-status" class="m-hint"></p>
+                      <div class="m-row">
+                        <button type="button" id="pin-set" class="m-btn" data-i18n="pin.button.set">Set a PIN</button>
+                        <button type="button" id="pin-change" class="m-btn" data-i18n="pin.button.change">Change PIN</button>
+                        <button type="button" id="pin-remove" class="m-btn" data-i18n="pin.button.remove">Remove PIN</button>
                       </div>
-                    </div>
-                    <p class="field-hint" data-i18n="profilePage.data.note">What leaves this device: while you ride, the server gets your name, weight, riding level and rider key, and your live ride. A ride goes to Strava only when you upload it, and to an account only once you save this rider there. Everything else stays here.</p>
+                    </section>
+                    <section class="m-panel m-glass"><p class="m-hint" data-i18n="profilePage.data.note">What leaves this device: while you ride, the server gets your name, weight, riding level and rider key, and your live ride. A ride goes to Strava only when you upload it, and to an account only once you save this rider there. Everything else stays here.</p></section>
                   </div>
                 </div>
-              </div>
+              </main>
+              <footer class="m-screen-foot">
+                <p class="m-hint" data-on-page="look" data-i18n="look.intro">How your rider looks on the road, to you and everyone else. In races and events the jerseys show the colour code again.</p>
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-primary" data-menu-close data-i18n="menuDialog.done">Done</button>
+              </footer>
             </div>
-          </div>
         </div>
       </section>
 
@@ -842,12 +890,12 @@
         </div>
         <div class="loading-panel">
           <video class="loading-mascot" data-loading="mascot" src="img/loading/mascot.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
-          <h1 class="loading-title" data-i18n="loading.title">Getting your ride ready</h1>
+          <h1 class="loading-title m-display" data-i18n="loading.title">Getting your ride ready</h1>
           <p class="loading-route" data-loading="route"></p>
           <progress class="loading-bar" data-loading="bar" max="1" value="0"></progress>
           <p class="loading-step" data-loading="step"></p>
           <p class="loading-tip"><span class="loading-tip-label" data-i18n="loading.tipLabel">Tip</span> <span data-loading="tip"></span></p>
-          <button type="button" class="secondary" data-loading="cancel" data-i18n="loading.cancel">Cancel</button>
+          <button type="button" class="m-btn" data-loading="cancel" data-i18n="loading.cancel">Cancel</button>
         </div>
       </section>
 
@@ -922,9 +970,9 @@
           </div>
         </div>
         <p id="workout-note" class="workout-note glass" role="alert" hidden></p>
-        <div id="workout-summary" class="modal" role="dialog" aria-modal="true" aria-labelledby="workout-summary-title" hidden>
-          <div class="modal-card">
-            <h2 id="workout-summary-title" data-i18n="ride.workoutComplete">Workout complete</h2>
+        <div id="workout-summary" class="modal m-modal-host" role="dialog" aria-modal="true" aria-labelledby="workout-summary-title" hidden>
+          <div class="modal-card m-modal m-glass">
+            <h2 id="workout-summary-title" class="m-display" data-i18n="ride.workoutComplete">Workout complete</h2>
             <p id="workout-summary-plan" class="muted"></p>
             <dl id="workout-summary-list" class="summary">
               <div><dt data-i18n="ride.worked">Worked</dt><dd id="workout-summary-worked">–</dd></div>
@@ -932,7 +980,7 @@
               <div id="workout-summary-hr-row"><dt data-i18n="ride.heartRate">Heart rate</dt><dd id="workout-summary-hr">–</dd></div>
             </dl>
             <p id="workout-summary-none" class="muted" hidden data-i18n="ride.noExerciseBlockWas">No exercise block was finished, so nothing was saved.</p>
-            <div class="modal-actions"><button type="button" id="workout-back" class="primary-small" data-i18n="ride.backToMenu">Back to menu</button></div>
+            <div class="modal-actions"><button type="button" id="workout-back" class="m-btn m-primary" data-i18n="ride.backToMenu">Back to menu</button></div>
           </div>
         </div>
 
@@ -968,7 +1016,7 @@
             </button>
           </div>
 
-          <div class="view-popover glass" id="view-popover" role="dialog" aria-label="View" data-i18n-attr="aria-label:drawer.view" hidden></div>
+          <div class="view-popover m-host m-glass m-quick" id="view-popover" role="dialog" aria-label="View" data-i18n-attr="aria-label:drawer.view" hidden></div>
 
           <div class="hud-gear glass" id="hud-gear-tile" hidden>
             <button type="button" id="shift-down" class="gear-button" aria-label="Easier gear (Q)" data-i18n-attr="aria-label:ride.easierGearQ">−</button>
@@ -1211,37 +1259,41 @@
         </aside>
 
         <!-- In-game menu: a dialog over the dimmed ride; page list left, page right (a phone shows the list first) -->
-        <div id="menu" class="menu-dialog" role="dialog" aria-label="Menu" hidden data-i18n-attr="aria-label:ride.menu">
-          <div id="menu-backdrop" class="menu-backdrop" data-menu-backdrop>
-            <div class="menu-card">
-              <div class="menu-head">
-                <button type="button" class="icon-button menu-back" data-menu-back aria-label="Back to the menu pages" data-i18n-attr="aria-label:menuDialog.back">‹</button>
-                <h2 data-i18n="ride.menu">Menu</h2>
-                <button type="button" class="icon-button" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close">×</button>
-              </div>
-              <div id="menu-strip" class="menu-strip" role="group" aria-label="Live power, speed and grade" data-i18n-attr="aria-label:overview.strip"></div>
-              <nav class="menu-nav" aria-label="Menu pages" data-i18n-attr="aria-label:menuDialog.pages">
-                <button type="button" id="menu-nav-overview" class="menu-nav-item" data-menu-nav="overview"><span id="menu-nav-overview-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-view" class="menu-nav-item" data-menu-nav="view"><span id="menu-nav-view-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-vehicle" class="menu-nav-item" data-menu-nav="vehicle"><span id="menu-nav-vehicle-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-race" class="menu-nav-item" data-menu-nav="race"><span id="menu-nav-race-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-events" class="menu-nav-item" data-menu-nav="events"><span id="menu-nav-events-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-training" class="menu-nav-item" data-menu-nav="training"><span id="menu-nav-training-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-goals" class="menu-nav-item" data-menu-nav="goals"><span id="menu-nav-goals-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
-                <button type="button" id="menu-nav-settings" class="menu-nav-item" data-menu-nav="settings"><span id="menu-nav-settings-title" class="menu-nav-title"></span><span class="menu-nav-status"></span></button>
+        <div id="menu" class="menu-dialog m-host" role="dialog" aria-label="Menu" hidden data-i18n-attr="aria-label:ride.menu">
+            <div class="m-screen">
+              <header class="m-screen-head">
+                <div><p id="menu-eyebrow" class="m-eyebrow"></p><h2 class="m-display" data-i18n="ride.menu">Menu</h2></div>
+                <div id="menu-strip" class="menu-strip" role="group" aria-label="Live power, speed and grade" data-i18n-attr="aria-label:overview.strip"></div>
+                <button type="button" class="m-btn m-icon-btn" data-menu-close aria-label="Close" data-i18n-attr="aria-label:drawer.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+              </header>
+              <nav class="m-nav" aria-label="Menu pages" data-i18n-attr="aria-label:menuDialog.pages">
+                <button type="button" id="menu-nav-overview" data-menu-nav="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span id="menu-nav-overview-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-view" data-menu-nav="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="menu-nav-view-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-vehicle" data-menu-nav="vehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M15 6h2l1.5 11M5.5 17 9 9h7l-4.5 8H5.5"/></svg><span id="menu-nav-vehicle-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-race" data-menu-nav="race"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4m0 0h13l-2 4 2 4H4"/></svg><span id="menu-nav-race-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-events" data-menu-nav="events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="menu-nav-events-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-training" data-menu-nav="training"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span id="menu-nav-training-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-goals" data-menu-nav="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span id="menu-nav-goals-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
+                <button type="button" id="menu-nav-settings" data-menu-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span id="menu-nav-settings-title" class="m-n-title"></span><span class="m-n-status menu-nav-status"></span></button>
               </nav>
-              <div class="menu-pages">
+              <main class="m-main menu-pages">
                 <div class="menu-page" data-menu-page="overview" role="region" aria-labelledby="menu-nav-overview-title" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="menuPage.overview">Overview</h2>
-                    <h3 data-i18n="overview.chart">Power, last 10 minutes</h3>
-                    <canvas id="overview-chart" class="power-chart" role="img" aria-label="Power chart" data-i18n-attr="aria-label:overview.chartLabel"></canvas>
-                    <div id="overview-figures" class="overview"></div>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="menuPage.overview">Overview</h2></header>
+                  <div class="m-panels">
+                    <section class="m-panel m-glass m-wide">
+                      <h3 data-i18n="overview.chart">Power, last 10 minutes</h3>
+                      <canvas id="overview-chart" class="power-chart" role="img" aria-label="Power chart" data-i18n-attr="aria-label:overview.chartLabel"></canvas>
+                    </section>
+                    <section class="m-panel m-glass m-wide"><div id="overview-figures" class="overview"></div></section>
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="view" role="region" aria-labelledby="menu-nav-view-title" hidden>
-                  <div class="panel route-only">
-                    <h2 data-i18n="drawer.view">View</h2>
+                  <header class="m-page-head route-only"><div><h2 class="m-display" data-i18n="drawer.view">View</h2><p id="view-note" class="view-note" aria-live="polite"></p></div></header>
+                  <section class="m-panel m-glass route-only">
+                    <div id="view-page-choices" class="m-view-sections"></div>
+                  </section>
+                  <!-- The controls the ride's code reads and sets; the page above shows them as the kit's controls. -->
+                  <div class="view-legacy" hidden>
                     <label><span data-i18n="drawer.layout">Layout</span>
                       <select id="layout-mode">
                         <option value="auto" data-i18n="drawer.layoutAuto">Auto (follows your ride)</option>
@@ -1256,7 +1308,6 @@
                       <button type="button" id="view-map" class="toggle" aria-pressed="false" title="Top-down map" data-i18n="view.map" data-i18n-attr="title:view.mapTitle">Map</button>
                       <button type="button" id="view-side" class="toggle" aria-pressed="false" title="Side view with the road's height" data-i18n="view.side" data-i18n-attr="title:view.sideTitle" hidden>Side</button>
                       <button type="button" id="view-video" class="toggle" aria-pressed="false" title="The route recorded in the best graphics" data-i18n="view.video" data-i18n-attr="title:view.videoTitle" hidden>Video</button>
-                      <span id="view-note" class="view-note"></span>
                     </div>
                     <div id="scene-controls" class="scene-controls">
                       <button type="button" id="camera-mode" class="toggle" title="Camera (C)" data-i18n="drawer.cameraChase" data-i18n-attr="title:ride.cameraC">Camera: Chase</button>
@@ -1273,130 +1324,131 @@
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="vehicle" role="region" aria-labelledby="menu-nav-vehicle-title" hidden>
-                  <div class="panel route-only" id="vehicle-panel">
-                    <h2 data-i18n="drawer.tandemAndBeerBike">Tandem and beer bike</h2>
-                    <div id="vehicle-buttons" class="vehicle-buttons">
-                      <button type="button" id="vehicle-create-open" class="secondary" data-i18n="drawer.createAVehicle">Create a vehicle</button>
-                      <button type="button" id="vehicle-board-open" class="secondary" data-i18n="menu.boardCode">Board with code</button>
+                  <header class="m-page-head route-only"><h2 class="m-display" data-i18n="drawer.tandemAndBeerBike">Tandem and beer bike</h2></header>
+                  <section class="m-panel m-glass route-only" id="vehicle-panel">
+                    <div id="vehicle-buttons" class="m-row m-row-start">
+                      <button type="button" id="vehicle-create-open" class="m-btn" data-i18n="drawer.createAVehicle">Create a vehicle</button>
+                      <button type="button" id="vehicle-board-open" class="m-btn" data-i18n="menu.boardCode">Board with code</button>
                     </div>
                     <div id="vehicle-view" class="vehicle-view" hidden></div>
-                  </div>
+                  </section>
                 </div>
                 <div class="menu-page" data-menu-page="race" role="region" aria-labelledby="menu-nav-race-title" hidden>
-                  <div class="panel route-only">
-                    <h2 data-i18n="ride.race">Race</h2>
-                    <p class="field-hint" data-i18n="drawer.raceHint">Start a race and others can join during the countdown (J). Riders who don't join keep riding as before.</p>
-                    <p id="race-blocked" class="field-hint" hidden></p>
-                    <div id="race-controls" class="race-controls">
-                      <label><span data-i18n="drawer.laps">Laps</span>
-                        <select id="race-laps">
-                          <option>1</option><option selected>2</option><option>3</option><option>5</option>
-                        </select>
-                      </label>
-                      <button type="button" id="start-race" data-i18n="drawer.startARace">Start a race</button>
-                      <button type="button" id="leave-race" class="secondary" hidden data-i18n="drawer.leaveRace">Leave race</button>
+                  <header class="m-page-head route-only"><div><h2 class="m-display" data-i18n="ride.race">Race</h2><p data-i18n="drawer.raceHint">Start a race and others can join during the countdown (J). Riders who don't join keep riding as before.</p></div></header>
+                  <section class="m-panel m-glass route-only">
+                    <p id="race-blocked" class="m-hint" hidden></p>
+                    <div id="race-controls" class="m-field">
+                      <span id="race-laps-label" class="m-field-label" data-i18n="drawer.laps">Laps</span>
+                      <select id="race-laps" aria-labelledby="race-laps-label">
+                        <option>1</option><option selected>2</option><option>3</option><option>5</option>
+                      </select>
+                      <div class="m-row m-row-start">
+                        <button type="button" id="start-race" class="m-btn m-strong" data-i18n="drawer.startARace">Start a race</button>
+                        <button type="button" id="leave-race" class="m-btn" hidden data-i18n="drawer.leaveRace">Leave race</button>
+                      </div>
                     </div>
                     <h3 id="results-title" hidden></h3>
                     <ol id="race-results" class="results"></ol>
-                  </div>
+                  </section>
                 </div>
                 <div class="menu-page" data-menu-page="events" role="region" aria-labelledby="menu-nav-events-title" hidden>
-                  <div class="panel route-only" id="events-panel" hidden>
-                    <h2 data-i18n="events.title">Events</h2>
-                    <ul id="ride-event-list" class="event-list"></ul>
+                  <div class="route-only" id="events-panel" hidden>
+                    <header class="m-page-head"><h2 class="m-display" data-i18n="events.title">Events</h2></header>
+                    <section class="m-panel m-glass"><ul id="ride-event-list" class="event-list"></ul></section>
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="training" role="region" aria-labelledby="menu-nav-training-title" hidden>
-                  <div class="panel route-only" id="training-panel">
-                    <h2 data-i18n="drawer.training">Training</h2>
-                    <div class="mode-switch" role="group" aria-label="Trainer mode" data-i18n-attr="aria-label:drawer.trainerMode">
-                      <button type="button" id="mode-sim" class="toggle" aria-pressed="true" data-i18n="drawer.roadSim">Road (sim)</button>
-                      <button type="button" id="mode-erg" class="toggle" aria-pressed="false">ERG</button>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="drawer.training">Training</h2></header>
+                  <div class="m-panels">
+                  <section class="m-panel m-glass route-only" id="training-panel">
+                    <div class="m-seg mode-switch" role="group" aria-label="Trainer mode" data-i18n-attr="aria-label:drawer.trainerMode">
+                      <button type="button" id="mode-sim" aria-pressed="true" data-i18n="drawer.roadSim">Road (sim)</button>
+                      <button type="button" id="mode-erg" aria-pressed="false">ERG</button>
                     </div>
                     <div id="erg-manual" class="erg-row" hidden>
-                      <button type="button" id="erg-down" aria-label="Lower target" data-i18n-attr="aria-label:drawer.lowerTarget">−</button>
+                      <button type="button" id="erg-down" class="m-btn m-icon-btn" aria-label="Lower target" data-i18n-attr="aria-label:drawer.lowerTarget">−</button>
                       <output id="erg-target" class="erg-value">150 W</output>
-                      <button type="button" id="erg-up" aria-label="Raise target" data-i18n-attr="aria-label:drawer.raiseTarget">+</button>
+                      <button type="button" id="erg-up" class="m-btn m-icon-btn" aria-label="Raise target" data-i18n-attr="aria-label:drawer.raiseTarget">+</button>
                     </div>
                     <div id="erg-intensity" class="erg-row" hidden>
-                      <button type="button" id="intensity-down" aria-label="Lower intensity" data-i18n-attr="aria-label:ride.lowerIntensity">−</button>
+                      <button type="button" id="intensity-down" class="m-btn m-icon-btn" aria-label="Lower intensity" data-i18n-attr="aria-label:ride.lowerIntensity">−</button>
                       <output id="intensity-value" class="erg-value">100 %</output>
-                      <button type="button" id="intensity-up" aria-label="Raise intensity" data-i18n-attr="aria-label:ride.raiseIntensity">+</button>
+                      <button type="button" id="intensity-up" class="m-btn m-icon-btn" aria-label="Raise intensity" data-i18n-attr="aria-label:ride.raiseIntensity">+</button>
                     </div>
                     <div id="ftp-test" class="ftp-test">
                       <h3 id="ftp-test-heading" data-i18n="drawer.ftpTest">FTP test</h3>
-                      <p id="ftp-test-body" class="field-hint" aria-live="polite"></p>
+                      <p id="ftp-test-body" class="m-hint" aria-live="polite"></p>
                       <div id="ftp-test-fields" class="gear-settings" hidden>
-                        <label><span data-i18n="drawer.startW">Start (W)</span><input id="ftp-test-start" type="number" inputmode="numeric" min="50" max="400" step="5" /></label>
-                        <label><span data-i18n="drawer.stepPerMinuteW">Step per minute (W)</span><input id="ftp-test-step" type="number" inputmode="numeric" min="5" max="40" step="5" /></label>
+                        <label class="m-field"><span class="m-field-label" data-i18n="drawer.startW">Start (W)</span><input id="ftp-test-start" class="m-input" type="number" inputmode="numeric" min="50" max="400" step="5" /></label>
+                        <label class="m-field"><span class="m-field-label" data-i18n="drawer.stepPerMinuteW">Step per minute (W)</span><input id="ftp-test-step" class="m-input" type="number" inputmode="numeric" min="5" max="40" step="5" /></label>
                       </div>
-                      <div class="workout-actions">
-                        <button type="button" id="ftp-test-primary"></button>
-                        <button type="button" id="ftp-test-secondary" class="secondary"></button>
+                      <div class="m-row m-row-start">
+                        <button type="button" id="ftp-test-primary" class="m-btn m-strong"></button>
+                        <button type="button" id="ftp-test-secondary" class="m-btn"></button>
                       </div>
                     </div>
                     <div id="workout-picker" class="workout-picker">
+                      <canvas id="workout-preview" class="canvas-workout-preview" aria-label="Power profile of the selected workout" data-i18n-attr="aria-label:drawer.workoutPreview"></canvas>
+                      <p id="workout-description" class="m-hint"></p>
                       <select id="workout-select" aria-label="Workout" data-i18n-attr="aria-label:workout.title"></select>
                       <input id="workout-file" type="file" accept=".zwo,.xml,application/xml,text/xml,application/octet-stream" hidden />
-                      <div class="workout-actions">
-                        <button type="button" id="workout-start" data-i18n="drawer.startWorkout">Start workout</button>
-                        <button type="button" id="workout-import" class="secondary" data-i18n="drawer.importZwo">Import .zwo</button>
+                      <div class="m-row m-row-start">
+                        <button type="button" id="workout-start" class="m-btn m-strong" data-i18n="drawer.startWorkout">Start workout</button>
+                        <button type="button" id="workout-import" class="m-btn" data-i18n="drawer.importZwo">Import .zwo</button>
                       </div>
-                      <canvas id="workout-preview" class="canvas-workout-preview" aria-label="Power profile of the selected workout" data-i18n-attr="aria-label:drawer.workoutPreview"></canvas>
-                      <p id="workout-description" class="field-hint"></p>
                     </div>
-                    <div id="workout-running" class="workout-actions" hidden>
-                      <button type="button" id="workout-skip" class="secondary" data-i18n="ride.skipBlock">Skip block</button>
-                      <button type="button" id="workout-stop" class="secondary" data-i18n="drawer.stopWorkout">Stop workout</button>
+                    <div id="workout-running" class="m-row m-row-start" hidden>
+                      <button type="button" id="workout-skip" class="m-btn" data-i18n="ride.skipBlock">Skip block</button>
+                      <button type="button" id="workout-stop" class="m-btn" data-i18n="drawer.stopWorkout">Stop workout</button>
                     </div>
-                    <p id="training-note" class="field-hint"></p>
-                  </div>
-                  <div class="panel" id="sim-panel" hidden>
-                    <h2><span data-i18n="drawer.simulatedPower">Simulated power</span> <output id="sim-power-value">150 W</output></h2>
+                    <p id="training-note" class="m-hint"></p>
+                  </section>
+                  <section class="m-panel m-glass m-field" id="sim-panel" hidden>
+                    <h3 class="m-field-label"><span data-i18n="drawer.simulatedPower">Simulated power</span> <output id="sim-power-value">150 W</output></h3>
                     <input id="sim-power" type="range" min="0" max="600" step="5" value="150" aria-label="Simulated power" data-i18n-attr="aria-label:drawer.simulatedPower" />
-                  </div>
-                  <div id="ride-difficulty-panel" class="panel">
-                    <h2><span data-i18n="start.climbFeel">Climb feel</span> <output id="ride-difficulty-value">50 %</output></h2>
+                  </section>
+                  <section id="ride-difficulty-panel" class="m-panel m-glass m-field">
+                    <h3 class="m-field-label"><span data-i18n="start.climbFeel">Climb feel</span> <output id="ride-difficulty-value">50 %</output></h3>
                     <input id="ride-difficulty" type="range" min="0" max="100" step="5" aria-label="Climb feel: how much of each climb the trainer simulates" data-i18n-attr="aria-label:start.climbFeelHowMuch" />
+                  </section>
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="goals" role="region" aria-labelledby="menu-nav-goals-title" hidden>
-                  <div class="panel">
-                    <h2 data-i18n="goals.page">Goals</h2>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="goals.page">Goals</h2></header>
+                  <section class="m-panel m-glass">
                     <ul id="menu-goals" class="goal-cards"></ul>
-                    <p class="field-hint" data-i18n="goals.menu.hint">You set and change goals on your profile, before a ride.</p>
-                  </div>
+                    <p class="m-hint" data-i18n="goals.menu.hint">You set and change goals on your profile, before a ride.</p>
+                  </section>
                 </div>
                 <div class="menu-page" data-menu-page="settings" role="region" aria-labelledby="menu-nav-settings-title" hidden>
-                  <div class="panel settings-list">
-                    <label class="setting-row">
-                      <span class="setting-label"><span data-i18n="drawer.biome">Season</span>
-                        <span class="setting-desc" data-i18n="drawer.biomeHint">Season: changes how the world looks, not where anything is</span>
-                      </span>
-                      <select id="menu-biome" aria-label="Season" data-i18n-attr="aria-label:drawer.biome"></select>
-                    </label>
-                    <label class="setting-row">
-                      <span class="setting-label"><span data-i18n="weather.label">Weather</span>
-                        <span class="setting-desc" data-i18n="weather.hint">Rain, storms and snow, different each day</span>
-                      </span>
-                      <select id="menu-weather" aria-label="Weather" data-i18n-attr="aria-label:weather.label"></select>
-                    </label>
-                    <div class="setting-row">
-                      <span class="setting-label" data-i18n="rider.units">Units</span>
-                      <div class="unit-switch" role="group" aria-label="Units" data-i18n-attr="aria-label:rider.units">
-                        <button type="button" class="toggle" data-units="metric" aria-pressed="true" data-i18n="drawer.kmKg">km · kg</button>
-                        <button type="button" class="toggle" data-units="imperial" aria-pressed="false" data-i18n="drawer.miLb">mi · lb</button>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="menuPage.settings">Settings</h2></header>
+                  <div class="m-panels">
+                  <section class="m-panel m-glass">
+                    <div class="m-field">
+                      <span class="m-field-label"><span id="menu-biome-label" data-i18n="drawer.biome">Season</span></span>
+                      <p class="m-hint" data-i18n="drawer.biomeHint">Season: changes how the world looks, not where anything is</p>
+                      <select id="menu-biome" aria-labelledby="menu-biome-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span class="m-field-label"><span id="menu-weather-label" data-i18n="weather.label">Weather</span></span>
+                      <p class="m-hint" data-i18n="weather.hint">Rain, storms and snow, different each day</p>
+                      <select id="menu-weather" aria-labelledby="menu-weather-label"></select>
+                    </div>
+                    <div class="m-field">
+                      <span class="m-field-label" data-i18n="rider.units">Units</span>
+                      <div class="m-seg unit-switch" role="group" aria-label="Units" data-i18n-attr="aria-label:rider.units">
+                        <button type="button" data-units="metric" aria-pressed="true" data-i18n="drawer.kmKg">km · kg</button>
+                        <button type="button" data-units="imperial" aria-pressed="false" data-i18n="drawer.miLb">mi · lb</button>
                       </div>
                     </div>
-                    <div class="setting-row">
-                      <span class="setting-label"><span data-i18n="drawer.trainer">Trainer</span>
-                        <span id="trainer-packets" class="setting-desc"></span>
-                      </span>
-                      <button type="button" id="ride-copy-diagnostics" class="secondary" data-i18n="drawer.copyDiagnostics">Copy diagnostics</button>
+                    <div class="m-field">
+                      <span class="m-field-label" data-i18n="drawer.trainer">Trainer</span>
+                      <p id="trainer-packets" class="m-hint"></p>
+                      <div class="m-row m-row-start"><button type="button" id="ride-copy-diagnostics" class="m-btn" data-i18n="drawer.copyDiagnostics">Copy diagnostics</button></div>
                     </div>
-                  </div>
-                  <div class="panel">
-                    <h2 data-i18n="drawer.keys">Keys</h2>
+                  </section>
+                  <section class="m-panel m-glass">
+                    <h3 data-i18n="drawer.keys">Keys</h3>
                     <dl class="kbd-grid">
                       <div><dt><kbd>←/→</kbd> <kbd>A/D</kbd></dt><dd data-i18n="keys.lane">Change lane</dd></div>
                       <div><dt><kbd>J</kbd></dt><dd data-i18n="keys.race">Join / leave a race</dd></div>
@@ -1410,30 +1462,33 @@
                       <div id="power-hint" hidden><dt><kbd>↑/↓</kbd></dt><dd data-i18n="keys.power">Simulated power</dd></div>
                       <div id="erg-hint" hidden><dt><kbd>↑/↓</kbd></dt><dd data-i18n="keys.erg">ERG target</dd></div>
                     </dl>
+                  </section>
                   </div>
                 </div>
-              </div>
-              <div class="menu-foot">
-                <div id="finish-confirm" class="finish-confirm" role="alertdialog" aria-labelledby="finish-confirm-text" hidden>
-                  <p id="finish-confirm-text" data-i18n="drawer.finishConfirm">Finish this ride? You can't continue it afterwards.</p>
-                  <p class="field-hint" data-i18n="drawer.showsYourSummaryAnd">Shows your summary and photos; download the ride or upload it to Strava.</p>
-                  <div class="workout-actions">
-                    <button type="button" id="finish-confirm-cancel" class="secondary" data-i18n="drawer.finishCancel">Cancel</button>
-                    <button type="button" id="finish-confirm-ok" class="primary" data-i18n="drawer.finishRide">Finish ride</button>
-                  </div>
-                </div>
-                <div class="menu-foot-actions">
-                  <button type="button" id="menu-foot-photo" class="secondary" data-i18n="ride.takeAPhotoP">Take a photo (P)</button>
-                  <button type="button" id="finish-ride" class="primary" data-i18n="drawer.finishRide">Finish ride</button>
+              </main>
+              <footer class="m-screen-foot menu-foot">
+                <button type="button" id="menu-foot-photo" class="m-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="m-label" data-i18n="ride.takeAPhoto">Take a photo</span> <kbd>P</kbd></button>
+                <button type="button" id="finish-ride" class="m-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4m0 0h16v9H4"/><path d="M8 4v9M12 4v9M16 4v9M4 8.5h16"/></svg><span class="m-label" data-i18n="drawer.finishRide">Finish ride</span></button>
+                <span class="m-spacer"></span>
+                <button type="button" class="m-btn m-primary" data-menu-close data-i18n="menuDialog.rideOn">Ride on</button>
+              </footer>
+            </div>
+            <div id="finish-confirm" class="m-confirm-host" role="alertdialog" aria-modal="true" aria-labelledby="finish-confirm-title" aria-describedby="finish-confirm-text" hidden>
+              <div class="m-confirm-scrim"></div>
+              <div class="m-confirm m-glass">
+                <h2 id="finish-confirm-title" class="m-display" data-i18n="finish.confirmTitle">Finish this ride?</h2>
+                <p id="finish-confirm-text"><span data-i18n="drawer.finishConfirm">You can't continue it afterwards.</span> <span data-i18n="drawer.showsYourSummaryAnd">Shows your summary and photos; download the ride or upload it to Strava.</span></p>
+                <div class="m-row">
+                  <button type="button" id="finish-confirm-cancel" class="m-btn" data-i18n="drawer.finishCancel">Cancel</button>
+                  <button type="button" id="finish-confirm-ok" class="m-btn m-primary" data-i18n="drawer.finishRide">Finish ride</button>
                 </div>
               </div>
             </div>
-          </div>
         </div>
 
-        <div id="finish" class="modal" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>
-          <div class="modal-card">
-            <h2 id="finish-title" tabindex="-1" data-i18n="ride.rideComplete">Ride complete</h2>
+        <div id="finish" class="modal m-modal-host" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>
+          <div class="modal-card m-modal m-glass">
+            <h2 id="finish-title" class="m-display" tabindex="-1" data-i18n="ride.rideComplete">Ride complete</h2>
             <p id="finish-route" class="muted"></p>
             <dl id="finish-summary" class="summary"></dl>
             <p id="finish-goals" class="finish-goals" hidden></p>
@@ -1443,13 +1498,13 @@
               <p id="ftp-prompt-title" class="ftp-prompt-title"></p>
               <p id="ftp-prompt-detail" class="muted"></p>
               <div class="ftp-prompt-actions">
-                <button type="button" id="ftp-prompt-use" class="primary" data-i18n="ride.useIt">Use it</button>
-                <button type="button" id="ftp-prompt-dismiss" class="secondary" data-i18n="ride.notNow">Not now</button>
+                <button type="button" id="ftp-prompt-use" class="m-btn m-strong" data-i18n="ride.useIt">Use it</button>
+                <button type="button" id="ftp-prompt-dismiss" class="m-btn m-quiet" data-i18n="ride.notNow">Not now</button>
               </div>
             </section>
             <section id="finish-account" class="finish-account" hidden>
               <p data-i18n="account.finish.text">This ride is only on this device. Save your progress in an account to keep it safe.</p>
-              <button type="button" id="finish-account-save" class="primary" data-i18n="account.finish.save">Save your progress</button>
+              <button type="button" id="finish-account-save" class="m-btn m-strong" data-i18n="account.finish.save">Save your progress</button>
             </section>
             <section id="finish-strava" class="strava-upload" aria-labelledby="finish-strava-title" hidden>
               <div class="strava-row">
@@ -1471,9 +1526,9 @@
             <details id="finish-files" class="finish-files">
               <summary data-i18n="finish.saveFiles">Download ride file</summary>
               <div class="modal-actions">
-                <button type="button" id="download-tcx" class="secondary" data-i18n="ride.downloadTcx">Download .tcx</button>
-                <button type="button" id="download-gpx" class="secondary" data-i18n="ride.downloadGpx">Download .gpx</button>
-                <button type="button" id="download-fit" class="secondary" data-i18n="ride.downloadFit">Download .fit</button>
+                <button type="button" id="download-tcx" class="m-btn m-small" data-i18n="ride.downloadTcx">Download .tcx</button>
+                <button type="button" id="download-gpx" class="m-btn m-small" data-i18n="ride.downloadGpx">Download .gpx</button>
+                <button type="button" id="download-fit" class="m-btn m-small" data-i18n="ride.downloadFit">Download .fit</button>
               </div>
             </details>
             <p id="finish-note" class="field-hint"></p>
@@ -1484,14 +1539,14 @@
               <ul id="photo-list" class="photo-list"></ul>
               <p class="field-hint" data-i18n="photos.stravaHint">Add images manually in Strava.</p>
               <div class="modal-actions">
-                <button type="button" id="download-summary" class="secondary" disabled data-i18n="photos.saveSummary">Save summary image</button>
-                <button type="button" id="download-photos" class="secondary" data-i18n="photos.downloadAll">Download all images</button>
-                <button type="button" id="share-photos" class="secondary" hidden data-i18n="photos.share">Share…</button>
+                <button type="button" id="download-summary" class="m-btn m-small" disabled data-i18n="photos.saveSummary">Save summary image</button>
+                <button type="button" id="download-photos" class="m-btn m-small" data-i18n="photos.downloadAll">Download all images</button>
+                <button type="button" id="share-photos" class="m-btn m-small" hidden data-i18n="photos.share">Share…</button>
               </div>
             </section>
 
             <div class="modal-actions modal-nav">
-              <button type="button" id="back-to-start" class="secondary" data-i18n="ride.backToMenu">Back to menu</button>
+              <button type="button" id="back-to-start" class="m-btn m-primary" data-i18n="ride.backToMenu">Back to menu</button>
             </div>
           </div>
         </div>
@@ -1499,12 +1554,15 @@
         <div id="photo-flash" class="photo-flash" aria-hidden="true" hidden></div>
         <p id="trainer-warning" class="warning toast-warning" hidden data-i18n="ride.noDataFromYour">No data from your trainer. Check that no other app (Zwift, phone app) is connected to it, then reload.</p>
         <div id="pause-pill" class="pause-pill" role="status" hidden></div>
-        <div id="afk-prompt" class="afk-prompt" role="alertdialog" aria-labelledby="afk-title" aria-describedby="afk-text" hidden>
-          <h2 id="afk-title" data-i18n="afk.title">Still riding?</h2>
+        <div id="afk-prompt" class="m-host m-confirm-host afk-prompt" role="alertdialog" aria-labelledby="afk-title" aria-describedby="afk-text" hidden>
+          <div class="m-confirm-scrim"></div>
+          <div class="m-confirm m-glass">
+          <h2 id="afk-title" class="m-display" data-i18n="afk.title">Still riding?</h2>
           <p id="afk-text"></p>
-          <div class="workout-actions">
-            <button type="button" id="afk-stay" class="primary" data-i18n="afk.stay">Stay</button>
-            <button type="button" id="afk-leave" class="secondary" data-i18n="afk.leave">Leave now</button>
+          <div class="m-row">
+            <button type="button" id="afk-leave" class="m-btn" data-i18n="afk.leave">Leave now</button>
+            <button type="button" id="afk-stay" class="m-btn m-primary" data-i18n="afk.stay">Stay</button>
+          </div>
           </div>
         </div>
         <div id="reconnecting" class="reconnecting" role="status" hidden data-i18n="ride.reconnecting">Reconnecting…</div>
@@ -1516,30 +1574,43 @@
       </section>
     </main>
     <!-- A locked rider asks for the PIN here (view/pinDialog.js); a lock in the UI, not encryption -->
-    <div id="pin-dialog" class="delete-confirm pin-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-dialog-title" aria-describedby="pin-dialog-hint" hidden>
-      <form id="pin-dialog-form" class="delete-card" novalidate autocomplete="off">
-        <h2 id="pin-dialog-title"></h2>
-        <p id="pin-dialog-hint" class="field-hint"></p>
-        <input id="pin-dialog-input" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="PIN" data-i18n-attr="aria-label:pin.input" />
-        <p id="pin-dialog-error" class="error" role="alert" hidden></p>
+    <div id="pin-dialog" class="m-host m-confirm-host pin-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-dialog-title" aria-describedby="pin-dialog-hint" hidden>
+      <div class="m-confirm-scrim"></div>
+      <form id="pin-dialog-form" class="m-confirm m-glass" novalidate autocomplete="off">
+        <h2 id="pin-dialog-title" class="m-display"></h2>
+        <p id="pin-dialog-hint" class="m-hint"></p>
+        <input id="pin-dialog-input" class="m-input pin-input" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="PIN" data-i18n-attr="aria-label:pin.input" />
+        <p id="pin-dialog-error" class="m-error" role="alert" hidden></p>
         <button type="button" id="pin-dialog-forgot" class="goal-link" hidden></button>
-        <div class="delete-actions">
-          <button type="button" id="pin-dialog-cancel" class="secondary" data-i18n="pin.cancel">Cancel</button>
-          <button type="submit" id="pin-dialog-go" class="primary"></button>
+        <div class="m-row">
+          <button type="button" id="pin-dialog-cancel" class="m-btn" data-i18n="pin.cancel">Cancel</button>
+          <button type="submit" id="pin-dialog-go" class="m-btn m-primary"></button>
         </div>
       </form>
     </div>
     <!-- Every delete in the profile asks here first: what goes, what changes, what stays (view/deleteConfirm.js) -->
-    <div id="delete-confirm" class="delete-confirm" role="alertdialog" aria-modal="true" aria-labelledby="delete-confirm-title" aria-describedby="delete-confirm-lines" hidden>
-      <div class="delete-card">
-        <h2 id="delete-confirm-title"></h2>
+    <div id="account-delete-confirm" class="m-host m-confirm-host" role="alertdialog" aria-modal="true" aria-labelledby="account-delete-title" aria-describedby="account-delete-text" hidden>
+      <div class="m-confirm-scrim"></div>
+      <div class="m-confirm m-glass">
+        <h2 id="account-delete-title" class="m-display" data-i18n="account.delete.title">Delete your account?</h2>
+        <p id="account-delete-text" data-i18n="account.delete.confirm">Everything backed up in it goes for good. What is on this device stays.</p>
+        <div class="m-row">
+          <button type="button" id="account-delete-cancel" class="m-btn" data-i18n="pin.cancel">Cancel</button>
+          <button type="button" id="account-delete-go" class="m-btn m-danger" data-i18n="account.delete.go">Delete for good</button>
+        </div>
+      </div>
+    </div>
+    <div id="delete-confirm" class="m-host m-confirm-host" role="alertdialog" aria-modal="true" aria-labelledby="delete-confirm-title" aria-describedby="delete-confirm-lines" hidden>
+      <div class="m-confirm-scrim"></div>
+      <div class="m-confirm m-glass">
+        <h2 id="delete-confirm-title" class="m-display"></h2>
         <ul id="delete-confirm-lines" class="delete-lines"></ul>
-        <label id="delete-confirm-tick-row" class="check" hidden><input id="delete-confirm-tick" type="checkbox" /> <span data-i18n="profilePage.delete.everything.tick">I understand this cannot be undone</span></label>
-        <p id="delete-confirm-error" class="error" role="alert" hidden></p>
-        <div class="delete-actions">
-          <button type="button" id="delete-confirm-export" class="secondary" data-i18n="profilePage.delete.export">Export first</button>
-          <button type="button" id="delete-confirm-cancel" class="secondary" data-i18n="profilePage.delete.cancel">Cancel</button>
-          <button type="button" id="delete-confirm-go" class="danger"></button>
+        <label id="delete-confirm-tick-row" class="m-switch-row" hidden><span data-i18n="profilePage.delete.everything.tick">I understand this cannot be undone</span> <input id="delete-confirm-tick" class="m-switch" type="checkbox" role="switch" /></label>
+        <p id="delete-confirm-error" class="m-error" role="alert" hidden></p>
+        <div class="m-row">
+          <button type="button" id="delete-confirm-export" class="m-btn m-quiet" data-i18n="profilePage.delete.export">Export first</button>
+          <button type="button" id="delete-confirm-cancel" class="m-btn" data-i18n="profilePage.delete.cancel">Cancel</button>
+          <button type="button" id="delete-confirm-go" class="m-btn m-danger"></button>
         </div>
       </div>
     </div>

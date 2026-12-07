@@ -18,6 +18,7 @@ function fakeEl(dataset = {}) {
     focus() { this.focused++; fakeEl.active = this; },
     fire(type, event = {}) { for (const fn of [...(listeners.get(type) ?? [])]) fn({ target: this, preventDefault() { event.prevented = true; }, ...event }); },
     listenerCount() { let n = 0; for (const set of listeners.values()) n += set.size; return n; },
+    scrollIntoView(options) { (this.scrolled ??= []).push(options); },
   };
 }
 
@@ -26,53 +27,36 @@ function fakeRoot(pageIds = ALL) {
   root.pages = pageIds.map((id) => fakeEl({ menuPage: id }));
   root.navs = pageIds.map((id) => fakeEl({ menuNav: id }));
   root.backdrop = fakeEl();
-  root.back = fakeEl();
   root.closeButton = fakeEl();
-  root.querySelectorAll = (sel) => ({ "[data-menu-page]": root.pages, "[data-menu-nav]": root.navs }[sel] ?? []);
-  root.querySelector = (sel) => ({ "[data-menu-backdrop]": root.backdrop, "[data-menu-back]": root.back, "[data-menu-close]": root.closeButton }[sel] ?? null);
+  root.querySelectorAll = (sel) => ({ "[data-menu-page]": root.pages, "[data-menu-nav]": root.navs, "[data-menu-close]": [root.closeButton] }[sel] ?? []);
+  root.querySelector = (sel) => ({ "[data-menu-backdrop]": root.backdrop }[sel] ?? null);
   return root;
 }
 
-function fakeNarrow(matches) {
-  const narrow = {
-    matches, handlers: new Set(),
-    addEventListener(_t, fn) { narrow.handlers.add(fn); },
-    removeEventListener(_t, fn) { narrow.handlers.delete(fn); },
-    set(value) { narrow.matches = value; for (const fn of [...narrow.handlers]) fn({ matches: value }); },
-  };
-  return narrow;
-}
-
-function setup({ narrow = false, pages = ALL } = {}) {
+function setup({ pages = ALL } = {}) {
   fakeEl.active = null;
   const root = fakeRoot();
   const opener = fakeEl();
   fakeEl.active = opener;
   const stack = createPanelStack();
-  const matchNarrow = fakeNarrow(narrow);
   const seen = [];
   const first = fakeEl(), last = fakeEl();
   const dialog = createMenuDialog({
-    root, stack, matchNarrow, pages, onPage: (id) => seen.push(id),
+    root, stack, pages, onPage: (id) => seen.push(id),
     getActiveElement: () => fakeEl.active, focusables: () => [first, last],
   });
-  return { root, opener, stack, matchNarrow, seen, dialog, first, last };
+  return { root, opener, stack, seen, dialog, first, last };
 }
 
 const shown = (root) => root.pages.filter((p) => !p.hidden).map((p) => p.dataset.menuPage);
 
-test("open shows the overview first on a wide screen and the page list on a narrow one", () => {
-  const wide = setup();
-  wide.dialog.open();
-  assert.equal(wide.dialog.page, "overview");
-  assert.deepEqual(shown(wide.root), ["overview"]);
-  const narrow = setup({ narrow: true });
-  narrow.dialog.open();
-  assert.equal(narrow.dialog.page, null);
-  assert.deepEqual(shown(narrow.root), []);
-  assert.equal(narrow.root.getAttribute("data-screen"), "list");
-  narrow.dialog.open("view");
-  assert.equal(narrow.dialog.page, "view");
+test("open shows the first page, since the nav is always on screen", () => {
+  const { dialog, root } = setup();
+  dialog.open();
+  assert.equal(dialog.page, "overview");
+  assert.deepEqual(shown(root), ["overview"]);
+  dialog.open("view");
+  assert.equal(dialog.page, "view");
 });
 
 test("close returns focus to the opener", () => {
@@ -105,23 +89,6 @@ test("the popover registered later closes first", () => {
   assert.equal(dialog.isOpen, false);
 });
 
-test("crossing the breakpoint with a page open keeps that page", () => {
-  const { dialog, matchNarrow } = setup();
-  dialog.open("vehicle");
-  matchNarrow.set(true);
-  assert.equal(dialog.page, "vehicle");
-  matchNarrow.set(false);
-  assert.equal(dialog.page, "vehicle");
-});
-
-test("going narrow with no page selected shows the list, and wide picks the first page", () => {
-  const { dialog, matchNarrow, seen } = setup({ narrow: true });
-  dialog.open();
-  matchNarrow.set(false);
-  assert.equal(dialog.page, "overview");
-  assert.equal(seen.at(-1), "overview");
-});
-
 test("refreshPages drops an empty page and falls back", () => {
   const { dialog, root } = setup();
   dialog.open("vehicle");
@@ -143,20 +110,13 @@ test("showConfirm pushes its own panel so Esc cancels it first", () => {
   assert.equal(dialog.page, "view");
 });
 
-test("cancelConfirm returns to the page that was open, including the narrow list", () => {
-  const wide = setup();
-  wide.dialog.open("race");
-  wide.dialog.showConfirm();
-  wide.dialog.cancelConfirm();
-  assert.equal(wide.dialog.page, "race");
-  assert.equal(wide.root.getAttribute("data-confirm"), null);
-  const narrow = setup({ narrow: true });
-  narrow.dialog.open();
-  narrow.dialog.showConfirm();
-  narrow.dialog.cancelConfirm();
-  assert.equal(narrow.dialog.page, null);
-  assert.equal(narrow.stack.closeTop(), true);
-  assert.equal(narrow.dialog.isOpen, false);
+test("cancelConfirm returns to the page that was open", () => {
+  const { dialog, root } = setup();
+  dialog.open("race");
+  dialog.showConfirm();
+  dialog.cancelConfirm();
+  assert.equal(dialog.page, "race");
+  assert.equal(root.getAttribute("data-confirm"), null);
 });
 
 test("closing while confirming leaves nothing on the stack", () => {
@@ -168,11 +128,10 @@ test("closing while confirming leaves nothing on the stack", () => {
   assert.equal(root.getAttribute("data-confirm"), null);
 });
 
-test("dispose removes the media listener and element listeners", () => {
-  const { dialog, matchNarrow, root } = setup();
+test("dispose removes the element listeners", () => {
+  const { dialog, root } = setup();
   dialog.dispose();
-  assert.equal(matchNarrow.handlers.size, 0);
-  const all = [root, root.backdrop, root.back, root.closeButton, ...root.navs];
+  const all = [root, root.backdrop, root.closeButton, ...root.navs];
   assert.deepEqual(all.map((e) => e.listenerCount()), all.map(() => 0));
 });
 
@@ -184,17 +143,33 @@ test("onPage reports page changes", () => {
   assert.deepEqual(seen, ["overview", "view", null]);
 });
 
-test("a nav entry opens its page, back returns to the list, the backdrop closes", () => {
-  const { dialog, root } = setup({ narrow: true });
+test("a nav entry opens its page and the backdrop closes", () => {
+  const { dialog, root } = setup();
   dialog.open();
   root.navs.find((n) => n.dataset.menuNav === "race").fire("click");
   assert.equal(dialog.page, "race");
-  root.back.fire("click");
-  assert.equal(dialog.page, null);
   root.backdrop.fire("click", { target: fakeEl() });
   assert.equal(dialog.isOpen, true);
   root.backdrop.fire("click");
   assert.equal(dialog.isOpen, false);
+});
+
+test("the open page's nav entry is aria-current", () => {
+  const { dialog, root } = setup();
+  const entry = (id) => root.navs.find((n) => n.dataset.menuNav === id);
+  dialog.open("view");
+  assert.equal(entry("view").getAttribute("aria-current"), "page");
+  entry("vehicle").fire("click");
+  assert.equal(entry("vehicle").getAttribute("aria-current"), "page");
+  assert.equal(entry("view").getAttribute("aria-current"), null);
+});
+
+test("changing page scrolls its nav entry into view", () => {
+  const { dialog, root } = setup();
+  dialog.open();
+  const race = root.navs.find((n) => n.dataset.menuNav === "race");
+  race.fire("click");
+  assert.deepEqual(race.scrolled, [{ block: "nearest", inline: "nearest" }]);
 });
 
 test("Tab cycles inside the dialog", () => {
@@ -213,11 +188,28 @@ test("Tab cycles inside the dialog", () => {
   assert.equal(first.focused, 2, "a Tab from the middle is left to the browser");
 });
 
+test("Tab also stays in a confirm that sits outside the dialog", () => {
+  const root = fakeRoot();
+  const confirm = fakeEl();
+  const cancel = fakeEl(), go = fakeEl();
+  const dialog = createMenuDialog({
+    root, stack: createPanelStack(), pages: ALL, trapAlso: [confirm],
+    getActiveElement: () => fakeEl.active, focusables: () => [cancel, go],
+  });
+  dialog.open();
+  fakeEl.active = go;
+  const event = {};
+  confirm.fire("keydown", Object.assign(event, { key: "Tab", shiftKey: false }));
+  assert.deepEqual([cancel.focused, event.prevented], [2, true], "open focused it once, the Tab once more");
+  dialog.dispose();
+  assert.equal(confirm.listenerCount(), 0);
+});
+
 test("onChange reports opening, the confirm step and closing", () => {
   const changes = [];
   const stack = createPanelStack();
   const dialog = createMenuDialog({
-    root: fakeRoot(), stack, matchNarrow: fakeNarrow(false), pages: ALL,
+    root: fakeRoot(), stack, pages: ALL,
     onChange: (state) => changes.push(state), getActiveElement: () => null, focusables: () => [],
   });
   dialog.open();
@@ -232,23 +224,7 @@ test("onChange reports opening, the confirm step and closing", () => {
   ]);
 });
 
-test("on a narrow screen a nav entry moves focus to the page's back button", () => {
-  const { dialog, root } = setup({ narrow: true });
-  dialog.open();
-  root.navs.find((n) => n.dataset.menuNav === "race").fire("click");
-  assert.equal(fakeEl.active, root.back);
-});
-
-test("back to the list focuses the entry of the page that was open", () => {
-  const { dialog, root } = setup({ narrow: true });
-  dialog.open();
-  const race = root.navs.find((n) => n.dataset.menuNav === "race");
-  race.fire("click");
-  root.back.fire("click");
-  assert.equal(fakeEl.active, race);
-});
-
-test("on a wide screen a nav entry keeps the focus on itself", () => {
+test("a nav entry keeps the focus on itself", () => {
   const { dialog, root } = setup();
   dialog.open();
   const race = root.navs.find((n) => n.dataset.menuNav === "race");
@@ -257,17 +233,7 @@ test("on a wide screen a nav entry keeps the focus on itself", () => {
   assert.equal(fakeEl.active, race);
 });
 
-test("back through the stack on a narrow screen: page to list, then closed", () => {
-  const { dialog, stack } = setup({ narrow: true });
-  dialog.open("race");
-  assert.equal(stack.back(), true);
-  assert.equal(dialog.page, null);
-  assert.equal(dialog.isOpen, true);
-  assert.equal(stack.back(), true);
-  assert.equal(dialog.isOpen, false);
-});
-
-test("back through the stack on a wide screen closes the dialog at once", () => {
+test("back through the stack closes the dialog at once", () => {
   const { dialog, stack } = setup();
   dialog.open("race");
   assert.equal(stack.back(), true);
@@ -275,7 +241,7 @@ test("back through the stack on a wide screen closes the dialog at once", () => 
 });
 
 test("back through the stack cancels the confirm step before leaving its page", () => {
-  const { dialog, stack, root } = setup({ narrow: true });
+  const { dialog, stack, root } = setup();
   dialog.open("race");
   dialog.showConfirm();
   stack.back();

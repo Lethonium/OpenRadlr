@@ -16,7 +16,8 @@ export class VehicleView {
 
   /**
    * @param {HTMLElement} root
-   * @param {{ onCreate?: (v: {kind: string, seats: number, bots: boolean}) => void, onBoard?: (code: string) => void, onLeave?: () => void }} handlers
+   * @param {{ onCreate?: (v: {kind: string, seats: number, bots: boolean}) => void, onBoard?: (code: string) => void, onLeave?: () => void, onForm?: (form: "create" | "board") => void }} handlers
+   *   onForm: the create or board form just showed (the buttons that offer the other one follow it)
    * @param {{ compact?: boolean }} options compact: seats only (broadcast panel), no forms, code or Leave
    */
   constructor(root, handlers = {}, { compact = false } = {}) {
@@ -49,7 +50,12 @@ export class VehicleView {
   /** Renders the vehicle I'm on, or hides the panel for `null`. */
   update(vehicleState, myId, riders = []) {
     if (!vehicleState) {
+      const left = this.#code !== null;
       this.#code = null;
+      if (left && !this.#compact) {
+        this.#showOnly("create");
+        return;
+      }
       this.#nodes.aboard.hidden = true;
       this.root.hidden = this.#compact || (this.#nodes.create.hidden && this.#nodes.board.hidden);
       return;
@@ -92,6 +98,7 @@ export class VehicleView {
   }
 
   #showOnly(name) {
+    if (name === "create" || name === "board") this.#handlers.onForm?.(name);
     for (const key of ["create", "board", "aboard"]) {
       if (this.#nodes[key]) this.#nodes[key].hidden = key !== name;
     }
@@ -113,14 +120,17 @@ export class VehicleView {
     kind.value = VEHICLE_KINDS[0].kind;
     kind.addEventListener("change", fillSeats);
     fillSeats();
-    const bots = this.#el("input");
+    const bots = this.#el("input", "m-switch");
     bots.type = "checkbox";
     bots.checked = true;
-    const botsLabel = this.#el("label", "check");
-    botsLabel.append(bots, t("vehicle.botsFill"));
-    const submit = this.#el("button", "primary", t("vehicle.create"));
+    bots.setAttribute("role", "switch");
+    const botsLabel = this.#el("label", "m-switch-row");
+    botsLabel.append(this.#el("span", "m-field-label", t("vehicle.botsFill").trim()), bots);
+    const submit = this.#el("button", "m-btn m-strong", t("vehicle.create"));
     submit.type = "submit";
-    form.append(kind, seats, botsLabel, submit);
+    const actions = this.#el("div", "m-row m-row-start");
+    actions.append(submit);
+    form.append(this.#field(t("vehicle.createLabel"), kind), this.#field(t("vehicle.seatsLabel"), seats), botsLabel, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault?.();
       this.#handlers.onCreate?.({ kind: kind.value, seats: Number(seats.value), bots: bots.checked });
@@ -130,17 +140,28 @@ export class VehicleView {
     this.#nodes.seatCount = seats;
   }
 
+  /** The kind and seat selects as kit fields, so the menu can show them as cards and segments. */
+  get selects() {
+    return { kind: this.#nodes.kind, seats: this.#nodes.seatCount };
+  }
+
+  #field(label, control) {
+    const field = this.#el("div", "m-field");
+    field.append(this.#el("span", "m-field-label", label), control);
+    return field;
+  }
+
   #buildBoard() {
     const form = this.#el("form", "vehicle-form");
-    const input = this.#el("input");
+    const input = this.#el("input", "m-input");
     input.type = "text";
     input.maxLength = 12;
     input.autocomplete = "off";
     input.placeholder = t("vehicle.codeLabel");
     input.setAttribute("aria-label", t("vehicle.codeLabel"));
-    const error = this.#el("p", "error");
+    const error = this.#el("p", "m-error");
     error.setAttribute("role", "alert");
-    const submit = this.#el("button", "primary", t("vehicle.boardWithCode"));
+    const submit = this.#el("button", "m-btn m-strong", t("vehicle.boardWithCode"));
     submit.type = "submit";
     form.append(input, submit, error);
     form.addEventListener("submit", (event) => {
@@ -162,7 +183,7 @@ export class VehicleView {
     box.append(title);
     if (!this.#compact) {
       const code = this.#el("strong", "vehicle-code");
-      const copy = this.#el("button", "secondary", t("vehicle.copy"));
+      const copy = this.#el("button", "m-btn m-small", t("vehicle.copy"));
       copy.type = "button";
       copy.addEventListener("click", () => this.#copy());
       const row = this.#el("p", "vehicle-code-row");
@@ -172,7 +193,7 @@ export class VehicleView {
     }
     box.append(captain, seats);
     if (!this.#compact) {
-      const leave = this.#el("button", "secondary", t("vehicle.leave"));
+      const leave = this.#el("button", "m-btn", t("vehicle.leave"));
       leave.type = "button";
       leave.addEventListener("click", () => this.#handlers.onLeave?.());
       box.append(leave);
