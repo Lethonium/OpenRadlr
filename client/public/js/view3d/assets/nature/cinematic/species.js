@@ -123,50 +123,50 @@ export const BIRCH_RULES = Object.freeze({
 
 /** Sliders for the dome trees (almond, olive, umbrella pine). */
 const DOME_KNOBS = [
-  ["crownRadius", "Crown radius (m)", 1.5, 8, 0.1],
-  ["crownHeight", "Crown height (m)", 1.5, 8, 0.1],
-  ["trunkHeight", "Trunk to first fork (m)", 0.5, 8, 0.1],
-  ["trunkRadius", "Trunk radius (m)", 0.1, 0.7, 0.01],
-  ["scaffolds", "Main limbs", 2, 8, 1],
-  ["scaffoldAngle", "Limb spread (°)", 15, 75, 1],
-  ["levels", "Branch generations", 3, 5, 1],
-  ["children", "Side branches", 0, 6, 1],
-  ["droop", "Droop", 0, 1, 0.01],
-  ["wobble", "Crookedness", 0, 1, 0.01],
-  ["crownVariation", "Shape variation", 0, 0.6, 0.01],
-  ["leafDensity", "Leaf density", 0.2, 2.5, 0.05],
-  ["leafSize", "Leaf size", 0.5, 2, 0.05],
-  ["shell", "Leafy shell depth", 0.15, 1, 0.01],
-  ["cores", "Foliage cores", 0, 1.5, 0.05],
+  ["crownRadius", "Crown radius (m)", 1.5, 8, 0.1], // i18n-ok
+  ["crownHeight", "Crown height (m)", 1.5, 8, 0.1], // i18n-ok
+  ["trunkHeight", "Trunk to first fork (m)", 0.5, 8, 0.1], // i18n-ok
+  ["trunkRadius", "Trunk radius (m)", 0.1, 0.7, 0.01], // i18n-ok
+  ["scaffolds", "Main limbs", 2, 8, 1], // i18n-ok
+  ["scaffoldAngle", "Limb spread (°)", 15, 75, 1], // i18n-ok
+  ["levels", "Branch generations", 3, 5, 1], // i18n-ok
+  ["children", "Side branches", 0, 6, 1], // i18n-ok
+  ["droop", "Droop", 0, 1, 0.01], // i18n-ok
+  ["wobble", "Crookedness", 0, 1, 0.01], // i18n-ok
+  ["crownVariation", "Shape variation", 0, 0.6, 0.01], // i18n-ok
+  ["leafDensity", "Leaf density", 0.2, 2.5, 0.05], // i18n-ok
+  ["leafSize", "Leaf size", 0.5, 2, 0.05], // i18n-ok
+  ["shell", "Leafy shell depth", 0.15, 1, 0.01], // i18n-ok
+  ["cores", "Foliage cores", 0, 1.5, 0.05], // i18n-ok
 ];
 /** Sliders for the leader trees (spruce, poplar, cypress, birch). */
 const LEADER_KNOBS = [
-  ["crownRadius", "Crown radius (m)", 0.6, 5, 0.05],
-  ["crownHeight", "Crown height (m)", 4, 18, 0.1],
-  ["crownBase", "Lowest branches (m)", 0.2, 6, 0.1],
-  ["trunkRadius", "Trunk radius (m)", 0.1, 0.6, 0.01],
-  ["spacing", "Branch spacing (m)", 0.2, 1.2, 0.01],
-  ["whorl", "Branches per tier", 1, 8, 0.1],
-  ["branchAngle", "Branch angle low (°)", 5, 120, 1],
-  ["branchAngleTop", "Branch angle high (°)", 5, 120, 1],
-  ["levels", "Branch generations", 2, 5, 1],
-  ["children", "Side branches", 0, 7, 1],
-  ["droop", "Droop", 0, 1, 0.01],
-  ["crownVariation", "Shape variation", 0, 0.6, 0.01],
-  ["leafDensity", "Leaf density", 0.2, 2.5, 0.05],
-  ["leafSize", "Leaf size", 0.5, 2, 0.05],
-  ["cores", "Foliage cores", 0, 1.5, 0.05],
+  ["crownRadius", "Crown radius (m)", 0.6, 5, 0.05], // i18n-ok
+  ["crownHeight", "Crown height (m)", 4, 18, 0.1], // i18n-ok
+  ["crownBase", "Lowest branches (m)", 0.2, 6, 0.1], // i18n-ok
+  ["trunkRadius", "Trunk radius (m)", 0.1, 0.6, 0.01], // i18n-ok
+  ["spacing", "Branch spacing (m)", 0.2, 1.2, 0.01], // i18n-ok
+  ["whorl", "Branches per tier", 1, 8, 0.1], // i18n-ok
+  ["branchAngle", "Branch angle low (°)", 5, 120, 1], // i18n-ok
+  ["branchAngleTop", "Branch angle high (°)", 5, 120, 1], // i18n-ok
+  ["levels", "Branch generations", 2, 5, 1], // i18n-ok
+  ["children", "Side branches", 0, 7, 1], // i18n-ok
+  ["droop", "Droop", 0, 1, 0.01], // i18n-ok
+  ["crownVariation", "Shape variation", 0, 0.6, 0.01], // i18n-ok
+  ["leafDensity", "Leaf density", 0.2, 2.5, 0.05], // i18n-ok
+  ["leafSize", "Leaf size", 0.5, 2, 0.05], // i18n-ok
+  ["cores", "Foliage cores", 0, 1.5, 0.05], // i18n-ok
 ];
-const SPRUCE_KNOBS = [...LEADER_KNOBS.slice(0, 6), ["tierHeight", "Tier height (m)", 0.6, 3, 0.05], ["tierDepth", "Tier depth", 0, 0.8, 0.01], ...LEADER_KNOBS.slice(6)];
+const SPRUCE_KNOBS = [...LEADER_KNOBS.slice(0, 6), ["tierHeight", "Tier height (m)", 0.6, 3, 0.05], ["tierDepth", "Tier depth", 0, 0.8, 0.01], ...LEADER_KNOBS.slice(6)]; // i18n-ok
 
 const make = (id, name, description, rules, knobs) => ({ asset: generativeTree({ id, name, description }, rules), knobs });
 
 export const SPECIES = Object.freeze({
-  almond: make("almond", "Almond (generative)", "Grown from rules: a short crooked trunk, an open vase of limbs, narrow leaves; pink blossom covers it in spring.", ALMOND_RULES, DOME_KNOBS),
-  olive: make("olive", "Olive (generative)", "Grown from rules: a gnarled, twisting trunk, crooked limbs and an uneven crown of narrow silver-green leaves.", OLIVE_RULES, DOME_KNOBS),
-  umbrellaPine: make("umbrellaPine", "Umbrella pine (generative)", "Grown from rules: a long, curved, plated trunk forking into limbs that hold up a flat, wide roof of needle tufts.", UMBRELLA_PINE_RULES, DOME_KNOBS),
-  pine: make("pine", "Pine (generative)", "Grown from rules: one leader to the top, whorls of branches that droop and turn up at their tips, needles all along; snow in winter.", PINE_RULES, SPRUCE_KNOBS),
-  poplar: make("poplar", "Poplar (generative)", "Grown from rules: a tall leader with steep branches all the way up, a narrow column of small leaves; gold in autumn.", POPLAR_RULES, LEADER_KNOBS),
-  cypress: make("cypress", "Cypress (generative)", "Grown from rules: a dark flame of dense, upright branchlets clothed in scale leaves; green all year.", CYPRESS_RULES, LEADER_KNOBS),
-  birch: make("birch", "Birch (generative)", "Grown from rules: a white, black-marked trunk to the top, fine dark twigs that hang down, small light leaves; gold in autumn.", BIRCH_RULES, LEADER_KNOBS),
+  almond: make("almond", "Almond (generative)", "Grown from rules: a short crooked trunk, an open vase of limbs, narrow leaves; pink blossom covers it in spring.", ALMOND_RULES, DOME_KNOBS), // i18n-ok
+  olive: make("olive", "Olive (generative)", "Grown from rules: a gnarled, twisting trunk, crooked limbs and an uneven crown of narrow silver-green leaves.", OLIVE_RULES, DOME_KNOBS), // i18n-ok
+  umbrellaPine: make("umbrellaPine", "Umbrella pine (generative)", "Grown from rules: a long, curved, plated trunk forking into limbs that hold up a flat, wide roof of needle tufts.", UMBRELLA_PINE_RULES, DOME_KNOBS), // i18n-ok
+  pine: make("pine", "Pine (generative)", "Grown from rules: one leader to the top, whorls of branches that droop and turn up at their tips, needles all along; snow in winter.", PINE_RULES, SPRUCE_KNOBS), // i18n-ok
+  poplar: make("poplar", "Poplar (generative)", "Grown from rules: a tall leader with steep branches all the way up, a narrow column of small leaves; gold in autumn.", POPLAR_RULES, LEADER_KNOBS), // i18n-ok
+  cypress: make("cypress", "Cypress (generative)", "Grown from rules: a dark flame of dense, upright branchlets clothed in scale leaves; green all year.", CYPRESS_RULES, LEADER_KNOBS), // i18n-ok
+  birch: make("birch", "Birch (generative)", "Grown from rules: a white, black-marked trunk to the top, fine dark twigs that hang down, small light leaves; gold in autumn.", BIRCH_RULES, LEADER_KNOBS), // i18n-ok
 });

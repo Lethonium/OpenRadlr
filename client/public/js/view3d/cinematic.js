@@ -40,12 +40,12 @@ export function halton(i, b) {
   return r;
 }
 
-const QUAD_VERTEX = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+const QUAD_VERTEX = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }"; // i18n-ok
 
 const BLEND = new THREE.ShaderMaterial({
   uniforms: { tPrev: { value: null }, tNew: { value: null }, w: { value: 1 } },
   vertexShader: QUAD_VERTEX,
-  fragmentShader: "uniform sampler2D tPrev, tNew; uniform float w; varying vec2 vUv; void main(){ gl_FragColor = mix(texture2D(tPrev, vUv), texture2D(tNew, vUv), w); }",
+  fragmentShader: "uniform sampler2D tPrev, tNew; uniform float w; varying vec2 vUv; void main(){ gl_FragColor = mix(texture2D(tPrev, vUv), texture2D(tNew, vUv), w); }", // i18n-ok
   depthTest: false, depthWrite: false,
 });
 

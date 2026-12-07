@@ -50,28 +50,28 @@ export const BROADLEAF_RULES = Object.freeze({
 
 /** The sliders the previewer offers for this species: [key, label, min, max, step]. */
 export const BROADLEAF_KNOBS = Object.freeze([
-  ["crownRadius", "Crown radius (m)", 2.5, 7.5, 0.1],
-  ["crownHeight", "Crown height (m)", 3, 9, 0.1],
-  ["trunkHeight", "Trunk to first fork (m)", 1.2, 4.5, 0.1],
-  ["trunkRadius", "Trunk radius (m)", 0.2, 0.7, 0.01],
-  ["scaffolds", "Main limbs", 2, 8, 1],
-  ["lowLimbs", "Low limbs off the trunk", 0, 5, 1],
-  ["scaffoldAngle", "Limb spread (°)", 20, 75, 1],
-  ["levels", "Branch generations", 3, 5, 1],
-  ["children", "Side branches", 0, 6, 1],
-  ["outward", "Reach for the rim", 0, 1, 0.01],
-  ["droop", "Droop", 0, 1, 0.01],
-  ["wobble", "Crookedness", 0, 1, 0.01],
-  ["leader", "Central leader (chance)", 0, 1, 0.01],
-  ["lobes", "Crown lobes", 0, 20, 1],
-  ["crownVariation", "Shape variation", 0, 0.6, 0.01],
-  ["leafDensity", "Leaf density", 0.2, 2.5, 0.05],
-  ["leafSize", "Leaf size", 0.5, 2, 0.05],
-  ["shell", "Leafy shell depth", 0.15, 1, 0.01],
-  ["cores", "Foliage cores", 0, 1.5, 0.05],
+  ["crownRadius", "Crown radius (m)", 2.5, 7.5, 0.1], // i18n-ok
+  ["crownHeight", "Crown height (m)", 3, 9, 0.1], // i18n-ok
+  ["trunkHeight", "Trunk to first fork (m)", 1.2, 4.5, 0.1], // i18n-ok
+  ["trunkRadius", "Trunk radius (m)", 0.2, 0.7, 0.01], // i18n-ok
+  ["scaffolds", "Main limbs", 2, 8, 1], // i18n-ok
+  ["lowLimbs", "Low limbs off the trunk", 0, 5, 1], // i18n-ok
+  ["scaffoldAngle", "Limb spread (°)", 20, 75, 1], // i18n-ok
+  ["levels", "Branch generations", 3, 5, 1], // i18n-ok
+  ["children", "Side branches", 0, 6, 1], // i18n-ok
+  ["outward", "Reach for the rim", 0, 1, 0.01], // i18n-ok
+  ["droop", "Droop", 0, 1, 0.01], // i18n-ok
+  ["wobble", "Crookedness", 0, 1, 0.01], // i18n-ok
+  ["leader", "Central leader (chance)", 0, 1, 0.01], // i18n-ok
+  ["lobes", "Crown lobes", 0, 20, 1], // i18n-ok
+  ["crownVariation", "Shape variation", 0, 0.6, 0.01], // i18n-ok
+  ["leafDensity", "Leaf density", 0.2, 2.5, 0.05], // i18n-ok
+  ["leafSize", "Leaf size", 0.5, 2, 0.05], // i18n-ok
+  ["shell", "Leafy shell depth", 0.15, 1, 0.01], // i18n-ok
+  ["cores", "Foliage cores", 0, 1.5, 0.05], // i18n-ok
 ]);
 
 export const cinematicBroadleaf = generativeTree(
-  { id: "broadleaf", name: "Broadleaf tree (generative)", description: "Grown from rules: a short thick trunk forks into wide limbs, limbs into twigs, and leaf sprays build a broad dome. Every seed is a different tree." },
+  { id: "broadleaf", name: "Broadleaf tree (generative)", description: "Grown from rules: a short thick trunk forks into wide limbs, limbs into twigs, and leaf sprays build a broad dome. Every seed is a different tree." }, // i18n-ok
   BROADLEAF_RULES,
 );

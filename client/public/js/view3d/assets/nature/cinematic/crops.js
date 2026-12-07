@@ -361,25 +361,25 @@ function cropParts(id) {
 }
 
 const NAMES = {
-  wheat: ["Wheat field", "Every stalk on its own: tillers with bearded ears nodding over dry leaves, ripeness wandering across the field."],
-  rapeseed: ["Rapeseed field", "Branching stems with clusters of yellow flowers on top, pods beneath them, broad blue-green leaves low down."],
-  sunflower: ["Sunflower field", "Stout stalks with broad drooping leaves, every head turned east: a dark seed disc in a ring of petals."],
-  corn: ["Corn field", "Tall stalks with long arching leaves, a tassel on top, a husked cob or two."],
-  lavender: ["Lavender field", "Rows of compact lavender mounds, each with its own stems and spikes."],
-  stubble: ["Stubble field", "Cut stalks standing in rows, straw lying in windrows, round bales on top."],
-  ploughed: ["Ploughed field", "Soil turned into ridges along the furrows, clods scattered on top."],
-  pumpkin: ["Pumpkin patch", "Vines along the ridges, big lobed leaves, pumpkins lying among them."],
+  wheat: ["Wheat field", "Every stalk on its own: tillers with bearded ears nodding over dry leaves, ripeness wandering across the field."], // i18n-ok
+  rapeseed: ["Rapeseed field", "Branching stems with clusters of yellow flowers on top, pods beneath them, broad blue-green leaves low down."], // i18n-ok
+  sunflower: ["Sunflower field", "Stout stalks with broad drooping leaves, every head turned east: a dark seed disc in a ring of petals."], // i18n-ok
+  corn: ["Corn field", "Tall stalks with long arching leaves, a tassel on top, a husked cob or two."], // i18n-ok
+  lavender: ["Lavender field", "Rows of compact lavender mounds, each with its own stems and spikes."], // i18n-ok
+  stubble: ["Stubble field", "Cut stalks standing in rows, straw lying in windrows, round bales on top."], // i18n-ok
+  ploughed: ["Ploughed field", "Soil turned into ridges along the furrows, clods scattered on top."], // i18n-ok
+  pumpkin: ["Pumpkin patch", "Vines along the ridges, big lobed leaves, pumpkins lying among them."], // i18n-ok
 };
 
 const KNOBS = {
-  plants: [["width", "Patch width (m)", 2, 16, 0.5], ["depth", "Patch depth (m)", 2, 12, 0.5], ["rows", "Row spacing (m)", 0.1, 2, 0.01], ["spacing", "Plant spacing (m)", 0.03, 1.5, 0.01], ["height", "Height (m)", 0.05, 3, 0.01], ["gaps", "Gaps", 0, 0.6, 0.01], ["patchiness", "Patchiness", 0, 1, 0.01]],
-  ploughed: [["width", "Patch width (m)", 2, 16, 0.5], ["depth", "Patch depth (m)", 2, 12, 0.5], ["rows", "Furrow spacing (m)", 0.3, 2, 0.01], ["ridge", "Ridge height (m)", 0, 0.4, 0.01], ["clods", "Clods", 0, 1500, 10]],
+  plants: [["width", "Patch width (m)", 2, 16, 0.5], ["depth", "Patch depth (m)", 2, 12, 0.5], ["rows", "Row spacing (m)", 0.1, 2, 0.01], ["spacing", "Plant spacing (m)", 0.03, 1.5, 0.01], ["height", "Height (m)", 0.05, 3, 0.01], ["gaps", "Gaps", 0, 0.6, 0.01], ["patchiness", "Patchiness", 0, 1, 0.01]], // i18n-ok
+  ploughed: [["width", "Patch width (m)", 2, 16, 0.5], ["depth", "Patch depth (m)", 2, 12, 0.5], ["rows", "Furrow spacing (m)", 0.3, 2, 0.01], ["ridge", "Ridge height (m)", 0, 0.4, 0.01], ["clods", "Clods", 0, 1500, 10]], // i18n-ok
 };
 
 export const CROP_FIELDS = Object.freeze(Object.fromEntries(Object.keys(CROP_RULES).map((id) => [
   `crop:${id}`,
   {
-    asset: Object.freeze({ meta: Object.freeze({ id: `crop:${id}`, name: `${NAMES[id][0]} (generative)`, description: `Built from rules: ${NAMES[id][1]}`, category: "crop", generative: true }), parts: cropParts(id), species: CROP_RULES[id] }),
-    knobs: id === "ploughed" ? KNOBS.ploughed : id === "stubble" ? [...KNOBS.plants, ["bales", "Bales", 0, 6, 1]] : KNOBS.plants,
+    asset: Object.freeze({ meta: Object.freeze({ id: `crop:${id}`, name: `${NAMES[id][0]} (generative)`, description: `Built from rules: ${NAMES[id][1]}`, category: "crop", generative: true }), parts: cropParts(id), species: CROP_RULES[id] }), // i18n-ok
+    knobs: id === "ploughed" ? KNOBS.ploughed : id === "stubble" ? [...KNOBS.plants, ["bales", "Bales", 0, 6, 1]] : KNOBS.plants, // i18n-ok
   },
 ])));

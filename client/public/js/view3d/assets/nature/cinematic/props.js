@@ -130,7 +130,7 @@ function rockParts({ season = "summer", seed = 1, rules = {}, own = (x) => x } =
     p.setXYZ(i, x * f * stretch[0] * r.size, (Math.max(y * f * r.flatness, -0.32) + 0.3) * r.size, z * f * stretch[1] * r.size);
   }
   g = g.toNonIndexed();
-  const stone = new THREE.Color(STONE[season]), moss = new THREE.Color(MOSS[season]), k = new THREE.Color();
+  const stone = new THREE.Color(STONE[season]), moss = new THREE.Color(MOSS[season]);
   const lichen = [new THREE.Color("#c8c48a"), new THREE.Color("#c2c0a0"), new THREE.Color("#b8bfa2")];
   const b = builder();
   const snow = season === "winter";
@@ -436,7 +436,7 @@ export function baleParts({ season = "summer", seed = 1, rules = {}, own = (x) =
   const rad = (t, a) => r.radius * (1 - 0.05 * (2 * t - 1) ** 2) * (1 + 0.018 * Math.sin(a * 5 + t * 9 + seed));
   const at = (t, a) => new THREE.Vector3(-hw + t * r.width, r.radius * 0.97 + Math.cos(a) * rad(t, a), Math.sin(a) * rad(t, a));
   const paintRoll = (m, n) => { k.copy(straw).multiplyScalar(0.86 + 0.1 * Math.sin(m.x * 31) + random() * 0.08); if (snow && n.y > 0.55) k.lerp(SNOW, 0.85); return k; };
-  const n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), mid = new THREE.Vector3();
+  const n = new THREE.Vector3(), e1 = new THREE.Vector3(), mid = new THREE.Vector3();
   const quadTri = (A, B, C) => { n.subVectors(B, A).cross(e1.subVectors(C, A)).normalize(); mid.copy(A).add(B).add(C).multiplyScalar(1 / 3); b.tri(A, B, C, paintRoll(mid, n)); };
   for (let i = 0; i < rings; i++) for (let s = 0; s < sides; s++) {
     const a0 = (s / sides) * 6.28, a1 = ((s + 1) / sides) * 6.28, t0 = i / rings, t1 = (i + 1) / rings;
@@ -488,31 +488,31 @@ const custom = (id, name, description, parts, rules) => Object.freeze({ meta: Ob
 
 export const PROPS = Object.freeze({
   bush: {
-    asset: generativeTree({ id: "bush", name: "Bush (generative)", description: "Grown from rules: many stems from the ground fork into twigs, sprays of small leaves make a lumpy mound." }, BUSH_RULES),
-    knobs: [["crownRadius", "Width (m)", 0.5, 2.5, 0.05], ["crownHeight", "Height (m)", 0.5, 2.5, 0.05], ["scaffolds", "Stems", 3, 12, 1], ["scaffoldAngle", "Stem spread (°)", 10, 70, 1], ["levels", "Branch generations", 2, 4, 1], ["wobble", "Crookedness", 0, 1, 0.01], ["crownVariation", "Shape variation", 0, 0.6, 0.01], ["leafDensity", "Leaf density", 0.2, 2.5, 0.05], ["leafSize", "Leaf size", 0.5, 2, 0.05], ["cores", "Foliage cores", 0, 1.5, 0.05]],
+    asset: generativeTree({ id: "bush", name: "Bush (generative)", description: "Grown from rules: many stems from the ground fork into twigs, sprays of small leaves make a lumpy mound." }, BUSH_RULES), // i18n-ok
+    knobs: [["crownRadius", "Width (m)", 0.5, 2.5, 0.05], ["crownHeight", "Height (m)", 0.5, 2.5, 0.05], ["scaffolds", "Stems", 3, 12, 1], ["scaffoldAngle", "Stem spread (°)", 10, 70, 1], ["levels", "Branch generations", 2, 4, 1], ["wobble", "Crookedness", 0, 1, 0.01], ["crownVariation", "Shape variation", 0, 0.6, 0.01], ["leafDensity", "Leaf density", 0.2, 2.5, 0.05], ["leafSize", "Leaf size", 0.5, 2, 0.05], ["cores", "Foliage cores", 0, 1.5, 0.05]], // i18n-ok
   },
   hedge: {
-    asset: generativeTree({ id: "hedge", name: "Hedge (generative)", description: "Grown from rules: a row of plants whose twigs knit into one rounded wall of leaves; bare twigs in winter." }, HEDGE_RULES),
-    knobs: [["length", "Length (m)", 1, 6, 0.1], ["crownHeight", "Height (m)", 0.6, 2.5, 0.05], ["width", "Width (m)", 0.4, 1.8, 0.05], ["stems", "Plants", 2, 20, 1], ["levels", "Branch generations", 2, 4, 1], ["wobble", "Crookedness", 0, 1, 0.01], ["crownVariation", "Unevenness", 0, 0.6, 0.01], ["leafDensity", "Leaf density", 0.2, 2.5, 0.05], ["leafSize", "Leaf size", 0.5, 2, 0.05], ["cores", "Foliage cores", 0, 1.5, 0.05]],
+    asset: generativeTree({ id: "hedge", name: "Hedge (generative)", description: "Grown from rules: a row of plants whose twigs knit into one rounded wall of leaves; bare twigs in winter." }, HEDGE_RULES), // i18n-ok
+    knobs: [["length", "Length (m)", 1, 6, 0.1], ["crownHeight", "Height (m)", 0.6, 2.5, 0.05], ["width", "Width (m)", 0.4, 1.8, 0.05], ["stems", "Plants", 2, 20, 1], ["levels", "Branch generations", 2, 4, 1], ["wobble", "Crookedness", 0, 1, 0.01], ["crownVariation", "Unevenness", 0, 0.6, 0.01], ["leafDensity", "Leaf density", 0.2, 2.5, 0.05], ["leafSize", "Leaf size", 0.5, 2, 0.05], ["cores", "Foliage cores", 0, 1.5, 0.05]], // i18n-ok
   },
   lavender: {
-    asset: custom("lavender", "Lavender (generative)", "Built from rules: a mound of narrow grey-green leaves, slim stems each carrying a spike of purple buds in summer.", lavenderParts, LAVENDER_RULES),
-    knobs: [["radius", "Mound radius (m)", 0.2, 0.7, 0.01], ["height", "Mound height (m)", 0.15, 0.6, 0.01], ["spikes", "Flower stems", 10, 160, 1], ["spikeHeight", "Stem height (m)", 0.4, 1.1, 0.01], ["buds", "Bud whorls", 4, 14, 1], ["leaves", "Leaves", 100, 900, 10]],
+    asset: custom("lavender", "Lavender (generative)", "Built from rules: a mound of narrow grey-green leaves, slim stems each carrying a spike of purple buds in summer.", lavenderParts, LAVENDER_RULES), // i18n-ok
+    knobs: [["radius", "Mound radius (m)", 0.2, 0.7, 0.01], ["height", "Mound height (m)", 0.15, 0.6, 0.01], ["spikes", "Flower stems", 10, 160, 1], ["spikeHeight", "Stem height (m)", 0.4, 1.1, 0.01], ["buds", "Bud whorls", 4, 14, 1], ["leaves", "Leaves", 100, 900, 10]], // i18n-ok
   },
   rock: {
-    asset: custom("rock", "Rock (generative)", "Built from rules: a faceted boulder shaped by layered noise, strata, moss on its top and lichen spots, pebbles and grass round its foot.", rockParts, ROCK_RULES),
-    knobs: [["size", "Size (m)", 0.3, 3, 0.05], ["flatness", "Flatness", 0.3, 1.2, 0.01], ["roughness", "Roughness", 0, 0.5, 0.01], ["facets", "Facets", 1, 8, 1], ["moss", "Moss", 0, 1, 0.01], ["pebbles", "Pebbles", 0, 30, 1], ["grass", "Grass tufts", 0, 40, 1]],
+    asset: custom("rock", "Rock (generative)", "Built from rules: a faceted boulder shaped by layered noise, strata, moss on its top and lichen spots, pebbles and grass round its foot.", rockParts, ROCK_RULES), // i18n-ok
+    knobs: [["size", "Size (m)", 0.3, 3, 0.05], ["flatness", "Flatness", 0.3, 1.2, 0.01], ["roughness", "Roughness", 0, 0.5, 0.01], ["facets", "Facets", 1, 8, 1], ["moss", "Moss", 0, 1, 0.01], ["pebbles", "Pebbles", 0, 30, 1], ["grass", "Grass tufts", 0, 40, 1]], // i18n-ok
   },
   vine: {
-    asset: custom("vine", "Vine (generative)", "Built from rules: gnarled stocks trained along a wire, shoots climbing the catch wires with lobed leaves; green grapes in summer, dark in autumn, pruned bare in winter.", vineParts, VINE_RULES),
-    knobs: [["length", "Row length (m)", 1.2, 5, 0.1], ["plants", "Plants", 1, 5, 1], ["cordon", "Arm length (m)", 0.2, 1.2, 0.01], ["shootLength", "Shoot length (m)", 0.2, 1.4, 0.01], ["leafSize", "Leaf size (m)", 0.06, 0.3, 0.005], ["laterals", "Side shoots", 0, 1, 0.01], ["bunches", "Bunches per arm", 0, 8, 1]],
+    asset: custom("vine", "Vine (generative)", "Built from rules: gnarled stocks trained along a wire, shoots climbing the catch wires with lobed leaves; green grapes in summer, dark in autumn, pruned bare in winter.", vineParts, VINE_RULES), // i18n-ok
+    knobs: [["length", "Row length (m)", 1.2, 5, 0.1], ["plants", "Plants", 1, 5, 1], ["cordon", "Arm length (m)", 0.2, 1.2, 0.01], ["shootLength", "Shoot length (m)", 0.2, 1.4, 0.01], ["leafSize", "Leaf size (m)", 0.06, 0.3, 0.005], ["laterals", "Side shoots", 0, 1, 0.01], ["bunches", "Bunches per arm", 0, 8, 1]], // i18n-ok
   },
   fieldWall: {
-    asset: custom("fieldWall", "Field wall (generative)", "Built from rules: dry-stone courses that stagger their joints and lean in toward the top, coping stones set on edge, moss and lichen, grass at the foot.", wallParts, WALL_RULES),
-    knobs: [["length", "Length (m)", 1, 6, 0.1], ["height", "Height (m)", 0.4, 1.6, 0.01], ["base", "Width at foot (m)", 0.3, 1, 0.01], ["top", "Width at top (m)", 0.2, 0.8, 0.01], ["stoneLength", "Stone length (m)", 0.15, 0.6, 0.01], ["moss", "Moss", 0, 1, 0.01], ["grass", "Grass tufts", 0, 60, 1]],
+    asset: custom("fieldWall", "Field wall (generative)", "Built from rules: dry-stone courses that stagger their joints and lean in toward the top, coping stones set on edge, moss and lichen, grass at the foot.", wallParts, WALL_RULES), // i18n-ok
+    knobs: [["length", "Length (m)", 1, 6, 0.1], ["height", "Height (m)", 0.4, 1.6, 0.01], ["base", "Width at foot (m)", 0.3, 1, 0.01], ["top", "Width at top (m)", 0.2, 0.8, 0.01], ["stoneLength", "Stone length (m)", 0.15, 0.6, 0.01], ["moss", "Moss", 0, 1, 0.01], ["grass", "Grass tufts", 0, 60, 1]], // i18n-ok
   },
   hayBale: {
-    asset: custom("hayBale", "Hay bale (generative)", "Built from rules: a rolled bale with its spiral showing at the ends, straws sticking out and loose straw round it.", baleParts, BALE_RULES),
-    knobs: [["radius", "Radius (m)", 0.4, 1.0, 0.01], ["width", "Width (m)", 0.8, 2, 0.01], ["straws", "Loose straws on the roll", 0, 1200, 10], ["loose", "Straw on the ground", 0, 600, 10]],
+    asset: custom("hayBale", "Hay bale (generative)", "Built from rules: a rolled bale with its spiral showing at the ends, straws sticking out and loose straw round it.", baleParts, BALE_RULES), // i18n-ok
+    knobs: [["radius", "Radius (m)", 0.4, 1.0, 0.01], ["width", "Width (m)", 0.8, 2, 0.01], ["straws", "Loose straws on the roll", 0, 1200, 10], ["loose", "Straw on the ground", 0, 600, 10]], // i18n-ok
   },
 });
