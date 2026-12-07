@@ -46,6 +46,30 @@ function setInstance(array, n, data, i) {
   array.set([c, 0, -sn, 0, 0, s, 0, 0, sn, 0, c, 0, data[o], data[o + 1], data[o + 2], 1], n * 16);
 }
 
+/** A number in [0, 1) from a position: the same plant gets the same one every build. */
+const hashAt = (x, z, k) => {
+  const h = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453;
+  return h - Math.floor(h);
+};
+
+/** The variety of a planted tree (`vary` parts): its own width across and along (×0.92…1.08 each) and a tint (×0.94…1.06). */
+export function variety(x, z) {
+  return { across: 0.92 + 0.16 * hashAt(x, z, 1), along: 0.92 + 0.16 * hashAt(x, z, 2), tint: 0.94 + 0.12 * hashAt(x, z, 3) };
+}
+
+/**
+ * Like `setInstance`, each tree a little different (one growth is every tree of a kind): wider or slimmer on each
+ * side, never taller. (Mirroring would turn the single-sided wood inside out.)
+ */
+export function setVariedInstance(array, n, data, i) {
+  const o = i * STRIDE;
+  const s = data[o + 4];
+  const { across, along } = variety(data[o], data[o + 2]);
+  const c = Math.cos(data[o + 3]);
+  const sn = Math.sin(data[o + 3]);
+  array.set([c * s * across, 0, -sn * s * across, 0, 0, s, 0, 0, sn * s * along, 0, c * s * along, 0, data[o], data[o + 1], data[o + 2], 1], n * 16);
+}
+
 /**
  * Builds the chunks of a set of planted items.
  * @param {Record<string, Float32Array>} items per plant id, `STRIDE` numbers each
@@ -77,6 +101,7 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
   const frustum = new THREE.Frustum();
   const sees = new THREE.Matrix4();
   const sphere = new THREE.Sphere();
+  const tint = new THREE.Color();
   for (const [id, data] of Object.entries(items)) {
     const asset = assets[id];
     const total = Math.floor((data?.length ?? 0) / STRIDE);
@@ -125,6 +150,7 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
       for (const source of sources) shadows?.add(source, object);
       continue;
     }
+    const place = parts.vary ? setVariedInstance : setInstance;
     const cells = new Map();
     for (let i = 0; i < total; i += 1) {
       const key = `${Math.floor(data[i * STRIDE] / CHUNK_SIZE)},${Math.floor(data[i * STRIDE + 2] / CHUNK_SIZE)}`;
@@ -145,7 +171,8 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
         chunk[lod].name = `${id}-${lod}`;
         for (const [index, part] of parts[lod].entries()) {
           const mesh = own(new THREE.InstancedMesh(part.geometry, part.material, list.length));
-          list.forEach((item, n) => setInstance(mesh.instanceMatrix.array, n, data, item));
+          list.forEach((item, n) => place(mesh.instanceMatrix.array, n, data, item));
+          if (parts.vary) list.forEach((item, n) => mesh.setColorAt(n, tint.setScalar(variety(data[item * STRIDE], data[item * STRIDE + 2]).tint)));
           const card = Boolean(part.material.alphaTest);
           mesh.castShadow = lod === "near" && (card ? leafShadows : true);
           mesh.receiveShadow = true;

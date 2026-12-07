@@ -815,3 +815,21 @@ test("a layer built ahead gets the bands of the time it is swapped in, also when
   highlight.traverse((o) => o.isMesh && meshes.push(o));
   assert.deepEqual(meshes, [], "no band left over the road");
 });
+
+test("a level switch plants the new level's card trees", () => {
+  const { world } = planned("ultra");
+  /** The most triangles a near tree of the forest has. */
+  const heaviest = () => {
+    let worst = 0;
+    world.scene.getObjectByName("forest").traverse((object) => {
+      if (!object.isGroup || !/-near$/.test(object.name)) return;
+      worst = Math.max(worst, object.children.reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count / 3, 0));
+    });
+    return worst;
+  };
+  // Ultra's card trees are heavier than any of Medium's (or today's trees).
+  assert.ok(heaviest() > 900, `ultra ${heaviest()}`);
+  world.setQuality(qualitySettings("medium"));
+  assert.ok(heaviest() > 0 && heaviest() <= 900, `medium ${heaviest()}`);
+  world.dispose();
+});

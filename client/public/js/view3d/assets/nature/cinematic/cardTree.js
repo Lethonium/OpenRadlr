@@ -100,34 +100,53 @@ function cardGeometry(cards) {
   return geometry;
 }
 
+const shapes = new Map();
+/**
+ * A kind's card tree as geometry and texture, built once per season and budget (every layer and every world of
+ * that level gets copies): `wood`, `trunk`, and with leaves `cards`, `cores` and the cards' `map`.
+ */
+function shapeOf(id, season, trees) {
+  const key = `${id}/${season}/${trees.cards}/${trees.sides}/${trees.twig}/${trees.wood}`;
+  if (shapes.has(key)) return shapes.get(key);
+  const { rules, grown } = growth(id, season);
+  const wood = branchGeometry(limbs(grown.branches, trees), rules.bark, rules, seededRandom(1), trees.sides);
+  const trunk = branchGeometry(grown.branches.filter((branch) => branch.level === 0).map(halved), rules.bark, rules, seededRandom(1), Math.min(trees.sides, 5));
+  const shape = { wood, trunk, cards: null, cores: null, map: null };
+  const palette = rules.palette[season];
+  if (palette) {
+    const all = sprays(grown);
+    const crown = new THREE.Box3();
+    for (const leaf of grown.leaves) crown.expandByPoint(leaf.p);
+    for (const branch of grown.branches.filter((b) => b.level === 0)) for (const point of branch.pts) crown.expandByPoint(point);
+    const cards = cardLayout(all, trees.cards).map((card) => fitted(card, crown));
+    const sizes = cards.map((card) => card.size).sort((a, b) => a - b);
+    shape.map = sprayTexture(grown, rules, season, { radius: sizes[Math.floor(sizes.length / 2)] });
+    shape.cards = cardGeometry(cards);
+    // The cores: a ball of 0.7 of their sprays' size, a little inside them, and inside the tree's box too.
+    const cores = cardLayout(all, Math.max(1, Math.round(trees.cards / CARDS_PER_CORE)))
+      .map((core) => fitted(core, crown, 0.3, 0.7))
+      .map((core, i) => ({ p: core.centre, r: core.size * 0.7, outer: 0.6, tone: (i * 0.618) % 1 }));
+    shape.cores = coreGeometry(cores, palette, rules.tint, rules.coreSquash);
+  }
+  shapes.set(key, shape);
+  return shape;
+}
+
 /**
  * @param {string} id a kind with grown rules (derive.js `grownRules`)
- * @param {{season?: string, trees: {cards: number, sides: number, twig: number}, uniforms: object, own?: <T>(resource: T) => T}} options
+ * @param {{season?: string, trees: {cards: number, sides: number, twig: number, wood: number}, uniforms: object, own?: <T>(resource: T) => T}} options
  *   `trees` the level's budget (quality.js)
  * @returns {{near: import("../asset.js").PlantPart[], far: import("../asset.js").PlantPart[], vary: true}}
  */
 export function cardTreeParts(id, { season = "summer", trees, uniforms, own = (x) => x }) {
-  const { rules, grown } = growth(id, season);
-  const random = seededRandom(1);
+  const shape = shapeOf(id, season, trees);
   const wood = own(bodyMaterial(uniforms, 0.02));
-  const near = [{ geometry: own(branchGeometry(limbs(grown.branches, trees), rules.bark, rules, random, trees.sides)), material: wood }];
-  const trunk = grown.branches.filter((branch) => branch.level === 0).map(halved);
-  const far = [{ geometry: own(branchGeometry(trunk, rules.bark, rules, seededRandom(1), Math.min(trees.sides, 5))), material: wood }];
-  const palette = rules.palette[season];
-  if (!palette) return { near, far, vary: true };
-  const all = sprays(grown);
-  const crown = new THREE.Box3();
-  for (const leaf of grown.leaves) crown.expandByPoint(leaf.p);
-  for (const branch of grown.branches.filter((b) => b.level === 0)) for (const point of branch.pts) crown.expandByPoint(point);
-  const cards = cardLayout(all, trees.cards).map((card) => fitted(card, crown));
-  const sizes = cards.map((card) => card.size).sort((a, b) => a - b);
-  const map = own(sprayTexture(grown, rules, season, { radius: sizes[Math.floor(sizes.length / 2)] }));
-  near.push({ geometry: own(cardGeometry(cards)), material: own(foliageMaterial(map, { wind: 0.02, uniforms })), depth: own(foliageDepth(map)) });
-  // The cores: a ball of 0.7 of their sprays' size, a little inside them, and inside the tree's box too.
-  const cores = cardLayout(all, Math.max(1, Math.round(trees.cards / CARDS_PER_CORE)))
-    .map((core) => fitted(core, crown, 0.3, 0.7))
-    .map((core, i) => ({ p: core.centre, r: core.size * 0.7, outer: 0.6, tone: (i * 0.618) % 1 }));
-  const body = own(coreGeometry(cores, palette, rules.tint, rules.coreSquash));
+  const near = [{ geometry: own(shape.wood.clone()), material: wood }];
+  const far = [{ geometry: own(shape.trunk.clone()), material: wood }];
+  if (!shape.cards) return { near, far, vary: true };
+  const map = own(shape.map.clone());
+  near.push({ geometry: own(shape.cards.clone()), material: own(foliageMaterial(map, { wind: 0.02, uniforms })), depth: own(foliageDepth(map)) });
+  const body = own(shape.cores.clone());
   const coreMaterial = own(bodyMaterial(uniforms, 0.02));
   near.push({ geometry: body, material: coreMaterial });
   far.push({ geometry: body, material: coreMaterial });

@@ -214,13 +214,13 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   /** How each rebuildable layer is made, by the name of its object. */
   const makers = {
     terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan, shade: shadeFor() }),
-    forest: () => createForestLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
+    forest: () => createForestLayer(plan, { ...plants(), assets: plantKit(NATURE, current), impostorHeights: impostorHeights() }),
     impostors: () => createImpostorLayer(plan, { ...plants(), atlas: liveAtlas() }),
     crops: () => createCropLayer(plan, { ...plants(), ground: world.ground }),
-    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
+    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: plantKit(NATURE, current), impostorHeights: impostorHeights() }),
     fieldEdges: () => createFieldEdgeLayer(plan, { ...plants(), assets: NATURE, ground: world.ground }),
-    landRows: () => createLandRowLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
-    scrub: () => createScrubLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
+    landRows: () => createLandRowLayer(plan, { ...plants(), assets: plantKit(NATURE, current) }),
+    scrub: () => createScrubLayer(plan, { ...plants(), assets: plantKit(NATURE, current) }),
     grass: () => createGrassLayer(world.ground, plan, { ...plants(), shade: shadeFor() }),
     settlements: () => createSettlementLayer(plan, { ...plants(), facades, ground: world.ground }),
     farms: () => createFarmLayer(plan, { ...plants(), facades, ground: world.ground }),

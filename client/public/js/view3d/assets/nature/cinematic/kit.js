@@ -11,10 +11,11 @@
  * sample (`CINE_SEED`), so the average of a recording's samples is a smooth blend.
  */
 import * as THREE from "../../../../three.js";
-import { addHook, createSharedUniforms } from "../../materials.js";
+import { addHook, createSharedUniforms, translucent } from "../../materials.js";
 import { createOwner } from "../../owner.js";
 import { cardTreeParts } from "./cardTree.js";
-import { GROWN, LIGHT, SEED, SHADOW, grownRules, thinned } from "./derive.js";
+import { GROWN, LIGHT, SEED, SHADOW, growth, grownRules, thinned } from "./derive.js";
+import { seededRandom } from "../../../../world/noise.js";
 import { branchGeometry, coreGeometry, flowerGeometry, leafGeometry, needleGeometry } from "./grow.js";
 
 let on = false;
@@ -51,7 +52,7 @@ function closeFade(material, side) {
     shader.uniforms.cineBand = { value: CLOSE.band };
     shader.uniforms.cineSeed = CINE_SEED;
     const skip = side === "in" ? "\n  if (vCineDistance < cineClose) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);" : "";
-    shader.vertexShader = `varying float vCineDistance;\nuniform float cineClose;\n${shader.vertexShader.replace("#include <project_vertex>", FADE_VERTEX + skip)}`;
+    shader.vertexShader = `varying float vCineDistance;\nuniform float cineClose;\n${shader.vertexShader.replace("#include <project_vertex>", FADE_VERTEX + skip)}`; // i18n-ok
     const test = side === "in" ? ">=" : "<";
     shader.fragmentShader = `varying float vCineDistance;\nuniform float cineClose;\nuniform float cineBand;\nuniform float cineSeed;\n${shader.fragmentShader.replace(
       "#include <clipping_planes_fragment>",
@@ -136,6 +137,43 @@ function group(parts) {
   return object;
 }
 
+const lightShapes = new Map();
+/** The light version's geometry (bark, leaves, flowers, cores; null where there are none), made once per season. */
+function lightShape(id, season) {
+  const key = `${id}/${season}`;
+  if (lightShapes.has(key)) return lightShapes.get(key);
+  const { rules, grown } = growth(id, season);
+  const kept = thinned(grown, LIGHT);
+  const shape = { bark: branchGeometry(kept.branches, rules.bark, rules, seededRandom(SEED)), leaves: null, flowers: null, cores: null };
+  const palette = rules.palette[season];
+  if (palette) {
+    const snow = season === "winter" && Boolean(rules.evergreen);
+    const blades = kept.leaves.filter((leaf) => !leaf.flower);
+    const flowers = kept.leaves.filter((leaf) => leaf.flower);
+    shape.leaves = rules.leafShape === "needle" ? needleGeometry(blades, palette, rules.tint, snow, rules.needleWidth) : leafGeometry(blades, palette, rules.leafAspect, rules.tint, snow);
+    if (flowers.length) shape.flowers = flowerGeometry(flowers, rules.blossom.colours, rules.blossom.heart);
+    if (kept.cores.length) shape.cores = coreGeometry(kept.cores, palette, rules.tint, rules.coreSquash);
+  }
+  lightShapes.set(key, shape);
+  return shape;
+}
+
+/**
+ * The light version on its own, from the kind's one growth (derive.js `growth`): the impostor bake's far tree,
+ * without building the full one first.
+ */
+function lightTree(id, season, uniforms, own) {
+  const shape = lightShape(id, season);
+  const solid = (roughness) => own(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness, metalness: 0 }));
+  const parts = [{ geometry: own(shape.bark.clone()), material: solid(0.92) }];
+  if (!shape.leaves) return parts;
+  const leafMaterial = own(translucent(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: 0.7, metalness: 0 }), 0.5, uniforms));
+  parts.push({ geometry: own(shape.leaves.clone()), material: leafMaterial });
+  if (shape.flowers) parts.push({ geometry: own(shape.flowers.clone()), material: leafMaterial });
+  if (shape.cores) parts.push({ geometry: own(shape.cores.clone()), material: solid(0.9) });
+  return parts;
+}
+
 const grownAssets = new Map();
 /**
  * A kind's grown tree as one object, for the impostor bake and the workbench at any level: `version` "full" (every
@@ -147,11 +185,9 @@ export function grownAsset(id) {
   if (!grownRules(id)) return null;
   if (!grownAssets.has(id)) {
     const grown = GROWN[id];
-    const create = ({ track, version = "full", season = "summer", ...options } = {}) => {
+    const create = ({ track, version = "full", season = "summer", uniforms = createSharedUniforms(), ...options } = {}) => {
       const owner = createOwner(track);
-      const full = grown.parts({ ...options, season, seed: SEED, own: owner.own });
-      const parts = version === "light" ? lightParts(grown, { ...full, own: owner.own }, season, LIGHT, false) : full.near;
-      // The full parts left out of the light version are freed with the rest.
+      const parts = version === "light" ? lightTree(id, season, uniforms, owner.own) : grown.parts({ ...options, season, uniforms, seed: SEED, own: owner.own }).near;
       return { object: group(parts), dispose: () => owner.disposeAll() };
     };
     grownAssets.set(id, Object.freeze({ meta: grown.meta, create }));
