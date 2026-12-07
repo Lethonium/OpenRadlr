@@ -29,7 +29,8 @@ same size, same silhouette and colours — only with less detail.
 
 ## Non-goals
 
-- Low stays as it is (its own trees, its own budget).
+- Low stays as it is (its own trees, its own budget) — **for this PR**. A later PR makes Low feel like the same game
+  too (owner, 2026-12-07).
 - Crops, buildings, roads, riders, the ground: unchanged. Grown crop fields stay Cinematic-only.
 - Several individuals (seeds) per kind: later, for Cinematic and real-time together. Now one seed per kind, as
   Cinematic has it.
@@ -136,7 +137,7 @@ workbench shows each asset per level (it already shows assets; a level picker on
 ### 6. Settled points
 
 - **Low** is untouched, impostor pictures included: the owner asked for Medium to Ultra, and grown pictures over
-  Low's small near trees would jump in size at the switch. *(my call)*
+  Low's small near trees would jump in size at the switch. Low gets its own pass in a later PR. *(owner agreed)*
 - **Kinds:** the grown set covers every real-time plant kind (almond, birch, broadleaf, bush, cypress, olive, pine,
   poplar, umbrella pine; hay bale, hedge, lavender, rock, field wall, vine as props). Every grown species has its
   season palettes (bare in winter for deciduous, snow for evergreen, blossom for almond) — nothing to invent.
