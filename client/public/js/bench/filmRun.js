@@ -15,7 +15,9 @@ import { CALM_SPEED, FRAME_STEP_M, MENU_FPS, filmDefaults, ROUTE_FPS, encoderCon
 import { seenBoards } from "../video/boardSight.js";
 import { sampleGoalGround } from "../video/goalGround.js";
 import { groundHeight } from "../view3d/labelSight.js";
-import { setHiddenLayers, setPixelShare, setQualityOff } from "../view3d/quality.js";
+import * as THREE from "../three.js";
+import { FullScreenQuad } from "../../vendor/three/addons/postprocessing/Pass.js";
+import { setHiddenLayers, setImpostorNear, setPixelShare, setQualityOff } from "../view3d/quality.js";
 import { View3D } from "../view3d/view3d.js";
 import { halton } from "../view3d/cinematic.js";
 import { setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
@@ -81,6 +83,63 @@ function collectingEncoder(config) {
   };
 }
 
+const QUAD_VERTEX = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+const LINEAR = "vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }";
+const SRGB = "vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }";
+
+/**
+ * A sum of finished frames on the GPU (a cinematic test): `add()` copies what the canvas shows now into a texture and
+ * adds it (as linear light) to a float sum, `show()` draws the average back onto the canvas. No read-back per sample.
+ */
+function gpuAverage(renderer, canvas) {
+  const [w, h] = [canvas.width, canvas.height];
+  const type = renderer.extensions.has("EXT_color_buffer_float") ? THREE.FloatType : THREE.HalfFloatType;
+  const make = () => new THREE.WebGLRenderTarget(w, h, { type, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  let a = make();
+  let b = make();
+  const frame = new THREE.FramebufferTexture(w, h);
+  const add = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { sum: { value: null }, frame: { value: frame }, first: { value: 1 } },
+    vertexShader: QUAD_VERTEX,
+    fragmentShader: `uniform sampler2D sum, frame; uniform float first; varying vec2 vUv; ${LINEAR}
+      void main() { gl_FragColor = vec4(lin(texture2D(frame, vUv).rgb), 1.0) + (1.0 - first) * texture2D(sum, vUv); }`,
+    depthTest: false,
+    depthWrite: false,
+  }));
+  const show = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { sum: { value: null } },
+    vertexShader: QUAD_VERTEX,
+    fragmentShader: `uniform sampler2D sum; varying vec2 vUv; ${SRGB}
+      void main() { vec4 s = texture2D(sum, vUv); gl_FragColor = vec4(srgb(s.rgb / s.a), 1.0); }`,
+    depthTest: false,
+    depthWrite: false,
+  }));
+  let count = 0;
+  return {
+    reset() {
+      count = 0;
+    },
+    add() {
+      renderer.setRenderTarget(null);
+      renderer.copyFramebufferToTexture(frame);
+      add.material.uniforms.sum.value = a.texture;
+      add.material.uniforms.first.value = count === 0 ? 1 : 0;
+      renderer.setRenderTarget(b);
+      add.render(renderer);
+      [a, b] = [b, a];
+      count += 1;
+    },
+    show() {
+      show.material.uniforms.sum.value = a.texture;
+      renderer.setRenderTarget(null);
+      show.render(renderer);
+    },
+    dispose() {
+      for (const resource of [a, b, frame, add, show]) resource.dispose();
+    },
+  };
+}
+
 /**
  * Records the part `command.part` and returns the report's json (see the file comment). `loadWorld(routeId, level)`
  * builds the ride's world as the bench does; `progress(label)` tells the relay how far it got.
@@ -96,7 +155,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   const defaults = filmDefaults(command.height ?? 1080);
   const { width = 1920, height = 1080, partSize = defaults.partSize, bitrate = film === "menu" ? 6_000_000 : defaults.bitrate, renderScale = defaults.renderScale } = command;
   const fps = film === "menu" ? MENU_FPS : ROUTE_FPS;
-  setQualityOff(["dynres"]);
+  setQualityOff(["dynres", ...(command.cinematic?.off ?? [])]);
+  setImpostorNear(command.cinematic?.impostorNear ?? 1);
   setHiddenLayers([...FILM_HIDDEN]);
   setPixelShare(1);
   // The canvas at the output size in CSS pixels, drawn at `renderScale` device pixels each (Ultra allows 2).
@@ -104,7 +164,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   // `cinematic: {samples, sunDisk}` (a test): grown plants, and every frame the average of `samples` draws, each
   // moved by part of an output pixel and lit from another point of the sun's disc (radians across).
   const cine = command.cinematic ? { samples: 32, sunDisk: 0.035, ...command.cinematic } : null;
-  setCinematicPlants(Boolean(cine));
+  setCinematicPlants(Boolean(cine) && cine.grown !== false);
   progress("building the world");
   const world = await loadWorld(command.route ?? null, "ultra");
   const view = new View3D(canvas, document.getElementById("labels3d"), world.route, world.scene, { weather: { date: null, override: null }, quality: "ultra", antialias: true, touch: false });
@@ -149,18 +209,46 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   const toSrgb = (c) => 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+  const timing = { draw: 0, add: 0, frame: 0, frames: 0 };
+  const gpu = cine?.gpu ? gpuAverage(view.engine.renderer, canvas) : null;
   /** Draws frame `i` `cine.samples` times (the first is already on the canvas) and puts their average on `out`. */
-  const accumulate = (i) => {
+  const accumulate = (i) => (gpu ? accumulateGpu(i) : accumulateCpu(i));
+  const jitter = (s, base) => {
+    view.viewOffset = [base[0] + (2 * (halton(s, 2) - 0.5)) / width, base[1] + (2 * (halton(s, 3) - 0.5)) / height];
+    const r = cine.sunDisk * 0.5 * Math.sqrt(halton(s, 5));
+    const a = 2 * Math.PI * halton(s, 7);
+    setSunJitter(r * Math.cos(a), 0, r * Math.sin(a));
+  };
+  const accumulateGpu = (i) => {
+    const base = [...view.viewOffset];
+    gpu.reset();
+    for (let s = 0; s < cine.samples; s++) {
+      let t = performance.now();
+      if (s > 0) {
+        jitter(s, base);
+        draw(i);
+      }
+      const t1 = performance.now();
+      gpu.add();
+      timing.draw += t1 - t;
+      timing.add += performance.now() - t1;
+    }
+    view.viewOffset = base;
+    setSunJitter(0, 0, 0);
+    gpu.show();
+    context.drawImage(canvas, 0, 0, width, height);
+  };
+  const accumulateCpu = (i) => {
     sum.fill(0);
     const base = [...view.viewOffset];
     for (let s = 0; s < cine.samples; s++) {
+      const t = performance.now();
       if (s > 0) {
-        view.viewOffset = [base[0] + (2 * (halton(s, 2) - 0.5)) / width, base[1] + (2 * (halton(s, 3) - 0.5)) / height];
-        const r = cine.sunDisk * 0.5 * Math.sqrt(halton(s, 5));
-        const a = 2 * Math.PI * halton(s, 7);
-        setSunJitter(r * Math.cos(a), 0, r * Math.sin(a));
+        jitter(s, base);
         draw(i);
       }
+      const t1 = performance.now();
+      timing.draw += t1 - t;
       scratchContext.drawImage(canvas, 0, 0, width, height);
       const px = scratchContext.getImageData(0, 0, width, height).data;
       for (let p = 0, q = 0; p < px.length; p += 4, q += 3) {
@@ -168,6 +256,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
         sum[q + 1] += toLinear[px[p + 1]];
         sum[q + 2] += toLinear[px[p + 2]];
       }
+      timing.add += performance.now() - t1;
     }
     view.viewOffset = base;
     setSunJitter(0, 0, 0);
@@ -200,7 +289,15 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
       draw(i);
     }
     // In the same task as the draw: a WebGL canvas's picture is gone once it has been shown.
-    if (cine) accumulate(i);
+    if (cine) {
+      const t = performance.now();
+      accumulate(i);
+      // Counted from the second frame: the first waits for the world to build.
+      if (k > 0) {
+        timing.frame += performance.now() - t;
+        timing.frames += 1;
+      }
+    }
     else context.drawImage(canvas, 0, 0, width, height);
     if (!drone) rows.push(trackRow(distances[i], view.camera.eye, view.camera.target, seenBoards(view.camera.eye, distances[i], boards, world.route, view.sight)));
     if (encoder) {
@@ -226,6 +323,11 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   }
   view.dispose();
   setCinematicPlants(false);
-  if (cine) json.cinematic = { ...cine, msPerFrame: Math.round((performance.now() - started) / part.count) };
+  if (cine) {
+    const per = (v) => Math.round(v / Math.max(1, timing.frames));
+    json.cinematic = { ...cine, msPerFrame: Math.round((performance.now() - started) / part.count), steady: { frame: per(timing.frame), draw: per(timing.draw), add: per(timing.add) }, renderScale, canvas: [canvas.width, canvas.height] };
+  }
+  gpu?.dispose();
+  setImpostorNear(1);
   return json;
 }
