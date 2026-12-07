@@ -1,6 +1,6 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { displayToKg, formatDistanceWithUnit, formatGrade, formatLength, formatNumber, formatSpeed, formatWkg, kgToDisplay, setUnits } from "../public/js/util/format.js";
+import { displayToKg, formatWheelGap, formatDistanceWithUnit, formatGrade, formatLength, formatNumber, formatSpeed, formatWkg, kgToDisplay, setUnits } from "../public/js/util/format.js";
 import { setLocale } from "../public/js/i18n/i18n.js";
 import { communityDistance } from "../public/js/view/startMenu.js";
 
@@ -38,4 +38,10 @@ test("the weight field's numbers stay plain numbers", () => {
   assert.equal(typeof kgToDisplay(74.5), "number");
   assert.equal(typeof displayToKg(164.2), "number");
   assert.equal(String(kgToDisplay(74.5)), "74.5");
+});
+
+test("wheel gaps read to a tenth", () => {
+  assert.equal(formatWheelGap(1.234), "1.2 m");
+  setUnits("imperial");
+  assert.equal(formatWheelGap(1.2), "3.9 ft");
 });

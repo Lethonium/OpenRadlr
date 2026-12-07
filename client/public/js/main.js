@@ -608,7 +608,7 @@ async function rebuildRideWorld(mode = null) {
         fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
         buildScene,
-        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent }),
+        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() }),
         warmUp: (view) => warmUpView(view, { device: deviceKind(app.trainer), startM: me?.distance ?? 0, signal: controller.signal, live: true }),
         onStep: (step) => current() && overlay.step(step),
         onEvent: logWorldEvent,
@@ -1204,7 +1204,7 @@ function showLookPreview(choice) {
   import("./view3d/lookPreview.js")
     .then(({ LookPreview }) => {
       if (app.profileDialog?.page !== "look") return;
-      const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+      const reducedMotion = prefersReducedMotion();
       app.lookPreview ??= new LookPreview($("look-preview"), { reducedMotion });
       const look = lookFromChoice(choice, lookOf(1));
       app.lookPreview.setLook(look, look.classic);
@@ -1510,6 +1510,11 @@ function touchScreen() {
   return Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches);
 }
 
+/** Whether the rider asked the system for less motion. */
+function prefersReducedMotion() {
+  return Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
 /** The probe of automatically picked levels (see `probeRideQuality`). */
 function qualityProbe() {
   return (app.qualityProbe ??= new QualityProbe({ frames: QUALITY_PROBE_FRAMES, cooldownS: 6 }));
@@ -1561,7 +1566,7 @@ function probeRideQuality(time) {
 function initMenuStage() {
   initSeasonPicker();
   // The island by default (a reduced-motion camera holds still over it), wherever the rider rides in 3D.
-  const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const reducedMotion = prefersReducedMotion();
   const use3d = menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY));
   const canvas = $("world3d");
   const home = { parent: canvas.parentElement, next: canvas.nextSibling };
@@ -1611,7 +1616,7 @@ function initMenuStage() {
       // is smoothed as that level wants it.
       const quality = menuQuality(rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()));
       const antialias = canvasAntialias({ level: quality, coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
-      const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, progressive: true });
+      const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), progressive: true });
       view.lens = droneLens(scene.overview);
       view.pixelShare = MENU_PIXEL_SHARE;
       paintBoardPosters(view, route.id ?? null, []);
@@ -1747,7 +1752,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
         fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
         buildScene,
-        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent }),
+        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() }),
         warmUp: (view) => warmUpView(view, { device, startM, signal }),
         create2d: (scene) => make2d(scene),
         warmUp2d: (view2d) => warmUp2d(view2d, { rideNow: standInRide(device, startM), signal }),
@@ -4005,13 +4010,13 @@ function startStudio({ simulated, setSimPower }) {
  */
 function buildStudioWorld() {
   const ride = app.ride;
-  const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const reducedMotion = prefersReducedMotion();
   $("view-note").textContent = t("view.building");
   studioWorld({ routes: routesOf(app.info), biome: app.biome, season: app.season, fetchRouteFile, fetchNetwork: fetchNetworkFile, buildScene })
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent });
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
@@ -4041,7 +4046,7 @@ function studioRoomOnly() {
 
 function studioRoomView() {
   try {
-    const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    const reducedMotion = prefersReducedMotion();
     app.studioView = new StudioView3D($("world3d"), $("labels3d"), { reducedMotion });
     app.studioView.cameraMode = cameraModeOf(readSetting(STUDIO_CAMERA_KEY));
     app.studioView.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
@@ -7133,7 +7138,7 @@ function show3d(scene, view, mode = null) {
   // Shown only where the 3D gym draws into it.
   $("workout-side-view").hidden = !gym;
   if (gym) {
-    const reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    const reducedMotion = prefersReducedMotion();
     app.view3d.workoutMode(gym, { reducedMotion, sideView: document.getElementById("workout-side-view") });
   }
 }
