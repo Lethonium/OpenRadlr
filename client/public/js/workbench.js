@@ -15,7 +15,7 @@ import { createWorldScene } from "./view3d/scene/worldScene.js";
 import { createTracker } from "./view3d/scene/tracker.js";
 import { TIME_PRESETS, environmentAt, resolvePreset } from "./world/daylight.js";
 import { SEASONS } from "./world/seasons.js";
-import { WORKBENCH_ASSETS, WORKBENCH_TIMES, groundAsset, workbenchState } from "./workbenchState.js";
+import { WORKBENCH_ASSETS, WORKBENCH_TIMES, benchAssets, groundAsset, workbenchState } from "./workbenchState.js";
 
 const IDS = Object.keys(WORKBENCH_ASSETS);
 const GROUND = Object.freeze({ spring: "#7fae4f", summer: "#7aa24a", autumn: "#9a9a50", winter: "#e9eef2" });
@@ -44,8 +44,8 @@ let readyFrames = 0;
 function build(refit) {
   asset?.dispose();
   if (asset) world.scene.remove(asset.object);
-  // Built at the level's detail, as the world builds it (Low: no window frames, trees without leaf cards).
-  asset = WORKBENCH_ASSETS[state.asset].create({ ...state.options, season: state.season, detail: qualitySettings(state.quality).detail, track: tracker.track, uniforms: world.uniforms });
+  // Built as the level draws it: its detail (Low: no window frames, trees without leaf cards), its grown trees.
+  asset = benchAssets(state.quality)[state.asset].create({ ...state.options, season: state.season, detail: qualitySettings(state.quality).detail, track: tracker.track, uniforms: world.uniforms });
   world.scene.add(asset.object);
   groundAsset(asset.object);
   if (refit) {
