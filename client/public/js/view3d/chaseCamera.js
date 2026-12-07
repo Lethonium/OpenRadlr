@@ -11,7 +11,7 @@ import { ridingFrame } from "../world/ridingLine.js";
 export const CAMERA_MODES = Object.freeze({
   chase: { label: "Chase", back: 5.5, up: 2.2, lookAhead: 9, lookUp: 1.1 }, // i18n-ok (English id label; the UI translates by mode)
   close: { label: "Close", back: 3.0, up: 1.55, lookAhead: 8, lookUp: 1.2 }, // i18n-ok (English id label; the UI translates by mode)
-  drone: { label: "Drone", back: 15, up: 7.5, lookAhead: 16, lookUp: 0.5 }, // i18n-ok (English id label; the UI translates by mode)
+  drone: { label: "Drone", back: 23, up: 15, lookAhead: 22, lookUp: 0.5 }, // i18n-ok (English id label; the UI translates by mode)
   side: { label: "TV side", side: true, ahead: 3, up: 1.7, lookUp: 1.0 }, // i18n-ok (English id label; the UI translates by mode)
   // In my own head: `head` (metres ahead, up) is a road rider's until my rig's is known; the eye sits `back` behind and
   // `rise` over it. It looks down so that my elbows sit just under the picture and my hands on the bar in it (`povPitch`),
