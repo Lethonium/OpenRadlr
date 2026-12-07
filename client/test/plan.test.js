@@ -230,3 +230,18 @@ test("the plan transfers", () => {
   assert.ok(wanted.length > 5);
   for (const array of wanted) assert.ok(buffers.includes(array.buffer));
 });
+
+test("open land keeps fewer of the big-crowned trees from Medium up", () => {
+  const world = longWorld();
+  const count = (plan, id) => (plan.trees[id]?.length ?? 0) / 5;
+  const all = planOf(world, { detail: "ultra", openShare: null });
+  const sparse = planOf(world, { detail: "ultra" });
+  assert.ok(count(all, "broadleaf") > 200, `${count(all, "broadleaf")} broadleaf`);
+  const ratio = count(sparse, "broadleaf") / count(all, "broadleaf");
+  assert.ok(ratio > 0.6 && ratio < 0.8, `broadleaf kept ${ratio}`);
+});
+
+test("Low plants open land as before", () => {
+  const world = longWorld();
+  assert.deepEqual(planOf(world, { detail: "low" }).trees, planOf(world, { detail: "low", openShare: null }).trees);
+});

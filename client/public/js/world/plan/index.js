@@ -17,7 +17,7 @@ import { planSettlements } from "./settlements/plan.js";
 import { planTurbines } from "./turbines.js";
 import { planLandRows } from "./rows.js";
 import { scrubPlants } from "./scrub.js";
-import { planWoods } from "./woods.js";
+import { OPEN_SHARE, planWoods } from "./woods.js";
 
 /** Most trees and roadside items per detail level (the quality levels' names). */
 export const PLAN_BUDGET = Object.freeze({
@@ -53,10 +53,11 @@ function builtUnder(masks, { x, z, corners }) {
 }
 
 /**
- * @param {{terrain: object, roads: import("../roads.js").RoadIndex, rivers: object[], regions?: object[], forests?: {x: number, z: number}[], settlements?: object[], landmarks?: object[], clearings?: {x: number, z: number, radius: number}[], routes?: object[], seed: number, season: string, detail?: "low"|"medium"|"high"|"ultra", bounds: {x0: number, z0: number, x1: number, z1: number}}} input
+ * @param {{terrain: object, roads: import("../roads.js").RoadIndex, rivers: object[], regions?: object[], forests?: {x: number, z: number}[], settlements?: object[], landmarks?: object[], clearings?: {x: number, z: number, radius: number}[], routes?: object[], seed: number, season: string, detail?: "low"|"medium"|"high"|"ultra", bounds: {x0: number, z0: number, x1: number, z1: number}, openShare?: Record<string, number> | null}} input
+ *   `openShare` how much of each tree kind open land keeps (woods.js `OPEN_SHARE`; by default that from Medium up, all at Low)
  * @returns {WorldPlan}
  */
-export function planWorld({ terrain, roads, rivers, regions = [], forests = [], settlements = [], landmarks = [], clearings = [], routes = [], seed, season, detail = "high", bounds }) {
+export function planWorld({ terrain, roads, rivers, regions = [], forests = [], settlements = [], landmarks = [], clearings = [], routes = [], seed, season, detail = "high", bounds, openShare }) {
   const budget = PLAN_BUDGET[detail];
   if (!budget) throw new Error(`Unknown detail level "${detail}"`);
   const water = waterLevel(roads);
@@ -74,7 +75,7 @@ export function planWorld({ terrain, roads, rivers, regions = [], forests = [], 
   const fields = fieldsFromParcels(landUse.parcels, roads);
   const turbines = planTurbines({ terrain, roads, seed, masks, water, bounds });
   const islands = planFarIslands({ terrain, seed: terrain.seed ?? seed });
-  const trees = planWoods({ terrain, roads, regions, forests, seed, bounds, masks, water, budget: budget.trees });
+  const trees = planWoods({ terrain, roads, regions, forests, seed, bounds, masks, water, budget: budget.trees, open: openShare === undefined ? (detail === "low" ? null : OPEN_SHARE) : openShare });
   const roadside = planRoadside({ terrain, roads, regions, seed, masks, water, budget: budget.roadside, clearings });
   const fauna = planFauna({ farms, fields, trees, terrain, roads, regions, seed, season, masks, water, detail });
   return { trees, fields, landUse, landRows, scrub, landEdges, roadside, settlements: villages, landmarks: places, farms, turbines, islands, fauna, masks };
