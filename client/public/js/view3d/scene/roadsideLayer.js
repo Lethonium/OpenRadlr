@@ -4,6 +4,7 @@
  * follow the plant contract, so they are instanced like clumps.
  */
 import { NATURE } from "../assets/nature/index.js";
+import { plantKit } from "../assets/nature/cinematic/kit.js";
 import { PROPS } from "../assets/props/index.js";
 import { createOwner } from "./tracker.js";
 import { createPlantChunks } from "./plantChunks.js";
@@ -15,7 +16,7 @@ import { switchDistance, shadowReach } from "../quality.js";
  *   uniforms: object, track: import("./tracker.js").Tracker["track"], impostorHeights?: Map<string, number>}} options `impostorHeights` the
  *   kinds the impostor layer draws beyond their switch, by the height (m) their switch is taken from (none: 3D only, as before)
  */
-export function createRoadsideLayer(plan, { assets = { ...NATURE, ...PROPS }, season = "summer", settings, uniforms, track, impostorHeights = new Map() }) {
+export function createRoadsideLayer(plan, { assets = plantKit({ ...NATURE, ...PROPS }), season = "summer", settings, uniforms, track, impostorHeights = new Map() }) {
   const { own, disposeAll } = createOwner(track);
   const reach = { near: settings.roadsideReach, far: 0 };
   const plants = createPlantChunks(plan.roadside, { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name: "roadside", shadowReach: shadowReach(settings),

@@ -17,6 +17,9 @@ import { sampleGoalGround } from "../video/goalGround.js";
 import { groundHeight } from "../view3d/labelSight.js";
 import { setHiddenLayers, setPixelShare, setQualityOff } from "../view3d/quality.js";
 import { View3D } from "../view3d/view3d.js";
+import { halton } from "../view3d/cinematic.js";
+import { setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
+import { setSunJitter } from "../view3d/scene/worldScene.js";
 import { droneLens } from "../view3d/lenses.js";
 import { MENU_CAMERA, MenuCamera } from "../view3d/menuCamera.js";
 
@@ -98,6 +101,10 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   setPixelShare(1);
   // The canvas at the output size in CSS pixels, drawn at `renderScale` device pixels each (Ultra allows 2).
   Object.assign(canvas.style, { width: `${width}px`, height: `${height}px`, position: "fixed", left: "0", top: "0" });
+  // `cinematic: {samples, sunDisk}` (a test): grown plants, and every frame the average of `samples` draws, each
+  // moved by part of an output pixel and lit from another point of the sun's disc (radians across).
+  const cine = command.cinematic ? { samples: 32, sunDisk: 0.035, ...command.cinematic } : null;
+  setCinematicPlants(Boolean(cine));
   progress("building the world");
   const world = await loadWorld(command.route ?? null, "ultra");
   const view = new View3D(canvas, document.getElementById("labels3d"), world.route, world.scene, { weather: { date: null, override: null }, quality: "ultra", antialias: true, touch: false });
@@ -132,11 +139,54 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   out.height = height;
   const context = out.getContext("2d", { alpha: false });
   context.imageSmoothingQuality = "high";
+  const sum = cine ? new Float32Array(width * height * 3) : null;
+  const scratch = cine ? document.createElement("canvas") : null;
+  if (scratch) Object.assign(scratch, { width, height });
+  const scratchContext = scratch?.getContext("2d", { alpha: false, willReadFrequently: true });
+  if (scratchContext) scratchContext.imageSmoothingQuality = "high";
+  const toLinear = Float32Array.from({ length: 256 }, (_, v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const toSrgb = (c) => 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+  /** Draws frame `i` `cine.samples` times (the first is already on the canvas) and puts their average on `out`. */
+  const accumulate = (i) => {
+    sum.fill(0);
+    const base = [...view.viewOffset];
+    for (let s = 0; s < cine.samples; s++) {
+      if (s > 0) {
+        view.viewOffset = [base[0] + (2 * (halton(s, 2) - 0.5)) / width, base[1] + (2 * (halton(s, 3) - 0.5)) / height];
+        const r = cine.sunDisk * 0.5 * Math.sqrt(halton(s, 5));
+        const a = 2 * Math.PI * halton(s, 7);
+        setSunJitter(r * Math.cos(a), 0, r * Math.sin(a));
+        draw(i);
+      }
+      scratchContext.drawImage(canvas, 0, 0, width, height);
+      const px = scratchContext.getImageData(0, 0, width, height).data;
+      for (let p = 0, q = 0; p < px.length; p += 4, q += 3) {
+        sum[q] += toLinear[px[p]];
+        sum[q + 1] += toLinear[px[p + 1]];
+        sum[q + 2] += toLinear[px[p + 2]];
+      }
+    }
+    view.viewOffset = base;
+    setSunJitter(0, 0, 0);
+    const image = context.createImageData(width, height);
+    const n = cine.samples;
+    for (let p = 0, q = 0; p < image.data.length; p += 4, q += 3) {
+      image.data[p] = toSrgb(sum[q] / n);
+      image.data[p + 1] = toSrgb(sum[q + 1] / n);
+      image.data[p + 2] = toSrgb(sum[q + 2] / n);
+      image.data[p + 3] = 255;
+    }
+    context.putImageData(image, 0, 0);
+  };
   const config = encoderConfig({ width, height, bitrate, fps });
   const h264 = (await VideoEncoder.isConfigSupported(config)).supported;
   const encoder = h264 ? collectingEncoder(config) : null;
   const jpegs = [];
   const rows = [];
+  const started = performance.now();
   for (let k = 0; k < part.count; k++) {
     const i = part.from + k;
     if (drone && k > 0) drone.update(1 / MENU_FPS);
@@ -150,7 +200,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
       draw(i);
     }
     // In the same task as the draw: a WebGL canvas's picture is gone once it has been shown.
-    context.drawImage(canvas, 0, 0, width, height);
+    if (cine) accumulate(i);
+    else context.drawImage(canvas, 0, 0, width, height);
     if (!drone) rows.push(trackRow(distances[i], view.camera.eye, view.camera.target, seenBoards(view.camera.eye, distances[i], boards, world.route, view.sight)));
     if (encoder) {
       const frame = new VideoFrame(out, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
@@ -174,5 +225,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
       : { route: world.route.id, length: world.route.length, fps, lane, fovY: FOV_Y, near: 1, far: 9000, timeMode: "day", season: "summer", arches: world.scene.arches ?? [], boards: trackBoards(world.scene.boards), goalGround: sampleGoalGround(world.route, view.sight.height) };
   }
   view.dispose();
+  setCinematicPlants(false);
+  if (cine) json.cinematic = { ...cine, msPerFrame: Math.round((performance.now() - started) / part.count) };
   return json;
 }

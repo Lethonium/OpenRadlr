@@ -8,6 +8,7 @@ import * as THREE from "../../three.js";
 import { createGrainTexture, createSharedUniforms } from "../assets/materials.js";
 import { createSea } from "./sea.js";
 import { NATURE } from "../assets/nature/index.js";
+import { plantKit } from "../assets/nature/cinematic/kit.js";
 import { createCloudLayer } from "./cloudLayer.js";
 import { createCropLayer } from "./cropLayer.js";
 import { createForestLayer } from "./forestLayer.js";
@@ -47,6 +48,11 @@ import { shadowRefreshDue } from "./shadowCache.js";
 import { createShadeWindow, shadeCasters } from "./groundShade.js";
 
 /** Sun placement and shadow box, in metres. */
+/** A cinematic recording's nudge to the sun's direction for one sample (view3d/cinematic.js: soft shadow edges). */
+const sunJitter = new THREE.Vector3();
+export function setSunJitter(x = 0, y = 0, z = 0) {
+  sunJitter.set(x, y, z);
+}
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
 /**
  * Layers whose objects stay where they were built (their updates only show and hide them, pick a detail, or add new
@@ -207,13 +213,13 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   /** How each rebuildable layer is made, by the name of its object. */
   const makers = {
     terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan, shade: shadeFor() }),
-    forest: () => createForestLayer(plan, { ...plants(), assets: NATURE, impostorHeights: impostorHeights() }),
+    forest: () => createForestLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
     impostors: () => createImpostorLayer(plan, { ...plants(), atlas: liveAtlas() }),
     crops: () => createCropLayer(plan, { ...plants(), ground: world.ground }),
-    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: NATURE, impostorHeights: impostorHeights() }),
+    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
     fieldEdges: () => createFieldEdgeLayer(plan, { ...plants(), assets: NATURE, ground: world.ground }),
-    landRows: () => createLandRowLayer(plan, { ...plants(), assets: NATURE }),
-    scrub: () => createScrubLayer(plan, { ...plants(), assets: NATURE }),
+    landRows: () => createLandRowLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
+    scrub: () => createScrubLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
     grass: () => createGrassLayer(world.ground, plan, { ...plants(), shade: shadeFor() }),
     settlements: () => createSettlementLayer(plan, { ...plants(), facades, ground: world.ground }),
     farms: () => createFarmLayer(plan, { ...plants(), facades, ground: world.ground }),
@@ -398,6 +404,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const named = (name) => layers.find((layer) => layer.object.name === name);
   const weather = () => layers.find((layer) => layer.object.name === "weather");
   const keyDirection = new THREE.Vector3(0, 1, 0);
+  const aim = new THREE.Vector3();
   let shadowSize = 0;
   let shadowsOn = true;
   /** A cached shadow map's (`shadowCache`): where it was last drawn (null: to draw), and whether this frame draws it. */
@@ -488,7 +495,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     const texel = shadowSize > 0 ? (2 * half) / shadowSize : 0;
     const snap = (v) => (texel > 0 ? Math.round(v / texel) * texel : v);
     sun.target.position.set(snap(focus[0]), focus[1], snap(focus[2]));
-    sun.position.copy(sun.target.position).addScaledVector(keyDirection, SUN.distance);
+    aim.copy(keyDirection).add(sunJitter).normalize();
+    sun.position.copy(sun.target.position).addScaledVector(aim, SUN.distance);
     sun.target.updateMatrixWorld();
   };
   const lastFocus = [0, 0, 0];
