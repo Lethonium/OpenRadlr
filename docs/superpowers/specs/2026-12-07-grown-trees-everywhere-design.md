@@ -1,6 +1,6 @@
 # Grown trees at every level (Cinematic look, carried down to Medium)
 
-Date: 2026-12-07 · Branch: `feat/cinematic-mode` (worktree `Open-Ride-cinematic`) · Status: design, awaiting approval
+Date: 2026-12-07 · Branch: `feat/cinematic-mode` (worktree `Open-Ride-cinematic`) · Status: approved 2026-12-07
 
 ## Why
 
@@ -41,7 +41,7 @@ same size, same silhouette and colours — only with less detail.
 
 - Real-time trees that are shaped or sized differently from the Cinematic ones (the point is the same trees).
 - A visible frame-rate drop on the owner's tablet or phone at their usual level.
-- Load times that get noticeably longer on the phone (growing and baking happen on the device at load).
+- Load times of several minutes on the phone (growing and baking happen on the device at load).
 
 ## What exists (how it works today)
 
@@ -152,18 +152,18 @@ workbench shows each asset per level (it already shows assets; a level picker on
   so far parts matter only for the bush.
 - **Done** includes the owner's look check: workbench and in-world stills side by side with Cinematic frames from
   the Mac. *(my call)*
-- **Performance limits:** see "Limits" (owner to confirm).
+- **Performance limits:** see "Limits".
 
 ### 7. Limits
 
 - Frame rate: per device (phone, tablet, Mac) at its usual level, the bench's p95 frame time no more than **10 %**
   worse than today; a miss cuts the level's card budget first.
-- Load time on the phone: no more than **+2 s** to first ride frame; a miss moves growing and baking offline
-  (approach C).
+- Load time on the phone: measured and reported, but only a blocker if it reaches **several minutes**. Moving
+  growing and baking offline (approach C) is deferred to later (owner, 2026-12-07).
 
 ## Order of work (one PR, ordered commits)
 
-1. Impostors baked from the grown (light) tree at every level; bench: load time on the phone.
+1. Impostors baked from the grown (light) tree from Medium up; bench: load time on the phone (reported).
 2. The card tree for Ultra; workbench and in-world shots against Cinematic stills.
 3. High and Medium budgets.
 4. Bench on the owner's phone, tablet and Mac per level, before/after; tune budgets.
