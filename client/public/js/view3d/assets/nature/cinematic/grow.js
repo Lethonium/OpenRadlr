@@ -446,8 +446,11 @@ function barkColour(out, rules, bark, twig, level, ring, side, bi, y, random) {
   return out.copy(bark).multiplyScalar(0.84 + random() * 0.16 + Math.min(0.15, 0.035 * level));
 }
 
-/** Faceted tubes along every branch, closed at both ends; the trunk with a root flare and bark ridges. */
-export function branchGeometry(branches, barkHex, rules, random) {
+/**
+ * Faceted tubes along every branch, closed at both ends; the trunk with a root flare and bark ridges. `maxSides`
+ * caps the facets (the real-time card trees' limbs).
+ */
+export function branchGeometry(branches, barkHex, rules, random, maxSides = Infinity) {
   const pos = [], col = [];
   const bark = new THREE.Color(barkHex), c = new THREE.Color();
   const twig = rules.twigBark ? new THREE.Color(rules.twigBark) : null;
@@ -456,7 +459,7 @@ export function branchGeometry(branches, barkHex, rules, random) {
   const t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   const push = (v) => { pos.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); };
   branches.forEach(({ pts, radii, level, terminal }, bi) => {
-    const sides = level === 0 ? 10 : level === 1 ? 8 : level === 2 ? 6 : level === 3 ? 5 : 4;
+    const sides = Math.min(maxSides, level === 0 ? 10 : level === 1 ? 8 : level === 2 ? 6 : level === 3 ? 5 : 4);
     let normal = null;
     const rings = [];
     for (let i = 0; i < pts.length; i++) {

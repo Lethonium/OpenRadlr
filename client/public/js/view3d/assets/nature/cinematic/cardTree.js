@@ -1,0 +1,135 @@
+/**
+ * The real-time version of a grown tree (Medium to Ultra): the same individual as Cinematic's (derive.js `growth`),
+ * drawn cheaply. Its limbs down to the level's `twig`, with fewer facets and half the bends; its leaves as cards
+ * laid over the grown sprays (`cardLayout`), textured with pictures of its own sprays (sprayTexture.js); a few dark
+ * cores inside so the crown does not read hollow. Bare in winter when the kind is.
+ */
+import * as THREE from "../../../../three.js";
+import { seededRandom } from "../../../../world/noise.js";
+import { bodyMaterial, foliageDepth, foliageMaterial } from "../foliage.js";
+import { cardLayout, growth, sprays } from "./derive.js";
+import { branchGeometry, coreGeometry } from "./grow.js";
+import { sprayTexture } from "./sprayTexture.js";
+
+/** How far a card sits inside the crown, as a share of its size. */
+const INWARD = 0.5;
+/** How far a card's leaves reach from its centre, as a share of its size (the texture's ball of leaves). */
+export const REACH = 0.9;
+/** Cards per dark core inside the crown. */
+const CARDS_PER_CORE = 10;
+
+/** Triangles of a limb with `sides` facets: its rings' quads and both closed ends. */
+const woodTriangles = (branch, sides) => 2 * sides * (branch.pts.length - 1) + 2 * sides;
+
+/**
+ * The limbs a level draws: halved, the trunk always, then the thickest first down to `twig` and while they fit in
+ * `wood` triangles.
+ */
+function limbs(branches, { twig, sides, wood }) {
+  const all = branches.filter((branch) => branch.level === 0 || branch.radii[0] >= twig).map(halved);
+  const trunk = all.filter((branch) => branch.level === 0);
+  let left = wood - trunk.reduce((sum, branch) => sum + woodTriangles(branch, sides), 0);
+  const rest = all.filter((branch) => branch.level > 0).sort((a, b) => b.radii[0] - a.radii[0]);
+  const kept = [];
+  for (const branch of rest) {
+    const cost = woodTriangles(branch, Math.min(sides, 8));
+    if (cost > left) break;
+    kept.push(branch);
+    left -= cost;
+  }
+  return [...trunk, ...kept];
+}
+
+/**
+ * A card pulled into the crown by `INWARD` of its size, so its leaves reach out to where the sprays' leaves end;
+ * one still reaching past the leaves and trunk (`crown`, a slim column's few big cards) is moved back inside it, and made
+ * smaller only where the box is narrower than the card.
+ */
+function fitted(card, crown, inward = INWARD, reach = REACH) {
+  const centre = card.centre.clone().addScaledVector(card.out, -card.size * inward);
+  let size = card.size;
+  for (const axis of ["x", "z"]) {
+    const [low, high] = [crown.min[axis], crown.max[axis]];
+    size = Math.min(size, (high - low) / (2 * reach));
+    centre[axis] = Math.min(high - reach * size, Math.max(low + reach * size, centre[axis]));
+  }
+  return { ...card, centre, size };
+}
+
+/** Every second point of a limb (and its last), so the wood has half the rings. */
+const halved = (branch) => {
+  const keep = branch.pts.map((_, i) => i).filter((i) => i % 2 === 0 || i === branch.pts.length - 1);
+  return keep.length < 2 ? branch : { ...branch, pts: keep.map((i) => branch.pts[i]), radii: keep.map((i) => branch.radii[i]) };
+};
+
+/**
+ * Two crossed quads per card: one facing out of the crown, one turned a third of the way round, so the card shows
+ * leaves from the side too. Normals lean out and up, the way light falls on a crown.
+ */
+function cardGeometry(cards) {
+  const position = [], normal = [], uv = [], color = [];
+  const right = new THREE.Vector3(), up = new THREE.Vector3(), face = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
+  const top = Math.max(...cards.map((card) => card.centre.y)), bottom = Math.min(...cards.map((card) => card.centre.y));
+  cards.forEach((card, index) => {
+    const tile = index % 4;
+    const [u0, v0] = [(tile & 1) * 0.5, 0.5 - (tile >> 1) * 0.5];
+    n.copy(card.out).addScaledVector(UP, 0.5).normalize();
+    // A little lighter towards the top of the crown, a little play between cards.
+    const shade = (0.86 + 0.14 * ((card.centre.y - bottom) / Math.max(1e-6, top - bottom))) * (0.95 + 0.1 * ((index * 0.618) % 1));
+    for (const turn of [0, Math.PI / 3]) {
+      face.copy(card.out).applyAxisAngle(UP, turn);
+      up.copy(Math.abs(face.y) > 0.95 ? new THREE.Vector3(0, 0, -1) : UP);
+      up.addScaledVector(face, -up.dot(face)).normalize();
+      right.crossVectors(up, face).normalize();
+      for (const [a, b] of corners) {
+        p.copy(card.centre).addScaledVector(right, a * card.size).addScaledVector(up, b * card.size);
+        position.push(p.x, p.y, p.z);
+        normal.push(n.x, n.y, n.z);
+        uv.push(u0 + ((a + 1) / 2) * 0.5, v0 + ((b + 1) / 2) * 0.5);
+        color.push(shade, shade, shade);
+      }
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  return geometry;
+}
+
+/**
+ * @param {string} id a kind with grown rules (derive.js `grownRules`)
+ * @param {{season?: string, trees: {cards: number, sides: number, twig: number}, uniforms: object, own?: <T>(resource: T) => T}} options
+ *   `trees` the level's budget (quality.js)
+ * @returns {{near: import("../asset.js").PlantPart[], far: import("../asset.js").PlantPart[], vary: true}}
+ */
+export function cardTreeParts(id, { season = "summer", trees, uniforms, own = (x) => x }) {
+  const { rules, grown } = growth(id, season);
+  const random = seededRandom(1);
+  const wood = own(bodyMaterial(uniforms, 0.02));
+  const near = [{ geometry: own(branchGeometry(limbs(grown.branches, trees), rules.bark, rules, random, trees.sides)), material: wood }];
+  const trunk = grown.branches.filter((branch) => branch.level === 0).map(halved);
+  const far = [{ geometry: own(branchGeometry(trunk, rules.bark, rules, seededRandom(1), Math.min(trees.sides, 5))), material: wood }];
+  const palette = rules.palette[season];
+  if (!palette) return { near, far, vary: true };
+  const all = sprays(grown);
+  const crown = new THREE.Box3();
+  for (const leaf of grown.leaves) crown.expandByPoint(leaf.p);
+  for (const branch of grown.branches.filter((b) => b.level === 0)) for (const point of branch.pts) crown.expandByPoint(point);
+  const cards = cardLayout(all, trees.cards).map((card) => fitted(card, crown));
+  const sizes = cards.map((card) => card.size).sort((a, b) => a - b);
+  const map = own(sprayTexture(grown, rules, season, { radius: sizes[Math.floor(sizes.length / 2)] }));
+  near.push({ geometry: own(cardGeometry(cards)), material: own(foliageMaterial(map, { wind: 0.02, uniforms })), depth: own(foliageDepth(map)) });
+  // The cores: a ball of 0.7 of their sprays' size, a little inside them, and inside the tree's box too.
+  const cores = cardLayout(all, Math.max(1, Math.round(trees.cards / CARDS_PER_CORE)))
+    .map((core) => fitted(core, crown, 0.3, 0.7))
+    .map((core, i) => ({ p: core.centre, r: core.size * 0.7, outer: 0.6, tone: (i * 0.618) % 1 }));
+  const body = own(coreGeometry(cores, palette, rules.tint, rules.coreSquash));
+  const coreMaterial = own(bodyMaterial(uniforms, 0.02));
+  near.push({ geometry: body, material: coreMaterial });
+  far.push({ geometry: body, material: coreMaterial });
+  return { near, far, vary: true };
+}

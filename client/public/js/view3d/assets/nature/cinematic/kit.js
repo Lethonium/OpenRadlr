@@ -11,8 +11,9 @@
  * sample (`CINE_SEED`), so the average of a recording's samples is a smooth blend.
  */
 import * as THREE from "../../../../three.js";
-import { addHook } from "../../materials.js";
+import { addHook, createSharedUniforms } from "../../materials.js";
 import { createOwner } from "../../owner.js";
+import { cardTreeParts } from "./cardTree.js";
 import { GROWN, LIGHT, SEED, SHADOW, grownRules, thinned } from "./derive.js";
 import { branchGeometry, coreGeometry, flowerGeometry, leafGeometry, needleGeometry } from "./grow.js";
 
@@ -158,8 +159,31 @@ export function grownAsset(id) {
   return grownAssets.get(id);
 }
 
-/** `assets` with every kind that has a grown species swapped for it while the cinematic plants are on. */
-export function plantKit(assets) {
-  if (!on) return assets;
-  return Object.fromEntries(Object.entries(assets).map(([id, base]) => [id, wrap(id, base)]));
+const cardTrees = new Map();
+/** A kind's card tree at a level's budget (`trees`), in the plants' contract. */
+function cardTree(id, base, trees) {
+  const key = `${id}/${trees.cards}/${trees.sides}/${trees.twig}/${trees.wood}`;
+  if (!cardTrees.has(key)) {
+    const parts = (options = {}) => cardTreeParts(id, { ...options, uniforms: options.uniforms ?? createSharedUniforms(), trees });
+    const create = ({ track, ...options } = {}) => {
+      const owner = createOwner(track);
+      const { near } = parts({ ...options, own: owner.own });
+      return { object: group(near), dispose: () => owner.disposeAll() };
+    };
+    cardTrees.set(key, Object.freeze({ meta: base.meta, parts, create, impostor: base.impostor }));
+  }
+  return cardTrees.get(key);
+}
+
+/**
+ * The plants a level draws: with the cinematic plants on, every kind with a grown species as that; else, from
+ * Medium up (`settings.trees`), every kind with a grown tree shape as its card tree (cardTree.js); else `assets`.
+ * @param {Record<string, any>} assets
+ * @param {{trees: {cards: number, sides: number, twig: number, wood: number} | null} | null} [settings] the level's
+ */
+export function plantKit(assets, settings = null) {
+  if (on) return Object.fromEntries(Object.entries(assets).map(([id, base]) => [id, wrap(id, base)]));
+  const trees = settings?.trees;
+  if (!trees) return assets;
+  return Object.fromEntries(Object.entries(assets).map(([id, base]) => [id, grownRules(id) ? cardTree(id, base, trees) : base]));
 }
