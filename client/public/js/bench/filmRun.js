@@ -236,6 +236,9 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     view.viewOffset = base;
     setSunJitter(0, 0, 0);
     gpu.show();
+    // Waits for the GPU (a one-pixel read), so the frame's time is what the GPU took.
+    const gl = view.engine.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     context.drawImage(canvas, 0, 0, width, height);
   };
   const accumulateCpu = (i) => {
