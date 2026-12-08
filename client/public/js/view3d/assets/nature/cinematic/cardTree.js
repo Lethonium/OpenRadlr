@@ -8,13 +8,15 @@ import * as THREE from "../../../../three.js";
 import { seededRandom } from "../../../../world/noise.js";
 import { bodyMaterial, foliageDepth, foliageMaterial } from "../foliage.js";
 import { cardLayout, growth, sprays } from "./derive.js";
-import { branchGeometry, coreGeometry } from "./grow.js";
+import { branchGeometry } from "./grow.js";
 import { sprayTexture } from "./sprayTexture.js";
 
 /** How far a card sits inside the crown, as a share of its size. */
 const INWARD = 0.5;
 /** How far a card's leaves reach from its centre, as a share of its size (the texture's ball of leaves). */
 export const REACH = 0.9;
+/** Cards a little bigger than their sprays, so neighbours overlap and the crown reads closed. */
+const CARD_GROW = 1.25;
 /** Cards per dark core inside the crown. */
 const CARDS_PER_CORE = 10;
 
@@ -45,15 +47,37 @@ function limbs(branches, { twig, sides, wood }) {
  * one still reaching past the leaves and trunk (`crown`, a slim column's few big cards) is moved back inside it, and made
  * smaller only where the box is narrower than the card.
  */
-function fitted(card, crown, inward = INWARD, reach = REACH) {
+function fitted(card, crown, inward = INWARD, reach = REACH, grow = 1) {
   const centre = card.centre.clone().addScaledVector(card.out, -card.size * inward);
-  let size = card.size;
-  for (const axis of ["x", "z"]) {
+  let size = card.size * grow;
+  for (const axis of ["x", "y", "z"]) {
     const [low, high] = [crown.min[axis], crown.max[axis]];
     size = Math.min(size, (high - low) / (2 * reach));
     centre[axis] = Math.min(high - reach * size, Math.max(low + reach * size, centre[axis]));
   }
   return { ...card, centre, size };
+}
+
+/** Low balls (20 triangles each) in the leaves' mean colour, darkened, with round normals so they show no facets. */
+function coreBalls(cores, palette, squash) {
+  const base = new THREE.IcosahedronGeometry(1, 0);
+  const bp = base.attributes.position;
+  const colour = palette.reduce((sum, hex) => sum.add(new THREE.Color(hex)), new THREE.Color(0, 0, 0)).multiplyScalar(0.7 / palette.length);
+  const position = [], normal = [], color = [];
+  for (const core of cores) {
+    for (let i = 0; i < bp.count; i++) {
+      const [x, y, z] = [bp.getX(i), bp.getY(i), bp.getZ(i)];
+      position.push(core.p.x + x * core.r, core.p.y + y * core.r * squash, core.p.z + z * core.r);
+      normal.push(x, y, z);
+      color.push(colour.r, colour.g, colour.b);
+    }
+  }
+  base.dispose();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  return geometry;
 }
 
 /** Every second point of a limb (and its last), so the wood has half the rings. */
@@ -63,8 +87,9 @@ const halved = (branch) => {
 };
 
 /**
- * Two crossed quads per card: one facing out of the crown, one turned a third of the way round, so the card shows
- * leaves from the side too. Normals lean out and up, the way light falls on a crown.
+ * Three quads per card: one facing out of the crown, one turned a third of the way round, one lying flat, so the
+ * card shows leaves from the side, from below and from above. Normals lean out and up, the way light falls on a
+ * crown.
  */
 function cardGeometry(cards) {
   const position = [], normal = [], uv = [], color = [];
@@ -78,10 +103,18 @@ function cardGeometry(cards) {
     n.copy(card.out).addScaledVector(UP, 0.5).normalize();
     // A little lighter towards the top of the crown, a little play between cards.
     const shade = (0.86 + 0.14 * ((card.centre.y - bottom) / Math.max(1e-6, top - bottom))) * (0.95 + 0.1 * ((index * 0.618) % 1));
-    for (const turn of [0, Math.PI / 3]) {
-      face.copy(card.out).applyAxisAngle(UP, turn);
-      up.copy(Math.abs(face.y) > 0.95 ? new THREE.Vector3(0, 0, -1) : UP);
-      up.addScaledVector(face, -up.dot(face)).normalize();
+    for (const turn of [0, Math.PI / 3, null]) {
+      if (turn === null) {
+        // Flat: its "up" in the picture along the card's way out, level.
+        face.copy(UP);
+        up.set(card.out.x, 0, card.out.z);
+        if (up.lengthSq() < 1e-6) up.set(0, 0, -1);
+        up.normalize();
+      } else {
+        face.copy(card.out).applyAxisAngle(UP, turn);
+        up.copy(Math.abs(face.y) > 0.95 ? new THREE.Vector3(0, 0, -1) : UP);
+        up.addScaledVector(face, -up.dot(face)).normalize();
+      }
       right.crossVectors(up, face).normalize();
       for (const [a, b] of corners) {
         p.copy(card.centre).addScaledVector(right, a * card.size).addScaledVector(up, b * card.size);
@@ -118,15 +151,15 @@ function shapeOf(id, season, trees) {
     const crown = new THREE.Box3();
     for (const leaf of grown.leaves) crown.expandByPoint(leaf.p);
     for (const branch of grown.branches.filter((b) => b.level === 0)) for (const point of branch.pts) crown.expandByPoint(point);
-    const cards = cardLayout(all, trees.cards).map((card) => fitted(card, crown));
+    const cards = cardLayout(all, trees.cards).map((card) => fitted(card, crown, INWARD, REACH, CARD_GROW));
     const sizes = cards.map((card) => card.size).sort((a, b) => a - b);
     shape.map = sprayTexture(grown, rules, season, { radius: sizes[Math.floor(sizes.length / 2)] });
     shape.cards = cardGeometry(cards);
-    // The cores: a ball of 0.7 of their sprays' size, a little inside them, and inside the tree's box too.
+    // The cores: small dark balls deep inside their sprays, only to close the gaps between the cards.
     const cores = cardLayout(all, Math.max(1, Math.round(trees.cards / CARDS_PER_CORE)))
-      .map((core) => fitted(core, crown, 0.3, 0.7))
-      .map((core, i) => ({ p: core.centre, r: core.size * 0.7, outer: 0.6, tone: (i * 0.618) % 1 }));
-    shape.cores = coreGeometry(cores, palette, rules.tint, rules.coreSquash);
+      .map((core) => fitted(core, crown, 0.6, 0.4))
+      .map((core) => ({ p: core.centre, r: core.size * 0.4 }));
+    shape.cores = coreBalls(cores, palette, rules.coreSquash ?? 0.78);
   }
   shapes.set(key, shape);
   return shape;

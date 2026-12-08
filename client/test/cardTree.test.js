@@ -24,10 +24,10 @@ function shownBox(parts) {
     box.union(part.geometry.boundingBox);
   }
   const cards = cardPart(parts)?.geometry.attributes.position;
-  for (let i = 0; cards && i < cards.count; i += 12) {
+  for (let i = 0; cards && i < cards.count; i += 18) {
     const centre = new THREE.Vector3();
-    for (let k = 0; k < 12; k++) centre.add(p.fromBufferAttribute(cards, i + k));
-    centre.divideScalar(12);
+    for (let k = 0; k < 18; k++) centre.add(p.fromBufferAttribute(cards, i + k));
+    centre.divideScalar(18);
     const size = p.fromBufferAttribute(cards, i).distanceTo(centre) / Math.SQRT2;
     box.expandByPoint(centre.clone().addScalar(REACH * size)).expandByPoint(centre.clone().addScalar(-REACH * size));
   }
