@@ -510,7 +510,7 @@ export function branchGeometry(branches, barkHex, rules, random, maxSides = Infi
 const SNOW = new THREE.Color("#f2f6fb");
 
 /** A leaf's colour: palette, sun-and-shade tint, a little hue play; snow on the upward faces of evergreens in winter. */
-function leafColour(c, leaf, colours, light, shade, snow, hsl) {
+export function leafColour(c, leaf, colours, light, shade, snow, hsl) {
   c.copy(colours[Math.floor(leaf.tone * colours.length) % colours.length]);
   c.lerp(light, Math.max(0, leaf.top - 0.45) * 0.55 * leaf.outer).lerp(shade, (1 - leaf.top) * 0.35 + (1 - leaf.outer) * 0.5);
   c.getHSL(hsl);

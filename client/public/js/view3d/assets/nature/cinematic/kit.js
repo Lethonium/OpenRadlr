@@ -13,7 +13,7 @@
 import * as THREE from "../../../../three.js";
 import { addHook, createSharedUniforms, translucent } from "../../materials.js";
 import { createOwner } from "../../owner.js";
-import { cardTreeParts } from "./cardTree.js";
+import { leafTreeParts } from "./leafTree.js";
 import { GROWN, LIGHT, SEED, SHADOW, growth, grownRules, thinned } from "./derive.js";
 import { seededRandom } from "../../../../world/noise.js";
 import { branchGeometry, coreGeometry, flowerGeometry, leafGeometry, needleGeometry } from "./grow.js";
@@ -195,12 +195,19 @@ export function grownAsset(id) {
   return grownAssets.get(id);
 }
 
+/** A test aid (the film bench): every level's leaf trees keep one leaf in this many instead of the level's own. */
+let keepOverride = null;
+export function setLeafKeep(keep = null) {
+  keepOverride = keep;
+}
+
 const cardTrees = new Map();
 /** A kind's card tree at a level's budget (`trees`), in the plants' contract. */
-function cardTree(id, base, trees) {
-  const key = `${id}/${trees.cards}/${trees.sides}/${trees.twig}/${trees.wood}`;
+function cardTree(id, base, level) {
+  const trees = keepOverride ? { ...level, keep: keepOverride } : level;
+  const key = `${id}/${trees.keep}/${trees.sides}/${trees.twig}/${trees.wood}`;
   if (!cardTrees.has(key)) {
-    const parts = (options = {}) => cardTreeParts(id, { ...options, uniforms: options.uniforms ?? createSharedUniforms(), trees });
+    const parts = (options = {}) => leafTreeParts(id, { ...options, uniforms: options.uniforms ?? createSharedUniforms(), trees });
     const create = ({ track, ...options } = {}) => {
       const owner = createOwner(track);
       const { near } = parts({ ...options, own: owner.own });

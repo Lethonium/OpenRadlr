@@ -20,7 +20,7 @@ import { FullScreenQuad } from "../../vendor/three/addons/postprocessing/Pass.js
 import { setHiddenLayers, setImpostorNear, setPixelShare, setQualityOff } from "../view3d/quality.js";
 import { View3D } from "../view3d/view3d.js";
 import { halton } from "../view3d/cinematic.js";
-import { CINE_SEED, setCinematicClose, setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
+import { CINE_SEED, setCinematicClose, setCinematicPlants, setLeafKeep } from "../view3d/assets/nature/cinematic/kit.js";
 import { setSunJitter } from "../view3d/scene/worldScene.js";
 import { droneLens } from "../view3d/lenses.js";
 import { MENU_CAMERA, MenuCamera } from "../view3d/menuCamera.js";
@@ -168,6 +168,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   // `camera`: the ride camera's mode (chase, close, drone, side).
   const cine = command.cinematic ? { samples: 8, sunDisk: 0.035, suns: 4, close: 40, gpu: true, ...command.cinematic } : null;
   setCinematicPlants(Boolean(cine) && cine.grown !== false);
+  // `keep`: the real-time leaf trees keep one leaf in this many (a look test of the levels' ratio).
+  setLeafKeep(cine?.keep ?? null);
   setCinematicClose(cine?.close ?? 40);
   progress("building the world");
   const world = await loadWorld(command.route ?? null, "ultra");
@@ -342,6 +344,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   }
   view.dispose();
   setCinematicPlants(false);
+  setLeafKeep(null);
   if (cine) {
     const per = (v) => Math.round(v / Math.max(1, timing.frames));
     json.cinematic = { ...cine, msPerFrame: Math.round((performance.now() - started) / part.count), steady: { frame: per(timing.frame), draw: per(timing.draw), add: per(timing.add) }, renderScale, canvas: [canvas.width, canvas.height] };
