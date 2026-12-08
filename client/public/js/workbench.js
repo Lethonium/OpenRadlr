@@ -16,6 +16,10 @@ import { createTracker } from "./view3d/scene/tracker.js";
 import { TIME_PRESETS, environmentAt, resolvePreset } from "./world/daylight.js";
 import { SEASONS } from "./world/seasons.js";
 import { WORKBENCH_ASSETS, WORKBENCH_TIMES, benchAssets, groundAsset, workbenchState } from "./workbenchState.js";
+import { setCinematicPlants } from "./view3d/assets/nature/cinematic/kit.js";
+
+// Dev aid: `?cinematic=1` shows the grown plants as Cinematic draws them (the full trees), to compare with a level's.
+setCinematicPlants(new URLSearchParams(location.search).get("cinematic") === "1");
 
 const IDS = Object.keys(WORKBENCH_ASSETS);
 const GROUND = Object.freeze({ spring: "#7fae4f", summer: "#7aa24a", autumn: "#9a9a50", winter: "#e9eef2" });
@@ -27,6 +31,9 @@ const stage = el("stage");
 const tracker = createTracker();
 const engine = engineFor(canvas);
 const state = { ...workbenchState(location.search), options: {}, turn: true, yaw: 0.8, pitch: 0.35, zoom: 1 };
+// Dev aid: `?view=yaw,pitch,zoom` holds the camera still there (stills to compare side by side).
+const held = new URLSearchParams(location.search).get("view")?.split(",").map(Number);
+if (held?.length === 3 && held.every(Number.isFinite)) Object.assign(state, { turn: false, yaw: held[0], pitch: held[1], zoom: held[2] });
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 6000);
 const world = createWorldScene({ season: state.season }, { settings: qualitySettings(state.quality), track: tracker.track });
 const ground = new THREE.Mesh(tracker.track(new THREE.CircleGeometry(1, 64)), tracker.track(new THREE.MeshStandardMaterial({ roughness: 1 })));

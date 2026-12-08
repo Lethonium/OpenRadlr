@@ -816,7 +816,7 @@ test("a layer built ahead gets the bands of the time it is swapped in, also when
   assert.deepEqual(meshes, [], "no band left over the road");
 });
 
-test("a level switch plants the new level's card trees", () => {
+test("a level switch plants the new level's grown trees", () => {
   const { world } = planned("ultra");
   /** The most triangles a near tree of the forest has. */
   const heaviest = () => {
@@ -827,9 +827,9 @@ test("a level switch plants the new level's card trees", () => {
     });
     return worst;
   };
-  // Ultra's card trees are heavier than any of Medium's (or today's trees).
-  assert.ok(heaviest() > 900, `ultra ${heaviest()}`);
+  // Ultra's grown trees are heavier than Medium's.
+  const ultra = heaviest();
   world.setQuality(qualitySettings("medium"));
-  assert.ok(heaviest() > 0 && heaviest() <= 900, `medium ${heaviest()}`);
+  assert.ok(heaviest() > 0 && heaviest() < ultra / 2, `medium ${heaviest()}, ultra ${ultra}`);
   world.dispose();
 });

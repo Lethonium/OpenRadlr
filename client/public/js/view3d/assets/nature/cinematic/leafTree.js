@@ -8,8 +8,8 @@ import * as THREE from "../../../../three.js";
 import { seededRandom } from "../../../../world/noise.js";
 import { bodyMaterial } from "../foliage.js";
 import { cloudShadows, addHook, translucent, windify } from "../../materials.js";
-import { growth } from "./derive.js";
-import { branchGeometry, leafColour } from "./grow.js";
+import { cardLayout, growth, sprays } from "./derive.js";
+import { branchGeometry, coreGeometry, leafColour } from "./grow.js";
 
 /** How much more often an edge leaf stays than the innermost one. */
 const EDGE_BIAS = 4;
@@ -26,7 +26,7 @@ const hash = (i) => {
  * @param {{outer: number, size: number}[]} leaves
  * @param {number} keep
  */
-export function keptLeaves(leaves, keep) {
+export function keptLeaves(leaves, keep, grow = Infinity) {
   if (!leaves.length) return [];
   let low = Infinity, high = -Infinity;
   for (const leaf of leaves) [low, high] = [Math.min(low, leaf.outer), Math.max(high, leaf.outer)];
@@ -35,7 +35,7 @@ export function keptLeaves(leaves, keep) {
   const kept = [];
   leaves.forEach((leaf, i) => {
     const chance = Math.min(1, weight(leaf) / (mean * keep));
-    if (hash(i) < chance) kept.push({ ...leaf, size: leaf.size / Math.sqrt(chance) });
+    if (hash(i) < chance) kept.push({ ...leaf, size: leaf.size * Math.min(grow, 1 / Math.sqrt(chance)) });
   });
   return kept;
 }
@@ -72,6 +72,20 @@ function leafDiamonds(leaves, palette, rules, snow) {
   return geometry;
 }
 
+/**
+ * Shade inside the crown, as Cinematic fills it (grow.js `coreGeometry`): one low-poly lump per group of sprays,
+ * the sprays merged down to `count`, each sunk a little behind its leaves so they cover it.
+ */
+function lumpGeometry(grown, count, palette, rules) {
+  const cores = cardLayout(sprays(grown), count).map((card, i) => ({
+    p: card.centre.clone().addScaledVector(card.out, -card.size * 0.4),
+    r: card.size * 0.42,
+    outer: 1,
+    tone: hash(i + 7),
+  }));
+  return coreGeometry(cores, palette, { shade: palette[palette.length >> 1] }, rules.coreSquash ?? 0.78);
+}
+
 /** Every second point of a limb (and its last), so the wood has half the rings. */
 const halved = (branch) => {
   const keep = branch.pts.map((_, i) => i).filter((i) => i % 2 === 0 || i === branch.pts.length - 1);
@@ -97,16 +111,20 @@ function limbs(branches, { twig, sides, wood }) {
 const shapes = new Map();
 /** A kind's leaf tree as geometry, built once per season and budget: `wood`, `trunk`, and with leaves `leaves`. */
 function shapeOf(id, season, trees) {
-  const key = `${id}/${season}/${trees.keep}/${trees.sides}/${trees.twig}/${trees.wood}`;
+  const key = `${id}/${season}/${trees.keep}/${trees.grow}/${trees.lumps}/${trees.sides}/${trees.twig}/${trees.wood}`;
   if (shapes.has(key)) return shapes.get(key);
   const { rules, grown } = growth(id, season);
   const shape = {
     wood: branchGeometry(limbs(grown.branches, trees), rules.bark, rules, seededRandom(1), trees.sides),
     trunk: branchGeometry(grown.branches.filter((branch) => branch.level === 0).map(halved), rules.bark, rules, seededRandom(1), Math.min(trees.sides, 5)),
     leaves: null,
+    lumps: null,
   };
   const palette = rules.palette[season];
-  if (palette) shape.leaves = leafDiamonds(keptLeaves(grown.leaves, trees.keep), palette, rules, season === "winter" && Boolean(rules.evergreen));
+  if (palette) {
+    shape.leaves = leafDiamonds(keptLeaves(grown.leaves, trees.keep, trees.grow), palette, rules, season === "winter" && Boolean(rules.evergreen));
+    if (trees.lumps && grown.leaves.length) shape.lumps = lumpGeometry(grown, trees.lumps, palette, rules);
+  }
   shapes.set(key, shape);
   return shape;
 }
@@ -128,6 +146,7 @@ export function leafTreeParts(id, { season = "summer", trees, uniforms, own = (x
   const wood = own(bodyMaterial(uniforms, 0.02));
   const near = [{ geometry: own(shape.wood.clone()), material: wood }];
   const far = [{ geometry: own(shape.trunk.clone()), material: wood }];
+  if (shape.lumps) near.push({ geometry: own(shape.lumps.clone()), material: own(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 })) });
   if (shape.leaves) near.push({ geometry: own(shape.leaves.clone()), material: own(leafMaterial(uniforms)) });
   return { near, far, vary: true };
 }

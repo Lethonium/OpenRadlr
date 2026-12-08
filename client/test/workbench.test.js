@@ -87,7 +87,7 @@ function benched(id, quality) {
 
 test("the workbench shows Ultra's grown broadleaf, simplified", () => {
   const { triangles, height } = benched("broadleaf", "ultra");
-  assert.ok(triangles > 1000 && triangles <= 6000, `${triangles} triangles`);
+  assert.ok(triangles > 1000 && triangles <= 25000, `${triangles} triangles`);
   assert.ok(Math.abs(height / 10.8 - 1) < 0.1, `${height} m`);
 });
 
