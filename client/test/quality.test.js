@@ -227,7 +227,7 @@ test("offSwitchesAt leaves out the effects a level has off already", () => {
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "grown", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
@@ -383,4 +383,13 @@ test("grown trees from Medium up, with fewer cards per step down", () => {
   const cards = ["medium", "high", "ultra"].map((level) => qualitySettings(level).trees.cards);
   assert.deepEqual(cards, [50, 90, 150]);
   assert.ok(Object.isFrozen(qualitySettings("ultra").trees));
+});
+
+test("off=grown draws today's trees at every level", () => {
+  setQualityOff(["grown"]);
+  try {
+    assert.ok(QUALITY_LEVELS.every((level) => qualitySettings(level).trees === null));
+  } finally {
+    setQualityOff([]);
+  }
 });

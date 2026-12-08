@@ -106,6 +106,8 @@ const OFF_SWITCHES = Object.freeze({
   preload: { preloadReach: 0 },
   // The impostors' reach to 0 (applied with `?impostorNear=` below): no bake, the 3D far trees as before.
   impostors: {},
+  // Today's trees instead of the grown ones from Medium up (the bench's way to compare against them).
+  grown: { trees: null },
   // Trials (the bench's effects run): look-keeping savings measured before they become a level's own.
   shadow2: { shadowEvery: 2 },
   bloomq: { bloomScale: 0.25 },
