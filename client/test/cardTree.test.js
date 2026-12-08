@@ -23,12 +23,11 @@ function shownBox(parts) {
     part.geometry.computeBoundingBox();
     box.union(part.geometry.boundingBox);
   }
-  const cards = cardPart(parts)?.geometry.attributes.position;
-  for (let i = 0; cards && i < cards.count; i += 18) {
-    const centre = new THREE.Vector3();
-    for (let k = 0; k < 18; k++) centre.add(p.fromBufferAttribute(cards, i + k));
-    centre.divideScalar(18);
-    const size = p.fromBufferAttribute(cards, i).distanceTo(centre) / Math.SQRT2;
+  const geometry = cardPart(parts)?.geometry;
+  for (let i = 0; geometry && i < geometry.attributes.position.count; i += 6) {
+    const centre = p.fromBufferAttribute(geometry.attributes.position, i).clone();
+    const corner = geometry.attributes.cardCorner;
+    const size = Math.hypot(corner.getX(i), corner.getY(i)) / Math.SQRT2;
     box.expandByPoint(centre.clone().addScalar(REACH * size)).expandByPoint(centre.clone().addScalar(-REACH * size));
   }
   return box;
@@ -75,9 +74,11 @@ test("a bare winter tree has wood only", () => {
   assert.equal(cardPart(parts), undefined);
 });
 
-test("cards cut out their leaves and sway in the wind", () => {
-  const { material } = cardPart(build("birch", "high"));
+test("cards cut out their leaves, sway in the wind and face the camera, in their shadows too", () => {
+  const { material, depth } = cardPart(build("birch", "high"));
   assert.ok(material.alphaTest > 0);
+  assert.match(material.userData.hookKey, /faceCamera/);
+  assert.match(depth.userData.hookKey, /faceCamera/);
   assert.match(material.userData.hookKey, /\|w0\.02/);
 });
 
