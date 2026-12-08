@@ -8,7 +8,7 @@ import * as THREE from "../../three.js";
 import { createGrainTexture, createSharedUniforms } from "../assets/materials.js";
 import { createSea } from "./sea.js";
 import { NATURE } from "../assets/nature/index.js";
-import { grownAsset, plantKit } from "../assets/nature/cinematic/kit.js";
+import { plantKit } from "../assets/nature/cinematic/kit.js";
 import { createCloudLayer } from "./cloudLayer.js";
 import { createCropLayer } from "./cropLayer.js";
 import { createForestLayer } from "./forestLayer.js";
@@ -175,11 +175,10 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     {
       label: "impostors",
       layers: IMPOSTOR_LAYERS,
-      // Every tree kind is one entry; the season, the tile layout and whether the level grows its trees (from Medium
-      // up: the pictures show the grown tree's light version) decide the pictures.
-      key: () => (current.impostors.reach > 0 ? `${season}/${current.impostors.grid}/${current.impostors.tile}${current.trees ? "/grown" : ""}` : null),
+      // Every tree kind is one entry; the season and the tile layout decide the pictures.
+      key: () => (current.impostors.reach > 0 ? `${season}/${current.impostors.grid}/${current.impostors.tile}` : null),
       kinds: () => IMPOSTOR_KINDS.filter((id) => plan.trees?.[id]?.length || plan.roadside?.[id]?.length),
-      options: () => ({ grid: current.impostors.grid, tile: current.impostors.tile, assets: (kind) => (current.trees && grownAsset(kind) ? { id: kind, options: { version: "light", grown: true } } : { id: kind }) }),
+      options: () => ({ grid: current.impostors.grid, tile: current.impostors.tile }),
     },
     {
       label: "animal pictures",
@@ -214,13 +213,13 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   /** How each rebuildable layer is made, by the name of its object. */
   const makers = {
     terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan, shade: shadeFor() }),
-    forest: () => createForestLayer(plan, { ...plants(), assets: plantKit(NATURE, current), impostorHeights: impostorHeights() }),
+    forest: () => createForestLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
     impostors: () => createImpostorLayer(plan, { ...plants(), atlas: liveAtlas() }),
     crops: () => createCropLayer(plan, { ...plants(), ground: world.ground }),
-    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: plantKit(NATURE, current), impostorHeights: impostorHeights() }),
+    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
     fieldEdges: () => createFieldEdgeLayer(plan, { ...plants(), assets: NATURE, ground: world.ground }),
-    landRows: () => createLandRowLayer(plan, { ...plants(), assets: plantKit(NATURE, current) }),
-    scrub: () => createScrubLayer(plan, { ...plants(), assets: plantKit(NATURE, current) }),
+    landRows: () => createLandRowLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
+    scrub: () => createScrubLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
     grass: () => createGrassLayer(world.ground, plan, { ...plants(), shade: shadeFor() }),
     settlements: () => createSettlementLayer(plan, { ...plants(), facades, ground: world.ground }),
     farms: () => createFarmLayer(plan, { ...plants(), facades, ground: world.ground }),

@@ -19,11 +19,6 @@ export const WOODS = Object.freeze({
   farmTrees: 1, // the farmed share of the land carries no woods: density applies to the rest
   minAbove: 2.5, // no trees in the sea or on the beach
 });
-/**
- * The share of each plant kept outside the forest stretches from Medium up, where trees are grown (bigger crowns,
- * view3d/assets/nature/cinematic): open land would look crowded at the same count. Others keep all.
- */
-export const OPEN_SHARE = Object.freeze({ broadleaf: 0.7, olive: 0.8, umbrellaPine: 0.8 });
 /** [min, max] scale per plant; the others use `DEFAULT_SIZE`. */
 const SIZE = Object.freeze({ bush: Object.freeze([0.6, 1.1]), rock: Object.freeze([0.5, 1.6]), lavender: Object.freeze([0.8, 1.2]) });
 const DEFAULT_SIZE = Object.freeze([0.8, 1.3]);
@@ -99,11 +94,10 @@ function forestDensities(mix) {
 }
 
 /**
- * @param {{terrain: object, roads: import("../roads.js").RoadIndex, regions: object[], forests?: {x: number, z: number}[], seed: number, bounds: {x0: number, z0: number, x1: number, z1: number}, masks: import("./masks.js").Masks, water: number, budget: number, open?: Record<string, number> | null}} input
- *   `open` the share of each plant kept outside the forest stretches (`OPEN_SHARE`), null for all
+ * @param {{terrain: object, roads: import("../roads.js").RoadIndex, regions: object[], forests?: {x: number, z: number}[], seed: number, bounds: {x0: number, z0: number, x1: number, z1: number}, masks: import("./masks.js").Masks, water: number, budget: number}} input
  * @returns {Record<string, Float32Array>} per plant id: x, y, z, yaw, scale for each tree
  */
-export function planWoods({ terrain, roads, regions, forests = [], seed, bounds, masks, water, budget, open = null }) {
+export function planWoods({ terrain, roads, regions, forests = [], seed, bounds, masks, water, budget }) {
   const block = WOODS.block;
   const grid = { block, x0: Math.floor(bounds.x0 / block) * block, z0: Math.floor(bounds.z0 / block) * block };
   grid.columns = Math.ceil((bounds.x1 - grid.x0) / block);
@@ -154,8 +148,6 @@ export function planWoods({ terrain, roads, regions, forests = [], seed, bounds,
         if (y < water + WOODS.minAbove) continue;
         const kind = pickFrom(kindShares, uKind);
         const plant = pickFrom(Object.entries(REGION_STYLE[kind].trees.mix), uPlant);
-        // Thinned in the open: a draw of its own from this tree's numbers, so the trees kept stand where they did.
-        if (open && !wooded[k] && ((cell * 9973 + uSize * 7919) % 1) >= (open[plant] ?? 1)) continue;
         const [low, high] = SIZE[plant] ?? DEFAULT_SIZE;
         (lists[plant] ??= []).push(x, y, z, uYaw * Math.PI * 2, low + (high - low) * uSize);
         placed += 1;

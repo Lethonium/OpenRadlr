@@ -227,7 +227,7 @@ test("offSwitchesAt leaves out the effects a level has off already", () => {
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "grown", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
@@ -376,20 +376,4 @@ test("a level's share of the pixels is for touch screens: a desktop draws all of
 test("Medium blurs the distance as High and Ultra do: on the phone it costs no frame time (bench, 2026-12-01)", () => {
   assert.equal(qualitySettings("medium").depthOfField, true);
   assert.equal(qualitySettings("low").depthOfField, false, "Low draws straight to the canvas, without the final pass");
-});
-
-test("grown trees from Medium up, with fewer cards per step down", () => {
-  assert.equal(qualitySettings("low").trees, null);
-  const cards = ["medium", "high", "ultra"].map((level) => qualitySettings(level).trees.cards);
-  assert.deepEqual(cards, [90, 160, 260]);
-  assert.ok(Object.isFrozen(qualitySettings("ultra").trees));
-});
-
-test("off=grown draws today's trees at every level", () => {
-  setQualityOff(["grown"]);
-  try {
-    assert.ok(QUALITY_LEVELS.every((level) => qualitySettings(level).trees === null));
-  } finally {
-    setQualityOff([]);
-  }
 });

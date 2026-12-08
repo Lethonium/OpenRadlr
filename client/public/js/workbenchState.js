@@ -12,8 +12,7 @@ import { RIDERS } from "./view3d/assets/riders/index.js";
 import { vehicleAssets } from "./view3d/assets/riders/vehicles.js";
 import { vehicleLayout } from "./view3d/vehicleModel.js";
 import { SEASONS } from "./world/seasons.js";
-import { QUALITY_LEVELS, qualitySettings } from "./view3d/quality.js";
-import { plantKit } from "./view3d/assets/nature/cinematic/kit.js";
+import { QUALITY_LEVELS } from "./view3d/quality.js";
 import { TIME_PRESETS } from "./world/daylight.js";
 
 /**
@@ -21,13 +20,6 @@ import { TIME_PRESETS } from "./world/daylight.js";
  * the buildings ignore the plants' `uniforms`.
  */
 export const WORKBENCH_ASSETS = Object.freeze({ ...NATURE, ...BUILDINGS, ...PROPS, ...FLOATERS, ...PEOPLE, ...CREATURES, ...RIDERS, ...vehicleAssets(vehicleLayout) });
-
-/**
- * The assets as a level draws them: from Medium up each kind with a grown tree is its card tree (the same
- * individual as Cinematic's, assets/nature/cinematic/kit.js), else the asset as it is.
- * @param {string} quality a quality level
- */
-export const benchAssets = (quality) => plantKit(WORKBENCH_ASSETS, qualitySettings(quality));
 
 /** The times of day the workbench lights an asset with (no "auto": there is no clock here). */
 export const WORKBENCH_TIMES = Object.freeze(Object.keys(TIME_PRESETS));

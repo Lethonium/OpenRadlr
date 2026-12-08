@@ -7,7 +7,7 @@
  */
 import * as THREE from "../../three.js";
 import { WORKBENCH_ASSETS, groundAsset } from "../../workbenchState.js";
-import { grownAsset, plantKit } from "../assets/nature/cinematic/kit.js";
+import { plantKit } from "../assets/nature/cinematic/kit.js";
 
 /** A bake could not start or go on: no render target, no WebGL2, the context lost. Callers fall back to what they drew before. */
 export class BakeUnavailable extends Error {
@@ -53,15 +53,14 @@ export function createBakeCore({ season, track, uniforms }) {
   /**
    * Builds one asset alone.
    * @param {string} id a `WORKBENCH_ASSETS` id
-   * @param {object} [options] the asset's own options; `grown: true` stages the kind's grown tree (`grownAsset`)
+   * @param {object} [options] the asset's own options
    * @param {{yaw?: number}} [pose]
    * @returns {Staged}
    */
   function stage(id, options = {}, { yaw = 0 } = {}) {
-    const { grown = false, ...rest } = options;
-    const entry = (grown && grownAsset(id)) || plantKit(WORKBENCH_ASSETS)[id];
+    const entry = plantKit(WORKBENCH_ASSETS)[id];
     if (!entry) throw new Error(`no asset ${id}`);
-    const asset = entry.create({ ...rest, season, track, uniforms });
+    const asset = entry.create({ ...options, season, track, uniforms });
     const { object } = asset;
     groundAsset(object);
     object.rotation.y = yaw;

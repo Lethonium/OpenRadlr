@@ -8,7 +8,7 @@ import { RIDERS } from "../public/js/view3d/assets/riders/index.js";
 import { FLOATERS, PROPS } from "../public/js/view3d/assets/props/index.js";
 import * as THREE from "../public/js/three.js";
 import { PEOPLE } from "../public/js/view3d/assets/people/index.js";
-import { WORKBENCH_ASSETS, benchAssets, groundAsset, workbenchState } from "../public/js/workbenchState.js";
+import { WORKBENCH_ASSETS, groundAsset, workbenchState } from "../public/js/workbenchState.js";
 
 const FIRST = Object.keys(NATURE)[0];
 
@@ -71,27 +71,4 @@ test("a centred animal is lifted to sit on the ground, a standing one stays put"
   const cow = WORKBENCH_ASSETS.cow.create({});
   groundAsset(cow.object);
   assert.equal(cow.object.position.y, 0);
-});
-
-/** Triangles and height of an asset as the workbench builds it at a level. */
-function benched(id, quality) {
-  const { object, dispose } = benchAssets(quality)[id].create({ season: "summer" });
-  let triangles = 0;
-  object.traverse((mesh) => {
-    if (mesh.isMesh) triangles += (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3;
-  });
-  const height = new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3()).y;
-  dispose();
-  return { triangles, height };
-}
-
-test("the workbench shows Ultra's grown broadleaf, simplified", () => {
-  const { triangles, height } = benched("broadleaf", "ultra");
-  assert.ok(triangles > 1000 && triangles <= 25000, `${triangles} triangles`);
-  assert.ok(Math.abs(height / 10.8 - 1) < 0.1, `${height} m`);
-});
-
-test("the workbench shows Low's broadleaf as it is today", () => {
-  const { height } = benched("broadleaf", "low");
-  assert.ok(Math.abs(height / 7.4 - 1) < 0.05, `${height} m`);
 });

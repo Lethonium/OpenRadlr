@@ -6,7 +6,7 @@ import * as THREE from "../../../three.js";
 import { seededRandom } from "../../../world/noise.js";
 
 /** A square-ish RGBA texture over `data`, mipmapped, in sRGB. */
-export function texture(data, width, height) {
+function texture(data, width, height) {
   const map = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
@@ -19,7 +19,7 @@ export function texture(data, width, height) {
 }
 
 /** Transparent texels carry a mid colour, so mipmaps do not dim the edges. */
-export const blank = (width, height, rgb) => {
+const blank = (width, height, rgb) => {
   const data = new Uint8Array(width * height * 4);
   for (let i = 0; i < width * height; i += 1) data.set([...rgb, 0], i * 4);
   return data;

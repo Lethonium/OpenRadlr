@@ -13,7 +13,6 @@ import { buildGroundGrids, groundExtent } from "../public/js/view3d/world.js";
 import { createImpostorBake } from "../public/js/view3d/bake/impostorBake.js";
 import { BakeUnavailable } from "../public/js/view3d/bake/bakeCore.js";
 import { fakeRenderer } from "./support/fakeRenderer.js";
-import { NATURE } from "../public/js/view3d/assets/nature/index.js";
 
 const day = environmentAt(resolvePreset("day"), "summer");
 const night = environmentAt(resolvePreset("night"), "summer");
@@ -495,8 +494,7 @@ test("a device that cannot bake the animals keeps their 3D animals", () => {
   const baker = fakeBaker();
   world.setBaker(
     (options) => {
-      // The animals' set: its kinds are pictures of animals, not trees.
-      if (options.kinds.some((kind) => !(kind in NATURE))) throw new BakeUnavailable(new Error("no render target"));
+      if (options.assets) throw new BakeUnavailable(new Error("no render target"));
       return baker.make(options);
     },
     { onEvent: (text) => events.push(text), now: baker.now },
@@ -814,22 +812,4 @@ test("a layer built ahead gets the bands of the time it is swapped in, also when
   const meshes = [];
   highlight.traverse((o) => o.isMesh && meshes.push(o));
   assert.deepEqual(meshes, [], "no band left over the road");
-});
-
-test("a level switch plants the new level's grown trees", () => {
-  const { world } = planned("ultra");
-  /** The most triangles a near tree of the forest has. */
-  const heaviest = () => {
-    let worst = 0;
-    world.scene.getObjectByName("forest").traverse((object) => {
-      if (!object.isGroup || !/-near$/.test(object.name)) return;
-      worst = Math.max(worst, object.children.reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count / 3, 0));
-    });
-    return worst;
-  };
-  // Ultra's grown trees are heavier than Medium's.
-  const ultra = heaviest();
-  world.setQuality(qualitySettings("medium"));
-  assert.ok(heaviest() > 0 && heaviest() < ultra / 2, `medium ${heaviest()}, ultra ${ultra}`);
-  world.dispose();
 });
