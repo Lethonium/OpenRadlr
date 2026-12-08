@@ -23,11 +23,12 @@ function shownBox(parts) {
     part.geometry.computeBoundingBox();
     box.union(part.geometry.boundingBox);
   }
-  const geometry = cardPart(parts)?.geometry;
-  for (let i = 0; geometry && i < geometry.attributes.position.count; i += 6) {
-    const centre = p.fromBufferAttribute(geometry.attributes.position, i).clone();
-    const corner = geometry.attributes.cardCorner;
-    const size = Math.hypot(corner.getX(i), corner.getY(i)) / Math.SQRT2;
+  const cards = cardPart(parts)?.geometry.attributes.position;
+  for (let i = 0; cards && i < cards.count; i += 6) {
+    const centre = new THREE.Vector3();
+    for (let k = 0; k < 6; k++) centre.add(p.fromBufferAttribute(cards, i + k));
+    centre.divideScalar(6);
+    const size = p.fromBufferAttribute(cards, i).distanceTo(centre) / Math.SQRT2;
     box.expandByPoint(centre.clone().addScalar(REACH * size)).expandByPoint(centre.clone().addScalar(-REACH * size));
   }
   return box;
@@ -74,11 +75,9 @@ test("a bare winter tree has wood only", () => {
   assert.equal(cardPart(parts), undefined);
 });
 
-test("cards cut out their leaves, sway in the wind and face the camera, in their shadows too", () => {
-  const { material, depth } = cardPart(build("birch", "high"));
+test("cards cut out their leaves and sway in the wind", () => {
+  const { material } = cardPart(build("birch", "high"));
   assert.ok(material.alphaTest > 0);
-  assert.match(material.userData.hookKey, /faceCamera/);
-  assert.match(depth.userData.hookKey, /faceCamera/);
   assert.match(material.userData.hookKey, /\|w0\.02/);
 });
 
@@ -91,4 +90,16 @@ test("kinds without a grown tree shape keep today's asset at Ultra", () => {
   assert.equal(kit.lavender, NATURE.lavender);
   assert.equal(kit.hedge, NATURE.hedge);
   assert.notEqual(kit.broadleaf, NATURE.broadleaf);
+});
+
+test("cards lie round the crown: most face away from its middle", () => {
+  const { geometry } = cardPart(build("broadleaf", "ultra"));
+  const position = geometry.attributes.position, normal = geometry.attributes.normal;
+  geometry.computeBoundingBox();
+  const middle = geometry.boundingBox.getCenter(new THREE.Vector3());
+  const [p, n] = [new THREE.Vector3(), new THREE.Vector3()];
+  let outward = 0;
+  for (let i = 0; i < position.count; i += 6) if (n.fromBufferAttribute(normal, i).dot(p.fromBufferAttribute(position, i).sub(middle)) > 0) outward += 1;
+  // Most, not all: a lobe's cards face away from its own core, some of them past the crown's middle.
+  assert.ok(outward / (position.count / 6) > 0.65, `${outward} of ${position.count / 6}`);
 });

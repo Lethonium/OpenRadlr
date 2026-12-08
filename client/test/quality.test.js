@@ -381,7 +381,7 @@ test("Medium blurs the distance as High and Ultra do: on the phone it costs no f
 test("grown trees from Medium up, with fewer cards per step down", () => {
   assert.equal(qualitySettings("low").trees, null);
   const cards = ["medium", "high", "ultra"].map((level) => qualitySettings(level).trees.cards);
-  assert.deepEqual(cards, [50, 90, 150]);
+  assert.deepEqual(cards, [90, 160, 260]);
   assert.ok(Object.isFrozen(qualitySettings("ultra").trees));
 });
 

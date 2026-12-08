@@ -6,7 +6,6 @@
  */
 import * as THREE from "../../../../three.js";
 import { seededRandom } from "../../../../world/noise.js";
-import { addHook } from "../../materials.js";
 import { bodyMaterial, foliageDepth, foliageMaterial } from "../foliage.js";
 import { cardLayout, growth, sprays } from "./derive.js";
 import { branchGeometry } from "./grow.js";
@@ -18,6 +17,9 @@ const INWARD = 0.5;
 export const REACH = 0.9;
 /** Cards a little bigger than their sprays, so neighbours overlap and the crown reads closed. */
 const CARD_GROW = 1.25;
+/** At most this many crown cores the cards lie round, one per `CARDS_PER_HEART` cards. */
+const HEARTS = 6;
+const CARDS_PER_HEART = 40;
 /** Cards per dark core inside the crown. */
 const CARDS_PER_CORE = 10;
 
@@ -88,64 +90,48 @@ const halved = (branch) => {
 };
 
 /**
- * One quad per card, turned to face the camera in the vertex shader (`faceCamera`): every vertex sits at the card's
- * centre, `cardCorner` says where it goes across the view (m, turned a little per card so the cards do not all
- * stand square). Normals lean out and up, the way light falls on a crown.
+ * One quad per card, lying on the crown like a scale: across the line from the card's crown core (`hearts`, the
+ * nearest) out through the card, tilted a little and turned a little per card so they do not lie too regularly.
+ * Seen from anywhere the cards towards the eye show their leaves and those along the outline their edges, as on a
+ * round crown. Normals point from the core through each corner, half way to the card's own: the crown shades like
+ * a ball.
  */
-function cardGeometry(cards) {
-  const position = [], normal = [], uv = [], color = [], corner = [];
-  const n = new THREE.Vector3();
-  const UP = new THREE.Vector3(0, 1, 0);
+function cardGeometry(cards, hearts) {
+  const position = [], normal = [], uv = [], color = [];
+  const face = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), p = new THREE.Vector3(), n = new THREE.Vector3(), tilt = new THREE.Vector3();
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
   const top = Math.max(...cards.map((card) => card.centre.y)), bottom = Math.min(...cards.map((card) => card.centre.y));
-  const box = new THREE.Box3();
   cards.forEach((card, index) => {
+    const heart = hearts.reduce((best, h) => (h.distanceToSquared(card.centre) < best.distanceToSquared(card.centre) ? h : best), hearts[0]);
+    face.subVectors(card.centre, heart);
+    if (face.lengthSq() < 1e-6) face.copy(card.out);
+    face.normalize();
+    // A tilt of up to ~20° about a turn of its own.
+    const [r1, r2, r3] = [(index * 0.618034) % 1, (index * 0.754878) % 1, (index * 0.569840) % 1];
+    tilt.set(Math.cos(r1 * 6.283), 0, Math.sin(r1 * 6.283));
+    face.applyAxisAngle(tilt, (r2 - 0.5) * 0.7).normalize();
+    up.copy(Math.abs(face.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0));
+    up.addScaledVector(face, -up.dot(face)).normalize().applyAxisAngle(face, (r3 - 0.5) * 1.2);
+    right.crossVectors(up, face).normalize();
     const tile = index % 4;
     const [u0, v0] = [(tile & 1) * 0.5, 0.5 - (tile >> 1) * 0.5];
-    n.copy(card.out).addScaledVector(UP, 0.5).normalize();
     // A little lighter towards the top of the crown, a little play between cards.
-    const shade = (0.86 + 0.14 * ((card.centre.y - bottom) / Math.max(1e-6, top - bottom))) * (0.95 + 0.1 * ((index * 0.618) % 1));
-    const turn = (((index * 0.754877) % 1) - 0.5) * 0.9;
-    const [c, sn] = [Math.cos(turn), Math.sin(turn)];
+    const shade = (0.86 + 0.14 * ((card.centre.y - bottom) / Math.max(1e-6, top - bottom))) * (0.95 + 0.1 * r2);
     for (const [a, b] of corners) {
-      position.push(card.centre.x, card.centre.y, card.centre.z);
-      corner.push((a * c - b * sn) * card.size, (a * sn + b * c) * card.size);
+      p.copy(card.centre).addScaledVector(right, a * card.size).addScaledVector(up, b * card.size);
+      n.subVectors(p, heart).normalize().add(face).normalize();
+      position.push(p.x, p.y, p.z);
       normal.push(n.x, n.y, n.z);
       uv.push(u0 + ((a + 1) / 2) * 0.5, v0 + ((b + 1) / 2) * 0.5);
       color.push(shade, shade, shade);
     }
-    box.expandByPoint(card.centre.clone().addScalar(card.size * Math.SQRT2)).expandByPoint(card.centre.clone().addScalar(-card.size * Math.SQRT2));
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
-  geometry.setAttribute("cardCorner", new THREE.Float32BufferAttribute(corner, 2));
-  // The cards reach past their centres: the bounds (culling, the impostor switch's height) must hold them.
-  geometry.boundingBox = box;
-  geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
   return geometry;
-}
-
-const FACE_CAMERA = /* glsl */ `#include <project_vertex>
-  {
-  #ifdef USE_INSTANCING
-    vec2 cardScale = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
-  #else
-    vec2 cardScale = vec2(1.0);
-  #endif
-    mvPosition.xy += cardCorner * cardScale;
-    gl_Position = projectionMatrix * mvPosition;
-  }`;
-
-/** Turns a card material (or its depth twin) to face the camera: each card's quad spread across the view. */
-export function faceCamera(material) {
-  const hook = (shader) => {
-    shader.vertexShader = `attribute vec2 cardCorner;\n${shader.vertexShader.replace("#include <project_vertex>", FACE_CAMERA)}`;
-  };
-  hook.key = "faceCamera";
-  return addHook(material, hook);
 }
 
 const shapes = new Map();
@@ -169,7 +155,9 @@ function shapeOf(id, season, trees) {
     const cards = cardLayout(all, trees.cards).map((card) => fitted(card, crown, INWARD, REACH, CARD_GROW));
     const sizes = cards.map((card) => card.size).sort((a, b) => a - b);
     shape.map = sprayTexture(grown, rules, season, { radius: sizes[Math.floor(sizes.length / 2)] });
-    shape.cards = cardGeometry(cards);
+    // The crown's cores the cards lie round: the centres of a few big groups of sprays (one per lobe of the crown).
+    const hearts = cardLayout(all, Math.min(HEARTS, Math.max(1, Math.round(trees.cards / CARDS_PER_HEART)))).map((group) => group.centre);
+    shape.cards = cardGeometry(cards, hearts);
     // The cores: small dark balls deep inside their sprays, only to close the gaps between the cards.
     const cores = cardLayout(all, Math.max(1, Math.round(trees.cards / CARDS_PER_CORE)))
       .map((core) => fitted(core, crown, 0.6, 0.4))
@@ -193,7 +181,7 @@ export function cardTreeParts(id, { season = "summer", trees, uniforms, own = (x
   const far = [{ geometry: own(shape.trunk.clone()), material: wood }];
   if (!shape.cards) return { near, far, vary: true };
   const map = own(shape.map.clone());
-  near.push({ geometry: own(shape.cards.clone()), material: own(faceCamera(foliageMaterial(map, { wind: 0.02, uniforms }))), depth: own(faceCamera(foliageDepth(map))) });
+  near.push({ geometry: own(shape.cards.clone()), material: own(foliageMaterial(map, { wind: 0.02, uniforms })), depth: own(foliageDepth(map)) });
   const body = own(shape.cores.clone());
   const coreMaterial = own(bodyMaterial(uniforms, 0.02));
   near.push({ geometry: body, material: coreMaterial });
