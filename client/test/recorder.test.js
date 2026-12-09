@@ -197,3 +197,15 @@ test("totals of a restored ride match its summary, also once it goes on", () => 
 test("totals of an empty ride are zero", () => {
   assert.deepEqual(new RideRecorder().totals(), { distanceM: 0, durationS: 0, elevationGainM: 0 });
 });
+
+test("samples falling inside an open or closed pause are rejected", () => {
+  const recorder = new RideRecorder();
+  assert.equal(recorder.add({ t: T0, distance: 0, power: 200 }), true);
+  recorder.pause(T0 + 10_000);
+  assert.equal(recorder.add({ t: T0 + 9_000, distance: 90, power: 200 }), true, "late sample before pause.from is kept");
+  assert.equal(recorder.add({ t: T0 + 10_500, distance: 90, power: 0 }), false, "sample during open pause is dropped");
+  recorder.resume(T0 + 30_000);
+  assert.equal(recorder.add({ t: T0 + 20_000, distance: 90, power: 0 }), false, "sample inside closed pause is dropped");
+  assert.equal(recorder.add({ t: T0 + 30_000, distance: 90, power: 200 }), true, "sample at resume is kept");
+  assert.equal(recorder.segments().length, 2);
+});

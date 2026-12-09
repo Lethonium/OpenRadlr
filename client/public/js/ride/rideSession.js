@@ -53,6 +53,7 @@ export class RideSession {
     easeTimeS = 1.5,
     maxEasePerS = 1.5,
     flat = false,
+    onReading = () => {},
     onError = () => {},
   }) {
     Object.assign(this, {
@@ -68,6 +69,7 @@ export class RideSession {
       easeTimeS,
       maxEasePerS,
       flat,
+      onReading,
       onError,
     });
   }
@@ -78,12 +80,14 @@ export class RideSession {
         if (Number.isFinite(power)) this.latest.power = power;
         if (Number.isFinite(cadence)) this.latest.cadence = cadence;
         if (Number.isFinite(heartRate) && !this.heartRateMonitor) this.latest.heartRate = heartRate;
+        this.onReading(this.latest);
       }),
     );
     if (this.heartRateMonitor) {
       this.#unsubscribe.push(
         this.heartRateMonitor.on("data", ({ heartRate }) => {
           if (Number.isFinite(heartRate)) this.latest.heartRate = heartRate;
+          this.onReading(this.latest);
         }),
       );
     }

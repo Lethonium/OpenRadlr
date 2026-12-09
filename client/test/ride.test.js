@@ -278,3 +278,25 @@ test("a command without cw or crr sends no trainer options", async () => {
   await Promise.resolve();
   assert.deepEqual(trainer.options.at(-1), {});
 });
+
+test("ride session notifies onReading for trainer and heart-rate data", () => {
+  const scheduler = fakeScheduler();
+  const trainer = new FakeTrainer();
+  const strap = new Emitter();
+  const seen = [];
+  const session = new RideSession({
+    connection: new FakeConnection(),
+    trainer,
+    heartRateMonitor: strap,
+    onReading: (latest) => seen.push({ ...latest }),
+    ...scheduler,
+  });
+  session.start();
+  trainer.emit("data", { power: 210, cadence: 88 });
+  strap.emit("data", { heartRate: 142 });
+  assert.deepEqual(seen, [
+    { power: 210, cadence: 88, heartRate: null },
+    { power: 210, cadence: 88, heartRate: 142 },
+  ]);
+  session.stop();
+});

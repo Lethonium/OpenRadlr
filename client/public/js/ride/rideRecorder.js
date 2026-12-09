@@ -85,6 +85,11 @@ export class RideRecorder {
     return paused;
   }
 
+  /** Whether `t` falls inside a pause (open or closed). */
+  #duringPause(t) {
+    return this.pauses.some((pause) => t > pause.from && (pause.to === null || t < pause.to));
+  }
+
   /**
    * Adds a sample if at least one interval passed since the last one.
    * @param {{t: number, distance: number, power?: number, cadence?: number, heartRate?: number, speed?: number, elevation?: number, lat?: number, lon?: number, route?: ?string, routeM?: ?number}} sample
@@ -93,6 +98,7 @@ export class RideRecorder {
    * @returns {boolean} whether the sample was kept
    */
   add(sample) {
+    if (this.#duringPause(sample.t)) return false;
     const last = this.samples[this.samples.length - 1];
     if (last && sample.t - last.t < this.intervalMs) return false;
     const positioned = finite(sample.lat) && finite(sample.lon);
