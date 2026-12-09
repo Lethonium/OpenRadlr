@@ -6,7 +6,7 @@
  * `drawTimeline` turn them into SVG with the page's colours (styles.css).
  */
 
-import { MAX_GAP_S, measuredPowerWork } from "../ride/powerAnalysis.js";
+import { MAX_GAP_S, measuredPowerWork, mergedClosedPauses, pausedMsBetween } from "../ride/powerAnalysis.js";
 import { formatDuration } from "../util/format.js";
 
 /** Durations the power curve is drawn at, from a stream: dense where efforts are short. */
@@ -123,34 +123,9 @@ const mean = (values) => {
   return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
 };
 
-/** Merged, sorted closed pauses (epoch ms) so overlaps never double-subtract. */
-function closedPauses(pauses) {
-  const valid = (pauses ?? [])
-    .filter((p) => Number.isFinite(p?.from) && Number.isFinite(p?.to) && p.to > p.from)
-    .sort((a, b) => a.from - b.from);
-  const merged = [];
-  for (const pause of valid) {
-    const prev = merged.at(-1);
-    if (prev && pause.from <= prev.to) prev.to = Math.max(prev.to, pause.to);
-    else merged.push({ from: pause.from, to: pause.to });
-  }
-  return merged;
-}
-
-/** Milliseconds within `[fromT, toT]` covered by closed pauses. */
-function pausedMsBetween(fromT, toT, pauses) {
-  let ms = 0;
-  for (const pause of pauses) {
-    if (pause.to <= fromT) continue;
-    if (pause.from >= toT) break;
-    ms += Math.min(toT, pause.to) - Math.max(fromT, pause.from);
-  }
-  return ms;
-}
-
 /** Riding seconds from the first sample for each sample, leaving out closed pauses. */
 function ridingSeconds(samples, pauses) {
-  const closed = closedPauses(pauses);
+  const closed = mergedClosedPauses(pauses);
   const times = [0];
   for (let i = 1; i < samples.length; i += 1) {
     const prevT = samples[i - 1].t;

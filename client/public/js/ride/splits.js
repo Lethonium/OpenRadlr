@@ -8,6 +8,8 @@
  * share that boundary sample.
  */
 
+import { measuredPowerWork, mergedClosedPauses, pausedMsBetween } from "./powerAnalysis.js";
+
 export const SPLIT_SETTINGS = ["auto", "lap", "1", "5", "10", "off"];
 
 /** A stretch that left its route is cut after this many metres. */
@@ -41,7 +43,7 @@ const routeOf = (sample) => sample.route ?? null;
  */
 export function computeSplits(samples, pauses, { mode, unitM = 1000, routeLength = () => null, final = true }) {
   if (mode === "off" || samples.length < 2) return [];
-  const closed = (pauses ?? []).filter((pause) => pause.to !== null);
+  const closed = mergedClosedPauses(pauses);
   const spans = (a, b) => closed.some((pause) => a.t <= pause.from && b.t >= pause.to);
   const lapMode = mode === "lap";
   const everyM = lapMode ? 0 : Number(mode) * unitM;
@@ -60,8 +62,9 @@ export function computeSplits(samples, pauses, { mode, unitM = 1000, routeLength
   const build = (startIndex, endIndex) => {
     const first = samples[startIndex];
     const last = samples[endIndex];
-    let durationS = 0;
-    let joules = 0;
+    const pausedMs = pausedMsBetween(first.t, last.t, closed);
+    const durationS = Math.max(0, last.t - first.t - pausedMs) / 1000;
+    const { joules, measuredS } = measuredPowerWork(samples.slice(startIndex, endIndex + 1), closed);
     let gain = 0;
     let maxPower = 0;
     let hrSum = 0;
@@ -75,11 +78,6 @@ export function computeSplits(samples, pauses, { mode, unitM = 1000, routeLength
       }
       if (i === startIndex) continue;
       const prev = samples[i - 1];
-      if (!spans(prev, sample)) {
-        const dt = (sample.t - prev.t) / 1000;
-        durationS += dt;
-        joules += sample.power * dt;
-      }
       if (sample.elevation !== null && prev.elevation !== null) gain += Math.max(0, sample.elevation - prev.elevation);
     }
     const distanceM = last.distance - first.distance;
@@ -97,7 +95,7 @@ export function computeSplits(samples, pauses, { mode, unitM = 1000, routeLength
       durationS,
       distanceM,
       avgSpeed: durationS > 0 ? distanceM / durationS : 0,
-      avgPower: durationS > 0 ? joules / durationS : 0,
+      avgPower: measuredS > 0 ? joules / measuredS : 0,
       maxPower,
       avgHeartRate: hrCount ? hrSum / hrCount : null,
       elevationGainM: gain,

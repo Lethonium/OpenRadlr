@@ -4189,7 +4189,7 @@ function studioFrame() {
   const me = riders.find((r) => r.id === app.riderId);
   const position = studio.position(time);
   const plan = studio.plan;
-  const { power, cadence, heartRate } = app.session.latest;
+  const { power, cadence, heartRate } = app.session.freshReading();
 
   // The coach pedals at the cadence the block asks for.
   const coachCadence = position?.cadence ? (position.cadence[0] + position.cadence[1]) / 2 : 75;
@@ -7717,7 +7717,7 @@ function updatePause(time, me) {
   if (!pause) return false;
   const race = app.state?.race;
   pause.allowed = !app.vehicleId && !app.state?.event?.entered && !inRace(race, me, app.riderId);
-  const left = performPause(pause.update({ now: time, speed: me?.speed ?? 0, power: app.session.latest.power || 0, offline: app.offline }), time);
+  const left = performPause(pause.update({ now: time, speed: me?.speed ?? 0, power: app.session.freshReading().power || 0, offline: app.offline }), time);
   if (!left) renderPause(pause, time);
   return left;
 }
@@ -7834,7 +7834,7 @@ function frame() {
   // A finished ride's workout stands still: its end would send the trainer a new target.
   if (!app.finished) renderWorkoutProgress(time);
   const target = app.training.targetWatts();
-  const { power, cadence, heartRate } = app.session.latest;
+  const { power, cadence, heartRate } = app.session.freshReading();
   const watts = Math.round(power || 0);
   const hud = app.hud;
   hud.set("power", watts);

@@ -19,6 +19,31 @@ const WEIGHTED_WINDOW_S = 30;
 /** Whether the interval between two samples spans a closed pause (as in RideRecorder#spansPause). */
 const spansPause = (a, b, pauses) => pauses.some((pause) => pause.to !== null && a.t <= pause.from && b.t >= pause.to);
 
+/** Merged, sorted closed pauses (epoch ms) so overlaps never double-subtract. */
+export function mergedClosedPauses(pauses) {
+  const valid = (pauses ?? [])
+    .filter((p) => Number.isFinite(p?.from) && Number.isFinite(p?.to) && p.to > p.from)
+    .sort((a, b) => a.from - b.from);
+  const merged = [];
+  for (const pause of valid) {
+    const prev = merged.at(-1);
+    if (prev && pause.from <= prev.to) prev.to = Math.max(prev.to, pause.to);
+    else merged.push({ from: pause.from, to: pause.to });
+  }
+  return merged;
+}
+
+/** Milliseconds within `[fromT, toT]` covered by merged closed pauses. */
+export function pausedMsBetween(fromT, toT, mergedPauses) {
+  let ms = 0;
+  for (const pause of mergedPauses) {
+    if (pause.to <= fromT) continue;
+    if (pause.from >= toT) break;
+    ms += Math.min(toT, pause.to) - Math.max(fromT, pause.from);
+  }
+  return ms;
+}
+
 /**
  * Work and average power over measured stretches: intervals spanning a closed
  * pause or an unmeasured gap longer than `MAX_GAP_S` are left out so missing

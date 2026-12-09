@@ -330,3 +330,21 @@ test("freshReading expires power, cadence and HR independently and clears on dis
   assert.deepEqual(session.freshReading(), { power: 0, cadence: null, heartRate: null });
   session.stop();
 });
+
+test("telemetry stops sending stale trainer power and cadence after disconnect", () => {
+  const scheduler = fakeScheduler();
+  const trainer = new FakeTrainer();
+  const connection = new FakeConnection();
+  const t = 10_000;
+  const session = new RideSession({ connection, trainer, now: () => t, staleMs: 5000, ...scheduler });
+  session.start();
+
+  trainer.emit("data", { power: 180, cadence: 85 });
+  scheduler.fire();
+  assert.deepEqual(connection.telemetry.at(-1), { power: 180, cadence: 85 });
+
+  trainer.emit("disconnected");
+  scheduler.fire();
+  assert.deepEqual(connection.telemetry.at(-1), { power: 0, cadence: null });
+  session.stop();
+});

@@ -184,7 +184,7 @@ test("totals match the summary's distance, time and climbing as the ride goes on
     recorder.add({ t: T0 + i * 1000, distance: i * 10, power: 200, speed: 10, elevation: 100 + (i % 3) });
     assert.deepEqual(recorder.totals(), totalsOf(recorder.summary()), `after sample ${i}`);
   }
-  assert.equal(recorder.totals().durationS, 40);
+  assert.equal(recorder.totals().durationS, 41);
 });
 
 test("totals of a restored ride match its summary, also once it goes on", () => {
@@ -219,4 +219,17 @@ test("summary leaves unmeasured gaps (> 5 s) out of average power and work", () 
   const summary = recorder.summary();
   assert.equal(summary.avgPower, 150, "5-minute unmeasured gap is not credited at 200 W");
   assert.equal(summary.kilojoules, 0, "only measured work (300 J) is counted");
+});
+
+test("short pause inside a larger recording gap subtracts only the pause overlap", () => {
+  const recorder = new RideRecorder();
+  recorder.add({ t: T0, distance: 0, power: 100, speed: 8 });
+  recorder.add({ t: T0 + 1000, distance: 8, power: 100, speed: 8 });
+  recorder.pause(T0 + 60_000);
+  recorder.resume(T0 + 70_000);
+  recorder.add({ t: T0 + 301_000, distance: 2408, power: 200, speed: 8 });
+  recorder.add({ t: T0 + 302_000, distance: 2416, power: 200, speed: 8 });
+  // 302 s elapsed minus 10 s pause = 292 s (4:52), not 2 s!
+  assert.equal(recorder.summary().durationS, 292);
+  assert.equal(recorder.totals().durationS, 292);
 });

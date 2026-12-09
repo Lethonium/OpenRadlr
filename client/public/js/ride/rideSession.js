@@ -135,7 +135,8 @@ export class RideSession {
     }
     this.#listenToServer();
     this.#timer = this.schedule(() => {
-      this.connection.sendTelemetry({ power: this.latest.power, cadence: this.latest.cadence });
+      const { power, cadence } = this.freshReading();
+      this.connection.sendTelemetry({ power, cadence });
       const arrived = this.#ease(this.periodMs / 1000);
       // Virtual shifting depends on speed, so resistance may change between server updates.
       this.updateResistance({ force: arrived });
@@ -187,7 +188,7 @@ export class RideSession {
 
   /** Sends resistance if it changed noticeably since the last write. */
   updateResistance({ force = false } = {}) {
-    const raw = this.resistanceModel(this.roadGrade ?? this.serverGrade, this.latest);
+    const raw = this.resistanceModel(this.roadGrade ?? this.serverGrade, this.freshReading());
     const command = typeof raw === "number" ? { grade: raw } : raw;
     const last = this.lastSent;
     if (!force) {
