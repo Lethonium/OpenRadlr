@@ -3588,7 +3588,7 @@ async function startRide() {
     studio: Boolean(app.studio),
     distance: app.rideDistance,
     getDistanceOffset: () => app.distanceOffset,
-    getReading: () => app.session.latest,
+    getReading: () => app.session.freshReading(),
     getRoute: () => app.route,
     toLatLon,
     offRouteId: OFF_ROUTE_ID,
@@ -6120,6 +6120,7 @@ function reconnected({ connection, riderId }, lost) {
     eventResults: null,
   });
   if (!app.studio) app.smoother = new RiderSmoother(app.route, { routeOf: (rider) => app.routes.get(rider.route), laneDelayOf: ownLaneNow });
+  app.capture?.resetRoutePosition();
   notify(app.workout ? t("ride.backAtGym") : t("ride.backOnRoad", { ended }));
 }
 

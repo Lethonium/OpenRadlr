@@ -6,7 +6,7 @@
  * `drawTimeline` turn them into SVG with the page's colours (styles.css).
  */
 
-import { MAX_GAP_S } from "../ride/powerAnalysis.js";
+import { MAX_GAP_S, measuredPowerWork } from "../ride/powerAnalysis.js";
 import { formatDuration } from "../util/format.js";
 
 /** Durations the power curve is drawn at, from a stream: dense where efforts are short. */
@@ -250,7 +250,7 @@ export function timelineModel(recording, { width, height, buckets = Math.round(w
     if (point.power !== null) point.y = fixed(toPowerY(point.power));
   }
   const power = linePath(withGapBreaks(points, (p) => (p.power === null ? null : { x: p.x, y: toPowerY(p.power) })));
-  const averagePower = Math.round(mean(samples.map((s) => s.power)) ?? 0);
+  const { avgPower: averagePower } = measuredPowerWork(samples, recording?.pauses);
 
   const rates = points.map((p) => p.heartRate).filter((v) => v !== null);
   let heartRate = null;

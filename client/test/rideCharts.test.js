@@ -159,6 +159,17 @@ test("a ride with both a closed pause and an unpaused gap removes only the pause
   assert.equal((model.power.match(/M/g) ?? []).length, 2, "only the unpaused gap breaks the line");
 });
 
+test("chart average power agrees with recorder summary across a 5-minute unmeasured gap", () => {
+  const samples = [
+    { t: T0, distance: 0, power: 100, cadence: 85, heartRate: 130, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null },
+    { t: T0 + 1000, distance: 8, power: 100, cadence: 85, heartRate: 130, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null },
+    { t: T0 + 301_000, distance: 2408, power: 200, cadence: 85, heartRate: 140, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null },
+    { t: T0 + 302_000, distance: 2416, power: 200, cadence: 85, heartRate: 140, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null },
+  ];
+  const model = timelineModel({ samples, pauses: [] }, SIZE);
+  assert.equal(model.averagePower, 150);
+});
+
 test("the timeline's axis labels whole minutes, a handful at most", () => {
   const model = timelineModel(recording(3600), SIZE);
   assert.deepEqual(model.xTicks.map((t) => t.label), ["0:00", "15:00", "30:00", "45:00"]);

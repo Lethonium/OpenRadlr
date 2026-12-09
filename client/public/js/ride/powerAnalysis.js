@@ -19,6 +19,27 @@ const WEIGHTED_WINDOW_S = 30;
 /** Whether the interval between two samples spans a closed pause (as in RideRecorder#spansPause). */
 const spansPause = (a, b, pauses) => pauses.some((pause) => pause.to !== null && a.t <= pause.from && b.t >= pause.to);
 
+/**
+ * Work and average power over measured stretches: intervals spanning a closed
+ * pause or an unmeasured gap longer than `MAX_GAP_S` are left out so missing
+ * data is never credited at the next reading's watts.
+ * @param {{t: number, power?: number}[]} samples
+ * @param {{from: number, to: ?number}[]} [pauses]
+ * @returns {{joules: number, measuredS: number, avgPower: number}}
+ */
+export function measuredPowerWork(samples, pauses = []) {
+  let joules = 0;
+  let measuredS = 0;
+  for (let i = 1; i < samples.length; i += 1) {
+    const dtS = (samples[i].t - samples[i - 1].t) / 1000;
+    if (!spansPause(samples[i - 1], samples[i], pauses) && dtS > 0 && dtS <= MAX_GAP_S) {
+      joules += (samples[i].power ?? 0) * dtS;
+      measuredS += dtS;
+    }
+  }
+  return { joules, measuredS, avgPower: measuredS > 0 ? Math.round(joules / measuredS) : 0 };
+}
+
 /** The samples split at closed pauses and at gaps over MAX_GAP_S. */
 function stretches(samples, pauses) {
   const result = [];

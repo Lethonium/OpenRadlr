@@ -6,6 +6,7 @@
  * track. Strava gets the FIT file: only FIT can say it was a virtual ride.
  */
 import { encodeFitActivity } from "./fitFile.js";
+import { measuredPowerWork } from "./powerAnalysis.js";
 
 const xmlEscape = (text) =>
   String(text).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]);
@@ -153,17 +154,16 @@ export class RideRecorder {
     // A pause is neither riding time nor work.
     const durationS = (s[s.length - 1].t - s[0].t - this.#pausedMs()) / 1000;
     const distanceM = s[s.length - 1].distance - s[0].distance;
-    let joules = 0;
+    const { joules, avgPower } = measuredPowerWork(s, this.#closedPauses);
     let gain = 0;
     for (let i = 1; i < s.length; i += 1) {
-      if (!this.#spansPause(s[i - 1], s[i])) joules += s[i].power * ((s[i].t - s[i - 1].t) / 1000);
       if (s[i].elevation !== null && s[i - 1].elevation !== null) gain += Math.max(0, s[i].elevation - s[i - 1].elevation);
     }
     const heartRates = s.map((x) => x.heartRate).filter((x) => x !== null);
     return {
       durationS,
       distanceM,
-      avgPower: durationS > 0 ? Math.round(joules / durationS) : 0,
+      avgPower,
       maxPower: Math.round(Math.max(...s.map((x) => x.power))),
       avgHeartRate: heartRates.length ? Math.round(heartRates.reduce((a, b) => a + b, 0) / heartRates.length) : null,
       avgSpeed: durationS > 0 ? distanceM / durationS : 0,

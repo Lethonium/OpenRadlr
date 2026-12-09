@@ -33,6 +33,7 @@ function roadFixture({ route = squareRoute(), studio = false, initialDistance = 
     trainer,
     heartRateMonitor,
     flat: studio,
+    now: () => nowMs,
     ...scheduler,
     onReading: () => capture.onReading(),
   });
@@ -41,7 +42,7 @@ function roadFixture({ route = squareRoute(), studio = false, initialDistance = 
     studio,
     distance: initialDistance,
     getDistanceOffset: () => distanceOffset,
-    getReading: () => session.latest,
+    getReading: () => session.freshReading(),
     getRoute: () => route,
     toLatLon: (x, y) => ({ lat: 39.5 + y * 1e-5, lon: 2.6 + x * 1e-5 }),
     isActive: () => !nativeActive && !finished && !paused,
@@ -218,5 +219,68 @@ test("resetRoutePosition prevents a route switch jump from inflating distance", 
   f.setNow(T0 + 3000);
   f.capture.onRoadState({ id: 1, route: "b", distance: 408, speed: 8 }, route);
   assert.equal(f.capture.distance, 18);
+  f.session.stop();
+});
+
+test("disconnected or silent trainer stops recording stale watts while server state and HR continue", () => {
+  const f = roadFixture();
+  const route = squareRoute();
+  f.setNow(T0);
+  f.trainer.emit("data", { power: 180, cadence: 85 });
+  f.heartRateMonitor.emit("data", { heartRate: 135 });
+  f.capture.onRoadState({ id: 1, route: "r", distance: 100, speed: 8 }, route);
+  assert.equal(f.recorder.samples[0].power, 180);
+
+  // Trainer disconnects; server state and HR strap keep arriving for 60 s.
+  f.trainer.emit("disconnected");
+  for (let s = 1; s <= 60; s += 1) {
+    f.setNow(T0 + s * 1000);
+    f.heartRateMonitor.emit("data", { heartRate: 130 });
+    f.capture.onRoadState({ id: 1, route: "r", distance: 100 + s * 2, speed: 2 }, route);
+  }
+  assert.equal(f.recorder.samples.length, 61);
+  assert.ok(f.recorder.samples.slice(1).every((s) => s.power === 0 && s.cadence === null), "no fake 180 W samples after disconnect");
+  assert.ok(f.recorder.samples.slice(1).every((s) => s.heartRate === 130), "live HR strap still recorded");
+  f.session.stop();
+});
+
+test("silent trainer without disconnect event expires after 5 s while HR stays fresh", () => {
+  const f = roadFixture();
+  const route = squareRoute();
+  f.setNow(T0);
+  f.trainer.emit("data", { power: 220, cadence: 90 });
+  f.heartRateMonitor.emit("data", { heartRate: 140 });
+  f.capture.onRoadState({ id: 1, route: "r", distance: 100, speed: 8 }, route);
+
+  // 4 s later: still fresh.
+  f.setNow(T0 + 4000);
+  f.heartRateMonitor.emit("data", { heartRate: 141 });
+  f.capture.onRoadState({ id: 1, route: "r", distance: 132, speed: 8 }, route);
+  assert.equal(f.recorder.samples.at(-1).power, 220);
+
+  // 6 s after last trainer reading: stale -> 0 W / null cadence, HR still fresh.
+  f.setNow(T0 + 6000);
+  f.heartRateMonitor.emit("data", { heartRate: 142 });
+  f.capture.onRoadState({ id: 1, route: "r", distance: 148, speed: 8 }, route);
+  assert.equal(f.recorder.samples.at(-1).power, 0);
+  assert.equal(f.recorder.samples.at(-1).cadence, null);
+  assert.equal(f.recorder.samples.at(-1).heartRate, 142);
+  f.session.stop();
+});
+
+test("fresh reconnect reposition on the same route does not inflate distance", () => {
+  const f = roadFixture();
+  const route = squareRoute();
+  f.setNow(T0);
+  f.capture.onRoadState({ id: 1, route: "r", distance: 100, speed: 8 }, route);
+  f.setNow(T0 + 1000);
+  f.capture.onRoadState({ id: 1, route: "r", distance: 110, speed: 8 }, route);
+  assert.equal(f.capture.distance, 10);
+
+  // Fresh rejoin places the replacement rider 70 m farther along the same route.
+  f.capture.resetRoutePosition();
+  f.setNow(T0 + 2000);
+  f.capture.onRoadState({ id: 2, route: "r", distance: 180, speed: 8 }, route);
+  assert.equal(f.capture.distance, 10, "70 m reposition jump is not counted as ridden");
   f.session.stop();
 });

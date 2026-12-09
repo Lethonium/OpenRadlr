@@ -20,6 +20,10 @@ export class RideSession {
   /** The grade the trainer gets: eased towards `serverGrade`, null before the first. */
   roadGrade = null;
   lastSent = null;
+  #powerAt = -Infinity;
+  #cadenceAt = -Infinity;
+  #heartRateAt = -Infinity;
+  #strapAt = -Infinity;
   #unsubscribe = [];
   #offResistance = null;
   #timer = null;
@@ -53,6 +57,8 @@ export class RideSession {
     easeTimeS = 1.5,
     maxEasePerS = 1.5,
     flat = false,
+    now = () => Date.now(),
+    staleMs = 5000,
     onReading = () => {},
     onError = () => {},
   }) {
@@ -69,25 +75,61 @@ export class RideSession {
       easeTimeS,
       maxEasePerS,
       flat,
+      now,
+      staleMs,
       onReading,
       onError,
     });
   }
 
+  /**
+   * Latest readings with per-channel freshness: a silent or disconnected trainer
+   * drops to 0 W / null cadence after `staleMs` without hiding a live HR strap.
+   */
+  freshReading(t = this.now()) {
+    const power = t - this.#powerAt <= this.staleMs ? this.latest.power : 0;
+    const cadence = t - this.#cadenceAt <= this.staleMs ? this.latest.cadence : null;
+    const hrAt = this.heartRateMonitor ? this.#strapAt : this.#heartRateAt;
+    const heartRate = t - hrAt <= this.staleMs ? this.latest.heartRate : null;
+    return { power, cadence, heartRate };
+  }
+
   start() {
     this.#unsubscribe.push(
       this.trainer.on("data", ({ power, cadence, heartRate }) => {
-        if (Number.isFinite(power)) this.latest.power = power;
-        if (Number.isFinite(cadence)) this.latest.cadence = cadence;
-        if (Number.isFinite(heartRate) && !this.heartRateMonitor) this.latest.heartRate = heartRate;
-        this.onReading(this.latest);
+        const t = this.now();
+        if (Number.isFinite(power)) {
+          this.latest.power = power;
+          this.#powerAt = t;
+        }
+        if (Number.isFinite(cadence)) {
+          this.latest.cadence = cadence;
+          this.#cadenceAt = t;
+        }
+        if (Number.isFinite(heartRate) && !this.heartRateMonitor) {
+          this.latest.heartRate = heartRate;
+          this.#heartRateAt = t;
+        }
+        this.onReading(this.freshReading(t));
+      }),
+      this.trainer.on("disconnected", () => {
+        this.#powerAt = -Infinity;
+        this.#cadenceAt = -Infinity;
+        if (!this.heartRateMonitor) this.#heartRateAt = -Infinity;
       }),
     );
     if (this.heartRateMonitor) {
       this.#unsubscribe.push(
         this.heartRateMonitor.on("data", ({ heartRate }) => {
-          if (Number.isFinite(heartRate)) this.latest.heartRate = heartRate;
-          this.onReading(this.latest);
+          const t = this.now();
+          if (Number.isFinite(heartRate)) {
+            this.latest.heartRate = heartRate;
+            this.#strapAt = t;
+          }
+          this.onReading(this.freshReading(t));
+        }),
+        this.heartRateMonitor.on("disconnected", () => {
+          this.#strapAt = -Infinity;
         }),
       );
     }

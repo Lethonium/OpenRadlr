@@ -209,3 +209,14 @@ test("samples falling inside an open or closed pause are rejected", () => {
   assert.equal(recorder.add({ t: T0 + 30_000, distance: 90, power: 200 }), true, "sample at resume is kept");
   assert.equal(recorder.segments().length, 2);
 });
+
+test("summary leaves unmeasured gaps (> 5 s) out of average power and work", () => {
+  const recorder = new RideRecorder();
+  recorder.add({ t: T0, distance: 0, power: 100, speed: 8 });
+  recorder.add({ t: T0 + 1000, distance: 8, power: 100, speed: 8 });
+  recorder.add({ t: T0 + 301_000, distance: 2408, power: 200, speed: 8 });
+  recorder.add({ t: T0 + 302_000, distance: 2416, power: 200, speed: 8 });
+  const summary = recorder.summary();
+  assert.equal(summary.avgPower, 150, "5-minute unmeasured gap is not credited at 200 W");
+  assert.equal(summary.kilojoules, 0, "only measured work (300 J) is counted");
+});
