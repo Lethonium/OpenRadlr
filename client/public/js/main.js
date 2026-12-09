@@ -861,7 +861,6 @@ const app = {
   perfHeader: null,
   /** Studio distance ridden before a rejoin, which restarts the room's odometer (#73). */
   distanceOffset: 0,
-  lastMyDistance: null,
   /** Where my rider last was on a route: a rejoin starts there (#73). */
   lastOnRoute: null,
   /** The connection dropped and is being restored; the ride goes on. */
@@ -3191,7 +3190,7 @@ async function joinRide(restored = null) {
       return app.studio ? app.studio.command(road, now()) : app.training.command(road);
     },
     onReading: () => {
-      if (!app.workout && !app.finished && app.pause?.pausedAt) updatePause(now(), app.capture?.me ?? null);
+      if (!app.workout && !app.finished && !(nativeRide?.active && app.nativeSyncing) && app.pause?.pausedAt) updatePause(now(), app.capture?.me ?? null);
       app.capture?.onReading();
     },
     onError: (error) => notify(t("ride.trainerError", { message: error.message }), "error"),
@@ -3365,7 +3364,6 @@ function endRide() {
     milestoneReadAt: 0,
     milestoneTimer: (clearTimeout(app.milestoneTimer), ($("milestone-banner").hidden = true), null),
     distanceOffset: 0,
-    lastMyDistance: null,
     lastOnRoute: null,
     offline: false,
     restored: null,
@@ -3450,7 +3448,7 @@ function wireConnection(connection) {
     // The workout screen has none of the ride panels.
     if (!app.workout) updatePanels();
     if (!app.workout && app.route) callBotMoves(riders, me);
-    if (!app.workout && !app.finished && updatePause(now(), me)) return;
+    if (!app.workout && !app.finished && !(nativeRide?.active && app.nativeSyncing) && updatePause(now(), me)) return;
     if (app.capture) {
       app.capture.onRoadState(me, app.route, { trackDistance: !(nativeRide?.active && app.nativeSyncing) });
       app.rideDistance = app.capture.distance;
@@ -3741,8 +3739,7 @@ async function startNativeRide() {
           app.training?.player?.restoreElapsed(state.elapsed, now());
           app.rideDistance = state.distance;
           const riders = app.state?.riders ?? app.studio?.state?.riders ?? [];
-          app.lastMyDistance = riders.find((rider) => rider.id === app.riderId)?.distance ?? null;
-          app.capture?.syncDistance(state.distance, app.lastMyDistance);
+          app.capture?.syncDistance(state.distance, riders.find((rider) => rider.id === app.riderId)?.distance ?? null);
           app.nativeWasHidden = false;
         }
         if (!document.hidden) app.nativeSyncing = false;
@@ -3891,10 +3888,7 @@ function renderVehicle(vehicle) {
   app.hud.set("vehicle", line ?? "");
   $("hud-vehicle").hidden = !line;
   // Boarding or leaving moves me to the captain's spot: that jump isn't distance ridden.
-  if ((vehicle?.id ?? null) !== app.vehicleId) {
-    app.lastMyDistance = null;
-    app.capture?.resetRoutePosition();
-  }
+  if ((vehicle?.id ?? null) !== app.vehicleId) app.capture?.resetRoutePosition();
   if (!vehicle) {
     app.vehicleId = null;
     return;
@@ -6105,7 +6099,6 @@ function reconnected({ connection, riderId }, lost) {
   Object.assign(app, {
     riderId,
     state: null,
-    lastMyDistance: null,
     distanceOffset: app.rideDistance,
     myRoad: null,
     lastRoad: null,
@@ -7596,7 +7589,6 @@ function switchRoute(route, named = null) {
   startLemonHunt(route);
   startGhostLap(route);
   // Distances on the new road don't continue the old one's.
-  app.lastMyDistance = null;
   app.capture?.resetRoutePosition();
   $("hud-route").textContent = route.id !== OFF_ROUTE_ID ? route.name : named ? named.name : t("ride.offRoute");
 }

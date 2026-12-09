@@ -284,3 +284,29 @@ test("fresh reconnect reposition on the same route does not inflate distance", (
   assert.equal(f.capture.distance, 10, "70 m reposition jump is not counted as ridden");
   f.session.stop();
 });
+
+test("sub-interval state ticks skip route position and elevation lookups", () => {
+  const recorder = new RideRecorder();
+  let lookups = 0;
+  const base = squareRoute();
+  const route = {
+    id: base.id,
+    geo: base.geo,
+    signedGap: (a, b) => base.signedGap(a, b),
+    positionAt: (d) => { lookups += 1; return base.positionAt(d); },
+    elevationAt: (d) => { lookups += 1; return base.elevationAt(d); },
+  };
+  let nowMs = T0;
+  const capture = new RideCapture({
+    recorder,
+    getRoute: () => route,
+    toLatLon: () => ({ lat: 39.5, lon: 2.6 }),
+    now: () => nowMs,
+  });
+  for (let i = 0; i < 10; i += 1) {
+    nowMs = T0 + i * 100;
+    capture.onRoadState({ id: 1, route: "r", distance: i * 1, speed: 10 }, route);
+  }
+  assert.equal(recorder.samples.length, 1);
+  assert.equal(lookups, 2, "only the kept sample runs positionAt + elevationAt");
+});

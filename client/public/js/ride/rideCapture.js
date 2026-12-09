@@ -96,13 +96,16 @@ export class RideCapture {
   /** Records a sample if active, rider state is known, and the recorder's interval has elapsed. */
   capture() {
     if (!this.isActive() || !this.me) return false;
+    const t = this.now();
+    const last = this.recorder.samples?.at(-1);
+    if (last && t - last.t < (this.recorder.intervalMs ?? 1000)) return false;
     const { power, cadence, heartRate } = this.getReading();
     const me = this.me;
     const speed = this.isOffline() ? 0 : (me?.speed ?? 0);
     let kept;
     if (this.studio) {
       kept = this.recorder.add({
-        t: this.now(),
+        t,
         distance: this.distance,
         power,
         cadence,
@@ -115,7 +118,7 @@ export class RideCapture {
       const position = me && route ? route.positionAt(me.distance) : null;
       const onRoad = Boolean(me && route && me.route !== this.offRouteId);
       kept = this.recorder.add({
-        t: this.now(),
+        t,
         ...(position ? this.toLatLon(position.x, position.y, route.geo) : {}),
         route: onRoad ? (me.route ?? route.id) : null,
         routeM: onRoad ? me.distance : null,
