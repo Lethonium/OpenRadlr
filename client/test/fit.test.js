@@ -99,3 +99,12 @@ test("fit without splits has one lap over the whole ride", () => {
   assert.equal(messages.filter((m) => m.global === 19).length, 1);
   assert.equal(messages.find((m) => m.global === 18).values[26], 1);
 });
+
+test("fit ignores an open pause instead of writing an invalid stop event", () => {
+  const recorder = ride(20);
+  const bytes = encodeFitActivity(recorder.samples, recorder.summary(), { pauses: [{ from: recorder.samples[5].t, to: null }] });
+  const messages = fitMessages(bytes);
+  assert.deepEqual(messages.filter((m) => m.global === 21).map((m) => m.values[1]), [0, 4]);
+  const session = messages.find((m) => m.global === 18);
+  assert.equal(session.values[7], session.values[8]);
+});
