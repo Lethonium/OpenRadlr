@@ -4,10 +4,38 @@
  * paddle rides, no GPX for the studio (it has no positions), the studio's FIT marked indoor.
  */
 
+import { measuredPowerWork, mergedClosedPauses, pausedMsBetween } from "../ride/powerAnalysis.js";
 import { RideRecorder, rideFileName } from "../ride/rideRecorder.js";
 import { routeName } from "./profilePage.js";
 
 const TYPES = { fit: "application/vnd.ant.fit", tcx: "application/vnd.garmin.tcx+xml", gpx: "application/gpx+xml" };
+
+/** Recomputes split duration/power/speed from the stream while keeping the saved lap boundaries. */
+function refreshSplits(splits, samples, pauses) {
+  if (!splits.length || samples.length < 2) return splits;
+  const closed = mergedClosedPauses(pauses);
+  return splits.map((split) => {
+    const { startIndex, endIndex } = split;
+    if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex) || startIndex < 0 || endIndex >= samples.length || endIndex < startIndex) {
+      return split;
+    }
+    const first = samples[startIndex];
+    const last = samples[endIndex];
+    const pausedMs = pausedMsBetween(first.t, last.t, closed);
+    const durationS = Math.max(0, last.t - first.t - pausedMs) / 1000;
+    const distanceM = last.distance - first.distance;
+    const { joules, measuredS } = measuredPowerWork(samples.slice(startIndex, endIndex + 1), closed);
+    return {
+      ...split,
+      startT: first.t,
+      endT: last.t,
+      durationS,
+      distanceM,
+      avgSpeed: durationS > 0 ? distanceM / durationS : 0,
+      avgPower: measuredS > 0 ? joules / measuredS : 0,
+    };
+  });
+}
 
 /** The formats a ride record offers, in the order the finish screen shows them. */
 export function rideFileFormats(record) {
@@ -26,7 +54,7 @@ export function rideFile(format, record, recording, routes) {
   if (!rideFileFormats(record).includes(format)) throw new Error(`this ride has no ${format} file`); // i18n-ok
   const recorder = RideRecorder.from(recording);
   const studio = record.routeId === null || record.routeId === undefined;
-  const splits = record.splits ?? [];
+  const splits = refreshSplits(record.splits ?? [], recorder.samples, recorder.pauses);
   const name = `OpenRadlr · ${routeName(record.routeId, routes)}`;
   const bytes =
     format === "fit"

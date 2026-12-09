@@ -233,3 +233,14 @@ test("short pause inside a larger recording gap subtracts only the pause overlap
   assert.equal(recorder.summary().durationS, 292);
   assert.equal(recorder.totals().durationS, 292);
 });
+
+test("TCX with splits uses measured work for Calories, matching TCX without splits across a gap", () => {
+  const recorder = new RideRecorder();
+  for (let i = 0; i <= 10; i += 1) recorder.add({ t: T0 + i * 1000, distance: i * 8, power: 150, speed: 8 });
+  for (let i = 310; i <= 320; i += 1) recorder.add({ t: T0 + i * 1000, distance: i * 8, power: 150, speed: 8 });
+  const split = { kind: "free", startIndex: 0, endIndex: recorder.samples.length - 1, startT: T0, endT: T0 + 320_000, durationS: 320, distanceM: 2560, avgPower: 150 };
+  const withoutSplits = recorder.toTcx();
+  const withSplits = recorder.toTcx({ splits: [split] });
+  assert.match(withoutSplits, /<Calories>3<\/Calories>/);
+  assert.match(withSplits, /<Calories>3<\/Calories>/, "5-minute gap is not credited as 48 kJ");
+});

@@ -209,7 +209,8 @@ export class RideRecorder {
     const laps = splits.length
       ? splits.map((split, i) => {
           const end = i === splits.length - 1 ? split.endIndex + 1 : split.endIndex;
-          return lapXml(iso(split.startT), split.durationS, split.distanceM, Math.round((split.avgPower * split.durationS) / 1000), split.kind === "distance" ? "Distance" : "Location", this.samples.slice(split.startIndex, end)); // i18n-ok
+          const { joules } = measuredPowerWork(this.samples.slice(split.startIndex, split.endIndex + 1), this.#closedPauses);
+          return lapXml(iso(split.startT), split.durationS, split.distanceM, Math.round(joules / 1000), split.kind === "distance" ? "Distance" : "Location", this.samples.slice(split.startIndex, end)); // i18n-ok
         })
       : [lapXml(start, summary.durationS, summary.distanceM, summary.kilojoules, "Manual", this.samples)]; // i18n-ok
     return `<?xml version="1.0" encoding="UTF-8"?>
