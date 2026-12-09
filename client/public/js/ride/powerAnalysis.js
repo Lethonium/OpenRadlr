@@ -12,7 +12,7 @@ export const CURVE_DURATIONS = [5, 15, 60, 180, 300, 480, 720, 1200, 1800, 3600]
 /** Power spikes (a bad sensor reading) count as at most this many watts. */
 export const POWER_CAP_W = 2000;
 /** A gap between samples longer than this splits the stretch. */
-const MAX_GAP_S = 5;
+export const MAX_GAP_S = 5;
 /** Rolling window of weighted power, in seconds. */
 const WEIGHTED_WINDOW_S = 30;
 
