@@ -67,6 +67,14 @@ test("a ride comes back as the account holds it", async () => {
   assert.equal(requests[0].method, "GET");
 });
 
+test("a rider's snapshot comes back, or null when it has none", async () => {
+  const { fetch, requests } = fakeFetch([200, { profile: {} }], [404, { error: "not_found" }]);
+  const client = new AccountClient({ fetch });
+  assert.deepEqual(await client.snapshot("r1"), { profile: {} });
+  assert.equal(await client.snapshot("r2"), null);
+  assert.equal(requests[0].url, "/id/v1/riders/r1/snapshot");
+});
+
 test("a ride is deleted at its rider", async () => {
   const { fetch, requests } = fakeFetch([204, null]);
   assert.equal(await new AccountClient({ fetch }).deleteRide("r1", "17"), null);

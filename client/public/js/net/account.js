@@ -109,6 +109,16 @@ export class AccountClient {
     return this.#request("PUT", `/riders/${enc(riderId)}/snapshot`, snapshot);
   }
 
+  /** The rider's snapshot, or null when it has none yet. */
+  async snapshot(riderId) {
+    try {
+      return await this.#request("GET", `/riders/${enc(riderId)}/snapshot`);
+    } catch (error) {
+      if (error.status === 404) return null;
+      throw error;
+    }
+  }
+
   /** The ids of the rides a rider holds, and of the ones deleted there (older servers send none). */
   async rides(riderId) {
     const { ids = [], deleted = [] } = await this.#request("GET", `/riders/${enc(riderId)}/rides`);

@@ -18,6 +18,7 @@ import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
 import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
+import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
 import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
@@ -4437,7 +4438,33 @@ function makeBackup(id) {
     },
     snapshot: () => backupSnapshot({ storage, stores: { history: own.history.store, ghosts: own.ghosts.store, autosave: own.autosave.store }, now: Date.now() }),
     onRides: () => ridesSynced(id),
+    adopt: (remotes) => adoptSnapshots({ storage, ghosts: own.ghosts.store, remotes, now: Date.now() }),
+    onSnapshots: () => snapshotsAdopted(id),
   });
+}
+
+/**
+ * Another device's profile, look, goals or progress came in (profile/snapshotSync.js): read
+ * what is kept in memory again, as a rider switch does, so nothing stale is written back.
+ */
+function snapshotsAdopted(id) {
+  if (id !== riders.active) return;
+  app.profile = profiles.load();
+  loadGoalsState();
+  app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
+  // Picks write the hunt's total: it has to include the other devices' lemons.
+  const lemons = Number.parseInt(readSetting(LEMONS_KEY) ?? "", 10) || 0;
+  if (app.lemonHunt) app.lemonHunt.total = lemons;
+  app.lemonTotal = lemons;
+  // The ride screen holds live state: a new language and the setup fields wait for the menu.
+  if (!$("ride").hidden) return;
+  const language = getLocale();
+  initLocale({ storage: browserStorage(), languages: navigator.languages });
+  if (getLocale() !== language) relocalise();
+  fillSetupFields();
+  refreshFtpFields();
+  renderRiderSwitcher();
+  if (app.profileDialog?.isOpen && app.profileData) loadProfile("rides");
 }
 
 /** Rides came from the account, or went because another device deleted them: show what is kept now. */
