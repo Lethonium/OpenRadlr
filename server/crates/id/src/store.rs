@@ -525,6 +525,15 @@ impl Store {
         Ok(())
     }
 
+    /// Removes one ride; a ride that isn't there is no error.
+    pub fn delete_ride(&self, rider_id: &str, ride_id: &str) -> Result<()> {
+        self.db().execute(
+            "DELETE FROM rides WHERE rider_id = ?1 AND ride_id = ?2",
+            params![rider_id, ride_id],
+        )?;
+        Ok(())
+    }
+
     pub fn ride(&self, rider_id: &str, ride_id: &str) -> Result<Option<String>> {
         Ok(self
             .db()
@@ -649,6 +658,16 @@ mod tests {
         assert_eq!(store.ride("r1", "100").unwrap().as_deref(), Some("{\"km\":2}"));
         let riders = store.riders("a1").unwrap();
         assert_eq!((riders[0].rides, riders[0].snapshot_s), (1, Some(21)));
+    }
+
+    #[test]
+    fn a_deleted_ride_is_gone_and_the_others_stay() {
+        let store = store_with_anna();
+        store.link_rider("a1", "r1", "pk", "Anna", 20).unwrap();
+        store.put_ride("r1", "100", "{}", 21).unwrap();
+        store.put_ride("r1", "200", "{}", 22).unwrap();
+        store.delete_ride("r1", "100").unwrap();
+        assert_eq!(store.ride_ids("r1").unwrap(), vec!["200".to_owned()]);
     }
 
     #[test]

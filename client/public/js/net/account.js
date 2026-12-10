@@ -116,4 +116,14 @@ export class AccountClient {
   putRide(riderId, rideId, ride) {
     return this.#request("PUT", `/riders/${enc(riderId)}/rides/${enc(rideId)}`, ride);
   }
+
+  /** One ride the account holds, as it was sent. */
+  ride(riderId, rideId) {
+    return this.#request("GET", `/riders/${enc(riderId)}/rides/${enc(rideId)}`);
+  }
+
+  /** Deletes one ride at the account; one that isn't there is no error. */
+  deleteRide(riderId, rideId) {
+    return this.#request("DELETE", `/riders/${enc(riderId)}/rides/${enc(rideId)}`);
+  }
 }

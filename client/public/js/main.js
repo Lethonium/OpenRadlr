@@ -4425,9 +4425,38 @@ function makeBackup(id) {
     account: accountClient,
     storage,
     sign: (message, publicKey) => riderKeys(id).sign(message, publicKey),
-    history: own.history,
+    history: {
+      list: () => own.history.list(),
+      save: (record) => own.history.save(record),
+      // A ride deleted on another device takes its stream here along, as a delete here does.
+      delete: async (rideId) => {
+        const deleted = await own.history.delete(rideId);
+        if (deleted) await own.streams.delete(rideId);
+        return deleted;
+      },
+    },
     snapshot: () => backupSnapshot({ storage, stores: { history: own.history.store, ghosts: own.ghosts.store, autosave: own.autosave.store }, now: Date.now() }),
+    onRides: () => ridesSynced(id),
   });
+}
+
+/** Rides came from the account, or went because another device deleted them: show what is kept now. */
+async function ridesSynced(id) {
+  if (id !== riders.active) return;
+  if (app.profileDialog?.isOpen && app.profileData) return loadProfile("rides");
+  const generation = app.riderGeneration;
+  const records = await app.history.list();
+  if (generation === app.riderGeneration) reconcileAchievements(records);
+}
+
+/** Whether the active rider is saved to an account, so a ride deleted here goes there too. */
+const ridesInAccount = () => Boolean(app.account && backupFor(riders.active).riderId());
+
+/** Rides `ids` were deleted here: delete them at the account too, now or on a later run. */
+function deleteRidesAtAccount(ids) {
+  if (!ridesInAccount()) return;
+  backupFor(riders.active).forgetRides(ids);
+  app.account.backupNow();
 }
 
 /** Starts the account card once the server says it offers accounts; a no-op after that. */
@@ -5160,12 +5189,13 @@ async function deleteRide(record) {
   const date = rideRows([record], [], { locale: getLocale() })[0].date;
   let tried = false;
   await app.deleteConfirm.ask({
-    texts: deleteTexts("ride", { date }),
+    texts: deleteTexts("ride", { date, account: ridesInAccount() }),
     onConfirm: async () => {
       tried = true;
       const deleted = await app.history.delete(record.id);
       // Its stream goes with it; one left over would only take room.
       if (deleted) await app.streams.delete(record.id);
+      if (deleted) deleteRidesAtAccount([String(record.id)]);
       return deleted;
     },
   });
@@ -5580,16 +5610,21 @@ function deleteFacts(id) {
   if (id === "progress") return count("progress") ?? {};
   if (id === "bestLaps") return { count: count("bestLaps") ?? 0 };
   if (id === "goals") return { count: count("goals") ?? 0 };
-  return { count: records.length, from: dates[0], to: dates[1] };
+  return { count: records.length, from: dates[0], to: dates[1], account: id === "rides" && ridesInAccount() };
 }
 
 async function deleteProfileData(id) {
   let tried = false;
   await app.deleteConfirm.ask({
     texts: deleteTexts(id, deleteFacts(id)),
-    onConfirm: () => {
+    onConfirm: async () => {
       tried = true;
-      return deleteItem(id, dataSources());
+      // Read before they go: these are the rides the account deletes too.
+      const ids = id === "rides" ? app.profileData.records.map((record) => String(record.id)) : [];
+      const ok = await deleteItem(id, dataSources());
+      // Even a part-way delete took some: whatever is still here is sent again by the next run.
+      if (ids.length) deleteRidesAtAccount(ids);
+      return ok;
     },
     onExport: exportProfileData,
   });

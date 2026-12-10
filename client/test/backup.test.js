@@ -1,39 +1,64 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Backup, ACCOUNT_RIDER_KEY, BACKED_UP_KEY, BACKED_UP_RIDES_KEY } from "../public/js/profile/backup.js";
+import { Backup, ACCOUNT_RIDER_KEY, BACKED_UP_KEY, BACKED_UP_RIDES_KEY, DELETED_RIDES_KEY } from "../public/js/profile/backup.js";
 
 function memoryStorage() {
   const map = new Map();
   return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => void map.set(k, String(v)), removeItem: (k) => void map.delete(k), map };
 }
 
-/** An account service in memory, keeping what it was sent. */
-function fakeAccount({ failRide = null } = {}) {
-  const state = { linked: [], snapshots: [], rides: new Map(), challenges: 0 };
+/**
+ * An account service in memory, keeping what it was sent. `others` are the account's other
+ * riders (other devices), each with the rides it holds: `{"rider-2": {"5": {...}}}`.
+ */
+function fakeAccount({ failRide = null, others = {} } = {}) {
+  const state = { linked: [], snapshots: [], rides: new Map(), challenges: 0, deletes: [], others, signedOut: false };
+  const ridesOf = (rider) => (rider === "rider-1" ? state.rides : new Map(Object.entries(state.others[rider] ?? {})));
   return {
     state,
+    me: async () => (state.signedOut ? null : { riders: [{ rider_id: "rider-1" }, ...Object.keys(state.others).map((rider_id) => ({ rider_id }))] }),
     riderChallenge: async () => `c${++state.challenges}`,
     linkRider: async (body) => (state.linked.push(body), "rider-1"),
     putSnapshot: async (rider, snapshot) => void state.snapshots.push({ rider, snapshot }),
-    rideIds: async () => [...state.rides.keys()],
+    rideIds: async (rider) => [...ridesOf(rider).keys()],
     putRide: async (rider, id, ride) => {
       if (id === failRide) throw Object.assign(new Error("too big"), { code: "too_big" });
       state.rides.set(id, ride);
     },
+    ride: async (rider, id) => ridesOf(rider).get(id),
+    deleteRide: async (rider, id) => {
+      state.deletes.push({ rider, id });
+      if (rider === "rider-1") state.rides.delete(id);
+      else delete state.others[rider][id];
+    },
   };
 }
 
+/** A ride history in memory, newest first like the real one. */
+function fakeHistory(records = []) {
+  const map = new Map(records.map((record) => [String(record.id ?? Math.random()), record]));
+  return {
+    map,
+    list: async () => [...map.values()],
+    save: async (record) => void map.set(String(record.id), record),
+    delete: async (id) => map.delete(String(id)),
+  };
+}
+
+const ride = (id) => ({ id, startedAt: Number(id), km: 1 });
+
 function backup({ account = fakeAccount(), records = [], storage = memoryStorage() } = {}) {
   const signed = [];
+  const history = fakeHistory(records);
   const instance = new Backup({
     account,
     storage,
     sign: async (message, publicKey) => (signed.push(message), publicKey === "pk" ? "sig" : null),
-    history: { list: async () => records },
+    history,
     snapshot: async () => ({ profile: { name: "Anna" } }),
     now: () => 1234,
   });
-  return { instance, account, storage, signed };
+  return { instance, account, storage, signed, history };
 }
 
 test("linking signs the service's challenge with the rider key and remembers the rider", async () => {
@@ -52,7 +77,7 @@ test("a rider without a key can't be linked", async () => {
 
 test("a rider whose key won't sign can't be linked", async () => {
   const account = fakeAccount();
-  const instance = new Backup({ account, storage: memoryStorage(), sign: async () => null, history: { list: async () => [] }, snapshot: async () => ({}) });
+  const instance = new Backup({ account, storage: memoryStorage(), sign: async () => null, history: fakeHistory(), snapshot: async () => ({}) });
   await assert.rejects(instance.link({ name: "Anna", publicKey: "pk" }), /no_key/);
 });
 
@@ -65,7 +90,7 @@ test("a backup sends the snapshot and the rides the account doesn't have", async
 
   const result = await instance.run();
 
-  assert.deepEqual(result, { ok: true, rides: 1 });
+  assert.deepEqual(result, { ok: true, rides: 1, pulled: 0, removed: 0 });
   assert.deepEqual(account.state.snapshots, [{ rider: "rider-1", snapshot: { profile: { name: "Anna" } } }]);
   assert.deepEqual([...account.state.rides.keys()].sort(), ["1", "2"]);
   assert.equal(storage.getItem(BACKED_UP_KEY), "1234");
@@ -73,7 +98,7 @@ test("a backup sends the snapshot and the rides the account doesn't have", async
 
 test("a backup of an unlinked rider does nothing", async () => {
   const { instance, account } = backup({ records: [{ id: "1" }] });
-  assert.deepEqual(await instance.run(), { ok: false, rides: 0, reason: "not_linked" });
+  assert.deepEqual(await instance.run(), { ok: false, rides: 0, pulled: 0, removed: 0, reason: "not_linked" });
   assert.equal(account.state.snapshots.length, 0);
 });
 
@@ -82,7 +107,7 @@ test("a ride that fails is skipped and the backup goes on", async () => {
   const { instance, storage } = backup({ account, records: [{ id: "3" }, { id: "2" }, { id: "1" }] });
   await instance.link({ name: "Anna", publicKey: "pk" });
   const result = await instance.run();
-  assert.deepEqual(result, { ok: false, rides: 2, reason: "too_big" });
+  assert.deepEqual(result, { ok: false, rides: 2, pulled: 0, removed: 0, reason: "too_big" });
   assert.deepEqual([...account.state.rides.keys()].sort(), ["1", "3"]);
   assert.equal(storage.getItem(BACKED_UP_KEY), null);
 });
@@ -118,7 +143,7 @@ test("a failing service ends the run with its code, never a throw", async () => 
   account.putSnapshot = async () => Promise.reject(Object.assign(new Error("x"), { code: "offline" }));
   const { instance } = backup({ account });
   await instance.link({ name: "Anna", publicKey: "pk" });
-  assert.deepEqual(await instance.run(), { ok: false, rides: 0, reason: "offline" });
+  assert.deepEqual(await instance.run(), { ok: false, rides: 0, pulled: 0, removed: 0, reason: "offline" });
 });
 
 test("forgetting the link leaves the rider unlinked", async () => {
@@ -162,6 +187,154 @@ test("a refused snapshot doesn't hold the rides back", async () => {
   account.putSnapshot = async () => Promise.reject(Object.assign(new Error("x"), { code: "quota_exceeded", status: 507 }));
   const { instance } = backup({ account, records: [{ id: "1" }] });
   await instance.link({ name: "Anna", publicKey: "pk" });
-  assert.deepEqual(await instance.run(), { ok: false, rides: 1, reason: "quota_exceeded" });
+  assert.deepEqual(await instance.run(), { ok: false, rides: 1, pulled: 0, removed: 0, reason: "quota_exceeded" });
   assert.deepEqual([...account.state.rides.keys()], ["1"]);
+});
+
+// ------------------------------------------------------------ ride sync (phase 2) ---
+
+/** A linked backup over `account` with `records` here. */
+async function linked(options) {
+  const made = backup(options);
+  await made.instance.link({ name: "Anna", publicKey: "pk" });
+  return made;
+}
+
+test("rides another device of the account holds are fetched into the history", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const { instance, history } = await linked({ account, records: [ride("1")] });
+  const result = await instance.run();
+  assert.deepEqual(result, { ok: true, rides: 1, pulled: 1, removed: 0 });
+  assert.deepEqual(history.map.get("5"), ride("5"));
+});
+
+test("a fetched ride counts as backed up and is not sent again", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const { instance } = await linked({ account });
+  await instance.run();
+  assert.equal((await instance.run()).rides, 0);
+  assert.deepEqual([...instance.backedUpRides()], ["5"]);
+  assert.equal(account.state.rides.has("5"), false);
+});
+
+test("this rider's own rides come back to a history that lost them", async () => {
+  const account = fakeAccount();
+  account.state.rides.set("3", ride("3"));
+  const { instance, history } = await linked({ account });
+  assert.equal((await instance.run()).pulled, 1);
+  assert.equal(history.map.has("3"), true);
+});
+
+test("what the account holds that isn't a ride record is not fetched into the history", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: { id: "6", startedAt: 6 }, 7: { id: "7" }, 8: null } } });
+  const { instance, history } = await linked({ account });
+  assert.equal((await instance.run()).pulled, 0);
+  assert.equal(history.map.size, 0);
+});
+
+test("a ride deleted here is deleted at every rider of the account that holds it", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  account.state.rides.set("5", ride("5"));
+  const { instance, history } = await linked({ account });
+  instance.forgetRides(["5"]);
+  const result = await instance.run();
+  assert.deepEqual(account.state.deletes, [{ rider: "rider-1", id: "5" }, { rider: "rider-2", id: "5" }]);
+  assert.equal(result.pulled, 0);
+  assert.equal(history.map.has("5"), false);
+  assert.equal(instance.deletedRides().size, 0);
+  assert.equal(instance.backedUpRides().has("5"), false);
+});
+
+test("a delete the account refused is tried again and the ride is not fetched back meanwhile", async () => {
+  const account = fakeAccount();
+  account.state.rides.set("5", ride("5"));
+  const deleteRide = account.deleteRide;
+  account.deleteRide = async () => Promise.reject(Object.assign(new Error("x"), { code: "http_500", status: 500 }));
+  const { instance, history } = await linked({ account });
+  instance.forgetRides(["5"]);
+  assert.deepEqual(await instance.run(), { ok: false, rides: 0, pulled: 0, removed: 0, reason: "http_500" });
+  assert.equal(history.map.has("5"), false);
+  assert.deepEqual([...instance.deletedRides()], ["5"]);
+  account.deleteRide = deleteRide;
+  await instance.run();
+  assert.equal(account.state.rides.has("5"), false);
+  assert.equal(instance.deletedRides().size, 0);
+});
+
+test("a ride deleted while the deletes go out is kept for the next run", async () => {
+  const account = fakeAccount();
+  account.state.rides.set("5", ride("5"));
+  account.state.rides.set("9", ride("9"));
+  const { instance, storage } = await linked({ account });
+  const deleteRide = account.deleteRide;
+  account.deleteRide = async (rider, id) => {
+    instance.forgetRides(["9"]);
+    return deleteRide(rider, id);
+  };
+  instance.forgetRides(["5"]);
+  const result = await instance.run();
+  assert.deepEqual(JSON.parse(storage.getItem(DELETED_RIDES_KEY)), ["9"]);
+  assert.equal(result.pulled, 0);
+});
+
+test("a rider that isn't linked keeps no deletes", () => {
+  const { instance } = backup();
+  instance.forgetRides(["5"]);
+  assert.equal(instance.deletedRides().size, 0);
+});
+
+test("a ride the account held and no longer holds was deleted on another device and goes here too", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5"), 6: ride("6") } } });
+  const { instance, history } = await linked({ account });
+  await instance.run();
+  delete account.state.others["rider-2"][5];
+  const result = await instance.run();
+  assert.deepEqual(result, { ok: true, rides: 0, pulled: 0, removed: 1 });
+  assert.deepEqual([...history.map.keys()], ["6"]);
+  assert.equal(account.state.rides.has("5"), false);
+});
+
+test("an account that suddenly holds no rides at all deletes nothing here: the rides are sent again", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const { instance, history } = await linked({ account });
+  await instance.run();
+  account.state.others = {};
+  const result = await instance.run();
+  assert.deepEqual(result, { ok: true, rides: 1, pulled: 0, removed: 0 });
+  assert.equal(history.map.has("5"), true);
+  assert.equal(account.state.rides.has("5"), true);
+});
+
+test("a ride recorded here that the account never held is sent, not deleted", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const { instance, history } = await linked({ account });
+  await instance.run();
+  await history.save(ride("8"));
+  assert.deepEqual(await instance.run(), { ok: true, rides: 1, pulled: 0, removed: 0 });
+  assert.equal(history.map.has("8"), true);
+});
+
+test("a run for an account that signed out elsewhere stops with signed_out", async () => {
+  const account = fakeAccount();
+  const { instance } = await linked({ account, records: [ride("1")] });
+  account.state.signedOut = true;
+  assert.deepEqual(await instance.run(), { ok: false, rides: 0, pulled: 0, removed: 0, reason: "signed_out" });
+  assert.equal(account.state.rides.size, 0);
+});
+
+test("forgetting the link forgets the deletes still to go", async () => {
+  const { instance } = await linked();
+  instance.forgetRides(["5"]);
+  instance.forget();
+  assert.equal(instance.deletedRides().size, 0);
+});
+
+test("a run that changed the history says so, once; one that didn't stays quiet", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const changes = [];
+  const instance = new Backup({ account, storage: memoryStorage(), sign: async () => "sig", history: fakeHistory(), snapshot: async () => ({}), onRides: (result) => changes.push(result.pulled) });
+  await instance.link({ name: "Anna", publicKey: "pk" });
+  await instance.run();
+  await instance.run();
+  assert.deepEqual(changes, [1]);
 });

@@ -162,7 +162,10 @@ pub fn router<S: Clone + Send + Sync + 'static>(service: Arc<IdService>) -> Rout
         .route("/v1/riders/{rider}/rides", get(ride_ids))
         .route(
             "/v1/riders/{rider}/rides/{ride}",
-            put(put_ride).get(get_ride).layer(DefaultBodyLimit::max(MAX_RIDE_BYTES)),
+            put(put_ride)
+                .get(get_ride)
+                .delete(delete_ride)
+                .layer(DefaultBodyLimit::max(MAX_RIDE_BYTES)),
         )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn_with_state(Arc::clone(&service), same_origin_json))
@@ -372,6 +375,16 @@ async fn put_ride(
 ) -> Answer {
     let account = service.account(session.as_deref())?;
     service.put_ride(&account, &rider, &ride, &body)?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+async fn delete_ride(
+    State(service): State<Arc<IdService>>,
+    Session(session): Session,
+    Path((rider, ride)): Path<(String, String)>,
+) -> Answer {
+    let account = service.account(session.as_deref())?;
+    service.delete_ride(&account, &rider, &ride)?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -644,6 +657,13 @@ mod tests {
         let big = json!({"samples": "x".repeat(MAX_RIDE_BYTES)});
         let reply = call(&app, Method::PUT, "/v1/riders/r1/rides/1", Some(&session), Some(big)).await;
         assert_eq!(reply.status, StatusCode::PAYLOAD_TOO_LARGE);
+    }
+
+    #[tokio::test]
+    async fn deleting_a_ride_of_a_rider_not_on_the_account_is_not_found() {
+        let (_f, app, session) = signed_in_app().await;
+        let reply = call(&app, Method::DELETE, "/v1/riders/r1/rides/1", Some(&session), None).await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

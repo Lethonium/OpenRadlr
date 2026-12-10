@@ -610,6 +610,13 @@ impl IdService {
         self.own_rider(account, rider_id)?;
         self.store.ride(rider_id, ride_id)?.ok_or(IdError::NotFound)
     }
+
+    /// Deletes one ride (the rider deleted it on a device); deleting it again is fine, so a
+    /// client can retry a delete it is unsure went through.
+    pub fn delete_ride(&self, account: &Account, rider_id: &str, ride_id: &str) -> Result<()> {
+        self.own_rider(account, rider_id)?;
+        Ok(self.store.delete_ride(rider_id, ride_id)?)
+    }
 }
 
 #[cfg(test)]
@@ -1195,6 +1202,31 @@ mod tests {
         f.service
             .put_ride(&anna, &rider, "1", &json!({"pad": "y".repeat(250)}))
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_deleted_ride_is_no_longer_held_and_deleting_it_again_is_fine() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.put_ride(&anna, &rider, "1", &json!({"km": 20})).unwrap();
+        f.service.delete_ride(&anna, &rider, "1").unwrap();
+        f.service.delete_ride(&anna, &rider, "1").unwrap();
+        assert!(f.service.ride_ids(&anna, &rider).unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn another_accounts_ride_cannot_be_deleted() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let bert = f.sign_in("bert@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.put_ride(&anna, &rider, "1", &json!({"km": 20})).unwrap();
+        assert_eq!(
+            f.service.delete_ride(&bert, &rider, "1").unwrap_err(),
+            IdError::NotFound
+        );
+        assert_eq!(f.service.ride_ids(&anna, &rider).unwrap(), vec!["1".to_owned()]);
     }
 
     #[tokio::test]
