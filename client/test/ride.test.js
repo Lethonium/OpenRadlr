@@ -278,3 +278,73 @@ test("a command without cw or crr sends no trainer options", async () => {
   await Promise.resolve();
   assert.deepEqual(trainer.options.at(-1), {});
 });
+
+test("ride session notifies onReading for trainer and heart-rate data", () => {
+  const scheduler = fakeScheduler();
+  const trainer = new FakeTrainer();
+  const strap = new Emitter();
+  const seen = [];
+  const session = new RideSession({
+    connection: new FakeConnection(),
+    trainer,
+    heartRateMonitor: strap,
+    onReading: (latest) => seen.push({ ...latest }),
+    ...scheduler,
+  });
+  session.start();
+  trainer.emit("data", { power: 210, cadence: 88 });
+  strap.emit("data", { heartRate: 142 });
+  assert.deepEqual(seen, [
+    { power: 210, cadence: 88, heartRate: null },
+    { power: 210, cadence: 88, heartRate: 142 },
+  ]);
+  session.stop();
+});
+
+test("freshReading expires power, cadence and HR independently and clears on disconnect", () => {
+  const scheduler = fakeScheduler();
+  const trainer = new FakeTrainer();
+  const strap = new Emitter();
+  let t = 10_000;
+  const session = new RideSession({
+    connection: new FakeConnection(),
+    trainer,
+    heartRateMonitor: strap,
+    now: () => t,
+    staleMs: 5000,
+    ...scheduler,
+  });
+  session.start();
+  trainer.emit("data", { power: 200, cadence: 90 });
+  strap.emit("data", { heartRate: 140 });
+  assert.deepEqual(session.freshReading(), { power: 200, cadence: 90, heartRate: 140 });
+
+  t += 6000;
+  strap.emit("data", { heartRate: 145 });
+  assert.deepEqual(session.freshReading(), { power: 0, cadence: null, heartRate: 145 });
+
+  trainer.emit("data", { power: 190, cadence: 85 });
+  trainer.emit("disconnected");
+  assert.deepEqual(session.freshReading(), { power: 0, cadence: null, heartRate: 145 });
+  strap.emit("disconnected");
+  assert.deepEqual(session.freshReading(), { power: 0, cadence: null, heartRate: null });
+  session.stop();
+});
+
+test("telemetry stops sending stale trainer power and cadence after disconnect", () => {
+  const scheduler = fakeScheduler();
+  const trainer = new FakeTrainer();
+  const connection = new FakeConnection();
+  const t = 10_000;
+  const session = new RideSession({ connection, trainer, now: () => t, staleMs: 5000, ...scheduler });
+  session.start();
+
+  trainer.emit("data", { power: 180, cadence: 85 });
+  scheduler.fire();
+  assert.deepEqual(connection.telemetry.at(-1), { power: 180, cadence: 85 });
+
+  trainer.emit("disconnected");
+  scheduler.fire();
+  assert.deepEqual(connection.telemetry.at(-1), { power: 0, cadence: null });
+  session.stop();
+});

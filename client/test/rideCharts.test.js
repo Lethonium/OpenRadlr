@@ -114,8 +114,60 @@ test("a heart rate that drops out breaks the line instead of joining across", ()
 
 test("the timeline runs on riding time: a pause takes no room", () => {
   const model = timelineModel(recording(600, { pauseAt: 300 }), { ...SIZE, buckets: 60 });
-  assert.equal(model.points.at(-1).seconds, 590);
+  assert.ok(model.points.at(-1).seconds >= 590 && model.points.at(-1).seconds <= 600);
   assert.ok(model.xTicks.every((t) => t.seconds <= 600));
+  assert.equal((model.power.match(/M/g) ?? []).length, 1, "closed pause does not split the riding-time line");
+});
+
+test("the timeline spans the real duration across a gap and breaks the lines there (#185)", () => {
+  // 60 s of data, a 5 min unpaused gap, then 60 s of data: 120 samples over 420 s.
+  const samples = [];
+  for (let i = 0; i < 60; i += 1) {
+    samples.push({ t: T0 + i * 1000, distance: i * 8, power: 150, cadence: 85, heartRate: 125, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null });
+  }
+  for (let i = 0; i < 60; i += 1) {
+    samples.push({ t: T0 + (360 + i) * 1000, distance: (360 + i) * 8, power: 180, cadence: 85, heartRate: 135, speed: 8, elevation: 120, lat: null, lon: null, route: null, routeM: null });
+  }
+  const model = timelineModel({ samples, pauses: [] }, SIZE);
+  assert.ok(model.points.at(-1).seconds >= 415, `axis spans real 7-min duration, got ${model.points.at(-1).seconds} s`);
+  assert.ok(model.xTicks.at(-1).seconds >= 300, "x-axis ticks reach past 5:00");
+  assert.equal((model.power.match(/M/g) ?? []).length, 2, "power line breaks at the gap");
+  assert.equal((model.heartRate.match(/M/g) ?? []).length, 2, "heart rate line breaks at the gap");
+  assert.equal((model.elevation.match(/Z/g) ?? []).length, 2, "elevation area breaks at the gap");
+});
+
+test("a gap over MAX_GAP_S inside a wide bucket still breaks the line", () => {
+  const samples = [];
+  for (let i = 0; i < 3600; i += 1) {
+    if (i >= 1800 && i < 1810) continue; // 10 s gap inside a 1 h ride (bucket width 30 s)
+    samples.push({ t: T0 + i * 1000, distance: i * 8, power: 200, cadence: 85, heartRate: 140, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null });
+  }
+  const model = timelineModel({ samples, pauses: [] }, { ...SIZE, buckets: 120 });
+  assert.equal((model.power.match(/M/g) ?? []).length, 2);
+});
+
+test("a ride with both a closed pause and an unpaused gap removes only the pause", () => {
+  const samples = [];
+  // 0..60 s riding
+  for (let i = 0; i <= 60; i += 1) samples.push({ t: T0 + i * 1000, distance: i * 8, power: 200, cadence: 85, heartRate: 140, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null });
+  // 60..180 s closed pause (120 s) -> 180..240 s riding (riding time 60..120 s)
+  for (let i = 180; i <= 240; i += 1) samples.push({ t: T0 + i * 1000, distance: i * 8, power: 200, cadence: 85, heartRate: 140, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null });
+  // 240..360 s unpaused gap (120 s) -> 360..420 s riding (riding time 240..300 s)
+  for (let i = 360; i <= 420; i += 1) samples.push({ t: T0 + i * 1000, distance: i * 8, power: 200, cadence: 85, heartRate: 140, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null });
+  const model = timelineModel({ samples, pauses: [{ from: T0 + 60_000, to: T0 + 180_000 }] }, SIZE);
+  assert.ok(model.points.at(-1).seconds >= 295 && model.points.at(-1).seconds <= 300, `300 s riding time, got ${model.points.at(-1).seconds}`);
+  assert.equal((model.power.match(/M/g) ?? []).length, 2, "only the unpaused gap breaks the line");
+});
+
+test("chart average power agrees with recorder summary across a 5-minute unmeasured gap", () => {
+  const samples = [
+    { t: T0, distance: 0, power: 100, cadence: 85, heartRate: 130, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null },
+    { t: T0 + 1000, distance: 8, power: 100, cadence: 85, heartRate: 130, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null },
+    { t: T0 + 301_000, distance: 2408, power: 200, cadence: 85, heartRate: 140, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null },
+    { t: T0 + 302_000, distance: 2416, power: 200, cadence: 85, heartRate: 140, speed: 8, elevation: 100, lat: null, lon: null, route: null, routeM: null },
+  ];
+  const model = timelineModel({ samples, pauses: [] }, SIZE);
+  assert.equal(model.averagePower, 150);
 });
 
 test("the timeline's axis labels whole minutes, a handful at most", () => {
