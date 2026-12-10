@@ -7,8 +7,8 @@ function fakeFetch(...answers) {
   const requests = [];
   const fetch = async (url, init = {}) => {
     requests.push({ url, ...init, body: init.body === undefined ? undefined : JSON.parse(init.body) });
-    const [status, body] = answers.shift() ?? [200, {}];
-    return { ok: status >= 200 && status < 300, status, json: async () => body };
+    const [status, body, headers = {}] = answers.shift() ?? [200, {}];
+    return { ok: status >= 200 && status < 300, status, json: async () => body, headers: { get: (name) => headers[name] ?? null } };
   };
   return { fetch, requests };
 }
@@ -88,4 +88,15 @@ test("deleting the account sends JSON too, as the server requires", async () => 
   assert.equal(requests[0].method, "DELETE");
   assert.deepEqual(requests[0].body, { lang: "de" });
   assert.equal(requests[0].headers["Content-Type"], "application/json");
+});
+
+test("the service's time is this device's until it answers, then by the service's clock", async () => {
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  const { fetch } = fakeFetch([200, { email: "a@b.org" }, { date: "Thu, 10 Dec 2026 11:58:00 GMT" }], [204, null]);
+  const client = new AccountClient({ fetch, now: () => now });
+  assert.equal(client.serverNow(), now);
+  await client.me();
+  assert.equal(client.serverNow(), now - 120_000);
+  await client.logout();
+  assert.equal(client.serverNow(), now - 120_000);
 });

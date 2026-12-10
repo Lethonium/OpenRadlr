@@ -50,7 +50,7 @@ export class Backup {
    *   snapshot: () => Promise<object>,
    *   now?: () => number,
    *   onRides?: (result: {pulled: number, removed: number}) => void,
-   *   adopt?: (remotes: {riderId: string, snapshot: object}[]) => Promise<boolean>,
+   *   adopt?: (remotes: {riderId: string, snapshot: object}[], riders: string[]) => Promise<boolean>,
    *   onSnapshots?: () => void,
    * }} deps `onRides` hears of a run that fetched rides into the history or deleted some there;
    * `adopt` takes in the other riders' snapshots (profile/snapshotSync.js) and says whether
@@ -236,11 +236,12 @@ export class Backup {
         note(error);
       }
     }
-    let changed = false;
+    let changed;
     try {
-      changed = await this.adopt(remotes);
+      changed = await this.adopt(remotes, riders);
     } catch (error) {
-      // Storage that refuses here only leaves this device as it was.
+      // Storage that refuses part of it: what was written is still read in.
+      changed = Boolean(error?.changed);
       note(error);
     }
     if (changed) this.onSnapshots();

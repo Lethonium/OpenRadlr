@@ -3416,6 +3416,8 @@ function endRide() {
   $("loading").hidden = true;
   $("setup").hidden = false;
   setNativeImmersive(false);
+  // Snapshots adopted during the ride reach the menu now, before its form is saved again.
+  if (app.adoptedWhileRiding) showAdopted();
   delete $("join").dataset.busy;
   // A join that failed never left the menu: it is only paused.
   if (app.menu) {
@@ -4438,7 +4440,7 @@ function makeBackup(id) {
     },
     snapshot: () => backupSnapshot({ storage, stores: { history: own.history.store, ghosts: own.ghosts.store, autosave: own.autosave.store }, now: Date.now() }),
     onRides: () => ridesSynced(id),
-    adopt: (remotes) => adoptSnapshots({ storage, ghosts: own.ghosts.store, remotes, now: Date.now() }),
+    adopt: (remotes, accountRiders) => adoptSnapshots({ storage, ghosts: own.ghosts.store, remotes, riders: accountRiders, now: accountClient.serverNow() }),
     onSnapshots: () => snapshotsAdopted(id),
   });
 }
@@ -4456,15 +4458,30 @@ function snapshotsAdopted(id) {
   const lemons = Number.parseInt(readSetting(LEMONS_KEY) ?? "", 10) || 0;
   if (app.lemonHunt) app.lemonHunt.total = lemons;
   app.lemonTotal = lemons;
-  // The ride screen holds live state: a new language and the setup fields wait for the menu.
-  if (!$("ride").hidden) return;
+  // A ride's watches write their summits and achievements back: they take in the adopted ones.
+  if (app.milestones) for (const summit of achievementSources([]).summits) app.milestones.summits.add(summit);
+  app.achievements?.reload();
+  // The ride screen holds live state: a new language, the setup fields and the look wait for
+  // the menu (endRide), so the form's old values aren't saved over the adopted ones meanwhile.
+  if (!$("ride").hidden) {
+    app.adoptedWhileRiding = true;
+    return;
+  }
+  showAdopted();
+}
+
+/** Shows adopted snapshots in the menu: language, setup fields, look and the open profile. */
+function showAdopted() {
+  app.adoptedWhileRiding = false;
   const language = getLocale();
   initLocale({ storage: browserStorage(), languages: navigator.languages });
   if (getLocale() !== language) relocalise();
   fillSetupFields();
   refreshFtpFields();
   renderRiderSwitcher();
-  if (app.profileDialog?.isOpen && app.profileData) loadProfile("rides");
+  applyMyLook();
+  if (app.profileDialog?.page === "look") renderLook();
+  if (app.profileDialog?.isOpen && app.profileData) refreshProfileRides();
 }
 
 /** Rides came from the account, or went because another device deleted them: show what is kept now. */

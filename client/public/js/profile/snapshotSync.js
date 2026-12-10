@@ -20,7 +20,7 @@
  */
 
 import { loadAchievements, saveAchievements } from "./achievements.js";
-import { DEFAULT_PROFILE } from "./profileStore.js";
+import { DEFAULT_PROFILE, keepValid } from "./profileStore.js";
 import { GOALS_KEY } from "./seasonGoals.js";
 import { LOOK_KEY } from "./riderLook.js";
 
@@ -114,25 +114,71 @@ export function syncSection(storage) {
   return { version: VERSION, fields: stored(storage, FIELDS_KEY), lemonsOwn: ownLemons(storage) };
 }
 
+/** The FTP group's fields: what each may hold. */
+const FTP_TYPES = { ftp: "number", ftpSource: "string", ftpDate: "number", ftpDismissed: "number", levelW: "number" };
+/** The profile fields the start menu checks (validateProfile): an adopted value must pass too. */
+const CHECKED = ["name", "weightKg", "units", "splitMode", "autoPause", "difficulty", "chainring", "cog", "ftp"];
+
+const ofType = (value, type) => typeof value === type && (type !== "number" || Number.isFinite(value));
+const accepted = (key, value) => !CHECKED.includes(key) || keepValid({}, { [key]: value })[key] !== undefined;
+
+/**
+ * Whether `value` may go into field `id`: a profile field holds what its default holds and
+ * what the start menu accepts, a setting is text. A buggy or older client's value
+ * (`weightKg: "68"`) is left out rather than written into the profile.
+ */
+function validField(id, value) {
+  if (value === null) return true;
+  if (id === "profile.ftp") {
+    return isObject(value) && ofType(value.ftp, "number") && accepted("ftp", value.ftp) &&
+      Object.entries(FTP_TYPES).every(([key, type]) => value[key] === null || value[key] === undefined || ofType(value[key], type));
+  }
+  if (!id.startsWith("profile.")) return typeof value === "string";
+  const key = id.slice("profile.".length);
+  const fallback = DEFAULT_PROFILE[key];
+  if (fallback !== null && !ofType(value, typeof fallback)) return false;
+  return same(value, fallback) || accepted(key, value);
+}
+
 const isLap = (lap) => isObject(lap) && typeof lap.routeId === "string" && lap.routeId !== "" && Number.isFinite(lap.durationS) && lap.durationS > 0;
 
 /**
  * Takes in the other riders' snapshots and dates this device's fields; resolves true when
- * anything here changed.
- * @param {{storage: Storage, ghosts: {get: Function, put: Function}, remotes: {riderId: string, snapshot: any}[], now: number}} options
+ * anything here changed. `riders` are the account's other riders: one whose snapshot didn't
+ * come this time keeps the lemons it counted before. A part that fails (storage full) doesn't
+ * stop the others; the first failure is thrown at the end, with `changed` on it, so whatever
+ * was written is still read in.
+ * @param {{storage: Storage, ghosts: {get: Function, put: Function}, remotes: {riderId: string, snapshot: any}[], riders?: string[], now: number}} options
  */
-export async function adoptSnapshots({ storage, ghosts, remotes, now }) {
+export async function adoptSnapshots({ storage, ghosts, remotes, riders = null, now }) {
   let changed = false;
+  let failure = null;
+  const step = async (part) => {
+    try {
+      if (await part()) changed = true;
+    } catch (error) {
+      failure ??= error;
+    }
+  };
   const snapshots = remotes.filter((remote) => isObject(remote?.snapshot));
+  await step(() => adoptFields(storage, snapshots, now));
+  await step(() => adoptProgress(storage, snapshots));
+  await step(() => adoptLemons(storage, snapshots, riders));
+  await step(() => adoptLaps(ghosts, snapshots));
+  if (failure) throw Object.assign(failure instanceof Error ? failure : new Error(String(failure)), { changed });
+  return changed;
+}
 
-  // Fields: the newest wins; a tie keeps this device's.
+/** Fields: the newest wins; a tie keeps this device's. */
+function adoptFields(storage, snapshots, now) {
+  let changed = false;
   const fields = datedFields(storage, now);
   for (const { snapshot } of snapshots) {
     const theirs = isObject(snapshot.sync) && isObject(snapshot.sync.fields) ? snapshot.sync.fields : {};
     for (const [id, field] of Object.entries(theirs)) {
       if (!(id in fields) || !isObject(field) || !Number.isFinite(field.at) || field.at <= fields[id].at) continue;
       const value = field.value ?? null;
-      if (id === "profile.ftp" ? value !== null && !isObject(value) : id.startsWith("profile.") ? false : value !== null && typeof value !== "string") continue;
+      if (!validField(id, value)) continue;
       if (!same(value, fields[id].value)) {
         writeField(storage, id, value);
         changed = true;
@@ -141,8 +187,12 @@ export async function adoptSnapshots({ storage, ghosts, remotes, now }) {
     }
   }
   storage.setItem(FIELDS_KEY, JSON.stringify(fields));
+  return changed;
+}
 
-  // Summits and achievements add up.
+/** Summits and achievements add up; an achievement keeps its first date. */
+function adoptProgress(storage, snapshots) {
+  let changed = false;
   const summits = new Set(parse(storage.getItem(SUMMITS_KEY), []));
   const earned = { ...loadAchievements(storage).earned };
   const before = { summits: summits.size, earned: JSON.stringify(earned) };
@@ -161,22 +211,31 @@ export async function adoptSnapshots({ storage, ghosts, remotes, now }) {
     saveAchievements(storage, { earned });
     changed = true;
   }
+  return changed;
+}
 
-  // Lemons: this device's own and each other rider's.
+/** Lemons: this device's own and each other rider's. */
+function adoptLemons(storage, snapshots, riders) {
   const own = ownLemons(storage);
-  const from = {};
+  // A rider still on the account whose snapshot didn't come keeps its count until it does.
+  const before = stored(storage, LEMONS_FROM_KEY);
+  const from = Object.fromEntries(Object.entries(before).filter(([riderId, n]) => Number.isInteger(n) && n > 0 && (riders === null || riders.includes(riderId))));
   for (const { riderId, snapshot } of snapshots) {
+    if (typeof riderId !== "string") continue;
     const lemons = snapshot.sync?.lemonsOwn;
-    if (typeof riderId === "string" && Number.isInteger(lemons) && lemons > 0) from[riderId] = lemons;
+    if (Number.isInteger(lemons) && lemons > 0) from[riderId] = lemons;
+    else delete from[riderId];
   }
   storage.setItem(LEMONS_FROM_KEY, JSON.stringify(from));
   const total = own + Object.values(from).reduce((sum, n) => sum + n, 0);
-  if (total !== (Number.parseInt(storage.getItem(LEMONS_KEY) ?? "", 10) || 0)) {
-    storage.setItem(LEMONS_KEY, String(total));
-    changed = true;
-  }
+  if (total === (Number.parseInt(storage.getItem(LEMONS_KEY) ?? "", 10) || 0)) return false;
+  storage.setItem(LEMONS_KEY, String(total));
+  return true;
+}
 
-  // Best laps: the faster one of each route.
+/** Best laps: the faster one of each route. */
+async function adoptLaps(ghosts, snapshots) {
+  let changed = false;
   for (const { snapshot } of snapshots) {
     for (const lap of Array.isArray(snapshot.bestLaps) ? snapshot.bestLaps : []) {
       if (!isLap(lap)) continue;

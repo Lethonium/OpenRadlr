@@ -447,7 +447,7 @@ test("the other riders' snapshots are taken in before this one is sent", async (
     sign: async () => "sig",
     history: fakeHistory(),
     snapshot: async () => ({}),
-    adopt: async (remotes) => (order.push("adopt"), adopted.push(...remotes), true),
+    adopt: async (remotes, riders) => (order.push("adopt"), adopted.push(...remotes), assert.deepEqual(riders, ["rider-2", "rider-3"]), true),
     onSnapshots: () => order.push("changed"),
   });
   await instance.link({ name: "Anna", publicKey: "pk" });
@@ -467,4 +467,23 @@ test("taking in snapshots that change nothing stays quiet, and one that fails do
   const result = await instance.run();
   assert.equal(result.reason, "failed");
   assert.equal(account.state.snapshots.length, 2);
+});
+
+test("taking in snapshots that failed part-way still says what changed", async () => {
+  const account = fakeAccount({ others: { "rider-2": {} } });
+  const heard = [];
+  const adopt = async () => Promise.reject(Object.assign(new Error("storage full"), { changed: true }));
+  const instance = new Backup({ account, storage: memoryStorage(), sign: async () => "sig", history: fakeHistory(), snapshot: async () => ({}), adopt, onSnapshots: () => heard.push(1) });
+  await instance.link({ name: "Anna", publicKey: "pk" });
+  assert.equal((await instance.run()).reason, "failed");
+  assert.deepEqual(heard, [1]);
+});
+
+test("an account service that can't list the riders still gets the snapshot", async () => {
+  const account = fakeAccount();
+  account.me = async () => Promise.reject(Object.assign(new Error("x"), { code: "http_500", status: 500 }));
+  const { instance } = await linked({ account, records: [ride("1")] });
+  assert.deepEqual(await instance.run(), { ok: false, rides: 0, pulled: 0, removed: 0, reason: "http_500" });
+  assert.equal(account.state.snapshots.length, 1);
+  assert.equal(account.state.rides.size, 0);
 });

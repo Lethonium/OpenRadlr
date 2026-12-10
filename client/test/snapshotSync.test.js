@@ -27,8 +27,8 @@ function remote(riderId, { fields = {}, lemonsOwn = 0, summits = [], achievement
   return { riderId, snapshot: { sync: { version: 1, fields, lemonsOwn }, progress: { summits, lemons: lemonsOwn, achievements }, bestLaps } };
 }
 
-async function adopt(storage, remotes, { now = 1000, ghosts = memoryStore() } = {}) {
-  const changed = await adoptSnapshots({ storage, ghosts, remotes, now });
+async function adopt(storage, remotes, { now = 1000, ghosts = memoryStore(), riders } = {}) {
+  const changed = await adoptSnapshots({ storage, ghosts, remotes, now, riders });
   return { changed, ghosts };
 }
 
@@ -170,4 +170,40 @@ test("a profile reset on another device brings back the defaults here, not empty
   assert.equal("ftp" in kept, false);
   assert.equal("ftpSource" in kept, false);
   assert.equal(kept.name, "Anna");
+});
+
+test("a value of the wrong type or one the start menu would refuse is left out", async () => {
+  const storage = memoryStorage({ [PROFILE]: profile({ name: "Anna", weightKg: 70 }) });
+  const fields = {
+    "profile.weightKg": { value: "68", at: 500 },
+    "profile.name": { value: "x".repeat(40), at: 500 },
+    "profile.autoPause": { value: true, at: 500 },
+    "profile.ftp": { value: { ftp: "250", ftpSource: "typed" }, at: 500 },
+    "look": { value: { hair: 1 }, at: 500 },
+  };
+  await adopt(storage, [remote("r2", { fields })]);
+  assert.deepEqual(readProfile(storage), { name: "Anna", weightKg: 70, autoPause: true });
+  assert.equal(storage.getItem(LOOK), null);
+});
+
+test("a rider whose snapshot didn't come keeps its lemons; one gone from the account doesn't", async () => {
+  const storage = memoryStorage({ [LEMONS]: "2" });
+  await adopt(storage, [remote("r2", { lemonsOwn: 3 }), remote("r3", { lemonsOwn: 4 })], { riders: ["r2", "r3"] });
+  assert.equal(storage.getItem(LEMONS), "9");
+  await adopt(storage, [remote("r3", { lemonsOwn: 4 })], { riders: ["r2", "r3"] });
+  assert.equal(storage.getItem(LEMONS), "9");
+  await adopt(storage, [remote("r3", { lemonsOwn: 4 })], { riders: ["r3"] });
+  assert.equal(storage.getItem(LEMONS), "6");
+});
+
+test("a part that fails doesn't stop the others, and what changed is still said", async () => {
+  const storage = memoryStorage();
+  const ghosts = memoryStore();
+  ghosts.put = async () => Promise.reject(new Error("quota"));
+  const lap = { routeId: "hills", durationS: 300 };
+  const error = await adoptSnapshots({ storage, ghosts, now: 1000, remotes: [remote("r2", { fields: { "profile.name": { value: "Anna", at: 500 } }, summits: ["top"], bestLaps: [lap] })] }).catch((e) => e);
+  assert.equal(error.message, "quota");
+  assert.equal(error.changed, true);
+  assert.equal(readProfile(storage).name, "Anna");
+  assert.deepEqual(JSON.parse(storage.getItem(SUMMITS)), ["top"]);
 });

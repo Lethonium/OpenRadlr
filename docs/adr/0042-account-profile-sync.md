@@ -20,12 +20,15 @@ without counting anything twice.
   with the value the last run left; the FTP is dated by when it was set. A value no run has seen
   yet is dated 0 if it is the default and 1 otherwise. So a fresh device takes the account's
   profile, and a device that was used before linking keeps its own choices until they change
-  elsewhere.
+  elsewhere. Dates are taken by the account service's clock (the `Date` of its answers), so a
+  device whose own clock runs fast doesn't win every conflict. A value of the wrong type, or one
+  the start menu would refuse, is left out.
 - **The rider key, the view and the device's settings never sync**: each device keeps its own
   key, camera, layout, weather, quality and pairings.
 - **Progress adds up.** Summits are a union; an achievement keeps its earliest date; the best lap
   of a route is the faster one. Lemons are a count per device: each publishes the lemons it picked
-  itself, and its total is its own plus the others'.
+  itself, and its total is its own plus the others'. A rider whose snapshot couldn't be fetched
+  keeps its last count.
 - Snapshots of older clients, without dates, only add their progress.
 
 ## Consequences
