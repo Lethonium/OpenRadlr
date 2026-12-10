@@ -10,6 +10,19 @@ use sha2::{Digest as _, Sha256};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
+/// Removes the heart rate from a ride record, of the ride and of each split; true if there was any.
+/// Heart rate is health data: it stays on the rider's device and is not kept in backups.
+pub fn remove_heart_rate(ride: &mut serde_json::Value) -> bool {
+    let Some(ride) = ride.as_object_mut() else { return false };
+    let mut removed = ride.remove("avgHeartRate").is_some();
+    if let Some(splits) = ride.get_mut("splits").and_then(serde_json::Value::as_array_mut) {
+        for split in splits.iter_mut().filter_map(serde_json::Value::as_object_mut) {
+            removed |= split.remove("avgHeartRate").is_some();
+        }
+    }
+    removed
+}
+
 const SCHEMA: &str = "
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS accounts (
@@ -88,6 +101,8 @@ pub struct RiderInfo {
     pub rides: u32,
     /// When the snapshot was last replaced; `None` before the first backup.
     pub snapshot_s: Option<i64>,
+    /// Whether the rider consented to backing up their heart rate.
+    pub heart_rate: bool,
 }
 
 #[derive(Debug)]
@@ -142,7 +157,96 @@ impl Store {
 
     fn with(db: Connection) -> Result<Self> {
         db.execute_batch(SCHEMA)?;
-        Ok(Self { db: Mutex::new(db) })
+        let mut store = Self { db: Mutex::new(db) };
+        store.migrate()?;
+        Ok(store)
+    }
+
+    /// Brings a file from an older version up to date, once (tracked in `user_version`).
+    fn migrate(&mut self) -> Result<()> {
+        let db = self.db.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version < 1 {
+            // Version 1: heart rate is health data and is no longer kept in backups.
+            let tx = db.transaction()?;
+            let rides: Vec<(String, String, String)> = tx
+                .prepare("SELECT rider_id, ride_id, body FROM rides")?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+                .collect::<rusqlite::Result<_>>()?;
+            for (rider_id, ride_id, body) in rides {
+                let Ok(mut ride) = serde_json::from_str(&body) else {
+                    continue;
+                };
+                if remove_heart_rate(&mut ride) {
+                    tx.execute(
+                        "UPDATE rides SET body = ?3 WHERE rider_id = ?1 AND ride_id = ?2",
+                        params![rider_id, ride_id, ride.to_string()],
+                    )?;
+                }
+            }
+            tx.execute_batch("PRAGMA user_version = 1")?;
+            tx.commit()?;
+        }
+        if version < 2 {
+            // Version 2: a rider may consent to backing up their heart rate (when, to which wording).
+            db.execute_batch(
+                "BEGIN;
+                 ALTER TABLE riders ADD COLUMN heart_rate_s INTEGER;
+                 ALTER TABLE riders ADD COLUMN heart_rate_terms TEXT;
+                 PRAGMA user_version = 2;
+                 COMMIT;",
+            )?;
+        }
+        Ok(())
+    }
+
+    // --- consent to back up heart rate (health data, Art. 9 GDPR) ---
+
+    /// When the rider consented and to which wording, or `None` without consent.
+    pub fn heart_rate_consent(&self, rider_id: &str) -> Result<Option<(i64, String)>> {
+        Ok(self
+            .db()
+            .query_row(
+                "SELECT heart_rate_s, heart_rate_terms FROM riders WHERE rider_id = ?1 AND heart_rate_s IS NOT NULL",
+                [rider_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?)
+    }
+
+    pub fn allow_heart_rate(&self, rider_id: &str, terms: &str, now_s: i64) -> Result<()> {
+        self.db().execute(
+            "UPDATE riders SET heart_rate_s = ?2, heart_rate_terms = ?3 WHERE rider_id = ?1",
+            params![rider_id, now_s, terms],
+        )?;
+        Ok(())
+    }
+
+    /// Withdraws the consent and, in the same step, deletes the heart rate from the rider's stored rides.
+    pub fn withdraw_heart_rate(&self, rider_id: &str) -> Result<()> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        tx.execute(
+            "UPDATE riders SET heart_rate_s = NULL, heart_rate_terms = NULL WHERE rider_id = ?1",
+            [rider_id],
+        )?;
+        let rides: Vec<(String, String)> = tx
+            .prepare("SELECT ride_id, body FROM rides WHERE rider_id = ?1")?
+            .query_map([rider_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (ride_id, body) in rides {
+            let Ok(mut ride) = serde_json::from_str(&body) else {
+                continue;
+            };
+            if remove_heart_rate(&mut ride) {
+                tx.execute(
+                    "UPDATE rides SET body = ?3 WHERE rider_id = ?1 AND ride_id = ?2",
+                    params![rider_id, ride_id, ride.to_string()],
+                )?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     fn db(&self) -> MutexGuard<'_, Connection> {
@@ -396,7 +500,8 @@ impl Store {
         let mut statement = db.prepare(
             "SELECT r.rider_id, r.name, r.linked_s,
                     (SELECT COUNT(*) FROM rides WHERE rides.rider_id = r.rider_id),
-                    (SELECT updated_s FROM snapshots WHERE snapshots.rider_id = r.rider_id)
+                    (SELECT updated_s FROM snapshots WHERE snapshots.rider_id = r.rider_id),
+                    r.heart_rate_s IS NOT NULL
              FROM riders r WHERE r.account_id = ?1 ORDER BY r.linked_s",
         )?;
         let rows = statement.query_map([account_id], |row| {
@@ -406,6 +511,7 @@ impl Store {
                 linked_s: row.get(2)?,
                 rides: row.get(3)?,
                 snapshot_s: row.get(4)?,
+                heart_rate: row.get(5)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -540,6 +646,49 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rides_stored_with_heart_rate_lose_it_when_the_store_opens() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(SCHEMA).unwrap();
+        db.execute_batch(
+            r#"INSERT INTO accounts (id, email, created_s) VALUES ('a1', 'anna@example.org', 1);
+               INSERT INTO riders (rider_id, account_id, public_key, name, linked_s) VALUES ('r1', 'a1', 'pk', 'Anna', 1);
+               INSERT INTO rides (rider_id, ride_id, body, stored_s) VALUES
+                 ('r1', '1', '{"avgPower":180,"avgHeartRate":142,"splits":[{"avgPower":170,"avgHeartRate":138}]}', 1);"#,
+        )
+        .unwrap();
+        let store = Store::with(db).unwrap();
+        let ride: serde_json::Value = serde_json::from_str(&store.ride("r1", "1").unwrap().unwrap()).unwrap();
+        assert_eq!(
+            ride,
+            serde_json::json!({"avgPower": 180, "splits": [{"avgPower": 170}]})
+        );
+    }
+
+    #[test]
+    fn consent_to_back_up_heart_rate_is_kept_with_its_time_and_wording() {
+        let store = store_with_anna();
+        store.link_rider("a1", "r1", "pk", "Anna", 10).unwrap();
+        assert_eq!(store.heart_rate_consent("r1").unwrap(), None);
+        store.allow_heart_rate("r1", "hr-1", 20).unwrap();
+        assert_eq!(store.heart_rate_consent("r1").unwrap(), Some((20, "hr-1".to_owned())));
+        assert!(store.riders("a1").unwrap()[0].heart_rate);
+        store.withdraw_heart_rate("r1").unwrap();
+        assert_eq!(store.heart_rate_consent("r1").unwrap(), None);
+    }
+
+    #[test]
+    fn a_file_from_before_consent_gains_it_on_opening() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(SCHEMA).unwrap();
+        db.execute_batch("PRAGMA user_version = 1;").unwrap();
+        let store = Store::with(db).unwrap();
+        store.create_account("a1", "anna@example.org", 1).unwrap();
+        store.link_rider("a1", "r1", "pk", "Anna", 1).unwrap();
+        store.allow_heart_rate("r1", "hr-1", 2).unwrap();
+        assert_eq!(store.heart_rate_consent("r1").unwrap(), Some((2, "hr-1".to_owned())));
+    }
 
     fn store_with_anna() -> Store {
         let store = Store::in_memory().unwrap();

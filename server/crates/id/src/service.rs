@@ -22,6 +22,8 @@ pub const CODE_SECONDS: i64 = 10 * 60;
 pub const CODE_ATTEMPTS: u32 = 5;
 /// How long a sign-in lasts.
 pub const SESSION_SECONDS: i64 = 180 * 24 * 3600;
+/// The longest wording version a consent can name.
+const MAX_TERMS_BYTES: usize = 64;
 /// How long a passkey or link challenge can be answered.
 pub const CHALLENGE_SECONDS: i64 = 5 * 60;
 /// Open passkey sign-in challenges held at once; the oldest gives way beyond this.
@@ -339,7 +341,7 @@ impl IdService {
             .riders(&account.id)?
             .into_iter()
             .map(|r: RiderInfo| {
-                json!({"rider_id": r.rider_id, "name": r.name, "linked_s": r.linked_s, "rides": r.rides, "snapshot_s": r.snapshot_s})
+                json!({"rider_id": r.rider_id, "name": r.name, "linked_s": r.linked_s, "rides": r.rides, "snapshot_s": r.snapshot_s, "heart_rate": r.heart_rate})
             })
             .collect();
         Ok(json!({
@@ -560,6 +562,21 @@ impl IdService {
         }
     }
 
+    /// Records the rider's consent to backing up their heart rate, to the wording `terms` (a version the client shows).
+    pub fn allow_heart_rate(&self, account: &Account, rider_id: &str, terms: &str) -> Result<()> {
+        self.own_rider(account, rider_id)?;
+        if terms.is_empty() || terms.len() > MAX_TERMS_BYTES {
+            return Err(IdError::BadRequest("bad_terms"));
+        }
+        Ok(self.store.allow_heart_rate(rider_id, terms, self.now())?)
+    }
+
+    /// Withdraws the consent and deletes the heart rate already backed up.
+    pub fn withdraw_heart_rate(&self, account: &Account, rider_id: &str) -> Result<()> {
+        self.own_rider(account, rider_id)?;
+        Ok(self.store.withdraw_heart_rate(rider_id)?)
+    }
+
     pub fn put_snapshot(&self, account: &Account, rider_id: &str, body: &Value) -> Result<()> {
         self.own_rider(account, rider_id)?;
         if !body.is_object() {
@@ -592,6 +609,10 @@ impl IdService {
         }
         if !body.is_object() {
             return Err(IdError::BadRequest("not_an_object"));
+        }
+        let mut body = body.clone();
+        if self.store.heart_rate_consent(rider_id)?.is_none() {
+            crate::store::remove_heart_rate(&mut body);
         }
         if self.store.ride(rider_id, ride_id)?.is_none() && self.store.ride_count(rider_id)? >= MAX_RIDES {
             return Err(IdError::Full("too_many_rides"));
@@ -1150,6 +1171,94 @@ mod tests {
         );
         assert!(f.service.snapshot(&anna, &rider).unwrap().contains("250"));
         assert!(f.service.ride(&anna, &rider, "1700000000000").unwrap().contains("20"));
+    }
+
+    #[tokio::test]
+    async fn a_ride_is_backed_up_without_its_heart_rate() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        let ride = json!({"avgPower": 180, "avgHeartRate": 142, "splits": [{"avgPower": 170, "avgHeartRate": 138}]});
+        f.service.put_ride(&anna, &rider, "1", &ride).unwrap();
+        let stored: Value = serde_json::from_str(&f.service.ride(&anna, &rider, "1").unwrap()).unwrap();
+        assert_eq!(stored, json!({"avgPower": 180, "splits": [{"avgPower": 170}]}));
+    }
+
+    const HR_RIDE: &str =
+        r#"{"avgPower": 180, "avgHeartRate": 142, "splits": [{"avgPower": 170, "avgHeartRate": 138}]}"#;
+
+    fn stored(f: &testing::Fixture, account: &Account, rider: &str) -> Value {
+        serde_json::from_str(&f.service.ride(account, rider, "1").unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_rider_who_allows_it_backs_up_their_heart_rate() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.allow_heart_rate(&anna, &rider, "hr-1").unwrap();
+        let ride: Value = serde_json::from_str(HR_RIDE).unwrap();
+        f.service.put_ride(&anna, &rider, "1", &ride).unwrap();
+        assert_eq!(stored(&f, &anna, &rider), ride);
+    }
+
+    #[tokio::test]
+    async fn me_tells_which_riders_back_up_their_heart_rate() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        assert_eq!(f.service.me(&anna).unwrap()["riders"][0]["heart_rate"], json!(false));
+        f.service.allow_heart_rate(&anna, &rider, "hr-1").unwrap();
+        assert_eq!(f.service.me(&anna).unwrap()["riders"][0]["heart_rate"], json!(true));
+    }
+
+    #[tokio::test]
+    async fn withdrawing_deletes_the_stored_heart_rate_and_keeps_it_out() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.allow_heart_rate(&anna, &rider, "hr-1").unwrap();
+        f.service
+            .put_ride(&anna, &rider, "1", &serde_json::from_str(HR_RIDE).unwrap())
+            .unwrap();
+        f.service.withdraw_heart_rate(&anna, &rider).unwrap();
+        let without = json!({"avgPower": 180, "splits": [{"avgPower": 170}]});
+        assert_eq!(stored(&f, &anna, &rider), without);
+        f.service
+            .put_ride(&anna, &rider, "1", &serde_json::from_str(HR_RIDE).unwrap())
+            .unwrap();
+        assert_eq!(stored(&f, &anna, &rider), without);
+    }
+
+    #[tokio::test]
+    async fn consent_needs_the_wording_it_was_given_for() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        assert!(matches!(
+            f.service.allow_heart_rate(&anna, &rider, ""),
+            Err(IdError::BadRequest(_))
+        ));
+        assert!(matches!(
+            f.service.allow_heart_rate(&anna, &rider, &"x".repeat(65)),
+            Err(IdError::BadRequest(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn another_accounts_rider_cant_be_allowed_heart_rate() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let bert = f.sign_in("bert@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        assert!(matches!(
+            f.service.allow_heart_rate(&bert, &rider, "hr-1"),
+            Err(IdError::NotFound)
+        ));
+        assert!(matches!(
+            f.service.withdraw_heart_rate(&bert, &rider),
+            Err(IdError::NotFound)
+        ));
     }
 
     #[tokio::test]

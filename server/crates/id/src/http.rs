@@ -161,6 +161,10 @@ pub fn router<S: Clone + Send + Sync + 'static>(service: Arc<IdService>) -> Rout
         )
         .route("/v1/riders/{rider}/rides", get(ride_ids))
         .route(
+            "/v1/riders/{rider}/heart-rate",
+            put(allow_heart_rate).delete(withdraw_heart_rate),
+        )
+        .route(
             "/v1/riders/{rider}/rides/{ride}",
             put(put_ride).get(get_ride).layer(DefaultBodyLimit::max(MAX_RIDE_BYTES)),
         )
@@ -362,6 +366,32 @@ async fn ride_ids(
 ) -> Answer {
     let account = service.account(session.as_deref())?;
     Ok(Json(json!({ "ids": service.ride_ids(&account, &rider)? })).into_response())
+}
+
+#[derive(Deserialize)]
+struct HeartRateConsent {
+    terms: String,
+}
+
+async fn allow_heart_rate(
+    State(service): State<Arc<IdService>>,
+    Session(session): Session,
+    Path(rider): Path<String>,
+    Json(body): Json<HeartRateConsent>,
+) -> Answer {
+    let account = service.account(session.as_deref())?;
+    service.allow_heart_rate(&account, &rider, &body.terms)?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+async fn withdraw_heart_rate(
+    State(service): State<Arc<IdService>>,
+    Session(session): Session,
+    Path(rider): Path<String>,
+) -> Answer {
+    let account = service.account(session.as_deref())?;
+    service.withdraw_heart_rate(&account, &rider)?;
+    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 async fn put_ride(
@@ -644,6 +674,24 @@ mod tests {
         let big = json!({"samples": "x".repeat(MAX_RIDE_BYTES)});
         let reply = call(&app, Method::PUT, "/v1/riders/r1/rides/1", Some(&session), Some(big)).await;
         assert_eq!(reply.status, StatusCode::PAYLOAD_TOO_LARGE);
+    }
+
+    #[tokio::test]
+    async fn heart_rate_consent_is_given_and_withdrawn_only_for_own_riders() {
+        let (_f, app, session) = signed_in_app().await;
+        let allow = call(
+            &app,
+            Method::PUT,
+            "/v1/riders/r1/heart-rate",
+            Some(&session),
+            Some(json!({"terms": "hr-1"})),
+        )
+        .await;
+        assert_eq!(allow.status, StatusCode::NOT_FOUND);
+        let withdraw = call(&app, Method::DELETE, "/v1/riders/r1/heart-rate", Some(&session), None).await;
+        assert_eq!(withdraw.status, StatusCode::NOT_FOUND);
+        let signed_out = call(&app, Method::DELETE, "/v1/riders/r1/heart-rate", None, None).await;
+        assert_eq!(signed_out.status, StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]

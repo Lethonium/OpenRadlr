@@ -33,6 +33,8 @@ const RIDER_KEYS = [
   "openradlr.account.rider",
   "openradlr.account.backedUp",
   "openradlr.account.rides",
+  // Whether the rider consented to backing up their heart rate, as the account last said.
+  "openradlr.account.heartRate",
 ];
 // Bare prefixes used to recognise our keys, not keys themselves.
 const PREFIXES = ["openradlr.", "openride.", RIDER_PREFIX, ...DEVICE_PREFIXES];

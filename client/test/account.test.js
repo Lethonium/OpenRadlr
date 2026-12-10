@@ -62,3 +62,12 @@ test("deleting the account sends JSON too, as the server requires", async () => 
   assert.deepEqual(requests[0].body, { lang: "de" });
   assert.equal(requests[0].headers["Content-Type"], "application/json");
 });
+
+test("consent to back up heart rate is given with its wording and withdrawn", async () => {
+  const { fetch, requests } = fakeFetch([204, null], [204, null]);
+  const client = new AccountClient({ fetch });
+  await client.allowHeartRate("r1", "hr-1");
+  await client.withdrawHeartRate("r1");
+  assert.deepEqual([requests[0].method, requests[0].url, requests[0].body], ["PUT", "/id/v1/riders/r1/heart-rate", { terms: "hr-1" }]);
+  assert.deepEqual([requests[1].method, requests[1].url], ["DELETE", "/id/v1/riders/r1/heart-rate"]);
+});

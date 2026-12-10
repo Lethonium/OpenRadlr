@@ -800,7 +800,11 @@
                           <button type="button" id="account-save-rider" class="m-btn m-primary m-small account-row-action" hidden data-i18n="account.saveRider">Save this rider</button>
                           <button type="button" id="account-backup" class="m-btn m-small account-row-action" hidden data-i18n="account.backupNow">Back up now</button>
                         </div>
-                        <p class="account-group-note" data-i18n="account.note">Your email address and, for each rider you save, their profile, goals, progress, settings, best laps and rides. Never the private half of your rider key.</p>
+                        <div id="account-heart-rate-row" class="account-heart-rate" hidden>
+                          <label class="check"><input id="account-heart-rate" type="checkbox" aria-describedby="account-heart-rate-detail" /> <span data-i18n="account.heartRate">Back up my heart rate too</span></label>
+                          <p id="account-heart-rate-detail" class="account-fine" data-i18n="account.heartRate.detail">Your average heart rate per ride and split is health data. It stays on this device unless you tick this. Untick it any time: that deletes it from your account.</p>
+                        </div>
+                        <p class="account-group-note" data-i18n="account.note">Your email address and, for each rider you save, their profile, goals, progress, settings, best laps and rides (with heart rate only if you allow it). Never the private half of your rider key.</p>
                       </section>
 
                       <section class="account-group" aria-labelledby="account-methods-title">
@@ -840,7 +844,7 @@
                     <p id="account-error" class="m-error account-error" role="alert" hidden></p>
                     <details id="account-note" class="account-note">
                       <summary data-i18n="account.note.title">What does the account keep?</summary>
-                      <p data-i18n="account.note">Your email address and, for each rider you save, their profile, goals, progress, settings, best laps and rides. Never the private half of your rider key.</p>
+                      <p data-i18n="account.note">Your email address and, for each rider you save, their profile, goals, progress, settings, best laps and rides (with heart rate only if you allow it). Never the private half of your rider key.</p>
                     </details>
                   </div>
                 </div>

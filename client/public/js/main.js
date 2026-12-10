@@ -4460,7 +4460,7 @@ const accountEls = () => ({
   passkeyAdd: $("account-passkey-add"), signOut: $("account-sign-out"), deleteGo: $("account-delete-go"), deleteConfirm: $("account-delete-confirm"),
   error: $("account-error"), avatar: $("account-avatar"), who: $("account-who"), since: $("account-since"), riderCard: $("account-rider-card"),
   riderStatus: $("account-rider-status"), riderDetail: $("account-rider-detail"), passkeysSection: $("account-passkeys-section"), passkeyList: $("account-passkeys"),
-  methodEmail: $("account-method-email"), note: $("account-note"),
+  methodEmail: $("account-method-email"), note: $("account-note"), heartRateRow: $("account-heart-rate-row"), heartRate: $("account-heart-rate"),
 });
 
 /** Draws the account card, the start menu's line and the summary's offer from the flow's state. */
@@ -4482,6 +4482,11 @@ function renderAccountState() {
 
 /** The account card's buttons and forms, wired once. */
 function bindAccount() {
+  // Consent to backing up heart rate (health data): given and withdrawn only by this tick.
+  $("account-heart-rate").addEventListener("change", (event) => {
+    if (event.target.checked) app.account?.allowHeartRate();
+    else app.account?.withdrawHeartRate();
+  });
   $("account-email-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     await app.account?.sendCode($("account-email").value);
