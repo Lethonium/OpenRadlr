@@ -14,12 +14,17 @@ from one never show on the other, and a cleared browser doesn't get its rides ba
   not only with its own: it fetches the rides it doesn't have and sends the ones the account
   doesn't hold, to its own rider. A fetched ride is never sent again.
 - **Deletes go everywhere.** A ride deleted on a linked rider is deleted at every rider of the
-  account that holds it (`DELETE /id/v1/riders/{rider}/rides/{ride}`, idempotent). Deletes wait
-  locally until they went through.
-- **Deletes from other devices are inferred, not stored.** The client remembers which ride ids
-  the account held after its last run; a ride held then and gone now was deleted elsewhere and
-  goes here too. An account that holds no rides at all deletes nothing here. The server keeps no
-  tombstones.
+  account (`DELETE /id/v1/riders/{rider}/rides/{ride}`, idempotent). Deletes wait locally until
+  they went through.
+- **The server remembers deleted rides (tombstones).** A delete keeps the ride id in
+  `deleted_rides`; `GET /id/v1/riders/{rider}/rides` lists them as `deleted` next to `ids`. A ride
+  deleted at any rider of the account is deleted on every device, also when it was the account's
+  last one, and is refused from then on (a `PUT` of it is a no-op), so a device that missed the
+  delete, or an older client that only uploads, can't bring it back. A first version inferred
+  deletes from the ids a device remembered; an emptied account could not be told from a lost one,
+  so "delete all rides" came back.
+- A rider that can't be listed in a run is skipped: its rides are neither fetched nor taken for
+  deleted, and the run reports the failure.
 - Only rides sync in this step; the snapshot is still only uploaded.
 
 ## Consequences
@@ -27,8 +32,7 @@ from one never show on the other, and a cleared browser doesn't get its rides ba
 - The Rides page, totals, FTP estimate, achievements and advent calendar include rides from the
   rider's other devices.
 - Two people sharing an account see each other's rides. Each person needs their own account.
-- A ride the server loses while others remain is deleted on devices that saw it before. Only a
-  completely empty account is treated as lost and refilled from the devices.
+- A ride the server loses without a delete is sent again by the devices that have it.
 - Rides from other devices have no per-second stream: no file downloads, the coarser power curve.
-- Without tombstones a device that recorded a ride, sent it and lost its list of held ids before
-  a delete elsewhere sends the ride again. That window is narrow and costs one ride coming back.
+- Tombstones are ride ids, a few bytes each, and go with the rider or the account. A deleted ride
+  id never comes back; ride ids are start times in ms, so a new ride never reuses one.

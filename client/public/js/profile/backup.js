@@ -8,12 +8,13 @@
  * with every rider of the account, since an account is one person and each of
  * their devices links a rider of its own:
  *
- * - a ride deleted here is deleted at every rider that holds it;
+ * - a ride deleted here is deleted at every rider of the account, which remembers
+ *   it as deleted (and refuses it from then on);
+ * - a ride the account remembers as deleted goes here too, even when it was the
+ *   last one: deleted on another device;
  * - a ride the account holds and this device doesn't is fetched into the history;
- * - a ride the account held before and no longer does was deleted on another
- *   device, so it goes here too (unless the account holds no rides at all, which
- *   looks like a lost backup rather than a delete);
- * - any other ride of this device is sent to this rider.
+ * - any other ride of this device is sent to this rider, also one the account
+ *   lost without a delete.
  *
  * Runs never overlap: one asked for while another runs is folded into a single
  * run after it. A run never throws; it says how far it got.
@@ -111,6 +112,9 @@ export class Backup {
     const signature = await this.sign(linkMessage(challenge), publicKey);
     if (!signature) throw Object.assign(new Error("no_key"), { code: "no_key" });
     const riderId = await this.account.linkRider({ publicKey, challenge, signature, name });
+    // Linked anew (to this account or moved to another): what was remembered of an account
+    // is about that account, and the next run sees this one afresh.
+    this.forget();
     this.storage.setItem(ACCOUNT_RIDER_KEY, riderId);
     return riderId;
   }
@@ -155,17 +159,18 @@ export class Backup {
     try {
       // A snapshot the account refuses (too large, full) doesn't hold the rides back.
       await this.account.putSnapshot(riderId, await this.snapshot()).catch(note);
-      const held = await this.#held(riderId);
+      const riders = await this.#riders(riderId);
+      const { held, gone, complete } = await this.#listed(riders, note);
+      const deleted = await this.#deleteAtAccount(riders, held, gone, note);
       const known = this.backedUpRides();
-      const deleted = await this.#deleteAtAccount(held, note);
       const local = (await this.history.list()).filter((record) => record?.id !== undefined);
       const here = new Set(local.map((record) => String(record.id)));
-      // An account holding nothing at all, after it held rides, more likely lost its backup.
-      const trustGone = held.size > 0;
       for (const record of local) {
         const id = String(record.id);
-        if (held.has(id) || deleted.has(id)) continue;
-        if (known.has(id) && trustGone) {
+        // Held, deleted here, or likely held by a rider that couldn't be listed this time.
+        if (held.has(id) || deleted.has(id) || (!complete && known.has(id))) continue;
+        // Deleted on another device: it goes here too (a failed delete is tried again next run).
+        if (gone.has(id)) {
           if (await this.history.delete(id)) counts.removed += 1;
           continue;
         }
@@ -178,18 +183,20 @@ export class Backup {
           note(error);
         }
       }
-      for (const [id, riders] of held) {
+      for (const [id, holders] of held) {
         if (here.has(id) || deleted.has(id)) continue;
         try {
-          const record = await this.account.ride(riders[0], id);
-          if (!isRide(record, id)) continue;
-          await this.history.save(record);
-          counts.pulled += 1;
+          const record = await this.account.ride(holders[0], id);
+          // Deleted here while the ride was on its way: it stays deleted.
+          if (!isRide(record, id) || this.deletedRides().has(id)) continue;
+          if (await this.history.save(record)) counts.pulled += 1;
         } catch (error) {
           note(error);
         }
       }
-      this.#store(BACKED_UP_RIDES_KEY, held.keys());
+      // A rider that couldn't be listed may still hold rides marked before: they keep their mark.
+      const marked = complete ? held.keys() : new Set([...known, ...held.keys()].filter((id) => !gone.has(id) && !deleted.has(id)));
+      this.#store(BACKED_UP_RIDES_KEY, marked);
     } catch (error) {
       return { ok: false, ...counts, reason: codeOf(error) };
     }
@@ -198,27 +205,46 @@ export class Backup {
     return { ok: true, ...counts };
   }
 
-  /** Every ride the account holds, by id, with the riders holding it (this rider's own first). */
-  async #held(riderId) {
+  /** The account's riders, this one first. */
+  async #riders(riderId) {
     const me = await this.account.me();
     if (!me) throw Object.assign(new Error("signed_out"), { code: "signed_out", status: 401 });
-    const riders = [riderId, ...(me.riders ?? []).map((rider) => rider.rider_id).filter((id) => id && id !== riderId)];
-    const held = new Map();
-    for (const rider of riders) {
-      for (const id of (await this.account.rideIds(rider)).map(String)) held.set(id, [...(held.get(id) ?? []), rider]);
-    }
-    return held;
+    return [riderId, ...(me.riders ?? []).map((rider) => rider.rider_id).filter((id) => id && id !== riderId)];
   }
 
   /**
-   * Deletes the rides deleted here at every rider that holds them; they leave `held`. Resolves
-   * with the ids still deleted here: a delete that failed stays for the next run.
+   * Every ride the account holds, by id, with the riders holding it (this rider's own first),
+   * and the rides deleted at any of them. A rider that can't be listed is skipped: its rides
+   * are neither fetched nor taken for deleted, and `complete` is false.
    */
-  async #deleteAtAccount(held, note) {
+  async #listed(riders, note) {
+    const held = new Map();
     const gone = new Set();
+    let complete = true;
+    for (const rider of riders) {
+      try {
+        const { ids, deleted } = await this.account.rides(rider);
+        for (const id of ids.map(String)) held.set(id, [...(held.get(id) ?? []), rider]);
+        for (const id of deleted.map(String)) gone.add(id);
+      } catch (error) {
+        note(error);
+        complete = false;
+      }
+    }
+    return { held, gone, complete };
+  }
+
+  /**
+   * Deletes the rides deleted here at every rider of the account, so each remembers them as
+   * deleted, and the rides deleted elsewhere at any rider still holding them (an older client
+   * sending them again); all leave `held`. Resolves with the ids still deleted here: a delete
+   * that failed stays for the next run.
+   */
+  async #deleteAtAccount(riders, held, gone, note) {
+    const done = new Set();
     for (const id of this.deletedRides()) {
       let failed = false;
-      for (const rider of held.get(id) ?? []) {
+      for (const rider of riders) {
         try {
           await this.account.deleteRide(rider, id);
         } catch (error) {
@@ -228,12 +254,16 @@ export class Backup {
       }
       if (failed) continue;
       held.delete(id);
-      gone.add(id);
+      done.add(id);
+    }
+    for (const id of gone) {
+      for (const rider of held.get(id) ?? []) await this.account.deleteRide(rider, id).catch(note);
+      held.delete(id);
     }
     // Read again: a ride deleted while this ran is kept for the next run.
-    const left = new Set([...this.deletedRides()].filter((id) => !gone.has(id)));
+    const left = new Set([...this.deletedRides()].filter((id) => !done.has(id)));
     this.#store(DELETED_RIDES_KEY, left);
-    return new Set([...left, ...gone]);
+    return new Set([...left, ...done]);
   }
 }
 

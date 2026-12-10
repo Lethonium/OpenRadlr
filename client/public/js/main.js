@@ -4443,18 +4443,22 @@ function makeBackup(id) {
 /** Rides came from the account, or went because another device deleted them: show what is kept now. */
 async function ridesSynced(id) {
   if (id !== riders.active) return;
-  if (app.profileDialog?.isOpen && app.profileData) return loadProfile("rides");
+  if (app.profileDialog?.isOpen && app.profileData) return refreshProfileRides();
   const generation = app.riderGeneration;
   const records = await app.history.list();
   if (generation === app.riderGeneration) reconcileAchievements(records);
 }
 
-/** Whether the active rider is saved to an account, so a ride deleted here goes there too. */
-const ridesInAccount = () => Boolean(app.account && backupFor(riders.active).riderId());
+/**
+ * Whether a ride deleted here is deleted from the account too, as the delete dialog says: the
+ * active rider is saved to an account that is signed in. Signed out, a delete still waits for
+ * the next sign-in (deleteRidesAtAccount), but the dialog promises nothing.
+ */
+const ridesInAccount = () => Boolean(app.account && backupFor(riders.active).riderId() && !["signedOut", "codeSent"].includes(app.account.state.phase));
 
 /** Rides `ids` were deleted here: delete them at the account too, now or on a later run. */
 function deleteRidesAtAccount(ids) {
-  if (!ridesInAccount()) return;
+  if (!app.account || !backupFor(riders.active).riderId()) return;
   backupFor(riders.active).forgetRides(ids);
   app.account.backupNow();
 }
@@ -4858,6 +4862,30 @@ async function loadProfile(keep) {
   renderProfile();
   // Focus stays on the Rides page: its first ride, or the close button when none is left.
   if (keep === "rides") ($("profile-rides").querySelector(".profile-ride-summary") ?? $("profile-dialog").querySelector("[data-menu-close]")).focus();
+}
+
+/**
+ * Draws the open profile again after a background sync changed the rides: the pages that show
+ * them, keeping how many rides are shown, the opened one (while it is still there) and focus.
+ * The goal form and the other pages stay as they are.
+ */
+async function refreshProfileRides() {
+  const generation = app.riderGeneration;
+  const [records, bests, streamIds] = await Promise.all([app.history.list(), app.ghosts.all(), app.streams.ids()]);
+  if (generation !== app.riderGeneration || !app.profileData) return;
+  app.profileStreamIds = new Set(streamIds);
+  const achievements = reconcileAchievements(records);
+  const items = await inventory(dataSources());
+  if (generation !== app.riderGeneration || !app.profileData) return;
+  app.profileData = { records, bests, items, achievements };
+  app.goalData = { records, bests };
+  if (!records.some((record) => String(record.id) === String(app.profileOpenRide))) app.profileOpenRide = null;
+  const focused = document.activeElement?.closest?.("#profile-rides [data-ride]")?.dataset.ride;
+  renderProfileOverview();
+  renderProfileAchievements();
+  renderProfileRides();
+  renderProfileData();
+  if (focused !== undefined) $("profile-rides").querySelector(`[data-ride="${CSS.escape(focused)}"] .profile-ride-summary`)?.focus();
 }
 
 function renderProfile() {
@@ -5620,7 +5648,8 @@ async function deleteProfileData(id) {
     onConfirm: async () => {
       tried = true;
       // Read before they go: these are the rides the account deletes too.
-      const ids = id === "rides" ? app.profileData.records.map((record) => String(record.id)) : [];
+      // From the history itself: a ride fetched since the page was drawn goes too.
+      const ids = id === "rides" ? (await app.history.list()).map((record) => String(record.id)) : [];
       const ok = await deleteItem(id, dataSources());
       // Even a part-way delete took some: whatever is still here is sent again by the next run.
       if (ids.length) deleteRidesAtAccount(ids);

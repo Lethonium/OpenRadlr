@@ -50,9 +50,14 @@ test("rider paths are escaped", async () => {
   assert.equal(requests[0].method, "PUT");
 });
 
-test("the ride ids come back as a list", async () => {
-  const { fetch } = fakeFetch([200, { ids: ["1", "2"] }]);
-  assert.deepEqual(await new AccountClient({ fetch }).rideIds("r1"), ["1", "2"]);
+test("the ride ids come back as a list, with the deleted ones", async () => {
+  const { fetch } = fakeFetch([200, { ids: ["1", "2"], deleted: ["3"] }]);
+  assert.deepEqual(await new AccountClient({ fetch }).rides("r1"), { ids: ["1", "2"], deleted: ["3"] });
+});
+
+test("a server that keeps no deleted rides lists none", async () => {
+  const { fetch } = fakeFetch([200, { ids: ["1"] }]);
+  assert.deepEqual(await new AccountClient({ fetch }).rides("r1"), { ids: ["1"], deleted: [] });
 });
 
 test("a ride comes back as the account holds it", async () => {

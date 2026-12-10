@@ -585,6 +585,12 @@ impl IdService {
         Ok(self.store.ride_ids(rider_id)?)
     }
 
+    /// The ids of the rider's deleted rides: other devices delete them too (ADR 0041).
+    pub fn deleted_ride_ids(&self, account: &Account, rider_id: &str) -> Result<Vec<String>> {
+        self.own_rider(account, rider_id)?;
+        Ok(self.store.deleted_ride_ids(rider_id)?)
+    }
+
     pub fn put_ride(&self, account: &Account, rider_id: &str, ride_id: &str, body: &Value) -> Result<()> {
         self.own_rider(account, rider_id)?;
         if !valid_ride_id(ride_id) {
@@ -592,6 +598,11 @@ impl IdService {
         }
         if !body.is_object() {
             return Err(IdError::BadRequest("not_an_object"));
+        }
+        // A deleted ride stays deleted: a device that missed the delete (or an older client
+        // that only uploads) would otherwise bring it back to every device.
+        if self.store.ride_deleted(rider_id, ride_id)? {
+            return Ok(());
         }
         if self.store.ride(rider_id, ride_id)?.is_none() && self.store.ride_count(rider_id)? >= MAX_RIDES {
             return Err(IdError::Full("too_many_rides"));
@@ -611,11 +622,14 @@ impl IdService {
         self.store.ride(rider_id, ride_id)?.ok_or(IdError::NotFound)
     }
 
-    /// Deletes one ride (the rider deleted it on a device); deleting it again is fine, so a
-    /// client can retry a delete it is unsure went through.
+    /// Deletes one ride (the rider deleted it on a device) and remembers it as deleted;
+    /// deleting it again is fine, so a client can retry a delete it is unsure went through.
     pub fn delete_ride(&self, account: &Account, rider_id: &str, ride_id: &str) -> Result<()> {
         self.own_rider(account, rider_id)?;
-        Ok(self.store.delete_ride(rider_id, ride_id)?)
+        if !valid_ride_id(ride_id) {
+            return Err(IdError::BadRequest("bad_ride_id"));
+        }
+        Ok(self.store.delete_ride(rider_id, ride_id, self.now())?)
     }
 }
 
@@ -1213,6 +1227,18 @@ mod tests {
         f.service.delete_ride(&anna, &rider, "1").unwrap();
         f.service.delete_ride(&anna, &rider, "1").unwrap();
         assert!(f.service.ride_ids(&anna, &rider).unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_deleted_ride_is_listed_as_deleted_and_not_stored_again() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.put_ride(&anna, &rider, "1", &json!({"km": 20})).unwrap();
+        f.service.delete_ride(&anna, &rider, "1").unwrap();
+        f.service.put_ride(&anna, &rider, "1", &json!({"km": 20})).unwrap();
+        assert!(f.service.ride_ids(&anna, &rider).unwrap().is_empty());
+        assert_eq!(f.service.deleted_ride_ids(&anna, &rider).unwrap(), vec!["1".to_owned()]);
     }
 
     #[tokio::test]

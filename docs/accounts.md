@@ -72,6 +72,7 @@ ride is a few KB) and a single ride at most 256 KB.
 | Passkeys | their public key and name | when removed or with the account |
 | Saved riders | public key, name, backups (profile, goals, progress, settings, best laps, rides) | with the account |
 | Saved rides | each ride's summary, splits and power curve | when deleted on a device, or with the account |
+| Deleted rides | the ride's id, so other devices delete it too | with the rider or the account |
 
 Rider keys' private halves never leave the device.
 

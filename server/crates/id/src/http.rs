@@ -364,7 +364,9 @@ async fn ride_ids(
     Path(rider): Path<String>,
 ) -> Answer {
     let account = service.account(session.as_deref())?;
-    Ok(Json(json!({ "ids": service.ride_ids(&account, &rider)? })).into_response())
+    let ids = service.ride_ids(&account, &rider)?;
+    let deleted = service.deleted_ride_ids(&account, &rider)?;
+    Ok(Json(json!({ "ids": ids, "deleted": deleted })).into_response())
 }
 
 async fn put_ride(

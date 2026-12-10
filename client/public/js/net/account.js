@@ -109,8 +109,10 @@ export class AccountClient {
     return this.#request("PUT", `/riders/${enc(riderId)}/snapshot`, snapshot);
   }
 
-  async rideIds(riderId) {
-    return (await this.#request("GET", `/riders/${enc(riderId)}/rides`)).ids;
+  /** The ids of the rides a rider holds, and of the ones deleted there (older servers send none). */
+  async rides(riderId) {
+    const { ids = [], deleted = [] } = await this.#request("GET", `/riders/${enc(riderId)}/rides`);
+    return { ids, deleted };
   }
 
   putRide(riderId, rideId, ride) {

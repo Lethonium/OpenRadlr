@@ -12,24 +12,34 @@ function memoryStorage() {
  * riders (other devices), each with the rides it holds: `{"rider-2": {"5": {...}}}`.
  */
 function fakeAccount({ failRide = null, others = {} } = {}) {
-  const state = { linked: [], snapshots: [], rides: new Map(), challenges: 0, deletes: [], others, signedOut: false };
+  const state = { linked: [], snapshots: [], rides: new Map(), challenges: 0, deletes: [], others, signedOut: false, tombstones: new Set() };
   const ridesOf = (rider) => (rider === "rider-1" ? state.rides : new Map(Object.entries(state.others[rider] ?? {})));
+  const tomb = (rider, id) => `${rider}/${id}`;
+  // Deleted on another device, as the service does: gone, and remembered as deleted.
+  state.deleteElsewhere = (rider, id) => {
+    delete state.others[rider][id];
+    state.tombstones.add(tomb(rider, id));
+  };
   return {
     state,
     me: async () => (state.signedOut ? null : { riders: [{ rider_id: "rider-1" }, ...Object.keys(state.others).map((rider_id) => ({ rider_id }))] }),
     riderChallenge: async () => `c${++state.challenges}`,
     linkRider: async (body) => (state.linked.push(body), "rider-1"),
     putSnapshot: async (rider, snapshot) => void state.snapshots.push({ rider, snapshot }),
-    rideIds: async (rider) => [...ridesOf(rider).keys()],
+    rides: async (rider) => ({
+      ids: [...ridesOf(rider).keys()],
+      deleted: [...state.tombstones].filter((key) => key.startsWith(`${rider}/`)).map((key) => key.slice(rider.length + 1)),
+    }),
     putRide: async (rider, id, ride) => {
       if (id === failRide) throw Object.assign(new Error("too big"), { code: "too_big" });
-      state.rides.set(id, ride);
+      if (!state.tombstones.has(tomb(rider, id))) state.rides.set(id, ride);
     },
     ride: async (rider, id) => ridesOf(rider).get(id),
     deleteRide: async (rider, id) => {
       state.deletes.push({ rider, id });
+      state.tombstones.add(tomb(rider, id));
       if (rider === "rider-1") state.rides.delete(id);
-      else delete state.others[rider][id];
+      else delete state.others[rider]?.[id];
     },
   };
 }
@@ -40,7 +50,7 @@ function fakeHistory(records = []) {
   return {
     map,
     list: async () => [...map.values()],
-    save: async (record) => void map.set(String(record.id), record),
+    save: async (record) => (map.set(String(record.id), record), true),
     delete: async (id) => map.delete(String(id)),
   };
 }
@@ -283,18 +293,29 @@ test("a rider that isn't linked keeps no deletes", () => {
   assert.equal(instance.deletedRides().size, 0);
 });
 
-test("a ride the account held and no longer holds was deleted on another device and goes here too", async () => {
+test("a ride deleted on another device goes here too", async () => {
   const account = fakeAccount({ others: { "rider-2": { 5: ride("5"), 6: ride("6") } } });
   const { instance, history } = await linked({ account });
   await instance.run();
-  delete account.state.others["rider-2"][5];
+  account.state.deleteElsewhere("rider-2", "5");
   const result = await instance.run();
   assert.deepEqual(result, { ok: true, rides: 0, pulled: 0, removed: 1 });
   assert.deepEqual([...history.map.keys()], ["6"]);
   assert.equal(account.state.rides.has("5"), false);
 });
 
-test("an account that suddenly holds no rides at all deletes nothing here: the rides are sent again", async () => {
+test("deleting every ride on another device deletes them here too", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5"), 6: ride("6") } } });
+  const { instance, history } = await linked({ account });
+  await instance.run();
+  account.state.deleteElsewhere("rider-2", "5");
+  account.state.deleteElsewhere("rider-2", "6");
+  assert.deepEqual(await instance.run(), { ok: true, rides: 0, pulled: 0, removed: 2 });
+  assert.equal(history.map.size, 0);
+  assert.equal(account.state.rides.size, 0);
+});
+
+test("a ride the account lost without a delete is sent again, not deleted here", async () => {
   const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
   const { instance, history } = await linked({ account });
   await instance.run();
@@ -303,6 +324,77 @@ test("an account that suddenly holds no rides at all deletes nothing here: the r
   assert.deepEqual(result, { ok: true, rides: 1, pulled: 0, removed: 0 });
   assert.equal(history.map.has("5"), true);
   assert.equal(account.state.rides.has("5"), true);
+});
+
+test("a deleted ride another rider still holds (an older client sent it again) is deleted there and not fetched", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  account.state.tombstones.add("rider-1/5");
+  const { instance, history } = await linked({ account });
+  const result = await instance.run();
+  assert.equal(result.pulled, 0);
+  assert.equal(history.map.has("5"), false);
+  assert.deepEqual(account.state.deletes, [{ rider: "rider-2", id: "5" }]);
+});
+
+test("a ride deleted elsewhere that won't go here is tried again on the next run", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const { instance, history } = await linked({ account });
+  await instance.run();
+  account.state.deleteElsewhere("rider-2", "5");
+  const remove = history.delete;
+  history.delete = async () => false;
+  assert.equal((await instance.run()).removed, 0);
+  assert.equal(account.state.rides.has("5"), false);
+  history.delete = remove;
+  assert.equal((await instance.run()).removed, 1);
+  assert.equal(history.map.has("5"), false);
+});
+
+test("a ride deleted here while it was being fetched is not saved", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const { instance, history } = await linked({ account });
+  const fetch = account.ride;
+  account.ride = async (rider, id) => {
+    instance.forgetRides([id]);
+    return fetch(rider, id);
+  };
+  assert.equal((await instance.run()).pulled, 0);
+  assert.equal(history.map.has("5"), false);
+  assert.deepEqual([...instance.deletedRides()], ["5"]);
+});
+
+test("a fetched ride the history won't keep doesn't count as fetched", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const { instance, history } = await linked({ account });
+  history.save = async () => false;
+  assert.equal((await instance.run()).pulled, 0);
+});
+
+test("a rider that can't be listed is skipped: the others sync, nothing counts as deleted", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") }, "rider-3": { 7: ride("7") } } });
+  const { instance, history } = await linked({ account, records: [ride("1")] });
+  await instance.run();
+  const rides = account.rides;
+  account.rides = async (rider) => (rider === "rider-2" ? Promise.reject(Object.assign(new Error("x"), { code: "http_500", status: 500 })) : rides(rider));
+  await history.save(ride("8"));
+  const result = await instance.run();
+  assert.deepEqual(result, { ok: false, rides: 1, pulled: 0, removed: 0, reason: "http_500" });
+  assert.equal(account.state.rides.has("8"), true);
+  assert.equal(history.map.has("5"), true);
+  assert.equal(instance.backedUpRides().has("5"), true);
+});
+
+test("linking the rider to another account forgets what was remembered of the first", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const { instance, history } = await linked({ account });
+  await instance.run();
+  instance.forgetRides(["9"]);
+  account.state.others = {};
+  await instance.link({ name: "Anna", publicKey: "pk" });
+  assert.equal(instance.backedUpRides().size, 0);
+  assert.equal(instance.deletedRides().size, 0);
+  await instance.run();
+  assert.equal(history.map.has("5"), true);
 });
 
 test("a ride recorded here that the account never held is sent, not deleted", async () => {
