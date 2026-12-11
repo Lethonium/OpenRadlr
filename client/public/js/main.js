@@ -141,6 +141,7 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
+import { enableLiveCinematic, liveCinematicAsked } from "./view3d/liveCinematic.js";
 import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
 import { menuVideoWanted, mountMenuVideo } from "./video/menuVideo.js";
 import { createRideVideo } from "./video/rideVideo.js";
@@ -241,6 +242,9 @@ const VIDEO_QUALITY_KEY = "openradlr.videoQuality";
 /** `?off=ssao,bloom,shadows`: effects turned off to find what costs this device the most (see quality.js). */
 /** `?impostorNear=0.5`: the far trees switch to their pictures at half the distance (a test aid, read once; 1 without). */
 const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
+/** `?quality=cinematic`: rides at Ultra with the recording's grown world (liveCinematic.js); the saved level stays. */
+const LIVE_CINEMATIC = liveCinematicAsked(location.search);
+if (LIVE_CINEMATIC) enableLiveCinematic();
 const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 /** The selects already shown as kit controls: a second ride on this page must not add a second control. */
@@ -610,7 +614,7 @@ async function rebuildRideWorld(mode = null) {
   // The 3D view's box stays on screen under the overlay: the warm-up draws at its real size.
   $("world-wrap").hidden = false;
   $("ride-map").hidden = true;
-  const level = qualityLevel(readSetting(QUALITY_KEY));
+  const level = LIVE_CINEMATIC ? "ultra" : qualityLevel(readSetting(QUALITY_KEY));
   const current = () => app.ride === ride && build === rideWorldBuild;
   let result = null;
   try {
@@ -1533,7 +1537,7 @@ function stepDownAfterCrash() {
 
 /** The 3D canvas's own antialiasing, chosen once for its WebGL context (see `canvasAntialias`). */
 function worldAntialias() {
-  return canvasAntialias({ level: qualityLevel(readSetting(QUALITY_KEY)), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
+  return canvasAntialias({ level: LIVE_CINEMATIC ? "ultra" : qualityLevel(readSetting(QUALITY_KEY)), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
 }
 
 /** Whether the screen is a touch screen (a phone or a tablet): it draws its level's share of the pixels (`renderPixelRatio`). */
@@ -1559,7 +1563,7 @@ function qualityProbe() {
  */
 function probeRideQuality(time) {
   const probe = qualityProbe();
-  const active = readSetting(QUALITY_AUTO_KEY) === "1" && app.viewMode === "3d" && Boolean(app.view3d);
+  const active = !LIVE_CINEMATIC && readSetting(QUALITY_AUTO_KEY) === "1" && app.viewMode === "3d" && Boolean(app.view3d);
   if (!active || app.qualityProbeRide !== app.ride) {
     probe.reset();
     app.qualityProbeRide = active ? app.ride : null;
@@ -3594,7 +3598,7 @@ async function startRide() {
 
 /** View > Frame rate, read once (not from storage every frame). */
 let fpsShown = null;
-const showFps = () => (fpsShown ??= readSetting(FPS_KEY) === "on");
+const showFps = () => (fpsShown ??= LIVE_CINEMATIC || readSetting(FPS_KEY) === "on");
 
 function setShowFps(on) {
   fpsShown = on;
@@ -3618,7 +3622,7 @@ function renderFpsReadout(meter, hitches, time) {
   const scale = view?.drawScale ?? null;
   const memory = memoryNow();
   app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
-  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
+  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "") + (LIVE_CINEMATIC ? " · cinematic" : "");
 }
 
 const MB = 1048576;

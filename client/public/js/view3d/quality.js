@@ -155,11 +155,13 @@ let NEAR = 1;
 /** The layers left out (`setHiddenLayers`) and the share of pixels drawn (`setPixelShare`): bench aids. */
 let HIDE = [];
 let PIXELS = 1;
+/** Settings merged into Ultra's own (`setUltraExtras`, the live Cinematic level), or null. */
+let EXTRAS = null;
 /** The settings in use: SETTINGS, or SETTINGS with `?off=` and `?impostorNear=` applied; one object per level either way. */
 let ACTIVE = SETTINGS;
 
 function applyOverrides() {
-  if (OFF.length === 0 && NEAR === 1 && HIDE.length === 0 && PIXELS === 1) {
+  if (OFF.length === 0 && NEAR === 1 && HIDE.length === 0 && PIXELS === 1 && EXTRAS === null) {
     ACTIVE = SETTINGS;
     return;
   }
@@ -171,7 +173,8 @@ function applyOverrides() {
   };
   const off = (base) => Object.assign({}, ...OFF.map((name) => change(name, base)));
   const levelOf = (name) => {
-    const base = { ...SETTINGS[name], ...off(SETTINGS[name]) };
+    const own = name === "ultra" && EXTRAS ? { ...SETTINGS[name], ...EXTRAS } : SETTINGS[name];
+    const base = { ...own, ...off(own) };
     const impostors = { ...base.impostors, near: base.impostors.near * NEAR, ...(OFF.includes("impostors") ? { reach: 0 } : {}) };
     // No impostors: no animal pictures either (the animals draw in 3D up to `drawReach`).
     const animals = { ...base.animals, ...(OFF.includes("impostors") ? { pictureReach: 0 } : {}) };
@@ -179,6 +182,16 @@ function applyOverrides() {
     return level({ ...base, impostors, animals, hide: Object.freeze([...HIDE]), extraShare: (base.extraShare ?? 1) * PIXELS });
   };
   ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, levelOf(name)])));
+}
+
+/**
+ * Merges `changes` into Ultra's settings (the live Cinematic level, liveCinematic.js); `?off=` switches still apply
+ * over them. Null puts Ultra back.
+ * @param {object|null} changes
+ */
+export function setUltraExtras(changes) {
+  EXTRAS = changes;
+  applyOverrides();
 }
 
 /**

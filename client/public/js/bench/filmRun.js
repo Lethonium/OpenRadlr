@@ -18,6 +18,7 @@ import { groundHeight } from "../view3d/labelSight.js";
 import * as THREE from "../three.js";
 import { FullScreenQuad } from "../../vendor/three/addons/postprocessing/Pass.js";
 import { setHiddenLayers, setImpostorNear, setPixelShare, setQualityOff } from "../view3d/quality.js";
+import { enableLiveCinematic } from "../view3d/liveCinematic.js";
 import { View3D } from "../view3d/view3d.js";
 import { halton } from "../view3d/cinematic.js";
 import { CINE_SEED, setCinematicClose, setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
@@ -158,6 +159,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   const defaults = filmDefaults(command.height ?? 1080);
   const { width = 1920, height = 1080, partSize = defaults.partSize, bitrate = film === "menu" ? 6_000_000 : defaults.bitrate, renderScale = defaults.renderScale } = command;
   const fps = film === "menu" ? MENU_FPS : ROUTE_FPS;
+  // A recording draws Ultra as it is, whatever live Cinematic this page used before.
+  enableLiveCinematic(false);
   setQualityOff(["dynres", ...(command.cinematic?.off ?? [])]);
   setImpostorNear(command.cinematic?.impostorNear ?? 1);
   // `cinematic.rider`: keeps the recording's own rider in the picture (a test: for size against the trees).
@@ -379,8 +382,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
       : { route: world.route.id, length: world.route.length, fps, lane, fovY: FOV_Y, near: 1, far: 9000, timeMode: "day", season: "summer", arches: world.scene.arches ?? [], boards: trackBoards(world.scene.boards), goalGround: sampleGoalGround(world.route, view.sight.height) };
   }
   view.dispose();
-  setCinematicPlants(false);
-  setCinematicBuildings(false);
+  enableLiveCinematic(false);
   setSunPoint(null);
   setSunJitter(0, 0, 0);
   if (cine) {
@@ -389,6 +391,5 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   }
   gpu?.dispose();
   setImpostorNear(1);
-  setCinematicClose(40);
   return json;
 }

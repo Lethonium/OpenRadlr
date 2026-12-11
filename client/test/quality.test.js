@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, setUltraExtras, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -376,4 +376,20 @@ test("a level's share of the pixels is for touch screens: a desktop draws all of
 test("Medium blurs the distance as High and Ultra do: on the phone it costs no frame time (bench, 2026-12-01)", () => {
   assert.equal(qualitySettings("medium").depthOfField, true);
   assert.equal(qualitySettings("low").depthOfField, false, "Low draws straight to the canvas, without the final pass");
+});
+
+test("Ultra takes the extras, the other levels do not", () => {
+  setUltraExtras({ shadowHalf: 99 });
+  assert.equal(qualitySettings("ultra").shadowHalf, 99);
+  assert.equal(qualitySettings("high").shadowHalf, 130);
+  setUltraExtras(null);
+  assert.equal(qualitySettings("ultra").shadowHalf, 130);
+});
+
+test("an ?off= switch still applies over the extras", () => {
+  setUltraExtras({ shadowHalf: 99 });
+  setQualityOff(["leanshadow"]);
+  assert.equal(qualitySettings("ultra").shadowHalf, 80);
+  setQualityOff([]);
+  setUltraExtras(null);
 });
