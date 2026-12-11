@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { clearOfHouses, fitTreesToPlots } from "../public/js/view3d/scene/houseClearance.js";
+import { setCinematicPlants } from "../public/js/view3d/assets/nature/cinematic/kit.js";
+
+// One 10 × 10 m plot at the origin, its street to the north (facing −z).
+const plots = [{ x: 0, z: 0, width: 10, depth: 10, facing: [0, -1] }];
+const tree = (x, size = 1) => [x, 0, 0, 0, size];
+
+test("a tree with room for its crown keeps its size", () => {
+  assert.deepEqual([...fitTreesToPlots(Float32Array.from(tree(20)), plots, 4)], tree(20));
+});
+
+test("a tree whose crown would reach the plot shrinks to fit the gap", () => {
+  // Trunk 3 m from the plot's edge, crown 4 m × size 1: shrunk to 3/4.
+  const [x, , , , size] = fitTreesToPlots(Float32Array.from(tree(8)), plots, 4);
+  assert.equal(x, 8);
+  assert.equal(size, 0.75);
+});
+
+test("a tree too close to fit even small is dropped", () => {
+  assert.equal(fitTreesToPlots(Float32Array.from([...tree(6), ...tree(30)]), plots, 4).length, 5);
+});
+
+test("plants without a crown (bushes, rocks) are left as they are", () => {
+  assert.deepEqual([...fitTreesToPlots(Float32Array.from(tree(6)), plots, null)], tree(6));
+});
+
+test("the plot's turn counts: its width runs along the street", () => {
+  // Facing +x: the 4 m wide frontage runs along z, the 20 m depth along x.
+  const turned = [{ x: 0, z: 0, width: 4, depth: 20, facing: [1, 0] }];
+  assert.equal(fitTreesToPlots(Float32Array.from([0, 0, 7, 0, 1]), turned, 4)[4], 1);
+  assert.equal(fitTreesToPlots(Float32Array.from([7, 0, 0, 0, 1]), turned, 4).length, 0);
+});
+
+test("only the grown trees are fitted round the village houses", () => {
+  const plan = { settlements: [{ plots }] };
+  const trees = { almond: Float32Array.from(tree(6)) };
+  assert.equal(clearOfHouses(trees, plan), trees);
+  setCinematicPlants(true);
+  assert.equal(clearOfHouses(trees, plan).almond.length, 0);
+  setCinematicPlants(false);
+});

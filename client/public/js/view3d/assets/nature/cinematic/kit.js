@@ -43,6 +43,11 @@ const GROWN = {
   ...Object.fromEntries(Object.entries(SPECIES).map(([id, { asset }]) => [id, asset])),
   ...Object.fromEntries(Object.entries(PROPS).map(([id, { asset }]) => [id, asset])),
 };
+/** How far a grown tree's crown reaches from its trunk at size 1 (m), or null for a plant that is not a grown tree. */
+export function crownReach(id) {
+  const species = GROWN[id]?.species;
+  return species?.crownRadius ? species.crownRadius * (1 + (species.crownVariation ?? 0)) : null;
+}
 /** The seed every plant of a kind is grown from. */
 const SEED = 1;
 
