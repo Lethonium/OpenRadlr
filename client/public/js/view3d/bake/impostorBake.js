@@ -12,6 +12,7 @@
  * end. A step renders one direction of one kind (four small draws), so the
  * work spreads over frames within the caller's budget.
  */
+import { cinematicPlants } from "../assets/nature/cinematic/kit.js";
 import * as THREE from "../../three.js";
 import { atlasLayout } from "./atlasLayout.js";
 import { BakeUnavailable, createBakeCore, stepJob } from "./bakeCore.js";
@@ -42,12 +43,15 @@ precision highp float;
 uniform sampler2D map;
 uniform bool useMap;
 uniform float alphaTest;
+uniform bool faceCamera;
 in vec3 vNormal;
 in vec2 vUv;
 out vec4 colour;
 void main() {
   if (useMap && texture(map, vUv).a < alphaTest) discard;
-  colour = vec4(normalize(vNormal) * 0.5 + 0.5, 1.0);
+  // A leaf seen from its back faces the camera as the 3D tree draws it (Three flips a two-sided face's normal).
+  vec3 n = normalize(vNormal) * (faceCamera && !gl_FrontFacing ? -1.0 : 1.0);
+  colour = vec4(n * 0.5 + 0.5, 1.0);
 }
 `;
 
@@ -198,7 +202,7 @@ export function createImpostorBake({ renderer, season, kinds, grid, tile, assets
           glslVersion: THREE.GLSL3,
           vertexShader: NORMAL_VERTEX,
           fragmentShader: NORMAL_FRAGMENT,
-          uniforms: { map: { value: original.map ?? null }, useMap: { value: Boolean(original.map) }, alphaTest: { value: original.alphaTest || 0.5 } },
+          uniforms: { map: { value: original.map ?? null }, useMap: { value: Boolean(original.map) }, alphaTest: { value: original.alphaTest || 0.5 }, faceCamera: { value: cinematicPlants() } },
           side: THREE.DoubleSide,
         }),
       );
