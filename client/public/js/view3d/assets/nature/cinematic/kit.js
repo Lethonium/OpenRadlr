@@ -64,7 +64,7 @@ function closeFade(material, side) {
     shader.uniforms.cineBand = { value: CLOSE.band };
     shader.uniforms.cineSeed = CINE_SEED;
     const skip = side === "in" ? "\n  if (vCineDistance < cineClose) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);" : "";
-    shader.vertexShader = `varying float vCineDistance;\nuniform float cineClose;\n${shader.vertexShader.replace("#include <project_vertex>", FADE_VERTEX + skip)}`;
+    shader.vertexShader = `varying float vCineDistance;\nuniform float cineClose;\n${shader.vertexShader.replace("#include <project_vertex>", FADE_VERTEX + skip)}`; // i18n-ok
     const test = side === "in" ? ">=" : "<";
     shader.fragmentShader = `varying float vCineDistance;\nuniform float cineClose;\nuniform float cineBand;\nuniform float cineSeed;\n${shader.fragmentShader.replace(
       "#include <clipping_planes_fragment>",

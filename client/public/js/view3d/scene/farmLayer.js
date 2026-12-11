@@ -11,6 +11,8 @@ import { heightSampler } from "./grassField.js";
 import { createBuildingMaterials, createCollector, createLod, createScratch, createTurners, setGlow } from "./buildingMerge.js";
 import { paddockFence } from "./paddockFence.js";
 import { createOwner } from "./tracker.js";
+import { GROWN_ONE_OFFS, cinematicBuildings, styleIndex } from "../assets/buildings/cinematic/kit.js";
+import { createGrownBuildings, standOf } from "./grownBuildings.js";
 
 /** Rotation speed of a windpump's wheel, radians a second. */
 const WHEEL = 1.4;
@@ -33,19 +35,26 @@ export function createFarmLayer(plan, { season = "summer", settings, uniforms, t
   const turners = createTurners(object, materials.solid, own);
   const scratch = createScratch();
   const part = (asset, options) => asset.parts({ season, detail, ...options, own: scratch.own });
+  // Cinematic: the farmstead and the windpump are generative near the camera (grownBuildings.js).
+  const grown = cinematicBuildings() ? createGrownBuildings({ parent: object, solid: materials.solid, uniforms, own, far: reach.far, name: "farms" }) : null;
 
   const farms = plan.farms.map((farm, i) => {
     const collector = createCollector();
     const at = { x: farm.x, z: farm.z, y: farm.y, yaw: Math.PI / 2 - farm.yaw };
-    collector.add(part(BUILDINGS.farmstead, { style: farm.style ?? "cottage", seed: i + 1, silos: farm.silos }), at);
+    const stead = part(BUILDINGS.farmstead, { style: farm.style ?? "cottage", seed: i + 1, silos: farm.silos });
+    if (grown) grown.add({ build: (keep) => GROWN_ONE_OFFS.farmstead({ season, seed: i + 1, rules: { style: styleIndex(farm.style ?? "cottage"), silos: farm.silos ?? 2 }, own: keep }), stand: stead.near, at });
+    else collector.add(stead, at);
     const ground = (x, z) => heightAt?.(x, z) ?? farm.y;
     if (farm.paddock) collector.addWorld(paddockFence(farm.paddock, farm, ground));
     let wheel = null;
     if (farm.pump) {
       const pump = part(BUILDINGS.windpump, { seed: i + 1 });
       const stand = { x: farm.pump.x, z: farm.pump.z, y: ground(farm.pump.x, farm.pump.z), yaw: at.yaw };
-      collector.add(pump, stand);
-      wheel = turners.add(pump.movers.wheel, stand, { speed: WHEEL, phase: i, far: reach.far });
+      if (grown) grown.add({ build: (keep) => GROWN_ONE_OFFS.windpump({ season, seed: i + 1, own: keep }), stand: standOf(pump), at: stand, spin: { speed: WHEEL, phase: i } });
+      else {
+        collector.add(pump, stand);
+        wheel = turners.add(pump.movers.wheel, stand, { speed: WHEEL, phase: i, far: reach.far });
+      }
     }
     const lod = createLod(collector.merged(own), { materials, centre: [farm.x, farm.z], reach, name: `farm-${i}` });
     object.add(lod.object);
@@ -75,6 +84,7 @@ export function createFarmLayer(plan, { season = "summer", settings, uniforms, t
     turbines,
     update(frame) {
       for (const farm of farms) farm.lod.update(frame.camera);
+      grown?.update(frame);
       const { x, z } = frame.camera.position;
       for (const turbine of turbines) {
         const close = Math.hypot(x - turbine.x, z - turbine.z) < reach.near;
@@ -88,6 +98,7 @@ export function createFarmLayer(plan, { season = "summer", settings, uniforms, t
       for (const farm of farms) farm.lod.light(lit);
     },
     dispose() {
+      grown?.dispose();
       object.clear();
       disposeAll();
     },

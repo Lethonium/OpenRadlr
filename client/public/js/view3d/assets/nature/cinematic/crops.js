@@ -17,7 +17,7 @@ const C = (h) => new THREE.Color(h);
 // ---------- low-poly pieces ----------
 
 /** A thin three-sided stalk through `pts`, tapering from `r0` to `r1`. */
-function stalk(b, pts, r0, r1, k) {
+export function stalk(b, pts, r0, r1, k) {
   const t = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3();
   const rings = pts.map((p, i) => {
     t.copy(pts[Math.min(i + 1, pts.length - 1)]).sub(pts[Math.max(i - 1, 0)]).normalize();
@@ -33,14 +33,14 @@ function stalk(b, pts, r0, r1, k) {
 }
 
 /** A curving path: `n` steps from `p` along `dir`, bending by `bend` (a vector added each step). */
-function path(p, dir, len, n, bend) {
+export function path(p, dir, len, n, bend) {
   const pts = [p.clone()], d = dir.clone().normalize(), q = p.clone();
   for (let i = 0; i < n; i++) { d.add(bend).normalize(); q.addScaledVector(d, len / n); pts.push(q.clone()); }
   return pts;
 }
 
 /** A strap leaf along a path, its width swelling then tapering to a point (grass, corn, wheat leaves). */
-function strap(b, pts, width, k, side) {
+export function strap(b, pts, width, k, side) {
   const w = (i) => width * Math.sin(Math.PI * Math.min(0.95, (i + 0.6) / pts.length)) ** 0.7;
   for (let i = 0; i + 1 < pts.length; i++) {
     const A = pts[i].clone().addScaledVector(side, -w(i)), B = pts[i].clone().addScaledVector(side, w(i));
@@ -52,7 +52,7 @@ function strap(b, pts, width, k, side) {
 }
 
 /** A small stretched octahedron (buds, grains, florets). */
-function bead(b, c, rx, ry, k, tilt = UP) {
+export function bead(b, c, rx, ry, k, tilt = UP) {
   const up = tilt.clone().normalize(), side = new THREE.Vector3(1, 0, 0).cross(up);
   if (side.lengthSq() < 1e-4) side.set(0, 0, 1);
   side.normalize();
@@ -63,7 +63,7 @@ function bead(b, c, rx, ry, k, tilt = UP) {
 }
 
 /** A flat disc fan (sunflower faces, pumpkin bases). */
-function disc(b, c, n, r, sides, k) {
+export function disc(b, c, n, r, sides, k) {
   const a = new THREE.Vector3(1, 0, 0).cross(n);
   if (a.lengthSq() < 1e-4) a.set(0, 0, 1);
   a.normalize();

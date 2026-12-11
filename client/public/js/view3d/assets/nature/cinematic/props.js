@@ -25,6 +25,8 @@ export function builder() {
   const pos = [], col = [];
   return {
     tri(a, b, c, k) { pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); for (let i = 0; i < 3; i++) col.push(k.r, k.g, k.b); },
+    /** A triangle with a colour at each corner (blended across it). */
+    tri3(a, b, c, ka, kb, kc) { pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); col.push(ka.r, ka.g, ka.b, kb.r, kb.g, kb.b, kc.r, kc.g, kc.b); },
     /** A non-indexed geometry's triangles, moved, each face coloured by `paint(centre, normal, out)`. */
     add(geometry, paint) {
       const p = geometry.attributes.position;

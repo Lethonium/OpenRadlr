@@ -9,6 +9,8 @@ import * as THREE from "../../three.js";
 import { BUILDINGS } from "../assets/buildings/index.js";
 import { createBuildingMaterials, createCollector, createLod, createScratch, createTurners, setGlow } from "./buildingMerge.js";
 import { createOwner } from "./tracker.js";
+import { GROWN_ONE_OFFS, cinematicBuildings } from "../assets/buildings/cinematic/kit.js";
+import { createGrownBuildings, standOf } from "./grownBuildings.js";
 
 /** Balloons are drawn larger than life (about 50 m tall) so they still read from a few kilometres. */
 const BALLOON_SIZE = 1.7;
@@ -90,6 +92,8 @@ export function createLandmarkLayer(plan, { season = "summer", settings, uniform
   const turners = createTurners(object, materials.solid, own);
   const scratch = createScratch();
   const part = (asset, options) => asset.parts({ season, detail, ...options, own: scratch.own });
+  // Cinematic: the lighthouse, the castle and the windmills are generative near the camera (grownBuildings.js).
+  const grown = cinematicBuildings() ? createGrownBuildings({ parent: object, solid: materials.solid, uniforms, own, far: reach.far, name: "landmarks" }) : null;
 
   /** Two additive cones back to back, turning once per `BEAM.turn` seconds, standing at the lantern. */
   const makeBeam = (member) => {
@@ -115,6 +119,12 @@ export function createLandmarkLayer(plan, { season = "summer", settings, uniform
     landmark.members.forEach((member, k) => {
       const parts = part(asset, { seed: i * 16 + k + 1 });
       const at = { x: member.x, y: member.y, z: member.z, yaw: member.yaw };
+      const recipe = grown && GROWN_ONE_OFFS[ASSET[landmark.kind]];
+      if (recipe) {
+        const spin = parts.movers.sails ? { speed: SAILS.base + SAILS.spread * ((k * 0.37) % 1), phase: k * 1.3 } : null;
+        grown.add({ build: (keep) => recipe({ season, seed: i * 16 + k + 1, own: keep }), stand: standOf(parts), at, spin });
+        return;
+      }
       collector.add(parts, at);
       if (parts.movers.sails) turners.add(parts.movers.sails, at, { speed: SAILS.base + SAILS.spread * ((k * 0.37) % 1), phase: k * 1.3, far: reach.far });
     });
@@ -154,6 +164,7 @@ export function createLandmarkLayer(plan, { season = "summer", settings, uniform
     turners: turners.list,
     update(frame) {
       const { x, z } = frame.camera.position;
+      grown?.update(frame);
       for (const entry of landmarks) {
         entry.lod.update(frame.camera);
         if (entry.kind === "lighthouse" && entry.glow) entry.glow.visible = lit && Math.hypot(x - entry.x, z - entry.z) < reach.far;
@@ -176,6 +187,7 @@ export function createLandmarkLayer(plan, { season = "summer", settings, uniform
       for (const entry of landmarks) entry.lod.light(lit);
     },
     dispose() {
+      grown?.dispose();
       object.clear();
       disposeAll();
     },
