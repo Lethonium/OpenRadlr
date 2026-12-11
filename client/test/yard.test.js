@@ -78,3 +78,28 @@ test("a turned grown house keeps its path, and its plot's edges stay square to t
   const zs = Array.from({ length: hedge.count }, (_, i) => world(i)[1]);
   assert.ok(Math.max(...zs) <= 6.01 && Math.min(...zs) >= 6 - 0.7, `the hedge stays on the street edge ${Math.min(...zs)} ${Math.max(...zs)}`);
 });
+
+/** The colours of a geometry's upward faces. */
+const topColours = (geometry) => {
+  const [n, c] = [geometry.getAttribute("normal"), geometry.getAttribute("color")];
+  const out = [];
+  for (let i = 0; i < n.count; i += 1) if (n.getY(i) > 0.6) out.push([c.getX(i), c.getY(i), c.getZ(i)]);
+  return out;
+};
+const whitish = ([r, g, b]) => Math.min(r, g, b) > 0.75;
+
+test("in winter a hedge, wall or fence carries snow on top; the swept path does not", () => {
+  for (const kind of ["hedge", "wall", "fence"]) {
+    const winter = topColours(edgeParts({ ...plot, front: kind, side: "open", sideOn: 1, gate: 0, ground: flat, season: "winter" }));
+    const summer = topColours(edgeParts({ ...plot, front: kind, side: "open", sideOn: 1, gate: 0, ground: flat, season: "summer" }));
+    assert.ok(winter.length > 0 && winter.every(whitish), `${kind} snowed over`);
+    assert.ok(!summer.some(whitish) || kind === "fence", `${kind} bare in summer`);
+  }
+  assert.ok(!topColours(yardPath({ door: { x: 1, z: 4, nx: 0, nz: 1 }, reach: 8.5, ground: flat, season: "winter" })).some(whitish));
+});
+
+test("a hedge turns a warmer green in autumn", () => {
+  const green = (season) => topColours(edgeParts({ ...plot, front: "hedge", side: "open", sideOn: 1, gate: 0, ground: flat, season }))[0];
+  const [summer, autumn] = [green("summer"), green("autumn")];
+  assert.ok(autumn[0] > summer[0] + 0.02, `${autumn} warmer than ${summer}`);
+});

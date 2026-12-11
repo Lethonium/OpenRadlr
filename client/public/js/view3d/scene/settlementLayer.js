@@ -51,7 +51,7 @@ const churchOf = (settlement) => settlement.props.find((prop) => prop.role === "
  * plot's edges (`plotEdges`), laid in the plot's frame so they stay square to the street when the house is turned,
  * all in the house's own frame on the ground as `heightOf` gives it.
  */
-export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges, seed }, own) {
+export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges, seed, season = "summer" }, own) {
   if (!parts.door || !parts.near.length) return parts;
   const { scale } = fit;
   const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
@@ -70,7 +70,7 @@ export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges,
   const material = parts.near[0].material;
   const near = [...parts.near, { geometry: own(path), material }];
   const gate = plotOf(world(lane, crossing(plot.depth / 2)))[0];
-  const edge = edgeParts({ width: plot.width, depth: plot.depth, ...edges, gate, ground: (x, z) => heightOf(plot.x + along[0] * x + plot.facing[0] * z, plot.z + along[1] * x + plot.facing[1] * z) - floor, seed });
+  const edge = edgeParts({ width: plot.width, depth: plot.depth, ...edges, gate, ground: (x, z) => heightOf(plot.x + along[0] * x + plot.facing[0] * z, plot.z + along[1] * x + plot.facing[1] * z) - floor, seed, season });
   if (edge) {
     // From the plot's frame to the world, then into the house's frame, which the grown building is placed in.
     const plotToWorld = new THREE.Matrix4().makeBasis(new THREE.Vector3(along[0], 0, along[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(plot.facing[0], 0, plot.facing[1])).setPosition(plot.x, floor, plot.z);
@@ -133,7 +133,7 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
         const fitted = fitHouse(style, { width: plot.width, depth: plot.depth - FRONT_GAP }, ((seed + i * 7919) >>> 0) || 1, { big });
         const fit = doorSide ? { ...fitted, rules: { ...fitted.rules, doorSide: -doorSide } } : fitted;
         const placedAt = houseAt(turned, fit, FRONT_GAP, floor);
-        const yard = { plot, fit, at: placedAt, floor, heightOf, garden: gardenOf(settlement, plot), edges: plotEdges(plot, ((seed + i * 7919) >>> 0) || 1, hash(plot.street ?? id)), seed: seed + i };
+        const yard = { plot, fit, at: placedAt, floor, heightOf, garden: gardenOf(settlement, plot), edges: plotEdges(plot, ((seed + i * 7919) >>> 0) || 1, hash(plot.street ?? id)), seed: seed + i, season };
         grown.add({ build: (keep) => withYard(grownHouse(style, fit, { season, own: keep }), yard, keep), stand: house.near, standAt: at, at: placedAt });
         base = houseFootprint(turned, fit, FRONT_GAP);
       } else collector.add(house, at);

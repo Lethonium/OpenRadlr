@@ -12,9 +12,23 @@ export const PATH_WIDTH = 1.2;
 const GATE = 0.2;
 const SINK = 0.25;
 const PATH = colour("#b9b4a8");
+/** Snow on the tops of hedges, walls and rails in winter (the house's own). */
+const SNOW = colour("#f1f5f9");
+
+/** A look's colour by seed: a hedge browns a little in autumn. */
+const tint = (look, seed, season) => colour((season === "autumn" && look.autumn ? look.autumn : look.colours)[seed % look.colours.length]);
+
+/** In winter, every upward face of `geometry` under snow. */
+function snowOn(geometry, season) {
+  if (season !== "winter" || !geometry) return geometry;
+  const [normal, color] = [geometry.getAttribute("normal"), geometry.getAttribute("color")];
+  for (let i = 0; i < normal.count; i += 1) if (normal.getY(i) > 0.6) color.setXYZ(i, SNOW.r, SNOW.g, SNOW.b);
+  color.needsUpdate = true;
+  return geometry;
+}
 const LOOK = Object.freeze({
   fence: { height: 0.9, thick: 0.08, colours: ["#f1ede4", "#8a6a4a"] },
-  hedge: { height: 1.1, thick: 0.6, colours: ["#3f6a35", "#46733a", "#38602f"] },
+  hedge: { height: 1.1, thick: 0.6, colours: ["#3f6a35", "#46733a", "#38602f"], autumn: ["#6a6a30", "#7a6232", "#5a6a34"] },
   wall: { height: 0.7, thick: 0.3, colours: ["#cfc6b4", "#b9ad96", "#e8e1d2"] },
 });
 
@@ -96,15 +110,16 @@ function run(parts, a, b, { kind, ground, color }) {
  * A plot's edges in its own frame (x along its street, z out to the street, the floor's level at y = 0, metres): the
  * front edge just inside its street edge round a gate at `gate` (x), and the side edge along `sideOn`'s side.
  * @param {{width: number, depth: number, front: string, side: string, sideOn: number, gate: number,
- *   ground: (x: number, z: number) => number, seed?: number}} options
+ *   ground: (x: number, z: number) => number, seed?: number, season?: string}} options `season`: snow on top in
+ *   winter, a browner hedge in autumn
  * @returns {import("../../../../three.js").BufferGeometry | null}
  */
-export function edgeParts({ width, depth, front, side, sideOn, gate, ground, seed = 1 }) {
+export function edgeParts({ width, depth, front, side, sideOn, gate, ground, seed = 1, season = "summer" }) {
   const parts = [];
   const [hw, hd] = [width / 2, depth / 2];
   if (LOOK[front]) {
     const look = LOOK[front];
-    const color = colour(look.colours[seed % look.colours.length]);
+    const color = tint(look, seed, season);
     const line = hd - look.thick / 2;
     const gap = PATH_WIDTH / 2 + GATE;
     run(parts, [-hw + look.thick / 2, line], [gate - gap, line], { kind: front, ground, color });
@@ -112,11 +127,11 @@ export function edgeParts({ width, depth, front, side, sideOn, gate, ground, see
   }
   if (LOOK[side]) {
     const look = LOOK[side];
-    const color = colour(look.colours[(seed + 1) % look.colours.length]);
+    const color = tint(look, seed + 1, season);
     const x = sideOn * (hw - look.thick / 2);
     // Up to the front edge's line, or the street edge where the front is open.
     const end = hd - (LOOK[front] ? LOOK[front].thick : 0);
     run(parts, [x, -hd], [x, end], { kind: side, ground, color });
   }
-  return parts.length ? merge(parts) : null;
+  return parts.length ? snowOn(merge(parts), season) : null;
 }
