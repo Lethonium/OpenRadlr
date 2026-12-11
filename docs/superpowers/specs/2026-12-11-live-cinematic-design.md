@@ -66,6 +66,9 @@ it: the same assets, the same light, the same trees.
    - (b) A redraw is spread over several frames: a near box with the full trees every frame or every few frames,
      a far box with light trees rarely.
    - (c) Trees beyond the full-tree reach cast shadows with their light version.
+   - (d) Tree pictures (impostors, baked from the grown trees) start closer: from about half of Ultra's 420 m,
+     as the bench's `nearimpostors` trial does. Between 40 m and the pictures, the light 3D trees are much of the
+     forest's cost. Buildings need no pictures: beyond 250 m they are the game's cheap models already.
 4. **Build in slices.** Grown buildings and grown plant individuals that come into reach are built from a queue
    with a per-frame time budget, nearest first. The stand-in or light version shows until the full one is ready,
    so nothing pops in half-built.
@@ -82,8 +85,8 @@ The owner judges each step on the Mac, from a bench report and a short ride.
 
 ### Settled before planning
 
-- **Measure, then step.** The plan is a ladder, not "build everything". After the baseline (2), each step (3a, 3b,
-  3c, 4, 5) is built and measured on the Mac. The ladder stops at the first step where all three places pass. The
+- **Measure, then step.** The plan is a ladder, not "build everything". After the baseline (2), each step (3a–3d,
+  4, 5) is built and measured on the Mac. The ladder stops at the first step where all three places pass. The
   temporal pass (6) is not part of the first plan.
 - **If the forest still misses** after the whole ladder: accept about 25 fps there (owner, 2026-12-11). Sharpness
   and the recording's trees stay; villages and open land must still hold 30. No resolution below the floor and no
