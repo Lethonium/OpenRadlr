@@ -142,7 +142,6 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { enableLiveCinematic, liveCinematicAsked } from "./view3d/liveCinematic.js";
 import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
 import { menuVideoWanted, mountMenuVideo } from "./video/menuVideo.js";
 import { createRideVideo } from "./video/rideVideo.js";
@@ -219,7 +218,9 @@ let StudioView3D = null;
 let View2D = null;
 let loading3d = null;
 function load3d() {
-  loading3d ??= Promise.all([import("./view3d/view3d.js"), import("./view3d/studioScene.js"), import("./view3d/worldScene.js"), import("./view2d/view2d.js")]).then(([view, studio, world, view2d]) => {
+  loading3d ??= Promise.all([import("./view3d/view3d.js"), import("./view3d/studioScene.js"), import("./view3d/worldScene.js"), import("./view2d/view2d.js"), LIVE_CINEMATIC ? import("./view3d/liveCinematic.js") : null]).then(([view, studio, world, view2d, live]) => {
+    // Live Cinematic is on before the first 3D world is built (with the 3D modules: the menu starts without them).
+    live?.enableLiveCinematic();
     View3D = view.View3D;
     StudioView3D = studio.StudioView3D;
     View2D = view2d.View2D;
@@ -245,9 +246,8 @@ const VIDEO_QUALITY_KEY = "openradlr.videoQuality";
 const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
 const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
 /** `?quality=cinematic`: rides at Ultra with the recording's grown world (liveCinematic.js); the saved level stays.
- * After `?off=`, which may change the full trees' reach. */
-const LIVE_CINEMATIC = liveCinematicAsked(location.search);
-if (LIVE_CINEMATIC) enableLiveCinematic();
+ * Turned on in `load3d`, after `?off=` (which may change the full trees' reach). */
+const LIVE_CINEMATIC = new URLSearchParams(location.search).get("quality") === "cinematic";
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 /** The selects already shown as kit controls: a second ride on this page must not add a second control. */
 const upgradedSelects = new WeakSet();
