@@ -308,9 +308,9 @@ export class Engine {
     renderer.info?.reset();
   }
 
-  /** Draws a cached sun shadow map (`settings.shadowCache`) again in this frame. */
+  /** Draws a cached sun shadow map (`settings.shadowCache`, or a cinematic sun point's, `shadowHold`) again in this frame. */
   refreshShadows() {
-    if (this.settings.shadowCache) this.renderer.shadowMap.needsUpdate = true;
+    if (this.settings.shadowCache || this.shadowHold !== null) this.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Draw calls and triangles since the last `beginFrame` (the dev `?stats` readout). */

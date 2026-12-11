@@ -23,7 +23,7 @@ import { halton } from "../view3d/cinematic.js";
 import { CINE_SEED, setCinematicClose, setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
 import { setCinematicBuildings, setCinematicBuildingsClose } from "../view3d/assets/buildings/cinematic/kit.js";
 import { shotCamera } from "./stills.js";
-import { setSunJitter } from "../view3d/scene/worldScene.js";
+import { setSunJitter, setSunPoint } from "../view3d/scene/worldScene.js";
 import { droneLens } from "../view3d/lenses.js";
 import { MENU_CAMERA, MenuCamera } from "../view3d/menuCamera.js";
 
@@ -242,6 +242,16 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     const a = 2 * Math.PI * halton(s, 7);
     setSunJitter(r * Math.cos(a), 0, r * Math.sin(a));
   };
+  // `shadowStep`: metres each sun point keeps its own shadow map (scene/worldScene.js `setSunPoint`); 0: drawn again
+  // whenever the sun moves, every frame.
+  const keepShadows = Boolean(cine?.gpu) && (cine.shadowStep ?? 4) > 0;
+  /** Lights the frame from sun point `at` (of `cine.suns`), with that point's own shadow map when they are kept. */
+  const sunAt = (at) => {
+    const r = cine.sunDisk * 0.5 * Math.sqrt(halton(at + 1, 5));
+    const a = 2 * Math.PI * halton(at + 1, 7);
+    setSunJitter(r * Math.cos(a), 0, r * Math.sin(a));
+    if (keepShadows) setSunPoint(at, { step: cine.shadowStep ?? 4 });
+  };
   const accumulateGpu = (i) => {
     gpu ??= gpuAverage(view.engine.renderer, canvas);
     const base = [...view.viewOffset];
@@ -255,11 +265,10 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
       const at = Math.floor((s * cine.suns) / cine.samples);
       if (at !== sun) {
         sun = at;
-        const r = cine.sunDisk * 0.5 * Math.sqrt(halton(at + 1, 5));
-        const a = 2 * Math.PI * halton(at + 1, 7);
-        setSunJitter(r * Math.cos(a), 0, r * Math.sin(a));
+        sunAt(at);
       }
-      view.engine.shadowHold = s === 0 || at !== Math.floor(((s - 1) * cine.suns) / cine.samples);
+      // Kept maps are drawn when the scene finds them due; else the sun's one map whenever the sun moves.
+      view.engine.shadowHold = keepShadows ? false : s === 0 || at !== Math.floor(((s - 1) * cine.suns) / cine.samples);
       draw(i);
       const t1 = performance.now();
       gpu.add();
@@ -267,8 +276,12 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
       timing.add += performance.now() - t1;
     }
     view.viewOffset = base;
-    view.engine.shadowHold = null;
-    setSunJitter(0, 0, 0);
+    // With kept maps the frame's first draws (settling the next frame) stay on point 0, so no map is drawn for nothing.
+    if (keepShadows) sunAt(0);
+    else {
+      view.engine.shadowHold = null;
+      setSunJitter(0, 0, 0);
+    }
     gpu.show();
     // Waits for the GPU (a one-pixel read), so the frame's time is what the GPU took.
     const gl = view.engine.renderer.getContext();
@@ -314,6 +327,10 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   const jpegs = [];
   const rows = [];
   const started = performance.now();
+  if (keepShadows) {
+    sunAt(0);
+    view.engine.shadowHold = false;
+  }
   for (let k = 0; k < part.count; k++) {
     const i = part.from + k;
     if (drone && k > 0) drone.update(1 / MENU_FPS);
@@ -364,6 +381,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   view.dispose();
   setCinematicPlants(false);
   setCinematicBuildings(false);
+  setSunPoint(null);
+  setSunJitter(0, 0, 0);
   if (cine) {
     const per = (v) => Math.round(v / Math.max(1, timing.frames));
     json.cinematic = { ...cine, msPerFrame: Math.round((performance.now() - started) / part.count), steady: { frame: per(timing.frame), draw: per(timing.draw), add: per(timing.add) }, renderScale, canvas: [canvas.width, canvas.height] };

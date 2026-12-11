@@ -53,6 +53,17 @@ const sunJitter = new THREE.Vector3();
 export function setSunJitter(x = 0, y = 0, z = 0) {
   sunJitter.set(x, y, z);
 }
+/**
+ * A cinematic recording's sun points, each with a shadow map of its own kept from frame to frame (`setSunPoint`): a
+ * point's map is drawn again only once the focus has moved `step` metres or the sun turned `turn` radians since it was
+ * drawn. Between, the sun stands where that map was drawn from. Null: one map, drawn as the level says.
+ */
+let sunPoint = null;
+const SUN_POINTS = { step: 4, turn: 0.002 };
+export function setSunPoint(index = null, { step = 4 } = {}) {
+  sunPoint = index;
+  SUN_POINTS.step = step;
+}
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
 /**
  * Layers whose objects stay where they were built (their updates only show and hide them, pick a detail, or add new
@@ -410,6 +421,16 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   /** A cached shadow map's (`shadowCache`): where it was last drawn (null: to draw), and whether this frame draws it. */
   let shadowPlaced = null;
   let shadowDue = false;
+  /** The cinematic sun points' own shadows (`setSunPoint`): `{shadow, placed, position, target}` by index. */
+  const points = [];
+  const pointOf = (index) => {
+    if (!points[index]) {
+      // A clone starts without a map: Three makes one the first time it draws it.
+      const shadow = index === 0 ? sun.shadow : sun.shadow.clone();
+      points[index] = { shadow, placed: null, position: new THREE.Vector3(), target: new THREE.Vector3() };
+    }
+    return points[index];
+  };
   let disposed = false;
   /** The layer objects the side view hid, with what they showed before; null outside the side view. */
   let hidden = null;
@@ -554,7 +575,27 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       lastFocus[2] = frame.focus[2];
       // A cached map (`shadowCache`) holds the sun and its box still until it is drawn again.
       shadowDue = false;
-      if (!cachedShadows()) placeSun(lastFocus, half);
+      if (sunPoint !== null && shadowSize > 0 && shadowsOn) {
+        // A cinematic sun point: its own map, drawn again only when due; else the sun stands where it was drawn from.
+        const point = pointOf(sunPoint);
+        sun.shadow = point.shadow;
+        if (Math.abs(point.shadow.camera.right - half) > 1) {
+          Object.assign(point.shadow.camera, { left: -half, right: half, top: half, bottom: -half });
+          point.shadow.camera.updateProjectionMatrix();
+        }
+        const direction = aim.copy(keyDirection).add(sunJitter).normalize().toArray();
+        if (shadowRefreshDue(point.placed, lastFocus, direction, half, SUN_POINTS)) {
+          placeSun(lastFocus, half);
+          point.placed = { focus: [...lastFocus], direction, half };
+          point.position.copy(sun.position);
+          point.target.copy(sun.target.position);
+          shadowDue = true;
+        } else {
+          sun.position.copy(point.position);
+          sun.target.position.copy(point.target);
+          sun.target.updateMatrixWorld();
+        }
+      } else if (!cachedShadows()) placeSun(lastFocus, half);
       else if (shadowRefreshDue(shadowPlaced, lastFocus, keyDirection.toArray(), half, current.shadowCache)) {
         placeSun(lastFocus, half);
         shadowPlaced = { focus: [...lastFocus], direction: keyDirection.toArray(), half };
@@ -748,6 +789,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     dispose() {
       dropHeld();
       disposed = true;
+      for (const point of points.slice(1)) point?.shadow.map?.dispose();
       for (const set of sets) {
         set.bake?.job.cancel();
         set.bake = null;
