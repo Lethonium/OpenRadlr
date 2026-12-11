@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { RIVER } from "../public/js/world/rivers.js";
-import { terrainModel, waterLevel, roadHalfWidth } from "../public/js/world/roads.js";
+import { VERGE, terrainModel, waterLevel, roadHalfWidth } from "../public/js/world/roads.js";
 import { groundExtent } from "../public/js/view3d/world.js";
-import { MASK, buildMasks, maskAt } from "../public/js/world/plan/masks.js";
+import { MASK, buildMasks, maskAt, roadGapAt } from "../public/js/world/plan/masks.js";
 import { SETTLEMENT_STYLE } from "../public/js/world/plan/settlements/styles.js";
 import { planSettlements } from "../public/js/world/plan/settlements/plan.js";
 import { tinyWorld } from "./support/planFixture.js";
+import { bakeGrassClear, grassClearAt } from "../public/js/view3d/scene/grassField.js";
 
 let cachedTiny;
 const tiny = () => (cachedTiny ??= tinyWorld());
@@ -85,6 +86,27 @@ test("a zone village inside a map town is dropped", () => {
   assert.deepEqual(result.map((s) => s.id), ["map-town"]);
 });
 
+test("no grass grows on the main street's pavements, and the grass line is their outer edge", () => {
+  const world = zoneWorld();
+  const { result, masks } = plan(world, [], [world.route]);
+  const [village] = result;
+  const main = village.streets.find((s) => s.existing);
+  assert.ok(main, "the village has a main street on the road");
+  const inner = roadHalfWidth(main.route?.lanes ?? 4) + VERGE;
+  const outer = inner + (main.pavement ?? village.pavement);
+  const clear = bakeGrassClear(masks);
+  // The road runs along x at z = 0; sample the middle of the village, between plots.
+  for (const x of [1150, 1200, 1250]) {
+    for (const side of [-1, 1]) {
+      for (const across of [inner + 0.3, (inner + outer) / 2, outer - 0.3]) assert.equal(grassClearAt(clear, x, side * across), 0, `pavement at ${x}, ${side * across}`);
+      // The grass line is the pavement's outer edge: a cell's middle reads its distance from there.
+      const [ci, cj] = [Math.floor((x - masks.x0) / masks.cell), Math.floor((side * (outer + 2) - masks.z0) / masks.cell)];
+      const middle = Math.abs(masks.z0 + (cj + 0.5) * masks.cell);
+      assert.ok(Math.abs(roadGapAt(masks, ci, cj) - (middle - outer)) < 0.2, `grass line at ${x}, side ${side}`);
+    }
+  }
+});
+
 test("a town takes its region's house style", () => {
   const world = tiny();
   const { result } = plan(world, [
@@ -94,3 +116,4 @@ test("a town takes its region's house style", () => {
   assert.equal(result[0].houses, "whitewashed");
   assert.equal(result[1].houses, "cottage");
 });
+

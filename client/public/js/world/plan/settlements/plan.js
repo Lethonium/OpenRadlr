@@ -6,7 +6,8 @@
 import { REGION_STYLE } from "../../regionKinds.js";
 import { regionMix } from "../../regions.js";
 import { resolveZones } from "../../zones.js";
-import { stampBuilt } from "../masks.js";
+import { stampBuilt, stampPavementGap } from "../masks.js";
+import { VERGE, roadHalfWidth } from "../../roads.js";
 import { layoutSettlement } from "./index.js";
 
 const ZONE_REACH = 50; // metres a zone village reaches past its stretch
@@ -48,7 +49,12 @@ function lowestGround(terrain, plot) {
 function stampSettlement(masks, layout) {
   for (const p of layout.plots) stampBuilt(masks, { x: p.x, z: p.z, width: p.width, depth: p.depth, yaw: Math.atan2(p.facing[0], -p.facing[1]) });
   for (const street of layout.streets) {
-    if (street.existing) continue;
+    // The main street's road is the network's: its pavements, outside its road and verge (as streetStrips.js), only
+    // move the grass line out, to their edge.
+    if (street.existing) {
+      stampPavementGap(masks, street.points, roadHalfWidth(street.route?.lanes ?? 4) + VERGE + (street.pavement ?? layout.pavement));
+      continue;
+    }
     for (let i = 1; i < street.points.length; i += 1) {
       const [a, b] = [street.points[i - 1], street.points[i]];
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
