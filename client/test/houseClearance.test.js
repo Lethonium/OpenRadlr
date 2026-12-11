@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { clearOfHouses, fitTreesToPlots, thinTrees } from "../public/js/view3d/scene/houseClearance.js";
+import { clearOfHouses, fitTreesToPlots, splitByRoad, thinTrees } from "../public/js/view3d/scene/houseClearance.js";
 import { setCinematicPlants } from "../public/js/view3d/assets/nature/cinematic/kit.js";
 
 // One 10 × 10 m plot at the origin, its street to the north (facing −z).
@@ -49,4 +49,15 @@ test("thinning keeps about the share asked for, the same trees every time", () =
   assert.ok(Math.abs(kept.length / 5 - 500) < 60);
   assert.deepEqual([...thinTrees(many, 0.5)], [...kept]);
   assert.equal(thinTrees(many, 1), many);
+});
+
+test("trees near a road are the front row, the others stand behind", () => {
+  // A 100 × 100 m mask in 4 m cells with a road along x = 0…4.
+  const columns = 25, rows = 25;
+  const data = new Uint8Array(columns * rows);
+  for (let j = 0; j < rows; j += 1) data[j * columns] = 1;
+  const masks = { cell: 4, x0: 0, z0: 0, columns, rows, data };
+  const { front, back } = splitByRoad(Float32Array.from([...tree(20), ...tree(60)].map((v, i) => (i % 5 === 2 ? 50 : v))), masks, 25);
+  assert.deepEqual([front[0], back[0]], [20, 60]);
+  assert.equal(front.length + back.length, 10);
 });

@@ -19,6 +19,9 @@ export const LIVE_CINEMATIC = Object.freeze({
   shadowCache: Object.freeze({ step: 4, turn: 0.002 }),
   shadowHalf: 80,
   leafShadows: false,
+  // The trees more than 25 m from a road, seen through the front row's leaves, as pictures from 40 m (the CPU's share
+  // of the forest frame was the whole budget: fewer 3D trees to cull and draw).
+  backRow: Object.freeze({ road: 25, near: 40 }),
 });
 
 /** Turns live Cinematic on (or off) for the worlds built from now on. */

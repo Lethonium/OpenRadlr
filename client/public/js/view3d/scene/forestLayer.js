@@ -6,7 +6,8 @@ import { NATURE } from "../assets/nature/index.js";
 import { plantKit } from "../assets/nature/cinematic/kit.js";
 import { createOwner } from "./tracker.js";
 import { createPlantChunks } from "./plantChunks.js";
-import { grownWoods } from "./houseClearance.js";
+import * as THREE from "../../three.js";
+import { woodsRows } from "./houseClearance.js";
 import { switchDistance, shadowReach } from "../quality.js";
 
 /**
@@ -18,8 +19,16 @@ import { switchDistance, shadowReach } from "../quality.js";
 export function createForestLayer(plan, { assets = plantKit(NATURE), season = "summer", settings, uniforms, track, impostorHeights = new Map() }) {
   const { own, disposeAll } = createOwner(track);
   const reach = { near: settings.treeLod.cards, far: settings.treeLod.hulls };
-  const plants = createPlantChunks(grownWoods(plan, settings.treeKeep ?? 1), { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name: "forest", shadowReach: shadowReach(settings),
-    impostorKinds: new Set(impostorHeights.keys()), switchFor: (id) => switchDistance(settings, impostorHeights.get(id)), band: settings.impostors.band });
+  const { front, back } = woodsRows(plan, settings);
+  const chunksOf = (items, near) => {
+    const level = near ? { ...settings, impostors: { ...settings.impostors, near } } : settings;
+    return createPlantChunks(items, { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name: near ? "forest-back" : "forest", shadowReach: shadowReach(settings),
+      impostorKinds: new Set(impostorHeights.keys()), switchFor: (id) => switchDistance(level, impostorHeights.get(id)), band: settings.impostors.band });
+  };
+  // Live Cinematic (`backRow`): the trees behind the front row turn into their pictures from closer.
+  const sets = [chunksOf(front), ...(Object.keys(back).length ? [chunksOf(back, settings.backRow.near)] : [])];
+  const plants = sets.length === 1 ? sets[0] : { object: new THREE.Group().add(...sets.map((set) => set.object)), chunks: sets.flatMap((set) => set.chunks), update: (...args) => sets.forEach((set) => set.update(...args)) };
+  if (sets.length > 1) plants.object.name = "forest";
   return {
     object: plants.object,
     chunks: plants.chunks,

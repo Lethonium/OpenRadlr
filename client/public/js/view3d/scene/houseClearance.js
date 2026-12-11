@@ -5,6 +5,7 @@
  */
 import { STRIDE } from "./plantChunks.js";
 import { cinematicPlants, crownReach } from "../assets/nature/cinematic/kit.js";
+import { MASK } from "../../world/plan/masks.js";
 
 const CELL = 32;
 
@@ -89,4 +90,55 @@ export function grownWoods(plan, keep = 1) {
   const trees = fitted && cinematicPlants() && keep < 1 ? Object.fromEntries(Object.entries(fitted).map(([id, items]) => [id, crownReach(id) ? thinTrees(items, keep) : items])) : fitted;
   woods.set(plan, { keep, trees });
   return trees;
+}
+
+/**
+ * The trees within `front` metres of a road (the row a rider sees) and the ones behind it, seen only through the
+ * front row's leaves: live Cinematic draws those as pictures from closer (`backRow`).
+ * @param {Float32Array} items
+ * @param {{cell: number, x0: number, z0: number, columns: number, rows: number, data: Uint8Array}} masks
+ * @param {number} front metres
+ */
+export function splitByRoad(items, masks, front) {
+  const out = { front: [], back: [] };
+  const reach = Math.ceil(front / masks.cell);
+  for (let o = 0; o + STRIDE <= items.length; o += STRIDE) {
+    const i0 = Math.floor((items[o] - masks.x0) / masks.cell), j0 = Math.floor((items[o + 2] - masks.z0) / masks.cell);
+    let near = false;
+    for (let j = Math.max(0, j0 - reach); j <= Math.min(masks.rows - 1, j0 + reach) && !near; j += 1) {
+      for (let i = Math.max(0, i0 - reach); i <= Math.min(masks.columns - 1, i0 + reach); i += 1) {
+        if (masks.data[j * masks.columns + i] === MASK.road && Math.hypot(i - i0, j - j0) * masks.cell <= front) {
+          near = true;
+          break;
+        }
+      }
+    }
+    (near ? out.front : out.back).push(...items.subarray(o, o + STRIDE));
+  }
+  return { front: Float32Array.from(out.front), back: Float32Array.from(out.back) };
+}
+
+const rows = new WeakMap();
+/**
+ * The grown woods (`grownWoods`) split into the front row and the trees behind it where a level asks for it
+ * (`backRow: {road}`); without, every tree is the front row.
+ * @returns {{front: Record<string, Float32Array>|undefined, back: Record<string, Float32Array>}}
+ */
+export function woodsRows(plan, settings) {
+  const trees = grownWoods(plan, settings.treeKeep ?? 1);
+  const road = settings.backRow?.road;
+  if (!trees || !road || !plan.masks || !cinematicPlants()) return { front: trees, back: {} };
+  const cached = rows.get(trees);
+  if (cached?.road === road) return cached.split;
+  const front = {}, back = {};
+  for (const [id, items] of Object.entries(trees)) {
+    if (!crownReach(id)) {
+      front[id] = items;
+      continue;
+    }
+    ({ front: front[id], back: back[id] } = splitByRoad(items, plan.masks, road));
+  }
+  const split = { front, back };
+  rows.set(trees, { road, split });
+  return split;
 }
