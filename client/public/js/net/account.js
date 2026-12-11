@@ -109,11 +109,23 @@ export class AccountClient {
     return this.#request("PUT", `/riders/${enc(riderId)}/snapshot`, snapshot);
   }
 
-  async rideIds(riderId) {
-    return (await this.#request("GET", `/riders/${enc(riderId)}/rides`)).ids;
+  /** The ids of the rides a rider holds, and of the ones deleted there (older servers send none). */
+  async rides(riderId) {
+    const { ids = [], deleted = [] } = await this.#request("GET", `/riders/${enc(riderId)}/rides`);
+    return { ids, deleted };
   }
 
   putRide(riderId, rideId, ride) {
     return this.#request("PUT", `/riders/${enc(riderId)}/rides/${enc(rideId)}`, ride);
+  }
+
+  /** One ride the account holds, as it was sent. */
+  ride(riderId, rideId) {
+    return this.#request("GET", `/riders/${enc(riderId)}/rides/${enc(rideId)}`);
+  }
+
+  /** Deletes one ride at the account; one that isn't there is no error. */
+  deleteRide(riderId, rideId) {
+    return this.#request("DELETE", `/riders/${enc(riderId)}/rides/${enc(rideId)}`);
   }
 }

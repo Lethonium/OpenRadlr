@@ -50,9 +50,28 @@ test("rider paths are escaped", async () => {
   assert.equal(requests[0].method, "PUT");
 });
 
-test("the ride ids come back as a list", async () => {
-  const { fetch } = fakeFetch([200, { ids: ["1", "2"] }]);
-  assert.deepEqual(await new AccountClient({ fetch }).rideIds("r1"), ["1", "2"]);
+test("the ride ids come back as a list, with the deleted ones", async () => {
+  const { fetch } = fakeFetch([200, { ids: ["1", "2"], deleted: ["3"] }]);
+  assert.deepEqual(await new AccountClient({ fetch }).rides("r1"), { ids: ["1", "2"], deleted: ["3"] });
+});
+
+test("a server that keeps no deleted rides lists none", async () => {
+  const { fetch } = fakeFetch([200, { ids: ["1"] }]);
+  assert.deepEqual(await new AccountClient({ fetch }).rides("r1"), { ids: ["1"], deleted: [] });
+});
+
+test("a ride comes back as the account holds it", async () => {
+  const { fetch, requests } = fakeFetch([200, { id: "17", km: 1 }]);
+  assert.deepEqual(await new AccountClient({ fetch }).ride("r1", "17"), { id: "17", km: 1 });
+  assert.equal(requests[0].url, "/id/v1/riders/r1/rides/17");
+  assert.equal(requests[0].method, "GET");
+});
+
+test("a ride is deleted at its rider", async () => {
+  const { fetch, requests } = fakeFetch([204, null]);
+  assert.equal(await new AccountClient({ fetch }).deleteRide("r1", "17"), null);
+  assert.equal(requests[0].url, "/id/v1/riders/r1/rides/17");
+  assert.equal(requests[0].method, "DELETE");
 });
 
 test("deleting the account sends JSON too, as the server requires", async () => {

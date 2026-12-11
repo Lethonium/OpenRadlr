@@ -29,10 +29,12 @@ const RIDER_KEYS = [
   "openradlr.studio-camera",
   "openradlr.coach-voice",
   "openradlr.locale",
-  // The rider's link to their account and when it was last backed up (ADR 0032).
+  // The rider's link to their account, when it was last backed up, the rides it holds and
+  // the ones deleted here whose delete at the account is still to go (ADR 0032).
   "openradlr.account.rider",
   "openradlr.account.backedUp",
   "openradlr.account.rides",
+  "openradlr.account.deletedRides",
 ];
 // Bare prefixes used to recognise our keys, not keys themselves.
 const PREFIXES = ["openradlr.", "openride.", RIDER_PREFIX, ...DEVICE_PREFIXES];

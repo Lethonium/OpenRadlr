@@ -6,6 +6,11 @@ goals, progress, settings, best laps and rides). Why and how:
 [ADR 0032](adr/0032-accounts-with-signed-rider-keys.md) and the
 [design spec](superpowers/specs/2026-11-24-account-and-backup-design.md).
 
+Rides sync across all riders of an account (one per device or browser): each
+lists every ride the account holds, and a ride deleted on one goes on all of
+them ([ADR 0041](adr/0041-account-ride-sync.md),
+[spec](superpowers/specs/2026-12-10-account-ride-sync-design.md)).
+
 Accounts are meant for the official server (`app.openradlr.com`). A server
 without them behaves as before: riders' progress stays on their devices.
 
@@ -66,6 +71,8 @@ ride is a few KB) and a single ride at most 256 KB.
 | Sessions | as a hash, 180 days | on signing out, expiry or with the account |
 | Passkeys | their public key and name | when removed or with the account |
 | Saved riders | public key, name, backups (profile, goals, progress, settings, best laps, rides) | with the account |
+| Saved rides | each ride's summary, splits and power curve | when deleted on a device, or with the account |
+| Deleted rides | the ride's id, so other devices delete it too | with the rider or the account |
 
 Rider keys' private halves never leave the device.
 

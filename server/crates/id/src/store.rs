@@ -57,6 +57,12 @@ CREATE TABLE IF NOT EXISTS rides (
     stored_s INTEGER NOT NULL,
     PRIMARY KEY (rider_id, ride_id)
 );
+CREATE TABLE IF NOT EXISTS deleted_rides (
+    rider_id TEXT NOT NULL REFERENCES riders(rider_id) ON DELETE CASCADE,
+    ride_id TEXT NOT NULL,
+    deleted_s INTEGER NOT NULL,
+    PRIMARY KEY (rider_id, ride_id)
+);
 ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -525,6 +531,45 @@ impl Store {
         Ok(())
     }
 
+    /// Removes one ride; a ride that isn't there is no error.
+    /// Deletes a ride and remembers that it was deleted, so the rider's other devices delete it
+    /// too rather than send it back (ADR 0041).
+    pub fn delete_ride(&self, rider_id: &str, ride_id: &str, now_s: i64) -> Result<()> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        tx.execute(
+            "DELETE FROM rides WHERE rider_id = ?1 AND ride_id = ?2",
+            params![rider_id, ride_id],
+        )?;
+        tx.execute(
+            "INSERT OR IGNORE INTO deleted_rides (rider_id, ride_id, deleted_s) VALUES (?1, ?2, ?3)",
+            params![rider_id, ride_id, now_s],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The ids of the rider's deleted rides.
+    pub fn deleted_ride_ids(&self, rider_id: &str) -> Result<Vec<String>> {
+        let db = self.db();
+        let mut statement = db.prepare("SELECT ride_id FROM deleted_rides WHERE rider_id = ?1 ORDER BY ride_id")?;
+        let rows = statement.query_map([rider_id], |row| row.get(0))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Whether the rider's ride `ride_id` was deleted.
+    pub fn ride_deleted(&self, rider_id: &str, ride_id: &str) -> Result<bool> {
+        Ok(self
+            .db()
+            .query_row(
+                "SELECT 1 FROM deleted_rides WHERE rider_id = ?1 AND ride_id = ?2",
+                params![rider_id, ride_id],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
+    }
+
     pub fn ride(&self, rider_id: &str, ride_id: &str) -> Result<Option<String>> {
         Ok(self
             .db()
@@ -649,6 +694,28 @@ mod tests {
         assert_eq!(store.ride("r1", "100").unwrap().as_deref(), Some("{\"km\":2}"));
         let riders = store.riders("a1").unwrap();
         assert_eq!((riders[0].rides, riders[0].snapshot_s), (1, Some(21)));
+    }
+
+    #[test]
+    fn a_deleted_ride_is_gone_and_the_others_stay() {
+        let store = store_with_anna();
+        store.link_rider("a1", "r1", "pk", "Anna", 20).unwrap();
+        store.put_ride("r1", "100", "{}", 21).unwrap();
+        store.put_ride("r1", "200", "{}", 22).unwrap();
+        store.delete_ride("r1", "100", 23).unwrap();
+        assert_eq!(store.ride_ids("r1").unwrap(), vec!["200".to_owned()]);
+    }
+
+    #[test]
+    fn a_deleted_ride_is_remembered_as_deleted() {
+        let store = store_with_anna();
+        store.link_rider("a1", "r1", "pk", "Anna", 20).unwrap();
+        store.put_ride("r1", "100", "{}", 21).unwrap();
+        store.delete_ride("r1", "100", 22).unwrap();
+        store.delete_ride("r1", "100", 23).unwrap();
+        assert_eq!(store.deleted_ride_ids("r1").unwrap(), vec!["100".to_owned()]);
+        assert!(store.ride_deleted("r1", "100").unwrap());
+        assert!(!store.ride_deleted("r1", "200").unwrap());
     }
 
     #[test]
