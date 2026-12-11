@@ -142,6 +142,11 @@ const OFF_SWITCHES = Object.freeze({
   keptshadows: { shadowCache: Object.freeze({ step: 4, turn: 0.002 }) },
   halfssao: (base) => ({ ssao: base.ssao && Object.freeze({ ...base.ssao, full: false }) }),
   close25: { treeClose: 25 },
+  // Live Cinematic: the trees' pictures from 150 or 100 m (the light 3D trees beyond are most of the forest's cost),
+  // and the set that looks most promising: pictures from 150 m, the sun's map kept for 4 m in an 80 m box.
+  pics150: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false }),
+  pics100: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false }),
+  liveset: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false }),
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
@@ -157,6 +162,9 @@ const APPLIES = Object.freeze({
   halfssao: (base) => Boolean(base.ssao?.full),
   // The full trees' reach only matters with the grown plants: live Cinematic is on (its extras are set).
   close25: () => EXTRAS !== null,
+  pics150: () => EXTRAS !== null,
+  pics100: () => EXTRAS !== null,
+  liveset: () => EXTRAS !== null,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
