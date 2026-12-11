@@ -10,6 +10,15 @@ import { setCinematicBuildings, setCinematicBuildingsClose } from "./assets/buil
 export const LIVE_CINEMATIC = Object.freeze({
   // Grown houses coming into reach: at most this long a frame building them (nearest first, scene/buildQueue.js).
   buildBudgetMs: 4,
+  // The Mac bench (2026-12-11, forest 100 → 33 ms p50): the grown trees are larger than the ones the woods were
+  // planned for, so two thirds of them still read as a forest; their pictures from 100 m (the light 3D trees beyond
+  // were most of the cost); the sun's map kept for 4 m, in an 80 m box without leaf cards.
+  treeKeep: 0.65,
+  impostors: Object.freeze({ ...qualitySettings("ultra").impostors, near: 100 }),
+  impostorClamp: false,
+  shadowCache: Object.freeze({ step: 4, turn: 0.002 }),
+  shadowHalf: 80,
+  leafShadows: false,
 });
 
 /** Turns live Cinematic on (or off) for the worlds built from now on. */

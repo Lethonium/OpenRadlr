@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { enableLiveCinematic, liveCinematicAsked } from "../public/js/view3d/liveCinematic.js";
+import { qualitySettings } from "../public/js/view3d/quality.js";
 import { cinematicPlants } from "../public/js/view3d/assets/nature/cinematic/kit.js";
 import { cinematicBuildings } from "../public/js/view3d/assets/buildings/cinematic/kit.js";
 
@@ -18,4 +19,15 @@ test("?quality=cinematic asks for it, anything else does not", () => {
   assert.equal(liveCinematicAsked("?quality=cinematic"), true);
   assert.equal(liveCinematicAsked("?quality=ultra"), false);
   assert.equal(liveCinematicAsked(""), false);
+});
+
+test("live Cinematic rides Ultra with the woods at two thirds, pictures from 100 m and the sun's map kept", () => {
+  enableLiveCinematic(true);
+  const ultra = qualitySettings("ultra");
+  assert.equal(ultra.treeKeep, 0.65);
+  assert.equal(ultra.impostors.near, 100);
+  assert.deepEqual(ultra.shadowCache, { step: 4, turn: 0.002 });
+  assert.equal(ultra.shadowHalf, 80);
+  enableLiveCinematic(false);
+  assert.equal(qualitySettings("ultra").treeKeep, undefined);
 });
