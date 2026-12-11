@@ -8,8 +8,10 @@ import { VERGE, roadHalfWidth } from "../roads.js";
 import { ROAD_KIND, TILE } from "./roadStrips.js";
 import { createStrips } from "./strips.js";
 
-/** Heights above the ground of the kerb and the square over the street surface, metres. */
-const KERB = 0.02;
+/** Height of a pavement's kerb over the street surface, metres (the square stands 1.5 times as high). */
+const KERB = 0.12;
+/** How far a kerb face reaches below the ground at its foot, metres. */
+const KERB_FOOT = 0.25;
 /** A farm drive's width, metres. */
 const DRIVE_WIDTH = 3.6;
 
@@ -44,12 +46,59 @@ function distanceTo(points, [x, z]) {
   return best;
 }
 
+/**
+ * The ground as the near mesh draws it: `terrain`'s heights at the corners of `grid`'s cells, each cell two
+ * triangles split from its (x0, z1) corner to its (x1, z0) one (as `terrainLayer.js` and `heightSampler`).
+ * Without a grid, the terrain itself.
+ */
+function drawnGround(terrain, grid) {
+  if (!grid) return (x, z) => terrain.height(x, z);
+  const corners = new Map();
+  const corner = (i, j) => {
+    const key = `${i},${j}`;
+    let h = corners.get(key);
+    if (h === undefined) corners.set(key, (h = terrain.height(grid.x0 + i * grid.cell, grid.z0 + j * grid.cell)));
+    return h;
+  };
+  return (x, z) => {
+    const [gx, gz] = [(x - grid.x0) / grid.cell, (z - grid.z0) / grid.cell];
+    const [i, j] = [Math.floor(gx), Math.floor(gz)];
+    const [fx, fz] = [gx - i, gz - j];
+    const [a, d, b, c] = [corner(i, j), corner(i + 1, j), corner(i, j + 1), corner(i + 1, j + 1)];
+    return fx + fz <= 1 ? a + (d - a) * fx + (b - a) * fz : c + (b - c) * (1 - fx) + (d - c) * (1 - fz);
+  };
+}
+
+/**
+ * Vertical faces along a polyline at offset `o` (across), from the surface `top` down to `KERB_FOOT` under the lower
+ * of the terrain and the drawn ground, facing `side` (+1: away from the line on the positive side). Skipped where
+ * `skip(point)` says of either end.
+ */
+function kerbFace(strips, points, { o, side, kind, top, low, step, skip = () => false }) {
+  const samples = resample(points, step);
+  const at = (i) => {
+    const [a, b] = [samples[Math.max(0, i - 1)].p, samples[Math.min(samples.length - 1, i + 1)].p];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const n = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
+    const [x, z] = [samples[i].p[0] + n[0] * o, samples[i].p[1] + n[1] * o];
+    return { x, z, n };
+  };
+  for (let i = 0; i + 1 < samples.length; i += 1) {
+    const [p, q] = [at(i), at(i + 1)];
+    if (skip([p.x, p.z]) || skip([q.x, q.z])) continue;
+    const corners = [[p.x, top(p.x, p.z), p.z], [q.x, top(q.x, q.z), q.z], [q.x, low(q.x, q.z) - KERB_FOOT, q.z], [p.x, low(p.x, p.z) - KERB_FOOT, p.z]];
+    const [d0, d1] = [samples[i].d, samples[i + 1].d];
+    strips.quad(corners, { kind, shade: 0.85, uv: [tile(d0, 0), tile(d1, 0), tile(d1, KERB), tile(d0, KERB)], facing: [p.n[0] * side, 0, p.n[1] * side] });
+  }
+}
+
 /** Half the width the road network already draws at a street, or half its own width. */
 const roadHalf = (street) => (street.existing ? roadHalfWidth(street.route?.lanes ?? 4) : street.width / 2);
 
 /**
  * A strip along a polyline from offset `o0` to `o1` (across, positive to the left of travel), one quad per
- * sample, left out where `skip(middle, corners)` says the quad lies on somewhere else's surface.
+ * sample, left out where `skip(middle, corners)` says the quad lies on somewhere else's surface. `y(x, z, o)` is
+ * the height of an edge's point.
  */
 function ribbon(strips, points, { o0, o1, kind, y, step, skip = () => false }) {
   const samples = resample(points, step);
@@ -60,7 +109,7 @@ function ribbon(strips, points, { o0, o1, kind, y, step, skip = () => false }) {
   });
   const at = (f, o) => {
     const [x, z] = [f.p[0] + f.side[0] * o, f.p[1] + f.side[1] * o];
-    return [x, y(x, z), z];
+    return [x, y(x, z, o), z];
   };
   for (let i = 0; i + 1 < samples.length; i += 1) {
     const [f0, f1] = [frames[i], frames[i + 1]];
@@ -76,12 +125,16 @@ function ribbon(strips, points, { o0, o1, kind, y, step, skip = () => false }) {
  * The quads of every town's streets, squares and pavements, and of farm drives.
  * @param {{streets: object[], square: object|null, center: number[], frame: {u: number[], v: number[]}, pavement: number}[]} settlements `planWorld(...).settlements`
  * @param {{height: (x: number, z: number) => number}} terrain
- * @param {{step?: number, lift?: number, farms?: {drive: Float32Array}[]}} [options] `lift` is the surface's height above the ground
+ * @param {{step?: number, lift?: number, farms?: {drive: Float32Array}[], ground?: {x0: number, z0: number, cell: number}}} [options]
+ *   `lift` is the surface's height above the ground: the higher of the terrain and the near ground mesh, whose grid
+ *   `ground` gives (its big triangles would otherwise cut through a street on a slope)
  * @returns {import("./strips.js").Strips}
  */
-export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farms = [] } = {}) {
+export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farms = [], ground } = {}) {
   const strips = createStrips();
-  const surface = (extra) => (x, z) => terrain.height(x, z) + lift + extra;
+  const drawn = drawnGround(terrain, ground);
+  const surface = (extra) => (x, z) => Math.max(terrain.height(x, z), drawn(x, z)) + lift + extra;
+  const low = (x, z) => Math.min(terrain.height(x, z), drawn(x, z));
   for (const settlement of settlements) {
     const drawn = settlement.streets.filter((s) => s.draw !== false);
     for (const street of drawn) {
@@ -96,10 +149,18 @@ export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farm
       // The main street's pavement starts outside its road and verge.
       const inner = street.existing ? Math.max(half, roadHalfWidth(street.route?.lanes ?? 4) + VERGE) : half;
       const wide = street.pavement ?? settlement.pavement;
+      // The kerb stands a steady height over the street; the back edge rides on the ground, as the near mesh draws it.
+      const front = (x, z) => terrain.height(x, z) + lift + KERB;
+      const back = surface(0);
       for (const side of [-1, 1]) {
         const [o0, o1] = [side * inner, side * (inner + wide)];
+        const y = (x, z, o) => (Math.abs(o) <= inner + 1e-6 ? front(x, z) : back(x, z));
         // No kerb across another street's asphalt.
-        ribbon(strips, street.points, { o0: Math.min(o0, o1), o1: Math.max(o0, o1), kind: ROAD_KIND.pavement, y: surface(KERB), step, skip: touchesOther });
+        ribbon(strips, street.points, { o0: Math.min(o0, o1), o1: Math.max(o0, o1), kind: ROAD_KIND.pavement, y, step, skip: touchesOther });
+        // The kerb towards the street, and the pavement's back edge, down into the ground: no gap under either.
+        const edge = (m) => onOther(m, 0.1);
+        kerbFace(strips, street.points, { o: o0, side: -side, kind: ROAD_KIND.pavement, top: front, low, step, skip: edge });
+        kerbFace(strips, street.points, { o: o1, side, kind: ROAD_KIND.pavement, top: back, low, step, skip: edge });
       }
     }
     if (settlement.square) paveSquare(strips, settlement, surface(KERB * 1.5), step);

@@ -93,6 +93,9 @@ export function groundExtent(terrain, { margin = 450, cell = 16, horizon = 4200 
   return { bounds, water, horizon: huge ? Math.hypot(bounds.x1 - bounds.x0, bounds.z1 - bounds.z0) / 2 + horizon : horizon, center, huge };
 }
 
+/** Metres between the near ground mesh's vertices. */
+const nearCell = (ground) => (ground.huge ? 144 : 16);
+
 /**
  * The ground as grids for the worker's typed-array hand-over: a fine one over
  * `groundExtent`'s box, plus a coarse one out to the horizon.
@@ -103,7 +106,7 @@ export function buildGroundGrids(terrain, ground, { season, long, regions, landU
   const farCell = long ? 400 : 140;
   const reach = Math.ceil(ground.horizon / farCell) * farCell;
   return {
-    near: groundGrid(terrain, { ...options, bounds: ground.bounds, cell: ground.huge ? 144 : 16 }),
+    near: groundGrid(terrain, { ...options, bounds: ground.bounds, cell: nearCell(ground) }),
     far: groundGrid(terrain, { ...options, bounds: { x0: cx - reach, z0: cz - reach, x1: cx + reach, z1: cz + reach }, cell: farCell }),
     // The darkening round the trees, hedges and rows baked into the paint (`casters`, groundShadeBake.js).
     ...(landUse ? { paint: shadeLandPaint(paintLandUse(landUse.parcels, { bounds: ground.bounds, season }), casters) } : {}),
@@ -296,7 +299,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // gap between their square ends (under every road, so markings stay on top).
   if (network) strips.unshift(junctionPads(network));
   // The towns' streets, squares and pavements and the farms' drives ride with the road.
-  strips.push(streetStrips(plan.settlements, terrain, { farms: plan.farms }));
+  strips.push(streetStrips(plan.settlements, terrain, { farms: plan.farms, ground: { x0: ground.bounds.x0, z0: ground.bounds.z0, cell: nearCell(ground) } }));
 
   // Places other features must keep clear of.
   const occupancy = new Occupancy();
