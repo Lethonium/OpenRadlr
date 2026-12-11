@@ -14,16 +14,16 @@ export const LIVE_CINEMATIC = Object.freeze({
   // planned for, so two thirds of them still read as a forest; their pictures from 100 m (the light 3D trees beyond
   // were most of the cost); the sun's map kept for 4 m, in an 80 m box without leaf cards.
   treeKeep: 0.65,
-  // From 100 m (40 m behind the front row) the pictures are big on screen: 256 px a view instead of 96, in an atlas
+  // From 100 m (60 m behind the front row) the pictures are big on screen: 256 px a view instead of 96, in an atlas
   // up to 8192 px (about 270 MB on the Mac).
   impostors: Object.freeze({ ...qualitySettings("ultra").impostors, near: 100, tile: 256, max: 8192 }),
   impostorClamp: false,
   shadowCache: Object.freeze({ step: 4, turn: 0.002 }),
   shadowHalf: 80,
   leafShadows: false,
-  // The trees more than 25 m from a road, seen through the front row's leaves, as pictures from 40 m (the CPU's share
+  // The trees more than 25 m from a road, seen through the front row's leaves, as pictures from 60 m (the CPU's share
   // of the forest frame was the whole budget: fewer 3D trees to cull and draw).
-  backRow: Object.freeze({ road: 25, near: 40 }),
+  backRow: Object.freeze({ road: 25, near: 60 }),
 });
 
 /** Turns live Cinematic on (or off) for the worlds built from now on. */

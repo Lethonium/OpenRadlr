@@ -156,7 +156,7 @@ const OFF_SWITCHES = Object.freeze({
   kept8: (base) => ({ shadowCache: base.shadowCache && Object.freeze({ ...base.shadowCache, step: 8 }) }),
   // Live Cinematic without its back-row pictures (to measure what they save).
   nobackrow: { backRow: null },
-  backrow: { backRow: Object.freeze({ road: 25, near: 40 }) },
+  backrow: { backRow: Object.freeze({ road: 25, near: 60 }) },
   // Live Cinematic's pictures from 100 m at 256 px a view (for a recording test of its look).
   sharppics: (base) => ({ impostors: { ...base.impostors, near: 100, tile: 256, max: 8192 }, impostorClamp: false }),
   liveset: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false }),
