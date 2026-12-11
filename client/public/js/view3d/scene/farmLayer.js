@@ -36,7 +36,7 @@ export function createFarmLayer(plan, { season = "summer", settings, uniforms, t
   const scratch = createScratch();
   const part = (asset, options) => asset.parts({ season, detail, ...options, own: scratch.own });
   // Cinematic: the farmstead and the windpump are generative near the camera (grownBuildings.js).
-  const grown = cinematicBuildings() ? createGrownBuildings({ parent: object, solid: materials.solid, uniforms, own, far: reach.far, name: "farms" }) : null;
+  const grown = cinematicBuildings() ? createGrownBuildings({ parent: object, solid: materials.solid, uniforms, own, far: reach.far, name: "farms", budgetMs: settings.buildBudgetMs ?? Infinity }) : null;
 
   const farms = plan.farms.map((farm, i) => {
     const collector = createCollector();
@@ -93,6 +93,7 @@ export function createFarmLayer(plan, { season = "summer", settings, uniforms, t
       }
       turners.update(frame, reach);
     },
+    pending: () => grown?.pending() ?? 0,
     setEnvironment(env) {
       const lit = setGlow(materials.glow, env.night);
       for (const farm of farms) farm.lod.light(lit);

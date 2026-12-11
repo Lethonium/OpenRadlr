@@ -60,7 +60,7 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
   const scratch = createScratch();
   const part = (asset, options) => asset.parts({ season, detail, ...options, own: scratch.own });
   // Cinematic: the houses, the cathedral and the windmills are generative near the camera (grownBuildings.js).
-  const grown = cinematicBuildings() ? createGrownBuildings({ parent: object, solid: materials.solid, uniforms, own, far: reach.far, name: "settlements" }) : null;
+  const grown = cinematicBuildings() ? createGrownBuildings({ parent: object, solid: materials.solid, uniforms, own, far: reach.far, name: "settlements", budgetMs: settings.buildBudgetMs ?? Infinity }) : null;
 
   /** @type {SettlementEntry[]} */
   const settlements = [];
@@ -131,6 +131,7 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
       turners.update(frame, reach);
       grown?.update(frame);
     },
+    pending: () => grown?.pending() ?? 0,
     setEnvironment(env) {
       const lit = setGlow(materials.glow, env.night);
       for (const entry of settlements) entry.lod.light(lit);

@@ -93,7 +93,7 @@ export function createLandmarkLayer(plan, { season = "summer", settings, uniform
   const scratch = createScratch();
   const part = (asset, options) => asset.parts({ season, detail, ...options, own: scratch.own });
   // Cinematic: the lighthouse, the castle and the windmills are generative near the camera (grownBuildings.js).
-  const grown = cinematicBuildings() ? createGrownBuildings({ parent: object, solid: materials.solid, uniforms, own, far: reach.far, name: "landmarks" }) : null;
+  const grown = cinematicBuildings() ? createGrownBuildings({ parent: object, solid: materials.solid, uniforms, own, far: reach.far, name: "landmarks", budgetMs: settings.buildBudgetMs ?? Infinity }) : null;
 
   /** Two additive cones back to back, turning once per `BEAM.turn` seconds, standing at the lantern. */
   const makeBeam = (member) => {
@@ -182,6 +182,7 @@ export function createLandmarkLayer(plan, { season = "summer", settings, uniform
       }
       turners.update(frame, reach);
     },
+    pending: () => grown?.pending() ?? 0,
     setEnvironment(env) {
       lit = setGlow(materials.glow, env.night);
       for (const entry of landmarks) entry.lod.light(lit);

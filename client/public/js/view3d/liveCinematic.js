@@ -7,7 +7,10 @@ import { setCinematicClose, setCinematicPlants } from "./assets/nature/cinematic
 import { setCinematicBuildings, setCinematicBuildingsClose } from "./assets/buildings/cinematic/kit.js";
 
 /** What live Cinematic changes in Ultra's settings. */
-export const LIVE_CINEMATIC = Object.freeze({});
+export const LIVE_CINEMATIC = Object.freeze({
+  // Grown houses coming into reach: at most this long a frame building them (nearest first, scene/buildQueue.js).
+  buildBudgetMs: 4,
+});
 
 /** Turns live Cinematic on (or off) for the worlds built from now on. */
 export function enableLiveCinematic(on = true) {

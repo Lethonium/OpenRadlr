@@ -13,6 +13,7 @@ import * as THREE from "../../three.js";
 import { merge } from "../assets/geom.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
 import { CLOSE } from "../assets/buildings/cinematic/kit.js";
+import { takeWithin } from "./buildQueue.js";
 
 /** A game building's near parts with its turning parts set at their pivots (still): the stand-in's geometry. */
 export const standOf = (parts) => [...parts.near, ...Object.values(parts.movers ?? {}).map((m) => ({ geometry: m.geometry.clone().translate(m.x, m.y, m.z) }))];
@@ -37,9 +38,10 @@ const keyOf = (m) => [m.roughness, m.metalness, m.side, m.transparent, m.opacity
 
 /**
  * @param {{parent: THREE.Object3D, solid: THREE.Material, uniforms: object, own: <T>(resource: T) => T, far: number, name: string}} options
- *   `solid` is the layer's material for the stand-ins, `far` the metres out to which stand-ins show
+ *   `solid` is the layer's material for the stand-ins, `far` the metres out to which stand-ins show, `budgetMs` the
+ *   time a frame may spend building (live Cinematic; Infinity: all due at once, as a recording)
  */
-export function createGrownBuildings({ parent, solid, uniforms, own, far, name }) {
+export function createGrownBuildings({ parent, solid, uniforms, own, far, name, budgetMs = Infinity, now = () => performance.now() }) {
   const group = new THREE.Group();
   group.name = `${name}-grown`;
   parent.add(group);
@@ -58,6 +60,7 @@ export function createGrownBuildings({ parent, solid, uniforms, own, far, name }
   /** @type {{x: number, z: number, at: object, build: () => object, stand: THREE.Mesh|null, built: THREE.Group|null, turns: {object: THREE.Object3D, base: number, speed: number}[], spin: {speed: number, phase: number}}[]} */
   const entries = [];
   const stats = { built: 0, freed: 0, buildMs: 0, tris: 0 };
+  let waiting = 0;
 
   const place = (object, { x, y, z, yaw = 0, scale = 1 }) => {
     object.position.set(x, y, z);
@@ -66,7 +69,7 @@ export function createGrownBuildings({ parent, solid, uniforms, own, far, name }
   };
 
   const build = (entry) => {
-    const t = performance.now();
+    const t = now();
     const made = [];
     const keep = (resource) => {
       made.push(resource);
@@ -98,7 +101,7 @@ export function createGrownBuildings({ parent, solid, uniforms, own, far, name }
     group.add(object);
     entry.built = object;
     stats.built += 1;
-    stats.buildMs += performance.now() - t;
+    stats.buildMs += now() - t;
     stats.tris += tris;
   };
 
@@ -131,17 +134,26 @@ export function createGrownBuildings({ parent, solid, uniforms, own, far, name }
     update(frame) {
       const { x, z } = frame.camera.position;
       const close = CLOSE.distance;
+      const due = [];
       for (const entry of entries) {
-        const d = Math.hypot(x - entry.x, z - entry.z);
+        entry.distance = Math.hypot(x - entry.x, z - entry.z);
+        if (entry.distance < close && !entry.built) due.push(entry);
+        else if (entry.built && entry.distance > close * 2) free(entry);
+      }
+      takeWithin(due, budgetMs, now, build);
+      waiting = due.filter((entry) => !entry.built).length;
+      for (const entry of entries) {
+        const d = entry.distance;
         const near = d < close;
-        if (near && !entry.built) build(entry);
-        else if (entry.built && d > close * 2) free(entry);
+        // Not built yet (the frame's budget spent): its stand-in shows meanwhile.
         if (entry.built) entry.built.visible = near;
-        if (entry.stand) entry.stand.visible = !near && d < far;
-        if (near && entry.spin) for (const turn of entry.turns) turn.object.rotation.z = turn.base + frame.t * entry.spin.speed + entry.spin.phase;
+        if (entry.stand) entry.stand.visible = !(near && entry.built) && d < far;
+        if (near && entry.built && entry.spin) for (const turn of entry.turns) turn.object.rotation.z = turn.base + frame.t * entry.spin.speed + entry.spin.phase;
       }
     },
     count: () => entries.length,
+    /** The buildings in reach still waiting to be built (the view is busy until none are). */
+    pending: () => waiting,
     dispose() {
       for (const entry of entries) if (entry.built) free(entry);
       parent.remove(group);
