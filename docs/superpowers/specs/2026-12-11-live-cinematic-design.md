@@ -58,6 +58,9 @@ it: the same assets, the same light, the same trees.
    recording: full trees within 40 m, the light version beyond, grown buildings within 250 m, the game model as a
    stand-in beyond. It's opened with `?quality=cinematic` (on dev.openradlr.com/vm/ while the branch is served
    there) and as a level the bench can measure. It isn't in the menus yet.
+   *Update 2026-12-11:* the owner chose to keep Low to Ultra as they are and offer live Cinematic on top, as
+   "Cinematic (experimental)" in the start menu's and the ride's graphics pickers (not in the studio). It is stored as
+   the graphics value `cinematic`, rides at Ultra, holds 30 fps, and the menu says it needs a powerful computer.
 2. **Measure first.** The bench gains the level. A levels run plus an effects run and a scenery run on the Mac give
    p50/p95 and the cost of each effect and layer in the three places. Every later step is judged against this
    baseline.

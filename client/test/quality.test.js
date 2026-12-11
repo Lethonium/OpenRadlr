@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, setUltraExtras, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, isCinematicChoice, impostorFade, qualityLevel, setImpostorNear, setUltraExtras, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -410,4 +410,10 @@ test("the full trees' trial applies only with live Cinematic's extras", () => {
   setUltraExtras({});
   assert.equal(offSwitchesAt("ultra").includes("close25"), true);
   setUltraExtras(null);
+});
+
+test("a stored Cinematic choice rides the Ultra level (live Cinematic is Ultra with the grown world)", () => {
+  assert.equal(qualityLevel("cinematic"), "ultra");
+  assert.equal(isCinematicChoice("cinematic"), true);
+  assert.equal(isCinematicChoice("ultra"), false);
 });

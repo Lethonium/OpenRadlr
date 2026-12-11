@@ -605,6 +605,8 @@ export default {
   "graphics.medium": "Mittel",
   "graphics.ultra": "Ultra",
   "graphics.low": "Niedrig",
+  "graphics.cinematic": "Cinematic (experimentell)",
+  "graphics.cinematicNote": "Cinematic ist experimentell und braucht einen sehr leistungsstarken Computer (etwa 30 fps auf einem aktuellen Mac).",
   "ride.offRoute": "Abseits der Strecke",
   "ride.towards": "nach {name}",
   "race.blocked": "Auf dieser Strecke läuft {kind}, deshalb sind Rennen bis zum Ende aus.",

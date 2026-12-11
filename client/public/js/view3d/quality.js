@@ -9,8 +9,20 @@
 
 export const QUALITY_LEVELS = Object.freeze(["low", "medium", "high", "ultra"]);
 
-/** A stored value as a level: a known one as is, anything else `"high"`. */
+/**
+ * The graphics choice above Ultra: live Cinematic (liveCinematic.js), Ultra with the recording's grown world.
+ * Experimental, for powerful computers; stored as the level's value and ridden at Ultra.
+ */
+export const CINEMATIC = "cinematic";
+
+/** Whether a stored graphics choice is live Cinematic. */
+export function isCinematicChoice(stored) {
+  return stored === CINEMATIC;
+}
+
+/** A stored value as a level: a known one as is, Cinematic as Ultra, anything else `"high"`. */
 export function qualityLevel(stored) {
+  if (isCinematicChoice(stored)) return "ultra";
   return QUALITY_LEVELS.includes(stored) ? stored : "high";
 }
 
