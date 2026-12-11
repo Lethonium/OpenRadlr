@@ -150,6 +150,7 @@ const OFF_SWITCHES = Object.freeze({
   // the pictures from 100 m and the lean kept shadows.
   fewertrees: { treeKeep: 0.5 },
   liveset2: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false, treeKeep: 0.5 }),
+  liveset3: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false, treeKeep: 0.65 }),
   liveset: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false }),
 });
 /** Off switches that only change something where a level has what they act on. */
@@ -171,6 +172,7 @@ const APPLIES = Object.freeze({
   liveset: () => EXTRAS !== null,
   fewertrees: () => EXTRAS !== null,
   liveset2: () => EXTRAS !== null,
+  liveset3: () => EXTRAS !== null,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
