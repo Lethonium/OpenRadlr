@@ -16,6 +16,8 @@ import { GROWN_ONE_OFFS, cinematicBuildings, fitHouse, grownHouse } from "../ass
 import { createGrownBuildings, houseAt, houseFootprint, standOf } from "./grownBuildings.js";
 import { plinthGeometry } from "../assets/buildings/plinth.js";
 import { FRONT_GAP } from "../../world/plan/settlements/plan.js";
+import { plotBikes } from "../../world/plan/settlements/dress.js";
+import { BIKE_FRAMES, createVillageBikes } from "./villageBikes.js";
 
 /** A plot at least this big (metres) may carry a big house in a city. */
 const BIG_PLOT = Object.freeze({ width: 13, depth: 10.5 });
@@ -61,6 +63,7 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
   const turners = createTurners(object, materials.solid, own);
   const scratch = createScratch();
   const part = (asset, options) => asset.parts({ season, detail, ...options, own: scratch.own });
+  const villageBikes = createVillageBikes({ own, uniforms });
   // Cinematic: the houses, the cathedral and the windmills are generative near the camera (grownBuildings.js).
   const grown = cinematicBuildings() ? createGrownBuildings({ parent: object, solid: materials.solid, uniforms, own, far: reach.far, name: "settlements", budgetMs: settings.buildBudgetMs ?? Infinity }) : null;
 
@@ -73,6 +76,7 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
     const average = settlement.ground.length ? settlement.ground.reduce((a, b) => a + b, 0) / settlement.ground.length : 0;
     const heightOf = (x, z) => heightAt?.(x, z) ?? average;
     const houses = [];
+    const bikes = [];
     settlement.plots.forEach((plot, i) => {
       const big = settlement.kind === "city" && plot.width >= BIG_PLOT.width && plot.depth >= BIG_PLOT.depth && (seed + i) % BIG_EVERY === 0;
       const house = part(BUILDINGS.house, { style: settlement.houses, seed: ((seed + i * 7919) >>> 0) || 1, big });
@@ -90,6 +94,14 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
         base = houseFootprint(plot, fit, FRONT_GAP);
       } else collector.add(house, at);
       collector.addWorld([placed(plinthGeometry({ width: base.width, depth: base.depth, height }), { x: base.x, z: base.z, y: floor, yaw: at.yaw })], { far: true });
+      // A grown house's door is its own; a game house's is the asset's, turned with it (local +z to (sin yaw, cos yaw)).
+      const along = [-plot.facing[1], plot.facing[0]];
+      const doorX = grown ? null : at.x + (house.door.x * Math.cos(at.yaw) + house.door.z * Math.sin(at.yaw)) * scale;
+      const doorZ = grown ? null : at.z + (-house.door.x * Math.sin(at.yaw) + house.door.z * Math.cos(at.yaw)) * scale;
+      const door = grown ? 0 : (doorX - plot.x) * along[0] + (doorZ - plot.z) * along[1];
+      plotBikes(plot, ((seed + i * 104729) >>> 0) || 1, { wall: base.width, door }).forEach((bike, k) => {
+        bikes.push({ ...bike, y: heightOf(bike.x, bike.z), frame: BIKE_FRAMES[(seed + i + k) % BIKE_FRAMES.length] });
+      });
       houses.push({ plot: i, x: at.x, z: at.z, yaw: at.yaw, door: { x: house.door.x * scale, y: house.door.y * scale, z: house.door.z * scale } });
     });
     const lamp = part(BUILDINGS.streetLamp, {});
@@ -127,9 +139,13 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
     }
     const lod = createLod(collector.merged(own), { materials, centre: center, reach, name: `settlement-${id}` });
     object.add(lod.object);
+    // The bikes show with the near houses: within `reach.near` of the town.
+    const parked = villageBikes.mesh(bikes, `settlement-${id}-bikes`);
+    if (parked) (lod.near ?? lod.object).add(parked);
     settlements.push({ id, kind: settlement.kind, near: lod.near, far: lod.far, glow: lod.glow, houses, cathedral, lod });
   }
   scratch.release();
+  villageBikes.release();
 
   return {
     object,
