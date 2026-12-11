@@ -67,7 +67,7 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
     });
     const shapes = [...kinds.map(([, entry]) => shapeOf(entry, settings)), ...(settings.backRow ? kinds.map(([, entry]) => shapeOf(entry, backLevel)) : [])];
     nearest = Math.min(...shapes.map((shape) => shape.near));
-    const material = own(impostorMaterial({ atlas: next, kinds: shapes, band: settings.impostors.band, blend: settings.impostors.blend }));
+    const material = own(impostorMaterial({ atlas: next, kinds: shapes, band: settings.impostors.band, blend: settings.impostors.blend, facePosition: Boolean(settings.impostors.facePosition) }));
     addHook(material, cloudShadows(uniforms));
     addHook(material, heightFog(uniforms));
 

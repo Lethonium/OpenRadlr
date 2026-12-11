@@ -16,7 +16,7 @@ export const LIVE_CINEMATIC = Object.freeze({
   treeKeep: 0.65,
   // From 100 m (60 m behind the front row) the pictures are big on screen: 256 px a view instead of 96, in an atlas
   // up to 8192 px (about 270 MB on the Mac).
-  impostors: Object.freeze({ ...qualitySettings("ultra").impostors, near: 100, tile: 256, max: 8192 }),
+  impostors: Object.freeze({ ...qualitySettings("ultra").impostors, near: 100, tile: 256, max: 8192, facePosition: true }),
   impostorClamp: false,
   shadowCache: Object.freeze({ step: 4, turn: 0.002 }),
   shadowHalf: 80,

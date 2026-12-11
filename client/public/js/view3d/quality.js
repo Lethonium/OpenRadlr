@@ -158,7 +158,7 @@ const OFF_SWITCHES = Object.freeze({
   nobackrow: { backRow: null },
   backrow: { backRow: Object.freeze({ road: 25, near: 60 }) },
   // Live Cinematic's pictures from 100 m at 256 px a view (for a recording test of its look).
-  sharppics: (base) => ({ impostors: { ...base.impostors, near: 100, tile: 256, max: 8192 }, impostorClamp: false }),
+  sharppics: (base) => ({ impostors: { ...base.impostors, near: 100, tile: 256, max: 8192, facePosition: true }, impostorClamp: false }),
   liveset: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false }),
 });
 /** Off switches that only change something where a level has what they act on. */
