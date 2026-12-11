@@ -126,3 +126,7 @@ test("a run keeps the reference level its variants are measured at, also for an 
     assert.equal(run.ref, "medium");
   }
 });
+
+test("named spots replace the shares, clamped to the route", () => {
+  assert.deepEqual(benchSpots(10_000, 120, [38, 6138, 9990]), [38, 6138, 9880]);
+});

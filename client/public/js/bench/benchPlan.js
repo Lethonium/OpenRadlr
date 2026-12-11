@@ -77,8 +77,8 @@ export function benchVariants({ mode, from = "medium", upTo = "medium", ref = "m
  * @param {number} length the route's length (m)
  * @param {number} stretchM how far a stretch rides (m)
  */
-export function benchSpots(length, stretchM) {
-  return SPOT_SHARES.map((share) => Math.max(0, Math.min(share * length, length - stretchM)));
+export function benchSpots(length, stretchM, at = null) {
+  return (at ?? SPOT_SHARES.map((share) => share * length)).map((metres) => Math.max(0, Math.min(metres, length - stretchM)));
 }
 
 /**

@@ -14,6 +14,7 @@ import { RouteGeometry } from "./route/geometry.js";
 import { fetchMapNeighbours, fetchMapNetwork, roadNetworkOf } from "./route/worldMap.js";
 import { biomeForSeason } from "./world/seasons.js";
 import { STUTTER_MS, headroom, refreshHz, summarize, verdict } from "./bench/benchStats.js";
+import { enableLiveCinematic } from "./view3d/liveCinematic.js";
 import { beginVariant, benchSpots, currentVariant, finished, recordVariant, resumeRun, startRun } from "./bench/benchPlan.js";
 import { benchReport } from "./bench/benchReport.js";
 import { GpuTimer } from "./bench/gpuTimer.js";
@@ -188,6 +189,8 @@ async function measureVariant(run, label) {
   setQualityOff([...variant.off, ...(run.dynres ? [] : ["dynres"])]);
   setHiddenLayers(variant.hide ?? []);
   setPixelShare(variant.pixels ?? 1);
+  // `?cinematic`: the live Cinematic level (Ultra with the grown world, liveCinematic.js).
+  enableLiveCinematic(Boolean(run.cinematic));
   const began = performance.now();
   showStatus(`${label}\nbuilding the world…`); // i18n-ok
   const world = await loadWorld(run.route, variant.level);
@@ -212,6 +215,8 @@ async function measureVariant(run, label) {
     view.camera = drone;
     view.pixelShare = MENU_PIXEL_SHARE;
   }
+  // `?camera=drone`: the ride camera's drone mode (high behind the rider), as a recording can use it.
+  if (!drone && run.camera) view.camera.setMode?.(run.camera);
   let lastTime = null;
   /** The most memory the variant held (MB): the JS heap where the browser tells it, the GPU's estimate. */
   const memory = { heapMb: null, glMb: 0 };
@@ -229,7 +234,7 @@ async function measureVariant(run, label) {
     view.render({ riders: [{ id: ME, distance, lane: 0, speed: SPEED, power: 200, cadence: 85 }], myId: ME, myCadence: 85, timeS: time / 1000, utcSeconds: NOON_UTC + time / 1000, colors: COLORS });
   };
 
-  const spots = benchSpots(world.route.length, STRETCH_M);
+  const spots = benchSpots(world.route.length, STRETCH_M, run.at);
   // Shaders compiled, impostors baked, layers built: until then the frames say nothing about the device.
   showStatus(`${label}\ncompiling and baking…`); // i18n-ok
   await frames((time) => {
@@ -440,7 +445,14 @@ async function begin(mode, { from, upTo, ref } = pageChoice(), remoteId = null) 
   // `?dynres`: the resolution governor keeps working, as in the app.
   const dynres = params.has("dynres");
   if (dynres) header.dynres = true;
-  saveRun({ ...run, lens, dynres, header, remoteId });
+  // `?cinematic`, `?at=38,6138` (the spots in metres instead of the route's shares) and `?camera=drone`.
+  const cinematic = params.has("cinematic");
+  const at = params.get("at") ? params.get("at").split(",").map(Number).filter(Number.isFinite) : null;
+  const camera = params.get("camera") === "drone" ? "drone" : null;
+  if (cinematic) header.cinematic = true;
+  if (at) header.at = at;
+  if (camera) header.camera = camera;
+  saveRun({ ...run, lens, dynres, cinematic, at, camera, header, remoteId });
   location.reload();
 }
 
