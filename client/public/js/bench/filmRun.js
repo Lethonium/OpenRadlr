@@ -21,6 +21,8 @@ import { setHiddenLayers, setImpostorNear, setPixelShare, setQualityOff } from "
 import { View3D } from "../view3d/view3d.js";
 import { halton } from "../view3d/cinematic.js";
 import { CINE_SEED, setCinematicClose, setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
+import { setCinematicBuildings, setCinematicBuildingsClose } from "../view3d/assets/buildings/cinematic/kit.js";
+import { shotCamera } from "./stills.js";
 import { setSunJitter } from "../view3d/scene/worldScene.js";
 import { droneLens } from "../view3d/lenses.js";
 import { MENU_CAMERA, MenuCamera } from "../view3d/menuCamera.js";
@@ -151,7 +153,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     const world = await loadWorld(command.route ?? null, "ultra");
     return { film: "ground", route: world.route.id, count: 0, goalGround: sampleGoalGround(world.route, groundHeight(world.scene.ground)) };
   }
-  const film = command.film === "menu" ? "menu" : "route";
+  // `film: "stills"` (a cinematic test): one frame per `command.shots` entry, a fixed camera each (stills.js).
+  const film = command.film === "menu" ? "menu" : command.film === "stills" ? "stills" : "route";
   const defaults = filmDefaults(command.height ?? 1080);
   const { width = 1920, height = 1080, partSize = defaults.partSize, bitrate = film === "menu" ? 6_000_000 : defaults.bitrate, renderScale = defaults.renderScale } = command;
   const fps = film === "menu" ? MENU_FPS : ROUTE_FPS;
@@ -169,6 +172,9 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   const cine = command.cinematic ? { samples: 8, sunDisk: 0.035, suns: 4, close: 40, gpu: true, ...command.cinematic } : null;
   setCinematicPlants(Boolean(cine) && cine.grown !== false);
   setCinematicClose(cine?.close ?? 40);
+  // `buildings`: the generative buildings (default on), `buildingsClose` their reach (m).
+  setCinematicBuildings(Boolean(cine) && cine.buildings !== false);
+  setCinematicBuildingsClose(cine?.buildingsClose ?? 250);
   progress("building the world");
   const world = await loadWorld(command.route ?? null, "ultra");
   const view = new View3D(canvas, document.getElementById("labels3d"), world.route, world.scene, { weather: { date: null, override: null }, quality: "ultra", antialias: true, touch: false });
@@ -179,9 +185,18 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   if (cine?.rig && cine.camera && film === "route") view.camera.override = { [cine.camera]: cine.rig };
   view.fixedPixelRatio = renderScale;
 
-  const distances = film === "menu" ? null : frameDistances(world.route);
-  const frameCount = distances ? distances.length : menuFrameCount(MENU_CAMERA.orbitRate);
-  const part = filmParts(frameCount, partSize).find((p) => p.index === command.part);
+  const shots = film === "stills" ? command.shots ?? [] : null;
+  const still = shots ? { eye: null, target: null } : null;
+  if (still) {
+    // The drone's reach and haze, with the ride's near plane and sun shadows.
+    view.lens = Object.freeze({ ...droneLens(world.scene.overview), near: 1, shadows: true });
+    view.camera = still;
+    view.viewOffset = [0, 0];
+  }
+  const heightAt = groundHeight(world.scene.ground);
+  const distances = film === "route" ? frameDistances(world.route) : null;
+  const frameCount = shots ? shots.length : distances ? distances.length : menuFrameCount(MENU_CAMERA.orbitRate);
+  const part = shots ? { index: 0, from: 0, count: shots.length } : filmParts(frameCount, partSize).find((p) => p.index === command.part);
   if (!part) throw new Error(`part ${command.part}: the film has ${Math.ceil(frameCount / partSize)} parts`); // i18n-ok
   const lane = Math.floor(world.route.lanes / 2);
   const boards = world.scene.boards ?? [];
@@ -194,11 +209,12 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   }
   /** Draws the drone's frame `i`, or the road at `distance` m (the world's clock at the calm pace there). */
   const draw = (i, distance = distances?.[i]) => {
-    const timeS = drone ? i / MENU_FPS : distance / CALM_SPEED;
-    const riders = drone ? [] : [{ id: ME, distance, lane, speed: steadySpeed(world.route.gradeAt(distance)), power: 0, cadence: 0 }];
+    if (still) Object.assign(still, shotCamera(shots[i], { plan: world.scene.plan, route: world.route }, heightAt));
+    const timeS = drone ? i / MENU_FPS : still ? 0 : distance / CALM_SPEED;
+    const riders = drone || still ? [] : [{ id: ME, distance, lane, speed: steadySpeed(world.route.gradeAt(distance)), power: 0, cadence: 0 }];
     view.render({ riders, myId: drone ? null : ME, timeS, utcSeconds: noonUtc + timeS, colors: COLORS });
   };
-  if (!drone) for (let k = WARM_FRAMES; k > 0; k--) draw(part.from, distances[part.from] - k * FRAME_STEP_M);
+  if (distances) for (let k = WARM_FRAMES; k > 0; k--) draw(part.from, distances[part.from] - k * FRAME_STEP_M);
 
   const out = document.createElement("canvas");
   out.width = width;
@@ -216,9 +232,10 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   });
   const toSrgb = (c) => 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
   const timing = { draw: 0, add: 0, frame: 0, frames: 0 };
-  const gpu = cine?.gpu ? gpuAverage(view.engine.renderer, canvas) : null;
+  // Made at the first frame it sums, once the canvas has its drawing size (stills draw no warm-up frames before).
+  let gpu = null;
   /** Draws frame `i` `cine.samples` times (the first is already on the canvas) and puts their average on `out`. */
-  const accumulate = (i) => (gpu ? accumulateGpu(i) : accumulateCpu(i));
+  const accumulate = (i) => (cine.gpu ? accumulateGpu(i) : accumulateCpu(i));
   const jitter = (s, base) => {
     view.viewOffset = [base[0] + (2 * (halton(s, 2) - 0.5)) / width, base[1] + (2 * (halton(s, 3) - 0.5)) / height];
     const r = cine.sunDisk * 0.5 * Math.sqrt(halton(s, 5));
@@ -226,6 +243,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     setSunJitter(r * Math.cos(a), 0, r * Math.sin(a));
   };
   const accumulateGpu = (i) => {
+    gpu ??= gpuAverage(view.engine.renderer, canvas);
     const base = [...view.viewOffset];
     gpu.reset();
     let sun = -1;
@@ -290,7 +308,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
     context.putImageData(image, 0, 0);
   };
   const config = encoderConfig({ width, height, bitrate, fps });
-  const h264 = (await VideoEncoder.isConfigSupported(config)).supported;
+  const h264 = !shots && (await VideoEncoder.isConfigSupported(config)).supported;
+  const shotTimes = [];
   const encoder = h264 ? collectingEncoder(config) : null;
   const jpegs = [];
   const rows = [];
@@ -312,13 +331,14 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
       const t = performance.now();
       accumulate(i);
       // Counted from the second frame: the first waits for the world to build.
-      if (k > 0) {
+      if (k > 0 || shots) {
         timing.frame += performance.now() - t;
         timing.frames += 1;
       }
+      if (shots) shotTimes.push({ name: shots[i].name ?? String(i), ms: Math.round(performance.now() - t), settle: Math.round(t - began), eye: still.eye.map(Math.round), target: still.target.map(Math.round), camera: view.worldCamera.position.toArray().map(Math.round) });
     }
     else context.drawImage(canvas, 0, 0, width, height);
-    if (!drone) rows.push(trackRow(distances[i], view.camera.eye, view.camera.target, seenBoards(view.camera.eye, distances[i], boards, world.route, view.sight)));
+    if (distances) rows.push(trackRow(distances[i], view.camera.eye, view.camera.target, seenBoards(view.camera.eye, distances[i], boards, world.route, view.sight)));
     if (encoder) {
       const frame = new VideoFrame(out, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
       encoder.encode(frame, isKeyFrame(k, fps));
@@ -334,14 +354,16 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   const json = { film, part: part.index, from: part.from, count: part.count, frameCount, width, height, fps };
   if (encoder) json.h264 = await base64(await encoder.finish());
   else json.jpeg = jpegs;
-  if (!drone) json.rows = rows;
+  if (distances) json.rows = rows;
+  if (shots) json.shots = shotTimes;
   if (part.index === 0) {
-    json.meta = drone
+    if (!shots) json.meta = drone
       ? { orbitRate: MENU_CAMERA.orbitRate }
       : { route: world.route.id, length: world.route.length, fps, lane, fovY: FOV_Y, near: 1, far: 9000, timeMode: "day", season: "summer", arches: world.scene.arches ?? [], boards: trackBoards(world.scene.boards), goalGround: sampleGoalGround(world.route, view.sight.height) };
   }
   view.dispose();
   setCinematicPlants(false);
+  setCinematicBuildings(false);
   if (cine) {
     const per = (v) => Math.round(v / Math.max(1, timing.frames));
     json.cinematic = { ...cine, msPerFrame: Math.round((performance.now() - started) / part.count), steady: { frame: per(timing.frame), draw: per(timing.draw), add: per(timing.add) }, renderScale, canvas: [canvas.width, canvas.height] };
