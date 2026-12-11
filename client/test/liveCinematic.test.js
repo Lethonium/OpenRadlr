@@ -28,6 +28,8 @@ test("live Cinematic rides Ultra with the woods at two thirds, pictures from 100
   assert.equal(ultra.impostors.near, 100);
   assert.deepEqual(ultra.shadowCache, { step: 4, turn: 0.002 });
   assert.equal(ultra.shadowHalf, 80);
+  assert.equal(ultra.impostors.tile, 256);
+  assert.equal(ultra.impostors.max, 8192);
   enableLiveCinematic(false);
   assert.equal(qualitySettings("ultra").treeKeep, undefined);
 });

@@ -101,16 +101,16 @@ void main() {
  */
 
 /**
- * @param {{renderer: object, season: string, kinds: string[], grid: number, tile: number, assets?: (kind: string) => {id: string, options?: object}, now?: () => number,
+ * @param {{renderer: object, season: string, kinds: string[], grid: number, tile: number, atlasMax?: number, assets?: (kind: string) => {id: string, options?: object}, now?: () => number,
  *   budgetMs?: number, track?: <T>(resource: T) => T}} options `kinds` are the atlas entries' names; `assets` says which workbench asset (and
  *   options) each is, by default the asset of that id (animals bake `cow:1`, the second coat, from `cow`)
  * @returns {{step: (budgetMs?: number) => boolean, cancel: () => void, result: () => ImpostorAtlas | null, dispose: () => void}}
  *   `step` bakes on for `budgetMs` (the one given here by default)
  * @throws {BakeUnavailable} when the render targets cannot be made
  */
-export function createImpostorBake({ renderer, season, kinds, grid, tile, assets = (kind) => ({ id: kind }), now = () => performance.now(), budgetMs = 4, track = (resource) => resource }) {
+export function createImpostorBake({ renderer, season, kinds, grid, tile, atlasMax = 4096, assets = (kind) => ({ id: kind }), now = () => performance.now(), budgetMs = 4, track = (resource) => resource }) {
   // Within the device's texture size: a larger atlas would be made but never drawn into (empty woods).
-  const max = Math.min(4096, renderer.capabilities?.maxTextureSize ?? 4096);
+  const max = Math.min(atlasMax, renderer.capabilities?.maxTextureSize ?? 4096);
   let layout;
   try {
     layout = atlasLayout(kinds, { grid, tile, max });

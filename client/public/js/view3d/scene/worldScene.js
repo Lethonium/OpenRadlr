@@ -189,7 +189,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       // Every tree kind is one entry; the season and the tile layout decide the pictures.
       key: () => (current.impostors.reach > 0 ? `${season}/${current.impostors.grid}/${current.impostors.tile}` : null),
       kinds: () => IMPOSTOR_KINDS.filter((id) => plan.trees?.[id]?.length || plan.roadside?.[id]?.length),
-      options: () => ({ grid: current.impostors.grid, tile: current.impostors.tile }),
+      options: () => ({ grid: current.impostors.grid, tile: current.impostors.tile, atlasMax: current.impostors.max ?? 4096 }),
     },
     {
       label: "animal pictures",
