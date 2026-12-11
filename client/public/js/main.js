@@ -248,6 +248,8 @@ const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off
 /** `?quality=cinematic`: rides at Ultra with the recording's grown world (liveCinematic.js); the saved level stays.
  * Turned on in `load3d`, after `?off=` (which may change the full trees' reach). */
 const LIVE_CINEMATIC = new URLSearchParams(location.search).get("quality") === "cinematic";
+/** The level the ride's world is built at: the stored one, or Ultra while live Cinematic is on (the stored one stays). */
+const rideLevel = () => (LIVE_CINEMATIC ? "ultra" : qualityLevel(readSetting(QUALITY_KEY)));
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 /** The selects already shown as kit controls: a second ride on this page must not add a second control. */
 const upgradedSelects = new WeakSet();
@@ -616,7 +618,7 @@ async function rebuildRideWorld(mode = null) {
   // The 3D view's box stays on screen under the overlay: the warm-up draws at its real size.
   $("world-wrap").hidden = false;
   $("ride-map").hidden = true;
-  const level = LIVE_CINEMATIC ? "ultra" : qualityLevel(readSetting(QUALITY_KEY));
+  const level = rideLevel();
   const current = () => app.ride === ride && build === rideWorldBuild;
   let result = null;
   try {
@@ -1539,7 +1541,7 @@ function stepDownAfterCrash() {
 
 /** The 3D canvas's own antialiasing, chosen once for its WebGL context (see `canvasAntialias`). */
 function worldAntialias() {
-  return canvasAntialias({ level: LIVE_CINEMATIC ? "ultra" : qualityLevel(readSetting(QUALITY_KEY)), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
+  return canvasAntialias({ level: rideLevel(), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
 }
 
 /** Whether the screen is a touch screen (a phone or a tablet): it draws its level's share of the pixels (`renderPixelRatio`). */
@@ -1780,7 +1782,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   const wants3d = isWebGl2Available() && (workout || viewModeOf(readSetting(VIEW_KEY)) === "3d");
   $("world-wrap").hidden = !wants3d;
   $("ride-map").hidden = wants3d;
-  const level = qualityLevel(readSetting(QUALITY_KEY));
+  const level = rideLevel();
   let result;
   try {
     result = await loadRideWorld(
@@ -4071,11 +4073,11 @@ function buildStudioWorld() {
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: rideLevel(), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
-      view.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
+      view.setQuality(rideLevel());
       view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
       app.view3d = view;
       applyMyLook();
@@ -4104,7 +4106,7 @@ function studioRoomView() {
     const reducedMotion = prefersReducedMotion();
     app.studioView = new StudioView3D($("world3d"), $("labels3d"), { reducedMotion });
     app.studioView.cameraMode = cameraModeOf(readSetting(STUDIO_CAMERA_KEY));
-    app.studioView.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
+    app.studioView.setQuality(rideLevel());
     applyMyLook();
   } catch (error) {
     console.error(error);
@@ -7332,12 +7334,14 @@ function renderGraphicsChoice() {
   refreshViewChoices();
 }
 
-function setQuality(quality) {
+function setQuality(picked) {
   const view = app.view3d;
+  writeSetting(QUALITY_KEY, picked);
+  // Live Cinematic rides Ultra whatever is picked (kept for the next ride without it).
+  const quality = rideLevel();
   const changed = view.quality !== quality;
   if (changed) app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${quality}`);
   $("ride").dataset.quality = quality;
-  writeSetting(QUALITY_KEY, quality);
   renderGraphicsChoice();
   // Another level on the road is a new world, built (the old one freed first) under the overlay; the studio's changes in place.
   if (changed && !app.studio && app.routeFile) return rebuildRideWorld(app.viewMode === "map" ? null : app.viewMode);
