@@ -5,6 +5,19 @@ Conventional Commit titles of the pull requests merged since the last one
 (see [docs/releases.md](docs/releases.md)). Don't edit it by hand; a clear PR
 title is the release note.
 
+## [0.5.0](https://github.com/Lethonium/OpenRadlr/compare/v0.4.0...v0.5.0) (2026-12-11)
+
+
+### Features
+
+* Bring your profile, look, goals and progress to every device of your account ([#190](https://github.com/Lethonium/OpenRadlr/issues/190)) ([4cae852](https://github.com/Lethonium/OpenRadlr/commit/4cae852ec6b4da2155f309359a78a6aef511cd46))
+* Show the rides saved to your account on every device, and delete them everywhere ([#188](https://github.com/Lethonium/OpenRadlr/issues/188)) ([71a0102](https://github.com/Lethonium/OpenRadlr/commit/71a01021ead094a3664c66e1a0c2eede9899b79f))
+
+
+### Bug Fixes
+
+* **app:** Draw the Android app edge to edge on every Android version ([#184](https://github.com/Lethonium/OpenRadlr/issues/184)) ([bb890cc](https://github.com/Lethonium/OpenRadlr/commit/bb890ccb47b98c3e7f9f1566a4dba0a9241dc6d9))
+
 ## [0.4.0](https://github.com/Lethonium/OpenRadlr/compare/v0.3.0...v0.4.0) (2026-12-09)
 
 
