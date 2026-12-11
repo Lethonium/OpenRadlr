@@ -762,7 +762,10 @@ export function houseParts(styleName) {
     const stats = { blocks: blocks.length, windows: windowsCount, tiles };
     if (stones) stats.stones = stones;
     if (dormers.length) stats.dormers = dormers.length;
-    return { near, far: [], stats, blocks: blocks.map((b) => b.kind), plan };
+    // Where the front door is (on its wall's face, at the floor), for the path that leads to it.
+    const front = openings.get(doorWall)?.find((o) => o.main);
+    const doorAt = front ? doorWall.P(front.a, 0, 0) : null;
+    return { near, far: [], stats, blocks: blocks.map((b) => b.kind), plan, door: doorAt ? { x: doorAt.x, z: doorAt.z } : null };
   };
 }
 

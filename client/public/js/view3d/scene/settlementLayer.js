@@ -16,7 +16,9 @@ import { GROWN_ONE_OFFS, cinematicBuildings, fitHouse, grownHouse } from "../ass
 import { createGrownBuildings, houseAt, houseFootprint, standOf } from "./grownBuildings.js";
 import { plinthGeometry } from "../assets/buildings/plinth.js";
 import { FRONT_GAP } from "../../world/plan/settlements/plan.js";
-import { plotBikes } from "../../world/plan/settlements/dress.js";
+import { plotBikes, plotEdge } from "../../world/plan/settlements/dress.js";
+import { yardParts } from "../assets/buildings/cinematic/yard.js";
+import { VERGE, roadHalfWidth } from "../../world/roads.js";
 import { BIKE_FRAMES, createVillageBikes } from "./villageBikes.js";
 
 /** A plot at least this big (metres) may carry a big house in a city. */
@@ -44,6 +46,34 @@ const DECK = Object.freeze({ stone: colour("#9c9486"), planks: colour("#7a6a52")
 
 /** The church spot of a settlement's props, if it has one. */
 const churchOf = (settlement) => settlement.props.find((prop) => prop.role === "church");
+
+/** Metres from a plot's street edge out to its pavement's back edge (the front garden): 0 where they meet. */
+function gardenOf(settlement, plot) {
+  const street = settlement.streets.find((each) => each.id === plot.street);
+  if (!street || plot.front === undefined) return 0;
+  const inner = street.existing ? roadHalfWidth(street.route?.lanes ?? 4) + VERGE : street.width / 2;
+  return Math.max(0, plot.front - inner - (street.pavement ?? settlement.pavement));
+}
+
+/**
+ * A grown house's parts with its yard added (yard.js): a path from its front door to the pavement, and its plot's
+ * front edge, in the house's own frame on the ground as `heightOf` gives it.
+ */
+export function withYard(parts, { plot, fit, at, floor, heightOf, garden, kind, seed }, own) {
+  if (!parts.door || !parts.near.length) return parts;
+  const { box, scale } = fit;
+  const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
+  // The house's frame to the world as `placed` puts it: scaled, turned by yaw, moved to `at`.
+  const ground = (x, z) => (heightOf(at.x + (x * c + z * s) * scale, at.z + (-x * s + z * c) * scale) - floor) / scale;
+  const middle = (box.x0 + box.x1) / 2;
+  const edge = box.z1 + FRONT_GAP / scale;
+  const half = plot.width / 2 / scale;
+  const yard = yardParts({ door: parts.door, edge, reach: edge + garden / scale, across: [middle - half, middle + half], ground, scale, kind, seed });
+  const material = parts.near[0].material;
+  const near = [...parts.near, { geometry: own(yard.path), material }];
+  if (yard.edge) near.push({ geometry: own(yard.edge), material });
+  return { ...parts, near };
+}
 
 /**
  * @param {{settlements: import("../../world/plan/settlements/plan.js").Settlement[]}} plan
@@ -90,7 +120,9 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
       if (grown) {
         const style = settlement.houses;
         const fit = fitHouse(style, { width: plot.width, depth: plot.depth - FRONT_GAP }, ((seed + i * 7919) >>> 0) || 1, { big });
-        grown.add({ build: (keep) => grownHouse(style, fit, { season, own: keep }), stand: house.near, standAt: at, at: houseAt(plot, fit, FRONT_GAP, floor) });
+        const placedAt = houseAt(plot, fit, FRONT_GAP, floor);
+        const yard = { plot, fit, at: placedAt, floor, heightOf, garden: gardenOf(settlement, plot), kind: plotEdge(plot, ((seed + i * 7919) >>> 0) || 1, hash(plot.street ?? id)).kind, seed: seed + i };
+        grown.add({ build: (keep) => withYard(grownHouse(style, fit, { season, own: keep }), yard, keep), stand: house.near, standAt: at, at: placedAt });
         base = houseFootprint(plot, fit, FRONT_GAP);
       } else collector.add(house, at);
       collector.addWorld([placed(plinthGeometry({ width: base.width, depth: base.depth, height }), { x: base.x, z: base.z, y: floor, yaw: at.yaw })], { far: true });

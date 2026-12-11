@@ -40,3 +40,31 @@ export function plotBikes(plot, seed, { share = 0.3, wall = plot.width, door = 0
   }
   return bikes;
 }
+
+/** What stands along a plot's street edge in front of a grown house. */
+export const EDGE_KINDS = Object.freeze(["fence", "hedge", "wall", "open"]);
+const EDGE_SHARE = [0.32, 0.3, 0.18, 0.2];
+/** How often a plot keeps its street's edge rather than picking its own. */
+const STREET_KEEPS = 0.75;
+
+const pickEdge = (random) => {
+  let r = random();
+  for (let k = 0; k < EDGE_KINDS.length; k += 1) {
+    r -= EDGE_SHARE[k];
+    if (r < 0) return EDGE_KINDS[k];
+  }
+  return EDGE_KINDS[0];
+};
+
+/**
+ * A plot's front edge: mostly its street's (so a street reads as planned), now and then its own.
+ * @param {object} _plot
+ * @param {number} seed the plot's own
+ * @param {number} streetSeed its street's
+ * @returns {{kind: "fence"|"hedge"|"wall"|"open"}}
+ */
+export function plotEdge(_plot, seed, streetSeed) {
+  const random = seededRandom(seed * 7 + 3);
+  const street = pickEdge(seededRandom(streetSeed * 13 + 5));
+  return { kind: random() < STREET_KEEPS ? street : pickEdge(random) };
+}

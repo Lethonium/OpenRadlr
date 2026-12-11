@@ -1,7 +1,7 @@
 /** `plotBikes`: the bikes leaning by a village house's front wall. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { plotBikes } from "../public/js/world/plan/settlements/dress.js";
+import { EDGE_KINDS, plotBikes, plotEdge } from "../public/js/world/plan/settlements/dress.js";
 import { FRONT_GAP } from "../public/js/world/plan/settlements/plan.js";
 
 /** 200 plots facing their street in turn north, east, south and west. */
@@ -46,4 +46,20 @@ test("a bike leans along the wall", () => {
     const along = [Math.cos(bike.yaw), -Math.sin(bike.yaw)];
     assert.ok(Math.abs(along[0] * plot.facing[0] + along[1] * plot.facing[1]) < 1e-9);
   }
+});
+
+test("over 200 plots every front edge occurs, and at most a third stand open", () => {
+  const kinds = plots.map((plot, k) => plotEdge(plot, k + 1, Math.floor(k / 8) + 1).kind);
+  for (const kind of EDGE_KINDS) assert.ok(kinds.includes(kind), kind);
+  assert.ok(kinds.filter((kind) => kind === "open").length <= plots.length / 3);
+});
+
+test("neighbours on one street mostly keep the same front edge, so the street reads as planned", () => {
+  let same = 0;
+  for (let k = 1; k < plots.length; k += 1) {
+    if (Math.floor(k / 8) !== Math.floor((k - 1) / 8)) continue;
+    if (plotEdge(plots[k], k + 1, Math.floor(k / 8) + 1).kind === plotEdge(plots[k - 1], k, Math.floor(k / 8) + 1).kind) same += 1;
+  }
+  const pairs = plots.length - Math.ceil(plots.length / 8);
+  assert.ok(same / pairs >= 0.6, `${same} of ${pairs}`);
 });
