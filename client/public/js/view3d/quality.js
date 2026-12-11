@@ -137,6 +137,11 @@ const OFF_SWITCHES = Object.freeze({
   nograssfloor: { groundGrass: false },
   lambert: { groundLambert: true },
   plainground: { groundGrain: false, groundClouds: false, groundGrass: false, groundLambert: true },
+  // Live Cinematic trials (liveCinematic.js): the sun's map kept for 4 m as in a recording, SSAO at half size, and the
+  // grown trees' full version within 25 m (the light one beyond; only with the grown plants on).
+  keptshadows: { shadowCache: Object.freeze({ step: 4, turn: 0.002 }) },
+  halfssao: (base) => ({ ssao: base.ssao && Object.freeze({ ...base.ssao, full: false }) }),
+  close25: { treeClose: 25 },
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
@@ -148,6 +153,10 @@ const APPLIES = Object.freeze({
   nearimpostors: (base) => base.impostors.reach > 0,
   leangrass: (base) => base.grassRings.length > 1,
   groundshade: (base) => !base.shadows,
+  keptshadows: (base) => base.shadows,
+  halfssao: (base) => Boolean(base.ssao?.full),
+  // The full trees' reach only matters with the grown plants: live Cinematic is on (its extras are set).
+  close25: () => EXTRAS !== null,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];

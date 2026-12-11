@@ -436,6 +436,8 @@ async function begin(mode, { from, upTo, ref } = pageChoice(), remoteId = null) 
   if (remoteId) header.remote = remote;
   // `?only=pcf,shadow1k`: an effects run of just these switches.
   const only = (params.get("only") ?? "").split(",").map((name) => name.trim()).filter(Boolean);
+  // On before the variants are picked: the live Cinematic trials only apply with it.
+  enableLiveCinematic(params.has("cinematic"));
   const run = startRun({ mode, from, upTo, ref, only, route, startedAt: header.started });
   // The report finds its reference by the level the run measures at (an unknown `ref` is measured at Medium).
   header.ref = run.ref;

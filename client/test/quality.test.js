@@ -227,7 +227,7 @@ test("offSwitchesAt leaves out the effects a level has off already", () => {
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground", "keptshadows"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
@@ -391,5 +391,23 @@ test("an ?off= switch still applies over the extras", () => {
   setQualityOff(["leanshadow"]);
   assert.equal(qualitySettings("ultra").shadowHalf, 80);
   setQualityOff([]);
+  setUltraExtras(null);
+});
+
+test("each saving trial changes only its own setting", () => {
+  setQualityOff(["keptshadows", "halfssao", "close25"]);
+  const ultra = qualitySettings("ultra");
+  assert.deepEqual(ultra.shadowCache, { step: 4, turn: 0.002 });
+  assert.equal(ultra.ssao.full, false);
+  assert.equal(ultra.ssao.samples, 16);
+  assert.equal(ultra.treeClose, 25);
+  assert.equal(ultra.shadowHalf, 130);
+  setQualityOff([]);
+});
+
+test("the full trees' trial applies only with live Cinematic's extras", () => {
+  assert.equal(offSwitchesAt("ultra").includes("close25"), false);
+  setUltraExtras({});
+  assert.equal(offSwitchesAt("ultra").includes("close25"), true);
   setUltraExtras(null);
 });
