@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { clearOfHouses, fitTreesToPlots, splitByRoad, thinTrees } from "../public/js/view3d/scene/houseClearance.js";
+import { clearOfHouses, fitTreesToPlots, grownRoadside, splitByRoad, thinTrees } from "../public/js/view3d/scene/houseClearance.js";
 import { setCinematicPlants } from "../public/js/view3d/assets/nature/cinematic/kit.js";
 
 // One 10 × 10 m plot at the origin, its street to the north (facing −z).
@@ -60,4 +60,14 @@ test("trees near a road are the front row, the others stand behind", () => {
   const { front, back } = splitByRoad(Float32Array.from([...tree(20), ...tree(60)].map((v, i) => (i % 5 === 2 ? 50 : v))), masks, 25);
   assert.deepEqual([front[0], back[0]], [20, 60]);
   assert.equal(front.length + back.length, 10);
+});
+
+test("the roadside's 3D trees and their pictures are the same fitted list (no picture of a dropped tree)", () => {
+  const plan = { settlements: [{ plots }], roadside: { almond: Float32Array.from([...tree(6), ...tree(30)]) } };
+  setCinematicPlants(true);
+  const first = grownRoadside(plan);
+  assert.equal(first.almond.length, 5);
+  assert.equal(grownRoadside(plan), first);
+  setCinematicPlants(false);
+  assert.equal(grownRoadside(plan), plan.roadside);
 });

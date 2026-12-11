@@ -142,3 +142,14 @@ export function woodsRows(plan, settings) {
   rows.set(trees, { road, split });
   return split;
 }
+
+const verges = new WeakMap();
+/**
+ * The plan's roadside plants as the grown world draws them, fitted round the houses: one list per plan, shared by
+ * the roadside layer and the impostor layer, so no picture stands for a tree the 3D layer left out.
+ */
+export function grownRoadside(plan) {
+  if (!cinematicPlants()) return plan.roadside;
+  if (!verges.has(plan)) verges.set(plan, clearOfHouses(plan.roadside, plan));
+  return verges.get(plan);
+}

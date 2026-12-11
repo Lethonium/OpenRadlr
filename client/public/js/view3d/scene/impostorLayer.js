@@ -8,7 +8,7 @@
  * drawn. Without an atlas (not baked yet, or the device cannot) it draws
  * nothing and the woods keep their old 3D far trees.
  */
-import { woodsRows } from "./houseClearance.js";
+import { grownRoadside, woodsRows } from "./houseClearance.js";
 import * as THREE from "../../three.js";
 import { cloudShadows, heightFog, addHook } from "../assets/materials.js";
 import { impostorMaterial } from "../bake/impostorMaterial.js";
@@ -57,6 +57,7 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
     const kinds = [...next.layout.kinds.entries()];
     const { width, height } = next.layout;
     const { front, back } = woodsRows(plan, settings);
+    const verge = grownRoadside(plan);
     // Live Cinematic (`backRow`): the trees behind the front row are kinds of their own, the same pictures from closer.
     const backLevel = settings.backRow ? { ...settings, impostors: { ...settings.impostors, near: settings.backRow.near } } : settings;
     const shapeOf = (entry, level) => ({
@@ -74,7 +75,7 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
     // Every instance by cell: foot (3), yaw and scale (2), kind (1).
     const byCell = new Map();
     kinds.forEach(([id], index) => {
-      for (const [items, kind] of [[front?.[id], index], [plan.roadside?.[id], index], [back[id], index + kinds.length]]) {
+      for (const [items, kind] of [[front?.[id], index], [verge?.[id], index], [back[id], index + kinds.length]]) {
         const total = Math.floor((items?.length ?? 0) / STRIDE);
         for (let i = 0; i < total; i += 1) {
           const o = i * STRIDE;
