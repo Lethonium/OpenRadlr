@@ -151,6 +151,9 @@ const OFF_SWITCHES = Object.freeze({
   fewertrees: { treeKeep: 0.5 },
   liveset2: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false, treeKeep: 0.5 }),
   liveset3: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false, treeKeep: 0.65 }),
+  // Live Cinematic's kept sun map, cheaper to redraw: at 2048 texels, or redrawn every 8 m instead of 4.
+  shadow2k: { shadowMapSize: 2048 },
+  kept8: (base) => ({ shadowCache: base.shadowCache && Object.freeze({ ...base.shadowCache, step: 8 }) }),
   liveset: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false }),
 });
 /** Off switches that only change something where a level has what they act on. */
@@ -173,6 +176,8 @@ const APPLIES = Object.freeze({
   fewertrees: () => EXTRAS !== null,
   liveset2: () => EXTRAS !== null,
   liveset3: () => EXTRAS !== null,
+  shadow2k: () => EXTRAS !== null,
+  kept8: () => EXTRAS !== null,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
