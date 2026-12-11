@@ -111,3 +111,37 @@ The owner judges each step on the Mac, from a bench report and a short ride.
 - The slice budget per frame (start at about 4 ms) and the order of the queue.
 - The exact shadow split (box sizes, redraw cadence).
 - Whether the frame cap reuses an existing limiter or adds one to the engine loop.
+
+## Results (Mac M5 Pro, window 1280×618 at 2×, 2026-12-11)
+
+Bench `levels` runs of live Cinematic, chase camera (the drone camera measured the same within 1–4 ms at baseline),
+frame cap off. p50 / p95 in ms; "slow" are frames over 40 ms at the forest spot.
+
+| Step | City 38 m | Forest 6138 m | Slow |
+|---|---|---|---|
+| Baseline (grown world at Ultra) | 33 / 34 | 100 / 117 | all |
+| + tree pictures from 100 m, sun map kept 4 m in an 80 m box | 17 / 18 | 50 / 66 | — |
+| + two thirds of the woods | 17 / 18 | 33 / 50 | 22 of 296 |
+| + back-row trees (> 25 m from a road) as pictures from 60 m | 17 / 18 | 33 / 34 | 4 of 329 |
+
+What the effects and scenery runs showed:
+- Hiding the 3D trees took the forest from 100 ms to 33 ms.
+- Half the pixels barely helped, so the frame is not bound by pixels (foveated rendering was rejected for that
+  reason).
+- SSAO, bloom, rays, depth of field, `halfssao` and `close25` saved nothing; they are not folded in.
+
+What the forest work changed:
+- The kept map's redraw hitches were not the limit. A 2048 map and an 8 m step did no better, so Task 6 was
+  skipped.
+- The CPU's share was the limit, at about 33 ms: fewer 3D trees fixed it.
+- The pictures from 100 m showed two faults, both fixed and both live Cinematic only:
+  - Too dark, because the bake took back-facing leaves' normals as they came. The fix applies to the grown trees'
+    bake.
+  - Blurry at 96 px a view. They are now 256 px in an atlas up to 8192 px.
+- Pictures close up and off-centre had their crowns cut off by the screen-facing card. The cards now turn to the
+  camera's place (`facePosition`).
+
+Also fixed (owner): grown trees shrink to fit, or are left out, where their crowns would reach into a village house
+plot (`houseClearance.js`). All levels with grown plants.
+
+Pass: city ≤ 33 p95 (18), forest ≤ 33 p95 (34, at the edge; inside the owner's 25 fps fallback).
