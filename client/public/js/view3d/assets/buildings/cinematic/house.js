@@ -281,7 +281,9 @@ export function houseParts(styleName) {
       return !openings.get(wl).some((q) => Math.abs(q.a - o.a) < (q.w + o.w) / 2 + 0.3 && q.y0 < o.y1 + 0.3 && o.y0 < q.y1 + 0.3);
     };
     const irr = r.irregularity;
-    const doorWall = allWalls.find((wl) => wl.block === (jetty ? blocks.find((b) => b.kind === "lower") : main) && wl.side === "front");
+    // The front door, on the front, or with `rules.doorSide` (1: +x, -1: -x) on a side of the main block.
+    const sideDoor = r.doorSide && !jetty ? allWalls.find((wl) => wl.block === main && wl.side === (r.doorSide > 0 ? "right" : "left")) : null;
+    const doorWall = sideDoor ?? allWalls.find((wl) => wl.block === (jetty ? blocks.find((b) => b.kind === "lower") : main) && wl.side === "front");
     const bayCount = (L) => Math.max(1, Math.round(L / BAY));
     // The front door first, then every other opening.
     {
@@ -765,7 +767,7 @@ export function houseParts(styleName) {
     // Where the front door is (on its wall's face, at the floor), for the path that leads to it.
     const front = openings.get(doorWall)?.find((o) => o.main);
     const doorAt = front ? doorWall.P(front.a, 0, 0) : null;
-    return { near, far: [], stats, blocks: blocks.map((b) => b.kind), plan, door: doorAt ? { x: doorAt.x, z: doorAt.z } : null };
+    return { near, far: [], stats, blocks: blocks.map((b) => b.kind), plan, door: doorAt ? { x: doorAt.x, z: doorAt.z, nx: doorWall.n.x, nz: doorWall.n.z } : null };
   };
 }
 

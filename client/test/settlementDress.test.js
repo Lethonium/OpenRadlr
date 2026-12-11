@@ -1,7 +1,7 @@
 /** `plotBikes`: the bikes leaning by a village house's front wall. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EDGE_KINDS, plotBikes, plotEdge } from "../public/js/world/plan/settlements/dress.js";
+import { EDGE_KINDS, plotBikes, plotEdges } from "../public/js/world/plan/settlements/dress.js";
 import { FRONT_GAP } from "../public/js/world/plan/settlements/plan.js";
 
 /** 200 plots facing their street in turn north, east, south and west. */
@@ -49,17 +49,28 @@ test("a bike leans along the wall", () => {
 });
 
 test("over 200 plots every front edge occurs, and at most a third stand open", () => {
-  const kinds = plots.map((plot, k) => plotEdge(plot, k + 1, Math.floor(k / 8) + 1).kind);
-  for (const kind of EDGE_KINDS) assert.ok(kinds.includes(kind), kind);
-  assert.ok(kinds.filter((kind) => kind === "open").length <= plots.length / 3);
+  const fronts = plots.map((plot, k) => plotEdges(plot, k + 1, Math.floor(k / 8) + 1).front);
+  for (const kind of EDGE_KINDS) assert.ok(fronts.includes(kind), kind);
+  assert.ok(fronts.filter((kind) => kind === "open").length <= plots.length / 3);
 });
 
-test("neighbours on one street mostly keep the same front edge, so the street reads as planned", () => {
+test("a street leans to one front edge, but neighbours often differ", () => {
   let same = 0;
+  let pairs = 0;
   for (let k = 1; k < plots.length; k += 1) {
     if (Math.floor(k / 8) !== Math.floor((k - 1) / 8)) continue;
-    if (plotEdge(plots[k], k + 1, Math.floor(k / 8) + 1).kind === plotEdge(plots[k - 1], k, Math.floor(k / 8) + 1).kind) same += 1;
+    pairs += 1;
+    if (plotEdges(plots[k], k + 1, Math.floor(k / 8) + 1).front === plotEdges(plots[k - 1], k, Math.floor(k / 8) + 1).front) same += 1;
   }
-  const pairs = plots.length - Math.ceil(plots.length / 8);
-  assert.ok(same / pairs >= 0.6, `${same} of ${pairs}`);
+  assert.ok(same / pairs >= 0.35 && same / pairs <= 0.75, `${same} of ${pairs}`);
+});
+
+test("some plots have an edge along one side, never across a side door's path", () => {
+  const edges = plots.map((plot, k) => ({ plot: { ...plot, doorSide: [0, 0, 0, 1, -1][k % 5] }, k })).map(({ plot, k }) => ({ plot, edge: plotEdges(plot, k + 1, 3) }));
+  const sided = edges.filter(({ edge }) => edge.side !== "open");
+  assert.ok(sided.length >= plots.length * 0.2 && sided.length <= plots.length * 0.55, `${sided.length}`);
+  for (const { plot, edge } of sided) {
+    assert.ok(["fence", "hedge"].includes(edge.side));
+    assert.ok([-1, 1].includes(edge.sideOn) && edge.sideOn !== plot.doorSide);
+  }
 });

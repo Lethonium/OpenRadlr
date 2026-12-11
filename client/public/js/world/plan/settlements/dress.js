@@ -43,9 +43,12 @@ export function plotBikes(plot, seed, { share = 0.3, wall = plot.width, door = 0
 
 /** What stands along a plot's street edge in front of a grown house. */
 export const EDGE_KINDS = Object.freeze(["fence", "hedge", "wall", "open"]);
-const EDGE_SHARE = [0.32, 0.3, 0.18, 0.2];
-/** How often a plot keeps its street's edge rather than picking its own. */
-const STREET_KEEPS = 0.75;
+const EDGE_SHARE = [0.3, 0.26, 0.17, 0.27];
+/** How often a plot keeps its street's front edge rather than picking its own: a lean, not a rule. */
+const STREET_KEEPS = 0.5;
+/** The share of plots with an edge along one side, between them and a neighbour; of those, the share of hedges. */
+const SIDE_EDGES = 0.35;
+const SIDE_HEDGES = 0.4;
 
 const pickEdge = (random) => {
   let r = random();
@@ -57,14 +60,19 @@ const pickEdge = (random) => {
 };
 
 /**
- * A plot's front edge: mostly its street's (so a street reads as planned), now and then its own.
- * @param {object} _plot
+ * A plot's edges: at the street, mostly its street's kind, often its own; along one side now and then a fence or
+ * hedge, never on the side its door's path runs along.
+ * @param {{doorSide?: number}} plot
  * @param {number} seed the plot's own
  * @param {number} streetSeed its street's
- * @returns {{kind: "fence"|"hedge"|"wall"|"open"}}
+ * @returns {{front: "fence"|"hedge"|"wall"|"open", side: "fence"|"hedge"|"open", sideOn: -1|1}}
  */
-export function plotEdge(_plot, seed, streetSeed) {
+export function plotEdges(plot, seed, streetSeed) {
   const random = seededRandom(seed * 7 + 3);
   const street = pickEdge(seededRandom(streetSeed * 13 + 5));
-  return { kind: random() < STREET_KEEPS ? street : pickEdge(random) };
+  const front = random() < STREET_KEEPS ? street : pickEdge(random);
+  const sided = random() < SIDE_EDGES;
+  const kind = random() < SIDE_HEDGES ? "hedge" : "fence";
+  const sideOn = plot.doorSide ? -plot.doorSide : random() < 0.5 ? -1 : 1;
+  return { front, side: sided ? kind : "open", sideOn };
 }

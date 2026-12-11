@@ -12,3 +12,12 @@ test("a grown house's front door is on its front wall, inside its width", () => 
     assert.ok(parts.door.z > fit.box.z1 - 3 && parts.door.z <= fit.box.z1 + 0.5, `${style} door z ${parts.door.z} front ${fit.box.z1}`);
   }
 });
+
+test("a grown house asked for a side door has it on that side, facing out", () => {
+  for (const side of [-1, 1]) {
+    const fit = fitHouse("cottage", { width: 10, depth: 11 }, 3);
+    const parts = grownHouse("cottage", { ...fit, rules: { ...fit.rules, doorSide: side } });
+    assert.equal(Math.sign(parts.door.nx), side);
+    assert.ok(Math.sign(parts.door.x) === side, `door x ${parts.door.x}`);
+  }
+});

@@ -1,7 +1,7 @@
 /**
- * A grown house's yard (live Cinematic and recordings): a path from its front door straight out to the pavement,
- * and a fence, hedge or low wall along its plot's street edge with a gate gap at the path. Built with the house in
- * its own frame (door toward +z, the floor at y = 0), so the path meets the real door. Everything reaches below the
+ * A grown house's yard (live Cinematic and recordings): a path from its door out to the pavement, and its plot's
+ * fence, hedge or low wall at the street (a gate gap at the path) and along a side. Built with the house, so the path
+ * meets the real door. Everything reaches below the
  * ground, so nothing floats where the ground falls away.
  */
 import { box, colour, merge } from "../../geom.js";
@@ -46,43 +46,77 @@ function pieces(x0, x1, most) {
 }
 
 /**
- * @param {{door: {x: number, z: number}, front: number, edge: number, reach: number, across: number[],
- *   ground: (x: number, z: number) => number, scale: number, kind: string, seed?: number}} yard in the house's frame:
- *   `edge` the plot's street edge (z), `reach` the pavement's back edge (z), `across` the plot's sides (x),
- *   `ground(x, z)` the ground's height under the floor, `scale` the house's (sizes are divided by it)
- * @returns {{path: import("../../../../three.js").BufferGeometry, edge: import("../../../../three.js").BufferGeometry | null}}
+ * The path from a door out to the pavement, in the house's frame: from a front door straight out; from a side door
+ * first out from the wall, past its corner, then along the house.
+ * @param {{door: {x: number, z: number, nx: number, nz: number}, reach: number, ground: (x: number, z: number) => number,
+ *   scale?: number}} options `reach` where the pavement's back edge is (z), `ground(x, z)` the ground under the floor
+ * @returns {import("../../../../three.js").BufferGeometry}
  */
-export function yardParts({ door, edge, reach, across, ground, scale = 1, kind, seed = 1 }) {
+export function yardPath({ door, reach, ground, scale = 1 }) {
   const m = 1 / scale;
-  // The path: a few centimetres over the ground (at the door, the floor's), out to the pavement.
-  const path = merge(pieces(door.z, reach, 2 * m).map(([z0, z1]) => slab([door.x, z0], [door.x, z1], { thick: PATH_WIDTH * m, top: 0.04 * m, ground, color: PATH })));
+  const legs = [];
+  let start = [door.x, door.z];
+  if (Math.abs(door.nx) > 0.5) {
+    // Out from the side wall far enough that the path's far edge clears it, then along the house.
+    const out = door.x + Math.sign(door.nx) * (PATH_WIDTH / 2 + 0.6) * m;
+    legs.push([[door.x, door.z], [out + (Math.sign(door.nx) * PATH_WIDTH * m) / 2, door.z]]);
+    start = [out, door.z - (PATH_WIDTH * m) / 2];
+  }
+  if (reach > start[1]) for (const [z0, z1] of pieces(start[1], reach, 2 * m)) legs.push([[start[0], z0], [start[0], z1]]);
+  return merge(legs.map(([a, b]) => slab(a, b, { thick: PATH_WIDTH * m, top: 0.04 * m, ground, color: PATH })));
+}
+
+/** A run of `kind` from `a` to `b` on the ground (x, z): posts and rails, or a hedge or wall in pieces. */
+function run(parts, a, b, { kind, ground, color }) {
   const look = LOOK[kind];
-  if (!look) return { path, edge: null };
-  const color = colour(look.colours[seed % look.colours.length]);
-  const gate = [door.x - (PATH_WIDTH / 2 + GATE) * m, door.x + (PATH_WIDTH / 2 + GATE) * m];
-  const line = edge - (look.thick * m) / 2;
-  const runs = [[across[0], gate[0]], [gate[1], across[1]]].filter(([x0, x1]) => x1 - x0 > 0.4 * m);
-  const parts = [];
-  for (const [x0, x1] of runs) {
-    if (kind === "fence") {
-      // Posts at every bay's ends, two rails between.
-      const bays = pieces(x0, x1, 1.8 * m);
-      for (const at of [...bays.map(([a]) => a), x1 - 0.08 * m]) parts.push(slab([at, line], [at + 0.08 * m, line], { thick: look.thick * m, top: look.height * m, ground, color }));
-      for (const [a, b] of bays) {
-        for (const y of [0.35, 0.75]) {
-          const rail = slab([a, line], [b, line], { thick: 0.04 * m, top: (y + 0.06) * m, ground, color });
-          // A rail is a bar, not a board: lift its bottom to just under its top.
-          const p = rail.getAttribute("position");
-          for (let i = 0; i < p.count; i += 1) {
-            const g = ground(p.getX(i), p.getZ(i));
-            if (p.getY(i) < g) p.setY(i, g + y * m);
-          }
-          parts.push(rail);
-        }
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (length < 0.4) return;
+  const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  if (kind !== "fence") {
+    for (const [t0, t1] of pieces(0, 1, 2 / length)) parts.push(slab(at(t0), at(t1), { thick: look.thick, top: look.height, ground, color }));
+    return;
+  }
+  const post = 0.08 / length;
+  const bays = pieces(0, 1, 1.8 / length);
+  for (const t of [...bays.map(([t0]) => t0), 1 - post]) parts.push(slab(at(t), at(t + post), { thick: look.thick, top: look.height, ground, color }));
+  for (const [t0, t1] of bays) {
+    for (const y of [0.35, 0.75]) {
+      const rail = slab(at(t0), at(t1), { thick: 0.04, top: y + 0.06, ground, color });
+      const p = rail.getAttribute("position");
+      for (let i = 0; i < p.count; i += 1) {
+        const g = ground(p.getX(i), p.getZ(i));
+        if (p.getY(i) < g) p.setY(i, g + y);
       }
-    } else {
-      for (const [a, b] of pieces(x0, x1, 2 * m)) parts.push(slab([a, line], [b, line], { thick: look.thick * m, top: look.height * m, ground, color }));
+      parts.push(rail);
     }
   }
-  return { path, edge: parts.length ? merge(parts) : null };
+}
+
+/**
+ * A plot's edges in its own frame (x along its street, z out to the street, the floor's level at y = 0, metres): the
+ * front edge just inside its street edge round a gate at `gate` (x), and the side edge along `sideOn`'s side.
+ * @param {{width: number, depth: number, front: string, side: string, sideOn: number, gate: number,
+ *   ground: (x: number, z: number) => number, seed?: number}} options
+ * @returns {import("../../../../three.js").BufferGeometry | null}
+ */
+export function edgeParts({ width, depth, front, side, sideOn, gate, ground, seed = 1 }) {
+  const parts = [];
+  const [hw, hd] = [width / 2, depth / 2];
+  if (LOOK[front]) {
+    const look = LOOK[front];
+    const color = colour(look.colours[seed % look.colours.length]);
+    const line = hd - look.thick / 2;
+    const gap = PATH_WIDTH / 2 + GATE;
+    run(parts, [-hw + look.thick / 2, line], [gate - gap, line], { kind: front, ground, color });
+    run(parts, [gate + gap, line], [hw - look.thick / 2, line], { kind: front, ground, color });
+  }
+  if (LOOK[side]) {
+    const look = LOOK[side];
+    const color = colour(look.colours[(seed + 1) % look.colours.length]);
+    const x = sideOn * (hw - look.thick / 2);
+    // Up to the front edge's line, or the street edge where the front is open.
+    const end = hd - (LOOK[front] ? LOOK[front].thick : 0);
+    run(parts, [x, -hd], [x, end], { kind: side, ground, color });
+  }
+  return parts.length ? merge(parts) : null;
 }

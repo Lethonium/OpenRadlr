@@ -55,9 +55,22 @@ export function doorGround(terrain, plot) {
   return terrain.height(plot.x + plot.facing[0] * reach, plot.z + plot.facing[1] * reach);
 }
 
+/** Metres from a plot's street edge out to its pavement's back edge (its front garden): 0 where they meet. */
+export function gardenOf(layout, plot) {
+  const street = layout.streets.find((each) => each.id === plot.street);
+  if (!street || plot.front === undefined) return 0;
+  const inner = street.existing ? roadHalfWidth(street.route?.lanes ?? 4) + VERGE : street.width / 2;
+  return Math.max(0, plot.front - inner - (street.pavement ?? layout.pavement));
+}
+
 /** Marks a layout's plots, streets, square, quay and the big props as built. */
 function stampSettlement(masks, layout) {
-  for (const p of layout.plots) stampBuilt(masks, { x: p.x, z: p.z, width: p.width, depth: p.depth, yaw: Math.atan2(p.facing[0], -p.facing[1]) });
+  for (const p of layout.plots) {
+    // The plot and its front garden out to the pavement: lawn, no blades, so a long path to the door stays clean.
+    const garden = gardenOf(layout, p);
+    const out = garden / 2;
+    stampBuilt(masks, { x: p.x + p.facing[0] * out, z: p.z + p.facing[1] * out, width: p.width, depth: p.depth + garden, yaw: Math.atan2(p.facing[0], -p.facing[1]) });
+  }
   for (const street of layout.streets) {
     // The main street's road is the network's: its pavements, outside its road and verge (as streetStrips.js), only
     // move the grass line out, to their edge.

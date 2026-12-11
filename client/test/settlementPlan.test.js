@@ -7,7 +7,7 @@ import { VERGE, terrainModel, waterLevel, roadHalfWidth } from "../public/js/wor
 import { groundExtent } from "../public/js/view3d/world.js";
 import { MASK, buildMasks, maskAt, roadGapAt } from "../public/js/world/plan/masks.js";
 import { SETTLEMENT_STYLE } from "../public/js/world/plan/settlements/styles.js";
-import { FRONT_GAP, doorGround, lowestGround, planSettlements } from "../public/js/world/plan/settlements/plan.js";
+import { FRONT_GAP, doorGround, gardenOf, lowestGround, planSettlements } from "../public/js/world/plan/settlements/plan.js";
 import { tinyWorld } from "./support/planFixture.js";
 import { bakeGrassClear, grassClearAt } from "../public/js/view3d/scene/grassField.js";
 
@@ -140,4 +140,19 @@ test("every settlement carries a door height per plot", () => {
   const [village] = result;
   assert.equal(village.door.length, village.plots.length);
   village.plots.forEach((p, i) => assert.ok(village.door[i] >= village.ground[i] - 1e-4, `plot ${i}`));
+});
+
+test("a front garden is lawn from the plot out to the pavement, so a long path stays clear of grass", () => {
+  const world = zoneWorld();
+  const { result, masks } = plan(world, [], [world.route]);
+  const [village] = result;
+  let checked = 0;
+  village.plots.forEach((plot) => {
+    const garden = gardenOf(village, plot);
+    if (garden < 3) return;
+    checked += 1;
+    const out = plot.depth / 2 + garden / 2;
+    assert.equal(maskAt(masks, plot.x + plot.facing[0] * out, plot.z + plot.facing[1] * out), MASK.built, `garden of the plot at ${plot.x}, ${plot.z}`);
+  });
+  assert.ok(checked > 0, "some garden is deep");
 });
