@@ -35,6 +35,9 @@ const RIDER_KEYS = [
   "openradlr.account.backedUp",
   "openradlr.account.rides",
   "openradlr.account.deletedRides",
+  // What the profile sync left: the fields with their dates, the other devices' lemons.
+  "openradlr.account.fields",
+  "openradlr.account.lemonsFrom",
 ];
 // Bare prefixes used to recognise our keys, not keys themselves.
 const PREFIXES = ["openradlr.", "openride.", RIDER_PREFIX, ...DEVICE_PREFIXES];

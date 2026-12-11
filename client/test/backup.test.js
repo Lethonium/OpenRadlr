@@ -35,6 +35,7 @@ function fakeAccount({ failRide = null, others = {} } = {}) {
       if (!state.tombstones.has(tomb(rider, id))) state.rides.set(id, ride);
     },
     ride: async (rider, id) => ridesOf(rider).get(id),
+    snapshot: async (rider) => state.snapshotsOf?.[rider] ?? null,
     deleteRide: async (rider, id) => {
       state.deletes.push({ rider, id });
       state.tombstones.add(tomb(rider, id));
@@ -429,4 +430,60 @@ test("a run that changed the history says so, once; one that didn't stays quiet"
   await instance.run();
   await instance.run();
   assert.deepEqual(changes, [1]);
+});
+
+// ------------------------------------------------------- snapshot sync (phase 2) ---
+
+test("the other riders' snapshots are taken in before this one is sent", async () => {
+  const account = fakeAccount({ others: { "rider-2": {}, "rider-3": {} } });
+  account.state.snapshotsOf = { "rider-2": { profile: { name: "Anna" } } };
+  const order = [];
+  const adopted = [];
+  const putSnapshot = account.putSnapshot;
+  account.putSnapshot = async (rider, snapshot) => (order.push("put"), putSnapshot(rider, snapshot));
+  const instance = new Backup({
+    account,
+    storage: memoryStorage(),
+    sign: async () => "sig",
+    history: fakeHistory(),
+    snapshot: async () => ({}),
+    adopt: async (remotes, riders) => (order.push("adopt"), adopted.push(...remotes), assert.deepEqual(riders, ["rider-2", "rider-3"]), true),
+    onSnapshots: () => order.push("changed"),
+  });
+  await instance.link({ name: "Anna", publicKey: "pk" });
+  assert.equal((await instance.run()).ok, true);
+  assert.deepEqual(adopted, [{ riderId: "rider-2", snapshot: { profile: { name: "Anna" } } }]);
+  assert.deepEqual(order, ["adopt", "changed", "put"]);
+});
+
+test("taking in snapshots that change nothing stays quiet, and one that fails doesn't stop the run", async () => {
+  const account = fakeAccount({ others: { "rider-2": {} } });
+  const heard = [];
+  const instance = new Backup({ account, storage: memoryStorage(), sign: async () => "sig", history: fakeHistory([ride("1")]), snapshot: async () => ({}), adopt: async () => false, onSnapshots: () => heard.push(1) });
+  await instance.link({ name: "Anna", publicKey: "pk" });
+  await instance.run();
+  assert.deepEqual(heard, []);
+  instance.adopt = async () => Promise.reject(new Error("storage full"));
+  const result = await instance.run();
+  assert.equal(result.reason, "failed");
+  assert.equal(account.state.snapshots.length, 2);
+});
+
+test("taking in snapshots that failed part-way still says what changed", async () => {
+  const account = fakeAccount({ others: { "rider-2": {} } });
+  const heard = [];
+  const adopt = async () => Promise.reject(Object.assign(new Error("storage full"), { changed: true }));
+  const instance = new Backup({ account, storage: memoryStorage(), sign: async () => "sig", history: fakeHistory(), snapshot: async () => ({}), adopt, onSnapshots: () => heard.push(1) });
+  await instance.link({ name: "Anna", publicKey: "pk" });
+  assert.equal((await instance.run()).reason, "failed");
+  assert.deepEqual(heard, [1]);
+});
+
+test("an account service that can't list the riders still gets the snapshot", async () => {
+  const account = fakeAccount();
+  account.me = async () => Promise.reject(Object.assign(new Error("x"), { code: "http_500", status: 500 }));
+  const { instance } = await linked({ account, records: [ride("1")] });
+  assert.deepEqual(await instance.run(), { ok: false, rides: 0, pulled: 0, removed: 0, reason: "http_500" });
+  assert.equal(account.state.snapshots.length, 1);
+  assert.equal(account.state.rides.size, 0);
 });

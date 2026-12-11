@@ -11,6 +11,7 @@
 import { ACHIEVEMENTS_KEY, loadAchievements } from "./achievements.js";
 import { GOALS_KEY, loadGoals } from "./seasonGoals.js";
 import { RIDERS_KEY, removeRider } from "./riders.js";
+import { SYNC_KEYS, syncSection } from "./snapshotSync.js";
 
 export const DATA_ITEMS = ["profile", "rides", "bestLaps", "goals", "progress", "unfinished", "boards", "settings", "device"];
 
@@ -112,7 +113,7 @@ export async function exportData({ storage, stores, now }) {
 }
 
 /** Keys about the account link itself: they describe this device's link, not the rider. */
-const ACCOUNT_KEYS = ["openradlr.account.rider", "openradlr.account.backedUp", "openradlr.account.rides", "openradlr.account.deletedRides"];
+const ACCOUNT_KEYS = ["openradlr.account.rider", "openradlr.account.backedUp", "openradlr.account.rides", "openradlr.account.deletedRides", ...SYNC_KEYS];
 
 /**
  * What the account backup keeps besides the rides (ADR 0032): the export without the rides
@@ -131,6 +132,8 @@ export async function backupSnapshot({ storage, stores, now }) {
     goals: parseJson(storage.getItem(GOALS_KEY), null),
     progress: progressOf(storage),
     settings,
+    // What the account's other devices take in (profile/snapshotSync.js).
+    sync: syncSection(storage),
   };
 }
 

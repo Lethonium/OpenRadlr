@@ -18,6 +18,7 @@ import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
 import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
+import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
 import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
@@ -3415,6 +3416,8 @@ function endRide() {
   $("loading").hidden = true;
   $("setup").hidden = false;
   setNativeImmersive(false);
+  // Snapshots adopted during the ride reach the menu now, before its form is saved again.
+  if (app.adoptedWhileRiding) showAdopted();
   delete $("join").dataset.busy;
   // A join that failed never left the menu: it is only paused.
   if (app.menu) {
@@ -4437,7 +4440,48 @@ function makeBackup(id) {
     },
     snapshot: () => backupSnapshot({ storage, stores: { history: own.history.store, ghosts: own.ghosts.store, autosave: own.autosave.store }, now: Date.now() }),
     onRides: () => ridesSynced(id),
+    adopt: (remotes, accountRiders) => adoptSnapshots({ storage, ghosts: own.ghosts.store, remotes, riders: accountRiders, now: accountClient.serverNow() }),
+    onSnapshots: () => snapshotsAdopted(id),
   });
+}
+
+/**
+ * Another device's profile, look, goals or progress came in (profile/snapshotSync.js): read
+ * what is kept in memory again, as a rider switch does, so nothing stale is written back.
+ */
+function snapshotsAdopted(id) {
+  if (id !== riders.active) return;
+  app.profile = profiles.load();
+  loadGoalsState();
+  app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
+  // Picks write the hunt's total: it has to include the other devices' lemons.
+  const lemons = Number.parseInt(readSetting(LEMONS_KEY) ?? "", 10) || 0;
+  if (app.lemonHunt) app.lemonHunt.total = lemons;
+  app.lemonTotal = lemons;
+  // A ride's watches write their summits and achievements back: they take in the adopted ones.
+  if (app.milestones) for (const summit of achievementSources([]).summits) app.milestones.summits.add(summit);
+  app.achievements?.reload();
+  // The ride screen holds live state: a new language, the setup fields and the look wait for
+  // the menu (endRide), so the form's old values aren't saved over the adopted ones meanwhile.
+  if (!$("ride").hidden) {
+    app.adoptedWhileRiding = true;
+    return;
+  }
+  showAdopted();
+}
+
+/** Shows adopted snapshots in the menu: language, setup fields, look and the open profile. */
+function showAdopted() {
+  app.adoptedWhileRiding = false;
+  const language = getLocale();
+  initLocale({ storage: browserStorage(), languages: navigator.languages });
+  if (getLocale() !== language) relocalise();
+  fillSetupFields();
+  refreshFtpFields();
+  renderRiderSwitcher();
+  applyMyLook();
+  if (app.profileDialog?.page === "look") renderLook();
+  if (app.profileDialog?.isOpen && app.profileData) refreshProfileRides();
 }
 
 /** Rides came from the account, or went because another device deleted them: show what is kept now. */

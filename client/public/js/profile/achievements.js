@@ -223,6 +223,13 @@ export class AchievementWatch {
     this.#state = next;
   }
 
+  /** Reads the kept achievements again (another device's came in); they only ever add up. */
+  reload() {
+    const earned = { ...this.#state.earned };
+    for (const [id, at] of Object.entries(loadAchievements(this.#storage).earned)) if (!(earned[id] <= at)) earned[id] = at;
+    this.#state = { earned };
+  }
+
   /** The ids `liveRecord` newly earns, latched with `nowMs`; `extra` replaces the history's summits or lemons. */
   update(liveRecord, nowMs, extra = {}) {
     if (!this.#sources) return [];

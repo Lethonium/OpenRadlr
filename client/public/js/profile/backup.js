@@ -16,6 +16,10 @@
  * - any other ride of this device is sent to this rider, also one the account
  *   lost without a delete.
  *
+ * Before its own snapshot goes, a run takes in the other riders' snapshots
+ * (profile, look, goals, progress; see profile/snapshotSync.js), so the one it
+ * sends carries what they changed.
+ *
  * Runs never overlap: one asked for while another runs is folded into a single
  * run after it. A run never throws; it says how far it got.
  */
@@ -46,10 +50,14 @@ export class Backup {
    *   snapshot: () => Promise<object>,
    *   now?: () => number,
    *   onRides?: (result: {pulled: number, removed: number}) => void,
-   * }} deps `onRides` hears of a run that fetched rides into the history or deleted some there.
+   *   adopt?: (remotes: {riderId: string, snapshot: object}[], riders: string[]) => Promise<boolean>,
+   *   onSnapshots?: () => void,
+   * }} deps `onRides` hears of a run that fetched rides into the history or deleted some there;
+   * `adopt` takes in the other riders' snapshots (profile/snapshotSync.js) and says whether
+   * anything here changed, which `onSnapshots` then hears of.
    */
-  constructor({ account, storage, sign, history, snapshot, now = Date.now, onRides = () => {} }) {
-    Object.assign(this, { account, storage, sign, history, snapshot, now, onRides });
+  constructor({ account, storage, sign, history, snapshot, now = Date.now, onRides = () => {}, adopt = async () => false, onSnapshots = () => {} }) {
+    Object.assign(this, { account, storage, sign, history, snapshot, now, onRides, adopt, onSnapshots });
   }
 
   /** The rider's id at the service, or null before linking. */
@@ -157,9 +165,14 @@ export class Backup {
       failure ??= codeOf(error);
     };
     try {
+      // Signed out ends the run; any other failure listing the riders still sends the snapshot.
+      const riders = await this.#riders(riderId).catch(note);
+      // The others' snapshots come in first, so the one sent carries what they changed.
+      if (riders) await this.#adoptSnapshots(riders.slice(1), note);
       // A snapshot the account refuses (too large, full) doesn't hold the rides back.
       await this.account.putSnapshot(riderId, await this.snapshot()).catch(note);
-      const riders = await this.#riders(riderId);
+      // Without the account's riders the rides can't be matched up: they wait for the next run.
+      if (!riders) return { ok: false, ...counts, reason: failure };
       const { held, gone, complete } = await this.#listed(riders, note);
       const deleted = await this.#deleteAtAccount(riders, held, gone, note);
       const known = this.backedUpRides();
@@ -205,11 +218,33 @@ export class Backup {
     return { ok: true, ...counts };
   }
 
-  /** The account's riders, this one first. */
+  /** The account's riders, this one first; signed out ends the run. */
   async #riders(riderId) {
     const me = await this.account.me();
     if (!me) throw Object.assign(new Error("signed_out"), { code: "signed_out", status: 401 });
     return [riderId, ...(me.riders ?? []).map((rider) => rider.rider_id).filter((id) => id && id !== riderId)];
+  }
+
+  /** Takes in the snapshots of `riders` (the account's others); a rider without one is skipped. */
+  async #adoptSnapshots(riders, note) {
+    const remotes = [];
+    for (const rider of riders) {
+      try {
+        const snapshot = await this.account.snapshot(rider);
+        if (snapshot) remotes.push({ riderId: rider, snapshot });
+      } catch (error) {
+        note(error);
+      }
+    }
+    let changed;
+    try {
+      changed = await this.adopt(remotes, riders);
+    } catch (error) {
+      // Storage that refuses part of it: what was written is still read in.
+      changed = Boolean(error?.changed);
+      note(error);
+    }
+    if (changed) this.onSnapshots();
   }
 
   /**

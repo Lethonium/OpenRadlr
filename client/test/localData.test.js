@@ -112,6 +112,8 @@ test("a backup snapshot holds everything but the rides, the unfinished ride and 
   s.setItem("openradlr.account.rider", "rider-1");
   s.setItem("openradlr.account.backedUp", "5");
   s.setItem("openradlr.account.deletedRides", "[\"9\"]");
+  s.setItem("openradlr.account.fields", "{}");
+  s.setItem("openradlr.account.lemonsFrom", "{}");
   const data = await backupSnapshot({ storage: s, stores: { ...stores(), autosave: mapStore({ current: { startedAt: 3 } }) }, now: 7 });
   assert.equal(data.takenAt, 7);
   assert.equal(data.profile.publicKey, "pk");
@@ -125,6 +127,9 @@ test("a backup snapshot holds everything but the rides, the unfinished ride and 
   assert.equal(data.settings["openradlr.account.rider"], undefined);
   assert.equal(data.settings["openradlr.account.backedUp"], undefined);
   assert.equal(data.settings["openradlr.account.deletedRides"], undefined);
+  assert.equal(data.settings["openradlr.account.fields"], undefined);
+  assert.equal(data.settings["openradlr.account.lemonsFrom"], undefined);
+  assert.equal(data.sync.lemonsOwn, 12);
   assert.equal(data.settings["openradlr.devices"], "[]");
 });
 
