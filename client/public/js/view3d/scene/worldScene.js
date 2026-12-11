@@ -8,6 +8,7 @@ import * as THREE from "../../three.js";
 import { createGrainTexture, createSharedUniforms } from "../assets/materials.js";
 import { createSea } from "./sea.js";
 import { NATURE } from "../assets/nature/index.js";
+import { plantKit } from "../assets/nature/cinematic/kit.js";
 import { createCloudLayer } from "./cloudLayer.js";
 import { createCropLayer } from "./cropLayer.js";
 import { createForestLayer } from "./forestLayer.js";
@@ -47,6 +48,22 @@ import { shadowRefreshDue } from "./shadowCache.js";
 import { createShadeWindow, shadeCasters } from "./groundShade.js";
 
 /** Sun placement and shadow box, in metres. */
+/** A cinematic recording's nudge to the sun's direction for one sample (view3d/cinematic.js: soft shadow edges). */
+const sunJitter = new THREE.Vector3();
+export function setSunJitter(x = 0, y = 0, z = 0) {
+  sunJitter.set(x, y, z);
+}
+/**
+ * A cinematic recording's sun points, each with a shadow map of its own kept from frame to frame (`setSunPoint`): a
+ * point's map is drawn again only once the focus has moved `step` metres or the sun turned `turn` radians since it was
+ * drawn. Between, the sun stands where that map was drawn from. Null: one map, drawn as the level says.
+ */
+let sunPoint = null;
+const SUN_POINTS = { step: 4, turn: 0.002 };
+export function setSunPoint(index = null, { step = 4 } = {}) {
+  sunPoint = index;
+  SUN_POINTS.step = step;
+}
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
 /**
  * Layers whose objects stay where they were built (their updates only show and hide them, pick a detail, or add new
@@ -172,7 +189,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       // Every tree kind is one entry; the season and the tile layout decide the pictures.
       key: () => (current.impostors.reach > 0 ? `${season}/${current.impostors.grid}/${current.impostors.tile}` : null),
       kinds: () => IMPOSTOR_KINDS.filter((id) => plan.trees?.[id]?.length || plan.roadside?.[id]?.length),
-      options: () => ({ grid: current.impostors.grid, tile: current.impostors.tile }),
+      options: () => ({ grid: current.impostors.grid, tile: current.impostors.tile, atlasMax: current.impostors.max ?? 4096 }),
     },
     {
       label: "animal pictures",
@@ -207,13 +224,13 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   /** How each rebuildable layer is made, by the name of its object. */
   const makers = {
     terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan, shade: shadeFor() }),
-    forest: () => createForestLayer(plan, { ...plants(), assets: NATURE, impostorHeights: impostorHeights() }),
+    forest: () => createForestLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
     impostors: () => createImpostorLayer(plan, { ...plants(), atlas: liveAtlas() }),
     crops: () => createCropLayer(plan, { ...plants(), ground: world.ground }),
-    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: NATURE, impostorHeights: impostorHeights() }),
+    roadside: () => createRoadsideLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
     fieldEdges: () => createFieldEdgeLayer(plan, { ...plants(), assets: NATURE, ground: world.ground }),
-    landRows: () => createLandRowLayer(plan, { ...plants(), assets: NATURE }),
-    scrub: () => createScrubLayer(plan, { ...plants(), assets: NATURE }),
+    landRows: () => createLandRowLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
+    scrub: () => createScrubLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
     grass: () => createGrassLayer(world.ground, plan, { ...plants(), shade: shadeFor() }),
     settlements: () => createSettlementLayer(plan, { ...plants(), facades, ground: world.ground }),
     farms: () => createFarmLayer(plan, { ...plants(), facades, ground: world.ground }),
@@ -398,11 +415,22 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const named = (name) => layers.find((layer) => layer.object.name === name);
   const weather = () => layers.find((layer) => layer.object.name === "weather");
   const keyDirection = new THREE.Vector3(0, 1, 0);
+  const aim = new THREE.Vector3();
   let shadowSize = 0;
   let shadowsOn = true;
   /** A cached shadow map's (`shadowCache`): where it was last drawn (null: to draw), and whether this frame draws it. */
   let shadowPlaced = null;
   let shadowDue = false;
+  /** The cinematic sun points' own shadows (`setSunPoint`): `{shadow, placed, position, target}` by index. */
+  const points = [];
+  const pointOf = (index) => {
+    if (!points[index]) {
+      // A clone starts without a map: Three makes one the first time it draws it.
+      const shadow = index === 0 ? sun.shadow : sun.shadow.clone();
+      points[index] = { shadow, placed: null, position: new THREE.Vector3(), target: new THREE.Vector3() };
+    }
+    return points[index];
+  };
   let disposed = false;
   /** The layer objects the side view hid, with what they showed before; null outside the side view. */
   let hidden = null;
@@ -488,7 +516,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     const texel = shadowSize > 0 ? (2 * half) / shadowSize : 0;
     const snap = (v) => (texel > 0 ? Math.round(v / texel) * texel : v);
     sun.target.position.set(snap(focus[0]), focus[1], snap(focus[2]));
-    sun.position.copy(sun.target.position).addScaledVector(keyDirection, SUN.distance);
+    aim.copy(keyDirection).add(sunJitter).normalize();
+    sun.position.copy(sun.target.position).addScaledVector(aim, SUN.distance);
     sun.target.updateMatrixWorld();
   };
   const lastFocus = [0, 0, 0];
@@ -546,7 +575,27 @@ export function createWorldScene(world, { settings, track, stage = false }) {
       lastFocus[2] = frame.focus[2];
       // A cached map (`shadowCache`) holds the sun and its box still until it is drawn again.
       shadowDue = false;
-      if (!cachedShadows()) placeSun(lastFocus, half);
+      if (sunPoint !== null && shadowSize > 0 && shadowsOn) {
+        // A cinematic sun point: its own map, drawn again only when due; else the sun stands where it was drawn from.
+        const point = pointOf(sunPoint);
+        sun.shadow = point.shadow;
+        if (Math.abs(point.shadow.camera.right - half) > 1) {
+          Object.assign(point.shadow.camera, { left: -half, right: half, top: half, bottom: -half });
+          point.shadow.camera.updateProjectionMatrix();
+        }
+        const direction = aim.copy(keyDirection).add(sunJitter).normalize().toArray();
+        if (shadowRefreshDue(point.placed, lastFocus, direction, half, SUN_POINTS)) {
+          placeSun(lastFocus, half);
+          point.placed = { focus: [...lastFocus], direction, half };
+          point.position.copy(sun.position);
+          point.target.copy(sun.target.position);
+          shadowDue = true;
+        } else {
+          sun.position.copy(point.position);
+          sun.target.position.copy(point.target);
+          sun.target.updateMatrixWorld();
+        }
+      } else if (!cachedShadows()) placeSun(lastFocus, half);
       else if (shadowRefreshDue(shadowPlaced, lastFocus, keyDirection.toArray(), half, current.shadowCache)) {
         placeSun(lastFocus, half);
         shadowPlaced = { focus: [...lastFocus], direction: keyDirection.toArray(), half };
@@ -649,6 +698,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     takeFresh: () => named("riders")?.takeFresh?.() ?? [],
     /** Whether a staged rebuild (a level or season) is being built or warmed and not yet swapped in. */
     rebuilding: () => pending !== null,
+    /** Whether a layer still has grown buildings in reach to build (live Cinematic builds a few a frame). */
+    building: () => layers.some((layer) => (layer.pending?.() ?? 0) > 0),
     /** Switches the sun's shadow on or off as the next frame will (the warm-up compiles for it before that frame). */
     setShadows(on) {
       shadowsOn = on !== false;
@@ -677,7 +728,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     /** World points above each seated rider's head after the last update, for the view's name labels. */
     seatHeads: () => named("riders").seatHeads(),
     /** My rider's head, elbows and wrists last frame in its bike's frame, for the first-person eye; null if not drawn. */
-    povRig: (id) => named("riders").povRig(id),
+    povRig: (id) => named("riders").povRig?.(id) ?? null,
     /** How far ahead of its spot the gym athlete `id`'s body lies on average (metres), 0 when not drawn. */
     athleteAhead: (id) => named("athletes").aheadOf(id),
     /**
@@ -740,6 +791,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     dispose() {
       dropHeld();
       disposed = true;
+      for (const point of points.slice(1)) point?.shadow.map?.dispose();
       for (const set of sets) {
         set.bake?.job.cancel();
         set.bake = null;

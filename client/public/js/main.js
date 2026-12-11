@@ -37,6 +37,7 @@ import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
 import { hiddenInMode, mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
+import { FrameCap } from "./view/frameCap.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
@@ -142,7 +143,7 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
+import { CINEMATIC, MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, isCinematicChoice, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
 import { menuVideoWanted, mountMenuVideo } from "./video/menuVideo.js";
 import { createRideVideo } from "./video/rideVideo.js";
 import { pickVideoQuality } from "./video/quality.js";
@@ -230,6 +231,8 @@ function load3d() {
 /** `buildScene` (view3d/worldScene.js) once the 3D modules are loaded, so a view can be made from its scene right away. */
 async function buildScene(...args) {
   const world = await load3d();
+  // Cinematic picked or left since the last world: the next one is built with (or without) the grown world.
+  await syncLiveCinematic();
   return world.buildScene(...args);
 }
 /** Before seasons the look was a biome; a saved "winter" still opens in winter. */
@@ -243,6 +246,24 @@ const VIDEO_QUALITY_KEY = "openradlr.videoQuality";
 /** `?impostorNear=0.5`: the far trees switch to their pictures at half the distance (a test aid, read once; 1 without). */
 const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
 const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
+/** `?quality=cinematic`: rides at Ultra with the recording's grown world (liveCinematic.js); the saved level stays.
+ * Turned on in `load3d`, after `?off=` (which may change the full trees' reach). A test aid: it also shows the frame rate. */
+const LIVE_CINEMATIC = new URLSearchParams(location.search).get("quality") === CINEMATIC;
+/** Whether rides are live Cinematic: asked in the address, or picked as the graphics (experimental). */
+const cinematicRide = () => LIVE_CINEMATIC || isCinematicChoice(readSetting(QUALITY_KEY));
+/** Whether the worlds built now are live Cinematic (`syncLiveCinematic` turns it on or off). */
+let liveCinematicOn = false;
+/** Turns live Cinematic on or off to match `cinematicRide`, for the worlds built from now on; true when it changed. */
+async function syncLiveCinematic() {
+  const on = cinematicRide();
+  if (on === liveCinematicOn) return false;
+  const live = await import("./view3d/liveCinematic.js");
+  live.enableLiveCinematic(on);
+  liveCinematicOn = on;
+  return true;
+}
+/** The level the ride's world is built at: the stored one (Cinematic rides Ultra), or Ultra while `?quality=cinematic`. */
+const rideLevel = () => (LIVE_CINEMATIC ? "ultra" : qualityLevel(readSetting(QUALITY_KEY)));
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 /** The selects already shown as kit controls: a second ride on this page must not add a second control. */
 const upgradedSelects = new WeakSet();
@@ -318,7 +339,7 @@ function initViewSettings() {
   };
   const view = readSetting(VIEW_KEY);
   fill("start-view", controls.modes, controls.modes.some((mode) => mode.id === view) ? view : "3d");
-  fill("start-graphics", controls.graphics, readSetting(QUALITY_AUTO_KEY) === "1" || !readSetting(QUALITY_KEY) ? "auto" : qualityLevel(readSetting(QUALITY_KEY)));
+  fill("start-graphics", controls.graphics, !readSetting(QUALITY_KEY) ? "auto" : graphicsChoice());
   fill("start-camera", controls.cameras, CAMERA_MODES[readSetting(CAMERA_KEY)] ? readSetting(CAMERA_KEY) : "chase");
   fill("start-time", controls.times, TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   $("start-fps").checked = showFps();
@@ -334,6 +355,12 @@ function initViewSettings() {
   wire("start-time", "time");
   wire("start-fps", "fps");
   showStartViewFields();
+  showCinematicHint();
+}
+
+/** The start settings say what Cinematic asks of the computer while it is picked. */
+function showCinematicHint() {
+  $("start-graphics-hint").hidden = !isCinematicChoice($("start-graphics").value);
 }
 
 /** The start settings hide what the picked view doesn't use (`hiddenInMode`), like the ride's View page. */
@@ -348,11 +375,12 @@ function applyMenuViewSetting(kind, value) {
   if (kind === "view") writeSetting(VIEW_KEY, value);
   else if (kind === "graphics") {
     writeSetting(QUALITY_AUTO_KEY, value === "auto" ? "1" : "0");
-    writeSetting(QUALITY_KEY, value === "auto" ? deviceQuality() : qualityLevel(value));
+    writeSetting(QUALITY_KEY, value === "auto" ? deviceQuality() : graphicsValue(value));
   } else if (kind === "camera") writeSetting(CAMERA_KEY, value);
   else if (kind === "time") writeSetting(TIME_KEY, value);
   else if (kind === "fps") setShowFps(Boolean(value));
   if (kind === "view") showStartViewFields();
+  if (kind === "graphics") showCinematicHint();
   if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
 }
 
@@ -611,7 +639,7 @@ async function rebuildRideWorld(mode = null) {
   // The 3D view's box stays on screen under the overlay: the warm-up draws at its real size.
   $("world-wrap").hidden = false;
   $("ride-map").hidden = true;
-  const level = qualityLevel(readSetting(QUALITY_KEY));
+  const level = rideLevel();
   const current = () => app.ride === ride && build === rideWorldBuild;
   let result = null;
   try {
@@ -1534,7 +1562,7 @@ function stepDownAfterCrash() {
 
 /** The 3D canvas's own antialiasing, chosen once for its WebGL context (see `canvasAntialias`). */
 function worldAntialias() {
-  return canvasAntialias({ level: qualityLevel(readSetting(QUALITY_KEY)), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
+  return canvasAntialias({ level: rideLevel(), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
 }
 
 /** Whether the screen is a touch screen (a phone or a tablet): it draws its level's share of the pixels (`renderPixelRatio`). */
@@ -1560,7 +1588,7 @@ function qualityProbe() {
  */
 function probeRideQuality(time) {
   const probe = qualityProbe();
-  const active = readSetting(QUALITY_AUTO_KEY) === "1" && app.viewMode === "3d" && Boolean(app.view3d);
+  const active = !liveCinematicOn && readSetting(QUALITY_AUTO_KEY) === "1" && app.viewMode === "3d" && Boolean(app.view3d);
   if (!active || app.qualityProbeRide !== app.ride) {
     probe.reset();
     app.qualityProbeRide = active ? app.ride : null;
@@ -1775,7 +1803,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   const wants3d = isWebGl2Available() && (workout || viewModeOf(readSetting(VIEW_KEY)) === "3d");
   $("world-wrap").hidden = !wants3d;
   $("ride-map").hidden = wants3d;
-  const level = qualityLevel(readSetting(QUALITY_KEY));
+  const level = rideLevel();
   let result;
   try {
     result = await loadRideWorld(
@@ -3620,9 +3648,12 @@ async function startRide() {
   const hitches = new HitchLog();
   app.perfHeader = perfHeader();
   app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
+  // Live Cinematic holds an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
+  const cap = new FrameCap(30);
   const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
+    if (liveCinematicOn && !cap.due(time)) return;
     draw();
     renderAfkPrompt();
     renderFpsReadout(fpsMeter, hitches, time);
@@ -3632,7 +3663,7 @@ async function startRide() {
 
 /** View > Frame rate, read once (not from storage every frame). */
 let fpsShown = null;
-const showFps = () => (fpsShown ??= readSetting(FPS_KEY) === "on");
+const showFps = () => (fpsShown ??= LIVE_CINEMATIC || readSetting(FPS_KEY) === "on");
 
 function setShowFps(on) {
   fpsShown = on;
@@ -3656,7 +3687,7 @@ function renderFpsReadout(meter, hitches, time) {
   const scale = view?.drawScale ?? null;
   const memory = memoryNow();
   app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
-  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
+  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "") + (liveCinematicOn ? " · cinematic" : "");
 }
 
 const MB = 1048576;
@@ -4100,11 +4131,11 @@ function buildStudioWorld() {
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: rideLevel(), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
-      view.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
+      view.setQuality(rideLevel());
       view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
       app.view3d = view;
       applyMyLook();
@@ -4133,7 +4164,7 @@ function studioRoomView() {
     const reducedMotion = prefersReducedMotion();
     app.studioView = new StudioView3D($("world3d"), $("labels3d"), { reducedMotion });
     app.studioView.cameraMode = cameraModeOf(readSetting(STUDIO_CAMERA_KEY));
-    app.studioView.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
+    app.studioView.setQuality(rideLevel());
     applyMyLook();
   } catch (error) {
     console.error(error);
@@ -7321,11 +7352,14 @@ function renderCameraButton() {
   $("camera-mode").textContent = t("camera.label", { mode: cameraName(app.view3d.camera.mode) });
 }
 
-const GRAPHICS_LABELS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra" };
+const GRAPHICS_LABELS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra", cinematic: "graphics.cinematic" };
 
-/** "auto" while the level follows the device (the probe steps it down), else the level picked. */
+/** A picked graphics value as stored: a level, or Cinematic. */
+const graphicsValue = (value) => (isCinematicChoice(value) ? CINEMATIC : qualityLevel(value));
+
+/** "auto" while the level follows the device (the probe steps it down), else the level (or Cinematic) picked. */
 function graphicsChoice() {
-  return readSetting(QUALITY_AUTO_KEY) === "1" ? "auto" : qualityLevel(readSetting(QUALITY_KEY));
+  return readSetting(QUALITY_AUTO_KEY) === "1" ? "auto" : graphicsValue(readSetting(QUALITY_KEY));
 }
 
 /**
@@ -7336,8 +7370,9 @@ function setGraphics(choice) {
   if (!app.view3d) return;
   const automatic = choice === "auto";
   writeSetting(QUALITY_AUTO_KEY, automatic ? "1" : "0");
-  const level = automatic ? deviceQuality() : qualityLevel(choice);
-  if (level !== app.view3d.quality) setQuality(level);
+  const level = automatic ? deviceQuality() : graphicsValue(choice);
+  if (isCinematicChoice(level) && !cinematicRide()) notify(t("graphics.cinematicNote"));
+  if (level !== app.view3d.quality || isCinematicChoice(level) !== liveCinematicOn) setQuality(level);
   else renderGraphicsChoice();
 }
 
@@ -7357,12 +7392,15 @@ function renderGraphicsChoice() {
   refreshViewChoices();
 }
 
-function setQuality(quality) {
+function setQuality(picked) {
   const view = app.view3d;
-  const changed = view.quality !== quality;
+  writeSetting(QUALITY_KEY, picked);
+  // Live Cinematic rides Ultra (with `?quality=cinematic` whatever is picked: kept for the next ride without it).
+  const quality = rideLevel();
+  const cinematicChanged = cinematicRide() !== liveCinematicOn;
+  const changed = view.quality !== quality || cinematicChanged;
   if (changed) app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${quality}`);
   $("ride").dataset.quality = quality;
-  writeSetting(QUALITY_KEY, quality);
   renderGraphicsChoice();
   // Another level on the road is a new world, built (the old one freed first) under the overlay; the studio's changes in place.
   if (changed && !app.studio && app.routeFile) return rebuildRideWorld(app.viewMode === "map" ? null : app.viewMode);

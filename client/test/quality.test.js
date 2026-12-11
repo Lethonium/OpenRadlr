@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, isCinematicChoice, impostorFade, qualityLevel, setImpostorNear, setUltraExtras, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -227,7 +227,7 @@ test("offSwitchesAt leaves out the effects a level has off already", () => {
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground", "keptshadows"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
@@ -376,4 +376,44 @@ test("a level's share of the pixels is for touch screens: a desktop draws all of
 test("Medium blurs the distance as High and Ultra do: on the phone it costs no frame time (bench, 2026-12-01)", () => {
   assert.equal(qualitySettings("medium").depthOfField, true);
   assert.equal(qualitySettings("low").depthOfField, false, "Low draws straight to the canvas, without the final pass");
+});
+
+test("Ultra takes the extras, the other levels do not", () => {
+  setUltraExtras({ shadowHalf: 99 });
+  assert.equal(qualitySettings("ultra").shadowHalf, 99);
+  assert.equal(qualitySettings("high").shadowHalf, 130);
+  setUltraExtras(null);
+  assert.equal(qualitySettings("ultra").shadowHalf, 130);
+});
+
+test("an ?off= switch still applies over the extras", () => {
+  setUltraExtras({ shadowHalf: 99 });
+  setQualityOff(["leanshadow"]);
+  assert.equal(qualitySettings("ultra").shadowHalf, 80);
+  setQualityOff([]);
+  setUltraExtras(null);
+});
+
+test("each saving trial changes only its own setting", () => {
+  setQualityOff(["keptshadows", "halfssao", "close25"]);
+  const ultra = qualitySettings("ultra");
+  assert.deepEqual(ultra.shadowCache, { step: 4, turn: 0.002 });
+  assert.equal(ultra.ssao.full, false);
+  assert.equal(ultra.ssao.samples, 16);
+  assert.equal(ultra.treeClose, 25);
+  assert.equal(ultra.shadowHalf, 130);
+  setQualityOff([]);
+});
+
+test("the full trees' trial applies only with live Cinematic's extras", () => {
+  assert.equal(offSwitchesAt("ultra").includes("close25"), false);
+  setUltraExtras({});
+  assert.equal(offSwitchesAt("ultra").includes("close25"), true);
+  setUltraExtras(null);
+});
+
+test("a stored Cinematic choice rides the Ultra level (live Cinematic is Ultra with the grown world)", () => {
+  assert.equal(qualityLevel("cinematic"), "ultra");
+  assert.equal(isCinematicChoice("cinematic"), true);
+  assert.equal(isCinematicChoice("ultra"), false);
 });

@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { RIVER } from "../public/js/world/rivers.js";
-import { terrainModel, waterLevel, roadHalfWidth } from "../public/js/world/roads.js";
+import { VERGE, terrainModel, waterLevel, roadHalfWidth } from "../public/js/world/roads.js";
 import { groundExtent } from "../public/js/view3d/world.js";
-import { MASK, buildMasks, maskAt } from "../public/js/world/plan/masks.js";
+import { MASK, buildMasks, maskAt, roadGapAt } from "../public/js/world/plan/masks.js";
 import { SETTLEMENT_STYLE } from "../public/js/world/plan/settlements/styles.js";
-import { planSettlements } from "../public/js/world/plan/settlements/plan.js";
+import { FRONT_GAP, doorGround, gardenOf, lowestGround, planSettlements } from "../public/js/world/plan/settlements/plan.js";
 import { tinyWorld } from "./support/planFixture.js";
+import { bakeGrassClear, grassClearAt } from "../public/js/view3d/scene/grassField.js";
 
 let cachedTiny;
 const tiny = () => (cachedTiny ??= tinyWorld());
@@ -85,6 +86,27 @@ test("a zone village inside a map town is dropped", () => {
   assert.deepEqual(result.map((s) => s.id), ["map-town"]);
 });
 
+test("no grass grows on the main street's pavements, and the grass line is their outer edge", () => {
+  const world = zoneWorld();
+  const { result, masks } = plan(world, [], [world.route]);
+  const [village] = result;
+  const main = village.streets.find((s) => s.existing);
+  assert.ok(main, "the village has a main street on the road");
+  const inner = roadHalfWidth(main.route?.lanes ?? 4) + VERGE;
+  const outer = inner + (main.pavement ?? village.pavement);
+  const clear = bakeGrassClear(masks);
+  // The road runs along x at z = 0; sample the middle of the village, between plots.
+  for (const x of [1150, 1200, 1250]) {
+    for (const side of [-1, 1]) {
+      for (const across of [inner + 0.3, (inner + outer) / 2, outer - 0.3]) assert.equal(grassClearAt(clear, x, side * across), 0, `pavement at ${x}, ${side * across}`);
+      // The grass line is the pavement's outer edge: a cell's middle reads its distance from there.
+      const [ci, cj] = [Math.floor((x - masks.x0) / masks.cell), Math.floor((side * (outer + 2) - masks.z0) / masks.cell)];
+      const middle = Math.abs(masks.z0 + (cj + 0.5) * masks.cell);
+      assert.ok(Math.abs(roadGapAt(masks, ci, cj) - (middle - outer)) < 0.2, `grass line at ${x}, side ${side}`);
+    }
+  }
+});
+
 test("a town takes its region's house style", () => {
   const world = tiny();
   const { result } = plan(world, [
@@ -93,4 +115,44 @@ test("a town takes its region's house style", () => {
   ]);
   assert.equal(result[0].houses, "whitewashed");
   assert.equal(result[1].houses, "cottage");
+});
+
+
+/** A plot facing +z (its street), 8 m wide and 10 m deep, on ground that changes height `rise` m from front to back. */
+const slopePlot = { x: 0, z: 0, facing: [0, 1], width: 8, depth: 10 };
+const slope = (rise) => ({ height: (_x, z) => ((5 - z) / 10) * rise });
+
+test("a house's door stands on the ground at its front, and its plinth reaches the lowest corner", () => {
+  const terrain = slope(2);
+  assert.ok(Math.abs(doorGround(terrain, slopePlot) - terrain.height(0, 5 - FRONT_GAP)) < 1e-9);
+  assert.ok(Math.abs(lowestGround(terrain, slopePlot) - 0) < 1e-9);
+});
+
+test("on a plot facing downhill the door is the front's ground and the back is the lowest", () => {
+  const terrain = slope(-2);
+  assert.ok(Math.abs(doorGround(terrain, slopePlot) - terrain.height(0, 5 - FRONT_GAP)) < 1e-9);
+  assert.ok(Math.abs(lowestGround(terrain, slopePlot) - -2) < 1e-9);
+});
+
+test("every settlement carries a door height per plot", () => {
+  const world = zoneWorld();
+  const { result } = plan(world, [], [world.route]);
+  const [village] = result;
+  assert.equal(village.door.length, village.plots.length);
+  village.plots.forEach((p, i) => assert.ok(village.door[i] >= village.ground[i] - 1e-4, `plot ${i}`));
+});
+
+test("a front garden is lawn from the plot out to the pavement, so a long path stays clear of grass", () => {
+  const world = zoneWorld();
+  const { result, masks } = plan(world, [], [world.route]);
+  const [village] = result;
+  let checked = 0;
+  village.plots.forEach((plot) => {
+    const garden = gardenOf(village, plot);
+    if (garden < 3) return;
+    checked += 1;
+    const out = plot.depth / 2 + garden / 2;
+    assert.equal(maskAt(masks, plot.x + plot.facing[0] * out, plot.z + plot.facing[1] * out), MASK.built, `garden of the plot at ${plot.x}, ${plot.z}`);
+  });
+  assert.ok(checked > 0, "some garden is deep");
 });

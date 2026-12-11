@@ -419,11 +419,12 @@ export class View3D {
   }
 
   /**
-   * Whether the view is still settling: compiling shaders ahead, baking its impostors or rebuilding layers for a new level or season. Its
+   * Whether the view is still settling: compiling shaders ahead, baking its impostors, rebuilding layers for a new level or season or building
+   * grown houses that came into reach. Its
    * frames then say nothing about what the device affords (the automatic level leaves them out).
    */
   get busy() {
-    return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.());
+    return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.()) || Boolean(this.worldScene.building?.());
   }
 
   /**

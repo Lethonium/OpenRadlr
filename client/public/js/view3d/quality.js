@@ -9,8 +9,20 @@
 
 export const QUALITY_LEVELS = Object.freeze(["low", "medium", "high", "ultra"]);
 
-/** A stored value as a level: a known one as is, anything else `"high"`. */
+/**
+ * The graphics choice above Ultra: live Cinematic (liveCinematic.js), Ultra with the recording's grown world.
+ * Experimental, for powerful computers; stored as the level's value and ridden at Ultra.
+ */
+export const CINEMATIC = "cinematic";
+
+/** Whether a stored graphics choice is live Cinematic. */
+export function isCinematicChoice(stored) {
+  return stored === CINEMATIC;
+}
+
+/** A stored value as a level: a known one as is, Cinematic as Ultra, anything else `"high"`. */
 export function qualityLevel(stored) {
+  if (isCinematicChoice(stored)) return "ultra";
   return QUALITY_LEVELS.includes(stored) ? stored : "high";
 }
 
@@ -137,6 +149,29 @@ const OFF_SWITCHES = Object.freeze({
   nograssfloor: { groundGrass: false },
   lambert: { groundLambert: true },
   plainground: { groundGrain: false, groundClouds: false, groundGrass: false, groundLambert: true },
+  // Live Cinematic trials (liveCinematic.js): the sun's map kept for 4 m as in a recording, SSAO at half size, and the
+  // grown trees' full version within 25 m (the light one beyond; only with the grown plants on).
+  keptshadows: { shadowCache: Object.freeze({ step: 4, turn: 0.002 }) },
+  halfssao: (base) => ({ ssao: base.ssao && Object.freeze({ ...base.ssao, full: false }) }),
+  close25: { treeClose: 25 },
+  // Live Cinematic: the trees' pictures from 150 or 100 m (the light 3D trees beyond are most of the forest's cost),
+  // and the set that looks most promising: pictures from 150 m, the sun's map kept for 4 m in an 80 m box.
+  pics150: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false }),
+  pics100: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false }),
+  // The grown woods at half their trees (the grown trees are larger than the ones the woods were planned for), with
+  // the pictures from 100 m and the lean kept shadows.
+  fewertrees: { treeKeep: 0.5 },
+  liveset2: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false, treeKeep: 0.5 }),
+  liveset3: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false, treeKeep: 0.65 }),
+  // Live Cinematic's kept sun map, cheaper to redraw: at 2048 texels, or redrawn every 8 m instead of 4.
+  shadow2k: { shadowMapSize: 2048 },
+  kept8: (base) => ({ shadowCache: base.shadowCache && Object.freeze({ ...base.shadowCache, step: 8 }) }),
+  // Live Cinematic without its back-row pictures (to measure what they save).
+  nobackrow: { backRow: null },
+  backrow: { backRow: Object.freeze({ road: 25, near: 60 }) },
+  // Live Cinematic's pictures from 100 m at 256 px a view (for a recording test of its look).
+  sharppics: (base) => ({ impostors: { ...base.impostors, near: 100, tile: 256, max: 8192, facePosition: true }, impostorClamp: false }),
+  liveset: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false }),
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
@@ -148,6 +183,21 @@ const APPLIES = Object.freeze({
   nearimpostors: (base) => base.impostors.reach > 0,
   leangrass: (base) => base.grassRings.length > 1,
   groundshade: (base) => !base.shadows,
+  keptshadows: (base) => base.shadows,
+  halfssao: (base) => Boolean(base.ssao?.full),
+  // The full trees' reach only matters with the grown plants: live Cinematic is on (its extras are set).
+  close25: () => EXTRAS !== null,
+  pics150: () => EXTRAS !== null,
+  pics100: () => EXTRAS !== null,
+  liveset: () => EXTRAS !== null,
+  fewertrees: () => EXTRAS !== null,
+  liveset2: () => EXTRAS !== null,
+  liveset3: () => EXTRAS !== null,
+  nobackrow: () => EXTRAS !== null,
+  backrow: () => EXTRAS !== null,
+  sharppics: () => EXTRAS !== null,
+  shadow2k: () => EXTRAS !== null,
+  kept8: () => EXTRAS !== null,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
@@ -155,11 +205,13 @@ let NEAR = 1;
 /** The layers left out (`setHiddenLayers`) and the share of pixels drawn (`setPixelShare`): bench aids. */
 let HIDE = [];
 let PIXELS = 1;
+/** Settings merged into Ultra's own (`setUltraExtras`, the live Cinematic level), or null. */
+let EXTRAS = null;
 /** The settings in use: SETTINGS, or SETTINGS with `?off=` and `?impostorNear=` applied; one object per level either way. */
 let ACTIVE = SETTINGS;
 
 function applyOverrides() {
-  if (OFF.length === 0 && NEAR === 1 && HIDE.length === 0 && PIXELS === 1) {
+  if (OFF.length === 0 && NEAR === 1 && HIDE.length === 0 && PIXELS === 1 && EXTRAS === null) {
     ACTIVE = SETTINGS;
     return;
   }
@@ -171,7 +223,8 @@ function applyOverrides() {
   };
   const off = (base) => Object.assign({}, ...OFF.map((name) => change(name, base)));
   const levelOf = (name) => {
-    const base = { ...SETTINGS[name], ...off(SETTINGS[name]) };
+    const own = name === "ultra" && EXTRAS ? { ...SETTINGS[name], ...EXTRAS } : SETTINGS[name];
+    const base = { ...own, ...off(own) };
     const impostors = { ...base.impostors, near: base.impostors.near * NEAR, ...(OFF.includes("impostors") ? { reach: 0 } : {}) };
     // No impostors: no animal pictures either (the animals draw in 3D up to `drawReach`).
     const animals = { ...base.animals, ...(OFF.includes("impostors") ? { pictureReach: 0 } : {}) };
@@ -179,6 +232,16 @@ function applyOverrides() {
     return level({ ...base, impostors, animals, hide: Object.freeze([...HIDE]), extraShare: (base.extraShare ?? 1) * PIXELS });
   };
   ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, levelOf(name)])));
+}
+
+/**
+ * Merges `changes` into Ultra's settings (the live Cinematic level, liveCinematic.js); `?off=` switches still apply
+ * over them. Null puts Ultra back.
+ * @param {object|null} changes
+ */
+export function setUltraExtras(changes) {
+  EXTRAS = changes;
+  applyOverrides();
 }
 
 /**

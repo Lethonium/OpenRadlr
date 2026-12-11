@@ -113,6 +113,7 @@
     <link rel="modulepreload" href="js/view/events.js" />
     <link rel="modulepreload" href="js/view/externalLink.js" />
     <link rel="modulepreload" href="js/view/fpsMeter.js" />
+    <link rel="modulepreload" href="js/view/frameCap.js" />
     <link rel="modulepreload" href="js/view/ftpPrompt.js" />
     <link rel="modulepreload" href="js/view/ftpProvenance.js" />
     <link rel="modulepreload" href="js/view/ftpTestView.js" />
@@ -518,7 +519,8 @@
                     </div>
                     <div class="m-field">
                       <span id="start-graphics-label" class="m-field-label" data-i18n="viewPopover.graphics">Graphics</span>
-                      <select id="start-graphics" aria-labelledby="start-graphics-label"></select>
+                      <select id="start-graphics" aria-labelledby="start-graphics-label" aria-describedby="start-graphics-hint"></select>
+                      <span id="start-graphics-hint" class="m-hint" data-i18n="graphics.cinematicNote" hidden>Cinematic is experimental: it needs a powerful computer (about 30 fps on a recent Mac).</span>
                     </div>
                     <label class="m-switch-row">
                       <span class="m-field-label" data-i18n="viewPopover.fps">Frame rate</span>

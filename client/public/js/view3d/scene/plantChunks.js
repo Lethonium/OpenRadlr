@@ -71,6 +71,12 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
   const chunks = [];
   /** The casting near meshes by plant and part, for one shadow copy each. */
   const casters = new Map();
+  /** Cinematic grown trees: per version, one mesh per part, of the items in view between `from` and `to` metres. */
+  const gathered = [];
+  const shadows = shadowReach === undefined ? null : createNearShadows({ own });
+  const frustum = new THREE.Frustum();
+  const sees = new THREE.Matrix4();
+  const sphere = new THREE.Sphere();
   for (const [id, data] of Object.entries(items)) {
     const asset = assets[id];
     const total = Math.floor((data?.length ?? 0) / STRIDE);
@@ -83,6 +89,41 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
       lodReach.near = near * (1 + band);
       lodReach.far = 0;
       for (const part of parts.near) impostorDither(part.material, { near, band });
+    }
+    // Cinematic grown trees (assets/nature/cinematic/kit.js): heavy enough to be gathered tree by tree, in view only.
+    if (parts.close) {
+      const list = (meshParts, cast) =>
+        meshParts.map((part) => {
+          const mesh = own(new THREE.InstancedMesh(part.geometry, part.material, total));
+          mesh.count = 0;
+          mesh.frustumCulled = false;
+          mesh.castShadow = cast;
+          mesh.receiveShadow = true;
+          mesh.name = `${id}-cinematic`;
+          object.add(mesh);
+          return mesh;
+        });
+      const radius = (meshParts) => {
+        const box = new THREE.Box3();
+        for (const { geometry } of meshParts) {
+          if (!geometry.boundingBox) geometry.computeBoundingBox();
+          box.union(geometry.boundingBox);
+        }
+        return { centre: box.getCenter(new THREE.Vector3()), radius: box.getSize(new THREE.Vector3()).length() / 2 };
+      };
+      const fullReach = parts.close.distance * (1 + parts.close.band);
+      gathered.push({ data, total, meshes: list(parts.close.parts, !shadows), from: 0, to: fullReach, ...radius(parts.close.parts) });
+      gathered.push({ data, total, meshes: list(parts.near, !shadows), from: parts.close.distance, to: lodReach.near, ...radius(parts.near) });
+      // Every tree's shadow from the shadow version, gathered round the focus by the near shadows (a layer without
+      // them casts from the trees in view).
+      const sources = (shadows ? parts.shadow : []).map((part) => {
+        const mesh = own(new THREE.InstancedMesh(part.geometry, part.material, total));
+        for (let i = 0; i < total; i += 1) setInstance(mesh.instanceMatrix.array, i, data, i);
+        mesh.castShadow = true;
+        return mesh;
+      });
+      for (const source of sources) shadows?.add(source, object);
+      continue;
     }
     const cells = new Map();
     for (let i = 0; i < total; i += 1) {
@@ -119,7 +160,6 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
       chunks.push(chunk);
     }
   }
-  const shadows = shadowReach === undefined ? null : createNearShadows({ own });
   for (const list of shadows ? casters.values() : []) shadows.add(list, object);
   return {
     object,
@@ -128,6 +168,31 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
     update(frame) {
       const { x, z } = frame.camera.position;
       shadows?.update(frame.focus ?? [x, 0, z], shadowReach);
+      if (gathered.length) {
+        sees.multiplyMatrices(frame.camera.projectionMatrix, frame.camera.matrixWorldInverse);
+        frustum.setFromProjectionMatrix(sees);
+      }
+      for (const set of gathered) {
+        let n = 0;
+        const [near2, far2] = [set.from * set.from, set.to * set.to];
+        for (let i = 0; i < set.total; i += 1) {
+          const o = i * STRIDE;
+          const dx = set.data[o] - x;
+          const dz = set.data[o + 2] - z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < near2 || d2 > far2) continue;
+          const scale = set.data[o + 4];
+          sphere.center.set(set.data[o] + set.centre.x * scale, set.data[o + 1] + set.centre.y * scale, set.data[o + 2] + set.centre.z * scale);
+          sphere.radius = set.radius * scale;
+          if (!frustum.intersectsSphere(sphere)) continue;
+          for (const mesh of set.meshes) setInstance(mesh.instanceMatrix.array, n, set.data, i);
+          n += 1;
+        }
+        for (const mesh of set.meshes) {
+          mesh.count = n;
+          mesh.instanceMatrix.needsUpdate = true;
+        }
+      }
       for (const chunk of chunks) {
         const dx = Math.max(chunk.x0 - x, 0, x - chunk.x1);
         const dz = Math.max(chunk.z0 - z, 0, z - chunk.z1);

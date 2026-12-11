@@ -199,3 +199,32 @@ test("a road crossing the grid keeps its half width and pavement clear of plots"
   const before = new Set(without.plots.map(key));
   assert.ok(layout.plots.every((p) => before.has(key(p))), "the rest of the grid is unchanged");
 });
+
+/** A plot's distance from its street's middle line to its front edge, less the street's half width and pavement. */
+const gardens = (layout) => layout.plots.map((p) => {
+  const street = layout.streets.find((s) => s.id === p.street);
+  return distanceToLine(p.x, p.z, street.points) - p.depth / 2 - street.width / 2 - layout.pavement;
+});
+
+test("houses stand their own distance back from the street: some close, most a few metres, some far", () => {
+  const all = [city(), village()].flatMap(gardens);
+  assert.ok(all.length > 40);
+  assert.ok(all.some((g) => g < 2), `a close one: ${Math.min(...all)}`);
+  assert.ok(all.some((g) => g > 6), `a far one: ${Math.max(...all)}`);
+  const spread = Math.sqrt(all.reduce((sum, g) => sum + (g - all.reduce((a, b) => a + b, 0) / all.length) ** 2, 0) / all.length);
+  assert.ok(spread > 1, `spread ${spread}`);
+});
+
+test("houses turn a few degrees off their street, now and then more, never far", () => {
+  const turns = [city(), village()].flatMap((layout) => layout.plots.map((p) => (p.turn * 180) / Math.PI));
+  assert.ok(turns.every((t) => Math.abs(t) <= 10.01), `${Math.max(...turns.map(Math.abs))}`);
+  assert.ok(turns.filter((t) => Math.abs(t) >= 1).length > turns.length / 2, "most are turned");
+  assert.ok(turns.filter((t) => Math.abs(t) <= 5).length > turns.length * 0.7, "most only a little");
+});
+
+test("about one house in five has its door on a side", () => {
+  const plots = [city(), village()].flatMap((layout) => layout.plots);
+  const side = plots.filter((p) => p.doorSide !== 0).length / plots.length;
+  assert.ok(side > 0.1 && side < 0.3, `${side}`);
+  assert.ok(plots.every((p) => [-1, 0, 1].includes(p.doorSide)));
+});
