@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { enableLiveCinematic, liveCinematicAsked } from "../public/js/view3d/liveCinematic.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
 import { cinematicPlants } from "../public/js/view3d/assets/nature/cinematic/kit.js";
-import { cinematicBuildings } from "../public/js/view3d/assets/buildings/cinematic/kit.js";
+import { CLOSE as BUILDINGS_CLOSE, cinematicBuildings } from "../public/js/view3d/assets/buildings/cinematic/kit.js";
 
 test("the live switch turns the grown plants and buildings on and off", () => {
   enableLiveCinematic(true);
@@ -32,4 +32,11 @@ test("live Cinematic rides Ultra with the woods at two thirds, pictures from 100
   assert.equal(ultra.impostors.max, 8192);
   enableLiveCinematic(false);
   assert.equal(qualitySettings("ultra").treeKeep, undefined);
+});
+
+test("live Cinematic builds the grown houses out to 500 m, recordings keep 250 m", () => {
+  enableLiveCinematic(true);
+  assert.equal(BUILDINGS_CLOSE.distance, 500);
+  enableLiveCinematic(false);
+  assert.equal(BUILDINGS_CLOSE.distance, 250);
 });
