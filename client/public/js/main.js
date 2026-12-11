@@ -37,6 +37,7 @@ import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
 import { hiddenInMode, mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
+import { FrameCap } from "./view/frameCap.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
@@ -3587,9 +3588,12 @@ async function startRide() {
   const hitches = new HitchLog();
   app.perfHeader = perfHeader();
   app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
+  // Live Cinematic holds an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
+  const cap = LIVE_CINEMATIC ? new FrameCap(30) : null;
   const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
+    if (cap && !cap.due(time)) return;
     draw();
     renderAfkPrompt();
     renderFpsReadout(fpsMeter, hitches, time);
