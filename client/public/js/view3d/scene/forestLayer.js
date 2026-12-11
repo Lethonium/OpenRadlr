@@ -6,7 +6,7 @@ import { NATURE } from "../assets/nature/index.js";
 import { plantKit } from "../assets/nature/cinematic/kit.js";
 import { createOwner } from "./tracker.js";
 import { createPlantChunks } from "./plantChunks.js";
-import { clearOfHouses } from "./houseClearance.js";
+import { grownWoods } from "./houseClearance.js";
 import { switchDistance, shadowReach } from "../quality.js";
 
 /**
@@ -18,7 +18,7 @@ import { switchDistance, shadowReach } from "../quality.js";
 export function createForestLayer(plan, { assets = plantKit(NATURE), season = "summer", settings, uniforms, track, impostorHeights = new Map() }) {
   const { own, disposeAll } = createOwner(track);
   const reach = { near: settings.treeLod.cards, far: settings.treeLod.hulls };
-  const plants = createPlantChunks(clearOfHouses(plan.trees, plan), { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name: "forest", shadowReach: shadowReach(settings),
+  const plants = createPlantChunks(grownWoods(plan, settings.treeKeep ?? 1), { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name: "forest", shadowReach: shadowReach(settings),
     impostorKinds: new Set(impostorHeights.keys()), switchFor: (id) => switchDistance(settings, impostorHeights.get(id)), band: settings.impostors.band });
   return {
     object: plants.object,

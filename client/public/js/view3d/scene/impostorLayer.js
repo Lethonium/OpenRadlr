@@ -8,6 +8,7 @@
  * drawn. Without an atlas (not baked yet, or the device cannot) it draws
  * nothing and the woods keep their old 3D far trees.
  */
+import { grownWoods } from "./houseClearance.js";
 import * as THREE from "../../three.js";
 import { cloudShadows, heightFog, addHook } from "../assets/materials.js";
 import { impostorMaterial } from "../bake/impostorMaterial.js";
@@ -68,8 +69,9 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
 
     // Every instance by cell: foot (3), yaw and scale (2), kind (1).
     const byCell = new Map();
+    const woods = grownWoods(plan, settings.treeKeep ?? 1);
     kinds.forEach(([id], index) => {
-      for (const items of [plan.trees?.[id], plan.roadside?.[id]]) {
+      for (const items of [woods?.[id], plan.roadside?.[id]]) {
         const total = Math.floor((items?.length ?? 0) / STRIDE);
         for (let i = 0; i < total; i += 1) {
           const o = i * STRIDE;

@@ -63,3 +63,30 @@ export function clearOfHouses(plants, plan) {
   const plots = (plan.settlements ?? []).flatMap((settlement) => settlement.plots);
   return Object.fromEntries(Object.entries(plants).map(([id, items]) => [id, fitTreesToPlots(items, plots, crownReach(id))]));
 }
+
+/**
+ * Every tree kept with chance `keep`, by its place (the same trees whenever the world is built): the grown trees are
+ * larger than the game's the woods were planned for, so a thinner wood still reads as full (a live Cinematic trial).
+ * @param {Float32Array} items
+ * @param {number} keep 0…1
+ */
+export function thinTrees(items, keep) {
+  if (keep >= 1) return items;
+  const out = [];
+  for (let o = 0; o + STRIDE <= items.length; o += STRIDE) {
+    const h = Math.sin(items[o] * 12.9898 + items[o + 2] * 78.233) * 43758.5453;
+    if (h - Math.floor(h) < keep) out.push(...items.subarray(o, o + STRIDE));
+  }
+  return Float32Array.from(out);
+}
+
+const woods = new WeakMap();
+/** The plan's woods as the grown world draws them (fitted round the houses, thinned by `keep`); one copy per plan. */
+export function grownWoods(plan, keep = 1) {
+  const key = woods.get(plan);
+  if (key?.keep === keep) return key.trees;
+  const fitted = clearOfHouses(plan.trees, plan);
+  const trees = fitted && cinematicPlants() && keep < 1 ? Object.fromEntries(Object.entries(fitted).map(([id, items]) => [id, crownReach(id) ? thinTrees(items, keep) : items])) : fitted;
+  woods.set(plan, { keep, trees });
+  return trees;
+}

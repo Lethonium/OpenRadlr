@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { clearOfHouses, fitTreesToPlots } from "../public/js/view3d/scene/houseClearance.js";
+import { clearOfHouses, fitTreesToPlots, thinTrees } from "../public/js/view3d/scene/houseClearance.js";
 import { setCinematicPlants } from "../public/js/view3d/assets/nature/cinematic/kit.js";
 
 // One 10 × 10 m plot at the origin, its street to the north (facing −z).
@@ -41,4 +41,12 @@ test("only the grown trees are fitted round the village houses", () => {
   setCinematicPlants(true);
   assert.equal(clearOfHouses(trees, plan).almond.length, 0);
   setCinematicPlants(false);
+});
+
+test("thinning keeps about the share asked for, the same trees every time", () => {
+  const many = Float32Array.from({ length: 1000 * 5 }, (_, i) => (i % 5 === 0 ? i * 1.7 : i % 5 === 2 ? i * 0.3 : 1));
+  const kept = thinTrees(many, 0.5);
+  assert.ok(Math.abs(kept.length / 5 - 500) < 60);
+  assert.deepEqual([...thinTrees(many, 0.5)], [...kept]);
+  assert.equal(thinTrees(many, 1), many);
 });
