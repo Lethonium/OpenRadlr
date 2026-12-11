@@ -13,14 +13,16 @@ import { heightSampler } from "./grassField.js";
 import { createBuildingMaterials, createCollector, createLod, createScratch, createTurners, placed, setGlow } from "./buildingMerge.js";
 import { createOwner } from "./tracker.js";
 import { GROWN_ONE_OFFS, cinematicBuildings, fitHouse, grownHouse } from "../assets/buildings/cinematic/kit.js";
-import { createGrownBuildings, houseAt, standOf } from "./grownBuildings.js";
+import { createGrownBuildings, houseAt, houseFootprint, standOf } from "./grownBuildings.js";
+import { plinthGeometry } from "../assets/buildings/plinth.js";
+import { FRONT_GAP } from "../../world/plan/settlements/plan.js";
 
 /** A plot at least this big (metres) may carry a big house in a city. */
 const BIG_PLOT = Object.freeze({ width: 13, depth: 10.5 });
 /** Every this many city plots (by seed) one is a big house. */
 const BIG_EVERY = 4;
-/** Metres between a house's front and its plot's street edge. */
-const FRONT_GAP = 1.5;
+/** How far a house's plinth reaches below the lowest corner of its plot, metres. */
+const PLINTH_FOOT = 0.3;
 /** The cathedral stands this many metres further out than the church spot, its west front toward the square. */
 const CATHEDRAL_SETBACK = 10;
 /** Rotation speed of a windmill's sails, radians a second. */
@@ -76,12 +78,18 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
       const house = part(BUILDINGS.house, { style: settlement.houses, seed: ((seed + i * 7919) >>> 0) || 1, big });
       const scale = Math.min(1, plot.width / house.width);
       const shift = Math.max(0, (plot.depth - house.depth * scale) / 2 - FRONT_GAP);
-      const at = { x: plot.x + plot.facing[0] * shift, z: plot.z + plot.facing[1] * shift, y: settlement.ground[i], yaw: plot.yaw + Math.PI, scale };
+      // The floor is level at the door's ground; the plinth fills below it to under the plot's lowest corner.
+      const floor = settlement.door?.[i] ?? settlement.ground[i];
+      const height = floor - settlement.ground[i] + PLINTH_FOOT;
+      const at = { x: plot.x + plot.facing[0] * shift, z: plot.z + plot.facing[1] * shift, y: floor, yaw: plot.yaw + Math.PI, scale };
+      let base = { x: at.x, z: at.z, width: house.width * scale, depth: house.depth * scale };
       if (grown) {
         const style = settlement.houses;
         const fit = fitHouse(style, { width: plot.width, depth: plot.depth - FRONT_GAP }, ((seed + i * 7919) >>> 0) || 1, { big });
-        grown.add({ build: (keep) => grownHouse(style, fit, { season, own: keep }), stand: house.near, standAt: at, at: houseAt(plot, fit, FRONT_GAP, settlement.ground[i]) });
+        grown.add({ build: (keep) => grownHouse(style, fit, { season, own: keep }), stand: house.near, standAt: at, at: houseAt(plot, fit, FRONT_GAP, floor) });
+        base = houseFootprint(plot, fit, FRONT_GAP);
       } else collector.add(house, at);
+      collector.addWorld([placed(plinthGeometry({ width: base.width, depth: base.depth, height }), { x: base.x, z: base.z, y: floor, yaw: at.yaw })], { far: true });
       houses.push({ plot: i, x: at.x, z: at.z, yaw: at.yaw, door: { x: house.door.x * scale, y: house.door.y * scale, z: house.door.z * scale } });
     });
     const lamp = part(BUILDINGS.streetLamp, {});

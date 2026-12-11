@@ -1,7 +1,8 @@
 /**
  * Plans every settlement of the world: the map's hand-placed towns plus a village for each route-file village
- * zone that no map town covers. Each is laid out by `layoutSettlement`, given its region's house style and the
- * lowest ground under each house, and stamped on the built mask so woods, fields and verges keep off it.
+ * zone that no map town covers. Each is laid out by `layoutSettlement`, given its region's house style, the ground
+ * at each house's door and the lowest under it (its plinth reaches down there), and stamped on the built mask so
+ * woods, fields and verges keep off it.
  */
 import { REGION_STYLE } from "../../regionKinds.js";
 import { regionMix } from "../../regions.js";
@@ -35,14 +36,23 @@ function zoneVillages(routes, settlements, seed) {
   return specs;
 }
 
-/** The lowest terrain height under a plot's footprint (corners and centre). */
-function lowestGround(terrain, plot) {
+/** Metres between a plot's street edge and its house's front wall. */
+export const FRONT_GAP = 1.5;
+
+/** The lowest terrain height under a plot's footprint (corners and centre): a house's plinth reaches down to it. */
+export function lowestGround(terrain, plot) {
   const along = [-plot.facing[1], plot.facing[0]];
   let low = terrain.height(plot.x, plot.z);
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     low = Math.min(low, terrain.height(plot.x + (along[0] * a * plot.width + plot.facing[0] * b * plot.depth) / 2, plot.z + (along[1] * a * plot.width + plot.facing[1] * b * plot.depth) / 2));
   }
   return low;
+}
+
+/** The terrain height at a house's door: the middle of its front wall, `FRONT_GAP` back from the street. */
+export function doorGround(terrain, plot) {
+  const reach = plot.depth / 2 - FRONT_GAP;
+  return terrain.height(plot.x + plot.facing[0] * reach, plot.z + plot.facing[1] * reach);
 }
 
 /** Marks a layout's plots, streets, square, quay and the big props as built. */
@@ -70,7 +80,7 @@ function stampSettlement(masks, layout) {
 /**
  * Plans the settlements and marks them on `masks` (the plan's one mutation).
  * @param {{settlements: SettlementSpec[], routes: object[], terrain: object, roads: import("../../roads.js").RoadIndex, regions: object[], seed: number, masks: import("../masks.js").Masks, water: number, clearings?: {x: number, z: number, radius: number}[]}} input
- * @returns {Array<ReturnType<typeof layoutSettlement> & {houses: string, ground: Float32Array}>}
+ * @returns {Array<ReturnType<typeof layoutSettlement> & {houses: string, ground: Float32Array, door: Float32Array}>}
  */
 export function planSettlements({ settlements, routes, terrain, roads, regions, seed, masks, water, clearings = [] }) {
   const ground = { height: (x, z) => terrain.height(x, z), seaLevel: water, riverDistance: terrain.riverDistance && ((x, z) => terrain.riverDistance(x, z)) };
@@ -79,6 +89,6 @@ export function planSettlements({ settlements, routes, terrain, roads, regions, 
     const layout = layoutSettlement({ ...spec, terrain: ground, roads: network, clearings });
     const kind = regionMix(spec.center[0], spec.center[1], regions, seed)[0].kind;
     stampSettlement(masks, layout);
-    return { ...layout, houses: REGION_STYLE[kind].houses, ground: Float32Array.from(layout.plots, (p) => lowestGround(terrain, p)) };
+    return { ...layout, houses: REGION_STYLE[kind].houses, ground: Float32Array.from(layout.plots, (p) => lowestGround(terrain, p)), door: Float32Array.from(layout.plots, (p) => doorGround(terrain, p)) };
   });
 }

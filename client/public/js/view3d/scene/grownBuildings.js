@@ -18,6 +18,13 @@ import { takeWithin } from "./buildQueue.js";
 /** A game building's near parts with its turning parts set at their pivots (still): the stand-in's geometry. */
 export const standOf = (parts) => [...parts.near, ...Object.values(parts.movers ?? {}).map((m) => ({ geometry: m.geometry.clone().translate(m.x, m.y, m.z) }))];
 
+/** The middle and size (metres, world) of a grown house's footprint on its plot, as `houseAt` places it. */
+export function houseFootprint(plot, fit, gap) {
+  const { box, scale } = fit;
+  const shift = Math.max(0, (plot.depth - (box.z1 - box.z0) * scale) / 2 - gap);
+  return { x: plot.x + plot.facing[0] * shift, z: plot.z + plot.facing[1] * shift, width: (box.x1 - box.x0) * scale, depth: (box.z1 - box.z0) * scale };
+}
+
 /**
  * Where a fitted generative house stands on `plot` (as the game's house: front toward the street, `gap` metres
  * back from it): its footprint's centre on the plot's axis, scaled by the fit.

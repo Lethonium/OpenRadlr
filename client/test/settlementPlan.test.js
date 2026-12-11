@@ -7,7 +7,7 @@ import { VERGE, terrainModel, waterLevel, roadHalfWidth } from "../public/js/wor
 import { groundExtent } from "../public/js/view3d/world.js";
 import { MASK, buildMasks, maskAt, roadGapAt } from "../public/js/world/plan/masks.js";
 import { SETTLEMENT_STYLE } from "../public/js/world/plan/settlements/styles.js";
-import { planSettlements } from "../public/js/world/plan/settlements/plan.js";
+import { FRONT_GAP, doorGround, lowestGround, planSettlements } from "../public/js/world/plan/settlements/plan.js";
 import { tinyWorld } from "./support/planFixture.js";
 import { bakeGrassClear, grassClearAt } from "../public/js/view3d/scene/grassField.js";
 
@@ -117,3 +117,27 @@ test("a town takes its region's house style", () => {
   assert.equal(result[1].houses, "cottage");
 });
 
+
+/** A plot facing +z (its street), 8 m wide and 10 m deep, on ground that changes height `rise` m from front to back. */
+const slopePlot = { x: 0, z: 0, facing: [0, 1], width: 8, depth: 10 };
+const slope = (rise) => ({ height: (_x, z) => ((5 - z) / 10) * rise });
+
+test("a house's door stands on the ground at its front, and its plinth reaches the lowest corner", () => {
+  const terrain = slope(2);
+  assert.ok(Math.abs(doorGround(terrain, slopePlot) - terrain.height(0, 5 - FRONT_GAP)) < 1e-9);
+  assert.ok(Math.abs(lowestGround(terrain, slopePlot) - 0) < 1e-9);
+});
+
+test("on a plot facing downhill the door is the front's ground and the back is the lowest", () => {
+  const terrain = slope(-2);
+  assert.ok(Math.abs(doorGround(terrain, slopePlot) - terrain.height(0, 5 - FRONT_GAP)) < 1e-9);
+  assert.ok(Math.abs(lowestGround(terrain, slopePlot) - -2) < 1e-9);
+});
+
+test("every settlement carries a door height per plot", () => {
+  const world = zoneWorld();
+  const { result } = plan(world, [], [world.route]);
+  const [village] = result;
+  assert.equal(village.door.length, village.plots.length);
+  village.plots.forEach((p, i) => assert.ok(village.door[i] >= village.ground[i] - 1e-4, `plot ${i}`));
+});
