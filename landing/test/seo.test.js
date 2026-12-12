@@ -6,7 +6,7 @@ import { ROUTES } from "../src/i18n/routes.js";
 
 function html(page, lang) {
   const file = new URL(`../dist${ROUTES[page][lang]}index.html`, import.meta.url);
-  return readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, "");
+  return readFileSync(file, "utf8");
 }
 
 test("changelog documentation links point to the repository and keep their fragments", () => {
@@ -37,6 +37,7 @@ for (const lang of LOCALES) {
   test(`${lang} comparison has visible sources for all four competitors`, () => {
     const page = html("alternative", lang);
     const sources = page.match(/<h2[^>]*id="(?:sources|quellen|fuentes)"[\s\S]*?<\/ul>/)?.[0] ?? "";
+    assert.doesNotMatch(sources, /<!--/);
     const hosts = [...sources.matchAll(/href="([^"]+)"/g)].map((m) => new URL(m[1]).hostname);
     for (const host of ["support.zwift.com", "www.mywhoosh.com", "support.rouvy.com", "support.kinomap.com"]) {
       assert.ok(hosts.includes(host), host);
