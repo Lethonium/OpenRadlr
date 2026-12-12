@@ -44,7 +44,7 @@ Tu perfil con peso, FTP y dispositivos se queda en el almacenamiento de tu naveg
 
 ## Qué añade la aplicación para Android
 
-La aplicación gratuita para Android en Google Play ejecuta el mismo juego con **Bluetooth nativo**. Eso significa sin selector del navegador y con las mismas funciones. Elige la aplicación si pedaleas con un móvil o una tableta, y el navegador en un ordenador. Ambos se conectan al mismo servidor, así que los ciclistas de uno y otro aparecen en las mismas carreteras. No hay aplicación para iOS; el navegador Bluefy es la vía en un iPhone o iPad.
+La aplicación gratuita para Android en Google Play ejecuta el mismo juego con **Bluetooth nativo**. Eso significa que no hay selector del navegador y que las funciones son las mismas. Elige la aplicación si pedaleas con un móvil o una tableta, y el navegador en un ordenador. Ambos se conectan al mismo servidor, así que los ciclistas de uno y otro aparecen en las mismas carreteras. No hay aplicación para iOS; el navegador Bluefy es la vía en un iPhone o iPad.
 
 ## ¿Navegador o juego de escritorio?
 

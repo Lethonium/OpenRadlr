@@ -1,7 +1,7 @@
 ---
 page: trainers
 lang: de
-title: Smart Trainer kompatibel und so verbindest du
+title: "Kompatible Smart Trainer: so verbindest du"
 description: Welche Smart Trainer laufen mit OpenRadlr? Alle mit Bluetooth FTMS oder Cycling Power. Tipps zu Wahoo, Tacx, Elite, Saris, Wattbike, JetBlack, Van Rysel.
 faq:
   - q: Funktioniert mein Smart Trainer mit OpenRadlr?
@@ -16,7 +16,7 @@ faq:
 
 # Kompatible Smart Trainer
 
-**OpenRadlr funktioniert mit jedem Smart Trainer, der sich über Bluetooth verbindet und FTMS oder Cycling Power anbietet.** FTMS ist der Fitness Machine Service, der offene Standard, den die meisten Trainer der letzten Jahre für Leistung, Trittfrequenz und Widerstandssteuerung nutzen. Cycling Power ist der ältere Standard, den Leistungsmesser und manche Trainer verwenden. Wenn in den technischen Daten deines Trainers „Bluetooth FTMS“ steht, sollte er funktionieren. Getestet haben wir einen Wahoo KICKR Core und einen Van Rysel D500; die anderen Marken unten beruhen auf den Angaben der Hersteller.
+**OpenRadlr funktioniert mit jedem Smart Trainer (Rolle), der sich über Bluetooth verbindet und FTMS oder Cycling Power anbietet.** FTMS ist der Fitness Machine Service, der offene Standard, den die meisten Trainer der letzten Jahre für Leistung, Trittfrequenz und Widerstandssteuerung nutzen. Cycling Power ist der ältere Standard, den Leistungsmesser und manche Trainer verwenden. Wenn in den technischen Daten deines Trainers „Bluetooth FTMS“ steht, sollte er funktionieren. Getestet haben wir einen Wahoo KICKR Core und einen Van Rysel D500; die anderen Marken unten beruhen auf den Angaben der Hersteller.
 
 ## So erkennst du, ob dein Trainer funktioniert
 

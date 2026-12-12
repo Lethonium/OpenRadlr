@@ -1,7 +1,7 @@
 ---
 page: browser
 lang: fr
-title: Vélo d'intérieur dans le navigateur
+title: Cyclisme indoor dans le navigateur
 description: Du vélo d'intérieur dans ton navigateur avec Chrome ou Edge, sans téléchargement. Connecte ton home-trainer en Bluetooth ou prends l'application Android.
 faq:
   - q: Peut-on faire du vélo d'intérieur dans un navigateur web ?

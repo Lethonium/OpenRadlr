@@ -55,7 +55,7 @@ Ehrlich zu sein ist wichtiger, als eine Tabelle zu gewinnen.
 - **Größe.** Zwift hat mit Abstand die größte Community, mit Events, Rennen und strukturierten Trainingsplänen rund um die Uhr. OpenRadlr hat eine Insel und eine kleine Community.
 - **Plattformen.** Es gibt keine iOS-App, und auf iPhone und iPad brauchst du den Bluefy-Browser. Zwift, MyWhoosh und ROUVY haben alle iOS-Apps, und Zwift und ROUVY haben Apple-TV-Apps.
 - **ANT+.** OpenRadlr verbindet sich nur über Bluetooth. Ein Trainer, der ausschließlich ANT+ FE-C bietet, funktioniert noch nicht; ANT+ ist geplant.
-- **Inhalte.** ROUVY fährt echtes Video echter Straßen, und Kinomap ist um Videostrecken herum gebaut. OpenRadlr ist eine Spielwelt.
+- **Inhalte.** ROUVY zeigt echte Videos echter Straßen, und Kinomap ist um Videostrecken herum gebaut. OpenRadlr ist eine Spielwelt.
 - **Feinschliff und Reichweite.** Die größeren Apps haben professionelle Rennligen, eine große Auswahl an Trainingsplänen und jahrelange Verfeinerung.
 
 ## Von Zwift wechseln

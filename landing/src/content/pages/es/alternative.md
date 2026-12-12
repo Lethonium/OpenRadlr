@@ -40,7 +40,7 @@ Un guion significa que no pudimos verificar la respuesta en el sitio web del pro
 
 **Sin suscripción y sin cuenta.** Abre la página, escribe un nombre, conecta el rodillo y pedalea. Tu perfil con peso, FTP y dispositivos se queda en tu dispositivo. La cuenta es opcional y solo guarda una copia de tu progreso. Zwift y ROUVY exigen una suscripción de pago, y Kinomap, una cuenta.
 
-**Código abierto y alojamiento propio.** El servidor está escrito en Rust, el cliente en JavaScript sin más, y un solo contenedor Docker lo ejecuta todo. Un club o un colegio puede alojar su propio servidor en un VPS pequeño o en casa. Ninguno de los otros puede alojarlo uno mismo.
+**Código abierto y alojamiento propio.** El servidor está escrito en Rust, el cliente en JavaScript sin más, y un solo contenedor Docker lo ejecuta todo. Un club o un colegio puede alojar su propio servidor en un VPS pequeño o en casa. Ninguna de las demás puedes alojarla tú.
 
 **Basta con un navegador.** No hay nada que instalar en Windows, macOS, Chromebooks o Android con Chrome o Edge, porque estos navegadores pueden hablar con tu rodillo mediante Web Bluetooth. La [página del navegador](/es/en-el-navegador/) lo explica con detalle. Android tiene además una aplicación gratuita con Bluetooth nativo, y en un iPhone o iPad lo resuelve el navegador Bluefy.
 
@@ -64,7 +64,7 @@ Ser honestos importa más que ganar una tabla.
 2. **Cierra Zwift.** Un rodillo acepta una sola conexión Bluetooth de control, así que cierra Zwift antes de conectarte en OpenRadlr. Otra aplicación que siga conectada al rodillo es una causa frecuente de «conectado, pero 0 W».
 3. **Trae tus entrenamientos.** Exporta tus entrenamientos como archivos .zwo e impórtalos en OpenRadlr; se ejecutan en modo ERG.
 4. **Trae tu mando.** Un mando Zwift Click, Play o Ride se empareja con *Mando*, cambia de marcha, de carril y maneja los menús. Un Zwift Cog sigue funcionando, ya que OpenRadlr cambia las marchas por software mediante FTMS.
-5. **Conserva tu enlace con Strava.** Conecta Strava una vez y envía cada salida a Strava al terminar, como salida virtual con mapa.
+5. **Conserva tu enlace con Strava.** Conecta Strava una vez y envía tú mismo cada salida a Strava al terminar, como salida virtual con mapa.
 
 Tu nivel de Zwift, tu XP y tus desbloqueos se quedan en Zwift. OpenRadlr empieza con un perfil nuevo en el que indicas tu peso y tu FTP, y el estudio de spinning y los objetivos ERG siguen esa FTP.
 

@@ -8,7 +8,7 @@ faq:
     a: Si se conecta por Bluetooth y ofrece FTMS (Fitness Machine Service) o Cycling Power, sí. La mayoría de los rodillos vendidos en los últimos años lo hacen. Un rodillo que solo habla ANT+ FE-C, o solo un protocolo propio, todavía no funciona.
   - q: ¿Funciona OpenRadlr con rodillos ANT+?
     a: Todavía no. ANT+ FE-C está previsto para las aplicaciones nativas. Muchos rodillos ANT+ ofrecen también Bluetooth FTMS, y esos funcionan.
-  - q: ¿Qué rodillos habéis probado?
+  - q: ¿Qué rodillos se han probado?
     a: El Wahoo KICKR Core y el Van Rysel D500, y el mando Zwift Click v2. Todo lo demás de esta página se basa en lo que dicen los propios fabricantes sobre FTMS, no en pruebas nuestras. Cuéntanos qué te funciona a ti.
   - q: ¿Puedo usar un medidor de potencia en un rodillo clásico?
     a: Sí. Un medidor de potencia Bluetooth muestra tu potencia y maneja el juego, pero sin control de la resistencia un rodillo clásico no puede seguir la pendiente de la carretera ni mantener objetivos ERG.
@@ -54,7 +54,7 @@ Si la potencia sigue en cero: mira el LED o la pantalla del rodillo para ver si 
 - **Un medidor de potencia en un rodillo clásico.** Un medidor de potencia Bluetooth en tu bici te permite jugar con un rodillo no inteligente. Obtienes tu potencia, pero no control de la resistencia, así que el rodillo no puede seguir las pendientes ni mantener objetivos ERG.
 - **¿Sin rodillo?** La pantalla de inicio tiene un rodillo simulado: fija tu potencia con las teclas de flecha y prueba la isla.
 
-## Marchas sin cambio
+## Marchas sin cambio de marchas
 
 El Zwift Cog es un piñón pasivo. El cambio de marcha virtual de OpenRadlr funciona con el estándar FTMS: cambia la resistencia que aplica el rodillo, de modo que un montaje de una sola velocidad obtiene 24 marchas en cualquier rodillo FTMS en modo simulación. Indicas tu marcha real una vez en la pantalla de configuración.
 

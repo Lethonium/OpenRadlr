@@ -1,8 +1,8 @@
 ---
 page: trainers
 lang: fr
-title: Home-trainers connectés compatibles
-description: Quels home-trainers connectés marchent avec OpenRadlr ? Tous ceux en Bluetooth FTMS ou Cycling Power. Conseils pour Wahoo, Tacx, Elite, Saris, Van Rysel.
+title: Home-trainer compatible, comment le connecter
+description: Quel home-trainer marche avec OpenRadlr ? Tous ceux en Bluetooth FTMS ou Cycling Power. Conseils Wahoo, Tacx, Elite, Saris, Wattbike, JetBlack, Van Rysel.
 faq:
   - q: Mon home-trainer connecté fonctionne-t-il avec OpenRadlr ?
     a: S'il se connecte en Bluetooth et propose FTMS (Fitness Machine Service) ou Cycling Power, oui. La plupart des home-trainers vendus ces dernières années le font. Un home-trainer qui ne parle qu'ANT+ FE-C, ou seulement un protocole propriétaire, ne fonctionne pas encore.
@@ -16,7 +16,7 @@ faq:
 
 # Home-trainers compatibles
 
-**OpenRadlr fonctionne avec tout home-trainer connecté qui se connecte en Bluetooth et propose FTMS ou Cycling Power.** FTMS est le Fitness Machine Service, le standard ouvert que la plupart des home-trainers vendus ces dernières années utilisent pour la puissance, la cadence et le contrôle de la résistance. Cycling Power est le standard plus ancien qu'utilisent les capteurs de puissance et certains home-trainers. Si la fiche technique de ton home-trainer mentionne « Bluetooth FTMS », il devrait fonctionner. Nous avons testé un Wahoo KICKR Core et un Van Rysel D500 ; les autres marques ci-dessous reposent sur ce que disent les fabricants.
+**OpenRadlr fonctionne avec tout home-trainer connecté qui passe par le Bluetooth et propose FTMS ou Cycling Power.** FTMS est le Fitness Machine Service, le standard ouvert que la plupart des home-trainers vendus ces dernières années utilisent pour la puissance, la cadence et le contrôle de la résistance. Cycling Power est le standard plus ancien qu'utilisent les capteurs de puissance et certains home-trainers. Si la fiche technique de ton home-trainer mentionne « Bluetooth FTMS », il devrait fonctionner. Nous avons testé un Wahoo KICKR Core et un Van Rysel D500 ; les autres marques ci-dessous reposent sur ce que disent les fabricants.
 
 ## Comment savoir si ton home-trainer fonctionne
 
@@ -56,7 +56,7 @@ Si la puissance reste à zéro : regarde la LED ou l'écran du home-trainer pour
 
 ## Des rapports sans dérailleur
 
-Le Zwift Cog est un pignon passif. Le changement de rapport virtuel d'OpenRadlr passe par le standard FTMS : il modifie la résistance que le home-trainer applique, si bien qu'un montage à pignon fixe obtient 24 rapports sur tout home-trainer FTMS en mode simulation. Tu saisis ton vrai rapport une fois sur l'écran de configuration.
+Le Zwift Cog est un pignon passif. Le changement de rapport virtuel d'OpenRadlr passe par le standard FTMS : il modifie la résistance que le home-trainer applique, si bien qu'un montage à une seule vitesse obtient 24 rapports sur tout home-trainer FTMS en mode simulation. Tu saisis ton vrai rapport une fois sur l'écran de configuration.
 
 Ton home-trainer fonctionne-t-il, ou non ? [Ouvre un ticket sur GitHub](https://github.com/Lethonium/OpenRadlr/issues) avec le texte de *Copier le rapport* et nous l'ajouterons à la liste. Si tu compares des applications avant d'acheter, consulte la page sur l'[alternative gratuite à Zwift](/fr/alternative-gratuite-a-zwift/).
 
