@@ -1,0 +1,23 @@
+// Cabecera, pie de página y selector de idioma. Las mismas claves que en en.js.
+export default {
+  "title.default": "OpenRadlr – app de rodillo gratis para ciclismo indoor",
+  "title.suffix": "{title} – OpenRadlr",
+  skip: "Saltar al contenido",
+  "brand.aria": "Inicio de OpenRadlr",
+  "nav.main": "Principal",
+  "nav.github": "GitHub",
+  "nav.rideNow": "Pedalear ya",
+  "nav.rideNowAria": "Pedalear ya en {host}",
+  "foot.nav": "Pie de página",
+  "foot.openSource": "{brand} es de código abierto.",
+  "foot.radler": "{word}: en alemán, un ciclista y también una clara, mitad cerveza y mitad limonada.",
+  "foot.radlerWord": "Radler",
+  "foot.browser": "Pedalea en el navegador",
+  "foot.android": "App para Android",
+  "foot.changelog": "Registro de cambios (en inglés)",
+  "foot.github": "GitHub",
+  "foot.privacy": "Privacidad",
+  "foot.imprint": "Aviso legal",
+  "foot.listedOn": "Listado en {site}",
+  "lang.label": "Idioma",
+};
