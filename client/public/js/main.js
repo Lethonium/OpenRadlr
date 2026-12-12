@@ -7331,7 +7331,7 @@ const GRAPHICS_LABELS = { auto: "viewPopover.timeAuto", low: "graphics.low", med
 
 /** "auto" while the level follows the device (the probe steps it down), else the level (or Cinematic) picked. */
 function graphicsChoice() {
-  return readSetting(QUALITY_AUTO_KEY) === "1" ? "auto" : graphicsValue(readSetting(QUALITY_KEY));
+  return readSetting(QUALITY_AUTO_KEY) === "1" ? "auto" : graphicsValue(readSetting(QUALITY_KEY), { studio: Boolean(app.studio) });
 }
 
 /**
@@ -7344,8 +7344,8 @@ function setGraphics(choice) {
   writeSetting(QUALITY_AUTO_KEY, automatic ? "1" : "0");
   const level = automatic ? deviceQuality() : graphicsValue(choice);
   if (isCinematicChoice(level) && !cinematicRide()) notify(t("graphics.cinematicNote"));
-  if (graphicsSwitch({ picked: level, viewQuality: app.view3d.quality, cinematicOn: liveCinematicOn, asked: LIVE_CINEMATIC }).rebuild) setQuality(level);
-  else renderGraphicsChoice();
+  // A new preference can leave the current world unchanged (studio or forced Cinematic).
+  setQuality(level);
 }
 
 /** The level `chooseQuality` gives this device (never 2D here: the 3D view is on screen). */

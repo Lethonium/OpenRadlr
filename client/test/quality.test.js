@@ -447,3 +447,7 @@ test("only a ride's world is live Cinematic: the menu's island and the studio ke
   assert.equal(cinematicWorld({ ride: false, asked: false, stored: "cinematic" }), false);
   assert.equal(cinematicWorld({ ride: false, asked: true, stored: "cinematic" }), false);
 });
+
+test("the studio displays a saved Cinematic ride as Ultra", () => {
+  assert.equal(graphicsValue("cinematic", { studio: true }), "ultra");
+});

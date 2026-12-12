@@ -36,9 +36,9 @@ export function cinematicWorld({ ride, asked, stored }) {
   return ride && (asked || isCinematicChoice(stored));
 }
 
-/** A picked (or stored) graphics value as stored: Cinematic, or a level. */
-export function graphicsValue(value) {
-  return isCinematicChoice(value) ? CINEMATIC : qualityLevel(value);
+/** Keep Cinematic as a distinct choice except when displaying the studio’s level. */
+export function graphicsValue(value, { studio = false } = {}) {
+  return !studio && isCinematicChoice(value) ? CINEMATIC : qualityLevel(value);
 }
 
 /**
