@@ -32,6 +32,10 @@ what riders actually search for, and the app in French and Spanish so a visitor 
 - **Structured data** (JSON-LD): `SoftwareApplication` (free, `offers.price` 0, platforms) on the home page,
   `FAQPage` for the FAQ, `BreadcrumbList`/`WebPage` on the new pages; `inLanguage` per language.
 - **`/llms.txt`**: a short plain-text description of OpenRadlr with links to the pages in every language.
+- **Smart Trainer Apps** (owner, 2026-12-12): the directory that sent 19 visitors lists OpenRadlr at
+  https://smarttrainerapps.com/apps/openradlr/. The comparison page points to it for the wider field ("about 150
+  apps compared"), and the footer of every page shows "Listed on Smart Trainer Apps" linking our entry. The URL
+  lives in `src/site.ts` (env-overridable, empty = no link) like the other external links.
 - A **language switcher** in the header and footer that leads to the same page in the other language.
 - `og:locale` and `og:locale:alternate`, `<html lang>`, translated titles and descriptions per page.
 
