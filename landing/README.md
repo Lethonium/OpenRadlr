@@ -19,6 +19,63 @@ Its store URL lives in `src/site.ts`.
   from `src/assets/`; it loads only once scrolled into view and stays a still
   for visitors who prefer reduced motion. Keep each clip under 1.5 MB.
 
+## Languages and pages
+
+The site is published in English (at `/`), German (`/de/`), French (`/fr/`) and
+Spanish (`/es/`). English is the default and `x-default` for search engines;
+there is no redirect by browser language and no client-side script for it, the
+switcher in the header is plain links. The app has the same four languages
+(`client/public/js/i18n/`, `?lang=fr` opens it in French).
+
+- `src/i18n/locales.js`: the language codes, their native names and Open Graph
+  locales.
+- `src/i18n/routes.js`: the route map. `ROUTES` lists each page's path per
+  language; `pathFor(page, lang)` falls back to that language's home, and
+  `alternates()` builds the `hreflang` links plus `x-default`. A page gets a
+  language's path only once the page is published in that language, so every
+  `hreflang` target exists.
+- `src/i18n/ui/<lang>.js`: header, footer and shared strings;
+  `src/i18n/home/<lang>.js`: the home page text. `test/dictionaries.test.js`
+  checks that every language has every key.
+- `src/content/pages/<lang>/<page>.md`: the long search pages (`alternative`,
+  `trainers`, `browser`) as an Astro content collection, schema in
+  `src/content.config.ts`. Front matter has `page`, `lang`, `title` (at most 60
+  characters), `description` (at most 155) and an optional `faq`. They are
+  rendered by `src/pages/[...slug].astro`; the translated home pages by
+  `src/pages/[lang]/index.astro`.
+  Competitor facts are checked on each competitor's site and dated ("as of
+  December 2026").
+- The changelog and the 404 page stay English only.
+
+### Add a language
+
+1. Add the code to `LOCALES`, `NATIVE_NAMES` and `OG_LOCALE` in
+   `src/i18n/locales.js`, and to the `lang` enum in `src/content.config.ts`.
+2. Write `src/i18n/ui/<lang>.js` and `src/i18n/home/<lang>.js` with the same keys
+   as English.
+3. Add `<lang>: "/<lang>/"` to `ROUTES.home` and translate each page into
+   `src/content/pages/<lang>/`, adding its path to `ROUTES` as you go.
+4. Add the app's dictionary too: `client/public/js/i18n/<lang>.js`, registered in
+   `i18n.js` and `selector.js` (the client tests check key parity with English).
+
+### Add a page
+
+Add it to `page` in `src/content.config.ts`, give it a path per language in
+`ROUTES`, then write `src/content/pages/<lang>/<page>.md` for each language and
+link to it from the footer or the home page.
+
+### Tests
+
+```bash
+npm run build && npm test
+PUBLIC_SITE_URL=https://rides.example.org npm run build && PUBLIC_SITE_URL=https://rides.example.org npm test
+```
+
+`test/dist.test.js` checks the built `dist/`: unique titles and descriptions
+within the limits, canonicals, `hreflang` and sitemap entries. With
+`PUBLIC_SITE_URL` set (as for the build) it also checks that no page names
+another origin.
+
 ## Build and run
 
 With Docker only (as on the server), from the repository root:
