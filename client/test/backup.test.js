@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Backup, ACCOUNT_RIDER_KEY, BACKED_UP_KEY, BACKED_UP_RIDES_KEY, DELETED_RIDES_KEY } from "../public/js/profile/backup.js";
+import { Backup, ACCOUNT_RIDER_KEY, BACKED_UP_KEY, BACKED_UP_RIDES_KEY, DELETED_RIDES_KEY, HEART_RATE_KEY } from "../public/js/profile/backup.js";
 
 function memoryStorage() {
   const map = new Map();
@@ -22,7 +22,7 @@ function fakeAccount({ failRide = null, others = {} } = {}) {
   };
   return {
     state,
-    me: async () => (state.signedOut ? null : { riders: [{ rider_id: "rider-1" }, ...Object.keys(state.others).map((rider_id) => ({ rider_id }))] }),
+    me: async () => (state.signedOut ? null : { riders: [{ rider_id: "rider-1", heart_rate: state.heartRate ?? false }, ...Object.keys(state.others).map((rider_id) => ({ rider_id }))] }),
     riderChallenge: async () => `c${++state.challenges}`,
     linkRider: async (body) => (state.linked.push(body), "rider-1"),
     putSnapshot: async (rider, snapshot) => void state.snapshots.push({ rider, snapshot }),
@@ -200,6 +200,45 @@ test("a refused snapshot doesn't hold the rides back", async () => {
   await instance.link({ name: "Anna", publicKey: "pk" });
   assert.deepEqual(await instance.run(), { ok: false, rides: 1, pulled: 0, removed: 0, reason: "quota_exceeded" });
   assert.deepEqual([...account.state.rides.keys()], ["1"]);
+});
+
+test("a backed-up ride leaves out the heart rate, of the ride and of each split", async () => {
+  const records = [{ id: "1", avgPower: 180, avgHeartRate: 142, splits: [{ avgPower: 170, avgHeartRate: 138 }] }];
+  const { instance, account, storage } = backup({ records });
+  storage.setItem(ACCOUNT_RIDER_KEY, "rider-1");
+  await instance.run();
+  assert.deepEqual(account.state.rides.get("1"), { id: "1", avgPower: 180, splits: [{ avgPower: 170 }] });
+});
+
+test("a rider who allowed it backs up rides with their heart rate", async () => {
+  const records = [{ id: "1", avgHeartRate: 142, splits: [{ avgHeartRate: 138 }] }];
+  const { instance, account, storage } = backup({ records });
+  storage.setItem(ACCOUNT_RIDER_KEY, "rider-1");
+  account.state.heartRate = true;
+  instance.setHeartRate(true);
+  await instance.run();
+  assert.deepEqual(account.state.rides.get("1"), records[0]);
+});
+
+test("a run for every ride sends the ones the account already holds again", async () => {
+  const account = fakeAccount();
+  account.state.rides.set("1", { id: "1" });
+  const { instance, storage } = backup({ account, records: [{ id: "1", avgHeartRate: 142 }] });
+  storage.setItem(ACCOUNT_RIDER_KEY, "rider-1");
+  account.state.heartRate = true;
+  instance.setHeartRate(true);
+  assert.equal((await instance.run({ all: true })).rides, 1);
+  assert.deepEqual(account.state.rides.get("1"), { id: "1", avgHeartRate: 142 });
+  assert.equal((await instance.run()).rides, 0);
+});
+
+test("forgetting the link forgets the heart-rate choice too", () => {
+  const { instance, storage } = backup();
+  instance.setHeartRate(true);
+  assert.equal(instance.heartRate(), true);
+  instance.forget();
+  assert.equal(storage.getItem(HEART_RATE_KEY), null);
+  assert.equal(instance.heartRate(), false);
 });
 
 // ------------------------------------------------------------ ride sync (phase 2) ---
@@ -487,3 +526,38 @@ test("an account service that can't list the riders still gets the snapshot", as
   assert.equal(account.state.snapshots.length, 1);
   assert.equal(account.state.rides.size, 0);
 });
+
+test("opting in leaves rides held only by another rider with that rider", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  const { instance } = await linked({ account, records: [ride("5")] });
+  instance.setHeartRate(true);
+  await instance.run({ all: true });
+  assert.equal(account.state.rides.has("5"), false);
+});
+
+test("opting in still removes a ride deleted on another device", async () => {
+  const account = fakeAccount({ others: { "rider-2": { 5: ride("5") } } });
+  account.state.deleteElsewhere("rider-2", "5");
+  const { instance, history } = await linked({ account, records: [ride("5")] });
+  await instance.run({ all: true });
+  assert.equal(history.map.has("5"), false);
+});
+
+test("a withdrawal reported by the account stops uploads with heart rate", async () => {
+  const { instance, account } = await linked({ records: [{ id: "1", avgHeartRate: 140 }] });
+  instance.setHeartRate(true);
+  account.me = async () => ({ riders: [{ rider_id: "rider-1", heart_rate: false }] });
+  await instance.run();
+  assert.deepEqual(account.state.rides.get("1"), { id: "1" });
+});
+
+for (const consent of [false, true]) {
+  test(`workout heart rate stays local with ride consent set to ${consent}`, async () => {
+    const workout = { id: "1", kind: "workout", hr: { avg: 120, max: 160 } };
+    const { instance, account } = await linked({ records: [workout] });
+    account.state.heartRate = consent;
+    instance.setHeartRate(consent);
+    await instance.run();
+    assert.deepEqual(account.state.rides.get("1"), { id: "1", kind: "workout" });
+  });
+}
