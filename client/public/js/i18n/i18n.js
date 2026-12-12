@@ -1,12 +1,13 @@
 // Dependency-free i18n: module-state locale, flat dictionaries, {name} interpolation.
 import en from "./en.js";
 import de from "./de.js";
+import fr from "./fr.js";
 
-export const SUPPORTED_LOCALES = ["en", "de"];
+export const SUPPORTED_LOCALES = ["en", "de", "fr"];
 export const DEFAULT_LOCALE = "en";
 export const LOCALE_KEY = "openradlr.locale";
 
-const dictionaries = { en, de };
+const dictionaries = { en, de, fr };
 let locale = DEFAULT_LOCALE;
 
 function baseLanguage(tag) {

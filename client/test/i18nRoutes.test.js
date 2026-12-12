@@ -4,16 +4,32 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
+import fr from "../public/js/i18n/fr.js";
+import { SUPPORTED_LOCALES } from "../public/js/i18n/i18n.js";
+
+const OTHERS = { de, fr };
 
 const ROUTES_DIR = new URL("../../routes/", import.meta.url);
 const routes = readdirSync(ROUTES_DIR)
   .filter((f) => f.endsWith(".json"))
   .map((f) => JSON.parse(readFileSync(new URL(f, ROUTES_DIR), "utf8")));
 
-test("each bundled route has an English description matching its file, and a German one", () => {
+test("each bundled route has an English description matching its file", () => {
   assert.ok(routes.length > 0);
   for (const { id, description } of routes) {
     assert.equal(en[`route.${id}.description`], description, `en route.${id}.description`);
-    assert.ok(de[`route.${id}.description`], `de route.${id}.description`);
+  }
+});
+
+test("every supported language is covered by this test", () => {
+  assert.deepEqual(Object.keys(OTHERS), SUPPORTED_LOCALES.filter((code) => code !== "en"));
+});
+
+test("each bundled route has a description in every other language and keeps its English name", () => {
+  for (const [code, dictionary] of Object.entries(OTHERS)) {
+    for (const { id } of routes) {
+      assert.ok(dictionary[`route.${id}.description`], `${code} route.${id}.description`);
+      assert.equal(dictionary[`route.${id}.name`], en[`route.${id}.name`], `${code} route.${id}.name`);
+    }
   }
 });

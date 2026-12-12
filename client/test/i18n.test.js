@@ -11,9 +11,10 @@ test("detectLocale: saved choice wins over browser languages", () => {
   assert.equal(detectLocale({ saved: "de", languages: ["en"] }), "de");
 });
 test("detectLocale: first supported base language is used", () => {
-  assert.equal(detectLocale({ languages: ["fr", "de-AT"] }), "de");
+  assert.equal(detectLocale({ languages: ["nl", "de-AT"] }), "de");
   assert.equal(detectLocale({ languages: ["DE"] }), "de");
   assert.equal(detectLocale({ languages: ["de-DE-u-co-phonebk"] }), "de");
+  assert.equal(detectLocale({ languages: ["fr-CA"] }), "fr");
 });
 test("detectLocale: falls back to en", () => {
   assert.equal(detectLocale({ languages: ["zh-Hans"] }), "en");
@@ -22,7 +23,7 @@ test("detectLocale: falls back to en", () => {
   assert.equal(detectLocale(), "en");
 });
 test("detectLocale: unsupported saved value is ignored", () => {
-  assert.equal(detectLocale({ saved: "fr", languages: ["de"] }), "de");
+  assert.equal(detectLocale({ saved: "nl", languages: ["de"] }), "de");
 });
 
 test("t interpolates params", () => {
