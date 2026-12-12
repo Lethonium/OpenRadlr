@@ -40,7 +40,7 @@ Qué funciona dónde:
 3. Pulsa el botón de conexión de tu rodillo y elígelo en la lista del navegador. Si no aparece nada, despierta el rodillo pedaleando y cierra cualquier otra aplicación que esté conectada a él.
 4. Elige una ruta y pedalea.
 
-Tu perfil con peso, FTP y dispositivos se queda en el almacenamiento de tu navegador en ese dispositivo. Varios ciclistas pueden compartir un mismo dispositivo, y la cuenta es opcional, solo para guardar una copia de tu progreso.
+Sin cuenta, tu perfil con peso, FTP y dispositivos se queda en el almacenamiento de tu navegador en ese dispositivo. Varios ciclistas pueden compartir un mismo dispositivo. Una cuenta opcional guarda una copia de tu perfil, tu progreso y tus salidas y los sincroniza con tus otros dispositivos, la frecuencia cardiaca solo si lo permites.
 
 ## Qué añade la aplicación para Android
 

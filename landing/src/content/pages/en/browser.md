@@ -40,7 +40,7 @@ What works where:
 3. Press the connect button for your trainer and choose it from the browser's list. If nothing appears, wake the trainer by pedalling, and close any other app that is connected to it.
 4. Pick a route and ride.
 
-Your profile with weight, FTP and devices stays in your browser's storage on that device. Several riders can share one device, and an account is optional, only to back up your progress.
+Without an account, your profile with weight, FTP and devices stays in your browser's storage on that device. Several riders can share one device. An optional account backs up your profile, progress and rides and syncs them to your other devices, with heart rate only if you allow it.
 
 ## What the Android app adds
 

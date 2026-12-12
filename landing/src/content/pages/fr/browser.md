@@ -40,7 +40,7 @@ Ce qui fonctionne où :
 3. Appuie sur le bouton de connexion de ton home-trainer et choisis-le dans la liste du navigateur. Si rien n'apparaît, réveille le home-trainer en pédalant et ferme toute autre application qui y est connectée.
 4. Choisis un parcours et roule.
 
-Ton profil avec poids, FTP et appareils reste dans le stockage de ton navigateur sur cet appareil. Plusieurs cyclistes peuvent partager un appareil, et un compte est facultatif, uniquement pour sauvegarder ta progression.
+Sans compte, ton profil avec poids, FTP et appareils reste dans le stockage de ton navigateur sur cet appareil. Plusieurs cyclistes peuvent partager un appareil. Un compte facultatif sauvegarde ton profil, ta progression et tes sorties et les synchronise avec tes autres appareils, la fréquence cardiaque seulement si tu l’autorises.
 
 ## Ce qu'ajoute l'application Android
 

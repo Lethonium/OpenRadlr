@@ -86,7 +86,7 @@ export default {
     "Ja. Fahren kostet nichts, es gibt kein Abo und keine Funktionen hinter einer Paywall. Der Code ist Open Source, also kann jeder auch einen eigenen Server betreiben.",
   "faq.2.q": "Brauche ich ein Konto?",
   "faq.2.a":
-    "Nein. Gib einen Namen ein und fahr los. Dein Profil (Gewicht, FTP, Geräte) bleibt auf deinem Gerät und mehrere Fahrer können es sich teilen. Ein Konto ist freiwillig: Melde dich mit einem Code per E-Mail oder mit einem Passkey an, um deinen Fortschritt zu sichern. Strava brauchst du nur für Uploads.",
+    "Nein. Gib einen Namen ein und fahr los. Dein Profil (Gewicht, FTP, Geräte) bleibt auf deinem Gerät und mehrere Fahrer können es sich teilen. Ein Konto ist freiwillig: Melde dich mit einem Code per E-Mail oder mit einem Passkey an, um Profil, Fortschritt und Fahrten zu sichern und auf deinen anderen Geräten zu nutzen. Die Herzfrequenz wird nur gesichert, wenn du es erlaubst. Strava brauchst du nur für Uploads.",
   "faq.3.q": "Gibt es eine Android-App?",
   "faq.3.a": "Ja. Die kostenlose Android-App verbindet sich über natives Bluetooth mit deinem Trainer. {link}.",
   "faq.3.link": "Android-App holen",

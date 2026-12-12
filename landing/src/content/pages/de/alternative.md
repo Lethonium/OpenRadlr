@@ -38,7 +38,7 @@ Ein Strich bedeutet, dass wir die Antwort auf der Website des Produkts nicht pr�
 
 ## Was OpenRadlr anders macht
 
-**Kein Abo und kein Konto.** Seite öffnen, Namen eintippen, Trainer verbinden, losfahren. Dein Profil mit Gewicht, FTP und Geräten bleibt auf deinem Gerät. Ein Konto ist optional und sichert nur deinen Fortschritt. Für den vollen Zugang zu Zwift brauchst du ein kostenpflichtiges Abo. Bei ROUVY kannst du nach der Testphase bis zu 20 km pro Monat kostenlos fahren. Für Kinomap brauchst du ein Konto.
+**Kein Abo und kein Konto.** Seite öffnen, Namen eintippen, Trainer verbinden, losfahren. Ohne Konto bleibt dein Profil mit Gewicht, FTP und Geräten auf deinem Gerät. Ein Konto ist optional: Es sichert Profil, Fortschritt und Fahrten und gleicht sie mit deinen anderen Geräten ab, die Herzfrequenz nur, wenn du es erlaubst. Für den vollen Zugang zu Zwift brauchst du ein kostenpflichtiges Abo. Bei ROUVY kannst du nach der Testphase bis zu 20 km pro Monat kostenlos fahren. Für Kinomap brauchst du ein Konto.
 
 **Open Source und Selbst-Hosting.** Der Server ist in Rust geschrieben, der Client in reinem JavaScript, und ein einziger Docker-Container betreibt das Ganze. Ein Verein oder eine Schule kann einen eigenen Server auf einem kleinen VPS oder zu Hause betreiben. Keines der anderen Angebote kannst du selbst hosten.
 

@@ -86,7 +86,7 @@ export default {
     "Oui. Rouler est gratuit, sans abonnement ni fonctions payantes. Le code est open source : chacun peut aussi faire tourner son propre serveur.",
   "faq.2.q": "Faut-il un compte ?",
   "faq.2.a":
-    "Non. Saisis un nom et roule. Ton profil (poids, FTP, appareils) reste sur ton appareil et plusieurs cyclistes peuvent le partager. Un compte est facultatif : connecte-toi avec un code reçu par e-mail ou avec une clé d’accès pour sauvegarder ta progression. Connecter Strava ne sert que pour les envois.",
+    "Non. Saisis un nom et roule. Ton profil (poids, FTP, appareils) reste sur ton appareil et plusieurs cyclistes peuvent le partager. Un compte est facultatif : connecte-toi avec un code reçu par e-mail ou avec une clé d’accès pour sauvegarder ton profil, ta progression et tes sorties et les retrouver sur tes autres appareils. La fréquence cardiaque n’est sauvegardée que si tu l’autorises. Connecter Strava ne sert que pour les envois.",
   "faq.3.q": "Y a-t-il une appli Android ?",
   "faq.3.a": "Oui. L’appli Android gratuite se connecte à ton home-trainer par le Bluetooth natif. {link}.",
   "faq.3.link": "Télécharge l’appli Android",

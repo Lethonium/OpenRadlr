@@ -40,7 +40,7 @@ Was wo funktioniert:
 3. Drück den Verbinden-Knopf für deinen Trainer und wähl ihn aus der Liste des Browsers. Erscheint nichts, weck den Trainer durch Treten und schließe jede andere App, die mit ihm verbunden ist.
 4. Such dir eine Strecke aus und fahr los.
 
-Dein Profil mit Gewicht, FTP und Geräten bleibt im Speicher deines Browsers auf diesem Gerät. Mehrere Fahrer können sich ein Gerät teilen, und ein Konto ist optional, nur um deinen Fortschritt zu sichern.
+Ohne Konto bleibt dein Profil mit Gewicht, FTP und Geräten im Speicher deines Browsers auf diesem Gerät. Mehrere Fahrer können sich ein Gerät teilen. Ein optionales Konto sichert Profil, Fortschritt und Fahrten und gleicht sie mit deinen anderen Geräten ab, die Herzfrequenz nur, wenn du es erlaubst.
 
 ## Was die Android-App zusätzlich bietet
 

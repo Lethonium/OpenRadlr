@@ -86,7 +86,7 @@ export default {
     "Sí. Pedalear es gratis, sin suscripción y sin funciones de pago. El código es abierto, así que cualquiera puede montar también su propio servidor.",
   "faq.2.q": "¿Necesito una cuenta?",
   "faq.2.a":
-    "No. Escribe un nombre y pedalea. Tu perfil (peso, FTP, dispositivos) se queda en tu dispositivo y varios ciclistas pueden compartirlo. La cuenta es opcional: entra con un código que te llega por correo o con una llave de acceso para guardar tu progreso. Conectar Strava solo hace falta para subir salidas.",
+    "No. Escribe un nombre y pedalea. Tu perfil (peso, FTP, dispositivos) se queda en tu dispositivo y varios ciclistas pueden compartirlo. La cuenta es opcional: entra con un código que te llega por correo o con una llave de acceso para guardar tu perfil, tu progreso y tus salidas y usarlos en tus otros dispositivos. La frecuencia cardiaca solo se guarda si lo permites. Conectar Strava solo hace falta para subir salidas.",
   "faq.3.q": "¿Hay una app para Android?",
   "faq.3.a": "Sí. La app gratuita para Android se conecta a tu rodillo con Bluetooth nativo. {link}.",
   "faq.3.link": "Descarga la app para Android",

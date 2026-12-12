@@ -86,7 +86,7 @@ export default {
     "Yes. Riding is free, with no subscription and no paywalled features. The code is open source, so anyone can run their own server too.",
   "faq.2.q": "Do I need an account?",
   "faq.2.a":
-    "No. Enter a name and ride. Your profile (weight, FTP, devices) stays on your device, and several riders can share one. An account is optional: sign in with an emailed code or a passkey to back up your progress. Connecting Strava is only needed for uploads.",
+    "No. Enter a name and ride. Your profile (weight, FTP, devices) stays on your device, and several riders can share one. An account is optional: sign in with an emailed code or a passkey to back up your profile, progress and rides and use them on your other devices. Heart rate is only backed up if you allow it. Connecting Strava is only needed for uploads.",
   "faq.3.q": "Is there an Android app?",
   "faq.3.a": "Yes. The free Android app connects to your trainer through native Bluetooth. {link}.",
   "faq.3.link": "Get the Android app",

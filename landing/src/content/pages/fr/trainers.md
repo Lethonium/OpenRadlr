@@ -50,7 +50,7 @@ Si la puissance reste à zéro : regarde la LED ou l'écran du home-trainer pour
 ## Manettes, fréquence cardiaque et capteurs de puissance
 
 - **Manettes.** Les manettes Zwift Click, Play et Ride et les appareils OpenBikeControl changent de rapport, de voie et pilotent les menus. La Zwift Click v2 est vérifiée ; Play et Click v1 ne sont pas testées. Associe-les avec *Manette*.
-- **Fréquence cardiaque.** Toute ceinture cardiaque Bluetooth fonctionne, et ses données restent sur ton appareil. Beaucoup de home-trainers peuvent aussi relayer la fréquence cardiaque.
+- **Fréquence cardiaque.** Toute ceinture cardiaque Bluetooth fonctionne, et ses mesures restent sur ton appareil. Avec un compte, tu peux aussi choisir de sauvegarder ta fréquence cardiaque moyenne par sortie ; c’est désactivé par défaut. Beaucoup de home-trainers peuvent aussi relayer la fréquence cardiaque.
 - **Un capteur de puissance sur un home-trainer classique.** Un capteur de puissance Bluetooth sur ton vélo te permet de jouer avec un home-trainer non connecté. Tu as ta puissance, mais pas de contrôle de la résistance : le home-trainer ne peut donc ni suivre les pentes ni tenir des objectifs ERG.
 - **Pas de home-trainer du tout ?** L'écran de départ propose un home-trainer simulé : règle ta puissance avec les touches fléchées et essaie l'île.
 

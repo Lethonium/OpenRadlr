@@ -38,7 +38,7 @@ Un guion significa que no pudimos verificar la respuesta en el sitio web del pro
 
 ## En qué se diferencia OpenRadlr
 
-**Sin suscripción y sin cuenta.** Abre la página, escribe un nombre, conecta el rodillo y pedalea. Tu perfil con peso, FTP y dispositivos se queda en tu dispositivo. La cuenta es opcional y solo guarda una copia de tu progreso. El acceso completo a Zwift requiere una suscripción de pago. Después de la prueba, ROUVY te permite recorrer hasta 20 km gratis al mes. Kinomap requiere una cuenta.
+**Sin suscripción y sin cuenta.** Abre la página, escribe un nombre, conecta el rodillo y pedalea. Sin cuenta, tu perfil con peso, FTP y dispositivos se queda en tu dispositivo. La cuenta es opcional: guarda una copia de tu perfil, tu progreso y tus salidas y los sincroniza con tus otros dispositivos, la frecuencia cardiaca solo si lo permites. El acceso completo a Zwift requiere una suscripción de pago. Después de la prueba, ROUVY te permite recorrer hasta 20 km gratis al mes. Kinomap requiere una cuenta.
 
 **Código abierto y alojamiento propio.** El servidor está escrito en Rust, el cliente en JavaScript sin más, y un solo contenedor Docker lo ejecuta todo. Un club o un colegio puede alojar su propio servidor en un VPS pequeño o en casa. Ninguna de las demás puedes alojarla tú.
 

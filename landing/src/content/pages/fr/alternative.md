@@ -38,7 +38,7 @@ Un tiret signifie que nous n'avons pas pu vérifier la réponse sur le site du p
 
 ## Ce qu'OpenRadlr fait autrement
 
-**Pas d'abonnement, pas de compte.** Ouvre la page, saisis un nom, connecte le home-trainer, roule. Ton profil avec poids, FTP et appareils reste sur ton appareil. Un compte est facultatif et ne sert qu'à sauvegarder ta progression. L’accès complet à Zwift nécessite un abonnement payant. Après la période d’essai, ROUVY te permet de rouler gratuitement jusqu’à 20 km par mois. Kinomap demande un compte.
+**Pas d'abonnement, pas de compte.** Ouvre la page, saisis un nom, connecte le home-trainer, roule. Sans compte, ton profil avec poids, FTP et appareils reste sur ton appareil. Un compte est facultatif : il sauvegarde ton profil, ta progression et tes sorties et les synchronise avec tes autres appareils, la fréquence cardiaque seulement si tu l’autorises. L’accès complet à Zwift nécessite un abonnement payant. Après la période d’essai, ROUVY te permet de rouler gratuitement jusqu’à 20 km par mois. Kinomap demande un compte.
 
 **Open source et auto-hébergement.** Le serveur est écrit en Rust, le client en JavaScript simple, et un seul conteneur Docker fait tourner l'ensemble. Un club ou une école peut héberger son propre serveur sur un petit VPS ou à la maison. Aucun des autres ne peut être hébergé par toi.
 
