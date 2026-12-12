@@ -2,7 +2,7 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import de from "../public/js/i18n/de.js";
 import {
-  detectLocale, getLocale, setLocale, t, tn, initLocale, saveLocale, LOCALE_KEY,
+  detectLocale, getLocale, setLocale, t, tn, initLocale, saveLocale, LOCALE_KEY, withoutLang,
 } from "../public/js/i18n/i18n.js";
 
 afterEach(() => setLocale("en"));
@@ -112,4 +112,20 @@ test("an unsupported or empty ?lang= changes nothing", () => {
     assert.equal(initLocale({ storage, languages: ["es"], query }), "de");
     assert.equal(storage.getItem(LOCALE_KEY), "de");
   }
+});
+
+test("withoutLang drops only lang, keeping the other parameters and the hash", () => {
+  assert.equal(withoutLang("https://app.example/?lang=fr&stats=1#ride"), "https://app.example/?stats=1#ride");
+  assert.equal(withoutLang("https://app.example/?lang=es"), "https://app.example/");
+});
+test("withoutLang returns null when there is nothing to drop", () => {
+  assert.equal(withoutLang("https://app.example/?stats=1"), null);
+});
+test("a language chosen after a ?lang= link survives a reload", () => {
+  const storage = fakeStorage();
+  const href = "https://app.example/?lang=fr";
+  assert.equal(initLocale({ storage, languages: ["en"], query: new URL(href).search }), "fr");
+  const reloaded = withoutLang(href);
+  saveLocale("es", storage);
+  assert.equal(initLocale({ storage, languages: ["en"], query: new URL(reloaded).search }), "es");
 });

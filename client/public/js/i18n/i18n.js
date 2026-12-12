@@ -69,6 +69,17 @@ export function initLocale({ storage, languages, query } = {}) {
   return setLocale(detectLocale({ saved, languages }));
 }
 
+/**
+ * The address without its `lang` parameter, other parameters and the hash kept;
+ * null when it has none. The app drops it once applied, so a reload keeps a later choice.
+ */
+export function withoutLang(href) {
+  const url = new URL(href);
+  if (!url.searchParams.has("lang")) return null;
+  url.searchParams.delete("lang");
+  return url.href;
+}
+
 export function saveLocale(code, storage) {
   try {
     storage?.setItem(LOCALE_KEY, code);

@@ -166,7 +166,7 @@ import { PaddleView } from "./view/paddleView.js";
 import { SeatEnergy, aboardLine, boardingRoute, elsewhereRoute, isCaptain, kindName, normaliseCode, vehicleErrorLine } from "./ride/vehicle.js";
 import { VehicleView } from "./view/vehicleView.js";
 import { applyTranslations } from "./i18n/apply.js";
-import { getLocale, initLocale, saveLocale, setLocale, t, tn } from "./i18n/i18n.js";
+import { getLocale, initLocale, saveLocale, setLocale, t, tn, withoutLang } from "./i18n/i18n.js";
 import { languageOptions } from "./i18n/selector.js";
 import { displayFrame, rideId, workoutPlanFrame } from "./display/displayFrame.js";
 import { PairingSession, claimCode, isPaired, renewScreenKey, screenKey } from "./net/screenPairing.js";
@@ -7993,6 +7993,11 @@ function frame() {
 }
 
 initLocale({ storage: browserStorage(), languages: navigator.languages, query: location.search });
+{
+  // A ?lang= link is applied once; without it in the address a reload keeps a later choice.
+  const clean = withoutLang(location.href);
+  if (clean) history.replaceState(history.state, "", clean);
+}
 relocalise();
 initSetup();
 gateActiveRider();
