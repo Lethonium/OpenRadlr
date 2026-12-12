@@ -93,3 +93,9 @@ test("content pages have a title and description that fit a search result", () =
     assert.ok(description.length <= 155, `${file}: description is ${description.length} characters`);
   }
 });
+
+test("every search page is published in every locale", () => {
+  for (const page of ["alternative", "trainers", "browser"]) {
+    for (const lang of LOCALES) assert.ok(ROUTES[page][lang], `ROUTES.${page}.${lang}`);
+  }
+});
