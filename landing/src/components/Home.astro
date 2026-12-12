@@ -1,0 +1,432 @@
+---
+import { Picture } from "astro:assets";
+import Base from "../layouts/Base.astro";
+import Profile from "./Profile.astro";
+import Clip from "./Clip.astro";
+import RideCta from "./RideCta.astro";
+import { site, appHost, appLink } from "../site";
+import { softwareApplication, faqPage } from "../lib/jsonld.js";
+import { chunks } from "../i18n/format.js";
+import { ROUTES } from "../i18n/routes.js";
+import hero from "../assets/hero.jpg";
+import ride from "../assets/ride.jpg";
+import studio from "../assets/studio.jpg";
+import seasons from "../assets/seasons.jpg";
+
+interface Props {
+  lang: "en" | "de" | "fr" | "es";
+}
+
+const { lang } = Astro.props;
+const t = (await import(`../i18n/home/${lang}.js`)).default as Record<string, string>;
+const app = appLink(lang);
+
+// A link into one of the search pages, only where that page exists in this language.
+const more = (id: "alternative" | "trainers" | "browser") =>
+  ROUTES[id]?.[lang] ? { href: ROUTES[id][lang], text: t[`more.${id}`] } : null;
+const moreTrainers = more("trainers");
+// The FAQ answers that end with a link into a search page (1: free, 4: browsers).
+const faqMore: Record<number, ReturnType<typeof more>> = { 1: more("alternative"), 4: more("browser") };
+
+const devicesUrl = `${site.githubUrl}/blob/main/docs/devices.md`;
+
+const features = Array.from({ length: 11 }, (_, i) => ({
+  title: t[`feature.${i + 1}.title`],
+  text: t[`feature.${i + 1}.text`],
+}));
+
+const faq = Array.from({ length: 6 }, (_, i) => ({
+  q: t[`faq.${i + 1}.q`],
+  a: t[`faq.${i + 1}.a`],
+  link: t[`faq.${i + 1}.link`],
+}));
+// Which answers carry a {link} (the Android one), and where it goes.
+const faqHref: Record<number, string> = { 3: site.googlePlayUrl };
+
+// The same FAQ as plain text for search engines: the {link} placeholder becomes its link text.
+const jsonLd = [
+  softwareApplication({ lang, site, description: t.description }),
+  faqPage(faq.map((item) => ({ q: item.q, a: item.a.replace("{link}", item.link ?? "") })), lang),
+];
+---
+
+
+<Base lang={lang} page="home" jsonLd={jsonLd} overlay fullTitle={t.title} description={t.description}>
+  <section class="hero" aria-labelledby="hero-title">
+    <Picture
+      class="hero-shot"
+      src={hero}
+      formats={["avif", "webp"]}
+      fallbackFormat="jpg"
+      widths={[800, 1280, 1920, 2400]}
+      sizes="100vw"
+      alt={t["hero.alt"]}
+      loading="eager"
+      fetchpriority="high"
+    />
+    <div class="wrap hero-text">
+      <h1 id="hero-title">{t["hero.title"]}</h1>
+      <p class="lede">{t["hero.lede"]}</p>
+      <div class="actions">
+        <a class="button primary large" href={app}>{t["hero.cta"]}</a>
+        <a class="google-play" href={site.googlePlayUrl} aria-label={t["play.aria"]}><img src="/brands/google-play.svg" alt={t["play.alt"]} width="216" height="64" /></a>
+      </div>
+    </div>
+    <div class="hero-ground">
+      <Profile route="col-de-la-forge" lang={lang} caption={t["profile.caption"]} note={t["profile.note"]} />
+    </div>
+  </section>
+
+  <section class="section features" aria-labelledby="features-title">
+    <div class="wrap split">
+      <div class="split-head">
+        <h2 id="features-title">{t["features.title"]}</h2>
+      </div>
+      <ul class="feature-list">
+        {
+          features.map((f) => (
+            <li>
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="section shots" aria-label={t["shots.label"]}>
+    <div class="wrap shots-grid">
+      <Clip
+        name="seasons"
+        still={seasons}
+        sizes="(min-width: 68rem) 68rem, 100vw"
+        alt={t["shots.seasons.alt"]}
+        caption={t["shots.seasons.caption"]}
+      />
+      <figure>
+        <Picture
+          src={ride}
+          formats={["avif", "webp"]}
+          fallbackFormat="jpg"
+          widths={[640, 1080, 1280]}
+          sizes="(min-width: 68rem) 34rem, 100vw"
+          alt={t["shots.ride.alt"]}
+          loading="lazy"
+        />
+        <figcaption>{t["shots.ride.caption"]}</figcaption>
+      </figure>
+      <figure>
+        <Picture
+          src={studio}
+          formats={["avif", "webp"]}
+          fallbackFormat="jpg"
+          widths={[640, 1080, 1600]}
+          sizes="(min-width: 68rem) 34rem, 100vw"
+          alt={t["shots.studio.alt"]}
+          loading="lazy"
+        />
+        <figcaption>{t["shots.studio.caption"]}</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section needs" aria-labelledby="needs-title">
+    <div class="wrap split">
+      <div class="split-head">
+        <h2 id="needs-title">{t["needs.title"]}</h2>
+        <p class="muted">{t["needs.lede"]}</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>{t["needs.1.title"]}</h3>
+          <p>
+            {chunks(t["needs.1.text"]).map((c) => ("param" in c ? <a href={devicesUrl}>{t["needs.1.link"]}</a> : c.text))}
+            {moreTrainers && <> <a href={moreTrainers.href}>{moreTrainers.text}</a></>}
+          </p>
+        </li>
+        <li>
+          <h3>{t["needs.2.title"]}</h3>
+          <p>
+            {chunks(t["needs.2.text"]).map((c) => ("param" in c ? <a href={site.googlePlayUrl}>{t["needs.2.link"]}</a> : c.text))}
+          </p>
+        </li>
+        <li>
+          <h3>{t["needs.3.title"]}</h3>
+          <p>
+            {chunks(t["needs.3.text"]).map((c) => ("param" in c ? <a href={app}>{appHost}</a> : c.text))}
+          </p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section host" id="host" aria-labelledby="host-title">
+    <div class="wrap split">
+      <div class="split-head">
+        <h2 id="host-title">{t["host.title"]}</h2>
+      </div>
+      <div class="host-body">
+        <p>{t["host.p1"]}</p>
+        <pre><code><span class="muted">{t["host.comment"]}</span>
+git clone {site.githubUrl}.git
+cd OpenRadlr
+make up</code></pre>
+        <p>
+          {
+            chunks(t["host.p2"]).map((c) =>
+              "text" in c ? c.text : c.param === "url" ? <code>http://localhost:8080</code> : <a href={site.githubUrl}>{t["host.github"]}</a>,
+            )
+          }
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section faq" aria-labelledby="faq-title">
+    <div class="wrap split">
+      <div class="split-head">
+        <h2 id="faq-title">{t["faq.title"]}</h2>
+      </div>
+      <div class="faq-list">
+        {
+          faq.map((item, i) => (
+            <details>
+              <summary>{item.q}</summary>
+              <p>
+                {chunks(item.a).map((c) => ("param" in c ? <a href={faqHref[i + 1]}>{item.link}</a> : c.text))}
+                {faqMore[i + 1] && <> <a href={faqMore[i + 1]!.href}>{faqMore[i + 1]!.text}</a></>}
+              </p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <RideCta lang={lang} />
+</Base>
+
+<style>
+  /* Hero: the game's own picture, standing on a real route profile. */
+  .hero {
+    position: relative;
+    min-height: min(100svh, 62rem);
+    display: grid;
+    grid-template-rows: 1fr auto;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .hero :global(.hero-shot) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* The rider stands right of the headline on wide screens and in the middle on phones. */
+    object-position: 10% 40%;
+    z-index: -2;
+  }
+  @media (max-width: 48rem) {
+    .hero :global(.hero-shot) {
+      object-position: 58% 40%;
+    }
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(to right, rgb(15 18 22 / 0.85) 0%, rgb(15 18 22 / 0.35) 55%, rgb(15 18 22 / 0) 80%),
+      linear-gradient(to bottom, rgb(15 18 22 / 0.6) 0%, rgb(15 18 22 / 0) 25%);
+  }
+  .hero-text {
+    align-self: end;
+    padding-top: 8rem;
+    padding-bottom: clamp(1.5rem, 4vw, 3rem);
+  }
+  h1 {
+    font-size: clamp(3.5rem, 11vw, 8.5rem);
+    line-height: 0.88;
+    max-width: 11ch;
+    text-shadow: 0 2px 24px rgb(15 18 22 / 0.5);
+  }
+  .lede {
+    margin-top: 1.5rem;
+    font-size: clamp(1.125rem, 2vw, 1.3rem);
+    max-width: 40ch;
+    text-shadow: 0 1px 12px rgb(15 18 22 / 0.8);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 2rem;
+  }
+  .actions .button:not(.primary) {
+    background: rgb(23 27 33 / 0.75);
+    backdrop-filter: blur(6px);
+  }
+  .hero-ground {
+    margin-bottom: -1px;
+  }
+  .hero-ground :global(figcaption) {
+    padding-top: 0.25rem;
+    background: var(--bg);
+  }
+
+  /* Sections */
+  .section {
+    padding-block: clamp(4rem, 10vw, 7.5rem);
+  }
+  .section + .section {
+    border-top: 1px solid var(--border);
+  }
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 2.5rem clamp(2rem, 6vw, 5rem);
+    align-items: start;
+  }
+  .split-head {
+    position: sticky;
+    top: 2rem;
+  }
+  .split-head p {
+    margin-top: 1rem;
+  }
+  @media (max-width: 52rem) {
+    .split {
+      grid-template-columns: 1fr;
+    }
+    .split-head {
+      position: static;
+    }
+  }
+
+  .feature-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 2.25rem 2.5rem;
+  }
+  .feature-list h3 {
+    margin-bottom: 0.4rem;
+  }
+  .feature-list p {
+    color: var(--muted);
+  }
+
+  .shots {
+    padding-top: 0;
+    border-top: 0 !important;
+  }
+  .shots-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1.5rem;
+  }
+  .shots :global(figure) {
+    margin: 0;
+  }
+  /* The seasons loop leads across the full width; the ride and the studio share the row below. */
+  .shots-grid > :global(figure:first-child) {
+    grid-column: 1 / -1;
+  }
+  .shots :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+  }
+  .shots :global(figcaption) {
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  .steps {
+    list-style: none;
+    counter-reset: step;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2rem;
+  }
+  .steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 3.5rem 1fr;
+    column-gap: 1rem;
+  }
+  .steps li::before {
+    content: counter(step);
+    grid-row: span 2;
+    font-family: var(--display);
+    font-style: italic;
+    font-weight: 800;
+    font-size: 3.5rem;
+    line-height: 0.8;
+    color: var(--lemon);
+  }
+  .steps h3 {
+    margin-bottom: 0.4rem;
+  }
+  .steps p {
+    color: var(--muted);
+  }
+
+  .host-body {
+    display: grid;
+    gap: 1.25rem;
+  }
+  pre {
+    margin: 0;
+    padding: 1.25rem 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow-x: auto;
+    line-height: 1.7;
+  }
+
+  .faq-list {
+    border-top: 1px solid var(--border);
+  }
+  details {
+    border-bottom: 1px solid var(--border);
+  }
+  summary {
+    cursor: pointer;
+    padding: 1.1rem 2rem 1.1rem 0;
+    font-weight: 600;
+    font-size: 1.125rem;
+    list-style: none;
+    position: relative;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: "+";
+    position: absolute;
+    right: 0.25rem;
+    color: var(--accent);
+    font-size: 1.5rem;
+    line-height: 1;
+    top: 50%;
+    translate: 0 -50%;
+  }
+  details[open] summary::after {
+    content: "−";
+  }
+  details p {
+    padding-bottom: 1.25rem;
+    color: var(--muted);
+  }
+</style>

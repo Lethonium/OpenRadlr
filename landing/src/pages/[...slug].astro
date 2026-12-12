@@ -1,0 +1,106 @@
+---
+import { getCollection, render } from "astro:content";
+import Base from "../layouts/Base.astro";
+import RideCta from "../components/RideCta.astro";
+import { pathFor } from "../i18n/routes.js";
+import { site } from "../site";
+import { webPage, faqPage } from "../lib/jsonld.js";
+
+// The long-form search pages (src/content/pages/<lang>/<page>.md), each at the
+// path the route map gives it in its language.
+export async function getStaticPaths() {
+  const entries = await getCollection("pages");
+  return entries.map((entry) => ({
+    params: { slug: pathFor(entry.data.page, entry.data.lang).replace(/^\/|\/$/g, "") },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { page, lang, title, description, faq = [] } = entry.data;
+const { Content } = await render(entry);
+const ui = (await import(`../i18n/ui/${lang}.js`)).default as Record<string, string>;
+const abs = (path: string) => new URL(path, site.url).href;
+const url = abs(pathFor(page, lang));
+const jsonLd = [
+  ...webPage({
+    name: title,
+    description,
+    url,
+    lang,
+    breadcrumbs: [
+      { name: ui["brand.aria"], url: abs(pathFor("home", lang)) },
+      { name: title, url },
+    ],
+  }),
+  ...(faq.length > 0 ? [faqPage(faq, lang)] : []),
+];
+---
+
+<Base lang={lang} page={page} title={title} description={description} jsonLd={jsonLd}>
+  <article class="wrap prose page">
+    <Content />
+    {
+      faq.length > 0 && (
+        <section class="faq" aria-labelledby="faq-title">
+          <h2 id="faq-title">{ui["page.faq"]}</h2>
+          {faq.map((item) => (
+            <details>
+              <summary>{item.q}</summary>
+              <p>{item.a}</p>
+            </details>
+          ))}
+        </section>
+      )
+    }
+  </article>
+  <RideCta lang={lang} />
+</Base>
+
+<style>
+  .page :global(table) {
+    /* A wide table scrolls sideways on a phone instead of stretching the page. */
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 1.5rem 0 2rem;
+    font-size: 0.9375rem;
+  }
+  .page :global(th),
+  .page :global(td) {
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+    min-width: 8rem;
+  }
+  .page :global(th) {
+    background: var(--surface);
+    white-space: nowrap;
+  }
+  .page :global(td:first-child),
+  .page :global(th:first-child) {
+    min-width: 7rem;
+    font-weight: 600;
+  }
+  .page :global(ol) {
+    margin: 0 0 1rem 1.25rem;
+    max-width: 68ch;
+  }
+  .faq {
+    margin-top: 3rem;
+  }
+  details {
+    border-bottom: 1px solid var(--border);
+  }
+  summary {
+    cursor: pointer;
+    padding: 1rem 0;
+    font-weight: 600;
+    font-size: 1.125rem;
+  }
+  details p {
+    color: var(--muted);
+  }
+</style>

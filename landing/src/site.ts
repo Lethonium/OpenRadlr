@@ -17,12 +17,21 @@ export const site = {
   // so every self-hoster provides their own.
   privacyUrl: env.PUBLIC_PRIVACY_URL || "",
   imprintUrl: env.PUBLIC_IMPRINT_URL || "",
+  // The directory that lists OpenRadlr; empty = no "Listed on" link in the footer.
+  smartTrainerAppsUrl: env.PUBLIC_SMARTTRAINERAPPS_URL ?? "https://smarttrainerapps.com/apps/openradlr/",
   // Cookie-free Plausible, as in the app. Unset = no analytics script at all.
   plausibleDomain: env.PUBLIC_PLAUSIBLE_DOMAIN || "",
   plausibleScript: env.PUBLIC_PLAUSIBLE_SCRIPT || "https://plausible.io/js/script.js",
   description:
-    "Free, open-source indoor cycling in your browser or on Android. Connect your smart trainer and ride a 3D island through the seasons, day and night, with friends and bots.",
+    "Free, open-source indoor cycling in your browser or on Android. Connect your smart trainer and ride a 3D island with friends and bots.",
 };
 
 /** The app's address without the scheme, for button captions. */
 export const appHost = site.appUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+/** The app's address with the page's language (`?lang=de`), English too, so the app opens in the language the visitor reads. */
+export function appLink(lang: string): string {
+  const url = new URL(site.appUrl);
+  url.searchParams.set("lang", lang);
+  return url.href;
+}
