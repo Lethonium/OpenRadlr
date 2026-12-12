@@ -2,29 +2,48 @@
 import "@fontsource/barlow-condensed/700-italic.css";
 import "@fontsource/barlow-condensed/800-italic.css";
 import "../styles/global.css";
-import { site, appHost } from "../site";
+import LanguageSwitcher from "../components/LanguageSwitcher.astro";
+import { site, appHost, appLink } from "../site";
+import { LOCALES, OG_LOCALE } from "../i18n/locales.js";
+import { pathFor, alternates, ROUTES } from "../i18n/routes.js";
 
 interface Props {
+  /** Page title; " – OpenRadlr" is appended. */
   title?: string;
+  /** A complete title, used as is (the home page). */
+  fullTitle?: string;
   description?: string;
+  /** The page's language. */
+  lang?: "en" | "de" | "fr" | "es";
+  /** The page's id in the route map (src/i18n/routes.js). */
+  page?: string;
+  /** schema.org objects, written as one JSON-LD script each. */
+  jsonLd?: object[];
   /** The header floats over the page's first section (the home hero). */
   overlay?: boolean;
 }
 
-const { title, description = site.description, overlay = false } = Astro.props;
-const fullTitle = title ? `${title} – ${site.name}` : `${site.name} – free indoor cycling, together`;
-const canonical = new URL(Astro.url.pathname, site.url).href;
+const { title, fullTitle: fullTitleProp, description = site.description, lang = "en", page = "home", jsonLd = [], overlay = false } = Astro.props;
+const ui = (await import(`../i18n/ui/${lang}.js`)).default as Record<string, string>;
+const fill = (text: string, params: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k) => params[k] ?? "");
+const fullTitle = fullTitleProp ?? (title ? fill(ui["title.suffix"], { title }) : ui["title.default"]);
+const canonical = new URL(pathFor(page, lang), site.url).href;
+const alts = alternates(page, site.url);
 const ogImage = new URL("/og.png", site.url).href;
+const brandParts = ui["foot.openSource"].split("{brand}");
+const radlerParts = ui["foot.radler"].split("{word}");
+const changelogHref = ROUTES.changelog.en;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {alts.length > 2 && alts.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
     <meta name="theme-color" content="#0f1216" />
     <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="/icons/favicon-64.png" type="image/png" sizes="64x64" />
@@ -36,24 +55,28 @@ const ogImage = new URL("/og.png", site.url).href;
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={OG_LOCALE[lang]} />
+    {LOCALES.filter((l) => l !== lang && alts.some((alt) => alt.hreflang === l)).map((l) => <meta property="og:locale:alternate" content={OG_LOCALE[l]} />)}
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
 
+    {jsonLd.map((data) => <script is:inline type="application/ld+json" set:html={JSON.stringify(data)} />)}
     {site.plausibleDomain && <script is:inline defer data-domain={site.plausibleDomain} src={site.plausibleScript} />}
   </head>
   <body>
-    <a class="skip button" href="#content">Skip to content</a>
+    <a class="skip button" href="#content">{ui.skip}</a>
     <header class:list={["top", { overlay }]}>
       <div class="wrap top-inner">
-        <a class="brand" href="/" aria-label="OpenRadlr home">
+        <a class="brand" href={pathFor("home", lang)} aria-label={ui["brand.aria"]}>
           <img src="/icons/brand-mark.png" alt="" width="46" height="36" />
           <span>Open<span>Radlr</span></span>
         </a>
-        <nav aria-label="Main">
-          <a class="nav-link" href={site.githubUrl}>GitHub</a>
-          <a class="button primary" href={site.appUrl} aria-label={`Ride now on ${appHost}`}>Ride now</a>
+        <nav aria-label={ui["nav.main"]}>
+          <a class="nav-link" href={site.githubUrl}>{ui["nav.github"]}</a>
+          <LanguageSwitcher lang={lang} page={page} />
+          <a class="button primary" href={appLink(lang)} aria-label={fill(ui["nav.rideNowAria"], { host: appHost })}>{ui["nav.rideNow"]}</a>
         </nav>
       </div>
     </header>
@@ -65,16 +88,17 @@ const ogImage = new URL("/og.png", site.url).href;
     <footer class="foot">
       <div class="wrap foot-inner">
         <p>
-          <span class="brand-word">Open<span>Radlr</span></span> is open source.
-          <span class="muted"><i>Radler</i>: German for a cyclist, and for half beer, half lemonade.</span>
+          {brandParts[0]}<span class="brand-word">Open<span>Radlr</span></span>{brandParts[1]}
+          <span class="muted">{radlerParts[0]}<i>{ui["foot.radlerWord"]}</i>{radlerParts[1]}</span>
         </p>
-        <nav aria-label="Footer">
-          <a href={site.appUrl}>Ride in your browser</a>
-          <a href={site.googlePlayUrl}>Android app</a>
-          <a href="/changelog/">Changelog</a>
-          <a href={site.githubUrl}>GitHub</a>
-          {site.privacyUrl && <a href={site.privacyUrl}>Privacy</a>}
-          {site.imprintUrl && <a href={site.imprintUrl}>Imprint</a>}
+        <nav aria-label={ui["foot.nav"]}>
+          <a href={appLink(lang)}>{ui["foot.browser"]}</a>
+          <a href={site.googlePlayUrl}>{ui["foot.android"]}</a>
+          <a href={changelogHref}>{ui["foot.changelog"]}</a>
+          <a href={site.githubUrl}>{ui["foot.github"]}</a>
+          {site.privacyUrl && <a href={site.privacyUrl}>{ui["foot.privacy"]}</a>}
+          {site.imprintUrl && <a href={site.imprintUrl}>{ui["foot.imprint"]}</a>}
+          <LanguageSwitcher lang={lang} page={page} />
         </nav>
       </div>
     </footer>

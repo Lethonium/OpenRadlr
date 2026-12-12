@@ -1,0 +1,23 @@
+// Header, footer and switcher strings. Later languages have exactly these keys.
+export default {
+  "title.default": "OpenRadlr – free indoor cycling, together",
+  "title.suffix": "{title} – OpenRadlr",
+  skip: "Skip to content",
+  "brand.aria": "OpenRadlr home",
+  "nav.main": "Main",
+  "nav.github": "GitHub",
+  "nav.rideNow": "Ride now",
+  "nav.rideNowAria": "Ride now on {host}",
+  "foot.nav": "Footer",
+  "foot.openSource": "{brand} is open source.",
+  "foot.radler": "{word}: German for a cyclist, and for half beer, half lemonade.",
+  "foot.radlerWord": "Radler",
+  "foot.browser": "Ride in your browser",
+  "foot.android": "Android app",
+  "foot.changelog": "Changelog",
+  "foot.github": "GitHub",
+  "foot.privacy": "Privacy",
+  "foot.imprint": "Imprint",
+  "foot.listedOn": "Listed on {site}",
+  "lang.label": "Language",
+};

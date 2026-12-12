@@ -38,6 +38,12 @@ else
   NPM := docker run --rm -t -v "$(CURDIR)/client":/app -w /app $(NODE_IMAGE) npm
 endif
 
+ifneq ($(shell command -v npm 2>/dev/null),)
+  NPM_LANDING := cd landing && npm
+else
+  NPM_LANDING := docker run --rm -t -v "$(CURDIR)/landing":/app -w /app $(NODE_IMAGE) npm
+endif
+
 .PHONY: help
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage: make \033[36m<target>\033[0m\n"} \
@@ -130,7 +136,7 @@ dev-id: ## Like dev, with accounts on http://localhost:8090 (codes by mail with 
 	sh tools/dev-id.sh
 
 .PHONY: test
-test: test-server test-client ## Run all tests
+test: test-server test-client test-landing ## Run all tests
 
 .PHONY: test-server
 test-server: ## Run the Rust tests (simulation, server, end-to-end)
@@ -139,6 +145,12 @@ test-server: ## Run the Rust tests (simulation, server, end-to-end)
 .PHONY: test-client
 test-client: ## Run the browser client tests
 	$(NPM) test
+
+.PHONY: test-landing
+test-landing: ## Build the landing page and run its tests
+	$(NPM_LANDING) ci --no-audit --no-fund
+	$(NPM_LANDING) run build
+	$(NPM_LANDING) test
 
 .PHONY: lint
 lint: lint-server lint-client ## Check formatting and lints

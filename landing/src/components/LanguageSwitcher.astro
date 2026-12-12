@@ -1,0 +1,43 @@
+---
+import { LOCALES, NATIVE_NAMES } from "../i18n/locales.js";
+import { pathFor } from "../i18n/routes.js";
+
+interface Props {
+  lang: string;
+  page: string;
+}
+
+const { lang, page } = Astro.props;
+const ui = (await import(`../i18n/ui/${lang}.js`)).default as Record<string, string>;
+---
+
+{
+  LOCALES.length > 1 && (
+    <nav class="lang" aria-label={ui["lang.label"]}>
+      {LOCALES.map((code) => (
+        <a
+          href={pathFor(page, code)}
+          hreflang={code}
+          lang={code}
+          aria-current={code === lang ? "page" : undefined}
+        >
+          {NATIVE_NAMES[code as keyof typeof NATIVE_NAMES]}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
+<style>
+  .lang {
+    display: flex;
+    gap: 0.75rem;
+  }
+  .lang a {
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .lang a[aria-current="page"] {
+    color: var(--lemon);
+  }
+</style>

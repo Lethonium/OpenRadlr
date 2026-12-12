@@ -26,3 +26,11 @@ export const site = {
 
 /** The app's address without the scheme, for button captions. */
 export const appHost = site.appUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+/** The app's address; non-English pages ask the app for their language (`?lang=de`). */
+export function appLink(lang: string): string {
+  if (lang === "en") return site.appUrl;
+  const url = new URL(site.appUrl);
+  url.searchParams.set("lang", lang);
+  return url.href;
+}
