@@ -5,7 +5,7 @@ title: Free Zwift alternative with races and ERG
 description: OpenRadlr is a free, open-source Zwift alternative for browser and Android. Compare price, platforms and ERG with Zwift, MyWhoosh, ROUVY and Kinomap.
 faq:
   - q: Is there a completely free alternative to Zwift?
-    a: OpenRadlr is free with no subscription and no paywalled features, and MyWhoosh describes itself as a free indoor cycling app. They differ a lot in what they are. OpenRadlr is open source, runs in a browser and needs no account; MyWhoosh is a closed-source app you install.
+    a: OpenRadlr is free with no subscription and no paywalled features, and MyWhoosh describes itself as a free indoor cycling app. They differ a lot in what they are. OpenRadlr is open source, runs in a browser and needs no account; MyWhoosh is an installed app without public source code.
   - q: Can I use my Zwift workouts in OpenRadlr?
     a: Yes. OpenRadlr imports .zwo workout files and runs them in ERG mode, where the trainer holds the target watts. Zwift's own workout library is not part of OpenRadlr, but any .zwo file you have or export from a training-plan site works.
   - q: Does OpenRadlr work with my Zwift Click or Play controller?
@@ -24,17 +24,17 @@ faq:
 
 | | OpenRadlr | Zwift | MyWhoosh | ROUVY | Kinomap |
 | --- | --- | --- | --- | --- | --- |
-| Price | Free | $19.99 or €19.99 per month, $199.99 or €199.99 per year; Zwift Plus $29.99 or €29.99 per month | Described as a free app | €19.99 per month or €179.99 per year (Single plan) | €11.99 per month or €89.99 per year |
+| Price | Free | [$19.99 or €19.99 per month, $199.99 or €199.99 per year; Zwift Plus $29.99 or €29.99 per month](https://support.zwift.com/en_us/pricing-faq-HygeG0ybH7) | Described as a free app | €19.99 per month or €179.99 per year (Single plan) | €11.99 per month or €89.99 per year |
 | Free trial | Not needed | 14 days on monthly plans | Not needed | 7 days | 14 days, then a limited free mode |
 | Platforms | Chrome and Edge on Windows, macOS, Android and ChromeOS; Android app; iPhone and iPad through the Bluefy browser | Mac, iOS, Windows, Android, Apple TV | iOS, Android, macOS, PC | Windows, Mac, iOS, Android, iPad, Apple TV | iOS and Android apps; a web screen on other devices |
-| Runs in a browser | Yes | Not listed | Not listed | Not listed | Display only, paired with the phone app |
-| Open source, self-hostable | Yes, AGPL, one Docker container | No | No | No | No |
-| Account required | No (optional, for backup) | Yes | Log-in | Yes | Yes |
+| Runs in a browser | Yes | No, installed app | No, installed app | No, installed app | No, phone app (a web screen only displays it on another device) |
+| Open source, self-hostable | Yes, AGPL, one Docker container | No public source code | No public source code | No public source code | No public source code |
+| Account required | No (optional, for backup) | Yes | Yes (log in) | Yes | Yes |
 | Group rides and races | Yes, with bots filling quiet roads | Yes | Yes (clubs, events, races) | Yes | Live multiplayer sessions |
-| ERG workouts and .zwo import | Yes | Yes | Workout import through its web builder | Yes (.zwo, .erg, .mrc) | Not confirmed |
-| Strava upload | Yes, plus .fit, .gpx and .tcx download | Yes | Not confirmed | Yes | Yes |
+| ERG workouts and .zwo import | Yes | Yes | Workout import through its web builder | Yes (.zwo, .erg, .mrc) | — |
+| Strava upload | Yes, plus .fit, .gpx and .tcx download | Yes | Uploads to platforms you connect under Connections | Yes | Yes |
 
-Where a cell says "not listed" or "not confirmed", we could not verify the answer on the product's own website and did not want to guess.
+A dash means we could not verify the answer on the product's own website and did not want to guess. "Installed app" means the product's own website lists apps for each platform and no way to ride in a browser.
 
 ## Where OpenRadlr is different
 
@@ -58,6 +58,22 @@ Being honest matters more than winning a table.
 - **Content.** ROUVY rides real video of real roads, and Kinomap is built around video routes. OpenRadlr is a game world.
 - **Polish and reach.** The bigger apps have professional racing leagues, a large library of training plans and years of refinement.
 
+## Switching from Zwift
+
+Moving over takes a few minutes and nothing is deleted on the Zwift side.
+
+1. **Check the trainer.** Any trainer that offers Bluetooth FTMS or Cycling Power works; the [trainer list](/trainers/) shows how to tell. If your trainer only speaks ANT+ FE-C, it will not connect yet.
+2. **Close Zwift.** A trainer accepts one Bluetooth control connection, so quit Zwift and its Companion app before you connect in OpenRadlr, or the power will read zero.
+3. **Bring your workouts.** Export your workouts as .zwo files and import them in OpenRadlr; they run in ERG mode.
+4. **Bring your controller.** A Zwift Click, Play or Ride controller pairs through *Connect controller* and shifts gears, changes lanes and operates menus. A Zwift Cog still works, since OpenRadlr does the shifting in software over FTMS.
+5. **Keep your Strava link.** Connect Strava once and each ride goes up as a virtual ride with a map.
+
+Your Zwift level, XP and unlocks stay in Zwift. OpenRadlr starts from a fresh profile where you enter your weight and FTP, and the spin studio and ERG targets follow that FTP.
+
+## What a first ride looks like
+
+You open the page in Chrome or Edge, type a name and connect the trainer. You pick a route, and there are roads in valleys, along a rocky coast and over a col. Other riders and bots are already on the island, so you can sit on a wheel to save watts, or join a race during its countdown. Every half hour a spin studio class starts if you prefer to follow a coach's blocks. Afterwards you see your power curve, heart rate and climbing, and you can send the ride to Strava or download the file.
+
 ## Which one should you use?
 
 If you want a huge community and plan-driven training, Zwift is the benchmark and costs accordingly. If you want a free app you install and a large racing scene, MyWhoosh is worth a look. If real-world video routes matter most, ROUVY or Kinomap fit better. If you want free, no account, in the browser, open source, or a server of your own, try OpenRadlr. Nothing stops you from using several.
@@ -68,7 +84,7 @@ Not sure whether your trainer works? Read which [trainers are compatible](/train
 
 <!-- Sources, checked December 2026:
 Zwift: https://support.zwift.com/en_us/pricing-faq-HygeG0ybH7 (prices, 14-day trial), https://www.zwift.com/pricing (platforms), https://support.zwift.com/en_us/custom-workouts-ryGOTVEPs (.zwo import), https://support.zwift.com/en_us/zwift-and-third-party-platforms-SypU0LdVr (Strava), https://support.zwift.com/en_us/cycling-activities-ryXAjrqYo (group rides, races)
-MyWhoosh: https://www.mywhoosh.com/ (free app title, platforms, clubs, races, workout import), https://mywhoosh.com/docs/how-do-i-view-my-past-rides-on-mywhoosh/ (third-party connections)
+MyWhoosh: https://www.mywhoosh.com/ (free app title, platforms, clubs, races, workout import), https://mywhoosh.com/docs/partner-connections/ and https://mywhoosh.com/docs/how-do-i-view-my-past-rides-on-mywhoosh/ (log-in, third-party connections; Strava not named there)
 ROUVY: https://rouvy.com/pricing (prices, 7-day trial, platforms, account), https://support.rouvy.com/hc/en-us/articles/33398875835921-Workouts-in-ROUVY (.mrc/.erg/.zwo import), https://rouvy.com/strava, https://rouvy.com/goal/ride-indoor-together (group rides, races)
 Kinomap: https://support.kinomap.com/hc/en-us/articles/115000932446-How-to-choose-your-Kinomap-subscription (plans, 14-day trial), https://www.kinomap.com/en-us/get-started, https://support.kinomap.com/hc/en-us/articles/360020422492-What-are-the-requirements-to-run-the-app-smoothly (platforms), https://support.kinomap.com/hc/en-us/articles/360001052646-Share-Your-Performance-with-the-World (Strava export), https://support.kinomap.com/hc/en-us/articles/16178254412948-How-do-I-create-a-Kinomap-account (account)
 OpenRadlr: docs/devices.md, docs/app.md, README.md in the repository.
