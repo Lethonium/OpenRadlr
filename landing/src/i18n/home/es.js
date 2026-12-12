@@ -6,7 +6,7 @@ export default {
 
   "hero.alt":
     "Un grupo de ciclistas en bicis de carretera, en fila por una carretera rural del mundo 3D de OpenRadlr, con una loma verde entre la bruma de la tarde al fondo.",
-  "hero.title": "Ciclismo indoor gratis, en compañía.",
+  "hero.title": "Ciclismo indoor gratis y en grupo.",
   "hero.lede":
     "Conecta tu rodillo inteligente y pedalea por una isla en 3D durante las cuatro estaciones, con amigos, desconocidos y bots. En el navegador o con la app para Android. Código abierto, sin suscripción.",
   "hero.cta": "Pedalea en el navegador",
@@ -14,23 +14,23 @@ export default {
   "play.alt": "Disponible en Google Play",
 
   "features.title": "Todo lo que necesitas para un invierno sobre el rodillo",
-  "feature.1.title": "Una isla, todos en ella",
+  "feature.1.title": "Una isla para todos",
   "feature.1.text":
-    "Valles, una costa rocosa, pueblos, un puerto de montaña y dos velódromos. Elige una ruta y pedaleas por las mismas carreteras que todos los demás en el servidor.",
+    "Valles, una costa rocosa, pueblos, un puerto de montaña y dos velódromos. Elige una ruta y pedalea por las mismas carreteras que todos los demás en el servidor.",
   "feature.2.title": "Todas las estaciones, de día y de noche",
   "feature.2.text":
     "Flores de primavera, hojas de otoño o nieve, sol, lluvia o tormenta. Sigue pedaleando de noche, entre ventanas iluminadas y el faro.",
   "feature.3.title": "Nunca una carretera vacía",
   "feature.3.text":
     "Cuando hay calma, los bots pedalean contigo, cada uno con su forma física y su estilo. Siempre están marcados y dejan sitio según llega gente.",
-  "feature.4.title": "Rueda y carreras",
+  "feature.4.title": "A rueda y en carrera",
   "feature.4.text": "Ponte a rueda para ahorrar vatios. Entra en una carrera durante la cuenta atrás y luego ataca los puertos y los esprints.",
   "feature.5.title": "Estudio de spinning",
   "feature.5.text":
-    "Cada 30 minutos empieza una clase en grupo. Coach Lemon anuncia los bloques, los objetivos siguen tu FTP y el marcador de la sala clasifica el tiempo en el objetivo.",
+    "Cada 30 minutos empieza una clase en grupo. Coach Lemon anuncia los bloques, los objetivos siguen tu FTP y la clasificación de la sala muestra quién pasa más tiempo en la zona objetivo.",
   "feature.6.title": "Entrenamientos en modo ERG",
   "feature.6.text":
-    "Pedalea las sesiones incluidas o importa tus propios archivos .zwo. El rodillo mantiene los vatios y tú aguantas. Fuera de la bici, en las cafeterías te esperan yoga y circuitos con tu propio peso.",
+    "Pedalea las sesiones incluidas o importa tus propios archivos .zwo. El rodillo mantiene los vatios y tú aguantas. Fuera de la bici, en las cafeterías te esperan yoga y circuitos con el peso corporal.",
   "feature.7.title": "Cambio de marchas virtual",
   "feature.7.text":
     "Marchas para montajes de una sola velocidad, como el Zwift Cog. Cambia con el teclado, con la pantalla o con un Zwift Click, Play o Ride.",
@@ -39,10 +39,10 @@ export default {
     "Cada salida guarda su curva de potencia, su frecuencia cardiaca y su desnivel. Súbela a Strava como salida virtual con mapa, o descarga .fit, .gpx y .tcx.",
   "feature.9.title": "Objetivos y logros",
   "feature.9.text":
-    "Fíjate un objetivo para la temporada y recibe una etapa por semana. Gana insignias por el camino, desde tu primer centenario hasta subir el Everest.",
+    "Fíjate un objetivo para la temporada y recibe una etapa por semana. Gana insignias por el camino, desde tus primeros 100 km hasta subir el Everest.",
   "feature.10.title": "Una segunda pantalla",
   "feature.10.text":
-    "Vincula tu móvil como cabina junto al rodillo y coloca tus propios mosaicos: potencia, frecuencia cardiaca, zonas, mapa.",
+    "Vincula tu móvil como panel de control junto al rodillo y coloca tus propios paneles: potencia, frecuencia cardiaca, zonas, mapa.",
   "feature.11.title": "Navegador y Android",
   "feature.11.text": "Usa Chrome o Edge, o instala la app para Android con Bluetooth nativo para tu rodillo.",
 
@@ -57,7 +57,7 @@ export default {
     "Una salida en OpenRadlr: ciclistas por delante en una subida entre árboles, con la potencia, la velocidad, la cadencia y la pendiente en pantalla.",
   "shots.ride.caption": "En carretera: vatios, velocidad, pendiente y el próximo esprint o puerto.",
   "shots.studio.alt":
-    "El estudio de spinning de OpenRadlr: la monitora en el escenario frente a las ventanas, ciclistas codo con codo, el marcador de la sala y el plan de la clase con objetivo y potencia.",
+    "El estudio de spinning de OpenRadlr: Coach Lemon en el escenario frente a las ventanas, ciclistas codo con codo, la clasificación de la sala y el plan de la clase con objetivo y potencia.",
   "shots.studio.caption": "En el estudio de spinning: una clase cada media hora, bicis codo con codo.",
 
   "needs.title": "Qué necesitas",

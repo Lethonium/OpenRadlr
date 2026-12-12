@@ -10,7 +10,7 @@ export default {
   "nav.rideNowAria": "Jetzt fahren auf {host}",
   "foot.nav": "Fußzeile",
   "foot.openSource": "{brand} ist Open Source.",
-  "foot.radler": "Ein {word} ist beides: halb Bier, halb Limonade, und jemand auf dem Rad.",
+  "foot.radler": "Ein {word} fährt Rad. Und erfrischt auch im Glas.",
   "foot.radlerWord": "Radler",
   "foot.browser": "Im Browser fahren",
   "foot.android": "Android-App",

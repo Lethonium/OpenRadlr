@@ -6,7 +6,7 @@ export default {
 
   "hero.alt":
     "Eine Gruppe Rennradfahrer in einer Reihe auf einer Landstraße in OpenRadlrs 3D-Welt, dahinter ein grüner Höhenzug im Abenddunst.",
-  "hero.title": "Kostenlos Indoor Cycling, gemeinsam.",
+  "hero.title": "Indoor Cycling – kostenlos und gemeinsam.",
   "hero.lede":
     "Verbinde deinen Smart-Trainer und fahre mit Freunden, Fremden und Bots durch eine 3D-Insel und alle vier Jahreszeiten. Im Browser oder mit der Android-App. Open Source, ohne Abo.",
   "hero.cta": "Im Browser fahren",
@@ -27,7 +27,7 @@ export default {
   "feature.4.text": "Häng dich ans Hinterrad und spar Watt. Steig während des Countdowns in ein Rennen ein und kämpf dann um die Anstiege und Sprints.",
   "feature.5.title": "Spinning-Studio",
   "feature.5.text":
-    "Alle 30 Minuten startet ein Gruppenkurs. Coach Lemon sagt die Blöcke an, die Ziele richten sich nach deiner FTP und die Raumtafel zeigt, wer am längsten im Zielbereich war.",
+    "Alle 30 Minuten startet ein Gruppenkurs. Coach Lemon sagt die Blöcke an, die Ziele richten sich nach deiner FTP und die Rangliste im Raum zeigt, wer am längsten im Zielbereich war.",
   "feature.6.title": "Workouts im ERG-Modus",
   "feature.6.text":
     "Fahr die eingebauten Einheiten oder importiere eigene .zwo-Dateien. Der Trainer hält die Watt, du hältst durch. Abseits des Rads warten in den Cafés Yoga und Bodyweight-Zirkel.",
@@ -39,7 +39,7 @@ export default {
     "Jede Fahrt behält ihre Leistungskurve, Herzfrequenz und Höhenmeter. Schick sie als virtuelle Fahrt mit Karte an Strava oder lade .fit, .gpx und .tcx herunter.",
   "feature.9.title": "Ziele und Erfolge",
   "feature.9.text":
-    "Setz dir ein Ziel für die Saison und bekomm für jede Woche eine Etappe. Sammle unterwegs Abzeichen, von deiner ersten Hunderter-Fahrt bis zum Everest.",
+    "Setz dir ein Ziel für die Saison und bekomm für jede Woche eine Etappe. Sammle unterwegs Abzeichen, von deiner ersten 100-km-Fahrt bis zum Everest.",
   "feature.10.title": "Ein zweiter Bildschirm",
   "feature.10.text":
     "Koppel dein Handy als Cockpit neben dem Trainer und ordne deine eigenen Kacheln an: Leistung, Herzfrequenz, Zonen, Karte.",
@@ -57,7 +57,7 @@ export default {
     "Eine Fahrt in OpenRadlr: Fahrer vor dir in einem Anstieg durch Bäume, auf dem Bildschirm Leistung, Geschwindigkeit, Trittfrequenz und Steigung.",
   "shots.ride.caption": "Unterwegs: Watt, Tempo, Steigung und der nächste Sprint oder Anstieg.",
   "shots.studio.alt":
-    "Das Spinning-Studio von OpenRadlr: die Trainerin auf der Bühne vor den Fenstern, Fahrer nebeneinander, die Raumtafel und der Kursplan mit Ziel und Leistung.",
+    "Das Spinning-Studio von OpenRadlr: Coach Lemon auf der Bühne vor den Fenstern, Fahrer nebeneinander, die Rangliste im Raum und der Kursplan mit Ziel und Leistung.",
   "shots.studio.caption": "Im Spinning-Studio: alle 30 Minuten ein Kurs, die Räder Seite an Seite.",
 
   "needs.title": "Was du brauchst",
@@ -73,7 +73,7 @@ export default {
   "needs.3.title": "Einen Namen",
   "needs.3.text": "Öffne {app}, gib einen Namen ein, verbinde deinen Trainer und wähl eine Strecke. Ohne Anmeldung.",
 
-  "host.title": "Open Source. Hoste selbst.",
+  "host.title": "Open Source. Selbst hosten.",
   "host.p1":
     "OpenRadlr ist Open Source und jeder Server ist ein einzelner Docker-Container. Betreibe einen zu Hause für dein WLAN, auf einem kleinen VPS für deinen Verein oder fahr auf unserem. Der Spielserver ist in Rust geschrieben, der Client in reinem JavaScript.",
   "host.comment": "# braucht Docker mit Compose und make",
