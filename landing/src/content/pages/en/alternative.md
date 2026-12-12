@@ -40,7 +40,7 @@ A dash means we could not verify the answer on the product's own website and did
 
 **No subscription and no account.** Open the page, type a name, connect the trainer, ride. Without an account, your profile with weight, FTP and devices stays on your device. An account is optional: it backs up your profile, progress and rides and syncs them to your other devices, with heart rate only if you allow it. Zwift requires a paid membership for full access. After the trial, ROUVY lets you ride up to 20 km a month for free. Kinomap requires an account.
 
-**Open source and self-hosting.** The server is written in Rust, the client is plain JavaScript, and one Docker container runs the whole thing. A club or a school can run its own server on a small VPS or at home. None of the others can be hosted by you.
+**Open source and self-hosting.** The server is written in Rust, the client is plain JavaScript, and one Docker container runs the whole thing. A club or a school can run its own server on a small VPS or at home. None of the others can be hosted by you. OpenRadlr is also part of [OpenBikeNet](https://github.com/OpenBikeNet), an open protocol for letting riders of different indoor cycling apps see each other on shared tracks.
 
 **A browser is enough.** There is nothing to install on Windows, macOS, Chromebooks or Android with Chrome or Edge, because these browsers can talk to your trainer through Web Bluetooth. The [browser page](/browser/) explains this in detail. Android also has a free app with native Bluetooth, and on an iPhone or iPad the Bluefy browser does the job.
 
