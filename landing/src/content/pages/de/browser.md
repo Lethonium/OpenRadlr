@@ -1,0 +1,71 @@
+---
+page: browser
+lang: de
+title: Indoor Cycling im Browser, ohne Installation
+description: Indoor Cycling im Browser mit Chrome oder Edge, ohne Download. Smart Trainer per Bluetooth verbinden oder die kostenlose Android-App nutzen.
+faq:
+  - q: Kann ich im Webbrowser Indoor Cycling machen?
+    a: Ja. Öffne OpenRadlr in Chrome oder Edge unter Windows, macOS, Android oder ChromeOS, verbinde deinen Smart Trainer per Bluetooth und fahr los. Du musst nichts herunterladen oder installieren.
+  - q: Warum funktioniert es nicht in Safari oder Firefox?
+    a: Für die Verbindung zu einem Trainer braucht es Web Bluetooth, eine Browserfunktion, die Chrome und Edge bieten, Safari und Firefox aber nicht. Ohne sie erreicht die Seite deinen Trainer nicht.
+  - q: Funktioniert es auf dem iPhone oder iPad?
+    a: Nicht in Safari. Der kostenlose Bluefy-Browser bringt Web Bluetooth auf iOS, öffne OpenRadlr also dort. Eine OpenRadlr-App für iOS gibt es nicht.
+  - q: Brauche ich einen Trainer, um es auszuprobieren?
+    a: Nein. Wähl auf dem Startbildschirm Simulierte Rolle und stell deine Leistung mit den Pfeiltasten ein.
+---
+
+# Indoor Cycling im Browser
+
+**Mit OpenRadlr kannst du Indoor Cycling im Browser machen: Öffne die Seite in Chrome oder Edge, verbinde deinen Smart Trainer per Bluetooth und fahr los.** Es gibt keinen Download, kein Installationsprogramm und kein Konto. Es läuft unter Windows, macOS, Android und ChromeOS, und die Seite ist das vollständige Spiel: eine 3D-Insel mit anderen Fahrern, Bots, Rennen, Gruppenkursen und ERG-Workouts. Auf dem iPhone oder iPad brauchst du den Bluefy-Browser, und auf Android kannst du stattdessen eine kostenlose App nutzen.
+
+## Warum nur Chrome und Edge?
+
+Eine Webseite kann nur dann mit deinem Trainer sprechen, wenn der Browser **Web Bluetooth** bietet, den Standard, mit dem eine Seite ein Bluetooth-Gerät verbinden kann, nachdem du es aus einer Liste gewählt hast. Chrome und Edge haben ihn. Safari und Firefox nicht, deshalb kann OpenRadlr von dort keinen Trainer erreichen. Das ist eine Grenze der Browser, nicht des Spiels.
+
+Was wo funktioniert:
+
+| Du nutzt | Browser | Funktioniert |
+| --- | --- | --- |
+| Windows, macOS, ChromeOS | Chrome oder Edge | Ja |
+| Android | Chrome oder Edge | Ja, oder nutze die App |
+| Android | App aus Google Play | Ja, mit nativem Bluetooth |
+| iPhone, iPad | Bluefy-Browser | Ja |
+| iPhone, iPad | Safari, Chrome | Kein Bluetooth |
+| Beliebig | Firefox, Safari auf dem Mac | Kein Bluetooth |
+
+## In zwei Minuten starten
+
+1. Öffne die App in Chrome oder Edge.
+2. Tipp einen Namen ein. Das ist die ganze Anmeldung.
+3. Drück den Verbinden-Knopf für deinen Trainer und wähl ihn aus der Liste des Browsers. Erscheint nichts, weck den Trainer durch Treten und schließe jede andere App, die mit ihm verbunden ist.
+4. Such dir eine Strecke aus und fahr los.
+
+Dein Profil mit Gewicht, FTP und Geräten bleibt im Speicher deines Browsers auf diesem Gerät. Mehrere Fahrer können sich ein Gerät teilen, und ein Konto ist optional, nur um deinen Fortschritt zu sichern.
+
+## Was die Android-App zusätzlich bietet
+
+Die kostenlose Android-App in Google Play führt dasselbe Spiel mit **nativem Bluetooth** aus. Das heißt: keine Auswahl im Browser und dieselben Funktionen. Nimm die App, wenn du mit Handy oder Tablet fährst, und den Browser am Computer. Beide verbinden sich mit demselben Server, Fahrer aus beiden sind also auf denselben Straßen unterwegs. Es gibt keine iOS-App; auf dem iPhone oder iPad ist der Bluefy-Browser der Weg.
+
+## Browser oder Desktop-Spiel?
+
+Ein Browserspiel hat für Indoor Cycling echte Vorteile:
+
+- **Keine Installation, keine Updates.** Die Seite ist immer die neueste Version. Vor deiner ersten Fahrt gibt es keinen 1-GB-Download.
+- **Jeder Computer.** Ein Arbeitslaptop, ein Chromebook oder ein altes Tablet reicht, ohne dass etwas installiert wird.
+- **Ein eigener Server ist einfach.** Open Source und ein Docker-Container: Ein Verein kann einen eigenen Server betreiben und gemeinsam fahren.
+- **Das Handy als zweiter Bildschirm.** Koppel dein Handy als Cockpit neben dem Trainer und ordne Kacheln für Leistung, Puls und Zonen an.
+
+Die Nachteile sind ebenfalls real. Ein Browserspiel erreicht nicht die Grafik einer nativen Engine auf einem Gaming-PC, und es hängt von Web Bluetooth ab, das nur manche Browser unterstützen. Auf einem schwachen Gerät fährt OpenRadlr in 2D oder als aufgezeichnetes Video, statt die volle 3D-Welt aufzubauen.
+
+## Ausprobieren ohne Trainer
+
+Wähl auf dem Startbildschirm **Simulierte Rolle** und stell deine Leistung mit den Pfeiltasten ein. Du siehst die Insel, die anderen Fahrer und die Bots und kannst ein Workout ausprobieren. Auch ein Leistungsmesser an einem klassischen Trainer funktioniert, ohne Widerstandssteuerung. Du bist nicht sicher, ob dein Trainer passt? Sieh dir die [Liste kompatibler Smart Trainer](/de/smart-trainer/) an. Du vergleichst mit Zwift und anderen? Die Seite zur [kostenlosen Zwift Alternative](/de/kostenlose-zwift-alternative/) hat die Tabelle.
+
+## Deine Fahrten gehören dir
+
+Jede Fahrt behält ihre Leistungskurve, ihren Puls und ihre Höhenmeter. Sende sie als virtuelle Fahrt mit Karte an Strava oder lade .fit-, .gpx- und .tcx-Dateien herunter. Open Source heißt: Du kannst nachlesen, was die Seite tut, und sie selbst hosten.
+
+<!-- Sources, checked December 2026:
+OpenRadlr: docs/devices.md, docs/app.md, README.md in the repository.
+Web Bluetooth browser support: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API (Chrome and Edge only), https://caniuse.com/web-bluetooth
+-->
