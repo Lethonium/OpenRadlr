@@ -7,6 +7,7 @@
  * once; `showNightState` lets the view prepare them ahead (see `View3D`).
  */
 import * as THREE from "../../three.js";
+import { LAMP_HEAD } from "../assets/buildings/streetLamp.js";
 import { heightSampler } from "./grassField.js";
 import { createOwner } from "./tracker.js";
 
@@ -14,8 +15,8 @@ import { createOwner } from "./tracker.js";
 const POOL = Object.freeze({ size: 11, opacity: 0.6, lift: 0.12 });
 /** Colour of lamp light, linear-ish warm. */
 const WARM = Object.freeze([1, 0.78, 0.45]);
-/** The lamp lights: how high above the ground, strength, reach in metres. */
-const LAMP = Object.freeze({ height: 4.2, intensity: 60, distance: 22 });
+/** The lamp lights: strength, reach in metres. */
+const LAMP = Object.freeze({ intensity: 60, distance: 22 });
 /**
  * Where the headlight sits, from the focus (my bike's bottom bracket): `ahead` metres along the heading and `height`
  * up. A lamp on the bars shines forward from in front of them, so nothing of the bike may be inside its cone: the
@@ -37,13 +38,15 @@ function poolTexture(size = 32) {
     }
   }
   const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
 }
 
 /**
- * Every planned lamp as [x, y, z], the ground's height under it.
- * @param {{settlements?: {lamps: {x: number, z: number}[], ground?: number[]}[]}|undefined} plan
+ * Every planned lamp as [head x, ground under head, head z, LED elevation].
+ * @param {{settlements?: {lamps: {x: number, z: number, yaw?: number}[], ground?: number[]}[]}|undefined} plan
  * @param {{near: import("../../world/groundGrid.js").GroundGrid}} [ground]
  */
 function lampSpots(plan, ground) {
@@ -51,7 +54,11 @@ function lampSpots(plan, ground) {
   const spots = [];
   for (const settlement of plan?.settlements ?? []) {
     const average = settlement.ground?.length ? settlement.ground.reduce((a, b) => a + b, 0) / settlement.ground.length : 0;
-    for (const { x, z } of settlement.lamps) spots.push([x, heightAt?.(x, z) ?? average, z]);
+    for (const { x, z, yaw = 0 } of settlement.lamps) {
+      const hx = x - LAMP_HEAD.reach * Math.cos(yaw);
+      const hz = z + LAMP_HEAD.reach * Math.sin(yaw);
+      spots.push([hx, heightAt?.(hx, hz) ?? average, hz, (heightAt?.(x, z) ?? average) + LAMP_HEAD.height]);
+    }
   }
   return spots;
 }
@@ -129,7 +136,7 @@ export function createNightLights(plan, { settings, track, ground }) {
         nearest.splice(at, 0, { d, spot });
         if (nearest.length > lights.length) nearest.pop();
       }
-      lights.forEach((light, i) => light.position.set(nearest[i].spot[0], nearest[i].spot[1] + LAMP.height, nearest[i].spot[2]));
+      lights.forEach((light, i) => light.position.set(nearest[i].spot[0], nearest[i].spot[3], nearest[i].spot[2]));
     },
     setEnvironment(env) {
       night = Math.min(1, Math.max(0, env.night));

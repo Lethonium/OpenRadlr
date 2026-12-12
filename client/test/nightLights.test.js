@@ -18,7 +18,7 @@ const plan = planOf(world);
 const ground = buildGroundGrids(world.terrain, groundExtent(world.terrain), { season: "summer", long: false, regions: world.regions, masks: plan.masks });
 const day = environmentAt(resolvePreset("day"), "summer");
 const night = environmentAt(resolvePreset("night"), "summer");
-const lamps = plan.settlements.flatMap((s) => s.lamps);
+const heads = plan.settlements.flatMap((s) => s.lamps.map(({ x, z, yaw }) => ({ x: x - 1.65 * Math.cos(yaw), z: z + 1.65 * Math.sin(yaw) })));
 
 const make = (level = "high", track = createTracker().track) =>
   createNightLights(plan, { settings: qualitySettings(level), uniforms: createSharedUniforms(), track, ground });
@@ -30,12 +30,12 @@ const frameAt = (x, z, extra = {}) => {
 };
 const options = (level = "high", track = createTracker().track) => ({ season: "summer", settings: qualitySettings(level), uniforms: createSharedUniforms(), track, ground });
 
-test("lamp pools sit under the planned lamps", () => {
+test("lamp pools sit under the LED heads", () => {
   const layer = make();
   const pools = layer.object.getObjectByName("lamp-pools");
   const position = pools.geometry.getAttribute("position");
-  assert.equal(position.count, lamps.length * 4, "one quad per lamp");
-  lamps.forEach((lamp, i) => {
+  assert.equal(position.count, heads.length * 4, "one quad per lamp");
+  heads.forEach((lamp, i) => {
     const xs = [0, 1, 2, 3].map((k) => position.getX(i * 4 + k));
     const zs = [0, 1, 2, 3].map((k) => position.getZ(i * 4 + k));
     assert.ok(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - lamp.x) < 0.01, "centred on x");
@@ -110,7 +110,7 @@ test("only the nearest lamps get lights", () => {
   const [cx, cz] = city.center;
   layer.update(frameAt(cx, cz));
   assert.equal(layer.lights.length, qualitySettings("high").lampLights);
-  const want = [...lamps].sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)).slice(0, layer.lights.length);
+  const want = [...heads].sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)).slice(0, layer.lights.length);
   const got = layer.lights.map((light) => `${light.position.x.toFixed(2)},${light.position.z.toFixed(2)}`).sort();
   assert.deepEqual(got, want.map((l) => `${l.x.toFixed(2)},${l.z.toFixed(2)}`).sort());
   for (const light of layer.lights) assert.ok(light.intensity > 0 && light.distance === 22);
@@ -185,4 +185,20 @@ test("night lights dispose everything", () => {
   layer.update(frameAt(0, 0));
   layer.dispose();
   assert.equal(tracker.live(), 0);
+});
+
+test("the point light sits at the LED above the post base elevation", () => {
+  const settlement = { lamps: [{ x: 5, z: 2, yaw: Math.PI / 2 }], ground: [10] };
+  const layer = createNightLights({ settlements: [settlement] }, { settings: qualitySettings("high"), track: createTracker().track });
+  layer.setEnvironment(night);
+  layer.update(frameAt(5, 2));
+  assert.deepEqual(layer.lights[0].position.toArray(), [5, 16.35, 3.65]);
+  layer.dispose();
+});
+
+test("the lamp pool fades smoothly across the road when magnified", () => {
+  const layer = make();
+  const texture = layer.object.getObjectByName("lamp-pools").material.map;
+  assert.equal(texture.magFilter, THREE.LinearFilter);
+  layer.dispose();
 });

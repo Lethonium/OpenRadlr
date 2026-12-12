@@ -228,3 +228,40 @@ test("about one house in five has its door on a side", () => {
   assert.ok(side > 0.1 && side < 0.3, `${side}`);
   assert.ok(plots.every((p) => [-1, 0, 1].includes(p.doorSide)));
 });
+
+test("street lamp arms point back to their street from either pavement", () => {
+  const town = city({ roads: [] });
+  const streets = town.streets.filter((s) => !s.existing && s.draw !== false);
+  const lamps = town.lamps.slice(town.junctions.length);
+  assert.ok(lamps.length > 1);
+  for (const { x, z, yaw } of lamps) {
+    assert.ok(streets.some(({ points, width }) => {
+      const offset = (width + town.pavement) / 2;
+      return distanceToLine(x - offset * Math.cos(yaw), z + offset * Math.sin(yaw), points) < 1e-6;
+    }));
+  }
+});
+
+test("junction lamps face the crossing", () => {
+  const town = city({ roads: [] });
+  town.junctions.forEach((junction, i) => {
+    const { x, z, yaw } = town.lamps[i];
+    const distance = Math.hypot(junction.x - x, junction.z - z);
+    assert.ok(Math.hypot(x - distance * Math.cos(yaw) - junction.x, z + distance * Math.sin(yaw) - junction.z) < 1e-6);
+  });
+});
+
+test("lamp posts keep clear of side streets through intersections", () => {
+  const town = city();
+  for (const { x, z } of town.lamps) {
+    for (const street of town.streets.filter((s) => !s.existing && s.draw !== false)) {
+      assert.ok(distanceToLine(x, z, street.points) >= street.width / 2 + 0.22, street.id);
+    }
+  }
+});
+
+test("lamp posts keep clear of a network road crossing the town", () => {
+  const crossing = road("crossing", [[3, -1000], [3, 1000]], 4);
+  const town = city({ roads: [ROAD, crossing] });
+  for (const { x, z } of town.lamps) assert.ok(Math.min(Math.abs(x - 3), Math.abs(z)) >= roadHalfWidth(4) + 0.22);
+});
