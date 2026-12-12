@@ -21,9 +21,11 @@ interface Props {
   jsonLd?: object[];
   /** The header floats over the page's first section (the home hero). */
   overlay?: boolean;
+  /** Keep the page out of search results: no canonical, hreflang or og:url (the 404 page). */
+  noindex?: boolean;
 }
 
-const { title, fullTitle: fullTitleProp, description = site.description, lang = "en", page = "home", jsonLd = [], overlay = false } = Astro.props;
+const { title, fullTitle: fullTitleProp, description = site.description, lang = "en", page = "home", jsonLd = [], overlay = false, noindex = false } = Astro.props;
 const ui = (await import(`../i18n/ui/${lang}.js`)).default as Record<string, string>;
 const fill = (text: string, params: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k) => params[k] ?? "");
 const fullTitle = fullTitleProp ?? (title ? fill(ui["title.suffix"], { title }) : ui["title.default"]);
@@ -49,8 +51,9 @@ const listedParts = ui["foot.listedOn"].split("{site}");
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    {alts.length > 2 && alts.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+    {noindex && <meta name="robots" content="noindex" />}
+    {!noindex && <link rel="canonical" href={canonical} />}
+    {!noindex && alts.length > 2 && alts.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
     <meta name="theme-color" content="#0f1216" />
     <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="/icons/favicon-64.png" type="image/png" sizes="64x64" />
@@ -61,7 +64,7 @@ const listedParts = ui["foot.listedOn"].split("{site}");
     <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {!noindex && <meta property="og:url" content={canonical} />}
     <meta property="og:locale" content={OG_LOCALE[lang]} />
     {LOCALES.filter((l) => l !== lang && alts.some((alt) => alt.hreflang === l)).map((l) => <meta property="og:locale:alternate" content={OG_LOCALE[l]} />)}
     <meta property="og:image" content={ogImage} />

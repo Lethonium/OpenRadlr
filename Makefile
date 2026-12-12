@@ -151,7 +151,7 @@ test-landing: ## Build the landing page and run its tests
 	$(NPM_LANDING) ci --no-audit --no-fund
 	@# The example origin makes dist.test.js check the self-hosted case (nothing hard-codes openradlr.com).
 	export PUBLIC_SITE_URL=https://rides.example.org; $(NPM_LANDING) run build
-	$(NPM_LANDING) test
+	export PUBLIC_SITE_URL=https://rides.example.org; $(NPM_LANDING) test
 
 .PHONY: lint
 lint: lint-server lint-client ## Check formatting and lints

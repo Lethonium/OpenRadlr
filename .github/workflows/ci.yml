@@ -65,6 +65,8 @@ jobs:
         env:
           PUBLIC_SITE_URL: https://rides.example.org
       - run: npm test
+        env:
+          PUBLIC_SITE_URL: https://rides.example.org
 
   android:
     name: Android (native tests and lint)
