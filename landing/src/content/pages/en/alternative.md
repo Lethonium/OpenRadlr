@@ -32,7 +32,7 @@ faq:
 | Account required | No (optional, for backup) | Yes | Yes (log in) | Yes | Yes |
 | Group rides and races | Yes, with bots filling quiet roads | Yes | Yes (clubs, events, races) | Yes | Live multiplayer sessions |
 | ERG workouts and .zwo import | Yes | Yes | Workout import through its web builder | Yes (.zwo, .erg, .mrc) | — |
-| Strava upload | Yes, plus .fit, .gpx and .tcx download | Yes | Uploads to platforms you connect under Connections | Yes | Yes |
+| Strava upload | Yes, plus .fit, .gpx and .tcx download | Yes | Yes | Yes | Yes |
 
 A dash means we could not verify the answer on the product's own website and did not want to guess. "Installed app" means the product's own website lists apps for each platform and no way to ride in a browser.
 
@@ -84,7 +84,7 @@ Not sure whether your trainer works? Read which [trainers are compatible](/train
 
 <!-- Sources, checked December 2026:
 Zwift: https://support.zwift.com/en_us/pricing-faq-HygeG0ybH7 (prices, 14-day trial), https://www.zwift.com/pricing (platforms), https://support.zwift.com/en_us/custom-workouts-ryGOTVEPs (.zwo import), https://support.zwift.com/en_us/zwift-and-third-party-platforms-SypU0LdVr (Strava), https://support.zwift.com/en_us/cycling-activities-ryXAjrqYo (group rides, races)
-MyWhoosh: https://www.mywhoosh.com/ (free app title, platforms, clubs, races, workout import), https://mywhoosh.com/docs/partner-connections/ and https://mywhoosh.com/docs/how-do-i-view-my-past-rides-on-mywhoosh/ (log-in, third-party connections; Strava not named there)
+MyWhoosh: https://www.mywhoosh.com/ (free app title, platforms, clubs, races, workout import), https://mywhoosh.com/docs/partner-connections/ and https://mywhoosh.com/docs/how-do-i-view-my-past-rides-on-mywhoosh/ (log-in, third-party connections; Strava not named there), https://www.giga.de/tech/mywhoosh-mit-strava-verbinden-so-geht-ihr-vor--01KJ5M9VPFVFWTNX38HPBB8NAT (Strava "Connect" button in the integrations list)
 ROUVY: https://rouvy.com/pricing (prices, 7-day trial, platforms, account), https://support.rouvy.com/hc/en-us/articles/33398875835921-Workouts-in-ROUVY (.mrc/.erg/.zwo import), https://rouvy.com/strava, https://rouvy.com/goal/ride-indoor-together (group rides, races)
 Kinomap: https://support.kinomap.com/hc/en-us/articles/115000932446-How-to-choose-your-Kinomap-subscription (plans, 14-day trial), https://www.kinomap.com/en-us/get-started, https://support.kinomap.com/hc/en-us/articles/360020422492-What-are-the-requirements-to-run-the-app-smoothly (platforms), https://support.kinomap.com/hc/en-us/articles/360001052646-Share-Your-Performance-with-the-World (Strava export), https://support.kinomap.com/hc/en-us/articles/16178254412948-How-do-I-create-a-Kinomap-account (account)
 OpenRadlr: docs/devices.md, docs/app.md, README.md in the repository.
