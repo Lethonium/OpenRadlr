@@ -5,9 +5,9 @@ import { LOCALES, DEFAULT_LOCALE } from "./locales.js";
 export const ROUTES = {
   home: { en: "/", de: "/de/", fr: "/fr/", es: "/es/" },
   changelog: { en: "/changelog/" },
-  alternative: { en: "/free-zwift-alternative/", de: "/de/kostenlose-zwift-alternative/" },
-  trainers: { en: "/trainers/", de: "/de/smart-trainer/" },
-  browser: { en: "/browser/", de: "/de/im-browser/" },
+  alternative: { en: "/free-zwift-alternative/", de: "/de/kostenlose-zwift-alternative/", fr: "/fr/alternative-gratuite-a-zwift/" },
+  trainers: { en: "/trainers/", de: "/de/smart-trainer/", fr: "/fr/home-trainers/" },
+  browser: { en: "/browser/", de: "/de/im-browser/", fr: "/fr/dans-le-navigateur/" },
 };
 
 /** The page's path in `lang`, or that language's home when the page has none there. */
