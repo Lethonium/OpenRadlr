@@ -1,0 +1,23 @@
+// En-tête, pied de page et choix de la langue. Mêmes clés que dans en.js.
+export default {
+  "title.default": "OpenRadlr – application home-trainer gratuite",
+  "title.suffix": "{title} – OpenRadlr",
+  skip: "Aller au contenu",
+  "brand.aria": "Accueil OpenRadlr",
+  "nav.main": "Principal",
+  "nav.github": "GitHub",
+  "nav.rideNow": "Rouler",
+  "nav.rideNowAria": "Rouler maintenant sur {host}",
+  "foot.nav": "Pied de page",
+  "foot.openSource": "{brand} est open source.",
+  "foot.radler": "{word} : en allemand, un cycliste, et aussi un panaché moitié bière, moitié limonade.",
+  "foot.radlerWord": "Radler",
+  "foot.browser": "Rouler dans le navigateur",
+  "foot.android": "Appli Android",
+  "foot.changelog": "Journal des modifications (en anglais)",
+  "foot.github": "GitHub",
+  "foot.privacy": "Confidentialité",
+  "foot.imprint": "Mentions légales",
+  "foot.listedOn": "Référencé sur {site}",
+  "lang.label": "Langue",
+};
