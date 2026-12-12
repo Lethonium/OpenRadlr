@@ -5,6 +5,9 @@ import { LOCALES, DEFAULT_LOCALE } from "./locales.js";
 export const ROUTES = {
   home: { en: "/", de: "/de/", fr: "/fr/", es: "/es/" },
   changelog: { en: "/changelog/" },
+  alternative: { en: "/free-zwift-alternative/" },
+  trainers: { en: "/trainers/" },
+  browser: { en: "/browser/" },
 };
 
 /** The page's path in `lang`, or that language's home when the page has none there. */

@@ -104,4 +104,8 @@ export default {
   "last.ride": "Ride now",
   "last.discord": "Join Discord",
   "last.feedback": "Give feedback",
+
+  "more.alternative": "Free Zwift alternative: how OpenRadlr compares",
+  "more.trainers": "Compatible trainers, brand by brand",
+  "more.browser": "Riding in the browser, in detail",
 };

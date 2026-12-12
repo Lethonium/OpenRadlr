@@ -45,10 +45,12 @@ npm run build     # static files in dist/
 | `PUBLIC_PRIVACY_URL` | – | privacy policy link in the footer (the app's `OPENRADLR_PRIVACY_URL`); without it no link is shown |
 | `PUBLIC_IMPRINT_URL` | – | imprint (legal notice) link in the footer, e.g. a page from online-impressum.de; without it no link is shown |
 | `PUBLIC_PLAUSIBLE_DOMAIN` | – | cookie-free Plausible analytics; without it no script is loaded |
+| `PUBLIC_SMARTTRAINERAPPS_URL` | `https://smarttrainerapps.com/apps/openradlr/` | footer link "Listed on Smart Trainer Apps" (the directory that lists OpenRadlr); set it empty to remove the link, e.g. on your own server |
 | `PUBLIC_PLAUSIBLE_SCRIPT` | Plausible Cloud (`https://plausible.io/js/script.js`) | script URL, e.g. your own instance |
 
 Docker Compose fills them from `.env` (`OPENRADLR_LANDING_URL`,
 `OPENRADLR_PUBLIC_URL`, `OPENRADLR_DISCORD_URL`, `OPENRADLR_PRIVACY_URL`,
 `OPENRADLR_LANDING_IMPRINT_URL`,
-`OPENRADLR_LANDING_PLAUSIBLE_DOMAIN`, and `PUBLIC_PLAUSIBLE_SCRIPT` from
+`OPENRADLR_LANDING_PLAUSIBLE_DOMAIN`, `PUBLIC_SMARTTRAINERAPPS_URL` from
+`OPENRADLR_LANDING_SMARTTRAINERAPPS_URL` (left unset it keeps the default; an empty value removes the link), and `PUBLIC_PLAUSIBLE_SCRIPT` from
 `OPENRADLR_ANALYTICS_SCRIPT`, the same script the app uses). Deployment: [docs/deploy.md](../docs/deploy.md#landing-page).

@@ -17,6 +17,8 @@ export const site = {
   // so every self-hoster provides their own.
   privacyUrl: env.PUBLIC_PRIVACY_URL || "",
   imprintUrl: env.PUBLIC_IMPRINT_URL || "",
+  // The directory that lists OpenRadlr; empty = no "Listed on" link in the footer.
+  smartTrainerAppsUrl: env.PUBLIC_SMARTTRAINERAPPS_URL ?? "https://smarttrainerapps.com/apps/openradlr/",
   // Cookie-free Plausible, as in the app. Unset = no analytics script at all.
   plausibleDomain: env.PUBLIC_PLAUSIBLE_DOMAIN || "",
   plausibleScript: env.PUBLIC_PLAUSIBLE_SCRIPT || "https://plausible.io/js/script.js",

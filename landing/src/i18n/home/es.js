@@ -104,4 +104,8 @@ export default {
   "last.ride": "Pedalear ya",
   "last.discord": "Unirse a Discord",
   "last.feedback": "Enviar comentarios",
+
+  "more.alternative": "Alternativa gratuita a Zwift: la comparativa",
+  "more.trainers": "Rodillos compatibles, marca por marca",
+  "more.browser": "Rodar en el navegador, en detalle",
 };

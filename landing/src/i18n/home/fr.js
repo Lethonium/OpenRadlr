@@ -104,4 +104,8 @@ export default {
   "last.ride": "Rouler maintenant",
   "last.discord": "Rejoindre Discord",
   "last.feedback": "Donner un avis",
+
+  "more.alternative": "Alternative gratuite à Zwift : la comparaison",
+  "more.trainers": "Home-trainers compatibles, marque par marque",
+  "more.browser": "Rouler dans le navigateur, en détail",
 };

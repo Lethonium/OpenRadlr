@@ -112,6 +112,7 @@ don't want a landing page leave this out; nothing changes for them.
    # OPENRADLR_DISCORD_URL=https://discord.gg/your-invite  # optional, community link in app + landing
    # OPENRADLR_PRIVACY_URL=https://...                # optional, privacy link (start menu + landing footer)
    # OPENRADLR_LANDING_IMPRINT_URL=https://...        # optional, imprint link in the footer
+   # OPENRADLR_LANDING_SMARTTRAINERAPPS_URL=           # footer link "Listed on Smart Trainer Apps"; unset = OpenRadlr's entry, empty = no link
    ```
 
 3. `make up`. The bundled Caddy serves the landing page on the bare domain,

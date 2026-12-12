@@ -59,3 +59,37 @@ test("the real routes: unique, slash-delimited, prefixed by language, one per pu
 test("every published locale has a home path", () => {
   for (const lang of LOCALES) assert.ok(ROUTES.home[lang], `ROUTES.home.${lang}`);
 });
+
+// Every Markdown page in the `pages` content collection has a route in its language.
+import { readdirSync, readFileSync } from "node:fs";
+
+test("every content page has a ROUTES path for its page and language", () => {
+  const dir = new URL("../src/content/pages/", import.meta.url);
+  const files = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".md"));
+  assert.ok(files.length >= 3, "the pages collection has entries");
+  for (const file of files) {
+    const front = readFileSync(new URL(file, dir), "utf8").split(/^---$/m)[1];
+    const page = front.match(/^page:\s*(\S+)/m)?.[1];
+    const lang = front.match(/^lang:\s*(\S+)/m)?.[1];
+    assert.ok(ROUTES[page]?.[lang], `${file}: ROUTES.${page}.${lang}`);
+    assert.ok(file.startsWith(`${lang}/`), `${file} lives in its language folder`);
+  }
+});
+
+test("the three search pages are published in English", () => {
+  assert.equal(ROUTES.alternative.en, "/free-zwift-alternative/");
+  assert.equal(ROUTES.trainers.en, "/trainers/");
+  assert.equal(ROUTES.browser.en, "/browser/");
+});
+
+test("content pages have a title and description that fit a search result", () => {
+  const dir = new URL("../src/content/pages/", import.meta.url);
+  for (const file of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".md"))) {
+    const front = readFileSync(new URL(file, dir), "utf8").split(/^---$/m)[1];
+    const title = front.match(/^title:\s*(.+)$/m)[1];
+    const description = front.match(/^description:\s*(.+)$/m)[1];
+    // The layout appends " – OpenRadlr" (in English; other suffixes are no longer).
+    assert.ok(title.length + 12 <= 60, `${file}: title is ${title.length + 12} characters`);
+    assert.ok(description.length <= 155, `${file}: description is ${description.length} characters`);
+  }
+});

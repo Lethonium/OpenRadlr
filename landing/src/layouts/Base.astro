@@ -33,6 +33,13 @@ const ogImage = new URL("/og.png", site.url).href;
 const brandParts = ui["foot.openSource"].split("{brand}");
 const radlerParts = ui["foot.radler"].split("{word}");
 const changelogHref = ROUTES.changelog.en;
+// Footer links to the search pages, only where the page exists in this language.
+const pageLinks = [
+  ["alternative", "foot.alternative"],
+  ["trainers", "foot.trainers"],
+  ["browser", "foot.browserPage"],
+].filter(([id]) => ROUTES[id]?.[lang]);
+const listedParts = ui["foot.listedOn"].split("{site}");
 ---
 
 <!doctype html>
@@ -94,12 +101,14 @@ const changelogHref = ROUTES.changelog.en;
         <nav aria-label={ui["foot.nav"]}>
           <a href={appLink(lang)}>{ui["foot.browser"]}</a>
           <a href={site.googlePlayUrl}>{ui["foot.android"]}</a>
+          {pageLinks.map(([id, key]) => <a href={ROUTES[id][lang]}>{ui[key]}</a>)}
           <a href={changelogHref}>{ui["foot.changelog"]}</a>
           <a href={site.githubUrl}>{ui["foot.github"]}</a>
           {site.privacyUrl && <a href={site.privacyUrl}>{ui["foot.privacy"]}</a>}
           {site.imprintUrl && <a href={site.imprintUrl}>{ui["foot.imprint"]}</a>}
           <LanguageSwitcher lang={lang} page={page} />
         </nav>
+        {site.smartTrainerAppsUrl && <p class="listed muted">{listedParts[0]}<a href={site.smartTrainerAppsUrl}>Smart Trainer Apps</a>{listedParts[1]}</p>}
       </div>
     </footer>
   </body>
@@ -172,6 +181,11 @@ const changelogHref = ROUTES.changelog.en;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: 0.5rem 1.5rem;
+  }
+  .foot .listed {
+    flex-basis: 100%;
+    max-width: none;
+    font-size: 0.875rem;
   }
   @media (max-width: 30rem) {
     .nav-link {

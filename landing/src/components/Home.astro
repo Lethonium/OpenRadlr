@@ -3,8 +3,10 @@ import { Picture } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import Profile from "./Profile.astro";
 import Clip from "./Clip.astro";
+import RideCta from "./RideCta.astro";
 import { site, appHost, appLink } from "../site";
 import { chunks } from "../i18n/format.js";
+import { ROUTES } from "../i18n/routes.js";
 import hero from "../assets/hero.jpg";
 import ride from "../assets/ride.jpg";
 import studio from "../assets/studio.jpg";
@@ -17,6 +19,13 @@ interface Props {
 const { lang } = Astro.props;
 const t = (await import(`../i18n/home/${lang}.js`)).default as Record<string, string>;
 const app = appLink(lang);
+
+// A link into one of the search pages, only where that page exists in this language.
+const more = (id: "alternative" | "trainers" | "browser") =>
+  ROUTES[id]?.[lang] ? { href: ROUTES[id][lang], text: t[`more.${id}`] } : null;
+const moreTrainers = more("trainers");
+// The FAQ answers that end with a link into a search page (1: free, 4: browsers).
+const faqMore: Record<number, ReturnType<typeof more>> = { 1: more("alternative"), 4: more("browser") };
 
 const devicesUrl = `${site.githubUrl}/blob/main/docs/devices.md`;
 
@@ -126,6 +135,7 @@ const faqHref: Record<number, string> = { 3: site.googlePlayUrl };
           <h3>{t["needs.1.title"]}</h3>
           <p>
             {chunks(t["needs.1.text"]).map((c) => ("param" in c ? <a href={devicesUrl}>{t["needs.1.link"]}</a> : c.text))}
+            {moreTrainers && <> <a href={moreTrainers.href}>{moreTrainers.text}</a></>}
           </p>
         </li>
         <li>
@@ -176,7 +186,10 @@ make up</code></pre>
           faq.map((item, i) => (
             <details>
               <summary>{item.q}</summary>
-              <p>{chunks(item.a).map((c) => ("param" in c ? <a href={faqHref[i + 1]}>{item.link}</a> : c.text))}</p>
+              <p>
+                {chunks(item.a).map((c) => ("param" in c ? <a href={faqHref[i + 1]}>{item.link}</a> : c.text))}
+                {faqMore[i + 1] && <> <a href={faqMore[i + 1]!.href}>{faqMore[i + 1]!.text}</a></>}
+              </p>
             </details>
           ))
         }
@@ -184,24 +197,7 @@ make up</code></pre>
     </div>
   </section>
 
-  <section class="section last-call" aria-labelledby="last-call-title">
-    <div class="wrap">
-      <h2 id="last-call-title">{t["last.title"]}</h2>
-      <div class="launch-links">
-        <a class="launch-link browser-launch" href={app}>
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4" /><path d="M3 12h26M8 9h1m3 0h1m1 8 6 3-6 3z" /></svg>
-          {t["last.ride"]}
-        </a>
-        <a class="google-play" href={site.googlePlayUrl} aria-label={t["play.aria"]}>
-          <img src="/brands/google-play.svg" alt={t["play.alt"]} width="216" height="64" loading="lazy" />
-        </a>
-        <a class="launch-link discord-launch" href={site.discordUrl || `${site.githubUrl}/issues`}>
-          {site.discordUrl ? (<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.7 5.1a18.4 18.4 0 0 0-4.5-1.4l-.6 1.2a16.8 16.8 0 0 0-5.2 0l-.6-1.2a18.4 18.4 0 0 0-4.5 1.4C1.5 9.2.7 13.2 1.1 17.2a18 18 0 0 0 5.5 2.8l1.1-1.8-1.7-.8.4-.3a13 13 0 0 0 11.2 0l.4.3-1.7.8 1.1 1.8a18 18 0 0 0 5.5-2.8c.5-4.6-.8-8.5-3.2-12.1ZM8.5 14.9c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" /></svg>) : (<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M27 15a11 11 0 0 1-16 10l-7 3 2-8a11 11 0 1 1 21-5Z" /><path d="M11 14h10m-10 5h6" /></svg>)}
-          {site.discordUrl ? t["last.discord"] : t["last.feedback"]}
-        </a>
-      </div>
-    </div>
-  </section>
+  <RideCta lang={lang} />
 </Base>
 
 <style>
@@ -425,92 +421,5 @@ make up</code></pre>
   details p {
     padding-bottom: 1.25rem;
     color: var(--muted);
-  }
-
-  .last-call {
-    padding-block: clamp(3rem, 7vw, 5rem);
-    text-align: center;
-  }
-  .last-call h2 {
-    font-size: clamp(3rem, 6vw, 4.5rem);
-    margin-bottom: 1.5rem;
-  }
-  .launch-links {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: .75rem;
-  }
-  .launch-link {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    gap: .75rem;
-    min-width: 216px;
-    min-height: 64px;
-    padding: .8rem 1.5rem;
-    border: 1px solid transparent;
-    border-radius: 12px;
-    font-size: 1.25rem;
-    font-weight: 700;
-    text-decoration: none;
-  }
-  .launch-link svg {
-    width: 32px;
-    height: 32px;
-    flex: none;
-  }
-  .browser-launch {
-    background: var(--accent);
-    color: var(--accent-text);
-  }
-  .browser-launch:hover {
-    background: #ff8c3a;
-    color: var(--accent-text);
-  }
-  .discord-launch {
-    background: #5865f2;
-    color: #fff;
-  }
-  .discord-launch:hover {
-    background: #4752c4;
-    color: #fff;
-  }
-  .google-play {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    border-radius: 12px;
-  }
-  .google-play img {
-    display: block;
-    width: 216px;
-    height: 64px;
-  }
-  .google-play:hover {
-    background: var(--surface);
-  }
-  @media (max-width: 48rem) {
-    .launch-links {
-      flex-direction: column;
-      gap: 24px;
-    }
-    .launch-link,
-    .launch-links .google-play {
-      width: min(100% - 8px, 280px);
-      height: auto;
-      min-height: 0;
-      aspect-ratio: 238.96 / 70.87;
-    }
-    .launch-links .google-play {
-      padding: 0;
-      border-radius: 8px;
-    }
-    .launch-links .google-play img {
-      width: 100%;
-      height: auto;
-    }
   }
 </style>

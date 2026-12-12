@@ -104,4 +104,8 @@ export default {
   "last.ride": "Jetzt fahren",
   "last.discord": "Discord beitreten",
   "last.feedback": "Feedback geben",
+
+  "more.alternative": "Kostenlose Zwift-Alternative: der Vergleich",
+  "more.trainers": "Kompatible Smart Trainer, Marke für Marke",
+  "more.browser": "Im Browser fahren, die Details",
 };
