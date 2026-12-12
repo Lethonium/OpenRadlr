@@ -11,7 +11,7 @@
  *
  * English on purpose (`// i18n-ok`): a dev page.
  */
-import { CALM_SPEED, FRAME_STEP_M, MENU_FPS, filmDefaults, ROUTE_FPS, encoderConfig, filmParts, frameDistances, isKeyFrame, menuFrameCount, steadySpeed, trackRow } from "../video/film.js";
+import { CALM_SPEED, FRAME_STEP_M, MENU_FPS, filmDefaults, ROUTE_FPS, encoderConfig, filmParts, frameDistances, isKeyFrame, menuFrameCount, routeTrackMeta, steadySpeed, trackRow } from "../video/film.js";
 import { seenBoards } from "../video/boardSight.js";
 import { sampleGoalGround } from "../video/goalGround.js";
 import { groundHeight } from "../view3d/labelSight.js";
@@ -379,7 +379,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   if (part.index === 0) {
     if (!shots) json.meta = drone
       ? { orbitRate: MENU_CAMERA.orbitRate }
-      : { route: world.route.id, length: world.route.length, fps, lane, fovY: FOV_Y, near: 1, far: 9000, timeMode: "day", season: "summer", arches: world.scene.arches ?? [], boards: trackBoards(world.scene.boards), goalGround: sampleGoalGround(world.route, view.sight.height) };
+      : routeTrackMeta({ route: world.route, scene: world.scene, fps, lane, fovY: FOV_Y, boards: trackBoards(world.scene.boards), goalGround: sampleGoalGround(world.route, view.sight.height) });
   }
   view.dispose();
   enableLiveCinematic(false);
