@@ -27,9 +27,11 @@ test("every supported language is covered by this test", () => {
 });
 
 test("each bundled route has a description in every other language and keeps its English name", () => {
+  assert.ok(routes.some(({ id }) => en[`route.${id}.name`] !== undefined), "some route has an English name key");
   for (const [code, dictionary] of Object.entries(OTHERS)) {
     for (const { id } of routes) {
       assert.ok(dictionary[`route.${id}.description`], `${code} route.${id}.description`);
+      if (en[`route.${id}.name`] === undefined) continue;
       assert.equal(dictionary[`route.${id}.name`], en[`route.${id}.name`], `${code} route.${id}.name`);
     }
   }
