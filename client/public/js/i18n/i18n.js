@@ -2,12 +2,13 @@
 import en from "./en.js";
 import de from "./de.js";
 import fr from "./fr.js";
+import es from "./es.js";
 
-export const SUPPORTED_LOCALES = ["en", "de", "fr"];
+export const SUPPORTED_LOCALES = ["en", "de", "fr", "es"];
 export const DEFAULT_LOCALE = "en";
 export const LOCALE_KEY = "openradlr.locale";
 
-const dictionaries = { en, de, fr };
+const dictionaries = { en, de, fr, es };
 let locale = DEFAULT_LOCALE;
 
 function baseLanguage(tag) {

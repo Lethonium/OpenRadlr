@@ -7,9 +7,10 @@ test("one option per supported language, in its own name, with only the current 
     { code: "en", label: "English", selected: false },
     { code: "de", label: "Deutsch", selected: true },
     { code: "fr", label: "Français", selected: false },
+    { code: "es", label: "Español", selected: false },
   ]);
   assert.deepEqual(
     languageOptions("en").map((option) => option.selected),
-    [true, false, false],
+    [true, false, false, false],
   );
 });

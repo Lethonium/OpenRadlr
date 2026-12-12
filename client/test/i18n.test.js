@@ -15,6 +15,7 @@ test("detectLocale: first supported base language is used", () => {
   assert.equal(detectLocale({ languages: ["DE"] }), "de");
   assert.equal(detectLocale({ languages: ["de-DE-u-co-phonebk"] }), "de");
   assert.equal(detectLocale({ languages: ["fr-CA"] }), "fr");
+  assert.equal(detectLocale({ languages: ["es-MX"] }), "es");
 });
 test("detectLocale: falls back to en", () => {
   assert.equal(detectLocale({ languages: ["zh-Hans"] }), "en");

@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 import fr from "../public/js/i18n/fr.js";
+import es from "../public/js/i18n/es.js";
 import { setLocale, tn } from "../public/js/i18n/i18n.js";
 import { serverStatus } from "../public/js/view/startMenu.js";
 
 afterEach(() => setLocale("en"));
 
-const LOCALES = { de, fr };
+const LOCALES = { de, fr, es };
 
 const params = (text) => [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
 
@@ -48,4 +49,11 @@ test("French plurals read in French, 0 included, and many falls back to other", 
   assert.equal(tn("menu.riders", 1), "1 coureur");
   assert.equal(tn("menu.riders", 2), "2 coureurs");
   assert.equal(tn("menu.riders", 1000000), "1000000 coureurs");
+});
+
+test("Spanish plurals read in Spanish, and many falls back to other", () => {
+  setLocale("es");
+  assert.equal(tn("menu.riders", 1), "1 ciclista");
+  assert.equal(tn("menu.riders", 0), "0 ciclistas");
+  assert.equal(tn("menu.riders", 1000000), "1000000 ciclistas");
 });

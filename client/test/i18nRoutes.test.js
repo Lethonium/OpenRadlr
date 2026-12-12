@@ -5,9 +5,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 import fr from "../public/js/i18n/fr.js";
+import es from "../public/js/i18n/es.js";
 import { SUPPORTED_LOCALES } from "../public/js/i18n/i18n.js";
 
-const OTHERS = { de, fr };
+const OTHERS = { de, fr, es };
 
 const ROUTES_DIR = new URL("../../routes/", import.meta.url);
 const routes = readdirSync(ROUTES_DIR)
