@@ -53,20 +53,18 @@ A dash means we could not verify the answer on the product's own website and did
 Being honest matters more than winning a table.
 
 - **Size.** Zwift has the biggest crowd by far, with events, races and structured training plans around the clock. OpenRadlr has one island and a small community.
-- **Platforms.** There is no iOS app, and on iPhone and iPad you need the Bluefy browser. Zwift, MyWhoosh and ROUVY have iOS and Apple TV apps.
+- **Platforms.** There is no iOS app, and on iPhone and iPad you need the Bluefy browser. Zwift, MyWhoosh and ROUVY all have iOS apps, and Zwift and ROUVY have Apple TV apps.
 - **ANT+.** OpenRadlr connects over Bluetooth only. A trainer that offers ANT+ FE-C alone does not work yet; ANT+ is planned.
 - **Content.** ROUVY rides real video of real roads, and Kinomap is built around video routes. OpenRadlr is a game world.
 - **Polish and reach.** The bigger apps have professional racing leagues, a large library of training plans and years of refinement.
 
 ## Switching from Zwift
 
-Moving over takes a few minutes and nothing is deleted on the Zwift side.
-
 1. **Check the trainer.** Any trainer that offers Bluetooth FTMS or Cycling Power works; the [trainer list](/trainers/) shows how to tell. If your trainer only speaks ANT+ FE-C, it will not connect yet.
-2. **Close Zwift.** A trainer accepts one Bluetooth control connection, so quit Zwift and its Companion app before you connect in OpenRadlr, or the power will read zero.
+2. **Close Zwift.** A trainer accepts one Bluetooth control connection, so quit Zwift before you connect in OpenRadlr. Another app still connected to the trainer is a common cause of "connected but 0 W".
 3. **Bring your workouts.** Export your workouts as .zwo files and import them in OpenRadlr; they run in ERG mode.
 4. **Bring your controller.** A Zwift Click, Play or Ride controller pairs through *Connect controller* and shifts gears, changes lanes and operates menus. A Zwift Cog still works, since OpenRadlr does the shifting in software over FTMS.
-5. **Keep your Strava link.** Connect Strava once and each ride goes up as a virtual ride with a map.
+5. **Keep your Strava link.** Connect Strava once, then send each ride to Strava yourself when it ends, as a virtual ride with a map.
 
 Your Zwift level, XP and unlocks stay in Zwift. OpenRadlr starts from a fresh profile where you enter your weight and FTP, and the spin studio and ERG targets follow that FTP.
 
