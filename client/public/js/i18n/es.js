@@ -1269,7 +1269,7 @@ export default {
   "profilePage.data.delete": "Borrar",
   "profilePage.data.lede": "Lo que OpenRadlr guarda en este navegador. Se queda en este dispositivo.",
   "profilePage.data.export": "Exportar como archivo",
-  "profilePage.data.deleteAll": "Borrar todo lo que hay en este dispositivo",
+  "profilePage.data.deleteAll": "Borrar todo de este dispositivo",
   "profilePage.data.deleteRider": "Eliminar a este ciclista",
   "profilePage.data.exportFailed": "No se pudo exportar: este navegador no dejó que OpenRadlr leyera su almacenamiento.",
   "profilePage.data.note": "Lo que sale de este dispositivo: mientras pedaleas, el servidor recibe tu nombre, tu peso, tu nivel de ciclismo y tu clave de ciclista, además de tu salida en directo. Una salida solo llega a Strava cuando la subes, y a una cuenta solo cuando guardas allí a este ciclista. Todo lo demás se queda aquí.",
