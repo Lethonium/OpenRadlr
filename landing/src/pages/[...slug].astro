@@ -3,6 +3,8 @@ import { getCollection, render } from "astro:content";
 import Base from "../layouts/Base.astro";
 import RideCta from "../components/RideCta.astro";
 import { pathFor } from "../i18n/routes.js";
+import { site } from "../site";
+import { webPage, faqPage } from "../lib/jsonld.js";
 
 // The long-form search pages (src/content/pages/<lang>/<page>.md), each at the
 // path the route map gives it in its language.
@@ -18,9 +20,24 @@ const { entry } = Astro.props;
 const { page, lang, title, description, faq = [] } = entry.data;
 const { Content } = await render(entry);
 const ui = (await import(`../i18n/ui/${lang}.js`)).default as Record<string, string>;
+const abs = (path: string) => new URL(path, site.url).href;
+const url = abs(pathFor(page, lang));
+const jsonLd = [
+  ...webPage({
+    name: title,
+    description,
+    url,
+    lang,
+    breadcrumbs: [
+      { name: ui["brand.aria"], url: abs(pathFor("home", lang)) },
+      { name: title, url },
+    ],
+  }),
+  ...(faq.length > 0 ? [faqPage(faq, lang)] : []),
+];
 ---
 
-<Base lang={lang} page={page} title={title} description={description}>
+<Base lang={lang} page={page} title={title} description={description} jsonLd={jsonLd}>
   <article class="wrap prose page">
     <Content />
     {

@@ -5,6 +5,7 @@ import Profile from "./Profile.astro";
 import Clip from "./Clip.astro";
 import RideCta from "./RideCta.astro";
 import { site, appHost, appLink } from "../site";
+import { softwareApplication, faqPage } from "../lib/jsonld.js";
 import { chunks } from "../i18n/format.js";
 import { ROUTES } from "../i18n/routes.js";
 import hero from "../assets/hero.jpg";
@@ -41,10 +42,16 @@ const faq = Array.from({ length: 6 }, (_, i) => ({
 }));
 // Which answers carry a {link} (the Android one), and where it goes.
 const faqHref: Record<number, string> = { 3: site.googlePlayUrl };
+
+// The same FAQ as plain text for search engines: the {link} placeholder becomes its link text.
+const jsonLd = [
+  softwareApplication({ lang, site, description: t.description }),
+  faqPage(faq.map((item) => ({ q: item.q, a: item.a.replace("{link}", item.link ?? "") })), lang),
+];
 ---
 
 
-<Base lang={lang} page="home" overlay fullTitle={t.title} description={t.description}>
+<Base lang={lang} page="home" jsonLd={jsonLd} overlay fullTitle={t.title} description={t.description}>
   <section class="hero" aria-labelledby="hero-title">
     <Picture
       class="hero-shot"

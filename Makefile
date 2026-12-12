@@ -41,7 +41,7 @@ endif
 ifneq ($(shell command -v npm 2>/dev/null),)
   NPM_LANDING := cd landing && npm
 else
-  NPM_LANDING := docker run --rm -t -v "$(CURDIR)/landing":/app -w /app $(NODE_IMAGE) npm
+  NPM_LANDING := docker run --rm -t -e PUBLIC_SITE_URL -v "$(CURDIR)/landing":/app -w /app $(NODE_IMAGE) npm
 endif
 
 .PHONY: help
@@ -149,7 +149,8 @@ test-client: ## Run the browser client tests
 .PHONY: test-landing
 test-landing: ## Build the landing page and run its tests
 	$(NPM_LANDING) ci --no-audit --no-fund
-	$(NPM_LANDING) run build
+	@# The example origin makes dist.test.js check the self-hosted case (nothing hard-codes openradlr.com).
+	export PUBLIC_SITE_URL=https://rides.example.org; $(NPM_LANDING) run build
 	$(NPM_LANDING) test
 
 .PHONY: lint
