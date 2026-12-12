@@ -113,7 +113,7 @@ export async function exportData({ storage, stores, now }) {
 }
 
 /** Keys about the account link itself: they describe this device's link, not the rider. */
-const ACCOUNT_KEYS = ["openradlr.account.rider", "openradlr.account.backedUp", "openradlr.account.rides", "openradlr.account.deletedRides", ...SYNC_KEYS];
+const ACCOUNT_KEYS = ["openradlr.account.rider", "openradlr.account.backedUp", "openradlr.account.rides", "openradlr.account.deletedRides", "openradlr.account.heartRate", ...SYNC_KEYS];
 
 /**
  * What the account backup keeps besides the rides (ADR 0032): the export without the rides

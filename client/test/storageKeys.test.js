@@ -34,6 +34,8 @@ const RIDER_KEYS = [
   "openradlr.account.rider",
   "openradlr.account.backedUp",
   "openradlr.account.rides",
+  // Whether the rider consented to backing up their heart rate, as the account last said.
+  "openradlr.account.heartRate",
   "openradlr.account.deletedRides",
   // What the profile sync left: the fields with their dates, the other devices' lemons.
   "openradlr.account.fields",

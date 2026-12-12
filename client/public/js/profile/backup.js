@@ -20,6 +20,8 @@
  * (profile, look, goals, progress; see profile/snapshotSync.js), so the one it
  * sends carries what they changed.
  *
+ * Only a consenting rider backs up heart rate for rides and splits.
+ *
  * Runs never overlap: one asked for while another runs is folded into a single
  * run after it. A run never throws; it says how far it got.
  */
@@ -32,14 +34,30 @@ export const ACCOUNT_RIDER_KEY = "openradlr.account.rider";
 export const BACKED_UP_KEY = "openradlr.account.backedUp";
 /** The ids of the rides the account holds, as last seen (a rider key): the ride list marks them. */
 export const BACKED_UP_RIDES_KEY = "openradlr.account.rides";
+/** "1" while the rider consents to backing up their heart rate, as the account last said (a rider key). */
+export const HEART_RATE_KEY = "openradlr.account.heartRate";
 /** The ids of rides deleted here that the account may still hold (a rider key). */
 export const DELETED_RIDES_KEY = "openradlr.account.deletedRides";
 
 const codeOf = (error) => error?.code ?? "failed";
 
+/** A ride as the account keeps it: the record without the heart rate of the ride and of its splits. */
+export function withoutHeartRate(record) {
+  const without = (item) => {
+    const copy = { ...item };
+    delete copy.avgHeartRate;
+    return copy;
+  };
+  const ride = without(record);
+  delete ride.hr;
+  if (Array.isArray(ride.splits)) ride.splits = ride.splits.map(without);
+  return ride;
+}
+
 export class Backup {
   #running = null;
   #again = false;
+  #all = false;
 
   /**
    * @param {{
@@ -99,6 +117,17 @@ export class Backup {
     }
   }
 
+  /** Whether rides go to the account with their heart rate. */
+  heartRate() {
+    return this.storage.getItem(HEART_RATE_KEY) === "1";
+  }
+
+  /** Mirrors the rider's consent as the account holds it. */
+  setHeartRate(on) {
+    if (on) this.storage.setItem(HEART_RATE_KEY, "1");
+    else this.storage.removeItem(HEART_RATE_KEY);
+  }
+
   #store(key, ids) {
     try {
       this.storage.setItem(key, JSON.stringify([...ids]));
@@ -132,11 +161,13 @@ export class Backup {
     this.storage.removeItem(ACCOUNT_RIDER_KEY);
     this.storage.removeItem(BACKED_UP_KEY);
     this.storage.removeItem(BACKED_UP_RIDES_KEY);
+    this.storage.removeItem(HEART_RATE_KEY);
     this.storage.removeItem(DELETED_RIDES_KEY);
   }
 
   /** @returns {Promise<{ok: boolean, rides: number, pulled: number, removed: number, reason?: string}>} */
-  run() {
+  run({ all = false } = {}) {
+    this.#all ||= all;
     if (this.#running) {
       this.#again = true;
       return this.#running;
@@ -156,6 +187,8 @@ export class Backup {
 
   async #once() {
     const riderId = this.riderId();
+    const all = this.#all;
+    this.#all = false;
     const counts = { rides: 0, pulled: 0, removed: 0 };
     if (!riderId) return { ok: false, ...counts, reason: "not_linked" };
     let failure = null;
@@ -166,7 +199,7 @@ export class Backup {
     };
     try {
       // Signed out ends the run; any other failure listing the riders still sends the snapshot.
-      const riders = await this.#riders(riderId).catch(note);
+      const { riders, heartRate } = (await this.#riders(riderId).catch(note)) ?? {};
       // The others' snapshots come in first, so the one sent carries what they changed.
       if (riders) await this.#adoptSnapshots(riders.slice(1), note);
       // A snapshot the account refuses (too large, full) doesn't hold the rides back.
@@ -180,15 +213,17 @@ export class Backup {
       const here = new Set(local.map((record) => String(record.id)));
       for (const record of local) {
         const id = String(record.id);
-        // Held, deleted here, or likely held by a rider that couldn't be listed this time.
-        if (held.has(id) || deleted.has(id) || (!complete && known.has(id))) continue;
+        // Opting in refreshes this rider's own uploads, without copying another rider's rides.
+        const refresh = all && held.get(id)?.includes(riderId);
+        if (deleted.has(id) || (!refresh && (held.has(id) || (!complete && known.has(id))))) continue;
         // Deleted on another device: it goes here too (a failed delete is tried again next run).
         if (gone.has(id)) {
           if (await this.history.delete(id)) counts.removed += 1;
           continue;
         }
         try {
-          await this.account.putRide(riderId, id, record);
+          // Both the account and this device must still allow it when the upload starts.
+          await this.account.putRide(riderId, id, heartRate && this.heartRate() && record.kind !== "workout" ? record : withoutHeartRate(record));
           held.set(id, [riderId]);
           counts.rides += 1;
         } catch (error) {
@@ -222,7 +257,9 @@ export class Backup {
   async #riders(riderId) {
     const me = await this.account.me();
     if (!me) throw Object.assign(new Error("signed_out"), { code: "signed_out", status: 401 });
-    return [riderId, ...(me.riders ?? []).map((rider) => rider.rider_id).filter((id) => id && id !== riderId)];
+    const riders = [riderId, ...(me.riders ?? []).map((rider) => rider.rider_id).filter((id) => id && id !== riderId)];
+    const heartRate = me.riders?.find((rider) => rider.rider_id === riderId)?.heart_rate === true;
+    return { riders, heartRate };
   }
 
   /** Takes in the snapshots of `riders` (the account's others); a rider without one is skipped. */
