@@ -63,7 +63,7 @@ Being honest matters more than winning a table.
 1. **Check the trainer.** Any trainer that offers Bluetooth FTMS or Cycling Power works; the [trainer list](/trainers/) shows how to tell. If your trainer only speaks ANT+ FE-C, it will not connect yet.
 2. **Close Zwift.** A trainer accepts one Bluetooth control connection, so quit Zwift before you connect in OpenRadlr. Another app still connected to the trainer is a common cause of "connected but 0 W".
 3. **Bring your workouts.** Export your workouts as .zwo files and import them in OpenRadlr; they run in ERG mode.
-4. **Bring your controller.** A Zwift Click, Play or Ride controller pairs through *Connect controller* and shifts gears, changes lanes and operates menus. A Zwift Cog still works, since OpenRadlr does the shifting in software over FTMS.
+4. **Bring your controller.** A Zwift Click, Play or Ride controller pairs through *Controller* and shifts gears, changes lanes and operates menus. A Zwift Cog still works, since OpenRadlr does the shifting in software over FTMS.
 5. **Keep your Strava link.** Connect Strava once, then send each ride to Strava yourself when it ends, as a virtual ride with a map.
 
 Your Zwift level, XP and unlocks stay in Zwift. OpenRadlr starts from a fresh profile where you enter your weight and FTP, and the spin studio and ERG targets follow that FTP.

@@ -49,7 +49,7 @@ If power still reads zero: check the trainer's LED or display to see whether it 
 
 ## Controllers, heart rate and power meters
 
-- **Controllers.** Zwift Click, Play and Ride controllers and OpenBikeControl devices shift gears, change lanes and operate menus. The Zwift Click v2 is verified; Play and Click v1 are untested. Pair them with *Connect controller*.
+- **Controllers.** Zwift Click, Play and Ride controllers and OpenBikeControl devices shift gears, change lanes and operate menus. The Zwift Click v2 is verified; Play and Click v1 are untested. Pair them with *Controller*.
 - **Heart rate.** Any Bluetooth heart rate strap works, and its data stays on your device. Many trainers can also relay heart rate.
 - **A power meter on a classic trainer.** A Bluetooth power meter on your bike lets you ride the game with a dumb trainer. You get your power, but no resistance control, so the trainer cannot follow gradients or hold ERG targets.
 - **No trainer at all?** The start screen has a simulated trainer: set your power with the arrow keys and try the island.

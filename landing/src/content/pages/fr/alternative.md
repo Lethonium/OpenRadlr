@@ -66,11 +66,11 @@ Un tiret signifie que nous n'avons pas pu vérifier la réponse sur le site du p
 4. **Reprends ta manette.** Une manette Zwift Click, Play ou Ride s'associe via *Manette*, change de rapport, de voie et pilote les menus. Un Zwift Cog fonctionne toujours, puisque OpenRadlr gère les rapports par logiciel via FTMS.
 5. **Garde ton lien Strava.** Connecte Strava une fois, puis envoie toi-même chaque sortie vers Strava à la fin, comme sortie virtuelle avec carte.
 
-Ton niveau Zwift, tes XP et tes déblocages restent dans Zwift. OpenRadlr repart d'un profil neuf où tu saisis ton poids et ta FTP, et le studio de spinning et les objectifs ERG suivent cette FTP.
+Ton niveau Zwift, tes XP et tes déblocages restent dans Zwift. OpenRadlr repart d'un profil neuf où tu saisis ton poids et ta FTP, et le studio de cycling et les objectifs ERG suivent cette FTP.
 
 ## À quoi ressemble une première sortie
 
-Tu ouvres la page dans Chrome ou Edge, tu saisis un nom et tu connectes le home-trainer. Tu choisis un parcours : il y a des routes dans les vallées, le long d'une côte rocheuse et par-dessus un col. D'autres cyclistes et des bots sont déjà sur l'île ; tu peux donc te mettre dans une roue pour économiser des watts, ou rejoindre une course pendant son compte à rebours. Toutes les demi-heures, un cours du studio de spinning démarre si tu préfères suivre les blocs d'un coach. Ensuite, tu vois ta courbe de puissance, ta fréquence cardiaque et ton dénivelé, et tu peux envoyer la sortie vers Strava ou télécharger le fichier.
+Tu ouvres la page dans Chrome ou Edge, tu saisis un nom et tu connectes le home-trainer. Tu choisis un parcours : il y a des routes dans les vallées, le long d'une côte rocheuse et par-dessus un col. D'autres cyclistes et des bots sont déjà sur l'île ; tu peux donc te mettre dans une roue pour économiser des watts, ou rejoindre une course pendant son compte à rebours. Toutes les demi-heures, un cours du studio de cycling démarre si tu préfères suivre les blocs d'un coach. Ensuite, tu vois ta courbe de puissance, ta fréquence cardiaque et ton dénivelé, et tu peux envoyer la sortie vers Strava ou télécharger le fichier.
 
 ## Laquelle choisir ?
 

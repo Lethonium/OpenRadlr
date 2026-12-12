@@ -27,7 +27,7 @@ export default {
   "feature.4.text": "Mets-toi dans une roue pour économiser des watts. Rejoins une course pendant le compte à rebours, puis attaque les côtes et les sprints.",
   "feature.5.title": "Studio de cycling",
   "feature.5.text":
-    "Un cours collectif démarre toutes les 30 minutes. Coach Lemon annonce les blocs, les objectifs suivent ta FTP et le tableau de la salle classe le temps passé dans la cible.",
+    "Un cours collectif démarre toutes les 30 minutes. Coach Lemon annonce les blocs, les objectifs suivent ta FTP et le classement de la salle classe le temps passé dans la cible.",
   "feature.6.title": "Séances en mode ERG",
   "feature.6.text":
     "Roule les séances intégrées ou importe tes propres fichiers .zwo. Le home-trainer tient les watts, toi tu tiens bon. Hors du vélo, du yoga et des circuits au poids du corps t’attendent dans les cafés.",
@@ -57,7 +57,7 @@ export default {
     "Une sortie dans OpenRadlr : des cyclistes devant dans une montée à travers les arbres, avec la puissance, la vitesse, la cadence et la pente à l’écran.",
   "shots.ride.caption": "Sur la route : watts, vitesse, pente, et le prochain sprint ou la prochaine côte.",
   "shots.studio.alt":
-    "Le studio de cycling d’OpenRadlr : Coach Lemon sur scène devant les fenêtres, les cyclistes côte à côte, le tableau de la salle et le plan du cours avec objectif et puissance.",
+    "Le studio de cycling d’OpenRadlr : Coach Lemon sur scène devant les fenêtres, les cyclistes côte à côte, le classement de la salle et le plan du cours avec objectif et puissance.",
   "shots.studio.caption": "Dans le studio de cycling : un cours toutes les demi-heures, les vélos côte à côte.",
 
   "needs.title": "Ce qu’il te faut",
