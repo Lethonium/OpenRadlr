@@ -142,7 +142,7 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { CINEMATIC, MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, isCinematicChoice, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
+import { CINEMATIC, MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, cinematicWorld, graphicsSwitch, graphicsValue, isCinematicChoice, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
 import { menuVideoWanted, mountMenuVideo } from "./video/menuVideo.js";
 import { createRideVideo } from "./video/rideVideo.js";
 import { pickVideoQuality } from "./video/quality.js";
@@ -227,11 +227,20 @@ function load3d() {
   return loading3d;
 }
 
-/** `buildScene` (view3d/worldScene.js) once the 3D modules are loaded, so a view can be made from its scene right away. */
+/**
+ * `buildScene` (view3d/worldScene.js) for a ride's world, once the 3D modules are loaded, so a view can be made from
+ * its scene right away: live Cinematic when it is picked (or asked for).
+ */
 async function buildScene(...args) {
   const world = await load3d();
-  // Cinematic picked or left since the last world: the next one is built with (or without) the grown world.
-  await syncLiveCinematic();
+  await syncLiveCinematic(cinematicWorld({ ride: true, asked: LIVE_CINEMATIC, stored: readSetting(QUALITY_KEY) }));
+  return world.buildScene(...args);
+}
+
+/** `buildScene` for the menu's island and the studio: their normal assets, whatever graphics are picked. */
+async function buildPlainScene(...args) {
+  const world = await load3d();
+  await syncLiveCinematic(false);
   return world.buildScene(...args);
 }
 /** Before seasons the look was a biome; a saved "winter" still opens in winter. */
@@ -252,9 +261,8 @@ const LIVE_CINEMATIC = new URLSearchParams(location.search).get("quality") === C
 const cinematicRide = () => LIVE_CINEMATIC || isCinematicChoice(readSetting(QUALITY_KEY));
 /** Whether the worlds built now are live Cinematic (`syncLiveCinematic` turns it on or off). */
 let liveCinematicOn = false;
-/** Turns live Cinematic on or off to match `cinematicRide`, for the worlds built from now on; true when it changed. */
-async function syncLiveCinematic() {
-  const on = cinematicRide();
+/** Turns live Cinematic on or off for the worlds built from now on; true when it changed. */
+async function syncLiveCinematic(on) {
   if (on === liveCinematicOn) return false;
   const live = await import("./view3d/liveCinematic.js");
   live.enableLiveCinematic(on);
@@ -1666,8 +1674,8 @@ function initMenuStage() {
   app.menu = new MenuStage({
     fetchRouteFile,
     fetchNetwork: fetchNetworkFile,
-    // Always given: the menu's settings can turn the island on later (`set3d`).
-    buildScene,
+    // Always given: the menu's settings can turn the island on later (`set3d`). Never live Cinematic.
+    buildScene: buildPlainScene,
     biome: () => app.biome,
     season: () => app.season,
     createView: (route, scene) => {
@@ -4089,7 +4097,7 @@ function buildStudioWorld() {
   const ride = app.ride;
   const reducedMotion = prefersReducedMotion();
   $("view-note").textContent = t("view.building");
-  studioWorld({ routes: routesOf(app.info), biome: app.biome, season: app.season, fetchRouteFile, fetchNetwork: fetchNetworkFile, buildScene })
+  studioWorld({ routes: routesOf(app.info), biome: app.biome, season: app.season, fetchRouteFile, fetchNetwork: fetchNetworkFile, buildScene: buildPlainScene })
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
@@ -7253,7 +7261,8 @@ function show3d(scene, view, mode = null) {
   if (CAMERA_MODES[camera]) app.view3d.setCameraMode(camera);
   renderCameraButton();
   setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
-  setQuality(qualityLevel(readSetting(QUALITY_KEY)));
+  // The saved choice as it is: as a level, Cinematic would read as Ultra and build the world again.
+  setQuality(graphicsValue(readSetting(QUALITY_KEY)));
   // The stored level changed since this world was loaded: it is being built again at that level.
   if (app.view3d !== view) return;
   setViewMode(mode ?? startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
@@ -7320,9 +7329,6 @@ function renderCameraButton() {
 
 const GRAPHICS_LABELS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra", cinematic: "graphics.cinematic" };
 
-/** A picked graphics value as stored: a level, or Cinematic. */
-const graphicsValue = (value) => (isCinematicChoice(value) ? CINEMATIC : qualityLevel(value));
-
 /** "auto" while the level follows the device (the probe steps it down), else the level (or Cinematic) picked. */
 function graphicsChoice() {
   return readSetting(QUALITY_AUTO_KEY) === "1" ? "auto" : graphicsValue(readSetting(QUALITY_KEY));
@@ -7338,7 +7344,7 @@ function setGraphics(choice) {
   writeSetting(QUALITY_AUTO_KEY, automatic ? "1" : "0");
   const level = automatic ? deviceQuality() : graphicsValue(choice);
   if (isCinematicChoice(level) && !cinematicRide()) notify(t("graphics.cinematicNote"));
-  if (level !== app.view3d.quality || isCinematicChoice(level) !== liveCinematicOn) setQuality(level);
+  if (graphicsSwitch({ picked: level, viewQuality: app.view3d.quality, cinematicOn: liveCinematicOn, asked: LIVE_CINEMATIC }).rebuild) setQuality(level);
   else renderGraphicsChoice();
 }
 
@@ -7360,11 +7366,9 @@ function renderGraphicsChoice() {
 
 function setQuality(picked) {
   const view = app.view3d;
-  writeSetting(QUALITY_KEY, picked);
   // Live Cinematic rides Ultra (with `?quality=cinematic` whatever is picked: kept for the next ride without it).
-  const quality = rideLevel();
-  const cinematicChanged = cinematicRide() !== liveCinematicOn;
-  const changed = view.quality !== quality || cinematicChanged;
+  const { stored, level: quality, rebuild: changed } = graphicsSwitch({ picked, viewQuality: view.quality, cinematicOn: liveCinematicOn, asked: LIVE_CINEMATIC });
+  writeSetting(QUALITY_KEY, stored);
   if (changed) app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${quality}`);
   $("ride").dataset.quality = quality;
   renderGraphicsChoice();

@@ -27,6 +27,35 @@ export function qualityLevel(stored) {
 }
 
 /**
+ * Whether a world is built live Cinematic: a ride's world with Cinematic saved or `?quality=cinematic` (`asked`).
+ * The menu's island and the studio keep their normal assets: the menu is drawn at most at High, without Ultra's
+ * budget for building the grown houses.
+ * @param {{ride: boolean, asked: boolean, stored: string|null}} world
+ */
+export function cinematicWorld({ ride, asked, stored }) {
+  return ride && (asked || isCinematicChoice(stored));
+}
+
+/** A picked (or stored) graphics value as stored: Cinematic, or a level. */
+export function graphicsValue(value) {
+  return isCinematicChoice(value) ? CINEMATIC : qualityLevel(value);
+}
+
+/**
+ * What picking graphics `picked` does to a ride whose world is at `viewQuality`, live Cinematic `cinematicOn`:
+ * `stored` the value saved, `level` the world's level, `cinematic` whether it is live Cinematic, `rebuild` whether
+ * the world must be built again. `asked` (`?quality=cinematic`) rides Cinematic at Ultra whatever is picked.
+ * @param {{picked: string, viewQuality: string, cinematicOn: boolean, asked?: boolean}} ride
+ * @returns {{stored: string, level: string, cinematic: boolean, rebuild: boolean}}
+ */
+export function graphicsSwitch({ picked, viewQuality, cinematicOn, asked = false }) {
+  const stored = graphicsValue(picked);
+  const level = asked ? "ultra" : qualityLevel(stored);
+  const cinematic = asked || isCinematicChoice(stored);
+  return { stored, level, cinematic, rebuild: viewQuality !== level || cinematic !== cinematicOn };
+}
+
+/**
  * The start menu's drone view's level for a ride at `rideLevel`: the ride's own, so the island looks like the ride
  * (and the ride's world needs no second build), at most High: the menu's island is planned at High's detail.
  */

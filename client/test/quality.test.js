@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, isCinematicChoice, impostorFade, qualityLevel, setImpostorNear, setUltraExtras, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, cinematicWorld, graphicsSwitch, graphicsValue, isCinematicChoice, impostorFade, qualityLevel, setImpostorNear, setUltraExtras, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -416,4 +416,34 @@ test("a stored Cinematic choice rides the Ultra level (live Cinematic is Ultra w
   assert.equal(qualityLevel("cinematic"), "ultra");
   assert.equal(isCinematicChoice("cinematic"), true);
   assert.equal(isCinematicChoice("ultra"), false);
+});
+
+test("a ride's world coming up with Cinematic saved keeps it, and builds no second world", () => {
+  // show3d hands the saved choice back to setQuality as it is (graphicsValue), not as a level.
+  const choice = graphicsSwitch({ picked: graphicsValue("cinematic"), viewQuality: "ultra", cinematicOn: true });
+  assert.deepEqual(choice, { stored: "cinematic", level: "ultra", cinematic: true, rebuild: false });
+});
+
+test("switching between Ultra and Cinematic builds the world again, at Ultra both times", () => {
+  assert.deepEqual(graphicsSwitch({ picked: "cinematic", viewQuality: "ultra", cinematicOn: false }), { stored: "cinematic", level: "ultra", cinematic: true, rebuild: true });
+  assert.deepEqual(graphicsSwitch({ picked: "ultra", viewQuality: "ultra", cinematicOn: true }), { stored: "ultra", level: "ultra", cinematic: false, rebuild: true });
+  assert.equal(graphicsSwitch({ picked: "high", viewQuality: "high", cinematicOn: false }).rebuild, false);
+});
+
+test("?quality=cinematic rides Cinematic at Ultra whatever is picked, and keeps the pick", () => {
+  assert.deepEqual(graphicsSwitch({ picked: "medium", viewQuality: "ultra", cinematicOn: true, asked: true }), { stored: "medium", level: "ultra", cinematic: true, rebuild: false });
+});
+
+test("a picked graphics value is stored as a level or Cinematic", () => {
+  assert.equal(graphicsValue("cinematic"), "cinematic");
+  assert.equal(graphicsValue("low"), "low");
+  assert.equal(graphicsValue("nonsense"), "high");
+});
+
+test("only a ride's world is live Cinematic: the menu's island and the studio keep their normal assets", () => {
+  assert.equal(cinematicWorld({ ride: true, asked: false, stored: "cinematic" }), true);
+  assert.equal(cinematicWorld({ ride: true, asked: true, stored: "high" }), true);
+  assert.equal(cinematicWorld({ ride: true, asked: false, stored: "ultra" }), false);
+  assert.equal(cinematicWorld({ ride: false, asked: false, stored: "cinematic" }), false);
+  assert.equal(cinematicWorld({ ride: false, asked: true, stored: "cinematic" }), false);
 });
