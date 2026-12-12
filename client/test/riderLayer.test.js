@@ -415,3 +415,42 @@ test("a full rider's effort rocks its bike; without power it holds still", () =>
   assert.ok(most.hard > 0.02, `hard ${most.hard}`);
   assert.equal(most.easy, 0);
 });
+
+// ---------- first person: only my hands
+
+const handsOf = (cyclist) => cyclist.rider.object.getObjectByName("hands");
+
+test("first person hides my body, keeps my bike and shows my hands", () => {
+  const { layer } = make();
+  layer.update(frame([entry(1, 3, { me: true, firstPerson: true })]));
+  const cyclist = layer.cyclistOf(1);
+  const hands = handsOf(cyclist);
+  assert.ok(hands && shown(hands), "the hands show");
+  assert.ok(riderMeshes(cyclist).filter((mesh) => mesh !== hands).every((mesh) => !shown(mesh)), "the body is hidden");
+  assert.ok(bikeMeshes(cyclist).every((mesh) => shown(mesh)), "the bike and its bar stay");
+});
+
+test("leaving first person shows the body again and hides the hands alone", () => {
+  const { layer } = make();
+  layer.update(frame([entry(1, 3, { me: true, firstPerson: true })]));
+  layer.update(frame([entry(1, 3, { me: true })]));
+  const cyclist = layer.cyclistOf(1);
+  const hands = handsOf(cyclist);
+  assert.ok(riderMeshes(cyclist).filter((mesh) => mesh !== hands).every((mesh) => shown(mesh)), "the body is back");
+  assert.ok(bikeMeshes(cyclist).every((mesh) => shown(mesh)), "the bike is back");
+  assert.ok(!shown(hands), "the hands alone are hidden again");
+});
+
+test("my head, elbows and wrists are given in my bike's frame, ahead and up", () => {
+  const { layer } = make();
+  assert.equal(layer.povRig(1), null, "nothing drawn yet");
+  layer.update(frame([entry(1, 3, { me: true, firstPerson: true, forward: [0, 0, -1] })]));
+  const { rider } = layer.cyclistOf(1);
+  const rig = layer.povRig(1);
+  const close = ([ahead, up], v) => Math.abs(ahead - v.x) < 1e-9 && Math.abs(up - v.y) < 1e-9;
+  const mid = (a, b) => rider.boneWorld(a).add(rider.boneWorld(b)).multiplyScalar(0.5);
+  assert.ok(close(rig.head, rider.headPos()), `head ${rig.head}`);
+  assert.ok(close(rig.elbow, mid("forearm_L", "forearm_R")), `elbow ${rig.elbow}`);
+  assert.ok(close(rig.wrist, mid("hand_L", "hand_R")), `wrist ${rig.wrist}`);
+  assert.ok(rig.head[1] > 1 && rig.head[1] < 2, "a head's height");
+});

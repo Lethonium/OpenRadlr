@@ -67,7 +67,10 @@ export class RideHistory {
 
   /** Stores the record; a storage error is logged once and swallowed. */
   save(record) {
-    return this.#safely(() => this.store.put(PREFIX + record.id, record));
+    return this.#safely(async () => {
+      await this.store.put(PREFIX + record.id, record);
+      return true;
+    }, false);
   }
 
   /** Removes one ride; false when the storage failed. */

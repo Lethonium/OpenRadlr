@@ -5,7 +5,7 @@ import * as THREE from "../public/js/three.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { createOwner } from "../public/js/view3d/assets/owner.js";
 import { KIT_ATLAS, kitTexture, paintKit } from "../public/js/view3d/assets/riders/kitPainter.js";
-import { RIG_BONES, create, createRider, meta } from "../public/js/view3d/assets/riders/rider.js";
+import { RIG_BONES, create, createHandsMesh, createRider, meta } from "../public/js/view3d/assets/riders/rider.js";
 import { lookOf } from "../public/js/view3d/assets/riders/look.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
 
@@ -377,4 +377,30 @@ test("without the new inputs the pose is as before", () => {
   const before = rig.boneWorld("head", v(0, 0, 0)).clone();
   rig.poseRide(fit, { crank: 0.6, tuck: 0, gripMix: 1, counterRoll: 0 });
   assert.ok(rig.boneWorld("head", v(0, 0, 0)).distanceTo(before) < 1e-9);
+});
+
+test("the hands mesh keeps only forearm and hand triangles", () => {
+  const rider = build();
+  const hands = createHandsMesh(rider);
+  const wanted = new Set(["forearm_L", "hand_L", "forearm_R", "hand_R"].map((name) => RIG_BONES.indexOf(name)));
+  const { skinIndex, skinWeight } = hands.geometry.attributes;
+  const index = hands.geometry.index.array;
+  assert.ok(index.length > 0, "some triangles stay");
+  const bodyTriangles = (rider.mesh.geometry.index?.count ?? rider.mesh.geometry.attributes.position.count) / 3;
+  // Each triangle is there twice (both ways round), see the next test.
+  assert.ok(index.length / 6 < bodyTriangles / 4, `${index.length / 6} of ${bodyTriangles}`);
+  for (const v of index) {
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(v, k) > skinWeight.getComponent(v, best)) best = k;
+    assert.ok(wanted.has(skinIndex.getComponent(v, best)), `vertex ${v}`);
+  }
+  assert.equal(hands.skeleton, rider.mesh.skeleton);
+});
+
+test("the hands mesh has an inside, so a cut sleeve never shows through", () => {
+  const hands = createHandsMesh(build());
+  const index = hands.geometry.index.array;
+  const faces = new Set();
+  for (let i = 0; i < index.length; i += 3) faces.add(`${index[i]},${index[i + 1]},${index[i + 2]}`);
+  for (let i = 0; i < index.length; i += 3) assert.ok(faces.has(`${index[i + 2]},${index[i + 1]},${index[i]}`), `triangle ${i / 3} has no back`);
 });

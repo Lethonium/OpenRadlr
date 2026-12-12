@@ -65,13 +65,13 @@ export class AccountFlow {
     }
   }
 
-  #signedIn(me) {
+  #signedIn(me, patch = {}) {
     const backup = this.backup();
     const linked = backup.linkedTo(me);
     // The account holds the consent; this device mirrors it, so a choice made elsewhere applies here too.
     const heartRate = linked && Boolean(me.riders.find((rider) => rider.rider_id === backup.riderId())?.heart_rate);
     if (linked) backup.setHeartRate(heartRate);
-    this.#set({ phase: "signedIn", me, linked, heartRate });
+    this.#set({ phase: "signedIn", me, linked, heartRate, ...patch });
   }
 
   /**
@@ -93,7 +93,7 @@ export class AccountFlow {
 
   /** The active rider changed: is the new one saved in the signed-in account? */
   riderChanged() {
-    if (this.state.phase === "signedIn") this.#set({ linked: this.backup().linkedTo(this.state.me), backup: null, error: null });
+    if (this.state.phase === "signedIn") this.#signedIn(this.state.me, { backup: null, error: null });
     else this.#set({ error: null });
   }
 
@@ -190,9 +190,11 @@ export class AccountFlow {
     await this.#step(async () => {
       const backup = this.backup();
       backup.setHeartRate(false);
-      this.#set({ heartRate: false });
-      await this.client.withdrawHeartRate(backup.riderId());
-      this.#signedIn(await this.client.me());
+      // Keep the last confirmed choice visible until the server confirms the withdrawal.
+      const id = backup.riderId();
+      await this.client.withdrawHeartRate(id);
+      const me = this.state.me;
+      if (me) this.#signedIn({ ...me, riders: me.riders.map((rider) => rider.rider_id === id ? { ...rider, heart_rate: false } : rider) });
     });
   }
 

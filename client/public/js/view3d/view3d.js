@@ -3,7 +3,7 @@
  * floating name labels. Same inputs as the 2D views (smoothed riders), so it
  * needs no protocol changes.
  */
-import { TEAM_KITS, botKit } from "../view/botKits.js";
+import { botTint, hexToRgb, linearOf } from "./tints.js";
 import { RiderLooks } from "./riderLooks.js";
 import { CAMERA_MODES, ChaseCamera } from "./chaseCamera.js";
 import { STATUE_MOMENT, clipFor, mirrorPlant, mirrorPose } from "./clips.js";
@@ -29,14 +29,15 @@ import { buildWorld, riddenSurface } from "./world.js";
 import { bikeOnRoad, riderPosition } from "../world/roads.js";
 import { LeanEaser, leanAngle } from "./lean.js";
 import { sceneOf } from "./worldScene.js";
-import { goalBoardSpot } from "./boards.js";
-import { anchorGoalBoards, resolvePending } from "../ride/goalBoards.js";
+import { GoalFrames } from "./goalFrames.js";
 import { resolveBiome } from "./biomes/index.js";
 import { LabelVisibility, labelLook } from "./labels.js";
+import { WHEEL_GAP, wheelGaps } from "./wheelGaps.js";
+import { formatWheelGap } from "../util/format.js";
 import { groundHeight, labelInSight, plotBoxes } from "./labelSight.js";
 import { isRemote } from "../view/remoteRiders.js";
 import { QUALITY_LEVELS, qualitySettings, renderPixelRatio } from "./quality.js";
-import { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens } from "./lenses.js";
+import { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, lensFor } from "./lenses.js";
 import { isWebGl2Available } from "./webgl.js";
 
 export { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, isWebGl2Available };
@@ -46,6 +47,10 @@ import { createImpostorBake } from "./bake/impostorBake.js";
 import { createFarBackdrop } from "./engine/farBackdrop.js";
 
 export { CAMERA_MODES, TIME_MODES, TIME_PRESETS };
+
+const WORLD_UP = Object.freeze([0, 1, 0]);
+/** In first person only riders this close to my eye are hidden (metres): the wheel in front is a metre or two off. */
+const FIRST_PERSON_NEAR_HIDE = 0.3;
 
 const SCENE = Object.freeze({
   fovY: (58 * Math.PI) / 180,
@@ -60,26 +65,7 @@ const SCENE = Object.freeze({
   nearCameraHide: 4,
 });
 
-export function hexToRgb(hex) {
-  const value = hex.trim().replace("#", "");
-  const full = value.length === 3 ? [...value].map((c) => c + c).join("") : value;
-  const n = Number.parseInt(full, 16);
-  if (!Number.isFinite(n) || full.length !== 6) return [0.6, 0.6, 0.6];
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
-
-/** A colour code's sRGB tint as the linear colour the world scene's rider layer takes. */
-export function linearOf(tint) {
-  return tint.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-}
-
-/** Bot teams' kit colours as tints (#64). */
-const KIT_TINTS = new Map(Object.entries(TEAM_KITS).map(([team, hex]) => [team, hexToRgb(hex)]));
-
-/** A bot's jersey: its team's kit, else the bot grey. */
-function botTint(rider, tints) {
-  return (botKit(rider) && KIT_TINTS.get(rider.team)) || tints.bot;
-}
+export { botTint, hexToRgb, linearOf };
 
 /**
  * Projects a world point to CSS pixels. Returns null when it is behind the camera.
@@ -294,6 +280,8 @@ export class View3D {
    * Unlike the resolution governor's scale, it may go below one device pixel per CSS pixel.
    */
   pixelShare = 1;
+  /** Device pixels per CSS pixel regardless of the level and screen (film recordings draw at a fixed 2×); null: as the level allows. */
+  fixedPixelRatio = null;
   /** The looks riders chose (#25): mine from this device, the others' from the server. */
   #looks = new RiderLooks();
   /** Where the side camera frames, metres ahead of my spot; null until the first side view. */
@@ -305,6 +293,11 @@ export class View3D {
   #backdrop = null;
   #backdropEye = new THREE.Vector3();
   #labels = new Map();
+  /** First person: the gap tags on the backs ahead by rider id, and the lists reused to find them each frame. */
+  #gapTags = new Map();
+  #gapRiders = [];
+  #gapPlaced = new Map();
+  #gaps = [];
   #labelVisibility = new LabelVisibility();
   /** Statue rows by gym: `{ tops, xs, model, row }` (the layer draws them; this answers `statueTargets`). */
   #statues = new Map();
@@ -352,7 +345,7 @@ export class View3D {
    *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
    *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     /** A touch screen draws its level's share of the pixels, a desktop all of them (`renderPixelRatio`). */
@@ -389,7 +382,9 @@ export class View3D {
     this.worldCamera = new THREE.PerspectiveCamera();
     this.#placeBackdrop(qualitySettings(this.quality));
     /** Anything with `eye` and `target`; the chase camera updates itself from my rider. */
-    this.camera = new ChaseCamera(route);
+    /** Whether the rider asked for less motion: the first-person camera then keeps the horizon level. */
+    this.reducedMotion = reducedMotion;
+    this.camera = new ChaseCamera(route, undefined, { reducedMotion });
     /** The world's scene, which the 2D views draw from too. */
     this.world = world;
     this.overview = world.overview ?? null;
@@ -593,50 +588,19 @@ export class View3D {
 
   /** The goal boards of this ride (ride/goalBoards.js planGoalBoards), anchored ahead of my rider as they come into reach; `[]` takes them all down. */
   setGoalPlan(planned) {
-    this.#goalPlan = planned ?? [];
-    this.#goalAnchors.clear();
-    if (!this.#goalPlan.length) this.goalBoards = [];
+    this.#goals.setPlan(planned);
+    if (!this.#goals.active) this.goalBoards = [];
   }
 
   /** How the ride stands, `{rideM, durationS, elevationGainM, speedMps}`, for placing the boards of a time or climb goal. */
   setGoalRide(ride) {
-    this.#goalRide = ride;
+    this.#goals.setRide(ride);
   }
-
-  #goalPlan = [];
-  #goalAnchors = new Map();
-  #goalRide = null;
-  #goalSlots = [null, null];
 
   /** Called with `(slot, text)` when a goal poster needs painting into the sheet that `setGoalPosters` takes. */
   onGoalPoster = null;
 
-  /** The goal boards now in reach of my rider, standing beside the road like the other boards: `{position, yaw, slot}`. */
-  #goalFrames(me) {
-    const ride = this.#goalRide;
-    if (!ride || (me.route && me.route !== this.route.id)) return [];
-    const planned = [];
-    for (const board of this.#goalPlan) {
-      if (!board.at.pending) planned.push(board);
-      else if (this.#goalAnchors.get(board.id)) planned.push({ ...board, at: { rideM: 0 } });
-      else {
-        const rideM = resolvePending(board, { distanceM: ride.rideM, ...ride });
-        if (rideM !== null) planned.push({ ...board, at: { rideM } });
-      }
-    }
-    const anchored = anchorGoalBoards(planned, this.#goalAnchors, { rideM: ride.rideM, routeId: this.route.id, routeDistance: me.distance, routeLength: this.route.length, loop: Boolean(this.route.loop) });
-    const taken = new Set();
-    return anchored.map(({ text, distance }) => {
-      let slot = this.#goalSlots.findIndex((shown, i) => shown === text && !taken.has(i));
-      if (slot < 0) {
-        slot = [0, 1].find((i) => !taken.has(i));
-        this.#goalSlots[slot] = text;
-        this.onGoalPoster?.(slot, text);
-      }
-      taken.add(slot);
-      return { ...goalBoardSpot(this.route, distance, this.sight.height), slot };
-    });
-  }
+  #goals = new GoalFrames((slot, text) => this.onGoalPoster?.(slot, text));
 
   /**
    * The gyms' statue rows (#77), replacing the previous ones.
@@ -694,7 +658,7 @@ export class View3D {
 
   rideMode() {
     this.sideView = null;
-    this.camera = new ChaseCamera(this.route);
+    this.camera = new ChaseCamera(this.route, undefined, { reducedMotion: this.reducedMotion });
     this.lens = RIDE_LENS;
     this.viewOffset = [0, 0];
     this.setHighlights([]);
@@ -808,7 +772,7 @@ export class View3D {
     const width = Math.max(1, Math.round(this.canvas.clientWidth));
     const height = Math.max(1, Math.round(this.canvas.clientHeight));
     // While the shaders compile nothing is drawn, so those frames say nothing about the resolution this GPU affords.
-    const pixelRatio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings, { touch: this.touch }) * Math.sqrt(this.pixelShare);
+    const pixelRatio = (this.fixedPixelRatio ?? renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings, { touch: this.touch })) * Math.sqrt(this.pixelShare);
     const scale = drawnScale(this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000), pixelRatio);
     this.drawScale = scale;
     // Device pixels of the scene as drawn (the inset's box is measured in them).
@@ -827,6 +791,7 @@ export class View3D {
     });
     const me = placed.find((p) => p.rider.id === myId);
     const myVehicle = me?.rider.vehicle ? layoutOf(me.rider.vehicle.kind, me.rider.vehicle.seats) : null;
+    let myLean = null;
     if (me?.gym && this.camera instanceof GymCamera) this.camera.focusOn(me.gym.spot.position);
     if (this.camera instanceof StudioCamera) {
       // A class in the building: my rider sits in a room, not on the road.
@@ -834,18 +799,27 @@ export class View3D {
       if (seat) this.camera.place(seat.room, seat.seat);
       this.camera.cadence = myCadence ?? 0;
       this.camera.update(0, 0, dt);
-    } else if (me) this.camera.update(me.rider.distance, me.rider.lane, dt, myVehicle);
+    } else if (me) {
+      // My lean is eased here once a frame; the riders below reuse it.
+      myLean = me.gym ? 0 : this.#leans.update(myId, leanAngle(me.rider.speed ?? 0, me.curvature ?? 0), dt);
+      this.camera.update(me.rider.distance, me.rider.lane, dt, myVehicle, { position: me.position, forward: me.forward, lean: myLean, cadence: myCadence ?? 0, power: me.rider.power ?? 0, rig: this.worldScene.povRig?.(myId) ?? null });
+    }
     if (!this.camera.eye) return;
 
-    const lens = this.lens;
+    // My own head on the road; aboard a vehicle the camera looks as the close one.
+    const firstPerson = this.camera instanceof ChaseCamera && this.camera.mode === "pov" && Boolean(me) && !myVehicle;
+    const lens = lensFor(this.lens, firstPerson);
+    // In my own head, the riders right beside and in front of me stay drawn.
+    const nearHide = firstPerson ? FIRST_PERSON_NEAR_HIDE : SCENE.nearCameraHide;
+    const fovY = (firstPerson && this.camera.fovY) || SCENE.fovY;
     const preset = resolvePreset(this.timeMode);
     const [ox, oy] = this.viewOffset;
     // With the far landscape as a panorama (the ride lens only: it is baked from the road), the live scene ends at its split.
-    const backdrop = lens === RIDE_LENS && this.#backdrop ? this.#backdropFor(this.engine.size.height / (2 * Math.tan(SCENE.fovY / 2))) : null;
+    const backdrop = this.lens === RIDE_LENS && this.#backdrop ? this.#backdropFor(this.engine.size.height / (2 * Math.tan(fovY / 2))) : null;
     const far = backdrop ? backdrop.split : lens.far;
-    const lensProjection = perspective(SCENE.fovY, width / height, lens.near, far);
+    const lensProjection = perspective(fovY, width / height, lens.near, far);
     const projection = ox || oy ? multiply(placement([ox, oy, 0]), lensProjection) : lensProjection;
-    const view = lookAt(this.camera.eye, this.camera.target);
+    const view = lookAt(this.camera.eye, this.camera.target, this.camera.up ?? WORLD_UP);
     const viewProjection = multiply(projection, view);
 
     const tints = { me: hexToRgb(colors.me), human: hexToRgb(colors.human), bot: hexToRgb(colors.bot), remote: hexToRgb(colors.remote ?? colors.human) };
@@ -857,13 +831,13 @@ export class View3D {
     for (const { rider, position, forward, curvature, gym } of placed.filter((p) => !p.rider.vehicle)) {
       const fromCamera = Math.hypot(position[0] - this.camera.eye[0], position[2] - this.camera.eye[2]);
       // Far riders are invisible anyway; riders right at the camera would block the view.
-      if (fromCamera > 600 || (fromCamera < SCENE.nearCameraHide && rider.id !== myId)) continue;
+      if (fromCamera > 600 || (fromCamera < nearHide && rider.id !== myId)) continue;
       const cadence = rider.id === myId ? (myCadence ?? 0) : rider.power > 0 ? 85 : 0;
       const tint = rider.ghost ? SCENE.ghost.tint : rider.id === myId ? tints.me : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
       if (!gym) {
         const mine = rider.id === myId && !rider.ghost;
-        const lean = this.#leans.update(rider.id, leanAngle(rider.speed ?? 0, curvature ?? 0), dt);
-        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, lean, cadence, speed: rider.speed ?? 0, power: rider.power ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), ...this.#dressed(rider, mine, tint, colourCode) });
+        const lean = rider.id === myId && myLean !== null ? myLean : this.#leans.update(rider.id, leanAngle(rider.speed ?? 0, curvature ?? 0), dt);
+        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, lean, cadence, speed: rider.speed ?? 0, power: rider.power ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), firstPerson: mine && firstPerson, ...this.#dressed(rider, mine, tint, colourCode) });
         continue;
       }
       athletes.push({
@@ -936,7 +910,7 @@ export class View3D {
     });
 
     const lemons = me && !me.gym ? this.#lemonFrames(me.rider, timeS) : [];
-    if (this.#goalPlan.length) this.goalBoards = me && !me.gym ? this.#goalFrames(me.rider) : [];
+    if (this.#goals.active) this.goalBoards = me && !me.gym ? this.#goals.frames(me.rider, this.route, this.sight.height) : [];
 
     // The Three.js scene into the engine's target (ground, sea, sky, riders, features), then the post chain presents it.
     const env = this.#environmentFor(preset, lens.haze, utcSeconds);
@@ -983,7 +957,10 @@ export class View3D {
       }
     }
 
-    const labels = () => this.#updateLabels(placed, myId, viewProjection, width, height, this.worldScene.seatHeads(), timeS);
+    const labels = () => {
+      this.#updateLabels(placed, myId, viewProjection, width, height, this.worldScene.seatHeads(), timeS);
+      this.#updateGaps(firstPerson ? me : null, placed, viewProjection, width, height);
+    };
     if (timings) timings.time("labels", labels);
     else labels();
     for (const id of this.#clips.keys()) if (!gymSpots.has(id)) this.#clips.delete(id);
@@ -1162,6 +1139,50 @@ export class View3D {
     }
   }
 
+  /**
+   * First person: the wheel gap on the back of each rider just ahead of `me` (my placed rider; null takes them all
+   * down). A tag goes where its rider is behind the camera or off the screen.
+   */
+  #updateGaps(me, placed, viewProjection, width, height) {
+    if (!me && this.#gapTags.size === 0) return;
+    const riders = this.#gapRiders;
+    const byId = this.#gapPlaced;
+    riders.length = 0;
+    byId.clear();
+    if (me) {
+      for (const p of placed) {
+        if (p.gym) continue;
+        riders.push(p.rider);
+        byId.set(p.rider.id, p);
+      }
+      wheelGaps(this.route, me.rider, riders, this.#gaps);
+    } else this.#gaps.length = 0;
+    const used = new Set();
+    for (const { rider, gapM } of this.#gaps) {
+      const { position, forward } = byId.get(rider.id);
+      const back = [position[0] - forward[0] * 0.35, position[1] + 1.05, position[2] - forward[2] * 0.35];
+      const screen = projectToScreen(viewProjection, back, width, height);
+      if (!screen) continue;
+      let tag = this.#gapTags.get(rider.id);
+      if (!tag) {
+        tag = document.createElement("div");
+        tag.className = "gap3d";
+        this.labelLayer.append(tag);
+        this.#gapTags.set(rider.id, tag);
+      }
+      const text = formatWheelGap(gapM);
+      if (tag.textContent !== text) tag.textContent = text;
+      const look = labelLook(Math.hypot(back[0] - this.camera.eye[0], back[1] - this.camera.eye[1], back[2] - this.camera.eye[2]), WHEEL_GAP.maxM + 5);
+      tag.style.transform = `translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px) translate(-50%, -50%) scale(${look.scale.toFixed(3)})`;
+      used.add(rider.id);
+    }
+    for (const [id, tag] of this.#gapTags) {
+      if (used.has(id)) continue;
+      tag.remove();
+      this.#gapTags.delete(id);
+    }
+  }
+
   #label(rider, myId) {
     let element = this.#labels.get(rider.id);
     if (!element) {
@@ -1182,6 +1203,8 @@ export class View3D {
   dispose() {
     this.#labels.forEach((element) => element.remove());
     this.#labels.clear();
+    this.#gapTags.forEach((tag) => tag.remove());
+    this.#gapTags.clear();
     // The world scene is this view's; the engine stays for the next view on the canvas.
     this.#backdrop?.backdrop?.dispose();
     this.#backdrop = null;

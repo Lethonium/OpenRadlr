@@ -58,6 +58,8 @@ services:
       OPENRADLR_OBN_URL: ${OPENRADLR_OBN_URL:-}
       OPENRADLR_ANALYTICS_DOMAIN: ${OPENRADLR_ANALYTICS_DOMAIN:-}
       OPENRADLR_ANALYTICS_SCRIPT: ${OPENRADLR_ANALYTICS_SCRIPT:-}
+      # Recorded videos (#174), mounted below; an empty folder offers none.
+      OPENRADLR_VIDEO_DIR: /app/videos
       RUST_LOG: ${RUST_LOG:-info}
     ports:
       # Defaults to localhost only. Set OPENRADLR_HTTP_BIND=0.0.0.0 to expose it.
@@ -69,6 +71,8 @@ services:
     volumes:
       # Routes are mounted so new routes need no rebuild.
       - ./routes:/app/routes:ro
+      # Recorded videos (#174): copied in by hand, never in git; new ones need no restart.
+      - ${OPENRADLR_VIDEO_DIR:-./videos}:/app/videos:ro
       # Strava logins (SQLite), so they survive `make update`. Back this volume up.
       - data:/app/data
     read_only: true

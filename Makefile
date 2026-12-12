@@ -159,6 +159,10 @@ screenshot: client/node_modules ## Screenshot of the running client (start it fi
 world-shots: client/node_modules ## Shoot the world shot list against the running client (start it first, e.g. `make dev`; pass ARGS="--out dir")
 	$(NPM) run world-shots -- $(ARGS)
 
+.PHONY: menu-shots
+menu-shots: client/node_modules ## Shoot every menu state against the running client (start it first; pass ARGS="--out dir [--only a,b]")
+	$(NPM) run menu-shots -- $(ARGS)
+
 client/node_modules: client/package.json
 	$(NPM) install --no-audit --no-fund
 	@touch $@

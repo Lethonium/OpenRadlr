@@ -17,3 +17,7 @@
 # Local deployment tweaks (see docs/deploy.md)
 docker-compose.override.yml
 tools/.cache/
+
+# Recorded videos (#174): large, copied to servers by hand, never committed
+/videos/
+*.mp4

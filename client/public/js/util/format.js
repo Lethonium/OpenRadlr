@@ -92,6 +92,9 @@ export function formatDuration(totalSeconds) {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
 }
 
+/** The gap between two wheels → "1.2 m" / "3.9 ft", to a tenth. */
+export const formatWheelGap = (metres) => `${formatNumber(metres / (imperial() ? M_PER_FOOT : 1), 1)} ${elevationUnit()}`;
+
 /** Signed gap in metres → "+12 m" / "−3 m", or "+40 ft" in imperial. */
 export function formatGap(metres) {
   const rounded = Math.round(metres / (imperial() ? M_PER_FOOT : 1));

@@ -53,6 +53,7 @@ pub mod strava_api;
 pub mod studio;
 pub mod studio_mirror;
 pub mod vehicle_codes;
+pub mod videos;
 pub mod worlds;
 
 /// Which build is running: set by the Docker build (`OPENRADLR_BUILD_SHA`, `OPENRADLR_BUILD_DATE`).

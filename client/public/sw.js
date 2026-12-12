@@ -6,7 +6,7 @@
  * the cache is only a fallback. Live data is never cached: /api, /ws, /auth.
  */
 const CACHE = "openradlr-shell-v3";
-const SHELL = ["/", "/index.html", "/styles.css", "/manifest.webmanifest", "/js/main.js", "/cockpit.html", "/cockpit.css", "/js/cockpit/main.js", "/js/i18n/i18n.js", "/js/i18n/apply.js", "/js/i18n/en.js", "/js/i18n/de.js", "/js/i18n/selector.js", "/icons/icon-192.png", "/icons/brand-mark.png"];
+const SHELL = ["/", "/index.html", "/styles.css", "/menu.css", "/manifest.webmanifest", "/js/main.js", "/cockpit.html", "/cockpit.css", "/js/cockpit/main.js", "/js/i18n/i18n.js", "/js/i18n/apply.js", "/js/i18n/en.js", "/js/i18n/de.js", "/js/i18n/selector.js", "/icons/icon-192.png", "/icons/brand-mark.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

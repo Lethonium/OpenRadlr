@@ -6,6 +6,7 @@
  * `drawTimeline` turn them into SVG with the page's colours (styles.css).
  */
 
+import { MAX_GAP_S, measuredPowerWork, mergedClosedPauses, pausedMsBetween } from "../ride/powerAnalysis.js";
 import { formatDuration } from "../util/format.js";
 
 /** Durations the power curve is drawn at, from a stream: dense where efforts are short. */
@@ -122,37 +123,109 @@ const mean = (values) => {
   return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
 };
 
+/** Riding seconds from the first sample for each sample, leaving out closed pauses. */
+function ridingSeconds(samples, pauses) {
+  const closed = mergedClosedPauses(pauses);
+  const times = [0];
+  for (let i = 1; i < samples.length; i += 1) {
+    const prevT = samples[i - 1].t;
+    const currT = samples[i].t;
+    const dtMs = Math.max(0, currT - prevT);
+    const rideDtS = Math.max(0, dtMs - pausedMsBetween(prevT, currT, closed)) / 1000;
+    times.push(times[i - 1] + rideDtS);
+  }
+  return times;
+}
+
+/** Inserts `null` breaks into `points` wherever riding time jumped by more than `MAX_GAP_S`. */
+function withGapBreaks(points, project) {
+  const out = [];
+  let prev = null;
+  for (const point of points) {
+    if (prev && point.firstRideS - prev.lastRideS > MAX_GAP_S) out.push(null);
+    out.push(project(point));
+    prev = point;
+  }
+  return out;
+}
+
+/** Closed area path for each contiguous non-null run of `{x, y}` points. */
+function areaPath(points, bottom) {
+  const parts = [];
+  let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    parts.push(`${linePath(run)} L${fixed(run.at(-1).x)} ${bottom} L${fixed(run[0].x)} ${bottom} Z`);
+    run = [];
+  };
+  for (const point of points) {
+    if (point === null) flush();
+    else run.push(point);
+  }
+  flush();
+  return parts.length ? parts.join(" ") : null;
+}
+
 /**
  * The ride over time, on riding time (a pause takes no room): power as a line with its
  * average, heart rate as a line on its own scale, elevation as an area underneath.
- * Samples are averaged into `buckets`, so a long ride stays light to draw.
- * @param {{samples: object[]}} recording a decoded stream
+ * Samples are placed by timestamp `t` (minus closed pauses) and averaged into `buckets`,
+ * breaking lines where samples are more than `MAX_GAP_S` apart.
+ * @param {{samples: object[], pauses?: {from: number, to: ?number}[]}} recording a decoded stream
  * @param {{width: number, height: number, buckets?: number}} size
  */
 export function timelineModel(recording, { width, height, buckets = Math.round(width / 3) }) {
   const samples = recording?.samples ?? [];
   if (samples.length < 2) return null;
+  const rideS = ridingSeconds(samples, recording?.pauses);
+  const span = rideS.at(-1);
+  if (!(span > 0)) return null;
+
   const hasHeartRate = samples.some((sample) => Number.isFinite(sample.heartRate));
   const plot = plotOf({ width, height }, { rightAxis: hasHeartRate });
-  const count = Math.min(buckets, samples.length);
-  const per = samples.length / count;
-  const points = Array.from({ length: count }, (_, k) => {
-    const from = Math.floor(k * per);
-    const part = samples.slice(from, Math.max(from + 1, Math.floor((k + 1) * per)));
-    return { seconds: from, power: mean(part.map((s) => s.power)), heartRate: mean(part.map((s) => s.heartRate)), elevation: mean(part.map((s) => s.elevation)) };
-  });
-  const span = Math.max(1, samples.length - 1);
+  const count = Math.min(buckets, Math.max(2, Math.ceil(span)));
+  const binS = span / count;
+  const bins = Array.from({ length: count }, () => []);
+  for (let i = 0; i < samples.length; i += 1) {
+    const k = Math.min(count - 1, Math.floor(rideS[i] / binS));
+    bins[k].push({ sample: samples[i], rideS: rideS[i] });
+  }
+
+  const points = [];
+  for (const bin of bins) {
+    if (!bin.length) continue;
+    // Split a bin if a gap longer than MAX_GAP_S falls inside it.
+    const runs = [[bin[0]]];
+    for (let i = 1; i < bin.length; i += 1) {
+      if (bin[i].rideS - bin[i - 1].rideS > MAX_GAP_S) runs.push([bin[i]]);
+      else runs.at(-1).push(bin[i]);
+    }
+    for (const run of runs) {
+      const tS = mean(run.map((e) => e.rideS));
+      points.push({
+        tS,
+        seconds: Math.round(tS),
+        firstRideS: run[0].rideS,
+        lastRideS: run.at(-1).rideS,
+        power: mean(run.map((e) => e.sample.power)),
+        heartRate: mean(run.map((e) => e.sample.heartRate)),
+        elevation: mean(run.map((e) => e.sample.elevation)),
+      });
+    }
+  }
+  if (points.length < 2) return null;
+
   const toX = (seconds) => plot.left + (seconds / span) * (plot.right - plot.left);
   const powerTop = niceMax(Math.max(...points.map((p) => p.power ?? 0)) * 1.05);
   const toPowerY = (watts) => plot.bottom - (watts / powerTop) * (plot.bottom - plot.top);
   for (const point of points) {
-    point.x = fixed(toX(point.seconds));
+    point.x = fixed(toX(point.tS));
     point.power = point.power === null ? null : Math.round(point.power);
     // The readout's dot sits on the power line.
     if (point.power !== null) point.y = fixed(toPowerY(point.power));
   }
-  const power = linePath(points.map((p) => (p.power === null ? null : { x: p.x, y: toPowerY(p.power) })));
-  const averagePower = Math.round(mean(samples.map((s) => s.power)) ?? 0);
+  const power = linePath(withGapBreaks(points, (p) => (p.power === null ? null : { x: p.x, y: toPowerY(p.power) })));
+  const { avgPower: averagePower } = measuredPowerWork(samples, recording?.pauses);
 
   const rates = points.map((p) => p.heartRate).filter((v) => v !== null);
   let heartRate = null;
@@ -162,7 +235,7 @@ export function timelineModel(recording, { width, height, buckets = Math.round(w
     const low = Math.floor((Math.min(...rates) - 5) / 10) * 10;
     const high = Math.ceil((Math.max(...rates) + 5) / 10) * 10;
     const toY = (bpm) => plot.bottom - ((bpm - low) / Math.max(1, high - low)) * (plot.bottom - plot.top);
-    heartRate = linePath(points.map((p) => (p.heartRate === null ? null : { x: p.x, y: toY(p.heartRate) })));
+    heartRate = linePath(withGapBreaks(points, (p) => (p.heartRate === null ? null : { x: p.x, y: toY(p.heartRate) })));
     points.forEach((p) => (p.heartRate = p.heartRate === null ? null : Math.round(p.heartRate)));
     const step = [10, 20, 30, 40, 50].find((s) => (high - low) / s <= 4) ?? 50;
     for (let bpm = Math.ceil(low / step) * step; bpm <= high; bpm += step) heartTicks.push({ y: fixed(toY(bpm)), label: `${bpm} bpm` });
@@ -175,14 +248,13 @@ export function timelineModel(recording, { width, height, buckets = Math.round(w
     const [low, high] = [Math.min(...heights), Math.max(...heights)];
     const band = (plot.bottom - plot.top) * 0.45;
     const toY = (metres) => plot.bottom - 4 - ((metres - low) / Math.max(1, high - low)) * band;
-    const top = points.filter((p) => p.elevation !== null).map((p) => ({ x: p.x, y: toY(p.elevation) }));
-    elevation = `${linePath(top)} L${top.at(-1).x} ${plot.bottom} L${top[0].x} ${plot.bottom} Z`;
+    elevation = areaPath(withGapBreaks(points, (p) => (p.elevation === null ? null : { x: p.x, y: toY(p.elevation) })), plot.bottom);
     points.forEach((p) => (p.elevation = p.elevation === null ? null : Math.round(p.elevation)));
   }
 
-  const step = TIMELINE_STEPS.find((s) => Math.ceil(samples.length / s) <= 5) ?? TIMELINE_STEPS.at(-1);
+  const step = TIMELINE_STEPS.find((s) => Math.ceil(span / s) <= 5) ?? TIMELINE_STEPS.at(-1);
   const xTicks = [];
-  for (let seconds = 0; seconds < samples.length; seconds += step) xTicks.push({ seconds, x: fixed(toX(seconds)), label: formatDuration(seconds) });
+  for (let seconds = 0; seconds <= span; seconds += step) xTicks.push({ seconds, x: fixed(toX(seconds)), label: formatDuration(seconds) });
 
   return { plot, points, power, averagePower, averageY: fixed(toPowerY(averagePower)), heartRate, heartTicks, elevation, xTicks, yTicks: wattTicks(powerTop, toPowerY) };
 }

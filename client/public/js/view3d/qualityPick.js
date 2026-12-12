@@ -67,9 +67,12 @@ export function crashStepDown({ marker, level, auto, view = null }) {
   return auto ? LEVELS[index - 1] : null;
 }
 
-/** Whether a stored view is one of the 2D views (the map or the side view; "2d" before the side view existed). */
+/**
+ * Whether a stored view draws no 3D world: the 2D views (the map, the side view; "2d" before the side view existed)
+ * and the Video view (#174).
+ */
 export function isView2d(view) {
-  return view === "2d" || view === "map" || view === "side";
+  return view === "2d" || view === "map" || view === "side" || view === "video";
 }
 
 /** The lowest share of its pixels a slow ride draws before it goes to the map. */

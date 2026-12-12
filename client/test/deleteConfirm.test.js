@@ -51,6 +51,14 @@ test("deleteTexts: one ride offers no export", () => {
   assert.ok(x.lines[0].includes("Tue, Nov 10"));
 });
 
+test("deleteTexts: rides of a rider saved to an account say they go from the account too", () => {
+  for (const item of ["ride", "rides"]) {
+    const saved = deleteTexts(item, { count: 2, account: true });
+    assert.ok(saved.lines.some((line) => /account/.test(line)), item);
+    assert.ok(!deleteTexts(item, { count: 2 }).lines.some((line) => /account/.test(line)), item);
+  }
+});
+
 test("deleteTexts: the profile reset says servers see a new rider", () => {
   assert.ok(deleteTexts("profile", {}).lines.some((line) => /new rider/.test(line)));
 });

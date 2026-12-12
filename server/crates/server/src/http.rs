@@ -9,6 +9,7 @@
 //! | `/api/studio`      | Spin studio classes and the upcoming timetable       |
 //! | `/ws`              | WebSocket game protocol                              |
 //! | `/auth/*`, `/api/me`, `/api/strava/*` | Strava account and uploads (see [`crate::auth`]) |
+//! | `/video/*`         | Recorded videos and camera tracks (if a video dir is set, #174) |
 //! | `/*`               | Browser client (only if a static dir is set)         |
 
 use crate::afk::{AfkCounts, AfkStats};
@@ -36,9 +37,10 @@ use axum::{Json, Router};
 use openradlr_sim::studio::{ClassPlan, Timetable, LOBBY_S, SEATS_PER_ROOM, SLOT_S};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, SocketAddr};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 use tower_http::compression::CompressionLayer;
 use tower_http::services::ServeDir;
 use tower_http::set_header::{SetResponseHeader, SetResponseHeaderLayer};
@@ -98,6 +100,8 @@ pub struct AppState {
     pub screens: crate::screens::Screens,
     /// The account service at `/id` (ADR 0032), if this server runs it.
     pub id: Option<Arc<openradlr_id::service::IdService>>,
+    /// Recorded videos (#174), if this server has any.
+    pub video_dir: Option<Arc<PathBuf>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -147,6 +151,8 @@ pub struct InfoResponse {
     pub distance_m: DistanceInfo,
     /// Whether this server pairs second screens (always true).
     pub screens: bool,
+    /// Recorded videos the client may play (#174).
+    pub videos: crate::videos::VideoSummary,
 }
 
 #[derive(Debug, Serialize)]
@@ -301,6 +307,7 @@ pub struct RouteQuery {
 
 /// `headers` (see [`crate::headers`]) go on every response that doesn't set them itself.
 pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::HeaderName, String)]) -> Router {
+    let state_video_dir = state.video_dir.clone();
     let client_requests = state.client_requests.clone();
     let accounts = state.id.clone().map(|id| {
         openradlr_id::http::router(id).layer(middleware::from_fn_with_state(
@@ -333,6 +340,18 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
     }
     .with_state(state);
 
+    // Recorded videos (#174): range requests (seeking, streaming) come with `ServeDir`.
+    let router = match state_video_dir {
+        Some(dir) => router.nest_service(
+            "/video",
+            SetResponseHeader::overriding(
+                ServeDir::new(dir.as_path()),
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("no-cache"),
+            ),
+        ),
+        None => router,
+    };
     let router = match static_dir {
         // Revalidate on every load (cheap: 304 when unchanged), so a deploy never
         // pairs new HTML with a stylesheet the browser cached heuristically.
@@ -350,7 +369,13 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
     // Brotli or gzip, whichever the browser accepts: the client and the route data shrink to
     // about a quarter. Not-modified answers and the WebSocket upgrade have no body to compress.
     router
-        .layer(CompressionLayer::new().br(true).gzip(true))
+        // Never a video: it is compressed already, and a compressed body can't answer range requests.
+        .layer(
+            CompressionLayer::new()
+                .br(true)
+                .gzip(true)
+                .compress_when(DefaultPredicate::new().and(NotForContentType::const_new("video/"))),
+        )
         .layer(TraceLayer::new_for_http())
         .layer(middleware::from_fn_with_state(client_requests, count_client_request))
 }
@@ -500,6 +525,10 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         studio: state.worlds.studio().map(|entry| StudioSummary::of(entry, now_s)),
         simulated_trainer: state.allow_simulated_trainer,
         paddle_mode: state.allow_paddle_mode,
+        videos: {
+            let ids: Vec<&str> = state.worlds.iter().map(|entry| entry.file.id.as_str()).collect();
+            crate::videos::video_summary(state.video_dir.as_deref().map(PathBuf::as_path), &ids)
+        },
         analytics: state.info.analytics.clone(),
         privacy_url: state.info.privacy_url.clone(),
         discord_url: state.info.discord_url.clone(),

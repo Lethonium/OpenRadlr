@@ -200,3 +200,20 @@ test("a jump back across a pause is not a line crossing", () => {
   assert.ok(withPause.every((x) => x.distanceM > 700 || x.partial || x.kind === "free"), "no phantom lap");
   assert.equal(withPause.filter((x) => x.kind === "lap").length, 0);
 });
+
+test("split average power excludes unmeasured gaps, matching summary and FIT session", () => {
+  const t0 = Date.UTC(2026, 11, 9, 18, 0, 0);
+  const s = [
+    { t: t0, distance: 0, power: 100, speed: 8, heartRate: 130, elevation: 10, route: "r", routeM: 0 },
+    { t: t0 + 1000, distance: 8, power: 100, speed: 8, heartRate: 130, elevation: 10, route: "r", routeM: 8 },
+    { t: t0 + 301_000, distance: 2408, power: 200, speed: 8, heartRate: 140, elevation: 10, route: "r", routeM: 2408 },
+    { t: t0 + 302_000, distance: 2416, power: 200, speed: 8, heartRate: 140, elevation: 10, route: "r", routeM: 2416 },
+  ];
+  const pauses = [{ from: t0 + 60_000, to: t0 + 70_000 }];
+  const recorder = RideRecorder.from({ samples: s, pauses });
+  const splits = computeSplits(s, pauses, { mode: "5" });
+  assert.equal(splits.length, 1);
+  assert.equal(Math.round(splits[0].avgPower), recorder.summary().avgPower);
+  assert.equal(Math.round(splits[0].avgPower), 150);
+  assert.equal(splits[0].durationS, 292);
+});

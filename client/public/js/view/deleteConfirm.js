@@ -11,8 +11,8 @@
 import { t, tn } from "../i18n/i18n.js";
 
 const ITEMS = {
-  ride: (f) => ({ title: t("profilePage.delete.ride.title"), lines: [t("profilePage.delete.ride.what", { date: f.date ?? "" }), t("profilePage.delete.ride.totals"), t("profilePage.delete.ride.strava")], action: t("profilePage.delete.ride.action"), offerExport: false }),
-  rides: (f) => ({ title: t("profilePage.delete.rides.title"), lines: [tn("profilePage.delete.rides.what", f.count, { from: f.from ?? "", to: f.to ?? "" }), t("profilePage.delete.rides.totals"), t("profilePage.delete.rides.strava")], action: tn("profilePage.delete.rides.action", f.count) }),
+  ride: (f) => ({ title: t("profilePage.delete.ride.title"), lines: [t("profilePage.delete.ride.what", { date: f.date ?? "" }), ...(f.account ? [t("profilePage.delete.ride.account")] : []), t("profilePage.delete.ride.totals"), t("profilePage.delete.ride.strava")], action: t("profilePage.delete.ride.action"), offerExport: false }),
+  rides: (f) => ({ title: t("profilePage.delete.rides.title"), lines: [tn("profilePage.delete.rides.what", f.count, { from: f.from ?? "", to: f.to ?? "" }), ...(f.account ? [t("profilePage.delete.rides.account")] : []), t("profilePage.delete.rides.totals"), t("profilePage.delete.rides.strava")], action: tn("profilePage.delete.rides.action", f.count) }),
   bestLaps: (f) => ({ title: t("profilePage.delete.bestLaps.title"), lines: [tn("profilePage.delete.bestLaps.what", f.count), t("profilePage.delete.bestLaps.ghosts")], action: tn("profilePage.delete.bestLaps.action", f.count) }),
   goal: (f) => ({ title: t("profilePage.delete.goal.title"), lines: [t("profilePage.delete.goal.what", { title: f.title ?? "" }), t("profilePage.delete.goal.rides")], action: t("profilePage.delete.goal.action"), offerExport: false }),
   goals: (f) => ({ title: t("profilePage.delete.goals.title"), lines: [tn("profilePage.delete.goals.what", f.count), t("profilePage.delete.goal.rides")], action: tn("profilePage.delete.goals.action", f.count) }),
@@ -29,7 +29,7 @@ const ITEMS = {
 /**
  * What a delete means, for the confirmation.
  * @param {"ride" | "rides" | "bestLaps" | "goal" | "goals" | "profile" | "progress" | "unfinished" | "boards" | "settings" | "device" | "rider" | "everything"} item
- * @param {{count?: number, from?: string, to?: string, date?: string, title?: string, name?: string, summits?: number, lemons?: number}} facts
+ * @param {{count?: number, from?: string, to?: string, date?: string, title?: string, name?: string, summits?: number, lemons?: number, account?: boolean}} facts `account`: the rides are saved to an account, which deletes them too
  */
 export function deleteTexts(item, facts = {}) {
   const texts = ITEMS[item]({ count: 0, ...facts });

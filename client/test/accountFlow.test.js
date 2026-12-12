@@ -290,3 +290,21 @@ test("withdrawing stops sending heart rate before the account deletes it", async
   assert.deepEqual(client.calls.find((c) => c[0] === "withdrawHeartRate"), ["withdrawHeartRate", "rider-1", false]);
   assert.equal(instance.state.heartRate, false);
 });
+
+test("switching saved riders shows the new rider's heart-rate choice", async () => {
+  const me = savedRider(true);
+  me.riders.push({ rider_id: "rider-2", heart_rate: false });
+  const { instance, backup } = flow({ client: fakeClient({ me: async () => me }), backup: fakeBackup({ linked: true }) });
+  await instance.refresh();
+  backup.linkedRider = "rider-2";
+  instance.riderChanged();
+  assert.equal(instance.state.heartRate, false);
+});
+
+test("a failed withdrawal keeps the account choice checked for retry while local uploads stay off", async () => {
+  const client = fakeClient({ me: async () => savedRider(true), withdrawHeartRate: async () => { throw new Error("offline"); } });
+  const { instance, backup } = flow({ client, backup: fakeBackup({ linked: true }) });
+  await instance.refresh();
+  await instance.withdrawHeartRate();
+  assert.deepEqual([instance.state.heartRate, backup.heart], [true, false]);
+});

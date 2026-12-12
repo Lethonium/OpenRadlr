@@ -1,6 +1,6 @@
 {
   "name": "openradlr-client",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "OpenRadlr browser client (proof of concept): Web Bluetooth trainers and a 2D map view.",
   "license": "AGPL-3.0-or-later",
@@ -15,6 +15,8 @@
     "screenshot": "node screenshot.mjs",
     "allocations": "node allocations.mjs",
     "world-shots": "node worldShots.mjs",
+    "menu-shots": "node menuShots.mjs",
+    "menu-shot-pairs": "node menuShotPairs.mjs",
     "vendor": "node vendor.mjs",
     "preload": "node preload.mjs"
   },

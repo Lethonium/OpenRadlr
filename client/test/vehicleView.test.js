@@ -112,7 +112,7 @@ test("the board form sends the cleaned code or shows why not", () => {
   assert.equal(root.hidden, false);
   const [input] = root.find((e) => e.attributes["aria-label"] === "Vehicle code");
   const [form] = byClass(root, "vehicle-form").filter((f) => f.find((e) => e.tagName === "INPUT").length > 0 && !f.find((e) => e.tagName === "SELECT").length);
-  const error = byClass(root, "error")[0];
+  const error = byClass(root, "m-error")[0];
   input.value = " k7m 2qx ";
   form.fire("submit");
   assert.deepEqual(boarded, ["K7M2QX"]);
@@ -133,19 +133,19 @@ test("the create form offers beer bike seats 5, 7 or 9 and sends the choice", ()
   kind.fire("change");
   assert.deepEqual(seats.children.map((o) => o.value), ["5", "7", "9"]);
   seats.value = "7";
-  assert.ok(byText(root, " Bots fill free seats"));
+  assert.ok(byText(root, "Bots fill free seats"));
   byClass(root, "vehicle-form")[0].fire("submit");
   assert.deepEqual(created, [{ kind: "beer_bike", seats: 7, bots: true }]);
 });
 
-test("leave calls back and null hides the panel", () => {
+test("leave calls back and null hides the seats", () => {
   let left = 0;
   const { root, view } = setup({ onLeave: () => left++ });
   view.update(state, 10);
   byText(root, "Leave").fire("click");
   assert.equal(left, 1);
   view.update(null, 10);
-  assert.equal(root.hidden, true);
+  assert.equal(byClass(root, "vehicle-aboard")[0].hidden, true);
 });
 
 test("the compact view shows seats without code or Leave", () => {
@@ -172,4 +172,32 @@ test("a paddle rider's seat gets the paddle mark", () => {
   view.update(state, 10, [{ id: 11, device: "paddle" }, { id: 10 }]);
   const marks = byClass(root, "vehicle-seat-marks").map((e) => e.textContent);
   assert.deepEqual(marks, ["you", "paddle", "bot", ""]);
+});
+
+test("the forms use the menu kit: labelled fields, a bots switch and strong submit buttons", () => {
+  const { root } = setup();
+  const labels = byClass(root, "m-field-label").map((e) => e.textContent);
+  assert.deepEqual(labels, ["Vehicle", "Seats", "Bots fill free seats"]);
+  const [bots] = byClass(root, "m-switch");
+  assert.equal(bots.attributes.role, "switch");
+  assert.equal(byClass(root, "m-strong").length, 2);
+  assert.equal(byClass(root, "m-input").length, 1);
+});
+
+test("leaving a vehicle brings back the create form", () => {
+  const { root, view } = setup();
+  view.showCreate();
+  view.update(state, 11);
+  view.update(null, 11);
+  assert.equal(root.hidden, false);
+  assert.equal(byClass(root, "vehicle-form")[0].hidden, false);
+});
+
+test("onForm hears which form shows, also when leaving brings back the create form", () => {
+  const forms = [];
+  const { view } = setup({ onForm: (form) => forms.push(form) });
+  view.showBoard();
+  view.update(state, 11);
+  view.update(null, 11);
+  assert.deepEqual(forms, ["board", "create"]);
 });

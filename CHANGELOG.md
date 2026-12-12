@@ -5,6 +5,30 @@ Conventional Commit titles of the pull requests merged since the last one
 (see [docs/releases.md](docs/releases.md)). Don't edit it by hand; a clear PR
 title is the release note.
 
+## [0.4.0](https://github.com/Lethonium/OpenRadlr/compare/v0.3.0...v0.4.0) (2026-12-09)
+
+
+### Features
+
+* **client:** Earn a sleigh bike for all 24 advent doors, and a secret sleigh trailer ([#166](https://github.com/Lethonium/OpenRadlr/issues/166)) ([eea5995](https://github.com/Lethonium/OpenRadlr/commit/eea59953fc03e1d0e03cd56410f138771bc5ee1f))
+* **client:** Give every menu the game's look, on desktop, tablet and phone ([#179](https://github.com/Lethonium/OpenRadlr/issues/179)) ([ef6edc9](https://github.com/Lethonium/OpenRadlr/commit/ef6edc91555a386a0cbbdd344e513ee1f5bcf7d2))
+* **client:** Load the ride's world before it starts, so rides begin without stutters ([#167](https://github.com/Lethonium/OpenRadlr/issues/167)) ([f584af2](https://github.com/Lethonium/OpenRadlr/commit/f584af285a76964ea27ee96ce8415bba2e2240ff))
+* **client:** Open advent doors and earn achievements with trainer rides only, not phone paddles ([#171](https://github.com/Lethonium/OpenRadlr/issues/171)) ([8f1a0b8](https://github.com/Lethonium/OpenRadlr/commit/8f1a0b84a950bd4a4f9e207f3c7de9204d57895a))
+* **client:** Paint windows and leaves into textures, and let grass reach the road ([#160](https://github.com/Lethonium/OpenRadlr/issues/160)) ([a02223f](https://github.com/Lethonium/OpenRadlr/commit/a02223f06fa9172826a61fc9ff28b70d85eb6877))
+* **client:** Ride a December advent calendar: a route a day, catch up until New Year ([#161](https://github.com/Lethonium/OpenRadlr/issues/161)) ([963704c](https://github.com/Lethonium/OpenRadlr/commit/963704c0b73cfabcba2fd4cc258feab76a3ef43a))
+* **client:** Ride in first person, with your hands on the bar and the gap to the wheel ahead ([#176](https://github.com/Lethonium/OpenRadlr/issues/176)) ([32fad8a](https://github.com/Lethonium/OpenRadlr/commit/32fad8a4bd002b0401a8f0c4636848b7a76fd823))
+* **client:** Ride smoothly through bends, lean into them and move more naturally ([#168](https://github.com/Lethonium/OpenRadlr/issues/168)) ([45da272](https://github.com/Lethonium/OpenRadlr/commit/45da272e4f2105c0c71c948119cbc7d2e98fae03))
+* **landing:** Show the new 3D world with a riding pack, a seasons loop and what's new ([#169](https://github.com/Lethonium/OpenRadlr/issues/169)) ([2c97dc9](https://github.com/Lethonium/OpenRadlr/commit/2c97dc93b7558a05098ff8a06b67c3f5c4d71203))
+* Ride Rolling Hills as a recorded Ultra video on weak devices ([#177](https://github.com/Lethonium/OpenRadlr/issues/177)) ([36a6817](https://github.com/Lethonium/OpenRadlr/commit/36a68175c5306a41e384834bed5ca754407e8041))
+
+
+### Bug Fixes
+
+* **client:** Name the advent calendar button for what it does: choose the door's route ([#165](https://github.com/Lethonium/OpenRadlr/issues/165)) ([97a799f](https://github.com/Lethonium/OpenRadlr/commit/97a799f57f0e62c1df1801ba645aab8caa2627dd))
+* **client:** record rides from incoming data and plot timeline by riding time ([#186](https://github.com/Lethonium/OpenRadlr/issues/186)) ([2bae74a](https://github.com/Lethonium/OpenRadlr/commit/2bae74aa9b7d09a54b63280d0909cc36f5e27494))
+* **client:** Ride in 2D on low-memory devices without building the 3D world, and show memory next to the frame rate ([#173](https://github.com/Lethonium/OpenRadlr/issues/173)) ([347037a](https://github.com/Lethonium/OpenRadlr/commit/347037aaa407f145011b65f9604858ad8ceb3706))
+* Serve recorded videos from a Docker deployment, and count trainer rides only for goals ([#181](https://github.com/Lethonium/OpenRadlr/issues/181)) ([040e20d](https://github.com/Lethonium/OpenRadlr/commit/040e20daa3e6600969294e903118489bcf23c360))
+
 ## [0.3.0](https://github.com/Lethonium/OpenRadlr/compare/v0.2.0...v0.3.0) (2026-12-01)
 
 

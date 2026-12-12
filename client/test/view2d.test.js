@@ -305,3 +305,8 @@ test("only riders within reach along the road are placed: the rest cost nothing 
   assert.deepEqual(ridersInReach(route, [me, ...near, ...far], me, 300).map((r) => r.id), [1, 2, 3]);
   assert.deepEqual(ridersInReach(route, [me, rider(6, route.length - 50)], me, 300).map((r) => r.id), [1, 6], "across the loop's start");
 });
+
+test("a stored Video view is kept, and the toggle never steps into it", () => {
+  assert.equal(viewModeOf("video"), "video");
+  assert.equal(nextViewMode("video", { has3d: true, hasSide: true }), "3d");
+});

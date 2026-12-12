@@ -7,6 +7,15 @@ Why and how:
 [ADR 0032](adr/0032-accounts-with-signed-rider-keys.md) and the
 [design spec](superpowers/specs/2026-11-24-account-and-backup-design.md).
 
+Rides sync across all riders of an account (one per device or browser): each
+lists every ride the account holds, and a ride deleted on one goes on all of
+them ([ADR 0041](adr/0041-account-ride-sync.md),
+[spec](superpowers/specs/2026-12-10-account-ride-sync-design.md)).
+The profile, look, goals and progress sync too: the newest change of a field
+wins, and summits, achievements, lemons and best laps add up
+([ADR 0042](adr/0042-account-profile-sync.md),
+[spec](superpowers/specs/2026-12-10-account-profile-sync-design.md)).
+
 Accounts are meant for the official server (`app.openradlr.com`). A server
 without them behaves as before: riders' progress stays on their devices.
 
@@ -68,6 +77,8 @@ ride is a few KB) and a single ride at most 256 KB.
 | Passkeys | their public key and name | when removed or with the account |
 | Saved riders | public key, name, backups (profile, goals, progress, settings, best laps, rides) | with the account |
 | Heart-rate consent | per rider: when it was given and the wording's version | when withdrawn or with the account |
+| Saved rides | each ride's summary, splits and power curve | when deleted on a device, or with the account |
+| Deleted rides | the ride's id, so other devices delete it too | with the rider or the account |
 
 Rider keys' private halves never leave the device.
 
@@ -80,15 +91,18 @@ Account, off by default and offered only for a saved rider.
 - `PUT /id/v1/riders/{rider}/heart-rate {terms}` records the consent with the
   version of the wording it was given to (`HEART_RATE_TERMS` in
   `profile/accountFlow.js`; bump it whenever `account.heartRate` or its detail
-  changes). The client then sends every ride again, with heart rate.
+  changes). The client then resends this rider's local rides with heart rate.
+  Rides held only by another rider stay with that rider.
 - `DELETE /id/v1/riders/{rider}/heart-rate` withdraws it and, in the same
-  transaction, deletes the heart rate from every ride the account holds. The
+  transaction, deletes the heart rate from every ride stored for that rider. The
   client stops sending it before asking.
 - `GET /id/v1/me` says per rider whether it consented (`heart_rate`); each
   device mirrors that, so a choice made on one device applies on all.
 - Without consent the client leaves `avgHeartRate` (of a ride and of its splits)
   out, and the server removes any it is sent anyway. Rides stored before
   consent existed lost theirs once when the store was opened (`user_version` 1).
+- Workout averages and maxima (`hr`) stay on the device even with ride consent.
+  Opening the database removes them from older backups (`user_version` 3).
 
 ## Privacy policy
 

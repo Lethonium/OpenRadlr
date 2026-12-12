@@ -298,3 +298,21 @@ test("a paddle ride counts for no achievement but Thumb Warrior", () => {
 });
 test("an older ride without a device still counts", () => yes("firstRide", [ride({ device: undefined })]));
 test("a live paddle ride shows no achievement but Thumb Warrior", () => assert.deepEqual(watchWith([]).update(live({ device: "paddle" }), NOW), ["thumbWarrior"]));
+
+test("an achievement another device earned, read in again, is not reported as new", () => {
+  const storage = memory();
+  const watch = watchWith([], storage);
+  saveAchievements(storage, { earned: { firstRide: BASE } });
+  watch.reload();
+  assert.deepEqual(watch.update(live(), NOW), []);
+  assert.equal(loadAchievements(storage).earned.firstRide, BASE);
+});
+
+test("reading in again keeps what was earned here", () => {
+  const storage = memory();
+  const watch = watchWith([], storage);
+  assert.deepEqual(watch.update(live(), NOW), ["firstRide"]);
+  saveAchievements(storage, { earned: {} });
+  watch.reload();
+  assert.deepEqual(watch.update(live(), NOW + 1), []);
+});
