@@ -88,3 +88,28 @@ test("junk in storage falls back to the detected locale", () => {
   const storage = { getItem: () => "" };
   assert.equal(initLocale({ storage, languages: ["de"] }), "de");
 });
+
+function fakeStorage(initial = {}) {
+  const data = { ...initial };
+  return {
+    getItem: (k) => data[k] ?? null,
+    setItem: (k, v) => { data[k] = String(v); },
+  };
+}
+
+test("?lang= picks a supported language and saves it as the rider's choice", () => {
+  const storage = fakeStorage({ [LOCALE_KEY]: "de" });
+  assert.equal(initLocale({ storage, languages: ["en"], query: "?lang=FR" }), "fr");
+  assert.equal(storage.getItem(LOCALE_KEY), "fr");
+});
+test("?lang= uses the base language of a regional tag", () => {
+  const storage = fakeStorage();
+  assert.equal(initLocale({ storage, languages: ["en"], query: "?lang=fr-CA" }), "fr");
+});
+test("an unsupported or empty ?lang= changes nothing", () => {
+  for (const query of ["?lang=nl", "?lang=", "?other=1", ""]) {
+    const storage = fakeStorage({ [LOCALE_KEY]: "de" });
+    assert.equal(initLocale({ storage, languages: ["es"], query }), "de");
+    assert.equal(storage.getItem(LOCALE_KEY), "de");
+  }
+});

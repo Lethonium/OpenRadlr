@@ -54,7 +54,12 @@ export function tn(key, count, params) {
   return template === undefined ? key : interpolate(template, withN);
 }
 
-export function initLocale({ storage, languages } = {}) {
+export function initLocale({ storage, languages, query } = {}) {
+  const asked = baseLanguage(new URLSearchParams(query ?? "").get("lang") ?? "");
+  if (SUPPORTED_LOCALES.includes(asked)) {
+    saveLocale(asked, storage);
+    return setLocale(asked);
+  }
   let saved;
   try {
     saved = storage?.getItem(LOCALE_KEY);

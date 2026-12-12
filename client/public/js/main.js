@@ -7987,7 +7987,7 @@ function frame() {
   $("trainer-warning").hidden = silentFor < 5;
 }
 
-initLocale({ storage: browserStorage(), languages: navigator.languages });
+initLocale({ storage: browserStorage(), languages: navigator.languages, query: location.search });
 relocalise();
 initSetup();
 gateActiveRider();
