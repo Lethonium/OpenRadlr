@@ -40,6 +40,14 @@ const ui = (await import(`../i18n/ui/${lang}.js`)).default as Record<string, str
     font-weight: 600;
     font-size: 0.9375rem;
   }
+  @media (max-width: 30rem) {
+    .lang {
+      gap: 0.45rem;
+    }
+    .lang a {
+      font-size: 0.8125rem;
+    }
+  }
   .lang a[aria-current="page"] {
     color: var(--lemon);
   }
