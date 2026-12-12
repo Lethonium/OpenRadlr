@@ -36,7 +36,7 @@ what riders actually search for, and the app in French and Spanish so a visitor 
   https://smarttrainerapps.com/apps/openradlr/. The comparison page points to it for the wider field ("about 150
   apps compared"), and the footer of every page shows "Listed on Smart Trainer Apps" linking our entry. The URL
   lives in `src/site.ts` (env-overridable, empty = no link) like the other external links.
-- A **language switcher** in the header and footer that leads to the same page in the other language.
+- A **language switcher** in the footer (owner, 2026-12-12: footer only, languages by their native names) that leads to the same page in the other language.
 - `og:locale` and `og:locale:alternate`, `<html lang>`, translated titles and descriptions per page.
 
 ## Non-goals

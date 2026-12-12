@@ -85,7 +85,6 @@ const listedParts = ui["foot.listedOn"].split("{site}");
         </a>
         <nav aria-label={ui["nav.main"]}>
           <a class="nav-link" href={site.githubUrl}>{ui["nav.github"]}</a>
-          <LanguageSwitcher lang={lang} page={page} />
           <a class="button primary" href={appLink(lang)} aria-label={fill(ui["nav.rideNowAria"], { host: appHost })}>{ui["nav.rideNow"]}</a>
         </nav>
       </div>
@@ -109,8 +108,8 @@ const listedParts = ui["foot.listedOn"].split("{site}");
           <a href={site.githubUrl}>{ui["foot.github"]}</a>
           {site.privacyUrl && <a href={site.privacyUrl}>{ui["foot.privacy"]}</a>}
           {site.imprintUrl && <a href={site.imprintUrl}>{ui["foot.imprint"]}</a>}
-          <LanguageSwitcher lang={lang} page={page} />
         </nav>
+        <LanguageSwitcher lang={lang} page={page} />
         {site.smartTrainerAppsUrl && <p class="listed muted">{listedParts[0]}<a href={site.smartTrainerAppsUrl}>Smart Trainer Apps</a>{listedParts[1]}</p>}
       </div>
     </footer>
@@ -193,26 +192,6 @@ const listedParts = ui["foot.listedOn"].split("{site}");
   @media (max-width: 30rem) {
     .nav-link {
       display: none;
-    }
-    /* Keep brand, language codes and the button on one line on a 390 px phone. */
-    .top-inner {
-      gap: 0.5rem;
-    }
-    .top nav {
-      gap: 0.75rem;
-    }
-    .brand {
-      gap: 0.4rem;
-      font-size: 1.15rem;
-    }
-    .brand img {
-      width: 36px;
-      height: auto;
-    }
-    .top nav .button {
-      padding: 0.6em 0.8em;
-      font-size: 0.9rem;
-      white-space: nowrap;
     }
   }
 </style>

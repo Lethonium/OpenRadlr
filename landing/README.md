@@ -24,7 +24,7 @@ Its store URL lives in `src/site.ts`.
 The site is published in English (at `/`), German (`/de/`), French (`/fr/`) and
 Spanish (`/es/`). English is the default and `x-default` for search engines;
 there is no redirect by browser language and no client-side script for it, the
-switcher in the header is plain links. The app has the same four languages
+language list in the footer is plain links. The app has the same four languages
 (`client/public/js/i18n/`, `?lang=fr` opens it in French).
 
 - `src/i18n/locales.js`: the language codes, their native names and Open Graph
