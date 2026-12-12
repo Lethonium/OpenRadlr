@@ -6,9 +6,14 @@ import { loadProfile } from "../lib/route";
 
 interface Props {
   route: string;
+  lang: string;
+  /** "{name}: {km} km, {m} m of climbing." in the page's language. */
+  caption: string;
+  note: string;
 }
 
-const profile = loadProfile(Astro.props.route);
+const { route, lang, caption, note } = Astro.props;
+const profile = loadProfile(route);
 const W = 1000;
 const H = 160;
 const TOP = 12; // room for the stroke at the highest point
@@ -21,7 +26,11 @@ const line = (from = 0, to = profile.lengthM) =>
     .map(([d, e], i) => `${i ? "L" : "M"}${x(d).toFixed(1)},${y(e).toFixed(1)}`)
     .join("");
 const area = `${line()}L${W},${H}L0,${H}Z`;
-const km = (m: number) => (m / 1000).toFixed(1);
+const km = (m: number) => (m / 1000).toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const text = caption
+  .replace("{name}", profile.name)
+  .replace("{km}", km(profile.lengthM))
+  .replace("{m}", Math.round(profile.climbM).toLocaleString(lang, { useGrouping: false }));
 ---
 
 <figure class="profile">
@@ -31,8 +40,7 @@ const km = (m: number) => (m / 1000).toFixed(1);
     {profile.segments.map((s) => <path class={s.type} d={line(s.from, s.to)} />)}
   </svg>
   <figcaption>
-    {profile.name}: {km(profile.lengthM)} km, {Math.round(profile.climbM)} m of climbing.
-    One of the routes on the island, drawn from the game’s own map.
+    {text}{" "}{note}
   </figcaption>
 </figure>
 

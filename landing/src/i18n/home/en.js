@@ -46,6 +46,9 @@ export default {
   "feature.11.title": "Browser and Android",
   "feature.11.text": "Use Chrome or Edge, or get the Android app with native Bluetooth for your trainer.",
 
+  "profile.caption": "{name}: {km} km, {m} m of climbing.",
+  "profile.note": "One of the routes on the island, drawn from the game’s own map.",
+
   "shots.label": "Screenshots and clips from the game",
   "shots.seasons.alt":
     "A group of riders on the same road in OpenRadlr in summer, autumn, winter and at night, blending into each other.",
@@ -85,7 +88,7 @@ export default {
   "faq.2.a":
     "No. Enter a name and ride. Your profile (weight, FTP, devices) stays on your device, and several riders can share one. An account is optional: sign in with an emailed code or a passkey to back up your progress. Connecting Strava is only needed for uploads.",
   "faq.3.q": "Is there an Android app?",
-  "faq.3.a": "Yes. The free Android app connects to your trainer through native Bluetooth.",
+  "faq.3.a": "Yes. The free Android app connects to your trainer through native Bluetooth. {link}.",
   "faq.3.link": "Get the Android app",
   "faq.4.q": "Does it work on an iPhone or iPad?",
   "faq.4.a":

@@ -55,3 +55,7 @@ test("the real routes: unique, slash-delimited, prefixed by language, one per pu
     }
   }
 });
+
+test("every published locale has a home path", () => {
+  for (const lang of LOCALES) assert.ok(ROUTES.home[lang], `ROUTES.home.${lang}`);
+});

@@ -30,7 +30,7 @@ const faq = Array.from({ length: 6 }, (_, i) => ({
   a: t[`faq.${i + 1}.a`],
   link: t[`faq.${i + 1}.link`],
 }));
-// Which answers end with a link (the Android one), and where it goes.
+// Which answers carry a {link} (the Android one), and where it goes.
 const faqHref: Record<number, string> = { 3: site.googlePlayUrl };
 ---
 
@@ -57,7 +57,7 @@ const faqHref: Record<number, string> = { 3: site.googlePlayUrl };
       </div>
     </div>
     <div class="hero-ground">
-      <Profile route="col-de-la-forge" />
+      <Profile route="col-de-la-forge" lang={lang} caption={t["profile.caption"]} note={t["profile.note"]} />
     </div>
   </section>
 
@@ -176,7 +176,7 @@ make up</code></pre>
           faq.map((item, i) => (
             <details>
               <summary>{item.q}</summary>
-              <p>{item.a}{faqHref[i + 1] && <> <a href={faqHref[i + 1]}>{item.link}</a>.</>}</p>
+              <p>{chunks(item.a).map((c) => ("param" in c ? <a href={faqHref[i + 1]}>{item.link}</a> : c.text))}</p>
             </details>
           ))
         }
