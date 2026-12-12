@@ -35,13 +35,13 @@ endif
 ifneq ($(shell command -v npm 2>/dev/null),)
   NPM := cd client && npm
 else
-  NPM := docker run --rm -t -v "$(CURDIR)/client":/app -w /app $(NODE_IMAGE) npm
+  NPM := docker run --rm -t -v "$(CURDIR)":/app -w /app/client $(NODE_IMAGE) npm
 endif
 
 ifneq ($(shell command -v npm 2>/dev/null),)
   NPM_LANDING := cd landing && npm
 else
-  NPM_LANDING := docker run --rm -t -e PUBLIC_SITE_URL -v "$(CURDIR)/landing":/app -w /app $(NODE_IMAGE) npm
+  NPM_LANDING := docker run --rm -t -e PUBLIC_SITE_URL -v "$(CURDIR)":/app -w /app/landing $(NODE_IMAGE) npm
 endif
 
 .PHONY: help
