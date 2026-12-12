@@ -3,7 +3,7 @@ import { LOCALES, DEFAULT_LOCALE } from "./locales.js";
 // Every page's path per language. A page gets a language's path only in the
 // change that publishes it in that language, so each hreflang target exists.
 export const ROUTES = {
-  home: { en: "/" },
+  home: { en: "/", de: "/de/" },
   changelog: { en: "/changelog/" },
 };
 

@@ -1,0 +1,23 @@
+// Kopfzeile, Fußzeile und Sprachwahl. Dieselben Schlüssel wie in en.js.
+export default {
+  "title.default": "OpenRadlr – kostenlose Indoor-Cycling-App",
+  "title.suffix": "{title} – OpenRadlr",
+  skip: "Zum Inhalt springen",
+  "brand.aria": "OpenRadlr Startseite",
+  "nav.main": "Hauptmenü",
+  "nav.github": "GitHub",
+  "nav.rideNow": "Jetzt fahren",
+  "nav.rideNowAria": "Jetzt fahren auf {host}",
+  "foot.nav": "Fußzeile",
+  "foot.openSource": "{brand} ist Open Source.",
+  "foot.radler": "Ein {word} ist beides: halb Bier, halb Limonade, und jemand auf dem Rad.",
+  "foot.radlerWord": "Radler",
+  "foot.browser": "Im Browser fahren",
+  "foot.android": "Android-App",
+  "foot.changelog": "Changelog (englisch)",
+  "foot.github": "GitHub",
+  "foot.privacy": "Datenschutz",
+  "foot.imprint": "Impressum",
+  "foot.listedOn": "Gelistet auf {site}",
+  "lang.label": "Sprache",
+};

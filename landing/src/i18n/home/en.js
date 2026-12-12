@@ -2,7 +2,7 @@
 export default {
   title: "OpenRadlr – free indoor cycling, together",
   description:
-    "Free, open-source indoor cycling in your browser or on Android. Connect your smart trainer and ride a 3D island through the seasons, day and night, with friends and bots.",
+    "Free, open-source indoor cycling in your browser or on Android. Connect your smart trainer and ride a 3D island with friends and bots.",
 
   "hero.alt":
     "A group of riders on road bikes strung out along a country road in OpenRadlr's 3D world, a green ridge in the evening haze behind them.",

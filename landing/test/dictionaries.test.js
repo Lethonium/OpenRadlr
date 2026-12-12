@@ -19,3 +19,11 @@ for (const kind of ["ui", "home"]) {
     });
   }
 }
+
+for (const lang of LOCALES) {
+  test(`home/${lang} title and description fit a search result`, async () => {
+    const t = (await import(`../src/i18n/home/${lang}.js`)).default;
+    assert.ok(t.title.length <= 60, `title is ${t.title.length} characters`);
+    assert.ok(t.description.length <= 155, `description is ${t.description.length} characters`);
+  });
+}
