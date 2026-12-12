@@ -18,14 +18,14 @@ faq:
 
 **OpenRadlr is a free alternative to Zwift.** It costs nothing, needs no account, and runs in Chrome or Edge on your computer or in an Android app. You connect a Bluetooth smart trainer and ride a 3D island with other riders, bots and ERG workouts. It is also open source, so you can host your own server. This page compares it honestly with Zwift, MyWhoosh, ROUVY and Kinomap, including what OpenRadlr cannot do.
 
-*As of December 2026. Prices and features change; the sources are listed in the page's HTML comment and on each product's own website.*
+*Checked in December 2026. Prices and features may change. [Sources](#sources)*
 
 ## The comparison
 
 | | OpenRadlr | Zwift | MyWhoosh | ROUVY | Kinomap |
 | --- | --- | --- | --- | --- | --- |
-| Price | Free | [$19.99 or €19.99 per month, $199.99 or €199.99 per year; Zwift Plus $29.99 or €29.99 per month](https://support.zwift.com/en_us/pricing-faq-HygeG0ybH7) | Described as a free app | €19.99 per month or €179.99 per year (Single plan) | €11.99 per month or €89.99 per year |
-| Free trial | Not needed | 14 days on monthly plans | Not needed | 7 days | 14 days, then a limited free mode |
+| Price | Free | [$19.99 or €19.99 per month, $199.99 or €199.99 per year; Zwift Plus $29.99 or €29.99 per month](https://support.zwift.com/en_us/pricing-and-billing-faq-HygeG0ybH7) | Described as a free app | €19.99 per month or €179.99 per year (Single plan) | €11.99 per month or €89.99 per year |
+| Free trial | Not needed | 14 days on monthly plans | Not needed | 7 days, then 20 km free per month | 14 days, then a limited free mode |
 | Platforms | Chrome and Edge on Windows, macOS, Android and ChromeOS; Android app; iPhone and iPad through the Bluefy browser | Mac, iOS, Windows, Android, Apple TV | iOS, Android, macOS, PC | Windows, Mac, iOS, Android, iPad, Apple TV | iOS and Android apps; a web screen on other devices |
 | Runs in a browser | Yes | No, installed app | No, installed app | No, installed app | No, phone app (a web screen only displays it on another device) |
 | Open source, self-hostable | Yes, AGPL, one Docker container | No public source code | No public source code | No public source code | No public source code |
@@ -38,7 +38,7 @@ A dash means we could not verify the answer on the product's own website and did
 
 ## Where OpenRadlr is different
 
-**No subscription and no account.** Open the page, type a name, connect the trainer, ride. Your profile with weight, FTP and devices stays on your device. An account is optional and only backs up progress. Zwift and ROUVY need a paid membership, and Kinomap needs an account.
+**No subscription and no account.** Open the page, type a name, connect the trainer, ride. Your profile with weight, FTP and devices stays on your device. An account is optional and only backs up progress. Zwift requires a paid membership for full access. After the trial, ROUVY lets you ride up to 20 km a month for free. Kinomap requires an account.
 
 **Open source and self-hosting.** The server is written in Rust, the client is plain JavaScript, and one Docker container runs the whole thing. A club or a school can run its own server on a small VPS or at home. None of the others can be hosted by you.
 
@@ -80,11 +80,10 @@ For an even wider view, the directory [Smart Trainer Apps](https://smarttrainera
 
 Not sure whether your trainer works? Read which [trainers are compatible](/trainers/).
 
-<!-- Sources, checked December 2026:
-Zwift: https://support.zwift.com/en_us/pricing-faq-HygeG0ybH7 (prices, 14-day trial), https://www.zwift.com/pricing (platforms), https://support.zwift.com/en_us/custom-workouts-ryGOTVEPs (.zwo import), https://support.zwift.com/en_us/zwift-and-third-party-platforms-SypU0LdVr (Strava), https://support.zwift.com/en_us/cycling-activities-ryXAjrqYo (group rides, races)
-MyWhoosh: https://www.mywhoosh.com/ (free app title, platforms, clubs, races, workout import), https://mywhoosh.com/docs/partner-connections/ and https://mywhoosh.com/docs/how-do-i-view-my-past-rides-on-mywhoosh/ (log-in, third-party connections; Strava not named there), https://www.giga.de/tech/mywhoosh-mit-strava-verbinden-so-geht-ihr-vor--01KJ5M9VPFVFWTNX38HPBB8NAT (Strava "Connect" button in the integrations list)
-ROUVY: https://rouvy.com/pricing (prices, 7-day trial, platforms, account), https://support.rouvy.com/hc/en-us/articles/33398875835921-Workouts-in-ROUVY (.mrc/.erg/.zwo import), https://rouvy.com/strava, https://rouvy.com/goal/ride-indoor-together (group rides, races)
-Kinomap: https://support.kinomap.com/hc/en-us/articles/115000932446-How-to-choose-your-Kinomap-subscription (plans, 14-day trial), https://www.kinomap.com/en-us/get-started, https://support.kinomap.com/hc/en-us/articles/360020422492-What-are-the-requirements-to-run-the-app-smoothly (platforms), https://support.kinomap.com/hc/en-us/articles/360001052646-Share-Your-Performance-with-the-World (Strava export), https://support.kinomap.com/hc/en-us/articles/16178254412948-How-do-I-create-a-Kinomap-account (account)
-OpenRadlr: docs/devices.md, docs/app.md, README.md in the repository.
-Smart Trainer Apps: https://smarttrainerapps.com/
--->
+## Sources
+
+- Zwift · [Pricing and trials](https://support.zwift.com/en_us/pricing-and-billing-faq-HygeG0ybH7) · [Custom workouts](https://support.zwift.com/en_us/custom-workouts-ryGOTVEPs)
+- MyWhoosh · [Platforms and features](https://www.mywhoosh.com/) · [Strava](https://www.giga.de/tech/mywhoosh-mit-strava-verbinden-so-geht-ihr-vor--01KJ5M9VPFVFWTNX38HPBB8NAT)
+- ROUVY · [Pricing](https://rouvy.com/pricing) · [Free monthly distance](https://support.rouvy.com/hc/en-us/articles/12967187882385-Subscription-FAQ) · [Workout imports](https://support.rouvy.com/hc/en-us/articles/33398875835921-Workouts-in-ROUVY)
+- Kinomap · [Subscriptions and trial](https://support.kinomap.com/hc/en-us/articles/115000932446-How-to-choose-your-Kinomap-subscription) · [Supported devices](https://support.kinomap.com/hc/en-us/articles/360020422492-What-are-the-requirements-to-run-the-app-smoothly)
+- OpenRadlr · [Supported devices](https://github.com/Lethonium/OpenRadlr/blob/main/docs/devices.md)

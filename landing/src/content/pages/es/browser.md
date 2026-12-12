@@ -65,7 +65,9 @@ Elige **Rodillo simulado** en la pantalla de inicio y fija tu potencia con las t
 
 Cada salida conserva su curva de potencia, su frecuencia cardiaca y su desnivel. Envíala a Strava como salida virtual con mapa, o descarga archivos .fit, .gpx y .tcx. Código abierto significa que puedes leer lo que hace la página y alojarla tú.
 
-<!-- Sources, checked December 2026:
-OpenRadlr: docs/devices.md, docs/app.md, README.md in the repository.
-Web Bluetooth browser support: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API (Chrome and Edge only), https://caniuse.com/web-bluetooth
--->
+## Fuentes
+
+*Verificado en diciembre de 2026.*
+
+- Web Bluetooth · [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API) · [Compatibilidad de navegadores](https://caniuse.com/web-bluetooth)
+- OpenRadlr · [Dispositivos compatibles](https://github.com/Lethonium/OpenRadlr/blob/main/docs/devices.md)

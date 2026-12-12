@@ -65,7 +65,9 @@ Choose **Simulated trainer** on the start screen and set your power with the arr
 
 Every ride keeps its power curve, heart rate and climbing. Send it to Strava as a virtual ride with a map, or download .fit, .gpx and .tcx files. Open source means you can read what the page does and host it yourself.
 
-<!-- Sources, checked December 2026:
-OpenRadlr: docs/devices.md, docs/app.md, README.md in the repository.
-Web Bluetooth browser support: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API (Chrome and Edge only), https://caniuse.com/web-bluetooth
--->
+## Sources
+
+*Checked in December 2026.*
+
+- Web Bluetooth · [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API) · [Browser compatibility](https://caniuse.com/web-bluetooth)
+- OpenRadlr · [Supported devices](https://github.com/Lethonium/OpenRadlr/blob/main/docs/devices.md)

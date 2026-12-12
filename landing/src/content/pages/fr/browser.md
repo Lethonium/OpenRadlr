@@ -65,7 +65,9 @@ Choisis **Home-trainer simulé** sur l'écran de départ et règle ta puissance 
 
 Chaque sortie garde sa courbe de puissance, sa fréquence cardiaque et son dénivelé. Envoie-la vers Strava comme sortie virtuelle avec carte, ou télécharge des fichiers .fit, .gpx et .tcx. Open source signifie que tu peux lire ce que fait la page et l'héberger toi-même.
 
-<!-- Sources, checked December 2026:
-OpenRadlr: docs/devices.md, docs/app.md, README.md in the repository.
-Web Bluetooth browser support: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API (Chrome and Edge only), https://caniuse.com/web-bluetooth
--->
+## Sources
+
+*Vérification en décembre 2026.*
+
+- Web Bluetooth · [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API) · [Compatibilité des navigateurs](https://caniuse.com/web-bluetooth)
+- OpenRadlr · [Appareils compatibles](https://github.com/Lethonium/OpenRadlr/blob/main/docs/devices.md)

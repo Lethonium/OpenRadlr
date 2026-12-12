@@ -65,7 +65,9 @@ Wähl auf dem Startbildschirm **Simulierte Rolle** und stell deine Leistung mit 
 
 Jede Fahrt behält ihre Leistungskurve, ihren Puls und ihre Höhenmeter. Sende sie als virtuelle Fahrt mit Karte an Strava oder lade .fit-, .gpx- und .tcx-Dateien herunter. Open Source heißt: Du kannst nachlesen, was die Seite tut, und sie selbst hosten.
 
-<!-- Sources, checked December 2026:
-OpenRadlr: docs/devices.md, docs/app.md, README.md in the repository.
-Web Bluetooth browser support: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API (Chrome and Edge only), https://caniuse.com/web-bluetooth
--->
+## Quellen
+
+*Geprüft im Dezember 2026.*
+
+- Web Bluetooth · [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API) · [Browserunterstützung](https://caniuse.com/web-bluetooth)
+- OpenRadlr · [Unterstützte Geräte](https://github.com/Lethonium/OpenRadlr/blob/main/docs/devices.md)

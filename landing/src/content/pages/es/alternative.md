@@ -18,14 +18,14 @@ faq:
 
 **OpenRadlr es una alternativa gratuita a Zwift.** No cuesta nada, no necesita cuenta y funciona en Chrome o Edge en tu ordenador o en una aplicación para Android. Conectas un rodillo inteligente por Bluetooth y pedaleas en una isla en 3D con otros ciclistas, bots y entrenamientos ERG. Además es de código abierto, así que puedes alojar tu propio servidor. Esta página lo compara con honestidad con Zwift, MyWhoosh, ROUVY y Kinomap, incluido lo que OpenRadlr no puede hacer.
 
-*Datos de diciembre de 2026. Los precios y las funciones cambian; las fuentes figuran en el comentario HTML de la página y en el sitio web de cada producto.*
+*Verificado en diciembre de 2026. Los precios y las funciones pueden cambiar. [Fuentes](#fuentes)*
 
 ## La comparación
 
 | | OpenRadlr | Zwift | MyWhoosh | ROUVY | Kinomap |
 | --- | --- | --- | --- | --- | --- |
-| Precio | Gratis | [19,99 $ o 19,99 € al mes, 199,99 $ o 199,99 € al año; Zwift Plus 29,99 $ o 29,99 € al mes](https://support.zwift.com/en_us/pricing-faq-HygeG0ybH7) | Se presenta como una aplicación gratuita | 19,99 € al mes o 179,99 € al año (plan Single) | 11,99 € al mes o 89,99 € al año |
-| Prueba gratuita | No hace falta | 14 días en los planes mensuales | No hace falta | 7 días | 14 días, luego un modo gratuito limitado |
+| Precio | Gratis | [19,99 $ o 19,99 € al mes, 199,99 $ o 199,99 € al año; Zwift Plus 29,99 $ o 29,99 € al mes](https://support.zwift.com/en_us/pricing-and-billing-faq-HygeG0ybH7) | Se presenta como una aplicación gratuita | 19,99 € al mes o 179,99 € al año (plan Single) | 11,99 € al mes o 89,99 € al año |
+| Prueba gratuita | No hace falta | 14 días en los planes mensuales | No hace falta | 7 días, después 20 km gratis al mes | 14 días, luego un modo gratuito limitado |
 | Plataformas | Chrome y Edge en Windows, macOS, Android y ChromeOS; aplicación para Android; iPhone y iPad con el navegador Bluefy | Mac, iOS, Windows, Android, Apple TV | iOS, Android, macOS, PC | Windows, Mac, iOS, Android, iPad, Apple TV | Aplicaciones para iOS y Android; una pantalla web en otros dispositivos |
 | Funciona en un navegador | Sí | No, aplicación que se instala | No, aplicación que se instala | No, aplicación que se instala | No, aplicación para el móvil (una pantalla web solo la muestra en otro dispositivo) |
 | Código abierto, se puede alojar uno mismo | Sí, AGPL, un contenedor Docker | Sin código fuente público | Sin código fuente público | Sin código fuente público | Sin código fuente público |
@@ -38,7 +38,7 @@ Un guion significa que no pudimos verificar la respuesta en el sitio web del pro
 
 ## En qué se diferencia OpenRadlr
 
-**Sin suscripción y sin cuenta.** Abre la página, escribe un nombre, conecta el rodillo y pedalea. Tu perfil con peso, FTP y dispositivos se queda en tu dispositivo. La cuenta es opcional y solo guarda una copia de tu progreso. Zwift y ROUVY exigen una suscripción de pago, y Kinomap, una cuenta.
+**Sin suscripción y sin cuenta.** Abre la página, escribe un nombre, conecta el rodillo y pedalea. Tu perfil con peso, FTP y dispositivos se queda en tu dispositivo. La cuenta es opcional y solo guarda una copia de tu progreso. El acceso completo a Zwift requiere una suscripción de pago. Después de la prueba, ROUVY te permite recorrer hasta 20 km gratis al mes. Kinomap requiere una cuenta.
 
 **Código abierto y alojamiento propio.** El servidor está escrito en Rust, el cliente en JavaScript sin más, y un solo contenedor Docker lo ejecuta todo. Un club o un colegio puede alojar su propio servidor en un VPS pequeño o en casa. Ninguna de las demás puedes alojarla tú.
 
@@ -80,11 +80,10 @@ Para una visión aún más amplia, el directorio [Smart Trainer Apps](https://sm
 
 ¿Dudas de que tu rodillo funcione? Lee qué [rodillos son compatibles](/es/rodillos/).
 
-<!-- Sources, checked December 2026:
-Zwift: https://support.zwift.com/en_us/pricing-faq-HygeG0ybH7 (prices, 14-day trial), https://www.zwift.com/pricing (platforms), https://support.zwift.com/en_us/custom-workouts-ryGOTVEPs (.zwo import), https://support.zwift.com/en_us/zwift-and-third-party-platforms-SypU0LdVr (Strava), https://support.zwift.com/en_us/cycling-activities-ryXAjrqYo (group rides, races)
-MyWhoosh: https://www.mywhoosh.com/ (free app title, platforms, clubs, races, workout import), https://mywhoosh.com/docs/partner-connections/ and https://mywhoosh.com/docs/how-do-i-view-my-past-rides-on-mywhoosh/ (log-in, third-party connections; Strava not named there), https://www.giga.de/tech/mywhoosh-mit-strava-verbinden-so-geht-ihr-vor--01KJ5M9VPFVFWTNX38HPBB8NAT (Strava "Connect" button in the integrations list)
-ROUVY: https://rouvy.com/pricing (prices, 7-day trial, platforms, account), https://support.rouvy.com/hc/en-us/articles/33398875835921-Workouts-in-ROUVY (.mrc/.erg/.zwo import), https://rouvy.com/strava, https://rouvy.com/goal/ride-indoor-together (group rides, races)
-Kinomap: https://support.kinomap.com/hc/en-us/articles/115000932446-How-to-choose-your-Kinomap-subscription (plans, 14-day trial), https://www.kinomap.com/en-us/get-started, https://support.kinomap.com/hc/en-us/articles/360020422492-What-are-the-requirements-to-run-the-app-smoothly (platforms), https://support.kinomap.com/hc/en-us/articles/360001052646-Share-Your-Performance-with-the-World (Strava export), https://support.kinomap.com/hc/en-us/articles/16178254412948-How-do-I-create-a-Kinomap-account (account)
-OpenRadlr: docs/devices.md, docs/app.md, README.md in the repository.
-Smart Trainer Apps: https://smarttrainerapps.com/
--->
+## Fuentes
+
+- Zwift · [Precios y pruebas](https://support.zwift.com/en_us/pricing-and-billing-faq-HygeG0ybH7) · [Entrenamientos personalizados](https://support.zwift.com/en_us/custom-workouts-ryGOTVEPs)
+- MyWhoosh · [Plataformas y funciones](https://www.mywhoosh.com/) · [Strava](https://www.giga.de/tech/mywhoosh-mit-strava-verbinden-so-geht-ihr-vor--01KJ5M9VPFVFWTNX38HPBB8NAT)
+- ROUVY · [Precios](https://rouvy.com/pricing) · [Distancia gratuita al mes](https://support.rouvy.com/hc/en-us/articles/12967187882385-Subscription-FAQ) · [Importación de entrenamientos](https://support.rouvy.com/hc/en-us/articles/33398875835921-Workouts-in-ROUVY)
+- Kinomap · [Suscripciones y prueba](https://support.kinomap.com/hc/en-us/articles/115000932446-How-to-choose-your-Kinomap-subscription) · [Dispositivos compatibles](https://support.kinomap.com/hc/en-us/articles/360020422492-What-are-the-requirements-to-run-the-app-smoothly)
+- OpenRadlr · [Dispositivos compatibles](https://github.com/Lethonium/OpenRadlr/blob/main/docs/devices.md)

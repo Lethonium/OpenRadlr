@@ -47,6 +47,21 @@ language list in the footer is plain links. The app has the same four languages
   December 2026").
 - The changelog and the 404 page stay English only.
 
+### Search metadata
+
+Each home page describes the app at its own canonical URL. The
+[Google software app rich result](https://developers.google.com/search/docs/appearance/structured-data/software-app)
+requires a review or aggregate rating. We have no published first-party
+reviews to mark up. Keep ratings out of the JSON-LD until readers can see
+the underlying reviews on the page.
+
+The FAQ markup describes the visible questions and answers. Google
+[retired FAQ rich results](https://developers.google.com/search/updates) in
+May 2026. Keep these answers useful for riders independently of search features.
+
+When refreshing a comparison, check the linked sources, update the date and
+free allowances in all four languages, and keep the sources visible.
+
 ### Add a language
 
 1. Add the code to `LOCALES`, `NATIVE_NAMES` and `OG_LOCALE` in

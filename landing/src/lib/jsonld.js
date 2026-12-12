@@ -1,3 +1,5 @@
+import { pathFor } from "../i18n/routes.js";
+
 // schema.org objects for search engines and AI crawlers (Base.astro writes
 // each as a JSON-LD script).
 const CONTEXT = "https://schema.org";
@@ -12,7 +14,7 @@ export function softwareApplication({ lang, site, description }) {
     operatingSystem: "Web, Android",
     offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
     inLanguage: lang,
-    url: site.url,
+    url: new URL(pathFor("home", lang), site.url).href,
     license: "https://www.gnu.org/licenses/agpl-3.0.html",
     downloadUrl: site.googlePlayUrl,
   };
