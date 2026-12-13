@@ -105,7 +105,12 @@ export function buildSpectators(route, terrain, { seed, perSide = 16, biome = te
   const spots = [0];
   for (const marker of route.markers) if (marker.type === "climb") spots.push(marker.distance + (marker.length ?? 0));
   const sprints = route.markers.filter((m) => m.type === "sprint").map((m) => m.distance + (m.length ?? 0));
+  // A rounded climb distance can put the summit just past the finish on a loop.
+  // Share one crowd when both lines are inside the same 24 m half-section.
+  const groups = [];
   for (const spot of [...spots, ...sprints]) {
+    if (groups.some((other) => Math.abs(route.signedGap(other, spot)) < 24)) continue;
+    groups.push(spot);
     // Split the group around a junction, moving its barriers with it.
     const gap = crowdGap(spot);
     // Barriers.

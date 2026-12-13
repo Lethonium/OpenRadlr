@@ -847,3 +847,34 @@ test("the town crossing beyond Hilltop Café has a row of white bars across the 
   }
   assert.ok(bars.length >= 6 && Math.min(...bars) < -2 && Math.max(...bars) > 2);
 });
+
+test("Valley markers stand on the ground clear of guardrails and crowd barriers", () => {
+  const { rails, barriers } = mapWorld.furniture;
+  const segments = [...rails, ...barriers];
+  assert.ok(mapWorld.roads.posts.length > 0);
+  for (const { position: [x, y, z] } of mapWorld.roads.posts) {
+    assert.equal(y, mapWorld.terrain.height(x, z));
+    for (const { a, b } of segments) {
+      const dx = b[0] - a[0], dz = b[2] - a[2];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)));
+      assert.ok(Math.hypot(x - a[0] - t * dx, z - a[2] - t * dz) >= 0.6);
+    }
+  }
+});
+
+test("Valley spectators have room to stand without intersecting each other or signs", () => {
+  const people = mapWorld.crowd.people;
+  for (const [i, { position: [x, , z] }] of people.entries()) {
+    for (const { position: [u, , v] } of [...people.slice(0, i), ...mapWorld.furniture.signs]) {
+      assert.ok(Math.hypot(u - x, v - z) >= 0.8);
+    }
+  }
+});
+
+test("Balcony Road uses the permanent rail where a crowd lines a descent", () => {
+  const { furniture: { rails, barriers } } = buildWorld(loadRoute("balcony-road"), { network, others: valley, detail: "low" });
+  assert.ok(barriers.length > 0);
+  for (const { a: [x, , z] } of barriers) {
+    assert.ok(!rails.some(({ a }) => Math.hypot(a[0] - x, a[2] - z) < 0.6));
+  }
+});

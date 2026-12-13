@@ -75,7 +75,10 @@ test("a biome's own marker replaces the plain post, unless the route is too long
   const road = longRoad();
   const detailed = buildRoadPosts(road, { biome: winter });
   assert.ok(detailed.every((post) => post.kind === "marker" || post.kind === "kmMarker"), "winter's posts are snowmen");
-  assert.ok(detailed.every((post) => post.yaw === 0), "a snowman stands as it is");
+  const center = roadFrame(road, 25).center;
+  for (const { position: [x, , z], yaw } of detailed.slice(0, 2)) {
+    assert.ok((x - center[0]) * Math.sin(yaw) + (z - center[2]) * Math.cos(yaw) > 0, "snowmen face the riders");
+  }
   assert.equal(detailed.filter((post) => post.kind === "kmMarker").length, 10);
   const coarse = buildRoadPosts(road, { biome: winter, detail: false });
   assert.ok(coarse.every((post) => post.kind === "post" || post.kind === "kmPost"), "plain posts on a long route");
@@ -125,8 +128,8 @@ test("the world gives the road's posts as placements, the same in every biome", 
   const warm = buildWorld(route);
   const cold = buildWorld(route, { biome: "winter" });
   assert.ok(Array.isArray(warm.roads.posts));
-  assert.equal(warm.roads.posts.length, 186, "none on the bridges");
-  assert.equal(cold.roads.posts.length, 186);
+  assert.equal(warm.roads.posts.length, 174, "clear of bridges and roadside furniture");
+  assert.equal(cold.roads.posts.length, 174);
   assert.deepEqual(cold.roads.posts.map((post) => post.position), warm.roads.posts.map((post) => post.position), "the same spots");
   assert.ok(warm.roads.posts.every((post) => post.kind === "post" || post.kind === "kmPost"));
   assert.ok(cold.roads.posts.every((post) => post.kind === "marker" || post.kind === "kmMarker"));

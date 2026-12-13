@@ -431,6 +431,31 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     furniture.signs = furniture.signs.filter(({ position, kind }) => outside(position) && (kind !== "chevron" || clear(position[0], position[2], 0.8)));
   }
 
+  // Reserve the fixed signs first, then the main crowds before loose groups.
+  const standing = new Occupancy(4);
+  for (const { position: [x, , z] } of furniture.signs) standing.add(x, z, 1.2);
+  const spectators = people.filter(({ position: [x, , z] }) => {
+    if (standing.blocked(x, z) || (clear && !clear(x, z, 0.6))) return false;
+    standing.add(x, z, 0.85);
+    return true;
+  });
+
+  // Markers and guardrails use the same shoulder offset. Reserve the final
+  // runs after junction trimming, including their end posts and the crowd.
+  const reserved = new Occupancy(8);
+  const reserveSpan = ({ a, b }) => {
+    reserved.add((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, Math.hypot(a[0] - b[0], a[2] - b[2]) / 2 + 0.65);
+  };
+  furniture.rails.forEach(reserveSpan);
+  // A permanent rail already separates riders and spectators on a descent.
+  furniture.barriers = furniture.barriers.filter(({ a, b }) =>
+    !reserved.blocked(a[0], a[2]) && !reserved.blocked(b[0], b[2]) &&
+    !reserved.blocked((a[0] + b[0]) / 2, (a[2] + b[2]) / 2));
+  furniture.barriers.forEach(reserveSpan);
+  for (const { position: [x, , z] } of [...furniture.signs, ...spectators]) reserved.add(x, z, 1.2);
+  const markers = posts.filter(({ position: [x, , z] }) => !reserved.blocked(x, z));
+  for (const { position } of markers) position[1] = terrain.height(position[0], position[2]);
+
   // The river's colour is a bare colour or an object with colour, opacity and (frozen) ice patches.
   const river = Array.isArray(biome.river) ? { color: biome.river } : (biome.river ?? {});
   const riverStyle = { color: [...(river.color ?? DEFAULT_RIVER)], alpha: river.alpha ?? 0.85, ice: river.ice ?? null };
@@ -455,8 +480,8 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     overview: worldOverview(terrain, ground.water),
     arches: archPlacements(route, junctionPoints, clear),
     furniture,
-    roads: { strips: surface, style: roadStyle(biome), posts },
+    roads: { strips: surface, style: roadStyle(biome), posts: markers },
     rivers: { strips: riverStrips(rivers, riverStyle), bridges: buildBridges(rivers, terrain, biome), style: riverStyle },
-    crowd: { people: clear ? people.filter(({ position }) => clear(position[0], position[2], 0.6)) : people, figure: biome.people.motion === "clap" ? "penguin" : "person" },
+    crowd: { people: spectators, figure: biome.people.motion === "clap" ? "penguin" : "person" },
   };
 }
