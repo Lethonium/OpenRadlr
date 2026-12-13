@@ -25,10 +25,10 @@ const tile = (along, across) => [along / TILE, across / TILE];
  * and `rut` ({width}) wears two ruts per lane.
  * @param {import("../../route/geometry.js").RouteGeometry} route
  * @param {{step?: number, markingStep?: number, lift?: number, skip?: (d: number) => boolean,
- *   paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null}} [options]
+ *   outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null}} [options]
  * @returns {import("./strips.js").Strips}
  */
-export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, bank = null, rut = null } = {}) {
+export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, bank = null, rut = null } = {}) {
   const strips = createStrips();
   const half = roadHalfWidth(route.lanes);
   const laneEdge = (route.lanes * LANE_WIDTH) / 2;
@@ -96,6 +96,13 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
       const f1 = roadFrame(route, end);
       // Lines stop at a junction instead of running across the other road.
       if (paintAt && (!paintAt(f0.center[0], f0.center[2]) || !paintAt(f1.center[0], f1.center[2]))) continue;
+      // Stop a straight edge where the corner opens out past its shoulder.
+      if (kind === ROAD_KIND.edge && outsideBend) {
+        const shoulder = Math.sign(offset) * (half + 0.1);
+        const a = edgeAt(f0, shoulder);
+        const b = edgeAt(f1, shoulder);
+        if (!outsideBend((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0)) continue;
+      }
       const at = (f, o) => edgeAt(f, o, ROAD_LIFT.marking);
       strips.quad([at(f0, offset - width / 2), at(f0, offset + width / 2), at(f1, offset + width / 2), at(f1, offset - width / 2)], {
         kind,

@@ -834,3 +834,16 @@ test("spectators cheer from the roadside near the Hilltop Café arch", () => {
   const cafe = network.nodes.get("hill-cafe");
   assert.ok(mapWorld.crowd.people.some(({ position: [x, , z] }) => Math.hypot(x - cafe.x, z + cafe.y) < 16));
 });
+
+test("the town crossing beyond Hilltop Café has a row of white bars across the road", () => {
+  const { positions, kinds } = mapWorld.roads.strips;
+  const { center, right } = roadFrame(hillsRoute, 8);
+  const bars = [];
+  for (let i = 0; i < kinds.length; i += 4) {
+    if (kinds[i] !== ROAD_KIND.edge) continue;
+    const dx = positions[3 * i] - center[0];
+    const dz = positions[3 * i + 2] - center[2];
+    if (Math.hypot(dx, dz) < 4) bars.push(dx * right[0] + dz * right[2]);
+  }
+  assert.ok(bars.length >= 6 && Math.min(...bars) < -2 && Math.max(...bars) > 2);
+});

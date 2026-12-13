@@ -4,7 +4,7 @@
  * as a paved quad grid and the farms' gravel drives. Same `Strips` format as `roadStrips`, so the road layer
  * draws them with the road.
  */
-import { VERGE, roadHalfWidth } from "../roads.js";
+import { ROAD_LIFT, VERGE, roadFrame, roadHalfWidth } from "../roads.js";
 import { ROAD_KIND, TILE } from "./roadStrips.js";
 import { createStrips } from "./strips.js";
 
@@ -85,6 +85,12 @@ export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farm
   for (const settlement of settlements) {
     const drawn = settlement.streets.filter((s) => s.draw !== false);
     for (const street of drawn) {
+      // At a town square where the main road starts, leave the first 6 m
+      // open for turning traffic and finish the crossing before the barriers.
+      if (settlement.square && street.existing && street.route && street.from === 0 && street.to >= 12) {
+        const [x, z] = street.points[0];
+        if (Math.hypot(x - settlement.center[0], z - settlement.center[1]) < 1) crossing(strips, street.route);
+      }
       const others = drawn.filter((o) => o !== street);
       const onOther = (m, margin) => others.some((o) => distanceTo(o.points, m) < roadHalf(o) + (o.existing ? VERGE : 0) + margin);
       const touchesOther = (_, corners) => corners.some((c) => onOther([c[0], c[2]], 0.1));
@@ -127,5 +133,21 @@ function paveSquare(strips, { square, center, frame }, y, step) {
       const corners = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)];
       strips.quad(corners.map(([a, b]) => world(a, b)), { kind: ROAD_KIND.pavement, uv: corners.map(([a, b]) => tile(a, b)) });
     }
+  }
+}
+
+/** White pedestrian stripes spanning the road between the two kerbs. */
+function crossing(strips, road) {
+  const frames = [roadFrame(road, 6.5), roadFrame(road, 9.5)];
+  const half = roadHalfWidth(road.lanes);
+  const at = ({ center, right }, offset) => [
+    center[0] + right[0] * offset,
+    center[1] + ROAD_LIFT.ridden + ROAD_LIFT.marking,
+    center[2] + right[2] * offset,
+  ];
+  for (let x = -Math.floor(half - 0.25); x <= half - 0.25; x++) {
+    const [a, b] = frames;
+    const corners = [at(a, x - 0.25), at(a, x + 0.25), at(b, x + 0.25), at(b, x - 0.25)];
+    strips.quad(corners, { kind: ROAD_KIND.edge, uv: corners.map(([x, , z]) => tile(x, z)) });
   }
 }

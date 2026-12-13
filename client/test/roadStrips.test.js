@@ -122,3 +122,13 @@ test("lane paint can resume before the snow banks", () => {
   const strips = roadStrips(squareRoute(), { bankAt: () => 0, paintAt: () => true });
   assert.ok(quadsOf(strips, ROAD_KIND.marking).length > 0);
 });
+
+test("an opening in the shoulder cuts only the edge paint facing that opening", () => {
+  const route = squareRoute();
+  const plain = quadsOf(roadStrips(route), ROAD_KIND.edge);
+  const { center, right } = roadFrame(route, 1.5);
+  const outsideBend = (x, z) => (x - center[0]) * right[0] + (z - center[2]) * right[2] < 0;
+  const edges = quadsOf(roadStrips(route, { outsideBend }), ROAD_KIND.edge);
+  assert.deepEqual(edges[0].corners, plain[0].corners);
+  assert.ok(edges.length < plain.length);
+});

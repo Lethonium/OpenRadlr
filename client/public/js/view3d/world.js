@@ -335,7 +335,9 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   const shared = new Map();
   // On a network the ridden route runs on roads of the index: those aren't "other" roads to it.
   const ridden = new Set(network ? roads.filter((road) => sharedStretches(road, [route]).length > 0) : []);
-  const strips = [];
+  const pads = network ? junctionPads(network) : null;
+  const strips = pads ? [pads] : [];
+  const outsideBend = pads ? asphaltClearance(pads) : null;
   const posts = [];
   // Where a road crosses a river on a bridge: no posts or rails there (the parapets stand in their place).
   const onBridge = (r, d) => rivers.some((river) => river.route === r && Math.abs(r.wrap(d - river.at + r.length / 2) - r.length / 2) < BRIDGE_HALF_LENGTH + 6);
@@ -352,15 +354,12 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
         rut: long ? null : (biome.road.rut ?? null),
         lift: i === 0 ? ROAD_LIFT.ridden : ROAD_LIFT.other,
         skip,
-        ...(junctionPoints.length ? { bankAt, paintAt } : {}),
+        ...(junctionPoints.length ? { bankAt, paintAt, outsideBend } : {}),
       }),
     );
     buildRoadPosts(r, { biome, detail: !long, skip: (d) => skip(d) || onBridge(r, d), clear: (x, z) => !bankAt(x, z) || otherRoad(x, z), into: posts });
   }
 
-  // Where roads of a network meet at an angle, an asphalt pad closes the
-  // gap between their square ends (under every road, so markings stay on top).
-  if (network) strips.unshift(junctionPads(network));
   // The towns' streets, squares and pavements and the farms' drives ride with the road.
   strips.push(streetStrips(plan.settlements, terrain, { farms: plan.farms }));
 
