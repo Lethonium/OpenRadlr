@@ -394,7 +394,9 @@ public class RideService extends Service {
                     JSONObject rider = riders.optJSONObject(i);
                     if (rider != null && rider.optLong("id", -2) == riderId) {
                         String route = rider.isNull("route") ? null : rider.optString("route", null);
-                        engine.state(route, rider.optDouble("distance", 0), rider.optDouble("speed", 0), SystemClock.elapsedRealtime());
+                        JSONObject road = rider.optJSONObject("road");
+                        engine.state(route, rider.optDouble("distance", 0), rider.optDouble("speed", 0),
+                            SystemClock.elapsedRealtime(), road == null ? Double.NaN : road.optDouble("odometer", Double.NaN));
                         if (join != null && route != null) {
                             JSONObject profile = new JSONObject(join);
                             profile.put("resume", new JSObject().put("route_id", route).put("distance_m", rider.optDouble("distance", 0)));

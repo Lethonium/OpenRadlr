@@ -79,7 +79,7 @@ import { climbFeelVisible } from "./ride/climbFeel.js";
 import { RiderSmoother } from "./ride/smoothing.js";
 import { backAction } from "./input/back.js";
 import { createPanelStack } from "./input/panelStack.js";
-import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, junctionAhead, offRouteRoad, stepOption } from "./ride/junction.js";
+import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, TURN_SETTLE_M, junctionAhead, offRouteRoad, stepOption } from "./ride/junction.js";
 import { continueAllowed, deleteIndexedDb, indexedDbStore, unfinishedLabel } from "./ride/rideAutosave.js";
 import { backToMenuWarning, createFinishController } from "./ride/finishController.js";
 import { LemonHunt, lemonDay, lemonsFor } from "./ride/lemons.js";
@@ -6205,6 +6205,8 @@ function reconnected({ connection, riderId }, lost) {
   if (app.pause) connection[app.pause.state === "parked" ? "pause" : "resume"]();
   // The avatar is parked at the café again (a fresh rider is flagged by the join): say what it is doing.
   resyncWorkout(app.workout, connection);
+  // Even a resumed rider may have travelled while the socket was down.
+  app.capture?.resetRoutePosition();
   if (!fresh) return;
   const me = app.state?.riders?.find((rider) => rider.id === app.riderId);
   const ended = [(me?.lap ?? null) !== null || app.eventRide ? t("ride.raceEnded") : "", app.vehicleId ? t("ride.seatEnded") : ""].join("");
@@ -6226,7 +6228,6 @@ function reconnected({ connection, riderId }, lost) {
     eventResults: null,
   });
   if (!app.studio) app.smoother = new RiderSmoother(app.route, { routeOf: (rider) => app.routes.get(rider.route), laneDelayOf: ownLaneNow });
-  app.capture?.resetRoutePosition();
   notify(app.workout ? t("ride.backAtGym") : t("ride.backOnRoad", { ended }));
 }
 
@@ -7623,9 +7624,6 @@ function myRider(riders) {
   return riders.find((rider) => rider.id === app.riderId);
 }
 
-/** After a turn, my own road hands over to the new route this far into it (past its rounded corner). */
-const TURN_SETTLE_M = 80;
-
 /**
  * Follows my rider onto the road the server has me on (#15). On a route I
  * ride its geometry. Through a turn away from it (picked, near the
@@ -7644,6 +7642,7 @@ function followMyRoad(rider) {
   const next = road?.next ? [road.next.edge, road.next.dir] : null;
   const onRoute = rider.route !== null;
   const route = onRoute && rider.route ? app.routes.get(rider.route) : null;
+  let handingBack = false;
   const ownRoad = (() => {
     if (!known(current)) return false;
     if (!onRoute) return true;
@@ -7652,6 +7651,7 @@ function followMyRoad(rider) {
     const turning = known(next) && length - road.offset <= JUNCTION_WINDOW_M && !routeContinues(rider.route, current, next);
     // Just turned: until past the corner the route's geometry doesn't match my own road.
     const settling = app.offRoute && road.offset < TURN_SETTLE_M && app.offRoute.steps.some((s) => s[0] === current[0] && s[1] === current[1]);
+    handingBack = settling && !turning;
     return turning || settling;
   })();
   if (!ownRoad) {
@@ -7666,22 +7666,21 @@ function followMyRoad(rider) {
     const before = app.offRoute ? app.offRoute.current : app.lastRoad && [app.lastRoad.edge, app.lastRoad.dir];
     const prev = app.offRoute && same(app.offRoute.current, current) ? app.offRoute.prev : before;
     const steps = [same(prev, current) ? null : prev, current, next].filter(known);
-    const { geometry, bases } = offRouteRoad(network, steps);
-    app.offRoute = { key, current, prev, steps, bases, geometry, base: bases[steps.findIndex((s) => same(s, current))] };
+    const { geometry, distanceAt } = offRouteRoad(network, steps);
+    app.offRoute = { key, current, prev, steps, distanceAt };
     app.routes.set(OFF_ROUTE_ID, geometry);
     switchRoute(geometry, onRoute ? route : null);
   }
-  app.offRoute.routeId = onRoute ? rider.route : null;
-  return { ...rider, route: OFF_ROUTE_ID, distance: app.offRoute.base + road.offset };
+  return onMyOwnRoad(rider, handingBack);
 }
 
-/** Another rider on one of the roads of my own road rides it with me: same distances. */
-function onMyOwnRoad(rider) {
+/** Place me and everyone sharing my temporary road in the same coordinates. */
+function onMyOwnRoad(rider, handingBack = false) {
   const own = app.offRoute;
   const road = rider.road;
   if (!own || !road) return rider;
   const i = own.steps.findIndex(([e, d]) => e === road.edge && d === road.dir);
-  return i < 0 ? rider : { ...rider, route: OFF_ROUTE_ID, distance: own.bases[i] + road.offset };
+  return i < 0 ? rider : { ...rider, route: OFF_ROUTE_ID, distance: own.distanceAt(i, road.offset, app.routes.get(rider.route), rider.distance, handingBack) };
 }
 
 /** True if `route` (an id) rides `next` right after `current`. */
@@ -7701,15 +7700,19 @@ function switchRoute(route, named = null) {
   app.view2d?.setRoute(route);
   startLemonHunt(route);
   startGhostLap(route);
-  // Distances on the new road don't continue the old one's.
-  app.capture?.resetRoutePosition();
+  // Keep the odometer across the turn, but drop the old lap position.
+  app.capture?.resetRoutePosition({ turning: true });
   $("hud-route").textContent = route.id !== OFF_ROUTE_ID ? route.name : named ? named.name : t("ride.offRoute");
 }
 
 /** The roads at the junction ahead, while it's in reach (not for race or event entrants: the server locks their turns). */
 function renderJunction(race, me) {
   const box = $("junction");
-  const junction = app.network && !notCaptain() && !inRace(race, me, app.riderId) && !app.state?.event?.entered ? junctionAhead(app.network, app.myRoad, { routeId: app.offRoute ? app.offRoute.routeId : app.route.id }) : null;
+  const canTurn = app.network && !notCaptain() && !inRace(race, me, app.riderId) && !app.state?.event?.entered;
+  const junction = canTurn ? junctionAhead(app.network, app.myRoad, {
+    routeId: app.lastOnRoute?.routeId ?? app.route.id,
+    listed: app.info?.routes,
+  }) : null;
   app.junction = junction;
   box.hidden = !junction;
   if (!junction) {

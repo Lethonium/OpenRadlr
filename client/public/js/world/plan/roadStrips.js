@@ -5,7 +5,8 @@
  * clear/skip rules the road was always drawn with; only the drawing changed
  * (a layer turns the quads into meshes, see view3d/scene/roadLayer.js).
  */
-import { JUNCTION_LIFT, LANE_WIDTH, ROAD_LIFT, VERGE, roadFrame, roadHalfWidth } from "../roads.js";
+import { JUNCTION_LIFT, LANE_WIDTH, SHOULDER, ROAD_LIFT, VERGE, roadFrame, roadHalfWidth } from "../roads.js";
+import { ARC_SEGMENTS, turnPoint, turnTangent } from "../turnCurve.js";
 import { seededRandom } from "../noise.js";
 import { add, scale } from "../vec.js";
 import { createStrips, mergeStrips } from "./strips.js";
@@ -24,10 +25,10 @@ const tile = (along, across) => [along / TILE, across / TILE];
  * and `rut` ({width}) wears two ruts per lane.
  * @param {import("../../route/geometry.js").RouteGeometry} route
  * @param {{step?: number, markingStep?: number, lift?: number, skip?: (d: number) => boolean,
- *   bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null}} [options]
+ *   outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null}} [options]
  * @returns {import("./strips.js").Strips}
  */
-export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, bank = null, rut = null } = {}) {
+export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, bank = null, rut = null } = {}) {
   const strips = createStrips();
   const half = roadHalfWidth(route.lanes);
   const laneEdge = (route.lanes * LANE_WIDTH) / 2;
@@ -50,8 +51,12 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
       uv: [tile(d0, -half), tile(d0, half), tile(d1, half), tile(d1, -half)],
     });
     // Gravel verge on both sides, sloping into the grass; in winter a raised snow shoulder closing into a ploughed bank.
-    const bank0 = bank ? ploughed(f0) : 0;
-    const bank1 = bank ? ploughed(f1) : 0;
+    const clear0 = ploughed(f0);
+    const clear1 = ploughed(f1);
+    // A turn can cross the shoulder of either road, including in summer.
+    if (!clear0 && !clear1) continue;
+    const bank0 = bank ? clear0 : 0;
+    const bank1 = bank ? clear1 : 0;
     const drop0 = shoulder(bank0);
     const drop1 = shoulder(bank1);
     for (const side of [-1, 1]) {
@@ -69,7 +74,7 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
       }
     }
     // Two darker ruts per lane, worn through the snow.
-    if (rut) {
+    if (rut && clear0 && clear1) {
       for (let lane = 0; lane < route.lanes; lane += 1) {
         const offset = -laneEdge + (lane + 0.5) * LANE_WIDTH;
         const at = (f, o) => edgeAt(f, o, 0.005);
@@ -90,7 +95,14 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
       const f0 = roadFrame(route, d);
       const f1 = roadFrame(route, end);
       // Lines stop at a junction instead of running across the other road.
-      if (bankAt && (!ploughed(f0) || !ploughed(f1))) continue;
+      if (paintAt && (!paintAt(f0.center[0], f0.center[2]) || !paintAt(f1.center[0], f1.center[2]))) continue;
+      // Stop a straight edge where the corner opens out past its shoulder.
+      if (kind === ROAD_KIND.edge && outsideBend) {
+        const shoulder = Math.sign(offset) * (half + 0.1);
+        const a = edgeAt(f0, shoulder);
+        const b = edgeAt(f1, shoulder);
+        if (!outsideBend((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0)) continue;
+      }
       const at = (f, o) => edgeAt(f, o, ROAD_LIFT.marking);
       strips.quad([at(f0, offset - width / 2), at(f0, offset + width / 2), at(f1, offset + width / 2), at(f1, offset - width / 2)], {
         kind,
@@ -104,6 +116,44 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
   return strips.build();
 }
 
+/** Fill the inside of a bend out to the edge of the outermost lane.
+ * The starting route already has asphalt along its curve. Riders can also
+ * turn onto any other road, without rebuilding the world. */
+function paveBend(strips, node, from, to, radius) {
+  const joint = [node.x, node.y, node.elevation];
+  const tangent = turnTangent(from.at(1), joint, to.at(1), from.length, to.length);
+  if (tangent < radius) return; // the two road strips already overlap
+  const back = from.at(tangent);
+  const ahead = to.at(tangent);
+  const rim = [];
+  const line = [];
+  const half = radius - 0.3;
+  for (let k = 0; k <= ARC_SEGMENTS; k++) {
+    const t = k / ARC_SEGMENTS;
+    const [x, y, h] = turnPoint(back, joint, ahead, t);
+    // Offset the curve towards the space between the two roads.
+    const dx = (1 - t) * (joint[0] - back[0]) + t * (ahead[0] - joint[0]);
+    const dy = (1 - t) * (joint[1] - back[1]) + t * (ahead[1] - joint[1]);
+    const side = Math.sign(dx * (y - joint[1]) - dy * (x - joint[0]));
+    const normal = side / (Math.hypot(dx, dy) || 1);
+    const offset = (width, lift) => [x - dy * normal * width, h + lift, -y - dx * normal * width];
+    // Taper the extra apron width back to the shoulder at both tangent points.
+    rim.push(offset(half + (radius - half) * 4 * t * (1 - t), JUNCTION_LIFT));
+    const paint = ROAD_LIFT.ridden + ROAD_LIFT.marking;
+    line.push([offset(half - SHOULDER - 0.06, paint), offset(half - SHOULDER + 0.06, paint)]);
+  }
+  // Follow the inside shoulder around the corner, leaving the crossing open.
+  for (let k = 0; k < ARC_SEGMENTS; k++) {
+    const corners = [line[k][0], line[k][1], line[k + 1][1], line[k + 1][0]];
+    strips.quad(corners, { kind: ROAD_KIND.edge, uv: corners.map((p) => tile(p[0], p[2])) });
+  }
+  const center = [node.x, node.elevation + JUNCTION_LIFT, -node.y];
+  for (let k = 0; k < ARC_SEGMENTS; k += 2) {
+    const corners = [center, rim[k], rim[k + 1], rim[k + 2]];
+    strips.quad(corners, { kind: ROAD_KIND.asphalt, uv: corners.map((p) => tile(p[0], p[2])) });
+  }
+}
+
 /**
  * A round asphalt pad at every node of `network` where two or more roads
  * meet, under the roads (they keep their markings on top).
@@ -112,12 +162,25 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
  * @returns {import("./strips.js").Strips}
  */
 export function junctionPads(network, { lanes = 4, sides = 20 } = {}) {
-  const degree = new Map();
-  for (const road of network.roads()) for (const id of [road.edge.from, road.edge.to]) degree.set(id, (degree.get(id) ?? 0) + 1);
+  const incident = new Map();
+  for (const road of network.roads()) {
+    for (const end of ["from", "to"]) {
+      const id = road.edge[end];
+      const arms = incident.get(id) ?? [];
+      const at = (metres) => {
+        const d = end === "from" ? metres : road.length - metres;
+        const { x, y } = road.positionAt(d);
+        return [x, y, road.elevationAt(d)];
+      };
+      arms.push({ at, length: road.length });
+      incident.set(id, arms);
+    }
+  }
   const radius = roadHalfWidth(lanes) + 0.3;
   const pads = [];
   for (const node of network.nodes.values()) {
-    if ((degree.get(node.id) ?? 0) < 2) continue;
+    const arms = incident.get(node.id);
+    if (!arms || arms.length < 2) continue;
     const strips = createStrips();
     const center = [node.x, node.elevation + JUNCTION_LIFT, -node.y];
     const at = (k) => {
@@ -129,6 +192,9 @@ export function junctionPads(network, { lanes = 4, sides = 20 } = {}) {
     for (let k = 0; k < sides; k += 2) {
       const corners = [center, at(k), at(k + 1), at(k + 2)];
       strips.quad(corners, { kind: ROAD_KIND.asphalt, uv: corners.map(uv) });
+    }
+    for (let i = 0; i < arms.length; i++) {
+      for (let j = i + 1; j < arms.length; j++) paveBend(strips, node, arms[i], arms[j], radius);
     }
     pads.push(strips.build());
   }
