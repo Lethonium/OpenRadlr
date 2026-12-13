@@ -107,3 +107,13 @@ test("every river crossing has a bridge at least as high as the road", () => {
     assert.ok(top >= frame.center[1], `deck ${top} vs road ${frame.center[1]}`);
   }
 });
+
+test("winter tyre tracks stop at the open junction like lane markings", () => {
+  const apron = roadStrips(squareRoute(), { rut: { width: 0.36 }, bankAt: () => 0 });
+  assert.equal(quadsOf(apron, ROAD_KIND.rut).length, 0);
+});
+
+test("no gravel shoulder cuts across an open junction", () => {
+  const apron = roadStrips(squareRoute(), { bankAt: () => 0 });
+  assert.equal(quadsOf(apron, ROAD_KIND.verge).length, 0);
+});

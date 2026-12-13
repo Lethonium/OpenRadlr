@@ -7,6 +7,7 @@
  * state (`edge`, `dir`, `offset`, `next`). Mirrors the server's rules:
  * every road leaving the place except turning back.
  */
+import { ARC_SEGMENTS, CORNER_MAX_TANGENT, turnPoint, turnTangent } from "../world/turnCurve.js";
 import { RouteGeometry } from "../route/geometry.js";
 import { NETWORK_LANES } from "../route/network.js";
 import { t } from "../i18n/i18n.js";
@@ -106,10 +107,6 @@ export function stepOption(junction, step) {
   return junction.options[Math.min(junction.options.length - 1, Math.max(0, at + step))];
 }
 
-/** Corner radius where my own road turns from one road onto the next (as route files). */
-const CORNER_RADIUS = 15;
-const CORNER_MAX_TANGENT = 40;
-const ARC_SEGMENTS = 16;
 /** Beyond the rounded corner, hand back to the named route at this offset. */
 export const TURN_SETTLE_M = 80;
 
@@ -168,10 +165,8 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
     const joint = run[run.length - 1];
     const before = alongPoints(run, 1, true).point;
     const after = alongPoints(next, 1).point;
-    const turn = Math.atan2(after[1] - joint[1], after[0] - joint[0]) - Math.atan2(joint[1] - before[1], joint[0] - before[0]);
-    const angle = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
     const runLength = network.edges.get(steps[i][0]).length;
-    const tangent = angle < 0.07 ? 0 : Math.min(CORNER_MAX_TANGENT, CORNER_RADIUS * Math.tan(angle / 2), runLength / 3, network.edges.get(steps[i + 1][0]).length / 3);
+    const tangent = turnTangent(before, joint, after, runLength, network.edges.get(steps[i + 1][0]).length);
     if (tangent <= 0.5) {
       points.push(start, ...run.slice(from + 1, -1));
       resume = null;
@@ -186,7 +181,7 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
     const arc = [];
     for (let k = 1; k < ARC_SEGMENTS; k += 1) {
       const t = k / ARC_SEGMENTS;
-      arc.push([0, 1, 2].map((c) => (1 - t) ** 2 * back.point[c] + 2 * (1 - t) * t * joint[c] + t * t * ahead.point[c]));
+      arc.push(turnPoint(back.point, joint, ahead.point, t));
     }
     points.push(...arc);
     let curve = run2d(back.point, arc[0]) + run2d(arc[arc.length - 1], ahead.point);

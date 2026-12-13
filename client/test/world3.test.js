@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { offRouteRoad } from "../public/js/ride/junction.js";
+import { ROAD_KIND } from "../public/js/world/plan/roadStrips.js";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { GYM_SIGN } from "../public/js/world/venues.js";
 import { Occupancy, roadsideFurniture } from "../public/js/view3d/features.js";
@@ -733,6 +735,60 @@ test("no tree, plant or roadside prop stands on the spin studio's ground", () =>
   for (const kind of ["trees", "roadside", "scrub", "landRows"]) {
     for (const [id, spots] of Object.entries(mapWorld.plan[kind])) {
       for (let i = 0; i < spots.length; i += 5) assert.ok(!inside(spots[i], spots[i + 2]), `${kind} ${id} at ${spots[i]}, ${spots[i + 2]}`);
+    }
+  }
+});
+
+test("the turn onto hill-north is paved even when starting on Rolling Hills", () => {
+  const { geometry, distanceAt } = offRouteRoad(network, [["hill-road", 1], ["hill-north", 1]]);
+  const { positions, indices, kinds } = mapWorld.roads.strips;
+  const paved = (x, z) => {
+    const side = (a, b) => (positions[b] - positions[a]) * (z - positions[a + 2]) - (positions[b + 2] - positions[a + 2]) * (x - positions[a]);
+    for (let i = 0; i < indices.length; i += 3) {
+      if (kinds[indices[i]] !== ROAD_KIND.asphalt) continue;
+      // Upward triangles wind clockwise in x/z. Ignore collapsed faces.
+      const a = indices[i] * 3;
+      const b = indices[i + 1] * 3;
+      const c = indices[i + 2] * 3;
+      const ab = side(a, b);
+      const bc = side(b, c);
+      const ca = side(c, a);
+      if (ab <= 0 && bc <= 0 && ca <= 0 && ab + bc + ca < 0) return true;
+    }
+    return false;
+  };
+  for (let d = -20; d <= 20; d += 2) {
+    const { center, right } = roadFrame(geometry, distanceAt(1, 0) + d);
+    for (const offset of [-2.1, 0, 2.1]) {
+      assert.ok(paved(center[0] + offset * right[0], center[2] + offset * right[2]), `lane offset ${offset} at ${d} m`);
+    }
+  }
+});
+
+test("the Hilltop Café crowd barriers leave the turn onto hill-north open", () => {
+  const { geometry, distanceAt } = offRouteRoad(network, [["hill-road", 1], ["hill-north", 1]]);
+  const posts = mapWorld.furniture.barriers.flatMap(({ a, b }) => [a, b]);
+  for (let d = -20; d <= 20; d++) {
+    const { x, y } = geometry.positionAt(distanceAt(1, 0) + d);
+    assert.ok(posts.every(([px, , pz]) => Math.hypot(x - px, y + pz) > roadHalfWidth(geometry.lanes)), `barrier at ${d} m`);
+  }
+});
+
+test("street lamps leave the Hilltop Café fork clear", () => {
+  const cafe = network.nodes.get("hill-cafe");
+  const lamps = mapWorld.plan.settlements.flatMap((s) => s.lamps);
+  assert.ok(lamps.every(({ x, z }) => Math.hypot(x - cafe.x, z + cafe.y) > 10));
+});
+
+test("the finish arch at Hilltop Café spans the exit as well as the starting road", () => {
+  const arch = mapWorld.arches.find((a) => a.kind === "start_finish");
+  const branch = network.edges.get("hill-north");
+  for (const side of [-1, 1]) {
+    const x = arch.position[0] + side * arch.halfWidth * Math.cos(arch.yaw);
+    const z = arch.position[2] - side * arch.halfWidth * Math.sin(arch.yaw);
+    for (let d = 0; d < 15; d++) {
+      const p = branch.positionAt(d);
+      assert.ok(Math.hypot(p.x - x, p.y + z) >= roadHalfWidth(branch.lanes) + 0.5);
     }
   }
 });

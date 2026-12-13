@@ -115,10 +115,12 @@ export function buildGroundGrids(terrain, ground, { season, long, regions, landU
  * start/finish line and at climb and sprint segments, banners counting down climbs and at halfway. `position` is the
  * road's centre at the spot, `yaw` the level road direction, `height` the beam's centre (arch) or the cloth's top (banner).
  */
-export function archPlacements(route) {
-  const halfWidth = roadHalfWidth(route.lanes) + 0.6;
+export function archPlacements(route, junctions = []) {
   const at = (spot, banner) => {
     const frame = roadFrame(route, spot.distance);
+    // Keep the timing line in place and span the side road at a fork.
+    const fork = junctionBankAt(junctions, frame.center[0], frame.center[2]) === 0;
+    const halfWidth = (roadHalfWidth(route.lanes) + 0.6) * (fork ? 2 : 1);
     return { kind: spot.kind, text: spot.text, position: frame.center, yaw: yawFor(normalize([frame.forward[0], 0, frame.forward[2]])), halfWidth, height: banner ? BANNERS.bottom + BANNERS.height : ARCH_HEIGHT, banner };
   };
   return [...archSpots(route).map((spot) => at(spot, false)), ...bannerPlacements(route).map((spot) => at(spot, true))];
@@ -257,12 +259,14 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // The roadside boards' sites on the ridden route; their ground is kept clear like the cafés'.
   const boardSitesOnRoute = boardSites(route, { villages: zonesOf.get(route).villages });
   const plan = planWorld({ terrain, roads: terrain.index, rivers, regions, forests: forestPoints(routes, zonesOf), settlements: network?.settlements ?? [], landmarks: network?.landmarks ?? [], clearings: [...cafeRoads.flatMap(({ road, cafeId }) => [cafeClearing(road), gymClearing(road), ...(cafeId === "valley-cafe" ? [studioClearing(road)] : [])]), ...boardClearings(route, boardSitesOnRoute)], routes, seed, season, detail, bounds: ground.bounds });
-  const grids = buildGroundGrids(terrain, ground, { season, long, regions, landUse: plan.landUse, casters: shadeCasters(plan) });
-
-  // Ploughed banks flatten out near a fork or corner, so no road's snow
-  // shoulder runs across another road's asphalt.
+  // Keep the same junctions clear of scenery and road detail, whichever
+  // route the rider arrives on.
   const junctionPoints = junctionClearings(network);
   const bankAt = (x, z) => junctionBankAt(junctionPoints, x, z);
+  if (junctionPoints.length) {
+    for (const town of plan.settlements) town.lamps = town.lamps.filter(({ x, z }) => bankAt(x, z) > 0);
+  }
+  const grids = buildGroundGrids(terrain, ground, { season, long, regions, landUse: plan.landUse, casters: shadeCasters(plan) });
 
   // The ridden road on top; the others skip what is already drawn and sit
   // lower where they overlap it at junctions, markings included.
@@ -289,7 +293,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
         ...(junctionPoints.length ? { bankAt } : {}),
       }),
     );
-    buildRoadPosts(r, { biome, detail: !long, skip: (d) => skip(d) || onBridge(r, d), clear: otherRoad, into: posts });
+    buildRoadPosts(r, { biome, detail: !long, skip: (d) => skip(d) || onBridge(r, d), clear: (x, z) => !bankAt(x, z) || otherRoad(x, z), into: posts });
   }
 
   // Where roads of a network meet at an angle, an asphalt pad closes the
@@ -349,6 +353,16 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // On a network the roads have the rails; the ridden route adds its signs.
   if (network) collect(roadsideFurniture(route, terrain, { rails: false }));
 
+  // The crowd follows the starting route, but an exit through its barriers
+  // must be open even before a rider picks that road.
+  const outside = ([x, , z]) => bankAt(x, z) > 0;
+  if (junctionPoints.length) {
+    const clearSegment = ({ a, b }) => outside(a) && outside(b);
+    furniture.barriers = furniture.barriers.filter(clearSegment);
+    furniture.rails = furniture.rails.filter(clearSegment);
+    furniture.signs = furniture.signs.filter((sign) => outside(sign.position));
+  }
+
   // The river's colour is a bare colour or an object with colour, opacity and (frozen) ice patches.
   const river = Array.isArray(biome.river) ? { color: biome.river } : (biome.river ?? {});
   const riverStyle = { color: [...(river.color ?? DEFAULT_RIVER)], alpha: river.alpha ?? 0.85, ice: river.ice ?? null };
@@ -371,10 +385,10 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     plan,
     clouds: planClouds({ seed, center: terrain.index.center, meanElevation: terrain.index.meanElevation, style: biome.sky?.clouds ?? temperate.sky.clouds }),
     overview: worldOverview(terrain, ground.water),
-    arches: archPlacements(route),
+    arches: archPlacements(route, junctionPoints),
     furniture,
     roads: { strips: mergeStrips(strips), style: roadStyle(biome), posts },
     rivers: { strips: riverStrips(rivers, riverStyle), bridges: buildBridges(rivers, terrain, biome), style: riverStyle },
-    crowd: { people, figure: biome.people.motion === "clap" ? "penguin" : "person" },
+    crowd: { people: junctionPoints.length ? people.filter((p) => outside(p.position)) : people, figure: biome.people.motion === "clap" ? "penguin" : "person" },
   };
 }
