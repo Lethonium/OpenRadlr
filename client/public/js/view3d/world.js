@@ -49,7 +49,7 @@ import { planClouds } from "../world/clouds.js";
 import { planWorld } from "../world/plan/index.js";
 import { ROAD_KIND, junctionPads, roadStrips } from "../world/plan/roadStrips.js";
 import { riverStrips } from "../world/plan/riverStrips.js";
-import { streetStrips } from "../world/plan/streetStrips.js";
+import { streetStrips, townCrossings } from "../world/plan/streetStrips.js";
 import { mergeStrips } from "../world/plan/strips.js";
 import { buildBridges } from "./bridges.js";
 import { buildRoadPosts } from "./roadPosts.js";
@@ -361,7 +361,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   }
 
   // The towns' streets, squares and pavements and the farms' drives ride with the road.
-  strips.push(streetStrips(plan.settlements, terrain, { farms: plan.farms }));
+  strips.push(streetStrips(plan.settlements, terrain, { farms: plan.farms }), townCrossings(plan.settlements));
 
   // Places other features must keep clear of.
   const occupancy = new Occupancy();

@@ -85,12 +85,6 @@ export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farm
   for (const settlement of settlements) {
     const drawn = settlement.streets.filter((s) => s.draw !== false);
     for (const street of drawn) {
-      // At a town square where the main road starts, leave the first 6 m
-      // open for turning traffic and finish the crossing before the barriers.
-      if (settlement.square && street.existing && street.route && street.from === 0 && street.to >= 12) {
-        const [x, z] = street.points[0];
-        if (Math.hypot(x - settlement.center[0], z - settlement.center[1]) < 1) crossing(strips, street.route);
-      }
       const others = drawn.filter((o) => o !== street);
       const onOther = (m, margin) => others.some((o) => distanceTo(o.points, m) < roadHalf(o) + (o.existing ? VERGE : 0) + margin);
       const touchesOther = (_, corners) => corners.some((c) => onOther([c[0], c[2]], 0.1));
@@ -134,6 +128,20 @@ function paveSquare(strips, { square, center, frame }, y, step) {
       strips.quad(corners.map(([a, b]) => world(a, b)), { kind: ROAD_KIND.pavement, uv: corners.map(([a, b]) => tile(a, b)) });
     }
   }
+}
+
+/** Paint sits on the cycling road, above the terrain used by town pavements. */
+export function townCrossings(settlements) {
+  const strips = createStrips();
+  for (const { square, streets, center } of settlements) {
+    if (!square) continue;
+    for (const street of streets) {
+      if (!street.existing || street.draw === false || !street.route || street.from !== 0 || street.to < 12) continue;
+      const [x, z] = street.points[0];
+      if (Math.hypot(x - center[0], z - center[1]) < 1) crossing(strips, street.route);
+    }
+  }
+  return strips.build();
 }
 
 /** White pedestrian stripes spanning the road between the two kerbs. */
