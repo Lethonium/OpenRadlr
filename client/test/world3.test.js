@@ -739,24 +739,25 @@ test("no tree, plant or roadside prop stands on the spin studio's ground", () =>
   }
 });
 
+function paved(x, z) {
+  const { positions, indices, kinds } = mapWorld.roads.strips;
+  const side = (a, b) => (positions[b] - positions[a]) * (z - positions[a + 2]) - (positions[b + 2] - positions[a + 2]) * (x - positions[a]);
+  for (let i = 0; i < indices.length; i += 3) {
+    if (kinds[indices[i]] !== ROAD_KIND.asphalt) continue;
+    // Upward triangles wind clockwise in x/z. Ignore collapsed faces.
+    const a = indices[i] * 3;
+    const b = indices[i + 1] * 3;
+    const c = indices[i + 2] * 3;
+    const ab = side(a, b);
+    const bc = side(b, c);
+    const ca = side(c, a);
+    if (ab <= 0 && bc <= 0 && ca <= 0 && ab + bc + ca < 0) return true;
+  }
+  return false;
+}
+
 test("the turn onto hill-north is paved even when starting on Rolling Hills", () => {
   const { geometry, distanceAt } = offRouteRoad(network, [["hill-road", 1], ["hill-north", 1]]);
-  const { positions, indices, kinds } = mapWorld.roads.strips;
-  const paved = (x, z) => {
-    const side = (a, b) => (positions[b] - positions[a]) * (z - positions[a + 2]) - (positions[b + 2] - positions[a + 2]) * (x - positions[a]);
-    for (let i = 0; i < indices.length; i += 3) {
-      if (kinds[indices[i]] !== ROAD_KIND.asphalt) continue;
-      // Upward triangles wind clockwise in x/z. Ignore collapsed faces.
-      const a = indices[i] * 3;
-      const b = indices[i + 1] * 3;
-      const c = indices[i + 2] * 3;
-      const ab = side(a, b);
-      const bc = side(b, c);
-      const ca = side(c, a);
-      if (ab <= 0 && bc <= 0 && ca <= 0 && ab + bc + ca < 0) return true;
-    }
-    return false;
-  };
   for (let d = -20; d <= 20; d += 2) {
     const { center, right } = roadFrame(geometry, distanceAt(1, 0) + d);
     for (const offset of [-2.1, 0, 2.1]) {
@@ -789,6 +790,19 @@ test("the finish arch at Hilltop Café spans the exit as well as the starting ro
     for (let d = 0; d < 15; d++) {
       const p = branch.positionAt(d);
       assert.ok(Math.hypot(p.x - x, p.y + z) >= roadHalfWidth(branch.lanes) + 0.5);
+    }
+  }
+});
+
+test("both Hilltop Café arch feet clear the rendered asphalt, including town streets", () => {
+  const arch = mapWorld.arches.find((a) => a.kind === "start_finish");
+  assert.deepEqual(arch.position, roadFrame(hillsRoute, 0).center);
+  for (const side of [-1, 1]) {
+    const x = arch.position[0] + side * arch.halfWidth * Math.cos(arch.yaw);
+    const z = arch.position[2] - side * arch.halfWidth * Math.sin(arch.yaw);
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI) / 6;
+      assert.ok(!paved(x + 0.5 * Math.cos(angle), z + 0.5 * Math.sin(angle)), `post at ${x}, ${z}`);
     }
   }
 });

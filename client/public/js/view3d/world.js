@@ -47,7 +47,7 @@ import { paintLandUse, shadeLandPaint } from "../world/landPaint.js";
 import { shadeCasters } from "../world/groundShadeBake.js";
 import { planClouds } from "../world/clouds.js";
 import { planWorld } from "../world/plan/index.js";
-import { junctionPads, roadStrips } from "../world/plan/roadStrips.js";
+import { ROAD_KIND, junctionPads, roadStrips } from "../world/plan/roadStrips.js";
 import { riverStrips } from "../world/plan/riverStrips.js";
 import { streetStrips } from "../world/plan/streetStrips.js";
 import { mergeStrips } from "../world/plan/strips.js";
@@ -110,20 +110,62 @@ export function buildGroundGrids(terrain, ground, { season, long, regions, landU
   };
 }
 
+// Town streets and rounded turns can cross either end of a junction arch.
+// Try the smallest rotation about the timing point that clears both feet.
+function junctionArch([x, , z], heading, minHalfWidth, { positions, indices, kinds }) {
+  const nearby = [];
+  const maxHalfWidth = minHalfWidth + 4;
+  const reach = maxHalfWidth + 1;
+  for (let i = 0; i < indices.length; i += 3) {
+    if (kinds[indices[i]] !== ROAD_KIND.asphalt) continue;
+    const a = 3 * indices[i];
+    const b = 3 * indices[i + 1];
+    const c = 3 * indices[i + 2];
+    if (Math.min(positions[a], positions[b], positions[c]) > x + reach || Math.max(positions[a], positions[b], positions[c]) < x - reach) continue;
+    if (Math.min(positions[a + 2], positions[b + 2], positions[c + 2]) > z + reach || Math.max(positions[a + 2], positions[b + 2], positions[c + 2]) < z - reach) continue;
+    if ((positions[b] - positions[a]) * (positions[c + 2] - positions[a + 2]) === (positions[c] - positions[a]) * (positions[b + 2] - positions[a + 2])) continue;
+    nearby.push([a, b, c]);
+  }
+  const clear = (px, pz) => {
+    // Upward triangles wind clockwise in x/z. Leave the 0.5 m foot and a margin outside at least one edge.
+    const outside = (a, b) => {
+      const dx = positions[b] - positions[a];
+      const dz = positions[b + 2] - positions[a + 2];
+      return dx * (pz - positions[a + 2]) - dz * (px - positions[a]) > 0.75 * Math.hypot(dx, dz);
+    };
+    return nearby.every(([a, b, c]) => outside(a, b) || outside(b, c) || outside(c, a));
+  };
+  for (let halfWidth = minHalfWidth; halfWidth <= maxHalfWidth; halfWidth++) {
+    for (let degrees = 0; degrees <= 45; degrees += 5) {
+      for (const sign of [-1, 1]) {
+        const yaw = heading + (sign * degrees * Math.PI) / 180;
+        const dx = halfWidth * Math.cos(yaw);
+        const dz = halfWidth * Math.sin(yaw);
+        if (clear(x + dx, z - dz) && clear(x - dx, z + dz)) return { yaw, halfWidth };
+      }
+    }
+  }
+  // Omit a marker if the posts cannot both stand off the road at this crossing.
+  return null;
+}
+
 /**
  * Where the arches and banners stand, as plain data for the main thread (scene/archLayer.js): arches at the
  * start/finish line and at climb and sprint segments, banners counting down climbs and at halfway. `position` is the
  * road's centre at the spot, `yaw` the level road direction, `height` the beam's centre (arch) or the cloth's top (banner).
  */
-export function archPlacements(route, junctions = []) {
+export function archPlacements(route, junctions = [], surface = null) {
   const at = (spot, banner) => {
     const frame = roadFrame(route, spot.distance);
     // Keep the timing line in place and span the side road at a fork.
     const fork = junctionBankAt(junctions, frame.center[0], frame.center[2]) === 0;
     const halfWidth = (roadHalfWidth(route.lanes) + 0.6) * (fork ? 2 : 1);
-    return { kind: spot.kind, text: spot.text, position: frame.center, yaw: yawFor(normalize([frame.forward[0], 0, frame.forward[2]])), halfWidth, height: banner ? BANNERS.bottom + BANNERS.height : ARCH_HEIGHT, banner };
+    const heading = yawFor(normalize([frame.forward[0], 0, frame.forward[2]]));
+    const span = fork && surface ? junctionArch(frame.center, heading, halfWidth, surface) : { yaw: heading, halfWidth };
+    if (!span) return null;
+    return { kind: spot.kind, text: spot.text, position: frame.center, ...span, height: banner ? BANNERS.bottom + BANNERS.height : ARCH_HEIGHT, banner };
   };
-  return [...archSpots(route).map((spot) => at(spot, false)), ...bannerPlacements(route).map((spot) => at(spot, true))];
+  return [...archSpots(route).map((spot) => at(spot, false)), ...bannerPlacements(route).map((spot) => at(spot, true))].filter(Boolean);
 }
 
 /**
@@ -367,6 +409,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   const river = Array.isArray(biome.river) ? { color: biome.river } : (biome.river ?? {});
   const riverStyle = { color: [...(river.color ?? DEFAULT_RIVER)], alpha: river.alpha ?? 0.85, ice: river.ice ?? null };
 
+  const surface = mergeStrips(strips);
   return {
     // The view needs the biome to resolve its sky and lighting at render time.
     biome: biome.id,
@@ -385,9 +428,9 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     plan,
     clouds: planClouds({ seed, center: terrain.index.center, meanElevation: terrain.index.meanElevation, style: biome.sky?.clouds ?? temperate.sky.clouds }),
     overview: worldOverview(terrain, ground.water),
-    arches: archPlacements(route, junctionPoints),
+    arches: archPlacements(route, junctionPoints, surface),
     furniture,
-    roads: { strips: mergeStrips(strips), style: roadStyle(biome), posts },
+    roads: { strips: surface, style: roadStyle(biome), posts },
     rivers: { strips: riverStrips(rivers, riverStyle), bridges: buildBridges(rivers, terrain, biome), style: riverStyle },
     crowd: { people: junctionPoints.length ? people.filter((p) => outside(p.position)) : people, figure: biome.people.motion === "clap" ? "penguin" : "person" },
   };
