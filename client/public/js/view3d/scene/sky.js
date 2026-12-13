@@ -60,7 +60,7 @@ const FRAGMENT = `uniform vec3 uTop,uHorizon,uBottom,uSunDir,uMoonDir,uSunColor;
     }
     float hh = clamp(${HAZE.k.toFixed(3)}*pow(uFogDensity*uFar, 2.0), ${HAZE.min.toFixed(3)}, ${HAZE.max.toFixed(3)});
     col = mix(col, uFogColor, 1.0 - smoothstep(0.0, hh, h));
-    col += uSunColor*(smoothstep(0.9994,0.99965,sd)*18.0*uDay + pow(sd,9.0)*0.45 + pow(sd,2.5)*0.12);
+    col += uSunColor*(smoothstep(0.9994,0.99965,sd)*18.0*uDay + pow(sd,24.0)*0.38 + pow(sd,5.0)*0.065);
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

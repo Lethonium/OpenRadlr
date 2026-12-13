@@ -132,3 +132,20 @@ test("snow weather snows and rain wets the ground", () => {
   assert.equal(rain.snowing, false);
   assert.ok(rain.wetness > 0);
 });
+
+test("daylight casts progressively longer shadows from summer to winter", () => {
+  const heights = ["summer", "spring", "autumn", "winter"].map((season) => env("day", season).sun[1]);
+  assert.ok(heights.every((h, i) => h > 0 && (!i || h < heights[i - 1])));
+});
+
+test("snow reflects more blue daylight into shaded walls than summer soil", () => {
+  assert.ok(env("day", "winter").hemiGround[2] > env("day", "summer").hemiGround[2] * 2);
+});
+
+test("the autumn sun warms the road while the spring sun stays neutral", () => {
+  assert.ok(env("day", "autumn").sunColor[2] < env("day", "spring").sunColor[2]);
+});
+
+test("daytime seasonal lighting leaves night and sunset directions alone", () => {
+  for (const time of ["night", "dusk", "golden"]) assert.deepEqual(env(time, "winter").sun, env(time, "summer").sun);
+});

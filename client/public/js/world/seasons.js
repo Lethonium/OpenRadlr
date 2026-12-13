@@ -26,12 +26,10 @@ const rgb = (r, g, b) => Object.freeze([r, g, b]);
 
 /** @type {Readonly<Record<Season, Readonly<SeasonLook>>>} */
 export const SEASON_LOOK = Object.freeze({
-  // The reference's palettes (sRGB): spring #4c8231, summer #98a752 with its greener third entry #86a04a (a sunlit olive; the grass sits towards the green one),
-  // autumn #ab8a3c, winter #e8edf3; the dry colour is the palette's second entry. The soil is its `dirt`
-  // (#9a8360), the rock #7b756c, the sand #d8c592.
+  // Fresh spring growth, sun-dried meadows and copper autumn grass.
   spring: Object.freeze({
-    grass: rgb(0.3, 0.51, 0.19),
-    grassDry: rgb(0.42, 0.61, 0.26),
+    grass: rgb(0.29, 0.57, 0.26),
+    grassDry: rgb(0.56, 0.73, 0.32),
     soil: rgb(0.6, 0.51, 0.38),
     rock: rgb(0.48, 0.46, 0.42),
     sand: rgb(0.85, 0.77, 0.57),
@@ -39,8 +37,8 @@ export const SEASON_LOOK = Object.freeze({
     snowLine: NO_SNOW_LINE,
   }),
   summer: Object.freeze({
-    grass: rgb(0.5, 0.62, 0.28),
-    grassDry: rgb(0.6, 0.66, 0.31),
+    grass: rgb(0.53, 0.62, 0.27),
+    grassDry: rgb(0.66, 0.73, 0.36),
     soil: rgb(0.6, 0.51, 0.38),
     rock: rgb(0.48, 0.46, 0.42),
     sand: rgb(0.85, 0.77, 0.57),
@@ -48,8 +46,8 @@ export const SEASON_LOOK = Object.freeze({
     snowLine: NO_SNOW_LINE,
   }),
   autumn: Object.freeze({
-    grass: rgb(0.67, 0.54, 0.24),
-    grassDry: rgb(0.63, 0.38, 0.18),
+    grass: rgb(0.68, 0.46, 0.19),
+    grassDry: rgb(0.78, 0.57, 0.24),
     soil: rgb(0.56, 0.46, 0.34),
     rock: rgb(0.48, 0.46, 0.42),
     sand: rgb(0.82, 0.74, 0.54),
