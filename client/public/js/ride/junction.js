@@ -78,7 +78,7 @@ export function routesOn(network, edge, dir) {
  * `null`: off-route) and whether it's the planned one. Null on the open road
  * or where there's only one way on.
  */
-export function junctionAhead(network, road, { routeId = null, listed = null, window = JUNCTION_WINDOW_M } = {}) {
+export function junctionAhead(network, road, { routeId = null, listed = [], window = JUNCTION_WINDOW_M } = {}) {
   const geometry = road && network?.edges.get(road.edge);
   if (!geometry) return null;
   const toGo = geometry.length - road.offset;
@@ -91,7 +91,7 @@ export function junctionAhead(network, road, { routeId = null, listed = null, wi
       const routes = routesOn(network, edge, dir);
       // Roads::enter tries the rider's last route, then the server's
       // /api/info order. A map can also describe routes it doesn't host.
-      const first = listed ? listed.find((entry) => routes.some((r) => r.id === entry.id)) : routes[0];
+      const first = listed.find((entry) => routes.some((r) => r.id === entry.id));
       const route = routes.find((r) => r.id === routeId) ?? routes.find((r) => r.id === first?.id) ?? null;
       const angle = turnAngle(network, [road.edge, road.dir], [edge, dir]);
       const towards = network.nodes.get(exitPlace(network, edge, dir));
@@ -195,7 +195,7 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
   }
   // The raw roads meet at the vertex. Map both endpoints to the middle
   // of the arc, spreading the shortcut over the two trimmed tangents.
-  function distanceAt(i, offset, route = null, routeM = 0) {
+  function distanceAt(i, offset, route = null, routeM = 0, handingBack = false) {
     const start = corners[i - 1];
     const end = corners[i];
     const remaining = network.edges.get(steps[i][0]).length - offset;
@@ -205,7 +205,8 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
     // A named route scales its rounded step across the whole raw edge.
     // Match its position along the road at handover, fading that correction
     // out before either route can start bending away from the shared road.
-    const clearance = Math.min(offset, remaining);
+    // When handing back, the next bend belongs to the named route.
+    const clearance = handingBack ? offset : Math.min(offset, remaining);
     if (!route || clearance <= CORNER_MAX_TANGENT) return d;
     const weight = Math.min(1, (clearance - CORNER_MAX_TANGENT) / (TURN_SETTLE_M - CORNER_MAX_TANGENT));
     const here = geometry.positionAt(d);

@@ -5,7 +5,7 @@
  * clear/skip rules the road was always drawn with; only the drawing changed
  * (a layer turns the quads into meshes, see view3d/scene/roadLayer.js).
  */
-import { JUNCTION_LIFT, LANE_WIDTH, ROAD_LIFT, VERGE, roadFrame, roadHalfWidth } from "../roads.js";
+import { JUNCTION_LIFT, LANE_WIDTH, SHOULDER, ROAD_LIFT, VERGE, roadFrame, roadHalfWidth } from "../roads.js";
 import { ARC_SEGMENTS, turnPoint, turnTangent } from "../turnCurve.js";
 import { seededRandom } from "../noise.js";
 import { add, scale } from "../vec.js";
@@ -25,10 +25,10 @@ const tile = (along, across) => [along / TILE, across / TILE];
  * and `rut` ({width}) wears two ruts per lane.
  * @param {import("../../route/geometry.js").RouteGeometry} route
  * @param {{step?: number, markingStep?: number, lift?: number, skip?: (d: number) => boolean,
- *   bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null}} [options]
+ *   paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null}} [options]
  * @returns {import("./strips.js").Strips}
  */
-export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, bank = null, rut = null } = {}) {
+export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, bank = null, rut = null } = {}) {
   const strips = createStrips();
   const half = roadHalfWidth(route.lanes);
   const laneEdge = (route.lanes * LANE_WIDTH) / 2;
@@ -95,7 +95,7 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
       const f0 = roadFrame(route, d);
       const f1 = roadFrame(route, end);
       // Lines stop at a junction instead of running across the other road.
-      if (bankAt && (!ploughed(f0) || !ploughed(f1))) continue;
+      if (paintAt && (!paintAt(f0.center[0], f0.center[2]) || !paintAt(f1.center[0], f1.center[2]))) continue;
       const at = (f, o) => edgeAt(f, o, ROAD_LIFT.marking);
       strips.quad([at(f0, offset - width / 2), at(f0, offset + width / 2), at(f1, offset + width / 2), at(f1, offset - width / 2)], {
         kind,
@@ -119,6 +119,8 @@ function paveBend(strips, node, from, to, radius) {
   const back = from.at(tangent);
   const ahead = to.at(tangent);
   const rim = [];
+  const line = [];
+  const half = radius - 0.3;
   for (let k = 0; k <= ARC_SEGMENTS; k++) {
     const t = k / ARC_SEGMENTS;
     const [x, y, h] = turnPoint(back, joint, ahead, t);
@@ -126,8 +128,17 @@ function paveBend(strips, node, from, to, radius) {
     const dx = (1 - t) * (joint[0] - back[0]) + t * (ahead[0] - joint[0]);
     const dy = (1 - t) * (joint[1] - back[1]) + t * (ahead[1] - joint[1]);
     const side = Math.sign(dx * (y - joint[1]) - dy * (x - joint[0]));
-    const scale = side * radius / (Math.hypot(dx, dy) || 1);
-    rim.push([x - dy * scale, h + JUNCTION_LIFT, -y - dx * scale]);
+    const normal = side / (Math.hypot(dx, dy) || 1);
+    const offset = (width, lift) => [x - dy * normal * width, h + lift, -y - dx * normal * width];
+    // Taper the extra apron width back to the shoulder at both tangent points.
+    rim.push(offset(half + (radius - half) * 4 * t * (1 - t), JUNCTION_LIFT));
+    const paint = ROAD_LIFT.ridden + ROAD_LIFT.marking;
+    line.push([offset(half - SHOULDER - 0.06, paint), offset(half - SHOULDER + 0.06, paint)]);
+  }
+  // Follow the inside shoulder around the corner, leaving the crossing open.
+  for (let k = 0; k < ARC_SEGMENTS; k++) {
+    const corners = [line[k][0], line[k][1], line[k + 1][1], line[k + 1][0]];
+    strips.quad(corners, { kind: ROAD_KIND.edge, uv: corners.map((p) => tile(p[0], p[2])) });
   }
   const center = [node.x, node.elevation + JUNCTION_LIFT, -node.y];
   for (let k = 0; k < ARC_SEGMENTS; k += 2) {

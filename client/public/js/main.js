@@ -6205,6 +6205,8 @@ function reconnected({ connection, riderId }, lost) {
   if (app.pause) connection[app.pause.state === "parked" ? "pause" : "resume"]();
   // The avatar is parked at the café again (a fresh rider is flagged by the join): say what it is doing.
   resyncWorkout(app.workout, connection);
+  // Even a resumed rider may have travelled while the socket was down.
+  app.capture?.resetRoutePosition();
   if (!fresh) return;
   const me = app.state?.riders?.find((rider) => rider.id === app.riderId);
   const ended = [(me?.lap ?? null) !== null || app.eventRide ? t("ride.raceEnded") : "", app.vehicleId ? t("ride.seatEnded") : ""].join("");
@@ -6226,7 +6228,6 @@ function reconnected({ connection, riderId }, lost) {
     eventResults: null,
   });
   if (!app.studio) app.smoother = new RiderSmoother(app.route, { routeOf: (rider) => app.routes.get(rider.route), laneDelayOf: ownLaneNow });
-  app.capture?.resetRoutePosition();
   notify(app.workout ? t("ride.backAtGym") : t("ride.backOnRoad", { ended }));
 }
 
@@ -7641,6 +7642,7 @@ function followMyRoad(rider) {
   const next = road?.next ? [road.next.edge, road.next.dir] : null;
   const onRoute = rider.route !== null;
   const route = onRoute && rider.route ? app.routes.get(rider.route) : null;
+  let handingBack = false;
   const ownRoad = (() => {
     if (!known(current)) return false;
     if (!onRoute) return true;
@@ -7649,6 +7651,7 @@ function followMyRoad(rider) {
     const turning = known(next) && length - road.offset <= JUNCTION_WINDOW_M && !routeContinues(rider.route, current, next);
     // Just turned: until past the corner the route's geometry doesn't match my own road.
     const settling = app.offRoute && road.offset < TURN_SETTLE_M && app.offRoute.steps.some((s) => s[0] === current[0] && s[1] === current[1]);
+    handingBack = settling && !turning;
     return turning || settling;
   })();
   if (!ownRoad) {
@@ -7668,16 +7671,16 @@ function followMyRoad(rider) {
     app.routes.set(OFF_ROUTE_ID, geometry);
     switchRoute(geometry, onRoute ? route : null);
   }
-  return onMyOwnRoad(rider);
+  return onMyOwnRoad(rider, handingBack);
 }
 
 /** Place me and everyone sharing my temporary road in the same coordinates. */
-function onMyOwnRoad(rider) {
+function onMyOwnRoad(rider, handingBack = false) {
   const own = app.offRoute;
   const road = rider.road;
   if (!own || !road) return rider;
   const i = own.steps.findIndex(([e, d]) => e === road.edge && d === road.dir);
-  return i < 0 ? rider : { ...rider, route: OFF_ROUTE_ID, distance: own.distanceAt(i, road.offset, app.routes.get(rider.route), rider.distance) };
+  return i < 0 ? rider : { ...rider, route: OFF_ROUTE_ID, distance: own.distanceAt(i, road.offset, app.routes.get(rider.route), rider.distance, handingBack) };
 }
 
 /** True if `route` (an id) rides `next` right after `current`. */

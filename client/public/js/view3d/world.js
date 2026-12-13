@@ -27,7 +27,6 @@ import {
 } from "./features.js";
 import { COAST } from "../world/island.js";
 import {
-  JUNCTION_BANK_CLEAR,
   ROAD_LIFT,
   VERGE,
   junctionBankAt,
@@ -324,6 +323,8 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // route the rider arrives on.
   const junctionPoints = junctionClearings(network);
   const bankAt = (x, z) => junctionBankAt(junctionPoints, x, z);
+  // Lane paint can approach closer than raised shoulders and scenery.
+  const paintAt = (x, z) => junctionPoints.every(([px, pz]) => Math.hypot(x - px, z - pz) > 13);
   if (junctionPoints.length) {
     for (const town of plan.settlements) town.lamps = town.lamps.filter(({ x, z }) => bankAt(x, z) > 0);
   }
@@ -351,7 +352,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
         rut: long ? null : (biome.road.rut ?? null),
         lift: i === 0 ? ROAD_LIFT.ridden : ROAD_LIFT.other,
         skip,
-        ...(junctionPoints.length ? { bankAt } : {}),
+        ...(junctionPoints.length ? { bankAt, paintAt } : {}),
       }),
     );
     buildRoadPosts(r, { biome, detail: !long, skip: (d) => skip(d) || onBridge(r, d), clear: (x, z) => !bankAt(x, z) || otherRoad(x, z), into: posts });
@@ -394,7 +395,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   const boards = placeBoards(route, terrain, boardSitesOnRoute, { occupancy, avoid, boxes: plotBoxes(plan) });
   const crowdGap = (distance) => {
     const [x, , z] = roadFrame(route, distance).center;
-    return bankAt(x, z) === 0 ? JUNCTION_BANK_CLEAR + 2 : 0;
+    return bankAt(x, z) === 0 ? 10 : 0;
   };
   const { people, barriers } = buildSpectators(route, terrain, { seed: route.seed >>> 0, biome, crowdGap, blocked: (x, z) => nearRiver(x, z) || occupancy.blocked(x, z, 1) });
   // Rails, signs and the crowd's barriers are placement data for the furniture layer; the people are the crowd layer's.
@@ -425,7 +426,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   const outside = ([x, , z]) => bankAt(x, z) > 0;
   if (junctionPoints.length) {
     const clearSegment = ({ a, b }) => outside(a) && outside(b);
-    furniture.barriers = furniture.barriers.filter(({ a, b }) => clearSegment({ a, b }) &&
+    furniture.barriers = furniture.barriers.filter(({ a, b }) =>
       clear(a[0], a[2], 0.25) && clear(b[0], b[2], 0.25) && clear((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0.25));
     furniture.rails = furniture.rails.filter(clearSegment);
     furniture.signs = furniture.signs.filter((sign) => outside(sign.position));
@@ -457,6 +458,6 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     furniture,
     roads: { strips: surface, style: roadStyle(biome), posts },
     rivers: { strips: riverStrips(rivers, riverStyle), bridges: buildBridges(rivers, terrain, biome), style: riverStyle },
-    crowd: { people: clear ? people.filter(({ position }) => outside(position) && clear(position[0], position[2], 0.6)) : people, figure: biome.people.motion === "clap" ? "penguin" : "person" },
+    crowd: { people: clear ? people.filter(({ position }) => clear(position[0], position[2], 0.6)) : people, figure: biome.people.motion === "clap" ? "penguin" : "person" },
   };
 }

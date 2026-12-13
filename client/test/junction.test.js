@@ -18,7 +18,7 @@ test("the roads on from a junction leave it, without turning back", () => {
 
 test("a junction shows within reach, its roads from left to right", () => {
   assert.equal(junctionAhead(valley, eastFork(100)), null, "880 m out: not yet");
-  const junction = junctionAhead(valley, eastFork(979 - 200), { routeId: "col-de-la-forge" });
+  const junction = junctionAhead(valley, eastFork(979 - 200), { routeId: "col-de-la-forge", listed: valley.routes });
   assert.ok(junction.toGo <= JUNCTION_WINDOW_M);
   assert.equal(junction.place.id, "east-fork");
   const [left, right] = junction.options;
@@ -40,14 +40,14 @@ test("stepping through the options stops at either end", () => {
 
 test("a road no route rides that way is offered as off route", () => {
   // Down the orchard lane's climb towards the hill café, then the north road.
-  const junction = junctionAhead(valley, { edge: "hill-road", dir: 1, offset: 2300, next: null });
+  const junction = junctionAhead(valley, { edge: "hill-road", dir: 1, offset: 2300, next: null }, { listed: valley.routes });
   const north = junction.options.find((o) => o.edge === "hill-north");
   const orchard = junction.options.find((o) => o.edge === "orchard-lane");
   assert.equal(north.route.id, "col-de-la-forge");
   assert.equal(orchard.route.id, "rolling-hills");
-  const back = junctionAhead(valley, { edge: "orchard-lane", dir: -1, offset: 3500, next: null });
+  const back = junctionAhead(valley, { edge: "orchard-lane", dir: -1, offset: 3500, next: null }, { listed: valley.routes });
   assert.ok(back.options.some((o) => o.edge === "hill-north" && o.route?.id === "col-de-la-forge"));
-  const offRoute = junctionAhead(valley, { edge: "hill-north", dir: -1, offset: 690, next: null });
+  const offRoute = junctionAhead(valley, { edge: "hill-north", dir: -1, offset: 690, next: null }, { listed: valley.routes });
   assert.ok(offRoute.options.every((o) => o.route === null || o.route.walk), "options carry a route or none");
   assert.ok(offRoute.options.some((o) => o.route === null), "the hill road back down is no route's way");
 });
@@ -143,4 +143,16 @@ test("a road used only by routes missing on this server is labelled off route", 
   const listed = [{ id: "rolling-hills" }];
   const junction = junctionAhead(valley, hilltop, { routeId: "rolling-hills", listed });
   assert.equal(junction.options.find((o) => o.edge === "hill-north").route, null);
+});
+
+test("missing server listings never advertise an unconfirmed exit", () => {
+  const { options } = junctionAhead(valley, hilltop, { routeId: "rolling-hills", listed: undefined });
+  assert.equal(options.find((o) => o.edge === "hill-north").route, null);
+});
+
+test("a 130 m road completes the correction at the 80 m handover", () => {
+  const nodes = [0, 130].map((x) => ({ x, y: 0, elevation: 0 }));
+  const edges = new Map([["short", { nodes, length: 130, edge: { markers: [] } }]]);
+  const path = offRouteRoad({ edges, seed: 1 }, [["short", 1]]);
+  assert.equal(path.distanceAt(0, 80, path.geometry, 84, true), 84);
 });

@@ -332,3 +332,13 @@ test("restoring a native recording discards the old server odometer anchor", () 
   state(302, 232);
   assert.equal(capture.distance, 602);
 });
+
+test("resetting the anchor on a same-rider reconnect drops the offline distance", () => {
+  const { capture } = roadFixture({ initialDistance: 500 });
+  const state = (odometer) => capture.onRoadState({ id: 1, distance: odometer, road: { odometer } });
+  state(100);
+  capture.resetRoutePosition();
+  state(500);
+  state(502);
+  assert.equal(capture.distance, 502);
+});

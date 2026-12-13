@@ -117,3 +117,8 @@ test("no gravel shoulder cuts across an open junction", () => {
   const apron = roadStrips(squareRoute(), { bankAt: () => 0 });
   assert.equal(quadsOf(apron, ROAD_KIND.verge).length, 0);
 });
+
+test("lane paint can resume before the snow banks", () => {
+  const strips = roadStrips(squareRoute(), { bankAt: () => 0, paintAt: () => true });
+  assert.ok(quadsOf(strips, ROAD_KIND.marking).length > 0);
+});

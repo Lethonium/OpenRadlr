@@ -816,3 +816,21 @@ test("the Hilltop Café finish keeps its cheering groups on both approaches", ()
 test("Rolling Hills spectators stand off all rendered streets", () => {
   for (const { position: [x, , z] } of mapWorld.crowd.people) assert.ok(!paved(x, z), `spectator at ${x}, ${z}`);
 });
+
+test("the north turn has a curved edge line inside the Hilltop Café clearing", () => {
+  const { positions, kinds } = mapWorld.roads.strips;
+  const cafe = network.nodes.get("hill-cafe");
+  const points = [];
+  for (let i = 0; i < kinds.length; i++) {
+    if (kinds[i] !== ROAD_KIND.edge) continue;
+    const dx = positions[3 * i] - cafe.x;
+    const dz = positions[3 * i + 2] + cafe.y;
+    if (dx > 0 && dz < 0 && Math.hypot(dx, dz) < JUNCTION_BANK_CLEAR) points.push([dx, dz]);
+  }
+  assert.ok(points.length >= 16);
+});
+
+test("spectators cheer from the roadside near the Hilltop Café arch", () => {
+  const cafe = network.nodes.get("hill-cafe");
+  assert.ok(mapWorld.crowd.people.some(({ position: [x, , z] }) => Math.hypot(x - cafe.x, z + cafe.y) < 16));
+});
