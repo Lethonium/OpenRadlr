@@ -15,7 +15,7 @@ test("a levels run with the range upside down measures the one level", () => {
 test("an effects run measures the reference, then each effect it draws off, then half its pixels", () => {
   const variants = benchVariants({ mode: "effects", ref: "medium" });
   assert.deepEqual(variants[0], plain("medium"));
-  assert.deepEqual(variants.slice(1).map((v) => v.label), ["ssao off", "bloom off", "dof off", "shadows off", "msaa off", "preload off", "impostors off", "shadows every 2nd frame", "bloom at quarter size", "lean shadows (80 m box, no leaf cards)", "75% of the pixels", "60% of the pixels", "tree pictures from half the distance", "grass without its outer ring", "sun shadows redrawn every 20 m", "far landscape as a panorama", "ground without its grain", "ground without cloud shadows", "ground without the grass floor shading", "ground lit by Lambert", "plain ground (all four)", "half the pixels"]);
+  assert.deepEqual(variants.slice(1).map((v) => v.label), ["ssao off", "bloom off", "dof off", "shadows off", "msaa off", "preload off", "impostors off", "shadows every 2nd frame", "bloom at quarter size", "lean shadows (80 m box, no leaf cards)", "75% of the pixels", "60% of the pixels", "tree pictures from half the distance", "grass without its outer ring", "sun shadows redrawn every 20 m", "far landscape as a panorama", "ground without its grain", "ground without cloud shadows", "ground without the grass floor shading", "ground lit by Lambert", "plain ground (all four)", "sun shadows kept for 4 m", "half the pixels"]);
   assert.deepEqual(variants[1], { level: "medium", off: ["ssao"], hide: [], pixels: 1, label: "ssao off" });
   assert.equal(variants.at(-1).pixels, 0.5);
 });
@@ -125,4 +125,8 @@ test("a run keeps the reference level its variants are measured at, also for an 
     assert.equal(run.ref, run.variants[0].level, String(ref));
     assert.equal(run.ref, "medium");
   }
+});
+
+test("named spots replace the shares, clamped to the route", () => {
+  assert.deepEqual(benchSpots(10_000, 120, [38, 6138, 9990]), [38, 6138, 9880]);
 });

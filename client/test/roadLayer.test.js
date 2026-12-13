@@ -21,6 +21,8 @@ import { squareRoute } from "./helpers.js";
 import { streetStrips } from "../public/js/world/plan/streetStrips.js";
 import { planOf, tinyWorld, valleyWorld } from "./support/planFixture.js";
 import { createShadeWindow } from "../public/js/view3d/scene/groundShade.js";
+import { heightSampler } from "../public/js/view3d/scene/grassField.js";
+import { groundExtent } from "../public/js/view3d/world.js";
 
 const high = qualitySettings("high");
 const biome = resolveBiome("temperate");
@@ -143,14 +145,67 @@ const distToLine = (points, [x, z]) => {
   return best;
 };
 
-test("a town street sits on the ground, a few centimetres up", () => {
+/** The near ground mesh's grid (16 m cells from the extent's corner) and its height where drawn, by `heightSampler`. */
+const drawnGround = (terrain) => {
+  const { bounds } = groundExtent(terrain);
+  const cell = 16;
+  const at = (x, z) => {
+    const [i, j] = [Math.floor((x - bounds.x0) / cell), Math.floor((z - bounds.z0) / cell)];
+    const [x0, z0] = [bounds.x0 + i * cell, bounds.z0 + j * cell];
+    const heights = Float32Array.from([[0, 0], [1, 0], [0, 1], [1, 1]], ([a, b]) => terrain.height(x0 + a * cell, z0 + b * cell));
+    return heightSampler({ x0, z0, cell, columns: 2, rows: 2, heights })(x, z);
+  };
+  return { grid: { x0: bounds.x0, z0: bounds.z0, cell }, at };
+};
+/** Quads of `kind` whose face points up (the walking surface), or sideways (kerb faces). */
+const upward = (q) => {
+  const [a, b, c] = q.corners;
+  const n = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+  return Math.abs(n[1]) / Math.hypot(...n) > 0.7;
+};
+
+test("a town street sits a few centimetres over the terrain and the drawn ground, whichever is higher", () => {
   const { world, plan } = valley();
-  const strips = streetStrips(plan.settlements, world.terrain, {});
+  const drawn = drawnGround(world.terrain);
+  const strips = streetStrips(plan.settlements, world.terrain, { ground: drawn.grid });
   assert.ok(strips.kinds.length > 0);
   assert.ok(quadsOfKind(strips, ROAD_KIND.asphalt).length > 0, "streets are laid in asphalt");
-  for (let i = 0; i < strips.positions.length; i += 3) {
-    const lift = strips.positions[i + 1] - world.terrain.height(strips.positions[i], strips.positions[i + 2]);
-    assert.ok(lift > 0.01 && lift < 0.12, `lift ${lift}`);
+  for (const q of quadsOfKind(strips, ROAD_KIND.asphalt)) {
+    for (const [x, y, z] of q.corners) {
+      const lift = y - Math.max(world.terrain.height(x, z), drawn.at(x, z));
+      assert.ok(lift > 0.01 && lift < 0.12, `lift ${lift}`);
+    }
+  }
+});
+
+test("a pavement's kerb stands a steady height over the street, and its back edge over the drawn ground", () => {
+  const { world, plan } = valley();
+  const drawn = drawnGround(world.terrain);
+  // Squares left out: they are paved higher, as one surface.
+  const strips = streetStrips(plan.settlements.map((each) => ({ ...each, square: null })), world.terrain, { ground: drawn.grid });
+  const tops = quadsOfKind(strips, ROAD_KIND.pavement).filter(upward);
+  assert.ok(tops.length > 0);
+  for (const { corners } of tops) {
+    // Corners 0 and 3 lie on one edge, 1 and 2 on the other: one is the kerb, the other the back edge.
+    const kerb = (c) => c[1] - world.terrain.height(c[0], c[2]);
+    const isKerb = (edge) => edge.every((c) => Math.abs(kerb(c) - 0.18) < 0.01);
+    const isBack = (edge) => edge.every((c) => c[1] - drawn.at(c[0], c[2]) > 0.05 && kerb(c) > 0.05);
+    const [edgeA, edgeB] = [[corners[0], corners[3]], [corners[1], corners[2]]];
+    assert.ok((isKerb(edgeA) && isBack(edgeB)) || (isKerb(edgeB) && isBack(edgeA)), `kerb ${[...edgeA, ...edgeB].map(kerb)} over the drawn ground ${[...edgeA, ...edgeB].map((c) => c[1] - drawn.at(c[0], c[2]))}`);
+  }
+});
+
+test("a pavement has kerb faces down into the ground along both edges", () => {
+  const { world, plan } = valley();
+  const drawn = drawnGround(world.terrain);
+  const strips = streetStrips(plan.settlements, world.terrain, { ground: drawn.grid });
+  const pavement = quadsOfKind(strips, ROAD_KIND.pavement);
+  const faces = pavement.filter((q) => !upward(q));
+  const tops = pavement.filter(upward).length;
+  assert.ok(faces.length >= tops * 1.5, `${faces.length} kerb faces for ${tops} pavement quads`);
+  for (const { corners } of faces) {
+    const low = Math.min(...corners.map((c) => c[1] - Math.min(world.terrain.height(c[0], c[2]), drawn.at(c[0], c[2]))));
+    assert.ok(low < 0, `a kerb face reaches into the ground (${low})`);
   }
 });
 

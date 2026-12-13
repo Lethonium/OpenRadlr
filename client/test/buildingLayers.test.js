@@ -184,3 +184,12 @@ test("a turning part keeps its own copy of the geometry when the build's scratch
   assert.equal(disposed, false, "the copy outlives the scratch");
   assert.deepEqual(kept, [mesh.geometry], "the layer owns the copy");
 });
+
+test("the villagers' bikes show with the near houses", () => {
+  const layer = createSettlementLayer(plan, options());
+  const entry = layer.settlements.find((s) => s.id === city.id);
+  const bikes = entry.near.children.find((child) => child.name === `settlement-${city.id}-bikes`);
+  assert.ok(bikes, "a city has bikes by its houses");
+  assert.ok(bikes.geometry.getAttribute("position").count > 0);
+  layer.dispose();
+});

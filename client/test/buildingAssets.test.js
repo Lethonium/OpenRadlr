@@ -148,7 +148,7 @@ for (const id of IDS) {
 
 test("no building asks for Math.random: the seed decides", () => {
   const dir = new URL("../public/js/view3d/assets/buildings/", import.meta.url);
-  for (const file of readdirSync(dir)) assert.ok(!readFileSync(new URL(file, dir), "utf8").includes("Math.random"), file);
+  for (const file of readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".js"))) assert.ok(!readFileSync(new URL(file, dir), "utf8").includes("Math.random"), file);
 });
 
 test("houses differ from seed to seed", () => {

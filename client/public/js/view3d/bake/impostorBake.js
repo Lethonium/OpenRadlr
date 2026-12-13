@@ -12,6 +12,7 @@
  * end. A step renders one direction of one kind (four small draws), so the
  * work spreads over frames within the caller's budget.
  */
+import { cinematicPlants } from "../assets/nature/cinematic/kit.js";
 import * as THREE from "../../three.js";
 import { atlasLayout } from "./atlasLayout.js";
 import { BakeUnavailable, createBakeCore, stepJob } from "./bakeCore.js";
@@ -42,12 +43,15 @@ precision highp float;
 uniform sampler2D map;
 uniform bool useMap;
 uniform float alphaTest;
+uniform bool faceCamera;
 in vec3 vNormal;
 in vec2 vUv;
 out vec4 colour;
 void main() {
   if (useMap && texture(map, vUv).a < alphaTest) discard;
-  colour = vec4(normalize(vNormal) * 0.5 + 0.5, 1.0);
+  // A leaf seen from its back faces the camera as the 3D tree draws it (Three flips a two-sided face's normal).
+  vec3 n = normalize(vNormal) * (faceCamera && !gl_FrontFacing ? -1.0 : 1.0);
+  colour = vec4(n * 0.5 + 0.5, 1.0);
 }
 `;
 
@@ -97,16 +101,16 @@ void main() {
  */
 
 /**
- * @param {{renderer: object, season: string, kinds: string[], grid: number, tile: number, assets?: (kind: string) => {id: string, options?: object}, now?: () => number,
+ * @param {{renderer: object, season: string, kinds: string[], grid: number, tile: number, atlasMax?: number, assets?: (kind: string) => {id: string, options?: object}, now?: () => number,
  *   budgetMs?: number, track?: <T>(resource: T) => T}} options `kinds` are the atlas entries' names; `assets` says which workbench asset (and
  *   options) each is, by default the asset of that id (animals bake `cow:1`, the second coat, from `cow`)
  * @returns {{step: (budgetMs?: number) => boolean, cancel: () => void, result: () => ImpostorAtlas | null, dispose: () => void}}
  *   `step` bakes on for `budgetMs` (the one given here by default)
  * @throws {BakeUnavailable} when the render targets cannot be made
  */
-export function createImpostorBake({ renderer, season, kinds, grid, tile, assets = (kind) => ({ id: kind }), now = () => performance.now(), budgetMs = 4, track = (resource) => resource }) {
+export function createImpostorBake({ renderer, season, kinds, grid, tile, atlasMax = 4096, assets = (kind) => ({ id: kind }), now = () => performance.now(), budgetMs = 4, track = (resource) => resource }) {
   // Within the device's texture size: a larger atlas would be made but never drawn into (empty woods).
-  const max = Math.min(4096, renderer.capabilities?.maxTextureSize ?? 4096);
+  const max = Math.min(atlasMax, renderer.capabilities?.maxTextureSize ?? 4096);
   let layout;
   try {
     layout = atlasLayout(kinds, { grid, tile, max });
@@ -198,7 +202,7 @@ export function createImpostorBake({ renderer, season, kinds, grid, tile, assets
           glslVersion: THREE.GLSL3,
           vertexShader: NORMAL_VERTEX,
           fragmentShader: NORMAL_FRAGMENT,
-          uniforms: { map: { value: original.map ?? null }, useMap: { value: Boolean(original.map) }, alphaTest: { value: original.alphaTest || 0.5 } },
+          uniforms: { map: { value: original.map ?? null }, useMap: { value: Boolean(original.map) }, alphaTest: { value: original.alphaTest || 0.5 }, faceCamera: { value: cinematicPlants() } },
           side: THREE.DoubleSide,
         }),
       );

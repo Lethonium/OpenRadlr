@@ -82,6 +82,37 @@ function stampRoadGaps(masks, samples) {
   masks.roadGap = Uint8Array.from(gap, gapByte);
 }
 
+/**
+ * Moves the grass line (`roadGap`) out to `line` metres from a polyline, where that is further out than the road's:
+ * a pavement beside a road then grows no grass, to its edge.
+ * @param {Masks} masks
+ * @param {number[][]} points `[x, z]`
+ * @param {number} line metres from the polyline
+ */
+export function stampPavementGap(masks, points, line) {
+  if (!masks.roadGap) return;
+  const { cell, x0, z0, columns, rows } = masks;
+  const r = line + ROAD_GAP_REACH;
+  for (let k = 1; k < points.length; k += 1) {
+    const [[ax, az], [bx, bz]] = [points[k - 1], points[k]];
+    const [dx, dz] = [bx - ax, bz - az];
+    const length2 = dx * dx + dz * dz;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - x0) / cell));
+    const i1 = Math.min(columns - 1, Math.floor((Math.max(ax, bx) + r - x0) / cell));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - r - z0) / cell));
+    const j1 = Math.min(rows - 1, Math.floor((Math.max(az, bz) + r - z0) / cell));
+    for (let j = j0; j <= j1; j += 1) {
+      const z = z0 + (j + 0.5) * cell;
+      for (let i = i0; i <= i1; i += 1) {
+        const x = x0 + (i + 0.5) * cell;
+        const t = length2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / length2)) : 0;
+        const byte = gapByte(Math.hypot(x - ax - dx * t, z - az - dz * t) - line);
+        if (byte < masks.roadGap[j * columns + i]) masks.roadGap[j * columns + i] = byte;
+      }
+    }
+  }
+}
+
 /** Marks every cell a disc of radius `r` at (x, z) touches whose value is free, or one of `also`. */
 export function stampDisc(masks, x, z, r, value, also = []) {
   const { cell, x0, z0, columns, rows, data } = masks;

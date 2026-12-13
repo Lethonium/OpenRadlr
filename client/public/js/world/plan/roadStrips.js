@@ -36,10 +36,14 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
   const shoulder = (k) => (bank ? -0.2 + (bank.height + 0.2) * k : -0.2);
   const ploughed = (frame) => (bankAt ? bankAt(frame.center[0], frame.center[2]) : 1);
 
+  // Wear follows distance so changing the strip resolution keeps repairs in place.
+  const wear = (d) => seededRandom((route.seed ^ (Math.floor(d / 36) * 7919)) >>> 0)();
   const count = Math.ceil(route.length / step);
   for (let i = 0; i < count; i += 1) {
     // Slight per-segment variation reads as patched asphalt.
-    const shade = 0.97 + random() * 0.06;
+    const start = i * step;
+    const repaired = wear(start) < 0.32 && start % 36 < 9;
+    const shade = (repaired ? 0.85 : 0.97) + random() * 0.06;
     const [d0, d1] = [i * step, Math.min(route.length, (i + 1) * step)];
     if (skip(d0) && skip(d1)) continue;
     const f0 = roadFrame(route, d0);
@@ -94,6 +98,7 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
       const at = (f, o) => edgeAt(f, o, ROAD_LIFT.marking);
       strips.quad([at(f0, offset - width / 2), at(f0, offset + width / 2), at(f1, offset + width / 2), at(f1, offset - width / 2)], {
         kind,
+        shade: 0.76 + 0.24 * wear(d),
         uv: [tile(d, 0), tile(d, 1), tile(end, 1), tile(end, 0)],
       });
     }

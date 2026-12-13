@@ -12,8 +12,9 @@ import { buildScene } from "./view3d/worldScene.js";
 import { MENU_PIXEL_SHARE, canvasAntialias, renderPixelRatio, qualitySettings, setHiddenLayers, setPixelShare, setQualityOff } from "./view3d/quality.js";
 import { RouteGeometry } from "./route/geometry.js";
 import { fetchMapNeighbours, fetchMapNetwork, roadNetworkOf } from "./route/worldMap.js";
-import { biomeForSeason } from "./world/seasons.js";
+import { SEASONS, biomeForSeason } from "./world/seasons.js";
 import { STUTTER_MS, headroom, refreshHz, summarize, verdict } from "./bench/benchStats.js";
+import { enableLiveCinematic } from "./view3d/liveCinematic.js";
 import { beginVariant, benchSpots, currentVariant, finished, recordVariant, resumeRun, startRun } from "./bench/benchPlan.js";
 import { benchReport } from "./bench/benchReport.js";
 import { GpuTimer } from "./bench/gpuTimer.js";
@@ -45,7 +46,6 @@ const STRETCH_M = Math.ceil((SPEED * (SETTLE_MS + MEASURE_MS)) / 1000) + 12;
 const READY_LIMIT_MS = 90_000;
 /** A fixed summer noon (UTC seconds), so the sky and the clouds are the same every run. */
 const NOON_UTC = Date.UTC(2026, 6, 1, 12) / 1000;
-const SEASON = "summer";
 const ME = "bench";
 const COLORS = Object.freeze({ me: "#ffcf5a", human: "#4fb3ff", bot: "#a0a8b0", remote: "#c58cff" });
 
@@ -54,6 +54,10 @@ const canvas = el("world3d");
 const params = new URLSearchParams(location.search);
 /** The name this page answers to under remote control (`?remote=tablet`), else null. */
 const remote = params.get("remote");
+/** The season a valid `value` names, else summer (the bench's fixed day). */
+const seasonOf = (value) => (SEASONS.includes(value) ? value : "summer");
+/** The season to build the world in: `?season=winter` or a remote command's `season`, else summer. */
+let season = seasonOf(params.get("season"));
 /** A remote command the page is about to start (kept over the move to its URL). */
 const COMMAND_KEY = "openradlr.bench.command";
 /** The console's errors and warnings during a remote run. */
@@ -171,7 +175,7 @@ async function loadWorld(routeId, level) {
   const listed = Array.isArray(info?.routes) ? info.routes : [];
   const routeFile = await fetchRouteFile(routeId);
   const [others, network] = await Promise.all([fetchMapNeighbours(routeFile, listed, fetchRouteFile), fetchMapNetwork(routeFile, fetchNetworkFile)]);
-  const scene = await buildScene(routeFile, others, { network, biome: biomeForSeason(SEASON), season: SEASON, detail: level });
+  const scene = await buildScene(routeFile, others, { network, biome: biomeForSeason(season), season, detail: level });
   const route = new RouteGeometry(routeFile);
   const routes = new Map([[route.id, route], ...others.map((file) => [file.id, new RouteGeometry(file)])]);
   return { route, routes, network: network ? roadNetworkOf(network) : null, scene };
@@ -188,6 +192,8 @@ async function measureVariant(run, label) {
   setQualityOff([...variant.off, ...(run.dynres ? [] : ["dynres"])]);
   setHiddenLayers(variant.hide ?? []);
   setPixelShare(variant.pixels ?? 1);
+  // `?cinematic`: the live Cinematic level (Ultra with the grown world, liveCinematic.js).
+  enableLiveCinematic(Boolean(run.cinematic));
   const began = performance.now();
   showStatus(`${label}\nbuilding the world…`); // i18n-ok
   const world = await loadWorld(run.route, variant.level);
@@ -212,6 +218,8 @@ async function measureVariant(run, label) {
     view.camera = drone;
     view.pixelShare = MENU_PIXEL_SHARE;
   }
+  // `?camera=drone`: the ride camera's drone mode (high behind the rider), as a recording can use it.
+  if (!drone && run.camera) view.camera.setMode?.(run.camera);
   let lastTime = null;
   /** The most memory the variant held (MB): the JS heap where the browser tells it, the GPU's estimate. */
   const memory = { heapMb: null, glMb: 0 };
@@ -229,7 +237,7 @@ async function measureVariant(run, label) {
     view.render({ riders: [{ id: ME, distance, lane: 0, speed: SPEED, power: 200, cadence: 85 }], myId: ME, myCadence: 85, timeS: time / 1000, utcSeconds: NOON_UTC + time / 1000, colors: COLORS });
   };
 
-  const spots = benchSpots(world.route.length, STRETCH_M);
+  const spots = benchSpots(world.route.length, STRETCH_M, run.at);
   // Shaders compiled, impostors baked, layers built: until then the frames say nothing about the device.
   showStatus(`${label}\ncompiling and baking…`); // i18n-ok
   await frames((time) => {
@@ -431,6 +439,8 @@ async function begin(mode, { from, upTo, ref } = pageChoice(), remoteId = null) 
   if (remoteId) header.remote = remote;
   // `?only=pcf,shadow1k`: an effects run of just these switches.
   const only = (params.get("only") ?? "").split(",").map((name) => name.trim()).filter(Boolean);
+  // On before the variants are picked: the live Cinematic trials only apply with it.
+  enableLiveCinematic(params.has("cinematic"));
   const run = startRun({ mode, from, upTo, ref, only, route, startedAt: header.started });
   // The report finds its reference by the level the run measures at (an unknown `ref` is measured at Medium).
   header.ref = run.ref;
@@ -440,7 +450,14 @@ async function begin(mode, { from, upTo, ref } = pageChoice(), remoteId = null) 
   // `?dynres`: the resolution governor keeps working, as in the app.
   const dynres = params.has("dynres");
   if (dynres) header.dynres = true;
-  saveRun({ ...run, lens, dynres, header, remoteId });
+  // `?cinematic`, `?at=38,6138` (the spots in metres instead of the route's shares) and `?camera=drone`.
+  const cinematic = params.has("cinematic");
+  const at = params.get("at") ? params.get("at").split(",").map(Number).filter(Number.isFinite) : null;
+  const camera = params.get("camera") === "drone" ? "drone" : null;
+  if (cinematic) header.cinematic = true;
+  if (at) header.at = at;
+  if (camera) header.camera = camera;
+  saveRun({ ...run, lens, dynres, cinematic, at, camera, header, remoteId });
   location.reload();
 }
 
@@ -522,6 +539,7 @@ if (remote) keepLog();
 const stored = readJson(sessionStorage, RUN_KEY);
 const command = remote ? readJson(sessionStorage, COMMAND_KEY) : null;
 sessionStorage.removeItem(COMMAND_KEY);
+if (command?.season) season = seasonOf(command.season);
 if (stored) continueRun(stored);
 else if (command?.mode === "film") filmCommand(command);
 else if (command) {
