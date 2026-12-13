@@ -651,6 +651,9 @@ pub struct RoadState {
     pub edge: String,
     pub dir: i8,
     pub offset: f64,
+    /// Metres ridden since joining, only on the viewer's own road.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub odometer: Option<f64>,
     /// The road the rider takes at the next junction.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next: Option<NextRoad>,
@@ -960,7 +963,7 @@ pub fn race_state(world: &World, route: RouteIndex) -> RaceState {
     }
 }
 
-fn rider_state(world: &World, r: &Rider, tags: RiderTags) -> RiderState {
+fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId>) -> RiderState {
     let route = world.route(r.route);
     let lap = match (world.race(r.route).running_laps(), r.race_distance()) {
         (Some(laps), Some(done)) => Some(((done / route.length()).floor() as u32 + 1).min(laps)),
@@ -984,6 +987,7 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags) -> RiderState {
             edge: road.edge.to_owned(),
             dir: road.dir,
             offset: round2(road.offset),
+            odometer: (viewer == Some(r.id)).then(|| round2(r.odometer)),
             next: world.next_road_of(r).map(|(edge, dir)| NextRoad {
                 edge: edge.to_owned(),
                 dir,
@@ -1036,7 +1040,7 @@ pub fn nearest_riders(
     riders
         .into_iter()
         .take(max)
-        .map(|r| rider_state(world, r, tags_of(r.id)))
+        .map(|r| rider_state(world, r, tags_of(r.id), None))
         .collect()
 }
 
@@ -1066,7 +1070,7 @@ pub fn state_message(
     always.extend(others);
     let riders = always
         .into_iter()
-        .map(|r| rider_state(world, r, tags_of(r.id)))
+        .map(|r| rider_state(world, r, tags_of(r.id), Some(viewer)))
         .collect();
     let (humans, bots) = world.count_on(me.route);
     Some(ServerMessage::State {

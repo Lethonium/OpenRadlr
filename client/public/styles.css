@@ -6706,6 +6706,134 @@ body.working-out #paddles {
   margin: 12px 0;
 }
 
+/* Phone junctions leave the road ahead visible. Keep every exit in one row,
+   with the full destination available to assistive technology. */
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .hud-notices:has(.junction:not([hidden])) {
+    gap: 4px;
+  }
+
+  .hud .junction {
+    padding: 4px;
+    gap: 4px;
+    pointer-events: none;
+  }
+
+  .junction-title {
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .junction-options {
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .junction-option {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    padding: 2px 6px;
+    min-width: 0;
+    min-height: var(--hud-row);
+    font-size: 13px;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .junction-option[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .junction-hint {
+    display: none;
+  }
+
+  .junction-option small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .hud-notices:has(.junction:not([hidden])) {
+    left: var(--gap);
+    right: var(--gap);
+  }
+
+  .junction-option {
+    flex: 1 1 0;
+    padding-inline: 3px;
+  }
+
+  .junction-options {
+    width: 100%;
+  }
+
+  .junction {
+    width: min(100%, 380px);
+  }
+}
+
+/* Leave space for the simulator buttons beside the notices on short phones. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .ride:has(#sim-stepper:not([hidden])) .hud-notices:has(.junction:not([hidden])) {
+    right: calc(var(--gap) + 64px + var(--hud-row-gap));
+  }
+}
+
+@media (max-width: 380px) and (orientation: portrait) {
+  .junction-option {
+    flex-direction: column;
+    font-size: 12px;
+    gap: 1px;
+    overflow-wrap: anywhere;
+  }
+
+  .junction-arrow {
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud .junction {
+    flex-direction: row;
+  }
+
+  .junction-title {
+    flex: 0 1 92px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .junction-option {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+
+  /* Side panels leave only a narrow column in the training and race layouts. */
+  .ride:is([data-layout="training"], [data-layout="race"]) .junction {
+    flex-direction: column;
+  }
+
+  .ride:is([data-layout="training"], [data-layout="race"]) .junction-title {
+    flex: none;
+  }
+
+  .ride:is([data-layout="training"], [data-layout="race"]) .junction-option {
+    flex-direction: column;
+    gap: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* Every screen: beside the live pills, one notice at a time (see the phone notices above). */
 .hud-notices:has(#junction:not([hidden])) :is(#race-call, #event-call, #split-toast, #milestone-banner, #marker-banner),
 .hud-notices:has(#race-call:not([hidden])) :is(#event-call, #split-toast, #milestone-banner, #marker-banner),

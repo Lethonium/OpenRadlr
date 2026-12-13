@@ -728,6 +728,7 @@ async fn routes_of_one_map_share_a_world() {
         .expect("the rider of the other route is in view");
     assert_eq!(other["route"], "riverside-flats");
     assert_eq!(other["road"]["edge"], "valley-east");
+    assert!(other["road"].get("odometer").is_none());
     assert_eq!(state["route_riders"]["humans"], 1, "one human on my route");
 
     let (_, body) = http_get(addr, "/api/info").await;
@@ -744,6 +745,31 @@ async fn routes_of_one_map_share_a_world() {
     assert_eq!(players("riverside-flats"), Some(Value::from(1)));
     assert_eq!(players("col-de-la-forge"), Some(Value::from(1)));
     assert_eq!(players("rolling-hills"), Some(Value::from(0)));
+}
+
+#[tokio::test]
+async fn network_riders_receive_an_odometer_independent_of_their_route_position() {
+    let addr = start_server_with(Config {
+        routes_dir: Some(PathBuf::from(ROUTES_DIR)),
+        ..test_config(0)
+    })
+    .await;
+    let mut socket = connect(addr).await;
+    hello(&mut socket).await;
+    send(
+        &mut socket,
+        r#"{"type":"join","name":"Col","weight_kg":70,"resume":{"route_id":"col-de-la-forge","distance_m":500}}"#,
+    )
+    .await;
+    let me = expect_type(&mut socket, "joined").await["rider_id"].as_u64();
+    let state = expect_type(&mut socket, "state").await;
+    let rider = state["riders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"].as_u64() == me)
+        .unwrap();
+    assert_eq!(rider["road"]["odometer"].as_f64(), Some(0.0));
 }
 
 #[tokio::test]
