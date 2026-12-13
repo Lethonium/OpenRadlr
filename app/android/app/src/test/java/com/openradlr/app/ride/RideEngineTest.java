@@ -54,6 +54,12 @@ public class RideEngineTest {
         e.state("r", 5, 10, 1000);
         assertEquals(10, e.distance, 0);
     }
+    @Test public void aTurnCountsTheServerMetresEvenWhenTheRiderSlowsDown() {
+        RideEngine e = new RideEngine(sample -> {});
+        e.state("rolling-hills", 7795, 10, 0, 100);
+        e.state("col-de-la-forge", 3307, 4, 1000, 107);
+        assertEquals(7, e.distance, 0);
+    }
     @Test public void aSocketOutageDoesNotAddImaginaryDistance() {
         RideEngine e = new RideEngine(sample -> {});
         e.state("r", 10, 10, 0);

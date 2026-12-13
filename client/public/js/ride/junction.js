@@ -77,7 +77,7 @@ export function routesOn(network, edge, dir) {
  * `null`: off-route) and whether it's the planned one. Null on the open road
  * or where there's only one way on.
  */
-export function junctionAhead(network, road, { routeId = null, window = JUNCTION_WINDOW_M } = {}) {
+export function junctionAhead(network, road, { routeId = null, listed = null, window = JUNCTION_WINDOW_M } = {}) {
   const geometry = road && network?.edges.get(road.edge);
   if (!geometry) return null;
   const toGo = geometry.length - road.offset;
@@ -88,7 +88,10 @@ export function junctionAhead(network, road, { routeId = null, window = JUNCTION
   const options = onward
     .map(([edge, dir]) => {
       const routes = routesOn(network, edge, dir);
-      const route = routes.find((r) => r.id === routeId) ?? routes[0] ?? null;
+      // Roads::enter tries the rider's last route, then the server's
+      // /api/info order. A map can also describe routes it doesn't host.
+      const first = listed ? listed.find((entry) => routes.some((r) => r.id === entry.id)) : routes[0];
+      const route = routes.find((r) => r.id === routeId) ?? routes.find((r) => r.id === first?.id) ?? null;
       const angle = turnAngle(network, [road.edge, road.dir], [edge, dir]);
       const towards = network.nodes.get(exitPlace(network, edge, dir));
       return { edge, dir, angle, side: turnSide(angle), route, towards: towards?.name ?? null, planned: `${edge}:${dir}` === planned };
@@ -106,6 +109,9 @@ export function stepOption(junction, step) {
 /** Corner radius where my own road turns from one road onto the next (as route files). */
 const CORNER_RADIUS = 15;
 const CORNER_MAX_TANGENT = 40;
+const ARC_SEGMENTS = 16;
+/** Beyond the rounded corner, hand back to the named route at this offset. */
+export const TURN_SETTLE_M = 80;
 
 const run2d = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
@@ -132,8 +138,8 @@ function alongPoints(points, d, back = false) {
  * away from my route (#15). One open geometry of `steps` in riding
  * direction (the road before, for the camera looking back, the current one
  * and the next), rounded on a short curve where one road turns onto the
- * next, with the markers each road has that way. `bases[i]` is where the
- * rider is at offset 0 of `steps[i]`, so `bases[i] + offset` places them.
+ * next, with the markers each road has that way. distanceAt(i, offset)
+ * maps metres on step i onto the rounded line.
  * @param {Array<[string, number]>} steps
  */
 export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
@@ -143,6 +149,7 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
   });
   const points = [];
   const bases = [];
+  const corners = [];
   // Where the last arc ended on the current run (index of its next point), and that point.
   let from = 0;
   let resume = null;
@@ -177,26 +184,48 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
     points.push(start, ...run.slice(from + 1, back.index + 1), back.point);
     // A quadratic curve through the corner: smooth enough at these radii.
     const arc = [];
-    for (let k = 1; k < 8; k += 1) {
-      const t = k / 8;
+    for (let k = 1; k < ARC_SEGMENTS; k += 1) {
+      const t = k / ARC_SEGMENTS;
       arc.push([0, 1, 2].map((c) => (1 - t) ** 2 * back.point[c] + 2 * (1 - t) * t * joint[c] + t * t * ahead.point[c]));
     }
     points.push(...arc);
     let curve = run2d(back.point, arc[0]) + run2d(arc[arc.length - 1], ahead.point);
     for (let k = 1; k < arc.length; k += 1) curve += run2d(arc[k - 1], arc[k]);
     // The next road's metres count from its start: the curve cut `2·tangent − curve` off.
+    corners[i] = { tangent, halfCut: tangent - curve / 2 };
     shortcut += 2 * tangent - curve;
     resume = ahead.point;
     from = ahead.index - 1;
     length += runLength;
   }
+  // The raw roads meet at the vertex. Map both endpoints to the middle
+  // of the arc, spreading the shortcut over the two trimmed tangents.
+  function distanceAt(i, offset, route = null, routeM = 0) {
+    const start = corners[i - 1];
+    const end = corners[i];
+    const remaining = network.edges.get(steps[i][0]).length - offset;
+    let d = bases[i] + offset;
+    if (start && offset < start.tangent) d += start.halfCut * (1 - offset / start.tangent);
+    if (end && remaining < end.tangent) d -= end.halfCut * (1 - remaining / end.tangent);
+    // A named route scales its rounded step across the whole raw edge.
+    // Match its position along the road at handover, fading that correction
+    // out before either route can start bending away from the shared road.
+    const clearance = Math.min(offset, remaining);
+    if (!route || clearance <= CORNER_MAX_TANGENT) return d;
+    const weight = Math.min(1, (clearance - CORNER_MAX_TANGENT) / (TURN_SETTLE_M - CORNER_MAX_TANGENT));
+    const here = geometry.positionAt(d);
+    const ahead = geometry.positionAt(d + 1);
+    const target = route.positionAt(routeM);
+    const along = (target.x - here.x) * (ahead.x - here.x) + (target.y - here.y) * (ahead.y - here.y);
+    return d + weight * along;
+  }
   const markers = [];
   steps.forEach(([edge, dir], i) => {
     for (const m of network.edges.get(edge).edge.markers) {
-      if (m.dir === dir) markers.push({ type: m.type, distance: bases[i] + m.distance, length: m.length });
+      if (m.dir === dir) markers.push({ type: m.type, distance: distanceAt(i, m.distance), length: m.length });
     }
   });
   const cleaned = points.filter((p, i) => i === 0 || run2d(points[i - 1], p) > 0.05);
   const geometry = new RouteGeometry({ id, name: t("ride.offRoute"), loop: false, lanes: NETWORK_LANES, seed: network.seed, points: cleaned, markers });
-  return { geometry, bases };
+  return { geometry, distanceAt };
 }

@@ -11,6 +11,7 @@ export class RideCapture {
   me = null;
   distance = 0;
   lastRouteDistance = null;
+  lastOdometer = null;
 
   /**
    * @param {{
@@ -57,7 +58,8 @@ export class RideCapture {
   }
 
   /** Resets the route odometer anchor after a route or vehicle switch. */
-  resetRoutePosition() {
+  resetRoutePosition({ turning = false } = {}) {
+    if (!turning) this.lastOdometer = null;
     this.lastRouteDistance = null;
   }
 
@@ -65,16 +67,25 @@ export class RideCapture {
   syncDistance(distance, routeDistance = null) {
     this.distance = distance;
     this.lastRouteDistance = routeDistance;
+    this.lastOdometer = null;
   }
 
   /** Called on each road `state` message from the server. */
   onRoadState(me, route = this.getRoute(), { trackDistance = true } = {}) {
     this.me = me ?? null;
     if (trackDistance && me && route) {
-      if (this.lastRouteDistance !== null) {
+      // The server odometer spans turns even when the displayed road changes
+      // its origin. Older servers and standalone routes only give lap metres.
+      const odometer = me.road?.odometer ?? null;
+      if (odometer !== null && this.lastOdometer !== null) {
+        this.distance += Math.max(0, odometer - this.lastOdometer);
+      } else if (this.lastRouteDistance !== null) {
         this.distance += Math.max(0, route.signedGap(this.lastRouteDistance, me.distance));
       }
       this.lastRouteDistance = me.distance;
+      this.lastOdometer = odometer;
+    } else if (!trackDistance) {
+      this.lastOdometer = null;
     }
     return this.capture();
   }

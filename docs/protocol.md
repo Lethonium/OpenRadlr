@@ -95,12 +95,17 @@ humans first and then bots, nearest first. Entries: `id`,
 turn), `distance` (position on the lap of *their* route; off every route the
 metres since leaving it), `road` (on a road network: `edge`, `dir` 1 along the
 road's points or −1 back, `offset` metres along it from where the rider
-entered it, `next` the road they take at the next junction: their pick, else
+entered it, optional `odometer` in metres ridden since joining (only for the
+viewer, continuous across turns and laps), `next` the road they take at the next junction: their pick, else
 their route's, straight on off every route),
 `lap` (in a race, else `null`), `lane` (continuous, 0 = leftmost in riding
 direction), `speed`, `power`, and `device` (`sim`, `paddle` or `workout`; left out for
 trainers and bots, so clients can mark phone paddlers and workouts), `vehicle`? (`id`, `kind`, `seat`, `seats`, `captain`: true for the current captain's seat) and `cadence` (only for seated riders, so each seat pedals at its own rate) and `parked` (true while pulled over for a pause, left out otherwise; always true for a workout rider) and `exercise` (the exercise a workout rider does now, left out at rest) and `side` (`right` or `left`, only for a sided pose, so the view can mirror the left side) and `app` (the id of the other app, for example `incyclist`, on a rider shared through OpenBikeNet; left out for riders of this server) and `look` (the rider's look code as they sent it with `look`, #25; left out when they sent none). Bots also carry `team` (their kit: `zitrone`, `moos`, `kirsche`, `lavendel`, `kreide`, `schiefer`, `petrol` or `rose`), `style` (their riding type: `rouleur`, `climber`, `sprinter`, `attacker` or `tourer`) and `move` (what they are doing: `pull`, `attack`, `answer` or `sprint`; left out while they just ride), see [bots](superpowers/specs/2026-11-10-bots-design.md) (#64); humans never have these fields. Such a remote rider has `is_bot: false`, an `id` from `0xF000_0000` upwards (each shared route its own range of `0x0100_0000`; never reused while the server runs), no physics, no drafting and no `vehicle`; clients show the name as text and mark the app. They ride only on shared routes, and every rider of that world gets them, nearest first, with their `route` (ADR 0020, 0027). A studio rider shown on the road (only to clients who asked with `features`) has `route: null`, `studio` (`room`, `seat`), an `id` from `0xE000_0000` upwards, no `vehicle`, and counts neither in `route_riders` nor against the player limit. Riders of different routes draft each other
 where they ride the same road the same way.
+
+When a turn leaves the planned route, the server first tries the rider's last
+named route, then the routes in `/api/info` order. The first route using the
+chosen road in that direction wins. If none does, the rider goes off route.
 
 Studio `riders[]` entries: `id`, `name`, `is_bot`, `seat` (0–7 front row,
 8–15 back row), `power`, `cadence`, `speed` and `distance` (flat-road physics,

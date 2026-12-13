@@ -310,3 +310,25 @@ test("sub-interval state ticks skip route position and elevation lookups", () =>
   assert.equal(recorder.samples.length, 1);
   assert.equal(lookups, 2, "only the kept sample runs positionAt + elevationAt");
 });
+
+test("a turn counts the metres into, through and out of the temporary road exactly once", () => {
+  const { capture } = roadFixture({ initialDistance: 500 });
+  const state = (route, distance, odometer) => capture.onRoadState({ id: 1, route, distance, road: { odometer } });
+  state("rolling-hills", 7600, 100);
+  capture.resetRoutePosition({ turning: true });
+  state("off-route", 2144, 102);
+  capture.resetRoutePosition({ turning: true });
+  state("off-route", 2320, 300);
+  capture.resetRoutePosition({ turning: true });
+  state("col-de-la-forge", 3384, 380);
+  assert.equal(capture.distance, 780);
+});
+
+test("restoring a native recording discards the old server odometer anchor", () => {
+  const { capture } = roadFixture();
+  const state = (distance, odometer) => capture.onRoadState({ id: 1, distance, road: { odometer } });
+  state(100, 30);
+  capture.syncDistance(600, 300);
+  state(302, 232);
+  assert.equal(capture.distance, 602);
+});
