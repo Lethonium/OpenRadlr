@@ -9,7 +9,7 @@ import { ROAD_KIND } from "../../world/plan/roadStrips.js";
 const SIZE = 128;
 
 /**
- * A tileable grain for asphalt: fine speckle, a few darker patches and hairline
+ * A tileable grain for asphalt: fine speckle, soft aggregate variation and hairline
  * cracks, as a grey multiplier (about 0.85 on average) over the vertex colour.
  * Deterministic.
  * @returns {import("../../three.js").DataTexture}
@@ -21,18 +21,21 @@ export function asphaltTexture() {
     return seed / 2147483647;
   };
   const wrap = (v) => ((v % SIZE) + SIZE) % SIZE;
-  const level = new Float32Array(SIZE * SIZE).fill(0.86);
-  for (let i = 0; i < SIZE * SIZE; i += 1) level[i] += (random() - 0.5) * 0.24;
-  for (let patch = 0; patch < 10; patch += 1) {
-    const [cx, cy, r, dark] = [random() * SIZE, random() * SIZE, 8 + random() * 16, 0.05 + random() * 0.07];
-    for (let y = -r; y <= r; y += 1) {
-      for (let x = -r; x <= r; x += 1) if (x * x + y * y < r * r) level[wrap(Math.round(cy + y)) * SIZE + wrap(Math.round(cx + x))] -= dark;
+  const level = new Float32Array(SIZE * SIZE);
+  // Blend coarse and fine grains into the tile once. Wrapping the neighbours
+  // keeps the low-frequency shading continuous across the 12 m repeat.
+  const grain = Float32Array.from(level, () => random() - 0.5);
+  const sample = (x, y) => grain[wrap(y) * SIZE + wrap(x)];
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const neighbours = sample(x - 1, y) + sample(x + 1, y) + sample(x, y - 1) + sample(x, y + 1);
+      level[y * SIZE + x] = 0.85 + 0.22 * sample(x, y) + 0.045 * neighbours;
     }
   }
-  for (let crack = 0; crack < 8; crack += 1) {
+  for (let crack = 0; crack < 5; crack += 1) {
     let [x, y] = [random() * SIZE, random() * SIZE];
     for (let k = 0; k < 30; k += 1) {
-      level[wrap(Math.round(y)) * SIZE + wrap(Math.round(x))] -= 0.2;
+      level[wrap(Math.round(y)) * SIZE + wrap(Math.round(x))] -= 0.12;
       x += (random() - 0.5) * 3;
       y += random() * 2;
     }

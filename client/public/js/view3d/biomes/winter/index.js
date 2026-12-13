@@ -22,7 +22,7 @@ export const winter = Object.freeze({
   id: "winter",
   label: "biome.winter",
   road: Object.freeze({
-    surface: Object.freeze([0.72, 0.74, 0.79]),
+    surface: Object.freeze([0.36, 0.4, 0.46]),
     verge: SNOW,
     marking: Object.freeze([0.86, 0.68, 0.28]),
     edge: Object.freeze([0.96, 0.96, 0.95]),
@@ -31,7 +31,7 @@ export const winter = Object.freeze({
     postDark: Object.freeze([0.2, 0.22, 0.26]),
     /** Snow ploughed to the verge, and the ruts worn along each lane. */
     bank: Object.freeze({ color: SNOW, height: 0.3 }),
-    rut: Object.freeze({ color: Object.freeze([0.55, 0.58, 0.64]), width: 0.36 }),
+    rut: Object.freeze({ color: Object.freeze([0.27, 0.30, 0.35]), width: 0.36 }),
     postCap: Object.freeze({ color: SNOW }),
     /** The roadside markers are snowmen (assets/props/roadPost.js) instead of reflector posts. */
     marker: "snowman",
