@@ -36,6 +36,9 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
   const shoulder = (k) => (bank ? -0.2 + (bank.height + 0.2) * k : -0.2);
   const ploughed = (frame) => (bankAt ? bankAt(frame.center[0], frame.center[2]) : 1);
 
+  // Sample the verge at shared world positions, including the loop seam.
+  // Leave the ploughed bank and the pavement clearance intact.
+  const gravel = ([x, , z], side) => VERGE * (0.82 + 0.18 * Math.sin(x * 0.43 + side * z * 0.37 + side));
   const count = Math.ceil(route.length / step);
   for (let i = 0; i < count; i += 1) {
     // Slight per-segment variation reads as patched asphalt.
@@ -57,8 +60,10 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
     for (const side of [-1, 1]) {
       const inner = side * half;
       const outer = side * (half + VERGE);
-      const corners = [edgeAt(f0, inner, -0.03), edgeAt(f0, outer, drop0), edgeAt(f1, outer, drop1), edgeAt(f1, inner, -0.03)];
-      strips.quad(corners, { kind: ROAD_KIND.verge, uv: [tile(d0, inner), tile(d0, outer), tile(d1, outer), tile(d1, inner)] });
+      const outer0 = bank ? outer : side * (half + gravel(f0.center, side));
+      const outer1 = bank ? outer : side * (half + gravel(f1.center, side));
+      const corners = [edgeAt(f0, inner, -0.03), edgeAt(f0, outer0, drop0), edgeAt(f1, outer1, drop1), edgeAt(f1, inner, -0.03)];
+      strips.quad(corners, { kind: ROAD_KIND.verge, uv: [tile(d0, inner), tile(d0, outer0), tile(d1, outer1), tile(d1, inner)] });
       if (bank && (bank0 > 0 || bank1 > 0)) {
         // Close the shoulder down to the ground so the bank has a face.
         strips.quad([edgeAt(f0, outer, drop0), edgeAt(f1, outer, drop1), edgeAt(f1, outer, -0.5), edgeAt(f0, outer, -0.5)], {

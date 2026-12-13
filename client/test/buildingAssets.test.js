@@ -309,3 +309,8 @@ test("the balloon is a pear of two colours over a basket", () => {
 test("a winter windmill is capped in snow", () => {
   assert.ok(whiteAbove(build("windmill", { season: "winter" }).near[0], 9) > whiteAbove(build("windmill", { season: "summer" }).near[0], 9));
 });
+
+test("village rooflines vary within the same floor count", () => {
+  const heights = SEEDS.map((seed) => build("house", { seed, style: "cottage" }).eaves);
+  assert.ok(new Set(heights).size > 2);
+});

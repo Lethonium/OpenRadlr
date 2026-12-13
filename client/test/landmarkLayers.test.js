@@ -106,3 +106,25 @@ test("landmark and island layers dispose everything", () => {
     assert.equal(own.live(), 0, make.name);
   }
 });
+
+test("a tall offshore island has a summit away from the centre of its base", () => {
+  const island = { x: 0, z: 0, turn: 0, radius: 500, height: 300, squash: 0.7, peakTurn: 0, sea: 0, dark: false };
+  const layer = createIslandLayer({ islands: [island] }, options());
+  const points = layer.object.children[0].geometry.attributes.position;
+  let top = 0;
+  for (let i = 1; i < points.count; i++) if (points.getY(i) > points.getY(top)) top = i;
+  assert.ok(Math.abs(points.getX(top)) > island.radius * 0.15);
+  layer.dispose();
+});
+
+test("an offshore ridge slopes down to a shoreline with no stacked rock cap", () => {
+  const island = { x: 0, z: 0, turn: 0, radius: 500, height: 300, squash: 0.7, peakTurn: 0, sea: 0, dark: false };
+  for (const [level, limit] of [["high", 320], ["low", 80]]) {
+    const layer = createIslandLayer({ islands: [island] }, options(level));
+    const geometry = layer.object.children[0].geometry;
+    assert.ok((geometry.index?.count ?? geometry.attributes.position.count) / 3 <= limit);
+    geometry.computeBoundingBox();
+    assert.ok(geometry.boundingBox.min.y < 0 && geometry.boundingBox.max.y >= island.height);
+    layer.dispose();
+  }
+});

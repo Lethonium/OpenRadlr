@@ -7,7 +7,7 @@ import * as THREE from "../../three.js";
 import { merge, paint, shadeY } from "./geom.js";
 
 /** How dark a puff's underside is, against its top. */
-const BELLY = 0.72;
+const BELLY = 0.54;
 
 /**
  * @param {import("../../world/clouds.js").CloudPlan} plan
@@ -21,6 +21,12 @@ export function cloudGeometry(plan, { segments = plan.segments } = {}) {
   for (const { puffs } of plan.shapes) {
     for (const { at, radii, turn } of puffs) {
       const geometry = paint(new THREE.SphereGeometry(1, around, rings), color);
+      // Flatten the underside while keeping the rounded sunlit tops.
+      const points = geometry.attributes.position;
+      for (let i = 0; i < points.count; i++) {
+        const y = points.getY(i);
+        if (y < 0) points.setY(i, y * (2 + y));
+      }
       geometry.scale(radii[0], radii[1], radii[2]);
       geometry.rotateY(turn);
       geometry.translate(at[0], at[1], at[2]);

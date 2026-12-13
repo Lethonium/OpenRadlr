@@ -1,27 +1,53 @@
-/**
- * The far-off islands on the horizon: per island a low rock-and-green dome (the rock asset's boulder, scaled to the
- * island's size and set mostly under water), a rocky crown on the tall ones. All of them merge into two meshes, a
- * lighter and a darker, always drawn and fogged: they stand beyond the haze and give the sea a horizon.
- */
+/** Distant islands: a single continuous slope from each summit to the sea.
+ * Merge them into two fogged meshes for the light and dark groups. */
 import * as THREE from "../../three.js";
-import { NATURE } from "../assets/nature/index.js";
 import { merge } from "../assets/geom.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
-import { createScratch, placed } from "./buildingMerge.js";
 import { createOwner } from "./tracker.js";
 
-/** How far the dome sinks under the sea, as a share of its height. */
-const SINK = 0.4;
-/** The crown of a tall island: radius against the island's, height and how high it starts. */
-const CROWN = Object.freeze({ radius: 0.28, height: 0.62, start: 0.55 });
-/** Colour factors of the lighter and the darker island. */
 const TINT = Object.freeze({ light: 1, dark: 0.78 });
+const SLOPE = Object.freeze({ spring: 0x658449, summer: 0x767d42, autumn: 0x9b713e, winter: 0xc3cfda });
 
-/** The boulder's extent: its half width and height, so it can be scaled to fit a size. */
-function extentOf(geometry) {
-  geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox;
-  return { half: Math.max(max.x, -min.x, max.z, -min.z), top: max.y };
+/** Concentric rings expand from an off-centre summit. The angular profile
+ * repeats on each ring, so the gullies run all the way down to the shore.
+ * 264 triangles with detail, 70 without (previously 320 or 80 per boulder). */
+function ridge(island, season, detail) {
+  const spokes = detail ? 24 : 10;
+  const rings = detail ? 6 : 4;
+  const tall = island.peakTurn !== null;
+  const phase = island.peakTurn ?? island.turn;
+  const peak = tall ? 1.32 : 1;
+  const shift = tall ? 0.24 : -0.12;
+  const positions = [island.radius * shift, island.height * peak, 0];
+  const summit = new THREE.Color(season === "winter" ? 0xf3f6fa : 0x918b82);
+  const slope = new THREE.Color(SLOPE[season]);
+  const shore = new THREE.Color(0x585552);
+  const colors = summit.toArray();
+  const indices = [];
+  for (let ring = 1; ring <= rings; ring++) {
+    const t = ring / rings;
+    for (let i = 0; i < spokes; i++) {
+      const angle = 2 * Math.PI * i / spokes;
+      const spur = Math.cos(3 * angle + phase) * 0.6 + Math.sin(7 * angle - phase) * 0.4;
+      const radius = t * (0.9 + 0.1 * spur);
+      const x = radius * Math.cos(angle) + shift * (1 - t);
+      const z = radius * Math.sin(angle) * island.squash;
+      const height = peak * (1 - t) + Math.sin(Math.PI * t) * (0.23 * spur - 0.11) - 0.04 * t;
+      positions.push(x * island.radius, height * island.height, z * island.radius);
+      const tint = slope.clone().lerp(summit, Math.max(0, (height - 0.5) / (peak - 0.5)));
+      tint.lerp(shore, Math.max(0, 1 - Math.max(0, height) * 7)).toArray(colors, colors.length);
+      const a = 1 + (ring - 1) * spokes + i;
+      const b = i === spokes - 1 ? a + 1 - spokes : a + 1;
+      if (ring === 1) indices.push(0, b, a);
+      else indices.push(a - spokes, b - spokes, a, a, b - spokes, b);
+    }
+  }
+  const mesh = new THREE.BufferGeometry();
+  mesh.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  mesh.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  mesh.setIndex(indices);
+  mesh.computeVertexNormals();
+  return mesh.rotateY(island.turn).translate(island.x, island.sea, island.z);
 }
 
 /**
@@ -32,26 +58,10 @@ export function createIslandLayer(plan, { season = "summer", settings, uniforms,
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "islands";
-  const scratch = createScratch();
-  const rock = NATURE.rock.parts({ season, detail: settings.detail, uniforms, own: scratch.own });
-  const boulder = (settings.detail ? rock.near : rock.far)[0].geometry;
-  const { half, top } = extentOf(boulder);
-
-  /** The boulder stretched to `radius` by `depth` (the far axis) and `rise` high, on y = `base`, turned by `turn`. */
-  const dome = ({ x, z, radius, depth, rise, base, turn }) => {
-    const copy = boulder.clone();
-    copy.scale(radius / half, rise / top, depth / half);
-    return placed(copy, { x, y: base, z, yaw: turn });
-  };
   const lists = { light: [], dark: [] };
   for (const island of plan.islands) {
-    const sink = island.height * SINK;
     const list = island.dark ? lists.dark : lists.light;
-    list.push(dome({ x: island.x, z: island.z, radius: island.radius, depth: island.radius * island.squash, rise: island.height + sink, base: island.sea - sink, turn: island.turn }));
-    if (island.peakTurn !== null) {
-      const radius = island.radius * CROWN.radius;
-      list.push(dome({ x: island.x, z: island.z, radius, depth: radius, rise: island.height * CROWN.height, base: island.sea + island.height * CROWN.start, turn: island.peakTurn }));
-    }
+    list.push(ridge(island, season, settings.detail));
   }
   for (const [name, list] of Object.entries(lists)) {
     if (!list.length) continue;
@@ -64,7 +74,6 @@ export function createIslandLayer(plan, { season = "summer", settings, uniforms,
     mesh.receiveShadow = false;
     object.add(mesh);
   }
-  scratch.release();
 
   return {
     object,

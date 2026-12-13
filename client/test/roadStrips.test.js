@@ -107,3 +107,10 @@ test("every river crossing has a bridge at least as high as the road", () => {
     assert.ok(top >= frame.center[1], `deck ${top} vs road ${frame.center[1]}`);
   }
 });
+
+test("gravel narrows and widens along the grass while adjacent sections still meet", () => {
+  const verge = quadsOf(roadStrips(squareRoute()), ROAD_KIND.verge);
+  const widths = verge.slice(0, 20).map(({ corners: [a, b] }) => Math.hypot(a[0] - b[0], a[2] - b[2]));
+  assert.ok(Math.max(...widths) - Math.min(...widths) > 0.15);
+  assert.deepEqual(verge[0].corners[2], verge[2].corners[1]);
+});
