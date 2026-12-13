@@ -17,8 +17,9 @@ function ridge(island, season, detail) {
   const tall = island.peakTurn !== null;
   const phase = island.peakTurn ?? island.turn;
   const peak = tall ? 1.32 : 1;
-  const shift = tall ? 0.24 : -0.12;
-  const positions = [island.radius * shift, island.height * peak, 0];
+  const shift = tall ? 0.26 : -0.12;
+  const side = tall ? 0.18 * Math.cos(phase) : 0;
+  const positions = [island.radius * shift, island.height * peak, island.radius * side];
   const summit = new THREE.Color(season === "winter" ? 0xf3f6fa : 0x918b82);
   const slope = new THREE.Color(SLOPE[season]);
   const shore = new THREE.Color(0x585552);
@@ -31,10 +32,15 @@ function ridge(island, season, detail) {
       const spur = Math.cos(3 * angle + phase) * 0.6 + Math.sin(7 * angle - phase) * 0.4;
       const radius = t * (0.9 + 0.1 * spur);
       const x = radius * Math.cos(angle) + shift * (1 - t);
-      const z = radius * Math.sin(angle) * island.squash;
-      const height = peak * (1 - t) + Math.sin(Math.PI * t) * (0.23 * spur - 0.11) - 0.04 * t;
+      const z = radius * Math.sin(angle) * island.squash + side * (1 - t);
+      // A saddle between the main summit and a lower ridge. Vary its
+      // direction by island and fade both shoulders to zero at the shore.
+      const along = Math.cos(angle - phase * 0.4);
+      const shoulder = tall ? Math.max(0, -along) ** 4 + 0.66 * Math.max(0, Math.sin(angle + phase)) ** 4 : 0;
+      const ridgeLift = Math.exp(-(((t - 0.61) / 0.19) ** 2)) * shoulder;
+      const height = peak * (1 - t) + Math.sin(Math.PI * t) * (0.29 * spur - 0.13 + 0.69 * ridgeLift) - 0.04 * t;
       positions.push(x * island.radius, height * island.height, z * island.radius);
-      const tint = slope.clone().lerp(summit, Math.max(0, (height - 0.5) / (peak - 0.5)));
+      const tint = slope.clone().lerp(summit, Math.min(1, Math.max(0, (height - 0.5) / (peak - 0.5))));
       tint.lerp(shore, Math.max(0, 1 - Math.max(0, height) * 7)).toArray(colors, colors.length);
       const a = 1 + (ring - 1) * spokes + i;
       const b = i === spokes - 1 ? a + 1 - spokes : a + 1;

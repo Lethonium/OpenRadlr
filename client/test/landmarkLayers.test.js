@@ -128,3 +128,15 @@ test("an offshore ridge slopes down to a shoreline with no stacked rock cap", ()
     layer.dispose();
   }
 });
+
+test("the tall island has a second high shoulder across the saddle", () => {
+  const island = { x: 0, z: 0, turn: 0, radius: 500, height: 300, squash: 0.7, peakTurn: 0, sea: 0, dark: false };
+  const layer = createIslandLayer({ islands: [island] }, options());
+  const points = layer.object.children[0].geometry.attributes.position;
+  let shoulder = 0;
+  for (let i = 0; i < points.count; i++) {
+    if (points.getX(i) < -0.3 * island.radius) shoulder = Math.max(shoulder, points.getY(i));
+  }
+  assert.ok(shoulder > 0.7 * island.height);
+  layer.dispose();
+});
