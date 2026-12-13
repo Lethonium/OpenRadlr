@@ -27,6 +27,7 @@ import {
 } from "./features.js";
 import { COAST } from "../world/island.js";
 import {
+  JUNCTION_BANK_CLEAR,
   ROAD_LIFT,
   VERGE,
   junctionBankAt,
@@ -40,7 +41,7 @@ import {
 } from "../world/roads.js";
 import { BRIDGE_HALF_LENGTH, RIVER, buildRiverPath, withRivers } from "../world/rivers.js";
 import { inStretch, resolveZones } from "../world/zones.js";
-import { normalize, yawFor } from "./math.js";
+import { cellKey, normalize, yawFor } from "./math.js";
 import { resolveBiome, temperate } from "./biomes/index.js";
 import { groundGrid } from "../world/groundGrid.js";
 import { paintLandUse, shadeLandPaint } from "../world/landPaint.js";
@@ -110,38 +111,56 @@ export function buildGroundGrids(terrain, ground, { season, long, regions, landU
   };
 }
 
-// Town streets and rounded turns can cross either end of a junction arch.
-// Try the smallest rotation about the timing point that clears both feet.
-function junctionArch([x, , z], heading, minHalfWidth, { positions, indices, kinds }) {
-  const nearby = [];
-  const maxHalfWidth = minHalfWidth + 4;
-  const reach = maxHalfWidth + 1;
+// Index the actual asphalt once, including rounded turns and decorative town streets.
+// Extend each triangle's bounds by the largest clearance queried below.
+function asphaltClearance({ positions, indices, kinds }) {
+  const cells = new Map();
+  const cell = (x) => Math.floor(x / 16);
   for (let i = 0; i < indices.length; i += 3) {
     if (kinds[indices[i]] !== ROAD_KIND.asphalt) continue;
     const a = 3 * indices[i];
     const b = 3 * indices[i + 1];
     const c = 3 * indices[i + 2];
-    if (Math.min(positions[a], positions[b], positions[c]) > x + reach || Math.max(positions[a], positions[b], positions[c]) < x - reach) continue;
-    if (Math.min(positions[a + 2], positions[b + 2], positions[c + 2]) > z + reach || Math.max(positions[a + 2], positions[b + 2], positions[c + 2]) < z - reach) continue;
     if ((positions[b] - positions[a]) * (positions[c + 2] - positions[a + 2]) === (positions[c] - positions[a]) * (positions[b + 2] - positions[a + 2])) continue;
-    nearby.push([a, b, c]);
+    const x0 = cell(Math.min(positions[a], positions[b], positions[c]) - 1);
+    const x1 = cell(Math.max(positions[a], positions[b], positions[c]) + 1);
+    const z0 = cell(Math.min(positions[a + 2], positions[b + 2], positions[c + 2]) - 1);
+    const z1 = cell(Math.max(positions[a + 2], positions[b + 2], positions[c + 2]) + 1);
+    for (let x = x0; x <= x1; x++) {
+      for (let z = z0; z <= z1; z++) {
+        const key = cellKey(x, z);
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(i);
+      }
+    }
   }
-  const clear = (px, pz) => {
-    // Upward triangles wind clockwise in x/z. Leave the 0.5 m foot and a margin outside at least one edge.
+  return (px, pz, radius) => {
+    // Upward triangles wind clockwise in x/z. Keep the footprint outside at least one edge.
     const outside = (a, b) => {
       const dx = positions[b] - positions[a];
       const dz = positions[b + 2] - positions[a + 2];
-      return dx * (pz - positions[a + 2]) - dz * (px - positions[a]) > 0.75 * Math.hypot(dx, dz);
+      return dx * (pz - positions[a + 2]) - dz * (px - positions[a]) > radius * Math.hypot(dx, dz);
     };
-    return nearby.every(([a, b, c]) => outside(a, b) || outside(b, c) || outside(c, a));
+    const nearby = cells.get(cellKey(cell(px), cell(pz))) ?? [];
+    return nearby.every((i) => {
+      const a = 3 * indices[i];
+      const b = 3 * indices[i + 1];
+      const c = 3 * indices[i + 2];
+      return outside(a, b) || outside(b, c) || outside(c, a);
+    });
   };
+}
+
+// Rotate about the timing point and leave a margin around both 0.5 m feet.
+function junctionArch([x, , z], heading, minHalfWidth, clear) {
+  const maxHalfWidth = minHalfWidth + 4;
   for (let halfWidth = minHalfWidth; halfWidth <= maxHalfWidth; halfWidth++) {
     for (let degrees = 0; degrees <= 45; degrees += 5) {
       for (const sign of [-1, 1]) {
         const yaw = heading + (sign * degrees * Math.PI) / 180;
         const dx = halfWidth * Math.cos(yaw);
         const dz = halfWidth * Math.sin(yaw);
-        if (clear(x + dx, z - dz) && clear(x - dx, z + dz)) return { yaw, halfWidth };
+        if (clear(x + dx, z - dz, 0.75) && clear(x - dx, z + dz, 0.75)) return { yaw, halfWidth };
       }
     }
   }
@@ -154,14 +173,14 @@ function junctionArch([x, , z], heading, minHalfWidth, { positions, indices, kin
  * start/finish line and at climb and sprint segments, banners counting down climbs and at halfway. `position` is the
  * road's centre at the spot, `yaw` the level road direction, `height` the beam's centre (arch) or the cloth's top (banner).
  */
-export function archPlacements(route, junctions = [], surface = null) {
+export function archPlacements(route, junctions = [], clear = null) {
   const at = (spot, banner) => {
     const frame = roadFrame(route, spot.distance);
     // Keep the timing line in place and span the side road at a fork.
     const fork = junctionBankAt(junctions, frame.center[0], frame.center[2]) === 0;
     const halfWidth = (roadHalfWidth(route.lanes) + 0.6) * (fork ? 2 : 1);
     const heading = yawFor(normalize([frame.forward[0], 0, frame.forward[2]]));
-    const span = fork && surface ? junctionArch(frame.center, heading, halfWidth, surface) : { yaw: heading, halfWidth };
+    const span = fork && clear ? junctionArch(frame.center, heading, halfWidth, clear) : { yaw: heading, halfWidth };
     if (!span) return null;
     return { kind: spot.kind, text: spot.text, position: frame.center, ...span, height: banner ? BANNERS.bottom + BANNERS.height : ARCH_HEIGHT, banner };
   };
@@ -373,7 +392,11 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     if (cafeId === "valley-cafe") studio = studioSite(r, terrain, { occupancy, avoid });
   }
   const boards = placeBoards(route, terrain, boardSitesOnRoute, { occupancy, avoid, boxes: plotBoxes(plan) });
-  const { people, barriers } = buildSpectators(route, terrain, { seed: route.seed >>> 0, biome, blocked: (x, z) => nearRiver(x, z) || occupancy.blocked(x, z, 1) });
+  const crowdGap = (distance) => {
+    const [x, , z] = roadFrame(route, distance).center;
+    return bankAt(x, z) === 0 ? JUNCTION_BANK_CLEAR + 2 : 0;
+  };
+  const { people, barriers } = buildSpectators(route, terrain, { seed: route.seed >>> 0, biome, crowdGap, blocked: (x, z) => nearRiver(x, z) || occupancy.blocked(x, z, 1) });
   // Rails, signs and the crowd's barriers are placement data for the furniture layer; the people are the crowd layer's.
   const furniture = { rails: [], signs: [], flammeRouge: null, barriers };
   const collect = (found) => {
@@ -397,10 +420,13 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
 
   // The crowd follows the starting route, but an exit through its barriers
   // must be open even before a rider picks that road.
+  const surface = mergeStrips(strips);
+  const clear = network ? asphaltClearance(surface) : null;
   const outside = ([x, , z]) => bankAt(x, z) > 0;
   if (junctionPoints.length) {
     const clearSegment = ({ a, b }) => outside(a) && outside(b);
-    furniture.barriers = furniture.barriers.filter(clearSegment);
+    furniture.barriers = furniture.barriers.filter(({ a, b }) => clearSegment({ a, b }) &&
+      clear(a[0], a[2], 0.25) && clear(b[0], b[2], 0.25) && clear((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0.25));
     furniture.rails = furniture.rails.filter(clearSegment);
     furniture.signs = furniture.signs.filter((sign) => outside(sign.position));
   }
@@ -409,7 +435,6 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   const river = Array.isArray(biome.river) ? { color: biome.river } : (biome.river ?? {});
   const riverStyle = { color: [...(river.color ?? DEFAULT_RIVER)], alpha: river.alpha ?? 0.85, ice: river.ice ?? null };
 
-  const surface = mergeStrips(strips);
   return {
     // The view needs the biome to resolve its sky and lighting at render time.
     biome: biome.id,
@@ -428,10 +453,10 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     plan,
     clouds: planClouds({ seed, center: terrain.index.center, meanElevation: terrain.index.meanElevation, style: biome.sky?.clouds ?? temperate.sky.clouds }),
     overview: worldOverview(terrain, ground.water),
-    arches: archPlacements(route, junctionPoints, surface),
+    arches: archPlacements(route, junctionPoints, clear),
     furniture,
     roads: { strips: surface, style: roadStyle(biome), posts },
     rivers: { strips: riverStrips(rivers, riverStyle), bridges: buildBridges(rivers, terrain, biome), style: riverStyle },
-    crowd: { people: junctionPoints.length ? people.filter((p) => outside(p.position)) : people, figure: biome.people.motion === "clap" ? "penguin" : "person" },
+    crowd: { people: clear ? people.filter(({ position }) => outside(position) && clear(position[0], position[2], 0.6)) : people, figure: biome.people.motion === "clap" ? "penguin" : "person" },
   };
 }

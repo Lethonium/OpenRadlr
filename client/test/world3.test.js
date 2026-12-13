@@ -806,3 +806,13 @@ test("both Hilltop Café arch feet clear the rendered asphalt, including town st
     }
   }
 });
+
+test("the Hilltop Café finish keeps its cheering groups on both approaches", () => {
+  const cafe = network.nodes.get("hill-cafe");
+  const groups = mapWorld.crowd.people.filter(({ position: [x, , z] }) => Math.hypot(x - cafe.x, z + cafe.y) < 46);
+  for (const side of [-1, 1]) assert.ok(groups.filter(({ position }) => side * (position[2] + cafe.y) > 0).length >= 8);
+});
+
+test("Rolling Hills spectators stand off all rendered streets", () => {
+  for (const { position: [x, , z] } of mapWorld.crowd.people) assert.ok(!paved(x, z), `spectator at ${x}, ${z}`);
+});

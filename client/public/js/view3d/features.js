@@ -81,7 +81,7 @@ const FLAGS = [
  * yards and rivers. Returns placement data for scene/crowdLayer.js (`people`) and
  * scene/furnitureLayer.js (`barriers`: segments `a` to `b` on the ground, `color` their stripe).
  */
-export function buildSpectators(route, terrain, { seed, perSide = 16, biome = temperate, blocked = () => false }) {
+export function buildSpectators(route, terrain, { seed, perSide = 16, biome = temperate, crowdGap = () => 0, blocked = () => false }) {
   const random = seededRandom(seed ^ 0x5bec);
   // Placement added later draws from its own stream: the first crowds stay where they always stood.
   const more = seededRandom(seed ^ 0xc4e3);
@@ -106,11 +106,14 @@ export function buildSpectators(route, terrain, { seed, perSide = 16, biome = te
   for (const marker of route.markers) if (marker.type === "climb") spots.push(marker.distance + (marker.length ?? 0));
   const sprints = route.markers.filter((m) => m.type === "sprint").map((m) => m.distance + (m.length ?? 0));
   for (const spot of [...spots, ...sprints]) {
+    // Split the group around a junction, moving its barriers with it.
+    const gap = crowdGap(spot);
     // Barriers.
     for (const side of [-1, 1]) {
       for (let s = -24; s < 24; s += 3) {
-        const f0 = roadFrame(route, spot + s);
-        const f1 = roadFrame(route, spot + s + 3);
+        const start = spot + s + (s < 0 ? -gap : gap);
+        const f0 = roadFrame(route, start);
+        const f1 = roadFrame(route, start + 3);
         const p0 = add(f0.center, scale(f0.right, side * (half + 0.5)));
         const p1 = add(f1.center, scale(f1.right, side * (half + 0.5)));
         const color = barrier.stripes[Math.floor((s + 24) / 3) % barrier.stripes.length];
@@ -121,7 +124,7 @@ export function buildSpectators(route, terrain, { seed, perSide = 16, biome = te
     for (const side of [-1, 1]) {
       for (let k = 0; k < perSide; k += 1) {
         const along = (random() - 0.5) * 44;
-        const f = roadFrame(route, spot + along);
+        const f = roadFrame(route, spot + along + (along < 0 ? -gap : gap));
         const lateral = half + 1.0 + (k % 2) * 0.8 + random() * 0.4;
         person(add(f.center, scale(f.right, side * lateral)), scale(f.right, -side), 0);
       }
