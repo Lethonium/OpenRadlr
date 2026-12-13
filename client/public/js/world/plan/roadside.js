@@ -80,7 +80,7 @@ export function planRoadside({ terrain, roads, regions, seed, masks, water, budg
     const y = terrain.height(x, z);
     if (y < water + ROADSIDE.minAbove || placed >= budget) return;
     const [low, high] = SIZE[id] ?? DEFAULT_SIZE;
-    (lists[id] ??= []).push(x, y, z, parallel ? Math.atan2(tangent[1], tangent[0]) : uYaw * Math.PI * 2, low + (high - low) * uSize);
+    (lists[id] ??= []).push(x, y, z, parallel ? Math.atan2(-tangent[1], tangent[0]) : uYaw * Math.PI * 2, low + (high - low) * uSize);
     placed += 1;
   };
 
