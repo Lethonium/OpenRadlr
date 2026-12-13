@@ -37,6 +37,16 @@ export function warningSignParts(palette = SIGN_COLORS) {
   };
 }
 
+/** The yellow bars protrude through both faces so the reverse approach sees a mirrored arrow. */
+export function chevronSignParts(palette = SIGN_COLORS) {
+  const bars = [-1, 1].map((side) => box(0.59, 0.19, 0.13, linear(palette.yellow))
+    .rotateZ(-side * Math.PI / 4).translate(0, 1.65 + side * 0.19, 0));
+  return {
+    geometry: merge([box(0.08, 1.65, 0.08, linear(palette.metal), 0, 0.825, 0)]),
+    glow: merge([box(1.05, 1.05, 0.1, linear(palette.black), 0, 1.65, 0), ...bars]),
+  };
+}
+
 /** The village name board: two posts and a yellow board with a black frame and name strip. */
 export function villageSignParts(palette = SIGN_COLORS) {
   const c = (name) => linear(palette[name]);

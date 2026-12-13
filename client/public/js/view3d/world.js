@@ -428,7 +428,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     furniture.barriers = furniture.barriers.filter(({ a, b }) =>
       clear(a[0], a[2], 0.25) && clear(b[0], b[2], 0.25) && clear((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0.25));
     furniture.rails = furniture.rails.filter(clearSegment);
-    furniture.signs = furniture.signs.filter((sign) => outside(sign.position));
+    furniture.signs = furniture.signs.filter(({ position, kind }) => outside(position) && (kind !== "chevron" || clear(position[0], position[2], 0.8)));
   }
 
   // The river's colour is a bare colour or an object with colour, opacity and (frozen) ice patches.

@@ -7,7 +7,7 @@
 import * as THREE from "../../three.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
 import { box, merge } from "../assets/geom.js";
-import { createFaceMaterial, flammeRougeParts, villageSignParts, warningSignParts } from "../assets/props/roadSigns.js";
+import { chevronSignParts, createFaceMaterial, flammeRougeParts, villageSignParts, warningSignParts } from "../assets/props/roadSigns.js";
 import { shadowReach } from "../quality.js";
 import { createNearShadows } from "./nearShadows.js";
 import { createOwner } from "./tracker.js";
@@ -116,7 +116,7 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
     scratch.angles.y = yaw;
     return matrix.compose(scratch.at.fromArray(position), scratch.turn.setFromEuler(scratch.angles), scratch.size);
   };
-  for (const [kind, parts] of [["warning", warningSignParts], ["village", villageSignParts]]) {
+  for (const [kind, parts] of [["chevron", chevronSignParts], ["warning", warningSignParts], ["village", villageSignParts]]) {
     const placed = signs.filter((sign) => sign.kind === kind);
     if (placed.length === 0) continue;
     const { geometry, glow } = parts(palette);
