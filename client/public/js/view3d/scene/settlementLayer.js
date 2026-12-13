@@ -51,7 +51,7 @@ const churchOf = (settlement) => settlement.props.find((prop) => prop.role === "
  * plot's edges (`plotEdges`), laid in the plot's frame so they stay square to the street when the house is turned,
  * all in the house's own frame on the ground as `heightOf` gives it.
  */
-export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges, seed, season = "summer" }, own) {
+export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges, seed, driveWidth = PATH_WIDTH, season = "summer" }, own) {
   if (!parts.door || !parts.near.length) return parts;
   const { scale } = fit;
   const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
@@ -66,11 +66,11 @@ export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges,
   const lane = Math.abs(door.nx) > 0.5 ? door.x + Math.sign(door.nx) * (PATH_WIDTH / 2 + 0.6) / scale : door.x;
   const [z0, z1] = [plotOf(world(lane, 0))[1], plotOf(world(lane, 1))[1]];
   const crossing = (line) => (line - z0) / (z1 - z0 || 1);
-  const path = yardPath({ door, reach: crossing(plot.depth / 2 + garden), ground, scale });
+  const path = yardPath({ door, reach: crossing(plot.depth / 2 + garden), ground, scale, width: driveWidth });
   const material = parts.near[0].material;
   const near = [...parts.near, { geometry: own(path), material }];
   const gate = plotOf(world(lane, crossing(plot.depth / 2)))[0];
-  const edge = edgeParts({ width: plot.width, depth: plot.depth, ...edges, gate, ground: (x, z) => heightOf(plot.x + along[0] * x + plot.facing[0] * z, plot.z + along[1] * x + plot.facing[1] * z) - floor, seed, season });
+  const edge = edgeParts({ width: plot.width, depth: plot.depth, ...edges, gate, driveWidth, planted: garden > 1 && seed % 2 === 0, ground: (x, z) => heightOf(plot.x + along[0] * x + plot.facing[0] * z, plot.z + along[1] * x + plot.facing[1] * z) - floor, seed, season });
   if (edge) {
     // From the plot's frame to the world, then into the house's frame, which the grown building is placed in.
     const plotToWorld = new THREE.Matrix4().makeBasis(new THREE.Vector3(along[0], 0, along[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(plot.facing[0], 0, plot.facing[1])).setPosition(plot.x, floor, plot.z);
@@ -128,13 +128,17 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
       let base = { x: at.x, z: at.z, width: house.width * scale, depth: house.depth * scale };
       // A side door (the house's +x is the plot's -x).
       const doorSide = grown ? (plot.doorSide ?? 0) : 0;
+      let entrance;
+      let driveWidth = PATH_WIDTH;
       if (grown) {
         const style = settlement.houses;
-        const fitted = fitHouse(style, { width: plot.width, depth: plot.depth - FRONT_GAP }, ((seed + i * 7919) >>> 0) || 1, { big });
-        const fit = doorSide ? { ...fitted, rules: { ...fitted.rules, doorSide: -doorSide } } : fitted;
+        const { shell, ...fit } = fitHouse(style, { width: plot.width, depth: plot.depth - FRONT_GAP }, ((seed + i * 7919) >>> 0) || 1, { big, season, doorSide: -doorSide });
+        if (fit.entrance) entrance = ((fit.box.x0 + fit.box.x1) / 2 - fit.entrance.x) * fit.scale;
+        if (!doorSide && entrance !== undefined && (seed + i) % 4 === 0 && Math.abs(entrance) < plot.width / 2 - 2) driveWidth = 2.4;
+        scratch.own(shell);
         const placedAt = houseAt(turned, fit, FRONT_GAP, floor);
-        const yard = { plot, fit, at: placedAt, floor, heightOf, garden: gardenOf(settlement, plot), edges: plotEdges(plot, ((seed + i * 7919) >>> 0) || 1, hash(plot.street ?? id)), seed: seed + i, season };
-        grown.add({ build: (keep) => withYard(grownHouse(style, fit, { season, own: keep }), yard, keep), stand: house.near, standAt: at, at: placedAt });
+        const yard = { plot, driveWidth, fit, at: placedAt, floor, heightOf, garden: gardenOf(settlement, plot), edges: plotEdges(plot, ((seed + i * 7919) >>> 0) || 1, hash(plot.street ?? id)), seed: seed + i, season };
+        grown.add({ build: (keep) => withYard(grownHouse(style, fit, { season, own: keep }), yard, keep), stand: [{ geometry: shell }], at: placedAt });
         base = houseFootprint(turned, fit, FRONT_GAP);
       } else collector.add(house, at);
       collector.addWorld([placed(plinthGeometry({ width: base.width, depth: base.depth, height }), { x: base.x, z: base.z, y: floor, yaw: at.yaw })], { far: true });
@@ -143,8 +147,8 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
       const along = [-turned.facing[1], turned.facing[0]];
       const doorX = at.x + (house.door.x * Math.cos(at.yaw) + house.door.z * Math.sin(at.yaw)) * scale;
       const doorZ = at.z + (-house.door.x * Math.sin(at.yaw) + house.door.z * Math.cos(at.yaw)) * scale;
-      const door = grown ? (doorSide * base.width) / 2 : (doorX - plot.x) * along[0] + (doorZ - plot.z) * along[1];
-      plotBikes(turned, ((seed + i * 104729) >>> 0) || 1, { wall: base.width, door }).forEach((bike, k) => {
+      const door = grown ? (entrance ?? (doorSide * base.width) / 2) : (doorX - plot.x) * along[0] + (doorZ - plot.z) * along[1];
+      plotBikes(turned, ((seed + i * 104729) >>> 0) || 1, { wall: base.width, door, clearance: driveWidth / 2 + 0.92 }).forEach((bike, k) => {
         bikes.push({ ...bike, y: heightOf(bike.x, bike.z), frame: BIKE_FRAMES[(seed + i + k) % BIKE_FRAMES.length] });
       });
       houses.push({ plot: i, x: at.x, z: at.z, yaw: at.yaw, door: { x: house.door.x * scale, y: house.door.y * scale, z: house.door.z * scale } });
@@ -202,6 +206,7 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
     },
     pending: () => grown?.pending() ?? 0,
     setEnvironment(env) {
+      grown?.setNight(env.night);
       const lit = setGlow(materials.glow, env.night);
       for (const entry of settlements) entry.lod.light(lit);
     },

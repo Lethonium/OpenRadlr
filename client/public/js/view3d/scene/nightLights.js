@@ -7,6 +7,7 @@
  * once; `showNightState` lets the view prepare them ahead (see `View3D`).
  */
 import * as THREE from "../../three.js";
+import { distanceToLine } from "../../world/plan/settlements/lines.js";
 import { LAMP_HEAD } from "../assets/buildings/streetLamp.js";
 import { heightSampler } from "./grassField.js";
 import { createOwner } from "./tracker.js";
@@ -45,8 +46,8 @@ function poolTexture(size = 32) {
 }
 
 /**
- * Every planned lamp as [head x, ground under head, head z, LED elevation].
- * @param {{settlements?: {lamps: {x: number, z: number, yaw?: number}[], ground?: number[]}[]}|undefined} plan
+ * Every planned lamp as [head x, ground under head, head z, LED elevation, nearby kerbs].
+ * @param {{settlements?: {lamps: {x: number, z: number, yaw?: number}[], streets?: object[], ground?: number[]}[]}|undefined} plan
  * @param {{near: import("../../world/groundGrid.js").GroundGrid}} [ground]
  */
 function lampSpots(plan, ground) {
@@ -57,7 +58,8 @@ function lampSpots(plan, ground) {
     for (const { x, z, yaw = 0 } of settlement.lamps) {
       const hx = x - LAMP_HEAD.reach * Math.cos(yaw);
       const hz = z + LAMP_HEAD.reach * Math.sin(yaw);
-      spots.push([hx, heightAt?.(hx, hz) ?? average, hz, (heightAt?.(x, z) ?? average) + LAMP_HEAD.height]);
+      const kerbs = (settlement.streets ?? []).filter((s) => s.draw !== false && distanceToLine(hx, hz, s.points) < s.width / 2 + POOL.size);
+      spots.push([hx, heightAt?.(hx, hz) ?? average, hz, (heightAt?.(x, z) ?? average) + LAMP_HEAD.height, kerbs]);
     }
   }
   return spots;
@@ -73,14 +75,27 @@ export function createNightLights(plan, { settings, track, ground }) {
   object.name = "nightLights";
   const spots = lampSpots(plan, ground);
 
-  const half = POOL.size / 2;
-  const positions = new Float32Array(spots.length * 12);
-  const uvs = new Float32Array(spots.length * 8);
-  const indices = new Uint32Array(spots.length * 6);
-  spots.forEach(([x, y, z], i) => {
-    positions.set([x - half, y + POOL.lift, z - half, x + half, y + POOL.lift, z - half, x + half, y + POOL.lift, z + half, x - half, y + POOL.lift, z + half], i * 12);
-    uvs.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8);
-    indices.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2], i * 6);
+  // A small grid follows the slope across the whole pool. Raise the samples beside
+  // a kerb to clear its lip, keeping the middle of the street close to the asphalt.
+  const heightAt = ground && heightSampler(ground.near);
+  const cells = 6, row = cells + 1;
+  const vertices = spots.length * row * row;
+  const positions = new Float32Array(vertices * 3);
+  const uvs = new Float32Array(vertices * 2);
+  const indices = new Uint32Array(spots.length * cells * cells * 6);
+  let index = 0;
+  spots.forEach(([x, y, z, , kerbs], i) => {
+    for (let j = 0; j <= cells; j++) for (let k = 0; k <= cells; k++) {
+      const u = k / cells, v = j / cells;
+      const px = x + (u - 0.5) * POOL.size, pz = z + (v - 0.5) * POOL.size;
+      const kerb = kerbs.some((s) => Math.abs(distanceToLine(px, pz, s.points) - s.width / 2) < 1.9);
+      const n = (i * row + j) * row + k;
+      positions.set([px, (heightAt?.(px, pz) ?? y) + POOL.lift + (kerb ? 0.1 : 0), pz], n * 3);
+      uvs.set([u, v], n * 2);
+      if (j === cells || k === cells) continue;
+      indices.set([n, n + row, n + 1, n + 1, n + row, n + row + 1], index);
+      index += 6;
+    }
   });
   const geometry = own(new THREE.BufferGeometry());
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));

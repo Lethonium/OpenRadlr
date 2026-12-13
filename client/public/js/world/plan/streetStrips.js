@@ -6,6 +6,7 @@
  */
 import { VERGE, roadHalfWidth } from "../roads.js";
 import { ROAD_KIND, TILE } from "./roadStrips.js";
+import { pavementRuns, streetCorners } from "./streetCorners.js";
 import { createStrips } from "./strips.js";
 
 /** Height of a pavement's kerb over the street surface, metres (the square stands 1.5 times as high). */
@@ -137,6 +138,9 @@ export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farm
   const low = (x, z) => Math.min(terrain.height(x, z), drawn(x, z));
   for (const settlement of settlements) {
     const drawn = settlement.streets.filter((s) => s.draw !== false);
+    const front = (x, z) => terrain.height(x, z) + lift + KERB;
+    const back = surface(0);
+    const cuts = streetCorners(strips, settlement, drawn, { front, back, bottom: (x, z) => low(x, z) - KERB_FOOT, paint: surface(0.018) });
     for (const street of drawn) {
       const others = drawn.filter((o) => o !== street);
       const onOther = (m, margin) => others.some((o) => distanceTo(o.points, m) < roadHalf(o) + (o.existing ? VERGE : 0) + margin);
@@ -150,17 +154,15 @@ export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farm
       const inner = street.existing ? Math.max(half, roadHalfWidth(street.route?.lanes ?? 4) + VERGE) : half;
       const wide = street.pavement ?? settlement.pavement;
       // The kerb stands a steady height over the street; the back edge rides on the ground, as the near mesh draws it.
-      const front = (x, z) => terrain.height(x, z) + lift + KERB;
-      const back = surface(0);
-      for (const side of [-1, 1]) {
+      for (const run of pavementRuns(street, cuts.get(street))) for (const side of [-1, 1]) {
         const [o0, o1] = [side * inner, side * (inner + wide)];
         const y = (x, z, o) => (Math.abs(o) <= inner + 1e-6 ? front(x, z) : back(x, z));
         // No kerb across another street's asphalt.
-        ribbon(strips, street.points, { o0: Math.min(o0, o1), o1: Math.max(o0, o1), kind: ROAD_KIND.pavement, y, step, skip: touchesOther });
+        ribbon(strips, run, { o0: Math.min(o0, o1), o1: Math.max(o0, o1), kind: ROAD_KIND.pavement, y, step, skip: touchesOther });
         // The kerb towards the street, and the pavement's back edge, down into the ground: no gap under either.
         const edge = (m) => onOther(m, 0.1);
-        kerbFace(strips, street.points, { o: o0, side: -side, kind: ROAD_KIND.pavement, top: front, low, step, skip: edge });
-        kerbFace(strips, street.points, { o: o1, side, kind: ROAD_KIND.pavement, top: back, low, step, skip: edge });
+        kerbFace(strips, run, { o: o0, side: -side, kind: ROAD_KIND.pavement, top: front, low, step, skip: edge });
+        kerbFace(strips, run, { o: o1, side, kind: ROAD_KIND.pavement, top: back, low, step, skip: edge });
       }
     }
     if (settlement.square) paveSquare(strips, settlement, surface(KERB * 1.5), step);

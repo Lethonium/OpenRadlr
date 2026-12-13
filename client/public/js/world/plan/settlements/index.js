@@ -9,7 +9,7 @@
  * and roads.
  */
 import { seededRandom } from "../../noise.js";
-import { SETTLEMENT_KIND, SETTLEMENT_STYLE } from "./styles.js";
+import { cornerRadius, SETTLEMENT_KIND, SETTLEMENT_STYLE } from "./styles.js";
 import { distanceToLine, hash, nearestRoad, normalize2, perp2, roadSamples, sub2 } from "./lines.js";
 import { layoutQuay, layoutSquare, layoutStreets } from "./streets.js";
 import { layoutPlots } from "./plots.js";
@@ -24,9 +24,12 @@ function lampFacing(x, z, targetX, targetZ) {
 /** Lamps: at the junctions first, then every few metres along the streets the road layer draws. */
 function layoutLamps({ style }, streets, junctions, toLocal, local, surface) {
   const lamps = [];
+  const radius = cornerRadius(style.pavement);
+  const extent = style.streetWidth / 2 + radius;
+  const inset = extent - (radius - style.pavement * 0.35) / Math.SQRT2;
   for (const junction of junctions) {
     const p = toLocal(junction.x, junction.z);
-    const lamp = local(p[0] + style.streetWidth * 0.6, p[1] + style.streetWidth * 0.6);
+    const lamp = local(p[0] + inset, p[1] + inset);
     lamps.push(lampFacing(lamp[0], lamp[1], junction.x, junction.z));
   }
   for (const street of streets) {
@@ -39,6 +42,8 @@ function layoutLamps({ style }, streets, junctions, toLocal, local, surface) {
       const normal = perp2(normalize2(sub2(b, a)));
       const p = street.points[i];
       const offset = street.width / 2 + (street.pavement ?? style.pavement) * 0.5;
+      // The corner already has its own post. Leave the rounded kerb and crossing clear.
+      if (junctions.some((j) => Math.hypot(j.x - p[0], j.z - p[1]) < extent)) continue;
       lamps.push(lampFacing(p[0] + normal[0] * side * offset, p[1] + normal[1] * side * offset, p[0], p[1]));
       side = -side;
     }

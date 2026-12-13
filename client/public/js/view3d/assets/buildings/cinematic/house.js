@@ -359,6 +359,11 @@ export function houseParts(styleName) {
       chimneyPlan.push({ kind: "stack", block: b, x: p.x, z: p.z, y0: b.H - 0.2, top: peakOf(b) + 1.0, w: 0.76, d: 0.76 });
     }
 
+    // A separate stream leaves the architecture and weathering unchanged.
+    const occupancy = seededRandom(seed * 71 + 17);
+    for (const list of openings.values()) for (const o of list) {
+      o.light = ["window", "double"].includes(o.kind) && occupancy() < 0.37 ? 0.48 + occupancy() * 0.52 : 0;
+    }
     const plan = { style: styleName, S, blocks, main, jetty, porch, dormers, walls: allWalls, openings, stair: stairWall, doorWall, chimneys: chimneyPlan, colours: { wall: wallC, roof: roofC, stone: stoneC, frame: frameC, wood: woodC, door: doorC } };
     if (layout) return plan;
     // Doors stand open inward when the house is to be entered.
@@ -485,6 +490,7 @@ export function houseParts(styleName) {
       for (const sz of [1, -1]) for (let x = b.x - b.w / 2 + 0.2; x < b.x + b.w / 2; x += 0.45) wood.add(new THREE.BoxGeometry(0.14, 0.16, 0.4).toNonIndexed().translate(x, b.base - 0.08, b.z + sz * (b.d / 2 - 0.2)), (m, n, out) => out.copy(woodC).multiplyScalar(0.9));
     }
 
+    const litPanes = [];
     // ---- windows and doors ----
     const slatted = (wl, a, y0, y1, width, colour, side) => {
       const leaf = width / 2, cx = a + side * (width / 2 + leaf / 2 + 0.03), h = y1 - y0;
@@ -549,6 +555,7 @@ export function houseParts(styleName) {
       for (const mx of mullions) wood.add(wl.box(0.045, y1 - y0, 0.06, a + mx, (y0 + y1) / 2, -set + 0.01), (m, n, out) => out.copy(frameC));
       if (S.cross && ow > 0.8) wood.add(wl.box(ow, 0.045, 0.06, a, y0 + (y1 - y0) * 0.62, -set + 0.01), (m, n, out) => out.copy(frameC));
       const pane = C("#3d4a5c").multiplyScalar(0.85 + random() * 0.3);
+      if (o.light) litPanes.push([glass.count * 3, o.light]);
       quad(glass, P(a - ow / 2 + fw, y0 + fw, -set - 0.01), P(a + ow / 2 - fw, y0 + fw, -set - 0.01), P(a + ow / 2 - fw, y1 - fw, -set - 0.01), P(a - ow / 2 + fw, y1 - fw, -set - 0.01), pane, pane.clone().multiplyScalar(1.1), pane.clone().multiplyScalar(1.35), pane.clone().multiplyScalar(1.2));
       walls.add(block(random, ow + 0.24, 0.08, 0.36, 0.3, 0).applyMatrix4(wl.basis).translate(...P(a, y0 - 0.04, 0.05).toArray()), (m, n, out) => { out.copy(stoneC); if (snowy && n.y > 0.5) out.lerp(SNOW, 0.9); return out; });
       if (shutterC && !o.attic && wl.block.kind !== "dormer" && wl.block.kind !== "lean" && wl.block.kind !== "barn") for (const s of [-1, 1]) slatted(wl, a, y0, y1, Math.min(ow, 1.12), shutterC, s);
@@ -754,11 +761,15 @@ export function houseParts(styleName) {
     };
     for (const c of chimneyPlan) chimney(c.x, c.z, c.y0, c.top, c.w, c.d);
 
+    const glazing = own(glass.geometry());
+    const light = new Float32Array(glass.count * 3);
+    for (const [i, strength] of litPanes) light.fill(strength, i, i + 6);
+    glazing.setAttribute("roomLight", new THREE.BufferAttribute(light, 1));
     const near = [
       { geometry: own(walls.geometry()), material: solid(own, { side: THREE.DoubleSide, roughness: 0.92 }) },
       { geometry: own(roof.geometry()), material: solid(own, { side: THREE.DoubleSide, roughness: 0.8 }) },
       { geometry: own(wood.geometry()), material: solid(own, { side: THREE.DoubleSide, roughness: 0.75 }) },
-      { geometry: own(glass.geometry()), material: own(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.08, metalness: interior ? 0.1 : 0.35, side: THREE.DoubleSide, ...(interior ? { transparent: true, opacity: 0.16, depthWrite: false } : {}) })), noShadow: interior },
+      { geometry: glazing, material: own(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.08, metalness: interior ? 0.1 : 0.35, side: THREE.DoubleSide, ...(interior ? { transparent: true, opacity: 0.16, depthWrite: false } : {}) })), noShadow: interior },
     ];
     if (green.count) near.push({ geometry: own(green.geometry()), material: solid(own, { roughness: 0.8 }) });
     const stats = { blocks: blocks.length, windows: windowsCount, tiles };
@@ -784,3 +795,41 @@ export const CINEMATIC_HOUSES = Object.freeze(Object.fromEntries(Object.keys(HOU
   `building:house-${style}`,
   { asset: Object.freeze({ meta: Object.freeze({ id: `building:house-${style}`, name: `${NAMES[style]} (generative)`, description: `Built from rules: ${DESCRIPTIONS[style]}`, category: "building", generative: true }), parts: houseParts(style), species: HOUSE_RULES }), knobs: KNOBS }, // i18n-ok
 ])));
+
+/** One distant mesh with the same walls, ridges and openings as the detailed house. */
+export function houseShell(plan, season) {
+  const mesh = builder();
+  const panes = [];
+  const glass = C("#3d4a5c");
+  for (const wall of plan.walls) {
+    const { P, L, top, block } = wall;
+    for (const a of [-L / 2, 0]) {
+      const b = a + L / 2;
+      quad(mesh, P(a, block.base), P(b, block.base), P(b, top(b)), P(a, top(a)), plan.colours.wall);
+    }
+    for (const o of plan.openings.get(wall)) {
+      const l = o.a - o.w / 2, r = l + o.w;
+      if (o.light) panes.push([mesh.count * 3, o.light]);
+      quad(mesh, P(l, o.y0, 0.04), P(r, o.y0, 0.04), P(r, o.y1, 0.04), P(l, o.y1, 0.04), o.kind === "door" ? plan.colours.door : glass);
+    }
+  }
+  const roof = season === "winter" ? SNOW : plan.colours.roof;
+  for (const b of plan.blocks) {
+    if (b.roof.type === "flat") {
+      mesh.add(new THREE.BoxGeometry(b.w, 0.24, b.d).toNonIndexed().translate(b.x, b.H, b.z), () => roof);
+    }
+    for (const { E, ex, es, half, L } of slopesOf(b)) {
+      const point = (side, t) => E.clone().addScaledVector(ex, side * half(t)).addScaledVector(es, t);
+      const side = ex.clone().cross(es).y > 0 ? 1 : -1;
+      quad(mesh, point(-side, 0), point(side, 0), point(side, L), point(-side, L), roof);
+    }
+  }
+  for (const { x, z, y0, top, w, d } of plan.chimneys) {
+    mesh.add(new THREE.BoxGeometry(w, top - y0, d).toNonIndexed().translate(x, (top + y0) / 2, z), () => plan.colours.stone);
+  }
+  const geometry = mesh.geometry();
+  const light = new Float32Array(mesh.count * 3);
+  for (const [i, strength] of panes) light.fill(strength, i, i + 6);
+  geometry.setAttribute("roomLight", new THREE.BufferAttribute(light, 1));
+  return geometry;
+}

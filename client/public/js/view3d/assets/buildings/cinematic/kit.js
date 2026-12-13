@@ -12,7 +12,7 @@ import { seededRandom } from "../../../../world/noise.js";
 import { castleParts } from "./castle.js";
 import { cathedralParts } from "./cathedral.js";
 import { farmsteadParts } from "./farmstead.js";
-import { HOUSE_STYLES, houseParts } from "./house.js";
+import { HOUSE_STYLES, houseParts, houseShell } from "./house.js";
 import { lighthouseParts } from "./lighthouse.js";
 import { windmillParts } from "./windmill.js";
 import { windpumpParts } from "./windpump.js";
@@ -63,12 +63,13 @@ function footprint(plan) {
 /**
  * The rules and seed of the house on a plot `{width, depth}` (metres; `room` along the street and back from it),
  * and its footprint: the first of a few seeds whose shape fits, else the one that needs the least scaling.
- * @returns {{seed: number, rules: object, box: {x0: number, x1: number, z0: number, z1: number}, scale: number}}
+ * @returns {{seed: number, rules: object, box: {x0: number, x1: number, z0: number, z1: number}, scale: number, shell: object, entrance?: object}}
  */
-export function fitHouse(style, { width, depth }, seed, { big = false } = {}) {
+export function fitHouse(style, { width, depth }, seed, { big = false, season = "summer", doorSide = 0 } = {}) {
   const random = seededRandom(seed * 31 + 7);
   const R = (a, b) => a + random() * (b - a);
   const rules = {
+    doorSide,
     bays: Math.max(2, Math.min(big ? 5 : 4, Math.round((width - 1.6) / 2.6))),
     depthBays: Math.max(1.8, Math.min(3.2, (depth - 3.5) / 2.6)),
     floors: big ? (random() < 0.5 ? 3 : 2) : random() < 0.55 ? 2 : 1,
@@ -85,12 +86,15 @@ export function fitHouse(style, { width, depth }, seed, { big = false } = {}) {
   let best = null;
   for (let k = 0; k < TRIES; k++) {
     const s = seed + k * 104729;
-    const box = footprint(build({ seed: s, rules, layout: true }));
+    const plan = build({ seed: s, rules, layout: true });
+    const box = footprint(plan);
     const scale = Math.min(1, width / (box.x1 - box.x0), depth / (box.z1 - box.z0));
-    if (!best || scale > best.scale) best = { seed: s, rules, box, scale };
+    if (!best || scale > best.scale) best = { seed: s, rules, box, scale, plan };
     if (scale >= 1) break;
   }
-  return best;
+  const { plan, ...fit } = best;
+  const door = plan.openings.get(plan.doorWall).find((o) => o.main);
+  return { ...fit, shell: houseShell(plan, season), entrance: door && plan.doorWall.P(door.a, 0) };
 }
 
 /** The generative house `fitHouse` chose: `{near}` parts in its own space. */

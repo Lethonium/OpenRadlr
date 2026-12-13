@@ -4,7 +4,7 @@
  * meets the real door. Everything reaches below the
  * ground, so nothing floats where the ground falls away.
  */
-import { box, colour, merge } from "../../geom.js";
+import { box, colour, ico, merge } from "../../geom.js";
 
 /** The path's width, metres. */
 export const PATH_WIDTH = 1.2;
@@ -27,7 +27,7 @@ function snowOn(geometry, season) {
   return geometry;
 }
 const LOOK = Object.freeze({
-  fence: { height: 0.9, thick: 0.08, colours: ["#f1ede4", "#8a6a4a"] },
+  fence: { height: 0.9, thick: 0.08, colours: ["#f1ede4", "#8a6a4a", "#52685b", "#674737"] },
   hedge: { height: 1.1, thick: 0.6, colours: ["#3f6a35", "#46733a", "#38602f"], autumn: ["#6a6a30", "#7a6232", "#5a6a34"] },
   wall: { height: 0.7, thick: 0.3, colours: ["#cfc6b4", "#b9ad96", "#e8e1d2"] },
 });
@@ -63,25 +63,25 @@ function pieces(x0, x1, most) {
  * The path from a door out to the pavement, in the house's frame: from a front door straight out; from a side door
  * first out from the wall, past its corner, then along the house.
  * @param {{door: {x: number, z: number, nx: number, nz: number}, reach: number, ground: (x: number, z: number) => number,
- *   scale?: number}} options `reach` where the pavement's back edge is (z), `ground(x, z)` the ground under the floor
+ *   width?: number, scale?: number}} options `reach` where the pavement's back edge is (z), `ground(x, z)` the ground under the floor
  * @returns {import("../../../../three.js").BufferGeometry}
  */
-export function yardPath({ door, reach, ground, scale = 1 }) {
+export function yardPath({ door, reach, ground, width = PATH_WIDTH, scale = 1 }) {
   const m = 1 / scale;
   const legs = [];
   let start = [door.x, door.z];
   if (Math.abs(door.nx) > 0.5) {
     // Out from the side wall far enough that the path's far edge clears it, then along the house.
-    const out = door.x + Math.sign(door.nx) * (PATH_WIDTH / 2 + 0.6) * m;
-    legs.push([[door.x, door.z], [out + (Math.sign(door.nx) * PATH_WIDTH * m) / 2, door.z]]);
-    start = [out, door.z - (PATH_WIDTH * m) / 2];
+    const out = door.x + Math.sign(door.nx) * (width / 2 + 0.6) * m;
+    legs.push([[door.x, door.z], [out + (Math.sign(door.nx) * width * m) / 2, door.z]]);
+    start = [out, door.z - (width * m) / 2];
   }
   if (reach > start[1]) for (const [z0, z1] of pieces(start[1], reach, 2 * m)) legs.push([[start[0], z0], [start[0], z1]]);
-  return merge(legs.map(([a, b]) => slab(a, b, { thick: PATH_WIDTH * m, top: 0.04 * m, ground, color: PATH })));
+  return merge(legs.map(([a, b]) => slab(a, b, { thick: width * m, top: 0.04 * m, ground, color: width > PATH_WIDTH ? colour("#9a9082") : PATH })));
 }
 
 /** A run of `kind` from `a` to `b` on the ground (x, z): posts and rails, or a hedge or wall in pieces. */
-function run(parts, a, b, { kind, ground, color }) {
+function run(parts, a, b, { kind, ground, color, pickets = false }) {
   const look = LOOK[kind];
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (length < 0.4) return;
@@ -89,6 +89,11 @@ function run(parts, a, b, { kind, ground, color }) {
   if (kind !== "fence") {
     for (const [t0, t1] of pieces(0, 1, 2 / length)) parts.push(slab(at(t0), at(t1), { thick: look.thick, top: look.height, ground, color }));
     return;
+  }
+  if (pickets) {
+    for (const [t0, t1] of pieces(0, 1, 0.24 / length)) {
+      parts.push(slab(at(t0), at(t0 + (t1 - t0) * 0.55), { thick: 0.055, top: 0.8, ground, color }));
+    }
   }
   const post = 0.08 / length;
   const bays = pieces(0, 1, 1.8 / length);
@@ -109,21 +114,33 @@ function run(parts, a, b, { kind, ground, color }) {
 /**
  * A plot's edges in its own frame (x along its street, z out to the street, the floor's level at y = 0, metres): the
  * front edge just inside its street edge round a gate at `gate` (x), and the side edge along `sideOn`'s side.
- * @param {{width: number, depth: number, front: string, side: string, sideOn: number, gate: number,
+ * @param {{width: number, depth: number, front: string, side: string, sideOn: number, gate: number, driveWidth?: number, planted?: boolean,
  *   ground: (x: number, z: number) => number, seed?: number, season?: string}} options `season`: snow on top in
  *   winter, a browner hedge in autumn
  * @returns {import("../../../../three.js").BufferGeometry | null}
  */
-export function edgeParts({ width, depth, front, side, sideOn, gate, ground, seed = 1, season = "summer" }) {
+export function edgeParts({ width, depth, front, side, sideOn, gate, driveWidth = PATH_WIDTH, planted = false, ground, seed = 1, season = "summer" }) {
   const parts = [];
   const [hw, hd] = [width / 2, depth / 2];
   if (LOOK[front]) {
     const look = LOOK[front];
     const color = tint(look, seed, season);
     const line = hd - look.thick / 2;
-    const gap = PATH_WIDTH / 2 + GATE;
-    run(parts, [-hw + look.thick / 2, line], [gate - gap, line], { kind: front, ground, color });
-    run(parts, [gate + gap, line], [hw - look.thick / 2, line], { kind: front, ground, color });
+    const gap = driveWidth / 2 + GATE;
+    const pickets = seed % 3 === 0;
+    run(parts, [-hw + look.thick / 2, line], [gate - gap, line], { kind: front, ground, color, pickets });
+    run(parts, [gate + gap, line], [hw - look.thick / 2, line], { kind: front, ground, color, pickets });
+  }
+  // A low planter in the garden strip between the fence and the pavement.
+  if (planted && width >= 6) {
+    const x = (gate > 0 ? -1 : 1) * (hw - 1.3);
+    const z = hd + 0.45;
+    parts.push(slab([x - 0.85, z], [x + 0.85, z], { thick: 0.46, top: 0.28, ground, color: colour("#99654a") }));
+    for (const offset of [-0.56, 0, 0.56]) {
+      const y = ground(x + offset, z);
+      parts.push(ico(0.31, 0, tint(LOOK.hedge, seed, season), x + offset, y + 0.4, z));
+      if (season !== "winter") parts.push(ico(0.12, 0, colour(["#eb9c4a", "#f7e9be", "#c45c82"][seed % 3]), x + offset, y + 0.68, z));
+    }
   }
   if (LOOK[side]) {
     const look = LOOK[side];

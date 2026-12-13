@@ -95,6 +95,7 @@ export function createFarmLayer(plan, { season = "summer", settings, uniforms, t
     },
     pending: () => grown?.pending() ?? 0,
     setEnvironment(env) {
+      grown?.setNight(env.night);
       const lit = setGlow(materials.glow, env.night);
       for (const farm of farms) farm.lod.light(lit);
     },

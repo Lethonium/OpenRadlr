@@ -265,3 +265,12 @@ test("lamp posts keep clear of a network road crossing the town", () => {
   const town = city({ roads: [ROAD, crossing] });
   for (const { x, z } of town.lamps) assert.ok(Math.min(Math.abs(x - 3), Math.abs(z)) >= roadHalfWidth(4) + 0.22);
 });
+
+test("the foot of a junction lamp stands behind the rounded kerb", () => {
+  const town = village({ roads: [] });
+  const radius = town.pavement + 0.55;
+  const extent = town.streetWidth / 2 + radius;
+  const { x, z } = town.junctions[1];
+  const lamp = town.lamps[1];
+  assert.ok(Math.hypot(lamp.x - x - extent, lamp.z - z - extent) + 0.22 <= radius);
+});

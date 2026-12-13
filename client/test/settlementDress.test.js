@@ -74,3 +74,10 @@ test("some plots have an edge along one side, never across a side door's path", 
     assert.ok([-1, 1].includes(edge.sideOn) && edge.sideOn !== plot.doorSide);
   }
 });
+
+test("two full-length bikes beside a wall do not overlap", () => {
+  for (const [k, plot] of plots.entries()) {
+    const [a, b] = plotBikes(plot, k + 1, { share: 1, wall: 10 });
+    if (b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 1.8);
+  }
+});

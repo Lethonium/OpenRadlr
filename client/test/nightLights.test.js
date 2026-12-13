@@ -34,10 +34,11 @@ test("lamp pools sit under the LED heads", () => {
   const layer = make();
   const pools = layer.object.getObjectByName("lamp-pools");
   const position = pools.geometry.getAttribute("position");
-  assert.equal(position.count, heads.length * 4, "one quad per lamp");
+  const count = position.count / heads.length;
+  assert.ok(Number.isInteger(count) && count > 4, "one subdivided pool per lamp");
   heads.forEach((lamp, i) => {
-    const xs = [0, 1, 2, 3].map((k) => position.getX(i * 4 + k));
-    const zs = [0, 1, 2, 3].map((k) => position.getZ(i * 4 + k));
+    const xs = Array.from({ length: count }, (_, k) => position.getX(i * count + k));
+    const zs = Array.from({ length: count }, (_, k) => position.getZ(i * count + k));
     assert.ok(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - lamp.x) < 0.01, "centred on x");
     assert.ok(Math.abs((Math.min(...zs) + Math.max(...zs)) / 2 - lamp.z) < 0.01, "centred on z");
     assert.ok(Math.abs(Math.max(...xs) - Math.min(...xs) - 11) < 0.01, "11 m wide");

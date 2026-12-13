@@ -53,12 +53,20 @@ export function createGrownBuildings({ parent, solid, uniforms, own, far, name, 
   group.name = `${name}-grown`;
   parent.add(group);
   const shared = new Map();
-  const share = (material) => {
-    const key = keyOf(material);
+  const dusk = { value: 0 };
+  const rooms = (shader) => {
+    shader.uniforms.uDusk = dusk;
+    shader.vertexShader = "attribute float roomLight; varying float vRoom;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRoom = roomLight;"); // i18n-ok
+    shader.fragmentShader = "uniform float uDusk; varying float vRoom;\n" + shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += uDusk * vRoom * vec3(1.0, 0.42 + 0.32 * vRoom, 0.19 + 0.21 * vRoom);"); // i18n-ok
+  };
+  rooms.key = "rooms";
+  const share = (material, windows = false) => {
+    const key = keyOf(material) + (windows ? "|rooms" : "");
     if (!shared.has(key)) {
       const made = own(material.clone());
       addHook(made, cloudShadows(uniforms));
       addHook(made, heightFog(uniforms));
+      if (windows) addHook(made, rooms);
       shared.set(key, made);
     }
     material.dispose();
@@ -87,7 +95,7 @@ export function createGrownBuildings({ parent, solid, uniforms, own, far, name, 
     place(object, entry.at);
     let tris = 0;
     for (const part of parts.near) {
-      const mesh = new THREE.Mesh(part.geometry, share(part.material));
+      const mesh = new THREE.Mesh(part.geometry, share(part.material, Boolean(part.geometry.attributes.roomLight)));
       mesh.castShadow = !part.noShadow;
       mesh.receiveShadow = true;
       object.add(mesh);
@@ -129,7 +137,9 @@ export function createGrownBuildings({ parent, solid, uniforms, own, far, name, 
     add({ build: recipe, stand = null, at, standAt = at, spin = null }) {
       let mesh = null;
       if (stand?.length) {
-        mesh = new THREE.Mesh(own(merge(stand.map(({ geometry }) => geometry.clone()))), solid);
+        const geometry = own(merge(stand.map((part) => part.geometry.clone())));
+        const material = geometry.attributes.roomLight ? share(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), true) : solid;
+        mesh = new THREE.Mesh(geometry, material);
         place(mesh, standAt);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
@@ -138,6 +148,7 @@ export function createGrownBuildings({ parent, solid, uniforms, own, far, name, 
       }
       entries.push({ x: at.x, z: at.z, at, build: recipe, stand: mesh, built: null, turns: [], spin });
     },
+    setNight(night) { dusk.value = night; },
     update(frame) {
       const { x, z } = frame.camera.position;
       const close = CLOSE.distance;
