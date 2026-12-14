@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRiderActions } from "../public/js/view/riderActions.js";
+import { createRiderActions, createTapPicker } from "../public/js/view/riderActions.js";
 import { createPanelStack } from "../public/js/input/panelStack.js";
 import { Blocklist } from "../public/js/ride/blocklist.js";
 import { t } from "../public/js/i18n/i18n.js";
@@ -80,4 +80,50 @@ test("Cancel and Esc close the sheet without a report", () => {
   actions.open({ id: 7, name: "Tom" });
   stack.closeTop();
   assert.deepEqual([sent, els.root.hidden, actions.isOpen], [[], true, false]);
+});
+
+
+const row = (id, name) => ({ dataset: { riderId: String(id), riderName: name } });
+const press = (target, x, y, pointerId = 1) => ({ target: { closest: () => target }, clientX: x, clientY: y, pointerId });
+
+test("a tap on a row picks its rider", () => {
+  const picked = [];
+  const tap = createTapPicker({ onPick: (rider) => picked.push(rider) });
+  tap.down(press(row(7, "Tom"), 100, 200));
+  tap.up(press(null, 103, 202));
+  assert.deepEqual(picked, [{ id: 7, name: "Tom" }]);
+});
+
+test("a scroll that starts on a row picks nobody", () => {
+  const picked = [];
+  const tap = createTapPicker({ onPick: (rider) => picked.push(rider) });
+  tap.down(press(row(7, "Tom"), 100, 200));
+  tap.up(press(null, 100, 260));
+  assert.deepEqual(picked, []);
+});
+
+test("a gesture the browser takes over for scrolling picks nobody", () => {
+  const picked = [];
+  const tap = createTapPicker({ onPick: (rider) => picked.push(rider) });
+  tap.down(press(row(7, "Tom"), 100, 200));
+  tap.cancel();
+  tap.up(press(null, 100, 200));
+  assert.deepEqual(picked, []);
+});
+
+test("the row survives a redraw between press and release", () => {
+  const picked = [];
+  const tap = createTapPicker({ onPick: (rider) => picked.push(rider) });
+  tap.down(press(row(7, "Tom"), 100, 200));
+  // The list was redrawn: the release lands on a new element, or on the list itself.
+  tap.up(press(row(9, "Someone else"), 101, 200));
+  assert.deepEqual(picked, [{ id: 7, name: "Tom" }]);
+});
+
+test("a press outside any row picks nobody", () => {
+  const picked = [];
+  const tap = createTapPicker({ onPick: (rider) => picked.push(rider) });
+  tap.down(press(null, 100, 200));
+  tap.up(press(null, 100, 200));
+  assert.deepEqual(picked, []);
 });

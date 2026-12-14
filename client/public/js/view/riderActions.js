@@ -69,3 +69,32 @@ export function createRiderActions({ els, stack, blocklist, report, onDone = () 
     },
   };
 }
+
+/** How far (CSS px) a finger may move between press and release and still be a tap, not a scroll. */
+const TAP_SLOP_PX = 10;
+
+/**
+ * Tells a tap on a rider row from a scroll that starts on one. The row is remembered on
+ * press, so a list that is redrawn before the release (the rider list is, several times a
+ * second) still picks the rider pressed; the release only has to be near the press.
+ * Wire `down`, `up` and `cancel` to `pointerdown`, `pointerup` and `pointercancel`.
+ * @param {{onPick: (rider: {id: number, name: string}) => void, slop?: number}} options
+ */
+export function createTapPicker({ onPick, slop = TAP_SLOP_PX }) {
+  let pressed = null;
+  return {
+    down(event) {
+      const row = event.target.closest?.("[data-rider-id]");
+      pressed = row ? { id: Number(row.dataset.riderId), name: row.dataset.riderName, x: event.clientX, y: event.clientY, pointerId: event.pointerId } : null;
+    },
+    up(event) {
+      const at = pressed;
+      pressed = null;
+      if (!at || event.pointerId !== at.pointerId) return;
+      if (Math.hypot(event.clientX - at.x, event.clientY - at.y) < slop) onPick({ id: at.id, name: at.name });
+    },
+    cancel() {
+      pressed = null;
+    },
+  };
+}

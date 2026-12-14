@@ -795,7 +795,7 @@ impl GameCore {
                 studio.viewers.remove(&rider_id);
             }
             self.attachments.forget(rider_id);
-            self.recent_chat.forget(rider_id);
+            self.recent_chat.left(rider_id, self.clock_s());
             if let Some(rider) = self.world.rider(rider_id) {
                 self.departed.insert(rider_id, rider.name.clone());
             }
@@ -1014,12 +1014,13 @@ impl GameCore {
         let Some(text) = sanitise_chat(text) else {
             return;
         };
-        self.recent_chat.push(rider_id, &text);
+        self.recent_chat.push(rider_id, &name, &text);
         self.broadcast(&ServerMessage::Chat { rider_id, name, text });
     }
 
     /// A joined rider's report about another human rider, with what that rider said
-    /// last; `None` for oneself, bots and riders this world doesn't know.
+    /// last; `None` for oneself, bots and riders this world doesn't know. A rider who
+    /// left can still be reported for a while ([`crate::moderation::KEEP_AFTER_LEAVING_S`]).
     pub fn report(&self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report> {
         if reporter_id == rider_id || !self.clients.contains_key(&reporter_id) {
             return None;
@@ -1028,7 +1029,11 @@ impl GameCore {
         let rider_name = match self.world.rider(rider_id) {
             Some(rider) if rider.is_bot() => return None,
             Some(rider) => rider.name.clone(),
-            None => self.departed.get(&rider_id)?.clone(),
+            None => self
+                .departed
+                .get(&rider_id)
+                .cloned()
+                .or_else(|| self.recent_chat.name_of(rider_id).map(str::to_owned))?,
         };
         Some(Report {
             reporter_id,
@@ -1068,6 +1073,7 @@ impl GameCore {
             }
         }
         self.departed.clear();
+        self.recent_chat.prune(self.clock_s());
         let notices = self.events.as_mut().map(|(events, _)| events.drain_notices());
         for notice in notices.into_iter().flatten() {
             if let Some((route, message)) = event_notice_message(notice) {
@@ -1661,6 +1667,64 @@ mod tests {
             ("Anna", "Ben", ReportReason::Chat)
         );
         assert_eq!(report.recent_chat, vec!["get off my wheel".to_owned()]);
+    }
+
+    #[test]
+    fn a_rider_who_left_can_still_be_reported_with_what_they_said() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.chat(ben, "losers");
+        game.leave(ben);
+        for _ in 0..20 {
+            game.tick();
+        }
+        let report = game.report(anna, ben, ReportReason::Chat).expect("a report");
+        assert_eq!(
+            (report.rider_name.as_str(), report.recent_chat),
+            ("Ben", vec!["losers".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_report_message_ends_up_in_the_log() {
+        use std::sync::{Arc, Mutex};
+        #[derive(Clone, Default)]
+        struct Captured(Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Captured {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let captured = Captured::default();
+        let writer = captured.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.chat(ben, "get lost");
+        tracing::subscriber::with_default(subscriber, || {
+            crate::runtime::apply(
+                &mut game,
+                crate::runtime::Command::Report {
+                    reporter_id: anna,
+                    rider_id: ben,
+                    reason: ReportReason::Chat,
+                },
+            );
+        });
+        let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+        assert!(
+            log.contains("openradlr::report") && log.contains("rider=Ben") && log.contains("get lost"),
+            "{log}"
+        );
     }
 
     #[test]

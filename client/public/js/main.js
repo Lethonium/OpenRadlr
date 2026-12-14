@@ -16,7 +16,7 @@ import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
-import { createRiderActions } from "./view/riderActions.js";
+import { createRiderActions, createTapPicker } from "./view/riderActions.js";
 import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
 import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
@@ -752,6 +752,8 @@ const MENU_NARROW_QUERY = "(max-width: 999px), (max-height: 559px)";
 const stores = rideStores(activeRider());
 
 const app = {
+  /** Riders blocked on this device (report and block, App Store guideline 1.2): their chat never shows. */
+  blocklist: new Blocklist({ storage: browserStorage() }),
   /** The rider chose "Later" on the new-version toast; it stays gone until the page reloads. */
   updateDismissed: false,
   /** Counts rider switches: a read that started for an earlier rider must not draw its result (#112). */
@@ -3478,7 +3480,7 @@ function wireConnection(connection) {
   });
   on("chat", ({ rider_id: id, name, text }) => {
     // A blocked rider's chat never shows; another rider's line opens report and block.
-    if (app.blocklist?.has(name)) return;
+    if (app.blocklist.has(name)) return;
     notify(`${name}: ${text}`, "chat", id === app.riderId ? undefined : { id, name });
   });
   on("afk_warning", (warning) => {
@@ -7779,7 +7781,6 @@ const DONE_TEXT = Object.freeze({ reported: "moderation.reported", blocked: "mod
  */
 function initModeration() {
   if (app.riderActions) return;
-  app.blocklist = new Blocklist({ storage: browserStorage() });
   const sheet = $("rider-actions");
   app.riderActions = createRiderActions({
     els: { root: sheet, title: $("rider-actions-title"), report: $("rider-actions-report"), block: $("rider-actions-block"), cancel: $("rider-actions-cancel"), reasons: [...sheet.querySelectorAll("[data-reason]")] },
@@ -7792,19 +7793,26 @@ function initModeration() {
       if (me && !$("social").hidden) renderRiderLists(me);
     },
   });
+  const open = (rider) => app.riderActions.open(rider);
   const pick = (event) => {
     const row = event.target.closest?.("[data-rider-id]");
     if (!row) return;
     event.preventDefault();
-    app.riderActions.open({ id: Number(row.dataset.riderId), name: row.dataset.riderName });
+    open({ id: Number(row.dataset.riderId), name: row.dataset.riderName });
   };
   const pickByKey = (event) => {
     if (event.key === "Enter" || event.key === " ") pick(event); // i18n-ok (key names)
   };
-  // The rider list is redrawn several times a second: a press, not a click, picks the row under it.
-  $("rider-list").addEventListener("pointerdown", pick);
+  // The rider list is redrawn several times a second, so a click can miss: a tap is told
+  // from the press and release instead, and a scroll that starts on a row opens nothing.
+  const tap = createTapPicker({ onPick: open });
+  const list = $("rider-list");
+  list.addEventListener("pointerdown", (event) => tap.down(event));
+  list.addEventListener("pointerup", (event) => tap.up(event));
+  list.addEventListener("pointercancel", () => tap.cancel());
+  // Chat lines are not redrawn: a click is a tap (the browser sends none after a scroll).
   $("feed").addEventListener("click", pick);
-  for (const list of [$("rider-list"), $("feed")]) list.addEventListener("keydown", pickByKey);
+  for (const element of [list, $("feed")]) element.addEventListener("keydown", pickByKey);
 }
 
 /** The Riders drawer's lists: humans (here and on other routes) and the bots nearby. */

@@ -37,7 +37,8 @@ The same holds on the web and Android, so this is one feature for every client, 
   without accents, with digits read as letters (`sh1t`) and runs of a letter collapsed (`fuuuck`). Only whole words
   match, so `Scunthorpe`, `assessment` and `fickle` stay.
 - `sanitise_name` and `sanitise_chat` call it, so the valley worlds, the studio and OpenBikeNet names are all covered.
-- `RecentChat` keeps each rider's last 5 chat lines per world (cleared when they leave).
+- `RecentChat` keeps each rider's name and last 5 chat lines per world, and for 5 minutes after they left, so someone
+  who says something abusive and leaves at once can still be reported with it.
 - New client message `report { rider_id, reason }`. The session limits it (3 at once, then one every 20 s,
   `report_rate_limited`). The game core returns a `Report` (both names, reason, recent chat) or nothing for oneself,
   bots and unknown riders; the runtime logs it at `WARN` under the target `openradlr::report`. Keeping the core pure
@@ -53,13 +54,24 @@ The same holds on the web and Android, so this is one feature for every client, 
   do, the reason as an `m-seg`, then Cancel, Block/Unblock (`m-danger`) and Report (primary). Cancel has the focus; Esc
   and back close it (panel stack).
 - `renderRiderList` marks other humans of this server (`data-rider-id`) and badges blocked ones; `appendFeed` marks
-  chat lines from other riders. `main.js` opens the sheet from a press on a row (the list is redrawn several times a
-  second, so `pointerdown`) or a click on a chat line, and Enter or Space from the keyboard. Incoming chat from a
+  chat lines from other riders. The rider list is redrawn several times a second, so a click on a row can miss:
+  `createTapPicker` remembers the row on `pointerdown` and opens the sheet on `pointerup` only if the pointer moved
+  less than 10 px (a scroll that starts on a row, or one the browser takes over with `pointercancel`, opens nothing).
+  Chat lines are not redrawn and open on `click`. Enter or Space from the keyboard. Incoming chat from a
   blocked name is dropped. A hint under the list says what a tap does.
+
+## Trade-offs
+
+- `report` has no reply: the client confirms it at once, also when the server drops it (a rider it no longer knows,
+  a tampered id). Only the rate limit comes back, as `report_rate_limited`. A reply would add a message type for little
+  gain; the operator sees every report that counts.
+- No metric yet. A counter such as `openradlr_reports_total{reason}` on `/internal/metrics` would let operators alert
+  on report volume; a follow-up.
 
 ## Privacy
 
-Reports put two rider names and up to 5 chat lines into the server log. Operators should say so, and how long logs
+Reports put two rider names and up to 5 chat lines into the server log. The server keeps a rider's last chat lines
+in memory while they ride and for 5 minutes after. Operators should say so, and how long logs
 are kept, in their privacy policy (docs/deploy.md, "Reports"). Blocks never leave the device.
 
 ## Testing

@@ -355,7 +355,7 @@ What App Store guideline 1.2 asks of an app with chat: a filter, a way to report
   (`Scunthorpe`, `assessment`) stay.
 - **Report**: `report` names another human rider and a reason. The server writes it to its log with both riders'
   names and the reported rider's last 5 chat lines as the server saw them (not text from the reporter), at `WARN`
-  level under the target `openradlr::report`. Reports about oneself, bots and unknown riders are dropped. See
-  [Deployment](deploy.md#reports).
+  level under the target `openradlr::report`. A rider who left can still be reported for 5 minutes, with what they
+  said. Reports about oneself, bots and unknown riders are dropped. See [Deployment](deploy.md#reports).
 - **Block**: on the device. The client keeps blocked names (`openradlr.blocked`) and hides their chat; nothing goes
   to the server.
