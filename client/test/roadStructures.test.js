@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 import * as THREE from "../public/js/three.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
+import { heightSampler } from "../public/js/view3d/scene/grassField.js";
 import { triangleCount } from "../public/js/view3d/assets/geom.js";
 import { POST_KINDS, roadPostGeometry } from "../public/js/view3d/assets/props/roadPost.js";
 import { bridgeGeometry } from "../public/js/view3d/assets/props/bridge.js";
@@ -123,14 +124,20 @@ test("a plain post is three boxes and the reflector, a snowman its balls, face, 
 
 // --- the world's placement data ----------------------------------------------------------
 
-test("the world gives the road's posts as placements, the same in every biome", () => {
+test("winter keeps the clear post sites and moves snowmen behind guardrails", () => {
   const route = flats();
   const warm = buildWorld(route);
   const cold = buildWorld(route, { biome: "winter" });
   assert.ok(Array.isArray(warm.roads.posts));
   assert.equal(warm.roads.posts.length, 174, "clear of bridges and roadside furniture");
-  assert.equal(cold.roads.posts.length, 174);
-  assert.deepEqual(cold.roads.posts.map((post) => post.position), warm.roads.posts.map((post) => post.position), "the same spots");
+  assert.ok(cold.roads.posts.length > warm.roads.posts.length);
+  const warmSites = new Set(warm.roads.posts.map((post) => post.position.join()));
+  const snow = heightSampler(cold.ground.near);
+  for (const { position: [x, y, z] } of cold.roads.posts) {
+    if (!warmSites.has([x, y, z].join())) assert.equal(y, snow(x, z));
+  }
+  const winterSites = new Set(cold.roads.posts.map((post) => post.position.join()));
+  assert.ok(warm.roads.posts.every((post) => winterSites.has(post.position.join())));
   assert.ok(warm.roads.posts.every((post) => post.kind === "post" || post.kind === "kmPost"));
   assert.ok(cold.roads.posts.every((post) => post.kind === "marker" || post.kind === "kmMarker"));
 });

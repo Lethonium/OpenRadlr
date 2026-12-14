@@ -184,3 +184,17 @@ test("a turning part keeps its own copy of the geometry when the build's scratch
   assert.equal(disposed, false, "the copy outlives the scratch");
   assert.deepEqual(kept, [mesh.geometry], "the layer owns the copy");
 });
+
+test("a hillside cottage meets the ground at the doorstep and has a downhill foundation", () => {
+  const plot = { x: 10, z: 10, facing: [0, 1], yaw: Math.PI, width: 14, depth: 14 };
+  const village = { id: "slope", center: [10, 10], plots: [plot], ground: [1], houses: "cottage", lamps: [], props: [] };
+  const near = { x0: 0, z0: 0, cell: 20, columns: 2, rows: 2, heights: [0, 0, 4, 4] };
+  const layer = createSettlementLayer({ settlements: [village] }, options("medium", { ground: { near } }));
+  const entry = layer.settlements[0];
+  const house = entry.houses[0];
+  const groundY = (house.z + house.door.z + 0.9) * 0.2;
+  entry.near.geometry.computeBoundingBox();
+  assert.ok(Math.abs(house.y - groundY) < 0.2);
+  assert.ok(entry.near.geometry.boundingBox.min.y <= 1);
+  layer.dispose();
+});

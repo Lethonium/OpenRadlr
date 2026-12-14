@@ -42,6 +42,8 @@ import { BRIDGE_HALF_LENGTH, RIVER, buildRiverPath, withRivers } from "../world/
 import { inStretch, resolveZones } from "../world/zones.js";
 import { cellKey, normalize, yawFor } from "./math.js";
 import { resolveBiome, temperate } from "./biomes/index.js";
+import { heightSampler } from "./scene/grassField.js";
+import { MASK, maskAt } from "../world/plan/masks.js";
 import { groundGrid } from "../world/groundGrid.js";
 import { paintLandUse, shadeLandPaint } from "../world/landPaint.js";
 import { shadeCasters } from "../world/groundShadeBake.js";
@@ -453,8 +455,27 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     !reserved.blocked((a[0] + b[0]) / 2, (a[2] + b[2]) / 2));
   furniture.barriers.forEach(reserveSpan);
   for (const { position: [x, , z] } of [...furniture.signs, ...spectators]) reserved.add(x, z, 1.2);
-  const markers = posts.filter(({ position: [x, , z] }) => !reserved.blocked(x, z));
-  for (const { position } of markers) position[1] = terrain.height(position[0], position[2]);
+  // A snowman faces the road along local -Z. If the shoulder is occupied,
+  // try the snowy verge behind it, away from pavement, buildings and drops.
+  const snowHeight = heightSampler(grids.near);
+  const markers = posts.filter(({ position, yaw, kind }) => {
+    const [x, y, z] = position;
+    if (!reserved.blocked(x, z)) {
+      position[1] = terrain.height(x, z);
+      return true;
+    }
+    if (kind !== "marker" && kind !== "kmMarker") return false;
+    const px = x + 2.8 * Math.sin(yaw);
+    const pz = z + 2.8 * Math.cos(yaw);
+    if (reserved.blocked(px, pz) || occupancy.blocked(px, pz, 1) || avoid(px, pz, 1)) return false;
+    if (maskAt(plan.masks, px, pz) !== MASK.verge || (clear && !clear(px, pz, 1))) return false;
+    const py = snowHeight(px, pz);
+    if (Math.abs(py - y) > 0.9 || py < ground.water + 1) return false;
+    position[0] = px;
+    position[1] = py;
+    position[2] = pz;
+    return true;
+  });
 
   // The river's colour is a bare colour or an object with colour, opacity and (frozen) ice patches.
   const river = Array.isArray(biome.river) ? { color: biome.river } : (biome.river ?? {});

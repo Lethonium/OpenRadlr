@@ -144,7 +144,8 @@ export function houseGeometry({ style: name = "cottage", season, detail, big, di
     near.push(box(0.7, rise + 1.2, 0.7, colour(painted.stone), cx, top + rise * 0.5 + 0.4, -d * 0.15), box(0.85, 0.12, 0.85, colour("#555a60"), cx, top + rise + 1.05, -d * 0.15));
   }
   const dx = front.x;
-  near.push(box(1.7, 0.22, 0.9, colour(painted.stone), dx, 0.33, d / 2 + 0.45));
+  near.push(box(1.7, 0.64, 0.9, colour(painted.stone), dx, 0.12, d / 2 + 0.45));
+  near.push(box(1.9, 0.52, 0.36, colour(painted.stone), dx, -0.04, d / 2 + 1.08));
   if (detail) near.push(box(2.0, 0.12, 1.1, colour(style.wood), dx, 3.0, d / 2 + 0.55));
   const far = [box(w, top, d, wall, 0, top / 2, 0), ...roof.far];
   return { near, far, glows, width: w, depth: d, eaves: top, door: { x: dx, y: 1.45, z: d / 2 } };

@@ -32,7 +32,7 @@ const DECK = Object.freeze({ stone: colour("#9c9486"), planks: colour("#7a6a52")
  * @property {import("../../three.js").Mesh|null} near
  * @property {import("../../three.js").Mesh|null} far
  * @property {import("../../three.js").Mesh|null} glow
- * @property {{plot: number, x: number, z: number, yaw: number, door: {x: number, y: number, z: number}}[]} houses
+ * @property {{plot: number, x: number, y: number, z: number, yaw: number, door: {x: number, y: number, z: number}}[]} houses
  * @property {{x: number, z: number, yaw: number, door: {x: number, y: number, z: number}}|null} cathedral
  */
 
@@ -73,8 +73,27 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
       const scale = Math.min(1, plot.width / house.width);
       const shift = Math.max(0, (plot.depth - house.depth * scale) / 2 - FRONT_GAP);
       const at = { x: plot.x + plot.facing[0] * shift, z: plot.z + plot.facing[1] * shift, y: settlement.ground[i], yaw: plot.yaw + Math.PI, scale };
+      // The plot low point can be a storey below the street. Fit the
+      // entrance to the rendered ground and carry the base down the slope.
+      if (heightAt) {
+        const u = Math.sin(at.yaw);
+        const v = Math.cos(at.yaw);
+        const groundAt = (x, z) => heightAt(at.x + scale * (v * x + u * z), at.z + scale * (v * z - u * x));
+        const front = house.door.z + 0.9;
+        at.y = groundAt(house.door.x, front) - 0.08 * scale;
+        let low = settlement.ground[i];
+        for (const x of [-house.width / 2, house.width / 2]) {
+          low = Math.min(low, groundAt(x, -house.depth / 2), groundAt(x, house.depth / 2));
+        }
+        const drop = at.y - low + 0.2;
+        if (drop > 0) {
+          const base = box(house.width, drop / scale, house.depth, colour("#857b70"), 0, -drop / (2 * scale), 0);
+          collector.addWorld([placed(base, at)], { far: true });
+          base.dispose();
+        }
+      }
       collector.add(house, at);
-      houses.push({ plot: i, x: at.x, z: at.z, yaw: at.yaw, door: { x: house.door.x * scale, y: house.door.y * scale, z: house.door.z * scale } });
+      houses.push({ plot: i, x: at.x, y: at.y, z: at.z, yaw: at.yaw, door: { x: house.door.x * scale, y: house.door.y * scale, z: house.door.z * scale } });
     });
     const lamp = part(BUILDINGS.streetLamp, {});
     for (const each of settlement.lamps) collector.add(lamp, { x: each.x, z: each.z, y: heightOf(each.x, each.z), yaw: each.yaw ?? 0 });
