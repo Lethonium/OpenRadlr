@@ -129,7 +129,7 @@ test("winter keeps the clear post sites and moves snowmen behind guardrails", ()
   const warm = buildWorld(route);
   const cold = buildWorld(route, { biome: "winter" });
   assert.ok(Array.isArray(warm.roads.posts));
-  assert.equal(warm.roads.posts.length, 174, "clear of bridges and roadside furniture");
+  assert.equal(warm.roads.posts.length, 161, "clear of bridges, pavements and roadside furniture");
   assert.ok(cold.roads.posts.length > warm.roads.posts.length);
   const warmSites = new Set(warm.roads.posts.map((post) => post.position.join()));
   const snow = heightSampler(cold.ground.near);

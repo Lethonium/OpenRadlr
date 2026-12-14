@@ -256,3 +256,26 @@ test("in winter the road separates the white edge paint from the darker tracks",
   const { surface, edge, rut } = roadStyle(resolveBiome("winter"));
   assert.ok(surface.every((v, i) => edge[i] > v * 1.8 && v > rut.color[i] * 1.2));
 });
+
+test("town pavements have their own tiled surface and stay visible beyond marking range", () => {
+  const { world, plan } = valley();
+  const layer = createRoadLayer({ ...roads(), strips: streetStrips(plan.settlements, world.terrain) }, options(createTracker().track));
+  const paving = layer.object.getObjectByName("pavement");
+  const asphalt = layer.object.getObjectByName("road-surface");
+  assert.ok(paving?.material.map.isDataTexture);
+  assert.notEqual(paving.material.map, asphalt.material.map);
+  layer.setEnvironment({ wetness: 1 });
+  assert.equal(paving.material.roughness, asphalt.material.roughness);
+  layer.update({ camera: { position: { x: 90000, y: 0, z: 0 } } });
+  assert.ok(paving.visible);
+  layer.dispose();
+});
+
+test("side streets follow a terrain ridge across the width of the street", () => {
+  const town = { streets: [{ points: [[0, 0], [20, 0]], width: 6 }], pavement: 2 };
+  const terrain = { height: (x, z) => -Math.abs(z) * 0.15 };
+  const streets = streetStrips([town], terrain);
+  for (const { mid } of quadsOfKind(streets, ROAD_KIND.asphalt)) {
+    assert.ok(mid[1] > terrain.height(mid[0], mid[2]));
+  }
+});

@@ -114,11 +114,11 @@ export function buildGroundGrids(terrain, ground, { season, long, regions, landU
 
 // Index the actual asphalt once, including rounded turns and decorative town streets.
 // Extend each triangle's bounds by the largest clearance queried below.
-function asphaltClearance({ positions, indices, kinds }) {
+function surfaceClearance({ positions, indices, kinds }, kind = ROAD_KIND.asphalt) {
   const cells = new Map();
   const cell = (x) => Math.floor(x / 16);
   for (let i = 0; i < indices.length; i += 3) {
-    if (kinds[indices[i]] !== ROAD_KIND.asphalt) continue;
+    if (kinds[indices[i]] !== kind) continue;
     const a = 3 * indices[i];
     const b = 3 * indices[i + 1];
     const c = 3 * indices[i + 2];
@@ -339,7 +339,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   const ridden = new Set(network ? roads.filter((road) => sharedStretches(road, [route]).length > 0) : []);
   const pads = network ? junctionPads(network) : null;
   const strips = pads ? [pads] : [];
-  const outsideBend = pads ? asphaltClearance(pads) : null;
+  const outsideBend = pads ? surfaceClearance(pads) : null;
   const posts = [];
   // Where a road crosses a river on a bridge: no posts or rails there (the parapets stand in their place).
   const onBridge = (r, d) => rivers.some((river) => river.route === r && Math.abs(r.wrap(d - river.at + r.length / 2) - r.length / 2) < BRIDGE_HALF_LENGTH + 6);
@@ -363,7 +363,10 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   }
 
   // The towns' streets, squares and pavements and the farms' drives ride with the road.
-  strips.push(streetStrips(plan.settlements, terrain, { farms: plan.farms }), townCrossings(plan.settlements));
+  const groundHeight = heightSampler(grids.near);
+  const streets = streetStrips(plan.settlements, { height: groundHeight }, { farms: plan.farms });
+  const offPavement = surfaceClearance(streets, ROAD_KIND.pavement);
+  strips.push(streets, townCrossings(plan.settlements));
 
   // Places other features must keep clear of.
   const occupancy = new Occupancy();
@@ -423,7 +426,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // The crowd follows the starting route, but an exit through its barriers
   // must be open even before a rider picks that road.
   const surface = mergeStrips(strips);
-  const clear = network ? asphaltClearance(surface) : null;
+  const clear = network ? surfaceClearance(surface) : null;
   const outside = ([x, , z]) => bankAt(x, z) > 0;
   if (junctionPoints.length) {
     const clearSegment = ({ a, b }) => outside(a) && outside(b);
@@ -457,19 +460,18 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   for (const { position: [x, , z] } of [...furniture.signs, ...spectators]) reserved.add(x, z, 1.2);
   // A snowman faces the road along local -Z. If the shoulder is occupied,
   // try the snowy verge behind it, away from pavement, buildings and drops.
-  const snowHeight = heightSampler(grids.near);
   const markers = posts.filter(({ position, yaw, kind }) => {
     const [x, y, z] = position;
-    if (!reserved.blocked(x, z)) {
+    if (!reserved.blocked(x, z) && offPavement(x, z, 0.6)) {
       position[1] = terrain.height(x, z);
       return true;
     }
     if (kind !== "marker" && kind !== "kmMarker") return false;
     const px = x + 2.8 * Math.sin(yaw);
     const pz = z + 2.8 * Math.cos(yaw);
-    if (reserved.blocked(px, pz) || occupancy.blocked(px, pz, 1) || avoid(px, pz, 1)) return false;
+    if (!offPavement(px, pz, 0.6) || reserved.blocked(px, pz) || occupancy.blocked(px, pz, 1) || avoid(px, pz, 1)) return false;
     if (maskAt(plan.masks, px, pz) !== MASK.verge || (clear && !clear(px, pz, 1))) return false;
-    const py = snowHeight(px, pz);
+    const py = groundHeight(px, pz);
     if (Math.abs(py - y) > 0.9 || py < ground.water + 1) return false;
     position[0] = px;
     position[1] = py;
