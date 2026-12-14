@@ -16,6 +16,8 @@ import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
+import { createRiderActions } from "./view/riderActions.js";
+import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
 import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
 import { adoptSnapshots } from "./profile/snapshotSync.js";
@@ -2875,8 +2877,9 @@ function callBotMoves(riders, me) {
   for (const call of app.botCalls.update({ riders, me, route: app.route, nowS: now() })) notify(t(BOT_CALL_TEXT[call.move], { name: call.name }));
 }
 
-function notify(text, kind = "event") {
-  appendFeed($("feed"), text, kind);
+/** @param {{id: number, name: string}} [rider] who wrote a chat line, for report and block */
+function notify(text, kind = "event", rider) {
+  appendFeed($("feed"), text, kind, undefined, rider);
   if (!$("hud-ticker")) return;
   const ticker = $("hud-ticker");
   const item = document.createElement("li");
@@ -3473,7 +3476,11 @@ function wireConnection(connection) {
     const text = describeEvent(event, app.riderId, app.state?.vehicle?.id ?? null);
     if (text) notify(text);
   });
-  on("chat", ({ name, text }) => notify(`${name}: ${text}`, "chat"));
+  on("chat", ({ rider_id: id, name, text }) => {
+    // A blocked rider's chat never shows; another rider's line opens report and block.
+    if (app.blocklist?.has(name)) return;
+    notify(`${name}: ${text}`, "chat", id === app.riderId ? undefined : { id, name });
+  });
   on("afk_warning", (warning) => {
     app.afkPrompt?.open(warning);
     // Show it now, not on the next frame, so focus can land on a visible button.
@@ -3566,6 +3573,7 @@ async function startRide() {
     profiles.save(app.profile);
     refreshResistance();
   });
+  initModeration();
   $("chat-form").addEventListener("submit", (event) => {
     event.preventDefault();
     app.connection.chat($("chat-input").value);
@@ -7762,12 +7770,49 @@ function onMyRoute(rider) {
   return onRoute(rider, app.route.id);
 }
 
+/** What the feed says after a report or a block. */
+const DONE_TEXT = Object.freeze({ reported: "moderation.reported", blocked: "moderation.blocked", unblocked: "moderation.unblocked" });
+
+/**
+ * Report and block (App Store guideline 1.2): a tap on another rider in the Riders drawer
+ * or on their chat line opens the sheet. Set up once; blocks are kept on this device.
+ */
+function initModeration() {
+  if (app.riderActions) return;
+  app.blocklist = new Blocklist({ storage: browserStorage() });
+  const sheet = $("rider-actions");
+  app.riderActions = createRiderActions({
+    els: { root: sheet, title: $("rider-actions-title"), report: $("rider-actions-report"), block: $("rider-actions-block"), cancel: $("rider-actions-cancel"), reasons: [...sheet.querySelectorAll("[data-reason]")] },
+    stack: panels,
+    blocklist: app.blocklist,
+    report: (riderId, reason) => app.connection?.report(riderId, reason),
+    onDone: (kind, name) => {
+      notify(t(DONE_TEXT[kind], { name }));
+      const me = app.state && myRider(app.state.riders);
+      if (me && !$("social").hidden) renderRiderLists(me);
+    },
+  });
+  const pick = (event) => {
+    const row = event.target.closest?.("[data-rider-id]");
+    if (!row) return;
+    event.preventDefault();
+    app.riderActions.open({ id: Number(row.dataset.riderId), name: row.dataset.riderName });
+  };
+  const pickByKey = (event) => {
+    if (event.key === "Enter" || event.key === " ") pick(event); // i18n-ok (key names)
+  };
+  // The rider list is redrawn several times a second: a press, not a click, picks the row under it.
+  $("rider-list").addEventListener("pointerdown", pick);
+  $("feed").addEventListener("click", pick);
+  for (const list of [$("rider-list"), $("feed")]) list.addEventListener("keydown", pickByKey);
+}
+
 /** The Riders drawer's lists: humans (here and on other routes) and the bots nearby. */
 function renderRiderLists(me) {
   const routes = routesOf(app.info);
   const elsewhere = (app.state.elsewhere ?? []).map((rider) => ({ rider, routeName: elsewhereName(rider, routes) }));
   const sections = riderSections(me, app.state.riders, app.route, elsewhere);
-  renderRiderList($("rider-list"), sections.humans, app.riderId);
+  renderRiderList($("rider-list"), sections.humans, app.riderId, { isBlocked: (name) => app.blocklist.has(name) });
   renderRiderList($("bot-list"), sections.bots, app.riderId);
   $("bot-heading").hidden = $("bot-list").hidden = sections.bots.length === 0;
 }

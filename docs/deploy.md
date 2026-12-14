@@ -245,6 +245,20 @@ closed after 120 s. Chat is limited to bursts of 5, then one message every
 is about keeping a small community server usable, not about stopping a
 determined cheater.
 
+## Reports
+
+Riders can report another rider from the app (a tap on them in the Riders drawer or on their chat line; see
+[Moderation](protocol.md#moderation)). Each report is one `WARN` line in the server log under the target
+`openradlr::report`, with both riders' names and ids, the reason and the reported rider's last chat lines:
+
+```bash
+docker compose logs server | grep openradlr::report
+```
+
+Keep `RUST_LOG` at `warn` or more detailed for them to appear (the default `info` does). Reports stay only in your
+logs; say how long you keep logs in your privacy policy. Answer them promptly: app stores expect an operator who
+acts on reports, and a support address riders can write to.
+
 ## Routes
 
 Every `*.json` file in `routes/` becomes a world riders can pick on the start

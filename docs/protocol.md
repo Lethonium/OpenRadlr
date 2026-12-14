@@ -59,7 +59,8 @@ Workout riders are exempt.
 | `pause` | – | pull over for a pause: the rider brakes to a stop (even downhill), ignores power and moves onto the shoulder; `riders[].parked` is then true. Refused with `pause_rejected` in a race, an event or a vehicle; the spin studio ignores it |
 | `resume` | – | ride on after a pause |
 | `workout` | `exercise`: `squats` \| `situps` \| `pushups` \| `jumping_jacks` \| `plank` \| `burpees` \| `sun_salutation` \| `forward_fold` \| `downward_dog` \| `cobra` \| `child_pose` \| `low_lunge` \| `pigeon` \| `null`, `side`?: `right` \| `left` | the exercise being done now, or `null` for rest; `side` applies to the sided poses `low_lunge` and `pigeon` only (default `right`; dropped for any other exercise or rest; an unknown one gets `unknown_side`); only for a `workout` rider (others get `not_in_workout`, an unknown id `unknown_exercise`). A workout rider gets `in_workout` for `input`, `start_race`, `join_race`, `join_event`, `turn`, `create_vehicle`, `board_vehicle`, `pause` and `resume`; `telemetry` is ignored |
-| `chat` | `text` (≤ 200 chars) | at most 5 in a row, then one every 2 s |
+| `chat` | `text` (≤ 200 chars) | at most 5 in a row, then one every 2 s. Offensive words are masked with `*` (as in rider names), see [Moderation](#moderation) |
+| `report` | `rider_id`, `reason`: `chat` \| `name` \| `other` | reports another human rider to the operator; no reply. 3 in a row, then one every 20 s (`report_rate_limited`). See [Moderation](#moderation) |
 | `leave` | – | leaving on purpose: the rider is removed at once and the server closes the connection |
 | `stay` | – | answer to an `afk_warning` that has `can_stay`; ignored when no warning is open or it is the final one. Leave now in that warning sends `leave` |
 | `look` | `look`: 1–48 characters of `0-9a-z` | the rider's look (#25), a code the clients define (`client/public/js/profile/riderLook.js`); the server keeps it and passes it on unread as `riders[].look`. Send it after `joined` and again on a change; a malformed code gets `invalid_look` |
@@ -178,7 +179,7 @@ Error codes: `bad_message`, `protocol_mismatch`, `hello_required`,
 `join_required`, `already_joined`, `invalid_name`, `invalid_weight`,
 `server_full`, `unknown_route`, `race_rejected`, `pause_rejected` (no pause in a race, event or vehicle), `unknown_event`, `event_not_open` (the lobby is not open yet), `event_closed` (a race has started), `not_on_route` (the event is on another route), `turn_rejected` (no such road
 at the junction ahead, or entered in a race), `device_not_allowed` (the
-server turned the simulated trainer or phone paddles off), `chat_rate_limited`,
+server turned the simulated trainer or phone paddles off), `chat_rate_limited`, `report_rate_limited`,
 `unknown_vehicle` (no vehicle has this code), `vehicle_full`, `vehicle_elsewhere` (the code
 belongs to another world; `message` is `route:<id>` to rejoin with), `not_captain`, `in_event` (seated riders can't join events or races and the other way round),
 `invalid_vehicle` (unsupported kind or seat count), `vehicle_rate_limited` (`create_vehicle` and `board_vehicle` share a slow per-connection limit: 3 at once, then one every 2 s), `already_aboard`, `in_vehicle` (joining an event while seated),
@@ -343,3 +344,18 @@ of the raw 64-byte `r‖s`, what WebCrypto's `sign` returns), next to `public_ke
 - `public_key` without `signature` (a client before 0032): accepted, the key unverified.
 
 Both fields are additive within protocol version 2.
+
+## Moderation
+
+What App Store guideline 1.2 asks of an app with chat: a filter, a way to report and a way to block.
+
+- **Filter**: the server masks offensive words (a built-in list in English, German, French and Spanish, in
+  `server/crates/server/src/moderation.rs`) in chat and in rider names, one `*` per character. Case, accents, digits
+  for letters (`sh1t`) and stretched letters (`fuuuck`) don't hide a word; words that only contain one
+  (`Scunthorpe`, `assessment`) stay.
+- **Report**: `report` names another human rider and a reason. The server writes it to its log with both riders'
+  names and the reported rider's last 5 chat lines as the server saw them (not text from the reporter), at `WARN`
+  level under the target `openradlr::report`. Reports about oneself, bots and unknown riders are dropped. See
+  [Deployment](deploy.md#reports).
+- **Block**: on the device. The client keeps blocked names (`openradlr.blocked`) and hides their chat; nothing goes
+  to the server.
