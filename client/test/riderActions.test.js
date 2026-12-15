@@ -127,3 +127,25 @@ test("a press outside any row picks nobody", () => {
   tap.up(press(null, 100, 200));
   assert.deepEqual(picked, []);
 });
+
+test("while a finger is on a row the list holds still, so the row isn't replaced under it", () => {
+  const tap = createTapPicker({ onPick: () => {}, now: () => 0 });
+  tap.down(press(row(7, "Tom"), 100, 200));
+  assert.equal(tap.held, true);
+  tap.up(press(null, 100, 200));
+  assert.equal(tap.held, false);
+});
+
+test("a press that never ends lets the list move again after a moment", () => {
+  let t = 0;
+  const tap = createTapPicker({ onPick: () => {}, now: () => t });
+  tap.down(press(row(7, "Tom"), 100, 200));
+  t = 2000;
+  assert.equal(tap.held, false);
+});
+
+test("a press outside any row doesn't hold the list", () => {
+  const tap = createTapPicker({ onPick: () => {}, now: () => 0 });
+  tap.down(press(null, 100, 200));
+  assert.equal(tap.held, false);
+});
