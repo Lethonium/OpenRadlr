@@ -57,7 +57,10 @@ The same holds on the web and Android, so this is one feature for every client, 
   chat lines from other riders. The rider list is redrawn several times a second, so a click on a row can miss:
   `createTapPicker` remembers the row on `pointerdown` and opens the sheet on `pointerup` only if the pointer moved
   less than 10 px (a scroll that starts on a row, or one the browser takes over with `pointercancel`, opens nothing).
-  Chat lines are not redrawn and open on `click`. Enter or Space from the keyboard. Incoming chat from a
+  The same detection serves chat lines: on iOS a tap on a plain text line gives no `click` but starts a text
+  selection, so rows and lines are `role="button"` without text selection. While a finger is on a row the rider
+  list is not redrawn (at most 1.5 s), since iOS sends the release to the replaced row. Enter or Space from the
+  keyboard. Incoming chat from a
   blocked name is dropped. A hint under the list says what a tap does.
 
 ## Trade-offs

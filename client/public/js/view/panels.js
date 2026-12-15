@@ -204,6 +204,7 @@ export function renderRiderList(list, entries, myId, moderation) {
         item.dataset.riderId = String(rider.id);
         item.dataset.riderName = rider.name;
         item.tabIndex = 0;
+        item.setAttribute("role", "button");
         item.setAttribute("aria-haspopup", "dialog");
       }
       // The name gives way to the badges: a bot is always marked, however long its name.
@@ -240,6 +241,7 @@ export function appendFeed(feed, text, kind = "event", maxItems = 50, rider) {
     item.dataset.riderId = String(rider.id);
     item.dataset.riderName = rider.name;
     item.tabIndex = 0;
+    item.setAttribute("role", "button");
     item.setAttribute("aria-haspopup", "dialog");
   }
   feed.append(item);

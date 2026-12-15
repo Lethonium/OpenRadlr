@@ -72,20 +72,28 @@ export function createRiderActions({ els, stack, blocklist, report, onDone = () 
 
 /** How far (CSS px) a finger may move between press and release and still be a tap, not a scroll. */
 const TAP_SLOP_PX = 10;
+/** The longest a press holds the list still, should its release never come. */
+const HOLD_MS = 1500;
 
 /**
  * Tells a tap on a rider row from a scroll that starts on one. The row is remembered on
  * press, so a list that is redrawn before the release (the rider list is, several times a
  * second) still picks the rider pressed; the release only has to be near the press.
+ * While a row is pressed, `held` is true and the list must not be redrawn: on iOS a
+ * release on a row that was replaced goes to the old row and never reaches the list.
  * Wire `down`, `up` and `cancel` to `pointerdown`, `pointerup` and `pointercancel`.
- * @param {{onPick: (rider: {id: number, name: string}) => void, slop?: number}} options
+ * @param {{onPick: (rider: {id: number, name: string}) => void, slop?: number, now?: () => number}} options
  */
-export function createTapPicker({ onPick, slop = TAP_SLOP_PX }) {
+export function createTapPicker({ onPick, slop = TAP_SLOP_PX, now = () => Date.now() }) {
   let pressed = null;
   return {
     down(event) {
       const row = event.target.closest?.("[data-rider-id]");
-      pressed = row ? { id: Number(row.dataset.riderId), name: row.dataset.riderName, x: event.clientX, y: event.clientY, pointerId: event.pointerId } : null;
+      pressed = row ? { id: Number(row.dataset.riderId), name: row.dataset.riderName, x: event.clientX, y: event.clientY, pointerId: event.pointerId, at: now() } : null;
+    },
+    /** True while a row is pressed (at most HOLD_MS): redraw the list later. */
+    get held() {
+      return pressed !== null && now() - pressed.at < HOLD_MS;
     },
     up(event) {
       const at = pressed;

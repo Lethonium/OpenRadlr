@@ -7806,13 +7806,15 @@ function initModeration() {
   // The rider list is redrawn several times a second, so a click can miss: a tap is told
   // from the press and release instead, and a scroll that starts on a row opens nothing.
   const tap = createTapPicker({ onPick: open });
+  app.riderListTap = tap;
   const list = $("rider-list");
-  list.addEventListener("pointerdown", (event) => tap.down(event));
-  list.addEventListener("pointerup", (event) => tap.up(event));
-  list.addEventListener("pointercancel", () => tap.cancel());
-  // Chat lines are not redrawn: a click is a tap (the browser sends none after a scroll).
-  $("feed").addEventListener("click", pick);
-  for (const element of [list, $("feed")]) element.addEventListener("keydown", pickByKey);
+  // Taps on chat lines go the same way: iOS doesn't send a click for a tap on plain text.
+  for (const element of [list, $("feed")]) {
+    element.addEventListener("pointerdown", (event) => tap.down(event));
+    element.addEventListener("pointerup", (event) => tap.up(event));
+    element.addEventListener("pointercancel", () => tap.cancel());
+    element.addEventListener("keydown", pickByKey);
+  }
 }
 
 /** The Riders drawer's lists: humans (here and on other routes) and the bots nearby. */
@@ -7829,8 +7831,9 @@ function updatePanels() {
   const me = myRider(app.state.riders);
   if (!me) return;
   if (app.menuDialog?.isOpen) renderMenuStatus();
-  // The lists are rebuilt only while their drawer is open (opening it renders them).
-  if (!$("social").hidden) renderRiderLists(me);
+  // The lists are rebuilt only while their drawer is open (opening it renders them), and not
+  // while a finger is on a rider row: iOS would send the release to the replaced row.
+  if (!$("social").hidden && !app.riderListTap?.held) renderRiderLists(me);
   renderOnline();
   renderGoalLine();
   if (app.layout === "broadcast") renderRiderList($("hud-nearby"), nearbyRiders(me, app.state.riders, app.route, 7), app.riderId);
