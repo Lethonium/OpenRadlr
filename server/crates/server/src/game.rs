@@ -6,6 +6,7 @@
 //! [`MessageSink`], so tests can plug in an in-memory sink while production
 //! plugs in a channel to the WebSocket writer (see [`crate::runtime`]).
 
+use crate::moderation::{mask_offensive, RecentChat, Report, ReportReason};
 use crate::obn::outbox::LocalRider;
 use crate::obn::remote::{RemoteEvent, RemoteRider, Remotes};
 use crate::obn::SharedRoute;
@@ -153,7 +154,7 @@ pub(crate) fn sanitise_name(name: &str) -> Option<String> {
     let name: String = name.chars().filter(|c| !is_invisible(*c)).collect();
     let name = name.trim();
     let valid = !name.is_empty() && name.chars().count() <= MAX_NAME_CHARS && !name.chars().any(char::is_control);
-    valid.then(|| name.to_owned())
+    valid.then(|| mask_offensive(name))
 }
 
 /// Like [`sanitise_name`] for text from another app: instead of refusing a name
@@ -169,7 +170,7 @@ pub(crate) fn valid_weight(weight_kg: f64) -> bool {
     weight_kg.is_finite() && (30.0..=200.0).contains(&weight_kg)
 }
 
-/// Trims chat text and drops control characters; `None` if nothing is left.
+/// Trims chat text, drops control characters and masks offensive words; `None` if nothing is left.
 pub(crate) fn sanitise_chat(text: &str) -> Option<String> {
     let text: String = text
         .trim()
@@ -177,7 +178,7 @@ pub(crate) fn sanitise_chat(text: &str) -> Option<String> {
         .filter(|c| !c.is_control() && !is_invisible(*c))
         .take(MAX_CHAT_CHARS)
         .collect();
-    (!text.is_empty()).then_some(text)
+    (!text.is_empty()).then(|| mask_offensive(&text))
 }
 
 struct Client {
@@ -215,6 +216,8 @@ pub struct GameCore {
     obn: Option<Obn>,
     /// The link to the spin studio building, if this world has one.
     studio: Option<StudioLink>,
+    /// What each rider said last, for reports.
+    recent_chat: RecentChat,
 }
 
 /// What a world with the spin studio building needs: the shared registry, where
@@ -299,6 +302,7 @@ impl GameCore {
             departed: HashMap::new(),
             obn: None,
             studio: None,
+            recent_chat: RecentChat::default(),
         }
     }
 
@@ -791,6 +795,7 @@ impl GameCore {
                 studio.viewers.remove(&rider_id);
             }
             self.attachments.forget(rider_id);
+            self.recent_chat.left(rider_id, self.clock_s());
             if let Some(rider) = self.world.rider(rider_id) {
                 self.departed.insert(rider_id, rider.name.clone());
             }
@@ -1009,7 +1014,35 @@ impl GameCore {
         let Some(text) = sanitise_chat(text) else {
             return;
         };
+        self.recent_chat.push(rider_id, &name, &text);
         self.broadcast(&ServerMessage::Chat { rider_id, name, text });
+    }
+
+    /// A joined rider's report about another human rider, with what that rider said
+    /// last; `None` for oneself, bots and riders this world doesn't know. A rider who
+    /// left can still be reported for a while ([`crate::moderation::KEEP_AFTER_LEAVING_S`]).
+    pub fn report(&self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report> {
+        if reporter_id == rider_id || !self.clients.contains_key(&reporter_id) {
+            return None;
+        }
+        let reporter_name = self.world.rider(reporter_id)?.name.clone();
+        let rider_name = match self.world.rider(rider_id) {
+            Some(rider) if rider.is_bot() => return None,
+            Some(rider) => rider.name.clone(),
+            None => self
+                .departed
+                .get(&rider_id)
+                .cloned()
+                .or_else(|| self.recent_chat.name_of(rider_id).map(str::to_owned))?,
+        };
+        Some(Report {
+            reporter_id,
+            reporter_name,
+            rider_id,
+            rider_name,
+            reason,
+            recent_chat: self.recent_chat.of(rider_id),
+        })
     }
 
     /// Advances the simulation by one tick and sends out events, state and
@@ -1040,6 +1073,7 @@ impl GameCore {
             }
         }
         self.departed.clear();
+        self.recent_chat.prune(self.clock_s());
         let notices = self.events.as_mut().map(|(events, _)| events.drain_notices());
         for notice in notices.into_iter().flatten() {
             if let Some((route, message)) = event_notice_message(notice) {
@@ -1290,6 +1324,10 @@ impl Game for GameCore {
 
     fn chat(&mut self, rider_id: RiderId, text: &str) {
         GameCore::chat(self, rider_id, text);
+    }
+
+    fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report> {
+        GameCore::report(self, reporter_id, rider_id, reason)
     }
 
     fn tick(&mut self) {
@@ -1598,6 +1636,109 @@ mod tests {
         assert!(anna_sink.take().contains(&expected));
         let ben = ben_sink.take();
         assert_eq!(count(&ben, |m| matches!(m, ServerMessage::Chat { .. })), 1);
+    }
+
+    #[test]
+    fn offensive_words_in_chat_are_masked() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (_, ben_sink) = join(&mut game, "Ben");
+        game.chat(anna, "what a shit climb");
+        assert!(ben_sink
+            .take()
+            .iter()
+            .any(|m| matches!(m, ServerMessage::Chat { text, .. } if text == "what a **** climb")));
+    }
+
+    #[test]
+    fn offensive_words_in_a_name_are_masked() {
+        assert_eq!(sanitise_name("Fucker Joe").as_deref(), Some("****** Joe"));
+    }
+
+    #[test]
+    fn a_report_names_both_riders_and_carries_what_the_rider_said() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.chat(ben, "get off my wheel");
+        let report = game.report(anna, ben, ReportReason::Chat).expect("a report");
+        assert_eq!(
+            (report.reporter_name.as_str(), report.rider_name.as_str(), report.reason),
+            ("Anna", "Ben", ReportReason::Chat)
+        );
+        assert_eq!(report.recent_chat, vec!["get off my wheel".to_owned()]);
+    }
+
+    #[test]
+    fn a_rider_who_left_can_still_be_reported_with_what_they_said() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.chat(ben, "losers");
+        game.leave(ben);
+        for _ in 0..20 {
+            game.tick();
+        }
+        let report = game.report(anna, ben, ReportReason::Chat).expect("a report");
+        assert_eq!(
+            (report.rider_name.as_str(), report.recent_chat),
+            ("Ben", vec!["losers".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_report_message_ends_up_in_the_log() {
+        use std::sync::{Arc, Mutex};
+        #[derive(Clone, Default)]
+        struct Captured(Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Captured {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let captured = Captured::default();
+        let writer = captured.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.chat(ben, "get lost");
+        tracing::subscriber::with_default(subscriber, || {
+            crate::runtime::apply(
+                &mut game,
+                crate::runtime::Command::Report {
+                    reporter_id: anna,
+                    rider_id: ben,
+                    reason: ReportReason::Chat,
+                },
+            );
+        });
+        let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+        assert!(
+            log.contains("openradlr::report") && log.contains("rider=Ben") && log.contains("get lost"),
+            "{log}"
+        );
+    }
+
+    #[test]
+    fn a_rider_cannot_report_themselves() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        assert!(game.report(anna, anna, ReportReason::Name).is_none());
+    }
+
+    #[test]
+    fn a_report_about_an_unknown_rider_is_dropped() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        assert!(game.report(anna, 9999, ReportReason::Other).is_none());
     }
 
     #[test]

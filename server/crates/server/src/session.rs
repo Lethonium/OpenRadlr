@@ -7,6 +7,7 @@
 
 use crate::afk::{AfkEvent, AfkWatch};
 use crate::guard::{ConnectionLimits, TokenBucket};
+use crate::moderation::ReportReason;
 use crate::pair_codes::PAIR_CODE_TTL_S;
 use crate::protocol::{
     valid_look, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint, ServerMessage, Side, PROTOCOL_VERSION,
@@ -118,6 +119,10 @@ pub enum PlayerCommand {
     Chat {
         text: String,
     },
+    Report {
+        rider_id: RiderId,
+        reason: ReportReason,
+    },
     CreateVehicle {
         kind: String,
         seats: u8,
@@ -142,6 +147,11 @@ pub enum PlayerCommand {
     },
 }
 
+/// Reports a connection may send at once.
+const REPORT_BURST: f64 = 3.0;
+/// Seconds until one more report is allowed.
+const REPORT_INTERVAL_S: f64 = 20.0;
+
 pub struct Session {
     phase: Phase,
     info: Arc<ServerInfo>,
@@ -150,6 +160,8 @@ pub struct Session {
     chat: TokenBucket,
     vehicles: TokenBucket,
     display: TokenBucket,
+    /// Reports: a few at once, then one every [`REPORT_INTERVAL_S`].
+    reports: TokenBucket,
     dropped: u32,
     opened_s: f64,
     last_message_s: f64,
@@ -171,6 +183,7 @@ impl Session {
             chat: TokenBucket::new(limits.chat_burst, 1.0 / limits.chat_interval_s.max(0.001)),
             vehicles: TokenBucket::new(limits.vehicle_burst, 1.0 / limits.vehicle_interval_s.max(0.001)),
             display: TokenBucket::new(2.0, 2.0),
+            reports: TokenBucket::new(REPORT_BURST, 1.0 / REPORT_INTERVAL_S),
             dropped: 0,
             opened_s: now_s,
             last_message_s: now_s,
@@ -435,6 +448,13 @@ impl Session {
                 }
             }
             (Phase::Joined(_), ClientMessage::Leave) => Action::Leave,
+            (Phase::Joined(_), ClientMessage::Report { rider_id, reason }) => {
+                if self.reports.allow(now_s) {
+                    Action::Forward(PlayerCommand::Report { rider_id, reason })
+                } else {
+                    Action::Reply(ServerMessage::error("report_rate_limited", "one report at a time"))
+                }
+            }
             (Phase::Joined(_), ClientMessage::Chat { text }) => {
                 if self.chat.allow(now_s) {
                     Action::Forward(PlayerCommand::Chat { text })
@@ -799,6 +819,30 @@ mod tests {
             let action = s.on_text(r#"{"type":"telemetry","power":200}"#, 1.0 + f64::from(i) * 0.1);
             assert!(matches!(action, Action::Forward(_)), "message {i} was limited");
         }
+    }
+
+    #[test]
+    fn a_report_is_forwarded_with_its_reason() {
+        let mut s = joined_session();
+        let report = r#"{"type":"report","rider_id":7,"reason":"name"}"#;
+        assert!(matches!(
+            s.on_text(report, 1.0),
+            Action::Forward(PlayerCommand::Report {
+                rider_id: 7,
+                reason: ReportReason::Name
+            })
+        ));
+    }
+
+    #[test]
+    fn reports_have_their_own_slow_limit() {
+        let mut s = joined_session();
+        let report = r#"{"type":"report","rider_id":7,"reason":"chat"}"#;
+        for _ in 0..REPORT_BURST as usize {
+            assert!(matches!(s.on_text(report, 1.0), Action::Forward(_)));
+        }
+        assert!(is_error(&s.on_text(report, 1.0), "report_rate_limited"));
+        assert!(matches!(s.on_text(report, 1.0 + REPORT_INTERVAL_S), Action::Forward(_)));
     }
 
     #[test]

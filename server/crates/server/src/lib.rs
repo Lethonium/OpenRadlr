@@ -36,6 +36,7 @@ pub mod headers;
 pub mod healthcheck;
 pub mod http;
 pub mod map_file;
+pub mod moderation;
 pub mod obn;
 pub mod pair_codes;
 pub mod players;
