@@ -93,6 +93,16 @@ test("the look, goals and language sync as wholes", async () => {
   assert.equal(storage.getItem("openradlr.locale"), "de");
 });
 
+test("the rider's training plan follows their account as one setting", async () => {
+  const key = "openradlr.trainingPlan";
+  const value = JSON.stringify({ version: 1, id: "return", startedAt: 100, moves: {}, done: [] });
+  const storage = memoryStorage({ [key]: value });
+  await adopt(storage, []);
+  const other = memoryStorage();
+  await adopt(other, [{ riderId: "r1", snapshot: { sync: syncSection(storage) } }]);
+  assert.equal(other.getItem(key), value);
+});
+
 test("a value removed here syncs as removed", async () => {
   const storage = memoryStorage({ [GOALS]: "{}" });
   await adopt(storage, [], { now: 100 });

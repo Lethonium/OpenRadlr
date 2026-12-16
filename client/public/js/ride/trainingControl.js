@@ -31,6 +31,8 @@ export class TrainingControl extends Emitter {
   /** A locked workout (the FTP test) can't be adjusted or skipped. */
   #locked = false;
   #state = null;
+  // A planned workout earns credit only if all its blocks were ridden.
+  #onComplete = null;
 
   /** @param {{ftp: number, canControl?: boolean}} options */
   constructor({ ftp, canControl = true }) {
@@ -50,6 +52,7 @@ export class TrainingControl extends Emitter {
     if (mode === "erg" && !this.canControl) return false;
     if (mode === "sim") {
       this.player = null;
+      this.#onComplete = null;
       this.#locked = false;
     }
     this.mode = mode;
@@ -79,7 +82,8 @@ export class TrainingControl extends Emitter {
     return true;
   }
 
-  startWorkout(workout, { locked = false } = {}) {
+  startWorkout(workout, { locked = false, onComplete = null } = {}) {
+    this.#onComplete = onComplete;
     this.#locked = locked;
     this.player = new WorkoutPlayer(workout, this.ftp);
     this.intensity = 1;
@@ -91,12 +95,14 @@ export class TrainingControl extends Emitter {
   stopWorkout() {
     if (!this.player) return;
     this.player = null;
+    this.#onComplete = null;
     this.#locked = false;
     this.emit("change");
   }
 
   skipSegment() {
     if (this.#locked) return;
+    this.#onComplete = null;
     this.player?.skipSegment();
   }
 
@@ -113,6 +119,9 @@ export class TrainingControl extends Emitter {
       this.player = null;
       this.#locked = false;
       this.ergTarget = Math.round((this.ftp * 0.5) / ERG_LIMITS.step) * ERG_LIMITS.step;
+      const complete = this.#onComplete;
+      this.#onComplete = null;
+      complete?.();
       this.emit("workoutFinished", workout);
       this.emit("change");
     }

@@ -21,6 +21,7 @@
 
 import { loadAchievements, saveAchievements } from "./achievements.js";
 import { DEFAULT_PROFILE, keepValid } from "./profileStore.js";
+import { PLAN_KEY } from "./planSchedule.js";
 import { GOALS_KEY } from "./seasonGoals.js";
 import { LOOK_KEY } from "./riderLook.js";
 
@@ -41,7 +42,7 @@ const FTP_FIELDS = ["ftp", "ftpSource", "ftpDate", "ftpDismissed", "levelW"];
 const OWN_FIELDS = ["publicKey", "privateKeyJwk"];
 const PROFILE_FIELDS = Object.keys(DEFAULT_PROFILE).filter((key) => !FTP_FIELDS.includes(key) && !OWN_FIELDS.includes(key));
 /** Settings that follow the rider rather than the screen. */
-const SETTINGS = { look: LOOK_KEY, goals: GOALS_KEY, locale: "openradlr.locale", coachVoice: "openradlr.coach-voice" };
+const SETTINGS = { look: LOOK_KEY, goals: GOALS_KEY, trainingPlan: PLAN_KEY, locale: "openradlr.locale", coachVoice: "openradlr.coach-voice" };
 
 function parse(text, fallback) {
   try {
