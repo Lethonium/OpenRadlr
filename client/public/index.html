@@ -46,6 +46,7 @@
     <link rel="modulepreload" href="js/profile/achievements.js" />
     <link rel="modulepreload" href="js/profile/advent.js" />
     <link rel="modulepreload" href="js/profile/backup.js" />
+    <link rel="modulepreload" href="js/profile/cafeCards.js" />
     <link rel="modulepreload" href="js/profile/level.js" />
     <link rel="modulepreload" href="js/profile/localData.js" />
     <link rel="modulepreload" href="js/profile/myBoards.js" />
@@ -109,6 +110,7 @@
     <link rel="modulepreload" href="js/view/adventView.js" />
     <link rel="modulepreload" href="js/view/badges.js" />
     <link rel="modulepreload" href="js/view/boardCrop.js" />
+    <link rel="modulepreload" href="js/view/cafeCardsView.js" />
     <link rel="modulepreload" href="js/view/canvas.js" />
     <link rel="modulepreload" href="js/view/deleteConfirm.js" />
     <link rel="modulepreload" href="js/view/deviceSetup.js" />
@@ -704,6 +706,11 @@
                 <div class="menu-page" data-menu-page="achievements" role="region" aria-labelledby="profile-nav-achievements" hidden>
                   <header class="m-page-head"><div><h2 class="m-display" data-i18n="profilePage.achievements">Achievements</h2><p id="profile-achievements-count"></p></div></header>
                   <section class="m-panel m-glass">
+                    <div id="profile-cafes" class="m-field" hidden>
+                      <h3 class="m-field-label" data-i18n="cafe.title">Café stamp cards</h3>
+                      <p class="m-hint" id="profile-cafe-hint"></p>
+                      <ul class="m-cards cafe-cards" id="profile-cafe-cards"></ul>
+                    </div>
                     <ul id="profile-achievements" class="achievement-grid"></ul>
                   </section>
                 </div>

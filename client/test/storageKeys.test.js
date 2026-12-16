@@ -13,6 +13,7 @@ const RIDER_KEYS = [
   "openride.profile.v1",
   "openradlr.summits",
   "openradlr.lemons",
+  "openradlr.cafeStamps",
   "openradlr.achievements",
   "openradlr.look",
   "openradlr.goals",
