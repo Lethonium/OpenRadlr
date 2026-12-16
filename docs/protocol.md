@@ -128,6 +128,26 @@ Event kinds: `rider_joined`, `rider_left`, `race_countdown`, `race_started`,
 `rider_finished` (`position`, `time_s`), `race_finished`. Events go to the
 riders of the route they happen on; chat goes to everyone on the map.
 
+### Riding buddy
+
+On a free ride a client can add this optional field to `join` (#96).
+
+```json
+{ "buddy": { "name": "Gus Tailwind", "days_away": 14, "recent_load": 33 } }
+```
+
+The cast is `Gus Tailwind`, `Penny Farthing` and `Sally Sprocket`. Other
+names are ignored. Both numbers are unsigned 16-bit integers. `days_away`
+is the difference in local calendar days since the last ride started
+(`null` or omitted without history). `recent_load` is that ride's load
+rounded to whole points (default 0). The server uses these to choose a pace
+and never echoes them. A successful reattach keeps the existing buddy.
+
+When a bot is available the server adds `is_buddy: true` to that bot in the
+requesting rider's `state.riders[]`. Other riders see an ordinary bot. Wait
+for the flag before greeting the rider. It can arrive after the initial
+snapshot and two bots can share a name. Both changes are additive in v2.
+
 ### Scheduled events
 
 `state.event` is present while a scheduled event of your route is in its lobby

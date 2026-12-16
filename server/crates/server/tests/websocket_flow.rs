@@ -161,6 +161,46 @@ async fn telemetry_moves_the_rider() {
 }
 
 #[tokio::test]
+async fn join_brings_the_chosen_buddy_and_only_marks_it_for_its_rider() {
+    let addr = start_server(8).await;
+    let mut anna = connect(addr).await;
+    hello(&mut anna).await;
+    send(&mut anna, r#"{"type":"join","name":"Anna","weight_kg":72,"buddy":{"name":"Gus Tailwind","days_away":14,"recent_load":0}}"#).await;
+    expect_type(&mut anna, "joined").await;
+    // The join snapshot may precede optional settings such as the rider's device.
+    let buddy = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let state = expect_type(&mut anna, "state").await;
+            if let Some(bot) = state["riders"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["is_buddy"] == true)
+            {
+                return bot.clone();
+            }
+        }
+    })
+    .await
+    .expect("a state with Anna's buddy");
+    assert_eq!(buddy["name"], "Gus Tailwind");
+    assert_eq!(buddy["is_bot"], true);
+    assert!(buddy.get("days_away").is_none());
+
+    let mut ben = connect(addr).await;
+    hello(&mut ben).await;
+    send(&mut ben, r#"{"type":"join","name":"Ben","weight_kg":75}"#).await;
+    let view = expect_type(&mut ben, "state").await;
+    let same_bot = view["riders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == buddy["id"])
+        .unwrap();
+    assert!(same_bot.get("is_buddy").is_none());
+}
+
+#[tokio::test]
 async fn a_wrong_protocol_version_is_refused() {
     let addr = start_server(0).await;
     let mut socket = connect(addr).await;

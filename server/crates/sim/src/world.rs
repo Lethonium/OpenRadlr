@@ -31,6 +31,7 @@ use crate::vehicle::{Vehicle, VehicleId, VehicleKind, VehicleParams};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+mod buddy;
 mod vehicles;
 
 pub type RiderId = u32;
@@ -318,6 +319,7 @@ struct Slot {
 /// What a bot sees around it in one step (see `World::bot_surroundings`).
 #[derive(Debug, Clone, Copy, Default)]
 struct Surroundings {
+    buddy_power: Option<f64>,
     line_ahead: Option<LineAhead>,
     passer: Option<Passer>,
     wheel_behind: bool,
@@ -346,6 +348,7 @@ pub struct World {
     steps: Vec<Vec<Step>>,
     config: SimConfig,
     riders: BTreeMap<RiderId, Rider>,
+    buddies: BTreeMap<RiderId, buddy::Buddy>,
     next_id: RiderId,
     races: Vec<RouteRace>,
     rng: Box<dyn RandomSource>,
@@ -428,6 +431,7 @@ impl World {
             steps,
             config,
             riders: BTreeMap::new(),
+            buddies: BTreeMap::new(),
             next_id: 1,
             races,
             rng,
@@ -727,6 +731,7 @@ impl World {
             .values()
             .filter(|r| r.is_bot() && r.route == route && !self.seat_of.contains_key(&r.id))
             .map(|r| r.id)
+            .filter(|id| !self.buddies.contains_key(id))
             .collect();
         for id in bots {
             if self.rng.next_f64() < self.config.bot_race_share {
@@ -926,7 +931,9 @@ impl World {
                         human_m: near.human_m,
                         waiting_for_group: near.waiting_for_group,
                     };
-                    rider.power = brain.power(&situation, self.rng.as_mut(), dt);
+                    rider.power = near
+                        .buddy_power
+                        .unwrap_or_else(|| brain.power(&situation, self.rng.as_mut(), dt));
                     rider.cadence = Some(85.0);
 
                     if !seated {
@@ -1292,22 +1299,22 @@ impl World {
             .count()
     }
 
+    fn free_human(&self, r: &Rider) -> bool {
+        !r.is_bot()
+            && r.off_route.is_none()
+            && !r.workout
+            && !r.in_group_ride
+            && !r.turns_locked
+            && !self.is_entered(r.id)
+            && !self.is_seated(r.id)
+    }
+
     /// Humans riding `route` freely, who keep bots around them: on the route,
     /// not in a workout, a vehicle, a race or an event. Their position and level.
     fn company_humans(&self, route: RouteIndex) -> Vec<(f64, f64)> {
-        let entrants = &self.races[route].entrants;
         self.riders
             .values()
-            .filter(|r| {
-                r.route == route
-                    && !r.is_bot()
-                    && r.off_route.is_none()
-                    && !r.workout
-                    && !r.in_group_ride
-                    && !r.turns_locked
-                    && !entrants.contains(&r.id)
-                    && !self.seat_of.contains_key(&r.id)
-            })
+            .filter(|r| r.route == route && self.free_human(r))
             .map(|r| (r.position, r.level_wkg.unwrap_or(DEFAULT_LEVEL_WKG)))
             .collect()
     }
@@ -1317,6 +1324,7 @@ impl World {
         r.is_bot()
             && !r.in_group_ride
             && !self.races[r.route].entrants.contains(&r.id)
+            && !self.buddies.contains_key(&r.id)
             && !self.seat_of.contains_key(&r.id)
     }
 
@@ -1330,6 +1338,7 @@ impl World {
     /// (far bots making room), then groups where the route is emptiest;
     /// surplus bots leave once no human is nearby.
     fn balance_population(&mut self) {
+        self.retire_buddies();
         for route in 0..self.routes.len() {
             let target = if self.has_bots(route) {
                 self.config.target_riders
@@ -1717,6 +1726,7 @@ impl World {
             around.insert(
                 rider.id,
                 Surroundings {
+                    buddy_power: self.buddy_power(rider),
                     line_ahead,
                     passer,
                     wheel_behind,

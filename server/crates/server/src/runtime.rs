@@ -6,7 +6,7 @@
 use crate::game::{JoinError, MessageSink, SinkClosed};
 use crate::moderation::{Report, ReportReason};
 use crate::obn::remote::RemoteEvent;
-use crate::protocol::{DeviceKind, EventInfoWire, Exercise, InputAction, ServerMessage, Side};
+use crate::protocol::{BuddyHint, DeviceKind, EventInfoWire, Exercise, InputAction, ServerMessage, Side};
 use crate::resume::JoinedRider;
 use openradlr_sim::RiderId;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -95,6 +95,7 @@ pub trait Game: Send + 'static {
     /// What the rider's power comes from (shown to others where it matters).
     fn set_device(&mut self, _rider_id: RiderId, _device: DeviceKind) {}
     /// Shows the spin studio's riders to this rider (the studio itself ignores it).
+    fn set_buddy(&mut self, _rider_id: RiderId, _hint: BuddyHint) {}
     fn set_studio_riders(&mut self, _rider_id: RiderId) {}
     /// Starts a shared vehicle with the rider as captain.
     fn create_vehicle(&mut self, _rider_id: RiderId, _kind: &str, _seats: u8, _bots: bool) {}
@@ -144,6 +145,10 @@ pub enum Command {
     SetDevice {
         rider_id: RiderId,
         device: DeviceKind,
+    },
+    SetBuddy {
+        rider_id: RiderId,
+        hint: BuddyHint,
     },
     SetStudioRiders {
         rider_id: RiderId,
@@ -424,6 +429,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             let _ = reply.send(joined);
         }
         Command::SetDevice { rider_id, device } => core.set_device(rider_id, device),
+        Command::SetBuddy { rider_id, hint } => core.set_buddy(rider_id, hint),
         Command::SetStudioRiders { rider_id } => core.set_studio_riders(rider_id),
         Command::Telemetry {
             rider_id,
