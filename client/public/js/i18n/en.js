@@ -1574,6 +1574,18 @@ export default {
   "look.slot.frame": "Frame",
   "look.slot.frameAccent": "Frame trim",
   "look.slot.trailer": "Trailer",
+
+  "audio.title": "Sound",
+  "audio.master": "Master volume",
+  "audio.ride": "Rider and bike",
+  "audio.world": "World",
+  "audio.radio": "Radio",
+  "audio.cues": "Workout cues",
+  "audio.mute": "Mute sound",
+  "audio.hint": "Adjust sound in Settings or press U to mute.",
+  "audio.muted": "Sound muted",
+  "audio.unmuted": "Sound on",
+
   "look.option.style.modern": "Modern",
   "look.option.style.classic": "Classic rider and bike",
   "look.option.skin.light": "Light",
