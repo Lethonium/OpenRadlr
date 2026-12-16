@@ -690,6 +690,10 @@ kbd {
   margin-bottom: 8px;
 }
 
+#gpx-picker {
+  margin-top: var(--m-s3);
+}
+
 .route-list {
   list-style: none;
   margin: 14px 0 0;

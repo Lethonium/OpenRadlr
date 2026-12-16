@@ -10,6 +10,11 @@ import { WORLD_ORIGIN } from "./geo.js";
 /** Metres a grade is measured over (the server's GRADE_WINDOW_M). */
 export const GRADE_WINDOW_M = 50;
 
+/** Metres along the route from a marker. On an open road, negative means it still lies ahead. */
+export function routeOffset(route, from, to) {
+  return route.loop === false ? to - from : route.wrap(to - from);
+}
+
 export class RouteGeometry {
   /** @param {{id: string, name: string, lanes: number, seed: number, points: number[][], markers?: object[], map?: {id: string, seed: number}}} file */
   constructor(file) {

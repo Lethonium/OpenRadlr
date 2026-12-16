@@ -298,3 +298,10 @@ test("other routes don't", () => {
   assert.equal(sharedNote(null), "");
   assert.equal(sharedNote({ id: "x", shared: false }), "");
 });
+
+test("a local route offers a solo ride even when the public server is full", () => {
+  const selected = { id: "gpx-a", local: true, name: "River path" };
+  assert.equal(joinAction({ selected, full: true, boardCode: "AZ12" }).kind, "ride");
+  assert.equal(routeRiders(selected), "Solo");
+  assert.match(stageLede(selected), /this device/);
+});

@@ -188,6 +188,7 @@ export function routeCharacter(route) {
 
 /** "3 riders", or "3 riders · 1 📱" when some of them pedal with phone paddles. */
 export function routeRiders(route) {
+  if (route.local) return t("gpx.solo");
   const riders = route.players ?? 0;
   const phones = Math.min(route.phone_players ?? 0, riders);
   const text = tn("menu.riders", riders);
@@ -199,6 +200,7 @@ export function routeRiders(route) {
  * don't know (names and everything else from the server stay as sent) keep the server's text.
  */
 export function routeDescription(route) {
+  if (route.local) return t("gpx.description");
   const key = `route.${route.id}.description`;
   const text = t(key);
   return text === key ? (route.description ?? "") : text;
@@ -387,6 +389,7 @@ export function stravaLine(info, account) {
  * @returns {{kind: "full" | "strava" | "board" | "workout" | "ride", label: string, disabled: boolean}}
  */
 export function joinAction({ selected, full, needsStrava, boardCode }) {
+  if (selected?.local) return { kind: "ride", label: t("menu.join.route", { name: selected.name }), disabled: false };
   if (full) return { kind: "full", label: t("menu.join.full"), disabled: true };
   if (needsStrava) return { kind: "strava", label: t("menu.join.needsStrava"), disabled: false };
   if (boardCode && selected?.kind !== "workout") return { kind: "board", label: t("menu.join.board", { code: boardCode }), disabled: false };

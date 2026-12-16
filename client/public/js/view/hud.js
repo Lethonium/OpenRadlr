@@ -9,6 +9,7 @@
  * - training  — workout chart and targets
  * - race      — position, gaps and race timeline
  */
+import { routeOffset } from "../route/geometry.js";
 import { t } from "../i18n/i18n.js";
 import { zoneFor } from "../ride/workout.js";
 import { formatDistanceWithUnit, formatDuration, formatNumber, formatSpeed, speedUnit } from "../util/format.js";
@@ -72,14 +73,14 @@ export function nextMarker(route, distance, lookahead = Infinity) {
     const base = MARKER_LABELS[marker.type];
     if (!base) continue;
     const label = typeof marker.name === "string" && marker.name ? `${base} · ${marker.name}` : base;
-    const ahead = route.wrap(marker.distance - distance);
+    const ahead = routeOffset(route, distance, marker.distance);
     const length = marker.length ?? 0;
     // Inside a segment: the start lies behind me but the end is still ahead.
-    const sinceStart = route.wrap(distance - marker.distance);
-    if (length > 0 && sinceStart < length) {
+    const sinceStart = routeOffset(route, marker.distance, distance);
+    if (length > 0 && sinceStart >= 0 && sinceStart < length) {
       return { type: marker.type, label, inM: length - sinceStart, inside: true };
     }
-    if (ahead <= lookahead && (!best || ahead < best.inM)) {
+    if (ahead >= 0 && ahead <= lookahead && (!best || ahead < best.inM)) {
       best = { type: marker.type, label, inM: ahead, inside: false };
     }
   }
