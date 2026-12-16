@@ -1619,6 +1619,8 @@ export default {
   "look.option.helmetStyle.antlers": "Rentiergeweih",
   "look.option.glasses.off": "Aus",
   "look.option.glasses.on": "An",
+  "menu.pacer.label": "Mit Tempomacher fahren (W/kg)",
+  "menu.pacer.off": "Aus",
   "look.option.bike.road": "Rennrad",
   "look.option.bike.city": "Stadtrad",
   "look.option.bike.gravel": "Gravel",

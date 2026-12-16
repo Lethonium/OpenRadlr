@@ -60,6 +60,9 @@ pub enum ClientMessage {
         /// Which world to join (see `/api/info`); the default route if omitted.
         #[serde(default)]
         route_id: Option<String>,
+        /// Join a pace partner on this route at the advertised W/kg.
+        #[serde(default)]
+        pacer_wkg: Option<f64>,
         /// The rider's FTP in watts; the spin studio sets targets from it.
         #[serde(default)]
         ftp_w: Option<f64>,
@@ -1301,6 +1304,7 @@ mod tests {
                 ftp_w: None,
                 level_w: None,
                 device: DeviceKind::Trainer,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
@@ -1319,6 +1323,7 @@ mod tests {
                 ftp_w: None,
                 level_w: Some(245.0),
                 device: DeviceKind::Trainer,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
