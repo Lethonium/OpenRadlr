@@ -196,7 +196,11 @@ public final class RideEngine {
             target = c.ftp * .5;
             for (double[] segment : c.segments) {
                 if (elapsed < 0) break;
-                if (elapsed < segment[0]) { target = (segment[1] + (segment[2] - segment[1]) * elapsed / segment[0]) * c.ftp * c.intensity; break; }
+                if (elapsed < segment[0]) {
+                    boolean freeRide = segment.length > 3 && segment[3] == 1;
+                    target = freeRide ? null : (segment[1] + (segment[2] - segment[1]) * elapsed / segment[0]) * c.ftp * c.intensity;
+                    break;
+                }
                 elapsed -= segment[0];
             }
         }
