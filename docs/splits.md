@@ -57,3 +57,15 @@ see-through rider labelled *Best lap* rides it again, in the lanes you rode,
 and the HUD shows the gap: `+` behind, `−` ahead. A faster lap replaces it at
 once. The ghost is hidden while you are in a race or an event. Design:
 [the spec](superpowers/specs/2026-11-10-ghost-lap-design.md).
+
+## Climbs and sprints
+
+Ride from the start marker to the end of a climb or sprint to see your time
+and how it compares with your best in the ticker. This works even with
+splits off. The ride clock excludes pauses. Joining partway through,
+changing routes or reconnecting during the effort leaves it incomplete.
+
+Your fastest time for each segment stays on this device. If you save the
+rider to an account, the fastest time across devices wins. **Profile →
+Your data → Segment bests** counts the records and lets you clear them
+locally. Another device can bring them back at the next sync.

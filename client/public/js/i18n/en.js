@@ -1626,5 +1626,13 @@ export default {
   "look.option.trailer.none": "None",
   "look.option.trailer.sleigh": "Sleigh of presents",
   "look.unlocks": "Unlocks for your look: {pieces}",
+  "segment.best": "{name} · {time} · New personal best!",
+  "segment.tie": "{name} · {time} · Matched your best",
+  "segment.behind": "{name} · {time} · {gap} s off your best",
+  "segment.unsaved": "{name} · {time} · not saved",
+  "profilePage.data.segmentBests": "Segment bests",
+  "profilePage.data.segmentBests.detail": "Your fastest time on each climb and sprint.",
+  "profilePage.delete.segmentBests.title": "Delete all segment bests?",
+  "profilePage.delete.segmentBests.what": "This removes your best climb and sprint times from this browser. Another device can sync them back.",
   "look.option.frame.gold": "Gold frame",
 };

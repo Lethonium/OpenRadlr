@@ -1626,5 +1626,13 @@ export default {
   "look.option.trailer.none": "Ninguno",
   "look.option.trailer.sleigh": "Trineo de regalos",
   "look.unlocks": "Se desbloquea para tu aspecto: {pieces}",
+  "segment.best": "{name} · {time} · ¡Nuevo récord personal!",
+  "segment.tie": "{name} · {time} · Has igualado tu récord",
+  "segment.behind": "{name} · {time} · A {gap} s de tu récord",
+  "segment.unsaved": "{name} · {time} · sin guardar",
+  "profilePage.data.segmentBests": "Récords de segmentos",
+  "profilePage.data.segmentBests.detail": "Tu mejor tiempo en cada subida y esprint.",
+  "profilePage.delete.segmentBests.title": "¿Eliminar todos los récords de segmentos?",
+  "profilePage.delete.segmentBests.what": "Se borrarán tus mejores tiempos de subidas y esprints de este navegador. Otro dispositivo puede volver a sincronizarlos.",
   "look.option.frame.gold": "Cuadro dorado",
 };

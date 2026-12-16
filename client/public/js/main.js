@@ -86,6 +86,8 @@ import { continueAllowed, deleteIndexedDb, indexedDbStore, unfinishedLabel } fro
 import { backToMenuWarning, createFinishController } from "./ride/finishController.js";
 import { LemonHunt, lemonDay, lemonsFor } from "./ride/lemons.js";
 import { BotCalls } from "./ride/botCalls.js";
+import { recordSegment } from "./profile/segmentBests.js";
+import { SegmentTimer } from "./ride/segments.js";
 import { LapRun, formatLapGap, ghostAt, timeAt } from "./ride/ghostLap.js";
 import { MilestoneWatch, lifetimeTotals } from "./ride/milestones.js";
 import { rideRecord } from "./ride/rideHistory.js";
@@ -112,6 +114,7 @@ import {
   nextMarker,
   powerZone,
   raceStanding,
+  segmentLine,
   splitLabel,
   splitLine,
 } from "./view/hud.js";
@@ -3437,9 +3440,16 @@ function endRide() {
 // ----------------------------------------------------------------- ride ---
 
 function wireConnection(connection) {
+  // A reconnect starts a new watch: part of an effort could have been missed.
+  const segments = new SegmentTimer((segment, seconds) => {
+    notify(segmentLine(segment, seconds, recordSegment(browserStorage(), segment.id, seconds)));
+  });
   // An ended ride's connection closes on its own; it no longer drives the screen.
   const on = (type, handler) => connection.on(type, (message) => connection === app.connection && handler(message));
-  on("rejoined", (message) => { app.riderId = message.rider_id; });
+  on("rejoined", (message) => {
+    app.riderId = message.rider_id;
+    segments.reset();
+  });
   on("state", (message) => {
     // My rider decides which road I'm on: my route, another one I turned onto, or off every route.
     const mine = message.riders.find((rider) => rider.id === app.riderId);
@@ -3457,6 +3467,11 @@ function wireConnection(connection) {
     if (!app.workout) updatePanels();
     if (!app.workout && app.route) callBotMoves(riders, me);
     if (!app.workout && !app.finished && !(nativeRide?.active && app.nativeSyncing) && updatePause(now(), me)) return;
+    if (app.capture && !app.finished && !app.workout) {
+      const onRoute = me && me.route !== null && me.route !== OFF_ROUTE_ID && !app.nativeSyncing;
+      if (app.capture.lastRouteDistance === null) segments.reset();
+      segments.update(onRoute ? app.route : null, me?.distance, (app.pausedFrom ?? now()) - app.rideStartedAt);
+    }
     if (app.capture) {
       app.capture.onRoadState(me, app.route, { trackDistance: !(nativeRide?.active && app.nativeSyncing) });
       app.rideDistance = app.capture.distance;

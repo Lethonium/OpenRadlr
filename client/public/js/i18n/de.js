@@ -1626,5 +1626,13 @@ export default {
   "look.option.trailer.none": "Keiner",
   "look.option.trailer.sleigh": "Geschenkeschlitten",
   "look.unlocks": "Neu fürs Aussehen: {pieces}",
+  "segment.best": "{name} · {time} · Neue Bestzeit!",
+  "segment.tie": "{name} · {time} · Bestzeit erreicht",
+  "segment.behind": "{name} · {time} · {gap} s hinter deiner Bestzeit",
+  "segment.unsaved": "{name} · {time} · nicht gespeichert",
+  "profilePage.data.segmentBests": "Segmentbestzeiten",
+  "profilePage.data.segmentBests.detail": "Deine schnellste Zeit an jedem Anstieg und bei jedem Sprint.",
+  "profilePage.delete.segmentBests.title": "Alle Segmentbestzeiten löschen?",
+  "profilePage.delete.segmentBests.what": "Deine Bestzeiten für Anstiege und Sprints werden aus diesem Browser gelöscht. Ein anderes Gerät kann sie erneut synchronisieren.",
   "look.option.frame.gold": "Goldrahmen",
 };
