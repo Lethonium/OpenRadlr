@@ -1005,6 +1005,29 @@ async fn dropped_socket_resumes_the_same_rider() {
 }
 
 #[tokio::test]
+async fn resuming_with_heart_rate_power_cannot_keep_a_race_entry() {
+    let addr = start_server(0).await;
+    let mut first = connect(addr).await;
+    let (rider, token) = join_as(&mut first, r#"{"type":"join","name":"Anna","weight_kg":70}"#).await;
+    send(&mut first, r#"{"type":"start_race","laps":1}"#).await;
+    send(&mut first, r#"{"type":"pause"}"#).await;
+    assert_eq!(expect_type(&mut first, "error").await["code"], "pause_rejected");
+    drop(first);
+
+    let mut second = connect(addr).await;
+    let join = format!(r#"{{"type":"join","name":"Anna","weight_kg":70,"device":"hr","resume_token":"{token}"}}"#);
+    assert_eq!(join_as(&mut second, &join).await.0, rider);
+    send(&mut second, r#"{"type":"join_race"}"#).await;
+    assert_eq!(expect_type(&mut second, "error").await["code"], "race_rejected");
+    let state = expect_type(&mut second, "state").await;
+    assert_eq!(state["riders"][0]["device"], "hr");
+    assert!(!state["race"]["entrants"]
+        .as_array()
+        .unwrap()
+        .contains(&Value::from(rider)));
+}
+
+#[tokio::test]
 async fn leave_frees_the_rider_at_once() {
     let addr = start_server(0).await;
     let mut first = connect(addr).await;

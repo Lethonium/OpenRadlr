@@ -197,6 +197,8 @@ pub enum DeviceKind {
     Sim,
     /// Phone paddles: power from tapping left and right.
     Paddle,
+    /// Power estimated locally from a heart-rate strap.
+    Hr,
     /// No bike: a bodyweight workout at the start café (#77).
     Workout,
 }

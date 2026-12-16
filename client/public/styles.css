@@ -957,6 +957,23 @@ label output {
   gap: 8px;
 }
 
+.ride-modes:has(#use-hr:not([hidden])) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#hr-calibration .field-hint {
+  margin-block: var(--m-s3);
+}
+
+#hr-calibration summary {
+  cursor: pointer;
+}
+
+#devices:has(#use-hr[aria-checked="true"]) #addon-hr button {
+  min-height: var(--m-tap);
+}
+
 .mode-card[hidden] {
   display: none;
 }
