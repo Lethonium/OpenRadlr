@@ -1479,3 +1479,44 @@ async fn a_riders_look_reaches_the_others() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_join_tan_reaches_other_riders_without_a_look() {
+    let addr = start_server(0).await;
+    let mut anna = connect(addr).await;
+    let (id, _) = join_as(&mut anna, r#"{"type":"join","name":"Anna","weight_kg":70,"tan":3}"#).await;
+    let mut ben = connect(addr).await;
+    join_as(&mut ben, r#"{"type":"join","name":"Ben","weight_kg":70}"#).await;
+    let state = expect_type(&mut ben, "state").await;
+    let riders = state["riders"].as_array().unwrap();
+    let anna = riders.iter().find(|r| r["id"] == id).unwrap();
+    assert_eq!(anna["tan"], 3);
+    assert!(anna.get("look").is_none());
+    assert!(riders.iter().find(|r| r["name"] == "Ben").unwrap().get("tan").is_none());
+}
+
+#[tokio::test]
+async fn a_join_tan_is_visible_in_the_studio_and_on_the_road() {
+    let addr = valley_server().await;
+    let mut studio = connect(addr).await;
+    let (id, _) = join_as(
+        &mut studio,
+        r#"{"type":"join","name":"Anna","weight_kg":70,"route_id":"spin-studio","tan":4}"#,
+    )
+    .await;
+    let sees_tan = |state: &Value| {
+        state["riders"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == id && r["tan"] == 4)
+    };
+    assert!(find_message(&mut studio, "studio_state", 10, sees_tan).await.is_some());
+    let mut road = connect(addr).await;
+    join_as(
+        &mut road,
+        r#"{"type":"join","name":"Ben","weight_kg":70,"route_id":"riverside-flats","features":["studio_riders"]}"#,
+    )
+    .await;
+    assert!(find_message(&mut road, "state", 200, sees_tan).await.is_some());
+}

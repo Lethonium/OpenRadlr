@@ -1546,6 +1546,7 @@ export default {
   "look.colour": "Color {n}",
   "look.unlock": "se desbloquea con {name}",
   "look.unlockSecret": "se desbloquea con un logro secreto",
+  "look.tanSharper": "Se te marcan más las líneas del bronceado.",
   "look.group.body": "Cuerpo",
   "look.group.kit": "Equipación",
   "look.group.head": "Cabeza",

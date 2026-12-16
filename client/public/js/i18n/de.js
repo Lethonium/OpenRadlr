@@ -1546,6 +1546,7 @@ export default {
   "look.colour": "Farbe {n}",
   "look.unlock": "freischalten mit {name}",
   "look.unlockSecret": "freischalten mit einem geheimen Erfolg",
+  "look.tanSharper": "Deine Bräunungsstreifen sind deutlicher geworden.",
   "look.group.body": "Körper",
   "look.group.kit": "Kleidung",
   "look.group.head": "Kopf",

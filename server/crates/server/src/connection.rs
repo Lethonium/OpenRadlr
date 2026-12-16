@@ -124,6 +124,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         route_id,
                         ftp_w,
                         level_w,
+                        tan,
                         device,
                         vehicle_code,
                         resume_token,
@@ -193,6 +194,11 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                             Ok(Ok(JoinedRider { rider_id, epoch: joined_epoch })) => {
                                 if !device.is_trainer() && world.send(Command::SetDevice { rider_id, device }).await.is_err() {
                                     break;
+                                }
+                                if let Some(tan) = tan.filter(|step| (1..=4).contains(step)) {
+                                    if world.send(Command::SetTan { rider_id, tan }).await.is_err() {
+                                        break;
+                                    }
                                 }
                                 if features.iter().any(|f| f == "studio_riders")
                                     && world.send(Command::SetStudioRiders { rider_id }).await.is_err()

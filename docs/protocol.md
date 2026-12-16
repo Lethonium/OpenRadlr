@@ -69,6 +69,13 @@ Workout riders are exempt.
 | `watch` | `key`, `view`?: `data` (default) \| `world` | a phone watches the screen `key` instead of joining; takes no seat. See [Second screens](#second-screens) |
 | `display` | `data`: a JSON object, at most 2048 bytes serialised | a joined host sends opaque data for its paired screens, at most 2 per second. Bigger or faster messages are dropped without a reply |
 
+The optional `join.tan` (#92) is the rider’s cycling tan, an integer from 1 to 4.
+The client derives it from recent rides and sends only the step, independently of
+the `look` code. The server keeps it for the ride, including reattachments, and
+passes it on as `riders[].tan` in road and studio states, including riders visible
+through the studio windows. Zero or absent means the original skin tone and is
+omitted from state. Clients derive a bot’s tan from its `style`.
+
 ## Server → client
 
 | `type` | Fields |
@@ -311,6 +318,7 @@ Pausing (#89) added `pause`, `resume`, `riders[].parked` and `pause_rejected` wi
 Second screens (#87) added `pair_offer`, `pair_code`, `pair_claim`, `paired`, `pair_claimed`, `watch`, `watch_status`, `display`, `join.screen_key`, `screens` in `/api/info` and the `bad_screen_key`, `pair_code_invalid`, `pair_code_expired` and `too_many_screens` errors within version 2.
 Workouts (#77) added `device: "workout"`, the `workout` message, `riders[].exercise` and the `in_workout`, `not_in_workout` and `unknown_exercise` errors within version 2. The yoga poses (`sun_salutation`, `forward_fold`, `downward_dog`, `cobra`, `child_pose`, `low_lunge`, `pigeon`), `workout.side`, `riders[].side` and the `unknown_side` error were added to it too.
 Security hardening added the `vehicle_rate_limited` error within version 2.
+Tan lines (#92) added optional `join.tan` and `riders[].tan` within version 2.
 Rider looks (#25) added the `look` message, `riders[].look` and the `invalid_look` error within version 2.
 An optional community invite (#110) added `discord_url` to `/api/info` within version 2.
 A privacy link (#12) added `privacy_url` to `/api/info` within version 2.
