@@ -299,7 +299,13 @@
                 <h1 id="routes-title" class="m-display" data-i18n="menu.routes.title">Where do you want to ride?</h1>
                 <p id="stage-stats" class="stage-stats"></p>
                 <div id="route-directions" class="m-seg route-directions" role="group" aria-label="Which way round" data-i18n-attr="aria-label:menu.direction.label" hidden></div>
-                <p id="shared-note" class="lede shared-note" hidden></p>
+                <label id="shared-options" class="m-switch-row lede" hidden>
+                  <span>
+                    <span id="share-effort-label" class="m-field-label" data-i18n="menu.shared.effort">Share power and cadence</span>
+                    <span id="shared-note"></span>
+                  </span>
+                  <input id="share-effort" class="m-switch" type="checkbox" role="switch" checked aria-labelledby="share-effort-label" aria-describedby="shared-note" />
+                </label>
                 <p id="routes-lede" class="lede" data-i18n="menu.stage.rideLede">Everyone on the same route rides together — friends, strangers and bots.</p>
               </header>
               <!-- The window the drone camera looks through (and the map until the island is ready). -->
