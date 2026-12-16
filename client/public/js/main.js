@@ -63,7 +63,7 @@ import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine } from "./view/events.js";
+import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines } from "./view/events.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
@@ -947,7 +947,7 @@ const app = {
   /** Docks the start menu's map in the corner once the opening's descent is done. */
   mapDockTimer: null,
   /** Event to join with the connection that is being opened (from the events list). */
-  pendingEventId: null,
+  pendingEvent: null,
   /** The event I entered during this ride: names the ride files. */
   eventRide: null,
   /** Client time my event started (for my race average power). */
@@ -2462,7 +2462,7 @@ function joinEventFromMenu(row) {
   if ($("join").dataset.busy) return;
   app.routeId = row.routeId;
   writeSetting(ROUTE_KEY, row.routeId);
-  app.pendingEventId = row.id;
+  app.pendingEvent = row;
   renderStartMenu();
   joinRide().catch(joinFailed);
 }
@@ -2471,7 +2471,8 @@ function joinEventFromMenu(row) {
 function joinEventFromRide(row) {
   if (!app.connection) return;
   if (row.routeId === app.route?.id) {
-    app.connection.joinEvent(row.id);
+    app.connection.joinEvent(row.id, row.teamCode);
+    if (row.teamCode) closeMenu();
     return;
   }
   if (leaveRide()) joinEventFromMenu(row);
@@ -3038,7 +3039,7 @@ function initDiagnostics() {
 }
 
 function showSetupError(message) {
-  app.pendingEventId = null;
+  app.pendingEvent = null;
   app.menu?.resume();
   $("setup-error").textContent = message;
   delete $("join").dataset.busy;
@@ -3163,9 +3164,9 @@ async function joinRide(restored = null) {
   // Left meanwhile (the ride ended while joining): this join is for nothing.
   if (app.ride !== ride) return connection.leave();
   if (route?.kind === "studio") closeMenuStage(null, null);
-  if (app.pendingEventId) {
-    connection.joinEvent(app.pendingEventId);
-    app.pendingEventId = null;
+  if (app.pendingEvent) {
+    connection.joinEvent(app.pendingEvent.id, app.pendingEvent.teamCode);
+    app.pendingEvent = null;
   }
   if (boardCode) {
     app.boardingCode = boardCode;
@@ -3473,7 +3474,11 @@ function wireConnection(connection) {
     }
   });
   on("event", ({ event }) => {
-    if (event.kind === "event_started") app.eventStartedAt = Date.now();
+    if (event.kind === "event_started") {
+      app.eventStartedAt = Date.now();
+      const lobby = app.state?.event;
+      if (lobby?.team && lobby.team.riders.length < lobby.nth) return notify(t("events.teamShort", { nth: lobby.nth }), "error");
+    }
     if (event.kind === "event_finished") eventFinished(event);
     const text = describeEvent(event, app.riderId, app.state?.vehicle?.id ?? null);
     if (text) notify(text);
@@ -3507,6 +3512,8 @@ function wireConnection(connection) {
     // A refused turn: the server's plan stands, the next state shows it.
     if (code === "turn_rejected") app.myRoad = app.myRoad && { ...app.myRoad, next: null };
     if (code === "vehicle_elsewhere" && boardElsewhere(elsewhereRoute(message))) return;
+    if (code === "team_full") return notify(t("events.teamFull"), "error");
+    if (code === "invalid_team") return notify(t("events.teamCode"), "error");
     notify(vehicleErrorLine(code) ?? message, "error");
   });
   // The ride goes on: try to get back onto the server (#73).
@@ -6952,6 +6959,7 @@ function toggleRace() {
   if (event) {
     const joinable = event.phase === "lobby" || (event.phase === "running" && event.kind === "group_ride");
     if (event.entered) return app.connection.leaveEvent();
+    if (joinable && event.kind === "ttt") return openMenu("events");
     if (joinable) return app.connection.joinEvent(event.id);
   }
   const race = app.state?.race;
@@ -6976,10 +6984,11 @@ function renderEventCall(event) {
     $("event-call").classList.toggle("entered", Boolean(event.entered));
     $("event-call-button").textContent = callLabel(event.entered ? "event.call.leave" : "event.call.join", { keyboard });
   }
-  const gap = event?.phase === "running" && event.entered && event.sharing ? groupGapLine(event.sharing.gap_s) : "";
+  const team = teamLines(event, app.riderId);
+  const gap = team?.gap ?? (event?.phase === "running" && event.entered && event.sharing ? groupGapLine(event.sharing.gap_s) : "");
   $("group-gap").hidden = !gap;
   $("group-gap").textContent = gap;
-  const line = sharingLine(event?.sharing);
+  const line = team?.pull ?? sharingLine(event?.sharing);
   $("sharing-line").hidden = !line;
   $("sharing-line").textContent = line;
 }
@@ -6988,9 +6997,10 @@ function renderEventCall(event) {
 function eventFinished(event) {
   const mine = event.results.find((result) => result.rider_id === app.riderId);
   // Everyone on the route hears it; only entrants get the results.
-  if (!app.eventRide && !mine) return;
-  const lines = eventResultRows(event.results, event.event_kind, app.riderId);
-  app.eventResults = { title: event.event_kind === "race" ? t("events.raceResults") : t("events.groupRideResults"), lines };
+  if (!mine && (!app.eventRide || event.event_kind === "ttt")) return;
+  const lines = eventResultRows(event.results, event.event_kind, app.riderId, event.teams);
+  const title = event.event_kind === "ttt" ? t("events.kind.trial") : event.event_kind === "race" ? t("events.raceResults") : t("events.groupRideResults");
+  app.eventResults = { title, lines };
   showEventResults();
   openMenu("race");
   const startedAt = app.eventStartedAt;
@@ -7845,7 +7855,7 @@ function updatePanels() {
   }
   if (!app.eventResults) renderResults($("race-results"), race.results ?? [], app.riderId, (id) => app.state.riders.find((rider) => rider.id === id));
   const event = app.state.event;
-  if (event?.entered && !app.eventRide) app.eventRide = { kind: event.kind, routeName: app.route.name };
+  if (event?.entered && !app.eventRide && (event.kind !== "ttt" || event.phase === "running")) app.eventRide = { kind: event.kind, routeName: app.route.name };
   renderEventCall(event);
   const status = raceStatus(race, me.lap);
   $("race-status").textContent = status;
@@ -7860,7 +7870,7 @@ function updatePanels() {
   const blocked = eventBlocksRace(event);
   $("race-controls").hidden = blocked;
   $("race-blocked").hidden = !blocked;
-  $("race-blocked").textContent = blocked ? t("race.blocked", { kind: event.kind === "race" ? t("race.kindRace") : t("race.kindGroupRide") }) : "";
+  $("race-blocked").textContent = blocked ? t("race.blocked", { kind: event.kind === "group_ride" ? t("race.kindGroupRide") : t("race.kindRace") }) : "";
   renderRaceCall(race, me);
   renderVehicle(app.state.vehicle ?? null);
   renderJunction(race, me);

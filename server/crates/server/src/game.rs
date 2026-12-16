@@ -961,6 +961,10 @@ impl GameCore {
 
     /// Enters the rider in the scheduled event `event_id`.
     pub fn join_event(&mut self, rider_id: RiderId, event_id: &str) {
+        self.join_event_with_team(rider_id, event_id, None);
+    }
+
+    pub fn join_event_with_team(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>) {
         if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
             return;
         }
@@ -968,7 +972,7 @@ impl GameCore {
             return;
         };
         let result = match &mut self.events {
-            Some((events, clock)) => events.join(&mut self.world, rider_id, event_id, clock()),
+            Some((events, clock)) => events.join_team(&mut self.world, rider_id, event_id, clock(), team),
             None => Err(openradlr_sim::events::EventError::Unknown),
         };
         if let Err(e) = result {
@@ -1290,8 +1294,8 @@ impl Game for GameCore {
         GameCore::leave_race(self, rider_id);
     }
 
-    fn join_event(&mut self, rider_id: RiderId, event_id: &str) {
-        GameCore::join_event(self, rider_id, event_id);
+    fn join_event(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>) {
+        self.join_event_with_team(rider_id, event_id, team);
     }
 
     fn leave_event(&mut self, rider_id: RiderId) {
@@ -2089,6 +2093,46 @@ mod tests {
             ServerMessage::Event { event: GameEvent::EventStarted { event_id, event_kind } }
                 if event_id == "ride" && event_kind == "group_ride"
         )));
+    }
+
+    #[test]
+    fn a_team_trial_sends_the_team_in_state_and_the_scoring_time_in_results() {
+        use openradlr_sim::events::{EventDef, EventKind, EventLength, Events};
+        use openradlr_sim::schedule::Schedule;
+        let def = EventDef {
+            id: "trial".into(),
+            name: "Trial".into(),
+            kind: EventKind::TeamTimeTrial { nth: 2 },
+            route: 0,
+            length: EventLength::Distance(10.0),
+            schedule: Schedule::Once {
+                starts_at_s: 100.0,
+                lobby_s: 50.0,
+                duration_s: 300.0,
+            },
+        };
+        let mut game = game(0, 10).with_events(Events::new(vec![def]), fake_clock);
+        let (a, sink) = join(&mut game, "A");
+        let (b, _) = join(&mut game, "B");
+        set_clock(60.0);
+        tick_n(&mut game, 5);
+        assert_eq!(game.event_infos()[0].nth, Some(2));
+        for id in [a, b] {
+            game.join_event_with_team(id, "trial", Some("RED"));
+        }
+        set_clock(100.0);
+        tick_n(&mut game, 5);
+        assert!(sink.take().iter().any(|m| matches!(m, ServerMessage::State { event: Some(event), riders, .. }
+            if event.kind == "ttt" && event.team.as_ref().is_some_and(|t| t.code == "RED") && riders.iter().all(|r| r.draft_team == Some(a)))));
+        for _ in 0..200 {
+            game.telemetry(a, 600.0, None);
+            game.telemetry(b, 200.0, None);
+            game.tick();
+        }
+        assert!(sink.take().iter().any(
+            |m| matches!(m, ServerMessage::Event { event: GameEvent::EventFinished { teams, results, .. }}
+            if teams.len() == 1 && teams[0].place == Some(1) && teams[0].time_s == results[1].time_s)
+        ));
     }
 
     fn race_game() -> GameCore {
