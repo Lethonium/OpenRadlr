@@ -3979,7 +3979,7 @@ function startWorkout() {
 }
 
 /** The smoother's lane delay: none for my own rider, so steering answers at once (#81). */
-const ownLaneNow = (rider) => (rider.id === app.riderId ? 0 : 0.25);
+const ownLaneNow = (rider) => (rider.id === app.riderId ? 0 : undefined);
 
 /** Carries out what the workout session decided. */
 function runWorkoutActions(actions) {
