@@ -61,8 +61,11 @@ once. The ghost is hidden while you are in a race or an event. Design:
 ## Climbs and sprints
 
 Ride from the start marker to the end of a climb or sprint to see your time
-and how it compares with your best in the ticker. This works even with
-splits off. The ride clock excludes pauses. Joining partway through,
+in the ticker, even with splits off. With measured power, the ticker
+compares your time with your personal best. On the simulator or phone
+paddles, you see the time but it is never saved or synced.
+
+The ride clock excludes pauses. Joining partway through,
 changing routes or reconnecting during the effort leaves it incomplete.
 
 Your fastest time for each segment stays on this device. If you save the

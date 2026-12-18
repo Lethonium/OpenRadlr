@@ -25,8 +25,9 @@ export function loadSegmentBests(storage) {
   return bests;
 }
 
-/** Re-read at each finish so a sync during the ride counts. Null for a first, undefined on storage failure. */
-export function recordSegment(storage, id, seconds) {
+/** Re-read at each finish so a sync during the ride counts. Null for a first, undefined for an unmeasured ride or storage failure. */
+export function recordSegment(storage, id, seconds, { measured }) {
+  if (!measured) return undefined;
   try {
     const bests = loadSegmentBests(storage);
     const previous = bests[id] ?? null;

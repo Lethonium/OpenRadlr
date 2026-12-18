@@ -3442,7 +3442,8 @@ function endRide() {
 function wireConnection(connection) {
   // A reconnect starts a new watch: part of an effort could have been missed.
   const segments = new SegmentTimer((segment, seconds) => {
-    notify(segmentLine(segment, seconds, recordSegment(browserStorage(), segment.id, seconds)));
+    const previous = recordSegment(browserStorage(), segment.id, seconds, { measured: hasRealPowerSource(app.trainer) });
+    notify(segmentLine(segment, seconds, previous));
   });
   // An ended ride's connection closes on its own; it no longer drives the screen.
   const on = (type, handler) => connection.on(type, (message) => connection === app.connection && handler(message));

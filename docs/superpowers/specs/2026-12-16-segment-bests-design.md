@@ -22,7 +22,8 @@ Use the ghost lap's 60 m limit for a single forward step.
 
 The ticker shows a name or the kind and start distance, the time, and
 whether it beats or matches the previous best or how far behind it was.
-A failed write gets a time with a warning.
+Only rides with measured power can set a best. The simulator and phone
+paddles show the time as unsaved, just as for a failed write.
 
 Keep one time per segment under the rider's `openradlr.segmentBests` key.
 Account snapshots carry the same map in `segmentBests`. Apply the fastest
