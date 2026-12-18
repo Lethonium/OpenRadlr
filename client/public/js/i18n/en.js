@@ -1578,8 +1578,6 @@ export default {
   "audio.title": "Sound",
   "audio.master": "Master volume",
   "audio.ride": "Rider and bike",
-  "audio.world": "World",
-  "audio.radio": "Radio",
   "audio.cues": "Workout cues",
   "audio.mute": "Mute sound",
   "audio.hint": "Adjust sound in Settings or press U to mute.",

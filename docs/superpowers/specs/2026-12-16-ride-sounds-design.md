@@ -1,8 +1,9 @@
 # Ride sounds (#222)
 
 Start at half master volume. On the first ride show where to adjust the sound
-and how to mute it with U. Settings before and during a ride share five sliders
-and one switch. Keep those choices and the hint per rider.
+and how to mute it with U. Settings before and during a ride share a mute switch and sliders
+for master volume, rider and bike sounds, and workout cues. Keep those choices
+and the hint per rider.
 
 Use five short procedural loops. Breathing follows power relative to FTP, the
 chain follows cadence, and a coasting wheel ticks with speed. Wind and tyre noise

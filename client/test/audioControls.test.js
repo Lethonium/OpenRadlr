@@ -13,13 +13,25 @@ function element(tag) {
   };
 }
 
-test("the master slider reports its live value and the switch mutes without moving it", () => {
+function setup() {
   const root = element("section");
+  root.id = "start-audio";
   const settings = { master: 50, ride: 90, world: 80, radio: 70, cues: 60, muted: false };
   renderAudioControls(root, settings, (change) => Object.assign(settings, change));
   const controls = root.children.flatMap((row) => row.children);
   const sliders = controls.filter((node) => node.type === "range");
-  assert.deepEqual(sliders.map((s) => Number(s.value)), [50, 90, 80, 70, 60]);
+  return { settings, controls, sliders };
+}
+
+test("only master, ride and workout cues have sliders, even with saved world and radio levels", () => {
+  const { sliders } = setup();
+  assert.deepEqual(sliders.map((s) => [s.id, Number(s.value)]), [
+    ["start-audio-master", 50], ["start-audio-ride", 90], ["start-audio-cues", 60],
+  ]);
+});
+
+test("the master slider reports its live value and the switch mutes without moving it", () => {
+  const { settings, controls, sliders } = setup();
   const mute = controls.find((node) => node.role === "switch");
   sliders[0].value = "35";
   sliders[0].oninput();

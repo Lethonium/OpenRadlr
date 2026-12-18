@@ -19,7 +19,7 @@ export function renderAudioControls(root, settings, change) {
   row.append(element("span", "m-field-label", t("audio.mute")), mute);
   root.replaceChildren(row);
 
-  const labels = { master: t("audio.master"), ride: t("audio.ride"), world: t("audio.world"), radio: t("audio.radio"), cues: t("audio.cues") };
+  const labels = { master: t("audio.master"), ride: t("audio.ride"), cues: t("audio.cues") };
   for (const [name, title] of Object.entries(labels)) {
     const field = element("div", "m-field");
     const label = element("label", "m-field-label", title);

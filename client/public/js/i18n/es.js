@@ -1578,8 +1578,6 @@ export default {
   "audio.title": "Sonido",
   "audio.master": "Volumen general",
   "audio.ride": "Ciclista y bicicleta",
-  "audio.world": "Ambiente",
-  "audio.radio": "Radio",
   "audio.cues": "Avisos de entrenamiento",
   "audio.mute": "Silenciar",
   "audio.hint": "Ajusta el sonido en los ajustes o pulsa U para silenciarlo.",

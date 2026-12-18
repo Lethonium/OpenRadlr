@@ -1578,8 +1578,6 @@ export default {
   "audio.title": "Son",
   "audio.master": "Volume général",
   "audio.ride": "Cycliste et vélo",
-  "audio.world": "Ambiance",
-  "audio.radio": "Radio",
   "audio.cues": "Signaux d’entraînement",
   "audio.mute": "Couper le son",
   "audio.hint": "Réglez le son dans les paramètres ou appuyez sur U pour le couper.",

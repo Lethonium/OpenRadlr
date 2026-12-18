@@ -1578,8 +1578,6 @@ export default {
   "audio.title": "Ton",
   "audio.master": "Gesamtlautstärke",
   "audio.ride": "Fahrer und Rad",
-  "audio.world": "Umgebung",
-  "audio.radio": "Radio",
   "audio.cues": "Trainingssignale",
   "audio.mute": "Stummschalten",
   "audio.hint": "Passe den Ton in den Einstellungen an oder drücke U zum Stummschalten.",
