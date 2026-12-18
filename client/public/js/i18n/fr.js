@@ -1574,6 +1574,16 @@ export default {
   "look.slot.frame": "Cadre",
   "look.slot.frameAccent": "Finitions du cadre",
   "look.slot.trailer": "Remorque",
+
+  "audio.title": "Son",
+  "audio.master": "Volume général",
+  "audio.ride": "Cycliste et vélo",
+  "audio.cues": "Signaux d’entraînement",
+  "audio.mute": "Couper le son",
+  "audio.hint": "Réglez le son dans les paramètres ou appuyez sur U pour le couper.",
+  "audio.muted": "Son coupé",
+  "audio.unmuted": "Son activé",
+
   "look.option.style.modern": "Moderne",
   "look.option.style.classic": "Classique",
   "look.option.skin.light": "Très claire",

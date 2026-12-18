@@ -1574,6 +1574,16 @@ export default {
   "look.slot.frame": "Cuadro",
   "look.slot.frameAccent": "Detalles del cuadro",
   "look.slot.trailer": "Remolque",
+
+  "audio.title": "Sonido",
+  "audio.master": "Volumen general",
+  "audio.ride": "Ciclista y bicicleta",
+  "audio.cues": "Avisos de entrenamiento",
+  "audio.mute": "Silenciar",
+  "audio.hint": "Ajusta el sonido en los ajustes o pulsa U para silenciarlo.",
+  "audio.muted": "Sonido desactivado",
+  "audio.unmuted": "Sonido activado",
+
   "look.option.style.modern": "Moderno",
   "look.option.style.classic": "Ciclista y bici clásicos",
   "look.option.skin.light": "Clara",

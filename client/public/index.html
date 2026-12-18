@@ -18,6 +18,8 @@
     <script type="module" src="js/main.js"></script>
     <!-- modulepreload: written by `npm run preload` (client/preload.mjs) -->
     <link rel="modulepreload" href="js/analytics.js" />
+    <link rel="modulepreload" href="js/audio/mixer.js" />
+    <link rel="modulepreload" href="js/audio/synthesis.js" />
     <link rel="modulepreload" href="js/ble/controllers.js" />
     <link rel="modulepreload" href="js/ble/deviceLog.js" />
     <link rel="modulepreload" href="js/ble/devices.js" />
@@ -107,6 +109,7 @@
     <link rel="modulepreload" href="js/view/accountView.js" />
     <link rel="modulepreload" href="js/view/achievementsView.js" />
     <link rel="modulepreload" href="js/view/adventView.js" />
+    <link rel="modulepreload" href="js/view/audioControls.js" />
     <link rel="modulepreload" href="js/view/badges.js" />
     <link rel="modulepreload" href="js/view/boardCrop.js" />
     <link rel="modulepreload" href="js/view/canvas.js" />
@@ -179,6 +182,7 @@
     <link rel="modulepreload" href="js/world/daylight.js" />
     <link rel="modulepreload" href="js/world/seasons.js" />
     <link rel="modulepreload" href="js/world/weather.js" />
+    <link rel="modulepreload" href="js/audio/rideSounds.js" />
     <link rel="modulepreload" href="js/ble/cyclingPower.js" />
     <link rel="modulepreload" href="js/ble/ftms.js" />
     <link rel="modulepreload" href="js/ble/gattConnect.js" />
@@ -489,7 +493,7 @@
           <button type="button" id="update-later" class="update-later" data-nav-skip data-i18n="menu.build.later">Later</button>
         </div>
 
-        <!-- Settings before a ride: the in-game menu's frame, with the View, Ride and Devices pages -->
+        <!-- Settings before a ride: the in-game menu's frame, with the View, Ride, Sound and Devices pages -->
         <div id="settings-dialog" class="menu-dialog settings-dialog m-host" role="dialog" aria-label="Settings" hidden data-i18n-attr="aria-label:start.settings">
             <div class="m-screen">
               <header class="m-screen-head">
@@ -500,6 +504,7 @@
               <nav class="m-nav" aria-label="Settings pages" data-i18n-attr="aria-label:settingsDialog.pages">
                 <button type="button" id="settings-nav-view" data-menu-nav="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="m-n-title" data-i18n="settingsDialog.view">View</span></button>
                 <button type="button" id="settings-nav-ride" data-menu-nav="ride"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="m-n-title" data-i18n="settingsDialog.ride">Ride</span></button>
+                <button type="button" id="settings-nav-sound" data-menu-nav="sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg><span class="m-n-title" data-i18n="audio.title">Sound</span></button>
                 <button type="button" id="settings-nav-devices" data-menu-nav="devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4m-3 14h2"/></svg><span class="m-n-title" data-i18n="settingsDialog.devices">Devices</span></button>
               </nav>
               <main class="m-main menu-pages">
@@ -567,6 +572,10 @@
                       <span id="difficulty-hint" class="m-hint" data-i18n="settings.climbFeelHint">How much of each climb the trainer simulates — 100 % is the real gradient. Your speed stays the same. Also in the ride menu. Not used with virtual shifting: the gears do it.</span>
                     </div>
                   </section>
+                </div>
+                <div class="menu-page" data-menu-page="sound" role="region" aria-labelledby="settings-nav-sound" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="audio.title">Sound</h2></header>
+                  <section id="start-audio" class="m-panel m-glass"></section>
                 </div>
                 <div class="menu-page" data-menu-page="devices" role="region" aria-labelledby="settings-nav-devices" hidden>
                   <header class="m-page-head"><h2 class="m-display" data-i18n="settingsDialog.devices">Devices</h2></header>
@@ -1464,12 +1473,17 @@
                     </div>
                   </section>
                   <section class="m-panel m-glass">
+                    <h3 data-i18n="audio.title">Sound</h3>
+                    <div id="ride-audio" class="m-settings"></div>
+                  </section>
+                  <section class="m-panel m-glass">
                     <h3 data-i18n="drawer.keys">Keys</h3>
                     <dl class="kbd-grid">
                       <div><dt><kbd>←/→</kbd> <kbd>A/D</kbd></dt><dd data-i18n="keys.lane">Change lane</dd></div>
                       <div><dt><kbd>J</kbd></dt><dd data-i18n="keys.race">Join / leave a race</dd></div>
                       <div><dt><kbd>L</kbd></dt><dd data-i18n="keys.layout">Layout</dd></div>
                       <div><dt><kbd>M</kbd></dt><dd data-i18n="keys.menu">Menu</dd></div>
+                      <div><dt><kbd>U</kbd></dt><dd data-i18n="audio.mute">Mute sound</dd></div>
                       <div><dt><kbd>V</kbd></dt><dd data-i18n="keys.view">3D / 2D</dd></div>
                       <div><dt><kbd>C</kbd></dt><dd data-i18n="keys.camera">Camera</dd></div>
                       <div><dt><kbd>T</kbd></dt><dd data-i18n="keys.timeOfDay">Time of day</dd></div>

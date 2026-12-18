@@ -28,6 +28,7 @@ const RIDER_KEYS = [
   "openride.rideMode",
   "openradlr.studio-camera",
   "openradlr.coach-voice",
+  "openradlr.audio",
   "openradlr.locale",
   // The rider's link to their account, when it was last backed up, the rides it holds and
   // the ones deleted here whose delete at the account is still to go (ADR 0032).
