@@ -32,6 +32,8 @@ import { achievementProgress, lookPageModel, renderLookPage, unlockLine } from "
 import { adventStrip, renderAdvent } from "./view/adventView.js";
 import { adventDoors, adventOpen, adventToday } from "./profile/advent.js";
 import { lookOf } from "./view3d/assets/riders/look.js";
+import { CAFE_STAMPS_KEY, cafeCard, crossedCafe, loadCafeStamps, stampCafe } from "./profile/cafeCards.js";
+import { cafeStampHint, cafeStampLine, renderCafeCards } from "./view/cafeCardsView.js";
 import { achievementCards } from "./view/achievementsView.js";
 import { badgeSvg } from "./view/badges.js";
 import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refreshWeekBest, removeGoal, replaceGoal, saveGoals } from "./profile/seasonGoals.js";
@@ -1667,7 +1669,10 @@ function initMenuStage() {
       ...others.map((other) => ({ band: buildHighlight(other, { color: HIGHLIGHT.other, width: 6, beacon: 0 }), glow: 0.35 })),
       { band: buildHighlight(route), glow: 1 },
     ],
-    onCafes: () => renderWorkoutPick(),
+    onCafes: () => {
+      renderWorkoutPick();
+      if (app.profileDialog?.isOpen) renderProfileCafes();
+    },
     onRoute: (stage) => {
       shown = stage;
       drawStage();
@@ -3458,8 +3463,11 @@ function wireConnection(connection) {
     if (!app.workout && app.route) callBotMoves(riders, me);
     if (!app.workout && !app.finished && !(nativeRide?.active && app.nativeSyncing) && updatePause(now(), me)) return;
     if (app.capture) {
-      app.capture.onRoadState(me, app.route, { trackDistance: !(nativeRide?.active && app.nativeSyncing) });
+      const before = app.capture.lastOdometer === null ? null : app.capture.me?.road;
+      const trackDistance = !(nativeRide?.active && app.nativeSyncing);
+      app.capture.onRoadState(me, app.route, { trackDistance });
       app.rideDistance = app.capture.distance;
+      if (trackDistance && !app.workout && !app.finished) collectCafeStamp(before, me?.road);
     }
   });
   on("studio_state", (message) => {
@@ -4261,7 +4269,7 @@ function studioFrame() {
 
 // --------------------------------------------------------------- finish ---
 
-// -------------------------------------------------------- golden lemons ---
+// ----------------------------------------------------- cafés and lemons ---
 
 /** The day's lemons on `route` (none off the routes); the all-time count carries over from the last route. */
 function startLemonHunt(route) {
@@ -4279,6 +4287,15 @@ function collectLemons(me) {
   writeSetting(LEMONS_KEY, String(app.lemonHunt.total));
   // An easter egg: a line in the ticker, no counter on the HUD.
   notify(`${tn("lemons.picked", app.lemonsThisRide)} · ${tn("lemons.total", app.lemonHunt.total)}`);
+}
+
+function collectCafeStamp(before, after) {
+  const cafe = crossedCafe(app.network, before, after, app.rideDistance);
+  if (!cafe) return;
+  const stamps = stampCafe(loadCafeStamps(browserStorage()), cafe.id, Date.now());
+  if (!stamps) return;
+  writeSetting(CAFE_STAMPS_KEY, JSON.stringify(stamps));
+  notify(cafeStampLine(cafe.name ?? cafe.id, cafeCard(stamps, cafe.id)));
 }
 
 // ------------------------------------------------------------ ghost lap ---
@@ -4974,7 +4991,15 @@ function renderProfileOverview() {
   $("profile-bests-none").hidden = lines.bests.length > 0;
 }
 
+function renderProfileCafes() {
+  const names = app.menu?.cafeNames() ?? new Map();
+  $("profile-cafes").hidden = !names.size;
+  $("profile-cafe-hint").textContent = cafeStampHint();
+  renderCafeCards($("profile-cafe-cards"), names, loadCafeStamps(browserStorage()));
+}
+
 function renderProfileAchievements() {
+  renderProfileCafes();
   const { count, cards } = achievementCards(app.profileData.achievements, { locale: getLocale() });
   $("profile-achievements-count").textContent = count;
   $("profile-achievements").replaceChildren(
