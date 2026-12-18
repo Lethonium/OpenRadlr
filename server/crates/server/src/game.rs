@@ -185,6 +185,8 @@ struct Client {
     sink: Box<dyn MessageSink>,
     last_grade: Option<f64>,
     device: DeviceKind,
+    /// Whether this rider shares power and cadence with OpenBikeNet.
+    share_effort: bool,
     /// What a workout rider does now (#77).
     exercise: Option<Exercise>,
     /// The side of a sided pose (#77).
@@ -400,14 +402,15 @@ impl GameCore {
             .filter(|r| r.off_route.is_none() && !r.is_bot() && !r.workout)
             .filter_map(|r| {
                 let track = obn.tracks.iter().find(|t| t.route == r.route)?;
+                let share_effort = self.clients.get(&r.id)?.share_effort;
                 Some(LocalRider {
                     id: r.id,
                     route: track.remotes.route().id.clone(),
                     name: r.name.clone(),
                     position: r.position,
                     speed: r.speed,
-                    power: r.power,
-                    cadence: r.cadence,
+                    power: share_effort.then_some(r.power),
+                    cadence: if share_effort { r.cadence } else { None },
                 })
             })
             .collect();
@@ -647,6 +650,7 @@ impl GameCore {
                 sink,
                 last_grade: None,
                 device: DeviceKind::Trainer,
+                share_effort: true,
                 exercise: None,
                 side: None,
                 look: None,
@@ -1256,6 +1260,12 @@ impl Game for GameCore {
 
     fn set_device(&mut self, rider_id: RiderId, device: DeviceKind) {
         GameCore::set_device(self, rider_id, device);
+    }
+
+    fn set_share_effort(&mut self, rider_id: RiderId, share_effort: bool) {
+        if let Some(client) = self.clients.get_mut(&rider_id) {
+            client.share_effort = share_effort;
+        }
     }
 
     fn set_studio_riders(&mut self, rider_id: RiderId) {
@@ -3223,6 +3233,35 @@ mod tests {
         assert_eq!(frame[0].id, anna);
         assert_eq!(frame[0].name, "Anna");
         assert!(frames.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_resumed_rider_can_hide_effort_without_changing_other_riders_or_the_simulation() {
+        let (mut game, mut frames) = obn_game(0, 1);
+        let (anna, sink) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.detach(anna);
+        let (reply, _) = tokio::sync::oneshot::channel();
+        crate::runtime::apply(
+            &mut game,
+            crate::runtime::Command::Reattach {
+                token: token_of(&sink.take()),
+                share_effort: false,
+                sink: Box::new(RecordingSink::default()),
+                reply,
+            },
+        );
+        game.telemetry(anna, 200.0, Some(80.0));
+        game.telemetry(ben, 250.0, Some(90.0));
+        ticks(&mut game, 1.0);
+
+        let frame = frames.try_recv().unwrap();
+        let hidden = frame.iter().find(|r| r.id == anna).unwrap();
+        let shared = frame.iter().find(|r| r.id == ben).unwrap();
+        assert_eq!((hidden.power, hidden.cadence), (None, None));
+        assert_eq!((shared.power, shared.cadence), (Some(250.0), Some(90.0)));
+        let local = game.world().rider(anna).unwrap();
+        assert_eq!((local.power, local.cadence), (200.0, Some(80.0)));
     }
 
     #[test]
