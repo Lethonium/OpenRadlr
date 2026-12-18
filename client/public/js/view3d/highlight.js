@@ -4,6 +4,7 @@
  * routes of the map get a faint band. Plain band data (triangles and tints), so the
  * pick can change without rebuilding the world.
  */
+import { routeOffset } from "../route/geometry.js";
 import { add, cross, scale, sub } from "./math.js";
 import { roadFrame } from "../world/roads.js";
 
@@ -29,7 +30,7 @@ export function highlightColor(route, distance, colors = HIGHLIGHT) {
   for (const marker of route.markers ?? []) {
     if (marker.type !== "climb" && marker.type !== "sprint") continue;
     const length = marker.length ?? 200;
-    const into = route.wrap(distance - marker.distance);
+    const into = routeOffset(route, marker.distance, distance);
     if (into >= 0 && into <= length) return marker.type === "climb" ? colors.climb : colors.sprint;
   }
   return colors.route;

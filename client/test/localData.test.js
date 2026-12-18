@@ -406,3 +406,9 @@ test("deleting everything clears the boards store", async () => {
   assert.equal(await deleteItem("everything", { storage: storage(), stores: source }), true);
   assert.equal(source.boards.map.size, 0);
 });
+
+test("deleting everything also removes the rider's local GPX routes", async () => {
+  const source = { ...stores(), gpx: mapStore({ "gpx-a": { route: { name: "Private" } } }) };
+  assert.equal(await deleteItem("everything", { storage: storage(), stores: source }), true);
+  assert.equal(source.gpx.map.size, 0);
+});

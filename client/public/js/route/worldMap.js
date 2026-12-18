@@ -9,7 +9,7 @@ import { RoadNetwork } from "./network.js";
 /** Ids of the routes that might share `route`'s map: every other listed route (not the studio). */
 export function mapCandidates(route, listed) {
   if (!route?.map) return [];
-  return (listed ?? []).filter((r) => r.kind === undefined && r.id !== route.id).map((r) => r.id);
+  return (listed ?? []).filter((r) => r.kind === undefined && !r.local && r.id !== route.id).map((r) => r.id);
 }
 
 /**

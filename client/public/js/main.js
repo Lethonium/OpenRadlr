@@ -45,6 +45,8 @@ import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
 import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
 import { bindKeyboard } from "./input/keyboard.js";
+import { createGpxPicker } from "./view/gpxPicker.js";
+import { SoloRide } from "./ride/soloRide.js";
 import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
@@ -882,6 +884,7 @@ const app = {
   streams: stores.streams,
   /** My own board posters: a picture and/or a line, on this device only. */
   boards: stores.boards,
+  gpx: stores.gpx,
   /** Laps on my route and its best lap: `{run, best}`; null off the routes, on routes that aren't loops, in the studio and workouts. */
   ghostLap: null,
   finishSplits: [],
@@ -1263,6 +1266,23 @@ function refreshMyLook() {
     .catch(() => {});
 }
 
+const gpxPicker = createGpxPicker({
+  input: $("gpx-file"), add: $("gpx-add"), remove: $("gpx-remove"), error: $("gpx-error"),
+  confirm: (message) => confirm(message),
+  redraw: (id) => {
+    if (app.ride) return;
+    if (id !== undefined) {
+      app.routeId = id ?? routesOf(app.info)[0]?.id ?? null;
+      app.activity = "ride";
+      writeSetting(ROUTE_KEY, app.routeId ?? "");
+    }
+    renderStartMenu();
+  },
+});
+
+// Keep local routes out of server-only choices (events, boarding, workout venues).
+const rideChoices = () => [...routesOf(app.info), ...gpxPicker.cards];
+
 function initSetup() {
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
@@ -1331,6 +1351,7 @@ function initSetup() {
   initDiagnostics();
   initScreens();
   initStartVehicle();
+  gpxPicker.load(app.gpx);
   initStartMenu();
   initRiderSwitcher();
   initRecovery();
@@ -1343,7 +1364,7 @@ function initSetup() {
     if (action === "strava") return nativeApp?.signIn ? connectStravaInApp() : location.assign("/auth/strava");
     if (action === "board") return boardFromMenu();
     const typed = $("board-code").value.trim();
-    if (typed && action !== "workout") return showSetupError(normaliseCode(typed).error);
+    if (typed && action !== "workout" && !$("board-start").hidden) return showSetupError(normaliseCode(typed).error);
     joinRide().catch(joinFailed);
   });
   initProfile();
@@ -2083,6 +2104,7 @@ function applyRoster(roster) {
   // The ride stores follow the active rider; those of the previous one stay with the
   // saves still using them (#115).
   useRideStores(app, roster.active);
+  gpxPicker.load(app.gpx);
   // A picture half added belongs to the previous rider.
   clearBoardDraft();
   // Reads that started for the previous rider are dropped when they finish (loadProfile, refreshUnfinished).
@@ -2333,7 +2355,7 @@ function renderStartMenu() {
   $("server-dot").className = `status-dot${status.online ? (status.full ? " full" : " online") : ""}`;
 
 
-  const routes = routesOf(app.info);
+  const routes = rideChoices();
   const selected = pickRoute(routes, app.routeId);
   // Placeholders until the server first answers (or doesn't), so nothing jumps in.
   $("setup").classList.toggle("loading", !app.infoLoaded);
@@ -2347,6 +2369,8 @@ function renderStartMenu() {
   const tabs = activityTabs(routes, events);
   const activity = shownActivity(tabs, app.activity, selected);
   $("setup").dataset.activity = activity;
+  $("gpx-picker").hidden = activity !== "ride";
+  gpxPicker.show(selected);
   $("activity-tabs").hidden = tabs.length < 2;
   renderActivityTabs($("activity-tabs"), tabs, activity, (id) => {
     app.activity = id;
@@ -2387,7 +2411,7 @@ function renderStartMenu() {
   $("devices").hidden = !devicesVisible(selected, isBluetoothAvailable());
   renderRideModes();
   // Vehicles are on the roads: no boarding from the workout card.
-  $("board-start").hidden = workout;
+  $("board-start").hidden = workout || Boolean(selected?.local);
   const join = $("join");
   const needsStrava = Boolean(app.info?.strava?.required) && !app.stravaAccount;
   if (!join.dataset.busy) {
@@ -2629,7 +2653,7 @@ function renderDeviceLines() {
 
 /** The ride-mode cards and the panel of the chosen one; outside a ride the trainer follows the choice. */
 function renderRideModes() {
-  const picked = pickRoute(routesOf(app.info), app.routeId);
+  const picked = pickRoute(rideChoices(), app.routeId);
   const bluetooth = isBluetoothAvailable();
   const modes = rideModes({ info: app.info, picked });
   const mode = chooseRideMode(app.rideMode, modes, bluetooth);
@@ -3079,14 +3103,14 @@ async function joinRide(restored = null) {
   $("setup-error").textContent = "";
   const profile = { ...app.profile, ...formProfile() };
   const errors = validateProfile(profile);
-  if (pickRoute(routesOf(app.info), app.routeId)?.kind === "workout") return joinWorkout(profile, errors);
+  if (pickRoute(rideChoices(), app.routeId)?.kind === "workout") return joinWorkout(profile, errors);
   if (!app.trainer) errors.push(t("join.error.noTrainer"));
   if (app.trainer instanceof SimulatedTrainer && app.info?.simulated_trainer === false) {
     errors.push(t("join.error.realOnly"));
   }
   if (app.trainer instanceof PaddleTrainer) {
     if (app.info?.paddle_mode === false) errors.push(t("join.error.noPaddles"));
-    if (pickRoute(routesOf(app.info), app.routeId)?.kind === "studio") errors.push(t("join.error.paddleStudio"));
+    if (pickRoute(rideChoices(), app.routeId)?.kind === "studio") errors.push(t("join.error.paddleStudio"));
   }
   if (errors.length) return showSetupError(errors.join("\n"));
   // A new ride replaces the autosaved one (#73).
@@ -3098,9 +3122,9 @@ async function joinRide(restored = null) {
   app.recoveryUpload = null;
   app.restored = restored;
 
-  const route = pickRoute(routesOf(app.info), app.routeId);
+  const route = pickRoute(rideChoices(), app.routeId);
   // Callbacks of this join check it is still the current ride.
-  const ride = { unbindKeyboard: null };
+  const ride = { unbindKeyboard: null, solo: Boolean(route?.local) };
   app.ride = ride;
   app.menu?.pause();
   $("join").disabled = true;
@@ -3135,7 +3159,9 @@ async function joinRide(restored = null) {
     app.smoother = new RiderSmoother(app.route, { routeOf: (rider) => app.routes.get(rider.route), laneDelayOf: ownLaneNow });
   }
 
-  const connection = new GameConnection({ url: defaultServerUrl(), ...(createRideSocket && { createSocket: createRideSocket }) });
+  const connection = ride.solo
+    ? new SoloRide({ route: app.route, now })
+    : new GameConnection({ url: defaultServerUrl(), ...(createRideSocket && { createSocket: createRideSocket }) });
   wireConnection(connection);
   app.connection = connection;
   if (app.trainer instanceof PaddleTrainer) app.trainer.setFtp(app.profile.ftp);
@@ -3163,11 +3189,11 @@ async function joinRide(restored = null) {
   // Left meanwhile (the ride ended while joining): this join is for nothing.
   if (app.ride !== ride) return connection.leave();
   if (route?.kind === "studio") closeMenuStage(null, null);
-  if (app.pendingEventId) {
+  if (!ride.solo && app.pendingEventId) {
     connection.joinEvent(app.pendingEventId);
     app.pendingEventId = null;
   }
-  if (boardCode) {
+  if (!ride.solo && boardCode) {
     app.boardingCode = boardCode;
     connection.boardVehicle(boardCode);
   }
@@ -3439,6 +3465,8 @@ function endRide() {
 function wireConnection(connection) {
   // An ended ride's connection closes on its own; it no longer drives the screen.
   const on = (type, handler) => connection.on(type, (message) => connection === app.connection && handler(message));
+  // Finish after this telemetry tick, so releasing the trainer is its last command.
+  on("finish", () => queueMicrotask(() => { if (connection === app.connection) finishRide(); }));
   on("rejoined", (message) => { app.riderId = message.rider_id; });
   on("state", (message) => {
     // My rider decides which road I'm on: my route, another one I turned onto, or off every route.
@@ -3539,8 +3567,11 @@ async function startRide() {
   $("ride").hidden = false;
   setNativeImmersive(true);
   clearInterval(app.infoTimer);
-  app.infoTimer = setInterval(refreshServerPlayers, INFO_REFRESH_MS * 2);
-  refreshServerPlayers();
+  $("open-social").hidden = Boolean(app.ride.solo);
+  if (!app.ride.solo) {
+    app.infoTimer = setInterval(refreshServerPlayers, INFO_REFRESH_MS * 2);
+    refreshServerPlayers();
+  }
   $("power-only").hidden = canControl(app.trainer) || app.trainer instanceof PaddleTrainer;
   $("power-only").textContent = app.trainer?.controlBlocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
   document.body.classList.add("riding");
@@ -3593,7 +3624,7 @@ async function startRide() {
 
   app.recorder = new RideRecorder();
   if (app.restored) restoreRide(app.restored);
-  await startNativeRide();
+  if (!app.ride.solo) await startNativeRide();
   app.capture = new RideCapture({
     recorder: app.recorder,
     studio: Boolean(app.studio),
@@ -3622,8 +3653,8 @@ async function startRide() {
   initAfkPrompt();
   initPhotos();
   startAutosave();
-  startDisplayFeed();
-  notify(t("ride.welcome", { server: info.server_name }));
+  if (!app.ride.solo) startDisplayFeed();
+  if (!app.ride.solo) notify(t("ride.welcome", { server: info.server_name }));
   if (app.crashNotice) notify(app.crashNotice);
   app.crashNotice = null;
   // One loop per ride: it ends with the ride.
@@ -5027,7 +5058,7 @@ function historyReadable() {
 function renderProfileRides() {
   const { records } = app.profileData;
   const shown = records.slice(0, app.profileRidesShown);
-  const rows = rideRows(shown, routesOf(app.info), { locale: getLocale() });
+  const rows = rideRows(shown, rideChoices(), { locale: getLocale() });
   $("profile-rides-empty").hidden = records.length > 0;
   $("profile-rides-empty").textContent = historyReadable() ? t("profilePage.rides.empty") : t("profilePage.unreadable");
   $("profile-rides-more").hidden = records.length <= shown.length;
@@ -5267,7 +5298,7 @@ function rideRecording(id) {
 async function downloadRideFile(record, format) {
   const recording = await rideRecording(record.id);
   if (!recording) return false;
-  const file = rideFile(format, record, recording, routesOf(app.info));
+  const file = rideFile(format, record, recording, rideChoices());
   saveFiles([{ blob: new Blob([file.bytes], { type: file.type }), name: file.name }]);
   return true;
 }
@@ -5634,7 +5665,7 @@ function submitGoalForm() {
 
 /** localStorage and the raw IndexedDB stores, for profile/localData.js. */
 function dataSources() {
-  return { storage: browserStorage(), deviceStorage: deviceStorage(rawStorage), stores: { history: app.history.store, ghosts: app.ghosts.store, autosave: app.autosave.store, streams: app.streams.store, boards: app.boards.store } };
+  return { storage: browserStorage(), deviceStorage: deviceStorage(rawStorage), stores: { history: app.history.store, ghosts: app.ghosts.store, autosave: app.autosave.store, streams: app.streams.store, boards: app.boards.store, gpx: app.gpx.store } };
 }
 
 /** The "Your data" page: each item with its count, export and delete. */
@@ -6109,7 +6140,8 @@ function setupFinishUpload() {
   app.finishUpload?.dispose();
   app.finishUpload = null;
   const recorder = app.recorder;
-  const visible = !recorder.empty && hasRealPowerSource(app.trainer) && Boolean(app.info?.strava?.enabled);
+  // Imported tracks can start at home. Keep both their name and GPS samples off Strava.
+  const visible = !app.ride?.solo && !recorder.empty && hasRealPowerSource(app.trainer) && Boolean(app.info?.strava?.enabled);
   $("finish-strava").hidden = !visible;
   if (!visible) return;
   app.finishUpload = mountUpload("finish-strava", recorder, rideName(), {
@@ -6130,7 +6162,7 @@ function setupFinishUpload() {
 
 function setupRecoveryUpload() {
   const snapshot = app.unfinished;
-  const visible = snapshot?.trainerKind === "trainer" && Boolean(app.info?.strava?.enabled) && snapshot.recorder.samples.length > 0;
+  const visible = !snapshot?.solo && snapshot?.trainerKind === "trainer" && Boolean(app.info?.strava?.enabled) && snapshot.recorder.samples.length > 0;
   $("unfinished-strava-panel").hidden = !visible;
   // Menu info refreshes every few seconds. Keep this ride's active request and listeners.
   if (visible && app.recoveryUpload?.source === snapshot && app.recoveryUpload?.account === app.stravaAccount) return;
@@ -6325,6 +6357,7 @@ function rideSnapshot() {
     ...(app.nativeRideId && { nativeRideId: app.nativeRideId }),
     savedAt: Date.now(),
     serverUrl: defaultServerUrl(),
+    ...(app.ride?.solo && { solo: true }),
     routeId: app.route.id,
     routeName: app.rideRoute.name,
     studio: Boolean(app.studio),
@@ -6367,7 +6400,8 @@ function renderUnfinished() {
   const label = unfinishedLabel(saved, { now: Date.now(), formatDistance: (m) => formatDistanceWithUnit(m, 1) });
   $("unfinished-title").textContent = label.title;
   $("unfinished-detail").textContent = label.detail;
-  $("continue-ride").hidden = !continueAllowed(saved, { now: Date.now(), serverUrl: defaultServerUrl() });
+  const missingGpx = saved.solo && !gpxPicker.cards.some((card) => card.id === saved.routeId);
+  $("continue-ride").hidden = missingGpx || !continueAllowed(saved, { now: Date.now(), serverUrl: defaultServerUrl() });
 }
 
 async function discardUnfinished() {
@@ -6803,7 +6837,7 @@ function initMenu() {
 
 /** The menu's pages for this ride. */
 function menuPages(rows = menuEventRows()) {
-  return visiblePages({ studio: Boolean(app.studio), hasEvents: rows.length > 0, hasGoals: liveGoals().length > 0 });
+  return visiblePages({ studio: Boolean(app.studio), solo: app.ride?.solo, hasEvents: rows.length > 0, hasGoals: liveGoals().length > 0 });
 }
 
 /** What the Overview page shows: the recording so far and the live figures of the HUD. */
@@ -7347,6 +7381,11 @@ function initViews() {
 
 /** A route file from the server (the default route without an id). */
 async function fetchRouteFile(id) {
+  if (gpxPicker.cards.some((card) => card.id === id)) {
+    const file = await app.gpx.file(id);
+    if (!file) throw new Error(t("gpx.error.storage"));
+    return file;
+  }
   const response = await fetch(id ? `/api/route?id=${encodeURIComponent(id)}` : "/api/route");
   if (!response.ok) throw new Error(t("join.error.route", { status: response.status }));
   return response.json();
