@@ -13,10 +13,10 @@ export const formatCountdown = (seconds) => formatDuration(seconds);
  * the difference between the server clock and ours so server time counts.
  * @param {object} info
  * @param {number} nowMs
- * @param {{locale?: string, timeZone?: string}} format
+ * @param {{locale?: string, timeZone?: string, canRace?: boolean}} format
  * @param {string | null} enteredId the event I'm entered in, if any
  */
-export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), timeZone } = {}, enteredId = null) {
+export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), timeZone, canRace = true } = {}, enteredId = null) {
   const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23", timeZone });
   const skewMs = info.now_s * 1000 - nowMs;
   const label = (seconds) => clock.format(new Date(seconds * 1000 - skewMs));
@@ -33,7 +33,7 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
       countdown: event.phase === "running" ? t("events.running") : t("events.in", { time: formatCountdown(event.starts_at_s - info.now_s) }),
       entrants: event.entrants,
       entered: event.id === enteredId,
-      joinable: event.id !== enteredId && (event.phase === "lobby" || (event.phase === "running" && event.kind === "group_ride")),
+      joinable: (canRace || event.kind === "group_ride") && event.id !== enteredId && (event.phase === "lobby" || (event.phase === "running" && event.kind === "group_ride")),
       note: event.phase === "upcoming" ? t("events.lobbyOpens", { time: label(event.lobby_opens_at_s) }) : "",
     }));
 }

@@ -11,6 +11,7 @@ import * as THREE from "../three.js";
 import { TIME_MODES, TIME_PRESETS, environmentAt, resolvePreset } from "../world/daylight.js";
 import { SEASONS } from "../world/seasons.js";
 import { precipitationAt, weatherFor } from "../world/weather.js";
+import { t } from "../i18n/i18n.js";
 import { lerp3, lookAt, multiply, normalize, perspective, placement, scale, sub, transformPoint } from "./math.js";
 import { cameraFromMatrices } from "./engine/camera.js";
 import { engineFor } from "./engine/engine.js";
@@ -108,7 +109,7 @@ export function visibleLabels(candidates, myId, { charWidth = 7, padding = 22, h
   const placed = [];
   const shown = [];
   for (const candidate of ordered) {
-    const badge = candidate.rider.is_bot ? 4 : isRemote(candidate.rider) ? candidate.rider.app.length + 1 : candidate.rider.device === "paddle" ? 3 : 0;
+    const badge = candidate.rider.is_bot ? 4 : isRemote(candidate.rider) ? candidate.rider.app.length + 1 : candidate.rider.device === "paddle" ? 3 : candidate.rider.device === "hr" ? t("hrPower.badge").length + 1 : 0;
     const width = (candidate.rider.name.length + badge) * charWidth + padding;
     const box = { left: candidate.screen.x - width / 2, right: candidate.screen.x + width / 2, top: candidate.screen.y - height, bottom: candidate.screen.y };
     const overlaps = placed.some((o) => box.left < o.right && o.left < box.right && box.top < o.bottom && o.top < box.bottom);
@@ -1190,7 +1191,13 @@ export class View3D {
       this.labelLayer.append(element);
       this.#labels.set(rider.id, element);
     }
-    // A paddler's device can arrive a snapshot after the rider.
+    // A rider's device can arrive a snapshot after the rider.
+    if (rider.device === "hr" && !element.querySelector(".badge-hr")) {
+      const badge = document.createElement("span");
+      badge.className = "badge badge-hr";
+      badge.textContent = t("hrPower.badge");
+      element.append(badge);
+    }
     if (rider.device === "paddle" && !element.querySelector(".badge-paddle")) {
       const badge = document.createElement("span");
       badge.className = "badge badge-paddle";

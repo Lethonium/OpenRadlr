@@ -744,6 +744,12 @@ impl GameCore {
     }
 
     pub fn set_device(&mut self, rider_id: RiderId, device: DeviceKind) {
+        // Switching to estimated power on resume gives up any race place.
+        // A strap reconnecting to the same ride keeps its group membership.
+        if device == DeviceKind::Hr && self.device_of(rider_id) != DeviceKind::Hr {
+            self.leave_race(rider_id);
+            self.leave_event(rider_id);
+        }
         if let Some(client) = self.clients.get_mut(&rider_id) {
             client.device = device;
             if device == DeviceKind::Workout {
@@ -924,8 +930,19 @@ impl GameCore {
         }
     }
 
+    fn refuse_estimated_race(&self, rider_id: RiderId) -> bool {
+        if self.device_of(rider_id) != DeviceKind::Hr {
+            return false;
+        }
+        self.reply_error(rider_id, "race_rejected", "estimated power cannot enter races");
+        true
+    }
+
     pub fn start_race(&mut self, rider_id: RiderId, laps: u32) {
-        if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
+        if !self.clients.contains_key(&rider_id)
+            || self.refuse_in_workout(rider_id)
+            || self.refuse_estimated_race(rider_id)
+        {
             return;
         }
         let Some(client) = self.clients.get(&rider_id) else {
@@ -940,7 +957,10 @@ impl GameCore {
 
     /// Enters the rider in the race that is counting down.
     pub fn join_race(&mut self, rider_id: RiderId) {
-        if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
+        if !self.clients.contains_key(&rider_id)
+            || self.refuse_in_workout(rider_id)
+            || self.refuse_estimated_race(rider_id)
+        {
             return;
         }
         let Some(client) = self.clients.get(&rider_id) else {
@@ -962,6 +982,14 @@ impl GameCore {
     /// Enters the rider in the scheduled event `event_id`.
     pub fn join_event(&mut self, rider_id: RiderId, event_id: &str) {
         if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
+            return;
+        }
+        if !self
+            .events
+            .as_ref()
+            .is_some_and(|(events, _)| events.is_group_ride(event_id))
+            && self.refuse_estimated_race(rider_id)
+        {
             return;
         }
         let Some(client) = self.clients.get(&rider_id) else {
@@ -1739,6 +1767,45 @@ mod tests {
         let mut game = game(0, 10);
         let (anna, _) = join(&mut game, "Anna");
         assert!(game.report(anna, 9999, ReportReason::Other).is_none());
+    }
+
+    #[test]
+    fn heart_rate_power_cannot_start_or_enter_a_manual_race() {
+        let mut game = game(0, 10);
+        let (id, sink) = join(&mut game, "Anna");
+        let (other, _) = join(&mut game, "Ben");
+        game.set_device(id, serde_json::from_str(r#""hr""#).unwrap());
+        sink.take();
+        game.start_race(id, 1);
+        assert!(matches!(&sink.take()[..], [ServerMessage::Error { code, .. }] if code == "race_rejected"));
+        game.start_race(other, 1);
+        game.join_race(id);
+        assert!(matches!(&sink.take()[..], [ServerMessage::Error { code, .. }] if code == "race_rejected"));
+    }
+
+    #[test]
+    fn heart_rate_power_is_marked_in_group_rides_and_refused_in_scheduled_races() {
+        for (mut game, event, allowed) in [(race_game(), "race", false), (event_game(), "ride", true)] {
+            let (id, sink) = join(&mut game, "Anna");
+            let (_, peer) = join(&mut game, "Ben");
+            game.set_device(id, serde_json::from_str(r#""hr""#).unwrap());
+            set_clock(60.0);
+            tick_n(&mut game, 5);
+            sink.take();
+            game.join_event(id, event);
+            tick_n(&mut game, 5);
+            let messages = sink.take();
+            assert!(messages.iter().any(|m| matches!(
+                m, ServerMessage::State { event: Some(state), .. } if state.entered == allowed
+            )));
+            assert_eq!(
+                messages
+                    .iter()
+                    .any(|m| matches!(m, ServerMessage::Error { code, .. } if code == "race_rejected")),
+                !allowed
+            );
+            assert!(peer.take().iter().any(|m| m.to_json().contains(r#""device":"hr""#)));
+        }
     }
 
     #[test]
