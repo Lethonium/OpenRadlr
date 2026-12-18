@@ -12,6 +12,7 @@ const KEY_LITERAL = /(["'`])(open(?:radlr|ride)\.[\w.-]+)\1/g;
 const RIDER_KEYS = [
   "openride.profile.v1",
   "openradlr.summits",
+  "openradlr.segmentBests",
   "openradlr.lemons",
   "openradlr.achievements",
   "openradlr.look",
