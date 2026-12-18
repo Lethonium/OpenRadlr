@@ -1262,6 +1262,11 @@ impl Game for GameCore {
         GameCore::set_studio_riders(self, rider_id);
     }
 
+    fn set_buddy(&mut self, rider_id: RiderId, hint: crate::protocol::BuddyHint) {
+        self.world
+            .spawn_buddy(rider_id, &hint.name, hint.days_away, hint.recent_load);
+    }
+
     fn telemetry(&mut self, rider_id: RiderId, power: f64, cadence: Option<f64>) {
         GameCore::telemetry(self, rider_id, power, cadence);
     }

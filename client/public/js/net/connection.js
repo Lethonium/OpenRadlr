@@ -11,6 +11,7 @@ import { joinMessage } from "../profile/riderKey.js";
  */
 export class GameConnection extends Emitter {
   #socket = null;
+  #buddy = null;
   /** The look code set while riding (#25), sent again after a rejoin. */
   #look = null;
   riderId = null;
@@ -30,12 +31,14 @@ export class GameConnection extends Emitter {
   }
 
   /**
+   * The optional buddy hint travels only on a free ride.
    * Connects, performs the hello/join handshake and resolves with the rider id. With
    * `sign` (the rider key's), the join carries the welcome challenge signed with it. `look` (#25), when given, follows
    * every `joined`, a rejoin's too.
    * @param {{name: string, weightKg: number, publicKey?: string, sign?: (message: string) => Promise<string | null>, look?: string | null}} profile
    */
-  join(profile) {
+  join(profile, buddy = null) {
+    this.#buddy = buddy;
     return new Promise((resolve, reject) => {
       const socket = this.createSocket(this.url);
       this.#socket = socket;
@@ -191,6 +194,7 @@ export class GameConnection extends Emitter {
 
   #send(message) {
     const OPEN = 1;
+    if (message.type === "join" && this.#buddy) message.buddy = this.#buddy;
     if (this.#socket?.readyState === OPEN) this.#socket.send(JSON.stringify(message));
   }
 }

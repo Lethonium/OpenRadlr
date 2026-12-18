@@ -290,6 +290,7 @@ mod tests {
             side: None,
             team: None,
             style: None,
+            is_buddy: false,
             bot_move: None,
             studio: None,
             look: None,

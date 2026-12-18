@@ -130,6 +130,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         resume,
                         screen_key,
                         features,
+                        buddy,
                         rider_key,
                     } => {
                         if rider_key.is_some() {
@@ -198,6 +199,11 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                     && world.send(Command::SetStudioRiders { rider_id }).await.is_err()
                                 {
                                     break;
+                                }
+                                if let Some(hint) = buddy {
+                                    if world.send(Command::SetBuddy { rider_id, hint }).await.is_err() {
+                                        break;
+                                    }
                                 }
                                 session.joined(rider_id, device, now());
                                 if let (Some(key), Some(name)) = (&screen_key, host_name) {

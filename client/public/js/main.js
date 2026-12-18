@@ -90,6 +90,7 @@ import { LapRun, formatLapGap, ghostAt, timeAt } from "./ride/ghostLap.js";
 import { MilestoneWatch, lifetimeTotals } from "./ride/milestones.js";
 import { rideRecord } from "./ride/rideHistory.js";
 import { RideRecorder, rideFileName } from "./ride/rideRecorder.js";
+import { BUDDIES, ridingBuddy } from "./ride/ridingBuddy.js";
 import { rideStores, riderDbNames, useRideStores } from "./ride/rideStores.js";
 import { SPLIT_SETTINGS, computeSplits, resolveSplitMode } from "./ride/splits.js";
 import { toLatLon } from "./route/geo.js";
@@ -1156,6 +1157,7 @@ async function offerFtp(history, generation) {
 function fillSetupFields() {
   setUnits(app.profile.units);
   $("name").value = app.profile.name;
+  renderBuddyChoice();
   $("weight").value = kgToDisplay(app.profile.weightKg);
   renderUnits();
   refreshFtpFields();
@@ -1263,6 +1265,28 @@ function refreshMyLook() {
     .catch(() => {});
 }
 
+function renderBuddyChoice() {
+  const selected = BUDDIES.includes(app.profile.buddyName) ? app.profile.buddyName : "";
+  for (const button of $("buddy-choice").children) button.setAttribute("aria-pressed", String(button.dataset.buddy === selected));
+}
+
+function initBuddyChoice() {
+  const choices = $("buddy-choice");
+  for (const name of BUDDIES) {
+    const button = textElement("button", name.split(" ")[0]);
+    button.type = "button";
+    button.dataset.buddy = name;
+    button.setAttribute("aria-label", name);
+    choices.append(button);
+  }
+  choices.addEventListener("click", (event) => {
+    const name = event.target.dataset.buddy;
+    if (name === undefined || app.ride) return;
+    app.profile = profiles.save({ ...app.profile, buddyName: name || null });
+    renderBuddyChoice();
+  });
+}
+
 function initSetup() {
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
@@ -1272,6 +1296,7 @@ function initSetup() {
   upgradeOnce($("start-view"), { kind: "cards", art: (id) => viewArt("mode", id) });
   upgradeOnce($("start-graphics"), { kind: "seg" });
   upgradeOnce($("start-camera"), { kind: "cards", art: (id) => viewArt("camera", id) });
+  initBuddyChoice();
   upgradeOnce($("start-time"), { kind: "cards", art: (id) => viewArt("time", id) });
   upgradeOnce($("split-mode"), { kind: "cards" });
   fillSetupFields();
@@ -2347,6 +2372,7 @@ function renderStartMenu() {
   const tabs = activityTabs(routes, events);
   const activity = shownActivity(tabs, app.activity, selected);
   $("setup").dataset.activity = activity;
+  $("buddy-field").hidden = activity !== "ride" || !selected || selected.shared === true;
   $("activity-tabs").hidden = tabs.length < 2;
   renderActivityTabs($("activity-tabs"), tabs, activity, (id) => {
     app.activity = id;
@@ -2876,6 +2902,8 @@ const BOT_CALL_TEXT = Object.freeze({ attack: "bots.attack", sprint: "bots.sprin
 
 /** A line in the ticker when a bot near me starts a move (#64). */
 function callBotMoves(riders, me) {
+  const greeting = app.ride?.buddy?.greet(riders);
+  if (greeting) notify(greeting);
   for (const call of app.botCalls.update({ riders, me, route: app.route, nowS: now() })) notify(t(BOT_CALL_TEXT[call.move], { name: call.name }));
 }
 
@@ -3140,6 +3168,10 @@ async function joinRide(restored = null) {
   app.connection = connection;
   if (app.trainer instanceof PaddleTrainer) app.trainer.setFtp(app.profile.ftp);
   const joinAt = joinAtMetres(location.search);
+  if (app.profile.buddyName && !app.studio && !route?.shared && !vehicleCode && !boardCode && !app.pendingEventId) {
+    ride.buddy = ridingBuddy(app.profile.buddyName, await app.history.list(), Date.now());
+    if (app.ride !== ride) return;
+  }
   app.riderId = await connection.join({
     ...app.profile,
     sign: signAsRider,
@@ -3159,7 +3191,7 @@ async function joinRide(restored = null) {
         : restored && route?.kind !== "studio"
           ? restored.snapshot.resumePoint
           : null,
-  });
+  }, ride.buddy?.hint);
   // Left meanwhile (the ride ended while joining): this join is for nothing.
   if (app.ride !== ride) return connection.leave();
   if (route?.kind === "studio") closeMenuStage(null, null);
@@ -4336,6 +4368,10 @@ function keepLap(event, lap) {
   app.goalLapSaves?.push(offered);
   offered.then(({ best, previousS }) => {
     if (!best) return;
+    if (previousS !== null && app.ghostLap === lap) {
+      const line = app.ride?.buddy?.best(app.state?.riders ?? []);
+      if (line) notify(line);
+    }
     if (app.ghostLap === lap) lap.best = { routeId: event.routeId, durationS: event.durationS, trace: event.trace };
     const time = formatDuration(event.durationS);
     notify(previousS === null ? t("ghost.firstLap", { time }) : t("ghost.newBest", { time, gain: formatLapGap(event.durationS - previousS) }));
@@ -6191,7 +6227,7 @@ async function rejoin(lost) {
       screenKey: pairedScreenKey(),
       resumeToken: lost.resumeToken,
       resume: app.studio || app.workout ? null : app.lastOnRoute,
-    });
+    }, app.eventRide || app.vehicleId ? null : app.ride?.buddy?.hint);
     return { connection, riderId, close: () => connection.close() };
   } catch (error) {
     connection.close();
