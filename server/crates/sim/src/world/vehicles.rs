@@ -399,6 +399,7 @@ impl World {
                 cadence: None,
                 race_start_odometer: None,
                 race_finished: false,
+                draft_team: None,
                 off_route: None,
                 turn: None,
                 level_wkg: None,

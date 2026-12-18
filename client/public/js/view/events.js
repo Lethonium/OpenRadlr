@@ -1,4 +1,4 @@
-import { formatDistanceWithUnit, formatDuration, formatNumber } from "../util/format.js";
+import { formatDistanceWithUnit, formatDuration, formatGap, formatNumber } from "../util/format.js";
 import { getLocale, t, tn } from "../i18n/i18n.js";
 
 /** Pure helpers for scheduled events: the menu list, lobby banner, power sharing and results. */
@@ -32,6 +32,7 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
       startLabel: label(event.starts_at_s),
       countdown: event.phase === "running" ? t("events.running") : t("events.in", { time: formatCountdown(event.starts_at_s - info.now_s) }),
       entrants: event.entrants,
+      nth: event.nth,
       entered: event.id === enteredId,
       joinable: event.id !== enteredId && (event.phase === "lobby" || (event.phase === "running" && event.kind === "group_ride")),
       note: event.phase === "upcoming" ? t("events.lobbyOpens", { time: label(event.lobby_opens_at_s) }) : "",
@@ -46,8 +47,12 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
  */
 export function eventBanner(event, { keyboard = true } = {}) {
   if (!event || event.phase !== "lobby") return null;
-  const kind = { race: t("events.kind.race"), group_ride: t("events.kind.groupRide") }[event.kind] ?? t("events.kind.event");
+  const kind = { race: t("events.kind.race"), group_ride: t("events.kind.groupRide"), ttt: t("events.kind.trial") }[event.kind] ?? t("events.kind.event");
   const time = formatCountdown(event.starts_in_s);
+  if (event.team) {
+    const action = `${event.team.code} · ${event.team.riders.length}/${event.nth}`;
+    return t("events.banner", { kind, time, action });
+  }
   if (!event.entered && !keyboard) return t("events.bannerTouch", { kind, time });
   return t("events.banner", { kind, time, action: event.entered ? t("events.youreIn") : t("events.jToJoin") });
 }
@@ -77,12 +82,34 @@ export function groupGapLine(gapS) {
   return t(gapS > 0 ? "events.ahead" : "events.behind", { time });
 }
 
+// The clock uses minutes and seconds. Use the locale's decimal separator for close finishes.
+function teamTime(time) {
+  const ticks = Math.round(time * 100);
+  return formatDuration(ticks / 100) + formatNumber((ticks % 100) / 100, 2).slice(1);
+}
+
+/** The scoring rider sets the gap; the front rider still on course takes the pull. */
+export function teamLines(event, myId) {
+  const team = event?.team;
+  if (!team || event.phase !== "running") return null;
+  const leader = event.entrants.find((r) => r.rider_id === team.pull);
+  const name = team.pull === myId ? t("panels.you") : leader?.name;
+  const pull = name ? t("events.pull", { name }) : "";
+  if (Number.isFinite(team.time_s)) return { gap: `${team.code} · ${teamTime(team.time_s)}`, pull: "" };
+  if (!Number.isFinite(team.gap_m)) return { gap: t("events.dnf", { name: team.code }), pull: "" };
+  return { gap: `${team.code} · ${formatGap(team.gap_m)}`, pull };
+}
+
 export function eventRideName(kind, routeName) {
+  if (kind === "ttt") return `OpenRadlr team time trial · ${routeName}`; // i18n-ok (exported ride name)
   return `OpenRadlr ${kind === "race" ? "race" : "group ride"} · ${routeName}`; // i18n-ok (ride name in exported files)
 }
 
 /** One text line per result. */
-export function eventResultRows(results, kind, myId) {
+export function eventResultRows(results, kind, myId, teams = []) {
+  if (kind === "ttt") {
+    return teams.map((team) => !Number.isInteger(team.place) ? t("events.dnf", { name: team.code }) : `#${team.place} ${team.code} · ${teamTime(team.time_s)}`);
+  }
   return results.map((result) => {
     const name = result.rider_id === myId ? t("panels.you") : `${result.name}${result.is_bot ? ` ${t("panels.botSuffix")}` : ""}`;
     const wkg = `${formatNumber(result.avg_wkg, 1)} W/kg`;
@@ -97,13 +124,14 @@ export function eventResultRows(results, kind, myId) {
 
 function eventDetail(row) {
   const riders = tn("events.entered", row.entrants);
-  return [row.routeName, `${row.startLabel} (${row.countdown})`, riders, row.note].filter(Boolean).join(" · ");
+  const rule = row.nth ? t("events.teamRule", { nth: row.nth }) : "";
+  return [row.routeName, `${row.startLabel} (${row.countdown})`, riders, rule, row.note].filter(Boolean).join(" · ");
 }
 
 /** Writes the events list; `onJoin(row)` runs for the Join button of a joinable row, `onLeave(row)` for the Leave button of the one I'm in. Text only: names come from the server. */
 export function renderEventList(list, rows, onJoin, onLeave) {
   // Same events as before: only refresh the texts, so focus and clicks survive.
-  const key = rows.map((row) => [row.id, row.name, row.routeId, row.joinable, row.entered, getLocale()].join("|")).join("\n");
+  const key = rows.map((row) => [row.id, row.name, row.routeId, row.nth, row.joinable, row.entered, getLocale()].join("|")).join("\n");
   if (list.dataset.key === key) {
     rows.forEach((row, i) => (list.children[i].querySelector(".muted").textContent = eventDetail(row)));
     return;
@@ -135,7 +163,28 @@ export function renderEventList(list, rows, onJoin, onLeave) {
         button.type = "button";
         button.className = "primary-small";
         button.textContent = t("events.join");
-        button.addEventListener("click", () => onJoin(row));
+        if (row.nth) {
+          const field = document.createElement("label");
+          field.className = "m-field";
+          const label = document.createElement("span");
+          label.className = "m-field-label";
+          label.textContent = t("events.teamCode");
+          const input = document.createElement("input");
+          input.className = "m-input";
+          input.required = true;
+          input.maxLength = 8;
+          input.pattern = "[a-zA-Z0-9]{2,8}";
+          input.autocomplete = "off";
+          input.autocapitalize = "characters";
+          field.append(label, input);
+          text.append(field);
+          button.className = "m-btn m-strong";
+          button.addEventListener("click", () => {
+            if (input.reportValidity()) onJoin({ ...row, teamCode: input.value.toUpperCase() });
+          });
+        } else {
+          button.addEventListener("click", () => onJoin(row));
+        }
         item.append(button);
       }
       return item;

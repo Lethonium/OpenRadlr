@@ -143,6 +143,8 @@ pub struct Rider {
     /// Odometer reading at the race start, if this rider takes part in the race.
     pub race_start_odometer: Option<f64>,
     pub race_finished: bool,
+    /// The team's first entrant identifies its slipstream for this trial, even if they leave.
+    pub draft_team: Option<RiderId>,
     /// Riding the network away from any route (`position` then counts the
     /// metres since leaving it).
     pub off_route: Option<OffRoute>,
@@ -310,6 +312,7 @@ struct Slot {
     wide: bool,
     /// The draft curve for riders behind this slot.
     draft: DraftParams,
+    draft_team: Option<RiderId>,
     /// The road under the rider, how far along it, and the road after it.
     road: Option<(Step, f64, RoadKey)>,
     human: bool,
@@ -614,6 +617,7 @@ impl World {
                 cadence: None,
                 race_start_odometer: None,
                 race_finished: false,
+                draft_team: None,
                 off_route: None,
                 turn: None,
                 level_wkg: None,
@@ -880,6 +884,7 @@ impl World {
                 let me = slots.iter().find(|s| s.id == v.captain)?;
                 let factor = field
                     .draft_ahead(me, me.lane)
+                    .filter(|(_, ahead)| ahead.draft_team == me.draft_team)
                     .map_or(1.0, |(gap, ahead)| ahead.draft.cda_factor(gap));
                 Some((v.id, factor))
             })
@@ -948,7 +953,10 @@ impl World {
             } else {
                 field.draft_ahead(me, me.lane)
             };
-            let cda_factor = ahead.map_or(1.0, |(gap, ahead)| ahead.draft.cda_factor(gap));
+            // A rival still occupies the lane but gives no shelter.
+            let cda_factor = ahead
+                .filter(|(_, other)| other.draft_team == me.draft_team)
+                .map_or(1.0, |(gap, ahead)| ahead.draft.cda_factor(gap));
             let power_watts = if rider.parked {
                 0.0
             } else {
@@ -1078,6 +1086,7 @@ impl World {
             half_width,
             wide,
             draft,
+            draft_team: rider.draft_team,
             road,
             human: !rider.is_bot(),
         }
@@ -1256,6 +1265,12 @@ impl World {
             return Vec::new();
         }
         (0..count).map(|_| self.spawn_bot_matched(route, levels_wkg)).collect()
+    }
+
+    pub(crate) fn set_draft_team(&mut self, id: RiderId, team: Option<RiderId>) {
+        if let Some(rider) = self.riders.get_mut(&id) {
+            rider.draft_team = team;
+        }
     }
 
     pub fn set_group_ride(&mut self, id: RiderId, on: bool) {
@@ -1611,6 +1626,7 @@ impl World {
                 cadence: None,
                 race_start_odometer: None,
                 race_finished: false,
+                draft_team: None,
                 off_route: None,
                 turn: None,
                 level_wkg: None,
@@ -2219,6 +2235,24 @@ mod tests {
             world.tick(DT);
         }
         assert_eq!(world.rider(id).unwrap().power, 0.0);
+    }
+
+    #[test]
+    fn a_time_trial_rider_only_saves_drag_behind_a_teammate() {
+        let follow = |teammate: Option<bool>| {
+            let mut world = empty_world(flat_loop(10_000.0));
+            let leader = world.join_human("Leader", 75.0);
+            let follower = world.join_human("Follower", 75.0);
+            put(&mut world, leader, 13.0, 0, 10.0);
+            put(&mut world, follower, 10.0, 0, 10.0);
+            world.set_draft_team(leader, teammate.map(|same| if same { follower } else { leader }));
+            world.set_draft_team(follower, Some(follower));
+            ride(&mut world, 1.0, &[(leader, 200.0), (follower, 200.0)]);
+            world.rider(follower).unwrap().speed - world.rider(leader).unwrap().speed
+        };
+        assert_eq!(follow(None), 0.0);
+        assert_eq!(follow(Some(false)), 0.0);
+        assert!(follow(Some(true)) > 0.0);
     }
 
     #[test]
