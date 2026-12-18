@@ -169,6 +169,11 @@ export class GameConnection extends Emitter {
     if (text.trim()) this.#send(ClientMessages.chat(text));
   }
 
+  /** Reports another rider to the server's operator (no reply). */
+  report(riderId, reason) {
+    this.#send(ClientMessages.report(riderId, reason));
+  }
+
   /** Sends opaque display data for the paired second screens. */
   sendDisplay(data) {
     this.#send(ClientMessages.display(data));

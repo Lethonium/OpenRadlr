@@ -3,6 +3,7 @@
 //! Every message is a JSON object with a `type` field. See `docs/protocol.md`
 //! for the full description. Bump [`PROTOCOL_VERSION`] on breaking changes.
 
+use crate::moderation::ReportReason;
 use crate::obn::remote::RemoteRider;
 use crate::screens::WatchView;
 use crate::studio_mirror::StudioSeat;
@@ -116,6 +117,12 @@ pub enum ClientMessage {
     },
     Chat {
         text: String,
+    },
+    /// Reports another rider to the operator: an offensive name, abusive chat or
+    /// anything else. Logged with that rider's last chat lines; no reply.
+    Report {
+        rider_id: RiderId,
+        reason: ReportReason,
     },
     /// Start a shared vehicle with the sender as captain. A tandem ignores
     /// `seats`; a beer bike takes 5, 7 or 9.

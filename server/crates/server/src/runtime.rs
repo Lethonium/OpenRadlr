@@ -4,6 +4,7 @@
 //! game directly; they send [`Command`]s through a [`GameHandle`].
 
 use crate::game::{JoinError, MessageSink, SinkClosed};
+use crate::moderation::{Report, ReportReason};
 use crate::obn::remote::RemoteEvent;
 use crate::protocol::{DeviceKind, EventInfoWire, Exercise, InputAction, ServerMessage, Side};
 use crate::resume::JoinedRider;
@@ -106,6 +107,8 @@ pub trait Game: Send + 'static {
     /// The rider's look code (#25), passed on to others.
     fn set_look(&mut self, _rider_id: RiderId, _look: String) {}
     fn chat(&mut self, rider_id: RiderId, text: &str);
+    /// A rider's report about another rider, for the operator's log (App Store guideline 1.2).
+    fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report>;
     fn tick(&mut self);
     /// What the OpenBikeNet link reports; worlds without a shared route ignore it.
     fn remote(&mut self, _event: RemoteEvent) {}
@@ -178,6 +181,11 @@ pub enum Command {
     Chat {
         rider_id: RiderId,
         text: String,
+    },
+    Report {
+        reporter_id: RiderId,
+        rider_id: RiderId,
+        reason: ReportReason,
     },
     CreateVehicle {
         rider_id: RiderId,
@@ -430,6 +438,15 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
         Command::LeaveEvent { rider_id } => core.leave_event(rider_id),
         Command::Turn { rider_id, edge } => core.turn(rider_id, edge.as_deref()),
         Command::Chat { rider_id, text } => core.chat(rider_id, &text),
+        Command::Report {
+            reporter_id,
+            rider_id,
+            reason,
+        } => {
+            if let Some(report) = core.report(reporter_id, rider_id, reason) {
+                report.log();
+            }
+        }
         Command::CreateVehicle {
             rider_id,
             kind,

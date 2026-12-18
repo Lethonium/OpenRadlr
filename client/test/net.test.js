@@ -186,6 +186,17 @@ test("forwards game messages and sends commands after joining", async () => {
   );
 });
 
+test("a report names the rider and the reason", async () => {
+  const { connection, socket } = connectionWithSocket();
+  const joined = connection.join({ name: "Anna", weightKg: 70 });
+  socket().open();
+  socket().receive({ type: "welcome" });
+  socket().receive({ type: "joined", rider_id: 1 });
+  await joined;
+  connection.report(7, "name");
+  assert.deepEqual(socket().sent.at(-1), { type: "report", rider_id: 7, reason: "name" });
+});
+
 test("join sends resume fields and keeps the token", async () => {
   const { connection, socket } = connectionWithSocket();
   const joined = connection.join({ name: "Anna", weightKg: 70, resumeToken: "t", resume: { routeId: "r", distanceM: 12 } });

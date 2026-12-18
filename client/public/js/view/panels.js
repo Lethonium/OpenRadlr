@@ -191,16 +191,29 @@ export function botBadgeText(rider) {
   return Object.hasOwn(BOT_STYLES, rider.style) ? t(BOT_STYLES[rider.style]) : t("panels.bot");
 }
 
-export function renderRiderList(list, entries, myId) {
+/**
+ * @param {{isBlocked?: (name: string) => boolean}} [moderation] with it, other people's rows
+ *   carry `data-rider-id` (a tap opens report and block) and blocked riders are marked
+ */
+export function renderRiderList(list, entries, myId, moderation) {
   list.replaceChildren(
     ...entries.map(({ rider, gap, routeName }) => {
       const item = element("li", rider.id === myId ? "rider me" : "rider");
+      const pickable = moderation && rider.id !== myId && !rider.is_bot && !isRemote(rider);
+      if (pickable) {
+        item.dataset.riderId = String(rider.id);
+        item.dataset.riderName = rider.name;
+        item.tabIndex = 0;
+        item.setAttribute("role", "button");
+        item.setAttribute("aria-haspopup", "dialog");
+      }
       // The name gives way to the badges: a bot is always marked, however long its name.
       const name = element("span", "rider-name split");
       name.append(element("span", "rider-name-text", rider.name));
       if (rider.is_bot) name.append(element("span", "badge", botBadgeText(rider)));
       if (isRemote(rider)) name.append(element("span", "badge badge-remote", rider.app));
       if (isPaddler(rider)) name.append(paddleBadge());
+      if (pickable && moderation.isBlocked?.(rider.name)) name.append(element("span", "badge", t("moderation.blockedBadge")));
       item.append(name, element("span", "rider-power", `${Math.round(rider.power)} W`), element("span", "rider-gap", rider.id === myId ? "" : gap === null ? routeName : formatGap(gap)));
       return item;
     }),
@@ -221,8 +234,16 @@ export function renderResults(list, results, myId, riderOf = () => undefined) {
   );
 }
 
-export function appendFeed(feed, text, kind = "event", maxItems = 50) {
+/** @param {{id: number, name: string}} [rider] who wrote a chat line: a tap on it opens report and block */
+export function appendFeed(feed, text, kind = "event", maxItems = 50, rider) {
   const item = element("li", `feed-${kind}`, text);
+  if (rider) {
+    item.dataset.riderId = String(rider.id);
+    item.dataset.riderName = rider.name;
+    item.tabIndex = 0;
+    item.setAttribute("role", "button");
+    item.setAttribute("aria-haspopup", "dialog");
+  }
   feed.append(item);
   while (feed.children.length > maxItems) feed.firstElementChild.remove();
   feed.scrollTop = feed.scrollHeight;

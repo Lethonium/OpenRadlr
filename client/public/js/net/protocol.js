@@ -61,6 +61,8 @@ export const ClientMessages = Object.freeze({
   stay: () => ({ type: "stay" }),
   resume: () => ({ type: "resume" }),
   chat: (text) => ({ type: "chat", text }),
+  /** Reports another rider to the server's operator; `reason` is "chat", "name" or "other". */
+  report: (riderId, reason) => ({ type: "report", rider_id: riderId, reason }),
   /** Leaving on purpose: the server removes the rider at once. */
   leave: () => ({ type: "leave" }),
   /** A tablet offers a pairing code for its screen key. */
