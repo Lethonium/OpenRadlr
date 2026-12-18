@@ -16,13 +16,15 @@ const DRIVE_WIDTH = 3.6;
 const tile = (along, across) => [along / TILE, across / TILE];
 
 /** Points every `step` metres along a polyline `[x, z]`, with the distance of each. */
-function resample(points, step) {
+function resample(points, step, height) {
   const out = [{ p: points[0], d: 0 }];
   let travelled = 0;
   for (let i = 0; i + 1 < points.length; i += 1) {
     const [a, b] = [points[i], points[i + 1]];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const parts = Math.max(1, Math.ceil(length / step));
+    // A ridge on a steep segment can rise through a two-metre slab.
+    const steep = height && Math.abs(height(...a) - height(...b)) > 0.12 * length;
+    const parts = Math.max(1, Math.ceil(length / (steep ? Math.min(step, 0.9) : step)));
     for (let k = 1; k <= parts; k += 1) {
       const t = k / parts;
       out.push({ p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d: travelled + length * t });
@@ -52,7 +54,7 @@ const roadHalf = (street) => (street.existing ? roadHalfWidth(street.route?.lane
  * sample, left out where `skip(middle, corners)` says the quad lies on somewhere else's surface.
  */
 function ribbon(strips, points, { o0, o1, kind, y, step, skip = () => false }) {
-  const samples = resample(points, step);
+  const samples = resample(points, step, kind === ROAD_KIND.asphalt ? y : null);
   const frames = samples.map(({ p }, i) => {
     const [a, b] = [samples[Math.max(0, i - 1)].p, samples[Math.min(samples.length - 1, i + 1)].p];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -68,7 +70,16 @@ function ribbon(strips, points, { o0, o1, kind, y, step, skip = () => false }) {
     const middle = [0, 2].map((a) => corners.reduce((sum, c) => sum + c[a], 0) / 4);
     if (skip([middle[0], middle[1]], corners)) continue;
     const [d0, d1] = [samples[i].d, samples[i + 1].d];
-    strips.quad(corners, { kind, uv: [tile(d0, o0), tile(d0, o1), tile(d1, o1), tile(d1, o0)] });
+    const uv = [tile(d0, o0), tile(d0, o1), tile(d1, o1), tile(d1, o0)];
+    // The strip splits each quad along corners 0–2. On a slope choose
+    // the diagonal that follows the terrain at the middle more closely.
+    const level = y(middle[0], middle[1]);
+    const error = (a, b) => Math.abs((corners[a][1] + corners[b][1]) / 2 - level);
+    if (error(1, 3) + 0.001 < error(0, 2)) {
+      corners.push(corners.shift());
+      uv.push(uv.shift());
+    }
+    strips.quad(corners, { kind, uv });
   }
 }
 
@@ -91,7 +102,12 @@ export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farm
       const half = street.width / 2;
       if (!street.existing) {
         // Asphalt stays off the main road, whose own strips are drawn already.
-        ribbon(strips, street.points, { o0: -half, o1: half, kind: ROAD_KIND.asphalt, y: surface(0), step, skip: (m) => others.some((o) => o.existing && distanceTo(o.points, m) < roadHalf(o)) });
+        // Sample across the street too. One wide slab can cut through a hillside.
+        const skip = (m) => others.some((o) => o.existing && distanceTo(o.points, m) < roadHalf(o));
+        const count = Math.ceil(half / step);
+        for (let i = -count; i < count; i++) {
+          ribbon(strips, street.points, { o0: i * half / count, o1: (i + 1) * half / count, kind: ROAD_KIND.asphalt, y: surface(0), step, skip });
+        }
       }
       // The main street's pavement starts outside its road and verge.
       const inner = street.existing ? Math.max(half, roadHalfWidth(street.route?.lanes ?? 4) + VERGE) : half;

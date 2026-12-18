@@ -48,12 +48,12 @@ test("village boards stand at both ends of a zone", () => {
   assert.deepEqual(signs.map((s) => [s.kind, Math.round(s.position[0])]), [["village", 200], ["village", 500]]);
 });
 
-test("spectators stand where they always stood", () => {
+test("Rolling Hills shares one finish crowd with the final climb and keeps the first row in place", () => {
   // Recorded from the crowd the adapter drew before it moved to the new world.
   const hills = new RouteGeometry(JSON.parse(readFileSync(new URL("../../routes/rolling-hills.json", import.meta.url))));
   const terrain = { height: (x, z) => 0.01 * x + 0.005 * z, distanceToRoad: () => Infinity };
   const { people } = buildSpectators(hills, terrain, { seed: hills.seed >>> 0 });
-  assert.equal(people.length, 231);
+  assert.equal(people.filter((p) => p.rank === 0).length, 2 * 2 * 16, "finish and sprint, 16 per side");
   const first = people.slice(0, 5).map((p) => ({ position: p.position.map((v) => Math.round(v * 1e4) / 1e4), shirt: p.shirt, flag: p.flag }));
   assert.deepEqual(first, [
     { position: [2407.5981, 19.3755, -940.1048], shirt: [0.55, 0.3, 0.75], flag: null },
@@ -98,4 +98,18 @@ test("a café is data: its spot, yaw and the paved forecourt along the road", ()
   const clearing = cafeClearing(route);
   assert.equal(clearing.radius, 14);
   assert.ok(Math.hypot(clearing.x - cafe.position[0], clearing.z - cafe.position[2]) < 1e-6, "centred on the café");
+});
+
+test("bend boards stand outside both turns and point across the road toward the inside", () => {
+  for (const turn of [-1, 1]) {
+    const route = straight([[0, 0, 0], [96, 0, 0], [96, turn * 96, 0]]);
+    const { signs } = roadsideFurniture(route, flat, { markers: false });
+    const boards = signs.filter((s) => s.kind === "chevron");
+    assert.ok(boards.length > 0);
+    for (const { position: [x, , z], yaw } of boards) {
+      assert.ok(x > 96 || turn * z > 0);
+      assert.ok((96 - x) * Math.cos(yaw) + z * Math.sin(yaw) > 0);
+    }
+    assert.deepEqual(roadsideFurniture(route, flat, { skip: () => true }).signs, []);
+  }
 });

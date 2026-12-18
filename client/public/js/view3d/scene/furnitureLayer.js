@@ -6,8 +6,8 @@
  */
 import * as THREE from "../../three.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
-import { box, merge } from "../assets/geom.js";
-import { createFaceMaterial, flammeRougeParts, villageSignParts, warningSignParts } from "../assets/props/roadSigns.js";
+import { box, merge, paint } from "../assets/geom.js";
+import { chevronSignParts, createFaceMaterial, flammeRougeParts, villageSignParts, warningSignParts } from "../assets/props/roadSigns.js";
 import { shadowReach } from "../quality.js";
 import { createNearShadows } from "./nearShadows.js";
 import { createOwner } from "./tracker.js";
@@ -20,13 +20,40 @@ const GLOW = Object.freeze({ day: 0.1, night: 0.6 });
 /** A rail's beam: height and depth (metres), and how high it floats above the road. */
 const BEAM = Object.freeze({ height: 0.3, depth: 0.06, lift: 0.55 });
 /** A rail's post: width, height and how far its centre stands over the road. */
-const POST = Object.freeze({ width: 0.12, height: 0.9, lift: 0.2 });
+const POST = Object.freeze({ width: 0.12, height: 1.4, lift: -0.05 });
 /** A barrier's board: height, depth and how high it floats; its post's width and height. */
 const BOARD = Object.freeze({ height: 0.28, depth: 0.04, lift: 0.85 });
 const BARRIER_POST = Object.freeze({ width: 0.07, height: 1.0 });
 const UP = new THREE.Vector3(0, 1, 0);
 
 const linear = ([r, g, b]) => new THREE.Color().setRGB(r, g, b);
+
+// Neighbouring spans share a post. Include the far end of each run, even
+// where a junction cut a gap or the two sides alternate in the input.
+function supports(segments) {
+  const unique = new Map();
+  for (const { a, b } of segments) {
+    for (const end of [a, b]) {
+      const key = end.map((n) => Math.round(n * 1000)).join(",");
+      unique.set(key, { a: end, b: end === a ? b : a });
+    }
+  }
+  return [...unique.values()];
+}
+
+// Fold the two faces of a unit beam into a corrugated steel profile.
+function guardBeam(color) {
+  const shape = new THREE.BoxGeometry(1, BEAM.height, BEAM.depth, 1, 4, 1);
+  const points = shape.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    const row = Math.round(points.getY(i) * 4 / BEAM.height);
+    if (Math.abs(row) === 1) points.setZ(i, points.getZ(i) * 2.4);
+  }
+  const beam = paint(shape, color);
+  beam.computeVertexNormals();
+  return beam.translate(0, BEAM.lift, 0);
+}
+
 
 /**
  * @param {{furniture?: {rails: {a: number[], b: number[]}[], signs: {kind: string, position: number[], yaw: number}[],
@@ -82,7 +109,7 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
 
   if (rails.length > 0) {
     // The beam is a unit box along x, so the matrix stretches it from a to b; the post stands at a, unstretched.
-    const beams = merge([box(1, BEAM.height, BEAM.depth, linear(palette.metal), 0, BEAM.lift, 0)]);
+    const beams = guardBeam(linear(palette.metal));
     const posts = merge([box(POST.width, POST.height, POST.width, linear(palette.pole), 0, POST.lift, 0)]);
     const { along, across, at } = scratch;
     instanced("rails", beams, solid(), rails, ({ a, b }, matrix) => {
@@ -90,7 +117,7 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
       across.crossVectors(along, UP).normalize();
       return matrix.makeBasis(along, UP, across).setPosition(at.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2));
     });
-    instanced("rail-posts", posts, solid(), rails, ({ a, b }, matrix) => {
+    instanced("rail-posts", posts, solid(), supports(rails), ({ a, b }, matrix) => {
       along.set(b[0] - a[0], 0, b[2] - a[2]).normalize();
       across.crossVectors(along, UP);
       return matrix.makeBasis(along, UP, across).setPosition(at.set(a[0], a[1], a[2]));
@@ -109,14 +136,14 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
       return matrix.makeBasis(along, UP, across).setPosition(at.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + BOARD.lift, (a[2] + b[2]) / 2));
     }, ({ color }, out) => out.copy(stripe.setRGB(...color)));
     const post = box(BARRIER_POST.width, BARRIER_POST.height, BARRIER_POST.width, linear(biome.road.barrier.post), 0, BARRIER_POST.height / 2, 0);
-    instanced("barrier-posts", merge([post]), solid(), barriers, ({ a }, matrix) => matrix.makeTranslation(a[0], a[1], a[2]));
+    instanced("barrier-posts", merge([post]), solid(), supports(barriers), ({ a }, matrix) => matrix.makeTranslation(a[0], a[1], a[2]));
   }
 
   const placeSign = ({ position, yaw }, matrix) => {
     scratch.angles.y = yaw;
     return matrix.compose(scratch.at.fromArray(position), scratch.turn.setFromEuler(scratch.angles), scratch.size);
   };
-  for (const [kind, parts] of [["warning", warningSignParts], ["village", villageSignParts]]) {
+  for (const [kind, parts] of [["chevron", chevronSignParts], ["warning", warningSignParts], ["village", villageSignParts]]) {
     const placed = signs.filter((sign) => sign.kind === kind);
     if (placed.length === 0) continue;
     const { geometry, glow } = parts(palette);

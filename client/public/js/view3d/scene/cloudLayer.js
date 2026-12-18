@@ -56,7 +56,7 @@ export function createCloudLayer(plan, { settings, track }) {
   const object = new THREE.Group();
   object.name = "clouds";
   const geometry = plan ? cloudGeometry(plan, settings.detail ? {} : { segments: COARSE }) : null;
-  const material = own(addHook(new THREE.MeshBasicMaterial({ vertexColors: true, flatShading: true, fog: true }), atMostFar));
+  const material = own(addHook(new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }), atMostFar));
   if (geometry) {
     const mesh = new THREE.Mesh(own(geometry), material);
     mesh.name = "clouds-puffs";

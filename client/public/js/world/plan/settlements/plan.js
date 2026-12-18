@@ -6,7 +6,8 @@
 import { REGION_STYLE } from "../../regionKinds.js";
 import { regionMix } from "../../regions.js";
 import { resolveZones } from "../../zones.js";
-import { stampBuilt } from "../masks.js";
+import { roadHalfWidth, VERGE } from "../../roads.js";
+import { clearGrassAlong, stampBuilt } from "../masks.js";
 import { layoutSettlement } from "./index.js";
 
 const ZONE_REACH = 50; // metres a zone village reaches past its stretch
@@ -48,15 +49,18 @@ function lowestGround(terrain, plot) {
 function stampSettlement(masks, layout) {
   for (const p of layout.plots) stampBuilt(masks, { x: p.x, z: p.z, width: p.width, depth: p.depth, yaw: Math.atan2(p.facing[0], -p.facing[1]) });
   for (const street of layout.streets) {
-    if (street.existing) continue;
+    const half = street.existing ? Math.max(street.width / 2, roadHalfWidth(street.route.lanes) + VERGE) : street.width / 2;
+    const edge = half + (street.pavement ?? layout.pavement);
     for (let i = 1; i < street.points.length; i += 1) {
       const [a, b] = [street.points[i - 1], street.points[i]];
+      if (masks.roadGap && street.draw !== false) clearGrassAlong(masks, { x: a[0], z: a[1] }, { x: b[0], z: b[1] }, edge + 0.4);
+      if (street.existing) continue;
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       stampBuilt(masks, { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, width: length + 1, depth: street.width + 2 * layout.pavement, yaw: Math.atan2(b[1] - a[1], b[0] - a[0]) });
     }
   }
   const { square, quay } = layout;
-  if (square) stampBuilt(masks, { x: square.center[0], z: square.center[1], width: square.width, depth: square.depth, yaw: Math.atan2(layout.frame.u[1], layout.frame.u[0]) });
+  if (square) stampBuilt(masks, { paved: true, x: square.center[0], z: square.center[1], width: square.width, depth: square.depth, yaw: Math.atan2(layout.frame.u[1], layout.frame.u[0]) });
   if (quay) stampBuilt(masks, { x: quay.x, z: quay.z, width: quay.length, depth: quay.width * 2, yaw: Math.atan2(quay.sea[1], quay.sea[0]) });
   for (const prop of layout.props) if (prop.role === "church" || prop.role === "windmills") stampBuilt(masks, { x: prop.x, z: prop.z, width: prop.radius * 2, depth: prop.radius * 2, yaw: 0 });
 }

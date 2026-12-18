@@ -68,9 +68,9 @@ const roadTriangles = (scene) => {
 
 test("the valley world keeps its density", () => {
   const scene = buildSceneNow(JSON.parse(readFileSync(new URL("../../routes/rolling-hills.json", import.meta.url))));
-  // 40810: the road's quads (towns' streets and pavements included) and its posts. Was 252122 before the old trees, tufts and
+  // 41122: the road's quads (towns' streets and pavements included) and posts clear of furniture and pavements. Was 252122 before the old trees, tufts and
   // flowers went (the scene draws plants from the plan); the ground is tiled by the main thread from `scene.ground`.
-  assert.equal(roadTriangles(scene), 40810);
+  assert.equal(roadTriangles(scene), 41122);
 });
 
 test("a long route's world is thinned to a size a browser can build", () => {

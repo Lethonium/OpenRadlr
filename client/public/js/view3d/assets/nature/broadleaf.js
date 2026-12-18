@@ -8,9 +8,9 @@ import { crownTree } from "./crown.js";
 import { deepFreeze } from "../geom.js";
 
 const LEAVES = {
-  spring: ["#5a8f38", "#4d8233", "#6a9b40", "#447a2e", "#76a446"],
-  summer: ["#5f8a34", "#6d943a", "#557f30"],
-  autumn: ["#d07a2c", "#b8482a", "#e0aa3c", "#c48a32", "#a85a2a", "#d99436"],
+  spring: ["#76ae39", "#579238", "#97bd52", "#498739", "#acd564"],
+  summer: ["#347337", "#578f36", "#245d32"],
+  autumn: ["#db6821", "#a62722", "#f4b52e", "#c4411c", "#902d24", "#ee9233"],
   winter: null,
 };
 

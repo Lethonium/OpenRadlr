@@ -39,9 +39,14 @@ export function planClouds({ seed, center, meanElevation, style, count, spread }
     const size = style.radius[0] + random() * style.radius[1];
     const puffs = [];
     for (let p = 0; p < count; p += 1) {
-      const at = [x + (random() - 0.5) * size * style.offset[0], y + random() * size * style.offset[1], z + (random() - 0.5) * size * style.offset[2]];
+      const dx = (random() - 0.5) * size * style.offset[0];
+      const loft = random() * size * style.offset[1];
+      const dz = (random() - 0.5) * size * style.offset[2];
       const r = size * (style.puffRadius[0] + random() * style.puffRadius[1]);
-      puffs.push({ at, radii: [r, r * style.squash[0], r * style.squash[1]], turn: random() * Math.PI });
+      // Taller lobes build upwards from the same cloud base.
+      const height = r * style.squash[0] + loft;
+      const at = [x + dx, y + height, z + dz];
+      puffs.push({ at, radii: [r, height, r * style.squash[1]], turn: random() * Math.PI });
     }
     shapes.push({ puffs });
   }

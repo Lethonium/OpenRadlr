@@ -104,7 +104,7 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
  * fog's density per metre, about 2% of the view left at twelve kilometres by day.
  */
 export const LOOKS = Object.freeze({
-  day: Object.freeze({ exposure: 1.05, sun: 3.1, hemi: 0.95, hemiSky: [0.84, 0.93, 1.0], fog: 0.00016 }),
+  day: Object.freeze({ exposure: 1.05, sun: 3.1, hemi: 1.16, hemiSky: [0.84, 0.93, 1.0], fog: 0.00016 }),
   golden: Object.freeze({ exposure: 1.05, sun: 2.6, hemi: 0.9, hemiSky: [1.0, 0.82, 0.67], fog: 0.0002 }),
   dusk: Object.freeze({ exposure: 1.1, sun: 2.0, hemi: 0.6, hemiSky: [0.62, 0.5, 0.62], fog: 0.00024 }),
   night: Object.freeze({ exposure: 1.5, sun: 1.8, hemi: 1.4, hemiSky: [0.25, 0.36, 0.62], fog: 0.00026 }),
@@ -150,6 +150,16 @@ const OVERCAST_GREY = Object.freeze([0.5, 0.54, 0.6].map(toLinear));
  * @property {boolean} storm
  */
 
+// Daytime only. Scale the vertical component before normalising so shadows
+// keep the preset's compass direction. Colours are sRGB, like TIME_PRESETS.
+// The ground colour supplies reflected light on riders and shaded facades.
+const DAYLIGHT = {
+  spring: { height: 0.94, sunColor: [1, 0.98, 0.92], horizon: [0.49, 0.82, 0.98], ground: [0.42, 0.55, 0.34] },
+  summer: { height: 1.48, sunColor: [1, 0.95, 0.86], horizon: [0.43, 0.72, 0.98], ground: [0.58, 0.51, 0.32] },
+  autumn: { height: 0.66, sunColor: [1, 0.84, 0.64], horizon: [0.88, 0.82, 0.73], ground: [0.63, 0.42, 0.27] },
+  winter: { height: 0.48, sunColor: [1, 0.97, 0.93], horizon: [0.75, 0.84, 0.97], ground: [0.66, 0.75, 0.88] },
+};
+
 /**
  * The environment for a resolved preset in a season, in linear colours.
  * @param {{key: string, sun: number[], sunColor: number[], zenith: number[], horizon: number[], ground: number[], fog: number[]}} preset
@@ -161,11 +171,14 @@ const OVERCAST_GREY = Object.freeze([0.5, 0.54, 0.6].map(toLinear));
  */
 export function environmentAt(preset, season, { haze = 1, weather, precipitation } = {}) {
   const night = preset.key === "night" ? 1 : 0;
-  const key = preset.sun;
+  const daylight = preset.key === "day" ? DAYLIGHT[season] : null;
+  const [x, y, z] = preset.sun;
+  const key = daylight ? normalize([x, y * daylight.height, z]) : preset.sun;
+  const ground = linear(daylight?.ground ?? preset.ground);
   // At night `key` is the moon; the sun sits opposite, below the horizon.
   const sun = night ? [-key[0], -key[1], -key[2]] : [...key];
   const moon = night ? [...key] : [-key[0], -key[1], -key[2]];
-  const horizon = linear(preset.horizon);
+  const horizon = linear(daylight?.horizon ?? preset.horizon);
   const look = LOOKS[preset.key] ?? LOOKS.day;
   const kind = weather?.kind ?? "clear";
   const overcast = Math.min(1, (OVERCAST[kind] ?? 0) * (weather?.strength ?? 0));
@@ -178,12 +191,12 @@ export function environmentAt(preset, season, { haze = 1, weather, precipitation
     sun: Object.freeze(sun),
     moon: Object.freeze(moon),
     night,
-    sunColor: Object.freeze(mix(linear(preset.sunColor), OVERCAST_SUN, overcast * SUN_COOL)),
+    sunColor: Object.freeze(mix(linear(daylight?.sunColor ?? preset.sunColor), OVERCAST_SUN, overcast * SUN_COOL)),
     skyTop: greyed(linear(preset.zenith)),
     skyHorizon: greyed(horizon),
-    skyBottom: Object.freeze(mix(horizon, linear(preset.ground), 0.6)),
+    skyBottom: Object.freeze(mix(horizon, ground, 0.6)),
     hemiSky: linear(look.hemiSky),
-    hemiGround: linear(preset.ground),
+    hemiGround: ground,
     fogColor: greyed(mix(horizon, linear(preset.zenith), FOG_SKY_MIX)),
     sunIntensity: look.sun * (1 - SUN_DIM * overcast),
     sunShare: 1 - SUN_DIM * overcast,

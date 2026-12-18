@@ -114,3 +114,10 @@ test("clouds beyond the camera's far plane are drawn on it, not cut off (the far
   assert.match(shader.vertexShader, /#include <project_vertex>\s*gl_Position\.z = min\(gl_Position\.z, gl_Position\.w\);/);
   layer.dispose();
 });
+
+test("the puffs of a cloud rise from one condensation level", () => {
+  for (const { puffs } of plan(temperate).shapes) {
+    const bases = puffs.map(({ at, radii }) => at[1] - radii[1]);
+    assert.ok(Math.max(...bases) - Math.min(...bases) < 1);
+  }
+});

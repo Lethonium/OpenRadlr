@@ -233,3 +233,49 @@ test("the plain ground trial lights the road by Lambert, without cloud shadows",
   assert.equal(surface.material.type, "MeshLambertMaterial");
   assert.ok(!surface.material.userData.hooks.some((hook) => hook.key === "cloud"));
 });
+
+test("the asphalt tile has no large dark blotches when seen from a distance", () => {
+  const texture = asphaltTexture();
+  const { data, width } = texture.image;
+  const means = [];
+  for (let y = 0; y < width; y += 16) {
+    for (let x = 0; x < width; x += 16) {
+      let sum = 0;
+      for (let j = y; j < y + 16; j++) {
+        for (let i = x; i < x + 16; i++) sum += data[4 * (j * width + i)];
+      }
+      means.push(sum / 256);
+    }
+  }
+  texture.dispose();
+  const spread = Math.max(...means) - Math.min(...means);
+  assert.ok(spread < 20, `block brightness varies by ${spread}`);
+});
+
+test("in winter the road separates the white edge paint from the darker tracks", () => {
+  const { surface, edge, rut } = roadStyle(resolveBiome("winter"));
+  assert.ok(surface.every((v, i) => edge[i] > v * 1.8 && v > rut.color[i] * 1.2));
+});
+
+test("town pavements have their own tiled surface and stay visible beyond marking range", () => {
+  const { world, plan } = valley();
+  const layer = createRoadLayer({ ...roads(), strips: streetStrips(plan.settlements, world.terrain) }, options(createTracker().track));
+  const paving = layer.object.getObjectByName("pavement");
+  const asphalt = layer.object.getObjectByName("road-surface");
+  assert.ok(paving?.material.map.isDataTexture);
+  assert.notEqual(paving.material.map, asphalt.material.map);
+  layer.setEnvironment({ wetness: 1 });
+  assert.equal(paving.material.roughness, asphalt.material.roughness);
+  layer.update({ camera: { position: { x: 90000, y: 0, z: 0 } } });
+  assert.ok(paving.visible);
+  layer.dispose();
+});
+
+test("side streets follow a terrain ridge across the width of the street", () => {
+  const town = { streets: [{ points: [[0, 0], [20, 0]], width: 6 }], pavement: 2 };
+  const terrain = { height: (x, z) => -Math.abs(z) * 0.15 };
+  const streets = streetStrips([town], terrain);
+  for (const { mid } of quadsOfKind(streets, ROAD_KIND.asphalt)) {
+    assert.ok(mid[1] > terrain.height(mid[0], mid[2]));
+  }
+});

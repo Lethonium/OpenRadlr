@@ -20,7 +20,7 @@ export const HOUSE_STYLES = Object.freeze(["cottage", "whitewashed", "timber", "
 const SNOW = "#f1f5f9";
 
 const PALETTE = deepFreeze({
-  cottage: { walls: ["#f1ebdc", "#ebe0c8", "#f3eee3", "#e6dcc3", "#e9ded0"], roofs: ["#7a4a3a", "#625e5e", "#8a5238", "#5c6064"], wood: "#7a5233", pitch: 0.8, overhang: 0.7, upper: 0.35 },
+  cottage: { walls: ["#f1ebdc", "#efcf98", "#c5d5cd", "#ddac92", "#c6d3dc"], roofs: ["#7a4a3a", "#625e5e", "#8a5238", "#5c6064"], wood: "#7a5233", pitch: 0.8, overhang: 0.7, upper: 0.35 },
   whitewashed: { walls: ["#f6f1e6", "#efe4cc", "#f3e3c3", "#f4efe4"], roofs: ["#b5603e", "#a5533a"], wood: "#8a6a4a", pitch: 0.5, overhang: 0.45, flat: 0.5, upper: 0 },
   timber: { walls: ["#d6c8b0", "#c9b394", "#e0d4bc", "#c4a07a"], roofs: ["#4e4a46", "#5c4536", "#3f4448", "#6a4a3a"], wood: "#6a4a33", pitch: 0.8, overhang: 0.6, upper: 0 },
   stone: { walls: ["#cdb48a", "#c8ae82", "#d3bc94", "#c2a97c"], roofs: ["#b8603c", "#a9573a", "#c06c46"], wood: "#7a5a3a", pitch: 0.45, overhang: 0.55, upper: 0 },
@@ -109,14 +109,17 @@ export function houseGeometry({ style: name = "cottage", season, detail, big, di
   const w = big ? range(11, 13) : range(7, 10);
   const d = big ? range(8, 10) : range(6, 8.5);
   const floors = big ? 2 : chance(0.55) ? 2 : 1;
-  const h = FLOOR * floors + (big ? 1 : 0.2);
+  // Use the existing footprint variation so adding attic space does not
+  // change the seeded choices for doors, shutters or neighbouring buildings.
+  const attic = big ? 1 : 0.15 + (d - 6) * 0.32;
+  const h = FLOOR * floors + attic;
   const top = h + PLINTH;
   const wall = colour(pick(style.walls));
   const roofColour = colour(pick(style.roofs));
   const shutter = chance(0.85) ? tiles.shutters[Math.floor(dice.range(0, painted.shutters.length))] : null;
   const flat = chance(style.flat ?? 0);
   const woodUp = floors === 2 && chance(style.upper);
-  const rise = style.pitch * d * 0.5 * range(0.9, 1.1);
+  const rise = style.pitch * d * 0.5 * range(0.78, 1.22);
   const near = [box(w + 0.35, 0.8, d + 0.35, colour(painted.stone), 0, -0.15, 0)];
   const glows = [];
   const colourAt = (f) => (woodUp && f > 0 ? colour(style.wood) : wall);
@@ -141,7 +144,8 @@ export function houseGeometry({ style: name = "cottage", season, detail, big, di
     near.push(box(0.7, rise + 1.2, 0.7, colour(painted.stone), cx, top + rise * 0.5 + 0.4, -d * 0.15), box(0.85, 0.12, 0.85, colour("#555a60"), cx, top + rise + 1.05, -d * 0.15));
   }
   const dx = front.x;
-  near.push(box(1.7, 0.22, 0.9, colour(painted.stone), dx, 0.33, d / 2 + 0.45));
+  near.push(box(1.7, 0.64, 0.9, colour(painted.stone), dx, 0.12, d / 2 + 0.45));
+  near.push(box(1.9, 0.52, 0.36, colour(painted.stone), dx, -0.04, d / 2 + 1.08));
   if (detail) near.push(box(2.0, 0.12, 1.1, colour(style.wood), dx, 3.0, d / 2 + 0.55));
   const far = [box(w, top, d, wall, 0, top / 2, 0), ...roof.far];
   return { near, far, glows, width: w, depth: d, eaves: top, door: { x: dx, y: 1.45, z: d / 2 } };

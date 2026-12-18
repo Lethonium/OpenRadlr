@@ -105,7 +105,12 @@ export function buildSpectators(route, terrain, { seed, perSide = 16, biome = te
   const spots = [0];
   for (const marker of route.markers) if (marker.type === "climb") spots.push(marker.distance + (marker.length ?? 0));
   const sprints = route.markers.filter((m) => m.type === "sprint").map((m) => m.distance + (m.length ?? 0));
+  // A rounded climb distance can put the summit just past the finish on a loop.
+  // Share one crowd when both lines are inside the same 24 m half-section.
+  const groups = [];
   for (const spot of [...spots, ...sprints]) {
+    if (groups.some((other) => Math.abs(route.signedGap(other, spot)) < 24)) continue;
+    groups.push(spot);
     // Split the group around a junction, moving its barriers with it.
     const gap = crowdGap(spot);
     // Barriers.
@@ -199,7 +204,9 @@ export function roadsideFurniture(route, terrain, { skip = () => false, markers 
     for (const side of sides) furniture.rails.push({ a: add(f0.center, scale(f0.right, side * (half + 0.3))), b: add(f1.center, scale(f1.right, side * (half + 0.3))) });
   }
 
-  // Signs and the flamme rouge belong to the ridden route only.
+  if (rails) furniture.signs.push(...bendSigns(route, terrain, half, skip));
+
+  // Climb signs and the flamme rouge belong to the ridden route only.
   if (!markers) return furniture;
 
   const sign = (distance) => {
@@ -219,6 +226,35 @@ export function roadsideFurniture(route, terrain, { skip = () => false, markers 
     furniture.flammeRouge = { position: [...f.center], yaw: yawFor(scale(normalize([f.forward[0], 0, f.forward[2]]), -1)), halfWidth: half + 0.6 };
   }
   return furniture;
+}
+
+// A board every 12 m while the heading changes by at least 22° over 24 m.
+// Compare horizontal normals so a steep crest alone never looks like a turn.
+function bendSigns(route, terrain, half, skip) {
+  const signs = [];
+  const step = 12;
+  const threshold = Math.cos(22 * Math.PI / 180);
+  if (route.length < 4 * step) return signs;
+  let before = roadFrame(route, step);
+  let frame = roadFrame(route, 2 * step);
+  for (let d = 2 * step; d <= route.length - 2 * step; d += step) {
+    const after = roadFrame(route, d + step);
+    const [x, , z] = before.right;
+    const [u, , v] = after.right;
+    if (x * u + z * v <= threshold && !skip(d)) {
+      const outside = z * u > x * v ? 1 : -1;
+      const position = add(frame.center, scale(frame.right, outside * (half + 1)));
+      const ground = terrain.height(position[0], position[2]);
+      if (Math.abs(ground - position[1]) < 0.9) {
+        position[1] = ground;
+        // The arrow points along local +X, toward the inside from either approach.
+        signs.push({ kind: "chevron", position, yaw: yawFor(scale(frame.forward, -outside)) });
+      }
+    }
+    before = frame;
+    frame = after;
+  }
+  return signs;
 }
 
 // --------------------------------------------------------------- bike café ---

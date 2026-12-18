@@ -55,31 +55,35 @@ function roadEnd(route) {
  * the same road (the last one on to the road's end), less the road's half width and verge, keeping the nearest road's.
  */
 function stampRoadGaps(masks, samples) {
-  const { cell, x0, z0, columns, rows } = masks;
-  const gap = new Float32Array(columns * rows).fill(ROAD_GAP_REACH);
+  masks.roadGap = new Uint8Array(masks.columns * masks.rows).fill(255);
   for (let k = 0; k < samples.length; k += 1) {
     const a = samples[k];
     const b = samples[k + 1]?.route === a.route ? samples[k + 1] : roadEnd(a.route);
-    const line = roadHalfWidth(a.route.lanes) + VERGE;
-    const r = line + ROAD_GAP_REACH;
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const length2 = dx * dx + dz * dz;
-    const i0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - r - x0) / cell));
-    const i1 = Math.min(columns - 1, Math.floor((Math.max(a.x, b.x) + r - x0) / cell));
-    const j0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - r - z0) / cell));
-    const j1 = Math.min(rows - 1, Math.floor((Math.max(a.z, b.z) + r - z0) / cell));
-    for (let j = j0; j <= j1; j += 1) {
-      const z = z0 + (j + 0.5) * cell;
-      for (let i = i0; i <= i1; i += 1) {
-        const x = x0 + (i + 0.5) * cell;
-        const t = length2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / length2)) : 0;
-        const metres = Math.hypot(x - a.x - dx * t, z - a.z - dz * t) - line;
-        if (metres < gap[j * columns + i]) gap[j * columns + i] = metres;
-      }
+    clearGrassAlong(masks, a, b, roadHalfWidth(a.route.lanes) + VERGE);
+  }
+}
+
+/** Extend the grass-free strip along a segment, including pavement in towns. */
+export function clearGrassAlong(masks, a, b, line) {
+  const { cell, x0, z0, columns, rows } = masks;
+  const r = line + ROAD_GAP_REACH;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const length2 = dx * dx + dz * dz;
+  const i0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - r - x0) / cell));
+  const i1 = Math.min(columns - 1, Math.floor((Math.max(a.x, b.x) + r - x0) / cell));
+  const j0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - r - z0) / cell));
+  const j1 = Math.min(rows - 1, Math.floor((Math.max(a.z, b.z) + r - z0) / cell));
+  for (let j = j0; j <= j1; j += 1) {
+    const z = z0 + (j + 0.5) * cell;
+    for (let i = i0; i <= i1; i += 1) {
+      const x = x0 + (i + 0.5) * cell;
+      const t = length2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / length2)) : 0;
+      const metres = Math.hypot(x - a.x - dx * t, z - a.z - dz * t) - line;
+      const index = j * columns + i;
+      if (metres < ROAD_GAP_REACH) masks.roadGap[index] = Math.min(masks.roadGap[index], gapByte(metres));
     }
   }
-  masks.roadGap = Uint8Array.from(gap, gapByte);
 }
 
 /** Marks every cell a disc of radius `r` at (x, z) touches whose value is free, or one of `also`. */
@@ -175,7 +179,7 @@ export function stampField(masks, { x, z, width, depth, yaw }, value = MASK.fiel
  * Marks the rectangle (centre, size, `yaw` of its width axis) as built: free, verge and field cells become built,
  * road and river cells keep their value.
  */
-export function stampBuilt(masks, { x, z, width, depth, yaw }) {
+export function stampBuilt(masks, { x, z, width, depth, yaw, paved = false }) {
   const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
   const reach = Math.hypot(width, depth) / 2 + masks.cell;
   const i0 = Math.max(0, Math.floor((x - reach - masks.x0) / masks.cell));
@@ -190,6 +194,12 @@ export function stampBuilt(masks, { x, z, width, depth, yaw }) {
       const across = -dx * s + dz * c;
       const index = j * masks.columns + i;
       const value = masks.data[index];
+      // A town square may overlap road cells. Preserve the road mask but
+      // keep the grass line outside the paved rectangle as well.
+      if (paved && masks.roadGap) {
+        const gap = Math.max(Math.abs(along) - width / 2, Math.abs(across) - depth / 2);
+        masks.roadGap[index] = Math.min(masks.roadGap[index], gapByte(gap - 0.4));
+      }
       const builtable = value === MASK.free || value === MASK.verge || value === MASK.field || value === MASK.meadow;
       if (builtable && Math.abs(along) <= width / 2 + masks.cell / 2 && Math.abs(across) <= depth / 2 + masks.cell / 2) masks.data[index] = MASK.built;
     }

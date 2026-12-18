@@ -29,9 +29,9 @@ export function buildRoadPosts(route, { biome = temperate, detail = true, skip =
       const foot = add(frame.center, scale(frame.right, side * (half + VERGE + 0.3)));
       if (clear(foot[0], foot[2])) continue;
       const kind = marker ? (km ? "kmMarker" : "marker") : km ? "kmPost" : "post";
-      // The reflector faces the road; a marker stands as it is.
+      // The reflector faces the road; the snowman's face points along local -Z.
       const toRoad = [-side * frame.right[0], -side * frame.right[2]];
-      into.push({ position: foot, yaw: marker ? 0 : Math.atan2(-toRoad[1], toRoad[0]), kind, capped: capped && !marker });
+      into.push({ position: foot, yaw: marker ? Math.atan2(-toRoad[0], -toRoad[1]) : Math.atan2(-toRoad[1], toRoad[0]), kind, capped: capped && !marker });
     }
   }
   return into;

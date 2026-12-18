@@ -847,3 +847,82 @@ test("the town crossing beyond Hilltop Café has a row of white bars across the 
   }
   assert.ok(bars.length >= 6 && Math.min(...bars) < -2 && Math.max(...bars) > 2);
 });
+
+test("Valley markers stand on the ground clear of guardrails and crowd barriers", () => {
+  const { rails, barriers } = mapWorld.furniture;
+  const segments = [...rails, ...barriers];
+  assert.ok(mapWorld.roads.posts.length > 0);
+  for (const { position: [x, y, z] } of mapWorld.roads.posts) {
+    assert.equal(y, mapWorld.terrain.height(x, z));
+    for (const { a, b } of segments) {
+      const dx = b[0] - a[0], dz = b[2] - a[2];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)));
+      assert.ok(Math.hypot(x - a[0] - t * dx, z - a[2] - t * dz) >= 0.6);
+    }
+  }
+});
+
+test("Valley spectators have room to stand without intersecting each other or signs", () => {
+  const people = mapWorld.crowd.people;
+  for (const [i, { position: [x, , z] }] of people.entries()) {
+    for (const { position: [u, , v] } of [...people.slice(0, i), ...mapWorld.furniture.signs]) {
+      assert.ok(Math.hypot(u - x, v - z) >= 0.8);
+    }
+  }
+});
+
+test("Balcony Road uses the permanent rail where a crowd lines a descent", () => {
+  const { furniture: { rails, barriers } } = buildWorld(loadRoute("balcony-road"), { network, others: valley, detail: "low" });
+  assert.ok(barriers.length > 0);
+  for (const { a: [x, , z] } of barriers) {
+    assert.ok(!rails.some(({ a }) => Math.hypot(a[0] - x, a[2] - z) < 0.6));
+  }
+});
+
+import { heightSampler, bakeGrassClear } from "../public/js/view3d/scene/grassField.js";
+
+test("village pavements follow the ground mesh", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  const { positions, kinds } = mapWorld.roads.strips;
+  for (let i = 0; i < kinds.length; i++) {
+    if (kinds[i] !== ROAD_KIND.pavement) continue;
+    const [x, y, z] = positions.subarray(3 * i, 3 * i + 3);
+    const lift = y - height(x, z);
+    assert.ok(lift > 0.06 && lift < 0.11, String(lift));
+  }
+});
+
+test("grass stays off paved footpaths along the Valley's cycling roads", () => {
+  const { data, x0, z0, width, columns } = bakeGrassClear(mapWorld.plan.masks);
+  const cell = width / columns;
+  const { positions, kinds } = mapWorld.roads.strips;
+  for (let i = 0; i < kinds.length; i += 4) {
+    if (kinds[i] !== ROAD_KIND.pavement) continue;
+    const mid = (axis) => (positions[3 * i + axis] + positions[3 * i + 6 + axis]) / 2;
+    const x = (mid(0) - x0) / cell - 0.5;
+    const z = (mid(2) - z0) / cell - 0.5;
+    const k = Math.floor(z) * columns + Math.floor(x);
+    const row = (j) => data[j] + (data[j + 1] - data[j]) * (x % 1);
+    assert.ok(row(k) + (row(k + columns) - row(k)) * (z % 1) < 128);
+  }
+});
+
+test("roadside markers leave village pavements open", () => {
+  const { positions, kinds } = mapWorld.roads.strips;
+  for (let i = 0; i < kinds.length; i += 4) {
+    if (kinds[i] !== ROAD_KIND.pavement) continue;
+    const x = (positions[i * 3] + positions[i * 3 + 6]) / 2;
+    const z = (positions[i * 3 + 2] + positions[i * 3 + 8]) / 2;
+    assert.ok(!mapWorld.roads.posts.some(({ position }) => Math.hypot(x - position[0], z - position[2]) < 1.0));
+  }
+});
+
+test("the middle of a pavement slab stays above the ground across a ridge", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  const { positions, kinds } = mapWorld.roads.strips;
+  for (let i = 0; i < kinds.length; i += 4) {
+    if (kinds[i] !== ROAD_KIND.pavement) continue;
+    const mid = (axis) => (positions[3 * i + axis] + positions[3 * i + 6 + axis]) / 2;
+    assert.ok(mid(1) >= height(mid(0), mid(2)));
+  }
+});
