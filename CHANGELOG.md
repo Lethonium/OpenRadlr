@@ -5,6 +5,26 @@ Conventional Commit titles of the pull requests merged since the last one
 (see [docs/releases.md](docs/releases.md)). Don't edit it by hand; a clear PR
 title is the release note.
 
+## [0.5.0](https://github.com/Lethonium/OpenRadlr/compare/v0.4.0...v0.5.0) (2026-12-18)
+
+
+### Features
+
+* Back up your heart rate only if you allow it ([#172](https://github.com/Lethonium/OpenRadlr/issues/172)) ([7dbd42c](https://github.com/Lethonium/OpenRadlr/commit/7dbd42c533f97d1facfa9d0cb5a194b7169e2f10))
+* Bring your profile, look, goals and progress to every device of your account ([#190](https://github.com/Lethonium/OpenRadlr/issues/190)) ([4cae852](https://github.com/Lethonium/OpenRadlr/commit/4cae852ec6b4da2155f309359a78a6aef511cd46))
+* **client:** Show a first-person preview on the My view camera card ([#225](https://github.com/Lethonium/OpenRadlr/issues/225)) ([800850d](https://github.com/Lethonium/OpenRadlr/commit/800850d2b0d945f84262ae7e944a81f76b94e378))
+* Report and block riders, and mask offensive words in chat and names ([#198](https://github.com/Lethonium/OpenRadlr/issues/198)) ([b0297a6](https://github.com/Lethonium/OpenRadlr/commit/b0297a6248a5a2ae238fdd64bed96269d0211ec2))
+* Ride and read OpenRadlr in French and Spanish, with pages for riders searching for a free Zwift alternative ([#195](https://github.com/Lethonium/OpenRadlr/issues/195)) ([fd38b4e](https://github.com/Lethonium/OpenRadlr/commit/fd38b4ebbd91bb0965ed36c93846e2807a1494ac))
+* Show the rides saved to your account on every device, and delete them everywhere ([#188](https://github.com/Lethonium/OpenRadlr/issues/188)) ([71a0102](https://github.com/Lethonium/OpenRadlr/commit/71a01021ead094a3664c66e1a0c2eede9899b79f))
+
+
+### Bug Fixes
+
+* **app:** Draw the Android app edge to edge on every Android version ([#184](https://github.com/Lethonium/OpenRadlr/issues/184)) ([bb890cc](https://github.com/Lethonium/OpenRadlr/commit/bb890ccb47b98c3e7f9f1566a4dba0a9241dc6d9))
+* **client:** Give the start card's Ride dock its own footer area ([#199](https://github.com/Lethonium/OpenRadlr/issues/199)) ([37e36d1](https://github.com/Lethonium/OpenRadlr/commit/37e36d1d0e8341b9cd204cd0d19072aaf7a3392f))
+* Keep turns smooth and preserve ride distance when switching routes ([#196](https://github.com/Lethonium/OpenRadlr/issues/196)) ([d659462](https://github.com/Lethonium/OpenRadlr/commit/d659462d8d474416187cd78e0f22c391f9dbfd4a))
+* Let a tap on a rider or a chat line open report and block on iPad and iPhone ([#200](https://github.com/Lethonium/OpenRadlr/issues/200)) ([e84dcc7](https://github.com/Lethonium/OpenRadlr/commit/e84dcc72e852bfd171c846cf2ee664fd93e3aa4d))
+
 ## [0.4.0](https://github.com/Lethonium/OpenRadlr/compare/v0.3.0...v0.4.0) (2026-12-09)
 
 
