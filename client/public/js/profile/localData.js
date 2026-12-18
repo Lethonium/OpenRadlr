@@ -8,6 +8,7 @@
  * rider's; `deviceStorage` (profile/riderStorage.js) is the device's own keys.
  */
 
+import { HEART_POWER_KEY } from "../ride/heartPower.js";
 import { ACHIEVEMENTS_KEY, loadAchievements } from "./achievements.js";
 import { GOALS_KEY, loadGoals } from "./seasonGoals.js";
 import { RIDERS_KEY, removeRider } from "./riders.js";
@@ -118,11 +119,12 @@ const ACCOUNT_KEYS = ["openradlr.account.rider", "openradlr.account.backedUp", "
 /**
  * What the account backup keeps besides the rides (ADR 0032): the export without the rides
  * (they go one by one), the unfinished ride, the secrets and the account link.
+ * Heart rate consent covers rides and splits only. Calibration stays on this device.
  */
 export async function backupSnapshot({ storage, stores, now }) {
   const profile = { ...parseJson(storage.getItem(PROFILE_KEY), null) };
   delete profile.privateKeyJwk;
-  const kept = (key) => !SECRET_KEYS.includes(key) && !ACCOUNT_KEYS.includes(key);
+  const kept = (key) => key !== HEART_POWER_KEY && !SECRET_KEYS.includes(key) && !ACCOUNT_KEYS.includes(key);
   const settings = Object.fromEntries(settingsKeys(storage).filter(kept).map((key) => [key, storage.getItem(key)]));
   return {
     version: 1,

@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { HEART_RATE_KEY } from "../public/js/profile/backup.js";
+import { HEART_POWER_KEY } from "../public/js/ride/heartPower.js";
 import { deviceStorage, riderStorage } from "../public/js/profile/riderStorage.js";
 import { DATA_ITEMS, backupSnapshot, deleteItem, deleteRider, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "../public/js/profile/localData.js";
 
@@ -132,6 +134,16 @@ test("a backup snapshot holds everything but the rides, the unfinished ride and 
   assert.equal(data.sync.lemonsOwn, 12);
   assert.equal(data.settings["openradlr.devices"], "[]");
 });
+
+for (const consent of [false, true]) {
+  test(`account backups omit heart rate calibration ${consent ? "with" : "without"} heart rate consent`, async () => {
+    const s = storage();
+    s.setItem(HEART_POWER_KEY, JSON.stringify({ rest: 55, threshold: 165 }));
+    if (consent) s.setItem(HEART_RATE_KEY, "1");
+    const data = await backupSnapshot({ storage: s, stores: stores(), now: 7 });
+    assert.equal(HEART_POWER_KEY in data.settings, false);
+  });
+}
 
 test("export keeps the unfinished ride but not its photos", async () => {
   const s = { ...stores(), autosave: mapStore({ current: { startedAt: 3 }, "photo:a": { blob: {} } }) };
