@@ -193,8 +193,7 @@ kbd {
 .event-row,
 .server-status,
 .menu-profile,
-.start-panel,
-.dock-actions {
+.start-panel {
   transition:
     background-color 0.9s ease,
     border-color 0.9s ease,
@@ -1305,17 +1304,17 @@ button.small {
   white-space: nowrap;
 }
 
-/* Ride and its error stay in reach: the bottom of the panel on wide screens, of the screen on phones. */
+/* Ride and its error stay in reach: the card's own footer on wide screens, a bar at the bottom of
+   the screen on phones. Not a sticky overlay: the card's fieldsets scroll in their own area above
+   (.start-panel-scroll), so nothing ever slides under this bar. A sticky child in the rounded
+   scroller was the bug on tablets: Chrome drops its translucent background and the scrolled card
+   content stayed readable through the dock. */
 .dock-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
   display: grid;
   gap: 8px;
   justify-items: start;
   margin: 18px -24px 0;
   padding: 12px 24px;
-  background: inherit;
 }
 
 .dock-actions #join {
@@ -1326,14 +1325,13 @@ button.small {
   display: none;
 }
 
-/* Not fully opaque: an opaque sticky bar in the scrolling panel makes Chrome paint a stray dark
-   rectangle above the panel. At 0.97 it looks the same, and the panel behind it is solid. */
-.start.world-ready .dock-actions {
-  background: rgba(21, 25, 31, 0.97);
-}
-
 /* One column (tablets, phones): Ride is a bar along the bottom of the screen, whatever is scrolled into view. */
 @media (max-width: 900px) {
+  /* One column again: the scrolling area dissolves, its fieldsets join the card's grid as before. */
+  .start-panel-scroll {
+    display: contents;
+  }
+
   /* Room for the Ride bar as tall as it is (an error above Ride makes it taller; main.js measures it). */
   .start {
     padding-bottom: calc(var(--dock-height, 68px + env(safe-area-inset-bottom)) + 16px);
@@ -1345,8 +1343,7 @@ button.small {
     padding-bottom: 36px;
   }
 
-  .dock-actions,
-  .start.world-ready .dock-actions {
+  .dock-actions {
     position: fixed;
     left: 0;
     right: 0;
@@ -1383,18 +1380,46 @@ button.small {
   }
 }
 
-/* Two columns: the panel is never taller than the screen; it scrolls inside, Ride stays put. */
+/* Two columns: the panel is never taller than the screen; its fieldsets scroll inside, Ride stays put. */
 @media (min-width: 901px) {
-  /* It starts below the header (about 140 px) and sticks 16 px from the top once scrolled. */
-  .start-panel {
+  /* It starts below the header (about 140 px) and sticks 16 px from the top once scrolled.
+     The card is a column: the scrolling area, then the dock, then Settings. Two classes because
+     menu.css loads after this file and its .m-panel grid would otherwise win. */
+  .m-panel.start-panel {
     max-height: max(420px, calc(100dvh - 150px));
+    display: flex;
+    flex-direction: column;
+    /* The panel's grid gap would space the three footer children 24 px apart; the footer
+       sets its own rhythm below instead. */
+    gap: 0;
+  }
+
+  /* Room for focus rings (3 px + 2 px offset): a scroller clips on both axes, so the padding keeps
+     the rings of full-width controls in view and the negative margin keeps the card's edges where
+     they were. Nothing reaches into this padding, so iPadOS has nothing to scroll sideways. */
+  .start-panel-scroll {
+    display: grid;
+    gap: var(--m-s5);
+    min-height: 0;
+    margin: -6px;
+    padding: 6px;
     overflow-y: auto;
-    padding-bottom: 0;
     scrollbar-width: thin;
   }
 
   .dock-actions {
-    padding-bottom: 20px;
+    /* As the card's footer it sits directly under the scrolling area: no gap of its own,
+       the 12 px of padding is the whole distance to the Ride button. */
+    margin-top: 0;
+    padding-bottom: var(--m-s4);
+  }
+
+  /* The dock's bottom padding is the whole distance to Settings; the card's bottom
+     padding closes the footer. Align-self because justify-self (the base rule's) only
+     applies to grid items: in the flex column the button would stretch to a bar. */
+  .start-settings-open {
+    margin-top: 0;
+    align-self: start;
   }
 }
 
