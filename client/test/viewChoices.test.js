@@ -51,6 +51,7 @@ test("cards carry renders, day reuses summer", () => {
   const art = (kind, id) => section(list, kind).options.find((option) => option.id === id).art;
   assert.equal(section(list, "camera").control, "cards");
   assert.equal(art("camera", "drone"), "img/choices/camera-drone.webp");
+  assert.equal(art("camera", "pov"), "img/choices/camera-pov.webp");
   assert.equal(art("time", "day"), "img/choices/season-summer.webp");
   assert.equal(art("time", "night"), "img/choices/time-night.webp");
   assert.equal(art("season", "winter"), "img/choices/season-winter.webp");
