@@ -1377,10 +1377,15 @@ button.small {
     gap: 0;
   }
 
+  /* Room for focus rings (3 px + 2 px offset): a scroller clips on both axes, so the padding keeps
+     the rings of full-width controls in view and the negative margin keeps the card's edges where
+     they were. Nothing reaches into this padding, so iPadOS has nothing to scroll sideways. */
   .start-panel-scroll {
     display: grid;
     gap: var(--m-s5);
     min-height: 0;
+    margin: -6px;
+    padding: 6px;
     overflow-y: auto;
     scrollbar-width: thin;
   }
