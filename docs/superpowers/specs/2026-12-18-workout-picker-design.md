@@ -52,7 +52,7 @@ chart and one clear Start. Our start menu already works that way (cards, a stage
 Training                                 [ Road (sim) | ERG ]
 ┌──────────────────────┐ ┌───────────────────────────────────┐
 │   Endurance 45  45'  │ │ Sweet Spot 3×8                    │
-│ ● Sweet Spot 3×8 51' │ │ 51 min · 3 blocks                 │
+│ ● Sweet Spot 3×8 51' │ │ 51 min · peaks at 94 % FTP        │
 │   VO2max 5×3    45'  │ │ ▁▂▇▇▂▇▇▂▇▇▁  (big power chart)    │
 │   …                  │ │ Three 8-minute blocks just below  │
 │   FTP ramp test      │ │ threshold.                        │
@@ -66,7 +66,7 @@ Training                                 [ Road (sim) | ERG ]
   accent. The FTP test is a row of the list ("FTP ramp test"), not a block above it.
   The last row is "+ Import .zwo": it opens the file picker; an imported workout is
   appended as a row and selected. Tapping a row selects it; it never starts anything.
-- **Detail (right):** name, duration and block count, the power chart (the existing
+- **Detail (right):** name, duration and peak target ("51 min · peaks at 94 % FTP"; a block count reads badly for 80-block interval sets), the power chart (the existing
   `drawWorkoutPreview`, larger), the description. For the FTP test row the detail shows
   the test's current step (warm-up, setup, countdown, ramp, result) with its own
   buttons, as the FTP block does today.
