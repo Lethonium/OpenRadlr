@@ -20,7 +20,7 @@ const ROWS = [
 ];
 
 const CHOICES = "img/choices";
-const RENDERED_CAMERAS = ["chase", "close", "drone", "side"];
+const RENDERED_CAMERAS = ["chase", "close", "drone", "side", "pov"];
 // Small drawings of where the cameras without a render sit.
 const BIKE = `<circle cx="22" cy="25" r="4.5" /><circle cx="35" cy="25" r="4.5" /><path d="M22 25l5-8h6l2 8M27 17l-1.5-3" /><circle cx="29" cy="10" r="2.2" />`;
 const LENS = (x, y) => `<rect x="${x - 3}" y="${y - 2.5}" width="6" height="5" rx="1" fill="currentColor" />`;
@@ -28,7 +28,6 @@ const ROOM = `<rect x="3" y="3" width="42" height="26" rx="3" /><circle cx="15" 
 const drawing = (body) => `<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
 const CAMERA_ART = {
   seat: drawing(`${BIKE}<path d="M9 14L22 18" />${LENS(6, 13)}`),
-  pov: drawing(`${BIKE}<path d="M29 10L44 12" />${LENS(29, 7)}`),
   wide: drawing(`${ROOM}<circle cx="24" cy="20" r="2" />${LENS(24, 9)}`),
   coach: drawing(`${ROOM}<circle cx="24" cy="10" r="2.5" />${LENS(24, 25)}`),
 };
