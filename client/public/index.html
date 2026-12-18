@@ -324,6 +324,9 @@
           </section>
 
           <form id="profile-form" class="m-panel m-glass start-panel" novalidate>
+            <!-- The card's scrolling area on wide screens; the Ride dock below it stays put.
+                 On phones this wrapper is display: contents, so the fieldsets stay direct children. -->
+            <div class="start-panel-scroll">
             <fieldset>
               <legend class="rider-heading"><span data-i18n="rider.title">Rider</span></legend>
               <!-- Who is riding: one row with the rider and where their progress is kept; it opens the
@@ -452,8 +455,9 @@
               </div>
               <button type="button" id="bluetooth-settings" class="secondary small" data-i18n="setup.bluetoothSettings" hidden>Bluetooth settings</button>
             </fieldset>
+            </div>
 
-            <!-- Always in reach: sticks to the bottom of the panel (or of the screen on phones). -->
+            <!-- Always in reach: the card's own footer on wide screens, a bar at the bottom of the screen on phones. -->
             <div class="dock-actions">
               <p id="setup-error" class="error" role="alert"></p>
               <button type="submit" id="join" class="m-btn m-primary" data-i18n="menu.join">Ride</button>
