@@ -15,7 +15,7 @@ use crate::protocol::{
     EventInfoWire, EventState, Exercise, InputAction, PhysicsWire, RiderState, RiderTags, ServerMessage, Side,
 };
 use crate::resume::{Attachments, JoinedRider, ResumeTokens};
-use crate::runtime::Game;
+use crate::runtime::{Game, RideStart};
 use crate::stats::DistanceStats;
 use crate::studio_mirror::{StudioMirror, StudioSeat, SEAT_TTL_S};
 use crate::vehicle_codes::VehicleCodes;
@@ -93,6 +93,7 @@ pub enum JoinError {
     InvalidName,
     InvalidWeight,
     UnknownRoute,
+    UnknownPacer,
     /// No vehicle has the code (never had, or it was dissolved meanwhile).
     UnknownVehicle,
     VehicleFull,
@@ -107,6 +108,7 @@ impl JoinError {
             JoinError::InvalidName => "invalid_name",
             JoinError::InvalidWeight => "invalid_weight",
             JoinError::UnknownRoute => "unknown_route",
+            JoinError::UnknownPacer => "unknown_pacer",
             JoinError::UnknownVehicle => "unknown_vehicle",
             JoinError::VehicleFull => "vehicle_full",
             JoinError::InvalidVehicle => "invalid_vehicle",
@@ -121,6 +123,7 @@ impl fmt::Display for JoinError {
             JoinError::InvalidName => write!(f, "names must be 1 to 24 printable characters"),
             JoinError::InvalidWeight => write!(f, "weight must be between 30 and 200 kg"),
             JoinError::UnknownRoute => write!(f, "this server has no such route"),
+            JoinError::UnknownPacer => write!(f, "no pacer at this pace on this route"),
             JoinError::UnknownVehicle => write!(f, "no vehicle has this code"),
             JoinError::VehicleFull => write!(f, "this vehicle has no free seat"),
             JoinError::InvalidVehicle => write!(f, "this vehicle cannot take you"),
@@ -275,6 +278,7 @@ fn vehicle_error_code(error: &WorldError) -> &'static str {
         // Not vehicle errors; the vehicle calls can't really produce them.
         WorldError::UnknownRider(_)
         | WorldError::UnknownRoute(_)
+        | WorldError::UnknownPacer
         | WorldError::NotHuman(_)
         | WorldError::Race(_)
         | WorldError::NoSuchTurn
@@ -574,9 +578,8 @@ impl GameCore {
             .map(|joined| joined.rider_id)
     }
 
-    /// [`GameCore::join`], starting `start_m` metres along the route (a ride
-    /// continued after the grace period, #73). A vehicle code ignores it: the
-    /// rider sits where the vehicle is.
+    /// [`GameCore::join`], starting at a resume point or on a pace partner's wheel.
+    /// With a vehicle code the rider sits where the vehicle is.
     #[allow(clippy::too_many_arguments)]
     pub fn join_at(
         &mut self,
@@ -586,7 +589,7 @@ impl GameCore {
         level_w: Option<f64>,
         route_id: Option<&str>,
         vehicle_code: Option<&str>,
-        start_m: Option<f64>,
+        start: Option<RideStart>,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError> {
         // Detached riders hold no place: their seat went with their connection.
@@ -602,10 +605,17 @@ impl GameCore {
             Some(id) => self.world.route_index(id).ok_or(JoinError::UnknownRoute)?,
         };
 
+        let pace = match start {
+            Some(RideStart::Pacer(wkg)) if vehicle_code.is_none() => Some(wkg),
+            _ => None,
+        };
         let rider_id = self
             .world
-            .join_human_on(route, &name, weight_kg)
-            .map_err(|_| JoinError::UnknownRoute)?;
+            .join_human_at(route, &name, weight_kg, pace)
+            .map_err(|err| match err {
+                WorldError::UnknownPacer => JoinError::UnknownPacer,
+                _ => JoinError::UnknownRoute,
+            })?;
         let _ = self
             .world
             .set_level(rider_id, human_level_wkg(level_w, ftp_w, weight_kg));
@@ -614,7 +624,7 @@ impl GameCore {
                 self.world.leave(rider_id);
                 return Err(error);
             }
-        } else if let Some(start_m) = start_m {
+        } else if let Some(RideStart::Resume(start_m)) = start {
             let length = self.world.routes()[route].length();
             let start_m = if start_m.is_finite() {
                 start_m.clamp(0.0, length)
@@ -1222,7 +1232,7 @@ impl Game for GameCore {
         level_w: Option<f64>,
         route_id: Option<&str>,
         vehicle_code: Option<&str>,
-        start_m: Option<f64>,
+        start: Option<RideStart>,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError> {
         GameCore::join_at(
@@ -1233,7 +1243,7 @@ impl Game for GameCore {
             level_w,
             route_id,
             vehicle_code,
-            start_m,
+            start,
             sink,
         )
     }
@@ -2694,7 +2704,7 @@ mod tests {
                     None,
                     None,
                     None,
-                    Some(start_m),
+                    Some(RideStart::Resume(start_m)),
                     Box::new(RecordingSink::default()),
                 )
                 .unwrap();
@@ -2724,7 +2734,7 @@ mod tests {
                 None,
                 None,
                 Some(&code),
-                Some(300.0),
+                Some(RideStart::Resume(300.0)),
                 Box::new(RecordingSink::default()),
             )
             .unwrap();

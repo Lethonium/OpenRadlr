@@ -1619,6 +1619,8 @@ export default {
   "look.option.helmetStyle.antlers": "Cuernos de reno",
   "look.option.glasses.off": "No",
   "look.option.glasses.on": "Sí",
+  "menu.pacer.label": "Rodar con un guía de ritmo (W/kg)",
+  "menu.pacer.off": "Sin guía",
   "look.option.bike.road": "Carretera",
   "look.option.bike.city": "Ciudad",
   "look.option.bike.gravel": "Gravel",

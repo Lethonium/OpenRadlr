@@ -187,6 +187,20 @@ belongs to another world; `message` is `route:<id>` to rejoin with), `not_captai
 `afk_timeout` (no answer to an `afk_warning`; connection closed, rider removed without grace), `rate_limited` (connection closed), `handshake_timeout`, `idle_timeout`.
 Second screens: `bad_screen_key` (a `screen_key`, `key` or pairing key that is not 32 lowercase hex characters), `pair_code_invalid` (unknown or expired code), `pair_code_expired` (an offering connection's code ran out; connection closed), `too_many_screens` (a fifth watcher; connection closed).
 
+### Pace partners
+
+A route with pace partners lists their flat-road targets in `pacers_wkg` in
+`GET /api/info`, for example `[1.5, 2.2, 3.0, 4.0]`. To start in a partner's
+draft, send its `route_id` and one listed number as `pacer_wkg` on `join`.
+An unavailable pace on that route gives `unknown_pacer`. The studio and
+workouts ignore this field. Boarding a vehicle and resuming a ride take
+precedence.
+
+The first state already places the rider at the group's speed. A pacer is
+a regular bot with its target in its name (for example `Kai 2.2 W/kg`).
+No client needs to calculate its position. Both fields are optional in
+protocol version 2.
+
 ### Reconnecting
 
 A connection that drops without `leave` (closed socket, network gone,

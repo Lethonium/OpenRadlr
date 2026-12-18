@@ -129,7 +129,7 @@ import { drawRaceTimeline } from "./view/raceTimelineView.js";
 import { drawMapPreview } from "./view/mapPreview.js";
 import { MenuStage } from "./view/menuStage.js";
 import { BUILD } from "./build.js";
-import { buildLabel, communityDistance, pickRoute, renderRoutes, routesOf, serverStatus, stageHeadline, stageLede, stageStats, workoutRoute, devicesVisible, serverName, joinAction, stravaLine, activityOf, activityTabs, pickForActivity, renderActivityTabs, routesFor, shownActivity, showsCards, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, renderDirections } from "./view/startMenu.js";
+import { buildLabel, communityDistance, pickRoute, renderRoutes, routesOf, serverStatus, stageHeadline, stageLede, stageStats, workoutRoute, devicesVisible, serverName, joinAction, stravaLine, activityOf, activityTabs, pickForActivity, renderActivityTabs, routesFor, shownActivity, showsCards, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, renderDirections, pacerChoices, renderPacers } from "./view/startMenu.js";
 import { PRESETS } from "./workout/presets.js";
 import { renderWorkoutCards } from "./view/workoutCards.js";
 import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
@@ -955,6 +955,7 @@ const app = {
   /** Text lines of an event's results, kept in the results list. */
   eventResults: null,
   routeId: readSetting(ROUTE_KEY),
+  pacerWkg: null,
   /** The season picker's choice (auto or a season), the season it shows now and the biome that goes with it; every client may pick its own (cosmetic only). */
   seasonMode: seasonState().mode,
   season: seasonState().season,
@@ -2102,6 +2103,7 @@ function applyRoster(roster) {
   const time = readSetting(TIME_KEY);
   app.timeMode = TIME_MODES.includes(time) ? time : "day";
   $("time-mode").value = app.timeMode;
+  app.pacerWkg = null;
   app.routeId = readSetting(ROUTE_KEY);
   app.rideRouteId = app.routeId;
   app.rideMode = readSetting(RIDE_MODE_KEY);
@@ -2374,6 +2376,13 @@ function renderStartMenu() {
   const directions = activity === "events" ? [] : directionsOf(selected, routes);
   $("route-directions").hidden = directions.length === 0;
   renderDirections($("route-directions"), directions, pick);
+  const pacers = pacerChoices(routes, activity, selected, app.pacerWkg);
+  app.pacerWkg = pacers.find((choice) => choice.picked)?.pace ?? null;
+  $("pace-partners").hidden = pacers.length === 0;
+  renderPacers($("pacer-options"), pacers, ({ pace, routeId }) => {
+    app.pacerWkg = pace;
+    pick(routeId);
+  });
   app.menu?.select(routes, selected?.id ?? null);
   renderEvents(events);
   renderUnfinished();
@@ -3099,6 +3108,7 @@ async function joinRide(restored = null) {
   app.restored = restored;
 
   const route = pickRoute(routesOf(app.info), app.routeId);
+  const pacerWkg = restored || boardCode || app.pendingEventId ? null : app.pacerWkg;
   // Callbacks of this join check it is still the current ride.
   const ride = { unbindKeyboard: null };
   app.ride = ride;
@@ -3145,6 +3155,7 @@ async function joinRide(restored = null) {
     sign: signAsRider,
     look: myLookCode(),
     vehicleCode,
+    pacerWkg,
     routeId: route?.id,
     level: levelOf(app.profile),
     device: deviceKind(app.trainer),
@@ -3278,6 +3289,7 @@ function endRide() {
   app.finishUpload?.dispose();
   app.finishUpload = null;
   app.ride = null;
+  app.pacerWkg = null;
   closeDrawers();
   app.menuDialog?.dispose();
   app.menuDialog = null;

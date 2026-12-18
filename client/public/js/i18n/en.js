@@ -1619,6 +1619,8 @@ export default {
   "look.option.helmetStyle.antlers": "Reindeer antlers",
   "look.option.glasses.off": "Off",
   "look.option.glasses.on": "On",
+  "menu.pacer.label": "Ride with a pacer (W/kg)",
+  "menu.pacer.off": "Off",
   "look.option.bike.road": "Road",
   "look.option.bike.city": "City",
   "look.option.bike.gravel": "Gravel",

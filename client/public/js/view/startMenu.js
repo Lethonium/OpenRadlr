@@ -7,7 +7,7 @@
 import { webUrl } from "./externalLink.js";
 import { PRESETS } from "../workout/presets.js";
 import { planDuration } from "../workout/plan.js";
-import { distanceUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation } from "../util/format.js";
+import { distanceUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation, formatNumber } from "../util/format.js";
 import { t, tn } from "../i18n/i18n.js";
 import { drawWhenChanged, element } from "./dom.js";
 
@@ -241,6 +241,31 @@ export function cardIdOf(route, routes) {
 /** The route a click on a card picks: the track's card keeps the way round already picked. */
 export function cardPick(cardId, selected, routes) {
   return selected && cardIdOf(selected, routes) === cardId ? selected.id : cardId;
+}
+
+/** Picking a wheel also picks its loop. Another loop or activity clears it. */
+export function pacerChoices(routes, activity, selected, pace) {
+  const loop = routes.find((route) => route.pacers_wkg?.length);
+  if (activity !== "ride" || !loop || !selected) return [];
+  const current = selected.id === loop.id && loop.pacers_wkg.includes(pace) ? pace : null;
+  return [
+    { label: t("menu.pacer.off"), routeId: selected.id, pace: null, picked: current === null },
+    ...loop.pacers_wkg.map((wkg) => ({ label: formatNumber(wkg, 1), routeId: loop.id, pace: wkg, picked: current === wkg })),
+  ];
+}
+
+export function renderPacers(list, choices, onSelect) {
+  drawWhenChanged(list, JSON.stringify(choices), onSelect, (select) =>
+    list.replaceChildren(
+      ...choices.map((choice) => {
+        const button = element("button", null, choice.label);
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(choice.picked));
+        button.addEventListener("click", () => select(choice));
+        return button;
+      }),
+    ),
+  );
 }
 
 /** The ways round the picked track, to choose from under its name; none for any other route. */
