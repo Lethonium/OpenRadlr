@@ -22,6 +22,8 @@ import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
 import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
 import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
+import { createTrainingPlan } from "./profile/planSchedule.js";
+import { renderPlan } from "./view/planView.js";
 import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
 import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, timelineModel } from "./view/rideCharts.js";
@@ -737,6 +739,15 @@ const riderStore = riderStorage(rawStorage, activeRider);
 /** The key pair of rider `id` (or of whoever is active, for a function), in their own database (ADR 0032). */
 const riderKeys = (id) => new RiderKey({ store: indexedDbStore(() => riderDbName("openradlr-keys", typeof id === "function" ? id() : id)) });
 const profiles = new ProfileStore({ storage: riderStore, keys: riderKeys(activeRider) });
+const trainingPlan = createTrainingPlan({
+  storage: riderStore,
+  now: Date.now,
+  onChange: () => app.account?.backupNow(),
+  onError: () => {
+    if (app.ride) notify(t("plans.error"), "error");
+    else $("profile-plan-error").hidden = false;
+  },
+});
 /** Signs a join for the active rider. */
 const signAsRider = (message) => profiles.sign(message);
 
@@ -4492,6 +4503,7 @@ function showAdopted() {
   applyMyLook();
   if (app.profileDialog?.page === "look") renderLook();
   if (app.profileDialog?.isOpen && app.profileData) refreshProfileRides();
+  if (app.profileDialog?.page === "goals") renderProfilePlan();
 }
 
 /** Rides came from the account, or went because another device deleted them: show what is kept now. */
@@ -4655,6 +4667,7 @@ function initProfile() {
     onPage: (page) => {
       // A canvas on a hidden page has no size: draw the chart when its page shows.
       if (page === "overview") renderProfileFtp();
+      if (page === "goals") renderProfilePlan();
       if (page === "look") renderLook();
       else app.lookPreview?.stop();
     },
@@ -4950,6 +4963,7 @@ async function refreshProfileRides() {
 function renderProfile() {
   if (!app.profileData) return;
   renderProfileGoals();
+  renderProfilePlan();
   renderProfileBoards();
   renderProfileOverview();
   renderProfileAchievements();
@@ -5444,6 +5458,13 @@ function summaryGoalLine() {
 function renderMenuGoals() {
   const routes = routesOf(app.info);
   $("menu-goals").replaceChildren(...liveGoals().map((entry) => goalCardElement(entry, routes, { edit: false })));
+}
+
+function renderProfilePlan() {
+  $("profile-plan-error").hidden = true;
+  renderPlan($("profile-plan"), trainingPlan, {
+    confirmLeave: (options) => app.deleteConfirm.ask(options),
+  });
 }
 
 /** The profile's Goals page: a card per goal, the form when open. */
@@ -6786,6 +6807,7 @@ function initMenu() {
     onPage: (page) => {
       syncOverview(page);
       if (page === "goals") renderMenuGoals();
+      if (page === "training" && !app.studio) renderRidePlan();
       if (page === "view") app.viewPage?.refresh();
     },
     onChange: ({ open, confirming }) => {
@@ -7229,7 +7251,23 @@ function renderWorkoutDescription() {
   drawWorkoutPreview($("workout-preview"), chosen);
 }
 
+function renderRidePlan() {
+  const root = $("ride-plan");
+  if (app.training.workout || app.ftpTest.state !== "idle" || app.trainer instanceof PaddleTrainer) {
+    root.hidden = true;
+    return;
+  }
+  renderPlan(root, trainingPlan, {
+    training: app.training,
+    onRide: (workout) => {
+      closeMenu();
+      notify(t("training.started", { name: workoutName(workout) }));
+    },
+  });
+}
+
 function renderTraining({ simulated }) {
+  if (app.menuDialog?.page === "training") renderRidePlan();
   const training = app.training;
   const erg = training.mode === "erg";
   const running = Boolean(training.workout);
