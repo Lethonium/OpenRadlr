@@ -106,6 +106,8 @@ pub trait Game: Send + 'static {
     fn workout(&mut self, _rider_id: RiderId, _exercise: Option<Exercise>, _side: Option<Side>) {}
     /// The rider's look code (#25), passed on to others.
     fn set_look(&mut self, _rider_id: RiderId, _look: String) {}
+    /// Cosmetic cycling tan from the join (#92).
+    fn set_tan(&mut self, _rider_id: RiderId, _tan: u8) {}
     fn chat(&mut self, rider_id: RiderId, text: &str);
     /// A rider's report about another rider, for the operator's log (App Store guideline 1.2).
     fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report>;
@@ -213,6 +215,10 @@ pub enum Command {
     Look {
         rider_id: RiderId,
         look: String,
+    },
+    SetTan {
+        rider_id: RiderId,
+        tan: u8,
     },
     /// Riders of other apps arriving or leaving on the shared route.
     Remote(RemoteEvent),
@@ -462,6 +468,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             side,
         } => core.workout(rider_id, exercise, side),
         Command::Look { rider_id, look } => core.set_look(rider_id, look),
+        Command::SetTan { rider_id, tan } => core.set_tan(rider_id, tan),
         Command::Remote(event) => core.remote(event),
     }
 }

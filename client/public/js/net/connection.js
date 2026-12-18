@@ -1,6 +1,7 @@
 import { Emitter } from "../util/emitter.js";
 import { ClientMessages, parseServerMessage } from "./protocol.js";
 import { t } from "../i18n/i18n.js";
+import { validTan } from "../profile/riderTan.js";
 import { joinMessage } from "../profile/riderKey.js";
 
 /**
@@ -33,7 +34,7 @@ export class GameConnection extends Emitter {
    * Connects, performs the hello/join handshake and resolves with the rider id. With
    * `sign` (the rider key's), the join carries the welcome challenge signed with it. `look` (#25), when given, follows
    * every `joined`, a rejoin's too.
-   * @param {{name: string, weightKg: number, publicKey?: string, sign?: (message: string) => Promise<string | null>, look?: string | null}} profile
+   * @param {{name: string, weightKg: number, publicKey?: string, sign?: (message: string) => Promise<string | null>, look?: string | null, tan?: number}} profile
    */
   join(profile) {
     return new Promise((resolve, reject) => {
@@ -82,13 +83,15 @@ export class GameConnection extends Emitter {
 
   /** Sends `join`, signed when the server sent a challenge and the rider can sign. */
   #sendJoin({ sign, ...profile }, challenge) {
-    if (!challenge || !profile.publicKey || typeof sign !== "function") {
-      this.#send(ClientMessages.join(profile));
-      return;
-    }
+    const send = (fields) => {
+      const join = ClientMessages.join(fields);
+      if (validTan(profile.tan)) join.tan = profile.tan;
+      this.#send(join);
+    };
+    if (!challenge || !profile.publicKey || typeof sign !== "function") return send(profile);
     sign(joinMessage(challenge))
       .catch(() => null)
-      .then((signature) => this.#send(ClientMessages.join({ ...profile, signature })));
+      .then((signature) => send({ ...profile, signature }));
   }
 
   sendTelemetry(reading) {
