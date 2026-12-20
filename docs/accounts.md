@@ -19,7 +19,7 @@ keeps its fastest time
 
 Saved custom workouts sync separately by workout. Deleting one in the
 editor removes it on other devices at their next sync. Resetting settings
-clears only the local copy ([ADR 0043](adr/0043-workout-library.md)).
+clears only the local copy ([ADR 0044](adr/0044-workout-library.md)).
 
 Accounts are meant for the official server (`app.openradlr.com`). A server
 without them behaves as before: riders' progress stays on their devices.

@@ -1,4 +1,4 @@
-# 43. Sync custom workouts individually in the rider snapshot
+# 44. Sync custom workouts individually in the rider snapshot
 
 Date: 2026-12-16 · Builds on [ADR 0042](0042-account-profile-sync.md)
 

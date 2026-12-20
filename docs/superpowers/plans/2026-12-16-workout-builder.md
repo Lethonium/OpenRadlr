@@ -1,6 +1,6 @@
 # Workout builder implementation plan (#207)
 
-[Design](../specs/2026-12-16-workout-builder-design.md) · [Storage decision](../../adr/0043-workout-library.md)
+[Design](../specs/2026-12-16-workout-builder-design.md) · [Storage decision](../../adr/0044-workout-library.md)
 
 1. Cover cadence, free riding, block editing, load and file round trips in
    the client tests. Check free riding in the Android ride engine too.
