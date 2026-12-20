@@ -91,6 +91,14 @@ test("stores and loads profiles, tolerating broken storage", () => {
   broken.save({ name: "x" });
 });
 
+test("existing profiles share effort by default and remember opting out", () => {
+  const store = new ProfileStore({ storage: memoryStorage() });
+  store.save({ name: "Anna", weightKg: 70 });
+  assert.equal(store.load().shareEffort, true);
+  store.save(keepValid(store.load(), { shareEffort: false }));
+  assert.equal(store.load().shareEffort, false);
+});
+
 test("changing FTP resets the level estimate", () => {
   const store = new ProfileStore({ storage: memoryStorage(), subtle: null });
   store.save({ ...DEFAULT_PROFILE, ftp: 200, levelW: 230 });
