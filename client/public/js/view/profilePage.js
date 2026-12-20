@@ -5,7 +5,7 @@
  */
 
 import { t, tn } from "../i18n/i18n.js";
-import { formatDistanceWithUnit, formatDuration, formatElevation, formatSpeed, speedUnit } from "../util/format.js";
+import { formatDistanceWithUnit, formatDuration, formatElevation, formatNumber, formatSpeed, speedUnit } from "../util/format.js";
 import { levelLabel } from "../profile/level.js";
 import { ftpProvenance } from "./ftpProvenance.js";
 
@@ -200,7 +200,7 @@ function dataCount({ id, count }) {
     case "goals":
       return tn("goals.count", count);
     case "progress":
-      return t("profilePage.data.progressCount", count);
+      return t("profilePage.data.progressCount", { ...count, stamps: formatNumber(count.stamps ?? 0, 0) });
     case "unfinished":
       return count ? t("profilePage.data.unfinishedOne") : t("profilePage.data.none");
     default:
@@ -208,7 +208,7 @@ function dataCount({ id, count }) {
   }
 }
 
-const hasAny = (count) => (typeof count === "object" && count !== null ? count.summits + count.lemons + (count.achievements ?? 0) > 0 : count > 0);
+const hasAny = (count) => (typeof count === "object" && count !== null ? count.summits + count.lemons + (count.achievements ?? 0) + (count.stamps ?? 0) > 0 : count > 0);
 
 /** The "Your data" rows from `inventory` (profile/localData.js). */
 export function dataRows(items) {

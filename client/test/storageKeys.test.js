@@ -14,6 +14,7 @@ const RIDER_KEYS = [
   "openradlr.summits",
   "openradlr.segmentBests",
   "openradlr.lemons",
+  "openradlr.cafeStamps",
   "openradlr.achievements",
   "openradlr.look",
   "openradlr.goals",
