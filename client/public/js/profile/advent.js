@@ -2,10 +2,12 @@
  * The December advent calendar: a route and a distance for each of the 24 days. A door is
  * done by a kept ride on its route, at least its distance, started on or after its day;
  * missed doors can be caught up until New Year's Day ends. The same doors come back every
- * December. Phone paddle rides open no doors. Worked out from the ride records and the clock, nothing stored. Dates are the
+ * December. Taps and estimates open no doors. Worked out from the ride records and the clock, nothing stored. Dates are the
  * rider's local ones.
  * See docs/superpowers/specs/2026-12-01-advent-calendar-design.md.
  */
+
+import { countsForProgress } from "../ride/rideHistory.js";
 
 const DECEMBER = 11;
 
@@ -67,7 +69,7 @@ export function adventToday(nowMs) {
   return today;
 }
 
-const valid = (r) => r && r.kind !== "workout" && r.device !== "paddle" && typeof r.routeId === "string" && Number.isFinite(r.distanceM) && Number.isFinite(r.startedAt);
+const valid = (r) => r && r.kind !== "workout" && countsForProgress(r.device) && typeof r.routeId === "string" && Number.isFinite(r.distanceM) && Number.isFinite(r.startedAt);
 
 /**
  * The doors of `year`'s December done by the kept rides. Each ride opens one door it fits (its route, at least its

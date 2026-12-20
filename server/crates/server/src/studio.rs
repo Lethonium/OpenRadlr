@@ -4,7 +4,9 @@
 
 use crate::game::{sanitise_chat, sanitise_name, valid_weight, GameSettings, JoinError, MessageSink, NullSink};
 use crate::moderation::{RecentChat, Report, ReportReason};
-use crate::protocol::{studio_event_message, studio_state_message, DeviceKind, PhysicsWire, RiderState, ServerMessage};
+use crate::protocol::{
+    studio_event_message, studio_state_message, DeviceKind, PhysicsWire, RiderState, RiderTags, ServerMessage,
+};
 use crate::resume::{Attachments, JoinedRider, ResumeTokens};
 use crate::runtime::Game;
 use crate::stats::DistanceStats;
@@ -29,6 +31,7 @@ struct Ridden {
     counted_m: f64,
     /// The rider's look code (#25), passed on unread to the room and the road.
     look: Option<String>,
+    tan: Option<u8>,
 }
 
 pub struct StudioCore {
@@ -88,23 +91,33 @@ impl StudioCore {
             .iter()
             .enumerate()
             .flat_map(|(room, r)| {
-                r.riders().map(move |(seat, rider)| StudioSeat {
-                    id: rider.id,
-                    name: rider.name.clone(),
-                    is_bot: rider.is_bot(),
-                    power: rider.power,
-                    cadence: rider.cadence,
-                    room,
-                    seat,
-                    look: self.look_of(rider.id),
+                r.riders().map(move |(seat, rider)| {
+                    let tags = self.tags_of(rider.id);
+                    StudioSeat {
+                        id: rider.id,
+                        name: rider.name.clone(),
+                        is_bot: rider.is_bot(),
+                        power: rider.power,
+                        cadence: rider.cadence,
+                        room,
+                        seat,
+                        look: tags.look,
+                        tan: tags.tan,
+                    }
                 })
             })
             .collect()
     }
 
-    /// A rider's look code (#25); `None` for bots and riders who sent none.
-    fn look_of(&self, rider_id: RiderId) -> Option<String> {
-        self.ridden.get(&rider_id).and_then(|ridden| ridden.look.clone())
+    /// The same look and tan in the room and through its windows.
+    fn tags_of(&self, rider_id: RiderId) -> RiderTags {
+        self.ridden
+            .get(&rider_id)
+            .map_or_else(RiderTags::default, |ridden| RiderTags {
+                look: ridden.look.clone(),
+                tan: ridden.tan,
+                ..RiderTags::default()
+            })
     }
 
     /// The state of `room`, with what its windows show: the road's riders and the other rooms.
@@ -113,7 +126,7 @@ impl StudioCore {
             let others = seats.iter().filter(|s| s.room != room).map(RiderState::studio_seat);
             mirror.road().into_iter().chain(others).collect()
         });
-        studio_state_message(&self.studio, room, self.tick, &road, &|id| self.look_of(id))
+        studio_state_message(&self.studio, room, self.tick, &road, &|id| self.tags_of(id))
     }
 
     /// Shares the resume `tokens` with the route games.
@@ -221,6 +234,7 @@ impl Game for StudioCore {
                 device: DeviceKind::Trainer,
                 counted_m: self.studio.rider(rider_id).map_or(0.0, |r| r.distance),
                 look: None,
+                tan: None,
             },
         );
         Ok(JoinedRider { rider_id, epoch })
@@ -274,6 +288,12 @@ impl Game for StudioCore {
     fn set_device(&mut self, rider_id: RiderId, device: DeviceKind) {
         if let Some(ridden) = self.ridden.get_mut(&rider_id) {
             ridden.device = device;
+        }
+    }
+
+    fn set_tan(&mut self, rider_id: RiderId, tan: u8) {
+        if let Some(ridden) = self.ridden.get_mut(&rider_id) {
+            ridden.tan = Some(tan);
         }
     }
 
@@ -520,6 +540,7 @@ mod tests {
             room,
             seat,
             look: None,
+            tan: None,
         }
     }
 

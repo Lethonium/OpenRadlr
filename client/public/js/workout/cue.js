@@ -9,7 +9,7 @@ const BEEP_GAIN = 0.2;
 const BUZZ_MS = 30;
 
 /** @returns {() => void} plays one cue */
-export function createCue({ audioContext = null, vibrate = null } = {}) {
+export function createCue({ audioContext = null, destination = audioContext?.destination, vibrate = null } = {}) {
   return () => {
     if (audioContext) {
       // A context made before the first tap starts suspended.
@@ -19,7 +19,7 @@ export function createCue({ audioContext = null, vibrate = null } = {}) {
       oscillator.frequency.value = BEEP_HZ;
       gain.gain.value = BEEP_GAIN;
       oscillator.connect(gain);
-      gain.connect(audioContext.destination);
+      gain.connect(destination);
       const start = audioContext.currentTime;
       oscillator.start(start);
       oscillator.stop(start + BEEP_S);

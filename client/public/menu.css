@@ -40,7 +40,7 @@
 .m-host button { font: inherit; color: inherit; }
 
 /* Keyboard and gamepad users see where they are; mouse and touch don't get rings. */
-.m-host :focus-visible { outline: 3px solid var(--m-lemon); outline-offset: 2px; }
+.m-host :focus-visible, #training-suggestion :focus-visible { outline: 3px solid var(--m-lemon); outline-offset: 2px; }
 .m-seg button:focus-visible, .m-tabs button:focus-visible { outline-offset: -3px; }
 
 /* ============================================================
@@ -323,6 +323,12 @@ label.m-btn { color: var(--m-ink); }
 .m-start .pace-partners { align-items: center; margin-top: var(--m-s3); padding: var(--m-s2) var(--m-s3); border-radius: var(--m-r-md); }
 .m-start .pace-partners button { min-width: var(--m-tap); padding-inline: var(--m-s2); }
 .m-start .route-directions button { display: grid; justify-items: center; line-height: 1.2; padding-block: var(--m-s1); }
+#training-suggestion {
+  justify-content: space-between; align-items: center; padding: var(--m-s3); margin-bottom: var(--m-s4);
+  background: var(--m-glass); border: 1px solid var(--m-line); border-radius: var(--m-r-md);
+}
+#suggestion-title { margin: 0 0 var(--m-s1); font-size: var(--m-t-sm); color: var(--m-ink-2); text-transform: none; letter-spacing: normal; }
+#training-suggestion .m-btn { padding-inline: var(--m-s3); font-size: var(--m-t-sm); }
 .m-settings { display: grid; gap: var(--m-s5); }
 /* The rider panel holds the phone's fixed Ride dock: a backdrop-filter would make the panel the dock's frame, so it
    gets a denser glass without one. */
@@ -362,6 +368,26 @@ label.m-btn { color: var(--m-ink); }
 .profile-totals { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--m-s2) var(--m-s5); margin: 0; }
 .profile-totals dt { color: var(--m-ink-2); }
 .profile-totals dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+#profile-cafe-hint { text-wrap: pretty; }
+.cafe-cards { margin: 0; padding: 0; list-style: none; }
+.cafe-card {
+  display: grid; align-content: start; gap: var(--m-s2); padding: var(--m-s3);
+  border: 1px solid var(--m-line); border-radius: var(--m-r-md); background: var(--m-glass-2);
+}
+.cafe-card > * { display: flex; align-items: center; }
+.cafe-card strong { gap: var(--m-s2); }
+.cafe-card svg { flex: none; width: var(--m-s5); height: var(--m-s5); color: var(--m-accent); }
+.cafe-card[data-state="new"] strong svg { color: var(--m-ink-3); fill: currentColor; }
+.cafe-card small { gap: var(--m-s2); color: var(--m-lemon); font-size: var(--m-t-sm); text-wrap: balance; }
+.cafe-card small svg, .cafe-stamps svg { width: var(--m-s4); height: var(--m-s4); color: inherit; }
+.cafe-card[data-state="earned"] { border-color: var(--m-lemon); background: var(--m-accent-soft); }
+.cafe-stamps { gap: var(--m-s1); color: var(--m-ink-2); font-size: var(--m-t-sm); font-variant-numeric: tabular-nums; }
+.cafe-stamps span {
+  display: grid; place-items: center; width: var(--m-s5); height: var(--m-s5); box-sizing: border-box;
+  border: 1px dashed var(--m-line-strong); border-radius: var(--m-r-pill);
+}
+.cafe-stamps span:has(svg) { border: 2px solid currentColor; color: var(--m-accent); transform: rotate(-10deg); }
+.cafe-stamps span:nth-child(even):has(svg) { transform: rotate(10deg); }
 .achievement-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--m-s3); margin: 0; padding: 0; list-style: none; }
 .achievement-card {
   display: grid; justify-items: center; align-content: start; gap: var(--m-s1); padding: var(--m-s4) var(--m-s2);

@@ -404,3 +404,25 @@ test("the hands mesh has an inside, so a cut sleeve never shows through", () => 
   for (let i = 0; i < index.length; i += 3) faces.add(`${index[i]},${index[i + 1]},${index[i + 2]}`);
   for (let i = 0; i < index.length; i += 3) assert.ok(faces.has(`${index[i + 2]},${index[i + 1]},${index[i]}`), `triangle ${i / 3} has no back`);
 });
+
+test("tan darkens only exposed arms and legs, leaving a line below the kit", () => {
+  for (const skin of ["light", "dark"]) {
+    const kit = look({ kit: "road", skin, sockHeight: "crew" });
+    const before = paintKit(kit);
+    const after = paintKit({ ...kit, tan: 4 });
+    for (const region of [KIT_ATLAS.arm, KIT_ATLAS.leg]) {
+      const at = (pixels, v) => pixelAt(pixels, region, 0.5, v);
+      assert.ok(at(after, 0.5)[0] < at(before, 0.5)[0]);
+      assert.deepEqual(at(after, 0.2), at(before, 0.2));
+      assert.deepEqual(at(after, 0.335), at(before, 0.335));
+    }
+    for (const [region, v] of [[KIT_ATLAS.head, 0.5], [KIT_ATLAS.hand, 0.8], [KIT_ATLAS.leg, 0.95]]) {
+      assert.deepEqual(pixelAt(after, region, 0.5, v), pixelAt(before, region, 0.5, v));
+    }
+  }
+});
+
+test("long sleeves and tights cover the tan completely", () => {
+  const kit = look({ kit: "long" });
+  assert.deepEqual(paintKit({ ...kit, tan: 4 }), paintKit(kit));
+});

@@ -10,7 +10,8 @@ use crate::guard::{ConnectionLimits, TokenBucket};
 use crate::moderation::ReportReason;
 use crate::pair_codes::PAIR_CODE_TTL_S;
 use crate::protocol::{
-    valid_look, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint, ServerMessage, Side, PROTOCOL_VERSION,
+    valid_look, BuddyHint, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint, ServerMessage, Side,
+    PROTOCOL_VERSION,
 };
 use crate::screens::WatchView;
 use crate::studio::STUDIO_ID;
@@ -59,6 +60,7 @@ pub enum Action {
         pacer_wkg: Option<f64>,
         ftp_w: Option<f64>,
         level_w: Option<f64>,
+        tan: Option<u8>,
         device: DeviceKind,
         /// The vehicle to board right away; its world replaces `route_id`.
         vehicle_code: Option<String>,
@@ -68,8 +70,10 @@ pub enum Action {
         resume: Option<ResumePoint>,
         /// The tablet's second-screen key: its ride is relayed to the paired screens.
         screen_key: Option<String>,
+        share_effort: bool,
         /// Optional extras the client asked for (see `ClientMessage::Join`).
         features: Vec<String>,
+        buddy: Option<BuddyHint>,
         /// The rider's public key, if they proved holding it by signing this connection's
         /// challenge (ADR 0032); `None` for an unsigned join.
         rider_key: Option<String>,
@@ -112,6 +116,7 @@ pub enum PlayerCommand {
     LeaveRace,
     JoinEvent {
         event_id: String,
+        team: Option<String>,
     },
     LeaveEvent,
     Turn {
@@ -293,13 +298,16 @@ impl Session {
                     route_id,
                     ftp_w,
                     level_w,
+                    tan,
                     device,
                     pacer_wkg,
                     vehicle_code,
                     resume_token,
                     resume,
                     screen_key,
+                    share_effort,
                     features,
+                    buddy,
                     public_key,
                     signature,
                 },
@@ -328,13 +336,16 @@ impl Session {
                         route_id,
                         ftp_w,
                         level_w,
+                        tan,
                         device,
                         pacer_wkg: None,
                         vehicle_code: None,
                         resume_token,
                         resume: None,
                         screen_key,
+                        share_effort,
                         features,
+                        buddy: None,
                         rider_key,
                     },
                     _ => Action::Join {
@@ -343,13 +354,16 @@ impl Session {
                         route_id,
                         ftp_w,
                         level_w,
+                        tan,
                         device,
                         pacer_wkg,
                         vehicle_code,
                         resume_token,
                         resume,
                         screen_key,
+                        share_effort,
                         features,
+                        buddy,
                         rider_key,
                     },
                 },
@@ -403,8 +417,8 @@ impl Session {
             (Phase::Joined(_), ClientMessage::StartRace { laps }) => Action::Forward(PlayerCommand::StartRace { laps }),
             (Phase::Joined(_), ClientMessage::JoinRace) => Action::Forward(PlayerCommand::JoinRace),
             (Phase::Joined(_), ClientMessage::LeaveRace) => Action::Forward(PlayerCommand::LeaveRace),
-            (Phase::Joined(_), ClientMessage::JoinEvent { event_id }) => {
-                Action::Forward(PlayerCommand::JoinEvent { event_id })
+            (Phase::Joined(_), ClientMessage::JoinEvent { event_id, team }) => {
+                Action::Forward(PlayerCommand::JoinEvent { event_id, team })
             }
             (Phase::Joined(_), ClientMessage::LeaveEvent) => Action::Forward(PlayerCommand::LeaveEvent),
             (Phase::Joined(_), ClientMessage::Turn { edge }) => Action::Forward(PlayerCommand::Turn { edge }),
@@ -592,13 +606,16 @@ mod tests {
                 route_id: None,
                 ftp_w: None,
                 level_w: None,
+                tan: None,
                 device: DeviceKind::Trainer,
                 pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
+                buddy: None,
                 rider_key: None,
             }
         );
@@ -672,13 +689,16 @@ mod tests {
                 route_id: Some("spin-studio".into()),
                 ftp_w: Some(240.0),
                 level_w: None,
+                tan: None,
                 device: DeviceKind::Trainer,
                 pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
+                buddy: None,
                 rider_key: None,
             }
         );

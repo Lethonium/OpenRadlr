@@ -1,6 +1,7 @@
 import { Emitter } from "../util/emitter.js";
 import { ClientMessages, parseServerMessage } from "./protocol.js";
 import { t } from "../i18n/i18n.js";
+import { validTan } from "../profile/riderTan.js";
 import { joinMessage } from "../profile/riderKey.js";
 
 /**
@@ -11,6 +12,7 @@ import { joinMessage } from "../profile/riderKey.js";
  */
 export class GameConnection extends Emitter {
   #socket = null;
+  #buddy = null;
   /** The look code set while riding (#25), sent again after a rejoin. */
   #look = null;
   riderId = null;
@@ -30,12 +32,14 @@ export class GameConnection extends Emitter {
   }
 
   /**
+   * The optional buddy hint travels only on a free ride.
    * Connects, performs the hello/join handshake and resolves with the rider id. With
    * `sign` (the rider key's), the join carries the welcome challenge signed with it. `look` (#25), when given, follows
    * every `joined`, a rejoin's too.
-   * @param {{name: string, weightKg: number, publicKey?: string, sign?: (message: string) => Promise<string | null>, look?: string | null}} profile
+   * @param {{name: string, weightKg: number, publicKey?: string, sign?: (message: string) => Promise<string | null>, look?: string | null, tan?: number}} profile
    */
-  join(profile) {
+  join(profile, buddy = null) {
+    this.#buddy = buddy;
     return new Promise((resolve, reject) => {
       const socket = this.createSocket(this.url);
       this.#socket = socket;
@@ -82,13 +86,15 @@ export class GameConnection extends Emitter {
 
   /** Sends `join`, signed when the server sent a challenge and the rider can sign. */
   #sendJoin({ sign, ...profile }, challenge) {
-    if (!challenge || !profile.publicKey || typeof sign !== "function") {
-      this.#send(ClientMessages.join(profile));
-      return;
-    }
+    const send = (fields) => {
+      const join = ClientMessages.join(fields);
+      if (validTan(profile.tan)) join.tan = profile.tan;
+      this.#send(join);
+    };
+    if (!challenge || !profile.publicKey || typeof sign !== "function") return send(profile);
     sign(joinMessage(challenge))
       .catch(() => null)
-      .then((signature) => this.#send(ClientMessages.join({ ...profile, signature })));
+      .then((signature) => send({ ...profile, signature }));
   }
 
   sendTelemetry(reading) {
@@ -111,8 +117,8 @@ export class GameConnection extends Emitter {
     this.#send(ClientMessages.leaveRace());
   }
 
-  joinEvent(id) {
-    this.#send(ClientMessages.joinEvent(id));
+  joinEvent(id, team) {
+    this.#send(ClientMessages.joinEvent(id, team));
   }
 
   leaveEvent() {
@@ -191,6 +197,7 @@ export class GameConnection extends Emitter {
 
   #send(message) {
     const OPEN = 1;
+    if (message.type === "join" && this.#buddy) message.buddy = this.#buddy;
     if (this.#socket?.readyState === OPEN) this.#socket.send(JSON.stringify(message));
   }
 }

@@ -119,6 +119,11 @@ export class MenuStage {
     if (on === this.#wants3d) return Promise.resolve();
     this.#wants3d = on;
     if (on) return this.#stopped ? Promise.resolve() : this.select(this.#routes, this.#selectedId, { force: true });
+    this.#dropWorld();
+    return Promise.resolve();
+  }
+
+  #dropWorld() {
     this.deps.clearTimer(this.#buildTimer);
     if (this.#frame !== null) this.deps.cancelFrame(this.#frame);
     this.#frame = null;
@@ -128,7 +133,6 @@ export class MenuStage {
     this.#viewBiome = null;
     this.#buildingKey = null;
     this.deps.onWorld(false);
-    return Promise.resolve();
   }
 
   /** The route the 3D view on screen was built for (null while building). */
@@ -172,6 +176,18 @@ export class MenuStage {
   async select(routes, selectedId, { force = false } = {}) {
     const listed = (routes ?? []).map((r) => r.id).join();
     if (this.#stopped || (!force && selectedId === this.#selectedId && listed === this.#routes.map((r) => r.id).join())) return;
+    // A delete or a rider switch must remove a private preview immediately,
+    // including while the next route file and world are loading.
+    for (const card of this.#routes) {
+      if (!card.local || routes?.some((r) => r.id === card.id)) continue;
+      this.#files.delete(card.id);
+      this.#geometries.delete(card.id);
+      if (this.#viewRouteId === card.id) {
+        this.#dropWorld();
+        this.#camera = null;
+      }
+      if (this.#selectedId === card.id) this.deps.onRoute({ route: null, routes: [] });
+    }
     this.#routes = routes ?? [];
     this.#selectedId = selectedId;
     const token = ++this.#token;
@@ -179,7 +195,8 @@ export class MenuStage {
 
     if (!picked || picked.kind !== undefined) {
       this.#view?.setHighlights([]);
-      this.deps.onRoute({ route: null, routes: [...this.#geometries.values()] });
+      const roads = this.#routes.filter((r) => !r.local && !r.kind).map((r) => this.#geometries.get(r.id)).filter(Boolean);
+      this.deps.onRoute({ route: null, routes: roads });
       // The island still shows behind the menu: build it for the first route.
       const first = this.#routes.find((r) => r.kind === undefined);
       if (picked?.kind === "workout" && first) {

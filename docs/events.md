@@ -1,12 +1,14 @@
 # Scheduled events
 
 Every route has events on a timetable, so there is always something to join
-at a known time. Two kinds:
+at a known time. The timetable supports three kinds:
 
 - **Group ride** — everybody rides together at a pace the group keeps by
   sharing power. About 45 minutes, 18 km.
 - **Race** — a few laps (about 12 km), first across the line wins. About
   25 minutes.
+- **Team time trial** (custom timetable) — teams of two to six race on a
+  shared clock. The host picks which finisher sets the team time.
 
 Events are opt-in: you only take part if you join, and everybody else keeps
 riding where they are.
@@ -20,7 +22,7 @@ while the banner `Group ride starts in 9:12 · J to join` is shown. In the
 lobby you ride around as usual; at the start the entrants are lined up in
 rows behind the line (distances count from the line for every row). A
 group ride can also be joined while it runs (you start behind the last
-rider). A race closes at its start. Turns are locked while you are in an
+rider). Races and team trials close at the start. Turns are locked while you are in an
 event.
 
 Events you finish appear in the ride name (`OpenRadlr group ride · <route>`)
@@ -43,6 +45,28 @@ laps are chosen to come close to 12 km.
 An event that is already running when the server boots is skipped: it restarts
 as upcoming for its next slot.
 
+## Team time trials
+
+Agree on a code with your teammates, then enter it in **Events** and press
+**Join**. Use 2–8 letters (A–Z) or digits. Case does not matter. The code is
+your team name in the results, so use a public name. On the road, **J**
+opens Events for a team trial. To switch teams, leave and rejoin in the lobby.
+
+All teams start together. A team needs at least the number of riders shown
+in the lobby and can have up to six. Short teams stay on their regular ride.
+There are no event bots or shared watts. You only get a draft behind a
+teammate. Other riders still take up space on the road.
+
+**Pull** names your front rider. The gap compares the scoring riders of
+your team and the leading team. For example, with `nth` set to 3, a team
+of four sees how far its third rider trails the leading team's third rider.
+Once that rider crosses, the team's time is fixed. A fourth rider can stop
+without costing the team its result. Completed crossings still count if a
+rider disconnects. Equal times share a place.
+
+The results open when all teams have a time or cannot finish, or when the
+time limit expires. Teams with too few finishers appear as DNF.
+
 ## Power sharing
 
 In a group ride the strong help the weak, so nobody rides alone:
@@ -63,7 +87,7 @@ The ride screen shows it as `−50 W → Anna, Ben` (you give) or
 
 ## Bots in events
 
-Event bots are drawn once, when the event starts, from the entrants' W/kg:
+For races and group rides, event bots are drawn once, when the event starts, from the entrants' W/kg:
 for each human 4 bots, up to 24 (a bots-only event has 12).
 
 - 70 % are pack bots at 0.95–1.10 × a human's W/kg.
@@ -104,7 +128,8 @@ boundaries are `0`).
 | --- | --- | --- |
 | `id` | required | unique |
 | `name` | required | shown in menus |
-| `kind` | required | `race` or `group_ride` |
+| `kind` | required | `race`, `group_ride` or `ttt` |
+| `nth` | optional, 2 | scoring finisher (2–6), only for `ttt` |
 | `route_id` | required | a route id from `routes/` |
 | `laps` or `distance_m` | exactly one | the length |
 | `every_s` | required | repeat interval |
@@ -112,7 +137,7 @@ boundaries are `0`).
 | `lobby_s` | optional | default `OPENRADLR_EVENT_LOBBY_S` |
 | `duration_s` | required | time limit, after which the event ends |
 
-A race needs a lobby above zero (`lobby_s`, or `OPENRADLR_EVENT_LOBBY_S` when
+A race or team trial needs a lobby above zero (`lobby_s`, or `OPENRADLR_EVENT_LOBBY_S` when
 the entry has none), because it cannot be joined once it runs; a group ride may
 have none. Unknown fields are rejected. Events on the same route must not overlap
 (lobby included); unknown routes, duplicate ids and zero lengths stop the
@@ -145,4 +170,22 @@ server at startup.
 ```
 
 The first runs daily at 07:00 UTC, the second every two hours at :20.
-Protocol details: [protocol](protocol.md).
+For a daily team time trial at 18:00 UTC, use this events file:
+
+```json
+[
+  {
+    "id": "club-tt",
+    "name": "Club time trial",
+    "kind": "ttt",
+    "nth": 3,
+    "route_id": "rolling-hills",
+    "distance_m": 12000,
+    "every_s": 86400,
+    "offset_s": 64800,
+    "duration_s": 2400
+  }
+]
+```
+
+See the [protocol](protocol.md#scheduled-events) for the wire format.

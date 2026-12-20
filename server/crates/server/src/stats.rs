@@ -30,8 +30,8 @@ impl Distance {
         match device {
             DeviceKind::Trainer => self.trainer_m += metres,
             DeviceKind::Paddle => self.paddle_m += metres,
-            // A sim rider rides on the keyboard, a workout rider not at all.
-            DeviceKind::Sim | DeviceKind::Workout => {}
+            // Neither keyboard nor estimated power is measured. Workouts stay parked.
+            DeviceKind::Sim | DeviceKind::Hr | DeviceKind::Workout => {}
         }
     }
 }
@@ -121,6 +121,7 @@ mod tests {
     fn the_simulated_trainer_adds_nothing() {
         let stats = DistanceStats::default();
         stats.add(DeviceKind::Sim, 10_000.0);
+        stats.add(DeviceKind::Hr, 10_000.0);
         assert_eq!(stats.snapshot(), Distance::default());
     }
 

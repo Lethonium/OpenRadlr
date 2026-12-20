@@ -94,7 +94,20 @@ tracks) along with the roads, and levels the ground under them.
 Every route starts at a bike café beside the road, 45 m after the start/finish
 line (on a road network: at its start café).
 
-## Converting a GPX
+## Riding your own GPX
+
+Choose **Import GPX** on the Ride tab and pick a track with elevation (300 m to
+100 km, file up to 8 MiB). The file name becomes the route name. Check the map,
+profile, distance and climbing, then press **Ride**. Tracks ending within 200 m
+of their start loop. Other tracks finish automatically at the last point.
+
+These routes are solo and saved for the current rider in this browser. Select
+a saved route and choose **Delete route** to remove it. Ride history is separate.
+Linked accounts still sync ride summaries, but the route and GPS samples stay
+on this device. Strava upload is unavailable for these rides. Local FIT, GPX
+and TCX downloads can include your actual location.
+
+## Converting a GPX for the server
 
 `tools/gpx-route.mjs` turns a GPX track into a route file (step 1 of #16; the
 conversion itself is `client/public/js/route/gpxImport.js`, plain functions

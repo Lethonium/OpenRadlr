@@ -1,5 +1,5 @@
 /**
- * Start menu: how the rider rides (smart trainer, phone paddles or the
+ * Start menu: how the rider rides (smart trainer, strap, phone paddles or the
  * simulator) and which Bluetooth add-ons go with it. Pure helpers only;
  * main.js connects the devices.
  */
@@ -8,6 +8,7 @@ import { t } from "../i18n/i18n.js";
 
 const modeText = () => ({
   trainer: { label: t("setup.mode.trainer"), hint: t("setup.mode.trainerHint") },
+  hr: { label: t("hrPower.title"), hint: t("hrPower.hint") },
   paddles: { label: t("setup.mode.paddles"), hint: t("setup.mode.paddlesHint") },
   sim: { label: t("setup.mode.sim"), hint: t("setup.mode.simHint") },
 });
@@ -17,8 +18,9 @@ const modeText = () => ({
  * the studio, unavailable with the reason, so the choice doesn't vanish from under the rider.
  * @returns {{id: string, label: string, hint: string, available: boolean, reason: string}[]}
  */
-export function rideModes({ info, picked }) {
+export function rideModes({ info, picked, bluetooth = false }) {
   const ids = ["trainer"];
+  if (bluetooth) ids.push("hr");
   if (info?.paddle_mode !== false) ids.push("paddles");
   if (info?.simulated_trainer !== false) ids.push("sim");
   return ids.map((id) => {
@@ -38,7 +40,7 @@ export function chooseRideMode(saved, modes, bluetooth) {
 /** Heart rate and controller go with Bluetooth riding; the workout keeps heart rate only. */
 export function addonsShown(mode, bluetooth, picked) {
   if (!bluetooth) return { hr: false, controller: false };
-  if (picked?.kind === "workout") return { hr: true, controller: false };
+  if (mode === "hr" || picked?.kind === "workout") return { hr: true, controller: false };
   const riding = mode !== "paddles";
   return { hr: riding, controller: riding };
 }
