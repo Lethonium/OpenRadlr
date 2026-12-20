@@ -193,6 +193,7 @@ struct Client {
     side: Option<Side>,
     /// The rider's look code (#25), passed on unread.
     look: Option<String>,
+    tan: Option<u8>,
     /// The part of the rider's odometer already added to the community totals.
     counted_m: f64,
 }
@@ -654,6 +655,7 @@ impl GameCore {
                 exercise: None,
                 side: None,
                 look: None,
+                tan: None,
                 counted_m: self.world.rider(rider_id).map_or(0.0, |r| r.odometer),
             },
         );
@@ -735,6 +737,7 @@ impl GameCore {
                 exercise: client.exercise,
                 side: client.side,
                 look: client.look.clone(),
+                tan: client.tan,
             })
     }
 
@@ -1278,6 +1281,12 @@ impl Game for GameCore {
 
     fn workout(&mut self, rider_id: RiderId, exercise: Option<Exercise>, side: Option<Side>) {
         GameCore::workout(self, rider_id, exercise, side);
+    }
+
+    fn set_tan(&mut self, rider_id: RiderId, tan: u8) {
+        if let Some(client) = self.clients.get_mut(&rider_id) {
+            client.tan = Some(tan);
+        }
     }
 
     fn set_look(&mut self, rider_id: RiderId, look: String) {
@@ -2913,6 +2922,7 @@ mod tests {
             room: 0,
             seat: id as usize % 16,
             look: None,
+            tan: None,
         }
     }
 

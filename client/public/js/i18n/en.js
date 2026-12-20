@@ -1548,6 +1548,7 @@ export default {
   "look.colour": "Colour {n}",
   "look.unlock": "unlock with {name}",
   "look.unlockSecret": "unlock with a secret achievement",
+  "look.tanSharper": "Your tan lines got sharper.",
   "look.group.body": "Body",
   "look.group.kit": "Kit",
   "look.group.head": "Head",

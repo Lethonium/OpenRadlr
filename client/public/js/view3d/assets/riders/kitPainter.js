@@ -4,7 +4,7 @@
  * every rider. The atlas has one region per body part (`KIT_ATLAS`); the rig's UVs point into them.
  */
 import * as THREE from "../../../three.js";
-import { RIDER_SKINS } from "./look.js";
+import { RIDER_SKINS, tannedSkin } from "./look.js";
 
 /** Atlas regions `[u0, u1, v0, v1]` of the body parts, v = 0 at the bottom of the texture. */
 export const KIT_ATLAS = Object.freeze({
@@ -167,19 +167,26 @@ export function paintKit(look, size = 256) {
   s.rect(torso, 0.247, 0.253, HEM, 0.97, "#141418", 0.55); // zip
   s.rect(torso, 0, 1, HEM - 0.012, HEM + 0.006, accent); // hem gripper
 
-  // arms: sleeves
+  // Leave a narrow strip of the original skin at each hem so the tan line shows (#92).
   const sleeve = SLEEVE[kit];
+  const trouser = TROUSER[kit];
+  const top = SOCK_TOP[look.sockHeight] ?? SOCK_TOP.crew;
+  if (look.tan && kit !== "long") {
+    const colour = tannedSkin(look);
+    s.rect(arm, 0, 1, sleeve + 0.05, 1, colour);
+    s.rect(leg, 0, 1, trouser + 0.05, top, colour);
+  }
+
+  // arms: sleeves
   s.rect(arm, 0, 1, 0, sleeve, pattern === "panels" ? secondary : primary);
   s.rect(arm, 0, 1, sleeve - 0.035, sleeve, kit === "long" ? accent : secondary);
   if (pattern === "hoops" && kit === "long") for (let v = 0.2; v < 0.9; v += 0.2) s.rect(arm, 0, 1, v, v + 0.05, secondary);
 
   // legs: shorts or tights, gripper, socks
-  const trouser = TROUSER[kit];
   s.rect(leg, 0, 1, 0, trouser, kit === "skinsuit" ? primary : look.shorts);
   if (kit !== "long") s.rect(leg, 0, 1, trouser - 0.022, trouser, kit === "skinsuit" ? secondary : accent);
   if (kit === "skinsuit" || pattern === "panels") s.rect(leg, 0.45, 0.55, 0, trouser - 0.025, secondary);
   if (kit !== "long") {
-    const top = SOCK_TOP[look.sockHeight] ?? SOCK_TOP.crew;
     s.rect(leg, 0, 1, top, 1, look.socks);
     if (top < 0.95) s.rect(leg, 0, 1, top + 0.04, top + 0.06, secondary);
   } else s.rect(leg, 0, 1, 0.96, 1, look.socks);
