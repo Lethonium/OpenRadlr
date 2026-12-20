@@ -7226,6 +7226,8 @@ function renderWorkoutPicker() {
     app.trainingPick = id;
     $("workout-picker").setAttribute("data-detail-open", "");
     renderWorkoutPicker();
+    // On a phone the detail replaces the list: bring its top into view (wider screens show both, so don't scroll).
+    if (getComputedStyle($("workout-rows")).display === "none") $("workout-detail").scrollIntoView?.({ block: "nearest" });
   };
   renderWorkoutRows($("workout-rows"), pickerRows(app.workouts, app.trainingPick), { onPick });
   const testing = app.ftpTest?.state !== "idle";

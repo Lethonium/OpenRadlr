@@ -77,6 +77,7 @@ export function renderWorkoutRows(listEl, rows, { onPick, doc = document }) {
     button.append(name);
     if (row.minutes !== null) {
       const minutes = doc.createElement("span");
+      minutes.className = "m-wmin";
       minutes.textContent = t("workout.minutes", { n: row.minutes });
       button.append(minutes);
     }
