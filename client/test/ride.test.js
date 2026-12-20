@@ -109,15 +109,29 @@ test("smoother settles a lane change in its lane, without overshooting", () => {
   assert.ok(lanes.find((l) => l.lane > 1.98).t <= 1.95, "in lane 2 no later than before the glide");
 });
 
-test("my own rider's lane change is not drawn late: no delay, and ahead of before", () => {
-  // Old behaviour: an exponential blend (rate 6) to each new snapshot; it reached lane 2 at 1.95 s.
-  const mine = drawLaneChange({ laneDelayOf: (rider) => (rider.id === 1 ? 0 : 0.25) }).lanes;
-  const others = drawLaneChange().lanes;
-  const reached = (lanes) => lanes.find((l) => l.lane > 1.98).t;
-  assert.ok(reached(mine) <= 1.95 - 0.15, `in lane 2 at ${reached(mine).toFixed(2)} s, well before the old 1.95 s`);
-  assert.ok(reached(mine) < reached(others), "ahead of other riders, who glide a quarter second behind");
-  const lanes = mine;
-  assert.ok(Math.max(...lanes.map((l) => l.lane)) <= 2 + 1e-9, "never past lane 2");
+test("a rider without a lane delay override uses the configured delay", () => {
+  const smoother = new RiderSmoother(squareRoute(), { laneDelayS: 0.5, laneDelayOf: () => undefined });
+  smoother.update([{ id: 1, distance: 0, lane: 1, speed: 0 }], 0);
+  smoother.update([{ id: 1, distance: 0, lane: 2, speed: 0 }], 1);
+  // After a pause the lane snaps to the point half a second behind the latest snapshot.
+  assert.equal(smoother.sample(1)[0].lane, 1.5);
+});
+
+const ownLaneChange = () => drawLaneChange({ laneDelayOf: (rider) => (rider.id === 1 ? 0 : undefined) }).lanes;
+const reachedLaneTwo = (lanes) => lanes.find((l) => l.lane > 1.98).t;
+
+test("my own rider reaches lane 2 at least 0.15 s sooner than before the glide", () => {
+  // The old exponential blend (rate 6) reached lane 2 at 1.95 s.
+  const reached = reachedLaneTwo(ownLaneChange());
+  assert.ok(reached <= 1.95 - 0.15, `in lane 2 at ${reached.toFixed(2)} s`);
+});
+
+test("my own rider reaches lane 2 before riders with the default delay", () => {
+  assert.ok(reachedLaneTwo(ownLaneChange()) < reachedLaneTwo(drawLaneChange().lanes));
+});
+
+test("my own rider never overshoots lane 2", () => {
+  assert.ok(Math.max(...ownLaneChange().map((l) => l.lane)) <= 2 + 1e-9);
 });
 
 test("smoother forgets riders that left", () => {
