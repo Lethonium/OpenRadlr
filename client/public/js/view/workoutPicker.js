@@ -13,6 +13,7 @@ const DIFFICULTY_KEYS = { easy: "workout.effort.easy", moderate: "workout.effort
 
 export const FTP_ROW = "ftp-test";
 export const IMPORT_ROW = "import";
+export const NEW_ROW = "new";
 
 /** Which row is picked: the given id when it is the FTP row or a valid index, else the first workout. */
 export function resolvePick(workouts, selectedId) {
@@ -38,6 +39,7 @@ export function pickerRows(workouts, selectedId, { fatigued = false } = {}) {
   return [
     ...workoutRows,
     { id: FTP_ROW, name: t("ftp.ramp.name"), minutes: null, selected: picked === FTP_ROW },
+    { id: NEW_ROW, name: t("builder.new"), minutes: null, selected: false },
     { id: IMPORT_ROW, name: t("drawer.importZwo"), minutes: null, selected: false },
   ];
 }
@@ -58,11 +60,14 @@ export function pickerDetail(workouts, selectedId) {
   };
 }
 
-/** The footer's start label on the Training page; null where no start button applies. */
-export function startLabel({ page, selectedId, workouts, busy, studio }) {
+/**
+ * The footer's start label on the Training page; null where no start button applies.
+ * `canTest` is false where the FTP test can't measure (power estimated from heart rate).
+ */
+export function startLabel({ page, selectedId, workouts, busy, studio, canTest = true }) {
   if (page !== "training" || busy || studio) return null;
   const picked = resolvePick(workouts, selectedId);
-  if (picked === FTP_ROW) return t("workout.picker.startFtp");
+  if (picked === FTP_ROW) return canTest ? t("workout.picker.startFtp") : null;
   return t("workout.picker.start", { name: workoutName(workouts[Number(picked)]) });
 }
 

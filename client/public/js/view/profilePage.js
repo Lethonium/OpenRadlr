@@ -5,7 +5,7 @@
  */
 
 import { t, tn } from "../i18n/i18n.js";
-import { formatDistanceWithUnit, formatDuration, formatElevation, formatSpeed, speedUnit } from "../util/format.js";
+import { formatDistanceWithUnit, formatDuration, formatElevation, formatNumber, formatSpeed, speedUnit } from "../util/format.js";
 import { levelLabel } from "../profile/level.js";
 import { ftpProvenance } from "./ftpProvenance.js";
 
@@ -94,8 +94,8 @@ const STAT_LABELS = {
 const stat = (key, value) => ({ label: t(STAT_LABELS[key]), value });
 
 /**
- * One row per ride (records come newest first); `device` only marks phone
- * paddles and the simulator. Workouts (yoga, bodyweight) share the history:
+ * One row per ride (records come newest first); `device` marks phone paddles,
+ * heart-rate estimates and the simulator. Workouts (yoga, bodyweight) share the history:
  * they show their plan and time, no ride figures (those are null).
  */
 export function rideRows(records, routes, { locale } = {}) {
@@ -118,7 +118,7 @@ function rideRow(record, routes, locale) {
     time: formatDuration(Number.isFinite(record.durationS) ? record.durationS : 0),
     power: Number.isFinite(record.avgPower) ? `${Math.round(record.avgPower)} W` : "–",
     climbing: formatElevation(Number.isFinite(record.elevationGainM) ? record.elevationGainM : 0),
-    device: record.device === "paddle" || record.device === "sim" ? record.device : null,
+    device: ["paddle", "sim", "hr"].includes(record.device) ? record.device : null,
   };
 }
 
@@ -200,7 +200,7 @@ function dataCount({ id, count }) {
     case "goals":
       return tn("goals.count", count);
     case "progress":
-      return t("profilePage.data.progressCount", count);
+      return t("profilePage.data.progressCount", { ...count, stamps: formatNumber(count.stamps ?? 0, 0) });
     case "unfinished":
       return count ? t("profilePage.data.unfinishedOne") : t("profilePage.data.none");
     default:
@@ -208,7 +208,7 @@ function dataCount({ id, count }) {
   }
 }
 
-const hasAny = (count) => (typeof count === "object" && count !== null ? count.summits + count.lemons + (count.achievements ?? 0) > 0 : count > 0);
+const hasAny = (count) => (typeof count === "object" && count !== null ? count.summits + count.lemons + (count.achievements ?? 0) + (count.stamps ?? 0) > 0 : count > 0);
 
 /** The "Your data" rows from `inventory` (profile/localData.js). */
 export function dataRows(items) {

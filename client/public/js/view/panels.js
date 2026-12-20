@@ -175,6 +175,7 @@ function paddleBadge() {
 /** "Anna (bot)", "Ben 📱" for plain-text lists. */
 export function riderName(rider) {
   if (rider.is_bot || isRemote(rider)) return riderLabel(rider, t);
+  if (rider.device === "hr") return `${rider.name} · ${t("hrPower.badge")}`;
   return isPaddler(rider) ? `${rider.name} ${PADDLE_BADGE}` : rider.name;
 }
 
@@ -213,6 +214,7 @@ export function renderRiderList(list, entries, myId, moderation) {
       if (rider.is_bot) name.append(element("span", "badge", botBadgeText(rider)));
       if (isRemote(rider)) name.append(element("span", "badge badge-remote", rider.app));
       if (isPaddler(rider)) name.append(paddleBadge());
+      if (rider.device === "hr") name.append(element("span", "badge", t("hrPower.badge")));
       if (pickable && moderation.isBlocked?.(rider.name)) name.append(element("span", "badge", t("moderation.blockedBadge")));
       item.append(name, element("span", "rider-power", `${Math.round(rider.power)} W`), element("span", "rider-gap", rider.id === myId ? "" : gap === null ? routeName : formatGap(gap)));
       return item;

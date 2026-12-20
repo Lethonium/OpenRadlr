@@ -7,14 +7,15 @@ import { nativeControl, enrichNativeSample } from "./native/backgroundRide.js";
 import { renderAndroidAppLink, renderExternalLink } from "./view/externalLink.js";
 import { loadAnalytics } from "./analytics.js";
 import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
-import { HeartRateMonitor, PaddleTrainer, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
+import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
 import { KnownDevices, grantedDevices, whenInRange } from "./ble/knownDevices.js";
+import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
 import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, missingHalfHint, needsDownButton, remapForDown, rideModes } from "./view/deviceSetup.js";
 import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
-import { FTP_ROW, IMPORT_ROW, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
+import { FTP_ROW, IMPORT_ROW, NEW_ROW, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
@@ -23,6 +24,8 @@ import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
 import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
 import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
+import { createTrainingPlan } from "./profile/planSchedule.js";
+import { renderPlan } from "./view/planView.js";
 import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
 import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, timelineModel } from "./view/rideCharts.js";
@@ -34,6 +37,8 @@ import { achievementProgress, lookPageModel, renderLookPage, unlockLine } from "
 import { adventStrip, renderAdvent } from "./view/adventView.js";
 import { adventDoors, adventOpen, adventToday } from "./profile/advent.js";
 import { lookOf } from "./view3d/assets/riders/look.js";
+import { CAFE_STAMPS_KEY, cafeCard, crossedCafe, loadCafeStamps, stampCafe } from "./profile/cafeCards.js";
+import { cafeStampHint, cafeStampLine, renderCafeCards } from "./view/cafeCardsView.js";
 import { achievementCards } from "./view/achievementsView.js";
 import { badgeSvg } from "./view/badges.js";
 import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refreshWeekBest, removeGoal, replaceGoal, saveGoals } from "./profile/seasonGoals.js";
@@ -94,7 +99,7 @@ import { recordSegment } from "./profile/segmentBests.js";
 import { SegmentTimer } from "./ride/segments.js";
 import { LapRun, formatLapGap, ghostAt, timeAt } from "./ride/ghostLap.js";
 import { MilestoneWatch, lifetimeTotals } from "./ride/milestones.js";
-import { rideRecord } from "./ride/rideHistory.js";
+import { countsForProgress, rideRecord } from "./ride/rideHistory.js";
 import { RideRecorder, rideFileName } from "./ride/rideRecorder.js";
 import { rideStores, riderDbNames, useRideStores } from "./ride/rideStores.js";
 import { SPLIT_SETTINGS, computeSplits, resolveSplitMode } from "./ride/splits.js";
@@ -143,6 +148,9 @@ import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
 import { startKeepalive } from "./workout/keepalive.js";
 import { ownAvatar } from "./workout/ownAvatar.js";
 import { createCue } from "./workout/cue.js";
+import { AudioMixer } from "./audio/mixer.js";
+import { createRideAudio } from "./audio/synthesis.js";
+import { renderAudioControls } from "./view/audioControls.js";
 import { gymOfRoute } from "./workout/gymSpots.js";
 import { statueRows } from "./workout/venues.js";
 import { WorkoutStudioView, blockProgress, highlightedFigure, resyncWorkout, startingViewMode, summaryText, workoutHudText } from "./view/workoutStudioView.js";
@@ -184,6 +192,9 @@ import { AccountClient } from "./net/account.js";
 import { createPasskey, getPasskey, passkeysAvailable } from "./net/passkeys.js";
 import { AccountFlow } from "./profile/accountFlow.js";
 import { Backup } from "./profile/backup.js";
+import { loadWorkouts, saveWorkout } from "./profile/workoutLibrary.js";
+import { toZwo } from "./ride/workoutBuilder.js";
+import { createWorkoutBuilder } from "./view/workoutBuilder.js";
 import { accountMenuItem, finishOffer, renderAccount as renderAccountCard, riderBadge } from "./view/accountView.js";
 
 // Every WebGL context from here on (the 3D world, the impostor and sprite bakers) is counted for the memory readout.
@@ -740,10 +751,20 @@ let unlockedRider = isLocked(riders, riders.active) ? null : riders.active;
 
 /** Everything that belongs to the active rider; device keys go through `rawStorage`. */
 const riderStore = riderStorage(rawStorage, activeRider);
+const audio = new AudioMixer({ storage: riderStore, createContext: () => globalThis.AudioContext ? new AudioContext() : null });
 
 /** The key pair of rider `id` (or of whoever is active, for a function), in their own database (ADR 0032). */
 const riderKeys = (id) => new RiderKey({ store: indexedDbStore(() => riderDbName("openradlr-keys", typeof id === "function" ? id() : id)) });
 const profiles = new ProfileStore({ storage: riderStore, keys: riderKeys(activeRider) });
+const trainingPlan = createTrainingPlan({
+  storage: riderStore,
+  now: Date.now,
+  onChange: () => app.account?.backupNow(),
+  onError: () => {
+    if (app.ride) notify(t("plans.error"), "error");
+    else $("profile-plan-error").hidden = false;
+  },
+});
 /** Signs a join for the active rider. */
 const signAsRider = (message) => profiles.sign(message);
 
@@ -916,6 +937,7 @@ const app = {
   workouts: [...PRESET_WORKOUTS],
   /** The Training page's picked row: a workout index as a string, or the FTP test row (not `workoutPick`, the start menu's bodyweight card). */
   trainingPick: "0",
+  workoutBuilder: null,
   view3d: null,
   /** The 2D views drawn from the 3D world (null where the baker cannot start, or before the world is built). */
   view2d: null,
@@ -972,7 +994,7 @@ const app = {
   activity: null,
   /** The route the Ride tab goes back to. */
   rideRouteId: readSetting(ROUTE_KEY),
-  /** How the rider rides: "trainer", "paddles" or "sim" (null: what this browser does best). */
+  /** The preferred power source (null: what this browser does best). */
   rideMode: readSetting(RIDE_MODE_KEY),
   infoTimer: null,
   strava: new StravaClient(),
@@ -1006,7 +1028,7 @@ const app = {
   workoutHeartRate: null,
   workoutUnsubscribe: null,
   workoutKeepalive: null,
-  workoutAudio: null,
+  rideAudio: null,
   coachVoice: readSetting(COACH_VOICE_KEY) === "on",
   /**
    * The ride being joined or ridden ({unbindKeyboard}), null in the menu.
@@ -1127,6 +1149,7 @@ function applyFtp(ftp, source, extra = {}) {
   app.profile = profiles.save({ ...app.profile, ...extra, ftp }, { ftpSource: source });
   if (app.training) app.training.ftp = ftp;
   if (app.trainer instanceof PaddleTrainer) app.trainer.setFtp(ftp);
+  if (app.trainer instanceof HeartRateTrainer) app.trainer.ftp = ftp;
   if (app.studio) app.studio.ftp = ftp;
   refreshFtpFields();
   renderFtpTest();
@@ -1141,7 +1164,7 @@ async function offerFtp(history, generation) {
   prompt.hidden = true;
   const records = await history.list();
   if (generation !== app.riderGeneration) return;
-  if (!records.length || records[0].test) return;
+  if (!records.length || records[0].test || records[0].device === "hr") return;
   // Rides from before a typed or tested FTP was set must not argue it back up
   const { ftp, ftpDismissed: dismissed, ftpSource, ftpDate } = app.profile;
   const since = (ftpSource === "tested" || ftpSource === "typed") && Number.isFinite(ftpDate) ? ftpDate : 0;
@@ -1275,6 +1298,10 @@ function refreshMyLook() {
 }
 
 function initSetup() {
+  // The join itself awaits the server and can outlive the browser's user activation.
+  for (const event of ["pointerdown", "touchend", "keydown"]) {
+    window.addEventListener(event, () => audio.start(), { capture: true, passive: true });
+  }
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
   // The start settings: the same controls and pictures as the ride's View page.
@@ -1319,6 +1346,18 @@ function initSetup() {
       app.rideMode = card.dataset.mode;
       writeSetting(RIDE_MODE_KEY, app.rideMode);
       renderRideModes();
+      renderEvents();
+    });
+  }
+  for (const anchor of ["rest", "threshold"]) {
+    $(`hr-${anchor}`).addEventListener("click", () => {
+      const trainer = app.trainer;
+      if (!(trainer instanceof HeartRateTrainer)) return;
+      if (trainer.currentBpm() === null) return showSetupError(t("hrPower.missing"));
+      if (!trainer.calibrate(anchor)) return showSetupError(t("hrPower.range"));
+      writeSetting(HEART_POWER_KEY, JSON.stringify(trainer.anchors));
+      $("setup-error").textContent = "";
+      renderHeartPower(trainer);
     });
   }
   for (const kind of Object.keys(DEVICES)) {
@@ -1689,7 +1728,10 @@ function initMenuStage() {
       ...others.map((other) => ({ band: buildHighlight(other, { color: HIGHLIGHT.other, width: 6, beacon: 0 }), glow: 0.35 })),
       { band: buildHighlight(route), glow: 1 },
     ],
-    onCafes: () => renderWorkoutPick(),
+    onCafes: () => {
+      renderWorkoutPick();
+      if (app.profileDialog?.isOpen) renderProfileCafes();
+    },
     onRoute: (stage) => {
       shown = stage;
       drawStage();
@@ -2120,12 +2162,14 @@ function applyRoster(roster) {
   app.lemonHunt = null;
   app.lemonTotal = 0;
   app.milestones = null;
+  audio.reload();
   // Settings of the rider (the view, camera, layout and quality are read when a ride starts).
   const time = readSetting(TIME_KEY);
   app.timeMode = TIME_MODES.includes(time) ? time : "day";
   $("time-mode").value = app.timeMode;
   app.routeId = readSetting(ROUTE_KEY);
   app.rideRouteId = app.routeId;
+  if (app.trainer instanceof HeartRateTrainer) dropTrainer();
   app.rideMode = readSetting(RIDE_MODE_KEY);
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
   const season = app.season;
@@ -2471,7 +2515,7 @@ function renderAdventMenu(routes = routesOf(app.info)) {
 /** The scheduled events from the last /api/info, with the server's clock carried forward. */
 function menuEventRows() {
   const info = app.info;
-  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), {}, enteredEventId()) : [];
+  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer) }, enteredEventId()) : [];
 }
 
 /** The scheduled events in the start menu's Events tab and the ride menu. */
@@ -2621,6 +2665,7 @@ function deviceLineInput(kind) {
 /** One device line: its dot, name and what it's doing, from deviceLine() alone. */
 function renderDeviceLine(kind) {
   const line = deviceLine(deviceLineInput(kind));
+  if (kind === "hr" && line.state === "idle" && app.trainer instanceof HeartRateTrainer && $("workout-setup").hidden) line.detail = t("hrPower.missing");
   const row = $(kind === "trainer" ? "line-trainer" : `addon-${kind}`);
   if (row.dataset.state !== line.state) row.dataset.state = line.state;
   const title = $(`${kind}-title`);
@@ -2669,7 +2714,7 @@ function renderDeviceLines() {
 function renderRideModes() {
   const picked = pickRoute(routesOf(app.info), app.routeId);
   const bluetooth = isBluetoothAvailable();
-  const modes = rideModes({ info: app.info, picked });
+  const modes = rideModes({ info: app.info, picked, bluetooth });
   const mode = chooseRideMode(app.rideMode, modes, bluetooth);
   for (const card of document.querySelectorAll(".mode-card")) {
     const entry = modes.find((m) => m.id === card.dataset.mode);
@@ -2686,6 +2731,12 @@ function renderRideModes() {
   $("addon-hr").hidden = !addons.hr;
   $("addon-controller").hidden = !addons.controller;
   if (!app.ride && picked?.kind !== "workout") applyRideMode(mode);
+  if (app.trainer instanceof HeartRateTrainer) renderHeartPower(app.trainer);
+}
+
+function renderHeartPower(trainer) {
+  $("hr-rest").textContent = t("hrPower.rest", { bpm: formatNumber(trainer.anchors.rest) });
+  $("hr-threshold").textContent = t("hrPower.threshold", { bpm: formatNumber(trainer.anchors.threshold) });
 }
 
 /** Connects what the chosen mode rides with; switching back to the trainer looks for the known one. */
@@ -2693,7 +2744,11 @@ function applyRideMode(mode) {
   const kind = app.trainer ? deviceKind(app.trainer) : null;
   if (mode === "paddles" && kind !== "paddle") useTrainer(new PaddleTrainer({ ftp: Number($("ftp").value) }));
   else if (mode === "sim" && kind !== "sim") useTrainer(new SimulatedTrainer());
-  else if (mode === "trainer" && (kind === "paddle" || kind === "sim")) {
+  else if (mode === "hr" && kind !== "hr") {
+    const trainer = new HeartRateTrainer({ ...savedAnchors(readSetting(HEART_POWER_KEY)), ftp: Number($("ftp").value) });
+    trainer.pair(app.heartRateMonitor);
+    useTrainer(trainer);
+  } else if (mode === "trainer" && kind && kind !== "trainer") {
     dropTrainer();
     initKnownDevices(["trainer"]);
   } else return;
@@ -2808,6 +2863,7 @@ function useTrainer(trainer) {
 function useHeartRateMonitor(monitor) {
   app.heartRateMonitor?.disconnect();
   app.heartRateMonitor = monitor;
+  if (app.trainer instanceof HeartRateTrainer) app.trainer.pair(monitor);
   // The beats on the line: the rider sees the strap works before riding.
   app.lastHeartRateAt = null;
   app.lastHeartRate = null;
@@ -3120,6 +3176,7 @@ async function joinRide(restored = null, suggested = null) {
   const errors = validateProfile(profile);
   if (pickRoute(routesOf(app.info), app.routeId)?.kind === "workout") return joinWorkout(profile, errors);
   if (!app.trainer) errors.push(t("join.error.noTrainer"));
+  if (app.trainer instanceof HeartRateTrainer && app.trainer.currentBpm() === null) errors.push(t("hrPower.missing"));
   if (app.trainer instanceof SimulatedTrainer && app.info?.simulated_trainer === false) {
     errors.push(t("join.error.realOnly"));
   }
@@ -3179,6 +3236,7 @@ async function joinRide(restored = null, suggested = null) {
   wireConnection(connection);
   app.connection = connection;
   if (app.trainer instanceof PaddleTrainer) app.trainer.setFtp(app.profile.ftp);
+  if (app.trainer instanceof HeartRateTrainer) app.trainer.ftp = app.profile.ftp;
   const joinAt = joinAtMetres(location.search);
   app.riderId = await connection.join({
     ...app.profile,
@@ -3296,7 +3354,7 @@ function joinFailed(error) {
 /** A long hard ride nudges the riding level up (studio rides count too). */
 function learnLevel() {
   const samples = app.recorder?.samples;
-  if (!samples?.length) return;
+  if (!samples?.length || app.trainer instanceof HeartRateTrainer) return;
   const level = levelAfterRide(levelOf(app.profile), samples);
   if (level === levelOf(app.profile)) return;
   app.profile = profiles.save({ ...app.profile, levelW: level });
@@ -3321,6 +3379,7 @@ function endRide() {
   app.finishUpload = null;
   app.ride = null;
   closeDrawers();
+  app.workoutBuilder = null;
   app.menuDialog?.dispose();
   app.menuDialog = null;
   app.overviewView?.dispose();
@@ -3338,8 +3397,7 @@ function endRide() {
   app.workoutUnsubscribe?.();
   app.workoutKeepalive?.();
   app.workoutKeepalive = null;
-  app.workoutAudio?.close?.().catch?.(() => {});
-  app.workoutAudio = null;
+  stopRideAudio();
   app.workoutView?.dispose();
   app.view3d?.setStatueGlow(null, null);
   document.body.classList.remove("working-out");
@@ -3442,7 +3500,6 @@ function endRide() {
     workoutHeartRate: null,
     workoutUnsubscribe: null,
     workoutKeepalive: null,
-    workoutAudio: null,
     eventRide: null,
     eventStartedAt: null,
     eventResults: null,
@@ -3503,6 +3560,7 @@ function wireConnection(connection) {
     // Humans on other routes still go in the Riders drawer, under their route's name.
     const elsewhere = riders.filter((rider) => ridesElsewhere(rider, app.route.id));
     app.state = { ...message, riders: riders.filter(onMyRoute), elsewhere };
+    if (app.capture) updateRideAudio(me, app.state.riders);
     // The workout screen has none of the ride panels.
     if (!app.workout) updatePanels();
     if (!app.workout && app.route) callBotMoves(riders, me);
@@ -3513,8 +3571,11 @@ function wireConnection(connection) {
       segments.update(onRoute ? app.route : null, me?.distance, (app.pausedFrom ?? now()) - app.rideStartedAt);
     }
     if (app.capture) {
-      app.capture.onRoadState(me, app.route, { trackDistance: !(nativeRide?.active && app.nativeSyncing) });
+      const before = app.capture.lastOdometer === null ? null : app.capture.me?.road;
+      const trackDistance = !(nativeRide?.active && app.nativeSyncing);
+      app.capture.onRoadState(me, app.route, { trackDistance });
       app.rideDistance = app.capture.distance;
+      if (trackDistance && !app.workout && !app.finished) collectCafeStamp(before, me?.road);
     }
   });
   on("studio_state", (message) => {
@@ -3523,6 +3584,7 @@ function wireConnection(connection) {
     updateStudioPanels();
     if (app.capture) {
       const me = message.riders.find((r) => r.id === app.riderId) ?? null;
+      updateRideAudio(me);
       app.capture.onStudioState(me, { trackDistance: !(nativeRide?.active && app.nativeSyncing) });
       app.rideDistance = app.capture.distance;
     }
@@ -3597,7 +3659,10 @@ async function startRide(suggested = null) {
   app.infoTimer = setInterval(refreshServerPlayers, INFO_REFRESH_MS * 2);
   refreshServerPlayers();
   $("power-only").hidden = canControl(app.trainer) || app.trainer instanceof PaddleTrainer;
-  $("power-only").textContent = app.trainer?.controlBlocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
+  const estimated = app.trainer instanceof HeartRateTrainer;
+  $("power-only").textContent = estimated ? t("hrPower.badge") : app.trainer?.controlBlocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
+  $("power-only").title = t(estimated ? "hrPower.hint" : "ride.yourTrainerOnlySends");
+  $("trainer-warning").textContent = t(estimated ? "hrPower.missing" : "ride.noDataFromYour");
   document.body.classList.add("riding");
   $("hud-route").textContent = app.route.name;
   $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
@@ -3682,6 +3747,7 @@ async function startRide(suggested = null) {
   startAutosave();
   startDisplayFeed();
   notify(t("ride.welcome", { server: info.server_name }));
+  if (audio.context && audio.firstRide()) notify(t("audio.hint"));
   if (app.crashNotice) notify(app.crashNotice);
   app.crashNotice = null;
   // One loop per ride: it ends with the ride.
@@ -3832,6 +3898,7 @@ async function startNativeRide() {
 }
 
 function startRoad({ simulated, setSimPower }) {
+  $("hr-race-note").hidden = !(app.trainer instanceof HeartRateTrainer);
   $("start-race").addEventListener("click", () => app.connection.startRace(Number($("race-laps").value)));
   $("leave-race").addEventListener("click", () => app.connection.leaveRace());
   $("race-call-button").addEventListener("click", () => toggleRace());
@@ -3852,6 +3919,7 @@ function startRoad({ simulated, setSimPower }) {
     // ERG target or workout intensity; otherwise the simulated trainer's power.
     powerUp: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(+1) : simulated && setSimPower(app.trainer.power + 10)),
     powerDown: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(-1) : simulated && setSimPower(app.trainer.power - 10)),
+    toggleMute,
     shiftUp: () => shift(+1),
     shiftDown: () => shift(-1),
     toggleView: () => setViewMode(nextViewMode(app.viewMode, { has3d: Boolean(app.view3d) || canLoadWorld(), hasSide: Boolean(app.view2d) || canLoadWorld() })),
@@ -3999,11 +4067,11 @@ function startWorkout() {
   $("workout-hud").hidden = false;
   app.workoutView = new WorkoutStudioView($("workout-hud"));
   app.workoutHeartRate = null;
-  app.workoutAudio = "AudioContext" in globalThis ? new AudioContext() : null;
   // The server drops a joined connection after 120 s of silence: repeat the exercise as a keepalive.
   app.workoutKeepalive = startKeepalive({ send: (exercise, side) => app.connection?.workout(exercise, side), current: () => [app.workout?.currentExercise() ?? null, app.workout?.currentSide() ?? null] });
   app.workoutCue = createCue({
-    audioContext: app.workoutAudio,
+    audioContext: audio.context,
+    destination: audio.channels.cues,
     vibrate: navigator.vibrate ? (ms) => navigator.vibrate(ms) : null,
   });
   app.workoutUnsubscribe = app.heartRateMonitor?.on("data", ({ heartRate }) => {
@@ -4022,7 +4090,7 @@ function startWorkout() {
   // After the reconnector gave up: end the workout (its record is kept), or try again.
   $("finish-and-save").addEventListener("click", () => run(app.workout.end()));
   $("keep-trying").addEventListener("click", () => connectionLost(app.connection));
-  app.actions = { togglePause };
+  app.actions = { togglePause, toggleMute };
   app.ride.unbindKeyboard = bindKeyboard(window, app.actions);
 
   initViews();
@@ -4149,6 +4217,7 @@ function startStudio({ simulated, setSimPower }) {
   app.actions = {
     powerUp: () => adjust(+1),
     powerDown: () => adjust(-1),
+    toggleMute,
     shiftUp: () => shift(+1),
     shiftDown: () => shift(-1),
     cycleCamera: () => cycleCamera(),
@@ -4219,10 +4288,11 @@ function studioSceneRiders(state) {
 
 /** The coach reads a cue out loud, if the rider wants that. */
 function speak(text) {
-  if (!app.coachVoice || !("speechSynthesis" in globalThis)) return;
+  if (!app.coachVoice || audio.settings.muted || !("speechSynthesis" in globalThis)) return;
   speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = getLocale();
+  utterance.volume = audio.settings.master / 100;
   speechSynthesis.speak(utterance);
 }
 
@@ -4319,12 +4389,12 @@ function studioFrame() {
 
 // --------------------------------------------------------------- finish ---
 
-// -------------------------------------------------------- golden lemons ---
+// ----------------------------------------------------- cafés and lemons ---
 
 /** The day's lemons on `route` (none off the routes); the all-time count carries over from the last route. */
 function startLemonHunt(route) {
   const total = app.lemonHunt?.total ?? (Number.parseInt(readSetting(LEMONS_KEY) ?? "", 10) || 0);
-  app.lemonHunt = route && route.id !== OFF_ROUTE_ID ? new LemonHunt({ route, lemons: lemonsFor(route, lemonDay(Date.now())), total }) : null;
+  app.lemonHunt = !(app.trainer instanceof HeartRateTrainer) && route && route.id !== OFF_ROUTE_ID ? new LemonHunt({ route, lemons: lemonsFor(route, lemonDay(Date.now())), total }) : null;
   if (!app.lemonHunt) app.lemonTotal = total;
   app.view3d?.setLemons(app.lemonHunt?.lemons);
 }
@@ -4337,6 +4407,15 @@ function collectLemons(me) {
   writeSetting(LEMONS_KEY, String(app.lemonHunt.total));
   // An easter egg: a line in the ticker, no counter on the HUD.
   notify(`${tn("lemons.picked", app.lemonsThisRide)} · ${tn("lemons.total", app.lemonHunt.total)}`);
+}
+
+function collectCafeStamp(before, after) {
+  const cafe = crossedCafe(app.network, before, after, app.rideDistance);
+  if (!cafe) return;
+  const stamps = stampCafe(loadCafeStamps(browserStorage()), cafe.id, Date.now());
+  if (!stamps) return;
+  writeSetting(CAFE_STAMPS_KEY, JSON.stringify(stamps));
+  notify(cafeStampLine(cafe.name ?? cafe.id, cafeCard(stamps, cafe.id)));
 }
 
 // ------------------------------------------------------------ ghost lap ---
@@ -4386,9 +4465,9 @@ function updateGhostLap(me, time) {
   return { id: GHOST_ID, name: t("ghost.name"), distance: at.routeM, lane: at.lane, speed: at.speed, power: 0, route: app.route.id, ghost: true };
 }
 
-/** A finished lap: kept if it's the best on its route, and then the ghost of the next one. Phone paddle laps aren't: a best lap counts for lap goals. */
+/** A finished lap: kept if it's the best on its route, and then the ghost of the next one. Taps and estimates cannot set lap goals. */
 function keepLap(event, lap) {
-  if (deviceKind(app.trainer) === "paddle") return;
+  if (!countsForProgress(deviceKind(app.trainer))) return;
   noteGoalLap(event);
   const offered = app.ghosts.offer(event);
   app.goalLapSaves?.push(offered);
@@ -4520,6 +4599,7 @@ function makeBackup(id) {
  */
 function snapshotsAdopted(id) {
   if (id !== riders.active) return;
+  if (app.workoutBuilder) refreshWorkoutLibrary(selectedWorkout());
   app.profile = profiles.load();
   loadGoalsState();
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
@@ -4551,6 +4631,7 @@ function showAdopted() {
   applyMyLook();
   if (app.profileDialog?.page === "look") renderLook();
   if (app.profileDialog?.isOpen && app.profileData) refreshProfileRides();
+  if (app.profileDialog?.page === "goals") renderProfilePlan();
 }
 
 /** Rides came from the account, or went because another device deleted them: show what is kept now. */
@@ -4714,6 +4795,7 @@ function initProfile() {
     onPage: (page) => {
       // A canvas on a hidden page has no size: draw the chart when its page shows.
       if (page === "overview") renderProfileFtp();
+      if (page === "goals") renderProfilePlan();
       if (page === "look") renderLook();
       else app.lookPreview?.stop();
     },
@@ -4949,9 +5031,42 @@ function boardItem(entry, generation) {
   return { element: item, painted };
 }
 
-/** The start menu's settings: the in-game menu's frame over the start menu, with its View, Ride and Devices pages. */
+function changeAudio(change) {
+  audio.set(change);
+  if ((audio.settings.muted || !audio.settings.master) && app.studio) globalThis.speechSynthesis?.cancel();
+}
+
+function toggleMute() {
+  changeAudio({ muted: !audio.settings.muted });
+  const control = $("ride-audio").querySelector(".m-switch");
+  if (control) control.checked = audio.settings.muted;
+  notify(t(audio.settings.muted ? "audio.muted" : "audio.unmuted"));
+}
+
+function stopRideAudio() {
+  app.rideAudio?.stop();
+  app.rideAudio = null;
+}
+
+// Follow server ticks, independently of how fast the screen draws. In the
+// studio the bike stays put, but breathing and the chain still follow effort.
+function updateRideAudio(me, riders) {
+  if (!audio.context || !me || document.hidden || app.finished || app.offline || app.pausedFrom !== null) return stopRideAudio();
+  app.rideAudio ??= createRideAudio({ context: audio.context, destination: audio.channels.ride, random: Math.random });
+  const { power, cadence } = app.session.freshReading();
+  const draft = riders && draftInfo(me, riders, app.route);
+  app.rideAudio.update({ power, cadence, ftp: app.profile.ftp, speed: riders ? me.speed : 0, savingPercent: draft?.savingPercent });
+  if (riders) app.rideAudio.checkPass(app.route, me, riders, powerZone(power, app.profile.ftp) === 6);
+}
+
+/** Settings before joining a ride. */
 function initSettingsDialog() {
-  app.settingsDialog = createMenuDialog({ root: $("settings-dialog"), stack: panels, pages: ["view", "ride", "devices"] });
+  app.settingsDialog = createMenuDialog({
+    root: $("settings-dialog"), stack: panels, pages: ["view", "ride", "sound", "devices"],
+    onPage: (page) => {
+      if (page === "sound") renderAudioControls($("start-audio"), audio.settings, changeAudio);
+    },
+  });
   $("start-settings-open").addEventListener("click", () => app.settingsDialog.open());
 }
 
@@ -5009,6 +5124,7 @@ async function refreshProfileRides() {
 function renderProfile() {
   if (!app.profileData) return;
   renderProfileGoals();
+  renderProfilePlan();
   renderProfileBoards();
   renderProfileOverview();
   renderProfileAchievements();
@@ -5033,7 +5149,15 @@ function renderProfileOverview() {
   $("profile-bests-none").hidden = lines.bests.length > 0;
 }
 
+function renderProfileCafes() {
+  const names = app.menu?.cafeNames() ?? new Map();
+  $("profile-cafes").hidden = !names.size;
+  $("profile-cafe-hint").textContent = cafeStampHint();
+  renderCafeCards($("profile-cafe-cards"), names, loadCafeStamps(browserStorage()));
+}
+
 function renderProfileAchievements() {
+  renderProfileCafes();
   const { count, cards } = achievementCards(app.profileData.achievements, { locale: getLocale() });
   $("profile-achievements-count").textContent = count;
   $("profile-achievements").replaceChildren(
@@ -5119,10 +5243,10 @@ function profileRideItem(row, record, backedUp = false) {
   name.className = "profile-ride-name";
   title.append(name);
   if (row.device) {
-    const icon = document.querySelector(`.mode-card[data-mode="${row.device === "paddle" ? "paddles" : "sim"}"] svg`)?.cloneNode(true);
+    const icon = document.querySelector(`.mode-card[data-mode="${row.device === "paddle" ? "paddles" : row.device}"] svg`)?.cloneNode(true);
     if (icon) {
       icon.setAttribute("role", "img");
-      icon.setAttribute("aria-label", row.device === "paddle" ? t("devices.paddlesLabel") : t("start.simulator"));
+      icon.setAttribute("aria-label", row.device === "hr" ? t("hrPower.badge") : row.device === "paddle" ? t("devices.paddlesLabel") : t("start.simulator"));
       icon.removeAttribute("aria-hidden");
       title.append(icon);
     }
@@ -5414,8 +5538,8 @@ function liveGoals() {
   const at = Date.now();
   if (!app.goalLive || at - app.goalLive.at >= 1000) {
     const { distanceM, durationS, elevationGainM } = app.recorder.totals();
-    // A phone paddle ride counts for no goal: the week shows without it.
-    const live = deviceKind(app.trainer) === "paddle" ? null : { distanceM, durationS, elevationGainM, laps: app.goalLaps };
+    // Taps and estimates count for no goal: the week shows without them.
+    const live = !countsForProgress(deviceKind(app.trainer)) ? null : { distanceM, durationS, elevationGainM, laps: app.goalLaps };
     app.goalLive = { at, entries: goalEntries(at, live).filter(({ week }) => !week.finished) };
   }
   return app.goalLive.entries;
@@ -5504,6 +5628,13 @@ function summaryGoalLine() {
 function renderMenuGoals() {
   const routes = routesOf(app.info);
   $("menu-goals").replaceChildren(...liveGoals().map((entry) => goalCardElement(entry, routes, { edit: false })));
+}
+
+function renderProfilePlan() {
+  $("profile-plan-error").hidden = true;
+  renderPlan($("profile-plan"), trainingPlan, {
+    confirmLeave: (options) => app.deleteConfirm.ask(options),
+  });
 }
 
 /** The profile's Goals page: a card per goal, the form when open. */
@@ -5841,7 +5972,7 @@ function textElement(tag, text) {
 }
 
 function checkMilestones(me, time) {
-  if (!app.milestones || !app.recorder) return;
+  if (!app.milestones || !app.recorder || app.trainer instanceof HeartRateTrainer) return;
   // The ride's climbing comes from the recorder; reading it every frame would be wasteful.
   let earned = [];
   if (time - app.milestoneReadAt >= 2) {
@@ -5852,7 +5983,10 @@ function checkMilestones(me, time) {
   }
   const onRoute = me.route !== OFF_ROUTE_ID;
   const reached = app.milestones.update({ rideDistanceM: app.rideDistance, rideClimbedM: app.rideClimbedM, route: onRoute ? app.route : null, routeM: onRoute ? me.distance : null });
-  if (reached.some((m) => m.kind === "summit")) writeSetting(SUMMITS_KEY, JSON.stringify([...app.milestones.summits]));
+  if (reached.some((m) => m.kind === "summit")) {
+    app.rideAudio?.play("summit");
+    writeSetting(SUMMITS_KEY, JSON.stringify([...app.milestones.summits]));
+  }
   if (reached.length || earned.length) showMilestone(reached.map(milestoneText).join(" · "), earned);
 }
 
@@ -6013,6 +6147,7 @@ function finishRide() {
       .catch((error) => { app.nativeFinishing = null; notify(t("nativeRide.failed"), "error"); console.warn(error); });
     return;
   }
+  stopRideAudio();
   app.menuDialog?.cancelConfirm();
   app.viewPopover?.close();
   $("reconnecting").hidden = true;
@@ -6118,17 +6253,17 @@ function openFinish() {
   $("download-fit").disabled = empty;
   // A studio ride stays in the room: no positions, so no GPX (TCX still works).
   $("download-gpx").hidden = Boolean(app.studio);
-  // Phone paddle rides: photos and the summary card only, no ride files.
+  // Taps and estimates: photos and the summary card only.
   const exportable = canExportRide(app.trainer);
   $("finish-files").hidden = !exportable;
   if (!exportable) for (const id of ["download-tcx", "download-gpx", "download-fit"]) $(id).hidden = true;
-  // Strava gets rides measured by a real trainer only, not taps or keys.
+  // Strava gets rides measured by a real trainer only.
   const measured = hasRealPowerSource(app.trainer);
   $("ftp-prompt").hidden = true;
   $("finish-note").textContent = empty
     ? t("finish.note.tooShort")
     : !exportable
-      ? t("finish.note.paddle")
+      ? t(app.trainer instanceof HeartRateTrainer ? "hrPower.note" : "finish.note.paddle")
       : !measured ? t("finish.note.simulated") : "";
   $("finish-retained").hidden = !app.finishRecoverable || app.rideSaved;
   setupFinishUpload();
@@ -6224,6 +6359,7 @@ function rideKept() {
 /** The socket closed mid-ride: keep riding and try to get back on. */
 function connectionLost(lost) {
   if (!app.ride || app.reconnector?.running) return;
+  stopRideAudio();
   app.offline = true;
   $("disconnected").hidden = true;
   $("reconnecting").hidden = false;
@@ -6376,7 +6512,7 @@ function startAutosave() {
   app.autosaveTimer = setInterval(saveRide, AUTOSAVE_INTERVAL_MS);
 }
 
-/** Writes the ride to the browser (phone paddle rides have no file to keep). */
+/** Writes the ride to the browser (taps and estimates have no file to keep). */
 function saveRide() {
   // A finished ride's autosave carries the finished mark: never overwrite it.
   if (!app.ride || app.finished || !app.recorder?.samples.length || app.rideSaved || !canExportRide(app.trainer)) return;
@@ -6462,6 +6598,7 @@ function initRecovery() {
       if (nativeRide?.active) { app.nativeSyncing = true; nativeRide.flush().catch((error) => { app.nativeSyncing = false; console.warn(error); }); }
       return;
     }
+    stopRideAudio();
     if (nativeRide?.active) { app.nativeWasHidden = true; app.nativeSyncing = true; }
     saveRide();
     saveWorkoutRecord();
@@ -6693,6 +6830,7 @@ function shift(direction) {
   const from = app.gearbox.gear;
   const changed = direction > 0 ? app.gearbox.shiftUp() : app.gearbox.shiftDown();
   if (!changed) return deviceLog.info(`Shift ignored: already in the ${direction > 0 ? "hardest" : "easiest"} gear (${from})`);
+  app.rideAudio?.play("shift");
   deviceLog.info(`Gear ${from} → ${app.gearbox.gear}`);
   renderGear();
   refreshResistance();
@@ -6851,7 +6989,9 @@ function initMenu() {
     onPage: (page) => {
       syncOverview(page);
       if (page === "goals") renderMenuGoals();
+      if (page === "training" && !app.studio) renderRidePlan();
       if (page === "view") app.viewPage?.refresh();
+      if (page === "settings") renderAudioControls($("ride-audio"), audio.settings, changeAudio);
       renderMenuStart();
     },
     onChange: ({ open, confirming }) => {
@@ -6935,6 +7075,7 @@ function openMenu(pageId) {
 }
 
 function closeMenu() {
+  app.workoutBuilder?.close();
   app.menuDialog?.close();
 }
 
@@ -7015,6 +7156,7 @@ function toggleRace() {
   if (app.finished) return;
   if (app.state?.vehicle) return;
   const event = app.state?.event;
+  if (app.trainer instanceof HeartRateTrainer && event?.kind !== "group_ride") return;
   if (event) {
     const joinable = event.phase === "lobby" || (event.phase === "running" && event.kind === "group_ride");
     if (event.entered) return app.connection.leaveEvent();
@@ -7035,7 +7177,7 @@ function hasKeyboard() {
 /** Lobby banner, running pill and power sharing line of the scheduled event. */
 function renderEventCall(event) {
   const keyboard = hasKeyboard();
-  const banner = eventBanner(event, { keyboard });
+  const banner = app.trainer instanceof HeartRateTrainer && event?.kind !== "group_ride" ? null : eventBanner(event, { keyboard });
   $("event-call").hidden = !banner;
   if (banner) {
     $("event-call-text").textContent = banner;
@@ -7088,7 +7230,7 @@ function renderRaceCall(race, me) {
   const entered = inRace(race, me, app.riderId);
   const call = $("race-call");
   $("leave-race").hidden = !entered;
-  call.hidden = race.phase !== "countdown";
+  call.hidden = race.phase !== "countdown" || app.trainer instanceof HeartRateTrainer;
   if (call.hidden) return;
   const others = (race.entrants ?? []).filter((id) => id !== app.riderId).length;
   call.classList.toggle("entered", entered);
@@ -7160,9 +7302,37 @@ function renderRaceLists(standing) {
 
 // ------------------------------------------------------------- training ---
 
+/** The picked workout on the Training page; null while the FTP test row is picked. */
+const selectedWorkout = () => (app.trainingPick === FTP_ROW ? null : app.workouts[Number(app.trainingPick)] ?? null);
+
+/** Keep unsaved imports from this ride. An import that was just saved moves into the library. */
+function refreshWorkoutLibrary(selected, saved = null) {
+  const imports = app.workouts.filter((workout) => workout.blocks && !workout.id && workout !== saved);
+  app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore), ...imports];
+  const index = app.workouts.findIndex((workout) => selected?.id ? workout.id === selected.id : workout === selected);
+  app.trainingPick = String(Math.max(0, index));
+  renderWorkoutPicker();
+}
+
 function initTraining({ simulated, setSimPower }) {
   const training = app.training;
-  new ResizeObserver(() => drawWorkoutPreview($("workout-preview"), app.workouts[Number(app.trainingPick)])).observe($("workout-preview"));
+  app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore)];
+  app.workoutBuilder = createWorkoutBuilder({
+    root: $("workout-builder"), menu: $("menu"), stack: panels, ftp: () => training.ftp,
+    onSave: (original, draft) => {
+      const id = original?.id ?? randomBytes(16).join("-");
+      saveWorkout(riderStore, id, draft, accountClient.serverNow());
+      refreshWorkoutLibrary({ id }, original);
+      app.account?.backupNow();
+    },
+  });
+  $("workout-edit").addEventListener("click", () => app.workoutBuilder.open(selectedWorkout()));
+  $("workout-export").addEventListener("click", () => {
+    const workout = selectedWorkout();
+    const name = workout.name.replace(/[^\p{L}\p{N} _-]/gu, "_");
+    saveFiles([{ name: name + ".zwo", blob: new Blob([toZwo(workout)], { type: "application/xml" }) }]);
+  });
+  new ResizeObserver(() => drawWorkoutPreview($("workout-preview"), selectedWorkout())).observe($("workout-preview"));
 
   $("mode-sim").addEventListener("click", () => training.setMode("sim"));
   $("mode-erg").addEventListener("click", () => training.setMode("erg"));
@@ -7179,7 +7349,7 @@ function initTraining({ simulated, setSimPower }) {
     if (app.trainingPick === FTP_ROW) {
       app.ftpTest.begin();
     } else {
-      const workout = app.workouts[Number(app.trainingPick)];
+      const workout = selectedWorkout();
       if (!workout) return;
       training.startWorkout(workout);
       notify(t("training.started", { name: workoutName(workout) }));
@@ -7289,6 +7459,10 @@ function renderWorkoutPicker() {
       $("workout-file").click();
       return;
     }
+    if (id === NEW_ROW) {
+      app.workoutBuilder.open();
+      return;
+    }
     app.trainingPick = id;
     $("workout-picker").setAttribute("data-detail-open", "");
     renderWorkoutPicker();
@@ -7316,6 +7490,8 @@ function renderWorkoutPicker() {
     $("workout-detail-summary").textContent = detail.summary;
     $("workout-description").textContent = detail.description;
     $("workout-description").hidden = detail.description === "";
+    // Built workouts (#227) can be edited and exported.
+    $("workout-own").hidden = !detail.workout.blocks;
     drawWorkoutPreview($("workout-preview"), detail.workout);
   }
   renderMenuStart();
@@ -7329,13 +7505,31 @@ function renderMenuStart() {
     workouts: app.workouts,
     busy: Boolean(app.training?.workout) || app.ftpTest?.state !== "idle",
     studio: Boolean(app.studio),
+    // An estimate based on FTP cannot measure FTP.
+    canTest: !(app.trainer instanceof HeartRateTrainer),
   });
   $("menu-foot-start").hidden = !label;
   if (label) setText($("menu-foot-start"), label);
   $("menu-foot-ride-on").hidden = Boolean(label);
 }
 
+function renderRidePlan() {
+  const root = $("ride-plan");
+  if (app.training.workout || app.ftpTest.state !== "idle" || app.trainer instanceof PaddleTrainer) {
+    root.hidden = true;
+    return;
+  }
+  renderPlan(root, trainingPlan, {
+    training: app.training,
+    onRide: (workout) => {
+      closeMenu();
+      notify(t("training.started", { name: workoutName(workout) }));
+    },
+  });
+}
+
 function renderTraining({ simulated }) {
+  if (app.menuDialog?.page === "training") renderRidePlan();
   const training = app.training;
   const erg = training.mode === "erg";
   const running = Boolean(training.workout);
@@ -7409,8 +7603,9 @@ function renderWorkoutProgress(time) {
   const total = state.elapsedS + state.remainingS;
   const next = workout.segments[state.index + 1];
   const nextWatts = next ? Math.round(((next.from + next.to) / 2) * (app.training.player?.ftp ?? app.profile.ftp) * app.training.intensity) : 0;
-  $("workout-block").textContent = t("training.block", { n: state.index + 1, total: workout.segments.length, label: segmentLabel(state.segment.label) }) + (paused ? t("training.paused") : "");
-  $("workout-next").textContent = next ? t("training.next", { label: segmentLabel(next.label), time: formatDuration(next.durationS), watts: nextWatts }) : t("training.lastBlock");
+  const cadence = state.segment.cadence ? ` · ${formatNumber(state.segment.cadence)} rpm` : "";
+  $("workout-block").textContent = t("training.block", { n: state.index + 1, total: workout.segments.length, label: segmentLabel(state.segment.label) }) + cadence + (paused ? t("training.paused") : "");
+  $("workout-next").textContent = next ? t(next.free ? "builder.nextFree" : "training.next", { label: segmentLabel(next.label), time: formatDuration(next.durationS), watts: nextWatts }) : t("training.lastBlock");
   $("workout-block-time").textContent = formatDuration(state.segmentRemainingS);
   $("workout-elapsed").textContent = formatDuration(state.elapsedS);
   $("workout-remaining").textContent = formatDuration(state.remainingS);
@@ -7966,7 +8161,7 @@ function updatePanels() {
   $("start-race").disabled = race.phase === "countdown" || race.phase === "running";
   // The server reserves the route for an event, so no race can start on it.
   const blocked = eventBlocksRace(event);
-  $("race-controls").hidden = blocked;
+  $("race-controls").hidden = blocked || app.trainer instanceof HeartRateTrainer;
   $("race-blocked").hidden = !blocked;
   $("race-blocked").textContent = blocked ? t("race.blocked", { kind: event.kind === "race" ? t("race.kindRace") : t("race.kindGroupRide") }) : "";
   renderRaceCall(race, me);
@@ -8021,6 +8216,7 @@ function performPause(actions, time) {
   for (const action of actions) {
     switch (action) {
       case "pauseTimer":
+        stopRideAudio();
         app.pausedFrom = time;
         app.recorder.pause(Date.now());
         app.training.held = true;

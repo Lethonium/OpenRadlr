@@ -5,6 +5,7 @@ import { PRESET_WORKOUTS, createWorkout } from "../public/js/ride/workout.js";
 import {
   FTP_ROW,
   IMPORT_ROW,
+  NEW_ROW,
   pickerRows,
   resolvePick,
   pickerDetail,
@@ -39,9 +40,11 @@ const workouts = [...PRESET_WORKOUTS];
 
 test("rows list the workouts, then the FTP test, then import", () => {
   const rows = pickerRows(workouts, "1");
-  assert.equal(rows.length, workouts.length + 2);
+  assert.equal(rows.length, workouts.length + 3);
   assert.deepEqual(rows[1], { id: "1", name: "Sweet Spot 3×8", minutes: 51, difficulty: "moderate", selected: true });
-  assert.equal(rows.at(-2).id, FTP_ROW);
+  assert.equal(rows.at(-3).id, FTP_ROW);
+  assert.equal(rows.at(-2).id, NEW_ROW);
+  assert.equal(rows.at(-2).name, "New workout");
   assert.equal(rows.at(-1).id, IMPORT_ROW);
   assert.equal(rows.filter((r) => r.selected).length, 1);
 });
@@ -102,4 +105,12 @@ test("a row shows its minutes and difficulty", () => {
   const list = fakeEl("div");
   renderWorkoutRows(list, pickerRows(workouts, "0"), { onPick() {}, doc });
   assert.equal(list.children[1].children[1].textContent, "51 min · moderate");
+});
+
+test("the new-workout row is never selected", () => assert.equal(pickerRows(workouts, NEW_ROW).at(-2).selected, false));
+
+test("no FTP test start where power is only estimated (heart-rate strap)", () => {
+  const base = { page: "training", selectedId: FTP_ROW, workouts, busy: false, studio: false };
+  assert.equal(startLabel({ ...base, canTest: false }), null);
+  assert.equal(startLabel({ ...base, selectedId: "0", canTest: false }), "Start Endurance 45");
 });

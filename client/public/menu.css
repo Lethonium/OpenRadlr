@@ -366,6 +366,26 @@ label.m-btn { color: var(--m-ink); }
 .profile-totals { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--m-s2) var(--m-s5); margin: 0; }
 .profile-totals dt { color: var(--m-ink-2); }
 .profile-totals dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+#profile-cafe-hint { text-wrap: pretty; }
+.cafe-cards { margin: 0; padding: 0; list-style: none; }
+.cafe-card {
+  display: grid; align-content: start; gap: var(--m-s2); padding: var(--m-s3);
+  border: 1px solid var(--m-line); border-radius: var(--m-r-md); background: var(--m-glass-2);
+}
+.cafe-card > * { display: flex; align-items: center; }
+.cafe-card strong { gap: var(--m-s2); }
+.cafe-card svg { flex: none; width: var(--m-s5); height: var(--m-s5); color: var(--m-accent); }
+.cafe-card[data-state="new"] strong svg { color: var(--m-ink-3); fill: currentColor; }
+.cafe-card small { gap: var(--m-s2); color: var(--m-lemon); font-size: var(--m-t-sm); text-wrap: balance; }
+.cafe-card small svg, .cafe-stamps svg { width: var(--m-s4); height: var(--m-s4); color: inherit; }
+.cafe-card[data-state="earned"] { border-color: var(--m-lemon); background: var(--m-accent-soft); }
+.cafe-stamps { gap: var(--m-s1); color: var(--m-ink-2); font-size: var(--m-t-sm); font-variant-numeric: tabular-nums; }
+.cafe-stamps span {
+  display: grid; place-items: center; width: var(--m-s5); height: var(--m-s5); box-sizing: border-box;
+  border: 1px dashed var(--m-line-strong); border-radius: var(--m-r-pill);
+}
+.cafe-stamps span:has(svg) { border: 2px solid currentColor; color: var(--m-accent); transform: rotate(-10deg); }
+.cafe-stamps span:nth-child(even):has(svg) { transform: rotate(10deg); }
 .achievement-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--m-s3); margin: 0; padding: 0; list-style: none; }
 .achievement-card {
   display: grid; justify-items: center; align-content: start; gap: var(--m-s1); padding: var(--m-s4) var(--m-s2);
@@ -425,7 +445,7 @@ label.m-btn { color: var(--m-ink); }
 .m-wdetail #workout-info, .m-wftp { display: grid; gap: var(--m-s2); }
 .m-wdetail .canvas-workout-preview { width: 100%; height: 120px; }
 .m-wback { display: none; justify-self: start; }
-.m-wdetail #workout-info[hidden], .m-wftp[hidden] { display: none; }
+.m-wdetail :is(#workout-info, #workout-own)[hidden], .m-wftp[hidden] { display: none; }
 
 /* ============================================================
    7. RESPONSIVE — by the app's own width, not the device
