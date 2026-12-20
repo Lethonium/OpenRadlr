@@ -62,7 +62,7 @@ resuming withdraws the rider from their previous event and race.
 | `input` | `action`: `lane_left` \| `lane_right` | on key or button press |
 | `start_race` | `laps` (1–`OPENRADLR_MAX_RACE_LAPS`) | a rider on a route when no race is running there, except with estimated power |
 | `join_race` / `leave_race` | – | enter or leave the race whose countdown runs |
-| `join_event` | `event_id` | enter an event whose lobby is open (a running group ride too) |
+| `join_event` | `event_id`, `team`? | enter an event whose lobby is open (a running group ride too). A team code is required for `ttt` |
 | `leave_event` | – | withdraw from the event |
 | `turn` | `edge` (a road leaving the junction ahead) or `null` | before a junction: the road to take there; `null` stays on the route (straight on off it) |
 | `create_vehicle` | `kind` (`tandem` \| `beer_bike`), `seats` (beer bike: 5, 7 or 9; a tandem ignores it), `bots` (default true: seat bots fill free seats) | start a [shared vehicle](vehicles.md); the sender becomes captain |
@@ -161,7 +161,7 @@ or running ([events](events.md), [ADR 13](adr/0013-scheduled-events.md)):
                "received_w": 0, "from": [] } }
 ```
 
-`kind` is `race` or `group_ride`, `phase` `lobby` or `running`; `starts_in_s`
+`kind` is `race`, `group_ride` or `ttt`, `phase` `lobby` or `running`; `starts_in_s`
 turns negative once running (relative times, so client clocks don't matter).
 Exactly one of `laps` and `distance_m` is set. `sharing` is the power given
 and received in a group ride, or `null`.
@@ -172,6 +172,34 @@ Game events (`event` message): `event_lobby` (`event_id`, `name`,
 `rider_id`, `name`, `is_bot`, `place`? and `time_s`? (races), `distance_m`,
 `avg_wkg`, `given_kj` and `received_kj`. Event payloads use `event_kind`
 because `kind` names the event type.
+
+#### Team time trials (#216)
+
+For `ttt`, `events[]` in `/api/info` and `state.event` carry `nth` (2–6).
+Join during the lobby with a shared code, for example
+`{"type":"join_event","event_id":"club-tt","team":"RED"}`.
+The server trims whitespace and uppercases 2–8 ASCII letters or digits.
+A missing or malformed code gets `invalid_team`, a seventh rider gets
+`team_full` and late entry gets `event_closed`.
+
+An entrant's `state.event.team` includes the code and rider IDs. During
+the trial, `pull` identifies the front rider still on course and `gap_m`
+is the distance behind the leader, measured on each team's Nth rider.
+A team that can no longer finish has neither field. A timed team instead
+has `time_s` and `place`.
+
+```json
+{ "code": "RED", "riders": [4, 7, 10, 12], "pull": 7, "gap_m": 15.4 }
+```
+
+While running, `riders[].draft_team` is an opaque number. The closest
+rider ahead gives shelter only if both riders have the same value or both
+omit it. This field is separate from a bot's kit (`team`).
+
+`event_finished` keeps individual crossings in `results[]` and adds
+`teams[]` in finishing order. Each entry has `code`, `riders`, and for
+finishers `place` and `time_s`. A DNF omits both. These optional fields
+and the new event kind keep protocol version 2.
 
 ### Shared vehicles
 

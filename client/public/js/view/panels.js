@@ -197,6 +197,7 @@ export function botBadgeText(rider) {
  *   carry `data-rider-id` (a tap opens report and block) and blocked riders are marked
  */
 export function renderRiderList(list, entries, myId, moderation) {
+  const team = entries.find(({ rider }) => rider.id === myId)?.rider.draft_team;
   list.replaceChildren(
     ...entries.map(({ rider, gap, routeName }) => {
       const item = element("li", rider.id === myId ? "rider me" : "rider");
@@ -211,6 +212,7 @@ export function renderRiderList(list, entries, myId, moderation) {
       // The name gives way to the badges: a bot is always marked, however long its name.
       const name = element("span", "rider-name split");
       name.append(element("span", "rider-name-text", rider.name));
+      if (Number.isInteger(team) && team === rider.draft_team && rider.id !== myId) name.append(element("span", "badge", t("events.teammate")));
       if (rider.is_bot) name.append(element("span", "badge", botBadgeText(rider)));
       if (isRemote(rider)) name.append(element("span", "badge badge-remote", rider.app));
       if (isPaddler(rider)) name.append(paddleBadge());

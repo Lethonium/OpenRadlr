@@ -288,6 +288,7 @@ mod tests {
             exercise: None,
             app: None,
             side: None,
+            draft_team: None,
             team: None,
             style: None,
             bot_move: None,

@@ -46,7 +46,7 @@ export const ClientMessages = Object.freeze({
   startRace: (laps) => ({ type: "start_race", laps }),
   joinRace: () => ({ type: "join_race" }),
   leaveRace: () => ({ type: "leave_race" }),
-  joinEvent: (id) => ({ type: "join_event", event_id: id }),
+  joinEvent: (id, team) => ({ type: "join_event", event_id: id, ...(team ? { team } : {}) }),
   leaveEvent: () => ({ type: "leave_event" }),
   /** The road to take at the next junction (#15); null for the default. */
   turn: (edge) => ({ type: "turn", edge: edge ?? null }),
