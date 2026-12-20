@@ -293,6 +293,12 @@ test("sleighRide: a record without a look, with none kept, or with an unreadable
   no("sleighRide", [ride({ look: "zzz" })]);
 });
 
+test("estimated power earns no achievement live or from history", () => {
+  const estimated = { device: "hr", measured: false, distanceM: 100_000 };
+  assert.deepEqual(watchWith([]).update(live(estimated), NOW), []);
+  assert.deepEqual(earnedNow({ records: [ride(estimated)] }), []);
+});
+
 test("a paddle ride counts for no achievement but Thumb Warrior", () => {
   assert.deepEqual(earnedNow({ records: [ride({ device: "paddle", measured: false, distanceM: 100_000 })], summits: [], lemons: 0, routes: null }), ["thumbWarrior"]);
 });

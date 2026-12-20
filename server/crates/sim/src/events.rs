@@ -879,6 +879,12 @@ impl Events {
         })
     }
 
+    pub fn is_group_ride(&self, id: &str) -> bool {
+        self.defs
+            .iter()
+            .any(|def| def.id == id && def.kind == EventKind::GroupRide)
+    }
+
     /// The next occurrence of each event.
     pub fn infos(&self, now_s: f64) -> Vec<EventInfo> {
         self.defs

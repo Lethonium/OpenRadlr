@@ -5,6 +5,7 @@
  * is re-planned every Monday by itself. Pure; storage and the clock come in.
  */
 
+import { countsForProgress } from "../ride/rideHistory.js";
 import { weekStart } from "./stats.js";
 
 export const GOALS_KEY = "openradlr.goals";
@@ -115,8 +116,8 @@ export function endPresets(nowMs) {
 
 const FIELDS = { distance: "distanceM", time: "durationS", climb: "elevationGainM" };
 const amount = (item, metric) => (finite(item?.[FIELDS[metric]]) ? item[FIELDS[metric]] : 0);
-/** The rides a goal counts: trainer rides, not workouts or phone paddle rides (as for achievements and the advent calendar). */
-const rides = (records) => records.filter((record) => record.kind !== "workout" && record.device !== "paddle" && finite(record.startedAt));
+/** The rides a goal counts: trainer rides, excluding workouts, taps and estimates (as for achievements and the advent calendar). */
+const rides = (records) => records.filter((record) => record.kind !== "workout" && countsForProgress(record.device) && finite(record.startedAt));
 
 const sum = (list, metric) => list.reduce((total, record) => total + amount(record, metric), 0);
 const longest = (list, metric) => list.reduce((most, record) => Math.max(most, amount(record, metric)), 0);

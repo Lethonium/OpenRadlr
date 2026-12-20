@@ -76,6 +76,15 @@ public class RideEngineTest {
         e.tick(7000, 7000);
         assertEquals(1, e.control.elapsed, 0);
     }
+    @Test public void aFreeRideBlockReleasesErgUntilTheNextTarget() {
+        RideEngine e = new RideEngine(sample -> {});
+        e.packet("trainer", "2ad2", "44001c0cb000d700", 0);
+        e.control.erg = true; e.control.ftp = 200;
+        e.control.segments = new double[][] {{60, .5, .5, 1}, {30, .8, .8, 0}};
+        assertNull(e.command(1000).power());
+        e.control.elapsed = 60;
+        assertEquals(160, e.command(1000).power(), 0);
+    }
     @Test public void aWorkoutRampControlsTheTrainerWithoutWebViewFrames() {
         RideEngine e = new RideEngine(sample -> {});
         e.packet("trainer", "2ad2", "44001c0cb000d700", 0);

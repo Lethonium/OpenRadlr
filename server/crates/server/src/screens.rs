@@ -294,6 +294,7 @@ mod tests {
             bot_move: None,
             studio: None,
             look: None,
+            tan: None,
         }
     }
 
@@ -310,6 +311,7 @@ mod tests {
             on_target_pct: None,
             class_kj: 0.0,
             look: None,
+            tan: None,
         }
     }
 

@@ -167,7 +167,7 @@ public class RideService extends Service {
             if (segment == null) continue;
             double duration = segment.optDouble("durationS", 0), from = segment.optDouble("from", Double.NaN), to = segment.optDouble("to", Double.NaN);
             if (duration > 0 && Double.isFinite(duration) && Double.isFinite(from) && Double.isFinite(to))
-                valid.add(new double[] {Math.min(21600, duration), Math.max(0, Math.min(3, from)), Math.max(0, Math.min(3, to))});
+                valid.add(new double[] {Math.min(21600, duration), Math.max(0, Math.min(3, from)), Math.max(0, Math.min(3, to)), segment.optBoolean("free") ? 1 : 0});
         }
         return valid.toArray(new double[0][]);
     }
