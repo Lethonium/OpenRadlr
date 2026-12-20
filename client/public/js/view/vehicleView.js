@@ -80,7 +80,9 @@ export class VehicleView {
     }
     const me = seat.rider_id === myId;
     if (me) li.classList.add("me");
-    const marks = [me ? "you" : null, seat.is_bot ? "bot" : null, isPaddler(riders.find((r) => r.id === seat.rider_id)) ? "paddle" : null].filter(Boolean).join(" · ");
+    const rider = riders.find((r) => r.id === seat.rider_id);
+    const device = rider?.device === "hr" ? t("hrPower.badge") : isPaddler(rider) ? "paddle" : null;
+    const marks = [me ? "you" : null, seat.is_bot ? "bot" : null, device].filter(Boolean).join(" · ");
     const bar = this.#el("span", "vehicle-share-bar");
     const fill = this.#el("span", "vehicle-share-fill");
     const percent = Math.round(Math.min(1, Math.max(0, seat.share ?? 0)) * 100);

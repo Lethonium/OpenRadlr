@@ -288,12 +288,14 @@ mod tests {
             exercise: None,
             app: None,
             side: None,
+            draft_team: None,
             team: None,
             style: None,
             is_buddy: false,
             bot_move: None,
             studio: None,
             look: None,
+            tan: None,
         }
     }
 
@@ -310,6 +312,7 @@ mod tests {
             on_target_pct: None,
             class_kj: 0.0,
             look: None,
+            tan: None,
         }
     }
 

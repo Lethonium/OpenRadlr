@@ -27,6 +27,7 @@ export const DEFAULT_PROFILE = Object.freeze({
   ftpDismissed: null,
   splitMode: "auto",
   autoPause: false,
+  shareEffort: true,
   levelW: null,
   difficulty: 0.5,
   virtualShifting: false,

@@ -956,6 +956,23 @@ label output {
   gap: 8px;
 }
 
+.ride-modes:has(#use-hr:not([hidden])) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#hr-calibration .field-hint {
+  margin-block: var(--m-s3);
+}
+
+#hr-calibration summary {
+  cursor: pointer;
+}
+
+#devices:has(#use-hr[aria-checked="true"]) #addon-hr button {
+  min-height: var(--m-tap);
+}
+
 .mode-card[hidden] {
   display: none;
 }
@@ -8206,4 +8223,53 @@ body.working-out #paddles {
   .loading-shots img + img {
     animation: none;
   }
+}
+
+/* Keep the workout preview and save action in their own rows while the blocks scroll. */
+#workout-builder .m-screen {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head" "main" "foot";
+}
+#workout-builder .m-screen-head { flex-wrap: wrap; gap: var(--m-s2); }
+#workout-builder .m-screen-foot { padding-bottom: max(var(--m-s4), env(safe-area-inset-bottom)); }
+#workout-builder .m-main { padding-inline: var(--m-s6); }
+#workout-builder .m-panel { min-width: 0; }
+#workout-builder .m-field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+#builder-preview { width: 100%; height: calc(2 * var(--m-tap)); }
+#builder-total { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--m-accent); }
+#builder-error { width: 100%; }
+#builder-add { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--m-s2); }
+#builder-add .m-card { padding: var(--m-s2); font-size: var(--m-t-sm); overflow-wrap: anywhere; }
+#builder-add .m-art { height: var(--m-tap); aspect-ratio: auto; color: var(--m-accent); }
+#builder-blocks { display: grid; gap: var(--m-s2); }
+#builder-blocks .m-card {
+  min-height: var(--m-tap); display: flex; gap: var(--m-s3); align-items: center;
+  text-align: start; padding-inline-end: var(--m-s7); cursor: grab;
+}
+#builder-blocks small { margin-inline-start: auto; color: var(--m-ink-2); }
+#builder-fields { display: grid; gap: var(--m-s3); }
+#builder-fields .m-field { gap: 0; }
+.builder-slider { display: flex; align-items: center; gap: var(--m-s2); }
+.builder-slider .m-btn { flex: none; }
+#builder-fields input { height: var(--m-tap); min-width: 0; }
+#builder-actions .m-btn:not(.m-icon-btn) { padding-inline: var(--m-s3); }
+#workout-picker .m-card-label, #builder-question { overflow-wrap: anywhere; }
+
+@container app (max-width: 1200px) {
+  #builder-add .m-card { padding: var(--m-s1); font-size: var(--m-t-xs); }
+}
+@container app (max-width: 640px) {
+  #workout-builder .m-main { padding-inline: var(--m-s4); }
+  #builder-preview { height: var(--m-tap); }
+  #workout-builder .m-screen-head { display: grid; grid-template-columns: 1fr auto; }
+  #workout-builder .m-screen-head .m-spacer { display: none; }
+  #workout-builder .m-screen-head button { grid-area: 1 / 2 / 3 / 3; }
+  #builder-total { font-size: var(--m-t-sm); }
+  #builder-preview, #builder-error { grid-column: 1 / -1; }
+  #builder-blocks .m-card { display: grid; justify-items: start; gap: var(--m-s1); }
+  #builder-blocks small { margin-inline-start: 0; }
+  #builder-actions .m-btn:not(.m-icon-btn) { padding-inline: var(--m-s2); font-size: var(--m-t-sm); }
+  #builder-add { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #builder-actions { gap: var(--m-s2); }
 }
