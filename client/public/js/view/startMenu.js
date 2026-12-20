@@ -205,8 +205,9 @@ export function routeDescription(route) {
 }
 
 /** What the start menu says about a route shared with other apps (OpenBikeNet); nothing for any other. */
-export function sharedNote(route) {
-  return route?.shared === true ? t("menu.shared.note") : "";
+export function sharedNote(route, shareEffort = true) {
+  if (route?.shared !== true) return "";
+  return t(shareEffort ? "menu.shared.note" : "menu.shared.noteWithoutEffort");
 }
 
 /** `herne-hill-clockwise` is `herne-hill` ridden the other way round (docs/routes.md). */

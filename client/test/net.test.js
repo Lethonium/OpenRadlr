@@ -36,6 +36,12 @@ test("builds protocol messages", () => {
   assert.deepEqual(ClientMessages.laneLeft(), { type: "input", action: "lane_left" });
 });
 
+test("join sends the OpenBikeNet opt-out only when effort sharing is off", () => {
+  const rider = { name: "Anna", weightKg: 70 };
+  assert.equal(ClientMessages.join({ ...rider, shareEffort: false }).share_effort, false);
+  assert.equal("share_effort" in ClientMessages.join({ ...rider, shareEffort: true }), false);
+});
+
 test("parses the AFK warning from the server", () => {
   assert.notEqual(parseServerMessage('{"type":"afk_warning","leave_in_s":120,"can_stay":true}'), null);
 });

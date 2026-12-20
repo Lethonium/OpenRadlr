@@ -211,8 +211,9 @@ Things to know:
 
 Set `OPENRADLR_OBN_URL` (a `ws://` or `wss://` URL of an OpenBikeNet server) to share the
 tracks (routes with `openbikenet`, such as the velodrome) with riders of other apps. The server
-then sends the name, position, speed, power and cadence of the riders on those tracks, and shows
-the riders of other apps to everyone in the world (the tracks have no bots). One connection
+sends each rider's name, position and speed. It also sends power and cadence unless the rider
+turns off **Share power and cadence** in the start menu. The choice is saved in the rider's
+profile. Riders from other apps appear to everyone in the world (the tracks have no bots). One connection
 serves all tracks. Empty or unset = not connected; nothing is sent. If the connection
 drops, the other apps' riders vanish and the server reconnects with a growing pause (1 s up to
 a minute). `/api/info` marks the route with `"shared": true` while the link is configured.

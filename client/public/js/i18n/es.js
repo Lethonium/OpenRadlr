@@ -271,6 +271,8 @@ export default {
   "drawer.trainer": "Rodillo",
   "menu.server.unreachable": "Servidor inaccesible",
   "menu.shared": "Compartido",
+  "menu.shared.effort": "Compartir potencia y cadencia",
+  "menu.shared.noteWithoutEffort": "Los ciclistas de otras apps ven tu nombre, posición y velocidad.",
   "menu.shared.note": "Aquí también pedalean ciclistas de otras apps. Se comparte con ellos: tu nombre, posición, velocidad, potencia y cadencia.",
   "menu.direction.label": "En qué sentido",
   "menu.direction.anticlockwise": "Antihorario",
