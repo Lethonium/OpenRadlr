@@ -1,4 +1,4 @@
-# 43. Pace partners share a loop
+# 49. Pace partners share a loop
 
 Date: 2026-12-16 · Status: proposed
 
