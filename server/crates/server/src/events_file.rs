@@ -20,6 +20,7 @@ const RACE_OFFSET_S: f64 = 1200.0;
 #[serde(rename_all = "snake_case")]
 pub enum EntryKind {
     Race,
+    Ttt,
     GroupRide,
 }
 
@@ -30,6 +31,8 @@ pub struct EventEntry {
     pub id: String,
     pub name: String,
     pub kind: EntryKind,
+    /// Scoring finisher for a team time trial (default 2).
+    pub nth: Option<usize>,
     pub route_id: String,
     pub laps: Option<u32>,
     pub distance_m: Option<f64>,
@@ -67,6 +70,7 @@ pub fn builtin_events(routes: &[(String, String, f64)], lobby_s: f64) -> Vec<Eve
             id: format!("group-ride-{id}"),
             name: format!("Group ride · {name}"),
             kind: EntryKind::GroupRide,
+            nth: None,
             route_id: id.clone(),
             laps: None,
             distance_m: Some(GROUP_RIDE_DISTANCE_M),
@@ -87,6 +91,7 @@ pub fn builtin_events(routes: &[(String, String, f64)], lobby_s: f64) -> Vec<Eve
             id: format!("race-{id}"),
             name: format!("Race · {name}"),
             kind: EntryKind::Race,
+            nth: None,
             route_id: id.clone(),
             laps: Some(laps),
             distance_m: None,
@@ -205,7 +210,16 @@ pub fn validate(entries: &[EventEntry], all_route_ids: &[String], lobby_s: f64) 
             return Err(error(id.clone(), format!("event {id:?} needs duration_s above zero")));
         }
         let effective_lobby_s = entry.lobby_s.unwrap_or(lobby_s);
-        if entry.kind == EntryKind::Race && effective_lobby_s <= 0.0 {
+        match entry.kind {
+            EntryKind::Ttt => {
+                if !(2..=6).contains(&entry.nth.unwrap_or(2)) {
+                    return Err(error(id.clone(), "a team time trial needs nth between 2 and 6"));
+                }
+            }
+            _ if entry.nth.is_some() => return Err(error(id.clone(), "only a team time trial takes nth")),
+            _ => {}
+        }
+        if entry.kind != EntryKind::GroupRide && effective_lobby_s <= 0.0 {
             return Err(error(
                 id.clone(),
                 format!("race {id:?} needs a lobby_s above zero (a race cannot be joined once it runs)"),
@@ -254,6 +268,9 @@ pub fn resolve(entries: &[EventEntry], world_routes: &[String], lobby_s: f64) ->
             name: entry.name.clone(),
             kind: match entry.kind {
                 EntryKind::Race => EventKind::Race,
+                EntryKind::Ttt => EventKind::TeamTimeTrial {
+                    nth: entry.nth.unwrap_or(2),
+                },
                 EntryKind::GroupRide => EventKind::GroupRide,
             },
             route,
@@ -284,6 +301,7 @@ mod tests {
             id: id.into(),
             name: id.into(),
             kind: EntryKind::GroupRide,
+            nth: None,
             route_id: route.into(),
             laps: None,
             distance_m: Some(1000.0),
@@ -300,6 +318,24 @@ mod tests {
             .map(|k| k as f64 * entry.every_s + entry.offset_s)
             .filter(|s| *s < 12.0 * HOUR_S)
             .collect()
+    }
+
+    #[test]
+    fn team_trials_validate_the_scoring_rider_and_lobby() {
+        let mut entries = parse_entries(r#"[{"id":"tt","name":"Trial","kind":"ttt","route_id":"r0","laps":1,"every_s":3600,"duration_s":1800,"nth":3}]"#).unwrap();
+        validate(&entries, &ids(1), 60.0).unwrap();
+        assert_eq!(
+            resolve(&entries, &ids(1), 60.0).unwrap()[0].kind,
+            EventKind::TeamTimeTrial { nth: 3 }
+        );
+        assert!(validate(&entries, &ids(1), 0.0).is_err());
+        for n in [1, 7] {
+            entries[0].nth = Some(n);
+            assert!(validate(&entries, &ids(1), 60.0).is_err());
+        }
+        entries[0].kind = EntryKind::Race;
+        entries[0].nth = Some(3);
+        assert!(validate(&entries, &ids(1), 60.0).is_err());
     }
 
     #[test]

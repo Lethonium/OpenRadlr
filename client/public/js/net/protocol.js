@@ -9,12 +9,14 @@ export const CLIENT_VERSION = "web-0.1.0";
 
 export const ClientMessages = Object.freeze({
   hello: () => ({ type: "hello", protocol_version: PROTOCOL_VERSION, client_version: CLIENT_VERSION }),
-  join: ({ name, weightKg, publicKey, signature, routeId, ftp, level, device, vehicleCode, resumeToken, resume, screenKey }) => ({
+  join: ({ name, weightKg, publicKey, signature, routeId, ftp, level, device, vehicleCode, resumeToken, resume, screenKey, shareEffort }) => ({
     type: "join",
     name,
     weight_kg: weightKg,
     // The valley world then also lists the spin studio's riders.
     features: ["studio_riders"],
+    // A rider can turn off sharing power and cadence with other apps, also on a resumed ride.
+    ...(shareEffort === false ? { share_effort: false } : {}),
     ...(publicKey ? { public_key: publicKey } : {}),
     // Proves the key: the welcome challenge signed with it (docs/protocol.md, Signed join).
     ...(publicKey && signature ? { signature } : {}),
@@ -44,7 +46,7 @@ export const ClientMessages = Object.freeze({
   startRace: (laps) => ({ type: "start_race", laps }),
   joinRace: () => ({ type: "join_race" }),
   leaveRace: () => ({ type: "leave_race" }),
-  joinEvent: (id) => ({ type: "join_event", event_id: id }),
+  joinEvent: (id, team) => ({ type: "join_event", event_id: id, ...(team ? { team } : {}) }),
   leaveEvent: () => ({ type: "leave_event" }),
   /** The road to take at the next junction (#15); null for the default. */
   turn: (edge) => ({ type: "turn", edge: edge ?? null }),

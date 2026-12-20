@@ -6,7 +6,7 @@
 use crate::game::{JoinError, MessageSink, SinkClosed};
 use crate::moderation::{Report, ReportReason};
 use crate::obn::remote::RemoteEvent;
-use crate::protocol::{DeviceKind, EventInfoWire, Exercise, InputAction, ServerMessage, Side};
+use crate::protocol::{BuddyHint, DeviceKind, EventInfoWire, Exercise, InputAction, ServerMessage, Side};
 use crate::resume::JoinedRider;
 use openradlr_sim::RiderId;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -84,7 +84,7 @@ pub trait Game: Send + 'static {
     fn start_race(&mut self, _rider_id: RiderId, _laps: u32) {}
     fn join_race(&mut self, _rider_id: RiderId) {}
     fn leave_race(&mut self, _rider_id: RiderId) {}
-    fn join_event(&mut self, _rider_id: RiderId, _event_id: &str) {}
+    fn join_event(&mut self, _rider_id: RiderId, _event_id: &str, _team: Option<&str>) {}
     fn leave_event(&mut self, _rider_id: RiderId) {}
     /// The scheduled events of this game, for `/api/info`.
     fn event_infos(&self) -> Vec<EventInfoWire> {
@@ -94,7 +94,10 @@ pub trait Game: Send + 'static {
     fn turn(&mut self, _rider_id: RiderId, _edge: Option<&str>) {}
     /// What the rider's power comes from (shown to others where it matters).
     fn set_device(&mut self, _rider_id: RiderId, _device: DeviceKind) {}
+    /// Set during join and reattach, before a tick can send the next OpenBikeNet frame.
+    fn set_share_effort(&mut self, _rider_id: RiderId, _share_effort: bool) {}
     /// Shows the spin studio's riders to this rider (the studio itself ignores it).
+    fn set_buddy(&mut self, _rider_id: RiderId, _hint: BuddyHint) {}
     fn set_studio_riders(&mut self, _rider_id: RiderId) {}
     /// Starts a shared vehicle with the rider as captain.
     fn create_vehicle(&mut self, _rider_id: RiderId, _kind: &str, _seats: u8, _bots: bool) {}
@@ -106,6 +109,8 @@ pub trait Game: Send + 'static {
     fn workout(&mut self, _rider_id: RiderId, _exercise: Option<Exercise>, _side: Option<Side>) {}
     /// The rider's look code (#25), passed on to others.
     fn set_look(&mut self, _rider_id: RiderId, _look: String) {}
+    /// Cosmetic cycling tan from the join (#92).
+    fn set_tan(&mut self, _rider_id: RiderId, _tan: u8) {}
     fn chat(&mut self, rider_id: RiderId, text: &str);
     /// A rider's report about another rider, for the operator's log (App Store guideline 1.2).
     fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report>;
@@ -123,6 +128,7 @@ pub enum Command {
         route_id: Option<String>,
         vehicle_code: Option<String>,
         start_m: Option<f64>,
+        share_effort: bool,
         sink: Box<dyn MessageSink>,
         reply: oneshot::Sender<Result<JoinedRider, JoinError>>,
     },
@@ -138,12 +144,17 @@ pub enum Command {
     },
     Reattach {
         token: String,
+        share_effort: bool,
         sink: Box<dyn MessageSink>,
         reply: oneshot::Sender<Option<JoinedRider>>,
     },
     SetDevice {
         rider_id: RiderId,
         device: DeviceKind,
+    },
+    SetBuddy {
+        rider_id: RiderId,
+        hint: BuddyHint,
     },
     SetStudioRiders {
         rider_id: RiderId,
@@ -170,6 +181,7 @@ pub enum Command {
     JoinEvent {
         rider_id: RiderId,
         event_id: String,
+        team: Option<String>,
     },
     LeaveEvent {
         rider_id: RiderId,
@@ -214,6 +226,10 @@ pub enum Command {
         rider_id: RiderId,
         look: String,
     },
+    SetTan {
+        rider_id: RiderId,
+        tan: u8,
+    },
     /// Riders of other apps arriving or leaving on the shared route.
     Remote(RemoteEvent),
 }
@@ -246,6 +262,7 @@ impl GameHandle {
         route_id: Option<String>,
         vehicle_code: Option<String>,
         start_m: Option<f64>,
+        share_effort: bool,
         sink: Box<dyn MessageSink>,
     ) -> Result<Result<JoinedRider, JoinError>, GameStopped> {
         let (reply, response) = oneshot::channel();
@@ -257,6 +274,7 @@ impl GameHandle {
             route_id,
             vehicle_code,
             start_m,
+            share_effort,
             sink,
             reply,
         })
@@ -269,10 +287,17 @@ impl GameHandle {
     pub async fn reattach(
         &self,
         token: String,
+        share_effort: bool,
         sink: Box<dyn MessageSink>,
     ) -> Result<Option<JoinedRider>, GameStopped> {
         let (reply, response) = oneshot::channel();
-        self.send(Command::Reattach { token, sink, reply }).await?;
+        self.send(Command::Reattach {
+            token,
+            share_effort,
+            sink,
+            reply,
+        })
+        .await?;
         response.await.map_err(|_| GameStopped)
     }
 
@@ -386,6 +411,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             route_id,
             vehicle_code,
             start_m,
+            share_effort,
             sink,
             reply,
         } => {
@@ -400,6 +426,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
                 sink,
             );
             if let Ok(joined) = result {
+                core.set_share_effort(joined.rider_id, share_effort);
                 tracing::info!(rider_id = joined.rider_id, name = %name, "rider joined");
             }
             let _ = reply.send(result);
@@ -416,14 +443,21 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
                 tracing::info!(rider_id, "rider detached");
             }
         }
-        Command::Reattach { token, sink, reply } => {
+        Command::Reattach {
+            token,
+            share_effort,
+            sink,
+            reply,
+        } => {
             let joined = core.reattach(&token, sink);
             if let Some(joined) = joined {
+                core.set_share_effort(joined.rider_id, share_effort);
                 tracing::info!(rider_id = joined.rider_id, "rider reattached");
             }
             let _ = reply.send(joined);
         }
         Command::SetDevice { rider_id, device } => core.set_device(rider_id, device),
+        Command::SetBuddy { rider_id, hint } => core.set_buddy(rider_id, hint),
         Command::SetStudioRiders { rider_id } => core.set_studio_riders(rider_id),
         Command::Telemetry {
             rider_id,
@@ -434,7 +468,11 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
         Command::StartRace { rider_id, laps } => core.start_race(rider_id, laps),
         Command::JoinRace { rider_id } => core.join_race(rider_id),
         Command::LeaveRace { rider_id } => core.leave_race(rider_id),
-        Command::JoinEvent { rider_id, event_id } => core.join_event(rider_id, &event_id),
+        Command::JoinEvent {
+            rider_id,
+            event_id,
+            team,
+        } => core.join_event(rider_id, &event_id, team.as_deref()),
         Command::LeaveEvent { rider_id } => core.leave_event(rider_id),
         Command::Turn { rider_id, edge } => core.turn(rider_id, edge.as_deref()),
         Command::Chat { rider_id, text } => core.chat(rider_id, &text),
@@ -462,6 +500,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             side,
         } => core.workout(rider_id, exercise, side),
         Command::Look { rider_id, look } => core.set_look(rider_id, look),
+        Command::SetTan { rider_id, tan } => core.set_tan(rider_id, tan),
         Command::Remote(event) => core.remote(event),
     }
 }

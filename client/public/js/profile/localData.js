@@ -8,17 +8,20 @@
  * rider's; `deviceStorage` (profile/riderStorage.js) is the device's own keys.
  */
 
+import { HEART_POWER_KEY } from "../ride/heartPower.js";
 import { ACHIEVEMENTS_KEY, loadAchievements } from "./achievements.js";
+import { CAFE_STAMPS_KEY, loadCafeStamps } from "./cafeCards.js";
 import { GOALS_KEY, loadGoals } from "./seasonGoals.js";
 import { RIDERS_KEY, removeRider } from "./riders.js";
+import { SEGMENT_BESTS_KEY, loadSegmentBests } from "./segmentBests.js";
 import { SYNC_KEYS, syncSection } from "./snapshotSync.js";
 
-export const DATA_ITEMS = ["profile", "rides", "bestLaps", "goals", "progress", "unfinished", "boards", "settings", "device"];
+export const DATA_ITEMS = ["profile", "rides", "bestLaps", "segmentBests", "goals", "progress", "unfinished", "boards", "settings", "device"];
 
 const PROFILE_KEY = "openride.profile.v1";
 const SUMMITS_KEY = "openradlr.summits";
 const LEMONS_KEY = "openradlr.lemons";
-const PROGRESS_KEYS = [SUMMITS_KEY, LEMONS_KEY, ACHIEVEMENTS_KEY];
+const PROGRESS_KEYS = [SUMMITS_KEY, LEMONS_KEY, ACHIEVEMENTS_KEY, CAFE_STAMPS_KEY];
 // Pairing secrets stay out of the export: this device's key for its second
 // screens, and on a phone used as a cockpit, the tablet's key.
 const SECRET_KEYS = ["openradlr.screenKey", "openradlr.cockpit"];
@@ -35,7 +38,7 @@ function storageKeys(storage) {
 }
 
 /** Every other key of ours: devices, pairings, cockpit, language, Strava receipts, view settings. */
-const settingsKeys = (storage) => storageKeys(storage).filter((key) => key !== PROFILE_KEY && key !== GOALS_KEY && !PROGRESS_KEYS.includes(key));
+const settingsKeys = (storage) => storageKeys(storage).filter((key) => key !== PROFILE_KEY && key !== GOALS_KEY && key !== SEGMENT_BESTS_KEY && !PROGRESS_KEYS.includes(key));
 
 /** The device's keys except the roster, which belongs to no row. */
 const deviceKeys = (deviceStorage) => (deviceStorage ? storageKeys(deviceStorage).filter((key) => key !== RIDERS_KEY) : []);
@@ -51,7 +54,7 @@ function parseJson(text, fallback) {
 function progressOf(storage) {
   const summits = parseJson(storage.getItem(SUMMITS_KEY), []);
   const lemons = Number.parseInt(storage.getItem(LEMONS_KEY) ?? "", 10);
-  return { summits: Array.isArray(summits) ? summits : [], lemons: Number.isFinite(lemons) ? lemons : 0, achievements: loadAchievements(storage).earned };
+  return { summits: Array.isArray(summits) ? summits : [], lemons: Number.isFinite(lemons) ? lemons : 0, achievements: loadAchievements(storage).earned, cafeStamps: loadCafeStamps(storage) };
 }
 
 async function readable(act) {
@@ -66,13 +69,15 @@ const COUNTS = {
   profile: ({ storage }) => (storage.getItem(PROFILE_KEY) === null ? 0 : 1),
   rides: ({ stores }) => stores.history.keys().then((keys) => keys.length),
   bestLaps: ({ stores }) => stores.ghosts.keys().then((keys) => keys.length),
+  segmentBests: ({ storage }) => Object.keys(loadSegmentBests(storage)).length,
   goals: ({ storage }) => {
     const text = storage.getItem(GOALS_KEY);
     return loadGoals({ getItem: () => text }).goals.length;
   },
   progress: ({ storage }) => {
-    const { summits, lemons, achievements } = progressOf(storage);
-    return { summits: summits.length, lemons, achievements: Object.keys(achievements).length };
+    const { summits, lemons, achievements, cafeStamps } = progressOf(storage);
+    const stamps = Object.values(cafeStamps).reduce((sum, days) => sum + days.length, 0);
+    return { summits: summits.length, lemons, achievements: Object.keys(achievements).length, stamps };
   },
   unfinished: ({ stores }) => stores.autosave.keys().then((keys) => (keys.includes(UNFINISHED_KEY) ? 1 : 0)),
   boards: ({ stores }) => stores.boards.keys().then((keys) => keys.length),
@@ -82,7 +87,7 @@ const COUNTS = {
 
 /**
  * Each item with its count; an item whose storage can't be read is `readable: false`, never a throw.
- * @returns {Promise<{id: string, count: number | {summits: number, lemons: number, achievements: number} | null, readable: boolean}[]>}
+ * @returns {Promise<{id: string, count: number | {summits: number, lemons: number, achievements: number, stamps: number} | null, readable: boolean}[]>}
  */
 export function inventory(sources) {
   return Promise.all(DATA_ITEMS.map(async (id) => ({ id, ...(await readable(() => COUNTS[id](sources))) })));
@@ -104,6 +109,7 @@ export async function exportData({ storage, stores, now }) {
     profile,
     rides: await values(stores.history, await stores.history.keys()),
     bestLaps: await values(stores.ghosts, await stores.ghosts.keys()),
+    segmentBests: loadSegmentBests(storage),
     goals: parseJson(storage.getItem(GOALS_KEY), null),
     progress: progressOf(storage),
     // Photos are blobs; they don't go into JSON.
@@ -118,17 +124,19 @@ const ACCOUNT_KEYS = ["openradlr.account.rider", "openradlr.account.backedUp", "
 /**
  * What the account backup keeps besides the rides (ADR 0032): the export without the rides
  * (they go one by one), the unfinished ride, the secrets and the account link.
+ * Heart rate consent covers rides and splits only. Calibration stays on this device.
  */
 export async function backupSnapshot({ storage, stores, now }) {
   const profile = { ...parseJson(storage.getItem(PROFILE_KEY), null) };
   delete profile.privateKeyJwk;
-  const kept = (key) => !SECRET_KEYS.includes(key) && !ACCOUNT_KEYS.includes(key);
+  const kept = (key) => key !== HEART_POWER_KEY && !SECRET_KEYS.includes(key) && !ACCOUNT_KEYS.includes(key);
   const settings = Object.fromEntries(settingsKeys(storage).filter(kept).map((key) => [key, storage.getItem(key)]));
   return {
     version: 1,
     takenAt: now,
     profile,
     bestLaps: await values(stores.ghosts, await stores.ghosts.keys()),
+    segmentBests: loadSegmentBests(storage),
     goals: parseJson(storage.getItem(GOALS_KEY), null),
     progress: progressOf(storage),
     settings,
@@ -150,6 +158,7 @@ async function clearStore(store) {
 
 const DELETES = {
   profile: ({ storage }) => storage.removeItem(PROFILE_KEY),
+  segmentBests: ({ storage }) => storage.removeItem(SEGMENT_BESTS_KEY),
   goals: ({ storage }) => storage.removeItem(GOALS_KEY),
   progress: ({ storage }) => PROGRESS_KEYS.forEach((key) => storage.removeItem(key)),
   settings: ({ storage }) => settingsKeys(storage).forEach((key) => storage.removeItem(key)),

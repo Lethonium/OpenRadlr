@@ -87,6 +87,16 @@ export function nextMarker(route, distance, lookahead = Infinity) {
   return best;
 }
 
+/** A completed effort in the ticker. Unnamed stretches are distinguished by their start distance. */
+export function segmentLine(segment, seconds, previousS) {
+  const name = segment.name || `${MARKER_LABELS[segment.type]} ${formatDistanceWithUnit(segment.startM)}`;
+  const time = seconds < 60 ? `${formatNumber(seconds, 1)} s` : formatDuration(Math.round(seconds));
+  if (previousS === undefined) return t("segment.unsaved", { name, time });
+  if (previousS === null || seconds < previousS) return t("segment.best", { name, time });
+  if (seconds === previousS) return t("segment.tie", { name, time });
+  return t("segment.behind", { name, time, gap: formatNumber(seconds - previousS, 1) });
+}
+
 /** Race progress in metres: completed laps plus the position on the current one. */
 export function raceProgress(rider, routeLength) {
   return (Math.max(1, rider.lap) - 1) * routeLength + rider.distance;

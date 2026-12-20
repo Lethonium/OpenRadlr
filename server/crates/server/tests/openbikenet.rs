@@ -102,14 +102,18 @@ async fn expect_type(socket: &mut Client, wanted: &str) -> Value {
     .unwrap_or_else(|_| panic!("no {wanted} message within {WAIT:?}"))
 }
 
-/// Joins Anna on the velodrome and returns her socket.
-async fn anna_joins(addr: SocketAddr) -> Client {
+async fn join(addr: SocketAddr, message: &str) -> Client {
     let mut socket = connect(addr).await;
     send(&mut socket, r#"{"type":"hello","protocol_version":2}"#).await;
     expect_type(&mut socket, "welcome").await;
-    send(&mut socket, r#"{"type":"join","name":"Anna","weight_kg":70}"#).await;
+    send(&mut socket, message).await;
     expect_type(&mut socket, "joined").await;
     socket
+}
+
+/// Joins Anna on the velodrome and returns her socket.
+async fn anna_joins(addr: SocketAddr) -> Client {
+    join(addr, r#"{"type":"join","name":"Anna","weight_kg":70}"#).await
 }
 
 async fn http_get(addr: SocketAddr, path: &str) -> String {
@@ -146,9 +150,38 @@ async fn hello_subscribe_and_join() {
     assert_eq!(join["name"], "Anna");
     assert_eq!(join["route"], "velodrome-250");
     assert_eq!(join["room"], "public");
+    assert!(join["power"].is_number());
     // The join carries the starting state; updates follow from the next frame.
     let update = recv_type(&mut fake, "update").await;
     assert_eq!(update["riders"][0]["rider"], join["rider"]);
+}
+
+#[tokio::test]
+async fn opting_out_omits_effort_from_both_join_and_updates() {
+    let (listener, url) = fake_server().await;
+    let addr = serve(velodrome_config(Some(url))).await;
+    let mut fake = accept(&listener).await;
+    expect_hello_and_subscribe(&mut fake).await;
+
+    let mut socket = join(
+        addr,
+        r#"{"type":"join","name":"Anna","weight_kg":70,"share_effort":false}"#,
+    )
+    .await;
+    send(&mut socket, r#"{"type":"telemetry","power":240,"cadence":90}"#).await;
+
+    let join = recv_type(&mut fake, "join").await;
+    assert_eq!(join["name"], "Anna");
+    let update = recv_type(&mut fake, "update").await;
+    let rider = &update["riders"][0];
+    assert_eq!(rider["rider"], join["rider"]);
+    for state in [&join, rider] {
+        assert!(state.get("power").is_none());
+        assert!(state.get("cadence").is_none());
+        assert!(state["lap"].is_number());
+        assert!(state["distance"].is_number());
+        assert!(state["speed"].is_number());
+    }
 }
 
 #[tokio::test]

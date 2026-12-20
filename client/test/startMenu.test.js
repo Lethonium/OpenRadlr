@@ -260,6 +260,10 @@ test("a shared route shows the shared badge and note", () => {
   assert.equal(sharedNote(velodrome), "Riders from other apps ride here too. Shared with them: your name, position, speed, power and cadence.");
 });
 
+test("the shared route note lists only what other apps see after opting out", () => {
+  assert.equal(sharedNote({ shared: true }, false), "Riders from other apps see your name, position and speed.");
+});
+
 const herneHill = { id: "herne-hill", name: "Herne Hill Velodrome", length_m: 450, players: 2, phone_players: 1, shared: true };
 const clockwise = { id: "herne-hill-clockwise", name: "Herne Hill Velodrome (clockwise)", length_m: 450, players: 1, shared: true };
 const withTrack = [routes[0], herneHill, clockwise];

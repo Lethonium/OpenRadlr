@@ -5,6 +5,7 @@
  * Pure; storage and the clock come in.
  */
 
+import { countsForProgress } from "../ride/rideHistory.js";
 import { weekStart } from "./stats.js";
 import { PRESETS } from "../workout/presets.js";
 import { VENUES } from "../workout/venues.js";
@@ -42,7 +43,7 @@ function longestWeekRun(weeks) {
 /** Everything the checks need, worked out once. */
 export function achievementFacts({ records = [], summits = [], lemons = 0, routes = null }) {
   const sorted = [...records].filter((r) => Number.isFinite(r?.startedAt)).sort((a, b) => a.startedAt - b.startedAt);
-  const rides = sorted.filter((r) => r.kind !== "workout" && r.device !== "paddle");
+  const rides = sorted.filter((r) => r.kind !== "workout" && countsForProgress(r.device));
   const workouts = sorted.filter((r) => r.kind === "workout");
   const sum = (key) => rides.reduce((total, r) => total + num(r[key]), 0);
   const rideWeeks = new Set(rides.map((r) => weekStart(r.startedAt)));
