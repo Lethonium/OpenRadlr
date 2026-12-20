@@ -66,6 +66,9 @@ pub enum ClientMessage {
         /// The rider's riding level in watts; bots are matched to it.
         #[serde(default)]
         level_w: Option<f64>,
+        /// Cosmetic cycling tan (#92). Older clients send nothing.
+        #[serde(default)]
+        tan: Option<u8>,
         /// What the power comes from; older clients send nothing (a trainer).
         #[serde(default)]
         device: DeviceKind,
@@ -83,6 +86,9 @@ pub enum ClientMessage {
         /// screens watching it.
         #[serde(default)]
         screen_key: Option<String>,
+        /// Whether OpenBikeNet may receive this rider's power and cadence.
+        #[serde(default = "default_true")]
+        share_effort: bool,
         /// Optional extras the client wants; `"studio_riders"` shows the spin studio's riders
         /// on the road. Unknown entries are ignored.
         #[serde(default)]
@@ -263,6 +269,7 @@ pub struct RiderTags {
     pub side: Option<Side>,
     /// The rider's look code (#25), passed on unread.
     pub look: Option<String>,
+    pub tan: Option<u8>,
 }
 
 /// Longest rider look code (#25) the server passes on.
@@ -582,6 +589,9 @@ pub struct RiderState {
     /// The rider's look code (#25); left out when they chose none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
+    /// The rider's cycling tan (#92), absent at the base skin tone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tan: Option<u8>,
 }
 
 /// A room and bike of the spin studio.
@@ -617,6 +627,7 @@ impl RiderState {
             bot_move: None,
             studio: None,
             look: None,
+            tan: None,
         }
     }
 
@@ -648,6 +659,7 @@ impl RiderState {
                 seat: s.seat,
             }),
             look: s.look.clone(),
+            tan: s.tan,
         }
     }
 }
@@ -704,6 +716,9 @@ pub struct SeatState {
     /// The rider's look code (#25); left out when they chose none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
+    /// The rider's cycling tan (#92), absent at the base skin tone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tan: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -1025,6 +1040,7 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
         bot_move: bot.and_then(|b| b.current_move().id()),
         studio: None,
         look: tags.look,
+        tan: tags.tan,
     }
 }
 
@@ -1127,30 +1143,34 @@ fn vehicle_state(world: &World, v: &Vehicle) -> VehicleState {
     }
 }
 
-/// State of one studio room; `look_of` gives a rider's look code (#25).
+/// State of one studio room with each rider's look and tan.
 pub fn studio_state_message(
     studio: &Studio,
     room: usize,
     tick: u64,
     road: &[RiderState],
-    look_of: &dyn Fn(RiderId) -> Option<String>,
+    tags_of: &dyn Fn(RiderId) -> RiderTags,
 ) -> ServerMessage {
     let clock = studio.clock();
     let class = studio.timetable().class(&clock);
     let riders = studio.rooms()[room]
         .riders()
-        .map(|(seat, r)| SeatState {
-            id: r.id,
-            name: r.name.clone(),
-            is_bot: r.is_bot(),
-            seat,
-            power: r.power.round(),
-            cadence: r.cadence.map(f64::round),
-            speed: round2(r.speed),
-            distance: round2(r.distance),
-            on_target_pct: r.on_target_share().map(|share| (share * 100.0).round()),
-            class_kj: (r.class_joules / 1000.0).round(),
-            look: look_of(r.id),
+        .map(|(seat, r)| {
+            let tags = tags_of(r.id);
+            SeatState {
+                id: r.id,
+                name: r.name.clone(),
+                is_bot: r.is_bot(),
+                seat,
+                power: r.power.round(),
+                cadence: r.cadence.map(f64::round),
+                speed: round2(r.speed),
+                distance: round2(r.distance),
+                on_target_pct: r.on_target_share().map(|share| (share * 100.0).round()),
+                class_kj: (r.class_joules / 1000.0).round(),
+                look: tags.look,
+                tan: tags.tan,
+            }
         })
         .collect();
     ServerMessage::StudioState {
@@ -1302,11 +1322,13 @@ mod tests {
                 route_id: Some("alpine".into()),
                 ftp_w: None,
                 level_w: None,
+                tan: None,
                 device: DeviceKind::Trainer,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
             }
         );
@@ -1320,11 +1342,13 @@ mod tests {
                 route_id: None,
                 ftp_w: None,
                 level_w: Some(245.0),
+                tan: None,
                 device: DeviceKind::Trainer,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
             }
         );
@@ -1436,6 +1460,7 @@ mod tests {
             bot_move: None,
             studio: None,
             look: None,
+            tan: None,
         }
     }
 
@@ -1450,6 +1475,7 @@ mod tests {
             room: 1,
             seat: 4,
             look: None,
+            tan: None,
         };
         let json = serde_json::to_string(&RiderState::studio_seat(&seat)).unwrap();
         assert!(json.contains(r#""studio":{"room":1,"seat":4}"#), "{json}");

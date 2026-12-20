@@ -49,7 +49,7 @@ const storage = () => fakeStorage({
 const byId = (items) => Object.fromEntries(items.map((item) => [item.id, item]));
 
 test("the data items, in order", () => {
-  assert.deepEqual(DATA_ITEMS, ["profile", "rides", "bestLaps", "goals", "progress", "unfinished", "boards", "settings", "device"]);
+  assert.deepEqual(DATA_ITEMS, ["profile", "rides", "bestLaps", "segmentBests", "goals", "progress", "unfinished", "boards", "settings", "device"]);
 });
 
 test("inventory counts each item", async () => {
@@ -57,7 +57,7 @@ test("inventory counts each item", async () => {
   assert.equal(by.profile.count, 1);
   assert.equal(by.rides.count, 2);
   assert.equal(by.bestLaps.count, 1);
-  assert.deepEqual(by.progress.count, { summits: 2, lemons: 12, achievements: 2 });
+  assert.deepEqual(by.progress.count, { summits: 2, lemons: 12, achievements: 2, stamps: 0 });
   assert.equal(by.unfinished.count, 0);
   assert.equal(by.settings.count, 3);
   assert.ok(Object.values(by).every((item) => item.readable));
@@ -88,7 +88,7 @@ test("inventory: broken progress values count as nothing", async () => {
   s.setItem("openradlr.summits", "not json");
   s.setItem("openradlr.achievements", "{broken");
   s.setItem("openradlr.lemons", "lots");
-  assert.deepEqual(byId(await inventory({ storage: s, stores: stores() })).progress.count, { summits: 0, lemons: 0, achievements: 0 });
+  assert.deepEqual(byId(await inventory({ storage: s, stores: stores() })).progress.count, { summits: 0, lemons: 0, achievements: 0, stamps: 0 });
 });
 
 test("export leaves out the private key and the screen key", async () => {
@@ -105,7 +105,7 @@ test("export leaves out the private key and the screen key", async () => {
   assert.equal(data.settings["other.app"], undefined);
   assert.deepEqual(data.rides.map((r) => r.id), ["1", "2"]);
   assert.equal(data.bestLaps.length, 1);
-  assert.deepEqual(data.progress, { summits: ["a", "b"], lemons: 12, achievements: { firstRide: 1, century: 2 } });
+  assert.deepEqual(data.progress, { summits: ["a", "b"], lemons: 12, achievements: { firstRide: 1, century: 2 }, cafeStamps: {} });
   assert.equal(data.unfinished, null);
 });
 
@@ -153,6 +153,26 @@ test("export keeps the unfinished ride but not its photos", async () => {
 
 test("exportFileName uses the local date", () => {
   assert.equal(exportFileName(new Date(2026, 10, 3, 9).getTime()), "openradlr-data-2026-11-03.json");
+});
+
+test("segment bests travel in the account snapshot and export independently of settings", async () => {
+  const segmentBests = { "square:climb:10:60": 6.5 };
+  const source = { storage: storage(), stores: stores(), now: 5 };
+  source.storage.setItem("openradlr.segmentBests", JSON.stringify(segmentBests));
+  for (const data of [await backupSnapshot(source), await exportData(source)]) {
+    assert.deepEqual(data.segmentBests, segmentBests);
+    assert.equal(data.settings["openradlr.segmentBests"], undefined);
+  }
+});
+
+test("the rider can count and clear segment bests separately from laps and settings", async () => {
+  const source = { storage: storage(), stores: stores() };
+  source.storage.setItem("openradlr.segmentBests", '{"square:sprint:30:20":2}');
+  await deleteItem("settings", source);
+  assert.equal(byId(await inventory(source)).segmentBests.count, 1);
+  assert.equal(await deleteItem("segmentBests", source), true);
+  assert.equal(source.storage.getItem("openradlr.segmentBests"), null);
+  assert.equal(byId(await inventory(source)).bestLaps.count, 1);
 });
 
 test("deleteItem: rides clears the ride history only", async () => {
@@ -417,4 +437,14 @@ test("deleting everything clears the boards store", async () => {
   const source = withBoards();
   assert.equal(await deleteItem("everything", { storage: storage(), stores: source }), true);
   assert.equal(source.boards.map.size, 0);
+});
+
+test("café stamps are exported and deleted with progress, and survive clearing settings", async () => {
+  const s = fakeStorage({ "openradlr.cafeStamps": '{"hill-cafe":[1,2,3]}' });
+  const sources = { storage: s, stores: stores() };
+  assert.equal(byId(await inventory(sources)).progress.count.stamps, 3);
+  await deleteItem("settings", sources);
+  assert.deepEqual((await exportData(sources)).progress.cafeStamps, { "hill-cafe": [1, 2, 3] });
+  await deleteItem("progress", sources);
+  assert.equal(s.getItem("openradlr.cafeStamps"), null);
 });
