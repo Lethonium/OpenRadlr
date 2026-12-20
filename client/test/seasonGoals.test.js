@@ -170,6 +170,11 @@ test("goalProgress: a long ride is the longest of all history", () => {
   assert.deepEqual(goalProgress(goal, { records, best: null }), { value: 52 * KM, reached: true });
 });
 
+test("estimated power adds no distance to a goal", () => {
+  const records = [ride(at(2027, 1, 6), 30 * KM, { device: "hr" })];
+  assert.equal(goalProgress(goalOver(10), { records, best: null }).value, 0);
+});
+
 test("goalProgress: phone paddle rides count for no total", () => {
   const goal = goalOver(10);
   const records = [ride(at(2027, 1, 5), 40 * KM), ride(at(2027, 1, 6), 30 * KM, { device: "paddle" })];

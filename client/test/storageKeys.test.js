@@ -28,6 +28,7 @@ const RIDER_KEYS = [
   "openride.layout",
   "openride.route",
   "openride.rideMode",
+  "openradlr.heartPower",
   "openradlr.studio-camera",
   "openradlr.coach-voice",
   "openradlr.audio",

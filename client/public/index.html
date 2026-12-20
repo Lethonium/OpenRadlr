@@ -75,6 +75,7 @@
     <link rel="modulepreload" href="js/ride/ftpTestSession.js" />
     <link rel="modulepreload" href="js/ride/ghostLap.js" />
     <link rel="modulepreload" href="js/ride/goalBoards.js" />
+    <link rel="modulepreload" href="js/ride/heartPower.js" />
     <link rel="modulepreload" href="js/ride/joinAt.js" />
     <link rel="modulepreload" href="js/ride/junction.js" />
     <link rel="modulepreload" href="js/ride/lemons.js" />
@@ -402,6 +403,10 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16" r="3.5" /><circle cx="18" cy="16" r="3.5" /><path d="M6 16l4-7h5l3 7M10 9l-1.5-3H6M14 9l1-3h2" /></svg>
                   <strong data-i18n="devices.smartTrainer">Smart trainer</strong><span data-i18n="start.bluetooth">Bluetooth</span>
                 </button>
+                <button type="button" id="use-hr" class="mode-card" data-mode="hr" role="radio" aria-checked="false" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.5 12.5C-2 6 6 0 12 6c6-6 14 0 8.5 6.5Z" /><path d="M4 12h4l2-3 3 7 2-4h5" /></svg>
+                  <strong data-i18n="hrPower.title">HR strap</strong><span data-i18n="hrPower.hint">Estimated power</span>
+                </button>
                 <button type="button" id="use-paddles" class="mode-card" data-mode="paddles" role="radio" aria-checked="false">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></svg>
                   <strong data-i18n="devices.paddlesLabel">Phone paddles</strong><span data-i18n="start.noBikeNeeded">No bike needed</span>
@@ -444,6 +449,9 @@
                   <p class="field-hint" data-i18n="start.shiftWith">Shift with +/− on a Zwift Click, E/Q or the buttons on screen.</p>
                 </div>
               </div>
+              <div class="mode-panel trainer-only" data-for="hr" hidden>
+                <p class="field-hint" data-i18n="hrPower.note">Power estimated from heart rate can lag behind your effort. Group rides are open. No races, achievements, goals or ride files.</p>
+              </div>
               <div class="mode-panel trainer-only" data-for="paddles" hidden>
                 <p id="paddle-note" class="field-hint" data-i18n="start.rideWithYourThumbs">Ride with your thumbs: tap the left and right paddles in turn, like pedal strokes. A steady rhythm keeps you rolling, sprinting drains your energy. Paddle rides stay in OpenRadlr: no Strava upload and no ride files. They don't open advent doors, earn achievements or count for goals.</p>
               </div>
@@ -464,6 +472,14 @@
                     <button type="button" id="connect-hr" class="secondary small" data-gesture-only data-i18n="start.add">Add</button>
                   </span>
                 </div>
+                <details id="hr-calibration" class="mode-panel trainer-only" data-for="hr" hidden>
+                  <summary class="m-btn" data-i18n="hrPower.calibrate">Calibrate with your strap</summary>
+                  <p class="field-hint" data-i18n="hrPower.guide">Connect your strap. Sit still, then save your resting pulse. Warm up and pedal at your usual FTP effort. When your pulse steadies, save your threshold.</p>
+                  <div class="m-row m-row-start">
+                    <button type="button" class="m-btn" id="hr-rest"></button>
+                    <button type="button" class="m-btn" id="hr-threshold"></button>
+                  </div>
+                </details>
                 <div id="addon-controller" class="device-line addon trainer-only" data-state="idle">
                   <span class="device-dot" aria-hidden="true"></span>
                   <span class="device-text">
@@ -1389,6 +1405,7 @@
                 <div class="menu-page" data-menu-page="race" role="region" aria-labelledby="menu-nav-race-title" hidden>
                   <header class="m-page-head route-only"><div><h2 class="m-display" data-i18n="ride.race">Race</h2><p data-i18n="drawer.raceHint">Start a race and others can join during the countdown (J). Riders who don't join keep riding as before.</p></div></header>
                   <section class="m-panel m-glass route-only">
+                    <p id="hr-race-note" class="m-hint" data-i18n="hrPower.note" hidden>Power estimated from heart rate can lag behind your effort. Group rides are open. No races, achievements, goals or ride files.</p>
                     <p id="race-blocked" class="m-hint" hidden></p>
                     <div id="race-controls" class="m-field">
                       <span id="race-laps-label" class="m-field-label" data-i18n="drawer.laps">Laps</span>
