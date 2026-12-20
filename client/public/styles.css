@@ -1473,32 +1473,6 @@ body:has(#profile-form.workout) .settings-dialog .ride-only {
   font-variant-numeric: tabular-nums;
 }
 
-.ftp-test {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.ftp-test h3 {
-  margin: 0;
-  font-size: 15px;
-}
-
-.workout-picker {
-  display: grid;
-  gap: 8px;
-}
-
-.workout-picker select {
-  width: 100%;
-}
-
-.canvas-workout-preview {
-  /* A fixed height, like .canvas-workout: a percentage would grow with the backing store. */
-  width: 100%;
-  height: 56px;
-}
-
 .muted {
   color: var(--muted);
 }

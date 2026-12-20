@@ -397,6 +397,28 @@ label.m-btn { color: var(--m-ink); }
 .m-confirm .m-row .m-btn { flex: 1 1 140px; }
 
 
+/* Workout picker: a list of rows and a detail of the picked one (Training page) */
+.m-workouts { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: var(--m-s4); position: relative; }
+.m-workouts:has(.m-wlist[hidden]) { grid-template-columns: 1fr; }
+.m-wlist { display: grid; gap: var(--m-s2); align-content: start; }
+.m-wrow {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--m-s3); width: 100%; min-height: var(--m-tap);
+  padding: 0 var(--m-s3); border-radius: var(--m-r-sm); border: 2px solid var(--m-line); background: var(--m-glass-2);
+  color: var(--m-ink); font-size: var(--m-t-sm); font-weight: 600; text-align: left; cursor: pointer;
+  transition: border-color .15s, background .15s, transform .1s;
+}
+.m-wrow:active { transform: scale(.98); }
+.m-wrow[aria-pressed="true"] { border-color: var(--m-accent); color: var(--m-accent); }
+.m-wrow span:last-child { color: var(--m-ink-3); font-weight: 400; white-space: nowrap; }
+@media (hover: hover) { .m-wrow:hover { border-color: var(--m-line-strong); } }
+.m-wlist[hidden] { display: none; }
+.m-wdetail { display: grid; gap: var(--m-s3); align-content: start; min-width: 0; }
+.m-wdetail h3 { margin: 0; font-size: var(--m-t-md); }
+.m-wdetail #workout-info, .m-wftp { display: grid; gap: var(--m-s2); }
+.m-wdetail .canvas-workout-preview { width: 100%; height: 120px; }
+.m-wback { display: none; justify-self: start; }
+.m-wdetail #workout-info[hidden], .m-wftp[hidden] { display: none; }
+
 /* ============================================================
    7. RESPONSIVE — by the app's own width, not the device
    ============================================================ */
@@ -418,6 +440,14 @@ label.m-btn { color: var(--m-ink); }
 }
 /* Phone: bottom tab bar, stacked character screen, sheets from the bottom */
 @container app (max-width: 640px) {
+  .m-workouts { grid-template-columns: 1fr; }
+  /* While a test runs the list is hidden and the detail is the page; otherwise the detail is a sheet a row tap opens. */
+  .m-workouts:not([data-detail-open]):not(:has(.m-wlist[hidden])) .m-wdetail { display: none; }
+  .m-workouts[data-detail-open]:not(:has(.m-wlist[hidden])) .m-wdetail {
+    position: absolute; inset: auto 0 0 0; max-height: 70%; overflow: auto; padding: var(--m-s4);
+    background: var(--m-glass); border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; z-index: 2;
+  }
+  .m-workouts[data-detail-open]:not(:has(.m-wlist[hidden])) .m-wback { display: inline-flex; }
   .m-screen {
     grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto;
     grid-template-areas: "head" "main" "foot" "nav";
