@@ -89,6 +89,7 @@
     <link rel="modulepreload" href="js/ride/segments.js" />
     <link rel="modulepreload" href="js/ride/smoothing.js" />
     <link rel="modulepreload" href="js/ride/splits.js" />
+    <link rel="modulepreload" href="js/ride/suggestWorkout.js" />
     <link rel="modulepreload" href="js/ride/trainingControl.js" />
     <link rel="modulepreload" href="js/ride/vehicle.js" />
     <link rel="modulepreload" href="js/ride/virtualShifting.js" />
@@ -151,6 +152,7 @@
     <link rel="modulepreload" href="js/view/startMenu.js" />
     <link rel="modulepreload" href="js/view/stravaUploadView.js" />
     <link rel="modulepreload" href="js/view/studioWorld.js" />
+    <link rel="modulepreload" href="js/view/suggestionCard.js" />
     <link rel="modulepreload" href="js/view/vehicleView.js" />
     <link rel="modulepreload" href="js/view/viewChoices.js" />
     <link rel="modulepreload" href="js/view/viewControls.js" />
@@ -311,6 +313,16 @@
                 </label>
                 <p id="routes-lede" class="lede" data-i18n="menu.stage.rideLede">Everyone on the same route rides together — friends, strangers and bots.</p>
               </header>
+              <section id="training-suggestion" class="m-row" aria-labelledby="suggestion-title" hidden>
+                <div>
+                  <h2 id="suggestion-title" data-i18n="suggestion.title">Suggested today</h2>
+                  <strong id="suggestion-summary" aria-live="polite"></strong>
+                </div>
+                <div class="m-row m-row-start">
+                  <button type="button" id="suggestion-start" class="m-btn m-strong" aria-describedby="suggestion-summary" data-i18n="suggestion.start">Start</button>
+                  <button type="button" id="suggestion-other" class="m-btn" data-i18n="suggestion.alternative">Something else</button>
+                </div>
+              </section>
               <!-- The window the drone camera looks through (and the map until the island is ready). -->
               <figure id="menu-stage" class="menu-stage">
                 <canvas id="menu-map" class="menu-map" aria-label="Map of the island with the picked route" data-i18n-attr="aria-label:menu.map.label"></canvas>

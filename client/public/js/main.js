@@ -50,6 +50,8 @@ import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
 import { RidePause } from "./ride/ridePause.js";
+import { suggestWorkout } from "./ride/suggestWorkout.js";
+import { bindSuggestion, workoutOption } from "./view/suggestionCard.js";
 import { planGoalBoards } from "./ride/goalBoards.js";
 import { createGoalSheet } from "./view3d/posters/goalSheet.js";
 import { createCanvas, paintPoster } from "./view3d/posters/paint.js";
@@ -76,7 +78,7 @@ import { draftInfo } from "./ride/draft.js";
 import { applyDifficulty } from "./ride/difficulty.js";
 import { RideSession } from "./ride/rideSession.js";
 import { TrainingControl } from "./ride/trainingControl.js";
-import { PRESET_WORKOUTS, parseZwo, totalDuration, segmentLabel, workoutDescription, workoutName } from "./ride/workout.js";
+import { PRESET_WORKOUTS, parseZwo, segmentLabel, workoutDescription, workoutName } from "./ride/workout.js";
 import { Gearbox, shiftingCommand } from "./ride/virtualShifting.js";
 import { climbFeelVisible } from "./ride/climbFeel.js";
 import { RiderSmoother } from "./ride/smoothing.js";
@@ -762,13 +764,13 @@ const app = {
   updateDismissed: false,
   /** Counts rider switches: a read that started for an earlier rider must not draw its result (#112). */
   riderGeneration: 0,
-  /** The active rider's kept ride records for the advent calendar; null until read. */
-  adventRecords: null,
-  // What the active rider's kept rides earned, latched alongside `adventRecords`.
+  /** The active rider's kept rides for the advent calendar and workout suggestions; null until read. */
+  menuRecords: null,
+  // What the active rider's kept rides earned, latched alongside `menuRecords`.
   adventEarned: {},
   profile: profiles.load(),
   /** The season goals as stored, and the rides and best laps their weeks are computed from. */
-  goals: { rhythmStartMs: null, goals: [] },
+  goals: loadGoals(browserStorage()),
   goalData: null,
   /** The workout card picked in the start menu (a preset id) and the figure chip pressed on it (index or null). */
   workoutPick: null,
@@ -1341,11 +1343,8 @@ function initSetup() {
   initDiagnostics();
   initScreens();
   initStartVehicle();
-  initStartMenu();
-  initRiderSwitcher();
-  initRecovery();
-  $("profile-form").addEventListener("submit", (event) => {
-    event.preventDefault();
+  const submit = (suggested = null) => {
+    if ($("join").disabled) return;
     // A locked rider starts nothing until their PIN was entered (#114).
     if (!canOpen(riders, riders.active, unlockedRider)) return;
     const action = $("join").dataset.action;
@@ -1354,8 +1353,18 @@ function initSetup() {
     if (action === "board") return boardFromMenu();
     const typed = $("board-code").value.trim();
     if (typed && action !== "workout") return showSetupError(normaliseCode(typed).error);
-    joinRide().catch(joinFailed);
+    joinRide(null, suggested).catch(joinFailed);
+  };
+  $("profile-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submit();
   });
+  showSuggestion = bindSuggestion({
+    summary: $("suggestion-summary"), start: $("suggestion-start"), other: $("suggestion-other"), onStart: submit,
+  });
+  initStartMenu();
+  initRiderSwitcher();
+  initRecovery();
   initProfile();
   initSettingsDialog();
   bindAccount();
@@ -2101,7 +2110,7 @@ function applyRoster(roster) {
   // Progress: the season goals, and what the profile and goals pages read from the history.
   loadGoalsState();
   // The calendar waits for the new rider's rides, not the last rider's doors.
-  app.adventRecords = null;
+  app.menuRecords = null;
   app.adventEarned = {};
   app.profileData = null;
   app.goalData = null;
@@ -2406,6 +2415,16 @@ function renderStartMenu() {
     join.textContent = action.label;
     join.dataset.action = action.kind;
   }
+  renderSuggestion();
+}
+
+let showSuggestion;
+function renderSuggestion() {
+  const join = $("join");
+  const card = $("training-suggestion");
+  card.hidden = !app.menuRecords || $("setup").dataset.activity !== "ride" || !canOpen(riders, riders.active, unlockedRider);
+  const canStart = !join.disabled && join.dataset.action === "ride" && Boolean(app.info);
+  showSuggestion(card.hidden ? null : suggestWorkout(app.menuRecords, app.profile.ftp, app.goals, Date.now()), canStart);
 }
 
 function renderSharing(route = pickRoute(routesOf(app.info), app.routeId)) {
@@ -2428,11 +2447,11 @@ function adventDoorsNow(records, nowMs) {
 function renderAdventMenu(routes = routesOf(app.info)) {
   const nowMs = Date.now();
   const section = $("advent");
-  section.hidden = !adventOpen(nowMs) || !app.adventRecords;
+  section.hidden = !adventOpen(nowMs) || !app.menuRecords;
   if (section.hidden) return;
   const rideRoutes = routes.filter((route) => activityOf(route) === "ride");
   const strip = adventStrip({
-    doors: adventDoorsNow(app.adventRecords, nowMs),
+    doors: adventDoorsNow(app.menuRecords, nowMs),
     nowMs,
     offered: new Set(rideRoutes.map((route) => route.id)),
     names: new Map(rideRoutes.map((route) => [route.id, route.name])),
@@ -3081,12 +3100,13 @@ function keepFormEdits() {
   if (app.ride) return;
   app.profile = profiles.save(keepValid(app.profile, formProfile()));
   $("ftp-source").textContent = ftpProvenance(app.profile, { locale: getLocale() });
+  renderSuggestion();
   // The rider button shows the name just typed.
   renderRiderSwitcher();
 }
 
 /** @param {{snapshot: object, photos: object[]} | null} [restored] an autosaved ride to continue (#73) */
-async function joinRide(restored = null) {
+async function joinRide(restored = null, suggested = null) {
   // Codes count for this join attempt only, also when it fails early.
   const vehicleCode = app.vehicleCode;
   const boardCode = app.pendingBoardCode;
@@ -3220,7 +3240,7 @@ async function joinRide(restored = null) {
     onError: (error) => notify(t("ride.trainerError", { message: error.message }), "error"),
   });
   app.session.start();
-  await startRide();
+  await startRide(suggested);
 }
 
 /** The café workout (#77): joins the default route's world without a trainer and runs the plan. */
@@ -3560,7 +3580,7 @@ function stampExercise(rider) {
   return { ...rider, exerciseSince: app.exerciseSince.get(rider.id).since };
 }
 
-async function startRide() {
+async function startRide(suggested = null) {
   // Its world is loaded and warmed up behind the loading screen: the ride comes out from under it.
   $("loading").hidden = true;
   applyFirstRunQuality();
@@ -3620,7 +3640,10 @@ async function startRide() {
   initShifting();
   initHudCommon();
   if (app.studio) startStudio({ simulated, setSimPower });
-  else startRoad({ simulated, setSimPower });
+  else {
+    startRoad({ simulated, setSimPower });
+    if (suggested) app.training.startWorkout(suggested);
+  }
   startGoals();
 
   app.recorder = new RideRecorder();
@@ -4442,9 +4465,10 @@ function reconcileAchievements(records, rider = riders.active) {
   if (next !== state) saveAchievements(storage, next);
   // The advent calendar is drawn from the same rides.
   if (rider === riders.active) {
-    app.adventRecords = records;
+    app.menuRecords = records;
     app.adventEarned = next.earned;
     renderAdventMenu();
+    renderSuggestion();
   }
   return next;
 }
@@ -5333,6 +5357,7 @@ function loadGoalsState() {
 function saveGoalsState(state) {
   if (!saveGoals(browserStorage(), state)) return false;
   app.goals = state;
+  renderSuggestion();
   return true;
 }
 
@@ -7249,11 +7274,12 @@ function adjustErg(direction) {
 
 function renderWorkoutOptions(selected) {
   const select = $("workout-select");
+  const { fatigued } = suggestWorkout(app.menuRecords ?? [], app.profile.ftp, app.goals, Date.now());
   select.replaceChildren(
     ...app.workouts.map((workout, index) => {
       const option = document.createElement("option");
       option.value = String(index);
-      option.textContent = t("workout.option", { name: workoutName(workout), min: Math.round(totalDuration(workout) / 60) });
+      option.textContent = workoutOption(workout, fatigued);
       return option;
     }),
   );
