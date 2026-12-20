@@ -7,7 +7,7 @@
 export const PROTOCOL_VERSION = 2;
 export const CLIENT_VERSION = "web-0.1.0";
 
-export const ClientMessages = Object.freeze({
+const handshake = {
   hello: () => ({ type: "hello", protocol_version: PROTOCOL_VERSION, client_version: CLIENT_VERSION }),
   join: ({ name, weightKg, publicKey, signature, routeId, ftp, level, device, vehicleCode, resumeToken, resume, screenKey, shareEffort }) => ({
     type: "join",
@@ -36,6 +36,18 @@ export const ClientMessages = Object.freeze({
     // This tablet is the host of a paired second screen (docs/protocol.md, Second screens).
     ...(screenKey ? { screen_key: screenKey } : {}),
   }),
+};
+
+export const ClientMessages = Object.freeze({
+  hello: handshake.hello,
+  /** A free start can follow a pace partner. A saved position or vehicle takes precedence. */
+  join: (profile) => {
+    const message = handshake.join(profile);
+    if (Number.isFinite(profile.pacerWkg) && !message.vehicle_code && !message.resume_token && !message.resume && message.device !== "workout") {
+      message.pacer_wkg = profile.pacerWkg;
+    }
+    return message;
+  },
   telemetry: ({ power, cadence }) => ({
     type: "telemetry",
     power: Number.isFinite(power) ? power : 0,

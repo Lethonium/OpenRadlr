@@ -1721,6 +1721,8 @@ export default {
   "look.option.helmetStyle.antlers": "Bois de renne",
   "look.option.glasses.off": "Non",
   "look.option.glasses.on": "Oui",
+  "menu.pacer.label": "Rouler avec un meneur (W/kg)",
+  "menu.pacer.off": "Sans",
   "look.option.bike.road": "Route",
   "look.option.bike.city": "Ville",
   "look.option.bike.gravel": "Gravel",

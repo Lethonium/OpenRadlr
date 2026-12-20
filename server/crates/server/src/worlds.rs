@@ -15,6 +15,7 @@ pub struct WorldEntry {
     pub file: Arc<RouteFile>,
     pub length_m: f64,
     pub elevation_gain_m: f64,
+    pub pacers_wkg: Vec<f64>,
     /// The game of the route's map (shared with the map's other routes).
     pub game: GameHandle,
     /// The route is shared with other apps through a connected OpenBikeNet link.
@@ -167,6 +168,7 @@ mod tests {
                 file: Arc::new((*f).clone()),
                 length_m: 1200.0,
                 elevation_gain_m: 0.0,
+                pacers_wkg: Vec::new(),
                 game: game.clone(),
                 shared: false,
             })

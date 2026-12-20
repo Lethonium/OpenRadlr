@@ -57,6 +57,7 @@ pub enum Action {
         weight_kg: f64,
         /// `None` joins the server's default route.
         route_id: Option<String>,
+        pacer_wkg: Option<f64>,
         ftp_w: Option<f64>,
         level_w: Option<f64>,
         tan: Option<u8>,
@@ -299,6 +300,7 @@ impl Session {
                     level_w,
                     tan,
                     device,
+                    pacer_wkg,
                     vehicle_code,
                     resume_token,
                     resume,
@@ -336,6 +338,7 @@ impl Session {
                         level_w,
                         tan,
                         device,
+                        pacer_wkg: None,
                         vehicle_code: None,
                         resume_token,
                         resume: None,
@@ -353,6 +356,7 @@ impl Session {
                         level_w,
                         tan,
                         device,
+                        pacer_wkg,
                         vehicle_code,
                         resume_token,
                         resume,
@@ -604,6 +608,7 @@ mod tests {
                 level_w: None,
                 tan: None,
                 device: DeviceKind::Trainer,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
@@ -686,6 +691,7 @@ mod tests {
                 level_w: None,
                 tan: None,
                 device: DeviceKind::Trainer,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
@@ -923,11 +929,12 @@ mod tests {
     fn a_workout_join_drops_vehicle_codes_and_resume_points() {
         let mut s = session();
         s.on_text(HELLO, 0.0);
-        let join = r#"{"type":"join","name":"Anna","weight_kg":70,"device":"workout","vehicle_code":"ABC","resume":{"route_id":"loop","distance_m":500}}"#;
+        let join = r#"{"type":"join","name":"Anna","weight_kg":70,"device":"workout","pacer_wkg":2.2,"vehicle_code":"ABC","resume":{"route_id":"loop","distance_m":500}}"#;
         assert!(matches!(
             s.on_text(join, 0.1),
             Action::Join {
                 device: DeviceKind::Workout,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume: None,
                 ..

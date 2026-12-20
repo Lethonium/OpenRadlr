@@ -143,6 +143,8 @@ impl Team {
 pub struct BotProfile {
     /// Sustainable power per kg (functional threshold power, used as critical power).
     pub ftp_wkg: f64,
+    /// A pace partner holds this power per kg instead of making tactical moves.
+    pub pacer_wkg: Option<f64>,
     pub weight_kg: f64,
     pub style: RidingStyle,
     pub team: Team,
@@ -183,6 +185,7 @@ impl BotProfile {
         let style = RidingStyle::of_name(name);
         let (light, heavy) = style.weight_kg();
         Self {
+            pacer_wkg: None,
             ftp_wkg: rng.range_f64(2.0, 4.5),
             weight_kg: rng.range_f64(light, heavy),
             style,
@@ -542,6 +545,10 @@ impl BotBrain {
     /// Power in watts for the next `dt` seconds. The noise is a slowly
     /// drifting (AR(1)) process so bots do not ride like clockwork.
     pub fn power(&mut self, situation: &BotSituation, rng: &mut dyn RandomSource, dt: f64) -> f64 {
+        if let Some(wkg) = self.profile.pacer_wkg {
+            let effort = if situation.grade_percent >= 3.0 { 0.95 } else { 1.0 };
+            return wkg * self.profile.weight_kg * effort;
+        }
         self.decide(situation, rng, dt);
         let decay = (-dt / self.tuning.noise_time_constant_s).exp();
         self.noise = self.noise * decay + (1.0 - decay * decay).sqrt() * rng.standard_normal();
@@ -770,6 +777,7 @@ mod tests {
     fn profile(style: RidingStyle) -> BotProfile {
         BotProfile {
             ftp_wkg: 3.0,
+            pacer_wkg: None,
             weight_kg: 70.0,
             style,
             team: Team::Moos,
