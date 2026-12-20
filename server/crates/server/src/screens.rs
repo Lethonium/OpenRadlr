@@ -291,6 +291,7 @@ mod tests {
             draft_team: None,
             team: None,
             style: None,
+            is_buddy: false,
             bot_move: None,
             studio: None,
             look: None,

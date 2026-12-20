@@ -29,6 +29,15 @@ pub const PROTOCOL_VERSION: u32 = 2;
 // Client -> server
 // ---------------------------------------------------------------------------
 
+/// A cast member and a coarse hint for their pace. Never broadcast the history.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct BuddyHint {
+    pub name: String,
+    pub days_away: Option<u16>,
+    #[serde(default)]
+    pub recent_load: u16,
+}
+
 /// Where the ride left off: the road to sit back on and how far along it.
 /// Applied only to a plain join; a vehicle code ignores it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -93,6 +102,7 @@ pub enum ClientMessage {
         /// on the road. Unknown entries are ignored.
         #[serde(default)]
         features: Vec<String>,
+        buddy: Option<BuddyHint>,
     },
     Telemetry {
         power: f64,
@@ -572,6 +582,9 @@ pub struct RiderState {
     pub id: RiderId,
     pub name: String,
     pub is_bot: bool,
+    /// Visible only to the rider who picked this bot.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_buddy: bool,
     /// The id of the route the rider rides; `None` off every route (#15).
     pub route: Option<String>,
     /// Position on the lap of the rider's route in metres (off-route: metres
@@ -662,6 +675,7 @@ impl RiderState {
             draft_team: None,
             team: None,
             style: None,
+            is_buddy: false,
             bot_move: None,
             studio: None,
             look: None,
@@ -692,6 +706,7 @@ impl RiderState {
             draft_team: None,
             team: None,
             style: None,
+            is_buddy: false,
             bot_move: None,
             studio: Some(StudioPlace {
                 room: s.room,
@@ -1059,6 +1074,7 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
         id: r.id,
         name: r.name.clone(),
         is_bot: r.is_bot(),
+        is_buddy: viewer.is_some_and(|id| world.buddy_owner(r.id) == Some(id)),
         route: r.off_route.is_none().then(|| route.id().to_owned()),
         distance: round2(r.position),
         road: world.road_of(r).map(|road| RoadState {
@@ -1385,6 +1401,7 @@ mod tests {
                 screen_key: None,
                 share_effort: true,
                 features: vec![],
+                buddy: None,
             }
         );
         assert_eq!(
@@ -1405,6 +1422,7 @@ mod tests {
                 screen_key: None,
                 share_effort: true,
                 features: vec![],
+                buddy: None,
             }
         );
         let paddler =
@@ -1513,6 +1531,7 @@ mod tests {
             draft_team: None,
             team: None,
             style: None,
+            is_buddy: false,
             bot_move: None,
             studio: None,
             look: None,

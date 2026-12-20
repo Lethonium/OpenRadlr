@@ -10,7 +10,8 @@ use crate::guard::{ConnectionLimits, TokenBucket};
 use crate::moderation::ReportReason;
 use crate::pair_codes::PAIR_CODE_TTL_S;
 use crate::protocol::{
-    valid_look, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint, ServerMessage, Side, PROTOCOL_VERSION,
+    valid_look, BuddyHint, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint, ServerMessage, Side,
+    PROTOCOL_VERSION,
 };
 use crate::screens::WatchView;
 use crate::studio::STUDIO_ID;
@@ -71,6 +72,7 @@ pub enum Action {
         share_effort: bool,
         /// Optional extras the client asked for (see `ClientMessage::Join`).
         features: Vec<String>,
+        buddy: Option<BuddyHint>,
         /// The rider's public key, if they proved holding it by signing this connection's
         /// challenge (ADR 0032); `None` for an unsigned join.
         rider_key: Option<String>,
@@ -303,6 +305,7 @@ impl Session {
                     screen_key,
                     share_effort,
                     features,
+                    buddy,
                     public_key,
                     signature,
                 },
@@ -339,6 +342,7 @@ impl Session {
                         screen_key,
                         share_effort,
                         features,
+                        buddy: None,
                         rider_key,
                     },
                     _ => Action::Join {
@@ -355,6 +359,7 @@ impl Session {
                         screen_key,
                         share_effort,
                         features,
+                        buddy,
                         rider_key,
                     },
                 },
@@ -605,6 +610,7 @@ mod tests {
                 screen_key: None,
                 share_effort: true,
                 features: vec![],
+                buddy: None,
                 rider_key: None,
             }
         );
@@ -686,6 +692,7 @@ mod tests {
                 screen_key: None,
                 share_effort: true,
                 features: vec![],
+                buddy: None,
                 rider_key: None,
             }
         );
