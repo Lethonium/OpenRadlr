@@ -144,6 +144,9 @@ import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
 import { startKeepalive } from "./workout/keepalive.js";
 import { ownAvatar } from "./workout/ownAvatar.js";
 import { createCue } from "./workout/cue.js";
+import { AudioMixer } from "./audio/mixer.js";
+import { createRideAudio } from "./audio/synthesis.js";
+import { renderAudioControls } from "./view/audioControls.js";
 import { gymOfRoute } from "./workout/gymSpots.js";
 import { statueRows } from "./workout/venues.js";
 import { WorkoutStudioView, blockProgress, highlightedFigure, resyncWorkout, startingViewMode, summaryText, workoutHudText } from "./view/workoutStudioView.js";
@@ -741,6 +744,7 @@ let unlockedRider = isLocked(riders, riders.active) ? null : riders.active;
 
 /** Everything that belongs to the active rider; device keys go through `rawStorage`. */
 const riderStore = riderStorage(rawStorage, activeRider);
+const audio = new AudioMixer({ storage: riderStore, createContext: () => globalThis.AudioContext ? new AudioContext() : null });
 
 /** The key pair of rider `id` (or of whoever is active, for a function), in their own database (ADR 0032). */
 const riderKeys = (id) => new RiderKey({ store: indexedDbStore(() => riderDbName("openradlr-keys", typeof id === "function" ? id() : id)) });
@@ -1005,7 +1009,7 @@ const app = {
   workoutHeartRate: null,
   workoutUnsubscribe: null,
   workoutKeepalive: null,
-  workoutAudio: null,
+  rideAudio: null,
   coachVoice: readSetting(COACH_VOICE_KEY) === "on",
   /**
    * The ride being joined or ridden ({unbindKeyboard}), null in the menu.
@@ -1274,6 +1278,10 @@ function refreshMyLook() {
 }
 
 function initSetup() {
+  // The join itself awaits the server and can outlive the browser's user activation.
+  for (const event of ["pointerdown", "touchend", "keydown"]) {
+    window.addEventListener(event, () => audio.start(), { capture: true, passive: true });
+  }
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
   // The start settings: the same controls and pictures as the ride's View page.
@@ -2122,6 +2130,7 @@ function applyRoster(roster) {
   app.lemonHunt = null;
   app.lemonTotal = 0;
   app.milestones = null;
+  audio.reload();
   // Settings of the rider (the view, camera, layout and quality are read when a ride starts).
   const time = readSetting(TIME_KEY);
   app.timeMode = TIME_MODES.includes(time) ? time : "day";
@@ -3340,8 +3349,7 @@ function endRide() {
   app.workoutUnsubscribe?.();
   app.workoutKeepalive?.();
   app.workoutKeepalive = null;
-  app.workoutAudio?.close?.().catch?.(() => {});
-  app.workoutAudio = null;
+  stopRideAudio();
   app.workoutView?.dispose();
   app.view3d?.setStatueGlow(null, null);
   document.body.classList.remove("working-out");
@@ -3444,7 +3452,6 @@ function endRide() {
     workoutHeartRate: null,
     workoutUnsubscribe: null,
     workoutKeepalive: null,
-    workoutAudio: null,
     eventRide: null,
     eventStartedAt: null,
     eventResults: null,
@@ -3505,6 +3512,7 @@ function wireConnection(connection) {
     // Humans on other routes still go in the Riders drawer, under their route's name.
     const elsewhere = riders.filter((rider) => ridesElsewhere(rider, app.route.id));
     app.state = { ...message, riders: riders.filter(onMyRoute), elsewhere };
+    if (app.capture) updateRideAudio(me, app.state.riders);
     // The workout screen has none of the ride panels.
     if (!app.workout) updatePanels();
     if (!app.workout && app.route) callBotMoves(riders, me);
@@ -3528,6 +3536,7 @@ function wireConnection(connection) {
     updateStudioPanels();
     if (app.capture) {
       const me = message.riders.find((r) => r.id === app.riderId) ?? null;
+      updateRideAudio(me);
       app.capture.onStudioState(me, { trackDistance: !(nativeRide?.active && app.nativeSyncing) });
       app.rideDistance = app.capture.distance;
     }
@@ -3687,6 +3696,7 @@ async function startRide(suggested = null) {
   startAutosave();
   startDisplayFeed();
   notify(t("ride.welcome", { server: info.server_name }));
+  if (audio.context && audio.firstRide()) notify(t("audio.hint"));
   if (app.crashNotice) notify(app.crashNotice);
   app.crashNotice = null;
   // One loop per ride: it ends with the ride.
@@ -3857,6 +3867,7 @@ function startRoad({ simulated, setSimPower }) {
     // ERG target or workout intensity; otherwise the simulated trainer's power.
     powerUp: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(+1) : simulated && setSimPower(app.trainer.power + 10)),
     powerDown: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(-1) : simulated && setSimPower(app.trainer.power - 10)),
+    toggleMute,
     shiftUp: () => shift(+1),
     shiftDown: () => shift(-1),
     toggleView: () => setViewMode(nextViewMode(app.viewMode, { has3d: Boolean(app.view3d) || canLoadWorld(), hasSide: Boolean(app.view2d) || canLoadWorld() })),
@@ -4004,11 +4015,11 @@ function startWorkout() {
   $("workout-hud").hidden = false;
   app.workoutView = new WorkoutStudioView($("workout-hud"));
   app.workoutHeartRate = null;
-  app.workoutAudio = "AudioContext" in globalThis ? new AudioContext() : null;
   // The server drops a joined connection after 120 s of silence: repeat the exercise as a keepalive.
   app.workoutKeepalive = startKeepalive({ send: (exercise, side) => app.connection?.workout(exercise, side), current: () => [app.workout?.currentExercise() ?? null, app.workout?.currentSide() ?? null] });
   app.workoutCue = createCue({
-    audioContext: app.workoutAudio,
+    audioContext: audio.context,
+    destination: audio.channels.cues,
     vibrate: navigator.vibrate ? (ms) => navigator.vibrate(ms) : null,
   });
   app.workoutUnsubscribe = app.heartRateMonitor?.on("data", ({ heartRate }) => {
@@ -4027,7 +4038,7 @@ function startWorkout() {
   // After the reconnector gave up: end the workout (its record is kept), or try again.
   $("finish-and-save").addEventListener("click", () => run(app.workout.end()));
   $("keep-trying").addEventListener("click", () => connectionLost(app.connection));
-  app.actions = { togglePause };
+  app.actions = { togglePause, toggleMute };
   app.ride.unbindKeyboard = bindKeyboard(window, app.actions);
 
   initViews();
@@ -4154,6 +4165,7 @@ function startStudio({ simulated, setSimPower }) {
   app.actions = {
     powerUp: () => adjust(+1),
     powerDown: () => adjust(-1),
+    toggleMute,
     shiftUp: () => shift(+1),
     shiftDown: () => shift(-1),
     cycleCamera: () => cycleCamera(),
@@ -4224,10 +4236,11 @@ function studioSceneRiders(state) {
 
 /** The coach reads a cue out loud, if the rider wants that. */
 function speak(text) {
-  if (!app.coachVoice || !("speechSynthesis" in globalThis)) return;
+  if (!app.coachVoice || audio.settings.muted || !("speechSynthesis" in globalThis)) return;
   speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = getLocale();
+  utterance.volume = audio.settings.master / 100;
   speechSynthesis.speak(utterance);
 }
 
@@ -4963,9 +4976,42 @@ function boardItem(entry, generation) {
   return { element: item, painted };
 }
 
-/** The start menu's settings: the in-game menu's frame over the start menu, with its View, Ride and Devices pages. */
+function changeAudio(change) {
+  audio.set(change);
+  if ((audio.settings.muted || !audio.settings.master) && app.studio) globalThis.speechSynthesis?.cancel();
+}
+
+function toggleMute() {
+  changeAudio({ muted: !audio.settings.muted });
+  const control = $("ride-audio").querySelector(".m-switch");
+  if (control) control.checked = audio.settings.muted;
+  notify(t(audio.settings.muted ? "audio.muted" : "audio.unmuted"));
+}
+
+function stopRideAudio() {
+  app.rideAudio?.stop();
+  app.rideAudio = null;
+}
+
+// Follow server ticks, independently of how fast the screen draws. In the
+// studio the bike stays put, but breathing and the chain still follow effort.
+function updateRideAudio(me, riders) {
+  if (!audio.context || !me || document.hidden || app.finished || app.offline || app.pausedFrom !== null) return stopRideAudio();
+  app.rideAudio ??= createRideAudio({ context: audio.context, destination: audio.channels.ride, random: Math.random });
+  const { power, cadence } = app.session.freshReading();
+  const draft = riders && draftInfo(me, riders, app.route);
+  app.rideAudio.update({ power, cadence, ftp: app.profile.ftp, speed: riders ? me.speed : 0, savingPercent: draft?.savingPercent });
+  if (riders) app.rideAudio.checkPass(app.route, me, riders, powerZone(power, app.profile.ftp) === 6);
+}
+
+/** Settings before joining a ride. */
 function initSettingsDialog() {
-  app.settingsDialog = createMenuDialog({ root: $("settings-dialog"), stack: panels, pages: ["view", "ride", "devices"] });
+  app.settingsDialog = createMenuDialog({
+    root: $("settings-dialog"), stack: panels, pages: ["view", "ride", "sound", "devices"],
+    onPage: (page) => {
+      if (page === "sound") renderAudioControls($("start-audio"), audio.settings, changeAudio);
+    },
+  });
   $("start-settings-open").addEventListener("click", () => app.settingsDialog.open());
 }
 
@@ -5874,7 +5920,10 @@ function checkMilestones(me, time) {
   }
   const onRoute = me.route !== OFF_ROUTE_ID;
   const reached = app.milestones.update({ rideDistanceM: app.rideDistance, rideClimbedM: app.rideClimbedM, route: onRoute ? app.route : null, routeM: onRoute ? me.distance : null });
-  if (reached.some((m) => m.kind === "summit")) writeSetting(SUMMITS_KEY, JSON.stringify([...app.milestones.summits]));
+  if (reached.some((m) => m.kind === "summit")) {
+    app.rideAudio?.play("summit");
+    writeSetting(SUMMITS_KEY, JSON.stringify([...app.milestones.summits]));
+  }
   if (reached.length || earned.length) showMilestone(reached.map(milestoneText).join(" · "), earned);
 }
 
@@ -6035,6 +6084,7 @@ function finishRide() {
       .catch((error) => { app.nativeFinishing = null; notify(t("nativeRide.failed"), "error"); console.warn(error); });
     return;
   }
+  stopRideAudio();
   app.menuDialog?.cancelConfirm();
   app.viewPopover?.close();
   $("reconnecting").hidden = true;
@@ -6246,6 +6296,7 @@ function rideKept() {
 /** The socket closed mid-ride: keep riding and try to get back on. */
 function connectionLost(lost) {
   if (!app.ride || app.reconnector?.running) return;
+  stopRideAudio();
   app.offline = true;
   $("disconnected").hidden = true;
   $("reconnecting").hidden = false;
@@ -6484,6 +6535,7 @@ function initRecovery() {
       if (nativeRide?.active) { app.nativeSyncing = true; nativeRide.flush().catch((error) => { app.nativeSyncing = false; console.warn(error); }); }
       return;
     }
+    stopRideAudio();
     if (nativeRide?.active) { app.nativeWasHidden = true; app.nativeSyncing = true; }
     saveRide();
     saveWorkoutRecord();
@@ -6715,6 +6767,7 @@ function shift(direction) {
   const from = app.gearbox.gear;
   const changed = direction > 0 ? app.gearbox.shiftUp() : app.gearbox.shiftDown();
   if (!changed) return deviceLog.info(`Shift ignored: already in the ${direction > 0 ? "hardest" : "easiest"} gear (${from})`);
+  app.rideAudio?.play("shift");
   deviceLog.info(`Gear ${from} → ${app.gearbox.gear}`);
   renderGear();
   refreshResistance();
@@ -6875,6 +6928,7 @@ function initMenu() {
       syncOverview(page);
       if (page === "goals") renderMenuGoals();
       if (page === "view") app.viewPage?.refresh();
+      if (page === "settings") renderAudioControls($("ride-audio"), audio.settings, changeAudio);
     },
     onChange: ({ open, confirming }) => {
       syncOverview(app.menuDialog?.page ?? null);
@@ -8002,6 +8056,7 @@ function performPause(actions, time) {
   for (const action of actions) {
     switch (action) {
       case "pauseTimer":
+        stopRideAudio();
         app.pausedFrom = time;
         app.recorder.pause(Date.now());
         app.training.held = true;

@@ -291,3 +291,11 @@ test("a running race shows to everyone; no race and its countdown show no pill",
   assert.equal(showsRaceStatus({ phase: "idle" }, 9), false);
   assert.equal(showsRaceStatus({}, 9), false);
 });
+
+test("holding U only toggles mute once", () => {
+  const target = new EventTarget();
+  let presses = 0;
+  bindKeyboard(target, { toggleMute: () => presses++ });
+  for (const repeat of [false, true]) target.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyU", repeat }));
+  assert.equal(presses, 1);
+});

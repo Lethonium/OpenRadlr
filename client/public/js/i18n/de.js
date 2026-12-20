@@ -1577,6 +1577,16 @@ export default {
   "look.slot.frame": "Rahmen",
   "look.slot.frameAccent": "Rahmenakzent",
   "look.slot.trailer": "Anhänger",
+
+  "audio.title": "Ton",
+  "audio.master": "Gesamtlautstärke",
+  "audio.ride": "Fahrer und Rad",
+  "audio.cues": "Trainingssignale",
+  "audio.mute": "Stummschalten",
+  "audio.hint": "Passe den Ton in den Einstellungen an oder drücke U zum Stummschalten.",
+  "audio.muted": "Ton aus",
+  "audio.unmuted": "Ton an",
+
   "look.option.style.modern": "Modern",
   "look.option.style.classic": "Klassischer Fahrer mit Rad",
   "look.option.skin.light": "Hell",
