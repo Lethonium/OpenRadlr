@@ -138,6 +138,7 @@ export class TrainingControl extends Emitter {
   targetWatts() {
     if (this.player) {
       const state = this.workoutState();
+      if (state?.segment?.free) return null;
       return Math.round((state?.targetWatts ?? 0) * this.intensity);
     }
     return this.mode === "erg" ? this.ergTarget : null;

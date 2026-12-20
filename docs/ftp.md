@@ -20,6 +20,18 @@ whether the power came from a real trainer or power meter):
 These are the same ideas other training tools use under trademarked names;
 OpenRadlr only says "weighted power" and "Load".
 
+## Plan a workout
+
+During a ride, open **Menu → Training → New workout**. Add and rearrange
+blocks, set an optional cadence and use **Save** to put the workout in your
+library. Choose **Start workout** to ride it. **Edit workout** also works
+on an imported `.zwo`. Use **Export .zwo** to take a copy to another app.
+
+Power entered in watts is stored relative to your current FTP. The preview
+estimates load from the squared target over time, with 100 points for one
+hour at FTP. Free riding adds time without a power target. The measured load
+after a ride can differ because it uses your recorded power.
+
 ## Estimating FTP from rides
 
 After a ride is saved, the best efforts of the **last 90 days** (all rides

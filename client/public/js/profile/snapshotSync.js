@@ -25,6 +25,7 @@ import { PLAN_KEY } from "./planSchedule.js";
 import { GOALS_KEY } from "./seasonGoals.js";
 import { SEGMENT_BESTS_KEY, loadSegmentBests, mergeSegmentBests } from "./segmentBests.js";
 import { LOOK_KEY } from "./riderLook.js";
+import { adoptWorkouts } from "./workoutLibrary.js";
 
 /** The synced fields with their values and dates, as the last run left them (a rider key). */
 export const FIELDS_KEY = "openradlr.account.fields";
@@ -164,6 +165,7 @@ export async function adoptSnapshots({ storage, ghosts, remotes, riders = null, 
   };
   const snapshots = remotes.filter((remote) => isObject(remote?.snapshot));
   await step(() => adoptFields(storage, snapshots, now));
+  await step(() => adoptWorkouts(storage, snapshots));
   await step(() => adoptProgress(storage, snapshots));
   await step(() => adoptLemons(storage, snapshots, riders));
   await step(() => adoptLaps(ghosts, snapshots));

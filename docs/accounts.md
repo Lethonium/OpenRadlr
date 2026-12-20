@@ -17,6 +17,10 @@ keeps its fastest time
 ([ADR 0042](adr/0042-account-profile-sync.md),
 [spec](superpowers/specs/2026-12-10-account-profile-sync-design.md)).
 
+Saved custom workouts sync separately by workout. Deleting one in the
+editor removes it on other devices at their next sync. Resetting settings
+clears only the local copy ([ADR 0044](adr/0044-workout-library.md)).
+
 Accounts are meant for the official server (`app.openradlr.com`). A server
 without them behaves as before: riders' progress stays on their devices.
 

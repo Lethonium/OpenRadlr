@@ -191,6 +191,9 @@ import { AccountClient } from "./net/account.js";
 import { createPasskey, getPasskey, passkeysAvailable } from "./net/passkeys.js";
 import { AccountFlow } from "./profile/accountFlow.js";
 import { Backup } from "./profile/backup.js";
+import { loadWorkouts, saveWorkout } from "./profile/workoutLibrary.js";
+import { toZwo } from "./ride/workoutBuilder.js";
+import { createWorkoutBuilder } from "./view/workoutBuilder.js";
 import { accountMenuItem, finishOffer, renderAccount as renderAccountCard, riderBadge } from "./view/accountView.js";
 
 // Every WebGL context from here on (the 3D world, the impostor and sprite bakers) is counted for the memory readout.
@@ -931,6 +934,7 @@ const app = {
   /** The guided FTP ramp test of this ride (null outside a ride). */
   ftpTest: null,
   workouts: [...PRESET_WORKOUTS],
+  workoutBuilder: null,
   view3d: null,
   /** The 2D views drawn from the 3D world (null where the baker cannot start, or before the world is built). */
   view2d: null,
@@ -3372,6 +3376,7 @@ function endRide() {
   app.finishUpload = null;
   app.ride = null;
   closeDrawers();
+  app.workoutBuilder = null;
   app.menuDialog?.dispose();
   app.menuDialog = null;
   app.overviewView?.dispose();
@@ -4591,6 +4596,7 @@ function makeBackup(id) {
  */
 function snapshotsAdopted(id) {
   if (id !== riders.active) return;
+  if (app.workoutBuilder) refreshWorkoutLibrary(selectedWorkout());
   app.profile = profiles.load();
   loadGoalsState();
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
@@ -7066,6 +7072,7 @@ function openMenu(pageId) {
 }
 
 function closeMenu() {
+  app.workoutBuilder?.close();
   app.menuDialog?.close();
 }
 
@@ -7292,9 +7299,36 @@ function renderRaceLists(standing) {
 
 // ------------------------------------------------------------- training ---
 
+const selectedWorkout = () => app.workouts[Number($("workout-select").value)];
+
+/** Keep unsaved imports from this ride. An import that was just saved moves into the library. */
+function refreshWorkoutLibrary(selected, saved = null) {
+  const imports = app.workouts.filter((workout) => workout.blocks && !workout.id && workout !== saved);
+  app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore), ...imports];
+  const index = app.workouts.findIndex((workout) => selected?.id ? workout.id === selected.id : workout === selected);
+  renderWorkoutOptions(Math.max(0, index));
+}
+
 function initTraining({ simulated, setSimPower }) {
   const training = app.training;
+  app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore)];
   renderWorkoutOptions(0);
+  app.workoutBuilder = createWorkoutBuilder({
+    root: $("workout-builder"), menu: $("menu"), stack: panels, ftp: () => training.ftp,
+    onSave: (original, draft) => {
+      const id = original?.id ?? randomBytes(16).join("-");
+      saveWorkout(riderStore, id, draft, accountClient.serverNow());
+      refreshWorkoutLibrary({ id }, original);
+      app.account?.backupNow();
+    },
+  });
+  $("workout-new").addEventListener("click", () => app.workoutBuilder.open());
+  $("workout-edit").addEventListener("click", () => app.workoutBuilder.open(selectedWorkout()));
+  $("workout-export").addEventListener("click", () => {
+    const workout = selectedWorkout();
+    const name = workout.name.replace(/[^\p{L}\p{N} _-]/gu, "_");
+    saveFiles([{ name: name + ".zwo", blob: new Blob([toZwo(workout)], { type: "application/xml" }) }]);
+  });
   $("workout-select").addEventListener("change", () => renderWorkoutDescription());
   new ResizeObserver(renderWorkoutDescription).observe($("workout-preview"));
 
@@ -7310,7 +7344,7 @@ function initTraining({ simulated, setSimPower }) {
   }
 
   $("workout-start").addEventListener("click", () => {
-    const workout = app.workouts[Number($("workout-select").value)];
+    const workout = selectedWorkout();
     if (!workout) return;
     training.startWorkout(workout);
     notify(t("training.started", { name: workoutName(workout) }));
@@ -7423,7 +7457,8 @@ function renderWorkoutOptions(selected) {
 }
 
 function renderWorkoutDescription() {
-  const chosen = app.workouts[Number($("workout-select").value)];
+  const chosen = selectedWorkout();
+  $("workout-edit").hidden = $("workout-export").hidden = !chosen?.blocks;
   $("workout-description").textContent = chosen ? workoutDescription(chosen) : "";
   drawWorkoutPreview($("workout-preview"), chosen);
 }
@@ -7516,8 +7551,9 @@ function renderWorkoutProgress(time) {
   const total = state.elapsedS + state.remainingS;
   const next = workout.segments[state.index + 1];
   const nextWatts = next ? Math.round(((next.from + next.to) / 2) * (app.training.player?.ftp ?? app.profile.ftp) * app.training.intensity) : 0;
-  $("workout-block").textContent = t("training.block", { n: state.index + 1, total: workout.segments.length, label: segmentLabel(state.segment.label) }) + (paused ? t("training.paused") : "");
-  $("workout-next").textContent = next ? t("training.next", { label: segmentLabel(next.label), time: formatDuration(next.durationS), watts: nextWatts }) : t("training.lastBlock");
+  const cadence = state.segment.cadence ? ` · ${formatNumber(state.segment.cadence)} rpm` : "";
+  $("workout-block").textContent = t("training.block", { n: state.index + 1, total: workout.segments.length, label: segmentLabel(state.segment.label) }) + cadence + (paused ? t("training.paused") : "");
+  $("workout-next").textContent = next ? t(next.free ? "builder.nextFree" : "training.next", { label: segmentLabel(next.label), time: formatDuration(next.durationS), watts: nextWatts }) : t("training.lastBlock");
   $("workout-block-time").textContent = formatDuration(state.segmentRemainingS);
   $("workout-elapsed").textContent = formatDuration(state.elapsedS);
   $("workout-remaining").textContent = formatDuration(state.remainingS);
