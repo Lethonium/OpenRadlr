@@ -271,6 +271,8 @@ export default {
   "drawer.trainer": "Home-trainer",
   "menu.server.unreachable": "Serveur injoignable",
   "menu.shared": "Partagé",
+  "menu.shared.effort": "Partager ma puissance et ma cadence",
+  "menu.shared.noteWithoutEffort": "Les coureurs d'autres applis voient ton nom, ta position et ta vitesse.",
   "menu.shared.note": "Des coureurs d'autres applis roulent aussi ici. Ce qui est partagé avec eux : ton nom, ta position, ta vitesse, ta puissance et ta cadence.",
   "menu.direction.label": "Dans quel sens",
   "menu.direction.anticlockwise": "Sens antihoraire",

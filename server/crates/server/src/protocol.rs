@@ -83,6 +83,9 @@ pub enum ClientMessage {
         /// screens watching it.
         #[serde(default)]
         screen_key: Option<String>,
+        /// Whether OpenBikeNet may receive this rider's power and cadence.
+        #[serde(default = "default_true")]
+        share_effort: bool,
         /// Optional extras the client wants; `"studio_riders"` shows the spin studio's riders
         /// on the road. Unknown entries are ignored.
         #[serde(default)]
@@ -1305,6 +1308,7 @@ mod tests {
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
             }
         );
@@ -1323,6 +1327,7 @@ mod tests {
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
             }
         );

@@ -271,6 +271,8 @@ export default {
   "drawer.trainer": "Rolle",
   "menu.server.unreachable": "Server nicht erreichbar",
   "menu.shared": "Geteilt",
+  "menu.shared.effort": "Leistung und Trittfrequenz teilen",
+  "menu.shared.noteWithoutEffort": "Fahrer anderer Apps sehen deinen Namen, deine Position und deine Geschwindigkeit.",
   "menu.shared.note": "Fahrer anderer Apps fahren hier mit. Mit ihnen geteilt: dein Name, deine Position, Geschwindigkeit, Leistung und Trittfrequenz.",
   "menu.direction.label": "Fahrtrichtung",
   "menu.direction.anticlockwise": "Gegen den Uhrzeigersinn",

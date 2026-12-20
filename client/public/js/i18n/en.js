@@ -271,6 +271,8 @@ export default {
   "drawer.trainer": "Trainer",
   "menu.server.unreachable": "Server unreachable",
   "menu.shared": "Shared",
+  "menu.shared.effort": "Share power and cadence",
+  "menu.shared.noteWithoutEffort": "Riders from other apps see your name, position and speed.",
   "menu.shared.note": "Riders from other apps ride here too. Shared with them: your name, position, speed, power and cadence.",
   "menu.direction.label": "Which way round",
   "menu.direction.anticlockwise": "Anticlockwise",
