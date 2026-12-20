@@ -439,6 +439,12 @@ test("deleting everything clears the boards store", async () => {
   assert.equal(source.boards.map.size, 0);
 });
 
+test("deleting everything also removes the rider's local GPX routes", async () => {
+  const source = { ...stores(), gpx: mapStore({ "gpx-a": { route: { name: "Private" } } }) };
+  assert.equal(await deleteItem("everything", { storage: storage(), stores: source }), true);
+  assert.equal(source.gpx.map.size, 0);
+});
+
 test("café stamps are exported and deleted with progress, and survive clearing settings", async () => {
   const s = fakeStorage({ "openradlr.cafeStamps": '{"hill-cafe":[1,2,3]}' });
   const sources = { storage: s, stores: stores() };

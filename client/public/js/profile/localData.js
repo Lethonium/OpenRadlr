@@ -25,7 +25,7 @@ const PROGRESS_KEYS = [SUMMITS_KEY, LEMONS_KEY, ACHIEVEMENTS_KEY, CAFE_STAMPS_KE
 // Pairing secrets stay out of the export: this device's key for its second
 // screens, and on a phone used as a cockpit, the tablet's key.
 const SECRET_KEYS = ["openradlr.screenKey", "openradlr.cockpit"];
-const STORE_OF = { rides: "history", bestLaps: "ghosts", unfinished: "autosave", boards: "boards" };
+const STORE_OF = { rides: "history", bestLaps: "ghosts", unfinished: "autosave", boards: "boards", gpx: "gpx" };
 // The autosave keeps one ride ("current") and its photos.
 const UNFINISHED_KEY = "current";
 
@@ -171,7 +171,10 @@ const DELETES = {
  */
 export async function deleteItem(id, { storage, stores, deviceStorage }) {
   let ok = true;
-  for (const item of id === "everything" ? DATA_ITEMS.filter((name) => name !== "device") : [id]) {
+  const items = id === "everything" ? DATA_ITEMS.filter((name) => name !== "device") : [id];
+  // Individual GPX routes are deleted from the picker, outside the data page.
+  if (id === "everything" && stores.gpx) items.push("gpx");
+  for (const item of items) {
     try {
       if (STORE_OF[item]) await clearStore(stores[STORE_OF[item]]);
       else DELETES[item]({ storage, deviceStorage });

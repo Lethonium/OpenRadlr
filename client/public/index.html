@@ -95,6 +95,7 @@
     <link rel="modulepreload" href="js/ride/roadRiders.js" />
     <link rel="modulepreload" href="js/ride/segments.js" />
     <link rel="modulepreload" href="js/ride/smoothing.js" />
+    <link rel="modulepreload" href="js/ride/soloRide.js" />
     <link rel="modulepreload" href="js/ride/splits.js" />
     <link rel="modulepreload" href="js/ride/suggestWorkout.js" />
     <link rel="modulepreload" href="js/ride/trainingControl.js" />
@@ -133,6 +134,7 @@
     <link rel="modulepreload" href="js/view/ftpProvenance.js" />
     <link rel="modulepreload" href="js/view/ftpTestView.js" />
     <link rel="modulepreload" href="js/view/goalsView.js" />
+    <link rel="modulepreload" href="js/view/gpxPicker.js" />
     <link rel="modulepreload" href="js/view/hud.js" />
     <link rel="modulepreload" href="js/view/loadingScreen.js" />
     <link rel="modulepreload" href="js/view/lookPage.js" />
@@ -219,6 +221,7 @@
     <link rel="modulepreload" href="js/ride/liveStats.js" />
     <link rel="modulepreload" href="js/ride/paddleModel.js" />
     <link rel="modulepreload" href="js/ride/rideStreamStore.js" />
+    <link rel="modulepreload" href="js/route/gpxRoutes.js" />
     <link rel="modulepreload" href="js/route/network.js" />
     <link rel="modulepreload" href="js/util/emitter.js" />
     <link rel="modulepreload" href="js/view/choiceGroup.js" />
@@ -240,7 +243,9 @@
     <link rel="modulepreload" href="js/world/roads.js" />
     <link rel="modulepreload" href="js/world/studioLayout.js" />
     <link rel="modulepreload" href="js/world/turnCurve.js" />
+    <link rel="modulepreload" href="vendor/soloPhysics.js" />
     <link rel="modulepreload" href="js/ride/rideStream.js" />
+    <link rel="modulepreload" href="js/route/gpxImport.js" />
     <link rel="modulepreload" href="js/view3d/biomes/temperate.js" />
     <link rel="modulepreload" href="js/view3d/biomes/winter/index.js" />
     <link rel="modulepreload" href="js/world/vec.js" />
@@ -343,6 +348,12 @@
                 <p class="stage-loading" aria-hidden="true" data-i18n="start.loadingTheIsland">Loading the island…</p>
               </figure>
               <canvas id="menu-profile" class="menu-profile" aria-label="Elevation profile of the picked route" hidden data-i18n-attr="aria-label:menu.profile.label"></canvas>
+              <div id="gpx-picker" class="m-row m-row-start" hidden>
+                <input type="file" id="gpx-file" accept=".gpx,application/gpx+xml" hidden />
+                <button type="button" id="gpx-add" class="m-btn" data-i18n="gpx.add">Import GPX</button>
+                <button type="button" id="gpx-remove" class="m-btn m-danger" data-i18n="gpx.remove" hidden>Delete route</button>
+                <p id="gpx-error" class="m-error" role="alert" hidden></p>
+              </div>
               <ul id="route-list" class="route-list" aria-label="Routes" data-i18n-attr="aria-label:start.routes"></ul>
               <ul class="route-skeleton" aria-hidden="true"><li></li><li></li><li></li></ul>
               <p id="routes-empty" class="muted" hidden data-i18n="menu.routes.empty">Waiting for the server…</p>
