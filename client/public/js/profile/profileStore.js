@@ -17,6 +17,7 @@ import { t } from "../i18n/i18n.js";
 
 export const DEFAULT_PROFILE = Object.freeze({
   name: "",
+  buddyName: null,
   units: "metric",
   weightKg: 75,
   ftp: 200,

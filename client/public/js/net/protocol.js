@@ -7,7 +7,7 @@
 export const PROTOCOL_VERSION = 2;
 export const CLIENT_VERSION = "web-0.1.0";
 
-export const ClientMessages = Object.freeze({
+const handshake = {
   hello: () => ({ type: "hello", protocol_version: PROTOCOL_VERSION, client_version: CLIENT_VERSION }),
   join: ({ name, weightKg, publicKey, signature, routeId, ftp, level, device, vehicleCode, resumeToken, resume, screenKey, shareEffort }) => ({
     type: "join",
@@ -36,6 +36,18 @@ export const ClientMessages = Object.freeze({
     // This tablet is the host of a paired second screen (docs/protocol.md, Second screens).
     ...(screenKey ? { screen_key: screenKey } : {}),
   }),
+};
+
+export const ClientMessages = Object.freeze({
+  hello: handshake.hello,
+  /** A free start can follow a pace partner. A saved position or vehicle takes precedence. */
+  join: (profile) => {
+    const message = handshake.join(profile);
+    if (Number.isFinite(profile.pacerWkg) && !message.vehicle_code && !message.resume_token && !message.resume && message.device !== "workout") {
+      message.pacer_wkg = profile.pacerWkg;
+    }
+    return message;
+  },
   telemetry: ({ power, cadence }) => ({
     type: "telemetry",
     power: Number.isFinite(power) ? power : 0,
@@ -46,7 +58,7 @@ export const ClientMessages = Object.freeze({
   startRace: (laps) => ({ type: "start_race", laps }),
   joinRace: () => ({ type: "join_race" }),
   leaveRace: () => ({ type: "leave_race" }),
-  joinEvent: (id) => ({ type: "join_event", event_id: id }),
+  joinEvent: (id, team) => ({ type: "join_event", event_id: id, ...(team ? { team } : {}) }),
   leaveEvent: () => ({ type: "leave_event" }),
   /** The road to take at the next junction (#15); null for the default. */
   turn: (edge) => ({ type: "turn", edge: edge ?? null }),

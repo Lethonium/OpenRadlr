@@ -201,7 +201,7 @@ impl Game for StudioCore {
         _level_w: Option<f64>,
         _route_id: Option<&str>,
         _vehicle_code: Option<&str>,
-        _start_m: Option<f64>,
+        _start: Option<crate::runtime::RideStart>,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError> {
         // Detached riders hold no place: their seat went with their connection.

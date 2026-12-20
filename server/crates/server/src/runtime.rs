@@ -6,7 +6,7 @@
 use crate::game::{JoinError, MessageSink, SinkClosed};
 use crate::moderation::{Report, ReportReason};
 use crate::obn::remote::RemoteEvent;
-use crate::protocol::{DeviceKind, EventInfoWire, Exercise, InputAction, ServerMessage, Side};
+use crate::protocol::{BuddyHint, DeviceKind, EventInfoWire, Exercise, InputAction, ServerMessage, Side};
 use crate::resume::JoinedRider;
 use openradlr_sim::RiderId;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -30,6 +30,13 @@ impl MessageSink for ChannelSink {
     }
 }
 
+/// A continued ride resumes at a fixed distance. A pace partner moves until the join tick.
+#[derive(Debug, Clone, Copy)]
+pub enum RideStart {
+    Resume(f64),
+    Pacer(f64),
+}
+
 /// What the game loop needs from a world. Commands a world doesn't support
 /// (races and lanes in the studio) are ignored by default.
 pub trait Game: Send + 'static {
@@ -51,8 +58,7 @@ pub trait Game: Send + 'static {
     /// client sent them; `route_id` the
     /// route to ride (the game's first if `None`; the studio ignores it);
     /// `vehicle_code` the vehicle to board right away (the studio ignores it);
-    /// `start_m` how far along the route to start (a continued ride; ignored
-    /// with a vehicle code and in the studio).
+    /// `start` where to join on the route (ignored with a vehicle code and in the studio).
     #[allow(clippy::too_many_arguments)]
     fn join(
         &mut self,
@@ -62,7 +68,7 @@ pub trait Game: Send + 'static {
         level_w: Option<f64>,
         route_id: Option<&str>,
         vehicle_code: Option<&str>,
-        start_m: Option<f64>,
+        start: Option<RideStart>,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError>;
     fn leave(&mut self, rider_id: RiderId);
@@ -84,7 +90,7 @@ pub trait Game: Send + 'static {
     fn start_race(&mut self, _rider_id: RiderId, _laps: u32) {}
     fn join_race(&mut self, _rider_id: RiderId) {}
     fn leave_race(&mut self, _rider_id: RiderId) {}
-    fn join_event(&mut self, _rider_id: RiderId, _event_id: &str) {}
+    fn join_event(&mut self, _rider_id: RiderId, _event_id: &str, _team: Option<&str>) {}
     fn leave_event(&mut self, _rider_id: RiderId) {}
     /// The scheduled events of this game, for `/api/info`.
     fn event_infos(&self) -> Vec<EventInfoWire> {
@@ -97,6 +103,7 @@ pub trait Game: Send + 'static {
     /// Set during join and reattach, before a tick can send the next OpenBikeNet frame.
     fn set_share_effort(&mut self, _rider_id: RiderId, _share_effort: bool) {}
     /// Shows the spin studio's riders to this rider (the studio itself ignores it).
+    fn set_buddy(&mut self, _rider_id: RiderId, _hint: BuddyHint) {}
     fn set_studio_riders(&mut self, _rider_id: RiderId) {}
     /// Starts a shared vehicle with the rider as captain.
     fn create_vehicle(&mut self, _rider_id: RiderId, _kind: &str, _seats: u8, _bots: bool) {}
@@ -121,6 +128,7 @@ pub trait Game: Send + 'static {
 pub enum Command {
     Join {
         name: String,
+        pacer_wkg: Option<f64>,
         weight_kg: f64,
         ftp_w: Option<f64>,
         level_w: Option<f64>,
@@ -151,6 +159,10 @@ pub enum Command {
         rider_id: RiderId,
         device: DeviceKind,
     },
+    SetBuddy {
+        rider_id: RiderId,
+        hint: BuddyHint,
+    },
     SetStudioRiders {
         rider_id: RiderId,
     },
@@ -176,6 +188,7 @@ pub enum Command {
     JoinEvent {
         rider_id: RiderId,
         event_id: String,
+        team: Option<String>,
     },
     LeaveEvent {
         rider_id: RiderId,
@@ -245,7 +258,14 @@ type RouteCount = (String, AtomicUsize, AtomicUsize);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GameStopped;
 
-impl GameHandle {
+/// A join targets the game alone or a specific pace partner within it.
+/// Only the game loop can resolve the partner's current position.
+pub struct JoinTarget<'a> {
+    pub game: &'a GameHandle,
+    pub pacer_wkg: Option<f64>,
+}
+
+impl JoinTarget<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn join(
         &self,
@@ -260,8 +280,9 @@ impl GameHandle {
         sink: Box<dyn MessageSink>,
     ) -> Result<Result<JoinedRider, JoinError>, GameStopped> {
         let (reply, response) = oneshot::channel();
-        self.send(Command::Join {
+        let command = Command::Join {
             name,
+            pacer_wkg: self.pacer_wkg,
             weight_kg,
             ftp_w,
             level_w,
@@ -271,11 +292,13 @@ impl GameHandle {
             share_effort,
             sink,
             reply,
-        })
-        .await?;
+        };
+        self.game.send(command).await?;
         response.await.map_err(|_| GameStopped)
     }
+}
 
+impl GameHandle {
     /// Hands the rider of `token` to a new connection; `None` if the game
     /// doesn't hold them (any more).
     pub async fn reattach(
@@ -399,6 +422,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
     match command {
         Command::Join {
             name,
+            pacer_wkg,
             weight_kg,
             ftp_w,
             level_w,
@@ -416,7 +440,9 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
                 level_w,
                 route_id.as_deref(),
                 vehicle_code.as_deref(),
-                start_m,
+                start_m
+                    .map(RideStart::Resume)
+                    .or_else(|| pacer_wkg.map(RideStart::Pacer)),
                 sink,
             );
             if let Ok(joined) = result {
@@ -451,6 +477,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             let _ = reply.send(joined);
         }
         Command::SetDevice { rider_id, device } => core.set_device(rider_id, device),
+        Command::SetBuddy { rider_id, hint } => core.set_buddy(rider_id, hint),
         Command::SetStudioRiders { rider_id } => core.set_studio_riders(rider_id),
         Command::Telemetry {
             rider_id,
@@ -461,7 +488,11 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
         Command::StartRace { rider_id, laps } => core.start_race(rider_id, laps),
         Command::JoinRace { rider_id } => core.join_race(rider_id),
         Command::LeaveRace { rider_id } => core.leave_race(rider_id),
-        Command::JoinEvent { rider_id, event_id } => core.join_event(rider_id, &event_id),
+        Command::JoinEvent {
+            rider_id,
+            event_id,
+            team,
+        } => core.join_event(rider_id, &event_id, team.as_deref()),
         Command::LeaveEvent { rider_id } => core.leave_event(rider_id),
         Command::Turn { rider_id, edge } => core.turn(rider_id, edge.as_deref()),
         Command::Chat { rider_id, text } => core.chat(rider_id, &text),

@@ -116,6 +116,8 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
             .unwrap_or(0)
     });
 
+    // Keep every pace on one loop so riders choosing the same pace meet.
+    let pacer_route = files.iter().find(|f| f.openbikenet.is_none()).map(|f| f.id.clone());
     // One world per map, shared by its routes (#14); a route without a map is a world of its own.
     let mut groups: Vec<(Option<String>, Vec<RouteFile>)> = Vec::new();
     for file in files {
@@ -166,9 +168,18 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         let mut world = World::with_network(
             routes.clone(),
             network,
-            sim_config_for(config, &group),
+            SimConfig {
+                pacer_route: pacer_route.clone(),
+                ..sim_config_for(config, &group)
+            },
             Box::new(SplitMix64::new(world_seed)),
         );
+        let mut paces = vec![Vec::new(); routes.len()];
+        for rider in world.riders() {
+            if let Some(wkg) = rider.pacer_wkg() {
+                paces[rider.route].push(wkg);
+            }
+        }
         // Boarding codes guard private vehicles: never from the logged, seedable sim RNG.
         world.set_code_source(Box::new(crate::secure_random::OsRandom));
         let route_ids: Vec<String> = group.iter().map(|f| f.id.clone()).collect();
@@ -228,6 +239,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         );
         for (position, (file, route)) in group.into_iter().zip(routes).enumerate() {
             entries.push(WorldEntry {
+                pacers_wkg: std::mem::take(&mut paces[position]),
                 shared: shared.iter().any(|(index, _)| *index == position),
                 length_m: route.length(),
                 elevation_gain_m: file.elevation_gain_m(),

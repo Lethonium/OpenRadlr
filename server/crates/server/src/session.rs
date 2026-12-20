@@ -10,7 +10,8 @@ use crate::guard::{ConnectionLimits, TokenBucket};
 use crate::moderation::ReportReason;
 use crate::pair_codes::PAIR_CODE_TTL_S;
 use crate::protocol::{
-    valid_look, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint, ServerMessage, Side, PROTOCOL_VERSION,
+    valid_look, BuddyHint, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint, ServerMessage, Side,
+    PROTOCOL_VERSION,
 };
 use crate::screens::WatchView;
 use crate::studio::STUDIO_ID;
@@ -56,6 +57,7 @@ pub enum Action {
         weight_kg: f64,
         /// `None` joins the server's default route.
         route_id: Option<String>,
+        pacer_wkg: Option<f64>,
         ftp_w: Option<f64>,
         level_w: Option<f64>,
         tan: Option<u8>,
@@ -71,6 +73,7 @@ pub enum Action {
         share_effort: bool,
         /// Optional extras the client asked for (see `ClientMessage::Join`).
         features: Vec<String>,
+        buddy: Option<BuddyHint>,
         /// The rider's public key, if they proved holding it by signing this connection's
         /// challenge (ADR 0032); `None` for an unsigned join.
         rider_key: Option<String>,
@@ -113,6 +116,7 @@ pub enum PlayerCommand {
     LeaveRace,
     JoinEvent {
         event_id: String,
+        team: Option<String>,
     },
     LeaveEvent,
     Turn {
@@ -296,12 +300,14 @@ impl Session {
                     level_w,
                     tan,
                     device,
+                    pacer_wkg,
                     vehicle_code,
                     resume_token,
                     resume,
                     screen_key,
                     share_effort,
                     features,
+                    buddy,
                     public_key,
                     signature,
                 },
@@ -332,12 +338,14 @@ impl Session {
                         level_w,
                         tan,
                         device,
+                        pacer_wkg: None,
                         vehicle_code: None,
                         resume_token,
                         resume: None,
                         screen_key,
                         share_effort,
                         features,
+                        buddy: None,
                         rider_key,
                     },
                     _ => Action::Join {
@@ -348,12 +356,14 @@ impl Session {
                         level_w,
                         tan,
                         device,
+                        pacer_wkg,
                         vehicle_code,
                         resume_token,
                         resume,
                         screen_key,
                         share_effort,
                         features,
+                        buddy,
                         rider_key,
                     },
                 },
@@ -407,8 +417,8 @@ impl Session {
             (Phase::Joined(_), ClientMessage::StartRace { laps }) => Action::Forward(PlayerCommand::StartRace { laps }),
             (Phase::Joined(_), ClientMessage::JoinRace) => Action::Forward(PlayerCommand::JoinRace),
             (Phase::Joined(_), ClientMessage::LeaveRace) => Action::Forward(PlayerCommand::LeaveRace),
-            (Phase::Joined(_), ClientMessage::JoinEvent { event_id }) => {
-                Action::Forward(PlayerCommand::JoinEvent { event_id })
+            (Phase::Joined(_), ClientMessage::JoinEvent { event_id, team }) => {
+                Action::Forward(PlayerCommand::JoinEvent { event_id, team })
             }
             (Phase::Joined(_), ClientMessage::LeaveEvent) => Action::Forward(PlayerCommand::LeaveEvent),
             (Phase::Joined(_), ClientMessage::Turn { edge }) => Action::Forward(PlayerCommand::Turn { edge }),
@@ -598,12 +608,14 @@ mod tests {
                 level_w: None,
                 tan: None,
                 device: DeviceKind::Trainer,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
                 share_effort: true,
                 features: vec![],
+                buddy: None,
                 rider_key: None,
             }
         );
@@ -679,12 +691,14 @@ mod tests {
                 level_w: None,
                 tan: None,
                 device: DeviceKind::Trainer,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
                 share_effort: true,
                 features: vec![],
+                buddy: None,
                 rider_key: None,
             }
         );
@@ -915,11 +929,12 @@ mod tests {
     fn a_workout_join_drops_vehicle_codes_and_resume_points() {
         let mut s = session();
         s.on_text(HELLO, 0.0);
-        let join = r#"{"type":"join","name":"Anna","weight_kg":70,"device":"workout","vehicle_code":"ABC","resume":{"route_id":"loop","distance_m":500}}"#;
+        let join = r#"{"type":"join","name":"Anna","weight_kg":70,"device":"workout","pacer_wkg":2.2,"vehicle_code":"ABC","resume":{"route_id":"loop","distance_m":500}}"#;
         assert!(matches!(
             s.on_text(join, 0.1),
             Action::Join {
                 device: DeviceKind::Workout,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume: None,
                 ..

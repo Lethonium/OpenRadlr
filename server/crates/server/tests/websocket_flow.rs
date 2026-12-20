@@ -136,6 +136,49 @@ async fn a_client_joins_and_sees_itself_among_bots() {
 }
 
 #[tokio::test]
+async fn joining_an_advertised_pacer_starts_on_its_wheel_in_the_first_snapshot() {
+    let addr = start_server(12).await;
+    let (_, body) = http_get(addr, "/api/info").await;
+    let info: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(info["routes"][0]["pacers_wkg"], serde_json::json!([1.5, 2.2, 3.0, 4.0]));
+    let mut socket = connect(addr).await;
+    hello(&mut socket).await;
+    send(
+        &mut socket,
+        r#"{"type":"join","name":"Anna","weight_kg":70,"route_id":"rolling-hills","pacer_wkg":2.2}"#,
+    )
+    .await;
+    let id = expect_type(&mut socket, "joined").await["rider_id"].clone();
+    let state = expect_type(&mut socket, "state").await;
+    let riders = state["riders"].as_array().unwrap();
+    let me = riders.iter().find(|r| r["id"] == id).unwrap();
+    let pacer = riders
+        .iter()
+        .find(|r| r["is_bot"] == true && r["name"].as_str().unwrap().contains("2.2 W/kg"))
+        .unwrap();
+    assert_eq!(me["lane"], pacer["lane"]);
+    assert_eq!(me["speed"], pacer["speed"]);
+    let gap = pacer["distance"].as_f64().unwrap() - me["distance"].as_f64().unwrap();
+    assert!((gap - 2.5).abs() < 0.1, "drafting gap {gap}");
+}
+
+#[tokio::test]
+async fn a_server_without_bots_cannot_offer_or_join_a_pacer() {
+    let addr = start_server(0).await;
+    let (_, body) = http_get(addr, "/api/info").await;
+    let info: Value = serde_json::from_str(&body).unwrap();
+    assert!(info["route"].get("pacers_wkg").is_none());
+    let mut socket = connect(addr).await;
+    hello(&mut socket).await;
+    send(
+        &mut socket,
+        r#"{"type":"join","name":"Anna","weight_kg":70,"pacer_wkg":2.2}"#,
+    )
+    .await;
+    assert_eq!(expect_type(&mut socket, "error").await["code"], "unknown_pacer");
+}
+
+#[tokio::test]
 async fn telemetry_moves_the_rider() {
     let addr = start_server(0).await;
     let mut socket = connect(addr).await;
@@ -158,6 +201,46 @@ async fn telemetry_moves_the_rider() {
         }
     }
     assert!(fastest > 1.0, "rider should be moving, top speed was {fastest}");
+}
+
+#[tokio::test]
+async fn join_brings_the_chosen_buddy_and_only_marks_it_for_its_rider() {
+    let addr = start_server(8).await;
+    let mut anna = connect(addr).await;
+    hello(&mut anna).await;
+    send(&mut anna, r#"{"type":"join","name":"Anna","weight_kg":72,"buddy":{"name":"Gus Tailwind","days_away":14,"recent_load":0}}"#).await;
+    expect_type(&mut anna, "joined").await;
+    // The join snapshot may precede optional settings such as the rider's device.
+    let buddy = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let state = expect_type(&mut anna, "state").await;
+            if let Some(bot) = state["riders"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["is_buddy"] == true)
+            {
+                return bot.clone();
+            }
+        }
+    })
+    .await
+    .expect("a state with Anna's buddy");
+    assert_eq!(buddy["name"], "Gus Tailwind");
+    assert_eq!(buddy["is_bot"], true);
+    assert!(buddy.get("days_away").is_none());
+
+    let mut ben = connect(addr).await;
+    hello(&mut ben).await;
+    send(&mut ben, r#"{"type":"join","name":"Ben","weight_kg":75}"#).await;
+    let view = expect_type(&mut ben, "state").await;
+    let same_bot = view["riders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == buddy["id"])
+        .unwrap();
+    assert!(same_bot.get("is_buddy").is_none());
 }
 
 #[tokio::test]
