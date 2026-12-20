@@ -12,7 +12,8 @@ lists every ride the account holds, and a ride deleted on one goes on all of
 them ([ADR 0041](adr/0041-account-ride-sync.md),
 [spec](superpowers/specs/2026-12-10-account-ride-sync-design.md)).
 The profile, look, goals and progress sync too: the newest change of a field
-wins, and summits, achievements, lemons and best laps add up
+wins. Summits, achievements and lemons add up. Each lap, climb and sprint
+keeps its fastest time
 ([ADR 0042](adr/0042-account-profile-sync.md),
 [spec](superpowers/specs/2026-12-10-account-profile-sync-design.md)).
 

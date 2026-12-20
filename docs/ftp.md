@@ -92,6 +92,22 @@ target. Estimates depend on your
 trainer's calibration, and the ramp is capped at 3 × FTP, so with a very low
 profile FTP the top steps are cut.
 
+## Follow a training plan
+
+In **Profile → Goals**, choose **Get back on the bike** (four weeks),
+**Build FTP** or **Climbing** (six weeks each). Choose **Start plan** to
+begin this week. Each Monday opens the next week. Use **Move** to change a
+session's day within the week. You can ride the sessions in any order.
+
+On a road ride, open **Menu → Training** and choose **Ride** next to the
+planned session. Targets use your current FTP. Finish all the blocks to
+check it off. Stopping or skipping a block leaves it available. The ride
+counts towards your season goals as usual. Phone paddles do not count.
+
+**Leave plan** clears the schedule and its progress after confirmation.
+Your ride history and season goals stay. The schedule follows a linked
+account as one setting, with the newest change winning.
+
 ## Where the FTP came from
 
 The profile shows one line under FTP, from `ftpSource`:

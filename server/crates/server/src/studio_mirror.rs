@@ -23,6 +23,7 @@ pub struct StudioSeat {
     pub seat: usize,
     /// The rider's look code (#25), passed on unread.
     pub look: Option<String>,
+    pub tan: Option<u8>,
 }
 
 #[derive(Default)]
@@ -80,6 +81,7 @@ mod tests {
             room: 0,
             seat: 3,
             look: None,
+            tan: None,
         }
     }
 

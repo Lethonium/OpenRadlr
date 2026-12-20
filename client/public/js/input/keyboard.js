@@ -25,6 +25,7 @@ export const KEY_BINDINGS = Object.freeze({
   KeyL: "cycleLayout",
   KeyJ: "toggleRace",
   KeyM: "toggleMenu",
+  KeyU: "toggleMute",
   KeyP: "takePhoto",
   Space: "togglePause",
   Escape: "closePanels",
@@ -49,8 +50,8 @@ export function actionForKey(event) {
 export function bindKeyboard(target, handlers) {
   const listener = (event) => {
     const action = actionForKey(event);
-    // Holding Space must not flip the pause back and forth.
-    if (event.repeat && action === "togglePause") return;
+    // Holding a toggle key should act only once.
+    if (event.repeat && (action === "togglePause" || action === "toggleMute")) return;
     if (action && handlers[action]) {
       event.preventDefault();
       handlers[action]();

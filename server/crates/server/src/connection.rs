@@ -6,7 +6,7 @@ use crate::game::JoinError;
 use crate::guard::SlotPermit;
 use crate::http::AppState;
 use crate::pair_codes::PAIR_CODE_TTL_S;
-use crate::protocol::ServerMessage;
+use crate::protocol::{DeviceKind, ServerMessage};
 use crate::resume::JoinedRider;
 use crate::runtime::{ChannelSink, Command, GameHandle};
 use crate::screens::{HostGuard, WatchGuard};
@@ -124,11 +124,13 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         route_id,
                         ftp_w,
                         level_w,
+                        tan,
                         device,
                         vehicle_code,
                         resume_token,
                         resume,
                         screen_key,
+                        share_effort,
                         features,
                         rider_key,
                     } => {
@@ -144,8 +146,12 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                 continue;
                             };
                             let sink = Box::new(ChannelSink(outbox.clone()));
-                            match world.reattach(token, sink).await {
+                            match world.reattach(token, share_effort, sink).await {
                                 Ok(Some(joined)) => {
+                                    // A saved trainer ride can be continued with only a strap.
+                                    if device == DeviceKind::Hr && world.send(Command::SetDevice { rider_id: joined.rider_id, device }).await.is_err() {
+                                        break;
+                                    }
                                     session.joined(joined.rider_id, device, now());
                                     if let Some(key) = &screen_key {
                                         *lock_host(&host) = Some(state.screens.host(key, joined.rider_id, name.clone()));
@@ -189,10 +195,15 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         };
                         let sink = Box::new(ChannelSink(outbox.clone()));
                         let host_name = screen_key.is_some().then(|| name.clone());
-                        match world.join(name, weight_kg, ftp_w, level_w, route.map(str::to_owned), vehicle_code, start_m, sink).await {
+                        match world.join(name, weight_kg, ftp_w, level_w, route.map(str::to_owned), vehicle_code, start_m, share_effort, sink).await {
                             Ok(Ok(JoinedRider { rider_id, epoch: joined_epoch })) => {
                                 if !device.is_trainer() && world.send(Command::SetDevice { rider_id, device }).await.is_err() {
                                     break;
+                                }
+                                if let Some(tan) = tan.filter(|step| (1..=4).contains(step)) {
+                                    if world.send(Command::SetTan { rider_id, tan }).await.is_err() {
+                                        break;
+                                    }
                                 }
                                 if features.iter().any(|f| f == "studio_riders")
                                     && world.send(Command::SetStudioRiders { rider_id }).await.is_err()

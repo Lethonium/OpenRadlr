@@ -24,6 +24,9 @@ const LIBRARY_KEYS = {
   "Rønnestad 30/15": ["workout.lib.ronnestad.name", "workout.lib.ronnestad.description"], // i18n-ok
   "40/20 4×8": ["workout.lib.fortyTwenty.name", "workout.lib.fortyTwenty.description"], // i18n-ok
   "Over-unders 3×9": ["workout.lib.overUnders.name", "workout.lib.overUnders.description"], // i18n-ok
+  "Recovery 20": ["workout.lib.recovery.name", "workout.lib.recovery.description"],
+  "Easy spin 30": ["workout.lib.spin.name", "workout.lib.spin.description"], // i18n-ok
+  "Endurance 60": ["workout.lib.long.name", "workout.lib.long.description"],
   "ERG check 10": ["workout.lib.erg.name", "workout.lib.erg.description"], // i18n-ok
 };
 const LABEL_KEYS = {
@@ -278,6 +281,13 @@ export function workoutFromBlocks({ name, description, blocks }) {
 
 // --------------------------------------------------------------- presets ---
 
+function steadyRide(name, description, minutes, power) {
+  return createWorkout({
+    name, description,
+    segments: [ramp(300, 0.4, power, "Warm-up", "warmup"), steady((minutes - 10) * 60, power), ramp(300, power, 0.4, "Cool-down", "cooldown")],
+  });
+}
+
 export const PRESET_WORKOUTS = Object.freeze([
   createWorkout({
     name: "Endurance 45",
@@ -314,6 +324,9 @@ export const PRESET_WORKOUTS = Object.freeze([
     description: "Three sets of 2 minutes just under and 1 minute just over threshold, with 5 minutes between sets. Common coaching practice, not from a published study.", // i18n-ok
     segments: [ramp(600, 0.45, 0.75, "Warm-up", "warmup"), ...series(3, 300, 0.5, () => overUnders(3, 120, 0.95, 60, 1.05)), ramp(300, 0.6, 0.45, "Cool-down", "cooldown")],
   }),
+  steadyRide("Recovery 20", "Spin lightly at half your FTP.", 20, 0.5), // i18n-ok
+  steadyRide("Easy spin 30", "Ease back into riding at 60% of your FTP.", 30, 0.6), // i18n-ok
+  steadyRide("Endurance 60", "Ride steadily at 68% of your FTP between short ramps.", 60, 0.68), // i18n-ok
   createWorkout({
     name: "ERG check 10", // i18n-ok
     description: "Short steps to see how your trainer holds power.", // i18n-ok

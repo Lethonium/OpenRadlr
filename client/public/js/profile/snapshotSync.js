@@ -13,7 +13,7 @@
  * - **Summits and achievements** add up; an achievement keeps its first date.
  * - **Lemons** are a count per device: each publishes the lemons it picked itself
  *   (`lemonsOwn`), and a device's total is its own plus the others' (`LEMONS_FROM_KEY`).
- * - **Best laps:** the faster lap of each route wins.
+ * - **Laps and segments:** each keeps its fastest time.
  *
  * Snapshots of older clients have no `sync` section: only their summits, achievements
  * and best laps are taken.
@@ -21,7 +21,9 @@
 
 import { loadAchievements, saveAchievements } from "./achievements.js";
 import { DEFAULT_PROFILE, keepValid } from "./profileStore.js";
+import { PLAN_KEY } from "./planSchedule.js";
 import { GOALS_KEY } from "./seasonGoals.js";
+import { SEGMENT_BESTS_KEY, loadSegmentBests, mergeSegmentBests } from "./segmentBests.js";
 import { LOOK_KEY } from "./riderLook.js";
 import { adoptWorkouts } from "./workoutLibrary.js";
 
@@ -42,7 +44,7 @@ const FTP_FIELDS = ["ftp", "ftpSource", "ftpDate", "ftpDismissed", "levelW"];
 const OWN_FIELDS = ["publicKey", "privateKeyJwk"];
 const PROFILE_FIELDS = Object.keys(DEFAULT_PROFILE).filter((key) => !FTP_FIELDS.includes(key) && !OWN_FIELDS.includes(key));
 /** Settings that follow the rider rather than the screen. */
-const SETTINGS = { look: LOOK_KEY, goals: GOALS_KEY, locale: "openradlr.locale", coachVoice: "openradlr.coach-voice" };
+const SETTINGS = { look: LOOK_KEY, goals: GOALS_KEY, trainingPlan: PLAN_KEY, locale: "openradlr.locale", coachVoice: "openradlr.coach-voice" };
 
 function parse(text, fallback) {
   try {
@@ -167,6 +169,7 @@ export async function adoptSnapshots({ storage, ghosts, remotes, riders = null, 
   await step(() => adoptProgress(storage, snapshots));
   await step(() => adoptLemons(storage, snapshots, riders));
   await step(() => adoptLaps(ghosts, snapshots));
+  await step(() => adoptSegments(storage, snapshots));
   if (failure) throw Object.assign(failure instanceof Error ? failure : new Error(String(failure)), { changed });
   return changed;
 }
@@ -233,6 +236,16 @@ function adoptLemons(storage, snapshots, riders) {
   if (total === (Number.parseInt(storage.getItem(LEMONS_KEY) ?? "", 10) || 0)) return false;
   storage.setItem(LEMONS_KEY, String(total));
   return true;
+}
+
+function adoptSegments(storage, snapshots) {
+  const bests = loadSegmentBests(storage);
+  let changed = false;
+  for (const { snapshot } of snapshots) {
+    if (mergeSegmentBests(bests, snapshot.segmentBests)) changed = true;
+  }
+  if (changed) storage.setItem(SEGMENT_BESTS_KEY, JSON.stringify(bests));
+  return changed;
 }
 
 /** Best laps: the faster one of each route. */
