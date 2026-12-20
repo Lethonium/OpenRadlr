@@ -7123,7 +7123,10 @@ function initTraining({ simulated, setSimPower }) {
     }
     closeMenu();
   });
-  $("workout-detail-back").addEventListener("click", () => $("workout-picker").removeAttribute("data-detail-open"));
+  $("workout-detail-back").addEventListener("click", () => {
+    $("workout-picker").removeAttribute("data-detail-open");
+    $("workout-rows").querySelector(`[data-row="${app.trainingPick}"]`)?.focus();
+  });
   $("workout-skip").addEventListener("click", () => training.skipSegment());
   $("workout-stop").addEventListener("click", () => training.stopWorkout());
   $("workout-file").addEventListener("change", async (event) => {
@@ -7226,8 +7229,14 @@ function renderWorkoutPicker() {
     app.trainingPick = id;
     $("workout-picker").setAttribute("data-detail-open", "");
     renderWorkoutPicker();
-    // On a phone the detail replaces the list: bring its top into view (wider screens show both, so don't scroll).
-    if (getComputedStyle($("workout-rows")).display === "none") $("workout-detail").scrollIntoView?.({ block: "nearest" });
+    // Redrawn rows drop focus (keyboard, gamepad): keep it on the picked row, or on a phone,
+    // where the detail replaces the list, on the way back (bringing the detail's top into view).
+    if (getComputedStyle($("workout-rows")).display === "none") {
+      $("workout-detail").scrollIntoView?.({ block: "nearest" });
+      $("workout-detail-back").focus();
+    } else {
+      $("workout-rows").querySelector(`[data-row="${id}"]`)?.focus();
+    }
   };
   renderWorkoutRows($("workout-rows"), pickerRows(app.workouts, app.trainingPick), { onPick });
   const testing = app.ftpTest?.state !== "idle";
