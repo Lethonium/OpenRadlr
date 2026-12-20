@@ -404,8 +404,8 @@ export class View3D {
   }
 
   /** My own look code (#25), drawn at once without waiting for the server; null for the rolled look. */
-  setMyLook(code) {
-    this.#looks.setMine(code);
+  setMyLook(code, tan) {
+    this.#looks.setMine(code, tan);
   }
 
   /**
@@ -414,7 +414,7 @@ export class View3D {
    */
   #dressed(rider, mine, tint, colourCode, lookId) {
     const dressed = this.#looks.of(rider, mine, lookId);
-    const own = dressed.look && !colourCode && !rider.ghost;
+    const own = dressed.chosen && !colourCode && !rider.ghost;
     return { ...dressed, tint: linearOf(own ? hexToRgb(dressed.look.primary) : tint) };
   }
 
