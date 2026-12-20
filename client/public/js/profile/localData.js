@@ -11,9 +11,10 @@
 import { ACHIEVEMENTS_KEY, loadAchievements } from "./achievements.js";
 import { GOALS_KEY, loadGoals } from "./seasonGoals.js";
 import { RIDERS_KEY, removeRider } from "./riders.js";
+import { SEGMENT_BESTS_KEY, loadSegmentBests } from "./segmentBests.js";
 import { SYNC_KEYS, syncSection } from "./snapshotSync.js";
 
-export const DATA_ITEMS = ["profile", "rides", "bestLaps", "goals", "progress", "unfinished", "boards", "settings", "device"];
+export const DATA_ITEMS = ["profile", "rides", "bestLaps", "segmentBests", "goals", "progress", "unfinished", "boards", "settings", "device"];
 
 const PROFILE_KEY = "openride.profile.v1";
 const SUMMITS_KEY = "openradlr.summits";
@@ -35,7 +36,7 @@ function storageKeys(storage) {
 }
 
 /** Every other key of ours: devices, pairings, cockpit, language, Strava receipts, view settings. */
-const settingsKeys = (storage) => storageKeys(storage).filter((key) => key !== PROFILE_KEY && key !== GOALS_KEY && !PROGRESS_KEYS.includes(key));
+const settingsKeys = (storage) => storageKeys(storage).filter((key) => key !== PROFILE_KEY && key !== GOALS_KEY && key !== SEGMENT_BESTS_KEY && !PROGRESS_KEYS.includes(key));
 
 /** The device's keys except the roster, which belongs to no row. */
 const deviceKeys = (deviceStorage) => (deviceStorage ? storageKeys(deviceStorage).filter((key) => key !== RIDERS_KEY) : []);
@@ -66,6 +67,7 @@ const COUNTS = {
   profile: ({ storage }) => (storage.getItem(PROFILE_KEY) === null ? 0 : 1),
   rides: ({ stores }) => stores.history.keys().then((keys) => keys.length),
   bestLaps: ({ stores }) => stores.ghosts.keys().then((keys) => keys.length),
+  segmentBests: ({ storage }) => Object.keys(loadSegmentBests(storage)).length,
   goals: ({ storage }) => {
     const text = storage.getItem(GOALS_KEY);
     return loadGoals({ getItem: () => text }).goals.length;
@@ -104,6 +106,7 @@ export async function exportData({ storage, stores, now }) {
     profile,
     rides: await values(stores.history, await stores.history.keys()),
     bestLaps: await values(stores.ghosts, await stores.ghosts.keys()),
+    segmentBests: loadSegmentBests(storage),
     goals: parseJson(storage.getItem(GOALS_KEY), null),
     progress: progressOf(storage),
     // Photos are blobs; they don't go into JSON.
@@ -129,6 +132,7 @@ export async function backupSnapshot({ storage, stores, now }) {
     takenAt: now,
     profile,
     bestLaps: await values(stores.ghosts, await stores.ghosts.keys()),
+    segmentBests: loadSegmentBests(storage),
     goals: parseJson(storage.getItem(GOALS_KEY), null),
     progress: progressOf(storage),
     settings,
@@ -150,6 +154,7 @@ async function clearStore(store) {
 
 const DELETES = {
   profile: ({ storage }) => storage.removeItem(PROFILE_KEY),
+  segmentBests: ({ storage }) => storage.removeItem(SEGMENT_BESTS_KEY),
   goals: ({ storage }) => storage.removeItem(GOALS_KEY),
   progress: ({ storage }) => PROGRESS_KEYS.forEach((key) => storage.removeItem(key)),
   settings: ({ storage }) => settingsKeys(storage).forEach((key) => storage.removeItem(key)),

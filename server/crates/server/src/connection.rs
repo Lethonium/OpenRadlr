@@ -130,6 +130,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         resume_token,
                         resume,
                         screen_key,
+                        share_effort,
                         features,
                         rider_key,
                     } => {
@@ -145,7 +146,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                 continue;
                             };
                             let sink = Box::new(ChannelSink(outbox.clone()));
-                            match world.reattach(token, sink).await {
+                            match world.reattach(token, share_effort, sink).await {
                                 Ok(Some(joined)) => {
                                     session.joined(joined.rider_id, device, now());
                                     if let Some(key) = &screen_key {
@@ -190,7 +191,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         };
                         let sink = Box::new(ChannelSink(outbox.clone()));
                         let host_name = screen_key.is_some().then(|| name.clone());
-                        match world.join(name, weight_kg, ftp_w, level_w, route.map(str::to_owned), vehicle_code, start_m, sink).await {
+                        match world.join(name, weight_kg, ftp_w, level_w, route.map(str::to_owned), vehicle_code, start_m, share_effort, sink).await {
                             Ok(Ok(JoinedRider { rider_id, epoch: joined_epoch })) => {
                                 if !device.is_trainer() && world.send(Command::SetDevice { rider_id, device }).await.is_err() {
                                     break;

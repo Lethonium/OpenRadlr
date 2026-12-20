@@ -68,6 +68,7 @@ pub enum Action {
         resume: Option<ResumePoint>,
         /// The tablet's second-screen key: its ride is relayed to the paired screens.
         screen_key: Option<String>,
+        share_effort: bool,
         /// Optional extras the client asked for (see `ClientMessage::Join`).
         features: Vec<String>,
         /// The rider's public key, if they proved holding it by signing this connection's
@@ -299,6 +300,7 @@ impl Session {
                     resume_token,
                     resume,
                     screen_key,
+                    share_effort,
                     features,
                     public_key,
                     signature,
@@ -334,6 +336,7 @@ impl Session {
                         resume_token,
                         resume: None,
                         screen_key,
+                        share_effort,
                         features,
                         rider_key,
                     },
@@ -349,6 +352,7 @@ impl Session {
                         resume_token,
                         resume,
                         screen_key,
+                        share_effort,
                         features,
                         rider_key,
                     },
@@ -598,6 +602,7 @@ mod tests {
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
                 rider_key: None,
             }
@@ -678,6 +683,7 @@ mod tests {
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
                 rider_key: None,
             }

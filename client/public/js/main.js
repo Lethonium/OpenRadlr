@@ -87,6 +87,8 @@ import { continueAllowed, deleteIndexedDb, indexedDbStore, unfinishedLabel } fro
 import { backToMenuWarning, createFinishController } from "./ride/finishController.js";
 import { LemonHunt, lemonDay, lemonsFor } from "./ride/lemons.js";
 import { BotCalls } from "./ride/botCalls.js";
+import { recordSegment } from "./profile/segmentBests.js";
+import { SegmentTimer } from "./ride/segments.js";
 import { LapRun, formatLapGap, ghostAt, timeAt } from "./ride/ghostLap.js";
 import { MilestoneWatch, lifetimeTotals } from "./ride/milestones.js";
 import { rideRecord } from "./ride/rideHistory.js";
@@ -113,6 +115,7 @@ import {
   nextMarker,
   powerZone,
   raceStanding,
+  segmentLine,
   splitLabel,
   splitLine,
 } from "./view/hud.js";
@@ -1162,6 +1165,7 @@ function fillSetupFields() {
   refreshFtpFields();
   $("split-mode").value = SPLIT_SETTINGS.includes(app.profile.splitMode) ? app.profile.splitMode : "auto";
   $("auto-pause").checked = Boolean(app.profile.autoPause);
+  renderSharing();
   showLevel();
   setDifficultyInputs(app.profile.difficulty);
   $("virtual-shifting").checked = app.profile.virtualShifting;
@@ -1300,6 +1304,10 @@ function initSetup() {
   $("virtual-shifting").addEventListener("change", showShiftingSettings);
   // Name, weight, FTP and settings are kept as they change, not only when riding.
   $("profile-form").addEventListener("change", keepFormEdits);
+  $("share-effort").addEventListener("change", (event) => {
+    app.profile = profiles.save({ ...app.profile, shareEffort: event.target.checked });
+    renderSharing();
+  });
   for (const card of document.querySelectorAll(".mode-card")) {
     card.addEventListener("click", () => {
       if (card.getAttribute("aria-disabled") === "true") return;
@@ -2361,9 +2369,7 @@ function renderStartMenu() {
     renderStartMenu();
   });
   $("stage-stats").textContent = activity === "events" ? "" : stageStats(selected);
-  const shared = sharedNote(selected);
-  $("shared-note").hidden = !shared;
-  $("shared-note").textContent = shared;
+  renderSharing(selected);
   const cards = rideCards(routesFor(activity, routes));
   $("route-list").hidden = !showsCards(activity, cards);
   const pick = (id) => {
@@ -2400,6 +2406,14 @@ function renderStartMenu() {
     join.textContent = action.label;
     join.dataset.action = action.kind;
   }
+}
+
+function renderSharing(route = pickRoute(routesOf(app.info), app.routeId)) {
+  const shareEffort = app.profile.shareEffort !== false;
+  const note = sharedNote(route, shareEffort);
+  $("shared-options").hidden = !note;
+  $("share-effort").checked = shareEffort;
+  $("shared-note").textContent = note;
 }
 
 /** The doors, worked out again only when the rides or the day changed (the menu redraws every few seconds). */
@@ -3442,9 +3456,17 @@ function endRide() {
 // ----------------------------------------------------------------- ride ---
 
 function wireConnection(connection) {
+  // A reconnect starts a new watch: part of an effort could have been missed.
+  const segments = new SegmentTimer((segment, seconds) => {
+    const previous = recordSegment(browserStorage(), segment.id, seconds, { measured: hasRealPowerSource(app.trainer) });
+    notify(segmentLine(segment, seconds, previous));
+  });
   // An ended ride's connection closes on its own; it no longer drives the screen.
   const on = (type, handler) => connection.on(type, (message) => connection === app.connection && handler(message));
-  on("rejoined", (message) => { app.riderId = message.rider_id; });
+  on("rejoined", (message) => {
+    app.riderId = message.rider_id;
+    segments.reset();
+  });
   on("state", (message) => {
     // My rider decides which road I'm on: my route, another one I turned onto, or off every route.
     const mine = message.riders.find((rider) => rider.id === app.riderId);
@@ -3462,6 +3484,11 @@ function wireConnection(connection) {
     if (!app.workout) updatePanels();
     if (!app.workout && app.route) callBotMoves(riders, me);
     if (!app.workout && !app.finished && !(nativeRide?.active && app.nativeSyncing) && updatePause(now(), me)) return;
+    if (app.capture && !app.finished && !app.workout) {
+      const onRoute = me && me.route !== null && me.route !== OFF_ROUTE_ID && !app.nativeSyncing;
+      if (app.capture.lastRouteDistance === null) segments.reset();
+      segments.update(onRoute ? app.route : null, me?.distance, (app.pausedFrom ?? now()) - app.rideStartedAt);
+    }
     if (app.capture) {
       app.capture.onRoadState(me, app.route, { trackDistance: !(nativeRide?.active && app.nativeSyncing) });
       app.rideDistance = app.capture.distance;
@@ -3984,7 +4011,7 @@ function startWorkout() {
 }
 
 /** The smoother's lane delay: none for my own rider, so steering answers at once (#81). */
-const ownLaneNow = (rider) => (rider.id === app.riderId ? 0 : 0.25);
+const ownLaneNow = (rider) => (rider.id === app.riderId ? 0 : undefined);
 
 /** Carries out what the workout session decided. */
 function runWorkoutActions(actions) {

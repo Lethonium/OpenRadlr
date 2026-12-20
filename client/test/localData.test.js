@@ -47,7 +47,7 @@ const storage = () => fakeStorage({
 const byId = (items) => Object.fromEntries(items.map((item) => [item.id, item]));
 
 test("the data items, in order", () => {
-  assert.deepEqual(DATA_ITEMS, ["profile", "rides", "bestLaps", "goals", "progress", "unfinished", "boards", "settings", "device"]);
+  assert.deepEqual(DATA_ITEMS, ["profile", "rides", "bestLaps", "segmentBests", "goals", "progress", "unfinished", "boards", "settings", "device"]);
 });
 
 test("inventory counts each item", async () => {
@@ -141,6 +141,26 @@ test("export keeps the unfinished ride but not its photos", async () => {
 
 test("exportFileName uses the local date", () => {
   assert.equal(exportFileName(new Date(2026, 10, 3, 9).getTime()), "openradlr-data-2026-11-03.json");
+});
+
+test("segment bests travel in the account snapshot and export independently of settings", async () => {
+  const segmentBests = { "square:climb:10:60": 6.5 };
+  const source = { storage: storage(), stores: stores(), now: 5 };
+  source.storage.setItem("openradlr.segmentBests", JSON.stringify(segmentBests));
+  for (const data of [await backupSnapshot(source), await exportData(source)]) {
+    assert.deepEqual(data.segmentBests, segmentBests);
+    assert.equal(data.settings["openradlr.segmentBests"], undefined);
+  }
+});
+
+test("the rider can count and clear segment bests separately from laps and settings", async () => {
+  const source = { storage: storage(), stores: stores() };
+  source.storage.setItem("openradlr.segmentBests", '{"square:sprint:30:20":2}');
+  await deleteItem("settings", source);
+  assert.equal(byId(await inventory(source)).segmentBests.count, 1);
+  assert.equal(await deleteItem("segmentBests", source), true);
+  assert.equal(source.storage.getItem("openradlr.segmentBests"), null);
+  assert.equal(byId(await inventory(source)).bestLaps.count, 1);
 });
 
 test("deleteItem: rides clears the ride history only", async () => {
