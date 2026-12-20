@@ -217,3 +217,16 @@ test("a part that fails doesn't stop the others, and what changed is still said"
   assert.equal(readProfile(storage).name, "Anna");
   assert.deepEqual(JSON.parse(storage.getItem(SUMMITS)), ["top"]);
 });
+
+test("each segment keeps its fastest valid time across devices, even on a second sync", async () => {
+  const key = "openradlr.segmentBests";
+  const storage = memoryStorage({ [key]: JSON.stringify({ "a:climb:5:40": 8, "b:sprint:50:20": 2 }) });
+  const remotes = [
+    { snapshot: { segmentBests: { "a:climb:5:40": 6, "b:sprint:50:20": 4, "c:sprint:10:80": 9.4 } } },
+    { snapshot: { segmentBests: { "a:climb:5:40": -1, "b:sprint:50:20": "1", "c:sprint:10:80": 9, bad: 10 } } },
+    { snapshot: {} },
+  ];
+  assert.equal((await adopt(storage, remotes)).changed, true);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), { "a:climb:5:40": 6, "b:sprint:50:20": 2, "c:sprint:10:80": 9 });
+  assert.equal((await adopt(storage, remotes)).changed, false);
+});

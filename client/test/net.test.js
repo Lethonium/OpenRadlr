@@ -36,6 +36,12 @@ test("builds protocol messages", () => {
   assert.deepEqual(ClientMessages.laneLeft(), { type: "input", action: "lane_left" });
 });
 
+test("join sends the OpenBikeNet opt-out only when effort sharing is off", () => {
+  const rider = { name: "Anna", weightKg: 70 };
+  assert.equal(ClientMessages.join({ ...rider, shareEffort: false }).share_effort, false);
+  assert.equal("share_effort" in ClientMessages.join({ ...rider, shareEffort: true }), false);
+});
+
 test("parses the AFK warning from the server", () => {
   assert.notEqual(parseServerMessage('{"type":"afk_warning","leave_in_s":120,"can_stay":true}'), null);
 });
@@ -272,4 +278,28 @@ test("physics is null when the server sends none", async () => {
 
 test("join sends the studio_riders feature", () => {
   assert.deepEqual(ClientMessages.join({ name: "Anna", weightKg: 70 }).features, ["studio_riders"]);
+});
+
+test("a join carries only the rider's positive tan step", () => {
+  for (const tan of [3, 0, -1, 5, 1.5]) {
+    const { connection, socket } = connectionWithSocket();
+    connection.join({ name: "Anna", weightKg: 70, tan });
+    socket().open();
+    socket().receive({ type: "welcome" });
+    assert.equal(socket().sent[1].tan, tan === 3 ? 3 : undefined);
+  }
+});
+
+test("a signed rejoin sends the same tan alongside the signature", async () => {
+  const { connection, socket } = connectionWithSocket();
+  const joined = connection.join({ name: "Anna", weightKg: 70, tan: 4, publicKey: "pk", sign: async () => "proof", resumeToken: "back" });
+  socket().open();
+  socket().receive({ type: "welcome", challenge: "abc" });
+  await new Promise((resolve) => setImmediate(resolve));
+  const join = socket().sent[1];
+  assert.equal(join.tan, 4);
+  assert.equal(join.signature, "proof");
+  assert.equal(join.resume_token, "back");
+  socket().receive({ type: "joined", rider_id: 1 });
+  await joined;
 });

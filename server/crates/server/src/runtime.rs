@@ -94,6 +94,8 @@ pub trait Game: Send + 'static {
     fn turn(&mut self, _rider_id: RiderId, _edge: Option<&str>) {}
     /// What the rider's power comes from (shown to others where it matters).
     fn set_device(&mut self, _rider_id: RiderId, _device: DeviceKind) {}
+    /// Set during join and reattach, before a tick can send the next OpenBikeNet frame.
+    fn set_share_effort(&mut self, _rider_id: RiderId, _share_effort: bool) {}
     /// Shows the spin studio's riders to this rider (the studio itself ignores it).
     fn set_studio_riders(&mut self, _rider_id: RiderId) {}
     /// Starts a shared vehicle with the rider as captain.
@@ -106,6 +108,8 @@ pub trait Game: Send + 'static {
     fn workout(&mut self, _rider_id: RiderId, _exercise: Option<Exercise>, _side: Option<Side>) {}
     /// The rider's look code (#25), passed on to others.
     fn set_look(&mut self, _rider_id: RiderId, _look: String) {}
+    /// Cosmetic cycling tan from the join (#92).
+    fn set_tan(&mut self, _rider_id: RiderId, _tan: u8) {}
     fn chat(&mut self, rider_id: RiderId, text: &str);
     /// A rider's report about another rider, for the operator's log (App Store guideline 1.2).
     fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report>;
@@ -123,6 +127,7 @@ pub enum Command {
         route_id: Option<String>,
         vehicle_code: Option<String>,
         start_m: Option<f64>,
+        share_effort: bool,
         sink: Box<dyn MessageSink>,
         reply: oneshot::Sender<Result<JoinedRider, JoinError>>,
     },
@@ -138,6 +143,7 @@ pub enum Command {
     },
     Reattach {
         token: String,
+        share_effort: bool,
         sink: Box<dyn MessageSink>,
         reply: oneshot::Sender<Option<JoinedRider>>,
     },
@@ -214,6 +220,10 @@ pub enum Command {
         rider_id: RiderId,
         look: String,
     },
+    SetTan {
+        rider_id: RiderId,
+        tan: u8,
+    },
     /// Riders of other apps arriving or leaving on the shared route.
     Remote(RemoteEvent),
 }
@@ -246,6 +256,7 @@ impl GameHandle {
         route_id: Option<String>,
         vehicle_code: Option<String>,
         start_m: Option<f64>,
+        share_effort: bool,
         sink: Box<dyn MessageSink>,
     ) -> Result<Result<JoinedRider, JoinError>, GameStopped> {
         let (reply, response) = oneshot::channel();
@@ -257,6 +268,7 @@ impl GameHandle {
             route_id,
             vehicle_code,
             start_m,
+            share_effort,
             sink,
             reply,
         })
@@ -269,10 +281,17 @@ impl GameHandle {
     pub async fn reattach(
         &self,
         token: String,
+        share_effort: bool,
         sink: Box<dyn MessageSink>,
     ) -> Result<Option<JoinedRider>, GameStopped> {
         let (reply, response) = oneshot::channel();
-        self.send(Command::Reattach { token, sink, reply }).await?;
+        self.send(Command::Reattach {
+            token,
+            share_effort,
+            sink,
+            reply,
+        })
+        .await?;
         response.await.map_err(|_| GameStopped)
     }
 
@@ -386,6 +405,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             route_id,
             vehicle_code,
             start_m,
+            share_effort,
             sink,
             reply,
         } => {
@@ -400,6 +420,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
                 sink,
             );
             if let Ok(joined) = result {
+                core.set_share_effort(joined.rider_id, share_effort);
                 tracing::info!(rider_id = joined.rider_id, name = %name, "rider joined");
             }
             let _ = reply.send(result);
@@ -416,9 +437,15 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
                 tracing::info!(rider_id, "rider detached");
             }
         }
-        Command::Reattach { token, sink, reply } => {
+        Command::Reattach {
+            token,
+            share_effort,
+            sink,
+            reply,
+        } => {
             let joined = core.reattach(&token, sink);
             if let Some(joined) = joined {
+                core.set_share_effort(joined.rider_id, share_effort);
                 tracing::info!(rider_id = joined.rider_id, "rider reattached");
             }
             let _ = reply.send(joined);
@@ -462,6 +489,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             side,
         } => core.workout(rider_id, exercise, side),
         Command::Look { rider_id, look } => core.set_look(rider_id, look),
+        Command::SetTan { rider_id, tan } => core.set_tan(rider_id, tan),
         Command::Remote(event) => core.remote(event),
     }
 }
