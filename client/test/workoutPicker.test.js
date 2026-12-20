@@ -40,7 +40,7 @@ const workouts = [...PRESET_WORKOUTS];
 test("rows list the workouts, then the FTP test, then import", () => {
   const rows = pickerRows(workouts, "1");
   assert.equal(rows.length, workouts.length + 2);
-  assert.deepEqual(rows[1], { id: "1", name: "Sweet Spot 3×8", minutes: 51, selected: true });
+  assert.deepEqual(rows[1], { id: "1", name: "Sweet Spot 3×8", minutes: 51, difficulty: "moderate", selected: true });
   assert.equal(rows.at(-2).id, FTP_ROW);
   assert.equal(rows.at(-1).id, IMPORT_ROW);
   assert.equal(rows.filter((r) => r.selected).length, 1);
@@ -91,4 +91,15 @@ test("tapping a row reports its id and starts nothing", () => {
   list.children[2].fire("click");
   assert.deepEqual(picked, ["2"]);
   assert.equal(list.children[0].getAttribute("aria-pressed"), "true");
+});
+
+test("rows rate a workout harder when the rider is fatigued, as the suggestion card does", () => {
+  assert.equal(pickerRows(workouts, "0")[1].difficulty, "moderate");
+  assert.equal(pickerRows(workouts, "0", { fatigued: true })[1].difficulty, "hard");
+});
+
+test("a row shows its minutes and difficulty", () => {
+  const list = fakeEl("div");
+  renderWorkoutRows(list, pickerRows(workouts, "0"), { onPick() {}, doc });
+  assert.equal(list.children[1].children[1].textContent, "51 min · moderate");
 });

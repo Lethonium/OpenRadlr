@@ -55,8 +55,10 @@
     <link rel="modulepreload" href="js/profile/riderKey.js" />
     <link rel="modulepreload" href="js/profile/riderLook.js" />
     <link rel="modulepreload" href="js/profile/riderStorage.js" />
+    <link rel="modulepreload" href="js/profile/riderTan.js" />
     <link rel="modulepreload" href="js/profile/riders.js" />
     <link rel="modulepreload" href="js/profile/seasonGoals.js" />
+    <link rel="modulepreload" href="js/profile/segmentBests.js" />
     <link rel="modulepreload" href="js/profile/snapshotSync.js" />
     <link rel="modulepreload" href="js/profile/stats.js" />
     <link rel="modulepreload" href="js/ride/afkPrompt.js" />
@@ -84,8 +86,10 @@
     <link rel="modulepreload" href="js/ride/rideSession.js" />
     <link rel="modulepreload" href="js/ride/rideStores.js" />
     <link rel="modulepreload" href="js/ride/roadRiders.js" />
+    <link rel="modulepreload" href="js/ride/segments.js" />
     <link rel="modulepreload" href="js/ride/smoothing.js" />
     <link rel="modulepreload" href="js/ride/splits.js" />
+    <link rel="modulepreload" href="js/ride/suggestWorkout.js" />
     <link rel="modulepreload" href="js/ride/trainingControl.js" />
     <link rel="modulepreload" href="js/ride/vehicle.js" />
     <link rel="modulepreload" href="js/ride/virtualShifting.js" />
@@ -148,6 +152,7 @@
     <link rel="modulepreload" href="js/view/startMenu.js" />
     <link rel="modulepreload" href="js/view/stravaUploadView.js" />
     <link rel="modulepreload" href="js/view/studioWorld.js" />
+    <link rel="modulepreload" href="js/view/suggestionCard.js" />
     <link rel="modulepreload" href="js/view/vehicleView.js" />
     <link rel="modulepreload" href="js/view/viewChoices.js" />
     <link rel="modulepreload" href="js/view/viewControls.js" />
@@ -300,9 +305,25 @@
                 <h1 id="routes-title" class="m-display" data-i18n="menu.routes.title">Where do you want to ride?</h1>
                 <p id="stage-stats" class="stage-stats"></p>
                 <div id="route-directions" class="m-seg route-directions" role="group" aria-label="Which way round" data-i18n-attr="aria-label:menu.direction.label" hidden></div>
-                <p id="shared-note" class="lede shared-note" hidden></p>
+                <label id="shared-options" class="m-switch-row lede" hidden>
+                  <span>
+                    <span id="share-effort-label" class="m-field-label" data-i18n="menu.shared.effort">Share power and cadence</span>
+                    <span id="shared-note"></span>
+                  </span>
+                  <input id="share-effort" class="m-switch" type="checkbox" role="switch" checked aria-labelledby="share-effort-label" aria-describedby="shared-note" />
+                </label>
                 <p id="routes-lede" class="lede" data-i18n="menu.stage.rideLede">Everyone on the same route rides together — friends, strangers and bots.</p>
               </header>
+              <section id="training-suggestion" class="m-row" aria-labelledby="suggestion-title" hidden>
+                <div>
+                  <h2 id="suggestion-title" data-i18n="suggestion.title">Suggested today</h2>
+                  <strong id="suggestion-summary" aria-live="polite"></strong>
+                </div>
+                <div class="m-row m-row-start">
+                  <button type="button" id="suggestion-start" class="m-btn m-strong" aria-describedby="suggestion-summary" data-i18n="suggestion.start">Start</button>
+                  <button type="button" id="suggestion-other" class="m-btn" data-i18n="suggestion.alternative">Something else</button>
+                </div>
+              </section>
               <!-- The window the drone camera looks through (and the map until the island is ready). -->
               <figure id="menu-stage" class="menu-stage">
                 <canvas id="menu-map" class="menu-map" aria-label="Map of the island with the picked route" data-i18n-attr="aria-label:menu.map.label"></canvas>
@@ -321,6 +342,9 @@
           </section>
 
           <form id="profile-form" class="m-panel m-glass start-panel" novalidate>
+            <!-- The card's scrolling area on wide screens; the Ride dock below it stays put.
+                 On phones this wrapper is display: contents, so the fieldsets stay direct children. -->
+            <div class="start-panel-scroll">
             <fieldset>
               <legend class="rider-heading"><span data-i18n="rider.title">Rider</span></legend>
               <!-- Who is riding: one row with the rider and where their progress is kept; it opens the
@@ -449,8 +473,9 @@
               </div>
               <button type="button" id="bluetooth-settings" class="secondary small" data-i18n="setup.bluetoothSettings" hidden>Bluetooth settings</button>
             </fieldset>
+            </div>
 
-            <!-- Always in reach: sticks to the bottom of the panel (or of the screen on phones). -->
+            <!-- Always in reach: the card's own footer on wide screens, a bar at the bottom of the screen on phones. -->
             <div class="dock-actions">
               <p id="setup-error" class="error" role="alert"></p>
               <button type="submit" id="join" class="m-btn m-primary" data-i18n="menu.join">Ride</button>
@@ -1508,6 +1533,7 @@
             <h2 id="finish-title" class="m-display" tabindex="-1" data-i18n="ride.rideComplete">Ride complete</h2>
             <p id="finish-route" class="muted"></p>
             <dl id="finish-summary" class="summary"></dl>
+            <p id="finish-tan" class="finish-goals" data-i18n="look.tanSharper" hidden>Your tan lines got sharper.</p>
             <p id="finish-goals" class="finish-goals" hidden></p>
             <canvas id="finish-chart" class="power-chart" role="img" aria-label="Power chart" data-i18n-attr="aria-label:overview.chartLabel"></canvas>
             <table id="finish-splits" class="splits" hidden></table>

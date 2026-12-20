@@ -6,6 +6,10 @@
 
 import { t } from "../i18n/i18n.js";
 import { totalDuration, workoutName, workoutDescription } from "../ride/workout.js";
+import { workoutDifficulty } from "../ride/suggestWorkout.js";
+
+/** The same words as the start menu's suggestion card. */
+const DIFFICULTY_KEYS = { easy: "workout.effort.easy", moderate: "workout.effort.moderate", hard: "workout.effort.hard" };
 
 export const FTP_ROW = "ftp-test";
 export const IMPORT_ROW = "import";
@@ -18,13 +22,17 @@ export function resolvePick(workouts, selectedId) {
   return "0";
 }
 
-/** One row per workout, then the FTP test, then import (never selected). */
-export function pickerRows(workouts, selectedId) {
+/**
+ * One row per workout, then the FTP test, then import (never selected).
+ * `fatigued` (from suggestWorkout) rates the workouts harder, as the suggestion card does.
+ */
+export function pickerRows(workouts, selectedId, { fatigued = false } = {}) {
   const picked = resolvePick(workouts, selectedId);
   const workoutRows = workouts.map((workout, index) => ({
     id: String(index),
     name: workoutName(workout),
     minutes: Math.round(totalDuration(workout) / 60),
+    difficulty: t(DIFFICULTY_KEYS[workoutDifficulty(workout, fatigued)]),
     selected: picked === String(index),
   }));
   return [
@@ -78,7 +86,7 @@ export function renderWorkoutRows(listEl, rows, { onPick, doc = document }) {
     if (row.minutes !== null) {
       const minutes = doc.createElement("span");
       minutes.className = "m-wmin";
-      minutes.textContent = t("workout.minutes", { n: row.minutes });
+      minutes.textContent = [t("workout.minutes", { n: row.minutes }), row.difficulty].filter(Boolean).join(" · ");
       button.append(minutes);
     }
     button.addEventListener("click", () => onPick(row.id));

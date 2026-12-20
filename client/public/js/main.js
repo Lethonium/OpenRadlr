@@ -29,6 +29,7 @@ import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, t
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
+import { tanSharpened, tanStep } from "./profile/riderTan.js";
 import { achievementProgress, lookPageModel, renderLookPage, unlockLine } from "./view/lookPage.js";
 import { adventStrip, renderAdvent } from "./view/adventView.js";
 import { adventDoors, adventOpen, adventToday } from "./profile/advent.js";
@@ -50,6 +51,8 @@ import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
 import { RidePause } from "./ride/ridePause.js";
+import { suggestWorkout } from "./ride/suggestWorkout.js";
+import { bindSuggestion } from "./view/suggestionCard.js";
 import { planGoalBoards } from "./ride/goalBoards.js";
 import { createGoalSheet } from "./view3d/posters/goalSheet.js";
 import { createCanvas, paintPoster } from "./view3d/posters/paint.js";
@@ -87,6 +90,8 @@ import { continueAllowed, deleteIndexedDb, indexedDbStore, unfinishedLabel } fro
 import { backToMenuWarning, createFinishController } from "./ride/finishController.js";
 import { LemonHunt, lemonDay, lemonsFor } from "./ride/lemons.js";
 import { BotCalls } from "./ride/botCalls.js";
+import { recordSegment } from "./profile/segmentBests.js";
+import { SegmentTimer } from "./ride/segments.js";
 import { LapRun, formatLapGap, ghostAt, timeAt } from "./ride/ghostLap.js";
 import { MilestoneWatch, lifetimeTotals } from "./ride/milestones.js";
 import { rideRecord } from "./ride/rideHistory.js";
@@ -113,6 +118,7 @@ import {
   nextMarker,
   powerZone,
   raceStanding,
+  segmentLine,
   splitLabel,
   splitLine,
 } from "./view/hud.js";
@@ -505,7 +511,7 @@ function startRideVideo() {
         const canvas = used.cloneNode(false);
         used.replaceWith(canvas);
         app.videoOverlay = createOverlay(canvas, { route: app.route, track: ride.track, maxHeight: quality, antialias: worldAntialias() });
-        app.videoOverlay.setMyLook(myLookCode());
+        app.videoOverlay.setMyLook(myLookCode(), app.ride?.tan);
         paintVideoPosters(app.videoOverlay, ride.track);
       })
       .catch((error) => {
@@ -759,13 +765,13 @@ const app = {
   updateDismissed: false,
   /** Counts rider switches: a read that started for an earlier rider must not draw its result (#112). */
   riderGeneration: 0,
-  /** The active rider's kept ride records for the advent calendar; null until read. */
-  adventRecords: null,
-  // What the active rider's kept rides earned, latched alongside `adventRecords`.
+  /** The active rider's kept rides for the advent calendar and workout suggestions; null until read. */
+  menuRecords: null,
+  // What the active rider's kept rides earned, latched alongside `menuRecords`.
   adventEarned: {},
   profile: profiles.load(),
   /** The season goals as stored, and the rides and best laps their weeks are computed from. */
-  goals: { rhythmStartMs: null, goals: [] },
+  goals: loadGoals(browserStorage()),
   goalData: null,
   /** The workout card picked in the start menu (a preset id) and the figure chip pressed on it (index or null). */
   workoutPick: null,
@@ -1164,6 +1170,7 @@ function fillSetupFields() {
   refreshFtpFields();
   $("split-mode").value = SPLIT_SETTINGS.includes(app.profile.splitMode) ? app.profile.splitMode : "auto";
   $("auto-pause").checked = Boolean(app.profile.autoPause);
+  renderSharing();
   showLevel();
   setDifficultyInputs(app.profile.difficulty);
   $("virtual-shifting").checked = app.profile.virtualShifting;
@@ -1238,6 +1245,7 @@ function showLookPreview(choice) {
       const reducedMotion = prefersReducedMotion();
       app.lookPreview ??= new LookPreview($("look-preview"), { reducedMotion });
       const look = lookFromChoice(choice, lookOf(1));
+      look.tan = tanStep(app.profileData?.records ?? [], Date.now());
       app.lookPreview.setLook(look, look.classic);
       app.lookPreview.start();
     })
@@ -1247,9 +1255,9 @@ function showLookPreview(choice) {
 /** Gives the views and the server the active rider's look. */
 function applyMyLook() {
   const code = myLookCode();
-  app.view3d?.setMyLook(code);
-  app.videoOverlay?.setMyLook(code);
-  app.studioView?.setMyLook(code);
+  app.view3d?.setMyLook(code, app.ride?.tan);
+  app.videoOverlay?.setMyLook(code, app.ride?.tan);
+  app.studioView?.setMyLook(code, app.ride?.tan);
   app.connection?.look(code);
 }
 
@@ -1301,6 +1309,10 @@ function initSetup() {
   $("virtual-shifting").addEventListener("change", showShiftingSettings);
   // Name, weight, FTP and settings are kept as they change, not only when riding.
   $("profile-form").addEventListener("change", keepFormEdits);
+  $("share-effort").addEventListener("change", (event) => {
+    app.profile = profiles.save({ ...app.profile, shareEffort: event.target.checked });
+    renderSharing();
+  });
   for (const card of document.querySelectorAll(".mode-card")) {
     card.addEventListener("click", () => {
       if (card.getAttribute("aria-disabled") === "true") return;
@@ -1334,11 +1346,8 @@ function initSetup() {
   initDiagnostics();
   initScreens();
   initStartVehicle();
-  initStartMenu();
-  initRiderSwitcher();
-  initRecovery();
-  $("profile-form").addEventListener("submit", (event) => {
-    event.preventDefault();
+  const submit = (suggested = null) => {
+    if ($("join").disabled) return;
     // A locked rider starts nothing until their PIN was entered (#114).
     if (!canOpen(riders, riders.active, unlockedRider)) return;
     const action = $("join").dataset.action;
@@ -1347,8 +1356,18 @@ function initSetup() {
     if (action === "board") return boardFromMenu();
     const typed = $("board-code").value.trim();
     if (typed && action !== "workout") return showSetupError(normaliseCode(typed).error);
-    joinRide().catch(joinFailed);
+    joinRide(null, suggested).catch(joinFailed);
+  };
+  $("profile-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submit();
   });
+  showSuggestion = bindSuggestion({
+    summary: $("suggestion-summary"), start: $("suggestion-start"), other: $("suggestion-other"), onStart: submit,
+  });
+  initStartMenu();
+  initRiderSwitcher();
+  initRecovery();
   initProfile();
   initSettingsDialog();
   bindAccount();
@@ -1937,7 +1956,7 @@ function rideStatueRows(view) {
 
 /** Gives the ride's view my look, the statues and the posters (before its warm-up: made then, not in the ride). */
 async function dressRideView(view) {
-  view.setMyLook(myLookCode());
+  view.setMyLook(myLookCode(), app.ride?.tan);
   const rows = rideStatueRows(view);
   view.setStatues(rows);
   dressedStatues.set(view, statueKey(rows));
@@ -2094,7 +2113,7 @@ function applyRoster(roster) {
   // Progress: the season goals, and what the profile and goals pages read from the history.
   loadGoalsState();
   // The calendar waits for the new rider's rides, not the last rider's doors.
-  app.adventRecords = null;
+  app.menuRecords = null;
   app.adventEarned = {};
   app.profileData = null;
   app.goalData = null;
@@ -2362,9 +2381,7 @@ function renderStartMenu() {
     renderStartMenu();
   });
   $("stage-stats").textContent = activity === "events" ? "" : stageStats(selected);
-  const shared = sharedNote(selected);
-  $("shared-note").hidden = !shared;
-  $("shared-note").textContent = shared;
+  renderSharing(selected);
   const cards = rideCards(routesFor(activity, routes));
   $("route-list").hidden = !showsCards(activity, cards);
   const pick = (id) => {
@@ -2401,6 +2418,24 @@ function renderStartMenu() {
     join.textContent = action.label;
     join.dataset.action = action.kind;
   }
+  renderSuggestion();
+}
+
+let showSuggestion;
+function renderSuggestion() {
+  const join = $("join");
+  const card = $("training-suggestion");
+  card.hidden = !app.menuRecords || $("setup").dataset.activity !== "ride" || !canOpen(riders, riders.active, unlockedRider);
+  const canStart = !join.disabled && join.dataset.action === "ride" && Boolean(app.info);
+  showSuggestion(card.hidden ? null : suggestWorkout(app.menuRecords, app.profile.ftp, app.goals, Date.now()), canStart);
+}
+
+function renderSharing(route = pickRoute(routesOf(app.info), app.routeId)) {
+  const shareEffort = app.profile.shareEffort !== false;
+  const note = sharedNote(route, shareEffort);
+  $("shared-options").hidden = !note;
+  $("share-effort").checked = shareEffort;
+  $("shared-note").textContent = note;
 }
 
 /** The doors, worked out again only when the rides or the day changed (the menu redraws every few seconds). */
@@ -2415,11 +2450,11 @@ function adventDoorsNow(records, nowMs) {
 function renderAdventMenu(routes = routesOf(app.info)) {
   const nowMs = Date.now();
   const section = $("advent");
-  section.hidden = !adventOpen(nowMs) || !app.adventRecords;
+  section.hidden = !adventOpen(nowMs) || !app.menuRecords;
   if (section.hidden) return;
   const rideRoutes = routes.filter((route) => activityOf(route) === "ride");
   const strip = adventStrip({
-    doors: adventDoorsNow(app.adventRecords, nowMs),
+    doors: adventDoorsNow(app.menuRecords, nowMs),
     nowMs,
     offered: new Set(rideRoutes.map((route) => route.id)),
     names: new Map(rideRoutes.map((route) => [route.id, route.name])),
@@ -3068,12 +3103,13 @@ function keepFormEdits() {
   if (app.ride) return;
   app.profile = profiles.save(keepValid(app.profile, formProfile()));
   $("ftp-source").textContent = ftpProvenance(app.profile, { locale: getLocale() });
+  renderSuggestion();
   // The rider button shows the name just typed.
   renderRiderSwitcher();
 }
 
 /** @param {{snapshot: object, photos: object[]} | null} [restored] an autosaved ride to continue (#73) */
-async function joinRide(restored = null) {
+async function joinRide(restored = null, suggested = null) {
   // Codes count for this join attempt only, also when it fails early.
   const vehicleCode = app.vehicleCode;
   const boardCode = app.pendingBoardCode;
@@ -3111,6 +3147,7 @@ async function joinRide(restored = null) {
   $("join").textContent = t("join.joining");
   const saved = profiles.save(profile);
   app.profile = await profiles.ensureKeys(saved).catch(() => saved);
+  ride.tan = tanStep(await app.history.list(), Date.now());
 
   // Planned on what the trainer can do once it has control, not on control right now: a busy
   // trainer gives control a few seconds late, and a ride without its gearbox would ignore every shift.
@@ -3147,6 +3184,7 @@ async function joinRide(restored = null) {
     ...app.profile,
     sign: signAsRider,
     look: myLookCode(),
+    tan: ride.tan,
     vehicleCode,
     routeId: route?.id,
     level: levelOf(app.profile),
@@ -3205,7 +3243,7 @@ async function joinRide(restored = null) {
     onError: (error) => notify(t("ride.trainerError", { message: error.message }), "error"),
   });
   app.session.start();
-  await startRide();
+  await startRide(suggested);
 }
 
 /** The café workout (#77): joins the default route's world without a trainer and runs the plan. */
@@ -3226,6 +3264,7 @@ async function joinWorkout(profile, errors) {
   $("join").textContent = t("join.joining");
   const saved = profiles.save({ ...profile, workoutPreset: plan.id, workoutCues: $("workout-cues").checked });
   app.profile = await profiles.ensureKeys(saved).catch(() => saved);
+  ride.tan = tanStep(await app.history.list(), Date.now());
 
   app.routeFile = await fetchRouteFile(routeId);
   app.route = new RouteGeometry(app.routeFile);
@@ -3239,7 +3278,7 @@ async function joinWorkout(profile, errors) {
   const connection = new GameConnection({ url: defaultServerUrl(), ...(createRideSocket && { createSocket: createRideSocket }) });
   wireConnection(connection);
   app.connection = connection;
-  app.riderId = await connection.join({ ...app.profile, sign: signAsRider, look: myLookCode(), routeId, level: levelOf(app.profile), device: "workout" });
+  app.riderId = await connection.join({ ...app.profile, sign: signAsRider, look: myLookCode(), tan: ride.tan, routeId, level: levelOf(app.profile), device: "workout" });
   if (app.ride !== ride) return connection.leave();
   app.workoutPlan = plan;
   app.workout = new WorkoutSession({ plan, now, wallNow: () => Date.now() });
@@ -3440,9 +3479,17 @@ function endRide() {
 // ----------------------------------------------------------------- ride ---
 
 function wireConnection(connection) {
+  // A reconnect starts a new watch: part of an effort could have been missed.
+  const segments = new SegmentTimer((segment, seconds) => {
+    const previous = recordSegment(browserStorage(), segment.id, seconds, { measured: hasRealPowerSource(app.trainer) });
+    notify(segmentLine(segment, seconds, previous));
+  });
   // An ended ride's connection closes on its own; it no longer drives the screen.
   const on = (type, handler) => connection.on(type, (message) => connection === app.connection && handler(message));
-  on("rejoined", (message) => { app.riderId = message.rider_id; });
+  on("rejoined", (message) => {
+    app.riderId = message.rider_id;
+    segments.reset();
+  });
   on("state", (message) => {
     // My rider decides which road I'm on: my route, another one I turned onto, or off every route.
     const mine = message.riders.find((rider) => rider.id === app.riderId);
@@ -3460,6 +3507,11 @@ function wireConnection(connection) {
     if (!app.workout) updatePanels();
     if (!app.workout && app.route) callBotMoves(riders, me);
     if (!app.workout && !app.finished && !(nativeRide?.active && app.nativeSyncing) && updatePause(now(), me)) return;
+    if (app.capture && !app.finished && !app.workout) {
+      const onRoute = me && me.route !== null && me.route !== OFF_ROUTE_ID && !app.nativeSyncing;
+      if (app.capture.lastRouteDistance === null) segments.reset();
+      segments.update(onRoute ? app.route : null, me?.distance, (app.pausedFrom ?? now()) - app.rideStartedAt);
+    }
     if (app.capture) {
       app.capture.onRoadState(me, app.route, { trackDistance: !(nativeRide?.active && app.nativeSyncing) });
       app.rideDistance = app.capture.distance;
@@ -3531,7 +3583,7 @@ function stampExercise(rider) {
   return { ...rider, exerciseSince: app.exerciseSince.get(rider.id).since };
 }
 
-async function startRide() {
+async function startRide(suggested = null) {
   // Its world is loaded and warmed up behind the loading screen: the ride comes out from under it.
   $("loading").hidden = true;
   applyFirstRunQuality();
@@ -3591,7 +3643,10 @@ async function startRide() {
   initShifting();
   initHudCommon();
   if (app.studio) startStudio({ simulated, setSimPower });
-  else startRoad({ simulated, setSimPower });
+  else {
+    startRoad({ simulated, setSimPower });
+    if (suggested) app.training.startWorkout(suggested);
+  }
   startGoals();
 
   app.recorder = new RideRecorder();
@@ -3982,7 +4037,7 @@ function startWorkout() {
 }
 
 /** The smoother's lane delay: none for my own rider, so steering answers at once (#81). */
-const ownLaneNow = (rider) => (rider.id === app.riderId ? 0 : 0.25);
+const ownLaneNow = (rider) => (rider.id === app.riderId ? 0 : undefined);
 
 /** Carries out what the workout session decided. */
 function runWorkoutActions(actions) {
@@ -4413,9 +4468,10 @@ function reconcileAchievements(records, rider = riders.active) {
   if (next !== state) saveAchievements(storage, next);
   // The advent calendar is drawn from the same rides.
   if (rider === riders.active) {
-    app.adventRecords = records;
+    app.menuRecords = records;
     app.adventEarned = next.earned;
     renderAdventMenu();
+    renderSuggestion();
   }
   return next;
 }
@@ -5304,6 +5360,7 @@ function loadGoalsState() {
 function saveGoalsState(state) {
   if (!saveGoals(browserStorage(), state)) return false;
   app.goals = state;
+  renderSuggestion();
   return true;
 }
 
@@ -6010,12 +6067,16 @@ function saveFinishedRide() {
   const recording = app.recorder.toJSON();
   const rider = riders.active;
   const generation = app.riderGeneration;
+  const ride = app.ride;
   app.historySave = history.save(record);
   // Every second of the ride, kept after its record; the summary doesn't wait for it.
   app.historySave.then(() => streams.save(record.id, recording)).catch(() => {});
   app.historySave
     .then(() => history.list())
-    .then((records) => reconcileAchievements(records, rider))
+    .then((records) => {
+      reconcileAchievements(records, rider);
+      if (app.ride === ride && tanSharpened(records, record.id, Date.now())) $("finish-tan").hidden = false;
+    })
     // A saved rider's new ride (and the progress it brought) goes to their account (ADR 0032).
     .then(() => (rider === riders.active ? app.account?.backupNow() : undefined))
     .catch(() => {});
@@ -6047,6 +6108,7 @@ function openFinish() {
     }),
   );
   $("finish-route").textContent = `${app.rideRoute.name} · ${app.finishedServerName}`;
+  $("finish-tan").hidden = true;
   showFinishGoals();
   const empty = app.recorder.empty;
   app.finishSplits = empty ? [] : rideSplits(true);
@@ -6187,6 +6249,7 @@ async function rejoin(lost) {
       ...app.profile,
       sign: signAsRider,
       look: myLookCode(),
+      tan: app.ride?.tan,
       routeId: app.route.id,
       level: levelOf(app.profile),
       // A workout rider is flagged again by its join, also when the server forgot it.
@@ -7238,7 +7301,9 @@ function renderWorkoutPicker() {
       $("workout-rows").querySelector(`[data-row="${id}"]`)?.focus();
     }
   };
-  renderWorkoutRows($("workout-rows"), pickerRows(app.workouts, app.trainingPick), { onPick });
+  // Rated as the start menu's suggestion card rates them: harder after a hard day.
+  const { fatigued } = suggestWorkout(app.menuRecords ?? [], app.profile.ftp, app.goals, Date.now());
+  renderWorkoutRows($("workout-rows"), pickerRows(app.workouts, app.trainingPick, { fatigued }), { onPick });
   const testing = app.ftpTest?.state !== "idle";
   const detail = pickerDetail(app.workouts, app.trainingPick);
   const showFtp = detail.kind === "ftp" || testing;
