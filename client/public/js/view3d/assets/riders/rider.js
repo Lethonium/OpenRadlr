@@ -12,7 +12,7 @@ import * as THREE from "../../../three.js";
 import { colour, merge } from "../geom.js";
 import { addHook, cloudShadows, createSharedUniforms, heightFog } from "../materials.js";
 import { createOwner } from "../owner.js";
-import { bikeGeometry } from "./bicycle.js";
+import { bikeGeometry, createBike } from "./bicycle.js";
 import { KIT_ATLAS, kitTexture } from "./kitPainter.js";
 import { dressAsPenguin } from "./penguinOutfit.js";
 
@@ -976,7 +976,11 @@ export const BENCH_LOOK = Object.freeze({
   bike: "road", frame: "#c8382e", frameAccent: "#f2efe8",
 });
 
-const BENCH_POSES = Object.freeze(["ride", "stand", "wave"]);
+const BENCH_POSES = Object.freeze(["ride", "stand", "wave", "tpose", "beside"]);
+/** How far to the rider's left the bench's bike stands in the "beside" pose, metres. */
+const BESIDE = 0.62;
+/** The T-pose as one of our clip poses: both arms straight out to the sides. */
+export const T_POSE = Object.freeze({ root: Object.freeze({}), joints: Object.freeze({ shoulderLz: Math.PI / 2, shoulderRz: Math.PI / 2 }) });
 /** Crank speed of the previewer's riding pose, radians per second (0.725 turns). */
 const BENCH_CRANK_SPEED = 1.45 * Math.PI;
 
@@ -984,7 +988,7 @@ export const meta = Object.freeze({
   id: "rider",
   name: "Rider (rigged)", // i18n-ok
   category: "Creatures", // i18n-ok
-  description: "Skinned, fully rigged cyclist: height, weight, kit and pattern; poses for standing, waving and riding (IK).", // i18n-ok
+  description: "Skinned, fully rigged cyclist: height, weight, kit and pattern; poses for riding (IK), standing, waving, the T-pose and beside a bike.", // i18n-ok
   options: Object.freeze({
     pose: Object.freeze({ type: "select", values: BENCH_POSES, default: "ride" }),
     figure: Object.freeze({ type: "select", values: Object.freeze(["rider", "penguin"]), default: "rider" }),
@@ -1012,13 +1016,21 @@ export function create({ track, pose = "ride", figure = "rider", uniforms, ...op
   const rig = createRider(look, { own: owner.own, uniforms });
   if (figure === "penguin") dressAsPenguin(rig, { own: owner.own, uniforms, scarf: look.primary });
   const fit = bikeGeometry("road", { saddleHeight: rig.saddleFor(bikeGeometry("road")) });
+  let object = rig.object;
+  if (pose === "beside") {
+    const bike = createBike({ type: "road", frame: look.frame, accent: look.frameAccent, saddleHeight: rig.saddleFor(fit), own: owner.own, uniforms });
+    bike.object.name = "bike";
+    bike.object.position.z = -BESIDE;
+    object = new THREE.Group().add(rig.object, bike.object);
+  }
   let crank = 0.6;
   const update = (dt, t) => {
-    if (pose === "ride") {
+    if (pose === "tpose") rig.poseJoints(T_POSE);
+    else if (pose === "ride") {
       crank -= dt * BENCH_CRANK_SPEED;
       rig.poseRide(fit, { crank, t });
     } else rig.poseStand(t, { wave: pose === "wave" });
   };
   update(0, 0);
-  return { object: rig.object, update, dispose: () => owner.disposeAll() };
+  return { object, update, dispose: () => owner.disposeAll() };
 }

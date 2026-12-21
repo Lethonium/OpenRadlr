@@ -426,3 +426,21 @@ test("long sleeves and tights cover the tan completely", () => {
   const kit = look({ kit: "long" });
   assert.deepEqual(paintKit({ ...kit, tan: 4 }), paintKit(kit));
 });
+
+test("the workbench's T-pose holds both arms level", () => {
+  const bench = create({ pose: "tpose" });
+  bench.object.updateMatrixWorld(true);
+  const height = (name) => bench.object.getObjectByName(name).getWorldPosition(new THREE.Vector3()).y;
+  for (const side of ["L", "R"]) assert.ok(Math.abs(height(`hand_${side}`) - height(`upperArm_${side}`)) < 0.06);
+  bench.dispose();
+});
+
+test("the workbench stands the rider beside a bike, both on the ground", () => {
+  const bench = create({ pose: "beside" });
+  bench.object.updateMatrixWorld(true);
+  const bike = bench.object.getObjectByName("bike");
+  assert.ok(bike, "a bike");
+  assert.ok(Math.abs(new THREE.Box3().setFromObject(bike).min.y) < 0.02);
+  assert.ok(bike.position.z < -0.4, "to the rider's left");
+  bench.dispose();
+});
