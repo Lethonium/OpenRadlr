@@ -3303,7 +3303,7 @@ async function joinRide(restored = null, suggested = null) {
   if (app.trainer instanceof PaddleTrainer) app.trainer.setFtp(app.profile.ftp);
   if (app.trainer instanceof HeartRateTrainer) app.trainer.ftp = app.profile.ftp;
   const joinAt = joinAtMetres(location.search);
-  if (app.profile.buddyName && !app.studio && !route?.shared && !vehicleCode && !boardCode && !app.pendingEventId) {
+  if (app.profile.buddyName && !app.studio && !route?.shared && !vehicleCode && !boardCode && !app.pendingEvent) {
     ride.buddy = ridingBuddy(app.profile.buddyName, await app.history.list(), Date.now());
     if (app.ride !== ride) return;
   }
