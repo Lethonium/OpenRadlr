@@ -217,6 +217,10 @@ check: lint test ## Everything CI runs
 routes: ## Regenerate the bundled map's road network and routes (tools/valley-map.mjs)
 	$(NODE) tools/valley-map.mjs
 
+.PHONY: person
+person: client/node_modules ## Rebuild the rider's body from MakeHuman's CC0 mesh (tools/person/build.mjs; needs Node and the network once)
+	node tools/person/build.mjs
+
 .PHONY: lock
 lock: ## Create or refresh server/Cargo.lock (commit it afterwards)
 	$(CARGO) generate-lockfile
