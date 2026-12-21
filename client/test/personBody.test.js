@@ -88,3 +88,22 @@ for (const who of WHO) {
 test("the woman's chest is fuller than the man's", () => {
   assert.ok(chestDepth(shape("woman")) > chestDepth(shape("man")) + 0.003, `${chestDepth(shape("woman"))} ${chestDepth(shape("man"))}`);
 });
+
+test("the mouth is closed: dark cloth of its own fills exactly the gap between the lips", () => {
+  const mouth = triangles.filter((t) => partOf(t) === "mouth");
+  assert.ok(mouth.length >= 4);
+  for (const who of WHO) {
+    const points = shape(who);
+    const lips = BODY.bodies[who].mouth;
+    for (const i of new Set(mouth.flat())) {
+      assert.ok(Math.abs(points[i][2]) <= lips.corner[0] + 0.001 && Math.abs(points[i][1] - lips.y) < 0.006, `${who}: ${points[i]}`);
+    }
+  }
+  const edges = new Map();
+  for (const t of triangles.filter((one) => ["head", "mouth"].includes(partOf(one)))) t.forEach((from, k) => {
+    const key = [BODY.point[from], BODY.point[t[(k + 1) % 3]]].sort((a, b) => a - b).join();
+    edges.set(key, [...(edges.get(key) ?? []), partOf(t)]);
+  });
+  const alone = [...edges.values()].filter((parts) => parts.length === 1 && parts[0] === "mouth");
+  assert.equal(alone.length, 0, "its rim is the lips' own");
+});

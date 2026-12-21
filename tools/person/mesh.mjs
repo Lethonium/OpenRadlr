@@ -104,6 +104,9 @@ export function compact({ vertices, index }) {
   return { vertices: [...kept.keys()].map((i) => vertices[i]), index: out };
 }
 
+/** How far inside the cloth's texture a hem's band is painted, so it never mixes with the skin beside it. */
+const BAND_INSET = 0.12;
+
 /**
  * Lifts cloth off the skin by `lift[part]` along the normal and closes the step at its hem with a narrow band.
  * Points of a lifted part are new points, so the hem stays an edge.
@@ -121,17 +124,26 @@ export function liftCloth({ vertices, index }, layers, normals, lift) {
   for (let i = 0; i < index.length; i += 3) {
     for (let k = 0; k < 3; k += 1) {
       const [a, b] = [index[i + k], index[i + ((k + 1) % 3)]];
-      edges.set(`${vertices[a].point} ${vertices[b].point} ${levelOf(vertices[a].part)}`, [a, b]);
+      edges.set(`${vertices[a].point} ${vertices[b].point} ${levelOf(vertices[a].part)}`, [a, b, index[i + ((k + 2) % 3)]]);
     }
   }
   const bands = [];
+  /** A band's corner: where vertex \`at\` is, painted like the cloth a little inside the hem at \`edge\`. */
+  const corner = (at, edge, inside) => {
+    const [from, to] = [vertices[edge], vertices[inside]];
+    out.push({ ...out[at], part: from.part, u: from.u + (to.u - from.u) * BAND_INSET, v: from.v + (to.v - from.v) * BAND_INSET });
+    for (const layer of positions) layer.push(layer[at]);
+    return out.length - 1;
+  };
   for (let level = 1; level < heights.length; level += 1) {
-    for (const [key, [a, b]] of edges) {
+    for (const [key, [a, b, inside]] of edges) {
       const [from, to, own] = key.split(" ").map(Number);
       if (own !== level) continue;
       for (let below = 0; below < level; below += 1) {
         const twin = edges.get(`${to} ${from} ${below}`);
-        if (twin) bands.push(b, a, twin[1], b, twin[1], twin[0]);
+        if (!twin) continue;
+        const [topA, topB, lowA, lowB] = [corner(a, a, inside), corner(b, b, inside), corner(twin[1], a, inside), corner(twin[0], b, inside)];
+        bands.push(topB, topA, lowA, topB, lowA, lowB);
       }
     }
   }

@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PARTS } from "../../client/public/js/view3d/assets/riders/person/parts.js";
 import { RIG_BONES } from "../../client/public/js/view3d/assets/riders/person/bones.js";
-import { addExtras } from "./extras.mjs";
+import { addExtras, rimOf } from "./extras.mjs";
 import { SHORTS_END, SLEEVE_END, SOCK_TOP, alongArm, alongThigh, collarHeight, dress, hemHeight, limbShares, neighboursOf, normalsOf } from "./fabric.mjs";
 import { hiddenFaces } from "./hidden.mjs";
 import { compact, cutAlong, liftCloth, reduce, toVertices } from "./mesh.mjs";
@@ -141,7 +141,7 @@ for (const who of WHO) {
   const average = source.body(SHAPES[who].average);
   const joints = jointsOf(average);
   const eyes = average.eyes.map(({ centre, radius }) => ({ centre: raise(centre), radius: radius * (1 - SOLE) }));
-  bodies[who] = { joints, eyes, lips: raise(average.bone("oris05", "tail")) };
+  bodies[who] = { joints, eyes };
   for (const build of BUILDS) {
     const body = build === "average" ? average : source.body([...SHAPES[who].average, ...SHAPES[who][build]]);
     const dressed = dress({ points: body.points.map(raise), joints: build === "average" ? joints : jointsOf(body) }, { triangles: pointTriangles, neighbours, shares });
@@ -157,6 +157,17 @@ const layer = (name) => names.indexOf(name);
 
 // The insides of mouth, nose and eye sockets are never seen: leave them out on every body.
 const insideHead = [...WHO.map((who) => hiddenFaces(layers[layer(`${who} average`)], pointTriangles.map((t, i) => (t.every((point) => shares.head[point] > 0.5) ? i : -1)).filter((i) => i >= 0), pointTriangles))];
+/** The line between the lips: its height in the middle, and the corner's height and distance from the middle. */
+function mouthOf(points, eye) {
+  const hidden = insideHead.reduce((all, one) => new Set([...all].filter((i) => one.has(i))));
+  const seen = new Set(pointTriangles.filter((_, i) => !hidden.has(i)).flat());
+  const slit = [...new Set([...hidden].flatMap((i) => pointTriangles[i]))].filter((i) => seen.has(i)).map((i) => points[i]).filter(([x, y]) => x > eye.centre[0] && y < eye.centre[1] - 0.034 && y > eye.centre[1] - 0.055);
+  const corner = slit.reduce((most, point) => (Math.abs(point[2]) > Math.abs(most[2]) ? point : most));
+  const middle = slit.filter(([, , z]) => Math.abs(z) < 0.004);
+  return { y: middle.reduce((sum, [, y]) => sum + y, 0) / middle.length, corner: [Math.abs(corner[2]), corner[1]] };
+}
+for (const who of WHO) bodies[who].mouth = mouthOf(layers[layer(`${who} average`)], bodies[who].eyes[0]);
+
 const mesh = {
   layers,
   perPoint: { weights: source.weights.map((pairs) => pairs), arm: shares.arm.slice(), head: shares.head.slice(), hand: shares.hand.slice() },
@@ -197,7 +208,22 @@ const reduced = await reduce(compact(toVertices(mesh, partOf)), { count: TRIANGL
 const body = liftCloth(reduced, layers, normals, LIFT);
 const pointCount = layers[0].length;
 for (const vertex of body.vertices) vertex.weights = mesh.perPoint.weights[vertex.point % pointCount];
-addExtras(body, names.map((name) => bodies[name.split(" ")[0]]));
+// The neckline: the points jersey and neck share, in order round it.
+const partsAt = new Map();
+for (const { point, part } of reduced.vertices) partsAt.set(point, new Set([...(partsAt.get(point) ?? []), part]));
+const neckline = [...partsAt].filter(([, parts]) => parts.has("head") && parts.has("jersey")).map(([point]) => point);
+for (const who of WHO) {
+  const points = layers[layer(`${who} average`)];
+  const middle = neckline.reduce((sum, i) => add(sum, points[i], 1 / neckline.length), [0, 0, 0]);
+  const round = (i) => Math.atan2(points[i][2] - middle[2], points[i][0] - middle[0]);
+  bodies[who].collar = [...neckline].sort((a, b) => round(a) - round(b)).map((i) => points[i]);
+}
+const { mouth, eyes: [eye] } = bodies.man;
+const atMouth = (point) => {
+  const [x, y, z] = layers[layer("man average")][point % pointCount];
+  return x > eye.centre[0] - 0.01 && Math.abs(y - mouth.y) < 0.008 && Math.abs(z) < mouth.corner[0] + 0.004;
+};
+addExtras(body, names.map((name) => bodies[name.split(" ")[0]]), rimOf(body, atMouth));
 
 // ---------- write it down
 
@@ -229,6 +255,8 @@ const data = {
     heavy: steps(offsets(`${who} heavy`, `${who} average`)),
     grip: steps(offsets(`${who} grip`, `${who} average`)),
     joints: Object.fromEntries(Object.entries(bodies[who].joints).map(([name, at]) => [name, rounded(at)])),
+    mouth: { y: rounded(bodies[who].mouth.y), corner: rounded(bodies[who].mouth.corner) },
+    collar: rounded(bodies[who].collar),
     eyes: bodies[who].eyes.map(({ centre, radius }) => ({ centre: rounded(centre), radius: rounded(radius) })),
   }])),
 };

@@ -36,7 +36,7 @@ test("lifted cloth stands off the skin and a band closes the step", () => {
   const flat = toVertices(mesh, ({ flags }) => (flags.right ? "cloth" : "skin"));
   const up = mesh.layers[0].map(() => [0, 0, 1]);
   const lifted = liftCloth(flat, mesh.layers, [up], { cloth: 0.1 });
-  const heights = (part) => new Set(lifted.vertices.flatMap((vertex, i) => (vertex.part === part ? [lifted.positions[0][i][2]] : [])));
+  const heights = (part) => new Set(lifted.vertices.flatMap((vertex, i) => (i < flat.vertices.length && vertex.part === part ? [lifted.positions[0][i][2]] : [])));
   assert.deepEqual([...heights("cloth")], [0.1]);
   assert.deepEqual([...heights("skin")], [0]);
   assert.ok(lifted.index.length > flat.index.length);

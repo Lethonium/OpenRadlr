@@ -15,7 +15,7 @@ const bytesOf = (text) => Uint8Array.from(atob(text), (character) => character.c
 const floats = ({ data, scale }) => Float32Array.from(new Int16Array(bytesOf(data).buffer), (value) => (value / 32767) * scale);
 
 function decode(data) {
-  const body = ({ position, lean, heavy, grip, joints, eyes }) => ({ position: floats(position), lean: floats(lean), heavy: floats(heavy), grip: floats(grip), joints, eyes });
+  const body = ({ position, lean, heavy, grip, ...landmarks }) => ({ position: floats(position), lean: floats(lean), heavy: floats(heavy), grip: floats(grip), ...landmarks });
   return {
     index: new Uint16Array(bytesOf(data.index).buffer),
     uv: floats(data.uv),

@@ -1,4 +1,4 @@
-/** The parts MakeHuman's body has no use for: cycling shoes, plain eyes and the dark behind the lips. */
+/** The parts MakeHuman's body has no use for: cycling shoes, plain eyes and the dark between the lips. */
 import { add } from "./vec.mjs";
 
 /** Where these parts' texture sits, `[u0, u1, v0, v1]`: the room the bare feet leave free. */
@@ -22,9 +22,10 @@ const inside = ([u0, u1, v0, v1], u, v) => ({ u: u0 + (u1 - u0) * u, v: v0 + (v1
 /**
  * Appends the extras to a finished mesh.
  * @param {{vertices: object[], index: number[], positions: number[][][]}} mesh positions per layer
- * @param {{joints: Record<string, number[]>, eyes: {centre: number[], radius: number}[], lips: number[]}[]} bodies one per layer
+ * @param {{joints: Record<string, number[]>, eyes: {centre: number[], radius: number}[]}[]} bodies one per layer
+ * @param {number[]} lipRim vertices round the gap between the lips (`rimOf`)
  */
-export function addExtras(mesh, bodies) {
+export function addExtras(mesh, bodies, lipRim) {
   let nextPoint = mesh.vertices.reduce((most, { point }) => Math.max(most, point), 0) + 1;
   const push = (part, weights, { u, v }, at) => {
     mesh.vertices.push({ point: nextPoint++, u, v, part, weights });
@@ -78,8 +79,47 @@ export function addExtras(mesh, bodies) {
     }
   }
 
-  // A small dark card just behind the lips: where they part, no light shines through the head.
-  const card = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([z, y]) =>
-    push("mouth", [["head", 1]], inside(EXTRA_ATLAS.mouth, 0.5, 0.5), ({ lips }) => [lips[0] - 0.0105, lips[1] - 0.002 + y * 0.004, z * 0.0145]));
-  face(card[0], card[2], card[1], card[0], card[3], card[2]);
+  // The gap between the lips, closed by a dark fan a hair behind them.
+  if (lipRim.length) {
+    const middle = push("mouth", [["head", 1]], inside(EXTRA_ATLAS.mouth, 0.5, 0.5), () => [0, 0, 0]);
+    mesh.positions.forEach((places) => {
+      const sum = lipRim.reduce((all, i) => add(all, places[i], 1 / lipRim.length), [0, 0, 0]);
+      places[middle] = add(sum, [-0.0015, 0, 0]);
+    });
+    const rim = lipRim.map((i, k) => {
+      const turn = (k / lipRim.length) * Math.PI * 2;
+      mesh.vertices.push({ ...mesh.vertices[i], part: "mouth", ...inside(EXTRA_ATLAS.mouth, 0.5 + Math.cos(turn) / 2, 0.5 + Math.sin(turn) / 2) });
+      for (const places of mesh.positions) places.push(places[i]);
+      return mesh.vertices.length - 1;
+    });
+    rim.forEach((from, k) => face(middle, from, rim[(k + 1) % rim.length]));
+  }
+}
+
+/**
+ * The rim of the opening round `near` in a mesh, as vertices in order, so that a fan over them faces outward. Every open
+ * edge runs along its triangle; the filling runs the other way.
+ */
+export function rimOf({ vertices, index }, near) {
+  const edges = new Map();
+  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k += 1) {
+    const [from, to] = [index[i + k], index[i + ((k + 1) % 3)]];
+    edges.set(`${vertices[from].point} ${vertices[to].point}`, [from, to]);
+  }
+  const next = new Map();
+  for (const [from, to] of edges.values()) {
+    const [a, b] = [vertices[from].point, vertices[to].point];
+    if (!edges.has(`${b} ${a}`) && near(a) && near(b)) next.set(b, { to: a, vertex: to });
+  }
+  let best = [];
+  const seen = new Set();
+  for (const start of next.keys()) {
+    const ring = [];
+    for (let at = start; next.has(at) && !seen.has(at); at = next.get(at).to) {
+      seen.add(at);
+      ring.push(next.get(at).vertex);
+    }
+    if (ring.length > best.length) best = ring;
+  }
+  return best;
 }
