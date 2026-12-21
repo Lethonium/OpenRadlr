@@ -2,6 +2,7 @@
 import * as THREE from "/js/three.js";
 import { createSharedUniforms } from "/js/view3d/assets/materials.js";
 import { create } from "/js/view3d/assets/riders/rider.js";
+import { onNormalMap } from "/js/view3d/assets/riders/person/body.js";
 import { create as createCyclist } from "/js/view3d/assets/riders/cyclist.js";
 
 /** Four views round a point `y` high: front, three-quarter, side, back. */
@@ -10,13 +11,13 @@ const round = (pose, y, distance, fov) =>
 
 /** The views of each row; heights are shares of the rider's own. */
 const ROWS = {
-  tpose: round("tpose", 0.51, 7, 17),
-  body: [...round("tpose", 0.51, 7, 17).slice(0, 2), ...round("stand", 0.51, 7, 17)],
+  tpose: round("tpose", 0.5, 7, 17),
+  body: round("stand", 0.5, 7, 17),
   head: round("stand", 0.915, 2.4, 11),
   chest: round("stand", 0.72, 3.2, 13),
   bike: [
-    { pose: "beside", at: [0.1, 0.48, -0.3], from: [4.4, 1.5, 4.4], fov: 25 },
-    { pose: "ride", at: [0.05, 0.46, 0], from: [0.05, 1.1, 5.4], fov: 23 },
+    { pose: "beside", at: [0.1, 0.48, -0.3], from: [4.4, 1.5, 4.4], fov: 27 },
+    { pose: "ride", at: [0.05, 0.46, 0], from: [0.05, 1.1, 5.4], fov: 26 },
     { pose: "ride", at: [0.05, 0.46, 0], from: [3.4, 1.7, 3.4], fov: 25 },
     { pose: "ride", at: [0.05, 0.46, 0], from: [-4.2, 2, 1.8], fov: 24 },
   ],
@@ -67,7 +68,8 @@ export function createSheet(canvas, { width, height }) {
       const across = width / views.length;
       for (const [i, view] of views.entries()) {
         const rider = build(options, view.pose);
-        await rider.ready;
+        // Its surface detail, if it has any: pictures arrive a moment after the rider.
+        await onNormalMap(options.body ?? "man", () => {});
         rider.object.traverse((mesh) => mesh.isMesh && Object.assign(mesh, { castShadow: true, receiveShadow: true }));
         scene.add(rider.object);
         if (view.pose === "stand") count = triangles(rider.object);

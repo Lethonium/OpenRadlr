@@ -219,7 +219,7 @@ routes: ## Regenerate the bundled map's road network and routes (tools/valley-ma
 
 .PHONY: person
 person: client/node_modules ## Rebuild the rider's body from MakeHuman's CC0 mesh (tools/person/build.mjs; needs Node and the network once)
-	node tools/person/build.mjs
+	$(NODE) tools/person/build.mjs
 
 .PHONY: lock
 lock: ## Create or refresh server/Cargo.lock (commit it afterwards)

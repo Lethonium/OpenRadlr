@@ -3,7 +3,7 @@
  * Every change to the rider is judged on these before it is judged in a ride. It serves client/public itself and draws
  * in plain daylight, so no server or fast GPU is needed. From the repo root, in the Playwright image:
  *
- *   node tools/person/sheet.mjs --out <dir> [--riders '{"name": {"weight": 98, "clay": true}}'] [--rows body,head,chest,bike]
+ *   node tools/person/sheet.mjs --out <dir> [--riders '{"name": {"weight": 98, "clay": true}}'] [--rows tpose,body,head,chest,bike]
  *
  * Each rider is a set of the workbench rider's options; one PNG per rider and row.
  */
@@ -23,7 +23,7 @@ const { values } = parseArgs({
   options: {
     out: { type: "string" },
     riders: { type: "string", default: '{"rider": {}}' },
-    rows: { type: "string", default: "body,head,bike" },
+    rows: { type: "string", default: "tpose,body,head,bike" },
     width: { type: "string", default: "1600" },
     height: { type: "string", default: "900" },
   },

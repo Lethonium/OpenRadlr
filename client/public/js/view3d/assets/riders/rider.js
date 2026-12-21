@@ -15,6 +15,7 @@ import { createOwner } from "../owner.js";
 import { bikeGeometry, createBike } from "./bicycle.js";
 import { KIT_ATLAS, kitTexture } from "./kitPainter.js";
 import { dressAsPenguin } from "./penguinOutfit.js";
+import { FLAT_NORMALS, bodyFor, onNormalMap } from "./person/body.js";
 import { RIG_BONES } from "./person/bones.js";
 
 export { RIG_BONES };
@@ -557,6 +558,8 @@ function solveTwoBone(root, upperLength, lowerLength, target, pole) {
 /** The hands' offset from the grip point to the wrist, and the way the hand points, per hand position. */
 const WRIST_OFFSET = Object.freeze({ hoods: [-0.07, 0.03], drops: [-0.075, 0.025], tops: [-0.045, 0.035], flat: [-0.06, 0.035], aero: [-0.07, 0.02] });
 const HAND_DIRECTION = Object.freeze({ hoods: [1, -0.6], drops: [1, -0.15], tops: [0.3, -1], flat: [1, -0.5], aero: [1, 0.1] });
+/** The person's hip joint above the saddle top, in body heights. */
+const PERSON_ABOVE_SADDLE = 0.061;
 /** Hip joint above the saddle top, in body heights. */
 const HIP_ABOVE_SADDLE = 0.072;
 /** Knee bend wanted at the bottom of the stroke: leg length share. */
@@ -606,17 +609,19 @@ function skinExtremes(geometry, bind) {
  *   `texture` replaces the painted kit (shared kits; the caller owns it)
  * @returns {RiderRig}
  */
-export function createRider(look, { own = (resource) => resource, uniforms = createSharedUniforms(), texture } = {}) {
+export function createRider(look, { own = (resource) => resource, uniforms = createSharedUniforms(), texture, figure = "tubes" } = {}) {
+  const person = figure === "person" ? bodyFor(look) : null;
   const h = look.height;
   const bmi = look.weight / (h * h);
   const girth = clamp(Math.sqrt(bmi / 22), 0.82, 1.45);
   const belly = Math.max(0, bmi - 24) * 0.0035;
-  const joints = bindJoints(h);
+  const joints = person ? person.joints : bindJoints(h);
   const lit = (material) => addHook(addHook(material, cloudShadows(uniforms)), heightFog(uniforms));
 
   const group = new THREE.Group();
-  const material = own(lit(new THREE.MeshStandardMaterial({ map: texture ?? kitTexture(look, own), roughness: 0.62 })));
-  const mesh = new THREE.SkinnedMesh(own(buildGeometry(joints, h, girth, belly)), material);
+  const material = own(lit(person ? new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: FLAT_NORMALS, roughness: 0.75 }) : new THREE.MeshStandardMaterial({ map: texture ?? kitTexture(look, own), roughness: 0.62 })));
+  if (person) onNormalMap(look.body ?? "man", (map) => (material.normalMap = map));
+  const mesh = new THREE.SkinnedMesh(own(person ? person.geometry : buildGeometry(joints, h, girth, belly)), material);
   Object.assign(mesh, { castShadow: true, receiveShadow: true, frustumCulled: false });
   group.add(mesh);
 
@@ -634,8 +639,11 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
     local.decompose(bones[name].position, bones[name].quaternion, scratchScale);
   }
 
-  /** Bind pose: every bone points at its child joint; limb x axes follow the bend-plane rule `solveTwoBone` uses. */
-  function bindPose() {
+  /**
+   * Bind pose: every bone points at its child joint; limb x axes follow the bend-plane rule `solveTwoBone` uses, for arms
+   * modelled with bent elbows (`bent`) in the plane they bend in.
+   */
+  function bindPose(joints, bent = false) {
     const right = vec(0, 0, 1);
     const to = (from, target) => joints[target].clone().sub(joints[from]);
     setBone("hips", joints.hips, to("hips", "spine"), right);
@@ -646,7 +654,8 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
     const bendNormal = (from, target, pole) => vec().crossVectors(to(from, target).normalize(), pole).normalize();
     for (const [sign, side] of SIDES) {
       setBone(`clavicle_${side}`, joints[`clav_${side}`], to(`clav_${side}`, `shoulder_${side}`), vec(1, 0, 0));
-      const arm = bendNormal(`shoulder_${side}`, `wrist_${side}`, vec(-1, 0, sign * 0.4));
+      const elbow = bent ? to(`shoulder_${side}`, `elbow_${side}`) : vec(-1, 0, sign * 0.4);
+      const arm = bendNormal(`shoulder_${side}`, `wrist_${side}`, elbow);
       setBone(`upperArm_${side}`, joints[`shoulder_${side}`], to(`shoulder_${side}`, `elbow_${side}`), arm);
       setBone(`forearm_${side}`, joints[`elbow_${side}`], to(`elbow_${side}`, `wrist_${side}`), arm);
       setBone(`hand_${side}`, joints[`wrist_${side}`], to(`wrist_${side}`, `handEnd_${side}`), arm);
@@ -656,32 +665,43 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
       setBone(`foot_${side}`, joints[`ankle_${side}`], to(`ankle_${side}`, `ball_${side}`), right);
     }
   }
-  bindPose();
-  const bind = Object.fromEntries(RIG_BONES.map((name) => [name, model[name].clone()]));
+  const framesNow = () => Object.fromEntries(RIG_BONES.map((name) => [name, model[name].clone()]));
+  // The person is modelled with the arms out: the skin is bound in that pose, clips count from the arms hanging.
+  if (person) bindPose(person.modelled, true);
+  const modelled = person && framesNow();
+  bindPose(joints);
+  const bind = framesNow();
+  const skin = modelled ?? bind;
   mesh.updateMatrixWorld(true);
-  const skeleton = own(new THREE.Skeleton(RIG_BONES.map((name) => bones[name])));
-  mesh.bind(skeleton);
+  const skeleton = own(new THREE.Skeleton(RIG_BONES.map((name) => bones[name]), RIG_BONES.map((name) => skin[name].clone().invert())));
+  mesh.bind(skeleton, new THREE.Matrix4());
+  /** Closes the hands (1, on a bar) or opens them (0). */
+  const setGrip = (closed) => {
+    if (person) mesh.morphTargetInfluences[0] = closed;
+  };
 
-  // rigid extras on the head bone
-  const headInverse = model.head.clone().invert();
-  const helmet = new THREE.Mesh(
-    own(helmetGeometry(joints, h, look.helmet, look.accent, look.helmetStyle).applyMatrix4(headInverse)),
-    own(lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1 }))),
-  );
-  helmet.castShadow = true;
-  bones.head.add(helmet);
-  helmet.name = "helmet";
-  const strapMaterial = own(lit(new THREE.MeshStandardMaterial({ color: "#1d1f24", roughness: 0.8 })));
-  const onHead = (geometries) => merge(geometries.map((geometry) => geometry.applyMatrix4(headInverse)));
-  if (look.helmetStyle !== "cap" && look.helmetStyle !== "santa") bones.head.add(Object.assign(new THREE.Mesh(own(onHead(strapGeometries(h))), strapMaterial), { name: "strap" }));
-  if (look.hairStyle === "ponytail" || look.moustache) {
-    const hairMaterial = own(lit(new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.9 })));
-    if (look.hairStyle === "ponytail") bones.head.add(Object.assign(new THREE.Mesh(own(onHead([ponytailGeometry(h)])), hairMaterial), { name: "ponytail", castShadow: true }));
-    if (look.moustache) bones.head.add(Object.assign(new THREE.Mesh(own(onHead([moustacheGeometry(h)])), hairMaterial), { name: "moustache" }));
-  }
-  if (look.glasses) {
-    const lensMaterial = new THREE.MeshStandardMaterial({ color: "#1b2430", roughness: 0.12, metalness: 0.85, side: THREE.DoubleSide });
-    bones.head.add(Object.assign(new THREE.Mesh(own(onHead(glassesGeometries(h))), own(lit(lensMaterial))), { name: "glasses" }));
+  // rigid extras on the head bone (the person's own follow with its kit)
+  if (!person) {
+    const headInverse = model.head.clone().invert();
+    const helmet = new THREE.Mesh(
+      own(helmetGeometry(joints, h, look.helmet, look.accent, look.helmetStyle).applyMatrix4(headInverse)),
+      own(lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1 }))),
+    );
+    helmet.castShadow = true;
+    bones.head.add(helmet);
+    helmet.name = "helmet";
+    const strapMaterial = own(lit(new THREE.MeshStandardMaterial({ color: "#1d1f24", roughness: 0.8 })));
+    const onHead = (geometries) => merge(geometries.map((geometry) => geometry.applyMatrix4(headInverse)));
+    if (look.helmetStyle !== "cap" && look.helmetStyle !== "santa") bones.head.add(Object.assign(new THREE.Mesh(own(onHead(strapGeometries(h))), strapMaterial), { name: "strap" }));
+    if (look.hairStyle === "ponytail" || look.moustache) {
+      const hairMaterial = own(lit(new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.9 })));
+      if (look.hairStyle === "ponytail") bones.head.add(Object.assign(new THREE.Mesh(own(onHead([ponytailGeometry(h)])), hairMaterial), { name: "ponytail", castShadow: true }));
+      if (look.moustache) bones.head.add(Object.assign(new THREE.Mesh(own(onHead([moustacheGeometry(h)])), hairMaterial), { name: "moustache" }));
+    }
+    if (look.glasses) {
+      const lensMaterial = new THREE.MeshStandardMaterial({ color: "#1b2430", roughness: 0.12, metalness: 0.85, side: THREE.DoubleSide });
+      bones.head.add(Object.assign(new THREE.Mesh(own(onHead(glassesGeometries(h))), own(lit(lensMaterial))), { name: "glasses" }));
+    }
   }
 
   const length = (a, b) => joints[a].distanceTo(joints[b]);
@@ -692,7 +712,7 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
   const footVector = joints.ball_R.clone().sub(joints.ankle_R);
   const footLength = Math.hypot(footVector.x, footVector.y);
   const footAngle = Math.atan2(-footVector.y, footVector.x);
-  const hipAboveSaddle = HIP_ABOVE_SADDLE * h;
+  const hipAboveSaddle = (person ? PERSON_ABOVE_SADDLE : HIP_ABOVE_SADDLE) * h;
 
   /** Torso chain from a hips position: cumulative forward bends, roll and yaw; returns joints and rotations. */
   function torso(hipsAt, lean, roll = 0, yaw = 0, headPitch = 0.1, headYaw = 0, spread = [0.5, 0.8, 1, 0.55]) {
@@ -762,6 +782,7 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
   }
 
   function poseRide(fit, state = {}) {
+    setGrip(1);
     const crank = state.crank ?? 0;
     const standing = state.standing ?? 0;
     const t = state.t ?? 0;
@@ -829,6 +850,7 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
   }
 
   function poseStand(t = 0, { wave = false } = {}) {
+    setGrip(0);
     const breath = Math.sin(t * 1.6) * 0.004 * h;
     const hipsAt = joints.hips.clone().add(vec(0, breath * 0.3, 0));
     const pose = torso(hipsAt, 0.03 + Math.sin(t * 0.8) * 0.01, Math.sin(t * 0.5) * 0.01, 0, -0.02, Math.sin(t * 0.37) * 0.25);
@@ -849,7 +871,7 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
 
   // ---------- our clip poses and the skin's contact points
 
-  const contactPoints = skinExtremes(mesh.geometry, bind);
+  const contactPoints = skinExtremes(mesh.geometry, skin);
   const deltas = {};
   const pivot = vec();
   const toPivot = new THREE.Matrix4();
@@ -859,6 +881,7 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
 
   /** Each bone turns about its bind joint in its parent's moved frame: `delta = parent delta * T(joint) * R * T(-joint)`. */
   function poseJoints(pose) {
+    setGrip(0);
     const angles = pose.joints ?? {};
     const sideways = {};
     const forward = {};
@@ -985,7 +1008,8 @@ export const meta = Object.freeze({
   description: "Skinned, fully rigged cyclist: height, weight, kit and pattern; poses for riding (IK), standing, waving, the T-pose and beside a bike.", // i18n-ok
   options: Object.freeze({
     pose: Object.freeze({ type: "select", values: BENCH_POSES, default: "ride" }),
-    figure: Object.freeze({ type: "select", values: Object.freeze(["rider", "penguin"]), default: "rider" }),
+    figure: Object.freeze({ type: "select", values: Object.freeze(["rider", "person", "penguin"]), default: "rider" }),
+    body: Object.freeze({ type: "select", values: Object.freeze(["man", "woman"]), default: "man" }),
     height: Object.freeze({ type: "range", min: 1.5, max: 2.05, step: 0.01, default: 1.78 }),
     weight: Object.freeze({ type: "range", min: 45, max: 120, step: 1, default: 70 }),
     kit: Object.freeze({ type: "select", values: Object.freeze(["road", "long", "skinsuit", "casual"]), default: "road" }),
@@ -1004,10 +1028,10 @@ export const meta = Object.freeze({
  * The workbench's rider: one rigged rider posed and animated in place.
  * @param {{track?: (resource: any) => any, pose?: string, figure?: "rider" | "penguin"} & Partial<import("./look.js").RiderLook>} [options]
  */
-export function create({ track, pose = "ride", figure = "rider", uniforms, ...options } = {}) {
+export function create({ track, pose = "ride", figure = "rider", uniforms, body, ...options } = {}) {
   const owner = createOwner(track);
-  const look = { ...BENCH_LOOK, ...options };
-  const rig = createRider(look, { own: owner.own, uniforms });
+  const look = { ...BENCH_LOOK, ...options, body };
+  const rig = createRider(look, { own: owner.own, uniforms, figure: figure === "person" ? "person" : "tubes" });
   if (figure === "penguin") dressAsPenguin(rig, { own: owner.own, uniforms, scarf: look.primary });
   const fit = bikeGeometry("road", { saddleHeight: rig.saddleFor(bikeGeometry("road")) });
   let object = rig.object;
