@@ -42,15 +42,27 @@ Workout riders are exempt.
 
 ## Client → server
 
+A rider using power estimated from heart rate (#214) sends `"device":"hr"` in
+`join`, including on reconnect. This optional device value extends protocol 2
+like `workout`. Deploy the server before offering the mode, since older
+servers reject the new value. The client estimates watts locally and sends
+ordinary `telemetry` without cadence. Neither beats per minute nor the
+calibration points appear in game telemetry.
+
+The server echoes `hr` in `riders[].device` so peers can label estimates.
+These riders can enter group rides. Starting a race, joining a countdown
+or entering a scheduled race returns `race_rejected`. Switching to `hr` when
+resuming withdraws the rider from their previous event and race.
+
 | `type` | Fields | When |
 | --- | --- | --- |
 | `hello` | `protocol_version`, `client_version` | first message |
 | `join` | `name` (1–24 chars), `weight_kg` (30–200), `route_id`?, `ftp_w`?, `level_w`?, `device`?, `vehicle_code`?, `public_key`?, `signature`?, `features`?, `share_effort`? | after `welcome`; `ftp_w` sets the studio's targets (default 2.5 W/kg); `level_w` is the riding level the event bots are matched to; `device` is `trainer` (default), `sim`, `paddle` (phone paddles) or `workout` (no bike: a parked bodyweight workout at the route start; the studio refuses it with `unknown_route`, and `vehicle_code` and `resume` are ignored); `vehicle_code` boards that vehicle on joining (the server picks the world from it, `route_id` is ignored); `resume_token` and `resume` (`route_id`, `distance_m`) come back after a dropped connection, see [Reconnecting](#reconnecting); `features` is a list of optional extras, and `"studio_riders"` adds the spin studio's riders to `riders[]` on a world with the studio building (unknown entries are ignored); `screen_key`? (the tablet's second-screen key, 32 lowercase hex characters: the connection becomes the host of that screen, see [Second screens](#second-screens)) |
 | `telemetry` | `power`, `cadence`? | about 4 Hz |
 | `input` | `action`: `lane_left` \| `lane_right` | on key or button press |
-| `start_race` | `laps` (1–`OPENRADLR_MAX_RACE_LAPS`) | any rider on a route, when no race is running there |
+| `start_race` | `laps` (1–`OPENRADLR_MAX_RACE_LAPS`) | a rider on a route when no race is running there, except with estimated power |
 | `join_race` / `leave_race` | – | enter or leave the race whose countdown runs |
-| `join_event` | `event_id` | enter an event whose lobby is open (a running group ride too) |
+| `join_event` | `event_id`, `team`? | enter an event whose lobby is open (a running group ride too). A team code is required for `ttt` |
 | `leave_event` | – | withdraw from the event |
 | `turn` | `edge` (a road leaving the junction ahead) or `null` | before a junction: the road to take there; `null` stays on the route (straight on off it) |
 | `create_vehicle` | `kind` (`tandem` \| `beer_bike`), `seats` (beer bike: 5, 7 or 9; a tandem ignores it), `bots` (default true: seat bots fill free seats) | start a [shared vehicle](vehicles.md); the sender becomes captain |
@@ -107,7 +119,7 @@ entered it, optional `odometer` in metres ridden since joining (only for the
 viewer, continuous across turns and laps), `next` the road they take at the next junction: their pick, else
 their route's, straight on off every route),
 `lap` (in a race, else `null`), `lane` (continuous, 0 = leftmost in riding
-direction), `speed`, `power`, and `device` (`sim`, `paddle` or `workout`; left out for
+direction), `speed`, `power`, and `device` (`sim`, `paddle`, `hr` or `workout`; left out for
 trainers and bots, so clients can mark phone paddlers and workouts), `vehicle`? (`id`, `kind`, `seat`, `seats`, `captain`: true for the current captain's seat) and `cadence` (only for seated riders, so each seat pedals at its own rate) and `parked` (true while pulled over for a pause, left out otherwise; always true for a workout rider) and `exercise` (the exercise a workout rider does now, left out at rest) and `side` (`right` or `left`, only for a sided pose, so the view can mirror the left side) and `app` (the id of the other app, for example `incyclist`, on a rider shared through OpenBikeNet; left out for riders of this server) and `look` (the rider's look code as they sent it with `look`, #25; left out when they sent none). Bots also carry `team` (their kit: `zitrone`, `moos`, `kirsche`, `lavendel`, `kreide`, `schiefer`, `petrol` or `rose`), `style` (their riding type: `rouleur`, `climber`, `sprinter`, `attacker` or `tourer`) and `move` (what they are doing: `pull`, `attack`, `answer` or `sprint`; left out while they just ride), see [bots](superpowers/specs/2026-11-10-bots-design.md) (#64); humans never have these fields. Such a remote rider has `is_bot: false`, an `id` from `0xF000_0000` upwards (each shared route its own range of `0x0100_0000`; never reused while the server runs), no physics, no drafting and no `vehicle`; clients show the name as text and mark the app. They ride only on shared routes, and every rider of that world gets them, nearest first, with their `route` (ADR 0020, 0027). A studio rider shown on the road (only to clients who asked with `features`) has `route: null`, `studio` (`room`, `seat`), an `id` from `0xE000_0000` upwards, no `vehicle`, and counts neither in `route_riders` nor against the player limit. Riders of different routes draft each other
 where they ride the same road the same way.
 
@@ -135,6 +147,26 @@ Event kinds: `rider_joined`, `rider_left`, `race_countdown`, `race_started`,
 `rider_finished` (`position`, `time_s`), `race_finished`. Events go to the
 riders of the route they happen on; chat goes to everyone on the map.
 
+### Riding buddy
+
+On a free ride a client can add this optional field to `join` (#96).
+
+```json
+{ "buddy": { "name": "Gus Tailwind", "days_away": 14, "recent_load": 33 } }
+```
+
+The cast is `Gus Tailwind`, `Penny Farthing` and `Sally Sprocket`. Other
+names are ignored. Both numbers are unsigned 16-bit integers. `days_away`
+is the difference in local calendar days since the last ride started
+(`null` or omitted without history). `recent_load` is that ride's load
+rounded to whole points (default 0). The server uses these to choose a pace
+and never echoes them. A successful reattach keeps the existing buddy.
+
+When a bot is available the server adds `is_buddy: true` to that bot in the
+requesting rider's `state.riders[]`. Other riders see an ordinary bot. Wait
+for the flag before greeting the rider. It can arrive after the initial
+snapshot and two bots can share a name. Both changes are additive in v2.
+
 ### Scheduled events
 
 `state.event` is present while a scheduled event of your route is in its lobby
@@ -149,7 +181,7 @@ or running ([events](events.md), [ADR 13](adr/0013-scheduled-events.md)):
                "received_w": 0, "from": [] } }
 ```
 
-`kind` is `race` or `group_ride`, `phase` `lobby` or `running`; `starts_in_s`
+`kind` is `race`, `group_ride` or `ttt`, `phase` `lobby` or `running`; `starts_in_s`
 turns negative once running (relative times, so client clocks don't matter).
 Exactly one of `laps` and `distance_m` is set. `sharing` is the power given
 and received in a group ride, or `null`.
@@ -160,6 +192,34 @@ Game events (`event` message): `event_lobby` (`event_id`, `name`,
 `rider_id`, `name`, `is_bot`, `place`? and `time_s`? (races), `distance_m`,
 `avg_wkg`, `given_kj` and `received_kj`. Event payloads use `event_kind`
 because `kind` names the event type.
+
+#### Team time trials (#216)
+
+For `ttt`, `events[]` in `/api/info` and `state.event` carry `nth` (2–6).
+Join during the lobby with a shared code, for example
+`{"type":"join_event","event_id":"club-tt","team":"RED"}`.
+The server trims whitespace and uppercases 2–8 ASCII letters or digits.
+A missing or malformed code gets `invalid_team`, a seventh rider gets
+`team_full` and late entry gets `event_closed`.
+
+An entrant's `state.event.team` includes the code and rider IDs. During
+the trial, `pull` identifies the front rider still on course and `gap_m`
+is the distance behind the leader, measured on each team's Nth rider.
+A team that can no longer finish has neither field. A timed team instead
+has `time_s` and `place`.
+
+```json
+{ "code": "RED", "riders": [4, 7, 10, 12], "pull": 7, "gap_m": 15.4 }
+```
+
+While running, `riders[].draft_team` is an opaque number. The closest
+rider ahead gives shelter only if both riders have the same value or both
+omit it. This field is separate from a bot's kit (`team`).
+
+`event_finished` keeps individual crossings in `results[]` and adds
+`teams[]` in finishing order. Each entry has `code`, `riders`, and for
+finishers `place` and `time_s`. A DNF omits both. These optional fields
+and the new event kind keep protocol version 2.
 
 ### Shared vehicles
 
@@ -193,6 +253,20 @@ belongs to another world; `message` is `route:<id>` to rejoin with), `not_captai
 `in_workout` (a riding message from a workout rider), `not_in_workout` (`workout` from a rider who did not join as one), `unknown_exercise`, `unknown_side`, `invalid_look`,
 `afk_timeout` (no answer to an `afk_warning`; connection closed, rider removed without grace), `rate_limited` (connection closed), `handshake_timeout`, `idle_timeout`.
 Second screens: `bad_screen_key` (a `screen_key`, `key` or pairing key that is not 32 lowercase hex characters), `pair_code_invalid` (unknown or expired code), `pair_code_expired` (an offering connection's code ran out; connection closed), `too_many_screens` (a fifth watcher; connection closed).
+
+### Pace partners
+
+A route with pace partners lists their flat-road targets in `pacers_wkg` in
+`GET /api/info`, for example `[1.5, 2.2, 3.0, 4.0]`. To start in a partner's
+draft, send its `route_id` and one listed number as `pacer_wkg` on `join`.
+An unavailable pace on that route gives `unknown_pacer`. The studio and
+workouts ignore this field. Boarding a vehicle and resuming a ride take
+precedence.
+
+The first state already places the rider at the group's speed. A pacer is
+a regular bot with its target in its name (for example `Kai 2.2 W/kg`).
+No client needs to calculate its position. Both fields are optional in
+protocol version 2.
 
 ### Reconnecting
 
@@ -296,7 +370,7 @@ when `OPENRADLR_ALLOWED_ORIGINS` is set and the page's origin isn't listed, and
 
 `distance_m` is a community counter (#65): every tick the server adds what each
 human rider covers to the total of their `device`, `trainer` or `paddle`. The
-simulated trainer (`sim`) and bots count toward neither; spin studio rides count
+simulated trainer (`sim`), estimated power (`hr`) and bots count toward neither. Spin studio rides count
 like any other. Only metres are kept, no rider names, ids or keys. The device is
 the client's own claim and the server can't check it, so treat the numbers as a
 vanity counter. Each server counts its own; the totals are saved in

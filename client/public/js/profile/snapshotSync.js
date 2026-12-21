@@ -21,9 +21,11 @@
 
 import { loadAchievements, saveAchievements } from "./achievements.js";
 import { DEFAULT_PROFILE, keepValid } from "./profileStore.js";
+import { PLAN_KEY } from "./planSchedule.js";
 import { GOALS_KEY } from "./seasonGoals.js";
 import { SEGMENT_BESTS_KEY, loadSegmentBests, mergeSegmentBests } from "./segmentBests.js";
 import { LOOK_KEY } from "./riderLook.js";
+import { adoptWorkouts } from "./workoutLibrary.js";
 
 /** The synced fields with their values and dates, as the last run left them (a rider key). */
 export const FIELDS_KEY = "openradlr.account.fields";
@@ -42,7 +44,7 @@ const FTP_FIELDS = ["ftp", "ftpSource", "ftpDate", "ftpDismissed", "levelW"];
 const OWN_FIELDS = ["publicKey", "privateKeyJwk"];
 const PROFILE_FIELDS = Object.keys(DEFAULT_PROFILE).filter((key) => !FTP_FIELDS.includes(key) && !OWN_FIELDS.includes(key));
 /** Settings that follow the rider rather than the screen. */
-const SETTINGS = { look: LOOK_KEY, goals: GOALS_KEY, locale: "openradlr.locale", coachVoice: "openradlr.coach-voice" };
+const SETTINGS = { look: LOOK_KEY, goals: GOALS_KEY, trainingPlan: PLAN_KEY, locale: "openradlr.locale", coachVoice: "openradlr.coach-voice" };
 
 function parse(text, fallback) {
   try {
@@ -163,6 +165,7 @@ export async function adoptSnapshots({ storage, ghosts, remotes, riders = null, 
   };
   const snapshots = remotes.filter((remote) => isObject(remote?.snapshot));
   await step(() => adoptFields(storage, snapshots, now));
+  await step(() => adoptWorkouts(storage, snapshots));
   await step(() => adoptProgress(storage, snapshots));
   await step(() => adoptLemons(storage, snapshots, riders));
   await step(() => adoptLaps(ghosts, snapshots));

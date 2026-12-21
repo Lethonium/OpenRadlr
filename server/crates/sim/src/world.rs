@@ -31,6 +31,7 @@ use crate::vehicle::{Vehicle, VehicleId, VehicleKind, VehicleParams};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+mod buddy;
 mod vehicles;
 
 pub type RiderId = u32;
@@ -44,6 +45,8 @@ pub struct SimConfig {
     /// Humans plus bots the world keeps riding on every route
     /// (`OPENRADLR_TARGET_RIDERS`; 0: no bots at all).
     pub target_riders: usize,
+    /// One loop on the server hosts the pace partners (#210).
+    pub pacer_route: Option<String>,
     /// Ids of routes that never get bots, not even for events (tracks shared
     /// with other apps): their riders are humans only.
     pub routes_without_bots: Vec<String>,
@@ -90,6 +93,7 @@ impl Default for SimConfig {
     fn default() -> Self {
         Self {
             target_riders: 12,
+            pacer_route: None,
             routes_without_bots: Vec::new(),
             bots_near_human: 6,
             company_radius_m: 1500.0,
@@ -143,6 +147,8 @@ pub struct Rider {
     /// Odometer reading at the race start, if this rider takes part in the race.
     pub race_start_odometer: Option<f64>,
     pub race_finished: bool,
+    /// The team's first entrant identifies its slipstream for this trial, even if they leave.
+    pub draft_team: Option<RiderId>,
     /// Riding the network away from any route (`position` then counts the
     /// metres since leaving it).
     pub off_route: Option<OffRoute>,
@@ -179,6 +185,13 @@ pub struct OffRoute {
 impl Rider {
     pub fn is_bot(&self) -> bool {
         matches!(self.controller, Controller::Bot(_))
+    }
+
+    pub fn pacer_wkg(&self) -> Option<f64> {
+        match &self.controller {
+            Controller::Bot(brain) => brain.profile().pacer_wkg,
+            Controller::Human { .. } => None,
+        }
     }
 
     /// Distance ridden in the current race, if participating.
@@ -235,6 +248,7 @@ pub enum VehicleChange {
 pub enum WorldError {
     UnknownRider(RiderId),
     UnknownRoute(RouteIndex),
+    UnknownPacer,
     NotHuman(RiderId),
     Race(RaceError),
     /// No such road at the junction ahead (or the world has no network).
@@ -263,6 +277,7 @@ impl fmt::Display for WorldError {
         match self {
             WorldError::UnknownRider(id) => write!(f, "unknown rider {id}"),
             WorldError::UnknownRoute(index) => write!(f, "unknown route {index}"),
+            WorldError::UnknownPacer => write!(f, "no pacer at this pace on this route"),
             WorldError::NotHuman(id) => write!(f, "rider {id} is not controlled by a human"),
             WorldError::Race(e) => write!(f, "{e}"),
             WorldError::NoSuchTurn => write!(f, "there is no such road at the next junction"),
@@ -310,6 +325,7 @@ struct Slot {
     wide: bool,
     /// The draft curve for riders behind this slot.
     draft: DraftParams,
+    draft_team: Option<RiderId>,
     /// The road under the rider, how far along it, and the road after it.
     road: Option<(Step, f64, RoadKey)>,
     human: bool,
@@ -318,6 +334,7 @@ struct Slot {
 /// What a bot sees around it in one step (see `World::bot_surroundings`).
 #[derive(Debug, Clone, Copy, Default)]
 struct Surroundings {
+    buddy_power: Option<f64>,
     line_ahead: Option<LineAhead>,
     passer: Option<Passer>,
     wheel_behind: bool,
@@ -346,6 +363,7 @@ pub struct World {
     steps: Vec<Vec<Step>>,
     config: SimConfig,
     riders: BTreeMap<RiderId, Rider>,
+    buddies: BTreeMap<RiderId, buddy::Buddy>,
     next_id: RiderId,
     races: Vec<RouteRace>,
     rng: Box<dyn RandomSource>,
@@ -428,6 +446,7 @@ impl World {
             steps,
             config,
             riders: BTreeMap::new(),
+            buddies: BTreeMap::new(),
             next_id: 1,
             races,
             rng,
@@ -438,6 +457,9 @@ impl World {
             next_vehicle_id: 1,
             next_group: 1,
         };
+        if let Some(route) = world.config.pacer_route.as_deref().and_then(|id| world.route_index(id)) {
+            world.spawn_pacers(route);
+        }
         world.balance_population();
         world
     }
@@ -590,11 +612,45 @@ impl World {
 
     /// Adds a human rider at the start line of route `route`, in the middle lane.
     pub fn join_human_on(&mut self, route: RouteIndex, name: &str, weight_kg: f64) -> Result<RiderId, WorldError> {
-        let Some(lanes) = self.routes.get(route).map(Route::lanes) else {
-            return Err(WorldError::UnknownRoute(route));
+        self.join_human_at(route, name, weight_kg, None)
+    }
+
+    /// Start behind the chosen wheel at its road speed, or at the line for a free start.
+    pub fn join_human_at(
+        &mut self,
+        route: RouteIndex,
+        name: &str,
+        weight_kg: f64,
+        pacer_wkg: Option<f64>,
+    ) -> Result<RiderId, WorldError> {
+        let road = self.routes.get(route).ok_or(WorldError::UnknownRoute(route))?;
+        let (position, lane, target_lane, speed) = if let Some(wkg) = pacer_wkg {
+            let pacer = self
+                .riders
+                .values()
+                .find(|r| r.route == route && r.pacer_wkg() == Some(wkg))
+                .ok_or(WorldError::UnknownPacer)?;
+            let row = self.config.spacing.grid_row;
+            let mut at = road.wrap(pacer.position - row);
+            // Several people can pick the same wheel together. File in behind the last one.
+            for _ in 0..self.riders.len() {
+                if !self.riders.values().any(|r| {
+                    r.route == route
+                        && !r.parked
+                        && r.off_route.is_none()
+                        && self.config.draft.same_lane(r.lane, pacer.lane)
+                        && road.loop_distance(at, r.position) < self.config.spacing.min_gap
+                }) {
+                    break;
+                }
+                at = road.wrap(at - row);
+            }
+            (at, pacer.lane, pacer.target_lane, pacer.speed)
+        } else {
+            let lane = road.lanes() / 2;
+            (0.0, f64::from(lane), lane, 0.0)
         };
         let id = self.allocate_id();
-        let lane = lanes / 2;
         self.riders.insert(
             id,
             Rider {
@@ -605,15 +661,16 @@ impl World {
                 },
                 mass_kg: weight_kg,
                 route,
-                position: 0.0,
+                position,
                 odometer: 0.0,
-                lane: f64::from(lane),
-                target_lane: lane,
-                speed: 0.0,
+                lane,
+                target_lane,
+                speed,
                 power: 0.0,
                 cadence: None,
                 race_start_odometer: None,
                 race_finished: false,
+                draft_team: None,
                 off_route: None,
                 turn: None,
                 level_wkg: None,
@@ -725,8 +782,9 @@ impl World {
         let bots: Vec<RiderId> = self
             .riders
             .values()
-            .filter(|r| r.is_bot() && r.route == route && !self.seat_of.contains_key(&r.id))
+            .filter(|r| r.is_bot() && r.pacer_wkg().is_none() && r.route == route && !self.seat_of.contains_key(&r.id))
             .map(|r| r.id)
+            .filter(|id| !self.buddies.contains_key(id))
             .collect();
         for id in bots {
             if self.rng.next_f64() < self.config.bot_race_share {
@@ -880,6 +938,7 @@ impl World {
                 let me = slots.iter().find(|s| s.id == v.captain)?;
                 let factor = field
                     .draft_ahead(me, me.lane)
+                    .filter(|(_, ahead)| ahead.draft_team == me.draft_team)
                     .map_or(1.0, |(gap, ahead)| ahead.draft.cda_factor(gap));
                 Some((v.id, factor))
             })
@@ -926,7 +985,9 @@ impl World {
                         human_m: near.human_m,
                         waiting_for_group: near.waiting_for_group,
                     };
-                    rider.power = brain.power(&situation, self.rng.as_mut(), dt);
+                    rider.power = near
+                        .buddy_power
+                        .unwrap_or_else(|| brain.power(&situation, self.rng.as_mut(), dt));
                     rider.cadence = Some(85.0);
 
                     if !seated {
@@ -948,7 +1009,10 @@ impl World {
             } else {
                 field.draft_ahead(me, me.lane)
             };
-            let cda_factor = ahead.map_or(1.0, |(gap, ahead)| ahead.draft.cda_factor(gap));
+            // A rival still occupies the lane but gives no shelter.
+            let cda_factor = ahead
+                .filter(|(_, other)| other.draft_team == me.draft_team)
+                .map_or(1.0, |(gap, ahead)| ahead.draft.cda_factor(gap));
             let power_watts = if rider.parked {
                 0.0
             } else {
@@ -1078,6 +1142,7 @@ impl World {
             half_width,
             wide,
             draft,
+            draft_team: rider.draft_team,
             road,
             human: !rider.is_bot(),
         }
@@ -1258,6 +1323,12 @@ impl World {
         (0..count).map(|_| self.spawn_bot_matched(route, levels_wkg)).collect()
     }
 
+    pub(crate) fn set_draft_team(&mut self, id: RiderId, team: Option<RiderId>) {
+        if let Some(rider) = self.riders.get_mut(&id) {
+            rider.draft_team = team;
+        }
+    }
+
     pub fn set_group_ride(&mut self, id: RiderId, on: bool) {
         if let Some(rider) = self.riders.get_mut(&id) {
             rider.in_group_ride = on;
@@ -1292,31 +1363,33 @@ impl World {
             .count()
     }
 
+    fn free_human(&self, r: &Rider) -> bool {
+        !r.is_bot()
+            && r.off_route.is_none()
+            && !r.workout
+            && !r.in_group_ride
+            && !r.turns_locked
+            && !self.is_entered(r.id)
+            && !self.is_seated(r.id)
+    }
+
     /// Humans riding `route` freely, who keep bots around them: on the route,
     /// not in a workout, a vehicle, a race or an event. Their position and level.
     fn company_humans(&self, route: RouteIndex) -> Vec<(f64, f64)> {
-        let entrants = &self.races[route].entrants;
         self.riders
             .values()
-            .filter(|r| {
-                r.route == route
-                    && !r.is_bot()
-                    && r.off_route.is_none()
-                    && !r.workout
-                    && !r.in_group_ride
-                    && !r.turns_locked
-                    && !entrants.contains(&r.id)
-                    && !self.seat_of.contains_key(&r.id)
-            })
+            .filter(|r| r.route == route && self.free_human(r))
             .map(|r| (r.position, r.level_wkg.unwrap_or(DEFAULT_LEVEL_WKG)))
             .collect()
     }
 
-    /// A bot that may leave: not seated, racing or in a group ride.
+    /// A bot that may leave: not pacing, seated, racing or in a group ride.
     fn free_bot(&self, r: &Rider) -> bool {
         r.is_bot()
+            && r.pacer_wkg().is_none()
             && !r.in_group_ride
             && !self.races[r.route].entrants.contains(&r.id)
+            && !self.buddies.contains_key(&r.id)
             && !self.seat_of.contains_key(&r.id)
     }
 
@@ -1330,6 +1403,7 @@ impl World {
     /// (far bots making room), then groups where the route is emptiest;
     /// surplus bots leave once no human is nearby.
     fn balance_population(&mut self) {
+        self.retire_buddies();
         for route in 0..self.routes.len() {
             let target = if self.has_bots(route) {
                 self.config.target_riders
@@ -1566,6 +1640,22 @@ impl World {
         size
     }
 
+    /// A permanent part of the route's population. Keep a slot for the rider on small servers.
+    fn spawn_pacers(&mut self, route: RouteIndex) {
+        if !self.has_bots(route) {
+            return;
+        }
+        let cast = [("Bea", 1.5), ("Kai", 2.2), ("Liv", 3.0), ("Teo", 4.0)];
+        let lane = self.routes[route].lanes() / 2;
+        for (name, pace) in cast.into_iter().take(self.config.target_riders.saturating_sub(1)) {
+            let tag = format!("{name} {pace:.1} W/kg");
+            let mut profile = BotProfile::character(name, self.rng.as_mut());
+            profile.pacer_wkg = Some(pace);
+            let position = self.emptiest_position(route);
+            self.spawn_bot_at(route, &tag, profile, position, lane, None);
+        }
+    }
+
     fn unique_name(&mut self) -> String {
         let taken: Vec<&str> = self.riders.values().map(|r| r.name.as_str()).collect();
         names::generate_unique(self.rng.as_mut(), &taken)
@@ -1611,6 +1701,7 @@ impl World {
                 cadence: None,
                 race_start_odometer: None,
                 race_finished: false,
+                draft_team: None,
                 off_route: None,
                 turn: None,
                 level_wkg: None,
@@ -1717,6 +1808,7 @@ impl World {
             around.insert(
                 rider.id,
                 Surroundings {
+                    buddy_power: self.buddy_power(rider),
                     line_ahead,
                     passer,
                     wheel_behind,
@@ -2013,6 +2105,89 @@ mod tests {
         }
     }
 
+    fn paced_world(target_riders: usize) -> World {
+        world_with(
+            flat_loop(500.0),
+            SimConfig {
+                pacer_route: Some("flat".into()),
+                bot_race_share: 1.0,
+                target_riders,
+                ..SimConfig::default()
+            },
+        )
+    }
+
+    #[test]
+    fn pacers_hold_their_wkg_across_laps_even_with_no_humans() {
+        let mut world = paced_world(5);
+        assert_eq!(world.bot_count(), 5);
+        let pacers: Vec<_> = world.riders().filter_map(|r| Some((r.id, r.pacer_wkg()?))).collect();
+        assert_eq!(pacers.len(), 4);
+        for _ in 0..120 {
+            ride(&mut world, 1.0, &[]);
+            for &(id, wkg) in &pacers {
+                let pacer = world.rider(id).unwrap();
+                assert!((pacer.power / pacer.mass_kg - wkg).abs() < 1e-9);
+            }
+        }
+        assert!(pacers
+            .iter()
+            .all(|&(id, _)| world.rider(id).unwrap().odometer > world.route(0).length()));
+    }
+
+    #[test]
+    fn the_pacer_survives_population_changes_and_sits_out_manual_races() {
+        let mut world = paced_world(2);
+        let pacer = world.riders().find(|r| r.pacer_wkg().is_some()).unwrap().id;
+        let me = world.join_human("Anna", 75.0);
+        world.start_race(1, Some(me)).unwrap();
+        assert!(!world.entrants(0).any(|id| id == pacer));
+        world.leave(me);
+        assert!(world.rider(pacer).is_some());
+    }
+
+    #[test]
+    fn a_pacer_eases_on_climbs() {
+        let mut world = world_with(
+            square_loop(),
+            SimConfig {
+                pacer_route: Some("square".into()),
+                ..SimConfig::default()
+            },
+        );
+        let id = world.riders().find(|r| r.pacer_wkg().is_some()).unwrap().id;
+        world.place_at(id, 375.0);
+        world.tick(DT);
+        let rider = world.rider(id).unwrap();
+        assert!((rider.power / rider.mass_kg - 0.95 * rider.pacer_wkg().unwrap()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn riders_joining_the_same_pacer_line_up_in_the_draft() {
+        let mut world = paced_world(5);
+        let first = world.join_human_at(0, "Anna", 71.0, Some(2.2)).unwrap();
+        let next = world.join_human_at(0, "Ben", 72.0, Some(2.2)).unwrap();
+        let gap = gap_between(&world, next, first);
+        assert!(gap >= world.config().spacing.min_gap && gap < world.config().draft.max_gap);
+    }
+
+    #[test]
+    fn joining_a_pacer_gives_the_rider_a_draft_across_the_lap_line() {
+        let mut world = paced_world(2);
+        let pacer = world.riders().find(|r| r.pacer_wkg() == Some(1.5)).unwrap().id;
+        let kg = world.rider(pacer).unwrap().mass_kg;
+        world.place_at(pacer, 1.0);
+        let me = world.join_human_at(0, "Anna", kg, Some(1.5)).unwrap();
+        assert_eq!(world.rider(me).unwrap().odometer, 0.0);
+        let gap = gap_between(&world, me, pacer);
+        assert!(gap > 0.0 && gap < world.config().draft.max_gap);
+        ride(&mut world, 1.0, &[(me, kg * 1.5)]);
+        assert!(
+            gap_between(&world, me, pacer) < gap,
+            "the draft closes the gap at equal power"
+        );
+    }
+
     #[test]
     fn a_new_world_is_filled_with_bots() {
         let world = world_with(square_loop(), SimConfig::default());
@@ -2219,6 +2394,24 @@ mod tests {
             world.tick(DT);
         }
         assert_eq!(world.rider(id).unwrap().power, 0.0);
+    }
+
+    #[test]
+    fn a_time_trial_rider_only_saves_drag_behind_a_teammate() {
+        let follow = |teammate: Option<bool>| {
+            let mut world = empty_world(flat_loop(10_000.0));
+            let leader = world.join_human("Leader", 75.0);
+            let follower = world.join_human("Follower", 75.0);
+            put(&mut world, leader, 13.0, 0, 10.0);
+            put(&mut world, follower, 10.0, 0, 10.0);
+            world.set_draft_team(leader, teammate.map(|same| if same { follower } else { leader }));
+            world.set_draft_team(follower, Some(follower));
+            ride(&mut world, 1.0, &[(leader, 200.0), (follower, 200.0)]);
+            world.rider(follower).unwrap().speed - world.rider(leader).unwrap().speed
+        };
+        assert_eq!(follow(None), 0.0);
+        assert_eq!(follow(Some(false)), 0.0);
+        assert!(follow(Some(true)) > 0.0);
     }
 
     #[test]

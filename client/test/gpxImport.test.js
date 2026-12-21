@@ -150,3 +150,31 @@ test("gpxToRoute names climbs from markers and reports deviation", () => {
   assert.ok(Math.abs(report.lengthOff - (report.length - 12000) / 12000) < 1e-12);
   assert.ok(report.steepest.grade <= 0.12);
 });
+
+test("a local point-to-point ride finishes at the last sample without a return leg", () => {
+  const downhill = gpxOf([{ x: 0, y: 0, ele: 140 }, { x: 3000, y: 0, ele: 50 }]);
+  const { route, report } = gpxToRoute(downhill, { id: "x", name: "X", local: true });
+  assert.equal(route.loop, false);
+  assert.equal(route.points.at(-1)[0], 3000);
+  assert.equal(report.climb, 0);
+  assert.ok(Math.abs(report.length - 3000) < 1);
+  assert.deepEqual(route.geo, ORIGIN);
+});
+
+test("a local loop retains the closed-track smoothing and measurements", () => {
+  const text = gpxOf(loopWith((d) => d / 100));
+  const { route, report } = gpxToRoute(text, { id: "x", name: "X", local: true });
+  assert.equal(route.loop, true);
+  assert.deepEqual(report, gpxToRoute(text, { id: "x", name: "X" }).report);
+});
+
+test("an upload rejects invalid coordinates before projecting them", () => {
+  assert.throws(() => gpxToRoute('<gpx><trkpt lat="91" lon="0"><ele>1</ele></trkpt></gpx>', { local: true }), { code: "invalid" });
+});
+
+for (const [metres, code] of [[10, "short"], [110000, "long"]]) {
+  test(`a ${metres} m upload fails with a specific length error`, () => {
+    const track = gpxOf([{ x: 0, y: 0, ele: 1 }, { x: metres, y: 0, ele: 2 }]);
+    assert.throws(() => gpxToRoute(track, { local: true }), { code });
+  });
+}

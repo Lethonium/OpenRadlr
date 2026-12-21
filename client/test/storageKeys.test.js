@@ -16,8 +16,10 @@ const RIDER_KEYS = [
   "openradlr.lemons",
   "openradlr.cafeStamps",
   "openradlr.achievements",
+  "openradlr.trainingPlan",
   "openradlr.look",
   "openradlr.goals",
+  "openradlr.workouts",
   "openride.view",
   "openride.camera",
   "openride.time",
@@ -28,8 +30,10 @@ const RIDER_KEYS = [
   "openride.layout",
   "openride.route",
   "openride.rideMode",
+  "openradlr.heartPower",
   "openradlr.studio-camera",
   "openradlr.coach-voice",
+  "openradlr.audio",
   "openradlr.locale",
   // The rider's link to their account, when it was last backed up, the rides it holds and
   // the ones deleted here whose delete at the account is still to go (ADR 0032).
