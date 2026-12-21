@@ -7,8 +7,8 @@ function fakeFetch(...answers) {
   const requests = [];
   const fetch = async (url, init = {}) => {
     requests.push({ url, ...init, body: init.body === undefined ? undefined : JSON.parse(init.body) });
-    const [status, body] = answers.shift() ?? [200, {}];
-    return { ok: status >= 200 && status < 300, status, json: async () => body };
+    const [status, body, headers = {}] = answers.shift() ?? [200, {}];
+    return { ok: status >= 200 && status < 300, status, json: async () => body, headers: { get: (name) => headers[name] ?? null } };
   };
   return { fetch, requests };
 }
@@ -50,9 +50,36 @@ test("rider paths are escaped", async () => {
   assert.equal(requests[0].method, "PUT");
 });
 
-test("the ride ids come back as a list", async () => {
-  const { fetch } = fakeFetch([200, { ids: ["1", "2"] }]);
-  assert.deepEqual(await new AccountClient({ fetch }).rideIds("r1"), ["1", "2"]);
+test("the ride ids come back as a list, with the deleted ones", async () => {
+  const { fetch } = fakeFetch([200, { ids: ["1", "2"], deleted: ["3"] }]);
+  assert.deepEqual(await new AccountClient({ fetch }).rides("r1"), { ids: ["1", "2"], deleted: ["3"] });
+});
+
+test("a server that keeps no deleted rides lists none", async () => {
+  const { fetch } = fakeFetch([200, { ids: ["1"] }]);
+  assert.deepEqual(await new AccountClient({ fetch }).rides("r1"), { ids: ["1"], deleted: [] });
+});
+
+test("a ride comes back as the account holds it", async () => {
+  const { fetch, requests } = fakeFetch([200, { id: "17", km: 1 }]);
+  assert.deepEqual(await new AccountClient({ fetch }).ride("r1", "17"), { id: "17", km: 1 });
+  assert.equal(requests[0].url, "/id/v1/riders/r1/rides/17");
+  assert.equal(requests[0].method, "GET");
+});
+
+test("a rider's snapshot comes back, or null when it has none", async () => {
+  const { fetch, requests } = fakeFetch([200, { profile: {} }], [404, { error: "not_found" }]);
+  const client = new AccountClient({ fetch });
+  assert.deepEqual(await client.snapshot("r1"), { profile: {} });
+  assert.equal(await client.snapshot("r2"), null);
+  assert.equal(requests[0].url, "/id/v1/riders/r1/snapshot");
+});
+
+test("a ride is deleted at its rider", async () => {
+  const { fetch, requests } = fakeFetch([204, null]);
+  assert.equal(await new AccountClient({ fetch }).deleteRide("r1", "17"), null);
+  assert.equal(requests[0].url, "/id/v1/riders/r1/rides/17");
+  assert.equal(requests[0].method, "DELETE");
 });
 
 test("deleting the account sends JSON too, as the server requires", async () => {
@@ -61,4 +88,24 @@ test("deleting the account sends JSON too, as the server requires", async () => 
   assert.equal(requests[0].method, "DELETE");
   assert.deepEqual(requests[0].body, { lang: "de" });
   assert.equal(requests[0].headers["Content-Type"], "application/json");
+});
+
+test("consent to back up heart rate is given with its wording and withdrawn", async () => {
+  const { fetch, requests } = fakeFetch([204, null], [204, null]);
+  const client = new AccountClient({ fetch });
+  await client.allowHeartRate("r1", "hr-1");
+  await client.withdrawHeartRate("r1");
+  assert.deepEqual([requests[0].method, requests[0].url, requests[0].body], ["PUT", "/id/v1/riders/r1/heart-rate", { terms: "hr-1" }]);
+  assert.deepEqual([requests[1].method, requests[1].url], ["DELETE", "/id/v1/riders/r1/heart-rate"]);
+});
+
+test("the service's time is this device's until it answers, then by the service's clock", async () => {
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  const { fetch } = fakeFetch([200, { email: "a@b.org" }, { date: "Thu, 10 Dec 2026 11:58:00 GMT" }], [204, null]);
+  const client = new AccountClient({ fetch, now: () => now });
+  assert.equal(client.serverNow(), now);
+  await client.me();
+  assert.equal(client.serverNow(), now - 120_000);
+  await client.logout();
+  assert.equal(client.serverNow(), now - 120_000);
 });

@@ -112,7 +112,7 @@ test("dataRows: one row per item with its count in words", () => {
   const by = Object.fromEntries(rows.map((row) => [row.id, row]));
   assert.equal(by.rides.name, "Rides");
   assert.equal(by.rides.count, "42 rides");
-  assert.equal(by.progress.count, "7 summits · 12 golden lemons · 3 achievements");
+  assert.equal(by.progress.count, "7 summits · 12 golden lemons · 3 achievements · 0 café stamps");
   assert.equal(by.unfinished.count, "None");
   assert.ok(by.rides.detail.length > 0);
 });
@@ -245,4 +245,10 @@ test("dataRows: the boards row counts uploads and can be deleted", () => {
   assert.equal(rows[0].count, "3 entries");
   assert.equal(rows[0].canDelete, true);
   assert.equal(rows[1].canDelete, false);
+});
+
+test("progress with only café stamps can be deleted", () => {
+  const [row] = dataRows([{ id: "progress", count: { summits: 0, lemons: 0, achievements: 0, stamps: 3 }, readable: true }]);
+  assert.match(row.count, /3 café stamps/);
+  assert.equal(row.canDelete, true);
 });

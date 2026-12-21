@@ -38,6 +38,7 @@ public final class RideEngine {
     private long crankChangedAt;
     private long lastTick = -1, lastSample = Long.MIN_VALUE / 2, stateAt = Long.MIN_VALUE / 2;
     private double speed, routeM;
+    private double odometer = Double.NaN;
     private String route;
     private boolean hasState;
     private double dragFactor = 1;
@@ -120,15 +121,24 @@ public final class RideEngine {
     public synchronized void resistance(double grade) { if (!Double.isFinite(grade)) return; this.grade = grade; if (!hasGrade) easedGrade = grade; hasGrade = true; }
 
     /** Server positions wrap on a lap. Do not invent distance during an outage. */
-    public synchronized void state(String nextRoute, double metres, double nextSpeed, long now) {
+    public void state(String nextRoute, double metres, double nextSpeed, long now) {
+        state(nextRoute, metres, nextSpeed, now, Double.NaN);
+    }
+    public synchronized void state(String nextRoute, double metres, double nextSpeed, long now, double nextOdometer) {
         if (!Double.isFinite(metres) || !Double.isFinite(nextSpeed)) return;
         if (hasState && !paused && now - stateAt <= 3000) {
             double delta = metres - routeM;
             boolean same = java.util.Objects.equals(route, nextRoute);
             if (same && delta < 0 && routeLengths.containsKey(route)) delta += routeLengths.get(route);
             double estimated = Math.max(0, nextSpeed) * Math.max(0, now - stateAt) / 1000;
-            distance += same && delta >= 0 && delta <= estimated * 3 + 20 ? delta : estimated;
+            // Network rides keep the same odometer through turns, including off-route roads.
+            if (Double.isFinite(nextOdometer) && Double.isFinite(odometer)) {
+                distance += Math.max(0, nextOdometer - odometer);
+            } else {
+                distance += same && delta >= 0 && delta <= estimated * 3 + 20 ? delta : estimated;
+            }
         }
+        odometer = nextOdometer;
         route = nextRoute; routeM = metres; speed = Math.max(0, nextSpeed); stateAt = now; hasState = true;
     }
     public synchronized void resetPosition() { hasState = false; }
@@ -186,7 +196,11 @@ public final class RideEngine {
             target = c.ftp * .5;
             for (double[] segment : c.segments) {
                 if (elapsed < 0) break;
-                if (elapsed < segment[0]) { target = (segment[1] + (segment[2] - segment[1]) * elapsed / segment[0]) * c.ftp * c.intensity; break; }
+                if (elapsed < segment[0]) {
+                    boolean freeRide = segment.length > 3 && segment[3] == 1;
+                    target = freeRide ? null : (segment[1] + (segment[2] - segment[1]) * elapsed / segment[0]) * c.ftp * c.intensity;
+                    break;
+                }
                 elapsed -= segment[0];
             }
         }

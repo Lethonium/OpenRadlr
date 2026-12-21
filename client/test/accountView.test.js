@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountMenuItem, finishOffer, riderBadge, riderStatus } from "../public/js/view/accountView.js";
+import { accountMenuItem, finishOffer, heartRateChoice, riderBadge, riderStatus } from "../public/js/view/accountView.js";
 
 const signedIn = (patch = {}) => ({ phase: "signedIn", me: { email: "anna@example.org", riders: [] }, linked: false, backup: null, ...patch });
 
@@ -48,4 +48,11 @@ test("the rider card tells a failed backup from a good one", () => {
 test("a full account says so on the rider card", () => {
   const status = riderStatus(signedIn({ linked: true, backup: { running: false, ok: false, reason: "quota_exceeded" } }), null);
   assert.deepEqual([status.title, status.detail, status.tone], ["account.rider.full.title", "account.rider.full.detail", "warning"]);
+});
+
+test("the heart-rate choice is offered for a saved rider only, unticked until allowed", () => {
+  assert.deepEqual(heartRateChoice({ phase: "signedOut" }), { shown: false, checked: false });
+  assert.deepEqual(heartRateChoice(signedIn()), { shown: false, checked: false });
+  assert.deepEqual(heartRateChoice(signedIn({ linked: true })), { shown: true, checked: false });
+  assert.deepEqual(heartRateChoice(signedIn({ linked: true, heartRate: true })), { shown: true, checked: true });
 });

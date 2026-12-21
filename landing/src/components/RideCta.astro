@@ -1,0 +1,107 @@
+---
+import { site, appLink } from "../site";
+
+// "The road is open.": ride in the browser, get the Android app, join the community.
+// Closes the home page and every long-form page.
+interface Props {
+  lang: "en" | "de" | "fr" | "es";
+}
+
+const { lang } = Astro.props;
+const t = (await import(`../i18n/home/${lang}.js`)).default as Record<string, string>;
+const app = appLink(lang);
+---
+
+<section class="last-call" aria-labelledby="last-call-title">
+  <div class="wrap">
+    <h2 id="last-call-title">{t["last.title"]}</h2>
+    <div class="launch-links">
+      <a class="launch-link browser-launch" href={app}>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4" /><path d="M3 12h26M8 9h1m3 0h1m1 8 6 3-6 3z" /></svg>
+        {t["last.ride"]}
+      </a>
+      <a class="google-play" href={site.googlePlayUrl} aria-label={t["play.aria"]}>
+        <img src="/brands/google-play.svg" alt={t["play.alt"]} width="216" height="64" loading="lazy" />
+      </a>
+      <a class="launch-link discord-launch" href={site.discordUrl || `${site.githubUrl}/issues`}>
+        {site.discordUrl ? (<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.7 5.1a18.4 18.4 0 0 0-4.5-1.4l-.6 1.2a16.8 16.8 0 0 0-5.2 0l-.6-1.2a18.4 18.4 0 0 0-4.5 1.4C1.5 9.2.7 13.2 1.1 17.2a18 18 0 0 0 5.5 2.8l1.1-1.8-1.7-.8.4-.3a13 13 0 0 0 11.2 0l.4.3-1.7.8 1.1 1.8a18 18 0 0 0 5.5-2.8c.5-4.6-.8-8.5-3.2-12.1ZM8.5 14.9c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" /></svg>) : (<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M27 15a11 11 0 0 1-16 10l-7 3 2-8a11 11 0 1 1 21-5Z" /><path d="M11 14h10m-10 5h6" /></svg>)}
+        {site.discordUrl ? t["last.discord"] : t["last.feedback"]}
+      </a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .last-call {
+    border-top: 1px solid var(--border);
+    padding-block: clamp(3rem, 7vw, 5rem);
+    text-align: center;
+  }
+  .last-call h2 {
+    font-size: clamp(3rem, 6vw, 4.5rem);
+    margin-bottom: 1.5rem;
+  }
+  .launch-links {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+  }
+  .launch-link {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: .75rem;
+    min-width: 216px;
+    min-height: 64px;
+    padding: .8rem 1.5rem;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .launch-link svg {
+    width: 32px;
+    height: 32px;
+    flex: none;
+  }
+  .browser-launch {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .browser-launch:hover {
+    background: #ff8c3a;
+    color: var(--accent-text);
+  }
+  .discord-launch {
+    background: #5865f2;
+    color: #fff;
+  }
+  .discord-launch:hover {
+    background: #4752c4;
+    color: #fff;
+  }
+  @media (max-width: 48rem) {
+    .launch-links {
+      flex-direction: column;
+      gap: 24px;
+    }
+    .launch-link,
+    .launch-links .google-play {
+      width: min(100% - 8px, 280px);
+      height: auto;
+      min-height: 0;
+      aspect-ratio: 238.96 / 70.87;
+    }
+    .launch-links .google-play {
+      padding: 0;
+      border-radius: 8px;
+    }
+    .launch-links .google-play img {
+      width: 100%;
+      height: auto;
+    }
+  }
+</style>

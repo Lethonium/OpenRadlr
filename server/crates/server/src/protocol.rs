@@ -3,10 +3,11 @@
 //! Every message is a JSON object with a `type` field. See `docs/protocol.md`
 //! for the full description. Bump [`PROTOCOL_VERSION`] on breaking changes.
 
+use crate::moderation::ReportReason;
 use crate::obn::remote::RemoteRider;
 use crate::screens::WatchView;
 use crate::studio_mirror::StudioSeat;
-use openradlr_sim::events::{EventInfo, EventKind, EventLength, EventNotice, EventResult, EventView};
+use openradlr_sim::events::{EventInfo, EventKind, EventLength, EventNotice, EventResult, EventView, TeamStanding};
 use openradlr_sim::physics::RiderPhysics;
 use openradlr_sim::race::{RaceEvent, RacePhase, RaceResult};
 use openradlr_sim::schedule::Phase;
@@ -27,6 +28,15 @@ pub const PROTOCOL_VERSION: u32 = 2;
 // ---------------------------------------------------------------------------
 // Client -> server
 // ---------------------------------------------------------------------------
+
+/// A cast member and a coarse hint for their pace. Never broadcast the history.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct BuddyHint {
+    pub name: String,
+    pub days_away: Option<u16>,
+    #[serde(default)]
+    pub recent_load: u16,
+}
 
 /// Where the ride left off: the road to sit back on and how far along it.
 /// Applied only to a plain join; a vehicle code ignores it.
@@ -59,12 +69,18 @@ pub enum ClientMessage {
         /// Which world to join (see `/api/info`); the default route if omitted.
         #[serde(default)]
         route_id: Option<String>,
+        /// Join a pace partner on this route at the advertised W/kg.
+        #[serde(default)]
+        pacer_wkg: Option<f64>,
         /// The rider's FTP in watts; the spin studio sets targets from it.
         #[serde(default)]
         ftp_w: Option<f64>,
         /// The rider's riding level in watts; bots are matched to it.
         #[serde(default)]
         level_w: Option<f64>,
+        /// Cosmetic cycling tan (#92). Older clients send nothing.
+        #[serde(default)]
+        tan: Option<u8>,
         /// What the power comes from; older clients send nothing (a trainer).
         #[serde(default)]
         device: DeviceKind,
@@ -82,10 +98,14 @@ pub enum ClientMessage {
         /// screens watching it.
         #[serde(default)]
         screen_key: Option<String>,
+        /// Whether OpenBikeNet may receive this rider's power and cadence.
+        #[serde(default = "default_true")]
+        share_effort: bool,
         /// Optional extras the client wants; `"studio_riders"` shows the spin studio's riders
         /// on the road. Unknown entries are ignored.
         #[serde(default)]
         features: Vec<String>,
+        buddy: Option<BuddyHint>,
     },
     Telemetry {
         power: f64,
@@ -105,6 +125,7 @@ pub enum ClientMessage {
     /// Enter the scheduled event whose lobby is open.
     JoinEvent {
         event_id: String,
+        team: Option<String>,
     },
     /// Withdraw from the scheduled event.
     LeaveEvent,
@@ -116,6 +137,12 @@ pub enum ClientMessage {
     },
     Chat {
         text: String,
+    },
+    /// Reports another rider to the operator: an offensive name, abusive chat or
+    /// anything else. Logged with that rider's last chat lines; no reply.
+    Report {
+        rider_id: RiderId,
+        reason: ReportReason,
     },
     /// Start a shared vehicle with the sender as captain. A tandem ignores
     /// `seats`; a beer bike takes 5, 7 or 9.
@@ -190,6 +217,8 @@ pub enum DeviceKind {
     Sim,
     /// Phone paddles: power from tapping left and right.
     Paddle,
+    /// Power estimated locally from a heart-rate strap.
+    Hr,
     /// No bike: a bodyweight workout at the start café (#77).
     Workout,
 }
@@ -254,6 +283,7 @@ pub struct RiderTags {
     pub side: Option<Side>,
     /// The rider's look code (#25), passed on unread.
     pub look: Option<String>,
+    pub tan: Option<u8>,
 }
 
 /// Longest rider look code (#25) the server passes on.
@@ -438,7 +468,7 @@ fn is_zero(n: &usize) -> bool {
 pub struct EventState {
     pub id: String,
     pub name: String,
-    /// `race` or `group_ride`.
+    /// `race`, `group_ride` or `ttt`.
     pub kind: String,
     /// `lobby` or `running`.
     pub phase: String,
@@ -450,6 +480,37 @@ pub struct EventState {
     /// Whether the viewer is entered.
     pub entered: bool,
     pub sharing: Option<SharingState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nth: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team: Option<TeamState>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TeamState {
+    pub code: String,
+    pub riders: Vec<RiderId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pull: Option<RiderId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gap_m: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_s: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<usize>,
+}
+
+impl From<TeamStanding> for TeamState {
+    fn from(t: TeamStanding) -> Self {
+        Self {
+            code: t.code,
+            riders: t.riders,
+            pull: t.pull,
+            gap_m: t.gap_m.map(round1),
+            time_s: t.time_s.map(round2),
+            place: t.place,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -495,6 +556,8 @@ pub struct EventInfoWire {
     /// `upcoming`, `lobby` or `running`.
     pub phase: String,
     pub entrants: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nth: Option<usize>,
 }
 
 /// A rider's physics numbers on the wire; `mass_kg` is rider plus bike.
@@ -522,6 +585,9 @@ pub struct RiderState {
     pub id: RiderId,
     pub name: String,
     pub is_bot: bool,
+    /// Visible only to the rider who picked this bot.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_buddy: bool,
     /// The id of the route the rider rides; `None` off every route (#15).
     pub route: Option<String>,
     /// Position on the lap of the rider's route in metres (off-route: metres
@@ -558,6 +624,9 @@ pub struct RiderState {
     /// The side of a sided pose; left out for any other.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub side: Option<Side>,
+    /// Opaque drafting group during a team time trial.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draft_team: Option<RiderId>,
     /// A bot's team (its kit colour); left out for humans.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team: Option<&'static str>,
@@ -573,6 +642,9 @@ pub struct RiderState {
     /// The rider's look code (#25); left out when they chose none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
+    /// The rider's cycling tan (#92), absent at the base skin tone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tan: Option<u8>,
 }
 
 /// A room and bike of the spin studio.
@@ -603,11 +675,14 @@ impl RiderState {
             exercise: None,
             app: Some(r.app.clone()),
             side: None,
+            draft_team: None,
             team: None,
             style: None,
+            is_buddy: false,
             bot_move: None,
             studio: None,
             look: None,
+            tan: None,
         }
     }
 
@@ -631,14 +706,17 @@ impl RiderState {
             exercise: None,
             app: None,
             side: None,
+            draft_team: None,
             team: None,
             style: None,
+            is_buddy: false,
             bot_move: None,
             studio: Some(StudioPlace {
                 room: s.room,
                 seat: s.seat,
             }),
             look: s.look.clone(),
+            tan: s.tan,
         }
     }
 }
@@ -651,6 +729,9 @@ pub struct RoadState {
     pub edge: String,
     pub dir: i8,
     pub offset: f64,
+    /// Metres ridden since joining, only on the viewer's own road.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub odometer: Option<f64>,
     /// The road the rider takes at the next junction.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next: Option<NextRoad>,
@@ -692,6 +773,9 @@ pub struct SeatState {
     /// The rider's look code (#25); left out when they chose none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
+    /// The rider's cycling tan (#92), absent at the base skin tone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tan: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -764,6 +848,8 @@ pub enum GameEvent {
         event_id: String,
         event_kind: String,
         results: Vec<EventResultState>,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        teams: Vec<TeamState>,
     },
     VehicleBoarded {
         vehicle_id: VehicleId,
@@ -797,9 +883,17 @@ fn round1(x: f64) -> f64 {
 fn kind_str(kind: EventKind) -> String {
     match kind {
         EventKind::Race => "race",
+        EventKind::TeamTimeTrial { .. } => "ttt",
         EventKind::GroupRide => "group_ride",
     }
     .to_owned()
+}
+
+fn scoring_rider(kind: EventKind) -> Option<usize> {
+    match kind {
+        EventKind::TeamTimeTrial { nth } => Some(nth),
+        _ => None,
+    }
 }
 
 fn phase_str(phase: Phase) -> String {
@@ -844,6 +938,8 @@ pub fn event_state(world: &World, view: EventView) -> EventState {
         id: view.id,
         name: view.name,
         kind: kind_str(view.kind),
+        nth: scoring_rider(view.kind),
+        team: view.team.map(TeamState::from),
         phase: phase_str(view.phase),
         starts_in_s: round2(view.starts_in_s),
         laps,
@@ -869,6 +965,7 @@ pub fn event_info(world_route_ids: &[String], info: EventInfo) -> EventInfoWire 
         id: info.id,
         name: info.name,
         kind: kind_str(info.kind),
+        nth: scoring_rider(info.kind),
         route_id: world_route_ids.get(info.route).cloned().unwrap_or_default(),
         lobby_opens_at_s: info.lobby_opens_at_s,
         starts_at_s: info.starts_at_s,
@@ -908,6 +1005,7 @@ pub fn event_notice_message(notice: EventNotice) -> Option<(RouteIndex, ServerMe
             id,
             kind,
             results,
+            teams,
             announce,
         } => {
             if !announce {
@@ -919,6 +1017,7 @@ pub fn event_notice_message(notice: EventNotice) -> Option<(RouteIndex, ServerMe
                     event_id: id,
                     event_kind: kind_str(kind),
                     results: event_results(&results),
+                    teams: teams.into_iter().map(TeamState::from).collect(),
                 },
             )
         }
@@ -960,7 +1059,7 @@ pub fn race_state(world: &World, route: RouteIndex) -> RaceState {
     }
 }
 
-fn rider_state(world: &World, r: &Rider, tags: RiderTags) -> RiderState {
+fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId>) -> RiderState {
     let route = world.route(r.route);
     let lap = match (world.race(r.route).running_laps(), r.race_distance()) {
         (Some(laps), Some(done)) => Some(((done / route.length()).floor() as u32 + 1).min(laps)),
@@ -978,12 +1077,14 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags) -> RiderState {
         id: r.id,
         name: r.name.clone(),
         is_bot: r.is_bot(),
+        is_buddy: viewer.is_some_and(|id| world.buddy_owner(r.id) == Some(id)),
         route: r.off_route.is_none().then(|| route.id().to_owned()),
         distance: round2(r.position),
         road: world.road_of(r).map(|road| RoadState {
             edge: road.edge.to_owned(),
             dir: road.dir,
             offset: round2(road.offset),
+            odometer: (viewer == Some(r.id)).then(|| round2(r.odometer)),
             next: world.next_road_of(r).map(|(edge, dir)| NextRoad {
                 edge: edge.to_owned(),
                 dir,
@@ -1007,11 +1108,13 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags) -> RiderState {
         exercise: tags.exercise,
         app: None,
         side: tags.side,
+        draft_team: r.draft_team,
         team: bot.map(|b| b.profile().team.id()),
         style: bot.map(|b| b.profile().style.id()),
         bot_move: bot.and_then(|b| b.current_move().id()),
         studio: None,
         look: tags.look,
+        tan: tags.tan,
     }
 }
 
@@ -1036,7 +1139,7 @@ pub fn nearest_riders(
     riders
         .into_iter()
         .take(max)
-        .map(|r| rider_state(world, r, tags_of(r.id)))
+        .map(|r| rider_state(world, r, tags_of(r.id), None))
         .collect()
 }
 
@@ -1066,7 +1169,7 @@ pub fn state_message(
     always.extend(others);
     let riders = always
         .into_iter()
-        .map(|r| rider_state(world, r, tags_of(r.id)))
+        .map(|r| rider_state(world, r, tags_of(r.id), Some(viewer)))
         .collect();
     let (humans, bots) = world.count_on(me.route);
     Some(ServerMessage::State {
@@ -1114,30 +1217,34 @@ fn vehicle_state(world: &World, v: &Vehicle) -> VehicleState {
     }
 }
 
-/// State of one studio room; `look_of` gives a rider's look code (#25).
+/// State of one studio room with each rider's look and tan.
 pub fn studio_state_message(
     studio: &Studio,
     room: usize,
     tick: u64,
     road: &[RiderState],
-    look_of: &dyn Fn(RiderId) -> Option<String>,
+    tags_of: &dyn Fn(RiderId) -> RiderTags,
 ) -> ServerMessage {
     let clock = studio.clock();
     let class = studio.timetable().class(&clock);
     let riders = studio.rooms()[room]
         .riders()
-        .map(|(seat, r)| SeatState {
-            id: r.id,
-            name: r.name.clone(),
-            is_bot: r.is_bot(),
-            seat,
-            power: r.power.round(),
-            cadence: r.cadence.map(f64::round),
-            speed: round2(r.speed),
-            distance: round2(r.distance),
-            on_target_pct: r.on_target_share().map(|share| (share * 100.0).round()),
-            class_kj: (r.class_joules / 1000.0).round(),
-            look: look_of(r.id),
+        .map(|(seat, r)| {
+            let tags = tags_of(r.id);
+            SeatState {
+                id: r.id,
+                name: r.name.clone(),
+                is_bot: r.is_bot(),
+                seat,
+                power: r.power.round(),
+                cadence: r.cadence.map(f64::round),
+                speed: round2(r.speed),
+                distance: round2(r.distance),
+                on_target_pct: r.on_target_share().map(|share| (share * 100.0).round()),
+                class_kj: (r.class_joules / 1000.0).round(),
+                look: tags.look,
+                tan: tags.tan,
+            }
         })
         .collect();
     ServerMessage::StudioState {
@@ -1289,12 +1396,16 @@ mod tests {
                 route_id: Some("alpine".into()),
                 ftp_w: None,
                 level_w: None,
+                tan: None,
                 device: DeviceKind::Trainer,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
+                buddy: None,
             }
         );
         assert_eq!(
@@ -1307,12 +1418,16 @@ mod tests {
                 route_id: None,
                 ftp_w: None,
                 level_w: Some(245.0),
+                tan: None,
                 device: DeviceKind::Trainer,
+                pacer_wkg: None,
                 vehicle_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
+                share_effort: true,
                 features: vec![],
+                buddy: None,
             }
         );
         let paddler =
@@ -1418,11 +1533,14 @@ mod tests {
             exercise: None,
             app: None,
             side: None,
+            draft_team: None,
             team: None,
             style: None,
+            is_buddy: false,
             bot_move: None,
             studio: None,
             look: None,
+            tan: None,
         }
     }
 
@@ -1437,6 +1555,7 @@ mod tests {
             room: 1,
             seat: 4,
             look: None,
+            tan: None,
         };
         let json = serde_json::to_string(&RiderState::studio_seat(&seat)).unwrap();
         assert!(json.contains(r#""studio":{"room":1,"seat":4}"#), "{json}");
@@ -1672,17 +1791,28 @@ mod tests {
     fn json_parses_event_messages_and_serialises_event_news() {
         assert_eq!(
             ClientMessage::parse(r#"{"type":"join_event","event_id":"x"}"#).unwrap(),
-            ClientMessage::JoinEvent { event_id: "x".into() }
+            ClientMessage::JoinEvent {
+                event_id: "x".into(),
+                team: None
+            }
         );
         assert_eq!(
             ClientMessage::parse(r#"{"type":"leave_event"}"#).unwrap(),
             ClientMessage::LeaveEvent
+        );
+        assert_eq!(
+            ClientMessage::parse(r#"{"type":"join_event","event_id":"tt","team":"AB"}"#).unwrap(),
+            ClientMessage::JoinEvent {
+                event_id: "tt".into(),
+                team: Some("AB".into())
+            }
         );
         let json = ServerMessage::Event {
             event: GameEvent::EventFinished {
                 event_id: "x".into(),
                 event_kind: "race".into(),
                 results: vec![],
+                teams: vec![],
             },
         }
         .to_json();

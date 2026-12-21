@@ -12,10 +12,14 @@ const KEY_LITERAL = /(["'`])(open(?:radlr|ride)\.[\w.-]+)\1/g;
 const RIDER_KEYS = [
   "openride.profile.v1",
   "openradlr.summits",
+  "openradlr.segmentBests",
   "openradlr.lemons",
+  "openradlr.cafeStamps",
   "openradlr.achievements",
+  "openradlr.trainingPlan",
   "openradlr.look",
   "openradlr.goals",
+  "openradlr.workouts",
   "openride.view",
   "openride.camera",
   "openride.time",
@@ -26,13 +30,22 @@ const RIDER_KEYS = [
   "openride.layout",
   "openride.route",
   "openride.rideMode",
+  "openradlr.heartPower",
   "openradlr.studio-camera",
   "openradlr.coach-voice",
+  "openradlr.audio",
   "openradlr.locale",
-  // The rider's link to their account and when it was last backed up (ADR 0032).
+  // The rider's link to their account, when it was last backed up, the rides it holds and
+  // the ones deleted here whose delete at the account is still to go (ADR 0032).
   "openradlr.account.rider",
   "openradlr.account.backedUp",
   "openradlr.account.rides",
+  // Whether the rider consented to backing up their heart rate, as the account last said.
+  "openradlr.account.heartRate",
+  "openradlr.account.deletedRides",
+  // What the profile sync left: the fields with their dates, the other devices' lemons.
+  "openradlr.account.fields",
+  "openradlr.account.lemonsFrom",
 ];
 // Bare prefixes used to recognise our keys, not keys themselves.
 const PREFIXES = ["openradlr.", "openride.", RIDER_PREFIX, ...DEVICE_PREFIXES];

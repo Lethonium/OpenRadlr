@@ -3,7 +3,10 @@
 //! message goes to the riders of one room only.
 
 use crate::game::{sanitise_chat, sanitise_name, valid_weight, GameSettings, JoinError, MessageSink, NullSink};
-use crate::protocol::{studio_event_message, studio_state_message, DeviceKind, PhysicsWire, RiderState, ServerMessage};
+use crate::moderation::{RecentChat, Report, ReportReason};
+use crate::protocol::{
+    studio_event_message, studio_state_message, DeviceKind, PhysicsWire, RiderState, RiderTags, ServerMessage,
+};
 use crate::resume::{Attachments, JoinedRider, ResumeTokens};
 use crate::runtime::Game;
 use crate::stats::DistanceStats;
@@ -28,6 +31,7 @@ struct Ridden {
     counted_m: f64,
     /// The rider's look code (#25), passed on unread to the room and the road.
     look: Option<String>,
+    tan: Option<u8>,
 }
 
 pub struct StudioCore {
@@ -46,6 +50,8 @@ pub struct StudioCore {
     mirror: Option<StudioMirror>,
     /// How many rooms are open, for `/api/info`.
     rooms: Arc<AtomicUsize>,
+    /// What each rider said last, for reports.
+    recent_chat: RecentChat,
 }
 
 impl StudioCore {
@@ -61,6 +67,7 @@ impl StudioCore {
             attachments: Attachments::new(settings.grace_s, ResumeTokens::new(), STUDIO_ID.into()),
             mirror: None,
             rooms: Arc::new(AtomicUsize::new(1)),
+            recent_chat: RecentChat::default(),
         }
     }
 
@@ -84,23 +91,33 @@ impl StudioCore {
             .iter()
             .enumerate()
             .flat_map(|(room, r)| {
-                r.riders().map(move |(seat, rider)| StudioSeat {
-                    id: rider.id,
-                    name: rider.name.clone(),
-                    is_bot: rider.is_bot(),
-                    power: rider.power,
-                    cadence: rider.cadence,
-                    room,
-                    seat,
-                    look: self.look_of(rider.id),
+                r.riders().map(move |(seat, rider)| {
+                    let tags = self.tags_of(rider.id);
+                    StudioSeat {
+                        id: rider.id,
+                        name: rider.name.clone(),
+                        is_bot: rider.is_bot(),
+                        power: rider.power,
+                        cadence: rider.cadence,
+                        room,
+                        seat,
+                        look: tags.look,
+                        tan: tags.tan,
+                    }
                 })
             })
             .collect()
     }
 
-    /// A rider's look code (#25); `None` for bots and riders who sent none.
-    fn look_of(&self, rider_id: RiderId) -> Option<String> {
-        self.ridden.get(&rider_id).and_then(|ridden| ridden.look.clone())
+    /// The same look and tan in the room and through its windows.
+    fn tags_of(&self, rider_id: RiderId) -> RiderTags {
+        self.ridden
+            .get(&rider_id)
+            .map_or_else(RiderTags::default, |ridden| RiderTags {
+                look: ridden.look.clone(),
+                tan: ridden.tan,
+                ..RiderTags::default()
+            })
     }
 
     /// The state of `room`, with what its windows show: the road's riders and the other rooms.
@@ -109,7 +126,7 @@ impl StudioCore {
             let others = seats.iter().filter(|s| s.room != room).map(RiderState::studio_seat);
             mirror.road().into_iter().chain(others).collect()
         });
-        studio_state_message(&self.studio, room, self.tick, &road, &|id| self.look_of(id))
+        studio_state_message(&self.studio, room, self.tick, &road, &|id| self.tags_of(id))
     }
 
     /// Shares the resume `tokens` with the route games.
@@ -184,7 +201,7 @@ impl Game for StudioCore {
         _level_w: Option<f64>,
         _route_id: Option<&str>,
         _vehicle_code: Option<&str>,
-        _start_m: Option<f64>,
+        _start: Option<crate::runtime::RideStart>,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError> {
         // Detached riders hold no place: their seat went with their connection.
@@ -217,6 +234,7 @@ impl Game for StudioCore {
                 device: DeviceKind::Trainer,
                 counted_m: self.studio.rider(rider_id).map_or(0.0, |r| r.distance),
                 look: None,
+                tan: None,
             },
         );
         Ok(JoinedRider { rider_id, epoch })
@@ -225,6 +243,7 @@ impl Game for StudioCore {
     fn leave(&mut self, rider_id: RiderId) {
         if self.clients.remove(&rider_id).is_some() {
             self.attachments.forget(rider_id);
+            self.recent_chat.left(rider_id, self.clock_s());
             self.ridden.remove(&rider_id);
             self.studio.leave(rider_id);
         }
@@ -272,6 +291,12 @@ impl Game for StudioCore {
         }
     }
 
+    fn set_tan(&mut self, rider_id: RiderId, tan: u8) {
+        if let Some(ridden) = self.ridden.get_mut(&rider_id) {
+            ridden.tan = Some(tan);
+        }
+    }
+
     fn set_look(&mut self, rider_id: RiderId, look: String) {
         if let Some(ridden) = self.ridden.get_mut(&rider_id) {
             ridden.look = Some(look);
@@ -294,6 +319,7 @@ impl Game for StudioCore {
         else {
             return;
         };
+        self.recent_chat.push(rider_id, &rider.name, &text);
         let message = ServerMessage::Chat {
             rider_id,
             name: rider.name.clone(),
@@ -302,12 +328,34 @@ impl Game for StudioCore {
         self.send_to_room(room, &message);
     }
 
+    fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report> {
+        if reporter_id == rider_id || !self.clients.contains_key(&reporter_id) {
+            return None;
+        }
+        let reporter_name = self.studio.rider(reporter_id)?.name.clone();
+        // A rider who left can still be reported for a while, like on the road.
+        let rider_name = match self.studio.rider(rider_id) {
+            Some(rider) if rider.is_bot() => return None,
+            Some(rider) => rider.name.clone(),
+            None => self.recent_chat.name_of(rider_id)?.to_owned(),
+        };
+        Some(Report {
+            reporter_id,
+            reporter_name,
+            rider_id,
+            rider_name,
+            reason,
+            recent_chat: self.recent_chat.of(rider_id),
+        })
+    }
+
     fn tick(&mut self) {
         if let Some(wall_clock) = self.wall_clock {
             self.studio.sync_clock(wall_clock() - self.settings.tick_seconds());
         }
         self.studio.tick(self.settings.tick_seconds());
         self.tick += 1;
+        self.recent_chat.prune(self.clock_s());
         self.rooms.store(self.studio.rooms().len(), Ordering::Relaxed);
         for rider_id in self.attachments.expired(self.clock_s()) {
             Game::leave(self, rider_id);
@@ -492,6 +540,7 @@ mod tests {
             room,
             seat,
             look: None,
+            tan: None,
         }
     }
 
@@ -610,6 +659,34 @@ mod tests {
         };
         assert_eq!(chats(&riders[1].1), 1);
         assert_eq!(chats(&riders[16].1), 0);
+    }
+
+    #[test]
+    fn a_studio_report_carries_what_the_rider_said() {
+        let mut core = core(0, 50);
+        let (anna, _) = join(&mut core, "Anna");
+        let (ben, _) = join(&mut core, "Ben");
+        core.chat(ben, "pedal harder");
+        let report = core.report(anna, ben, ReportReason::Chat).expect("a report");
+        assert_eq!(
+            (report.rider_name.as_str(), report.recent_chat),
+            ("Ben", vec!["pedal harder".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_studio_rider_who_left_can_still_be_reported_with_what_they_said() {
+        let mut core = core(0, 50);
+        let (anna, _) = join(&mut core, "Anna");
+        let (ben, _) = join(&mut core, "Ben");
+        core.chat(ben, "losers");
+        Game::leave(&mut core, ben);
+        core.tick();
+        let report = core.report(anna, ben, ReportReason::Chat).expect("a report");
+        assert_eq!(
+            (report.rider_name.as_str(), report.recent_chat),
+            ("Ben", vec!["losers".to_owned()])
+        );
     }
 
     #[test]

@@ -176,6 +176,9 @@ pub struct RouteSummary {
     pub description: Option<String>,
     pub length_m: f64,
     pub elevation_gain_m: f64,
+    /// The steady wheels available on this loop, in W/kg.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pacers_wkg: Vec<f64>,
     pub players: usize,
     /// Of those, the riders on phone paddles.
     pub phone_players: usize,
@@ -192,6 +195,7 @@ impl RouteSummary {
             description: entry.file.description.clone(),
             length_m: entry.length_m.round(),
             elevation_gain_m: entry.elevation_gain_m.round(),
+            pacers_wkg: entry.pacers_wkg.clone(),
             players: entry.game.players_on(&entry.file.id),
             phone_players: entry.game.phones_on(&entry.file.id),
             shared: entry.shared,

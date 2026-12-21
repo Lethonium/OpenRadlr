@@ -107,3 +107,28 @@ test("every river crossing has a bridge at least as high as the road", () => {
     assert.ok(top >= frame.center[1], `deck ${top} vs road ${frame.center[1]}`);
   }
 });
+
+test("winter tyre tracks stop at the open junction like lane markings", () => {
+  const apron = roadStrips(squareRoute(), { rut: { width: 0.36 }, bankAt: () => 0 });
+  assert.equal(quadsOf(apron, ROAD_KIND.rut).length, 0);
+});
+
+test("no gravel shoulder cuts across an open junction", () => {
+  const apron = roadStrips(squareRoute(), { bankAt: () => 0 });
+  assert.equal(quadsOf(apron, ROAD_KIND.verge).length, 0);
+});
+
+test("lane paint can resume before the snow banks", () => {
+  const strips = roadStrips(squareRoute(), { bankAt: () => 0, paintAt: () => true });
+  assert.ok(quadsOf(strips, ROAD_KIND.marking).length > 0);
+});
+
+test("an opening in the shoulder cuts only the edge paint facing that opening", () => {
+  const route = squareRoute();
+  const plain = quadsOf(roadStrips(route), ROAD_KIND.edge);
+  const { center, right } = roadFrame(route, 1.5);
+  const outsideBend = (x, z) => (x - center[0]) * right[0] + (z - center[2]) * right[2] < 0;
+  const edges = quadsOf(roadStrips(route, { outsideBend }), ROAD_KIND.edge);
+  assert.deepEqual(edges[0].corners, plain[0].corners);
+  assert.ok(edges.length < plain.length);
+});

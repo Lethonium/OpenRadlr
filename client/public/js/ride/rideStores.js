@@ -13,6 +13,7 @@ import { RideAutosave, indexedDbStore } from "./rideAutosave.js";
 import { RideHistory } from "./rideHistory.js";
 import { GhostStore } from "./ghostLap.js";
 import { RideStreams } from "./rideStreamStore.js";
+import { GpxRoutes } from "../route/gpxRoutes.js";
 import { MyBoards } from "../profile/myBoards.js";
 import { riderDbName } from "../profile/riderStorage.js";
 
@@ -29,6 +30,7 @@ export function rideStores(riderId, { idb = globalThis.indexedDB } = {}) {
     history: new RideHistory({ store: store("openradlr-history") }),
     ghosts: new GhostStore({ store: store("openradlr-ghosts") }),
     streams: new RideStreams({ store: store("openradlr-streams") }),
+    gpx: new GpxRoutes({ store: store("openradlr-gpx") }),
     boards: new MyBoards({ store: store("openradlr-boards") }),
   };
 }
@@ -45,4 +47,4 @@ export function useRideStores(target, riderId, options) {
 }
 
 /** The IndexedDB databases that belong to rider `id`, for deleting them with the rider. */
-export const riderDbNames = (id) => ["openradlr-history", "openradlr-ghosts", "openradlr-autosave", "openradlr-keys", "openradlr-streams", "openradlr-boards"].map((base) => riderDbName(base, id));
+export const riderDbNames = (id) => ["openradlr-history", "openradlr-ghosts", "openradlr-autosave", "openradlr-keys", "openradlr-streams", "openradlr-boards", "openradlr-gpx"].map((base) => riderDbName(base, id));

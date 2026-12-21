@@ -177,3 +177,20 @@ code {
   margin-bottom: 0.5rem;
   max-width: 68ch;
 }
+
+/* The Google Play badge (hero and call to action). */
+.google-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border-radius: 12px;
+}
+.google-play img {
+  display: block;
+  width: 216px;
+  height: 64px;
+}
+.google-play:hover {
+  background: var(--surface);
+}

@@ -91,6 +91,14 @@ test("stores and loads profiles, tolerating broken storage", () => {
   broken.save({ name: "x" });
 });
 
+test("existing profiles share effort by default and remember opting out", () => {
+  const store = new ProfileStore({ storage: memoryStorage() });
+  store.save({ name: "Anna", weightKg: 70 });
+  assert.equal(store.load().shareEffort, true);
+  store.save(keepValid(store.load(), { shareEffort: false }));
+  assert.equal(store.load().shareEffort, false);
+});
+
 test("changing FTP resets the level estimate", () => {
   const store = new ProfileStore({ storage: memoryStorage(), subtle: null });
   store.save({ ...DEFAULT_PROFILE, ftp: 200, levelW: 230 });
@@ -282,4 +290,12 @@ test("a running race shows to everyone; no race and its countdown show no pill",
   assert.equal(showsRaceStatus({ phase: "countdown", remaining_s: 10 }, 9), false, "the banner shows the countdown");
   assert.equal(showsRaceStatus({ phase: "idle" }, 9), false);
   assert.equal(showsRaceStatus({}, 9), false);
+});
+
+test("holding U only toggles mute once", () => {
+  const target = new EventTarget();
+  let presses = 0;
+  bindKeyboard(target, { toggleMute: () => presses++ });
+  for (const repeat of [false, true]) target.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyU", repeat }));
+  assert.equal(presses, 1);
 });

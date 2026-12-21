@@ -51,6 +51,14 @@ test("deleteTexts: one ride offers no export", () => {
   assert.ok(x.lines[0].includes("Tue, Nov 10"));
 });
 
+test("deleteTexts: rides of a rider saved to an account say they go from the account too", () => {
+  for (const item of ["ride", "rides"]) {
+    const saved = deleteTexts(item, { count: 2, account: true });
+    assert.ok(saved.lines.some((line) => /account/.test(line)), item);
+    assert.ok(!deleteTexts(item, { count: 2 }).lines.some((line) => /account/.test(line)), item);
+  }
+});
+
 test("deleteTexts: the profile reset says servers see a new rider", () => {
   assert.ok(deleteTexts("profile", {}).lines.some((line) => /new rider/.test(line)));
 });
@@ -76,7 +84,7 @@ test("deleteTexts: all goals with their count", () => {
 });
 
 test("deleteTexts: every kind of data has its texts", () => {
-  for (const item of ["ride", "rides", "bestLaps", "goal", "goals", "profile", "progress", "unfinished", "boards", "settings", "everything"]) {
+  for (const item of ["ride", "rides", "bestLaps", "segmentBests", "goal", "goals", "profile", "progress", "unfinished", "boards", "settings", "everything"]) {
     const x = deleteTexts(item, { count: 2, summits: 1, lemons: 3, from: "a", to: "b", date: "d" });
     assert.ok(x.title && x.action && x.lines.length >= 2, item);
     assert.ok(![x.title, x.action, ...x.lines].join(" ").includes("{"), item);

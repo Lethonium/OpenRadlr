@@ -54,6 +54,12 @@ public class RideEngineTest {
         e.state("r", 5, 10, 1000);
         assertEquals(10, e.distance, 0);
     }
+    @Test public void aTurnCountsTheServerMetresEvenWhenTheRiderSlowsDown() {
+        RideEngine e = new RideEngine(sample -> {});
+        e.state("rolling-hills", 7795, 10, 0, 100);
+        e.state("col-de-la-forge", 3307, 4, 1000, 107);
+        assertEquals(7, e.distance, 0);
+    }
     @Test public void aSocketOutageDoesNotAddImaginaryDistance() {
         RideEngine e = new RideEngine(sample -> {});
         e.state("r", 10, 10, 0);
@@ -69,6 +75,15 @@ public class RideEngineTest {
         assertEquals(1, e.control.elapsed, 0);
         e.tick(7000, 7000);
         assertEquals(1, e.control.elapsed, 0);
+    }
+    @Test public void aFreeRideBlockReleasesErgUntilTheNextTarget() {
+        RideEngine e = new RideEngine(sample -> {});
+        e.packet("trainer", "2ad2", "44001c0cb000d700", 0);
+        e.control.erg = true; e.control.ftp = 200;
+        e.control.segments = new double[][] {{60, .5, .5, 1}, {30, .8, .8, 0}};
+        assertNull(e.command(1000).power());
+        e.control.elapsed = 60;
+        assertEquals(160, e.command(1000).power(), 0);
     }
     @Test public void aWorkoutRampControlsTheTrainerWithoutWebViewFrames() {
         RideEngine e = new RideEngine(sample -> {});

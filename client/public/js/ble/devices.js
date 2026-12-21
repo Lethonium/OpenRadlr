@@ -14,6 +14,7 @@
 
 import { Emitter } from "../util/emitter.js";
 import { PaddleModel } from "../ride/paddleModel.js";
+import { heartPower, MAX_GAP_MS, validCalibration } from "../ride/heartPower.js";
 import { CYCLING_POWER_MEASUREMENT, CYCLING_POWER_SERVICE, CadenceCalculator, parseCyclingPowerMeasurement } from "./cyclingPower.js";
 import {
   CONTROL_POINT,
@@ -505,8 +506,58 @@ export class PaddleTrainer extends Emitter {
   }
 }
 
-/** What a ride's power comes from: a real trainer, the simulated trainer or phone paddles. */
+/** Reuses the paired strap. RideSession expires silent power just like a real meter. */
+export class HeartRateTrainer extends Emitter {
+  label = t("hrPower.title");
+  canControlResistance = false;
+  #sample = null;
+  #off = [];
+
+  constructor({ rest, threshold, ftp, now = () => performance.now() }) {
+    super();
+    this.anchors = { rest, threshold };
+    this.ftp = ftp;
+    this.now = now;
+  }
+
+  pair(monitor) {
+    this.disconnect();
+    if (!monitor) return;
+    this.#off = [
+      monitor.on("data", ({ heartRate }) => {
+        this.#sample = heartPower({ ...this.anchors, ftp: this.ftp }, heartRate, this.now(), this.#sample);
+        this.emit("data", { power: this.#sample?.power ?? 0 });
+      }),
+      monitor.on("disconnected", () => {
+        this.#sample = null;
+        this.emit("data", { power: 0 });
+      }),
+    ];
+  }
+
+  currentBpm() {
+    return this.#sample && this.now() - this.#sample.at <= MAX_GAP_MS ? Math.round(this.#sample.bpm) : null;
+  }
+
+  calibrate(anchor) {
+    const next = { ...this.anchors, [anchor]: this.currentBpm() };
+    if (!validCalibration(next)) return false;
+    this.anchors = next;
+    return true;
+  }
+
+  async setGrade() {}
+
+  disconnect() {
+    for (const off of this.#off) off();
+    this.#off = [];
+    this.#sample = null;
+  }
+}
+
+/** The declared source of a ride's power. */
 export function deviceKind(trainer) {
+  if (trainer instanceof HeartRateTrainer) return "hr";
   if (trainer instanceof PaddleTrainer) return "paddle";
   if (trainer instanceof SimulatedTrainer) return "sim";
   return "trainer";
@@ -515,5 +566,5 @@ export function deviceKind(trainer) {
 /** Only rides measured by a real trainer go to Strava. */
 export const hasRealPowerSource = (trainer) => Boolean(trainer) && deviceKind(trainer) === "trainer";
 
-/** Phone paddle rides stay in the game: no ride files that could end up on Strava by hand. */
-export const canExportRide = (trainer) => deviceKind(trainer) !== "paddle";
+/** Taps and estimates stay in the game, including manual file uploads. */
+export const canExportRide = (trainer) => !["paddle", "hr"].includes(deviceKind(trainer));

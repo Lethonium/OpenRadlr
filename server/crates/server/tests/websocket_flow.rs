@@ -136,6 +136,49 @@ async fn a_client_joins_and_sees_itself_among_bots() {
 }
 
 #[tokio::test]
+async fn joining_an_advertised_pacer_starts_on_its_wheel_in_the_first_snapshot() {
+    let addr = start_server(12).await;
+    let (_, body) = http_get(addr, "/api/info").await;
+    let info: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(info["routes"][0]["pacers_wkg"], serde_json::json!([1.5, 2.2, 3.0, 4.0]));
+    let mut socket = connect(addr).await;
+    hello(&mut socket).await;
+    send(
+        &mut socket,
+        r#"{"type":"join","name":"Anna","weight_kg":70,"route_id":"rolling-hills","pacer_wkg":2.2}"#,
+    )
+    .await;
+    let id = expect_type(&mut socket, "joined").await["rider_id"].clone();
+    let state = expect_type(&mut socket, "state").await;
+    let riders = state["riders"].as_array().unwrap();
+    let me = riders.iter().find(|r| r["id"] == id).unwrap();
+    let pacer = riders
+        .iter()
+        .find(|r| r["is_bot"] == true && r["name"].as_str().unwrap().contains("2.2 W/kg"))
+        .unwrap();
+    assert_eq!(me["lane"], pacer["lane"]);
+    assert_eq!(me["speed"], pacer["speed"]);
+    let gap = pacer["distance"].as_f64().unwrap() - me["distance"].as_f64().unwrap();
+    assert!((gap - 2.5).abs() < 0.1, "drafting gap {gap}");
+}
+
+#[tokio::test]
+async fn a_server_without_bots_cannot_offer_or_join_a_pacer() {
+    let addr = start_server(0).await;
+    let (_, body) = http_get(addr, "/api/info").await;
+    let info: Value = serde_json::from_str(&body).unwrap();
+    assert!(info["route"].get("pacers_wkg").is_none());
+    let mut socket = connect(addr).await;
+    hello(&mut socket).await;
+    send(
+        &mut socket,
+        r#"{"type":"join","name":"Anna","weight_kg":70,"pacer_wkg":2.2}"#,
+    )
+    .await;
+    assert_eq!(expect_type(&mut socket, "error").await["code"], "unknown_pacer");
+}
+
+#[tokio::test]
 async fn telemetry_moves_the_rider() {
     let addr = start_server(0).await;
     let mut socket = connect(addr).await;
@@ -158,6 +201,46 @@ async fn telemetry_moves_the_rider() {
         }
     }
     assert!(fastest > 1.0, "rider should be moving, top speed was {fastest}");
+}
+
+#[tokio::test]
+async fn join_brings_the_chosen_buddy_and_only_marks_it_for_its_rider() {
+    let addr = start_server(8).await;
+    let mut anna = connect(addr).await;
+    hello(&mut anna).await;
+    send(&mut anna, r#"{"type":"join","name":"Anna","weight_kg":72,"buddy":{"name":"Gus Tailwind","days_away":14,"recent_load":0}}"#).await;
+    expect_type(&mut anna, "joined").await;
+    // The join snapshot may precede optional settings such as the rider's device.
+    let buddy = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let state = expect_type(&mut anna, "state").await;
+            if let Some(bot) = state["riders"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["is_buddy"] == true)
+            {
+                return bot.clone();
+            }
+        }
+    })
+    .await
+    .expect("a state with Anna's buddy");
+    assert_eq!(buddy["name"], "Gus Tailwind");
+    assert_eq!(buddy["is_bot"], true);
+    assert!(buddy.get("days_away").is_none());
+
+    let mut ben = connect(addr).await;
+    hello(&mut ben).await;
+    send(&mut ben, r#"{"type":"join","name":"Ben","weight_kg":75}"#).await;
+    let view = expect_type(&mut ben, "state").await;
+    let same_bot = view["riders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == buddy["id"])
+        .unwrap();
+    assert!(same_bot.get("is_buddy").is_none());
 }
 
 #[tokio::test]
@@ -728,6 +811,7 @@ async fn routes_of_one_map_share_a_world() {
         .expect("the rider of the other route is in view");
     assert_eq!(other["route"], "riverside-flats");
     assert_eq!(other["road"]["edge"], "valley-east");
+    assert!(other["road"].get("odometer").is_none());
     assert_eq!(state["route_riders"]["humans"], 1, "one human on my route");
 
     let (_, body) = http_get(addr, "/api/info").await;
@@ -744,6 +828,31 @@ async fn routes_of_one_map_share_a_world() {
     assert_eq!(players("riverside-flats"), Some(Value::from(1)));
     assert_eq!(players("col-de-la-forge"), Some(Value::from(1)));
     assert_eq!(players("rolling-hills"), Some(Value::from(0)));
+}
+
+#[tokio::test]
+async fn network_riders_receive_an_odometer_independent_of_their_route_position() {
+    let addr = start_server_with(Config {
+        routes_dir: Some(PathBuf::from(ROUTES_DIR)),
+        ..test_config(0)
+    })
+    .await;
+    let mut socket = connect(addr).await;
+    hello(&mut socket).await;
+    send(
+        &mut socket,
+        r#"{"type":"join","name":"Col","weight_kg":70,"resume":{"route_id":"col-de-la-forge","distance_m":500}}"#,
+    )
+    .await;
+    let me = expect_type(&mut socket, "joined").await["rider_id"].as_u64();
+    let state = expect_type(&mut socket, "state").await;
+    let rider = state["riders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"].as_u64() == me)
+        .unwrap();
+    assert_eq!(rider["road"]["odometer"].as_f64(), Some(0.0));
 }
 
 #[tokio::test]
@@ -976,6 +1085,29 @@ async fn dropped_socket_resumes_the_same_rider() {
     assert_eq!(again, rider);
     assert_eq!(same_token, token);
     expect_type(&mut second, "state").await;
+}
+
+#[tokio::test]
+async fn resuming_with_heart_rate_power_cannot_keep_a_race_entry() {
+    let addr = start_server(0).await;
+    let mut first = connect(addr).await;
+    let (rider, token) = join_as(&mut first, r#"{"type":"join","name":"Anna","weight_kg":70}"#).await;
+    send(&mut first, r#"{"type":"start_race","laps":1}"#).await;
+    send(&mut first, r#"{"type":"pause"}"#).await;
+    assert_eq!(expect_type(&mut first, "error").await["code"], "pause_rejected");
+    drop(first);
+
+    let mut second = connect(addr).await;
+    let join = format!(r#"{{"type":"join","name":"Anna","weight_kg":70,"device":"hr","resume_token":"{token}"}}"#);
+    assert_eq!(join_as(&mut second, &join).await.0, rider);
+    send(&mut second, r#"{"type":"join_race"}"#).await;
+    assert_eq!(expect_type(&mut second, "error").await["code"], "race_rejected");
+    let state = expect_type(&mut second, "state").await;
+    assert_eq!(state["riders"][0]["device"], "hr");
+    assert!(!state["race"]["entrants"]
+        .as_array()
+        .unwrap()
+        .contains(&Value::from(rider)));
 }
 
 #[tokio::test]
@@ -1452,4 +1584,45 @@ async fn a_riders_look_reaches_the_others() {
             break;
         }
     }
+}
+
+#[tokio::test]
+async fn a_join_tan_reaches_other_riders_without_a_look() {
+    let addr = start_server(0).await;
+    let mut anna = connect(addr).await;
+    let (id, _) = join_as(&mut anna, r#"{"type":"join","name":"Anna","weight_kg":70,"tan":3}"#).await;
+    let mut ben = connect(addr).await;
+    join_as(&mut ben, r#"{"type":"join","name":"Ben","weight_kg":70}"#).await;
+    let state = expect_type(&mut ben, "state").await;
+    let riders = state["riders"].as_array().unwrap();
+    let anna = riders.iter().find(|r| r["id"] == id).unwrap();
+    assert_eq!(anna["tan"], 3);
+    assert!(anna.get("look").is_none());
+    assert!(riders.iter().find(|r| r["name"] == "Ben").unwrap().get("tan").is_none());
+}
+
+#[tokio::test]
+async fn a_join_tan_is_visible_in_the_studio_and_on_the_road() {
+    let addr = valley_server().await;
+    let mut studio = connect(addr).await;
+    let (id, _) = join_as(
+        &mut studio,
+        r#"{"type":"join","name":"Anna","weight_kg":70,"route_id":"spin-studio","tan":4}"#,
+    )
+    .await;
+    let sees_tan = |state: &Value| {
+        state["riders"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == id && r["tan"] == 4)
+    };
+    assert!(find_message(&mut studio, "studio_state", 10, sees_tan).await.is_some());
+    let mut road = connect(addr).await;
+    join_as(
+        &mut road,
+        r#"{"type":"join","name":"Ben","weight_kg":70,"route_id":"riverside-flats","features":["studio_riders"]}"#,
+    )
+    .await;
+    assert!(find_message(&mut road, "state", 200, sees_tan).await.is_some());
 }

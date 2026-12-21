@@ -9,8 +9,8 @@
 
 import { t } from "../i18n/i18n.js";
 /**
- * @typedef {{durationS: number, from: number, to: number, label: string, kind: string}} Segment
- * @typedef {{name: string, description?: string, segments: Segment[]}} Workout
+ * @typedef {{durationS: number, from: number, to: number, label: string, kind: string, cadence?: number, free?: boolean}} Segment
+ * @typedef {{name: string, description?: string, segments: Segment[], blocks?: object[]}} Workout
  */
 
 const MAX_SEGMENTS = 500;
@@ -24,6 +24,9 @@ const LIBRARY_KEYS = {
   "Rønnestad 30/15": ["workout.lib.ronnestad.name", "workout.lib.ronnestad.description"], // i18n-ok
   "40/20 4×8": ["workout.lib.fortyTwenty.name", "workout.lib.fortyTwenty.description"], // i18n-ok
   "Over-unders 3×9": ["workout.lib.overUnders.name", "workout.lib.overUnders.description"], // i18n-ok
+  "Recovery 20": ["workout.lib.recovery.name", "workout.lib.recovery.description"],
+  "Easy spin 30": ["workout.lib.spin.name", "workout.lib.spin.description"], // i18n-ok
+  "Endurance 60": ["workout.lib.long.name", "workout.lib.long.description"],
   "ERG check 10": ["workout.lib.erg.name", "workout.lib.erg.description"], // i18n-ok
 };
 const LABEL_KEYS = {
@@ -33,8 +36,8 @@ const LABEL_KEYS = {
 };
 
 /** The name to show for a workout: the library ones are translated, imported ones are the file's own. */
-export const workoutName = (workout) => (LIBRARY_KEYS[workout.name] ? t(LIBRARY_KEYS[workout.name][0]) : workout.name);
-export const workoutDescription = (workout) => (LIBRARY_KEYS[workout.name] ? t(LIBRARY_KEYS[workout.name][1]) : workout.description);
+export const workoutName = (workout) => (!workout.blocks && Object.hasOwn(LIBRARY_KEYS, workout.name) ? t(LIBRARY_KEYS[workout.name][0]) : workout.name);
+export const workoutDescription = (workout) => (!workout.blocks && Object.hasOwn(LIBRARY_KEYS, workout.name) ? t(LIBRARY_KEYS[workout.name][1]) : workout.description);
 
 /** The label to show for a block of a library workout ("Step 2", "Interval 1/5", "Warm-up"). */
 export function segmentLabel(label) {
@@ -97,7 +100,10 @@ export function createWorkout({ name, description = "", segments }) {
     const to = Number(segment.to ?? segment.from);
     if (!(durationS > 0)) throw new Error(t("workout.error.noDuration", { n: index + 1 }));
     if (![from, to].every((p) => Number.isFinite(p) && p >= 0 && p <= 3)) throw new Error(t("workout.error.badPower", { n: index + 1 }));
-    return { durationS, from, to, label: String(segment.label ?? "Block"), kind: String(segment.kind ?? "steady") }; // i18n-ok
+    const result = { durationS, from, to, label: String(segment.label ?? "Block"), kind: String(segment.kind ?? "steady") }; // i18n-ok
+    if (segment.free) result.free = true;
+    if (Number.isInteger(segment.cadence) && segment.cadence > 0 && segment.cadence <= 250) result.cadence = segment.cadence;
+    return result;
   });
   const total = clean.reduce((sum, s) => sum + s.durationS, 0);
   if (total > MAX_DURATION_S) throw new Error(t("workout.error.tooLong"));
@@ -196,7 +202,7 @@ const number = (value, fallback = NaN) => {
 /**
  * Parses the subset of the Zwift workout format (.zwo) that matters for ERG:
  * Warmup, Cooldown, Ramp, SteadyState, IntervalsT, FreeRide, MaxEffort.
- * Unknown elements (text events, cadence hints) are ignored.
+ * Keep the grouped blocks for editing and the expanded segments for the player.
  * @param {string} xml
  * @returns {Workout}
  */
@@ -207,40 +213,80 @@ export function parseZwo(xml) {
   const body = /<workout>([\s\S]*?)<\/workout>/i.exec(xml)?.[1];
   if (!body) throw new Error(t("workout.error.noSection"));
 
-  const segments = [];
+  const blocks = [];
   for (const match of body.matchAll(/<(\w+)([^>]*?)\/?>/g)) {
     const tag = match[1].toLowerCase();
     const a = attributes(match[2]);
-    const duration = number(a.duration);
+    const durationS = number(a.duration);
+    const cadence = number(a.cadence, 0);
+    let block;
     switch (tag) {
       case "warmup":
-        segments.push(ramp(duration, number(a.powerlow), number(a.powerhigh), "Warm-up", "warmup"));
-        break;
       case "cooldown":
-        segments.push(ramp(duration, number(a.powerlow), number(a.powerhigh), "Cool-down", "cooldown"));
-        break;
       case "ramp":
-        segments.push(ramp(duration, number(a.powerlow), number(a.powerhigh)));
+        block = { kind: tag, durationS, from: number(a.powerlow), to: number(a.powerhigh) };
         break;
       case "steadystate":
-        segments.push(steady(duration, number(a.power)));
+        block = { kind: "steady", durationS, from: number(a.power) };
         break;
       case "intervalst":
-        segments.push(...intervals(Math.max(1, Math.round(number(a.repeat, 1))), number(a.onduration), number(a.onpower), number(a.offduration, 0), number(a.offpower, 0.5)));
+        block = {
+          kind: "intervals", repeat: Math.max(1, Math.round(number(a.repeat, 1))),
+          durationS: number(a.onduration), from: number(a.onpower), offS: number(a.offduration, 0), to: number(a.offpower, 0.5),
+        };
+        if (number(a.cadenceresting, 0)) block.offCadence = number(a.cadenceresting);
         break;
       case "freeride":
       case "maxeffort":
-        // No fixed target: ride easy in ERG terms; the rider can override manually.
-        segments.push(steady(duration, 0.5, tag === "maxeffort" ? "Max effort" : "Free ride")); // i18n-ok
+        block = { kind: tag === "freeride" ? "freeRide" : "maxEffort", durationS };
         break;
       default:
-        break;
+        continue;
     }
+    if (cadence) block.cadence = cadence;
+    blocks.push(block);
   }
-  return createWorkout({ name, description, segments });
+  return workoutFromBlocks({ name, description, blocks });
+}
+
+/** Editor and importer share the same expansion, bounds and player model (#207). */
+export function workoutFromBlocks({ name, description, blocks }) {
+  const segments = [];
+  const tooMany = () => new Error(t("workout.error.manyBlocks", { max: MAX_SEGMENTS }));
+  for (const block of blocks) {
+    const { kind, durationS, from, to, cadence, repeat, offS, offCadence } = block;
+    if (kind === "intervals") {
+      // Reject oversized repeats before allocating, even for files from another app.
+      if (!Number.isInteger(repeat) || repeat < 1 || segments.length + repeat * (offS > 0 ? 2 : 1) > MAX_SEGMENTS) throw tooMany();
+      for (const part of intervals(repeat, durationS, from, offS, to)) {
+        segments.push({ ...part, cadence: part.kind === "on" ? cadence : offCadence });
+      }
+      continue;
+    }
+    if (segments.length >= MAX_SEGMENTS) throw tooMany();
+    let segment;
+    if (kind === "steady") segment = steady(durationS, from);
+    else if (kind === "freeRide" || kind === "maxEffort") {
+      // A nominal height for the chart only. The trainer follows the road.
+      segment = { ...steady(durationS, 0.5, kind === "freeRide" ? "Free ride" : "Max effort"), free: true }; // i18n-ok
+    } else {
+      const labels = { warmup: "Warm-up", cooldown: "Cool-down", ramp: "Ramp" }; // i18n-ok
+      if (!Object.hasOwn(labels, kind)) throw new Error(t("workout.error.notZwo"));
+      segment = ramp(durationS, from, to, labels[kind], kind);
+    }
+    segments.push({ ...segment, cadence });
+  }
+  return { ...createWorkout({ name, description, segments }), blocks };
 }
 
 // --------------------------------------------------------------- presets ---
+
+function steadyRide(name, description, minutes, power) {
+  return createWorkout({
+    name, description,
+    segments: [ramp(300, 0.4, power, "Warm-up", "warmup"), steady((minutes - 10) * 60, power), ramp(300, power, 0.4, "Cool-down", "cooldown")],
+  });
+}
 
 export const PRESET_WORKOUTS = Object.freeze([
   createWorkout({
@@ -278,6 +324,9 @@ export const PRESET_WORKOUTS = Object.freeze([
     description: "Three sets of 2 minutes just under and 1 minute just over threshold, with 5 minutes between sets. Common coaching practice, not from a published study.", // i18n-ok
     segments: [ramp(600, 0.45, 0.75, "Warm-up", "warmup"), ...series(3, 300, 0.5, () => overUnders(3, 120, 0.95, 60, 1.05)), ramp(300, 0.6, 0.45, "Cool-down", "cooldown")],
   }),
+  steadyRide("Recovery 20", "Spin lightly at half your FTP.", 20, 0.5), // i18n-ok
+  steadyRide("Easy spin 30", "Ease back into riding at 60% of your FTP.", 30, 0.6), // i18n-ok
+  steadyRide("Endurance 60", "Ride steadily at 68% of your FTP between short ramps.", 60, 0.68), // i18n-ok
   createWorkout({
     name: "ERG check 10", // i18n-ok
     description: "Short steps to see how your trainer holds power.", // i18n-ok

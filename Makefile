@@ -35,7 +35,13 @@ endif
 ifneq ($(shell command -v npm 2>/dev/null),)
   NPM := cd client && npm
 else
-  NPM := docker run --rm -t -v "$(CURDIR)/client":/app -w /app $(NODE_IMAGE) npm
+  NPM := docker run --rm -t -v "$(CURDIR)":/app -w /app/client $(NODE_IMAGE) npm
+endif
+
+ifneq ($(shell command -v npm 2>/dev/null),)
+  NPM_LANDING := cd landing && npm
+else
+  NPM_LANDING := docker run --rm -t -e PUBLIC_SITE_URL -v "$(CURDIR)":/app -w /app/landing $(NODE_IMAGE) npm
 endif
 
 .PHONY: help
@@ -130,7 +136,7 @@ dev-id: ## Like dev, with accounts on http://localhost:8090 (codes by mail with 
 	sh tools/dev-id.sh
 
 .PHONY: test
-test: test-server test-client ## Run all tests
+test: test-server test-client test-landing ## Run all tests
 
 .PHONY: test-server
 test-server: ## Run the Rust tests (simulation, server, end-to-end)
@@ -139,6 +145,13 @@ test-server: ## Run the Rust tests (simulation, server, end-to-end)
 .PHONY: test-client
 test-client: ## Run the browser client tests
 	$(NPM) test
+
+.PHONY: test-landing
+test-landing: ## Build the landing page and run its tests
+	$(NPM_LANDING) ci --no-audit --no-fund
+	@# The example origin makes dist.test.js check the self-hosted case (nothing hard-codes openradlr.com).
+	export PUBLIC_SITE_URL=https://rides.example.org; $(NPM_LANDING) run build
+	export PUBLIC_SITE_URL=https://rides.example.org; $(NPM_LANDING) test
 
 .PHONY: lint
 lint: lint-server lint-client ## Check formatting and lints

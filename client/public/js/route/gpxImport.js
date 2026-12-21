@@ -1,6 +1,6 @@
 /**
  * GPX → route file conversion. Pure functions with no Node or DOM APIs, so
- * the same code runs in the CLI (tools/gpx-route.mjs) and, later, in the
+ * the same code runs in the CLI (tools/gpx-route.mjs) and in the
  * browser for uploaded files.
  *
  * Pipeline: parse → project to local metres → check the loop → resample to
@@ -24,15 +24,17 @@ const MAX_GRADE = 0.115;
  * @param {string} text GPX document
  * @returns {{lat: number, lon: number, ele: number}[]}
  */
-export function parseGpx(text) {
+export function parseGpx(text, { local = false } = {}) {
   const points = [];
   const trkpt = /<(?:[\w-]+:)?trkpt\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w-]+:)?trkpt\s*>)/g;
   for (const match of text.matchAll(trkpt)) {
     const lat = Number(/\blat\s*=\s*["']([^"']+)["']/.exec(match[1])?.[1]);
     const lon = Number(/\blon\s*=\s*["']([^"']+)["']/.exec(match[1])?.[1]);
+    if (local && !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) throw Object.assign(new Error("invalid coordinates"), { code: "invalid" });
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     const raw = /<(?:[\w-]+:)?ele\s*>\s*([^<\s]+)\s*</.exec(match[2] ?? "")?.[1];
     const ele = raw === undefined ? NaN : Number(raw);
+    if (local && raw !== undefined && !(Math.abs(ele) <= 10000)) throw Object.assign(new Error("invalid elevation"), { code: "invalid" });
     points.push({ lat, lon, ele: Number.isFinite(ele) ? ele : NaN });
   }
   if (points.length === 0) throw new Error("the GPX has no track points");
@@ -42,11 +44,13 @@ export function parseGpx(text) {
 
 function fillMissingElevation(points) {
   const known = points.map((p, i) => (Number.isNaN(p.ele) ? -1 : i)).filter((i) => i >= 0);
-  if (known.length === 0) throw new Error("the GPX has no elevation");
+  if (known.length === 0) throw Object.assign(new Error("the GPX has no elevation"), { code: "elevation" }); // i18n-ok: CLI error
+  let next = 0;
   for (let i = 0; i < points.length; i++) {
     if (!Number.isNaN(points[i].ele)) continue;
-    const before = known.findLast((k) => k < i);
-    const after = known.find((k) => k > i);
+    while (known[next] < i) next++;
+    const before = known[next - 1];
+    const after = known[next];
     if (before === undefined) points[i].ele = points[after].ele;
     else if (after === undefined) points[i].ele = points[before].ele;
     else points[i].ele = points[before].ele + ((points[after].ele - points[before].ele) * (i - before)) / (after - before);
@@ -244,11 +248,11 @@ function round(value, step) {
   return Math.round(value / step) * step;
 }
 
-/** Lap length including the closing segment, and total climbing. */
-function measure(points) {
+/** Length including a loop’s closing segment, and total climbing. */
+function measure(points, loop) {
   let length = 0;
   let climb = 0;
-  for (let i = 0; i < points.length; i++) {
+  for (let i = 0; i < points.length - (loop ? 0 : 1); i++) {
     const a = points[i];
     const b = points[(i + 1) % points.length];
     length += Math.hypot(b.x - a.x, b.y - a.y);
@@ -260,28 +264,36 @@ function measure(points) {
 /**
  * Converts a GPX track into a route file.
  * @param {string} text GPX document
- * @param {{id: string, name: string, description?: string, seed?: number, lanes?: number, geo?: {lat: number, lon: number}, markers?: object[], sigma?: number, targetLength?: number, targetClimb?: number}} options
+ * @param {{id: string, name: string, description?: string, seed?: number, local?: boolean, lanes?: number, geo?: {lat: number, lon: number}, markers?: object[], sigma?: number, targetLength?: number, targetClimb?: number}} options
  *   markers: {type, name?, distance? | lat?+lon?, length?}; lat/lon snap to the nearest route distance
  * @returns {{route: object, report: {length: number, climb: number, steepest: {grade: number, distance: number}, climbs: object[], lengthOff?: number, climbOff?: number}}}
  */
 export function gpxToRoute(text, options) {
   const { id, name, description, seed = 1, lanes = 4, geo, markers = [], sigma = 60, targetLength, targetClimb } = options;
-  const track = parseGpx(text);
+  const { local = false } = options;
+  const track = parseGpx(text, { local });
   const projected = projectTrack(track);
-  const end = projected[projected.length - 1];
-  if (Math.hypot(end.x, end.y) > LOOP_TOLERANCE_M) throw new Error("the track does not end within 200 m of its start");
-
-  // The lap is a closed loop: close it, resample, and smooth and clamp it circularly
-  // (padded with the other end), so the finish line has no step or wall.
-  const closed = resample([...projected, { ...projected[0] }], 10);
-  closed.pop();
-  const pad = Math.min(closed.length - 1, Math.ceil((4 * sigma) / 10) + 40);
-  const padded = [...closed.slice(-pad), ...closed, ...closed.slice(0, pad)];
+  const end = projected.at(-1);
+  const loop = Math.hypot(end.x, end.y) <= LOOP_TOLERANCE_M;
+  if (!loop && !local) throw new Error("the track does not end within 200 m of its start");
+  // Check before resampling: even two points can be thousands of kilometres apart.
+  if (local) {
+    const length = distances(projected).at(-1);
+    if (length < 300) throw Object.assign(new Error("track too short"), { code: "short" });
+    if (length > 100_000) throw Object.assign(new Error("track too long"), { code: "long" });
+  }
+  // Pad a lap with its other end so the finish line has no step or wall.
+  // Point-to-point rides keep the last sample and never borrow the first hill.
+  const samples = resample(loop ? [...projected, { ...projected[0] }] : projected, 10);
+  if (loop) samples.pop();
+  const pad = loop ? Math.min(samples.length - 1, Math.ceil((4 * sigma) / 10) + 40) : 0;
+  const padded = loop ? [...samples.slice(-pad), ...samples, ...samples.slice(0, pad)] : samples;
   const smoothed = clampGrades(smoothElevation(padded, sigma), { max: MAX_GRADE });
-  const smooth = smoothed.slice(pad, pad + closed.length);
+  const smooth = smoothed.slice(pad, pad + samples.length);
   const simple = simplify(smooth);
   const d = distances(smooth);
-  const { length, climb } = measure(simple);
+  const { length, climb } = measure(simple, loop);
+  if (local && length < 300) throw Object.assign(new Error("track too short"), { code: "short" });
 
   const climbs = detectClimbs(smooth);
   const snap = (marker) => {
@@ -296,7 +308,7 @@ export function gpxToRoute(text, options) {
     return best;
   };
   const given = markers.map((m) => ({ ...m, distance: snap(m) }));
-  const out = [{ type: "start_finish", distance: 0 }];
+  const out = [{ type: "start_finish", distance: loop ? 0 : length }];
   for (const climbInfo of climbs) {
     const named = given.find((m) => m.type === "climb" && m.distance >= climbInfo.distance && m.distance <= climbInfo.distance + climbInfo.length);
     climbInfo.name = named?.name;
@@ -308,7 +320,7 @@ export function gpxToRoute(text, options) {
   out.sort((a, b) => a.distance - b.distance);
 
   const steep = steepestGrade(simple);
-  if (Math.abs(steep.grade) > MAX_GRADE + 0.01) throw new Error("the track is too steep to bring under 12 % grade");
+  if (Math.abs(steep.grade) > MAX_GRADE + 0.01) throw Object.assign(new Error("the track is too steep to bring under 12 % grade"), { code: "steep" }); // i18n-ok: CLI error
   const simpleD = distances(simple);
   const report = {
     length,
@@ -323,10 +335,10 @@ export function gpxToRoute(text, options) {
     id,
     name,
     ...(description ? { description } : {}),
-    loop: true,
+    loop,
     lanes,
     seed,
-    ...(geo ? { geo } : {}),
+    ...(local ? { geo: { lat: track[0].lat, lon: track[0].lon } } : geo ? { geo } : {}),
     points: simple.map((n) => [round(n.x, 0.1), round(n.y, 0.1), round(n.elevation, 0.1)].map((v) => Number(v.toFixed(1)))),
     markers: out,
   };

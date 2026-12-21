@@ -10,6 +10,9 @@ import { bestEfforts, rideLoad, weightedPower } from "./powerAnalysis.js";
 
 const PREFIX = "ride:";
 
+/** Older records have no device. Only taps and heart-rate estimates are excluded. */
+export const countsForProgress = (device) => device !== "paddle" && device !== "hr";
+
 /**
  * The record of a ride.
  * @param {{recorder: import("./rideRecorder.js").RideRecorder, splits: object[], splitMode: string, routeId: ?string, measured: boolean, profile: {ftp?: number, weightKg?: number}, test?: ?string, testFtp?: ?number, device?: ?string, look?: ?string}} ride
@@ -26,7 +29,7 @@ export function rideRecord({ recorder, splits, splitMode, routeId, measured, pro
     endedAt: last.t,
     routeId: routeId ?? null,
     measured: Boolean(measured),
-    // "trainer", "paddle" or "sim" (ble/devices.js deviceKind); missing on older records.
+    // "trainer", "paddle", "hr" or "sim" (ble/devices.js deviceKind); missing on older records.
     device,
     // The look code the ride was ridden in (profile/riderLook.js); null when the rider never chose one, missing on older records.
     look,
@@ -67,7 +70,10 @@ export class RideHistory {
 
   /** Stores the record; a storage error is logged once and swallowed. */
   save(record) {
-    return this.#safely(() => this.store.put(PREFIX + record.id, record));
+    return this.#safely(async () => {
+      await this.store.put(PREFIX + record.id, record);
+      return true;
+    }, false);
   }
 
   /** Removes one ride; false when the storage failed. */

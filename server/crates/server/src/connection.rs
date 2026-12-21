@@ -6,9 +6,9 @@ use crate::game::JoinError;
 use crate::guard::SlotPermit;
 use crate::http::AppState;
 use crate::pair_codes::PAIR_CODE_TTL_S;
-use crate::protocol::ServerMessage;
+use crate::protocol::{DeviceKind, ServerMessage};
 use crate::resume::JoinedRider;
-use crate::runtime::{ChannelSink, Command, GameHandle};
+use crate::runtime::{ChannelSink, Command, GameHandle, JoinTarget};
 use crate::screens::{HostGuard, WatchGuard};
 use crate::secure_random::random_token;
 use crate::session::{Action, Phase, PlayerCommand, Session};
@@ -37,10 +37,22 @@ fn to_command(rider_id: RiderId, command: PlayerCommand) -> Command {
         },
         PlayerCommand::Look { look } => Command::Look { rider_id, look },
         PlayerCommand::LeaveRace => Command::LeaveRace { rider_id },
-        PlayerCommand::JoinEvent { event_id } => Command::JoinEvent { rider_id, event_id },
+        PlayerCommand::JoinEvent { event_id, team } => Command::JoinEvent {
+            rider_id,
+            event_id,
+            team,
+        },
         PlayerCommand::LeaveEvent => Command::LeaveEvent { rider_id },
         PlayerCommand::Turn { edge } => Command::Turn { rider_id, edge },
         PlayerCommand::Chat { text } => Command::Chat { rider_id, text },
+        PlayerCommand::Report {
+            rider_id: reported,
+            reason,
+        } => Command::Report {
+            reporter_id: rider_id,
+            rider_id: reported,
+            reason,
+        },
         PlayerCommand::CreateVehicle { kind, seats, bots } => Command::CreateVehicle {
             rider_id,
             kind,
@@ -116,12 +128,16 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         route_id,
                         ftp_w,
                         level_w,
+                        tan,
                         device,
+                        pacer_wkg,
                         vehicle_code,
                         resume_token,
                         resume,
                         screen_key,
+                        share_effort,
                         features,
+                        buddy,
                         rider_key,
                     } => {
                         if rider_key.is_some() {
@@ -136,8 +152,12 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                 continue;
                             };
                             let sink = Box::new(ChannelSink(outbox.clone()));
-                            match world.reattach(token, sink).await {
+                            match world.reattach(token, share_effort, sink).await {
                                 Ok(Some(joined)) => {
+                                    // A saved trainer ride can be continued with only a strap.
+                                    if device == DeviceKind::Hr && world.send(Command::SetDevice { rider_id: joined.rider_id, device }).await.is_err() {
+                                        break;
+                                    }
                                     session.joined(joined.rider_id, device, now());
                                     if let Some(key) = &screen_key {
                                         *lock_host(&host) = Some(state.screens.host(key, joined.rider_id, name.clone()));
@@ -169,7 +189,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                             },
                             None => state.worlds.game(route_id.as_deref()),
                         };
-                        let Some((world, route)) = target else {
+                        let Some((game_handle, route)) = target else {
                             let _ = outbox
                                 .send(ServerMessage::error("unknown_route", "this server has no such route"))
                                 .await;
@@ -180,16 +200,28 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                             continue;
                         };
                         let sink = Box::new(ChannelSink(outbox.clone()));
+                        let world = JoinTarget { game: game_handle, pacer_wkg };
                         let host_name = screen_key.is_some().then(|| name.clone());
-                        match world.join(name, weight_kg, ftp_w, level_w, route.map(str::to_owned), vehicle_code, start_m, sink).await {
+                        match world.join(name, weight_kg, ftp_w, level_w, route.map(str::to_owned), vehicle_code, start_m, share_effort, sink).await {
                             Ok(Ok(JoinedRider { rider_id, epoch: joined_epoch })) => {
+                                let world = world.game;
                                 if !device.is_trainer() && world.send(Command::SetDevice { rider_id, device }).await.is_err() {
                                     break;
+                                }
+                                if let Some(tan) = tan.filter(|step| (1..=4).contains(step)) {
+                                    if world.send(Command::SetTan { rider_id, tan }).await.is_err() {
+                                        break;
+                                    }
                                 }
                                 if features.iter().any(|f| f == "studio_riders")
                                     && world.send(Command::SetStudioRiders { rider_id }).await.is_err()
                                 {
                                     break;
+                                }
+                                if let Some(hint) = buddy {
+                                    if world.send(Command::SetBuddy { rider_id, hint }).await.is_err() {
+                                        break;
+                                    }
                                 }
                                 session.joined(rider_id, device, now());
                                 if let (Some(key), Some(name)) = (&screen_key, host_name) {
