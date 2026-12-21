@@ -15,8 +15,11 @@ import { createOwner } from "../owner.js";
 import { bikeGeometry, createBike } from "./bicycle.js";
 import { KIT_ATLAS, kitTexture } from "./kitPainter.js";
 import { dressAsPenguin } from "./penguinOutfit.js";
+import { HAIR_STYLES, HELMET_STYLES } from "./look.js";
 import { FLAT_NORMALS, bodyFor, onNormalMap } from "./person/body.js";
 import { RIG_BONES } from "./person/bones.js";
+import { headGear } from "./person/head.js";
+import { personTexture } from "./person/kit.js";
 
 export { RIG_BONES };
 
@@ -531,6 +534,14 @@ function glassesGeometries(h) {
   return [lens, ...[-1, 1].map((sign) => rod(end(sign), vec(-0.004 * h, 0.936 * h, sign * 0.0515 * h), 0.0016 * h))];
 }
 
+/** The person's surface: the kit's fourth channel is its roughness, and the body's detail comes as a normal map. */
+function personMaterial(map) {
+  const roughFromMap = Object.assign((shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * sampledDiffuseColor.a;"); // i18n-ok
+  }, { key: "kitRough" });
+  return addHook(new THREE.MeshStandardMaterial({ map, normalMap: FLAT_NORMALS, roughness: 1 }), roughFromMap);
+}
+
 // ---------- IK and poses
 
 const rotationZ = (angle) => new THREE.Matrix4().makeRotationZ(angle);
@@ -609,7 +620,7 @@ function skinExtremes(geometry, bind) {
  *   `texture` replaces the painted kit (shared kits; the caller owns it)
  * @returns {RiderRig}
  */
-export function createRider(look, { own = (resource) => resource, uniforms = createSharedUniforms(), texture, figure = "tubes" } = {}) {
+export function createRider(look, { own = (resource) => resource, uniforms = createSharedUniforms(), texture, figure = "tubes", kitSize = 256 } = {}) {
   const person = figure === "person" ? bodyFor(look) : null;
   const h = look.height;
   const bmi = look.weight / (h * h);
@@ -619,7 +630,7 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
   const lit = (material) => addHook(addHook(material, cloudShadows(uniforms)), heightFog(uniforms));
 
   const group = new THREE.Group();
-  const material = own(lit(person ? new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: FLAT_NORMALS, roughness: 0.75 }) : new THREE.MeshStandardMaterial({ map: texture ?? kitTexture(look, own), roughness: 0.62 })));
+  const material = own(lit(person ? personMaterial(texture ?? personTexture(look, own, kitSize)) : new THREE.MeshStandardMaterial({ map: texture ?? kitTexture(look, own), roughness: 0.62 })));
   if (person) onNormalMap(look.body ?? "man", (map) => (material.normalMap = map));
   const mesh = new THREE.SkinnedMesh(own(person ? person.geometry : buildGeometry(joints, h, girth, belly)), material);
   Object.assign(mesh, { castShadow: true, receiveShadow: true, frustumCulled: false });
@@ -680,7 +691,8 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
     if (person) mesh.morphTargetInfluences[0] = closed;
   };
 
-  // rigid extras on the head bone (the person's own follow with its kit)
+  // rigid extras on the head bone
+  if (person) for (const mesh of headGear(look, { own, lit, headFrame: skin.head })) bones.head.add(mesh);
   if (!person) {
     const headInverse = model.head.clone().invert();
     const helmet = new THREE.Mesh(
@@ -922,6 +934,8 @@ export function createRider(look, { own = (resource) => resource, uniforms = cre
   return {
     object: group,
     mesh,
+    /** The head bone's frame in the pose the body is modelled in. */
+    headFrame: skin.head,
     height: h,
     eyeHeight: 0.93 * h,
     poseRide,
@@ -1021,6 +1035,9 @@ export const meta = Object.freeze({
     shorts: Object.freeze({ type: "color", default: "#1d1f24" }),
     helmet: Object.freeze({ type: "color", default: "#f4f1ea" }),
     glasses: Object.freeze({ type: "bool", default: true }),
+    helmetStyle: Object.freeze({ type: "select", values: HELMET_STYLES, default: "road" }),
+    hairStyle: Object.freeze({ type: "select", values: HAIR_STYLES, default: "short" }),
+    moustache: Object.freeze({ type: "bool", default: false }),
   }),
 });
 
@@ -1028,10 +1045,10 @@ export const meta = Object.freeze({
  * The workbench's rider: one rigged rider posed and animated in place.
  * @param {{track?: (resource: any) => any, pose?: string, figure?: "rider" | "penguin"} & Partial<import("./look.js").RiderLook>} [options]
  */
-export function create({ track, pose = "ride", figure = "rider", uniforms, body, ...options } = {}) {
+export function create({ track, pose = "ride", figure = "rider", uniforms, body, kitSize, ...options } = {}) {
   const owner = createOwner(track);
   const look = { ...BENCH_LOOK, ...options, body };
-  const rig = createRider(look, { own: owner.own, uniforms, figure: figure === "person" ? "person" : "tubes" });
+  const rig = createRider(look, { own: owner.own, uniforms, figure: figure === "person" ? "person" : "tubes", kitSize });
   if (figure === "penguin") dressAsPenguin(rig, { own: owner.own, uniforms, scarf: look.primary });
   const fit = bikeGeometry("road", { saddleHeight: rig.saddleFor(bikeGeometry("road")) });
   let object = rig.object;
