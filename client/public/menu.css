@@ -147,10 +147,13 @@
 
 /* Footer action bar */
 .m-screen-foot {
-  grid-area: foot; display: flex; align-items: center; gap: var(--m-s3);
+  grid-area: foot; display: flex; align-items: center; gap: var(--m-s3); min-width: 0;
   padding: var(--m-s4) var(--m-s6) var(--m-s5); border-top: 1px solid var(--m-line);
   background: linear-gradient(transparent, rgba(0,0,0,.25));
 }
+/* A long workout name ends in an ellipsis instead of pushing the primary past the edge. */
+.m-screen-foot .m-btn.m-primary { min-width: 0; }
+.m-screen-foot .m-btn.m-primary .m-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ============================================================
    4. CONTROLS — one control per kind of choice

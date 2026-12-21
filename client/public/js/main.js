@@ -7600,8 +7600,9 @@ function renderMenuStart() {
     // An estimate based on FTP cannot measure FTP.
     canTest: !(app.trainer instanceof HeartRateTrainer),
   });
-  $("menu-foot-start").hidden = !label;
-  if (label) setText($("menu-foot-start"), label);
+  const start = $("menu-foot-start");
+  start.hidden = !label;
+  if (label) setText(start.querySelector(".m-label"), label);
   $("menu-foot-ride-on").hidden = Boolean(label);
 }
 
@@ -7638,7 +7639,8 @@ function renderTraining({ simulated }) {
   $("hud-skip").hidden = training.locked;
   $("hud-intensity-down").parentElement.hidden = training.locked;
   $("workout-rows").hidden = running || testing;
-  $("workout-picker").hidden = running;
+  // The ramp is a locked workout too, but its detail holds the test's instructions and "I'm done" button.
+  $("workout-picker").hidden = running && !testing;
   $("workout-running").hidden = !running;
   renderWorkoutPicker();
   $("workout-name").textContent = running ? workoutName(training.workout) : erg ? t("training.ergManual") : t("training.none");
