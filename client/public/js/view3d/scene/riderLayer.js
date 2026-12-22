@@ -259,6 +259,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   };
 
   const release = (record) => {
+    record.away = Infinity; // its kit can wait
     active.delete(record.key);
     if (keyById.get(record.id) === record.key) keyById.delete(record.id);
     object.remove(record.cyclist.object);
@@ -322,6 +323,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   };
 
   const releaseSeated = (record) => {
+    record.away = Infinity; // its kit can wait
     seated.delete(record.id);
     record.rig.object.removeFromParent();
     record.fitKey = "";

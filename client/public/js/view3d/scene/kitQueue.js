@@ -16,10 +16,12 @@ const SECOND_KIT = 256;
 export function createKitQueue({ now = () => globalThis.performance.now(), budgetMs = 4 } = {}) {
   /** @type {Set<{look: object, size: number, rank: () => number, onDone: (pixels: Uint8Array) => void, painting: object | null}>} */
   const waiting = new Set();
+  /** Small kits first; of one size the one already begun, then the nearest rider's. */
+  const before = (a, b) => (a.size !== b.size ? a.size < b.size : Boolean(a.painting) !== Boolean(b.painting) ? Boolean(a.painting) : a.rank() < b.rank());
   const next = () => {
     let best = null;
     for (const ticket of waiting) {
-      if (!best || ticket.size < best.size || (ticket.size === best.size && ticket.rank() < best.rank())) best = ticket;
+      if (!best || before(ticket, best)) best = ticket;
     }
     return best;
   };
@@ -38,8 +40,7 @@ export function createKitQueue({ now = () => globalThis.performance.now(), budge
       const start = now();
       const over = () => now() - start >= budgetMs;
       while (waiting.size && !over()) {
-        // One begun is finished first, so its half-painted picture does not lie around.
-        const ticket = [...waiting].find((one) => one.painting) ?? next();
+        const ticket = next();
         ticket.painting ??= startPainting(ticket.look, ticket.size);
         if (!ticket.painting.step(over)) return;
         waiting.delete(ticket);

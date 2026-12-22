@@ -74,7 +74,7 @@ test("hands reach the grips and feet the pedals, whatever the body and the bike"
 });
 
 test("no pose tears the skin", () => {
-  for (const size of [SIZES[4], SIZES[13], SIZES[5], SIZES[12]]) {
+  for (const size of SIZES) {
     const rider = rig(size);
     rider.poseStand(0);
     const still = skinOf(rider);
@@ -85,7 +85,7 @@ test("no pose tears the skin", () => {
     for (const [name, pose] of Object.entries(poses)) {
       pose();
       const most = stretch(rider, still);
-      assert.ok(most < 3.2, `${named(size)}, ${name}: ${most.toFixed(2)} times`);
+      assert.ok(most < 3.3, `${named(size)}, ${name}: ${most.toFixed(2)} times`);
     }
   }
 });

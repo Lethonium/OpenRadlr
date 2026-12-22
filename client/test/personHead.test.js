@@ -6,6 +6,8 @@ import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { createOwner } from "../public/js/view3d/assets/owner.js";
 import { HAIR_STYLES, HELMET_STYLES, lookOf } from "../public/js/view3d/assets/riders/look.js";
 import { BODY, PARTS } from "../public/js/view3d/assets/riders/person/body.js";
+import { fitHead } from "../public/js/view3d/assets/riders/person/head.js";
+import { skullOf } from "../public/js/view3d/assets/riders/person/skull.js";
 import { isEar } from "../public/js/view3d/assets/riders/person/kit.js";
 import { createRider } from "../public/js/view3d/assets/riders/rider.js";
 
@@ -180,6 +182,18 @@ test("antlers grow out of the helmet", () => {
   const lowest = range(roots, "y")[0];
   const near = shell.filter((p) => Math.abs(Math.abs(p.z) - 0.028) < 0.014 && Math.abs(p.x - roots.find((q) => q.y === lowest).x) < 0.02);
   assert.ok(lowest < range(near, "y")[1], "their roots are inside the shell");
+});
+
+test("fitting a head's pieces for the first time looks up the skull seldom enough for one frame", () => {
+  for (const hairStyle of ["short", "long"]) {
+    const skull = skullOf("woman");
+    const { reach } = skull;
+    let calls = 0;
+    skull.reach = (...of) => ((calls += 1), reach(...of));
+    fitHead("woman", { helmetStyle: "road", hairStyle, glasses: true }, new Map());
+    skull.reach = reach;
+    assert.ok(calls < 1200, `${hairStyle}: ${calls}`);
+  }
 });
 
 test.after(() => owner.disposeAll());

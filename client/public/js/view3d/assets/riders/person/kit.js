@@ -315,37 +315,54 @@ export function createKitPaint(look) {
 
 // ---------- the picture
 
+/** Texels filled between two looks at the clock. */
+const FILL_CHUNK = 4096;
+/** @type {Map<number, {texel: Int32Array, from: Int32Array}>} by texture size: each unpainted texel and the painted one it copies */
 const fills = new Map();
+
 /**
- * For a texture of `size`, every texel no triangle covers and the painted one it copies, so nothing unpainted shows at a
- * seam or in the distance. The layout is the same for every rider, so it is worked out once.
+ * Fills every texel no triangle covers with the nearest painted one, so nothing unpainted shows at a seam or in the
+ * distance; yields now and then, for a painting done in steps. The layout is the same for every rider, so where each
+ * texel copies from is worked out only the first time a size is painted.
  */
-function fillsFor(size, covered) {
-  if (fills.has(size)) return fills.get(size);
-  const from = new Int32Array(size * size).fill(-1);
-  let edge = [];
-  covered.forEach((done, texel) => {
-    if (!done) return;
-    from[texel] = texel;
-    edge.push(texel);
-  });
-  const order = [];
-  while (edge.length) {
-    const next = [];
-    for (const texel of edge) {
-      const x = texel % size;
-      for (const near of [x > 0 ? texel - 1 : -1, x < size - 1 ? texel + 1 : -1, texel - size, texel + size]) {
-        if (near < 0 || near >= from.length || from[near] >= 0) continue;
-        from[near] = from[texel];
-        order.push(near);
-        next.push(near);
-      }
+function* fillGaps(pixels, size, covered) {
+  const colours = new Uint32Array(pixels.buffer);
+  const known = fills.get(size);
+  if (known) {
+    for (let i = 0; i < known.texel.length; i += 1) {
+      colours[known.texel[i]] = colours[known.from[i]];
+      if (i % FILL_CHUNK === 0) yield;
     }
-    edge = next;
+    return;
   }
-  const list = { texel: Int32Array.from(order), from: Int32Array.from(order, (texel) => from[texel]) };
-  fills.set(size, list);
-  return list;
+  const from = new Int32Array(size * size).fill(-1);
+  const queue = new Int32Array(size * size);
+  let end = 0;
+  for (let texel = 0; texel < covered.length; texel += 1) {
+    if (covered[texel]) {
+      from[texel] = texel;
+      queue[end++] = texel;
+    }
+    if (texel % (FILL_CHUNK * 8) === 0) yield;
+  }
+  const painted = end;
+  const reachTo = (near, texel) => {
+    if (from[near] >= 0) return;
+    from[near] = from[texel];
+    colours[near] = colours[from[texel]];
+    queue[end++] = near;
+  };
+  for (let at = 0; at < end; at += 1) {
+    const texel = queue[at];
+    const x = texel % size;
+    if (x > 0) reachTo(texel - 1, texel);
+    if (x < size - 1) reachTo(texel + 1, texel);
+    if (texel >= size) reachTo(texel - size, texel);
+    if (texel < size * (size - 1)) reachTo(texel + size, texel);
+    if (at % FILL_CHUNK === 0) yield;
+  }
+  const texel = queue.slice(painted, end);
+  fills.set(size, { texel, from: texel.map((one) => from[one]) });
 }
 
 /**
@@ -353,7 +370,7 @@ function fillsFor(size, covered) {
  * @param {import("../look.js").RiderLook} look
  * @param {number} size edge in texels
  * @returns {{pixels: Uint8Array, step: (stop?: () => boolean) => boolean}} RGBA, first row v = 0 as a data texture wants;
- *   `step` paints until `stop()` says so (asked after every triangle) and returns whether the picture is finished
+ *   `step` paints until `stop()` says so (asked after every triangle and every few thousand texels filled in) and returns whether the picture is finished
  */
 export function startPainting(look, size) {
   const paint = createKitPaint(look);
@@ -362,6 +379,7 @@ export function startPainting(look, size) {
   const pixels = new Uint8Array(size * size * 4);
   const covered = new Uint8Array(size * size);
   let at = 0;
+  let filling = null;
 
   function triangle(i) {
     const [a, b, c] = [index[i], index[i + 1], index[i + 2]];
@@ -400,8 +418,8 @@ export function startPainting(look, size) {
         at += 3;
         if (stop()) return false;
       }
-      const { texel, from } = fillsFor(size, covered);
-      for (let i = 0; i < texel.length; i += 1) pixels.copyWithin(texel[i] * 4, from[i] * 4, from[i] * 4 + 4);
+      filling ??= fillGaps(pixels, size, covered);
+      while (!filling.next().done) if (stop()) return false;
       return true;
     },
   };

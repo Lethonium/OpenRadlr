@@ -33,12 +33,11 @@ function glasses(skull) {
     return [x - 0.0026 * (1 - v), bottom(t) + (top(t) - bottom(t)) * v, z];
   };
   // Moved forward until brow, lids and cheeks are behind it everywhere.
-  const inside = (t, v) => {
-    const place = at(t, v);
-    return skull.reach([skull.centre[0], place[1], place[2]], [1, 0, 0]) + skull.centre[0] > place[0] - 0.0016;
-  };
-  const spots = Array.from({ length: 27 }, (_, i) => (i / 13 - 1) * 0.8).flatMap((t) => [0.03, 0.25, 0.5, 0.75, 0.97].map((v) => [t, v]));
-  for (let n = 0; n < 45 && spots.some(([t, v]) => inside(t, v)); n += 1) front += 0.0007;
+  const spots = Array.from({ length: 27 }, (_, i) => (i / 13 - 1) * 0.8).flatMap((t) => [0.03, 0.25, 0.5, 0.75, 0.97].map((v) => {
+    const [, y, z] = at(t, v); // moving forward changes neither, so the face behind stays the same
+    return { t, v, face: skull.reach([skull.centre[0], y, z], [1, 0, 0]) + skull.centre[0] };
+  }));
+  for (let n = 0; n < 45 && spots.some(({ t, v, face }) => face > at(t, v)[0] - 0.0016); n += 1) front += 0.0007;
 
   const facing = (t) => {
     const [[ax, az], [bx, bz]] = [from(t - 0.01), from(t + 0.01)];
@@ -103,8 +102,16 @@ function hairCap(skull) {
   const grid = angles.map((a) => {
     const way = (lift) => [Math.cos(a) * Math.cos(lift), Math.sin(lift), Math.sin(a) * Math.cos(lift)];
     const goal = ey + hairlineAt(a) + 0.002;
-    let low = Math.PI / 2;
-    for (let n = 0; n < 160 && centre[1] + way(low)[1] * skull.reach(centre, way(low)) > goal; n += 1) low -= 0.02;
+    // Down the head in wide steps until below the hairline, then halving in on it.
+    const above = (lift) => centre[1] + way(lift)[1] * skull.reach(centre, way(lift)) > goal;
+    let low = 0.5;
+    while (low > -1.4 && above(low)) low -= 0.16;
+    let high = low + 0.16;
+    for (let n = 0; n < 5; n += 1) {
+      const middle = (low + high) / 2;
+      if (above(middle)) high = middle;
+      else low = middle;
+    }
     return rows.map((row) => {
       const out = way(Math.PI / 2 + (low - Math.PI / 2) * row);
       const skin = skull.reach(centre, out);
@@ -165,10 +172,29 @@ function moustache(skull) {
 // ---------- worn by a rider
 
 const pieces = new Map();
-const fitted = (key, build) => {
-  if (!pieces.has(key)) pieces.set(key, build());
-  return pieces.get(key);
-};
+
+/** The pieces a look wears, fitted to the body and kept in `kept`. */
+export function fitHead(body, look, kept = pieces) {
+  const fitted = (key, build) => {
+    if (!kept.has(key)) kept.set(key, build());
+    return kept.get(key);
+  };
+  const skull = skullOf(body);
+  const style = HELMETS[look.helmetStyle] ? look.helmetStyle : "road";
+  const worn = {
+    helmet: fitted(`${body} ${style}`, () => HELMETS[style].build(skull)),
+    hair: fitted(`${body} hair ${look.hairStyle === "long"}`, () => {
+      const cap = hairCap(skull);
+      if (look.hairStyle === "long") lowTie(cap, skull);
+      return cap;
+    }),
+  };
+  if (HELMETS[style].strap) worn.strap = fitted(`${body} strap`, () => straps(skull));
+  if (look.glasses) worn.glasses = fitted(`${body} glasses`, () => glasses(skull));
+  if (look.hairStyle === "ponytail") worn.ponytail = fitted(`${body} ponytail`, () => ponytail(skull));
+  if (look.moustache) worn.moustache = fitted(`${body} moustache`, () => moustache(skull));
+  return worn;
+}
 
 const linear = (hex) => new THREE.Color(hex);
 function paletteOf(look) {
@@ -186,22 +212,7 @@ function paletteOf(look) {
  * @returns {THREE.Mesh[]} named `helmet`, `strap`, `glasses`, `hair`, `ponytail`, `moustache`
  */
 export function headGear(look, { own, lit, headFrame }) {
-  const body = look.body === "woman" ? "woman" : "man";
-  const skull = skullOf(body);
-  const style = HELMETS[look.helmetStyle] ? look.helmetStyle : "road";
-  const worn = {
-    helmet: fitted(`${body} ${style}`, () => HELMETS[style].build(skull)),
-    hair: fitted(`${body} hair ${look.hairStyle === "long"}`, () => {
-      const cap = hairCap(skull);
-      if (look.hairStyle === "long") lowTie(cap, skull);
-      return cap;
-    }),
-  };
-  if (HELMETS[style].strap) worn.strap = fitted(`${body} strap`, () => straps(skull));
-  if (look.glasses) worn.glasses = fitted(`${body} glasses`, () => glasses(skull));
-  if (look.hairStyle === "ponytail") worn.ponytail = fitted(`${body} ponytail`, () => ponytail(skull));
-  if (look.moustache) worn.moustache = fitted(`${body} moustache`, () => moustache(skull));
-
+  const worn = fitHead(look.body === "woman" ? "woman" : "man", look);
   const palette = paletteOf(look);
   const toHead = headFrame.clone().invert().multiply(new THREE.Matrix4().makeScale(look.height, look.height, look.height));
   return Object.entries(worn).map(([name, { position, normal, paint }]) => {

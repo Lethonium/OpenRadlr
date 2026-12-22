@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { lookOf } from "../public/js/view3d/assets/riders/look.js";
-import { paintPerson } from "../public/js/view3d/assets/riders/person/kit.js";
+import { BODY } from "../public/js/view3d/assets/riders/person/body.js";
+import { paintPerson, startPainting } from "../public/js/view3d/assets/riders/person/kit.js";
 import { FIRST_KIT, createKitQueue, createWardrobe } from "../public/js/view3d/scene/kitQueue.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
 
@@ -77,4 +78,24 @@ test("an outfit put away while being painted leaves nothing behind", () => {
   for (let i = 0; i < 50; i += 1) wardrobe.step();
   assert.equal(worn.length, 1);
   assert.equal(tracker.live(), 0);
+});
+
+test("filling the gaps of a picture stops at the budget too, the first time and after", () => {
+  for (const time of ["first", "second"]) {
+    const painting = startPainting(lookOf(1), 768);
+    let looks = 0;
+    while (!painting.step(() => (looks += 1) > 0));
+    const triangles = BODY.index.length / 3;
+    assert.ok(looks > triangles + 20, `${time}: ${looks - triangles} looks at the clock after the last triangle`);
+  }
+});
+
+test("a newcomer's small kit goes before a sharp one already begun", () => {
+  const queue = createKitQueue({ now: clock(0.5), budgetMs: 4 });
+  const order = [];
+  queue.add(lookOf(1), 256, { rank: () => -1, onDone: () => order.push("sharp") });
+  queue.step();
+  queue.add(lookOf(2), 64, { rank: () => 100, onDone: () => order.push("newcomer") });
+  drain(queue);
+  assert.deepEqual(order, ["newcomer", "sharp"]);
 });

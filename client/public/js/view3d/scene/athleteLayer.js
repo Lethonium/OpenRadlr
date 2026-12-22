@@ -113,6 +113,7 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
   };
 
   const release = (record) => {
+    record.away = Infinity; // its kit can wait
     active.delete(record.key);
     object.remove(record.group);
     if (record.bike) object.remove(record.bike.object);
