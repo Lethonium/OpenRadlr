@@ -97,7 +97,7 @@ export function menuQuality(rideLevel) {
  * are blended (false: the nearest only). `backdrop` the far landscape as a panorama (engine/farBackdrop.js), null
  * where everything is drawn live. `shadowCache` draws the sun's shadow map again only every `step` metres or `turn`
  * radians of the sun (scene/shadowCache.js), null every frame. `groundShade` darkens the ground under the trees, baked
- * once (scene/groundShade.js).
+ * once (scene/groundShade.js). `groundLast` draws the ground and the sky after what covers them (scene/drawOrder.js).
  * `boards` the roadside billboards' poster atlas size in texels per side and whether their frames have the detail parts.
  * @typedef {Readonly<{pixelRatioMax: number, shadows: boolean, detail: boolean, shadowMapSize: number,
  *   msaa: number, ssao: Readonly<{samples: number, full: boolean}> | null, sunRays: number,
@@ -110,14 +110,14 @@ export function menuQuality(rideLevel) {
  *   impostors: Readonly<{grid: number, tile: number, near: number, band: number, reach: number, blend: boolean}>,
  *   backdrop: Readonly<{split: number, radius: number, blur: number, step: number, jump: number, fadeS: number}> | null,
  *   shadowCache: Readonly<{step: number, turn: number}> | null, groundShade: boolean, groundGrain: boolean, groundClouds: boolean,
- *   groundGrass: boolean, groundLambert: boolean,
+ *   groundGrass: boolean, groundLambert: boolean, groundLast: boolean,
  *   boards: Readonly<{atlas: number, detail: boolean}>}>} QualitySettings
  */
 
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, extraShare: 1, backdrop: null, shadowCache: null, groundShade: false, groundGrain: true, groundClouds: true, groundGrass: true, groundLambert: false, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders), boards: Object.freeze(settings.boards) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, extraShare: 1, backdrop: null, shadowCache: null, groundShade: false, groundGrain: true, groundClouds: true, groundGrass: true, groundLambert: false, groundLast: false, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders), boards: Object.freeze(settings.boards) });
 
 // Beyond the first ring a blade has two segments fewer: its bend is too small to see there, and the grass was a third
 // of Medium's triangles (measured with the bench; the frame times did not change).
@@ -130,7 +130,7 @@ const RINGS = Object.freeze({
 });
 
 const SETTINGS = Object.freeze({
-  low: level({ boards: { atlas: 1024, detail: false }, direct: true, impostors: { grid: 8, tile: 64, near: 120, band: 0.15, reach: 5000, blend: false }, preloadReach: 1000, roadDetail: { marks: 500, posts: 300 }, landUse: { rows: 150, edges: 120, scrub: 150 }, cropExtras: { reach: 300, fields: 800 }, riders: { full: 1, reach: 300, kit: 256 }, animals: { animateReach: 60, drawReach: 250, pictureFrom: 120, pictureReach: 1500 }, lampLights: 0, headlightShadows: false, weather: { rain: 1500, snow: 1500 }, pixelRatioMax: 1, pixelShare: 0.75, shadows: false, detail: false, shadowMapSize: 0, msaa: 0, ssao: null, sunRays: 0, bloom: false, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.low, treeLod: { cards: 420, hulls: 1400 }, leafShadows: false, roadsideReach: 120, buildings: { near: 400, far: 2500 } }),
+  low: level({ groundLast: true, boards: { atlas: 1024, detail: false }, direct: true, impostors: { grid: 8, tile: 64, near: 120, band: 0.15, reach: 5000, blend: false }, preloadReach: 1000, roadDetail: { marks: 500, posts: 300 }, landUse: { rows: 150, edges: 120, scrub: 150 }, cropExtras: { reach: 300, fields: 800 }, riders: { full: 1, reach: 300, kit: 256 }, animals: { animateReach: 60, drawReach: 250, pictureFrom: 120, pictureReach: 1500 }, lampLights: 0, headlightShadows: false, weather: { rain: 1500, snow: 1500 }, pixelRatioMax: 1, pixelShare: 0.75, shadows: false, detail: false, shadowMapSize: 0, msaa: 0, ssao: null, sunRays: 0, bloom: false, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.low, treeLod: { cards: 420, hulls: 1400 }, leafShadows: false, roadsideReach: 120, buildings: { near: 400, far: 2500 } }),
   medium: level({ boards: { atlas: 2048, detail: true }, impostors: { grid: 8, tile: 96, near: 180, band: 0.12, reach: 6500, blend: true }, preloadReach: 1500, roadDetail: { marks: 700, posts: 450 }, landUse: { rows: 250, edges: 200, scrub: 250 }, cropExtras: { reach: 450, fields: 1200 }, riders: { full: 4, reach: 450, kit: 512 }, animals: { animateReach: 120, drawReach: 300, pictureFrom: 150, pictureReach: 2500 }, lampLights: 4, headlightShadows: false, weather: { rain: 4000, snow: 3500 }, pixelRatioMax: 1.5, pixelShare: 0.75, shadowType: "pcf", shadows: true, detail: true, shadowMapSize: 1024, msaa: 2, ssao: { samples: 10, full: false }, sunRays: 0, bloom: true, depthOfField: true, resolutionFloor: 0.6, grassRings: RINGS.medium, treeLod: { cards: 600, hulls: 2000 }, leafShadows: true, roadsideReach: 200, buildings: { near: 400, far: 2500 } }),
   high: level({ boards: { atlas: 2048, detail: true }, impostors: { grid: 8, tile: 96, near: 320, band: 0.1, reach: 8000, blend: true }, preloadReach: 2000, roadDetail: { marks: 1000, posts: 600 }, landUse: { rows: 400, edges: 300, scrub: 400 }, cropExtras: { reach: 700, fields: 1800 }, riders: { full: 8, reach: 600, kit: 512 }, animals: { animateReach: 200, drawReach: 350, pictureFrom: 200, pictureReach: 4000 }, lampLights: 8, headlightShadows: true, weather: { rain: 7000, snow: 6000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 4, ssao: { samples: 12, full: false }, sunRays: 24, bloom: true, depthOfField: true, resolutionFloor: 0.65, grassRings: RINGS.high, treeLod: { cards: 750, hulls: 2600 }, leafShadows: true, roadsideReach: 300, buildings: { near: 600, far: 4000 } }),
   ultra: level({ boards: { atlas: 2048, detail: true }, impostors: { grid: 8, tile: 96, near: 420, band: 0.1, reach: 9000, blend: true }, preloadReach: 3000, roadDetail: { marks: 1500, posts: 900 }, landUse: { rows: 600, edges: 450, scrub: 600 }, cropExtras: { reach: 1000, fields: 2600 }, riders: { full: 16, reach: 600, kit: 1024 }, animals: { animateReach: 300, drawReach: 400, pictureFrom: 250, pictureReach: 6000 }, lampLights: 12, headlightShadows: true, weather: { rain: 12000, snow: 10000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 8, ssao: { samples: 16, full: true }, sunRays: 40, bloom: true, depthOfField: true, resolutionFloor: 0.75, grassRings: RINGS.ultra, treeLod: { cards: 1300, hulls: 3600 }, leafShadows: true, roadsideReach: 400, buildings: { near: 900, far: 6000 } }),
@@ -155,6 +155,8 @@ const OFF_SWITCHES = Object.freeze({
   // Trials: a share of the pixels (Medium already draws 75%: these multiply it).
   pixels75: (base) => ({ extraShare: (base.extraShare ?? 1) * 0.75 }),
   pixels60: (base) => ({ extraShare: (base.extraShare ?? 1) * 0.6 }),
+  // The other way: a third more pixels. A screen shows 60 frames at most, so only this tells how much a device has left.
+  pixels133: (base) => ({ extraShare: (base.extraShare ?? 1) * (4 / 3) }),
   // Scenery trials: the trees' baked pictures from half the distance (shadows come from near copies of the 3D
   // trees, nearShadows.js, so the pictures may start inside the shadow box), and the grass without its outer ring.
   nearimpostors: (base) => ({ impostors: { ...base.impostors, near: base.impostors.near * 0.5 }, impostorClamp: false }),
@@ -178,6 +180,8 @@ const OFF_SWITCHES = Object.freeze({
   nocloudshade: { groundClouds: false },
   nograssfloor: { groundGrass: false },
   lambert: { groundLambert: true },
+  // Trial for the levels above Low: the ground and the sky drawn after what covers them (scene/drawOrder.js).
+  groundlast: { groundLast: true },
   plainground: { groundGrain: false, groundClouds: false, groundGrass: false, groundLambert: true },
   // Live Cinematic trials (liveCinematic.js): the sun's map kept for 4 m as in a recording, SSAO at half size, and the
   // grown trees' full version within 25 m (the light one beyond; only with the grown plants on).
@@ -211,6 +215,7 @@ const APPLIES = Object.freeze({
   leanshadow: (base) => base.shadows,
   lowshadow: (base) => base.direct,
   nearimpostors: (base) => base.impostors.reach > 0,
+  groundlast: (base) => !base.groundLast,
   leangrass: (base) => base.grassRings.length > 1,
   groundshade: (base) => !base.shadows,
   keptshadows: (base) => base.shadows,

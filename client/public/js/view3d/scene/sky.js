@@ -6,6 +6,7 @@
 import * as THREE from "../../three.js";
 import { NOISE_GLSL } from "./noiseGlsl.js";
 import { createOwner } from "./tracker.js";
+import { drawOrder } from "./drawOrder.js";
 
 /** Cloud cover of a clear sky and how the clouds read at night (the shader dims them with the day). */
 export const SKY = Object.freeze({ radius: 5000, cloudAmount: 0.9, cloudiness: 0 });
@@ -68,9 +69,10 @@ const FRAGMENT = `uniform vec3 uTop,uHorizon,uBottom,uSunDir,uMoonDir,uSunColor;
 
 /**
  * The sky layer.
- * @param {{uniforms: {time: {value: number}}, track: import("./tracker.js").Tracker["track"]}} options
+ * @param {{uniforms: {time: {value: number}}, track: import("./tracker.js").Tracker["track"],
+ *   settings?: import("../quality.js").QualitySettings | null}} options
  */
-export function createSky({ uniforms, track }) {
+export function createSky({ uniforms, track, settings = null }) {
   const { own, disposeAll } = createOwner(track);
   const shader = {
     uTop: { value: new THREE.Color() },
@@ -94,10 +96,15 @@ export function createSky({ uniforms, track }) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = "sky";
   mesh.frustumCulled = false;
-  mesh.renderOrder = -1;
+
+  const setQuality = (next) => {
+    mesh.renderOrder = drawOrder(next).sky;
+  };
+  setQuality(settings);
 
   return {
     object: mesh,
+    setQuality,
     update({ camera }) {
       camera.getWorldPosition(mesh.position);
       shader.uFar.value = camera.userData.worldFar ?? camera.far;

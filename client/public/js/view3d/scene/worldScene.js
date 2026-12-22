@@ -259,10 +259,10 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   // A progressive scene starts its scenery as stand-ins, built for real over the first frames (see `rebuild` below).
   const progressive = Boolean(stage && stage.progressive);
   const first = (name) => (progressive && SCENERY.includes(name) ? placeholder(name) : makers[name]());
-  const layers = [createSky({ uniforms, track })];
+  const layers = [createSky({ uniforms, track, settings: current })];
   if (world.ground) {
     uniforms.fogBase.value = world.ground.near.water;
-    layers.push(createSea(world.ground, { uniforms, track }), makers.terrain());
+    layers.push(createSea(world.ground, { uniforms, track, settings: current }), makers.terrain());
     if (plan) layers.push(...["islands", "forest", "impostors", "treeShade", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna"].map(first));
   }
   if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current, shade: shadeFor() }));
