@@ -8,10 +8,13 @@ import { createOwner } from "./assets/owner.js";
 import { createClassicCyclist } from "./assets/riders/classicCyclist.js";
 import { createCyclist } from "./assets/riders/cyclist.js";
 import { PreviewTicker, Turntable } from "./lookTurntable.js";
+import { createWardrobe } from "./scene/kitQueue.js";
 
 /** How the rider pedals. */
 const RIDE = Object.freeze({ cadence: 82, speed: 7 });
 const MAX_PIXEL_RATIO = 2;
+/** The preview's kit, texels: it is looked at closely. */
+const KIT_SIZE = 1024;
 
 export class LookPreview {
   #renderer;
@@ -21,6 +24,9 @@ export class LookPreview {
   #uniforms = createSharedUniforms();
   #cyclist = null;
   #owner = null;
+  #wardrobe = createWardrobe({ track: (resource) => resource, size: KIT_SIZE });
+  #kit = null;
+  #sharpening = 0;
   #ticker;
   #resizes = null;
   #time = 0;
@@ -115,7 +121,11 @@ export class LookPreview {
   /** Shows `look`; `classic` draws the classic rider and bike. */
   setLook(look, classic = false) {
     const owner = createOwner();
-    const cyclist = classic ? createClassicCyclist(look, { own: owner.own, uniforms: this.#uniforms }) : createCyclist(look, { own: owner.own, uniforms: this.#uniforms, seed: 1 });
+    this.#kit?.dispose();
+    let texture = null;
+    let cyclist = null;
+    this.#kit = classic ? null : this.#wardrobe.dress(look, { wear: (next) => (cyclist ? cyclist.setKit(next) : (texture = next)) });
+    cyclist = classic ? createClassicCyclist(look, { own: owner.own, uniforms: this.#uniforms }) : createCyclist(look, { own: owner.own, uniforms: this.#uniforms, seed: 1, texture });
     if (this.#cyclist) this.#stand.remove(this.#cyclist.object);
     this.#owner?.disposeAll();
     this.#cyclist = cyclist;
@@ -129,6 +139,18 @@ export class LookPreview {
     this.#stand.add(cyclist.object);
     cyclist.ride(0, this.#rideState());
     this.#draw();
+    this.#sharpen();
+  }
+
+  /** Paints the kit sharper over the next frames, and draws it (nothing else does with reduced motion). */
+  #sharpen() {
+    globalThis.cancelAnimationFrame(this.#sharpening);
+    if (!this.#wardrobe.waiting()) return;
+    this.#sharpening = globalThis.requestAnimationFrame(() => {
+      this.#wardrobe.step();
+      if (!this.#ticker.running) this.#draw();
+      this.#sharpen();
+    });
   }
 
   #rideState() {
@@ -177,6 +199,8 @@ export class LookPreview {
 
   dispose() {
     this.stop();
+    globalThis.cancelAnimationFrame(this.#sharpening);
+    this.#kit?.dispose();
     this.#resizes?.disconnect();
     this.#owner?.disposeAll();
     this.#removeDrag();

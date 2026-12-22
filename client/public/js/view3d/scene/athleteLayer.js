@@ -8,12 +8,12 @@
  */
 import * as THREE from "../../three.js";
 import { bikeGeometry, createBike } from "../assets/riders/bicycle.js";
-import { personTexture } from "../assets/riders/person/kit.js";
 import { lookOf } from "../assets/riders/look.js";
 import { dressAsPenguin } from "../assets/riders/penguinOutfit.js";
 import { JOINT_BONES, settleOnRig } from "../assets/riders/retarget.js";
 import { createRider } from "../assets/riders/rider.js";
 import { movingShadows } from "../quality.js";
+import { createWardrobe } from "./kitQueue.js";
 import { createOwner } from "./tracker.js";
 
 /** Metres from the camera within which athletes are drawn. */
@@ -56,6 +56,8 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
   const object = new THREE.Group();
   object.name = "athletes";
 
+  const wardrobe = createWardrobe({ track, size: settings?.riders.kit ?? 256 });
+
   /** @type {Map<string, object>} rigs in the scene by `id|figure`; the free list, oldest first */
   const active = new Map();
   const free = new Map();
@@ -65,15 +67,19 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
     const key = tint.join(",");
     if (record.kitKey === key) return;
     const previous = record.kit;
-    record.kit = createOwner(track);
-    record.texture = personTexture({ ...(record.look ?? lookOf(record.id)), primary: hexOf(tint) }, record.kit.own);
-    record.rig?.setTexture(record.texture);
+    record.kit = wardrobe.dress({ ...(record.look ?? lookOf(record.id)), primary: hexOf(tint) }, {
+      wear(texture) {
+        record.texture = texture;
+        record.rig?.setTexture(texture);
+      },
+      rank: () => record.away,
+    });
     record.kitKey = key;
-    previous?.disposeAll();
+    previous?.dispose();
   };
 
   const create = (entry) => {
-    const record = { key: athleteKey(entry), id: entry.id, look: entry.look ?? null, owner: createOwner(track), kit: null, kitKey: "", texture: null, rig: null, group: new THREE.Group(), bike: null, bikeShown: false, plantMesh: null, plant: null };
+    const record = { key: athleteKey(entry), id: entry.id, look: entry.look ?? null, owner: createOwner(track), kit: null, kitKey: "", texture: null, away: Infinity, rig: null, group: new THREE.Group(), bike: null, bikeShown: false, plantMesh: null, plant: null };
     record.group.userData.athlete = entry.id;
     const look = { ...(record.look ?? lookOf(entry.id)), primary: hexOf(entry.tint) };
     paint(record, entry.tint);
@@ -86,7 +92,7 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
 
   const destroy = (record) => {
     record.owner.disposeAll();
-    record.kit.disposeAll();
+    record.kit.dispose();
   };
 
   /** One athlete per rider, figure and chosen look (#25): a changed look builds it anew. */
@@ -182,6 +188,7 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
       for (const entry of near) {
         const record = acquire(entry);
         record.drawn = true;
+        record.away = Math.hypot(entry.position[0] - camera.x, entry.position[2] - camera.z);
         record.group.position.fromArray(entry.position);
         record.group.rotation.set(0, turnOf(entry.yaw), 0);
         pose(record, entry);
@@ -189,6 +196,7 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
       }
       for (const record of [...active.values()]) if (!record.drawn) release(record);
       counts.drawn = near.length;
+      wardrobe.step();
     },
     dispose() {
       for (const record of [...active.values(), ...free.values()]) destroy(record);

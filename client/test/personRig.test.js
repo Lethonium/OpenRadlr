@@ -165,4 +165,13 @@ test("knees, hands and feet that an exercise puts down touch the ground", () => 
   }
 });
 
+test("the kit's fourth channel sets the shine, never how see-through a rider is", () => {
+  const { material } = rig(SIZES[4]).mesh;
+  const shader = { uniforms: {}, vertexShader: "", fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  material.onBeforeCompile(shader);
+  const [before, after] = shader.fragmentShader.split("float roughnessFactor");
+  assert.ok(before.includes("sampledDiffuseColor") || before.includes("#include <map_fragment>"));
+  assert.match(after, /^ = roughness \* sampledDiffuseColor\.a;\s*diffuseColor\.a = opacity;/);
+});
+
 test.after(() => owner.disposeAll());

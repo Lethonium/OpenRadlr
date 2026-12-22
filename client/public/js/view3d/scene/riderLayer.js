@@ -17,11 +17,11 @@ import * as THREE from "../../three.js";
 import { createCyclist } from "../assets/riders/cyclist.js";
 import { createClassicCyclist } from "../assets/riders/classicCyclist.js";
 import { bakeCheapRiders } from "../assets/riders/cheapRider.js";
-import { personTexture } from "../assets/riders/person/kit.js";
 import { lookOf } from "../assets/riders/look.js";
 import { createHandsMesh, createRider } from "../assets/riders/rider.js";
 import { createVehicle, seatFit } from "../assets/riders/vehicles.js";
 import { movingShadows } from "../quality.js";
+import { createWardrobe } from "./kitQueue.js";
 import { createOwner } from "./tracker.js";
 
 /** How many of the nearest cheap riders may have their cyclist made ahead. */
@@ -93,7 +93,8 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "riders";
-  const { full: fullBudget, reach } = settings.riders;
+  const { full: fullBudget, reach, kit: kitSize = 256 } = settings.riders;
+  const wardrobe = createWardrobe({ track, size: kitSize });
   // What moves casts no sun shadow where the map is cached or there is none (`movingShadows`): blobs instead.
   const casts = movingShadows(settings);
   /** Takes the sun's shadow off `root`'s meshes where riders do not cast. */
@@ -153,13 +154,16 @@ export function createRiderLayer({ settings, uniforms, track }) {
       return;
     }
     const previous = record.kit;
-    record.kit = createOwner(track);
-    const texture = personTexture({ ...(record.look ?? lookOf(record.lookId)), primary: hexOf(tint) }, record.kit.own);
-    if (record.cyclist) record.cyclist.setKit(texture);
-    else record.rig?.setTexture(texture);
+    record.kit = wardrobe.dress({ ...(record.look ?? lookOf(record.lookId)), primary: hexOf(tint) }, {
+      wear(texture) {
+        if (record.cyclist) record.cyclist.setKit(texture);
+        else record.rig?.setTexture(texture);
+        record.texture = texture;
+      },
+      rank: () => record.away ?? Infinity,
+    });
     record.kitKey = key;
-    record.texture = texture;
-    previous?.disposeAll();
+    previous?.dispose();
   };
 
   const create = (rider) => {
@@ -179,7 +183,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const destroy = (record) => {
     record.cyclist?.object.removeFromParent();
     record.owner.disposeAll();
-    record.kit?.disposeAll();
+    record.kit?.dispose();
   };
 
   /** Sets or clears the see-through look of a cyclist. */
@@ -291,7 +295,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const disposeSeated = (record) => {
     record.rig.object.removeFromParent();
     record.owner.disposeAll();
-    record.kit?.disposeAll();
+    record.kit?.dispose();
   };
 
   const acquireSeated = (occupant) => {
@@ -403,6 +407,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
         return;
       }
       const rider = acquireSeated(occupant);
+      rider.away = occupant.me ? -1 : 0;
       const frameOfSeat = vehicle.seatFrame(i);
       const fitKey = `${record.key}|${i}`;
       if (rider.rig.object.parent !== frameOfSeat || rider.fitKey !== fitKey) {
@@ -493,8 +498,9 @@ export function createRiderLayer({ settings, uniforms, track }) {
 
       for (const record of active.values()) record.drawn = false;
       blobCount = 0;
-      for (const { rider } of [...full, ...ghosts]) {
+      for (const { rider, away } of [...full, ...ghosts]) {
         const record = acquire(rider);
+        record.away = rider.me ? -1 : away;
         const { cyclist } = record;
         record.drawn = true;
         record.seen = frame.t;
@@ -546,13 +552,14 @@ export function createRiderLayer({ settings, uniforms, track }) {
       counts.full = full.length;
       counts.cheap = far.length;
       counts.ghosts = ghosts.length;
+      wardrobe.step();
     },
     dispose() {
       for (const record of [...active.values(), ...free.values()]) destroy(record);
       for (const record of [...vehicles.values(), ...freeVehicles.values()]) destroyVehicle(record);
       for (const record of [...seated.values(), ...freeSeated.values()]) {
         record.owner.disposeAll();
-        record.kit?.disposeAll();
+        record.kit?.dispose();
       }
       active.clear();
       free.clear();

@@ -537,7 +537,7 @@ function glassesGeometries(h) {
 /** The person's surface: the kit's fourth channel is its roughness, and the body's detail comes as a normal map. */
 function personMaterial(map) {
   const roughFromMap = Object.assign((shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * sampledDiffuseColor.a;"); // i18n-ok
+    shader.fragmentShader = shader.fragmentShader.replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * sampledDiffuseColor.a;\n\tdiffuseColor.a = opacity;"); // i18n-ok
   }, { key: "kitRough" });
   return addHook(new THREE.MeshStandardMaterial({ map, normalMap: FLAT_NORMALS, roughness: 1 }), roughFromMap);
 }
