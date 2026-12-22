@@ -6,7 +6,7 @@
  * Cinematic's grown tree of their kind, so every level shows the same tree.
  */
 import * as THREE from "../../../three.js";
-import { seededRandom } from "../../../world/noise.js";
+import { seededRandom, valueNoise } from "../../../world/noise.js";
 import { defineAsset } from "./asset.js";
 import { bodyMaterial, foliageDepth, foliageMaterial, leafCards, mattMaterial } from "./foliage.js";
 import { leafMassTexture, leafTexture } from "./foliageTextures.js";
@@ -80,9 +80,10 @@ const CLUMPS = 28;
 /**
  * One closed surface round the leaf tufts, `reach` metres outside them: a ball whose every point is pushed out as far
  * as the tufts in its direction (all of it measured in the crown's own proportions, so a column gets as many points
- * along its height as round it). Its surface bulges at `CLUMPS` of the tufts, lighter there and darker between them.
+ * along its height as round it). Its surface bulges at `CLUMPS` of the tufts, lighter there and darker between them;
+ * `ragged` makes every point jut in or out by up to that share.
  */
-function wrap({ tufts }, { middle, half }, detail, reach, color) {
+function wrap({ tufts }, { middle, half }, detail, reach, color, ragged = 0) {
   const own = tufts.map((t) => new THREE.Vector3(...t).sub(middle).divide(half));
   const length = own.map((t) => Math.max(t.length(), 0.01));
   const surface = ico(1, detail, color);
@@ -96,7 +97,9 @@ function wrap({ tufts }, { middle, half }, detail, reach, color) {
       out = Math.max(out, length[k] * THREE.MathUtils.smoothstep(aim, 0.6, 0.93));
       if (k < CLUMPS) clump = Math.max(clump, THREE.MathUtils.smoothstep(aim, 0.87, 0.99));
     });
-    d.multiplyScalar(Math.min(out, 1) * (0.8 + 0.24 * clump)).multiply(size).add(middle);
+    // The same for every vertex at one spot, so the surface stays closed.
+    const jut = 1 + ragged * (valueNoise(d.x * 9 + d.y * 23, d.z * 9 - d.y * 17, 7) * 2 - 1);
+    d.multiplyScalar(Math.min(out, 1) * (0.8 + 0.24 * clump) * jut).multiply(size).add(middle);
     position.setXYZ(i, d.x, d.y, d.z);
     const shade = 0.6 + 0.5 * clump;
     shades.setXYZ(i, shades.getX(i) * shade, shades.getY(i) * shade, shades.getZ(i) * shade);
@@ -145,6 +148,8 @@ function sunlitBody(geometry, sunlit, shade) {
 
 /** Metres of crown one copy of the leaf texture covers on a Low crown. */
 const LEAF_TILE = 2.2;
+/** How far a Low crown's surface juts in and out at random (share of its size): without cards its outline is ragged by itself. */
+const RAGGED = 0.09;
 
 /**
  * The crown of a Low tree: the surface round its leaves, in the leaf colour, lit as one crown, with UVs in metres
@@ -152,7 +157,7 @@ const LEAF_TILE = 2.2;
  * nothing.
  */
 function lowCrown(spec, palette, shape, sunlit) {
-  const surface = wrap(spec, shape, spec.lowDetail ?? 3, spec.card[1] * 0.1, palette[0]);
+  const surface = wrap(spec, shape, spec.lowDetail ?? 3, spec.card[1] * 0.1, palette[0], RAGGED);
   const crown = sunlitBody(litAsOne(surface, shape, spec.up), sunlit, 1.3);
   const { position } = crown.attributes;
   const uv = new Float32Array(position.count * 2);

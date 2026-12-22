@@ -18,13 +18,17 @@ const FOOT = Object.freeze({ height: 0.4, out: 0.05 });
 /** How far a painted panel stands off its wall, and a lit pane off its panel, metres. */
 const PANEL = 0.03;
 const GLOW = 0.07;
+/** What the window tiles show under the sill (its shadow on the wall), as a share of the opening's height. */
+const UNDER_SILL = 0.18 / 1.54;
+/** Light left on a wall right under its roof and at the ground, and how far down the roof's shade reaches, metres. */
+const SHADE = Object.freeze({ eaves: 0.66, ground: 0.84, reach: 0.9 });
 /** The blocks a house shows from afar: its body, not its sheds and dormers. */
 const BODY = new Set(["main", "lower", "wing", "offset", "barn"]);
 
 /** The part of a bay tile that shows only the window (or the window with its shutters, or the door), in metres. */
 const CROP = Object.freeze({
-  window: { u: [WINDOW.x - 0.68, WINDOW.x + 0.68], v: [WINDOW.y - 0.8, WINDOW.y + 0.74] },
-  shutters: { u: [WINDOW.x - 1.14, WINDOW.x + 1.14], v: [WINDOW.y - 0.8, WINDOW.y + 0.74] },
+  window: { u: [WINDOW.x - 0.68, WINDOW.x + 0.68], v: [WINDOW.y - 0.98, WINDOW.y + 0.74] },
+  shutters: { u: [WINDOW.x - 1.14, WINDOW.x + 1.14], v: [WINDOW.y - 0.98, WINDOW.y + 0.74] },
   door: { u: [BAY.width / 2 - DOOR.width / 2, BAY.width / 2 + DOOR.width / 2], v: [DOOR.bottom, DOOR.bottom + DOOR.height] },
 });
 
@@ -32,12 +36,12 @@ const CROP = Object.freeze({
 function faces() {
   const [position, uv, color, tiles] = [[], [], [], []];
   return {
-    /** Quad `corners` (anticlockwise from outside), `uvs` per corner. */
-    quad(corners, uvs, tint, tile) {
+    /** Quad `corners` (anticlockwise from outside), `uvs` and `light` per corner. */
+    quad(corners, uvs, tint, tile, light = [1, 1, 1, 1]) {
       for (const k of [0, 1, 2, 0, 2, 3]) {
         position.push(corners[k].x, corners[k].y, corners[k].z);
         uv.push(...uvs[k]);
-        color.push(tint.r, tint.g, tint.b);
+        color.push(tint.r * light[k], tint.g * light[k], tint.b * light[k]);
         tiles.push(tile);
       }
     },
@@ -57,15 +61,25 @@ function wearOf(wall, style) {
   return { tile: SURFACES.grain.tile, metres: [SURFACES.grain.metres, SURFACES.grain.metres], style };
 }
 
-/** One wall up to its roof: two quads, so a gable's peak is one of their corners. */
-function addWall(out, wall, style) {
+/**
+ * One wall up to its roof, in two halves, so a gable's peak is one of their corners. `shaded`: with the shade under the
+ * roof's edge, a strip along the top, and a little at the ground.
+ */
+function addWall(out, wall, style, shaded = false) {
   const { P, L, top, block } = wall;
   const { tile, metres } = wearOf(wall, style);
   const at = (a, y) => [(a + L / 2) / metres[0], (y - block.base) / metres[1]];
+  const add = (corners, light) => out.quad(corners.map(([s, y]) => P(s, y)), corners.map(([s, y]) => at(s, y)), wall.col, tile, light);
   for (const a of [-L / 2, 0]) {
     const b = a + L / 2;
-    const corners = [[a, block.base], [b, block.base], [b, top(b)], [a, top(a)]];
-    out.quad(corners.map(([s, y]) => P(s, y)), corners.map(([s, y]) => at(s, y)), wall.col, tile);
+    if (!shaded) {
+      add([[a, block.base], [b, block.base], [b, top(b)], [a, top(a)]]);
+      continue;
+    }
+    const [ya, yb] = [a, b].map((s) => Math.max(block.base, top(s) - SHADE.reach));
+    const foot = block.ground ? SHADE.ground : 1;
+    add([[a, block.base], [b, block.base], [b, yb], [a, ya]], [foot, foot, 1, 1]);
+    add([[a, ya], [b, yb], [b, top(b)], [a, top(a)]], [1, 1, SHADE.eaves, SHADE.eaves]);
   }
 }
 
@@ -96,7 +110,7 @@ function addOpening(out, wall, o, { tiles, shutters, colours }) {
     addPanel(out, wall, [l, r, o.y0, o.y1], tiles.door, CROP.door, wall.col);
     return;
   }
-  const [y0, y1] = [o.y0 - 0.08, o.y1 + 0.03];
+  const [y0, y1] = [o.y0 - 0.08 - (o.y1 - o.y0) * UNDER_SILL, o.y1 + 0.03];
   if (o.kind === "double") {
     for (const [a0, a1] of [[l - 0.06, o.a], [o.a, r + 0.06]]) addPanel(out, wall, [a0, a1, y0, y1], tiles.bay, CROP.window, wall.col);
     return;
@@ -155,7 +169,7 @@ export function plotHouse(plan, { season = "summer", own = (resource) => resourc
   const [near, far, panes, solids, distant] = [faces(), faces(), faces(), [], []];
   const roofing = { roof: colours.roof, wood: colours.wood, tile: tiles.roof, snowy, wall: colours.wall };
   for (const wall of walls) {
-    addWall(near, wall, plan.style);
+    addWall(near, wall, plan.style, true);
     if (wall.block.ground) addFoot(near, wall, colours.stone);
     if (BODY.has(wall.block.kind)) addWall(far, wall, plan.style);
     for (const o of openings.get(wall)) {

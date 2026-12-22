@@ -46,6 +46,7 @@ import { createWeatherLayer } from "./weatherLayer.js";
 import { createOwner } from "./tracker.js";
 import { shadowRefreshDue } from "./shadowCache.js";
 import { createShadeWindow, shadeCasters } from "./groundShade.js";
+import { createTreeShade } from "./shadeDiscs.js";
 
 /** Sun placement and shadow box, in metres. */
 /** A cinematic recording's nudge to the sun's direction for one sample (view3d/cinematic.js: soft shadow edges). */
@@ -81,7 +82,7 @@ const IMPOSTOR_KINDS = Object.values(NATURE).filter((asset) => asset.impostor).m
 /** The layers an atlas changes: the woods and verge lose their far trees, the impostors show them. */
 const IMPOSTOR_LAYERS = ["forest", "roadside", "impostors"];
 /** The scenery a progressive scene adds after its first frames (the rest is built at once). */
-const SCENERY = Object.freeze(["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "statues", "crowd", "clouds"]);
+const SCENERY = Object.freeze(["islands", "forest", "impostors", "treeShade", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "statues", "crowd", "clouds"]);
 /** An empty stand-in for a layer still to be built: it answers every call a layer gets and draws nothing. */
 const placeholder = (name) => {
   const object = new THREE.Group();
@@ -226,6 +227,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan, shade: shadeFor() }),
     forest: () => createForestLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
     impostors: () => createImpostorLayer(plan, { ...plants(), atlas: liveAtlas() }),
+    treeShade: () => (current.shadows ? placeholder("treeShade") : createTreeShade(plan, { ...plants(), ground: world.ground })),
     crops: () => createCropLayer(plan, { ...plants(), ground: world.ground }),
     roadside: () => createRoadsideLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
     fieldEdges: () => createFieldEdgeLayer(plan, { ...plants(), assets: NATURE, ground: world.ground }),
@@ -261,7 +263,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   if (world.ground) {
     uniforms.fogBase.value = world.ground.near.water;
     layers.push(createSea(world.ground, { uniforms, track }), makers.terrain());
-    if (plan) layers.push(...["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna"].map(first));
+    if (plan) layers.push(...["islands", "forest", "impostors", "treeShade", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna"].map(first));
   }
   if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current, shade: shadeFor() }));
   if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
@@ -437,7 +439,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
 
   /** A level changed whose layers wait for its plan (`planFollows`): the next `setSeason` or `settleQuality` builds them. */
   let qualityOwed = false;
-  const QUALITY_LAYERS = ["islands", "forest", "impostors", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "boards", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
+  const QUALITY_LAYERS = ["islands", "forest", "impostors", "treeShade", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "boards", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
 
   /**
    * Applies a quality level: the shadow map at once, and every layer rebuilt for it. With `planFollows` (the world is

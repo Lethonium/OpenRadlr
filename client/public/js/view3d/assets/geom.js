@@ -149,11 +149,6 @@ export function computeWeldedNormals(geometry) {
 /** Triangles in a geometry, indexed or not. */
 export const triangleCount = (geometry) => (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
 
-/** `count` entries of `list`, evenly spread from first to last. */
-export function spread(list, count) {
-  if (list.length <= count) return list;
-  return Array.from({ length: count }, (_, i) => list[Math.round((i * (list.length - 1)) / (count - 1))]);
-}
 
 /** Freezes a table and everything in it. */
 export function deepFreeze(value) {

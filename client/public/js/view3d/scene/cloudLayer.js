@@ -1,10 +1,10 @@
 /**
- * The puffy low-poly clouds high above the island, one merged mesh: they give the drone's view its sense of
- * scale. Unlit and fogged; the environment tints them (white by day, warm at sunset, dark by night, grey under
+ * The puffy clouds high above the island, one mesh of soft quads, the same at every graphics level: they give the
+ * drone's view its sense of scale. Unlit and fogged; the environment tints them (white by day, warm at sunset, dark by night, grey under
  * cloud). They cast no shadow and float far above the road, out of the rider's way.
  */
 import * as THREE from "../../three.js";
-import { cloudGeometry } from "../assets/cloud.js";
+import { cloudGeometry, cloudTexture } from "../assets/cloud.js";
 import { addHook } from "../assets/materials.js";
 import { createOwner } from "./tracker.js";
 
@@ -16,19 +16,20 @@ const OVERCAST_GREY = Object.freeze([0.55, 0.58, 0.64]);
 const OVERCAST_PULL = 0.5;
 /** The darkest a night cloud is, per channel (a dim moonlit blue). */
 const NIGHT_CEILING = 0.3;
+/** Turns a puff's quad to the camera: its corners are offsets in the camera's plane. */
+const FACING_GLSL = "vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0); mvPosition.xy += corner; gl_Position = projectionMatrix * mvPosition;"; // i18n-ok
 /**
  * Draws what lies beyond the camera's far plane on it instead of cutting it off: the clouds float far out, past where
  * the live scene ends when the far landscape is a panorama (engine/farBackdrop.js), which then covers them where a
  * far hill stands in front.
  */
-const atMostFar = Object.assign(
+const AT_MOST_FAR_GLSL = "gl_Position.z = min(gl_Position.z, gl_Position.w);"; // i18n-ok
+const facing = Object.assign(
   (shader) => {
-    shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n gl_Position.z = min(gl_Position.z, gl_Position.w);"); // i18n-ok
+    shader.vertexShader = `attribute vec2 corner;\n${shader.vertexShader.replace("#include <project_vertex>", `${FACING_GLSL}\n${AT_MOST_FAR_GLSL}`)}`;
   },
-  { key: "atMostFar" },
+  { key: "cloudFacing" },
 );
-/** Rings and segments of a puff when the quality draws no fine detail. */
-const COARSE = Object.freeze([3, 6]);
 
 /**
  * The tint of the clouds in `env`, linear RGB.
@@ -49,14 +50,15 @@ export function cloudTint(env) {
 
 /**
  * @param {import("../../world/clouds.js").CloudPlan | undefined} plan
- * @param {{settings: import("../quality.js").QualitySettings, track: import("./tracker.js").Tracker["track"]}} options
+ * @param {{track: import("./tracker.js").Tracker["track"]}} options
  */
-export function createCloudLayer(plan, { settings, track }) {
+export function createCloudLayer(plan, { track }) {
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "clouds";
-  const geometry = plan ? cloudGeometry(plan, settings.detail ? {} : { segments: COARSE }) : null;
-  const material = own(addHook(new THREE.MeshBasicMaterial({ vertexColors: true, flatShading: true, fog: true }), atMostFar));
+  const geometry = plan ? cloudGeometry(plan) : null;
+  const base = plan?.color ?? [1, 1, 1];
+  const material = own(addHook(new THREE.MeshBasicMaterial({ map: own(cloudTexture()), transparent: true, depthWrite: false, fog: true }), facing));
   if (geometry) {
     const mesh = new THREE.Mesh(own(geometry), material);
     mesh.name = "clouds-puffs";
@@ -70,7 +72,7 @@ export function createCloudLayer(plan, { settings, track }) {
     object,
     update() {},
     setEnvironment(env) {
-      material.color.setRGB(...cloudTint(env));
+      material.color.setRGB(...cloudTint(env).map((v, i) => v * base[i]));
     },
     dispose() {
       object.clear();

@@ -102,7 +102,7 @@ export function menuQuality(rideLevel) {
  * @typedef {Readonly<{pixelRatioMax: number, shadows: boolean, detail: boolean, shadowMapSize: number,
  *   msaa: number, ssao: Readonly<{samples: number, full: boolean}> | null, sunRays: number,
  *   bloom: boolean, depthOfField: boolean, resolutionFloor: number,
- *   grassRings: readonly Readonly<{r: number, dens: number, w: number, segs: number, h?: number}>[],
+ *   grassRings: readonly Readonly<{r: number, dens: number, w: number, segs: number, h?: number, glow?: number}>[],
  *   treeLod: Readonly<{cards: number, hulls: number}>, leafShadows: boolean, roadsideReach: number,
  *   landUse: Readonly<{rows: number, edges: number, scrub: number}>, cropExtras: Readonly<{reach: number, fields: number}>,
  *   buildings: Readonly<{near: number, far: number}>, weather: Readonly<{rain: number, snow: number}>, lampLights: number, headlightShadows: boolean, animals: Readonly<{animateReach: number, drawReach: number, pictureFrom: number, pictureReach: number}>, riders: Readonly<{full: number, reach: number, kit: number}>,
@@ -122,7 +122,8 @@ const level = (settings) =>
 // Beyond the first ring a blade has two segments fewer: its bend is too small to see there, and the grass was a third
 // of Medium's triangles (measured with the bench; the frame times did not change).
 const RINGS = Object.freeze({
-  low: rings({ r: 8, dens: 8, w: 0.14, segs: 2 }, { r: 20, dens: 3, w: 0.24, segs: 1 }, { r: 46, dens: 1, w: 0.55, segs: 1, h: 1.05 }, { r: 88, dens: 0.18, w: 1.1, segs: 1, h: 1.1 }),
+  // Low has few, wide blades: lit through like the others they stood out of the ground as pale spikes.
+  low: rings({ r: 8, dens: 12, w: 0.13, segs: 2, glow: 0.035 }, { r: 20, dens: 5, w: 0.2, segs: 1, glow: 0.035 }, { r: 46, dens: 1.3, w: 0.5, segs: 1, h: 1.05, glow: 0.035 }, { r: 88, dens: 0.18, w: 1.1, segs: 1, h: 1.1, glow: 0.035 }),
   medium: rings({ r: 12, dens: 44, w: 0.077, segs: 4 }, { r: 37, dens: 13, w: 0.15, segs: 2 }, { r: 98, dens: 2, w: 0.35, segs: 1, h: 1.05 }, { r: 205, dens: 0.38, w: 0.8, segs: 1, h: 1.1 }),
   high: rings({ r: 14, dens: 54, w: 0.07, segs: 5 }, { r: 44, dens: 16, w: 0.13, segs: 2 }, { r: 115, dens: 3.2, w: 0.3, segs: 1, h: 1.05 }, { r: 250, dens: 0.45, w: 0.68, segs: 1, h: 1.1 }),
   ultra: rings({ r: 18, dens: 68, w: 0.065, segs: 5 }, { r: 56, dens: 19, w: 0.12, segs: 2 }, { r: 145, dens: 3.6, w: 0.27, segs: 1, h: 1.05 }, { r: 330, dens: 0.55, w: 0.6, segs: 1, h: 1.1 }),

@@ -11,6 +11,7 @@ import { PROPS } from "../assets/props/index.js";
 import { hash } from "../../world/plan/settlements/lines.js";
 import { heightSampler } from "./grassField.js";
 import { createBuildingMaterials, createCollector, createLod, createScratch, createTurners, placed, setGlow } from "./buildingMerge.js";
+import { houseShade } from "./shadeDiscs.js";
 import { createOwner } from "./tracker.js";
 import { GROWN_ONE_OFFS, cinematicBuildings, fitHouse, grownHouse } from "../assets/buildings/cinematic/kit.js";
 import { createGrownBuildings, houseAt, houseFootprint, standOf } from "./grownBuildings.js";
@@ -28,6 +29,8 @@ const BIG_PLOT = Object.freeze({ width: 13, depth: 10.5 });
 const BIG_EVERY = 4;
 /** How far a house's plinth reaches below the lowest corner of its plot, metres. */
 const PLINTH_FOOT = 0.3;
+/** Without fine detail only every this many parked bikes stand there: a city's were a sixth of all Low draws. */
+const BIKES_EVERY = 5;
 /** The cathedral stands this many metres further out than the church spot, its west front toward the square. */
 const CATHEDRAL_SETBACK = 10;
 /** Rotation speed of a windmill's sails, radians a second. */
@@ -115,6 +118,7 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
     const heightOf = (x, z) => heightAt?.(x, z) ?? average;
     const houses = [];
     const bikes = [];
+    const footprints = [];
     settlement.plots.forEach((plot, i) => {
       const big = settlement.kind === "city" && plot.width >= BIG_PLOT.width && plot.depth >= BIG_PLOT.depth && (seed + i) % BIG_EVERY === 0;
       const style = settlement.houses;
@@ -139,6 +143,7 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
       if (grown) grown.add({ build: (keep) => withYard(grownHouse(style, fit, { season, own: keep }), yard, keep), stand: [{ geometry: shell }], at });
       else collector.add(withYard(plotHouse(layout, { season, own: scratch.own }), { ...yard, light: true }, scratch.own), at);
       collector.addWorld([placed(plinthGeometry({ width: base.width, depth: base.depth, height }), { x: base.x, z: base.z, y: floor, yaw: at.yaw })], { far: true });
+      footprints.push({ ...base, yaw: at.yaw });
       // Bikes keep to the other side of a side door.
       const door = entrance ?? (doorSide * base.width) / 2;
       plotBikes(turned, ((seed + i * 104729) >>> 0) || 1, { wall: base.width, door, clearance: driveWidth / 2 + 0.92 }).forEach((bike, k) => {
@@ -183,8 +188,10 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
     const lod = createLod(collector.merged(own), { materials, centre: center, reach, name: `settlement-${id}` });
     object.add(lod.object);
     // The bikes show with the near houses: within `reach.near` of the town.
-    const parked = villageBikes.mesh(bikes, `settlement-${id}-bikes`);
+    const parked = villageBikes.mesh(detail ? bikes : bikes.filter((_, k) => k % BIKES_EVERY === 0), `settlement-${id}-bikes`);
     if (parked) (lod.near ?? lod.object).add(parked);
+    const shade = settings.shadows ? null : houseShade(footprints, { heightOf, own });
+    if (shade) (lod.near ?? lod.object).add(shade);
     settlements.push({ id, kind: settlement.kind, near: lod.near, far: lod.far, glow: lod.glow, houses, cathedral, lod });
   }
   scratch.release();

@@ -116,7 +116,7 @@ function run(parts, a, b, { kind, ground, color, pickets = false, light = false 
  * front edge just inside its street edge round a gate at `gate` (x), and the side edge along `sideOn`'s side.
  * @param {{width: number, depth: number, front: string, side: string, sideOn: number, gate: number, driveWidth?: number, planted?: boolean,
  *   ground: (x: number, z: number) => number, seed?: number, season?: string, light?: boolean}} options `season`: snow on top in
- *   winter, a browner hedge in autumn; `light`: a fence of half the posts and no pickets
+ *   winter, a browner hedge in autumn; `light`: a fence of half the posts and no pickets, a planter with one bush
  * @returns {import("../../../../three.js").BufferGeometry | null}
  */
 export function edgeParts({ width, depth, front, side, sideOn, gate, driveWidth = PATH_WIDTH, planted = false, ground, seed = 1, season = "summer", light = false }) {
@@ -136,9 +136,11 @@ export function edgeParts({ width, depth, front, side, sideOn, gate, driveWidth 
     const x = (gate > 0 ? -1 : 1) * (hw - 1.3);
     const z = hd + 0.45;
     parts.push(slab([x - 0.85, z], [x + 0.85, z], { thick: 0.46, top: 0.28, ground, color: colour("#99654a") }));
+    // Light: one long bush with its flowers along the middle.
+    if (light) parts.push(ico(0.31, 0, tint(LOOK.hedge, seed, season)).scale(2.7, 1, 1).translate(x, ground(x, z) + 0.4, z));
     for (const offset of [-0.56, 0, 0.56]) {
       const y = ground(x + offset, z);
-      parts.push(ico(0.31, 0, tint(LOOK.hedge, seed, season), x + offset, y + 0.4, z));
+      if (!light) parts.push(ico(0.31, 0, tint(LOOK.hedge, seed, season), x + offset, y + 0.4, z));
       if (season !== "winter") parts.push(ico(0.12, 0, colour(["#eb9c4a", "#f7e9be", "#c45c82"][seed % 3]), x + offset, y + 0.68, z));
     }
   }

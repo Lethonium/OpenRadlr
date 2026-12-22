@@ -67,4 +67,4 @@ export const GRASS_VERTEX_BLADE = `
 export const GRASS_FRAGMENT_HEAD = "uniform float uGlow; uniform vec3 uSunDirV; uniform vec3 uSunCol; varying vec3 vGCol; varying float vGY;\n"; // i18n-ok
 
 export const GRASS_EMISSIVE = `#include <emissivemap_fragment>
-  totalEmissiveRadiance += vGCol*uGlow*vGY; { float bl = pow(max(dot(normalize(-vViewPosition), uSunDirV), 0.0), 3.0); totalEmissiveRadiance += vGCol*uSunCol*bl*vGY*1.2; }`;
+  totalEmissiveRadiance += vGCol*uGlow*vGY; { float bl = pow(max(dot(normalize(-vViewPosition), uSunDirV), 0.0), 3.0); totalEmissiveRadiance += vGCol*uSunCol*bl*vGY*uGlow*12.0; }`;

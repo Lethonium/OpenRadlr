@@ -15,8 +15,9 @@ import { GRASS_EMISSIVE, GRASS_FRAGMENT_HEAD, GRASS_VERTEX_BLADE, GRASS_VERTEX_H
 export { GRASS_GLSL } from "./grassShader.js";
 
 /**
- * @typedef {{r: number, dens: number, w: number, segs: number, h?: number}} GrassRing
- * r outer radius (m), dens roots per square metre, w blade width (m), segs blade segments, h height factor
+ * @typedef {{r: number, dens: number, w: number, segs: number, h?: number, glow?: number}} GrassRing
+ * r outer radius (m), dens roots per square metre, w blade width (m), segs blade segments, h height factor,
+ * glow how much light shines through a blade
  */
 
 /**
@@ -104,7 +105,8 @@ export function createGrassRing({ ring, world, res, heightTex, colorTex, clearTe
     uBladeW: { value: ring.w },
     uTime: shared.time,
     uWind: shared.wind,
-    uGlow: { value: 0.1 },
+    // How much light shines through a blade.
+    uGlow: { value: ring.glow ?? 0.1 },
     uSunDirV: shared.sunDirV,
     uSunCol: shared.sunCol,
     uCSK: shared.cloudShadow,

@@ -43,8 +43,8 @@ const WIND_CADENCE = 60;
  * @property {number} count how many entries are drawn now
  */
 
-/** The neutral rider in a plain jersey. */
-const neutralLook = () => ({ ...lookOf(NEUTRAL_ID), skin: NEUTRAL_SKIN, kit: "road", pattern: "solid" });
+/** The neutral rider in a plain jersey, with a light helmet that reads as one from far off. */
+const neutralLook = () => ({ ...lookOf(NEUTRAL_ID), skin: NEUTRAL_SKIN, helmet: "#f4f4f2", kit: "road", pattern: "solid" });
 
 /** Reads texels of a painted kit by uv. */
 function kitSampler(look) {

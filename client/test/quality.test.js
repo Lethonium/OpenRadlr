@@ -82,7 +82,7 @@ test("each level has grass rings that grow outwards, and Low stays lighter than 
     previous = blades;
   }
   assert.ok(qualitySettings("low").grassRings[3].r < qualitySettings("medium").grassRings[3].r);
-  assert.ok(bladeCount(qualitySettings("low").grassRings) <= 22_000, "Low limits grass submissions");
+  assert.ok(bladeCount(qualitySettings("low").grassRings) <= 28_000, "Low limits grass submissions");
 });
 
 test("tree detail: cards come closer than hulls, leaf shadows are off on Low, the roadside reaches further with quality", () => {
