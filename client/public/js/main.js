@@ -15,6 +15,7 @@ import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
+import { FTP_ROW, IMPORT_ROW, NEW_ROW, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
@@ -46,6 +47,7 @@ import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
 import { hiddenInMode, mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
+import { FrameCap } from "./view/frameCap.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
@@ -58,7 +60,7 @@ import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
 import { RidePause } from "./ride/ridePause.js";
 import { suggestWorkout } from "./ride/suggestWorkout.js";
-import { bindSuggestion, workoutOption } from "./view/suggestionCard.js";
+import { bindSuggestion } from "./view/suggestionCard.js";
 import { planGoalBoards } from "./ride/goalBoards.js";
 import { createGoalSheet } from "./view3d/posters/goalSheet.js";
 import { createCanvas, paintPoster } from "./view3d/posters/paint.js";
@@ -85,7 +87,7 @@ import { draftInfo } from "./ride/draft.js";
 import { applyDifficulty } from "./ride/difficulty.js";
 import { RideSession } from "./ride/rideSession.js";
 import { TrainingControl } from "./ride/trainingControl.js";
-import { PRESET_WORKOUTS, parseZwo, segmentLabel, workoutDescription, workoutName } from "./ride/workout.js";
+import { PRESET_WORKOUTS, parseZwo, segmentLabel, workoutName } from "./ride/workout.js";
 import { Gearbox, shiftingCommand } from "./ride/virtualShifting.js";
 import { climbFeelVisible } from "./ride/climbFeel.js";
 import { RiderSmoother } from "./ride/smoothing.js";
@@ -162,7 +164,7 @@ import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
 import { weatherChoices, weatherInput, weatherMode } from "./world/weather.js";
 import { MenuCamera, springTo } from "./view3d/menuCamera.js";
-import { MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
+import { CINEMATIC, MENU_PIXEL_SHARE, QUALITY_LEVELS, canvasAntialias, cinematicWorld, graphicsSwitch, graphicsValue, isCinematicChoice, menuQuality, qualityLevel, qualitySettings, setImpostorNear, setQualityOff } from "./view3d/quality.js";
 import { menuVideoWanted, mountMenuVideo } from "./video/menuVideo.js";
 import { createRideVideo } from "./video/rideVideo.js";
 import { pickVideoQuality } from "./video/quality.js";
@@ -250,9 +252,20 @@ function load3d() {
   return loading3d;
 }
 
-/** `buildScene` (view3d/worldScene.js) once the 3D modules are loaded, so a view can be made from its scene right away. */
+/**
+ * `buildScene` (view3d/worldScene.js) for a ride's world, once the 3D modules are loaded, so a view can be made from
+ * its scene right away: live Cinematic when it is picked (or asked for).
+ */
 async function buildScene(...args) {
   const world = await load3d();
+  await syncLiveCinematic(cinematicWorld({ ride: true, asked: LIVE_CINEMATIC, stored: readSetting(QUALITY_KEY) }));
+  return world.buildScene(...args);
+}
+
+/** `buildScene` for the menu's island and the studio: their normal assets, whatever graphics are picked. */
+async function buildPlainScene(...args) {
+  const world = await load3d();
+  await syncLiveCinematic(false);
   return world.buildScene(...args);
 }
 /** Before seasons the look was a biome; a saved "winter" still opens in winter. */
@@ -266,6 +279,23 @@ const VIDEO_QUALITY_KEY = "openradlr.videoQuality";
 /** `?impostorNear=0.5`: the far trees switch to their pictures at half the distance (a test aid, read once; 1 without). */
 const IMPOSTOR_NEAR = setImpostorNear(new URLSearchParams(location.search).get("impostorNear") ?? 1);
 const QUALITY_OFF = setQualityOff((new URLSearchParams(location.search).get("off") ?? "").split(",").map((name) => name.trim()).filter(Boolean));
+/** `?quality=cinematic`: rides at Ultra with the recording's grown world (liveCinematic.js); the saved level stays.
+ * Turned on in `load3d`, after `?off=` (which may change the full trees' reach). A test aid: it also shows the frame rate. */
+const LIVE_CINEMATIC = new URLSearchParams(location.search).get("quality") === CINEMATIC;
+/** Whether rides are live Cinematic: asked in the address, or picked as the graphics (experimental). */
+const cinematicRide = () => LIVE_CINEMATIC || isCinematicChoice(readSetting(QUALITY_KEY));
+/** Whether the worlds built now are live Cinematic (`syncLiveCinematic` turns it on or off). */
+let liveCinematicOn = false;
+/** Turns live Cinematic on or off for the worlds built from now on; true when it changed. */
+async function syncLiveCinematic(on) {
+  if (on === liveCinematicOn) return false;
+  const live = await import("./view3d/liveCinematic.js");
+  live.enableLiveCinematic(on);
+  liveCinematicOn = on;
+  return true;
+}
+/** The level the ride's world is built at: the stored one (Cinematic rides Ultra), or Ultra while `?quality=cinematic`. */
+const rideLevel = () => (LIVE_CINEMATIC ? "ultra" : qualityLevel(readSetting(QUALITY_KEY)));
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 /** The selects already shown as kit controls: a second ride on this page must not add a second control. */
 const upgradedSelects = new WeakSet();
@@ -341,7 +371,7 @@ function initViewSettings() {
   };
   const view = readSetting(VIEW_KEY);
   fill("start-view", controls.modes, controls.modes.some((mode) => mode.id === view) ? view : "3d");
-  fill("start-graphics", controls.graphics, readSetting(QUALITY_AUTO_KEY) === "1" || !readSetting(QUALITY_KEY) ? "auto" : qualityLevel(readSetting(QUALITY_KEY)));
+  fill("start-graphics", controls.graphics, !readSetting(QUALITY_KEY) ? "auto" : graphicsChoice());
   fill("start-camera", controls.cameras, CAMERA_MODES[readSetting(CAMERA_KEY)] ? readSetting(CAMERA_KEY) : "chase");
   fill("start-time", controls.times, TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   $("start-fps").checked = showFps();
@@ -357,6 +387,12 @@ function initViewSettings() {
   wire("start-time", "time");
   wire("start-fps", "fps");
   showStartViewFields();
+  showCinematicHint();
+}
+
+/** The start settings say what Cinematic asks of the computer while it is picked. */
+function showCinematicHint() {
+  $("start-graphics-hint").hidden = !isCinematicChoice($("start-graphics").value);
 }
 
 /** The start settings hide what the picked view doesn't use (`hiddenInMode`), like the ride's View page. */
@@ -371,11 +407,12 @@ function applyMenuViewSetting(kind, value) {
   if (kind === "view") writeSetting(VIEW_KEY, value);
   else if (kind === "graphics") {
     writeSetting(QUALITY_AUTO_KEY, value === "auto" ? "1" : "0");
-    writeSetting(QUALITY_KEY, value === "auto" ? deviceQuality() : qualityLevel(value));
+    writeSetting(QUALITY_KEY, value === "auto" ? deviceQuality() : graphicsValue(value));
   } else if (kind === "camera") writeSetting(CAMERA_KEY, value);
   else if (kind === "time") writeSetting(TIME_KEY, value);
   else if (kind === "fps") setShowFps(Boolean(value));
   if (kind === "view") showStartViewFields();
+  if (kind === "graphics") showCinematicHint();
   if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
 }
 
@@ -634,7 +671,7 @@ async function rebuildRideWorld(mode = null) {
   // The 3D view's box stays on screen under the overlay: the warm-up draws at its real size.
   $("world-wrap").hidden = false;
   $("ride-map").hidden = true;
-  const level = qualityLevel(readSetting(QUALITY_KEY));
+  const level = rideLevel();
   const current = () => app.ride === ride && build === rideWorldBuild;
   let result = null;
   try {
@@ -938,6 +975,8 @@ const app = {
   /** The guided FTP ramp test of this ride (null outside a ride). */
   ftpTest: null,
   workouts: [...PRESET_WORKOUTS],
+  /** The Training page's picked row: a workout index as a string, or the FTP test row (not `workoutPick`, the start menu's bodyweight card). */
+  trainingPick: "0",
   workoutBuilder: null,
   view3d: null,
   /** The 2D views drawn from the 3D world (null where the baker cannot start, or before the world is built). */
@@ -1264,6 +1303,8 @@ function showLookPreview(choice) {
   const available = isWebGl2Available();
   $("look-preview").hidden = !available;
   $("look-no-preview").hidden = available;
+  // The classic rider is one with its bike: it can't stand beside it.
+  $("look-stance").hidden = !available || choice.style === "classic";
   if (!available) return;
   import("./view3d/lookPreview.js")
     .then(({ LookPreview }) => {
@@ -1272,6 +1313,7 @@ function showLookPreview(choice) {
       app.lookPreview ??= new LookPreview($("look-preview"), { reducedMotion });
       const look = lookFromChoice(choice, lookOf(1));
       look.tan = tanStep(app.profileData?.records ?? [], Date.now());
+      app.lookPreview.setStance(app.lookStance ?? "ride");
       app.lookPreview.setLook(look, look.classic);
       app.lookPreview.start();
     })
@@ -1644,7 +1686,7 @@ function stepDownAfterCrash() {
 
 /** The 3D canvas's own antialiasing, chosen once for its WebGL context (see `canvasAntialias`). */
 function worldAntialias() {
-  return canvasAntialias({ level: qualityLevel(readSetting(QUALITY_KEY)), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
+  return canvasAntialias({ level: rideLevel(), coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
 }
 
 /** Whether the screen is a touch screen (a phone or a tablet): it draws its level's share of the pixels (`renderPixelRatio`). */
@@ -1670,7 +1712,7 @@ function qualityProbe() {
  */
 function probeRideQuality(time) {
   const probe = qualityProbe();
-  const active = readSetting(QUALITY_AUTO_KEY) === "1" && app.viewMode === "3d" && Boolean(app.view3d);
+  const active = !liveCinematicOn && readSetting(QUALITY_AUTO_KEY) === "1" && app.viewMode === "3d" && Boolean(app.view3d);
   if (!active || app.qualityProbeRide !== app.ride) {
     probe.reset();
     app.qualityProbeRide = active ? app.ride : null;
@@ -1749,8 +1791,8 @@ function initMenuStage() {
   app.menu = new MenuStage({
     fetchRouteFile,
     fetchNetwork: fetchNetworkFile,
-    // Always given: the menu's settings can turn the island on later (`set3d`).
-    buildScene,
+    // Always given: the menu's settings can turn the island on later (`set3d`). Never live Cinematic.
+    buildScene: buildPlainScene,
     biome: () => app.biome,
     season: () => app.season,
     createView: (route, scene) => {
@@ -1888,7 +1930,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   const wants3d = isWebGl2Available() && (workout || viewModeOf(readSetting(VIEW_KEY)) === "3d");
   $("world-wrap").hidden = !wants3d;
   $("ride-map").hidden = wants3d;
-  const level = qualityLevel(readSetting(QUALITY_KEY));
+  const level = rideLevel();
   let result;
   try {
     result = await loadRideWorld(
@@ -3836,9 +3878,12 @@ async function startRide(suggested = null) {
   const hitches = new HitchLog();
   app.perfHeader = perfHeader();
   app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
+  // Live Cinematic holds an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
+  const cap = new FrameCap(30);
   const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
+    if (liveCinematicOn && !cap.due(time)) return;
     draw();
     renderAfkPrompt();
     renderFpsReadout(fpsMeter, hitches, time);
@@ -3848,7 +3893,7 @@ async function startRide(suggested = null) {
 
 /** View > Frame rate, read once (not from storage every frame). */
 let fpsShown = null;
-const showFps = () => (fpsShown ??= readSetting(FPS_KEY) === "on");
+const showFps = () => (fpsShown ??= LIVE_CINEMATIC || readSetting(FPS_KEY) === "on");
 
 function setShowFps(on) {
   fpsShown = on;
@@ -3872,7 +3917,7 @@ function renderFpsReadout(meter, hitches, time) {
   const scale = view?.drawScale ?? null;
   const memory = memoryNow();
   app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
-  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "");
+  if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "") + (liveCinematicOn ? " · cinematic" : "");
 }
 
 const MB = 1048576;
@@ -4315,15 +4360,15 @@ function buildStudioWorld() {
   const ride = app.ride;
   const reducedMotion = prefersReducedMotion();
   $("view-note").textContent = t("view.building");
-  studioWorld({ routes: routesOf(app.info), biome: app.biome, season: app.season, fetchRouteFile, fetchNetwork: fetchNetworkFile, buildScene })
+  studioWorld({ routes: routesOf(app.info), biome: app.biome, season: app.season, fetchRouteFile, fetchNetwork: fetchNetworkFile, buildScene: buildPlainScene })
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: qualityLevel(readSetting(QUALITY_KEY)), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: rideLevel(), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
-      view.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
+      view.setQuality(rideLevel());
       view.setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
       app.view3d = view;
       applyMyLook();
@@ -4352,7 +4397,7 @@ function studioRoomView() {
     const reducedMotion = prefersReducedMotion();
     app.studioView = new StudioView3D($("world3d"), $("labels3d"), { reducedMotion });
     app.studioView.cameraMode = cameraModeOf(readSetting(STUDIO_CAMERA_KEY));
-    app.studioView.setQuality(qualityLevel(readSetting(QUALITY_KEY)));
+    app.studioView.setQuality(rideLevel());
     applyMyLook();
   } catch (error) {
     console.error(error);
@@ -4909,6 +4954,13 @@ function initProfile() {
   $("pin-set").addEventListener("click", () => changeRiderPin(setPinFlow));
   $("pin-change").addEventListener("click", () => changeRiderPin(changePinFlow));
   $("pin-remove").addEventListener("click", () => changeRiderPin(removePinFlow));
+  $("look-stance").addEventListener("click", (event) => {
+    const stance = event.target.closest("[data-stance]")?.dataset.stance;
+    if (!stance) return;
+    app.lookStance = stance;
+    for (const button of $("look-stance").querySelectorAll("[data-stance]")) button.setAttribute("aria-pressed", String(button.dataset.stance === stance));
+    app.lookPreview?.setStance(stance);
+  });
   $("look-surprise").addEventListener("click", () => keepLook(randomChoice(loadAchievements(browserStorage()).earned, Math.random)));
   relocaliseHooks.push(() => app.profileDialog?.page === "look" && renderLook());
   $("profile-export").addEventListener("click", exportProfileData);
@@ -7014,7 +7066,6 @@ function initHud() {
 /** The ride menu's selects as the kit's controls (the same season pictures as the View page). */
 function initMenuChoices() {
   upgradeOnce($("race-laps"), { kind: "seg" });
-  upgradeOnce($("workout-select"), { kind: "cards" });
   upgradeOnce($("menu-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
   upgradeOnce($("menu-weather"), { kind: "seg" });
 }
@@ -7079,6 +7130,7 @@ function initMenu() {
       if (page === "training" && !app.studio) renderRidePlan();
       if (page === "view") app.viewPage?.refresh();
       if (page === "settings") renderAudioControls($("ride-audio"), audio.settings, changeAudio);
+      renderMenuStart();
     },
     onChange: ({ open, confirming }) => {
       syncOverview(app.menuDialog?.page ?? null);
@@ -7391,20 +7443,21 @@ function renderRaceLists(standing) {
 
 // ------------------------------------------------------------- training ---
 
-const selectedWorkout = () => app.workouts[Number($("workout-select").value)];
+/** The picked workout on the Training page; null while the FTP test row is picked. */
+const selectedWorkout = () => (app.trainingPick === FTP_ROW ? null : app.workouts[Number(app.trainingPick)] ?? null);
 
 /** Keep unsaved imports from this ride. An import that was just saved moves into the library. */
 function refreshWorkoutLibrary(selected, saved = null) {
   const imports = app.workouts.filter((workout) => workout.blocks && !workout.id && workout !== saved);
   app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore), ...imports];
   const index = app.workouts.findIndex((workout) => selected?.id ? workout.id === selected.id : workout === selected);
-  renderWorkoutOptions(Math.max(0, index));
+  app.trainingPick = String(Math.max(0, index));
+  renderWorkoutPicker();
 }
 
 function initTraining({ simulated, setSimPower }) {
   const training = app.training;
   app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore)];
-  renderWorkoutOptions(0);
   app.workoutBuilder = createWorkoutBuilder({
     root: $("workout-builder"), menu: $("menu"), stack: panels, ftp: () => training.ftp,
     onSave: (original, draft) => {
@@ -7414,15 +7467,13 @@ function initTraining({ simulated, setSimPower }) {
       app.account?.backupNow();
     },
   });
-  $("workout-new").addEventListener("click", () => app.workoutBuilder.open());
   $("workout-edit").addEventListener("click", () => app.workoutBuilder.open(selectedWorkout()));
   $("workout-export").addEventListener("click", () => {
     const workout = selectedWorkout();
     const name = workout.name.replace(/[^\p{L}\p{N} _-]/gu, "_");
     saveFiles([{ name: name + ".zwo", blob: new Blob([toZwo(workout)], { type: "application/xml" }) }]);
   });
-  $("workout-select").addEventListener("change", () => renderWorkoutDescription());
-  new ResizeObserver(renderWorkoutDescription).observe($("workout-preview"));
+  new ResizeObserver(() => drawWorkoutPreview($("workout-preview"), selectedWorkout())).observe($("workout-preview"));
 
   $("mode-sim").addEventListener("click", () => training.setMode("sim"));
   $("mode-erg").addEventListener("click", () => training.setMode("erg"));
@@ -7435,15 +7486,23 @@ function initTraining({ simulated, setSimPower }) {
     $(id).addEventListener("click", () => adjustErg(direction));
   }
 
-  $("workout-start").addEventListener("click", () => {
-    const workout = selectedWorkout();
-    if (!workout) return;
-    training.startWorkout(workout);
-    notify(t("training.started", { name: workoutName(workout) }));
+  $("menu-foot-start").addEventListener("click", () => {
+    if (app.trainingPick === FTP_ROW) {
+      app.ftpTest.begin();
+    } else {
+      const workout = selectedWorkout();
+      if (!workout) return;
+      training.startWorkout(workout);
+      notify(t("training.started", { name: workoutName(workout) }));
+    }
+    closeMenu();
+  });
+  $("workout-detail-back").addEventListener("click", () => {
+    $("workout-picker").removeAttribute("data-detail-open");
+    $("workout-rows").querySelector(`[data-row="${app.trainingPick}"]`)?.focus();
   });
   $("workout-skip").addEventListener("click", () => training.skipSegment());
   $("workout-stop").addEventListener("click", () => training.stopWorkout());
-  $("workout-import").addEventListener("click", () => $("workout-file").click());
   $("workout-file").addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -7452,7 +7511,8 @@ function initTraining({ simulated, setSimPower }) {
       if (file.size > 512 * 1024) throw new Error(t("training.fileTooLarge"));
       const workout = parseZwo(await file.text());
       app.workouts.push(workout);
-      renderWorkoutOptions(app.workouts.length - 1);
+      app.trainingPick = String(app.workouts.length - 1);
+      renderWorkoutPicker();
       $("training-note").textContent = t("training.imported", { name: workout.name });
     } catch (error) {
       $("training-note").textContent = t("training.importFailed", { message: error.message });
@@ -7514,13 +7574,12 @@ function renderFtpTest() {
   }
   for (const [slot, entry] of [["primary", view.primary], ["secondary", view.secondary]]) {
     const button = $(`ftp-test-${slot}`);
-    button.hidden = !entry;
+    // Idle: the menu's footer begins the test, so its own entry button stays away.
+    button.hidden = !entry || entry.id === "begin";
     if (!entry) continue;
     button.textContent = entry.label;
     button.dataset.action = entry.id;
   }
-  // A studio controls the trainer. An estimate based on FTP cannot measure FTP.
-  $("ftp-test-primary").disabled = session.state === "idle" && (Boolean(app.studio) || app.trainer instanceof HeartRateTrainer);
 }
 
 /** Writes only when the text changed, so a per-frame call doesn't churn the live region. */
@@ -7533,26 +7592,67 @@ function adjustErg(direction) {
   app.training.adjust(direction);
 }
 
-function renderWorkoutOptions(selected) {
-  const select = $("workout-select");
+/** The Training page's list and detail, then the footer's start button. */
+function renderWorkoutPicker() {
+  app.trainingPick = resolvePick(app.workouts, app.trainingPick);
+  const onPick = (id) => {
+    if (id === IMPORT_ROW) {
+      $("workout-file").click();
+      return;
+    }
+    if (id === NEW_ROW) {
+      app.workoutBuilder.open();
+      return;
+    }
+    app.trainingPick = id;
+    $("workout-picker").setAttribute("data-detail-open", "");
+    renderWorkoutPicker();
+    // Redrawn rows drop focus (keyboard, gamepad): keep it on the picked row, or on a phone,
+    // where the detail replaces the list, on the way back (bringing the detail's top into view).
+    if (getComputedStyle($("workout-rows")).display === "none") {
+      $("workout-detail").scrollIntoView?.({ block: "nearest" });
+      $("workout-detail-back").focus();
+    } else {
+      $("workout-rows").querySelector(`[data-row="${id}"]`)?.focus();
+    }
+  };
+  // Rated as the start menu's suggestion card rates them: harder after a hard day.
   const { fatigued } = suggestWorkout(app.menuRecords ?? [], app.profile.ftp, app.goals, Date.now());
-  select.replaceChildren(
-    ...app.workouts.map((workout, index) => {
-      const option = document.createElement("option");
-      option.value = String(index);
-      option.textContent = workoutOption(workout, fatigued);
-      return option;
-    }),
-  );
-  select.value = String(selected);
-  renderWorkoutDescription();
+  renderWorkoutRows($("workout-rows"), pickerRows(app.workouts, app.trainingPick, { fatigued }), { onPick });
+  const testing = app.ftpTest?.state !== "idle";
+  const detail = pickerDetail(app.workouts, app.trainingPick);
+  const showFtp = detail.kind === "ftp" || testing;
+  $("workout-info").hidden = showFtp;
+  $("ftp-test").hidden = !showFtp;
+  if (showFtp) {
+    renderFtpTest();
+  } else {
+    $("workout-detail-name").textContent = detail.name;
+    $("workout-detail-summary").textContent = detail.summary;
+    $("workout-description").textContent = detail.description;
+    $("workout-description").hidden = detail.description === "";
+    // Built workouts (#227) can be edited and exported.
+    $("workout-own").hidden = !detail.workout.blocks;
+    drawWorkoutPreview($("workout-preview"), detail.workout);
+  }
+  renderMenuStart();
 }
 
-function renderWorkoutDescription() {
-  const chosen = selectedWorkout();
-  $("workout-edit").hidden = $("workout-export").hidden = !chosen?.blocks;
-  $("workout-description").textContent = chosen ? workoutDescription(chosen) : "";
-  drawWorkoutPreview($("workout-preview"), chosen);
+/** The ride menu's footer: "Start <workout>" on the Training page when one can start, else "Ride on". */
+function renderMenuStart() {
+  const label = startLabel({
+    page: app.menuDialog?.page,
+    selectedId: app.trainingPick,
+    workouts: app.workouts,
+    busy: Boolean(app.training?.workout) || app.ftpTest?.state !== "idle",
+    studio: Boolean(app.studio),
+    // An estimate based on FTP cannot measure FTP.
+    canTest: !(app.trainer instanceof HeartRateTrainer),
+  });
+  const start = $("menu-foot-start");
+  start.hidden = !label;
+  if (label) setText(start.querySelector(".m-label"), label);
+  $("menu-foot-ride-on").hidden = Boolean(label);
 }
 
 function renderRidePlan() {
@@ -7587,8 +7687,11 @@ function renderTraining({ simulated }) {
   // The HUD's copies of the same controls
   $("hud-skip").hidden = training.locked;
   $("hud-intensity-down").parentElement.hidden = training.locked;
-  $("workout-picker").hidden = running || testing;
+  $("workout-rows").hidden = running || testing;
+  // The ramp is a locked workout too, but its detail holds the test's instructions and "I'm done" button.
+  $("workout-picker").hidden = running && !testing;
   $("workout-running").hidden = !running;
+  renderWorkoutPicker();
   $("workout-name").textContent = running ? workoutName(training.workout) : erg ? t("training.ergManual") : t("training.none");
   $("erg-badge").hidden = !erg && !training.guided;
   $("erg-badge").textContent = training.guided ? t("training.guided") : "ERG";
@@ -7728,7 +7831,8 @@ function show3d(scene, view, mode = null) {
   if (CAMERA_MODES[camera]) app.view3d.setCameraMode(camera);
   renderCameraButton();
   setTimeMode(TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
-  setQuality(qualityLevel(readSetting(QUALITY_KEY)));
+  // The saved choice as it is: as a level, Cinematic would read as Ultra and build the world again.
+  setQuality(graphicsValue(readSetting(QUALITY_KEY)));
   // The stored level changed since this world was loaded: it is being built again at that level.
   if (app.view3d !== view) return;
   setViewMode(mode ?? startingViewMode(readSetting(VIEW_KEY), { workout: Boolean(app.workout) }), { remember: false });
@@ -7793,11 +7897,11 @@ function renderCameraButton() {
   $("camera-mode").textContent = t("camera.label", { mode: cameraName(app.view3d.camera.mode) });
 }
 
-const GRAPHICS_LABELS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra" };
+const GRAPHICS_LABELS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra", cinematic: "graphics.cinematic" };
 
-/** "auto" while the level follows the device (the probe steps it down), else the level picked. */
+/** "auto" while the level follows the device (the probe steps it down), else the level (or Cinematic) picked. */
 function graphicsChoice() {
-  return readSetting(QUALITY_AUTO_KEY) === "1" ? "auto" : qualityLevel(readSetting(QUALITY_KEY));
+  return readSetting(QUALITY_AUTO_KEY) === "1" ? "auto" : graphicsValue(readSetting(QUALITY_KEY), { studio: Boolean(app.studio) });
 }
 
 /**
@@ -7808,9 +7912,10 @@ function setGraphics(choice) {
   if (!app.view3d) return;
   const automatic = choice === "auto";
   writeSetting(QUALITY_AUTO_KEY, automatic ? "1" : "0");
-  const level = automatic ? deviceQuality() : qualityLevel(choice);
-  if (level !== app.view3d.quality) setQuality(level);
-  else renderGraphicsChoice();
+  const level = automatic ? deviceQuality() : graphicsValue(choice);
+  if (isCinematicChoice(level) && !cinematicRide()) notify(t("graphics.cinematicNote"));
+  // A new preference can leave the current world unchanged (studio or forced Cinematic).
+  setQuality(level);
 }
 
 /** The level `chooseQuality` gives this device (never 2D here: the 3D view is on screen). */
@@ -7829,12 +7934,13 @@ function renderGraphicsChoice() {
   refreshViewChoices();
 }
 
-function setQuality(quality) {
+function setQuality(picked) {
   const view = app.view3d;
-  const changed = view.quality !== quality;
+  // Live Cinematic rides Ultra (with `?quality=cinematic` whatever is picked: kept for the next ride without it).
+  const { stored, level: quality, rebuild: changed } = graphicsSwitch({ picked, viewQuality: view.quality, cinematicOn: liveCinematicOn, asked: LIVE_CINEMATIC });
+  writeSetting(QUALITY_KEY, stored);
   if (changed) app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${quality}`);
   $("ride").dataset.quality = quality;
-  writeSetting(QUALITY_KEY, quality);
   renderGraphicsChoice();
   // Another level on the road is a new world, built (the old one freed first) under the overlay; the studio's changes in place.
   if (changed && !app.studio && app.routeFile) return rebuildRideWorld(app.viewMode === "map" ? null : app.viewMode);

@@ -130,6 +130,7 @@
     <link rel="modulepreload" href="js/view/events.js" />
     <link rel="modulepreload" href="js/view/externalLink.js" />
     <link rel="modulepreload" href="js/view/fpsMeter.js" />
+    <link rel="modulepreload" href="js/view/frameCap.js" />
     <link rel="modulepreload" href="js/view/ftpPrompt.js" />
     <link rel="modulepreload" href="js/view/ftpProvenance.js" />
     <link rel="modulepreload" href="js/view/ftpTestView.js" />
@@ -172,6 +173,7 @@
     <link rel="modulepreload" href="js/view/viewPopover.js" />
     <link rel="modulepreload" href="js/view/workoutBuilder.js" />
     <link rel="modulepreload" href="js/view/workoutCards.js" />
+    <link rel="modulepreload" href="js/view/workoutPicker.js" />
     <link rel="modulepreload" href="js/view/workoutStudioView.js" />
     <link rel="modulepreload" href="js/view/workoutView.js" />
     <link rel="modulepreload" href="js/view2d/viewMode.js" />
@@ -601,7 +603,8 @@
                     </div>
                     <div class="m-field">
                       <span id="start-graphics-label" class="m-field-label" data-i18n="viewPopover.graphics">Graphics</span>
-                      <select id="start-graphics" aria-labelledby="start-graphics-label"></select>
+                      <select id="start-graphics" aria-labelledby="start-graphics-label" aria-describedby="start-graphics-hint"></select>
+                      <span id="start-graphics-hint" class="m-hint" data-i18n="graphics.cinematicNote" hidden>Cinematic is experimental: it needs a powerful computer (about 30 fps on a recent Mac).</span>
                     </div>
                     <label class="m-switch-row">
                       <span class="m-field-label" data-i18n="viewPopover.fps">Frame rate</span>
@@ -805,6 +808,10 @@
                       <div class="m-stage-top"><p id="look-achievements" class="m-achv m-glass"></p></div>
                       <div class="m-stage-actions">
                         <button type="button" id="look-surprise" class="m-btn m-small"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span data-i18n="look.surprise">Surprise me</span></button>
+                        <div class="m-seg m-glass" id="look-stance" role="group" aria-label="Pose" data-i18n-attr="aria-label:look.stance">
+                          <button type="button" data-stance="ride" aria-pressed="true" data-i18n="look.stance.ride">Riding</button>
+                          <button type="button" data-stance="beside" aria-pressed="false" data-i18n="look.stance.beside">Standing</button>
+                        </div>
                         <span class="m-rotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg><span data-i18n="look.dragToTurn">Drag to turn</span></span>
                       </div>
                     </div>
@@ -1479,30 +1486,34 @@
                       <output id="intensity-value" class="erg-value">100 %</output>
                       <button type="button" id="intensity-up" class="m-btn m-icon-btn" aria-label="Raise intensity" data-i18n-attr="aria-label:ride.raiseIntensity">+</button>
                     </div>
-                    <div id="ftp-test" class="ftp-test">
-                      <h3 id="ftp-test-heading" data-i18n="drawer.ftpTest">FTP test</h3>
-                      <p id="ftp-test-body" class="m-hint" aria-live="polite"></p>
-                      <div id="ftp-test-fields" class="gear-settings" hidden>
-                        <label class="m-field"><span class="m-field-label" data-i18n="drawer.startW">Start (W)</span><input id="ftp-test-start" class="m-input" type="number" inputmode="numeric" min="50" max="400" step="5" /></label>
-                        <label class="m-field"><span class="m-field-label" data-i18n="drawer.stepPerMinuteW">Step per minute (W)</span><input id="ftp-test-step" class="m-input" type="number" inputmode="numeric" min="5" max="40" step="5" /></label>
-                      </div>
-                      <div class="m-row m-row-start">
-                        <button type="button" id="ftp-test-primary" class="m-btn m-strong"></button>
-                        <button type="button" id="ftp-test-secondary" class="m-btn"></button>
-                      </div>
-                    </div>
-                    <div id="workout-picker" class="workout-picker">
-                      <canvas id="workout-preview" class="canvas-workout-preview" aria-label="Power profile of the selected workout" data-i18n-attr="aria-label:drawer.workoutPreview"></canvas>
-                      <p id="workout-description" class="m-hint"></p>
-                      <select id="workout-select" aria-label="Workout" data-i18n-attr="aria-label:workout.title"></select>
+                    <div id="workout-picker" class="m-workouts">
+                      <div id="workout-rows" class="m-wlist" role="group" aria-label="Workouts" data-i18n-attr="aria-label:workout.picker.list"></div>
+                      <section id="workout-detail" class="m-wdetail">
+                        <button type="button" id="workout-detail-back" class="m-btn m-wback" data-i18n="workout.picker.back">All workouts</button>
+                        <div id="workout-info">
+                          <h3 id="workout-detail-name"></h3>
+                          <p id="workout-detail-summary" class="m-hint"></p>
+                          <canvas id="workout-preview" class="canvas-workout-preview" aria-label="Power profile of the selected workout" data-i18n-attr="aria-label:drawer.workoutPreview"></canvas>
+                          <p id="workout-description" class="m-hint"></p>
+                          <div class="m-row m-row-start" id="workout-own" hidden>
+                            <button type="button" id="workout-edit" class="m-btn" data-i18n="builder.edit">Edit workout</button>
+                            <button type="button" id="workout-export" class="m-btn" data-i18n="builder.export">Export .zwo</button>
+                          </div>
+                        </div>
+                        <div id="ftp-test" class="m-wftp" hidden>
+                          <h3 id="ftp-test-heading" data-i18n="drawer.ftpTest">FTP test</h3>
+                          <p id="ftp-test-body" class="m-hint" aria-live="polite"></p>
+                          <div id="ftp-test-fields" class="gear-settings" hidden>
+                            <label class="m-field"><span class="m-field-label" data-i18n="drawer.startW">Start (W)</span><input id="ftp-test-start" class="m-input" type="number" inputmode="numeric" min="50" max="400" step="5" /></label>
+                            <label class="m-field"><span class="m-field-label" data-i18n="drawer.stepPerMinuteW">Step per minute (W)</span><input id="ftp-test-step" class="m-input" type="number" inputmode="numeric" min="5" max="40" step="5" /></label>
+                          </div>
+                          <div class="m-row m-row-start">
+                            <button type="button" id="ftp-test-primary" class="m-btn m-strong"></button>
+                            <button type="button" id="ftp-test-secondary" class="m-btn"></button>
+                          </div>
+                        </div>
+                      </section>
                       <input id="workout-file" type="file" accept=".zwo,.xml,application/xml,text/xml,application/octet-stream" hidden />
-                      <div class="m-row m-row-start">
-                        <button type="button" id="workout-start" class="m-btn m-strong" data-i18n="drawer.startWorkout">Start workout</button>
-                        <button type="button" id="workout-import" class="m-btn" data-i18n="drawer.importZwo">Import .zwo</button>
-                        <button type="button" id="workout-new" class="m-btn" data-i18n="builder.new">New workout</button>
-                        <button type="button" id="workout-edit" class="m-btn" data-i18n="builder.edit" hidden>Edit workout</button>
-                        <button type="button" id="workout-export" class="m-btn" data-i18n="builder.export" hidden>Export .zwo</button>
-                      </div>
                     </div>
                     <div id="workout-running" class="m-row m-row-start" hidden>
                       <button type="button" id="workout-skip" class="m-btn" data-i18n="ride.skipBlock">Skip block</button>
@@ -1582,7 +1593,8 @@
                 <button type="button" id="menu-foot-photo" class="m-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="m-label" data-i18n="ride.takeAPhoto">Take a photo</span> <kbd>P</kbd></button>
                 <button type="button" id="finish-ride" class="m-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4m0 0h16v9H4"/><path d="M8 4v9M12 4v9M16 4v9M4 8.5h16"/></svg><span class="m-label" data-i18n="drawer.finishRide">Finish ride</span></button>
                 <span class="m-spacer"></span>
-                <button type="button" class="m-btn m-primary" data-menu-close data-i18n="menuDialog.rideOn">Ride on</button>
+                <button type="button" id="menu-foot-start" class="m-btn m-primary" hidden><span class="m-label"></span></button>
+                <button type="button" id="menu-foot-ride-on" class="m-btn m-primary" data-menu-close data-i18n="menuDialog.rideOn">Ride on</button>
               </footer>
             </div>
             <div id="finish-confirm" class="m-confirm-host" role="alertdialog" aria-modal="true" aria-labelledby="finish-confirm-title" aria-describedby="finish-confirm-text" hidden>

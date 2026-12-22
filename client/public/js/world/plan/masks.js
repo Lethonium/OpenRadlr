@@ -55,33 +55,60 @@ function roadEnd(route) {
  * the same road (the last one on to the road's end), less the road's half width and verge, keeping the nearest road's.
  */
 function stampRoadGaps(masks, samples) {
-  masks.roadGap = new Uint8Array(masks.columns * masks.rows).fill(255);
+  const { cell, x0, z0, columns, rows } = masks;
+  const gap = new Float32Array(columns * rows).fill(ROAD_GAP_REACH);
   for (let k = 0; k < samples.length; k += 1) {
     const a = samples[k];
     const b = samples[k + 1]?.route === a.route ? samples[k + 1] : roadEnd(a.route);
-    clearGrassAlong(masks, a, b, roadHalfWidth(a.route.lanes) + VERGE);
+    const line = roadHalfWidth(a.route.lanes) + VERGE;
+    const r = line + ROAD_GAP_REACH;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const length2 = dx * dx + dz * dz;
+    const i0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - r - x0) / cell));
+    const i1 = Math.min(columns - 1, Math.floor((Math.max(a.x, b.x) + r - x0) / cell));
+    const j0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - r - z0) / cell));
+    const j1 = Math.min(rows - 1, Math.floor((Math.max(a.z, b.z) + r - z0) / cell));
+    for (let j = j0; j <= j1; j += 1) {
+      const z = z0 + (j + 0.5) * cell;
+      for (let i = i0; i <= i1; i += 1) {
+        const x = x0 + (i + 0.5) * cell;
+        const t = length2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / length2)) : 0;
+        const metres = Math.hypot(x - a.x - dx * t, z - a.z - dz * t) - line;
+        if (metres < gap[j * columns + i]) gap[j * columns + i] = metres;
+      }
+    }
   }
+  masks.roadGap = Uint8Array.from(gap, gapByte);
 }
 
-/** Extend the grass-free strip along a segment, including pavement in towns. */
-export function clearGrassAlong(masks, a, b, line) {
+/**
+ * Moves the grass line (`roadGap`) out to `line` metres from a polyline, where that is further out than the road's:
+ * a pavement beside a road then grows no grass, to its edge.
+ * @param {Masks} masks
+ * @param {number[][]} points `[x, z]`
+ * @param {number} line metres from the polyline
+ */
+export function stampPavementGap(masks, points, line) {
+  if (!masks.roadGap) return;
   const { cell, x0, z0, columns, rows } = masks;
   const r = line + ROAD_GAP_REACH;
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const length2 = dx * dx + dz * dz;
-  const i0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - r - x0) / cell));
-  const i1 = Math.min(columns - 1, Math.floor((Math.max(a.x, b.x) + r - x0) / cell));
-  const j0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - r - z0) / cell));
-  const j1 = Math.min(rows - 1, Math.floor((Math.max(a.z, b.z) + r - z0) / cell));
-  for (let j = j0; j <= j1; j += 1) {
-    const z = z0 + (j + 0.5) * cell;
-    for (let i = i0; i <= i1; i += 1) {
-      const x = x0 + (i + 0.5) * cell;
-      const t = length2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / length2)) : 0;
-      const metres = Math.hypot(x - a.x - dx * t, z - a.z - dz * t) - line;
-      const index = j * columns + i;
-      if (metres < ROAD_GAP_REACH) masks.roadGap[index] = Math.min(masks.roadGap[index], gapByte(metres));
+  for (let k = 1; k < points.length; k += 1) {
+    const [[ax, az], [bx, bz]] = [points[k - 1], points[k]];
+    const [dx, dz] = [bx - ax, bz - az];
+    const length2 = dx * dx + dz * dz;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - x0) / cell));
+    const i1 = Math.min(columns - 1, Math.floor((Math.max(ax, bx) + r - x0) / cell));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - r - z0) / cell));
+    const j1 = Math.min(rows - 1, Math.floor((Math.max(az, bz) + r - z0) / cell));
+    for (let j = j0; j <= j1; j += 1) {
+      const z = z0 + (j + 0.5) * cell;
+      for (let i = i0; i <= i1; i += 1) {
+        const x = x0 + (i + 0.5) * cell;
+        const t = length2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / length2)) : 0;
+        const byte = gapByte(Math.hypot(x - ax - dx * t, z - az - dz * t) - line);
+        if (byte < masks.roadGap[j * columns + i]) masks.roadGap[j * columns + i] = byte;
+      }
     }
   }
 }

@@ -9,8 +9,8 @@ import { bodyMaterial, foliageDepth, foliageMaterial } from "./foliage.js";
 import { needleTexture } from "./foliageTextures.js";
 import { colour, cone, cylinder, merge, shadeY } from "../geom.js";
 
-/** radius, height, centre height, branches per tier */
-const TIERS = Object.freeze([[2.6, 3.0, 3.0, 13], [2.05, 2.6, 4.6, 12], [1.5, 2.2, 6.0, 10], [0.95, 1.7, 7.3, 8], [0.5, 1.1, 8.4, 5]].map((tier) => Object.freeze(tier)));
+/** Radius, height, centre height and branches per tier: as tall and as slim as Cinematic's grown pine (outlines.js). */
+const TIERS = Object.freeze([[2.2, 3.4, 2.4, 12], [1.95, 3.2, 3.9, 11], [1.65, 3.0, 5.4, 10], [1.3, 2.8, 6.9, 8], [0.95, 2.5, 8.4, 6], [0.55, 2.1, 9.8, 4]].map((tier) => Object.freeze(tier)));
 const GREEN = "#24502c";
 const SNOW = "#f1f5fa";
 const BARK = "#4e3826";
@@ -55,16 +55,16 @@ export const pine = defineAsset({ id: "pine", name: "Pine", impostor: true, desc
   const bark = colour(BARK);
   const tiers = (segments, open, snow) =>
     TIERS.flatMap(([r, h, y]) => {
-      const parts = [shadeY(cone(r * 0.72, h, segments, green, 0, y, 0, open), 0.45, 0.8, y - h / 2, y + h / 2)];
+      const parts = [shadeY(cone(r * 0.8, h, segments, green, 0, y, 0, open), 0.45, 0.8, y - h / 2, y + h / 2)];
       if (snow) {
         const hc = h * 0.42;
-        parts.push(cone(r * 0.72 * 0.42 * 1.08, hc, segments, colour(SNOW), 0, y + h / 2 - hc / 2 + 0.05, 0, open));
+        parts.push(cone(r * 0.8 * 0.42 * 1.08, hc, segments, colour(SNOW), 0, y + h / 2 - hc / 2 + 0.05, 0, open));
       }
       return parts;
     });
   const material = own(bodyMaterial(uniforms, 0.01));
-  const nearHull = merge([cylinder(0.14, 0.3, 9, 6, bark, 0, 4.5, 0), ...tiers(9, false, snowy)]);
-  const farHull = merge([cylinder(0.14, 0.3, 9, 4, bark, 0, 4.5, 0, true), ...tiers(6, true, snowy)]);
+  const nearHull = merge([cylinder(0.1, 0.33, 10, 6, bark, 0, 5, 0), ...tiers(9, false, snowy)]);
+  const farHull = merge([cylinder(0.1, 0.33, 10, 4, bark, 0, 5, 0, true), ...tiers(6, true, snowy)]);
   const map = own(needleTexture(snowy));
   const cards = needleCards(seededRandom(41));
   return {

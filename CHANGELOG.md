@@ -5,6 +5,42 @@ Conventional Commit titles of the pull requests merged since the last one
 (see [docs/releases.md](docs/releases.md)). Don't edit it by hand; a clear PR
 title is the release note.
 
+## [0.5.0](https://github.com/Lethonium/OpenRadlr/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* Back up your heart rate only if you allow it ([#172](https://github.com/Lethonium/OpenRadlr/issues/172)) ([7dbd42c](https://github.com/Lethonium/OpenRadlr/commit/7dbd42c533f97d1facfa9d0cb5a194b7169e2f10))
+* Bring your profile, look, goals and progress to every device of your account ([#190](https://github.com/Lethonium/OpenRadlr/issues/190)) ([4cae852](https://github.com/Lethonium/OpenRadlr/commit/4cae852ec6b4da2155f309359a78a6aef511cd46))
+* **client:** Add ride sounds that follow effort, cadence and speed ([#231](https://github.com/Lethonium/OpenRadlr/issues/231)) ([c7219be](https://github.com/Lethonium/OpenRadlr/commit/c7219beb2b4d7b5aeda632005870b0048fb00c43))
+* **client:** Build, save and ride custom workouts in the Training menu ([#227](https://github.com/Lethonium/OpenRadlr/issues/227)) ([2f7f569](https://github.com/Lethonium/OpenRadlr/commit/2f7f569d4f59388f5a20cbcb77ce0107b4f63d0c))
+* **client:** Collect café stamps and unlock rewards on island rides ([#93](https://github.com/Lethonium/OpenRadlr/issues/93)) ([#230](https://github.com/Lethonium/OpenRadlr/issues/230)) ([a4079e8](https://github.com/Lethonium/OpenRadlr/commit/a4079e8db1fb9ff8d6de2c1ec084e1c4ccddde70))
+* **client:** Follow multi-week training plans and move sessions within the week ([#234](https://github.com/Lethonium/OpenRadlr/issues/234)) ([ea01301](https://github.com/Lethonium/OpenRadlr/commit/ea01301a7b2b886eceb766728a5c3d6ac2c1a774))
+* **client:** Import a GPX track and ride it solo on this device ([#239](https://github.com/Lethonium/OpenRadlr/issues/239)) ([7d2db3f](https://github.com/Lethonium/OpenRadlr/commit/7d2db3f2c21d7c2f5dbec3f8c6496136355bab8c))
+* **client:** Show a first-person preview on the My view camera card ([#225](https://github.com/Lethonium/OpenRadlr/issues/225)) ([800850d](https://github.com/Lethonium/OpenRadlr/commit/800850d2b0d945f84262ae7e944a81f76b94e378))
+* **client:** Show personal bests on climbs and sprints ([#232](https://github.com/Lethonium/OpenRadlr/issues/232)) ([d5860de](https://github.com/Lethonium/OpenRadlr/commit/d5860de3b5e8faeab9ec900462fcaf7b0e824de3))
+* **client:** Suggest today's workout from recent rides and weekly goals ([#228](https://github.com/Lethonium/OpenRadlr/issues/228)) ([0cf6a44](https://github.com/Lethonium/OpenRadlr/commit/0cf6a44878f73c1f56c6c3de3353afbb02a7cad9))
+* Let riders stop sharing power and cadence with OpenBikeNet ([#36](https://github.com/Lethonium/OpenRadlr/issues/36)) ([#229](https://github.com/Lethonium/OpenRadlr/issues/229)) ([e77f72e](https://github.com/Lethonium/OpenRadlr/commit/e77f72ea5a94f8ed4881ec6302be4d8b94645d82))
+* Race team time trials with teammate drafting and a shared finish time ([#236](https://github.com/Lethonium/OpenRadlr/issues/236)) ([752ef7a](https://github.com/Lethonium/OpenRadlr/commit/752ef7ac25fda9493fb105ea12c81bdfc5231599))
+* Report and block riders, and mask offensive words in chat and names ([#198](https://github.com/Lethonium/OpenRadlr/issues/198)) ([b0297a6](https://github.com/Lethonium/OpenRadlr/commit/b0297a6248a5a2ae238fdd64bed96269d0211ec2))
+* Ride and read OpenRadlr in French and Spanish, with pages for riders searching for a free Zwift alternative ([#195](https://github.com/Lethonium/OpenRadlr/issues/195)) ([fd38b4e](https://github.com/Lethonium/OpenRadlr/commit/fd38b4ebbd91bb0965ed36c93846e2807a1494ac))
+* Ride as a woman or a man with a new, realistic rider, see the same richer world at every graphics level, and try an experimental Cinematic level above Ultra ([#192](https://github.com/Lethonium/OpenRadlr/issues/192)) ([eb834a9](https://github.com/Lethonium/OpenRadlr/commit/eb834a95bf8459767ff6b7253ac7bb9c9d1ca9b6))
+* Ride with a pace partner at a chosen W/kg ([#235](https://github.com/Lethonium/OpenRadlr/issues/235)) ([40123e2](https://github.com/Lethonium/OpenRadlr/commit/40123e23b663005d3bb50b6ad5a6bd10500e4c8c))
+* Ride with a regular buddy who eases off after a break ([#238](https://github.com/Lethonium/OpenRadlr/issues/238)) ([6430e00](https://github.com/Lethonium/OpenRadlr/commit/6430e00e46f35573880109e0bb91f2c44c800301))
+* Ride with power estimated from a heart-rate strap ([#237](https://github.com/Lethonium/OpenRadlr/issues/237)) ([0a8b989](https://github.com/Lethonium/OpenRadlr/commit/0a8b989c7ead178ebf8d31668c6a86d49e18c004))
+* Show cycling tan lines on riders after recent rides ([#233](https://github.com/Lethonium/OpenRadlr/issues/233)) ([21cc498](https://github.com/Lethonium/OpenRadlr/commit/21cc498c08c47efe92a33025ad8de218a3dabe2a)), closes [#92](https://github.com/Lethonium/OpenRadlr/issues/92)
+* Show the rides saved to your account on every device, and delete them everywhere ([#188](https://github.com/Lethonium/OpenRadlr/issues/188)) ([71a0102](https://github.com/Lethonium/OpenRadlr/commit/71a01021ead094a3664c66e1a0c2eede9899b79f))
+
+
+### Bug Fixes
+
+* **app:** Draw the Android app edge to edge on every Android version ([#184](https://github.com/Lethonium/OpenRadlr/issues/184)) ([bb890cc](https://github.com/Lethonium/OpenRadlr/commit/bb890ccb47b98c3e7f9f1566a4dba0a9241dc6d9))
+* **client:** Give the start card's Ride dock its own footer area ([#199](https://github.com/Lethonium/OpenRadlr/issues/199)) ([37e36d1](https://github.com/Lethonium/OpenRadlr/commit/37e36d1d0e8341b9cd204cd0d19072aaf7a3392f))
+* Keep turns smooth and preserve ride distance when switching routes ([#196](https://github.com/Lethonium/OpenRadlr/issues/196)) ([d659462](https://github.com/Lethonium/OpenRadlr/commit/d659462d8d474416187cd78e0f22c391f9dbfd4a))
+* Leave the riding buddy out of event rides again ([#247](https://github.com/Lethonium/OpenRadlr/issues/247)) ([80d3bbc](https://github.com/Lethonium/OpenRadlr/commit/80d3bbc258002591a2282fc5028e1d7c0aaa12b8))
+* Let a tap on a rider or a chat line open report and block on iPad and iPhone ([#200](https://github.com/Lethonium/OpenRadlr/issues/200)) ([e84dcc7](https://github.com/Lethonium/OpenRadlr/commit/e84dcc72e852bfd171c846cf2ee664fd93e3aa4d))
+* Show workouts as a list with a Start button that's always in view ([#240](https://github.com/Lethonium/OpenRadlr/issues/240)) ([60feafb](https://github.com/Lethonium/OpenRadlr/commit/60feafbe888c7a1093f56da90e2c78758b5374a1))
+
 ## [0.4.0](https://github.com/Lethonium/OpenRadlr/compare/v0.3.0...v0.4.0) (2026-12-09)
 
 

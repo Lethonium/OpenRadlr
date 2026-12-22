@@ -107,13 +107,9 @@ test("a route on a network rides its roads point for point", () => {
 test("the world on a network: every road once, the café, junction pads", () => {
   // Drawn once: the ridden route on top, the roads only where it doesn't run.
   const alone = buildWorld(loop, { network: new RoadNetwork({ ...tinyNetworkFile(), edges: tinyNetworkFile().edges.slice(0, 1), routes: [] }) });
-  // Only the diagonal edge has a village. Leave its decorative side streets
-  // out of the comparison so their tessellation cannot count as duplicate roads.
-  const file = tinyNetworkFile();
-  for (const edge of file.edges) edge.zones = [];
-  const withoutVillage = buildWorld(loop, { network: new RoadNetwork(file) });
+  // Town pavements are not roads: they come with the towns, not with the network.
   const vertices = (w) => w.roads.strips.kinds.filter((kind) => kind !== ROAD_KIND.pavement).length;
-  assert.ok(vertices(withoutVillage) < vertices(alone) * 1.2, "roads under the ridden route are not drawn again");
+  assert.ok(vertices(world) < vertices(alone) * 1.2, "roads under the ridden route are not drawn again");
   assert.equal(world.cafes.length, 1);
   assert.ok(Math.hypot(world.cafes[0][0], world.cafes[0][2]) < 80, "the café is at the café");
   // The land comes from the network, the road bed from the roads.

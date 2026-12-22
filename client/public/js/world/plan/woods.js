@@ -30,7 +30,7 @@ const smooth = (edge0, edge1, x) => {
 };
 
 /** Chamfer distance, in metres, from each block to the nearest block with a road sample in it. */
-function roadDistances(roads, grid) {
+export function roadDistances(roads, grid) {
   const { columns, rows, x0, z0, block } = grid;
   const far = 1e9;
   const data = new Float32Array(columns * rows).fill(far);

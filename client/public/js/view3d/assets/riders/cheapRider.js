@@ -6,10 +6,12 @@
  */
 import * as THREE from "../../../three.js";
 import { mergeGeometries } from "../../../../vendor/three/addons/utils/BufferGeometryUtils.js";
+import { computeWeldedNormals } from "../geom.js";
 import { addHook, cloudShadows, createSharedUniforms, heightFog } from "../materials.js";
 import { createOwner } from "../owner.js";
 import { createCyclist } from "./cyclist.js";
-import { paintKit } from "./kitPainter.js";
+import { BODY, PARTS } from "./person/body.js";
+import { paintPerson } from "./person/kit.js";
 import { lookOf } from "./look.js";
 
 const TAU = Math.PI * 2;
@@ -19,8 +21,8 @@ export const CHEAP_BAKES = 4;
 const CAPACITY = 128;
 /** The kit texture edge used to read colours back, pixels. */
 const KIT_SIZE = 256;
-/** The jersey is painted this colour on the neutral look to tell its texels from the rest. */
-const JERSEY_MARK = "#ff00ff";
+/** The parts of the body whose colour is the rider's tint. */
+const TINTED = new Set(["jersey", "sleeve"].map((part) => PARTS.indexOf(part)));
 const NEUTRAL_ID = 1;
 const NEUTRAL_SKIN = "tan";
 /** The baking cyclist rides at this cadence (rpm) for the time it takes to reach the pose. */
@@ -41,21 +43,19 @@ const WIND_CADENCE = 60;
  * @property {number} count how many entries are drawn now
  */
 
-/** The jersey look: the neutral rider with a marker colour on the jersey and a plain pattern. */
-const neutralLook = () => ({ ...lookOf(NEUTRAL_ID), skin: NEUTRAL_SKIN, kit: "road", pattern: "solid", primary: JERSEY_MARK });
+/** The neutral rider in a plain jersey, with a light helmet that reads as one from far off. */
+const neutralLook = () => ({ ...lookOf(NEUTRAL_ID), skin: NEUTRAL_SKIN, helmet: "#f4f4f2", kit: "road", pattern: "solid" });
 
 /** Reads texels of a painted kit by uv. */
 function kitSampler(look) {
-  const bytes = paintKit(look, KIT_SIZE);
+  const bytes = paintPerson(look, KIT_SIZE);
   return (u, v) => {
     const x = Math.min(KIT_SIZE - 1, Math.max(0, Math.floor(u * KIT_SIZE)));
-    const y = Math.min(KIT_SIZE - 1, Math.max(0, Math.floor((1 - v) * KIT_SIZE)));
+    const y = Math.min(KIT_SIZE - 1, Math.max(0, Math.floor(v * KIT_SIZE)));
     const at = (y * KIT_SIZE + x) * 4;
     return [bytes[at], bytes[at + 1], bytes[at + 2]];
   };
 }
-
-const isMark = ([r, g, b]) => r > 240 && g < 16 && b > 240;
 
 /**
  * The baked parts of one pose.
@@ -76,14 +76,12 @@ function bakePose(cyclist, sample) {
     const normals = new Float32Array(count * 3);
     const colours = new Float32Array(count * 3);
     const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
-    const marked = new Uint8Array(count);
     for (let i = 0; i < count; i += 1) {
       if (mesh.isSkinnedMesh) mesh.getVertexPosition(i, point);
       else point.fromBufferAttribute(source.attributes.position, i);
       point.applyMatrix4(mesh.matrixWorld).toArray(positions, i * 3);
       if (mesh.isSkinnedMesh) {
         const [r, g, b] = sample(source.attributes.uv.getX(i), source.attributes.uv.getY(i));
-        marked[i] = isMark([r, g, b]) ? 1 : 0;
         color.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
       } else {
         color.copy(mesh.material.color);
@@ -95,7 +93,7 @@ function bakePose(cyclist, sample) {
     baked.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     baked.setAttribute("color", new THREE.BufferAttribute(colours, 3));
     if (source.index) baked.setIndex(source.index.clone());
-    if (mesh.isSkinnedMesh) baked.computeVertexNormals();
+    if (mesh.isSkinnedMesh) computeWeldedNormals(baked);
     else {
       for (let i = 0; i < count; i += 1) point.fromBufferAttribute(source.attributes.normal, i).applyMatrix3(normalMatrix).normalize().toArray(normals, i * 3);
       baked.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
@@ -105,13 +103,12 @@ function bakePose(cyclist, sample) {
       rest.push(flat);
       return;
     }
-    // split the skinned body per triangle: a triangle with two marked corners belongs to the jersey
+    // split the skinned body: jersey and sleeves take the tint
     const order = source.index ? Array.from(source.index.array) : Array.from({ length: count }, (_, i) => i);
     const jerseyTriangles = [];
     const restTriangles = [];
     for (let t = 0; t < order.length; t += 3) {
-      const corners = [order[t], order[t + 1], order[t + 2]];
-      (corners.filter((index) => marked[index]).length >= 2 ? jerseyTriangles : restTriangles).push(t / 3);
+      (TINTED.has(BODY.part[order[t]]) ? jerseyTriangles : restTriangles).push(t / 3);
     }
     const pick = (triangles) => {
       const part = new THREE.BufferGeometry();

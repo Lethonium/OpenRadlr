@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { buildSceneNow } from "../public/js/view3d/worldScene.js";
 import { MAP_SPAN_M, createMapView } from "../public/js/view2d/mapView.js";
-import { MAP_TILE_M, roadTriangles } from "../public/js/view2d/mapTiles.js";
+import { MAP_TILE_M } from "../public/js/view2d/mapTiles.js";
 import { groundSampler } from "../public/js/view2d/groundSampler.js";
 import { look2d } from "../public/js/view2d/look2d.js";
 import { spriteJobs } from "../public/js/view2d/sprites/catalog.js";
 import { indexWorld } from "../public/js/view2d/worldIndex.js";
+import { ROAD_KIND } from "../public/js/world/plan/roadStrips.js";
 import { tinyLoopFile, tinyNetworkFile } from "./helpers.js";
 import { fakeCanvas } from "./support/fakeCanvas.js";
 
@@ -309,14 +310,15 @@ test("it draws on the real ground sampler without a rider sprite or a store hit"
   assert.ok(Number.isFinite(screen.calls.fillRect));
 });
 
-test("the map keeps the shared centre line and omits the gravel verge", () => {
-  const mesh = scene.roads.strips;
-  const count = (list) => list.filter((k) => mesh.kinds[mesh.indices[k]] === 2).length;
-  const all = Array.from({ length: mesh.indices.length / 3 }, (_, n) => n * 3);
-  const kept = roadTriangles(mesh);
-  assert.ok(count(all) > 30, "the fixture has dividers");
-  assert.equal(count(kept), count(all));
-  assert.ok(kept.every((k) => mesh.kinds[mesh.indices[k]] !== 1));
+test("a town street's gutter is painted with the road, not left to the ground like a verge", () => {
+  const cornersPainted = (kind) => {
+    const strips = { ...scene.roads.strips, kinds: scene.roads.strips.kinds.map(() => kind) };
+    const made = [];
+    const createCanvas = (w, h) => (made.push(fakeCanvas(w, h)), made.at(-1).canvas);
+    frame(createMapView({ scene: { ...scene, roads: { ...scene.roads, strips } }, route, index: { query: () => [] }, sampler: flat, store: fakeStore(), createCanvas, tileBudget: Infinity }));
+    return made.reduce((sum, canvas) => sum + canvas.calls.lineTo, 0);
+  };
+  assert.ok(cornersPainted(ROAD_KIND.gutter) > cornersPainted(ROAD_KIND.verge));
 });
 
 /** The turns (canvas radians) each tile canvas was rotated by, in order. */

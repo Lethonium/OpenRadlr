@@ -9,9 +9,50 @@
 
 export const QUALITY_LEVELS = Object.freeze(["low", "medium", "high", "ultra"]);
 
-/** A stored value as a level: a known one as is, anything else `"high"`. */
+/**
+ * The graphics choice above Ultra: live Cinematic (liveCinematic.js), Ultra with the recording's grown world.
+ * Experimental, for powerful computers; stored as the level's value and ridden at Ultra.
+ */
+export const CINEMATIC = "cinematic";
+
+/** Whether a stored graphics choice is live Cinematic. */
+export function isCinematicChoice(stored) {
+  return stored === CINEMATIC;
+}
+
+/** A stored value as a level: a known one as is, Cinematic as Ultra, anything else `"high"`. */
 export function qualityLevel(stored) {
+  if (isCinematicChoice(stored)) return "ultra";
   return QUALITY_LEVELS.includes(stored) ? stored : "high";
+}
+
+/**
+ * Whether a world is built live Cinematic: a ride's world with Cinematic saved or `?quality=cinematic` (`asked`).
+ * The menu's island and the studio keep their normal assets: the menu is drawn at most at High, without Ultra's
+ * budget for building the grown houses.
+ * @param {{ride: boolean, asked: boolean, stored: string|null}} world
+ */
+export function cinematicWorld({ ride, asked, stored }) {
+  return ride && (asked || isCinematicChoice(stored));
+}
+
+/** Keep Cinematic as a distinct choice except when displaying the studio’s level. */
+export function graphicsValue(value, { studio = false } = {}) {
+  return !studio && isCinematicChoice(value) ? CINEMATIC : qualityLevel(value);
+}
+
+/**
+ * What picking graphics `picked` does to a ride whose world is at `viewQuality`, live Cinematic `cinematicOn`:
+ * `stored` the value saved, `level` the world's level, `cinematic` whether it is live Cinematic, `rebuild` whether
+ * the world must be built again. `asked` (`?quality=cinematic`) rides Cinematic at Ultra whatever is picked.
+ * @param {{picked: string, viewQuality: string, cinematicOn: boolean, asked?: boolean}} ride
+ * @returns {{stored: string, level: string, cinematic: boolean, rebuild: boolean}}
+ */
+export function graphicsSwitch({ picked, viewQuality, cinematicOn, asked = false }) {
+  const stored = graphicsValue(picked);
+  const level = asked ? "ultra" : qualityLevel(stored);
+  const cinematic = asked || isCinematicChoice(stored);
+  return { stored, level, cinematic, rebuild: viewQuality !== level || cinematic !== cinematicOn };
 }
 
 /**
@@ -47,7 +88,7 @@ export function menuQuality(rideLevel) {
  * light the ground at night, `headlightShadows` whether the rider's headlight casts shadows, `animals` how far (metres) from the camera the
  * animals are re-posed each frame (`animateReach`), how far 3D animals are drawn when there are no pictures to take over (`drawReach`),
  * and their baked pictures (ADR 0038): 3D within `pictureFrom` (cross-fading to the picture over the `impostors.band` beyond it), pictures up to `pictureReach`, none beyond (0: no pictures, no bake), `riders` how many road riders are drawn as full cyclists (`full`, the nearest, and
- * always mine) and how far (metres) from the camera any rider is drawn (`reach`; the rest are cheap instanced ones), `roadDetail`
+ * always mine) and how far (metres) from the camera any rider is drawn (`reach`; the rest are cheap instanced ones) and the edge of their painted kits (`kit`, texels), `roadDetail`
  * how far (metres) the lane markings (`marks`) and the posts and rails (`posts`) are drawn (beyond, sub-pixel but a draw call each),
  * `preloadReach` how far (metres) from the camera the world is sent to the GPU ahead of being drawn (engine/preload.js),
  * `impostors` the trees drawn as baked pictures beyond the switch (ADR 0036): `grid` × `grid` views per kind, `tile` px per
@@ -56,42 +97,43 @@ export function menuQuality(rideLevel) {
  * are blended (false: the nearest only). `backdrop` the far landscape as a panorama (engine/farBackdrop.js), null
  * where everything is drawn live. `shadowCache` draws the sun's shadow map again only every `step` metres or `turn`
  * radians of the sun (scene/shadowCache.js), null every frame. `groundShade` darkens the ground under the trees, baked
- * once (scene/groundShade.js).
+ * once (scene/groundShade.js). `groundLast` draws the ground and the sky after what covers them (scene/drawOrder.js).
  * `boards` the roadside billboards' poster atlas size in texels per side and whether their frames have the detail parts.
  * @typedef {Readonly<{pixelRatioMax: number, shadows: boolean, detail: boolean, shadowMapSize: number,
  *   msaa: number, ssao: Readonly<{samples: number, full: boolean}> | null, sunRays: number,
  *   bloom: boolean, depthOfField: boolean, resolutionFloor: number,
- *   grassRings: readonly Readonly<{r: number, dens: number, w: number, segs: number, h?: number}>[],
+ *   grassRings: readonly Readonly<{r: number, dens: number, w: number, segs: number, h?: number, glow?: number, blades?: number}>[],
  *   treeLod: Readonly<{cards: number, hulls: number}>, leafShadows: boolean, roadsideReach: number,
  *   landUse: Readonly<{rows: number, edges: number, scrub: number}>, cropExtras: Readonly<{reach: number, fields: number}>,
- *   buildings: Readonly<{near: number, far: number}>, weather: Readonly<{rain: number, snow: number}>, lampLights: number, headlightShadows: boolean, animals: Readonly<{animateReach: number, drawReach: number, pictureFrom: number, pictureReach: number}>, riders: Readonly<{full: number, reach: number}>,
+ *   buildings: Readonly<{near: number, far: number}>, weather: Readonly<{rain: number, snow: number}>, lampLights: number, headlightShadows: boolean, animals: Readonly<{animateReach: number, drawReach: number, pictureFrom: number, pictureReach: number}>, riders: Readonly<{full: number, reach: number, kit: number}>,
  *   roadDetail: Readonly<{marks: number, posts: number}>, preloadReach: number,
  *   impostors: Readonly<{grid: number, tile: number, near: number, band: number, reach: number, blend: boolean}>,
  *   backdrop: Readonly<{split: number, radius: number, blur: number, step: number, jump: number, fadeS: number}> | null,
  *   shadowCache: Readonly<{step: number, turn: number}> | null, groundShade: boolean, groundGrain: boolean, groundClouds: boolean,
- *   groundGrass: boolean, groundLambert: boolean,
+ *   groundGrass: boolean, groundLambert: boolean, groundLast: boolean,
  *   boards: Readonly<{atlas: number, detail: boolean}>}>} QualitySettings
  */
 
 const rings = (...list) => Object.freeze(list.map((ring) => Object.freeze(ring)));
 
 const level = (settings) =>
-  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, extraShare: 1, backdrop: null, shadowCache: null, groundShade: false, groundGrain: true, groundClouds: true, groundGrass: true, groundLambert: false, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders), boards: Object.freeze(settings.boards) });
+  Object.freeze({ hide: Object.freeze([]), pixelShare: 1, extraShare: 1, backdrop: null, shadowCache: null, groundShade: false, groundGrain: true, groundClouds: true, groundGrass: true, groundLambert: false, groundLast: false, shadowEvery: 1, bloomScale: 0.5, shadowHalf: 130, direct: false, shadowType: "soft", ...settings, ssao: settings.ssao && Object.freeze(settings.ssao), treeLod: Object.freeze(settings.treeLod), landUse: Object.freeze(settings.landUse), cropExtras: Object.freeze(settings.cropExtras), roadDetail: Object.freeze(settings.roadDetail), impostors: Object.freeze(settings.impostors), buildings: Object.freeze(settings.buildings), weather: Object.freeze(settings.weather), animals: Object.freeze(settings.animals), riders: Object.freeze(settings.riders), boards: Object.freeze(settings.boards) });
 
 // Beyond the first ring a blade has two segments fewer: its bend is too small to see there, and the grass was a third
 // of Medium's triangles (measured with the bench; the frame times did not change).
 const RINGS = Object.freeze({
-  low: rings({ r: 8, dens: 8, w: 0.14, segs: 2 }, { r: 20, dens: 3, w: 0.24, segs: 1 }, { r: 46, dens: 1, w: 0.55, segs: 1, h: 1.05 }, { r: 88, dens: 0.18, w: 1.1, segs: 1, h: 1.1 }),
+  // Low draws strips of blades (two triangles each) in place of single blades: as dense as Medium near the rider.
+  low: rings({ r: 8, dens: 6, w: 0.7, segs: 1, h: 1.2, blades: 8, glow: 0.05 }, { r: 20, dens: 3, w: 0.9, segs: 1, h: 1.2, blades: 10, glow: 0.05 }, { r: 46, dens: 1.2, w: 1.5, segs: 1, h: 1.15, blades: 16, glow: 0.05 }, { r: 88, dens: 0.35, w: 2.6, segs: 1, blades: 24, h: 1.05, glow: 0.05 }),
   medium: rings({ r: 12, dens: 44, w: 0.077, segs: 4 }, { r: 37, dens: 13, w: 0.15, segs: 2 }, { r: 98, dens: 2, w: 0.35, segs: 1, h: 1.05 }, { r: 205, dens: 0.38, w: 0.8, segs: 1, h: 1.1 }),
   high: rings({ r: 14, dens: 54, w: 0.07, segs: 5 }, { r: 44, dens: 16, w: 0.13, segs: 2 }, { r: 115, dens: 3.2, w: 0.3, segs: 1, h: 1.05 }, { r: 250, dens: 0.45, w: 0.68, segs: 1, h: 1.1 }),
   ultra: rings({ r: 18, dens: 68, w: 0.065, segs: 5 }, { r: 56, dens: 19, w: 0.12, segs: 2 }, { r: 145, dens: 3.6, w: 0.27, segs: 1, h: 1.05 }, { r: 330, dens: 0.55, w: 0.6, segs: 1, h: 1.1 }),
 });
 
 const SETTINGS = Object.freeze({
-  low: level({ boards: { atlas: 1024, detail: false }, direct: true, impostors: { grid: 8, tile: 64, near: 220, band: 0.15, reach: 5000, blend: false }, preloadReach: 1000, roadDetail: { marks: 500, posts: 300 }, landUse: { rows: 150, edges: 120, scrub: 150 }, cropExtras: { reach: 300, fields: 800 }, riders: { full: 1, reach: 300 }, animals: { animateReach: 60, drawReach: 250, pictureFrom: 120, pictureReach: 1500 }, lampLights: 0, headlightShadows: false, weather: { rain: 1500, snow: 1500 }, pixelRatioMax: 1, pixelShare: 0.75, shadows: false, detail: false, shadowMapSize: 0, msaa: 0, ssao: null, sunRays: 0, bloom: false, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.low, treeLod: { cards: 420, hulls: 1400 }, leafShadows: false, roadsideReach: 120, buildings: { near: 400, far: 2500 } }),
-  medium: level({ boards: { atlas: 2048, detail: true }, impostors: { grid: 8, tile: 96, near: 260, band: 0.12, reach: 6500, blend: true }, preloadReach: 1500, roadDetail: { marks: 700, posts: 450 }, landUse: { rows: 250, edges: 200, scrub: 250 }, cropExtras: { reach: 450, fields: 1200 }, riders: { full: 4, reach: 450 }, animals: { animateReach: 120, drawReach: 300, pictureFrom: 150, pictureReach: 2500 }, lampLights: 4, headlightShadows: false, weather: { rain: 4000, snow: 3500 }, pixelRatioMax: 1.5, pixelShare: 0.75, shadowType: "pcf", shadows: true, detail: true, shadowMapSize: 1024, msaa: 2, ssao: { samples: 10, full: false }, sunRays: 0, bloom: true, depthOfField: true, resolutionFloor: 0.6, grassRings: RINGS.medium, treeLod: { cards: 600, hulls: 2000 }, leafShadows: true, roadsideReach: 200, buildings: { near: 400, far: 2500 } }),
-  high: level({ boards: { atlas: 2048, detail: true }, impostors: { grid: 8, tile: 96, near: 320, band: 0.1, reach: 8000, blend: true }, preloadReach: 2000, roadDetail: { marks: 1000, posts: 600 }, landUse: { rows: 400, edges: 300, scrub: 400 }, cropExtras: { reach: 700, fields: 1800 }, riders: { full: 8, reach: 600 }, animals: { animateReach: 200, drawReach: 350, pictureFrom: 200, pictureReach: 4000 }, lampLights: 8, headlightShadows: true, weather: { rain: 7000, snow: 6000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 4, ssao: { samples: 12, full: false }, sunRays: 24, bloom: true, depthOfField: true, resolutionFloor: 0.65, grassRings: RINGS.high, treeLod: { cards: 750, hulls: 2600 }, leafShadows: true, roadsideReach: 300, buildings: { near: 600, far: 4000 } }),
-  ultra: level({ boards: { atlas: 2048, detail: true }, impostors: { grid: 8, tile: 96, near: 420, band: 0.1, reach: 9000, blend: true }, preloadReach: 3000, roadDetail: { marks: 1500, posts: 900 }, landUse: { rows: 600, edges: 450, scrub: 600 }, cropExtras: { reach: 1000, fields: 2600 }, riders: { full: 16, reach: 600 }, animals: { animateReach: 300, drawReach: 400, pictureFrom: 250, pictureReach: 6000 }, lampLights: 12, headlightShadows: true, weather: { rain: 12000, snow: 10000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 8, ssao: { samples: 16, full: true }, sunRays: 40, bloom: true, depthOfField: true, resolutionFloor: 0.75, grassRings: RINGS.ultra, treeLod: { cards: 1300, hulls: 3600 }, leafShadows: true, roadsideReach: 400, buildings: { near: 900, far: 6000 } }),
+  low: level({ groundLast: true, boards: { atlas: 1024, detail: false }, direct: true, impostors: { grid: 8, tile: 64, near: 120, band: 0.15, reach: 5000, blend: false }, preloadReach: 1000, roadDetail: { marks: 500, posts: 300 }, landUse: { rows: 150, edges: 120, scrub: 150 }, cropExtras: { reach: 300, fields: 800 }, riders: { full: 1, reach: 300, kit: 256 }, animals: { animateReach: 60, drawReach: 250, pictureFrom: 120, pictureReach: 1500 }, lampLights: 0, headlightShadows: false, weather: { rain: 1500, snow: 1500 }, pixelRatioMax: 1, pixelShare: 0.75, shadows: false, detail: false, shadowMapSize: 0, msaa: 0, ssao: null, sunRays: 0, bloom: false, depthOfField: false, resolutionFloor: 0.6, grassRings: RINGS.low, treeLod: { cards: 420, hulls: 1400 }, leafShadows: false, roadsideReach: 120, buildings: { near: 400, far: 2500 } }),
+  medium: level({ boards: { atlas: 2048, detail: true }, impostors: { grid: 8, tile: 96, near: 180, band: 0.12, reach: 6500, blend: true }, preloadReach: 1500, roadDetail: { marks: 700, posts: 450 }, landUse: { rows: 250, edges: 200, scrub: 250 }, cropExtras: { reach: 450, fields: 1200 }, riders: { full: 4, reach: 450, kit: 512 }, animals: { animateReach: 120, drawReach: 300, pictureFrom: 150, pictureReach: 2500 }, lampLights: 4, headlightShadows: false, weather: { rain: 4000, snow: 3500 }, pixelRatioMax: 1.5, pixelShare: 0.75, shadowType: "pcf", shadows: true, detail: true, shadowMapSize: 1024, msaa: 2, ssao: { samples: 10, full: false }, sunRays: 0, bloom: true, depthOfField: true, resolutionFloor: 0.6, grassRings: RINGS.medium, treeLod: { cards: 600, hulls: 2000 }, leafShadows: true, roadsideReach: 200, buildings: { near: 400, far: 2500 } }),
+  high: level({ boards: { atlas: 2048, detail: true }, impostors: { grid: 8, tile: 96, near: 320, band: 0.1, reach: 8000, blend: true }, preloadReach: 2000, roadDetail: { marks: 1000, posts: 600 }, landUse: { rows: 400, edges: 300, scrub: 400 }, cropExtras: { reach: 700, fields: 1800 }, riders: { full: 8, reach: 600, kit: 512 }, animals: { animateReach: 200, drawReach: 350, pictureFrom: 200, pictureReach: 4000 }, lampLights: 8, headlightShadows: true, weather: { rain: 7000, snow: 6000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 4, ssao: { samples: 12, full: false }, sunRays: 24, bloom: true, depthOfField: true, resolutionFloor: 0.65, grassRings: RINGS.high, treeLod: { cards: 750, hulls: 2600 }, leafShadows: true, roadsideReach: 300, buildings: { near: 600, far: 4000 } }),
+  ultra: level({ boards: { atlas: 2048, detail: true }, impostors: { grid: 8, tile: 96, near: 420, band: 0.1, reach: 9000, blend: true }, preloadReach: 3000, roadDetail: { marks: 1500, posts: 900 }, landUse: { rows: 600, edges: 450, scrub: 600 }, cropExtras: { reach: 1000, fields: 2600 }, riders: { full: 16, reach: 600, kit: 1024 }, animals: { animateReach: 300, drawReach: 400, pictureFrom: 250, pictureReach: 6000 }, lampLights: 12, headlightShadows: true, weather: { rain: 12000, snow: 10000 }, pixelRatioMax: 2, shadows: true, detail: true, shadowMapSize: 4096, msaa: 8, ssao: { samples: 16, full: true }, sunRays: 40, bloom: true, depthOfField: true, resolutionFloor: 0.75, grassRings: RINGS.ultra, treeLod: { cards: 1300, hulls: 3600 }, leafShadows: true, roadsideReach: 400, buildings: { near: 900, far: 6000 } }),
 });
 
 /** What each `?off=` switch turns off (a test aid: which effect costs a device the most). */
@@ -113,6 +155,8 @@ const OFF_SWITCHES = Object.freeze({
   // Trials: a share of the pixels (Medium already draws 75%: these multiply it).
   pixels75: (base) => ({ extraShare: (base.extraShare ?? 1) * 0.75 }),
   pixels60: (base) => ({ extraShare: (base.extraShare ?? 1) * 0.6 }),
+  // The other way: a third more pixels. A screen shows 60 frames at most, so only this tells how much a device has left.
+  pixels133: (base) => ({ extraShare: (base.extraShare ?? 1) * (4 / 3) }),
   // Scenery trials: the trees' baked pictures from half the distance (shadows come from near copies of the 3D
   // trees, nearShadows.js, so the pictures may start inside the shadow box), and the grass without its outer ring.
   nearimpostors: (base) => ({ impostors: { ...base.impostors, near: base.impostors.near * 0.5 }, impostorClamp: false }),
@@ -136,7 +180,32 @@ const OFF_SWITCHES = Object.freeze({
   nocloudshade: { groundClouds: false },
   nograssfloor: { groundGrass: false },
   lambert: { groundLambert: true },
+  // Trial for the levels above Low: the ground and the sky drawn after what covers them (scene/drawOrder.js).
+  groundlast: { groundLast: true },
   plainground: { groundGrain: false, groundClouds: false, groundGrass: false, groundLambert: true },
+  // Live Cinematic trials (liveCinematic.js): the sun's map kept for 4 m as in a recording, SSAO at half size, and the
+  // grown trees' full version within 25 m (the light one beyond; only with the grown plants on).
+  keptshadows: { shadowCache: Object.freeze({ step: 4, turn: 0.002 }) },
+  halfssao: (base) => ({ ssao: base.ssao && Object.freeze({ ...base.ssao, full: false }) }),
+  close25: { treeClose: 25 },
+  // Live Cinematic: the trees' pictures from 150 or 100 m (the light 3D trees beyond are most of the forest's cost),
+  // and the set that looks most promising: pictures from 150 m, the sun's map kept for 4 m in an 80 m box.
+  pics150: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false }),
+  pics100: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false }),
+  // The grown woods at half their trees (the grown trees are larger than the ones the woods were planned for), with
+  // the pictures from 100 m and the lean kept shadows.
+  fewertrees: { treeKeep: 0.5 },
+  liveset2: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false, treeKeep: 0.5 }),
+  liveset3: (base) => ({ impostors: { ...base.impostors, near: 100 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false, treeKeep: 0.65 }),
+  // Live Cinematic's kept sun map, cheaper to redraw: at 2048 texels, or redrawn every 8 m instead of 4.
+  shadow2k: { shadowMapSize: 2048 },
+  kept8: (base) => ({ shadowCache: base.shadowCache && Object.freeze({ ...base.shadowCache, step: 8 }) }),
+  // Live Cinematic without its back-row pictures (to measure what they save).
+  nobackrow: { backRow: null },
+  backrow: { backRow: Object.freeze({ road: 25, near: 60 }) },
+  // Live Cinematic's pictures from 100 m at 256 px a view (for a recording test of its look).
+  sharppics: (base) => ({ impostors: { ...base.impostors, near: 100, tile: 256, max: 8192, facePosition: true }, impostorClamp: false }),
+  liveset: (base) => ({ impostors: { ...base.impostors, near: 150 }, impostorClamp: false, shadowCache: Object.freeze({ step: 4, turn: 0.002 }), shadowHalf: 80, leafShadows: false }),
 });
 /** Off switches that only change something where a level has what they act on. */
 const APPLIES = Object.freeze({
@@ -146,8 +215,24 @@ const APPLIES = Object.freeze({
   leanshadow: (base) => base.shadows,
   lowshadow: (base) => base.direct,
   nearimpostors: (base) => base.impostors.reach > 0,
+  groundlast: (base) => !base.groundLast,
   leangrass: (base) => base.grassRings.length > 1,
   groundshade: (base) => !base.shadows,
+  keptshadows: (base) => base.shadows,
+  halfssao: (base) => Boolean(base.ssao?.full),
+  // The full trees' reach only matters with the grown plants: live Cinematic is on (its extras are set).
+  close25: () => EXTRAS !== null,
+  pics150: () => EXTRAS !== null,
+  pics100: () => EXTRAS !== null,
+  liveset: () => EXTRAS !== null,
+  fewertrees: () => EXTRAS !== null,
+  liveset2: () => EXTRAS !== null,
+  liveset3: () => EXTRAS !== null,
+  nobackrow: () => EXTRAS !== null,
+  backrow: () => EXTRAS !== null,
+  sharppics: () => EXTRAS !== null,
+  shadow2k: () => EXTRAS !== null,
+  kept8: () => EXTRAS !== null,
 });
 /** The `?off=` switches and the `?impostorNear=` factor in use. */
 let OFF = [];
@@ -155,11 +240,13 @@ let NEAR = 1;
 /** The layers left out (`setHiddenLayers`) and the share of pixels drawn (`setPixelShare`): bench aids. */
 let HIDE = [];
 let PIXELS = 1;
+/** Settings merged into Ultra's own (`setUltraExtras`, the live Cinematic level), or null. */
+let EXTRAS = null;
 /** The settings in use: SETTINGS, or SETTINGS with `?off=` and `?impostorNear=` applied; one object per level either way. */
 let ACTIVE = SETTINGS;
 
 function applyOverrides() {
-  if (OFF.length === 0 && NEAR === 1 && HIDE.length === 0 && PIXELS === 1) {
+  if (OFF.length === 0 && NEAR === 1 && HIDE.length === 0 && PIXELS === 1 && EXTRAS === null) {
     ACTIVE = SETTINGS;
     return;
   }
@@ -171,7 +258,8 @@ function applyOverrides() {
   };
   const off = (base) => Object.assign({}, ...OFF.map((name) => change(name, base)));
   const levelOf = (name) => {
-    const base = { ...SETTINGS[name], ...off(SETTINGS[name]) };
+    const own = name === "ultra" && EXTRAS ? { ...SETTINGS[name], ...EXTRAS } : SETTINGS[name];
+    const base = { ...own, ...off(own) };
     const impostors = { ...base.impostors, near: base.impostors.near * NEAR, ...(OFF.includes("impostors") ? { reach: 0 } : {}) };
     // No impostors: no animal pictures either (the animals draw in 3D up to `drawReach`).
     const animals = { ...base.animals, ...(OFF.includes("impostors") ? { pictureReach: 0 } : {}) };
@@ -179,6 +267,16 @@ function applyOverrides() {
     return level({ ...base, impostors, animals, hide: Object.freeze([...HIDE]), extraShare: (base.extraShare ?? 1) * PIXELS });
   };
   ACTIVE = Object.freeze(Object.fromEntries(QUALITY_LEVELS.map((name) => [name, levelOf(name)])));
+}
+
+/**
+ * Merges `changes` into Ultra's settings (the live Cinematic level, liveCinematic.js); `?off=` switches still apply
+ * over them. Null puts Ultra back.
+ * @param {object|null} changes
+ */
+export function setUltraExtras(changes) {
+  EXTRAS = changes;
+  applyOverrides();
 }
 
 /**
@@ -308,7 +406,7 @@ export function qualitySettings(level) {
  * riders pick.
  */
 export function videoOverlaySettings() {
-  return Object.freeze({ ...SETTINGS.low, shadows: true, shadowMapSize: 1024, shadowHalf: 30, shadowCache: null, riders: Object.freeze({ full: 4, reach: 300 }) });
+  return Object.freeze({ ...SETTINGS.low, shadows: true, shadowMapSize: 1024, shadowHalf: 30, shadowCache: null, riders: Object.freeze({ full: 4, reach: 300, kit: 512 }) });
 }
 
 /**

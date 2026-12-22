@@ -52,7 +52,7 @@ import { planClouds } from "../world/clouds.js";
 import { planWorld } from "../world/plan/index.js";
 import { ROAD_KIND, junctionPads, roadStrips } from "../world/plan/roadStrips.js";
 import { riverStrips } from "../world/plan/riverStrips.js";
-import { streetStrips, townCrossings } from "../world/plan/streetStrips.js";
+import { streetStrips, townCrossings, townEdges } from "../world/plan/streetStrips.js";
 import { mergeStrips } from "../world/plan/strips.js";
 import { buildBridges } from "./bridges.js";
 import { buildRoadPosts } from "./roadPosts.js";
@@ -96,6 +96,9 @@ export function groundExtent(terrain, { margin = 450, cell = 16, horizon = 4200 
   return { bounds, water, horizon: huge ? Math.hypot(bounds.x1 - bounds.x0, bounds.z1 - bounds.z0) / 2 + horizon : horizon, center, huge };
 }
 
+/** Metres between the near ground mesh's vertices. */
+const nearCell = (ground) => (ground.huge ? 144 : 16);
+
 /**
  * The ground as grids for the worker's typed-array hand-over: a fine one over
  * `groundExtent`'s box, plus a coarse one out to the horizon.
@@ -106,7 +109,7 @@ export function buildGroundGrids(terrain, ground, { season, long, regions, landU
   const farCell = long ? 400 : 140;
   const reach = Math.ceil(ground.horizon / farCell) * farCell;
   return {
-    near: groundGrid(terrain, { ...options, bounds: ground.bounds, cell: ground.huge ? 144 : 16 }),
+    near: groundGrid(terrain, { ...options, bounds: ground.bounds, cell: nearCell(ground) }),
     far: groundGrid(terrain, { ...options, bounds: { x0: cx - reach, z0: cz - reach, x1: cx + reach, z1: cz + reach }, cell: farCell }),
     // The darkening round the trees, hedges and rows baked into the paint (`casters`, groundShadeBake.js).
     ...(landUse ? { paint: shadeLandPaint(paintLandUse(landUse.parcels, { bounds: ground.bounds, season }), casters) } : {}),
@@ -375,6 +378,8 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // On a network the ridden route runs on roads of the index: those aren't "other" roads to it.
   const ridden = new Set(network ? roads.filter((road) => sharedStretches(road, [route]).length > 0) : []);
   const pads = network ? junctionPads(network) : null;
+  // Snow is ploughed up against the kerbs: no gutter to see in winter.
+  const townEdge = biome.road.bank ? null : townEdges(plan.settlements);
   const strips = pads ? [pads] : [];
   const outsideBend = pads ? surfaceClearance(pads) : null;
   const posts = [];
@@ -397,6 +402,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
         rut: long ? null : (biome.road.rut ?? null),
         lift: i === 0 ? ROAD_LIFT.ridden : ROAD_LIFT.other,
         skip,
+        townEdge,
         ...(junctionPoints.length ? { bankAt, paintAt, outsideBend } : {}),
       }),
     );
@@ -406,7 +412,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   for (const end of ends) strips.push(roadStrips(end, { bank: biome.road.bank, rut: biome.road.rut }));
   // The towns' streets, squares and pavements and the farms' drives ride with the road.
   const groundHeight = heightSampler(grids.near);
-  const streets = streetStrips(plan.settlements, { height: groundHeight }, { farms: plan.farms });
+  const streets = streetStrips(plan.settlements, terrain, { farms: plan.farms, ground: grids.near });
   const offPavement = surfaceClearance(streets, ROAD_KIND.pavement);
   strips.push(streets, townCrossings(plan.settlements));
 

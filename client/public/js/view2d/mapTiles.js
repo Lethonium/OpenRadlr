@@ -36,12 +36,12 @@ const WALL = [0.7, 0.67, 0.6];
 const VINE = [0.34, 0.5, 0.2];
 const FLAMME = "#d8262b";
 /** Road quads, drawn in this order (first underneath). The gravel verge, bank and ruts are left to the ground's own paint. */
-const ROAD_ORDER = Object.freeze([ROAD_KIND.pavement, ROAD_KIND.asphalt, ROAD_KIND.edge, ROAD_KIND.marking]);
+const ROAD_ORDER = Object.freeze([ROAD_KIND.pavement, ROAD_KIND.gutter, ROAD_KIND.asphalt, ROAD_KIND.edge, ROAD_KIND.marking]);
 
 /** Triangles of a mesh by the tiles their box touches: `Map<"tx,tz", number[]>` of index offsets. */
-function bucketTriangles(positions, indices, only = null) {
+function bucketTriangles(positions, indices) {
   const buckets = new Map();
-  for (const k of only ?? Array.from({ length: indices.length / 3 }, (_, n) => n * 3)) {
+  for (let k = 0; k < indices.length; k += 3) {
     const xs = [positions[indices[k] * 3], positions[indices[k + 1] * 3], positions[indices[k + 2] * 3]];
     const zs = [positions[indices[k] * 3 + 2], positions[indices[k + 1] * 3 + 2], positions[indices[k + 2] * 3 + 2]];
     const [i0, i1] = [Math.floor(Math.min(...xs) / MAP_TILE_M), Math.floor(Math.max(...xs) / MAP_TILE_M)];
@@ -56,15 +56,6 @@ function bucketTriangles(positions, indices, only = null) {
     }
   }
   return buckets;
-}
-
-/** The shared road now has only centre paint. Skip gravel and snow geometry the map never draws. */
-export function roadTriangles({ indices, kinds }) {
-  const keep = [];
-  for (let k = 0; k < indices.length; k += 3) {
-    if (ROAD_ORDER.includes(kinds[indices[k]])) keep.push(k);
-  }
-  return keep;
 }
 
 /** The turn (the world's rotation.y) the 3D layers give a building baked unturned; the map rotates by its negative. */
@@ -125,7 +116,7 @@ export function createMapTiles({ scene, index, sampler, store, createCanvas }) {
   let dirty = []; // tiles of this frame whose scenery has a new sprite: {tile, tx, tz, look, priority}
   const tiles = new Map(); // key -> {canvas, ground, used: Map<jobKey, sprite|null>, signature}
   const sprites = spriteIndex();
-  const roadBuckets = bucketTriangles(scene.roads.strips.positions, scene.roads.strips.indices, roadTriangles(scene.roads.strips));
+  const roadBuckets = bucketTriangles(scene.roads.strips.positions, scene.roads.strips.indices);
   const riverBuckets = bucketTriangles(scene.rivers.strips.positions, scene.rivers.strips.indices);
   const roadColors = roadPalette(scene.roads.style);
   const size = MAP_TILE_M * MAP_TILE_PPM;
@@ -362,5 +353,6 @@ function roadPalette(style) {
   set(ROAD_KIND.rut, style.rut?.color ?? style.surface);
   set(ROAD_KIND.edge, style.edge);
   set(ROAD_KIND.pavement, style.pavement ?? style.verge);
+  set(ROAD_KIND.gutter, style.pavement ?? style.verge);
   return colors;
 }

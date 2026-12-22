@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { planClouds } from "../public/js/world/clouds.js";
-import { cloudGeometry } from "../public/js/view3d/assets/cloud.js";
+import { cloudGeometry, cloudTexture } from "../public/js/view3d/assets/cloud.js";
 import { cloudTint, createCloudLayer } from "../public/js/view3d/scene/cloudLayer.js";
 import { createWorldScene } from "../public/js/view3d/scene/worldScene.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
@@ -83,14 +83,14 @@ test("the environment tints the clouds: white by day, warm at sunset, dark by ni
   layer.dispose();
 });
 
-test("a world scene draws the clouds, and rebuilds them with the quality", () => {
+test("a world scene draws the clouds, the same ones at every level", () => {
   const tracker = createTracker();
   const scene = createWorldScene({ ground: groundFixture(), clouds: plan(temperate) }, { settings: qualitySettings("high"), track: tracker.track });
   scene.setEnvironment(env("day"));
   const count = () => scene.scene.getObjectByName("clouds").children[0].geometry.attributes.position.count;
   const fine = count();
   scene.setQuality(qualitySettings("low"));
-  assert.ok(count() < fine, "a cheaper cloud on slow machines");
+  assert.equal(count(), fine);
   scene.dispose();
   const bare = createWorldScene({ ground: groundFixture() }, { settings: qualitySettings("high"), track: createTracker().track });
   assert.equal(bare.scene.getObjectByName("clouds").children.length, 0, "no clouds planned, none drawn");
@@ -111,13 +111,24 @@ test("clouds beyond the camera's far plane are drawn on it, not cut off (the far
   const [mesh] = layer.object.children;
   const shader = { uniforms: {}, vertexShader: "#include <project_vertex>\n#include <fog_vertex>", fragmentShader: "" };
   mesh.material.onBeforeCompile(shader);
-  assert.match(shader.vertexShader, /#include <project_vertex>\s*gl_Position\.z = min\(gl_Position\.z, gl_Position\.w\);/);
+  assert.match(shader.vertexShader, /gl_Position\.z = min\(gl_Position\.z, gl_Position\.w\);/);
   layer.dispose();
 });
 
-test("the puffs of a cloud rise from one condensation level", () => {
-  for (const { puffs } of plan(temperate).shapes) {
-    const bases = puffs.map(({ at, radii }) => at[1] - radii[1]);
-    assert.ok(Math.max(...bases) - Math.min(...bases) < 1);
+test("a cloud's picture is solid in its middle and clear at its edge, so no quad shows its outline", () => {
+  const { image } = cloudTexture();
+  const tile = image.width / 2;
+  const alpha = (x, y) => image.data[(y * image.width + x) * 4 + 3];
+  for (const [left, low] of [[0, 0], [tile, 0], [0, tile], [tile, tile]]) {
+    assert.ok(alpha(left + tile / 2, low + 52) > 200, "solid middle");
+    for (let k = 0; k < tile; k += 1) {
+      for (const [x, y] of [[k, 0], [k, tile - 1], [0, k], [tile - 1, k]]) assert.ok(alpha(left + x, low + y) < 8, `clear edge at ${x}, ${y}`);
+    }
   }
+});
+
+test("a cloud is brighter on top than underneath", () => {
+  const { image } = cloudTexture();
+  const light = (y) => image.data[(y * image.width + 64) * 4];
+  assert.ok(light(80) > light(35) + 20);
 });

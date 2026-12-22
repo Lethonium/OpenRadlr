@@ -100,6 +100,8 @@ export function sceneTarget(width, height, samples) {
 }
 
 export class Engine {
+  /** null: shadow maps as the level says; true/false: drawn this frame or not (a cinematic recording). */
+  shadowHold = null;
   #createPost;
   #setTimeout;
   #onDispose;
@@ -279,8 +281,10 @@ export class Engine {
     // (`shadowCache`), only when the scene asks (`refreshShadows`).
     const every = this.settings.shadowEvery ?? 1;
     const cached = Boolean(this.settings.shadowCache);
-    renderer.shadowMap.autoUpdate = every <= 1 && !cached;
+    renderer.shadowMap.autoUpdate = every <= 1 && !cached && this.shadowHold === null;
     if (every > 1 && !cached) renderer.shadowMap.needsUpdate = this.#frames % every === 0;
+    // A cinematic recording draws the shadow maps only when it moves the sun (bench/filmRun.js).
+    if (this.shadowHold !== null) renderer.shadowMap.needsUpdate = this.shadowHold;
     this.#frames += 1;
     // A used shader's uniforms are known already: asking again costs nothing.
     if (this.#unused.length) {
@@ -304,9 +308,9 @@ export class Engine {
     renderer.info?.reset();
   }
 
-  /** Draws a cached sun shadow map (`settings.shadowCache`) again in this frame. */
+  /** Draws a cached sun shadow map (`settings.shadowCache`, or a cinematic sun point's, `shadowHold`) again in this frame. */
   refreshShadows() {
-    if (this.settings.shadowCache) this.renderer.shadowMap.needsUpdate = true;
+    if (this.settings.shadowCache || this.shadowHold !== null) this.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Draw calls and triangles since the last `beginFrame` (the dev `?stats` readout). */

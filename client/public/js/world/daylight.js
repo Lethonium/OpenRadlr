@@ -101,13 +101,15 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
  * (night is lifted), the key and the hemisphere's strength and sky colour
  * (sRGB; the zenith is far too dark and blue to light a night, and the day
  * sky is brighter and whiter than its zenith), and the exponential-squared
- * fog's density per metre, about 2% of the view left at twelve kilometres by day.
+ * fog's density per metre, about 2% of the view left at twelve kilometres by day. `bounce` is how
+ * many times the ground's own colour lights what faces away from the sky: the sunlit land all round throws light back,
+ * without which shaded walls, kerbs and crowns read as black.
  */
 export const LOOKS = Object.freeze({
-  day: Object.freeze({ exposure: 1.05, sun: 3.1, hemi: 1.16, hemiSky: [0.84, 0.93, 1.0], fog: 0.00016 }),
-  golden: Object.freeze({ exposure: 1.05, sun: 2.6, hemi: 0.9, hemiSky: [1.0, 0.82, 0.67], fog: 0.0002 }),
-  dusk: Object.freeze({ exposure: 1.1, sun: 2.0, hemi: 0.6, hemiSky: [0.62, 0.5, 0.62], fog: 0.00024 }),
-  night: Object.freeze({ exposure: 1.5, sun: 1.8, hemi: 1.4, hemiSky: [0.25, 0.36, 0.62], fog: 0.00026 }),
+  day: Object.freeze({ exposure: 1.05, sun: 3.1, hemi: 0.95, hemiSky: [0.84, 0.93, 1.0], bounce: 3, fog: 0.00016 }),
+  golden: Object.freeze({ exposure: 1.05, sun: 2.6, hemi: 0.9, hemiSky: [1.0, 0.82, 0.67], bounce: 2.4, fog: 0.0002 }),
+  dusk: Object.freeze({ exposure: 1.1, sun: 2.0, hemi: 0.6, hemiSky: [0.62, 0.5, 0.62], bounce: 1.5, fog: 0.00024 }),
+  night: Object.freeze({ exposure: 1.5, sun: 1.8, hemi: 1.4, hemiSky: [0.25, 0.36, 0.62], bounce: 1, fog: 0.00026 }),
 });
 /** Winter's air is hazier (the reference adds as much again), and the fog leans this far towards the sky's top colour. */
 const WINTER_FOG = 1.8;
@@ -196,7 +198,8 @@ export function environmentAt(preset, season, { haze = 1, weather, precipitation
     skyHorizon: greyed(horizon),
     skyBottom: Object.freeze(mix(horizon, ground, 0.6)),
     hemiSky: linear(look.hemiSky),
-    hemiGround: ground,
+    // Tint the reflected light without multiplying the full snow albedo by the bounce gain.
+    hemiGround: Object.freeze(mix(linear(preset.ground), ground, 0.35).map((v) => v * look.bounce * (1 - 0.5 * overcast))),
     fogColor: greyed(mix(horizon, linear(preset.zenith), FOG_SKY_MIX)),
     sunIntensity: look.sun * (1 - SUN_DIM * overcast),
     sunShare: 1 - SUN_DIM * overcast,

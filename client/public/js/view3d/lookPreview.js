@@ -8,10 +8,15 @@ import { createOwner } from "./assets/owner.js";
 import { createClassicCyclist } from "./assets/riders/classicCyclist.js";
 import { createCyclist } from "./assets/riders/cyclist.js";
 import { PreviewTicker, Turntable } from "./lookTurntable.js";
+import { createWardrobe } from "./scene/kitQueue.js";
 
 /** How the rider pedals. */
 const RIDE = Object.freeze({ cadence: 82, speed: 7 });
 const MAX_PIXEL_RATIO = 2;
+/** How far the standing rider is from the bike, metres. */
+const BESIDE = 0.66;
+/** The preview's kit, texels: it is looked at closely. */
+const KIT_SIZE = 1024;
 
 export class LookPreview {
   #renderer;
@@ -21,6 +26,10 @@ export class LookPreview {
   #uniforms = createSharedUniforms();
   #cyclist = null;
   #owner = null;
+  #wardrobe = createWardrobe({ track: (resource) => resource, size: KIT_SIZE });
+  #kit = null;
+  #stance = "ride";
+  #sharpening = 0;
   #ticker;
   #resizes = null;
   #time = 0;
@@ -115,20 +124,54 @@ export class LookPreview {
   /** Shows `look`; `classic` draws the classic rider and bike. */
   setLook(look, classic = false) {
     const owner = createOwner();
-    const cyclist = classic ? createClassicCyclist(look, { own: owner.own, uniforms: this.#uniforms }) : createCyclist(look, { own: owner.own, uniforms: this.#uniforms, seed: 1 });
+    this.#kit?.dispose();
+    let texture = null;
+    let cyclist = null;
+    this.#kit = classic ? null : this.#wardrobe.dress(look, { wear: (next) => (cyclist ? cyclist.setKit(next) : (texture = next)) });
+    cyclist = classic ? createClassicCyclist(look, { own: owner.own, uniforms: this.#uniforms }) : createCyclist(look, { own: owner.own, uniforms: this.#uniforms, seed: 1, texture });
     if (this.#cyclist) this.#stand.remove(this.#cyclist.object);
     this.#owner?.disposeAll();
     this.#cyclist = cyclist;
     this.#owner = owner;
     cyclist.object.traverse((child) => child.isMesh && (child.castShadow = true));
-    // A trailer makes the rider about 3 m long: centre it on the stand and step the camera back so it all shows.
-    const towing = !!cyclist.trailer;
-    cyclist.object.position.set(towing ? 0.45 : 0, 0, 0.15);
-    this.#camera.position.set(0.2, 1.45, towing ? 5.8 : 4.6);
-    this.#camera.lookAt(0.1, 0.8, 0);
     this.#stand.add(cyclist.object);
-    cyclist.ride(0, this.#rideState());
+    this.#pose(0);
     this.#draw();
+    this.#sharpen();
+  }
+
+  /** Shows the rider riding (`ride`) or standing next to the bike (`beside`). */
+  setStance(stance) {
+    if (stance === this.#stance) return;
+    this.#stance = stance;
+    this.#pose(0);
+    if (!this.#ticker.running) this.#draw();
+  }
+
+  #pose(dt) {
+    const cyclist = this.#cyclist;
+    if (!cyclist) return;
+    const beside = this.#stance === "beside" && Boolean(cyclist.rider.poseStand);
+    cyclist.ride(beside ? 0 : dt, beside ? { cadence: 0, speed: 0, t: 0 } : this.#rideState());
+    // Rider and bike part to either side of the stand's middle.
+    cyclist.rider.object.position.z = beside ? BESIDE : 0;
+    // A trailer makes the rider about 3 m long, a standing rider is taller: step the camera back so it all shows.
+    const towing = Boolean(cyclist.trailer);
+    cyclist.object.position.set(towing ? 0.45 : 0, 0, beside ? 0.15 - BESIDE / 2 : 0.15);
+    this.#camera.position.set(0.2, 1.45, towing ? 5.8 : beside ? 5.5 : 4.6);
+    this.#camera.lookAt(0.1, beside ? 0.88 : 0.8, 0);
+    if (beside) cyclist.rider.poseStand(this.#reducedMotion ? 0 : this.#time);
+  }
+
+  /** Paints the kit sharper over the next frames, and draws it (nothing else does with reduced motion). */
+  #sharpen() {
+    globalThis.cancelAnimationFrame(this.#sharpening);
+    if (!this.#wardrobe.waiting()) return;
+    this.#sharpening = globalThis.requestAnimationFrame(() => {
+      this.#wardrobe.step();
+      if (!this.#ticker.running) this.#draw();
+      this.#sharpen();
+    });
   }
 
   #rideState() {
@@ -159,7 +202,7 @@ export class LookPreview {
   #step(dt) {
     this.#time += dt;
     this.#turntable.update(dt);
-    this.#cyclist?.ride(dt, this.#rideState());
+    this.#pose(dt);
     this.#draw();
   }
 
@@ -177,6 +220,8 @@ export class LookPreview {
 
   dispose() {
     this.stop();
+    globalThis.cancelAnimationFrame(this.#sharpening);
+    this.#kit?.dispose();
     this.#resizes?.disconnect();
     this.#owner?.disposeAll();
     this.#removeDrag();

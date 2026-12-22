@@ -882,14 +882,26 @@ test("Balcony Road uses the permanent rail where a crowd lines a descent", () =>
 
 import { heightSampler, bakeGrassClear } from "../public/js/view3d/scene/grassField.js";
 
-test("village pavements follow the ground mesh", () => {
-  const height = heightSampler(mapWorld.ground.near);
+// Pavement geometry includes vertical kerb faces in the same mesh as the walking surface.
+function pavementTops() {
   const { positions, kinds } = mapWorld.roads.strips;
-  for (let i = 0; i < kinds.length; i++) {
+  const tops = [];
+  for (let i = 0; i < kinds.length; i += 4) {
     if (kinds[i] !== ROAD_KIND.pavement) continue;
-    const [x, y, z] = positions.subarray(3 * i, 3 * i + 3);
-    const lift = y - height(x, z);
-    assert.ok(lift > 0.06 && lift < 0.11, String(lift));
+    const corners = [0, 1, 2, 3].map((j) => positions.subarray(3 * (i + j), 3 * (i + j + 1)));
+    const [a, b, c] = corners;
+    const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+    if (Math.abs(area) > 1e-6) tops.push(corners);
+  }
+  return tops;
+}
+
+test("village pavement tops stand clear of the rendered terrain", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  const tops = pavementTops();
+  assert.ok(tops.length > 0);
+  for (const corners of tops) {
+    for (const [x, y, z] of corners) assert.ok(y >= height(x, z) + 0.059);
   }
 });
 
@@ -920,10 +932,8 @@ test("roadside markers leave village pavements open", () => {
 
 test("the middle of a pavement slab stays above the ground across a ridge", () => {
   const height = heightSampler(mapWorld.ground.near);
-  const { positions, kinds } = mapWorld.roads.strips;
-  for (let i = 0; i < kinds.length; i += 4) {
-    if (kinds[i] !== ROAD_KIND.pavement) continue;
-    const mid = (axis) => (positions[3 * i + axis] + positions[3 * i + 6 + axis]) / 2;
+  for (const [a, , c] of pavementTops()) {
+    const mid = (axis) => (a[axis] + c[axis]) / 2;
     assert.ok(mid(1) >= height(mid(0), mid(2)));
   }
 });

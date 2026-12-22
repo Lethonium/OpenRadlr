@@ -68,8 +68,8 @@ const roadTriangles = (scene) => {
 
 test("the valley world keeps its density", () => {
   const scene = buildSceneNow(JSON.parse(readFileSync(new URL("../../routes/rolling-hills.json", import.meta.url))));
-  // One centre line outside villages, town streets, pavements and roadside posts.
-  assert.equal(roadTriangles(scene), 36210);
+  // Road strips, gutters, crossings, town streets and posts clear of furniture.
+  assert.equal(roadTriangles(scene), 40418);
 });
 
 test("a long route's world is thinned to a size a browser can build", () => {

@@ -147,10 +147,13 @@
 
 /* Footer action bar */
 .m-screen-foot {
-  grid-area: foot; display: flex; align-items: center; gap: var(--m-s3);
+  grid-area: foot; display: flex; align-items: center; gap: var(--m-s3); min-width: 0;
   padding: var(--m-s4) var(--m-s6) var(--m-s5); border-top: 1px solid var(--m-line);
   background: linear-gradient(transparent, rgba(0,0,0,.25));
 }
+/* A long workout name ends in an ellipsis instead of pushing the primary past the edge. */
+.m-screen-foot .m-btn.m-primary { min-width: 0; }
+.m-screen-foot .m-btn.m-primary .m-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ============================================================
    4. CONTROLS — one control per kind of choice
@@ -303,6 +306,9 @@ label.m-btn { color: var(--m-ink); }
 .m-stage-actions { position: absolute; left: var(--m-s4); right: var(--m-s4); bottom: var(--m-s4); display: flex; gap: var(--m-s2); align-items: center; z-index: 1; }
 .m-stage-actions .m-rotate { margin-left: auto; color: rgba(255,255,255,.8); font-size: var(--m-t-sm); display: flex; gap: var(--m-s2); align-items: center; }
 .m-stage-actions .m-rotate svg { width: 18px; height: 18px; }
+.m-stage-actions .m-seg { flex: none; }
+.m-stage-actions #look-surprise { min-width: 0; }
+.m-stage-actions #look-surprise span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-look-side { display: grid; grid-template-rows: auto 1fr; min-height: 0; overflow: hidden; }
 .m-look-side .m-tabs { margin: var(--m-s4) var(--m-s4) 0; }
 .m-look-options { overflow-y: auto; padding: var(--m-s5); display: grid; gap: var(--m-s5); align-content: start; scrollbar-width: thin; }
@@ -425,6 +431,31 @@ label.m-btn { color: var(--m-ink); }
 .m-confirm .m-row .m-btn { flex: 1 1 140px; }
 
 
+/* Workout picker: a list of rows and a detail of the picked one (Training page) */
+.m-workouts { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1.4fr); gap: var(--m-s4); }
+.m-workouts:has(.m-wlist[hidden]) { grid-template-columns: 1fr; }
+.m-wlist { display: grid; gap: var(--m-s2); align-content: start; }
+/* Two lines (name, then minutes and difficulty) in the narrow list column; one line on a phone, where the list is full width. */
+.m-wrow {
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; width: 100%; min-height: var(--m-tap);
+  padding: var(--m-s2) var(--m-s3); border-radius: var(--m-r-sm); border: 2px solid var(--m-line); background: var(--m-glass-2);
+  color: var(--m-ink); font-size: var(--m-t-sm); font-weight: 600; text-align: left; cursor: pointer;
+  transition: border-color .15s, background .15s, transform .1s;
+}
+.m-wrow:active { transform: scale(.98); }
+.m-wrow[aria-pressed="true"] { border-color: var(--m-accent); background: var(--m-accent-soft); }
+.m-wrow .m-wmin { color: var(--m-ink-3); font-size: var(--m-t-xs); font-weight: 400; }
+@media (hover: hover) { .m-wrow:hover { border-color: var(--m-line-strong); } }
+.m-wlist[hidden] { display: none; }
+/* Beside the list, the detail stays in view while a long list scrolls (its own column: it covers nothing). */
+.m-wdetail { display: grid; gap: var(--m-s3); align-content: start; min-width: 0; position: sticky; top: var(--m-s4); align-self: start; }
+/* Ids: the old .menu-page h3 rule in styles.css is more specific than a class. */
+.m-wdetail :is(#workout-detail-name, #ftp-test-heading) { margin: 0; font-size: var(--m-t-lg); font-weight: 700; }
+.m-wdetail #workout-info, .m-wftp { display: grid; gap: var(--m-s2); }
+.m-wdetail .canvas-workout-preview { width: 100%; height: 120px; }
+.m-wback { display: none; justify-self: start; }
+.m-wdetail :is(#workout-info, #workout-own)[hidden], .m-wftp[hidden] { display: none; }
+
 /* ============================================================
    7. RESPONSIVE — by the app's own width, not the device
    ============================================================ */
@@ -446,6 +477,14 @@ label.m-btn { color: var(--m-ink); }
 }
 /* Phone: bottom tab bar, stacked character screen, sheets from the bottom */
 @container app (max-width: 640px) {
+  .m-workouts { grid-template-columns: 1fr; }
+  .m-wdetail { position: static; }
+  .m-wrow { flex-direction: row; justify-content: space-between; align-items: center; gap: var(--m-s3); }
+  .m-wrow .m-wmin { font-size: var(--m-t-sm); white-space: nowrap; }
+  /* Drill-down: the list, or (after a row tap, or while a test runs) the detail in its place with a way back. */
+  .m-workouts:not([data-detail-open]):not(:has(.m-wlist[hidden])) .m-wdetail { display: none; }
+  .m-workouts[data-detail-open] .m-wlist { display: none; }
+  .m-workouts[data-detail-open]:not(:has(.m-wlist[hidden])) .m-wback { display: inline-flex; }
   .m-screen {
     grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto;
     grid-template-areas: "head" "main" "foot" "nav";

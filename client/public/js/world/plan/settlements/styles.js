@@ -6,6 +6,9 @@
 /** Width of a settlement's main road entry, metres: the road itself is drawn by the road layer. */
 export const MAIN_WIDTH = 7.4;
 
+/** The kerb sweeps around a smaller, 55 cm garden-side radius. */
+export const cornerRadius = (pavement) => pavement + 0.55;
+
 /** The kinds of settlement the island knows. */
 export const SETTLEMENT_KIND = Object.freeze({
   city: "city",

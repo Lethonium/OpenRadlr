@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import * as THREE from "../public/js/three.js";
-import { ATLAS, BARN_DOORS, FACADE_STYLES, SURFACES, TILES, dressBuilding, drawFacadeAtlas, facadeTexture, facadeTint, tileRect, tiledGable } from "../public/js/view3d/assets/buildings/facades.js";
+import { ATLAS, BARN_DOORS, BAY, FACADE_STYLES, SURFACES, TILES, WINDOW, dressBuilding, drawFacadeAtlas, facadeTexture, facadeTint, tileRect, tiledGable } from "../public/js/view3d/assets/buildings/facades.js";
 import { BUILDINGS } from "../public/js/view3d/assets/buildings/index.js";
 import { createBuildingMaterials } from "../public/js/view3d/scene/buildingMerge.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
@@ -214,4 +214,25 @@ test("the atlas is painted once a page: every facade texture (a baked sprite's b
   assert.deepEqual(a.image.data.subarray(0, 64), drawFacadeAtlas().subarray(0, 64));
   a.dispose();
   b.dispose();
+});
+
+test("the parts' depth is baked in: glass is darker under its lintel, a wall darker right under a sill", () => {
+  const data = drawFacadeAtlas();
+  const { size, tile, grid } = ATLAS;
+  const index = TILES.cottage.bay;
+  const brightness = (x, y) => {
+    let sum = 0;
+    // A few texels along x, so the plaster's grain evens out.
+    for (let i = -6; i <= 6; i += 1) {
+      const column = (index % grid) * tile + Math.round((x / BAY.width) * tile) + i;
+      const row = Math.floor(index / grid) * tile + Math.round((y / BAY.height) * tile);
+      sum += data[(row * size + column) * 4 + 1] / 13;
+    }
+    return sum;
+  };
+  const x = WINDOW.x - WINDOW.glass[0] / 4;
+  const topOfGlass = WINDOW.y + WINDOW.glass[1] / 2;
+  assert.ok(brightness(x, topOfGlass - 0.05) < brightness(x, topOfGlass - 0.25) * 0.9, "under the lintel");
+  const sill = WINDOW.y + WINDOW.sill[2] - WINDOW.sill[1] / 2;
+  assert.ok(brightness(x, sill - 0.05) < brightness(x, sill - 0.4) * 0.85, "under the sill");
 });

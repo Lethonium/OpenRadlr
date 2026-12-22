@@ -123,7 +123,6 @@ export const temperate = Object.freeze({
       offset: Object.freeze([2.2, 0.3, 1.0]),
       puffRadius: Object.freeze([0.6, 0.5]),
       squash: Object.freeze([0.5, 0.8]),
-      segments: Object.freeze([5, 10]),
     }),
   }),
   rock: COLORS.rock,
