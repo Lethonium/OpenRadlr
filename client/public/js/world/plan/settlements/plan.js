@@ -75,7 +75,7 @@ function stampSettlement(masks, layout) {
     // The main street's road is the network's: its pavements, outside its road and verge (as streetStrips.js), only
     // move the grass line out, to their edge.
     const half = street.existing ? roadHalfWidth(street.route?.lanes ?? 4) + VERGE : street.width / 2;
-    if (street.draw !== false) stampPavementGap(masks, street.points, half + (street.pavement ?? layout.pavement) + 0.4);
+    if (street.draw !== false) stampPavementGap(masks, street.points, half + (street.pavement ?? layout.pavement));
     if (street.existing) continue;
     for (let i = 1; i < street.points.length; i += 1) {
       const [a, b] = [street.points[i - 1], street.points[i]];

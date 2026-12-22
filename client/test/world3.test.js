@@ -908,10 +908,8 @@ test("village pavement tops stand clear of the rendered terrain", () => {
 test("grass stays off paved footpaths along the Valley's cycling roads", () => {
   const { data, x0, z0, width, columns } = bakeGrassClear(mapWorld.plan.masks);
   const cell = width / columns;
-  const { positions, kinds } = mapWorld.roads.strips;
-  for (let i = 0; i < kinds.length; i += 4) {
-    if (kinds[i] !== ROAD_KIND.pavement) continue;
-    const mid = (axis) => (positions[3 * i + axis] + positions[3 * i + 6 + axis]) / 2;
+  for (const [a, , c] of pavementTops()) {
+    const mid = (axis) => (a[axis] + c[axis]) / 2;
     const x = (mid(0) - x0) / cell - 0.5;
     const z = (mid(2) - z0) / cell - 0.5;
     const k = Math.floor(z) * columns + Math.floor(x);

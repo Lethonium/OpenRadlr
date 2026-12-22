@@ -101,6 +101,11 @@ test("no grass grows on the main street's pavements, and the grass line is their
       for (const across of [inner + 0.3, (inner + outer) / 2, outer - 0.3]) assert.equal(grassClearAt(clear, x, side * across), 0, `pavement at ${x}, ${side * across}`);
       // The grass line is the pavement's outer edge: a cell's middle reads its distance from there.
       const [ci, cj] = [Math.floor((x - masks.x0) / masks.cell), Math.floor((side * (outer + 2) - masks.z0) / masks.cell)];
+      // At the cross street the pavement continues past the main street's edge.
+      if (x === 1200) {
+        assert.ok(roadGapAt(masks, ci, cj) < 0, "the side street stays clear on both sides");
+        continue;
+      }
       const middle = Math.abs(masks.z0 + (cj + 0.5) * masks.cell);
       assert.ok(Math.abs(roadGapAt(masks, ci, cj) - (middle - outer)) < 0.2, `grass line at ${x}, side ${side}`);
     }
