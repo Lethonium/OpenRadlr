@@ -9,6 +9,8 @@ import { GOLD, LOOK_SLOTS, isUnlocked, piecesOf } from "../profile/riderLook.js"
 import { RIDER_SKINS } from "../view3d/assets/riders/look.js";
 
 export const LOOK_GROUPS = ["body", "kit", "head", "bike"];
+/** The page's order of the slots: the body first, the rest as in the catalogue (whose order is the code's). */
+const SLOT_ORDER = ["body", ...Object.keys(LOOK_SLOTS).filter((id) => id !== "body")];
 const SECRET = new Set(ACHIEVEMENTS.filter((a) => a.secret).map((a) => a.id));
 const CM_PER_INCH = 2.54;
 /** A segment row holds at most this many options, each at most this many characters; more is a set of cards. */
@@ -44,7 +46,7 @@ export function lookPageModel(choice, earned, units = "metric") {
   return LOOK_GROUPS.map((group) => ({
     id: group,
     title: t(`look.group.${group}`),
-    slots: Object.entries(LOOK_SLOTS)
+    slots: SLOT_ORDER.map((id) => [id, LOOK_SLOTS[id]])
       .filter(([, slot]) => slot.group === group)
       .map(([id, slot]) => {
         const label = t(`look.slot.${id}`);

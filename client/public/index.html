@@ -130,6 +130,7 @@
     <link rel="modulepreload" href="js/view/events.js" />
     <link rel="modulepreload" href="js/view/externalLink.js" />
     <link rel="modulepreload" href="js/view/fpsMeter.js" />
+    <link rel="modulepreload" href="js/view/frameCap.js" />
     <link rel="modulepreload" href="js/view/ftpPrompt.js" />
     <link rel="modulepreload" href="js/view/ftpProvenance.js" />
     <link rel="modulepreload" href="js/view/ftpTestView.js" />
@@ -602,7 +603,8 @@
                     </div>
                     <div class="m-field">
                       <span id="start-graphics-label" class="m-field-label" data-i18n="viewPopover.graphics">Graphics</span>
-                      <select id="start-graphics" aria-labelledby="start-graphics-label"></select>
+                      <select id="start-graphics" aria-labelledby="start-graphics-label" aria-describedby="start-graphics-hint"></select>
+                      <span id="start-graphics-hint" class="m-hint" data-i18n="graphics.cinematicNote" hidden>Cinematic is experimental: it needs a powerful computer (about 30 fps on a recent Mac).</span>
                     </div>
                     <label class="m-switch-row">
                       <span class="m-field-label" data-i18n="viewPopover.fps">Frame rate</span>
@@ -806,6 +808,10 @@
                       <div class="m-stage-top"><p id="look-achievements" class="m-achv m-glass"></p></div>
                       <div class="m-stage-actions">
                         <button type="button" id="look-surprise" class="m-btn m-small"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span data-i18n="look.surprise">Surprise me</span></button>
+                        <div class="m-seg m-glass" id="look-stance" role="group" aria-label="Pose" data-i18n-attr="aria-label:look.stance">
+                          <button type="button" data-stance="ride" aria-pressed="true" data-i18n="look.stance.ride">Riding</button>
+                          <button type="button" data-stance="beside" aria-pressed="false" data-i18n="look.stance.beside">Standing</button>
+                        </div>
                         <span class="m-rotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg><span data-i18n="look.dragToTurn">Drag to turn</span></span>
                       </div>
                     </div>

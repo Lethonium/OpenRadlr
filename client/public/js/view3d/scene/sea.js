@@ -7,6 +7,7 @@
 import * as THREE from "../../three.js";
 import { NOISE_GLSL } from "./noiseGlsl.js";
 import { createOwner } from "./tracker.js";
+import { drawOrder } from "./drawOrder.js";
 
 /**
  * Plane size and subdivisions (a vertex every ~145 m, as a far lens stretches it anyway: the waves are a few tenths
@@ -153,9 +154,10 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uFar, uNight, uLight, uWinte
 /**
  * The sea layer at the grid's water level.
  * @param {{near: import("../../world/groundGrid.js").GroundGrid, far: import("../../world/groundGrid.js").GroundGrid}} ground
- * @param {{uniforms: {time: {value: number}}, track: import("./tracker.js").Tracker["track"]}} options
+ * @param {{uniforms: {time: {value: number}}, track: import("./tracker.js").Tracker["track"],
+ *   settings?: import("../quality.js").QualitySettings | null}} options
  */
-export function createSea(ground, { uniforms, track }) {
+export function createSea(ground, { uniforms, track, settings = null }) {
   const { own, disposeAll } = createOwner(track);
   const { near, far } = ground;
   const shader = {
@@ -189,8 +191,14 @@ export function createSea(ground, { uniforms, track }) {
   mesh.position.y = near.water;
   const eye = new THREE.Vector3();
 
+  const setQuality = (next) => {
+    mesh.renderOrder = drawOrder(next).sea;
+  };
+  setQuality(settings);
+
   return {
     object: mesh,
+    setQuality,
     /** Follows the camera in whole vertex steps, so the waves (a function of world position) never swim. */
     update({ camera }) {
       camera.getWorldPosition(eye);

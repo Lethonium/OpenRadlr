@@ -3,13 +3,17 @@
  * with a tractor and a solar slab, round bales, a garden fence and a gravel
  * yard. Local frame: the yard (58 x 46 m) centred near the origin, the front
  * and the gate toward +z. Winter whitens the roofs and heaps snow in the yard.
- * Restyled from the reference farmstead; the house is `house.js`'s, in the `style` the farm's region gives
+ * Restyled from the reference farmstead; the house is Cinematic's farmhouse as a light
+ * mesh (plotHouse.js), in the `style` the farm's region gives
  * (the season only whitens roofs and recolours the yard).
  */
 import { box, colour, cylinder, deepFreeze, ico, rod } from "../geom.js";
 import { defineBuilding } from "./building.js";
 import { bales, barn, shed, silo, tractor } from "./farmBuildings.js";
-import { HOUSE_STYLES, houseGeometry } from "./house.js";
+import { FARMHOUSE } from "./cinematic/farmstead.js";
+import { houseParts } from "./cinematic/house.js";
+import { HOUSE_STYLES } from "./house.js";
+import { plotHouse } from "./plotHouse.js";
 import { place } from "./shapes.js";
 
 const YARD = Object.freeze({ width: 58, depth: 46, centre: -2 });
@@ -26,11 +30,15 @@ const BARN_AT = Object.freeze([9, 0, -6]);
 
 export const farmstead = defineBuilding(
   { id: "farmstead", name: "Farmstead", description: "A farmhouse, gambrel barn, silos, machine shed with a tractor, bales and a garden fence on a gravel yard.", options: { style: { type: "select", values: HOUSE_STYLES, default: "cottage" }, silos: { type: "range", min: 0, max: 3, step: 1, default: 2 }, solar: { type: "bool", default: true } } }, // i18n-ok
-  ({ season, detail, dice, style = "cottage", silos = 2, solar = true }) => {
+  ({ season, detail, dice, seed, style = "cottage", silos = 2, solar = true }) => {
     const palette = PALETTE[season] ?? PALETTE.summer;
     const snowy = Boolean(palette.snowy);
     const { pick, range } = dice;
-    const house = houseGeometry({ style, season, detail, big: true, dice });
+    const plan = houseParts(style)({ seed: seed + 3, rules: FARMHOUSE, layout: true });
+    const light = plotHouse(plan, { season });
+    // A plan may have its door elsewhere than in front: then the middle of the front stands for it.
+    const door = light.door ?? { x: plan.main.x, z: plan.main.z + plan.main.d / 2 };
+    const house = { near: light.near.map((part) => part.geometry), far: light.far.map((part) => part.geometry), glows: light.glows };
     const barnParts = barn(palette, { snowy, detail });
     const near = [box(YARD.width, 0.2, YARD.depth, colour(palette.yard), 0, -0.02, YARD.centre)];
     const far = [];
@@ -65,6 +73,6 @@ export const farmstead = defineBuilding(
       for (const [i, tone] of (palette.flowers ?? palette.pumpkins ?? []).entries()) near.push(ico(0.22 + (palette.pumpkins ? 0.1 : 0), 0, colour(tone), -24 + i * 3.2 + range(-0.5, 0.5), 0.3, range(15.8, 17)));
       if (snowy) for (let i = 0; i < 6; i += 1) near.push(ico(range(0.9, 1.5), 0, colour("#f4f7fb"), range(-26, 26), 0.1, range(-22, 18)).scale(1, 0.35, 1));
     }
-    return { near, far, glows, width: YARD.width, depth: YARD.depth, eaves: house.eaves, door: { x: HOUSE_AT[0] + house.door.x, y: house.door.y, z: HOUSE_AT[2] + house.door.z } };
+    return { near, far, glows, width: YARD.width, depth: YARD.depth, eaves: plan.main.H, door: { x: HOUSE_AT[0] + door.x, y: 1.45, z: HOUSE_AT[2] + door.z } };
   },
 );

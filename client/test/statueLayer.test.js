@@ -116,3 +116,17 @@ test("an unknown material throws", () => {
   const { layer } = make();
   assert.throws(() => layer.setRows([row(gymAt(), ["squats"], "jade")]), /material/i);
 });
+
+test("a statue's surface is smooth over the seams of the kit", () => {
+  const { geometry } = bakeStatue({ pose: poseAt(CLIPS.squats, 0), material: { figure: [1, 1, 1] }, uniforms: createSharedUniforms() });
+  const { position, normal } = geometry.attributes;
+  const byPlace = new Map();
+  for (let i = 0; i < position.count; i += 1) {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => v.toFixed(5)).join();
+    byPlace.set(key, [...(byPlace.get(key) ?? []), [normal.getX(i), normal.getY(i), normal.getZ(i)]]);
+  }
+  // Between knee and hip: skin and shorts, no helmet edges.
+  const places = [...byPlace].filter(([key, list]) => list.length > 3 && Number(key.split(",")[1]) > 0.5 && Number(key.split(",")[1]) < 0.9);
+  const smooth = places.filter(([, list]) => list.every((n) => n[0] * list[0][0] + n[1] * list[0][1] + n[2] * list[0][2] > 0.999));
+  assert.ok(smooth.length > places.length * 0.98, `${smooth.length} of ${places.length}`);
+});

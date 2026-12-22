@@ -6,6 +6,9 @@ import * as THREE from "../public/js/three.js";
 import { BUILDINGS } from "../public/js/view3d/assets/buildings/index.js";
 import { HOUSE_STYLES } from "../public/js/view3d/assets/buildings/house.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
+import { FARMHOUSE } from "../public/js/view3d/assets/buildings/cinematic/farmstead.js";
+import { houseParts } from "../public/js/view3d/assets/buildings/cinematic/house.js";
+import { plotHouse } from "../public/js/view3d/assets/buildings/plotHouse.js";
 
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 const HOUSES = ["cathedral", "farmstead", "house", "streetLamp"];
@@ -19,7 +22,7 @@ const SEEDS = [1, 2, 3, 4, 5, 6];
 /** Triangle budgets from the plan: near, near without detail, far. */
 const BUDGET = {
   house: { near: 600, plain: 300, far: 24 },
-  farmstead: { near: 3000, plain: 3000, far: 80 },
+  farmstead: { near: 3000, plain: 3000, far: 140 },
   streetLamp: { near: 120, plain: 120, far: 12 },
   cathedral: { near: 4000, plain: 4000, far: 120 },
   lighthouse: { near: 2500, plain: 2500, far: 150 },
@@ -148,7 +151,7 @@ for (const id of IDS) {
 
 test("no building asks for Math.random: the seed decides", () => {
   const dir = new URL("../public/js/view3d/assets/buildings/", import.meta.url);
-  for (const file of readdirSync(dir)) assert.ok(!readFileSync(new URL(file, dir), "utf8").includes("Math.random"), file);
+  for (const file of readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".js"))) assert.ok(!readFileSync(new URL(file, dir), "utf8").includes("Math.random"), file);
 });
 
 test("houses differ from seed to seed", () => {
@@ -308,4 +311,17 @@ test("the balloon is a pear of two colours over a basket", () => {
 
 test("a winter windmill is capped in snow", () => {
   assert.ok(whiteAbove(build("windmill", { season: "winter" }).near[0], 9) > whiteAbove(build("windmill", { season: "summer" }).near[0], 9));
+});
+
+test("a farmstead's house is Cinematic's farmhouse: the same height and width", () => {
+  const box = (list) => list.reduce((all, { geometry }) => all.union(new THREE.Box3().setFromBufferAttribute(geometry.attributes.position)), new THREE.Box3());
+  for (const style of ["cottage", "stone"]) {
+    const plan = houseParts(style)({ seed: 5 + 3, rules: FARMHOUSE, layout: true });
+    const own = box(plotHouse(plan).near);
+    // The yard's south west holds only the house above the shed's roof.
+    const { position } = BUILDINGS.farmstead.parts({ style, seed: 5, season: "summer", detail: false }).near[0].geometry.attributes;
+    let top = 0;
+    for (let i = 0; i < position.count; i += 1) if (position.getX(i) < -8 && position.getZ(i) > -2) top = Math.max(top, position.getY(i));
+    assert.ok(Math.abs(top - own.max.y) < 0.01, `${style}: ${top} for ${own.max.y}`);
+  }
 });

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import * as THREE from "../public/js/three.js";
+import { BODY, PARTS } from "../public/js/view3d/assets/riders/person/body.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { lookOf } from "../public/js/view3d/assets/riders/look.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
@@ -33,7 +34,10 @@ function torsoPixel(cyclist) {
     if (child.material?.map?.isDataTexture) texture = child.material.map;
   });
   const { data, width } = texture.image;
-  const at = ((width / 4) * width + width / 4) * 4; // v 0 is row 0 after the flip; torso centre is u = v = 0.25
+  const { uv, part, bodies: { man } } = BODY;
+  // a point of the jersey between chest and shoulder, away from zip, hem and collar
+  const jersey = part.findIndex((one, i) => one === PARTS.indexOf("jersey") && Math.abs(man.position[i * 3 + 1] - 0.67) < 0.02 && Math.abs(man.position[i * 3 + 2]) > 0.02);
+  const at = (Math.floor(uv[jersey * 2 + 1] * width) * width + Math.floor(uv[jersey * 2] * width)) * 4;
   return [data[at], data[at + 1], data[at + 2]];
 }
 

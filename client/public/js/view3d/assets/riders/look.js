@@ -7,6 +7,7 @@ import { seededRandom } from "../../../world/noise.js";
 
 /**
  * @typedef {object} RiderLook
+ * @property {"woman" | "man"} [body] The body's build (default `man`).
  * @property {number} height Standing height in metres.
  * @property {number} weight Body mass in kilograms.
  * @property {keyof typeof RIDER_SKINS} skin
@@ -117,7 +118,7 @@ const FRAME_ACCENTS = Object.freeze(["#ffffff", "#f2c200", "#15161a", "#c8102e"]
 
 const PATTERN_CHANCE_SOLID = 0.3;
 const SHORTS_DARK_CHANCE = 0.8;
-const GLASSES_CHANCE = 0.25;
+const GLASSES_CHANCE = 0.9;
 const GLOVES_CHANCE = 0.6;
 const MIX_MULTIPLIER = 2654435761;
 const SOCK_WEIGHTS = Object.freeze([
@@ -176,8 +177,10 @@ export function lookOf(id) {
   // drawn after every earlier field, so those stay as they were before these pieces existed
   const sockHeight = pickWeighted(SOCK_WEIGHTS, rng());
   const hairStyle = pickWeighted(HAIR_WEIGHTS, rng());
-  const moustache = rng() < MOUSTACHE_CHANCE;
+  const moustached = rng() < MOUSTACHE_CHANCE;
   const helmetStyle = rng() < AERO_CHANCE ? "aero" : "road";
+  const body = rng() < 0.5 ? "woman" : "man";
+  const moustache = moustached && body === "man";
 
   return {
     height,
@@ -203,5 +206,6 @@ export function lookOf(id) {
     hairStyle,
     moustache,
     helmetStyle,
+    body,
   };
 }
