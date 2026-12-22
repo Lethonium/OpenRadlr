@@ -26,7 +26,7 @@ const FACING_GLSL = "vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
 const AT_MOST_FAR_GLSL = "gl_Position.z = min(gl_Position.z, gl_Position.w);"; // i18n-ok
 const facing = Object.assign(
   (shader) => {
-    shader.vertexShader = `attribute vec2 corner;\n${shader.vertexShader.replace("#include <project_vertex>", `${FACING_GLSL}\n${AT_MOST_FAR_GLSL}`)}`;
+    shader.vertexShader = `attribute vec2 corner;\n${shader.vertexShader.replace("#include <project_vertex>", `${FACING_GLSL}\n${AT_MOST_FAR_GLSL}`)}`; // i18n-ok
   },
   { key: "cloudFacing" },
 );
