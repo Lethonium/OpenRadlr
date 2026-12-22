@@ -7,6 +7,7 @@
 import * as THREE from "../../three.js";
 import { CROWNS } from "../../world/groundShadeBake.js";
 import { heightSampler } from "./grassField.js";
+import { grownRoadside, grownWoods } from "./houseClearance.js";
 import { createOwner } from "./tracker.js";
 
 /** How far round the focus trees get a patch, and how far the focus moves before they are chosen again, metres. */
@@ -62,13 +63,14 @@ function discGeometry(sides = 10) {
 const material = (own, opacity) => own(new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 
 /**
- * The trees that shade the ground: `[x, z, radius, strength]` of each plant of the plan's woods, verge and rows.
+ * The trees that shade the ground: `[x, z, radius, strength]` of each plant of the plan's woods and verge
+ * as they are drawn (fitted round the houses), and of its rows.
  * @param {{trees?: Record<string, Float32Array>, roadside?: Record<string, Float32Array>, landRows?: Record<string, Float32Array>}} plan
  * @param {string} season
  */
 export function shadedTrees(plan, season) {
   const trees = [];
-  for (const lists of [plan.trees, plan.roadside, plan.landRows]) {
+  for (const lists of [grownWoods(plan), grownRoadside(plan), plan.landRows]) {
     for (const [id, list] of Object.entries(lists ?? {})) {
       const crown = CROWNS[id];
       if (!crown) continue;

@@ -62,6 +62,13 @@ test("a bare winter tree shades less ground than a leafy one", () => {
   assert.ok(size("winter") < size("summer") * 0.8);
 });
 
+test("a tree left out beside a house leaves no patch behind", () => {
+  const plots = [{ x: 10, z: 0, width: 10, depth: 10, facing: [0, 1] }];
+  const layer = shade({ trees: { broadleaf: list([10, 0]) }, roadside: { broadleaf: list([11, 1], [80, 0]) }, settlements: [{ plots }] });
+  layer.update({ focus: [0, 0, 0] });
+  assert.equal(mesh(layer).count, 1);
+});
+
 test("a dense wood keeps its nearest patches", () => {
   const many = Array.from({ length: TREE_CAPACITY + 50 }, (_, i) => [100 - i * 0.12, 0]);
   const layer = shade({ trees: { broadleaf: list(...many) } });
