@@ -1,48 +1,48 @@
 /**
- * A tree with a crown of leaf cards: a trunk with branches, an inner hull that
- * keeps the crown from looking hollow, and cards scattered over spherical
- * clusters. Near: trunk + hull + cards; on Low (no detail) trunk + a solid crown wearing a leaf texture. Far: trunk +
- * a few hull blobs.
- * Broadleaf, poplar, birch, cypress, olive, umbrella pine and almond are
- * all described as a `CrownSpec` and built here.
+ * A tree with a crown of leaf cards: a trunk with branches, an inner body that keeps the crown from looking hollow, and
+ * cards on the leaf tufts. Near: trunk + body + cards; on Low (no detail) trunk + a solid crown wearing a leaf texture.
+ * Far: trunk + the body.
+ * Broadleaf, poplar, birch, cypress, olive, umbrella pine, almond and bush are all a `CrownSpec` on the outline of
+ * Cinematic's grown tree of their kind, so every level shows the same tree.
  */
 import * as THREE from "../../../three.js";
 import { seededRandom } from "../../../world/noise.js";
 import { defineAsset } from "./asset.js";
 import { bodyMaterial, foliageDepth, foliageMaterial, leafCards } from "./foliage.js";
 import { leafMassTexture, leafTexture } from "./foliageTextures.js";
-import { colour, cylinder, ico, lumpy, merge, rod, shadeY, spread } from "../geom.js";
+import { OUTLINES } from "./outlines.js";
+import { colour, cylinder, ico, merge, taper } from "../geom.js";
 
 const SNOW = colour("#eef2f7");
-const FAR_BLOBS = 4;
 
 /**
+ * How a kind's leaves are drawn on its outline (outlines.js: the crown's leaf tufts, the trunk and the limbs).
  * @typedef {object} CrownSpec
  * @property {number} seed
- * @property {{x: number, y: number, z: number, r: number}[]} clusters
- * @property {number} trunkHeight
- * @property {[number, number]} trunkRadius top and bottom
  * @property {string} bark
- * @property {[[number, number, number], [number, number, number], number][]} [branches] rods from, to, radius
  * @property {boolean} [birch] white bark with dark marks
  * @property {[number, number]} card card size range in metres
- * @property {number} density cards per square metre of cluster radius
- * @property {number} up how much card normals lean skyward
- * @property {number} [squash] hull height factor (flat crowns)
+ * @property {number} [cards] cards per leaf tuft (2)
+ * @property {number} up how much the crown's normals lean skyward
+ * @property {number} [lowDetail] how finely the Low crown is modelled (3; 2 for a small or slim crown)
  * @property {number} [slender] leaf width relative to its length
  * @property {number} [leaves] leaves on a card's texture (70): more hide the crown's inside better at no cost
- * @property {number} [hull] the inner body's radius as a share of its cluster's (0.72)
- * @property {number} [hullShade] the inner body's brightness relative to the leaves (1): darker reads as shade
+ * @property {number} [hull] how far the inner body stays inside the tufts, as a share of a card (0.75)
+ * @property {number} [hullShade] the inner body's brightness relative to the leaves (0.5): darker reads as shade
  * @property {number} [wind]
  * @property {Record<"spring"|"summer"|"autumn"|"winter", string[]|null>} palette leaf colours per season; null is bare
+ * @property {string} [blossom] the season whose palette is blossom, which the shade does not turn green
  * @property {boolean} [evergreen] winter leaves stay, tinted with snow
  * @property {string} description
  */
 
-/** The trunk and its branches, birch bark marked. */
+/** The trunk, thicker at its foot, and its limbs; birch bark marked. */
 function trunkParts(spec, bark) {
-  const { trunkHeight: h, trunkRadius: [top, bottom] } = spec;
-  const parts = [cylinder(top, bottom, h, 8, bark, 0, h / 2, 0), ...(spec.branches ?? []).map(([from, to, radius]) => rod(from, to, radius, bark))];
+  const { trunkHeight: h, trunkRadius: [top, bottom], trunkTop: [x, z], limbs } = spec;
+  const waist = (top + bottom) / 2;
+  const foot = Math.min(1, h * 0.3);
+  const at = (y) => [(x * y) / h, y, (z * y) / h];
+  const parts = [cylinder(waist, bottom * 1.35, foot, 7, bark, 0, foot / 2, 0, true), taper(at(foot), at(h), waist, top, bark), ...limbs.map(([from, to, radius]) => taper(from, to, radius, radius * 0.45, bark, 4))];
   const trunk = merge(parts);
   if (spec.birch) {
     const c = trunk.attributes.color;
@@ -55,33 +55,110 @@ function trunkParts(spec, bark) {
   return trunk;
 }
 
-/** Bare winter crown: twigs from the top of the trunk to each cluster. */
-const twigs = (spec, bark, clusters, open) => clusters.map((c) => rod([0, spec.trunkHeight * 0.8, 0], [c.x * 0.9, c.y * 0.92, c.z * 0.9], 0.05, bark, open ? 3 : 5, open));
-
-/** Metres of crown one copy of the leaf texture covers on a Low crown. */
-const LEAF_TILE = 1.4;
+/** Bare winter crown: twigs from the trunk to `count` of the leaf tufts. */
+const twigs = (spec, bark, count, open) =>
+  spec.tufts.slice(0, count).map(([x, top, z]) => {
+    const y = Math.min(spec.trunkHeight * 0.95, top * 0.8);
+    const from = [(spec.trunkTop[0] * y) / spec.trunkHeight, y, (spec.trunkTop[1] * y) / spec.trunkHeight];
+    return taper(from, [x, top, z], 0.07, 0.02, bark, 3, open);
+  });
 
 /**
- * The crown of a Low tree: the clusters gathered into two or three lumpy ellipsoids (bottom to top) that cover
- * them all, in the leaf colour, with UVs in metres along each face's main axis for a gap-free leaf texture. No
- * cut-out cards: nothing behind the crown is drawn for nothing.
+ * The box round the leaf tufts: its middle, half its size (no more than the outline's width: single tufts reach out of
+ * it), and how low and high the leaves reach.
  */
-function lowCrown(spec, color) {
-  const sorted = [...spec.clusters].sort((a, b) => a.y - b.y);
-  const groups = Math.min(sorted.length, sorted.length <= 4 ? 2 : 3);
-  const blobs = [];
-  for (let g = 0; g < groups; g += 1) {
-    const part = sorted.slice(Math.floor((g * sorted.length) / groups), Math.floor(((g + 1) * sorted.length) / groups));
-    const centre = ["x", "y", "z"].map((k) => part.reduce((sum, c) => sum + c[k], 0) / part.length);
-    // An ellipsoid as wide and as tall as its clusters reach: a column (cypress, poplar) stays one column.
-    const across = Math.max(...part.map((c) => Math.hypot(c.x - centre[0], c.z - centre[2]) + c.r * 0.95));
-    const up = Math.max(...part.map((c) => Math.abs(c.y - centre[1]) + c.r * 0.85));
-    const blob = lumpy(ico(across, 1, color), 0.09);
-    blob.scale(1, (up * 1.15) / across, 1); // a little taller: neighbouring blobs overlap, no waist between them
-    blob.translate(...centre);
-    blobs.push(blob);
+function crownOf({ tufts, width }) {
+  const box = new THREE.Box3().setFromPoints(tufts.map((t) => new THREE.Vector3(...t)));
+  const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5).addScalar(0.01);
+  [half.x, half.z] = [Math.min(half.x, width * 0.52), Math.min(half.z, width * 0.52)];
+  return { middle: box.getCenter(new THREE.Vector3()), half, low: box.min.y, high: box.max.y };
+}
+
+/** Clumps of leaves a crown's surface shows. */
+const CLUMPS = 28;
+
+/**
+ * One closed surface round the leaf tufts, `reach` metres outside them: a ball whose every point is pushed out as far
+ * as the tufts in its direction (all of it measured in the crown's own proportions, so a column gets as many points
+ * along its height as round it). Its surface bulges at `CLUMPS` of the tufts, lighter there and darker between them.
+ */
+function wrap({ tufts }, { middle, half }, detail, reach, color) {
+  const own = tufts.map((t) => new THREE.Vector3(...t).sub(middle).divide(half));
+  const length = own.map((t) => Math.max(t.length(), 0.01));
+  const surface = ico(1, detail, color);
+  const { position, color: shades, normal } = surface.attributes;
+  const [d, size] = [new THREE.Vector3(), new THREE.Vector3().copy(half).addScalar(reach)];
+  const around = new Map();
+  const keys = [];
+  for (let i = 0; i < position.count; i += 1) {
+    d.fromBufferAttribute(position, i).normalize();
+    keys.push(`${d.x.toFixed(3)},${d.y.toFixed(3)},${d.z.toFixed(3)}`);
+    let [out, clump] = [0.35, 0];
+    own.forEach((t, k) => {
+      const aim = t.dot(d) / length[k];
+      out = Math.max(out, length[k] * THREE.MathUtils.smoothstep(aim, 0.6, 0.93));
+      if (k < CLUMPS) clump = Math.max(clump, THREE.MathUtils.smoothstep(aim, 0.87, 0.99));
+    });
+    d.multiplyScalar(Math.min(out, 1) * (0.8 + 0.24 * clump)).multiply(size).add(middle);
+    position.setXYZ(i, d.x, d.y, d.z);
+    const shade = 0.6 + 0.5 * clump;
+    shades.setXYZ(i, shades.getX(i) * shade, shades.getY(i) * shade, shades.getZ(i) * shade);
   }
-  const crown = shadeY(merge(blobs), 0.6, 1, sorted[0].y - sorted[0].r, sorted.at(-1).y + sorted.at(-1).r);
+  surface.computeVertexNormals();
+  // Smooth over the shared corners: a crown has clumps, not facets.
+  keys.forEach((key, i) => around.set(key, (around.get(key) ?? new THREE.Vector3()).add(d.fromBufferAttribute(normal, i))));
+  keys.forEach((key, i) => normal.setXYZ(i, ...d.copy(around.get(key)).normalize().toArray()));
+  return surface;
+}
+
+/**
+ * The colour a leaf at height `y` takes from the sun above the crown and the shade under it, as Cinematic's grown
+ * leaves do (cinematic/grow.js `leafColour`).
+ */
+function sunAndShade({ light, shade }, { low, high }) {
+  const [sun, dark] = [colour(light), colour(shade)];
+  return (color, y) => {
+    const t = Math.min(1, Math.max(0, (y - low) / (high - low)));
+    return color.lerp(sun, Math.max(0, t - 0.45) * 0.5).lerp(dark, (1 - t) * 0.3);
+  };
+}
+
+/** Points `geometry`'s normals out of the crown (as out of an egg of its proportions) and a little up, so a crown of lumps is lit as one. */
+function litAsOne(geometry, { middle, half }, up, own = 0.6) {
+  const { position, normal } = geometry.attributes;
+  const [n, away] = [new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < position.count; i += 1) {
+    away.fromBufferAttribute(position, i).sub(middle).divide(half).divide(half).normalize();
+    n.fromBufferAttribute(normal, i).multiplyScalar(own).addScaledVector(away, 1 - own);
+    n.y += up;
+    n.normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  return geometry;
+}
+
+/** Colours every vertex of a crown by its height (`sunAndShade`) and `shade`. */
+function sunlitBody(geometry, sunlit, shade) {
+  const { position, color } = geometry.attributes;
+  const c = new THREE.Color();
+  for (let i = 0; i < position.count; i += 1) {
+    sunlit(c.fromBufferAttribute(color, i), position.getY(i)).multiplyScalar(shade);
+    color.setXYZ(i, c.r, c.g, c.b);
+  }
+  return geometry;
+}
+
+/** Metres of crown one copy of the leaf texture covers on a Low crown. */
+const LEAF_TILE = 2.6;
+
+/**
+ * The crown of a Low tree: the surface round its leaves, in the leaf colour, lit as one crown, with UVs in metres
+ * along each face's main axis for a gap-free leaf texture. No cut-out cards: nothing behind the crown is drawn for
+ * nothing.
+ */
+function lowCrown(spec, palette, shape, sunlit) {
+  const surface = wrap(spec, shape, spec.lowDetail ?? 3, spec.card[1] * 0.1, palette[0]);
+  const crown = sunlitBody(litAsOne(surface, shape, spec.up), sunlit, 1.3);
   const { position } = crown.attributes;
   const uv = new Float32Array(position.count * 2);
   const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -99,46 +176,40 @@ function lowCrown(spec, color) {
   return crown;
 }
 
-/** Hull blobs, one per cluster, in the leaf colour; `inner` for the core under the cards (the spec's size and shade). */
-const hull = (spec, clusters, color, detail, inner = false) =>
-  clusters.map((c) => {
-    const blob = lumpy(ico(c.r * (inner ? (spec.hull ?? 0.72) : 0.72), detail, color.clone().multiplyScalar(inner ? (spec.hullShade ?? 1) : 1)), 0.05);
-    blob.scale(1, spec.squash ?? 1, 1);
-    blob.translate(c.x, c.y, c.z);
-    return blob;
-  });
-
-function build(spec, { season, detail, uniforms, own }) {
+function build(id, plain, { season, detail, uniforms, own }) {
+  const spec = { ...OUTLINES[id], ...plain };
   const random = seededRandom(spec.seed);
   const hexes = spec.palette[season];
   const leafy = hexes !== null;
   const snow = season === "winter" && spec.evergreen;
   const palette = (hexes ?? []).map((hex) => (snow ? colour(hex).lerp(SNOW, 0.3) : colour(hex)));
   const bark = colour(spec.bark);
-  const ys = spec.clusters.map((c) => c.y);
-  const [low, high] = [Math.min(...ys) - 1.5, Math.max(...ys) + 1.5];
+  const crown = crownOf(spec);
+  const sunlit = sunAndShade(spec.blossom === season ? { light: hexes[0], shade: hexes[1] } : spec.tint, crown);
   const material = own(bodyMaterial(uniforms, spec.wind ?? 0.02));
-  const shaded = (list) => shadeY(merge(list), 0.5, 0.85, low, high);
-  const blobs = spread(spec.clusters, FAR_BLOBS);
+  const inner = (level, reach, shade) => sunlitBody(litAsOne(wrap(spec, crown, level, reach, palette[0]), crown, spec.up), sunlit, shade);
   const farTrunk = cylinder(spec.trunkRadius[0], spec.trunkRadius[1], spec.trunkHeight, 5, bark, 0, spec.trunkHeight / 2, 0, true);
-  const farBody = leafy ? merge([farTrunk, shaded(hull(spec, blobs, palette[0], 0))]) : merge([farTrunk, ...twigs(spec, bark, spread(spec.clusters, 3), true)]);
+  const farBody = leafy
+    ? merge([farTrunk, inner(1, spec.card[0] * 0.1, 0.9)])
+    : merge([farTrunk, ...twigs(spec, bark, 6, true)]);
   const far = [{ geometry: own(farBody), material }];
-  if (leafy && !detail) {
-    // Low: the trunk, and a solid crown wearing leaves (owner's look of 2026-12-01).
+  if (!leafy) return { near: [{ geometry: own(merge([trunkParts(spec, bark), ...twigs(spec, bark, 24, false)])), material }], far };
+  if (!detail) {
+    // Low: the trunk, and a solid crown wearing leaves (owner's look of 2026-12-01), in the other levels' outline.
     const crownMaterial = own(bodyMaterial(uniforms, spec.wind ?? 0.02));
-    crownMaterial.map = own(leafMassTexture(128, spec.seed));
-    return { near: [{ geometry: own(merge([trunkParts(spec, bark)])), material }, { geometry: own(lowCrown(spec, palette[0])), material: crownMaterial }], far };
+    crownMaterial.map = own(leafMassTexture(128, spec.seed, 0.55));
+    return { near: [{ geometry: own(trunkParts(spec, bark)), material }, { geometry: own(lowCrown(spec, palette, crown, sunlit)), material: crownMaterial }], far };
   }
-  const nearBody = leafy
-    ? merge([trunkParts(spec, bark), shaded(hull(spec, spec.clusters, palette[0], 0, true))])
-    : merge([trunkParts(spec, bark), ...twigs(spec, bark, spec.clusters, false)]);
-  const near = [{ geometry: own(nearBody), material }];
-  if (leafy) {
-    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const cards = leafCards(random, spec.clusters.map((c) => ({ ...c, n: Math.round(c.r * c.r * spec.density * (detail ? 1 : 0.5)) })), { size: spec.card, center: new THREE.Vector3(0, cy, 0), up: spec.up, palette });
-    const map = own(leafTexture(128, spec.seed, spec.slender, spec.leaves));
-    near.push({ geometry: own(cards), material: own(foliageMaterial(map, { wind: spec.wind ?? 0.02, uniforms })), depth: own(foliageDepth(map)) });
-  }
+  const near = [{ geometry: own(merge([trunkParts(spec, bark), inner(1, -spec.card[1] * (spec.hull ?? 0.75), spec.hullShade ?? 0.5)])), material }];
+  // A card reaches past its tuft: moved in by part of a card, the crown stays as wide as its outline.
+  const inset = spec.card[1] * 0.35;
+  const tufts = spec.tufts.map((at) => {
+    const [x, y, z] = at.map((v, k) => { const [m, h] = [crown.middle.getComponent(k), crown.half.getComponent(k)]; return m + (v - m) * Math.max(0.55, 1 - inset / h); });
+    return { x, y, z, r: spec.card[1] * 0.35, n: spec.cards ?? 2 };
+  });
+  const cards = leafCards(random, tufts, { size: spec.card, center: crown.middle, half: crown.half, up: spec.up, palette, sunlit });
+  const map = own(leafTexture(128, spec.seed, spec.slender, spec.leaves));
+  near.push({ geometry: own(cards), material: own(foliageMaterial(map, { wind: spec.wind ?? 0.02, uniforms })), depth: own(foliageDepth(map)) });
   return { near, far };
 }
 
@@ -147,5 +218,5 @@ function build(spec, { season, detail, uniforms, own }) {
  * @param {{id: string, name: string}} info
  * @param {CrownSpec} spec
  */
-export const crownTree = ({ id, name, impostor = false }, spec) => defineAsset({ id, name, description: spec.description, impostor }, (options) => build(spec, options));
+export const crownTree = ({ id, name, impostor = false }, spec) => defineAsset({ id, name, description: spec.description, impostor }, (options) => build(id, spec, options));
 

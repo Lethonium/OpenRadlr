@@ -39,10 +39,12 @@ export const foliageDepth = (map) => new THREE.MeshDepthMaterial({ depthPacking:
  * @param {() => number} random
  * @param {{x: number, y: number, z: number, r: number, n: number}[]} clusters `n` cards around (x, y, z) within radius `r`
  * @param {{size: [number, number], center: import("../../../three.js").Vector3, up: number, palette: import("../../../three.js").Color[]}} options
- *   `center` is where normals radiate from, `up` leans them skyward, `palette` the colours cards pick from
+ *   `center` is where normals radiate from, `up` leans them skyward, `palette` the colours cards pick from; `half`, half the
+ *   crown's size, makes them radiate as from an egg (the foot of a column faces sideways, not down); `sunlit`
+ *   turns a card's colour lighter at the crown's top and into the shade's colour underneath (crown.js `sunAndShade`)
  * @returns {import("../../../three.js").BufferGeometry} non-indexed, with uv, normal and colour
  */
-export function leafCards(random, clusters, { size, center, up, palette }) {
+export function leafCards(random, clusters, { size, center, up, palette, half = null, sunlit = null }) {
   const range = (a, b) => a + random() * (b - a);
   const position = [];
   const normal = [];
@@ -53,6 +55,7 @@ export function leafCards(random, clusters, { size, center, up, palette }) {
   const upAxis = new THREE.Vector3();
   const n = new THREE.Vector3();
   const tmp = new THREE.Vector3();
+  const tint = new THREE.Color();
   const corners = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, -1, 0, 0], [1, 1, 1, 1], [-1, 1, 0, 1]];
   for (const cluster of clusters) {
     for (let i = 0; i < cluster.n; i += 1) {
@@ -62,11 +65,15 @@ export function leafCards(random, clusters, { size, center, up, palette }) {
       tmp.set(range(-1, 1), range(-1, 1), range(-1, 1)).normalize();
       right.crossVectors(v, tmp).normalize();
       upAxis.crossVectors(right, v).normalize();
-      n.copy(p).sub(center).normalize();
+      n.copy(p).sub(center);
+      if (half) n.divide(half).divide(half);
+      n.normalize();
       n.y += up;
       n.normalize();
-      const base = palette[Math.floor(random() * palette.length)];
-      const shade = 0.62 + 0.38 * (v.y * 0.5 + 0.5) * range(0.85, 1.1);
+      const picked = palette[Math.floor(random() * palette.length)];
+      const base = sunlit ? sunlit(tint.copy(picked), p.y) : picked;
+      // Grown crowns are bright all over: with their own sun and shade colours the cards need less of it here.
+      const shade = (sunlit ? 0.85 : 0.62) + (sunlit ? 0.3 : 0.38) * (v.y * 0.5 + 0.5) * range(0.85, 1.1);
       for (const [a, b, u, w] of corners) {
         position.push(p.x + ((right.x * a + upAxis.x * b) * s) / 2, p.y + ((right.y * a + upAxis.y * b) * s) / 2, p.z + ((right.z * a + upAxis.z * b) * s) / 2);
         normal.push(n.x, n.y, n.z);

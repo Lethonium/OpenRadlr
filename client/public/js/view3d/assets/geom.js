@@ -58,6 +58,15 @@ export function rod(from, to, radius, color, segments = 5, open = false) {
   return geometry.applyMatrix4(matrix);
 }
 
+/** A cylinder between two points, `radius` at the first and `end` at the second. */
+export function taper(from, to, radius, end, color, segments = 5, open = true) {
+  const a = new THREE.Vector3(...from);
+  const b = new THREE.Vector3(...to);
+  const geometry = paint(new THREE.CylinderGeometry(end, radius, 1, segments, 1, open), color);
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return geometry.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), turn, new THREE.Vector3(1, a.distanceTo(b), 1)));
+}
+
 /** Darkens vertex colours towards the bottom: factor `low` at `minY`, `high` at `maxY`. */
 export function shadeY(geometry, low, high, minY, maxY) {
   const position = geometry.attributes.position;

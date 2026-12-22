@@ -221,6 +221,10 @@ routes: ## Regenerate the bundled map's road network and routes (tools/valley-ma
 person: client/node_modules ## Rebuild the rider's body from MakeHuman's CC0 mesh (tools/person/build.mjs; needs Node and the network once)
 	$(NODE) tools/person/build.mjs
 
+.PHONY: trees
+trees: ## Measure Cinematic's grown trees again for the real-time ones (tools/trees/outlines.mjs)
+	$(NODE) tools/trees/outlines.mjs
+
 .PHONY: lock
 lock: ## Create or refresh server/Cargo.lock (commit it afterwards)
 	$(CARGO) generate-lockfile

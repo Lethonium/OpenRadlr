@@ -299,10 +299,10 @@ const meanGrey = (geometry) => {
   return sum / (c.length / 3);
 };
 
-test("a birch's crown hides its core with no more cards: each card carries more leaves than a broadleaf's", () => {
+test("a birch's crown hides its core with few cards: each card carries more leaves than a poplar's", () => {
   const cards = cardsOf("birch");
-  assert.ok(triangles(cards.geometry) / 2 <= 67, `${triangles(cards.geometry) / 2} cards`);
-  assert.ok(leafShare(cards.material.map) > leafShare(cardsOf("broadleaf").material.map) * 1.25);
+  assert.ok(triangles(cards.geometry) / 2 <= 90, `${triangles(cards.geometry) / 2} cards`);
+  assert.ok(leafShare(cards.material.map) > leafShare(cardsOf("poplar").material.map) * 1.25);
 });
 
 test("a birch's inner body is darker than its leaves, so where it shows it reads as shade in the crown", () => {
