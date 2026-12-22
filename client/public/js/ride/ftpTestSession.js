@@ -148,9 +148,10 @@ export class FtpTestSession extends Emitter {
   finish() {
     if (this.state !== "ramp") return;
     this.state = "result";
-    this.training.stopWorkout();
     this.result = rampResult(this.#samples) ?? { tooShort: true };
     if (this.result.ftp) this.testFtp = this.result.ftp;
+    // stopWorkout() emits "change", so the result is set before anything renders.
+    this.training.stopWorkout();
     this.emit("change");
     this.emit("result", this.result);
   }

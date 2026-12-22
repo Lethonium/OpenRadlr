@@ -15,6 +15,7 @@ import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
+import { FTP_ROW, IMPORT_ROW, NEW_ROW, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
@@ -59,7 +60,7 @@ import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
 import { RidePause } from "./ride/ridePause.js";
 import { suggestWorkout } from "./ride/suggestWorkout.js";
-import { bindSuggestion, workoutOption } from "./view/suggestionCard.js";
+import { bindSuggestion } from "./view/suggestionCard.js";
 import { planGoalBoards } from "./ride/goalBoards.js";
 import { createGoalSheet } from "./view3d/posters/goalSheet.js";
 import { createCanvas, paintPoster } from "./view3d/posters/paint.js";
@@ -86,7 +87,7 @@ import { draftInfo } from "./ride/draft.js";
 import { applyDifficulty } from "./ride/difficulty.js";
 import { RideSession } from "./ride/rideSession.js";
 import { TrainingControl } from "./ride/trainingControl.js";
-import { PRESET_WORKOUTS, parseZwo, segmentLabel, workoutDescription, workoutName } from "./ride/workout.js";
+import { PRESET_WORKOUTS, parseZwo, segmentLabel, workoutName } from "./ride/workout.js";
 import { Gearbox, shiftingCommand } from "./ride/virtualShifting.js";
 import { climbFeelVisible } from "./ride/climbFeel.js";
 import { RiderSmoother } from "./ride/smoothing.js";
@@ -974,6 +975,8 @@ const app = {
   /** The guided FTP ramp test of this ride (null outside a ride). */
   ftpTest: null,
   workouts: [...PRESET_WORKOUTS],
+  /** The Training page's picked row: a workout index as a string, or the FTP test row (not `workoutPick`, the start menu's bodyweight card). */
+  trainingPick: "0",
   workoutBuilder: null,
   view3d: null,
   /** The 2D views drawn from the 3D world (null where the baker cannot start, or before the world is built). */
@@ -7063,7 +7066,6 @@ function initHud() {
 /** The ride menu's selects as the kit's controls (the same season pictures as the View page). */
 function initMenuChoices() {
   upgradeOnce($("race-laps"), { kind: "seg" });
-  upgradeOnce($("workout-select"), { kind: "cards" });
   upgradeOnce($("menu-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
   upgradeOnce($("menu-weather"), { kind: "seg" });
 }
@@ -7128,6 +7130,7 @@ function initMenu() {
       if (page === "training" && !app.studio) renderRidePlan();
       if (page === "view") app.viewPage?.refresh();
       if (page === "settings") renderAudioControls($("ride-audio"), audio.settings, changeAudio);
+      renderMenuStart();
     },
     onChange: ({ open, confirming }) => {
       syncOverview(app.menuDialog?.page ?? null);
@@ -7440,20 +7443,21 @@ function renderRaceLists(standing) {
 
 // ------------------------------------------------------------- training ---
 
-const selectedWorkout = () => app.workouts[Number($("workout-select").value)];
+/** The picked workout on the Training page; null while the FTP test row is picked. */
+const selectedWorkout = () => (app.trainingPick === FTP_ROW ? null : app.workouts[Number(app.trainingPick)] ?? null);
 
 /** Keep unsaved imports from this ride. An import that was just saved moves into the library. */
 function refreshWorkoutLibrary(selected, saved = null) {
   const imports = app.workouts.filter((workout) => workout.blocks && !workout.id && workout !== saved);
   app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore), ...imports];
   const index = app.workouts.findIndex((workout) => selected?.id ? workout.id === selected.id : workout === selected);
-  renderWorkoutOptions(Math.max(0, index));
+  app.trainingPick = String(Math.max(0, index));
+  renderWorkoutPicker();
 }
 
 function initTraining({ simulated, setSimPower }) {
   const training = app.training;
   app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore)];
-  renderWorkoutOptions(0);
   app.workoutBuilder = createWorkoutBuilder({
     root: $("workout-builder"), menu: $("menu"), stack: panels, ftp: () => training.ftp,
     onSave: (original, draft) => {
@@ -7463,15 +7467,13 @@ function initTraining({ simulated, setSimPower }) {
       app.account?.backupNow();
     },
   });
-  $("workout-new").addEventListener("click", () => app.workoutBuilder.open());
   $("workout-edit").addEventListener("click", () => app.workoutBuilder.open(selectedWorkout()));
   $("workout-export").addEventListener("click", () => {
     const workout = selectedWorkout();
     const name = workout.name.replace(/[^\p{L}\p{N} _-]/gu, "_");
     saveFiles([{ name: name + ".zwo", blob: new Blob([toZwo(workout)], { type: "application/xml" }) }]);
   });
-  $("workout-select").addEventListener("change", () => renderWorkoutDescription());
-  new ResizeObserver(renderWorkoutDescription).observe($("workout-preview"));
+  new ResizeObserver(() => drawWorkoutPreview($("workout-preview"), selectedWorkout())).observe($("workout-preview"));
 
   $("mode-sim").addEventListener("click", () => training.setMode("sim"));
   $("mode-erg").addEventListener("click", () => training.setMode("erg"));
@@ -7484,15 +7486,23 @@ function initTraining({ simulated, setSimPower }) {
     $(id).addEventListener("click", () => adjustErg(direction));
   }
 
-  $("workout-start").addEventListener("click", () => {
-    const workout = selectedWorkout();
-    if (!workout) return;
-    training.startWorkout(workout);
-    notify(t("training.started", { name: workoutName(workout) }));
+  $("menu-foot-start").addEventListener("click", () => {
+    if (app.trainingPick === FTP_ROW) {
+      app.ftpTest.begin();
+    } else {
+      const workout = selectedWorkout();
+      if (!workout) return;
+      training.startWorkout(workout);
+      notify(t("training.started", { name: workoutName(workout) }));
+    }
+    closeMenu();
+  });
+  $("workout-detail-back").addEventListener("click", () => {
+    $("workout-picker").removeAttribute("data-detail-open");
+    $("workout-rows").querySelector(`[data-row="${app.trainingPick}"]`)?.focus();
   });
   $("workout-skip").addEventListener("click", () => training.skipSegment());
   $("workout-stop").addEventListener("click", () => training.stopWorkout());
-  $("workout-import").addEventListener("click", () => $("workout-file").click());
   $("workout-file").addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -7501,7 +7511,8 @@ function initTraining({ simulated, setSimPower }) {
       if (file.size > 512 * 1024) throw new Error(t("training.fileTooLarge"));
       const workout = parseZwo(await file.text());
       app.workouts.push(workout);
-      renderWorkoutOptions(app.workouts.length - 1);
+      app.trainingPick = String(app.workouts.length - 1);
+      renderWorkoutPicker();
       $("training-note").textContent = t("training.imported", { name: workout.name });
     } catch (error) {
       $("training-note").textContent = t("training.importFailed", { message: error.message });
@@ -7563,13 +7574,12 @@ function renderFtpTest() {
   }
   for (const [slot, entry] of [["primary", view.primary], ["secondary", view.secondary]]) {
     const button = $(`ftp-test-${slot}`);
-    button.hidden = !entry;
+    // Idle: the menu's footer begins the test, so its own entry button stays away.
+    button.hidden = !entry || entry.id === "begin";
     if (!entry) continue;
     button.textContent = entry.label;
     button.dataset.action = entry.id;
   }
-  // A studio controls the trainer. An estimate based on FTP cannot measure FTP.
-  $("ftp-test-primary").disabled = session.state === "idle" && (Boolean(app.studio) || app.trainer instanceof HeartRateTrainer);
 }
 
 /** Writes only when the text changed, so a per-frame call doesn't churn the live region. */
@@ -7582,26 +7592,67 @@ function adjustErg(direction) {
   app.training.adjust(direction);
 }
 
-function renderWorkoutOptions(selected) {
-  const select = $("workout-select");
+/** The Training page's list and detail, then the footer's start button. */
+function renderWorkoutPicker() {
+  app.trainingPick = resolvePick(app.workouts, app.trainingPick);
+  const onPick = (id) => {
+    if (id === IMPORT_ROW) {
+      $("workout-file").click();
+      return;
+    }
+    if (id === NEW_ROW) {
+      app.workoutBuilder.open();
+      return;
+    }
+    app.trainingPick = id;
+    $("workout-picker").setAttribute("data-detail-open", "");
+    renderWorkoutPicker();
+    // Redrawn rows drop focus (keyboard, gamepad): keep it on the picked row, or on a phone,
+    // where the detail replaces the list, on the way back (bringing the detail's top into view).
+    if (getComputedStyle($("workout-rows")).display === "none") {
+      $("workout-detail").scrollIntoView?.({ block: "nearest" });
+      $("workout-detail-back").focus();
+    } else {
+      $("workout-rows").querySelector(`[data-row="${id}"]`)?.focus();
+    }
+  };
+  // Rated as the start menu's suggestion card rates them: harder after a hard day.
   const { fatigued } = suggestWorkout(app.menuRecords ?? [], app.profile.ftp, app.goals, Date.now());
-  select.replaceChildren(
-    ...app.workouts.map((workout, index) => {
-      const option = document.createElement("option");
-      option.value = String(index);
-      option.textContent = workoutOption(workout, fatigued);
-      return option;
-    }),
-  );
-  select.value = String(selected);
-  renderWorkoutDescription();
+  renderWorkoutRows($("workout-rows"), pickerRows(app.workouts, app.trainingPick, { fatigued }), { onPick });
+  const testing = app.ftpTest?.state !== "idle";
+  const detail = pickerDetail(app.workouts, app.trainingPick);
+  const showFtp = detail.kind === "ftp" || testing;
+  $("workout-info").hidden = showFtp;
+  $("ftp-test").hidden = !showFtp;
+  if (showFtp) {
+    renderFtpTest();
+  } else {
+    $("workout-detail-name").textContent = detail.name;
+    $("workout-detail-summary").textContent = detail.summary;
+    $("workout-description").textContent = detail.description;
+    $("workout-description").hidden = detail.description === "";
+    // Built workouts (#227) can be edited and exported.
+    $("workout-own").hidden = !detail.workout.blocks;
+    drawWorkoutPreview($("workout-preview"), detail.workout);
+  }
+  renderMenuStart();
 }
 
-function renderWorkoutDescription() {
-  const chosen = selectedWorkout();
-  $("workout-edit").hidden = $("workout-export").hidden = !chosen?.blocks;
-  $("workout-description").textContent = chosen ? workoutDescription(chosen) : "";
-  drawWorkoutPreview($("workout-preview"), chosen);
+/** The ride menu's footer: "Start <workout>" on the Training page when one can start, else "Ride on". */
+function renderMenuStart() {
+  const label = startLabel({
+    page: app.menuDialog?.page,
+    selectedId: app.trainingPick,
+    workouts: app.workouts,
+    busy: Boolean(app.training?.workout) || app.ftpTest?.state !== "idle",
+    studio: Boolean(app.studio),
+    // An estimate based on FTP cannot measure FTP.
+    canTest: !(app.trainer instanceof HeartRateTrainer),
+  });
+  const start = $("menu-foot-start");
+  start.hidden = !label;
+  if (label) setText(start.querySelector(".m-label"), label);
+  $("menu-foot-ride-on").hidden = Boolean(label);
 }
 
 function renderRidePlan() {
@@ -7636,8 +7687,11 @@ function renderTraining({ simulated }) {
   // The HUD's copies of the same controls
   $("hud-skip").hidden = training.locked;
   $("hud-intensity-down").parentElement.hidden = training.locked;
-  $("workout-picker").hidden = running || testing;
+  $("workout-rows").hidden = running || testing;
+  // The ramp is a locked workout too, but its detail holds the test's instructions and "I'm done" button.
+  $("workout-picker").hidden = running && !testing;
   $("workout-running").hidden = !running;
+  renderWorkoutPicker();
   $("workout-name").textContent = running ? workoutName(training.workout) : erg ? t("training.ergManual") : t("training.none");
   $("erg-badge").hidden = !erg && !training.guided;
   $("erg-badge").textContent = training.guided ? t("training.guided") : "ERG";

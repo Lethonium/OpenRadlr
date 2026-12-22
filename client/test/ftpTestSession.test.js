@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FtpTestSession } from "../public/js/ride/ftpTestSession.js";
 import { rampTargetAt } from "../public/js/ride/ftpTest.js";
+import { ftpTestState } from "../public/js/view/ftpTestView.js";
 import { Emitter } from "../public/js/util/emitter.js";
 
 class FakeTraining extends Emitter {
@@ -236,6 +237,28 @@ test("a rider who stops pedalling fails the ramp after the hold time", () => {
   ctx.session.tick(400, { power: 0 });
   assert.equal(ctx.session.state, "result");
   assert.equal(ctx.results.length, 1);
+});
+
+test("automatic completion has the result when a training change renders it", () => {
+  const ctx = setup();
+  toRamp(ctx);
+  const views = [];
+  // main.js renders the FTP view from the training "change" that finish() emits via stopWorkout()
+  ctx.training.on("change", () => {
+    views.push(ftpTestState({ state: ctx.session.state, startW: ctx.session.startW, stepW: ctx.session.stepW, liveMinuteW: ctx.session.liveMinuteW(), result: ctx.session.result, ftp: 200, source: "tested" }));
+  });
+  for (let s = 1; s <= 600 && ctx.session.state === "ramp"; s += 1) {
+    ctx.training.elapsedS = s;
+    ctx.session.tick(s, { power: rampTargetAt(90, 10, s - 1) });
+  }
+  // hold power below the target through the failure window
+  for (let s = 601; s <= 700 && ctx.session.state === "ramp"; s += 1) {
+    ctx.training.elapsedS = s;
+    ctx.session.tick(s, { power: 100 });
+  }
+  assert.equal(ctx.session.state, "result");
+  assert.equal(views.length, 1);
+  assert.equal(views[0].heading, `Your FTP ≈ ${ctx.session.result.ftp} W`);
 });
 
 test("a paused ride (held) does not fail the ramp", () => {
