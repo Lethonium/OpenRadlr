@@ -8,7 +8,7 @@ import * as THREE from "../../../three.js";
 import { seededRandom } from "../../../world/noise.js";
 import { box, colour, merge } from "../geom.js";
 import { slopesOf } from "./cinematic/house.js";
-import { BAY, DOOR, ROOF_TILE, SURFACES, TILES, WINDOW, dressBuilding, tileRect } from "./facades.js";
+import { BAY, DOOR, DOOR_LEAF, QUOINS, ROOF_TILE, SURFACES, TILES, WINDOW, dressBuilding, tileRect } from "./facades.js";
 
 const SNOW = colour("#f1f5f9");
 const PANE = colour("#ffffff");
@@ -91,6 +91,19 @@ function addFoot(out, { P, L }, stone) {
   out.quad(corners.map(([a, y]) => P(a, y, FOOT.out)), corners.map(([a, y]) => [a / metres, y / metres]), stone, tile);
 }
 
+/** The corner stones at both ends of a wall, up to its eaves. */
+function addQuoins(out, { P, L, col, block }) {
+  const [y0, y1] = [block.base + (block.ground ? FOOT.height : 0), block.H - 0.1];
+  const up = (y1 - y0) / QUOINS.height;
+  const low = block.ground ? SHADE.ground : 1;
+  // The stones start at the wall's end: at its right end the strip is mirrored.
+  for (const [a0, a1, u0, u1] of [[-L / 2, -L / 2 + QUOINS.width, 0, 1], [L / 2 - QUOINS.width, L / 2, 1, 0]]) {
+    // Just short of the tile's edge, where the next copy would start.
+    const inside = (u) => 0.001 + u * 0.998;
+    out.quad([P(a0, y0, PANEL), P(a1, y0, PANEL), P(a1, y1, PANEL), P(a0, y1, PANEL)], [[inside(u0), 0], [inside(u1), 0], [inside(u1), up], [inside(u0), up]], col, QUOINS.tile, [low, low, SHADE.eaves, SHADE.eaves]);
+  }
+}
+
 /** A painted panel over `a0`…`a1`, `y0`…`y1` of a wall, showing `crop` of the tile `index`. */
 function addPanel(out, { P }, [a0, a1, y0, y1], index, { u, v }, tint) {
   const rect = tileRect(index);
@@ -107,7 +120,7 @@ function addOpening(out, wall, o, { tiles, shutters, colours }) {
     return;
   }
   if (o.kind === "door" || o.kind === "balcony") {
-    addPanel(out, wall, [l, r, o.y0, o.y1], tiles.door, CROP.door, wall.col);
+    addPanel(out, wall, [l, r, o.y0, o.y1], DOOR_LEAF, CROP.door, colours.door);
     return;
   }
   const [y0, y1] = [o.y0 - 0.08 - (o.y1 - o.y0) * UNDER_SILL, o.y1 + 0.03];
@@ -171,6 +184,7 @@ export function plotHouse(plan, { season = "summer", own = (resource) => resourc
   for (const wall of walls) {
     addWall(near, wall, plan.style, true);
     if (wall.block.ground) addFoot(near, wall, colours.stone);
+    if ((plan.S.quoins || wall.mat === "stone") && wall.block.kind !== "dormer") addQuoins(near, wall);
     if (BODY.has(wall.block.kind)) addWall(far, wall, plan.style);
     for (const o of openings.get(wall)) {
       addOpening(near, wall, o, { tiles, shutters: plan.shutters, colours });

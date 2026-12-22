@@ -26,6 +26,9 @@ const PALETTE = {
 const SILOS = [[23.5, -14, 2.5, 14], [23.5, -8, 2, 11.5], [23.5, -19.6, 1.8, 9.5]];
 const HOUSE_AT = [-17, 0, 9], BARN_AT = [9, 0, -6];
 
+/** The farmhouse's rules for the house generator (its seed is the farm's plus 3). */
+export const FARMHOUSE = Object.freeze({ bays: 3, floors: 2, complexity: 0.55, depthBays: 2.4 });
+
 export function farmsteadParts({ season = "summer", seed = 1, rules = {}, own = (x) => x } = {}) {
   const r = { ...FARMSTEAD_RULES, ...rules };
   const random = seededRandom(seed * 1291 + 13);
@@ -43,7 +46,7 @@ export function farmsteadParts({ season = "summer", seed = 1, rules = {}, own = 
 
   // ---------- the farmhouse ----------
   const style = Object.keys(HOUSE_STYLES)[Math.round(r.style) % 4];
-  const house = houseParts(style)({ season, seed: seed + 3, own, rules: { bays: 3, floors: 2, complexity: 0.55, depthBays: 2.4 } });
+  const house = houseParts(style)({ season, seed: seed + 3, own, rules: FARMHOUSE });
   for (const p of house.near) near.push({ ...p, geometry: p.geometry.translate(...HOUSE_AT) });
 
   // ---------- the barn ----------

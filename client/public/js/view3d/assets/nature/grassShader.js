@@ -71,12 +71,14 @@ export const GRASS_EMISSIVE = `#include <emissivemap_fragment>
 
 /**
  * The vertex shader for strips of blades: a strip stands across the view (turned a little at random), its foot follows
- * the ground along its width, and it is lit as flat grass.
+ * the ground along its width, and it is lit as flat grass. Seen from high above (the drone, the start menu) upright
+ * strips would be thin lines: they shrink into the ground, which has the grass's own pattern.
  */
 export const stripVertex = (vertexShader) =>
   `varying vec3 vStrip;\n${vertexShader
     .replace("float ang = rnd*6.2831853;", "vec2 away = p - uCam.xz; float ang = atan(away.x, -away.y) + (rnd - 0.5)*1.5; vStrip = vec3(position.x + 0.5, position.y, rnd*97.0);") // i18n-ok (GLSL)
     .replace("gPos = vec3(p.x, hS(p) - 0.03, p.y) + r;", "gPos = vec3(p.x, hS(p + xa.xz*lp.x) - 0.03, p.y) + r;") // i18n-ok (GLSL)
+    .replace("lp.y *= hgt;", "lp.y *= hgt*(1.0 - smoothstep(6.0, 14.0, uCam.y - hS(p)));") // i18n-ok (GLSL)
     .replace("xa*position.x*1.2", "xa*(fract(rnd*9.7) - 0.5)*0.5")}`; // i18n-ok (GLSL)
 
 export const STRIP_FRAGMENT_HEAD = "varying vec3 vStrip; uniform float uBlades;\n"; // i18n-ok (GLSL)

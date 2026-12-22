@@ -83,8 +83,6 @@ const IMPOSTOR_KINDS = Object.values(NATURE).filter((asset) => asset.impostor).m
 const IMPOSTOR_LAYERS = ["forest", "roadside", "impostors"];
 /** The scenery a progressive scene adds after its first frames (the rest is built at once). */
 const SCENERY = Object.freeze(["islands", "forest", "impostors", "treeShade", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "statues", "crowd", "clouds"]);
-/** The window of tree shade the grass of a level without sun shadows reads, metres. */
-const GRASS_SHADE = Object.freeze({ size: 208, cell: 1, step: 32 });
 /** An empty stand-in for a layer still to be built: it answers every call a layer gets and draws nothing. */
 const placeholder = (name) => {
   const object = new THREE.Group();
@@ -211,17 +209,16 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const liveAtlas = () => live(treeSet);
   const impostorHeights = () => new Map([...(liveAtlas()?.layout.kinds ?? [])].map(([id, entry]) => [id, entry.height]));
   /**
-   * The ground's baked shade under the trees round the focus, made once per plan and moved along in `update`: for the
-   * ground, the road and the grass of a level asking for it (`groundShade`), and in a small, coarse window for the
-   * grass alone of a level without sun shadows (its ground has the patches of shadeDiscs.js, which grass covers).
+   * The ground's baked shade under the trees round the focus for the level asking for it (`groundShade`), made once
+   * per plan and moved along in `update`.
    */
   let shade = null;
-  const shadeFor = ({ grass = false } = {}) => {
-    if (!plan || !(current.groundShade || (grass && !current.shadows))) return null;
-    if (shade?.plan !== plan || shade.whole !== current.groundShade) {
-      const window = createShadeWindow(shadeCasters(plan), current.groundShade ? {} : GRASS_SHADE);
+  const shadeFor = () => {
+    if (!current.groundShade || !plan) return null;
+    if (shade?.plan !== plan) {
+      const window = createShadeWindow(shadeCasters(plan));
       own(window.texture);
-      shade = Object.assign(window, { plan, whole: current.groundShade });
+      shade = Object.assign(window, { plan });
     }
     return shade;
   };
@@ -236,7 +233,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     fieldEdges: () => createFieldEdgeLayer(plan, { ...plants(), assets: NATURE, ground: world.ground }),
     landRows: () => createLandRowLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
     scrub: () => createScrubLayer(plan, { ...plants(), assets: plantKit(NATURE) }),
-    grass: () => createGrassLayer(world.ground, plan, { ...plants(), shade: shadeFor({ grass: true }) }),
+    grass: () => createGrassLayer(world.ground, plan, { ...plants(), shade: shadeFor() }),
     settlements: () => createSettlementLayer(plan, { ...plants(), facades, ground: world.ground }),
     farms: () => createFarmLayer(plan, { ...plants(), facades, ground: world.ground }),
     landmarks: () => createLandmarkLayer(plan, { ...plants(), facades }),
@@ -606,7 +603,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
         shadowPlaced = { focus: [...lastFocus], direction: keyDirection.toArray(), half };
         shadowDue = true;
       }
-      if (current.groundShade || !current.shadows) shade?.update(lastFocus);
+      if (current.groundShade) shade?.update(lastFocus);
       // `frame.timings` (the performance bench, bench/timings.js) gets each layer's update time as `scene:<layer>`.
       const { timings } = frame;
       if (timings) for (const layer of layers) timings.time(`scene:${layer.object.name}`, () => layer.update(frame));

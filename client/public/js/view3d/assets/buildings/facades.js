@@ -57,6 +57,10 @@ export const SURFACES = (() => {
 
 /** Barn doors (boards tinted by the vertex colour, frame and cross brace painted): with light or dark trim. */
 export const BARN_DOORS = Object.freeze({ light: SURFACES.metal.tile + 1, dark: SURFACES.metal.tile + 2 });
+/** A door leaf tinted by the vertex colour, in a painted frame (`CROP`ped like a style's own door). */
+export const DOOR_LEAF = BARN_DOORS.dark + 1;
+/** A strip of corner stones, long and short in turn, over tinted plaster: its tile and the metres it covers. */
+export const QUOINS = Object.freeze({ tile: DOOR_LEAF + 1, width: 0.55, height: 2.56 });
 const BARN_TRIM = Object.freeze({ light: "#efe9df", dark: "#7a5a3c" });
 /** Metres a barn door tile covers. */
 const BARN_DOOR = [2.5, 4];
@@ -75,7 +79,7 @@ export function tileRect(index) {
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 /** How far each painted part stands out of its wall (metres, negative: set back), which `relief` bakes the shade from. */
-const LIFT = Object.freeze({ frame: -0.06, bar: -0.1, glass: -0.17, sill: 0.12, shutter: 0.06, beam: 0.035, mortar: -0.03, architrave: 0.05, door: -0.12 });
+const LIFT = Object.freeze({ frame: -0.06, bar: -0.1, glass: -0.17, sill: 0.12, shutter: 0.06, beam: 0.035, quoin: 0.05, mortar: -0.03, architrave: 0.05, door: -0.12 });
 /** The baked shade: how steep the light falls (metres down a metre out), how dark its shadows and hollows get. */
 const SUNFALL = 0.9;
 const SHADOW = 0.42;
@@ -189,12 +193,23 @@ function windowIn(paint, style, shutter) {
 }
 
 /** A door standing on the bay's floor: frame, the door with two panels, a step of shadow at its foot. */
-function doorIn(paint, style) {
+function doorIn(paint, style, tinted = false) {
   const { width, height, bottom } = DOOR;
   const cy = bottom + height / 2;
   paint.rect(WINDOW.x, cy + 0.05, width + 0.2, height + 0.1, rgb(style.frame), 0, undefined, LIFT.architrave);
-  const door = rgb(style.door);
-  paint.rect(WINDOW.x, cy, width, height, door, 0, (u, v) => (Math.abs(u - 0.5) > 0.3 || (v > 0.47 && v < 0.53) || v > 0.94 || v < 0.06 ? 1 : 0.85), LIFT.door);
+  const door = tinted ? [255, 255, 255] : rgb(style.door);
+  paint.rect(WINDOW.x, cy, width, height, door, tinted ? 255 : 0, (u, v) => (Math.abs(u - 0.5) > 0.3 || (v > 0.47 && v < 0.53) || v > 0.94 || v < 0.06 ? 1 : 0.85), LIFT.door);
+}
+
+/** Corner stones from the strip's left edge (the wall's end), eight courses, each a little lighter or darker. */
+function quoinsIn(paint, random) {
+  const stone = rgb("#9a948a");
+  const course = QUOINS.height / 8;
+  for (let k = 0; k < 8; k += 1) {
+    const length = k % 2 ? 0.32 : QUOINS.width - 0.02;
+    const tone = 0.88 + random() * 0.24;
+    paint.rect(length / 2, (k + 0.5) * course, length, course - 0.035, stone, 0, () => tone * (0.96 + random() * 0.08), LIFT.quoin);
+  }
 }
 
 /** Roof cover over a whole tile: slate or flat tiles in staggered rows, or barrel tiles in columns. */
@@ -315,6 +330,14 @@ export function drawFacadeAtlas() {
     finish(tiles.door, (paint) => doorIn(paint, style));
     roofIn(tilePainter(data, tiles.roof, [ROOF_TILE, ROOF_TILE]), style, random);
   }
+  const leaf = tilePainter(data, DOOR_LEAF, bay);
+  surface(leaf, { surface: "plaster" }, random, bay);
+  doorIn(leaf, FACADE_STYLES.cottage, true);
+  leaf.relief();
+  const quoins = tilePainter(data, QUOINS.tile, [QUOINS.width, QUOINS.height]);
+  surface(quoins, { surface: "plaster" }, random, [QUOINS.width, QUOINS.height]);
+  quoinsIn(quoins, random);
+  quoins.relief();
   const square = (surface) => tilePainter(data, surface.tile, [surface.metres, surface.metres]);
   grainIn(square(SURFACES.grain));
   boardsIn(square(SURFACES.planks), random);

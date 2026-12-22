@@ -5,6 +5,7 @@ import * as THREE from "../public/js/three.js";
 import { triangleCount } from "../public/js/view3d/assets/geom.js";
 import { fitHouse } from "../public/js/view3d/assets/buildings/cinematic/kit.js";
 import { HOUSE_STYLES } from "../public/js/view3d/assets/buildings/house.js";
+import { DOOR_LEAF, QUOINS, tileRect } from "../public/js/view3d/assets/buildings/facades.js";
 import { plotHouse } from "../public/js/view3d/assets/buildings/plotHouse.js";
 
 const PLOT = { width: 13, depth: 11 };
@@ -63,4 +64,23 @@ test("winter lays snow on a light house's roofs", () => {
     return n;
   };
   assert.ok(white("winter") > white("summer"));
+});
+
+/** The triangles of a part wearing a repeating `tile`, or reading the atlas inside `rect`. */
+const wearing = (geometry, tile) => Array.from(geometry.attributes.facadeTile.array).filter((t) => t === tile).length / 3;
+
+test("a house whose style has corner stones shows them, two strips a wall; a timber house has none", () => {
+  const strips = (style) => wearing(plotHouse(fits.find((f) => f.style === style).fit.plan).near[0].geometry, QUOINS.tile);
+  assert.ok(strips("cottage") >= 8);
+  assert.equal(strips("timber"), 0);
+});
+
+test("the door has the colour of Cinematic's door", () => {
+  const { fit } = fits[0];
+  const { u0, v0, u1, v1 } = tileRect(DOOR_LEAF);
+  const { uv, color, facadeTile } = plotHouse(fit.plan).near[0].geometry.attributes;
+  const { door } = fit.plan.colours;
+  const at = Array.from({ length: uv.count }, (_, i) => i).filter((i) => facadeTile.getX(i) === 0 && uv.getX(i) > u0 && uv.getX(i) < u1 && uv.getY(i) >= v0 - 1e-6 && uv.getY(i) < v1);
+  assert.ok(at.length > 0, "a door panel");
+  for (const i of at) assert.ok(Math.abs(color.getX(i) - door.r) < 1e-5 && Math.abs(color.getZ(i) - door.b) < 1e-5);
 });

@@ -64,15 +64,15 @@ export function barn(palette, { snowy, detail, width = 14, depth = 24, wallHeigh
   return { near, far, glows };
 }
 
-/** One grain silo at (x, z): body, rings, a shallow dome and a ladder. */
+/** One grain silo at (x, z): body, rings, a cone roof and a ladder. */
 export function silo(x, z, radius, height, palette, detail) {
   const body = colour(palette.silo);
   const ring = dim(palette.silo, 0.78);
   const sides = 10;
   const near = [cylinder(radius + 0.45, radius + 0.5, 0.5, sides, colour("#a8a39a"), x, 0.05, z)];
   near.push(cylinder(radius, radius, height, sides, body, x, height / 2 + 0.3, z));
-  for (const y of detail ? [height * 0.3, height * 0.6] : []) near.push(cylinder(radius + 0.035, radius + 0.035, 0.09, sides, ring, x, y, z, true));
-  near.push(paint(new THREE.SphereGeometry(radius * 1.03, sides, 3, 0, Math.PI * 2, 0, Math.PI / 2), body).scale(1, 0.5, 1).translate(x, height + 0.3, z));
+  for (const y of detail ? [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((share) => share * height) : [height * 0.35, height * 0.7]) near.push(cylinder(radius + 0.035, radius + 0.035, 0.09, sides, ring, x, y, z, true));
+  near.push(cylinder(0.2, radius + 0.12, radius * 0.55, sides, body, x, height + 0.3 + radius * 0.275, z), cylinder(0.24, 0.24, 0.3, 5, body, x, height + 0.4 + radius * 0.55, z));
   if (detail) near.push(quad(0.5, height, colour("#8d949b"), x, height / 2 + 0.3, z + radius + 0.12));
   return { near, far: [cylinder(radius, radius, height + 0.5, 5, body, x, (height + 0.5) / 2, z, true)] };
 }
