@@ -3,8 +3,9 @@
  * the body's skull once and kept; a rider gets a copy in their size and colours, riding on the head bone.
  */
 import * as THREE from "../../../../three.js";
+import { HAIRLINE, SKULL_BEHIND_EYES, hairlineAt } from "./hairline.js";
 import { HELMETS } from "./helmets.js";
-import { add, clamp, createPiece, cross, mix, skullOf, sub, unit } from "./skull.js";
+import { add, createPiece, cross, mix, skullOf, sub, unit } from "./skull.js";
 
 const LENS = Object.freeze({ low: "#7d6590", high: "#33445e", frame: "#17181b" });
 const FIXED = Object.freeze({ dark: "#141518", deep: "#08090a", strap: "#17181b", red: "#c41a24", white: "#f6f4ef", lemon: "#f5d630", leaf: "#3f8a2c", antler: "#8a5a32", frame: LENS.frame, lensLow: LENS.low, lensHigh: LENS.high });
@@ -85,46 +86,47 @@ function straps(skull) {
 
 // ---------- hair
 
-/** The hairline above the eyes by direction from the middle of the skull (0 front, π back): forehead, temple, sideburn, over the ear, nape. */
-const HAIRLINE = Object.freeze([[0, 0.0375], [0.3, 0.037], [0.55, 0.034], [0.76, 0.026], [0.92, 0.0215], [1.02, 0.0205], [1.4, 0.0215], [1.82, 0.0195], [1.97, -0.022], [2.3, -0.041], [2.7, -0.0455], [Math.PI, -0.0465]]);
 const hash = (n) => {
   const value = Math.sin(n * 91.7 + 11.3) * 43758.5453;
   return value - Math.floor(value);
 };
-/** Strands: a few shades of the hair's colour. */
-const strand = (i, k) => `hair${Math.floor(hash(i * 3.1 + k * 0.37) * 4)}`;
+/** Strands: neighbouring shades of the hair's colour, changing gently from one to the next. */
+const strand = (i) => `hair${1 + Math.round(hash(i * 3.1))}`;
 
-/** The cap of hair over the skull. Under a helmet it lies flat, and what the helmet hides is left out. */
-function hairCap(skull, covered) {
+/** The hair standing off the skull, thinning out to nothing at the hairline. What the helmet hides is left out. */
+function hairCap(skull) {
   const piece = createPiece();
   const ey = skull.eye.centre[1];
-  const centre = [skull.centre[0], ey + 0.012, 0];
-  const columns = [...HAIRLINE.map(([a]) => a), ...HAIRLINE.slice(1, -1).map(([a]) => -a).reverse()];
-  const lineAt = (a) => HAIRLINE.find(([angle]) => Math.abs(angle - Math.abs(a)) < 1e-9)[1];
-  const rows = [0, 0.3, 0.55, 0.78, 0.93, 1];
-  const grid = columns.map((a, column) => {
+  const centre = [skull.eye.centre[0] - SKULL_BEHIND_EYES, ey + 0.012, 0];
+  const angles = [...HAIRLINE.map(([a]) => a), ...HAIRLINE.slice(1, -1).map(([a]) => -a).reverse()];
+  const rows = [0.45, 0.62, 0.8, 0.93, 1];
+  const grid = angles.map((a) => {
     const way = (lift) => [Math.cos(a) * Math.cos(lift), Math.sin(lift), Math.sin(a) * Math.cos(lift)];
-    const goal = ey + lineAt(a) + (hash(column) - 0.5) * 0.004;
+    const goal = ey + hairlineAt(a) + 0.002;
     let low = Math.PI / 2;
-    for (let n = 0; n < 60 && centre[1] + way(low)[1] * skull.reach(centre, way(low)) > goal; n += 1) low -= 0.05;
+    for (let n = 0; n < 160 && centre[1] + way(low)[1] * skull.reach(centre, way(low)) > goal; n += 1) low -= 0.02;
     return rows.map((row) => {
-      const lift = Math.PI / 2 + (low - Math.PI / 2) * row;
-      const out = way(lift);
-      const top = clamp((lift - 0.2) / 1.1, 0, 1);
-      const full = covered ? 0.0032 : 0.0055 + 0.0065 * top + 0.002 * (hash(column * 7 + row * 5) - 0.5);
-      return { at: add(centre, out, skull.reach(centre, out) + full * (1 - row ** 5) + (row === 1 ? -0.0006 : 0)), out: unit(add(out, [0, 0.25, 0])) };
+      const out = way(Math.PI / 2 + (low - Math.PI / 2) * row);
+      const skin = skull.reach(centre, out);
+      // flatter where helmet or cap press on it
+      const pressed = Math.min(1, Math.max(0, (centre[1] + out[1] * skin - ey - 0.008) / 0.012));
+      const full = 0.0042 * (1 - 0.7 * pressed) * (1 - row ** 6) - (row === 1 ? 0.0006 : 0);
+      return { at: add(centre, out, skin + full), sum: [0, 0, 0] };
     });
   });
-  columns.forEach((_, i) => {
-    const next = grid[(i + 1) % columns.length];
+  const faces = [];
+  angles.forEach((_, i) => {
+    const j = (i + 1) % angles.length;
     for (let k = 0; k < rows.length - 1; k += 1) {
-      const four = [grid[i][k], next[k], next[k + 1], grid[i][k + 1]];
-      if (covered && four.every(({ at }) => at[1] > ey + 0.03)) continue;
-      const [at, out, paint] = [four.map((one) => one.at), four.map((one) => one.out), strand(i, k)];
-      if (k === 0) piece.triangle([at[0], at[2], at[3]], [out[0], out[2], out[3]], paint);
-      else piece.quad(at, out, paint);
+      const four = [grid[i][k], grid[j][k], grid[j][k + 1], grid[i][k + 1]];
+      if (four.every(({ at }) => at[1] > ey + 0.026)) continue;
+      const normal = cross(sub(four[2].at, four[0].at), sub(four[3].at, four[1].at));
+      const outward = normal[0] * (four[0].at[0] - centre[0]) + normal[2] * four[0].at[2] + normal[1] * (four[0].at[1] - centre[1]) < 0 ? -1 : 1;
+      for (const corner of four) corner.sum = add(corner.sum, normal, outward);
+      faces.push({ four, paint: [strand(i), strand(j), strand(j), strand(i)] });
     }
   });
+  for (const { four, paint } of faces) piece.quad(four.map(({ at }) => at), four.map(({ sum }) => unit(sum)), paint);
   return piece;
 }
 
@@ -136,7 +138,7 @@ function lowTie(piece, skull) {
   const y = skull.eye.centre[1] - 0.034;
   const x = backAt(skull, y);
   piece.rod([[x + 0.006, y + 0.004, 0], [x - 0.004, y + 0.002, 0]], [0.013, 0.0085], 8, "tie");
-  piece.rod([[x + 0.001, y + 0.003, 0], [x - 0.004, y + 0.001, 0], [x - 0.012, y - 0.003, 0], [x - 0.019, y - 0.009, 0], [x - 0.022, y - 0.013, 0]], [0.0075, 0.015, 0.0172, 0.0115, 0], 9, (k, i) => strand(i, k + 9));
+  piece.rod([[x + 0.001, y + 0.003, 0], [x - 0.004, y + 0.001, 0], [x - 0.012, y - 0.003, 0], [x - 0.019, y - 0.009, 0], [x - 0.022, y - 0.013, 0]], [0.0075, 0.015, 0.0172, 0.0115, 0], 12, (k, i, around) => [strand(i), strand((i + 1) % around), strand((i + 1) % around), strand(i)]);
 }
 
 function ponytail(skull) {
@@ -144,7 +146,7 @@ function ponytail(skull) {
   const y = skull.eye.centre[1] - 0.012;
   const x = backAt(skull, y);
   piece.rod([[x + 0.006, y, 0], [x - 0.009, y - 0.001, 0]], [0.0085, 0.0078], 8, "tie");
-  piece.rod([[x - 0.007, y - 0.001, 0], [x - 0.022, y - 0.006, 0], [x - 0.032, y - 0.024, 0], [x - 0.034, y - 0.052, 0], [x - 0.03, y - 0.082, 0], [x - 0.022, y - 0.108, 0]], [0.0068, 0.0125, 0.015, 0.0135, 0.009, 0], 9, (k, i) => strand(i, k * 0.1));
+  piece.rod([[x - 0.007, y - 0.001, 0], [x - 0.022, y - 0.006, 0], [x - 0.032, y - 0.024, 0], [x - 0.034, y - 0.052, 0], [x - 0.03, y - 0.082, 0], [x - 0.022, y - 0.108, 0]], [0.0068, 0.0125, 0.015, 0.0135, 0.009, 0], 11, (k, i, around) => [strand(i), strand((i + 1) % around), strand((i + 1) % around), strand(i)]);
   return piece;
 }
 
@@ -190,7 +192,7 @@ export function headGear(look, { own, lit, headFrame }) {
   const worn = {
     helmet: fitted(`${body} ${style}`, () => HELMETS[style].build(skull)),
     hair: fitted(`${body} hair ${look.hairStyle === "long"}`, () => {
-      const cap = hairCap(skull, true);
+      const cap = hairCap(skull);
       if (look.hairStyle === "long") lowTie(cap, skull);
       return cap;
     }),

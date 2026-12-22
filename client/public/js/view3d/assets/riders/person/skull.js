@@ -130,10 +130,11 @@ export function createPiece() {
     for (let k = 0; k < rings.length - 1; k += 1) {
       for (let i = 0; i < around; i += 1) {
         const four = [rings[k][i], rings[k][(i + 1) % around], rings[k + 1][(i + 1) % around], rings[k + 1][i]];
-        const colour = typeof paint === "function" ? paint(k, i) : paint;
+        const colour = typeof paint === "function" ? paint(k, i, around) : paint;
+        const three = (...of) => (Array.isArray(colour) ? of.map((c) => colour[c]) : colour);
         const [at, out] = [four.map((one) => one.at), four.map((one) => one.out)];
-        if (radii[k + 1] === 0) piece.triangle(at.slice(0, 3), out.slice(0, 3), colour);
-        else if (radii[k] === 0) piece.triangle([at[0], at[2], at[3]], [out[0], out[2], out[3]], colour);
+        if (radii[k + 1] === 0) piece.triangle(at.slice(0, 3), out.slice(0, 3), three(0, 1, 2));
+        else if (radii[k] === 0) piece.triangle([at[0], at[2], at[3]], [out[0], out[2], out[3]], three(0, 2, 3));
         else piece.quad(at, out, colour);
       }
     }

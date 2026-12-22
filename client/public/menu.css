@@ -303,6 +303,9 @@ label.m-btn { color: var(--m-ink); }
 .m-stage-actions { position: absolute; left: var(--m-s4); right: var(--m-s4); bottom: var(--m-s4); display: flex; gap: var(--m-s2); align-items: center; z-index: 1; }
 .m-stage-actions .m-rotate { margin-left: auto; color: rgba(255,255,255,.8); font-size: var(--m-t-sm); display: flex; gap: var(--m-s2); align-items: center; }
 .m-stage-actions .m-rotate svg { width: 18px; height: 18px; }
+.m-stage-actions .m-seg { flex: none; }
+.m-stage-actions #look-surprise { min-width: 0; }
+.m-stage-actions #look-surprise span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-look-side { display: grid; grid-template-rows: auto 1fr; min-height: 0; overflow: hidden; }
 .m-look-side .m-tabs { margin: var(--m-s4) var(--m-s4) 0; }
 .m-look-options { overflow-y: auto; padding: var(--m-s5); display: grid; gap: var(--m-s5); align-content: start; scrollbar-width: thin; }

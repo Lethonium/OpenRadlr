@@ -1300,6 +1300,8 @@ function showLookPreview(choice) {
   const available = isWebGl2Available();
   $("look-preview").hidden = !available;
   $("look-no-preview").hidden = available;
+  // The classic rider is one with its bike: it can't stand beside it.
+  $("look-stance").hidden = !available || choice.style === "classic";
   if (!available) return;
   import("./view3d/lookPreview.js")
     .then(({ LookPreview }) => {
@@ -1308,6 +1310,7 @@ function showLookPreview(choice) {
       app.lookPreview ??= new LookPreview($("look-preview"), { reducedMotion });
       const look = lookFromChoice(choice, lookOf(1));
       look.tan = tanStep(app.profileData?.records ?? [], Date.now());
+      app.lookPreview.setStance(app.lookStance ?? "ride");
       app.lookPreview.setLook(look, look.classic);
       app.lookPreview.start();
     })
@@ -4948,6 +4951,13 @@ function initProfile() {
   $("pin-set").addEventListener("click", () => changeRiderPin(setPinFlow));
   $("pin-change").addEventListener("click", () => changeRiderPin(changePinFlow));
   $("pin-remove").addEventListener("click", () => changeRiderPin(removePinFlow));
+  $("look-stance").addEventListener("click", (event) => {
+    const stance = event.target.closest("[data-stance]")?.dataset.stance;
+    if (!stance) return;
+    app.lookStance = stance;
+    for (const button of $("look-stance").querySelectorAll("[data-stance]")) button.setAttribute("aria-pressed", String(button.dataset.stance === stance));
+    app.lookPreview?.setStance(stance);
+  });
   $("look-surprise").addEventListener("click", () => keepLook(randomChoice(loadAchievements(browserStorage()).earned, Math.random)));
   relocaliseHooks.push(() => app.profileDialog?.page === "look" && renderLook());
   $("profile-export").addEventListener("click", exportProfileData);

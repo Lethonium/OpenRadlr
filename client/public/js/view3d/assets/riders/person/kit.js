@@ -6,6 +6,7 @@
 import * as THREE from "../../../../three.js";
 import { RIDER_SKINS, tannedSkin } from "../look.js";
 import { BODY, PARTS } from "./body.js";
+import { SKULL_BEHIND_EYES, hairlineAt } from "./hairline.js";
 
 /** Where kits end: shares of the upper arm and thigh (the mesh's own hems), the jersey's hem and collar. */
 const SLEEVE_END = 0.62;
@@ -48,7 +49,7 @@ const hash = (n) => {
   return value - Math.floor(value);
 };
 /** Whether a point of the head is on an ear. */
-export const isEar = (eye, x, y, z) => x < eye.centre[0] - 0.018 && x > eye.centre[0] - 0.054 && y < eye.centre[1] + 0.018 && y > eye.centre[1] - 0.036 && Math.abs(z) > 0.0385;
+export const isEar = (eye, x, y, z) => x < eye.centre[0] - 0.031 && x > eye.centre[0] - 0.056 && y < eye.centre[1] + 0.006 && y > eye.centre[1] - 0.036 && Math.abs(z) > 0.0385;
 /** Smooth noise along a line, 0..1. */
 const noise = (x) => {
   const cell = Math.floor(x);
@@ -223,17 +224,22 @@ export function createKitPaint(look) {
     lay(kit === "casual" ? WHITE_SOLE : SOLE, 1 - past(y, 0.0075 + 0.05 * Math.max(0, along - 0.075), soft), ROUGH.sole);
   }
 
-  /** How much of a point of the head is under hair: the hairline runs high over the forehead, down before the ears and round the nape. */
+  /** How much of a point of the head is under hair, fading out over the last few millimetres like a tapered cut. */
   function hairAt(x, y, z) {
-    const forward = x - eye.centre[0]; // 0 at the eyes, about -0.04 at the ears, -0.1 at the back
-    const up = y - eye.centre[1];
-    const wide = Math.abs(z);
-    const strand = noise(z * 420 + x * 160) - 0.5;
-    if (isEar(eye, x, y, z)) return 0;
-    let line;
-    if (forward > -0.056) line = 0.0335 + 0.005 * bell(wide, 0.02) - 0.012 * clamp01((wide - 0.03) / 0.014);
-    else line = look.hairStyle === "short" ? -0.046 : -0.053;
-    return past(up, line + strand * 0.004, 0.006);
+    // round the ear, not in a box round it
+    if (isEar(eye, x, y, z) && Math.hypot((x - eye.centre[0] + 0.0435) / 0.0145, (y - eye.centre[1] + 0.0145) / 0.0212) < 1) return 0;
+    const angle = Math.atan2(z, x - eye.centre[0] + SKULL_BEHIND_EYES);
+    const above = y - eye.centre[1] - hairlineAt(angle);
+    const nape = clamp01((Math.abs(angle) - 1.9) / 0.4);
+    const strand = noise(angle * 95) - 0.5;
+    return clamp01(0.5 + (above + strand * 0.003) / (0.004 + 0.007 * nape));
+  }
+
+  /** Fine strands, combed back over the top and down at the sides. */
+  function strandShade(x, y, z) {
+    const angle = Math.atan2(z, x - eye.centre[0] + SKULL_BEHIND_EYES);
+    const top = clamp01((y - eye.centre[1] - 0.03) / 0.02);
+    return 0.8 + 0.4 * ((noise(angle * 60 + y * 90) * 0.6 + noise(angle * 140) * 0.4) * (1 - top) + noise(z * 900 + x * 60) * top);
   }
 
   function head(x, y, z, soft) {
@@ -257,7 +263,11 @@ export function createKitPaint(look) {
       shade(0.82, 0.5 * (1 - past(lid, 1.5, 0.2)));
     }
     if (beard && look.kit) lay(hair, beard * past(-up, 0.026, 0.006) * past(forward, -0.045, 0.008) * past(y, eye.centre[1] - 0.075, 0.006));
-    lay(hair, hairAt(x, y, z), ROUGH.hair);
+    const covered = hairAt(x, y, z);
+    if (covered > 0) {
+      const light = strandShade(x, y, z);
+      lay(hair.map((value) => Math.min(255, value * light)), covered, ROUGH.hair);
+    }
   }
 
   function eyeball(x, y, z) {
