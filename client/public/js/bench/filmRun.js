@@ -24,6 +24,7 @@ import { halton } from "../view3d/cinematic.js";
 import { CINE_SEED, setCinematicClose, setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
 import { setCinematicBuildings, setCinematicBuildingsClose } from "../view3d/assets/buildings/cinematic/kit.js";
 import { shotCamera } from "./stills.js";
+import { groundPatches } from "./groundPatches.js";
 import { setSunJitter, setSunPoint } from "../view3d/scene/worldScene.js";
 import { droneLens } from "../view3d/lenses.js";
 import { MENU_CAMERA, MenuCamera } from "../view3d/menuCamera.js";
@@ -164,7 +165,8 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   setQualityOff(["dynres", ...(command.cinematic?.off ?? [])]);
   setImpostorNear(command.cinematic?.impostorNear ?? 1);
   // `cinematic.rider`: keeps the recording's own rider in the picture (a test: for size against the trees).
-  setHiddenLayers(FILM_HIDDEN.filter((name) => !(command.cinematic?.rider && name === "riders")));
+  // `cinematic.hide`: more layers left out (a test: the grass rings, to see the detailed ground alone).
+  setHiddenLayers([...FILM_HIDDEN.filter((name) => !(command.cinematic?.rider && name === "riders")), ...(command.cinematic?.hide ?? [])]);
   setPixelShare(1);
   // The canvas at the output size in CSS pixels, drawn at `renderScale` device pixels each (Ultra allows 2).
   Object.assign(canvas.style, { width: `${width}px`, height: `${height}px`, position: "fixed", left: "0", top: "0" });
@@ -178,9 +180,11 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   // `buildings`: the generative buildings (default on), `buildingsClose` their reach (m).
   setCinematicBuildings(Boolean(cine) && cine.buildings !== false);
   setCinematicBuildingsClose(cine?.buildingsClose ?? 250);
+  // `level`: a live level to draw at (a test: High against Ultra), Ultra by default.
+  const level = ["low", "medium", "high", "ultra"].includes(command.level) ? command.level : "ultra";
   progress("building the world");
-  const world = await loadWorld(command.route ?? null, "ultra");
-  const view = new View3D(canvas, document.getElementById("labels3d"), world.route, world.scene, { weather: { date: null, override: null }, quality: "ultra", antialias: true, touch: false });
+  const world = await loadWorld(command.route ?? null, level);
+  const view = new View3D(canvas, document.getElementById("labels3d"), world.route, world.scene, { weather: { date: null, override: null }, quality: level, antialias: true, touch: false });
   view.routes = world.routes;
   view.network = world.network;
   view.setTimeMode("day");
@@ -189,6 +193,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   view.fixedPixelRatio = renderScale;
 
   const shots = film === "stills" ? command.shots ?? [] : null;
+  let patches = null;
   const still = shots ? { eye: null, target: null } : null;
   if (still) {
     // The drone's reach and haze, with the ride's near plane and sun shadows.
@@ -212,7 +217,17 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
   }
   /** Draws the drone's frame `i`, or the road at `distance` m (the world's clock at the calm pace there). */
   const draw = (i, distance = distances?.[i]) => {
-    if (still) Object.assign(still, shotCamera(shots[i], { plan: world.scene.plan, route: world.route }, heightAt));
+    if (still) {
+      const { eye, target, place } = shotCamera(shots[i], { plan: world.scene.plan, route: world.route }, heightAt);
+      Object.assign(still, { eye, target });
+      // A shot's detailed ground, made when the shot is first drawn.
+      if (patches?.shot !== i) {
+        patches?.made && (view.worldScene.scene.remove(patches.made.object), patches.made.dispose());
+        const made = shots[i].ground ? groundPatches(shots[i].ground, place, heightAt, { uniforms: view.worldScene.uniforms }) : null;
+        if (made) view.worldScene.scene.add(made.object);
+        patches = { shot: i, made };
+      }
+    }
     const timeS = drone ? i / MENU_FPS : still ? 0 : distance / CALM_SPEED;
     const riders = drone || still ? [] : [{ id: ME, distance, lane, speed: steadySpeed(world.route.gradeAt(distance)), power: 0, cadence: 0 }];
     view.render({ riders, myId: drone ? null : ME, timeS, utcSeconds: noonUtc + timeS, colors: COLORS });
@@ -346,6 +361,11 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
       await nextFrame();
       draw(i);
     }
+    // `wait`: frames drawn for this long more (ms), for layers that stream in after `busy` (a test aid).
+    for (const t0 = performance.now(); performance.now() - t0 < (command.wait ?? 0); ) {
+      await nextFrame();
+      draw(i);
+    }
     // In the same task as the draw: a WebGL canvas's picture is gone once it has been shown.
     if (cine) {
       const t = performance.now();
@@ -355,7 +375,7 @@ export async function runFilm(command, { canvas, loadWorld, progress = () => {},
         timing.frame += performance.now() - t;
         timing.frames += 1;
       }
-      if (shots) shotTimes.push({ name: shots[i].name ?? String(i), ms: Math.round(performance.now() - t), settle: Math.round(t - began), eye: still.eye.map(Math.round), target: still.target.map(Math.round), camera: view.worldCamera.position.toArray().map(Math.round) });
+      if (shots) shotTimes.push({ tris: Math.round(patches?.made?.tris ?? 0), name: shots[i].name ?? String(i), ms: Math.round(performance.now() - t), settle: Math.round(t - began), eye: still.eye.map(Math.round), target: still.target.map(Math.round), camera: view.worldCamera.position.toArray().map(Math.round) });
     }
     else context.drawImage(canvas, 0, 0, width, height);
     if (distances) rows.push(trackRow(distances[i], view.camera.eye, view.camera.target, seenBoards(view.camera.eye, distances[i], boards, world.route, view.sight)));
