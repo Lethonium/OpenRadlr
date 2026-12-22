@@ -5,7 +5,6 @@ import * as THREE from "../public/js/three.js";
 import { lookOf } from "../public/js/view3d/assets/riders/look.js";
 import { BODY, PARTS } from "../public/js/view3d/assets/riders/person/body.js";
 import { SKULL_BEHIND_EYES } from "../public/js/view3d/assets/riders/person/hairline.js";
-import { skullOf } from "../public/js/view3d/assets/riders/person/skull.js";
 import { createKitPaint, paintPerson, personTexture } from "../public/js/view3d/assets/riders/person/kit.js";
 
 const look = (changes = {}) => ({ ...lookOf(1), body: "man", kit: "road", pattern: "solid", tan: 0, gloves: false, ...changes });
@@ -168,14 +167,10 @@ for (const body of ["woman", "man"]) {
   test(`${body}: a real haircut: sideburns before the ears, hair right above them, a nape that narrows`, () => {
     const paint = createKitPaint(look({ body, hair: GREEN, skin: "light", hairStyle: "short" }));
     const { centre } = BODY.bodies[body].eyes[1];
-    const { reach } = skullOf(body);
-    const middle = [centre[0] - SKULL_BEHIND_EYES, centre[1], 0];
     /** How green the head is at an angle round it (0 front, π back) and a height above the eyes. */
     const hairAt = (angle, up) => {
-      const y = centre[1] + up;
-      const way = [Math.cos(angle), 0, Math.sin(angle)];
-      const far = reach([middle[0], y, 0], way);
-      const [r, g] = paint("head", middle[0] + way[0] * far, y, way[2] * far, 1e-4);
+      const [x, z] = [centre[0] - SKULL_BEHIND_EYES + Math.cos(angle) * 0.043, Math.sin(angle) * 0.043];
+      const [r, g] = paint("head", x, centre[1] + up, z, 1e-4);
       return g > 120 && r < 110;
     };
     assert.ok(hairAt(1.3, 0.002), "a sideburn");
