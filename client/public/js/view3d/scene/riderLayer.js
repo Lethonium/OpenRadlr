@@ -17,7 +17,7 @@ import * as THREE from "../../three.js";
 import { createCyclist } from "../assets/riders/cyclist.js";
 import { createClassicCyclist } from "../assets/riders/classicCyclist.js";
 import { bakeCheapRiders } from "../assets/riders/cheapRider.js";
-import { kitTexture } from "../assets/riders/kitPainter.js";
+import { personTexture } from "../assets/riders/person/kit.js";
 import { lookOf } from "../assets/riders/look.js";
 import { createHandsMesh, createRider } from "../assets/riders/rider.js";
 import { createVehicle, seatFit } from "../assets/riders/vehicles.js";
@@ -154,7 +154,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
     }
     const previous = record.kit;
     record.kit = createOwner(track);
-    const texture = kitTexture({ ...(record.look ?? lookOf(record.lookId)), primary: hexOf(tint) }, record.kit.own);
+    const texture = personTexture({ ...(record.look ?? lookOf(record.lookId)), primary: hexOf(tint) }, record.kit.own);
     if (record.cyclist) record.cyclist.setKit(texture);
     else record.rig?.setTexture(texture);
     record.kitKey = key;

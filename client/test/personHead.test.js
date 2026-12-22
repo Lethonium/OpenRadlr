@@ -13,7 +13,7 @@ const owner = createOwner();
 const uniforms = createSharedUniforms();
 const H = 1.78;
 const build = (changes = {}) => {
-  const rider = createRider({ ...lookOf(1), body: "man", height: H, weight: 70, helmetStyle: "road", hairStyle: "short", glasses: true, moustache: false, ...changes }, { own: owner.own, uniforms, figure: "person" });
+  const rider = createRider({ ...lookOf(1), body: "man", height: H, weight: 70, helmetStyle: "road", hairStyle: "short", glasses: true, moustache: false, ...changes }, { own: owner.own, uniforms });
   rider.poseStand(0);
   rider.object.updateMatrixWorld(true);
   rider.mesh.skeleton.update();

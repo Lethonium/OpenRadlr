@@ -65,7 +65,7 @@ function skinnedPoints(rig, step = 7) {
   return points;
 }
 
-const build = (made = look(), owner = createOwner()) => createRider(made, { own: owner.own, uniforms: createSharedUniforms() });
+const build = (made = look(), owner = createOwner()) => createRider(made, { own: owner.own, uniforms: createSharedUniforms(), figure: "tubes" });
 
 test("paintKit fills the jersey with the primary colour", () => {
   const pixels = paintKit(look({ pattern: "solid", primary: "#ff0000" }), SIZE);

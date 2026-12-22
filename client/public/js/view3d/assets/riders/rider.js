@@ -620,7 +620,7 @@ function skinExtremes(geometry, bind) {
  *   `texture` replaces the painted kit (shared kits; the caller owns it)
  * @returns {RiderRig}
  */
-export function createRider(look, { own = (resource) => resource, uniforms = createSharedUniforms(), texture, figure = "tubes", kitSize = 256 } = {}) {
+export function createRider(look, { own = (resource) => resource, uniforms = createSharedUniforms(), texture, figure = "person", kitSize = 256 } = {}) {
   const person = figure === "person" ? bodyFor(look) : null;
   const h = look.height;
   const bmi = look.weight / (h * h);
@@ -980,6 +980,8 @@ export function handsGeometry(geometry, bones) {
   for (let i = 0, n = kept.length; i < n; i += 3) kept.push(kept[i + 2], kept[i + 1], kept[i]);
   const hands = new THREE.BufferGeometry();
   for (const [name, attribute] of Object.entries(geometry.attributes)) hands.setAttribute(name, attribute);
+  Object.assign(hands.morphAttributes, geometry.morphAttributes);
+  hands.morphTargetsRelative = geometry.morphTargetsRelative;
   hands.setIndex(kept);
   return hands;
 }
@@ -993,6 +995,7 @@ export function createHandsMesh(rider, own = (resource) => resource) {
   const { mesh } = rider;
   const hands = new THREE.SkinnedMesh(own(handsGeometry(mesh.geometry, HAND_BONES.map((name) => RIG_BONES.indexOf(name)))), mesh.material);
   Object.assign(hands, { name: "hands", castShadow: false, receiveShadow: true, frustumCulled: false, visible: false });
+  hands.morphTargetInfluences = mesh.morphTargetInfluences; // they close and open with the body's
   hands.bind(mesh.skeleton, mesh.bindMatrix);
   mesh.parent.add(hands);
   return hands;
@@ -1022,7 +1025,7 @@ export const meta = Object.freeze({
   description: "Skinned, fully rigged cyclist: height, weight, kit and pattern; poses for riding (IK), standing, waving, the T-pose and beside a bike.", // i18n-ok
   options: Object.freeze({
     pose: Object.freeze({ type: "select", values: BENCH_POSES, default: "ride" }),
-    figure: Object.freeze({ type: "select", values: Object.freeze(["rider", "person", "penguin"]), default: "rider" }),
+    figure: Object.freeze({ type: "select", values: Object.freeze(["rider", "penguin"]), default: "rider" }),
     body: Object.freeze({ type: "select", values: Object.freeze(["man", "woman"]), default: "man" }),
     height: Object.freeze({ type: "range", min: 1.5, max: 2.05, step: 0.01, default: 1.78 }),
     weight: Object.freeze({ type: "range", min: 45, max: 120, step: 1, default: 70 }),
@@ -1048,7 +1051,7 @@ export const meta = Object.freeze({
 export function create({ track, pose = "ride", figure = "rider", uniforms, body, kitSize, ...options } = {}) {
   const owner = createOwner(track);
   const look = { ...BENCH_LOOK, ...options, body };
-  const rig = createRider(look, { own: owner.own, uniforms, figure: figure === "person" ? "person" : "tubes", kitSize });
+  const rig = createRider(look, { own: owner.own, uniforms, kitSize });
   if (figure === "penguin") dressAsPenguin(rig, { own: owner.own, uniforms, scarf: look.primary });
   const fit = bikeGeometry("road", { saddleHeight: rig.saddleFor(bikeGeometry("road")) });
   let object = rig.object;

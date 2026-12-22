@@ -88,7 +88,7 @@ test("dispose frees the penguin", () => {
 
 test("the workbench offers the penguin figure", async () => {
   const { create, meta } = await import("../public/js/view3d/assets/riders/rider.js");
-  assert.deepEqual([...meta.options.figure.values], ["rider", "person", "penguin"]);
+  assert.deepEqual([...meta.options.figure.values], ["rider", "penguin"]);
   const tracker = createTracker();
   const bench = create({ track: tracker.track, uniforms, figure: "penguin", pose: "stand" });
   assert.equal(bench.object.scale.x, PENGUIN_SCALE);

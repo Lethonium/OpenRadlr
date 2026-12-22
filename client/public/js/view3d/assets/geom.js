@@ -112,6 +112,31 @@ export function merge(list) {
   return merged;
 }
 
+/** Vertex normals shared by all vertices at one place, so texture seams and part borders don't show as creases. */
+export function computeWeldedNormals(geometry) {
+  const { position } = geometry.attributes;
+  const index = geometry.index?.array ?? Array.from({ length: position.count }, (_, i) => i);
+  const places = new Map();
+  const place = Uint32Array.from({ length: position.count }, (_, i) => {
+    const key = `${Math.round(position.getX(i) * 1e5)} ${Math.round(position.getY(i) * 1e5)} ${Math.round(position.getZ(i) * 1e5)}`;
+    if (!places.has(key)) places.set(key, places.size);
+    return places.get(key);
+  });
+  const sums = Array.from({ length: places.size }, () => new THREE.Vector3());
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < index.length; i += 3) {
+    a.fromBufferAttribute(position, index[i]);
+    b.fromBufferAttribute(position, index[i + 1]).sub(a);
+    c.fromBufferAttribute(position, index[i + 2]).sub(a);
+    b.cross(c);
+    for (let k = 0; k < 3; k += 1) sums[place[index[i + k]]].add(b);
+  }
+  for (const sum of sums) sum.normalize();
+  const normals = new Float32Array(position.count * 3);
+  place.forEach((at, i) => sums[at].toArray(normals, i * 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+}
+
 /** Triangles in a geometry, indexed or not. */
 export const triangleCount = (geometry) => (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
 

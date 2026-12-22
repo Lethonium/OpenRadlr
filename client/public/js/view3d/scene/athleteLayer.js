@@ -8,7 +8,7 @@
  */
 import * as THREE from "../../three.js";
 import { bikeGeometry, createBike } from "../assets/riders/bicycle.js";
-import { kitTexture } from "../assets/riders/kitPainter.js";
+import { personTexture } from "../assets/riders/person/kit.js";
 import { lookOf } from "../assets/riders/look.js";
 import { dressAsPenguin } from "../assets/riders/penguinOutfit.js";
 import { JOINT_BONES, settleOnRig } from "../assets/riders/retarget.js";
@@ -66,7 +66,7 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
     if (record.kitKey === key) return;
     const previous = record.kit;
     record.kit = createOwner(track);
-    record.texture = kitTexture({ ...(record.look ?? lookOf(record.id)), primary: hexOf(tint) }, record.kit.own);
+    record.texture = personTexture({ ...(record.look ?? lookOf(record.id)), primary: hexOf(tint) }, record.kit.own);
     record.rig?.setTexture(record.texture);
     record.kitKey = key;
     previous?.disposeAll();

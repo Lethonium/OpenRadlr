@@ -8,7 +8,7 @@ import { bikeGeometry } from "../public/js/view3d/assets/riders/bicycle.js";
 import { lookOf } from "../public/js/view3d/assets/riders/look.js";
 import { bodyFor, onNormalMap } from "../public/js/view3d/assets/riders/person/body.js";
 import { settleOnRig } from "../public/js/view3d/assets/riders/retarget.js";
-import { RIG_BONES, T_POSE, createRider } from "../public/js/view3d/assets/riders/rider.js";
+import { RIG_BONES, T_POSE, createHandsMesh, createRider } from "../public/js/view3d/assets/riders/rider.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
 import { CLIPS } from "../public/js/view3d/clips.js";
 import { poseAt } from "../public/js/view3d/riderPose.js";
@@ -16,7 +16,7 @@ import { poseAt } from "../public/js/view3d/riderPose.js";
 const uniforms = createSharedUniforms();
 const owner = createOwner();
 const SIZES = ["woman", "man"].flatMap((body) => [1.5, 1.78, 2.05].flatMap((height) => [45, 70, 120].map((weight) => ({ body, height, weight }))));
-const rig = (size) => createRider({ ...lookOf(3), ...size }, { own: owner.own, uniforms, figure: "person" });
+const rig = (size) => createRider({ ...lookOf(3), ...size }, { own: owner.own, uniforms });
 const named = ({ body, height, weight }) => `${body} ${height} m ${weight} kg`;
 
 /** The skin's points in the model's frame, in the current pose. */
@@ -125,10 +125,44 @@ test("a normal map that comes late reaches the rider once, and is loaded once", 
 test("a rider frees everything it made", () => {
   const tracker = createTracker();
   const own = createOwner(tracker.track);
-  createRider(lookOf(2), { own: own.own, uniforms, figure: "person" });
+  createRider(lookOf(2), { own: own.own, uniforms });
   own.disposeAll();
   assert.equal(tracker.live(), 0);
   assert.equal(RIG_BONES.length, 19);
+});
+
+test("my own hands alone close round the bar and wear the glove", () => {
+  const rider = rig(SIZES[4]);
+  const hands = createHandsMesh(rider, owner.own);
+  rider.poseRide(bikeGeometry("road", { saddleHeight: rider.saddleFor(bikeGeometry("road")) }), {});
+  rider.object.updateMatrixWorld(true);
+  rider.mesh.skeleton.update();
+  const fingertip = Array.from({ length: hands.geometry.index.count }, (_, i) => hands.geometry.index.getX(i)).reduce((best, i) => {
+    const { morphAttributes: { position: [grip] } } = rider.mesh.geometry;
+    const moved = Math.hypot(grip.getX(i), grip.getY(i), grip.getZ(i));
+    return moved > best.moved ? { i, moved } : best;
+  }, { i: 0, moved: 0 }).i;
+  const at = (mesh) => mesh.getVertexPosition(fingertip, new THREE.Vector3());
+  assert.ok(at(hands).distanceTo(at(rider.mesh)) < 1e-6, "the hands alone are closed like the body's");
+});
+
+test("knees, hands and feet that an exercise puts down touch the ground", () => {
+  const down = { pushups: ["hand", "foot"], plank: ["foot"], downward_dog: ["foot"], low_lunge: ["foot"], squats: ["foot"], forward_fold: ["foot"] };
+  for (const size of [SIZES[4], SIZES[13]]) {
+    const rider = rig(size);
+    for (const [name, limbs] of Object.entries(down)) {
+      settleOnRig(rider, poseAt(CLIPS[name], 0));
+      const points = skinOf(rider);
+      const { skinIndex, skinWeight } = rider.mesh.geometry.attributes;
+      for (const limb of limbs) {
+        const lowest = ["L", "R"].map((side) => {
+          const bone = RIG_BONES.indexOf(`${limb}_${side}`);
+          return Math.min(...points.filter((_, i) => skinIndex.getX(i) === bone && skinWeight.getX(i) > 0.6).map((p) => p.y));
+        });
+        assert.ok(Math.min(...lowest) < 0.05 && Math.min(...lowest) > -0.015, `${named(size)}, ${name}: ${limb} at ${lowest.map((y) => y.toFixed(3))}`);
+      }
+    }
+  }
 });
 
 test.after(() => owner.disposeAll());
