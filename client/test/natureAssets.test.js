@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import * as THREE from "../public/js/three.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { CROPS, NATURE } from "../public/js/view3d/assets/nature/index.js";
+import { bareBranches } from "../public/js/view3d/assets/nature/crown.js";
+import { OUTLINES } from "../public/js/view3d/assets/nature/outlines.js";
 import { PROPS } from "../public/js/view3d/assets/props/index.js";
 import { REGION_KINDS, REGION_STYLE } from "../public/js/world/regionKinds.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
@@ -68,6 +70,15 @@ test("winter broadleaves are bare", () => {
     assert.equal(build(id, "winter").near.some(isCard), false, id);
     assert.ok(build(id, "summer").near.some(isCard), id);
   }
+});
+
+test("a bare crown forks: its branches do not all leave one spot, and each starts on wood already there", () => {
+  const spec = { ...OUTLINES.broadleaf, seed: 21 };
+  const branches = bareBranches(spec, 28);
+  const starts = new Set(branches.map(({ from }) => from.map((v) => v.toFixed(2)).join()));
+  assert.ok(starts.size > branches.length / 2, `${starts.size} starts of ${branches.length} branches`);
+  const lowest = Math.min(...branches.map(({ from }) => from[1]));
+  assert.ok(lowest > 0.3, `a branch leaves the trunk ${lowest} m up`);
 });
 
 test("evergreens keep their cards in winter", () => {
