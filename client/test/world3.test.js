@@ -850,10 +850,11 @@ test("the town crossing beyond Hilltop Café has a row of white bars across the 
 
 test("Valley markers stand on the ground clear of guardrails and crowd barriers", () => {
   const { rails, barriers } = mapWorld.furniture;
+  const height = heightSampler(mapWorld.ground.near);
   const segments = [...rails, ...barriers];
   assert.ok(mapWorld.roads.posts.length > 0);
   for (const { position: [x, y, z] } of mapWorld.roads.posts) {
-    assert.equal(y, mapWorld.terrain.height(x, z));
+    assert.equal(y, height(x, z));
     for (const { a, b } of segments) {
       const dx = b[0] - a[0], dz = b[2] - a[2];
       const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)));
@@ -959,4 +960,28 @@ test("a GPX finish doubling back alongside the outbound leg leaves both lanes op
   assert.ok(feet.every((z) => Math.abs(z) > roadHalfWidth(4)));
   assert.ok(scene.crowd.people.length > 0);
   assert.ok(scene.crowd.people.every(({ position: [x, , z] }) => x >= 300 && x < 348 && Math.abs(z) > roadHalfWidth(4)));
+});
+
+test("shrubs and flower patches avoid rock faces on the rendered grid", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  for (const data of [mapWorld.plan.roadside.bush, mapWorld.plan.roadside.wildflowers]) {
+    for (let i = 0; i < data.length; i += 5) {
+      const x = data[i], z = data[i + 2];
+      assert.ok(Math.hypot(height(x + 1, z) - height(x - 1, z), height(x, z + 1) - height(x, z - 1)) < 1.6);
+    }
+  }
+});
+
+test("guardrail posts reach the terrain on the low side of a bend", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  assert.ok(mapWorld.furniture.rails.length);
+  for (const { a, b, footA, footB } of mapWorld.furniture.rails) {
+    assert.ok(footA <= height(a[0], a[2]));
+    assert.ok(footB <= height(b[0], b[2]));
+  }
+});
+
+test("spectators stand on the rendered shoulder", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  for (const { position: [x, y, z] } of mapWorld.crowd.people) assert.equal(y, height(x, z));
 });

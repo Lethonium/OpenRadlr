@@ -32,10 +32,10 @@ const linear = ([r, g, b]) => new THREE.Color().setRGB(r, g, b);
 // where a junction cut a gap or the two sides alternate in the input.
 function supports(segments) {
   const unique = new Map();
-  for (const { a, b } of segments) {
+  for (const { a, b, footA, footB } of segments) {
     for (const end of [a, b]) {
       const key = end.map((n) => Math.round(n * 1000)).join(",");
-      unique.set(key, { a: end, b: end === a ? b : a });
+      unique.set(key, { a: end, b: end === a ? b : a, foot: end === a ? footA : footB, terminal: !unique.has(key) });
     }
   }
   return [...unique.values()];
@@ -116,11 +116,17 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
       along.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       across.crossVectors(along, UP).normalize();
       return matrix.makeBasis(along, UP, across).setPosition(at.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2));
-    });
-    instanced("rail-posts", posts, solid(), supports(rails), ({ a, b }, matrix) => {
+    }, ({ a }, color) => color.setScalar(0.91 + 0.09 * Math.cos(a[0] * 0.07 + a[2] * 0.11)));
+    const feet = supports(rails);
+    const cap = paint(new THREE.SphereGeometry(0.16, 8, 6), linear(palette.metal));
+    instanced("rail-ends", cap, solid(), feet.filter((foot) => foot.terminal), ({ a }, matrix) =>
+      matrix.makeTranslation(a[0], a[1] + BEAM.lift, a[2]));
+    instanced("rail-posts", posts, solid(), feet, ({ a, b, foot }, matrix) => {
       along.set(b[0] - a[0], 0, b[2] - a[2]).normalize();
       across.crossVectors(along, UP);
-      return matrix.makeBasis(along, UP, across).setPosition(at.set(a[0], a[1], a[2]));
+      const top = POST.lift + POST.height / 2;
+      const stretch = Math.max(1, (a[1] + top - (foot ?? a[1]) + 0.1) / POST.height);
+      return matrix.makeBasis(along, UP, across).scale(scratch.size.set(1, stretch, 1)).setPosition(at.set(a[0], a[1] + top * (1 - stretch), a[2]));
     });
   }
 
@@ -139,6 +145,7 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
     instanced("barrier-posts", merge([post]), solid(), supports(barriers), ({ a }, matrix) => matrix.makeTranslation(a[0], a[1], a[2]));
   }
 
+  scratch.size.set(1, 1, 1);
   const placeSign = ({ position, yaw }, matrix) => {
     scratch.angles.y = yaw;
     return matrix.compose(scratch.at.fromArray(position), scratch.turn.setFromEuler(scratch.angles), scratch.size);

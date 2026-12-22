@@ -112,3 +112,9 @@ test("the fine mottling shades the grass by 6 % at most", () => {
   assert.ok(light > dark);
   assert.ok(Math.abs(light / dark - 1.06 / 0.94) < 1e-9);
 });
+
+test("the beach grades into grass across the upper shore", () => {
+  const at = (height) => groundColor({ ...base, height }, SEASON_LOOK.summer, 0);
+  assert.notDeepEqual(at(2.8), at(1));
+  assert.notDeepEqual(at(3.2), at(6));
+});

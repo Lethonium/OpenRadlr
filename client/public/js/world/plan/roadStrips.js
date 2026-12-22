@@ -22,28 +22,32 @@ const tile = (along, across) => [along / TILE, across / TILE];
  * One road's quads. `skip(d)` leaves out stretches another road already
  * drew; `bankAt(x, z)` (0..1) flattens a season's ploughed bank near
  * junctions, where lines also stop; `bank` ({height}) raises snow shoulders
- * and `rut` ({width}) wears two ruts per lane.
+ * and `rut` ({width}) wears a pair of tracks.
  * @param {import("../../route/geometry.js").RouteGeometry} route
  * @param {{step?: number, markingStep?: number, lift?: number, skip?: (d: number) => boolean,
- *   outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null}} [options]
+ *   villageAt?: (d: number) => boolean, outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null}} [options]
  * @returns {import("./strips.js").Strips}
  */
-export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, bank = null, rut = null } = {}) {
+export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, villageAt = () => false, bank = null, rut = null } = {}) {
   const strips = createStrips();
   const half = roadHalfWidth(route.lanes);
   const laneEdge = (route.lanes * LANE_WIDTH) / 2;
   const random = seededRandom((route.seed >>> 0) ^ 0xa5f);
   const edgeAt = (frame, offset, extra = 0) => add(add(frame.center, scale(frame.right, offset)), [0, lift + extra, 0]);
-  const shoulder = (k) => (bank ? -0.2 + (bank.height + 0.2) * k : -0.2);
+  const shoulder = (k, [x, , z], side) => {
+    const drift = 0.94 + 0.18 * Math.sin(x * 0.29 + side * z * 0.21 + side);
+    return bank ? -0.2 + (bank.height * drift + 0.2) * k : -0.2;
+  };
   const ploughed = (frame) => (bankAt ? bankAt(frame.center[0], frame.center[2]) : 1);
 
   // Sample the verge at shared world positions, including the loop seam.
   // Leave the ploughed bank and the pavement clearance intact.
-  const gravel = ([x, , z], side) => VERGE * (0.82 + 0.18 * Math.sin(x * 0.43 + side * z * 0.37 + side));
+  const gravel = ([x, , z], side) => VERGE * (0.76 + 0.24 * Math.sin(x * 0.43 + side * z * 0.37 + side));
   const count = Math.ceil(route.length / step);
   for (let i = 0; i < count; i += 1) {
     // Slight per-segment variation reads as patched asphalt.
-    const shade = 0.97 + random() * 0.06;
+    const wear = random();
+    const shade = wear < 0.035 ? 0.87 : 0.97 + wear * 0.06;
     const [d0, d1] = [i * step, Math.min(route.length, (i + 1) * step)];
     if (skip(d0) && skip(d1)) continue;
     const f0 = roadFrame(route, d0);
@@ -60,9 +64,9 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
     if (!clear0 && !clear1) continue;
     const bank0 = bank ? clear0 : 0;
     const bank1 = bank ? clear1 : 0;
-    const drop0 = shoulder(bank0);
-    const drop1 = shoulder(bank1);
     for (const side of [-1, 1]) {
+      const drop0 = shoulder(bank0, f0.center, side);
+      const drop1 = shoulder(bank1, f1.center, side);
       const inner = side * half;
       const outer = side * (half + VERGE);
       const outer0 = bank ? outer : side * (half + gravel(f0.center, side));
@@ -78,10 +82,9 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
         });
       }
     }
-    // Two darker ruts per lane, worn through the snow.
+    // One pair of worn tracks on the ploughed carriageway.
     if (rut && clear0 && clear1) {
-      for (let lane = 0; lane < route.lanes; lane += 1) {
-        const offset = -laneEdge + (lane + 0.5) * LANE_WIDTH;
+      for (const offset of [-laneEdge / 2, laneEdge / 2]) {
         const at = (f, o) => edgeAt(f, o, 0.005);
         strips.quad([at(f0, offset - rut.width / 2), at(f0, offset + rut.width / 2), at(f1, offset + rut.width / 2), at(f1, offset - rut.width / 2)], {
           kind: ROAD_KIND.rut,
@@ -94,7 +97,10 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
   // Edge lines (solid) and lane dividers (dashed, one step on, one off).
   const stripe = (offset, width, dashed, kind) => {
     for (let d = 0; d < route.length; d += markingStep) {
-      if (dashed && Math.floor(d / markingStep) % 2 === 1) continue;
+      if (dashed) {
+        if (villageAt(d)) continue;
+        if (Math.floor(d / markingStep) % 2 === 1 && Math.abs(route.gradeAt(d)) < 5) continue;
+      }
       const end = Math.min(route.length, d + markingStep);
       if (skip(d) && skip(end)) continue;
       const f0 = roadFrame(route, d);
@@ -117,7 +123,8 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
   };
   stripe(-laneEdge, 0.12, false, ROAD_KIND.edge);
   stripe(laneEdge, 0.12, false, ROAD_KIND.edge);
-  for (let lane = 1; lane < route.lanes; lane += 1) stripe(-laneEdge + lane * LANE_WIDTH, 0.1, true, ROAD_KIND.marking);
+  // Riding slots share the carriageway. Only paint its centre.
+  if (route.lanes > 1) stripe(0, 0.12, true, ROAD_KIND.marking);
   return strips.build();
 }
 

@@ -139,3 +139,27 @@ test("an opening in the shoulder cuts only the edge paint facing that opening", 
   assert.deepEqual(edges[0].corners, plain[0].corners);
   assert.ok(edges.length < plain.length);
 });
+
+test("four riding slots share one dashed centre line", () => {
+  const route = squareRoute();
+  const paint = quadsOf(roadStrips(route), ROAD_KIND.marking);
+  assert.equal(paint.filter(({ u }) => u === 0).length, 1);
+});
+
+test("ploughed banks vary along the roadside", () => {
+  const banks = quadsOf(roadStrips(squareRoute(), { bank: { height: 0.3 } }), ROAD_KIND.bank);
+  const depths = banks.map(({ corners: [a, , , b] }) => a[1] - b[1]);
+  assert.ok(Math.max(...depths) - Math.min(...depths) > 0.05);
+});
+
+test("village streets leave the centre clear", () => {
+  const strips = roadStrips(squareRoute(), { villageAt: () => true });
+  assert.equal(quadsOf(strips, ROAD_KIND.marking).length, 0);
+});
+
+test("steep roads carry a continuous centre line", () => {
+  const route = squareRoute();
+  route.gradeAt = () => -8;
+  const strips = roadStrips(route);
+  assert.equal(quadsOf(strips, ROAD_KIND.edge).length, 2 * quadsOf(strips, ROAD_KIND.marking).length);
+});

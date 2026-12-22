@@ -11,6 +11,7 @@
  *
  * World axes: X = route x (east), Y = up, Z = −route y (north is −Z).
  */
+import { scenicEnds } from "./scenicEnds.js";
 import { ARCH_HEIGHT, BANNERS, archSpots, bannerPlacements } from "./banners.js";
 import { boardClearings, boardSites, placeBoards } from "./boards.js";
 import { plotBoxes } from "./labelSight.js";
@@ -116,6 +117,8 @@ function groundPlants(plan, groundHeight, water, offPavement, clear) {
   // The placement model is continuous, but the renderer interpolates a
   // triangular grid. Anchor both near and distant instances to that grid.
   // Exclude the final paved footprints, including side streets and turn pads.
+  const buildings = new Occupancy(16);
+  for (const box of plotBoxes(plan)) buildings.add(box.x, box.z, Math.hypot(box.halfX, box.halfZ) + 1);
   for (const group of [plan.trees, plan.roadside]) {
     for (const [kind, data] of Object.entries(group)) {
       let kept = 0;
@@ -123,6 +126,11 @@ function groundPlants(plan, groundHeight, water, offPavement, clear) {
         const x = data[i], z = data[i + 2];
         const y = groundHeight(x, z);
         if (y <= water || !offPavement(x, z, 0.9) || (clear && !clear(x, z, 0.9))) continue;
+        if (buildings.blocked(x, z)) continue;
+        if (kind === "bush" || kind === "wildflowers") {
+          const rise = Math.hypot(groundHeight(x + 1, z) - groundHeight(x - 1, z), groundHeight(x, z + 1) - groundHeight(x, z - 1));
+          if (rise >= 1.6) continue;
+        }
         if (kept !== i) data.copyWithin(kept, i, i + 5);
         data[kept + 1] = y;
         kept += 5;
@@ -324,7 +332,8 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   const ordered = network ? roads : [...routes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const seed = network ? network.seed : mapSeed(route);
   const zonesOf = new Map(routes.map((r) => [r, resolveZones(r)]));
-  const base = network ? networkTerrain(network, [...roads, ...tracks], { keepClear: mapRoutes }) : terrainModel(ordered, { seed });
+  const ends = !network && ordered.length === 1 && route.loop === false ? scenicEnds(route) : [];
+  const base = network ? networkTerrain(network, [...roads, ...tracks], { keepClear: mapRoutes }) : terrainModel([...ordered, ...ends], { seed });
   const sea = waterLevel(base.index);
   const rivers = ordered.flatMap((r) => zonesOf.get(r).rivers.map((z) => ({ ...buildRiverPath(r, base, z.at, r.seed >>> 0, sea), route: r })));
   const terrain = rivers.length > 0 ? withRivers(base, rivers, sea - RIVER.mouthDepth) : { ...base, riverDistance: () => Infinity };
@@ -350,6 +359,8 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // Keep the same junctions clear of scenery and road detail, whichever
   // route the rider arrives on.
   const junctionPoints = junctionClearings(network);
+  const towns = new Occupancy(100);
+  for (const { center, radius } of plan.settlements) towns.add(center[0], center[1], radius);
   const bankAt = (x, z) => junctionBankAt(junctionPoints, x, z);
   // Lane paint can approach closer than raised shoulders and scenery.
   const paintAt = (x, z) => junctionPoints.every(([px, pz]) => Math.hypot(x - px, z - pz) > 13);
@@ -378,6 +389,10 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     strips.push(
       roadStrips(r, {
         ...(long ? { step: LONG.roadStep, markingStep: LONG.markingStep } : {}),
+        villageAt: (d) => {
+          const { x, y } = r.positionAt(d);
+          return towns.blocked(x, -y) || inStretch(r, zonesOf.get(r).villages, d);
+        },
         bank: biome.road.bank ?? null,
         rut: long ? null : (biome.road.rut ?? null),
         lift: i === 0 ? ROAD_LIFT.ridden : ROAD_LIFT.other,
@@ -388,6 +403,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     buildRoadPosts(r, { biome, detail: !long, skip: (d) => skip(d) || onBridge(r, d), clear: (x, z) => !bankAt(x, z) || otherRoad(x, z), into: posts });
   }
 
+  for (const end of ends) strips.push(roadStrips(end, { bank: biome.road.bank, rut: biome.road.rut }));
   // The towns' streets, squares and pavements and the farms' drives ride with the road.
   const groundHeight = heightSampler(grids.near);
   const streets = streetStrips(plan.settlements, { height: groundHeight }, { farms: plan.farms });
@@ -468,14 +484,29 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     furniture.signs = furniture.signs.filter(({ position, kind }) => outside(position) && ((!standalone && kind !== "chevron") || clear(position[0], position[2], 0.8)));
   }
 
+  // Follow the rendered shoulder with the feet while the beam follows the road grade.
+  const railSpace = new Occupancy(4);
+  for (const rail of furniture.rails) {
+    const { a, b } = rail;
+    rail.footA = groundHeight(a[0], a[2]);
+    rail.footB = groundHeight(b[0], b[2]);
+    const steps = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2])) || 1;
+    for (let i = 0; i <= steps; i++) railSpace.add(a[0] + (b[0] - a[0]) * i / steps, a[2] + (b[2] - a[2]) * i / steps, 0.65);
+  }
+  furniture.signs = furniture.signs.filter(({ position: [x, , z] }) => !railSpace.blocked(x, z));
   // Reserve the fixed signs first, then the main crowds before loose groups.
   const standing = new Occupancy(4);
   for (const { position: [x, , z] } of furniture.signs) standing.add(x, z, 1.2);
   const spectators = people.filter(({ position: [x, , z] }) => {
-    if (standing.blocked(x, z) || (clear && !clear(x, z, 0.6))) return false;
+    if (standing.blocked(x, z) || railSpace.blocked(x, z) || (clear && !clear(x, z, 0.6))) return false;
     standing.add(x, z, 0.85);
     return true;
   });
+
+  for (const { position } of [...spectators, ...furniture.signs]) position[1] = groundHeight(position[0], position[2]);
+  for (const { a, b } of furniture.barriers) {
+    for (const p of [a, b]) p[1] = groundHeight(p[0], p[2]);
+  }
 
   // Markers and guardrails use the same shoulder offset. Reserve the final
   // runs after junction trimming, including their end posts and the crowd.
@@ -495,7 +526,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   const markers = posts.filter(({ position, yaw, kind }) => {
     const [x, y, z] = position;
     if ((!standalone || clear(x, z, 0.6)) && !reserved.blocked(x, z) && offPavement(x, z, 0.6)) {
-      position[1] = terrain.height(x, z);
+      position[1] = groundHeight(x, z);
       return true;
     }
     if (kind !== "marker" && kind !== "kmMarker") return false;

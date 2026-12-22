@@ -29,7 +29,10 @@ export function asphaltTexture() {
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       const neighbours = sample(x - 1, y) + sample(x + 1, y) + sample(x, y - 1) + sample(x, y + 1);
-      level[y * SIZE + x] = 0.85 + 0.22 * sample(x, y) + 0.045 * neighbours;
+      // UV y runs across the road. Soften the edges of the worn wheel paths.
+      const offset = Math.min(y, SIZE - y) * 12 / SIZE;
+      const wear = Math.max(0, 1 - Math.abs(Math.abs(offset - 1.4) - 0.7) / 0.38);
+      level[y * SIZE + x] = 0.85 - 0.055 * wear + 0.22 * sample(x, y) + 0.045 * neighbours;
     }
   }
   for (let crack = 0; crack < 5; crack += 1) {

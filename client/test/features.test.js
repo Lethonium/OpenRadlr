@@ -49,19 +49,19 @@ test("village boards stand at both ends of a zone", () => {
   assert.deepEqual(signs.map((s) => [s.kind, Math.round(s.position[0])]), [["village", 200], ["village", 500]]);
 });
 
-test("Rolling Hills shares one finish crowd with the final climb and keeps the first row in place", () => {
-  // Recorded from the crowd the adapter drew before it moved to the new world.
+test("Rolling Hills shares one finish crowd with the final climb and has stable supporter groups", () => {
+  // Pin the seeded placement, shirts and flags of the first groups.
   const hills = new RouteGeometry(JSON.parse(readFileSync(new URL("../../routes/rolling-hills.json", import.meta.url))));
   const terrain = { height: (x, z) => 0.01 * x + 0.005 * z, distanceToRoad: () => Infinity };
   const { people } = buildSpectators(hills, terrain, { seed: hills.seed >>> 0 });
   assert.equal(people.filter((p) => p.rank === 0).length, 2 * 2 * 16, "finish and sprint, 16 per side");
   const first = people.slice(0, 5).map((p) => ({ position: p.position.map((v) => Math.round(v * 1e4) / 1e4), shirt: p.shirt, flag: p.flag }));
   assert.deepEqual(first, [
-    { position: [2407.5981, 19.3755, -940.1048], shirt: [0.55, 0.3, 0.75], flag: null },
-    { position: [2409.0382, 19.4033, -937.4248], shirt: [0.2, 0.45, 0.85], flag: [0.18, 0.62, 0.3] },
-    { position: [2408.7767, 19.4152, -934.514], shirt: [0.15, 0.15, 0.18], flag: null },
-    { position: [2408.1242, 19.367, -942.8467], shirt: [0.2, 0.45, 0.85], flag: null },
-    { position: [2405.7885, 19.2956, -952.4521], shirt: [0.95, 0.95, 0.95], flag: null },
+    { position: [2402.22, 19.1751, -969.4296], shirt: [0.55, 0.3, 0.75], flag: null },
+    { position: [2403.3359, 19.192, -968.2772], shirt: [0.2, 0.45, 0.85], flag: [0.18, 0.62, 0.3] },
+    { position: [2403.0727, 19.1967, -966.8023], shirt: [0.15, 0.15, 0.18], flag: null },
+    { position: [2403.942, 19.2109, -965.6981], shirt: [0.2, 0.45, 0.85], flag: null },
+    { position: [2404.851, 19.2557, -958.5719], shirt: [0.95, 0.95, 0.95], flag: null },
   ]);
 });
 
@@ -129,4 +129,30 @@ test("an open GPX finish has a full run of barriers and spectators before the ar
 test("climb warnings outside an open track never pile up at its endpoints", () => {
   const route = straight([[0, 0, 0], [1000, 0, 0]], [{ type: "climb", distance: 40, length: 960 }]);
   assert.equal(roadsideFurniture(route, flat, {}).signs.length, 0);
+});
+
+test("the scenic bends continue both GPX endpoints without moving the finish", async () => {
+  const { scenicEnds } = await import("../public/js/view3d/scenicEnds.js");
+  const route = straight([[0, 0, 40], [500, 0, 50]]);
+  const [start, finish] = scenicEnds(route);
+  assert.deepEqual(roadFrame(start, 0).center, roadFrame(route, 0).center);
+  assert.deepEqual(roadFrame(finish, 0).center, roadFrame(route, route.length).center);
+  assert.ok(start.positionAt(40).x < -35 && finish.positionAt(40).x > 535);
+  assert.ok(Math.abs(finish.positionAt(100).y) > 20);
+  assert.ok(finish.elevationAt(10) > 50);
+  assert.deepEqual(scenicEnds({ loop: true }), []);
+});
+
+test("a level road with a drop to one side gets a rail only on that edge", () => {
+  const route = straight([[0, 0, 10], [400, 0, 10]]);
+  const { rails } = roadsideFurniture(route, { height: (x, z) => z > 9 ? 2 : 10 }, { markers: false });
+  assert.ok(rails.length && rails.every(({ a }) => a[2] > 0));
+});
+
+test("finish supporters gather in small groups along each side", () => {
+  const route = straight([[0, 0, 0], [1000, 0, 0]], [{ type: "start_finish", distance: 1000 }]);
+  const { people } = buildSpectators(route, flat, { seed: 1 });
+  for (const { position: [x, , z] } of people) {
+    assert.ok(people.some(({ position: [u, , v] }) => z * v > 0 && Math.abs(x - u) > 0.8 && Math.abs(x - u) < 2));
+  }
 });

@@ -128,12 +128,15 @@ export function buildSpectators(route, terrain, { seed, perSide = 16, biome = te
         barriers.push({ a: [p0[0], terrain.height(p0[0], p0[2]), p0[2]], b: [p1[0], terrain.height(p1[0], p1[2]), p1[2]], color });
       }
     }
-    // People, two loose rows per side.
+    // Friends cheer together in staggered groups of four. Leave a gap
+    // between groups and keep the split at a junction clear.
     for (const side of [-1, 1]) {
       for (let k = 0; k < perSide; k += 1) {
-        const along = (random() - 0.5) * 44;
+        const spacing = 44 / Math.ceil(perSide / 4);
+        const middle = (Math.floor(k / 4) + 0.5) * spacing - 22;
+        const along = middle + ((k % 4) - 1.5 + (random() - 0.5) * 0.3) * Math.min(1.35, spacing / 5);
         const f = roadFrame(route, spot + along + (along < 0 ? -gap : gap));
-        const lateral = half + 1.0 + (k % 2) * 0.8 + random() * 0.4;
+        const lateral = half + 1.2 + (k % 2) * 0.65 + random() * 0.4;
         person(add(f.center, scale(f.right, side * lateral)), scale(f.right, -side), 0);
       }
     }
@@ -199,7 +202,13 @@ export function roadsideFurniture(route, terrain, { skip = () => false, markers 
     if (skip(d)) continue;
     const f0 = roadFrame(route, d);
     const f1 = roadFrame(route, Math.min(route.length, d + railStep));
-    let sides = (twoWay ? Math.abs(grade) - 2 : -grade) < railGrade ? [] : [-1, 1];
+    // A cross-slope can need protection even on a level road.
+    const steep = (twoWay ? Math.abs(grade) - 2 : -grade) >= railGrade;
+    let sides = [-1, 1].filter((side) => {
+      const at = (offset) => terrain.height(f0.center[0] + side * offset * f0.right[0], f0.center[2] + side * offset * f0.right[2]);
+      const drop = at(half) - at(half + 8);
+      return drop > 2.5 || (steep && drop > -1);
+    });
     if (sides.length === 0 && cliffs.some((c) => d >= c.from && d <= c.to)) {
       const gap = (side) => seaDistance(terrain, f0.center[0], f0.center[2], f0.right[0] * side, f0.right[2] * side);
       sides = [gap(1) < gap(-1) ? 1 : -1];

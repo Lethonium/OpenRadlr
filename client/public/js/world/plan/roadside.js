@@ -19,7 +19,7 @@ export const ROADSIDE = Object.freeze({
   riverClear: RIVER.halfWidth + 6,
   minAbove: 2.5,
 });
-const SIZE = Object.freeze({ bush: Object.freeze([0.6, 1.1]), lavender: Object.freeze([0.8, 1.2]), rock: Object.freeze([0.5, 1.4]) });
+const SIZE = Object.freeze({ wildflowers: Object.freeze([0.55, 1.45]), bush: Object.freeze([0.5, 1.25]), lavender: Object.freeze([0.8, 1.2]), rock: Object.freeze([0.5, 1.4]) });
 const DEFAULT_SIZE = Object.freeze([0.7, 1.2]);
 
 const pickFrom = (entries, u) => {
@@ -98,7 +98,11 @@ export function planRoadside({ terrain, roads, regions, seed, masks, water, budg
         const plant = pickFrom(Object.entries(REGION_STYLE[kind].verge.mix), uPlant);
         // Low flowers grow in the open strip between the shoulder and the shrubs.
         const offset = plant === "wildflowers" ? 2.2 + uOff * 1.8 : ROADSIDE.gap + uOff * uOff * ROADSIDE.spread;
-        put(plant, s, frame, side, half + offset, uYaw, uSize, (uAlong - 0.5) * frame.spacing, false);
+        // Bias shrubs and flowers toward the same patches, preserving the seeded population budget.
+        const patch = Math.sin(s.x * 0.09 + s.z * 0.06 + side);
+        const clustered = plant === "wildflowers" || plant === "bush";
+        const along = clustered ? patch * 0.32 + (uAlong - 0.5) * 0.5 : uAlong - 0.5;
+        put(plant, s, frame, side, half + offset, uYaw, uSize, along * frame.spacing, false);
       }
     }
     const style = REGION_STYLE[mix[0].kind].props;

@@ -85,3 +85,8 @@ test("guardrails have grounded supports at both ends of a continuous run", () =>
   posts.geometry.computeBoundingBox();
   assert.ok(posts.geometry.boundingBox.min.y < -0.55, "reach below the sloping shoulder");
 });
+
+test("a connected run has rounded terminals only at its free ends", () => {
+  const { layer } = make();
+  assert.equal(layer.object.getObjectByName("rail-ends").count, 2);
+});

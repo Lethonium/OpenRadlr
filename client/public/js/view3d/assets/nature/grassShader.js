@@ -42,7 +42,7 @@ export const GRASS_VERTEX_BLADE = `
   vGCol = vec3(0.0);
   if (keep > 0.0) {
     float clump = gClump(p);
-    float hgt = uBlade*mix(0.6, 1.12, fract(rnd*7.31))*(0.5 + 0.5*dens)*mix(0.62, 1.4, clump);
+    float hgt = uBlade*mix(0.46, 1.24, fract(rnd*7.31))*(0.5 + 0.5*dens)*mix(0.62, 1.4, clump);
     float ang = rnd*6.2831853; float ca = cos(ang), sa = sin(ang);
     vec3 lp = position; float yn = position.y; lp.x *= uBladeW*(0.7 + 0.6*fract(rnd*3.3)); lp.y *= hgt;
     vec3 xa = vec3(ca, 0.0, sa);

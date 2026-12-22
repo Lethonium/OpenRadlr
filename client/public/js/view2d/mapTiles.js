@@ -37,11 +37,6 @@ const VINE = [0.34, 0.5, 0.2];
 const FLAMME = "#d8262b";
 /** Road quads, drawn in this order (first underneath). The gravel verge, bank and ruts are left to the ground's own paint. */
 const ROAD_ORDER = Object.freeze([ROAD_KIND.pavement, ROAD_KIND.asphalt, ROAD_KIND.edge, ROAD_KIND.marking]);
-/** Lane dividers are one dashed row per lane line; the map keeps the centre one. A road narrower than this keeps all. */
-const NARROW_ROAD_M = 3;
-const CENTRE_TOLERANCE_M = 0.5;
-const EDGE_SEARCH_M = 20;
-const EDGE_CELL_M = 8;
 
 /** Triangles of a mesh by the tiles their box touches: `Map<"tx,tz", number[]>` of index offsets. */
 function bucketTriangles(positions, indices, only = null) {
@@ -63,51 +58,11 @@ function bucketTriangles(positions, indices, only = null) {
   return buckets;
 }
 
-/**
- * The road mesh's triangles by tile, without the lane dividers away from the road's middle: a marking triangle is kept
- * when it lies about midway between the road's two edge lines (or the road is narrow).
- */
-export function roadTriangles(mesh) {
-  const { positions, indices, kinds } = mesh;
-  const centre = (k) => {
-    const [a, b, c] = [indices[k] * 3, indices[k + 1] * 3, indices[k + 2] * 3];
-    return [(positions[a] + positions[b] + positions[c]) / 3, (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3];
-  };
-  const edges = new Map();
-  for (let k = 0; k < indices.length; k += 3) {
-    if (kinds[indices[k]] !== ROAD_KIND.edge) continue;
-    const [x, z] = centre(k);
-    const key = `${Math.floor(x / EDGE_CELL_M)},${Math.floor(z / EDGE_CELL_M)}`;
-    const list = edges.get(key);
-    if (list) list.push([x, z]);
-    else edges.set(key, [[x, z]]);
-  }
-  const near = (x, z) => {
-    const found = [];
-    const reach = Math.ceil(EDGE_SEARCH_M / EDGE_CELL_M);
-    for (let i = -reach; i <= reach; i += 1) {
-      for (let j = -reach; j <= reach; j += 1) {
-        for (const e of edges.get(`${Math.floor(x / EDGE_CELL_M) + i},${Math.floor(z / EDGE_CELL_M) + j}`) ?? []) {
-          const d = Math.hypot(e[0] - x, e[1] - z);
-          if (d <= EDGE_SEARCH_M) found.push({ e, d });
-        }
-      }
-    }
-    return found.sort((p, q) => p.d - q.d);
-  };
+/** The shared road now has only centre paint. Skip gravel and snow geometry the map never draws. */
+export function roadTriangles({ indices, kinds }) {
   const keep = [];
   for (let k = 0; k < indices.length; k += 3) {
-    if (kinds[indices[k]] !== ROAD_KIND.marking) {
-      keep.push(k);
-      continue;
-    }
-    const [x, z] = centre(k);
-    const found = near(x, z);
-    if (found.length === 0) continue;
-    const first = found[0];
-    const opposite = found.find(({ e }) => (e[0] - x) * (first.e[0] - x) + (e[1] - z) * (first.e[1] - z) < 0);
-    if (!opposite) continue;
-    if (first.d + opposite.d < NARROW_ROAD_M || Math.abs(first.d - opposite.d) < CENTRE_TOLERANCE_M) keep.push(k);
+    if (ROAD_ORDER.includes(kinds[indices[k]])) keep.push(k);
   }
   return keep;
 }

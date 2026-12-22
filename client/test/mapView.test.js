@@ -309,15 +309,14 @@ test("it draws on the real ground sampler without a rider sprite or a store hit"
   assert.ok(Number.isFinite(screen.calls.fillRect));
 });
 
-test("only the centre lane divider of the road mesh is kept", () => {
+test("the map keeps the shared centre line and omits the gravel verge", () => {
   const mesh = scene.roads.strips;
   const count = (list) => list.filter((k) => mesh.kinds[mesh.indices[k]] === 2).length;
   const all = Array.from({ length: mesh.indices.length / 3 }, (_, n) => n * 3);
   const kept = roadTriangles(mesh);
   assert.ok(count(all) > 30, "the fixture has dividers");
-  const ratio = count(kept) / count(all);
-  assert.ok(ratio > 0.2 && ratio < 0.5, `kept ${ratio.toFixed(2)} of the marking triangles (one row of three)`);
-  assert.equal(kept.length - count(kept), all.length - count(all), "every other triangle stays");
+  assert.equal(count(kept), count(all));
+  assert.ok(kept.every((k) => mesh.kinds[mesh.indices[k]] !== 1));
 });
 
 /** The turns (canvas radians) each tile canvas was rotated by, in order. */
