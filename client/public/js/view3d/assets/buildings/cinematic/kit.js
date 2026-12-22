@@ -63,7 +63,7 @@ function footprint(plan) {
 /**
  * The rules and seed of the house on a plot `{width, depth}` (metres; `room` along the street and back from it),
  * and its footprint: the first of a few seeds whose shape fits, else the one that needs the least scaling.
- * @returns {{seed: number, rules: object, box: {x0: number, x1: number, z0: number, z1: number}, scale: number, shell: object, entrance?: object}}
+ * @returns {{seed: number, rules: object, box: {x0: number, x1: number, z0: number, z1: number}, scale: number, plan: object, shell: object, entrance?: object}}
  */
 export function fitHouse(style, { width, depth }, seed, { big = false, season = "summer", doorSide = 0 } = {}) {
   const random = seededRandom(seed * 31 + 7);
@@ -94,7 +94,7 @@ export function fitHouse(style, { width, depth }, seed, { big = false, season = 
   }
   const { plan, ...fit } = best;
   const door = plan.openings.get(plan.doorWall).find((o) => o.main);
-  return { ...fit, shell: houseShell(plan, season), entrance: door && plan.doorWall.P(door.a, 0) };
+  return { ...fit, plan, shell: houseShell(plan, season), entrance: door && plan.doorWall.P(door.a, 0) };
 }
 
 /** The generative house `fitHouse` chose: `{near}` parts in its own space. */

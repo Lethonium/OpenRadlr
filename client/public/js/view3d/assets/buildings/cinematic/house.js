@@ -264,7 +264,8 @@ export function houseParts(styleName) {
 
     const { blocks, main, jetty, porch, dormers } = massing(S, r, random, R);
     const wallC = C(pick(S.walls)), roofC = C(pick(S.roofs)), stoneC = C(S.stone), frameC = C(S.frame), woodC = C(S.wood), doorC = C(pick(S.door));
-    const shutterC = random() < r.shutters ? C(pick(S.shutters)) : null;
+    const shutterHex = random() < r.shutters ? pick(S.shutters) : null;
+    const shutterC = shutterHex && C(shutterHex);
     const flowerC = [C("#d8343a"), C("#e86a8a"), C("#f0c040"), C("#c43a7a"), C("#f2f0ea")];
     const closed = blocks;
     const inOther = (p, self) => closed.some((b) => b !== self && inside(b, p));
@@ -364,7 +365,7 @@ export function houseParts(styleName) {
     for (const list of openings.values()) for (const o of list) {
       o.light = ["window", "double"].includes(o.kind) && occupancy() < 0.37 ? 0.48 + occupancy() * 0.52 : 0;
     }
-    const plan = { style: styleName, S, blocks, main, jetty, porch, dormers, walls: allWalls, openings, stair: stairWall, doorWall, chimneys: chimneyPlan, colours: { wall: wallC, roof: roofC, stone: stoneC, frame: frameC, wood: woodC, door: doorC } };
+    const plan = { style: styleName, S, blocks, main, jetty, porch, dormers, walls: allWalls, openings, stair: stairWall, doorWall, shutters: shutterHex && S.shutters.indexOf(shutterHex), chimneys: chimneyPlan, colours: { wall: wallC, roof: roofC, stone: stoneC, frame: frameC, wood: woodC, door: doorC } };
     if (layout) return plan;
     // Doors stand open inward when the house is to be entered.
     const hinge = (wl, a, set, ang) => { const h = wl.P(a, 0, -set), B = wl.basis, Bi = B.clone().invert(); return new THREE.Matrix4().makeTranslation(h.x, h.y, h.z).multiply(B).multiply(new THREE.Matrix4().makeRotationY(ang)).multiply(Bi).multiply(new THREE.Matrix4().makeTranslation(-h.x, -h.y, -h.z)); };

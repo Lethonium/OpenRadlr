@@ -81,7 +81,7 @@ export function yardPath({ door, reach, ground, width = PATH_WIDTH, scale = 1 })
 }
 
 /** A run of `kind` from `a` to `b` on the ground (x, z): posts and rails, or a hedge or wall in pieces. */
-function run(parts, a, b, { kind, ground, color, pickets = false }) {
+function run(parts, a, b, { kind, ground, color, pickets = false, light = false }) {
   const look = LOOK[kind];
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (length < 0.4) return;
@@ -96,7 +96,7 @@ function run(parts, a, b, { kind, ground, color, pickets = false }) {
     }
   }
   const post = 0.08 / length;
-  const bays = pieces(0, 1, 1.8 / length);
+  const bays = pieces(0, 1, (light ? 3.6 : 1.8) / length);
   for (const t of [...bays.map(([t0]) => t0), 1 - post]) parts.push(slab(at(t), at(t + post), { thick: look.thick, top: look.height, ground, color }));
   for (const [t0, t1] of bays) {
     for (const y of [0.35, 0.75]) {
@@ -115,11 +115,11 @@ function run(parts, a, b, { kind, ground, color, pickets = false }) {
  * A plot's edges in its own frame (x along its street, z out to the street, the floor's level at y = 0, metres): the
  * front edge just inside its street edge round a gate at `gate` (x), and the side edge along `sideOn`'s side.
  * @param {{width: number, depth: number, front: string, side: string, sideOn: number, gate: number, driveWidth?: number, planted?: boolean,
- *   ground: (x: number, z: number) => number, seed?: number, season?: string}} options `season`: snow on top in
- *   winter, a browner hedge in autumn
+ *   ground: (x: number, z: number) => number, seed?: number, season?: string, light?: boolean}} options `season`: snow on top in
+ *   winter, a browner hedge in autumn; `light`: a fence of half the posts and no pickets
  * @returns {import("../../../../three.js").BufferGeometry | null}
  */
-export function edgeParts({ width, depth, front, side, sideOn, gate, driveWidth = PATH_WIDTH, planted = false, ground, seed = 1, season = "summer" }) {
+export function edgeParts({ width, depth, front, side, sideOn, gate, driveWidth = PATH_WIDTH, planted = false, ground, seed = 1, season = "summer", light = false }) {
   const parts = [];
   const [hw, hd] = [width / 2, depth / 2];
   if (LOOK[front]) {
@@ -127,9 +127,9 @@ export function edgeParts({ width, depth, front, side, sideOn, gate, driveWidth 
     const color = tint(look, seed, season);
     const line = hd - look.thick / 2;
     const gap = driveWidth / 2 + GATE;
-    const pickets = seed % 3 === 0;
-    run(parts, [-hw + look.thick / 2, line], [gate - gap, line], { kind: front, ground, color, pickets });
-    run(parts, [gate + gap, line], [hw - look.thick / 2, line], { kind: front, ground, color, pickets });
+    const pickets = !light && seed % 3 === 0;
+    run(parts, [-hw + look.thick / 2, line], [gate - gap, line], { kind: front, ground, color, pickets, light });
+    run(parts, [gate + gap, line], [hw - look.thick / 2, line], { kind: front, ground, color, pickets, light });
   }
   // A low planter in the garden strip between the fence and the pavement.
   if (planted && width >= 6) {
@@ -148,7 +148,7 @@ export function edgeParts({ width, depth, front, side, sideOn, gate, driveWidth 
     const x = sideOn * (hw - look.thick / 2);
     // Up to the front edge's line, or the street edge where the front is open.
     const end = hd - (LOOK[front] ? LOOK[front].thick : 0);
-    run(parts, [x, -hd], [x, end], { kind: side, ground, color });
+    run(parts, [x, -hd], [x, end], { kind: side, ground, color, light });
   }
   return parts.length ? snowOn(merge(parts), season) : null;
 }

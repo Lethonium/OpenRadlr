@@ -14,6 +14,8 @@ import { createBuildingMaterials, createCollector, createLod, createScratch, cre
 import { createOwner } from "./tracker.js";
 import { GROWN_ONE_OFFS, cinematicBuildings, fitHouse, grownHouse } from "../assets/buildings/cinematic/kit.js";
 import { createGrownBuildings, houseAt, houseFootprint, standOf } from "./grownBuildings.js";
+import { dressBuilding } from "../assets/buildings/facades.js";
+import { plotHouse } from "../assets/buildings/plotHouse.js";
 import { plinthGeometry } from "../assets/buildings/plinth.js";
 import { FRONT_GAP, gardenOf } from "../../world/plan/settlements/plan.js";
 import { plotBikes, plotEdges } from "../../world/plan/settlements/dress.js";
@@ -49,9 +51,9 @@ const churchOf = (settlement) => settlement.props.find((prop) => prop.role === "
 /**
  * A grown house's parts with its yard added (yard.js): a path from its door (front or side) to the pavement, and its
  * plot's edges (`plotEdges`), laid in the plot's frame so they stay square to the street when the house is turned,
- * all in the house's own frame on the ground as `heightOf` gives it.
+ * all in the house's own frame on the ground as `heightOf` gives it. `light`: fences of rails and few posts.
  */
-export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges, seed, driveWidth = PATH_WIDTH, season = "summer" }, own) {
+export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges, seed, driveWidth = PATH_WIDTH, season = "summer", light = false }, own) {
   if (!parts.door || !parts.near.length) return parts;
   const { scale } = fit;
   const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
@@ -70,7 +72,7 @@ export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges,
   const material = parts.near[0].material;
   const near = [...parts.near, { geometry: own(path), material }];
   const gate = plotOf(world(lane, crossing(plot.depth / 2)))[0];
-  const edge = edgeParts({ width: plot.width, depth: plot.depth, ...edges, gate, driveWidth, planted: garden > 1 && seed % 2 === 0, ground: (x, z) => heightOf(plot.x + along[0] * x + plot.facing[0] * z, plot.z + along[1] * x + plot.facing[1] * z) - floor, seed, season });
+  const edge = edgeParts({ width: plot.width, depth: plot.depth, ...edges, gate, driveWidth, planted: garden > 1 && seed % 2 === 0, ground: (x, z) => heightOf(plot.x + along[0] * x + plot.facing[0] * z, plot.z + along[1] * x + plot.facing[1] * z) - floor, seed, season, light });
   if (edge) {
     // From the plot's frame to the world, then into the house's frame, which the grown building is placed in.
     const plotToWorld = new THREE.Matrix4().makeBasis(new THREE.Vector3(along[0], 0, along[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(plot.facing[0], 0, plot.facing[1])).setPosition(plot.x, floor, plot.z);
@@ -78,7 +80,7 @@ export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges,
     edge.applyMatrix4(houseToWorld.invert().multiply(plotToWorld));
     near.push({ geometry: own(edge), material });
   }
-  return { ...parts, near };
+  return light ? { ...parts, near: near.map(({ geometry }) => ({ geometry: dressBuilding(geometry) })) } : { ...parts, near };
 }
 
 /**
@@ -115,43 +117,35 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
     const bikes = [];
     settlement.plots.forEach((plot, i) => {
       const big = settlement.kind === "city" && plot.width >= BIG_PLOT.width && plot.depth >= BIG_PLOT.depth && (seed + i) % BIG_EVERY === 0;
-      const house = part(BUILDINGS.house, { style: settlement.houses, seed: ((seed + i * 7919) >>> 0) || 1, big });
-      const scale = Math.min(1, plot.width / house.width);
+      const style = settlement.houses;
+      const each = ((seed + i * 7919) >>> 0) || 1;
       // The house turns a little off its street, in its plot (the plot and its edges stay square to the street).
       const yaw = plot.yaw + (plot.turn ?? 0);
       const turned = { ...plot, yaw, facing: [-Math.sin(yaw), -Math.cos(yaw)] };
-      const shift = Math.max(0, (plot.depth - house.depth * scale) / 2 - FRONT_GAP);
+      // A side door (the house's +x is the plot's -x).
+      const doorSide = plot.doorSide ?? 0;
+      // Every level stands the same house on the plot: Cinematic builds it in full, the others as a light mesh.
+      const { shell, plan: layout, ...fit } = fitHouse(style, { width: plot.width, depth: plot.depth - FRONT_GAP }, each, { big, season, doorSide: -doorSide });
+      scratch.own(shell);
       // The floor is level at the door's ground; the plinth fills below it to under the plot's lowest corner.
       const floor = settlement.door?.[i] ?? settlement.ground[i];
       const height = floor - settlement.ground[i] + PLINTH_FOOT;
-      const at = { x: plot.x + turned.facing[0] * shift, z: plot.z + turned.facing[1] * shift, y: floor, yaw: yaw + Math.PI, scale };
-      let base = { x: at.x, z: at.z, width: house.width * scale, depth: house.depth * scale };
-      // A side door (the house's +x is the plot's -x).
-      const doorSide = grown ? (plot.doorSide ?? 0) : 0;
-      let entrance;
-      let driveWidth = PATH_WIDTH;
-      if (grown) {
-        const style = settlement.houses;
-        const { shell, ...fit } = fitHouse(style, { width: plot.width, depth: plot.depth - FRONT_GAP }, ((seed + i * 7919) >>> 0) || 1, { big, season, doorSide: -doorSide });
-        if (fit.entrance) entrance = ((fit.box.x0 + fit.box.x1) / 2 - fit.entrance.x) * fit.scale;
-        if (!doorSide && entrance !== undefined && (seed + i) % 4 === 0 && Math.abs(entrance) < plot.width / 2 - 2) driveWidth = 2.4;
-        scratch.own(shell);
-        const placedAt = houseAt(turned, fit, FRONT_GAP, floor);
-        const yard = { plot, driveWidth, fit, at: placedAt, floor, heightOf, garden: gardenOf(settlement, plot), edges: plotEdges(plot, ((seed + i * 7919) >>> 0) || 1, hash(plot.street ?? id)), seed: seed + i, season };
-        grown.add({ build: (keep) => withYard(grownHouse(style, fit, { season, own: keep }), yard, keep), stand: [{ geometry: shell }], at: placedAt });
-        base = houseFootprint(turned, fit, FRONT_GAP);
-      } else collector.add(house, at);
+      const at = houseAt(turned, fit, FRONT_GAP, floor);
+      const base = houseFootprint(turned, fit, FRONT_GAP);
+      const entrance = fit.entrance && ((fit.box.x0 + fit.box.x1) / 2 - fit.entrance.x) * fit.scale;
+      const drive = !doorSide && entrance !== undefined && (seed + i) % 4 === 0 && Math.abs(entrance) < plot.width / 2 - 2;
+      const driveWidth = drive ? 2.4 : PATH_WIDTH;
+      const yard = { plot, driveWidth, fit, at, floor, heightOf, garden: gardenOf(settlement, plot), edges: plotEdges(plot, each, hash(plot.street ?? id)), seed: seed + i, season };
+      if (grown) grown.add({ build: (keep) => withYard(grownHouse(style, fit, { season, own: keep }), yard, keep), stand: [{ geometry: shell }], at });
+      else collector.add(withYard(plotHouse(layout, { season, own: scratch.own }), { ...yard, light: true }, scratch.own), at);
       collector.addWorld([placed(plinthGeometry({ width: base.width, depth: base.depth, height }), { x: base.x, z: base.z, y: floor, yaw: at.yaw })], { far: true });
-      // A grown house's door is its own (bikes keep to the other side of a side door); a game house's is the asset's,
-      // turned with it (local +z to (sin yaw, cos yaw)).
-      const along = [-turned.facing[1], turned.facing[0]];
-      const doorX = at.x + (house.door.x * Math.cos(at.yaw) + house.door.z * Math.sin(at.yaw)) * scale;
-      const doorZ = at.z + (-house.door.x * Math.sin(at.yaw) + house.door.z * Math.cos(at.yaw)) * scale;
-      const door = grown ? (entrance ?? (doorSide * base.width) / 2) : (doorX - plot.x) * along[0] + (doorZ - plot.z) * along[1];
+      // Bikes keep to the other side of a side door.
+      const door = entrance ?? (doorSide * base.width) / 2;
       plotBikes(turned, ((seed + i * 104729) >>> 0) || 1, { wall: base.width, door, clearance: driveWidth / 2 + 0.92 }).forEach((bike, k) => {
         bikes.push({ ...bike, y: heightOf(bike.x, bike.z), frame: BIKE_FRAMES[(seed + i + k) % BIKE_FRAMES.length] });
       });
-      houses.push({ plot: i, x: at.x, z: at.z, yaw: at.yaw, door: { x: house.door.x * scale, y: house.door.y * scale, z: house.door.z * scale } });
+      const step = fit.entrance ?? { x: (fit.box.x0 + fit.box.x1) / 2, z: fit.box.z1 };
+      houses.push({ plot: i, x: at.x, z: at.z, yaw: at.yaw, door: { x: step.x * fit.scale, y: 1.45 * fit.scale, z: step.z * fit.scale } });
     });
     const lamp = part(BUILDINGS.streetLamp, {});
     for (const each of settlement.lamps) collector.add(lamp, { x: each.x, z: each.z, y: heightOf(each.x, each.z), yaw: each.yaw ?? 0 });

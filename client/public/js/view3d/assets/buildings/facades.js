@@ -410,10 +410,11 @@ export function tileQuad(width, height, color, index, x, y, z, yaw = 0, share = 
 
 /**
  * A gabled roof on y = 0 (ridge along x, slopes toward ±z) whose slopes wear the roof tile `index`, cut into
- * cells of at most a tile so the cover keeps its size; the gable ends and underside are plain.
+ * cells of at most a tile so the cover keeps its size; the gable ends (in the colour `ends`: the wall's) and underside
+ * are plain.
  * @returns {import("../../../three.js").BufferGeometry} non-indexed, with uv, normal and colour
  */
-export function tiledGable(width, depth, rise, color, index) {
+export function tiledGable(width, depth, rise, color, index, ends = color) {
   const { u0, v0, u1, v1 } = tileRect(index);
   const slope = Math.hypot(depth / 2, rise);
   const across = Math.max(1, Math.ceil(width / ROOF_TILE));
@@ -438,15 +439,16 @@ export function tiledGable(width, depth, rise, color, index) {
     }
   }
   const [a, b] = [width / 2, depth / 2];
-  const ends = [[-a, 0, -b], [-a, 0, b], [-a, rise, 0], [a, 0, b], [a, 0, -b], [a, rise, 0], [-a, 0, b], [-a, 0, -b], [a, 0, -b], [-a, 0, b], [a, 0, -b], [a, 0, b]];
-  for (const p of ends) {
+  const slopes = position.length / 3;
+  const under = [[-a, 0, -b], [-a, 0, b], [-a, rise, 0], [a, 0, b], [a, 0, -b], [a, rise, 0], [-a, 0, b], [-a, 0, -b], [a, 0, -b], [-a, 0, b], [a, 0, -b], [a, 0, b]];
+  for (const p of under) {
     position.push(...p);
     uv.push(0, 0);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: position.length / 3 }, () => [color.r, color.g, color.b]).flat(), 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: position.length / 3 }, (_, i) => (i >= slopes && i < slopes + 6 ? [ends.r, ends.g, ends.b] : [color.r, color.g, color.b])).flat(), 3));
   geometry.computeVertexNormals();
   return geometry;
 }

@@ -73,6 +73,7 @@ test("every house door faces its street", () => {
   for (const entry of layer.settlements) for (const house of entry.houses) {
     const s = plan.settlements.find((each) => each.id === entry.id);
     const plot = s.plots[house.plot];
+    if (plot.doorSide) continue; // its door is on a side, with a path round to the street
     const door = [house.x + Math.sin(house.yaw) * house.door.z + Math.cos(house.yaw) * house.door.x, house.z + Math.cos(house.yaw) * house.door.z - Math.sin(house.yaw) * house.door.x];
     assert.ok(streetDistance(s, ...door, plot.street) < streetDistance(s, plot.x, plot.z, plot.street), `${entry.id} house ${house.plot}`);
   }
