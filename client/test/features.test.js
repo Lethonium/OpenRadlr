@@ -1,6 +1,7 @@
 /** Roadside furniture placement: guard rails, signs and the flamme rouge come out as plain data. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { gpxToRoute } from "../public/js/route/gpxImport.js";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { readFileSync } from "node:fs";
 import { GYM_TOP, Occupancy, buildBikeCafe, buildOutdoorGym, buildSpectators, cafeClearing, roadsideFurniture } from "../public/js/view3d/features.js";
@@ -112,4 +113,20 @@ test("bend boards stand outside both turns and point across the road toward the 
     }
     assert.deepEqual(roadsideFurniture(route, flat, { skip: () => true }).signs, []);
   }
+});
+
+test("an open GPX finish has a full run of barriers and spectators before the arch", () => {
+  const track = '<gpx><trk><trkseg><trkpt lat="50" lon="7"><ele>40</ele></trkpt><trkpt lat="50.01" lon="7"><ele>40</ele></trkpt></trkseg></trk></gpx>';
+  const { route: file } = gpxToRoute(track, { local: true, id: "gpx-flat", name: "Flat" });
+  const route = new RouteGeometry(file);
+  const { people, barriers } = buildSpectators(route, flat, { seed: 1 });
+  assert.equal(people.length, 32);
+  assert.ok(people.every(({ position: [, , z] }) => -z > route.length - 48 && -z < route.length));
+  assert.equal(barriers.length, 32);
+  for (const { a, b } of barriers) assert.ok(-a[2] >= route.length - 48.01 && Math.abs(a[2] - b[2] - 3) < 0.01);
+});
+
+test("climb warnings outside an open track never pile up at its endpoints", () => {
+  const route = straight([[0, 0, 0], [1000, 0, 0]], [{ type: "climb", distance: 40, length: 960 }]);
+  assert.equal(roadsideFurniture(route, flat, {}).signs.length, 0);
 });

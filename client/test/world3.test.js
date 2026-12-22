@@ -926,3 +926,37 @@ test("the middle of a pavement slab stays above the ground across a ridge", () =
     assert.ok(mid(1) >= height(mid(0), mid(2)));
   }
 });
+
+test("tree and verge roots follow the rendered terrain triangles", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  for (const group of [mapWorld.plan.trees, mapWorld.plan.roadside]) {
+    for (const data of Object.values(group)) {
+      for (let i = 0; i < data.length; i += 5) assert.equal(data[i + 1], Math.fround(height(data[i], data[i + 2])));
+    }
+  }
+});
+
+test("the Valley includes wildflower patches clear of the asphalt and footpaths", () => {
+  const patches = mapWorld.plan.roadside.wildflowers;
+  assert.ok(patches?.length > 0);
+  for (let i = 0; i < patches.length; i += 5) {
+    const x = patches[i], z = patches[i + 2];
+    assert.ok(!paved(x, z));
+    assert.notEqual(maskAt(mapWorld.plan.masks, x, z), MASK.built);
+  }
+});
+
+test("a GPX finish doubling back alongside the outbound leg leaves both lanes open", () => {
+  const route = new RouteGeometry({
+    id: "gpx-hairpin", name: "Hairpin", loop: false, lanes: 4, seed: 1,
+    points: [[0, 0, 40], [600, 0, 40], [600, 8, 40], [300, 8, 40]],
+    markers: [{ type: "start_finish", distance: 908 }],
+  });
+  const scene = buildWorld(route, { detail: "low" });
+  const finish = scene.arches.find((a) => a.kind === "start_finish");
+  assert.ok(finish);
+  const feet = [-1, 1].map((s) => finish.position[2] + s * Math.sin(finish.yaw) * finish.halfWidth);
+  assert.ok(feet.every((z) => Math.abs(z) > roadHalfWidth(4)));
+  assert.ok(scene.crowd.people.length > 0);
+  assert.ok(scene.crowd.people.every(({ position: [x, , z] }) => x >= 300 && x < 348 && Math.abs(z) > roadHalfWidth(4)));
+});

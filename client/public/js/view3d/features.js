@@ -102,13 +102,16 @@ export function buildSpectators(route, terrain, { seed, perSide = 16, biome = te
     people.push({ position: [p[0], terrain.height(p[0], p[2]), p[2]], yaw, shirt: crowd.tint ? shirt : [1, 1, 1], armsUp, motion: crowd.motion, phase, scale: size, rank, flag });
   };
 
-  const spots = [0];
+  const spots = [route.markers.find((m) => m.type === "start_finish")?.distance ?? 0];
   for (const marker of route.markers) if (marker.type === "climb") spots.push(marker.distance + (marker.length ?? 0));
   const sprints = route.markers.filter((m) => m.type === "sprint").map((m) => m.distance + (m.length ?? 0));
   // A rounded climb distance can put the summit just past the finish on a loop.
   // Share one crowd when both lines are inside the same 24 m half-section.
   const groups = [];
-  for (const spot of [...spots, ...sprints]) {
+  for (const line of [...spots, ...sprints]) {
+    // Keep the entire 48 m run on the track. Sampling past an open end
+    // would clamp several barriers and spectators to the same point.
+    const spot = route.loop ? line : Math.max(24, Math.min(route.length - 24, line));
     if (groups.some((other) => Math.abs(route.signedGap(other, spot)) < 24)) continue;
     groups.push(spot);
     // Split the group around a junction, moving its barriers with it.
@@ -195,7 +198,7 @@ export function roadsideFurniture(route, terrain, { skip = () => false, markers 
     const grade = route.gradeAt(d);
     if (skip(d)) continue;
     const f0 = roadFrame(route, d);
-    const f1 = roadFrame(route, d + railStep);
+    const f1 = roadFrame(route, Math.min(route.length, d + railStep));
     let sides = (twoWay ? Math.abs(grade) - 2 : -grade) < railGrade ? [] : [-1, 1];
     if (sides.length === 0 && cliffs.some((c) => d >= c.from && d <= c.to)) {
       const gap = (side) => seaDistance(terrain, f0.center[0], f0.center[2], f0.right[0] * side, f0.right[2] * side);
@@ -210,6 +213,7 @@ export function roadsideFurniture(route, terrain, { skip = () => false, markers 
   if (!markers) return furniture;
 
   const sign = (distance) => {
+    if (!route.loop && (distance < 0 || distance > route.length)) return;
     const f = roadFrame(route, distance);
     const pos = add(f.center, scale(f.right, half + 0.9));
     furniture.signs.push({ kind: "warning", position: [pos[0], terrain.height(pos[0], pos[2]), pos[2]], yaw: yawFor(scale(f.forward, -1)) });

@@ -14,7 +14,8 @@ import { pine } from "./pine.js";
 import { rock } from "./rock.js";
 import { umbrellaPine } from "./umbrellaPine.js";
 import { vine } from "./vine.js";
+import { wildflowers } from "./wildflowers.js";
 
 export { CROPS } from "./crops.js";
 
-export const NATURE = Object.freeze({ almond, birch, broadleaf, bush, cypress, hayBale, hedge, lavender, olive, pine, poplar, rock, fieldWall, umbrellaPine, vine });
+export const NATURE = Object.freeze({ almond, birch, broadleaf, bush, cypress, hayBale, hedge, lavender, olive, pine, poplar, rock, fieldWall, umbrellaPine, vine, wildflowers });

@@ -96,7 +96,9 @@ export function planRoadside({ terrain, roads, regions, seed, masks, water, budg
         const [uKind, uPlant, uOff, uAlong, uYaw, uSize] = [random(), random(), random(), random(), random(), random()];
         const kind = pickFrom(rates.map(([k, r]) => [k, r / rate]), uKind);
         const plant = pickFrom(Object.entries(REGION_STYLE[kind].verge.mix), uPlant);
-        put(plant, s, frame, side, half + ROADSIDE.gap + uOff * uOff * ROADSIDE.spread, uYaw, uSize, (uAlong - 0.5) * frame.spacing, false);
+        // Low flowers grow in the open strip between the shoulder and the shrubs.
+        const offset = plant === "wildflowers" ? 2.2 + uOff * 1.8 : ROADSIDE.gap + uOff * uOff * ROADSIDE.spread;
+        put(plant, s, frame, side, half + offset, uYaw, uSize, (uAlong - 0.5) * frame.spacing, false);
       }
     }
     const style = REGION_STYLE[mix[0].kind].props;
