@@ -55,8 +55,9 @@ function trunkParts(spec, bark) {
   return trunk;
 }
 
-/** How a bare crown grows: twigs at every branch's end and their length (m), and the thickness of a twig (m). */
-const TWIGS = 8;
+/** Leaf tufts a bare crown reaches and twigs at each: near, and on Low (near trees are most of its triangles). */
+const BARE = Object.freeze({ detail: Object.freeze([28, 8]), low: Object.freeze([20, 5]) });
+/** The length and the thickness (radius) of a twig, metres. */
 const TWIG_LENGTH = [0.7, 1.7];
 const TWIG = 0.028;
 /** How steeply branches leave the wood (metres up a metre out): a column's rise along its trunk. */
@@ -107,21 +108,22 @@ export function bareBranches(spec, count) {
   return grown.map((node, i) => ({ from: node.parent.at.toArray(), to: node.at.toArray(), radius: thick(node), end: i % 2 ? TWIG : thick(node) * 0.8, tip: i % 2 === 1 }));
 }
 
-/** Bare winter crown: its branches (`bareBranches`), with thin twigs fanned out at their ends unless `coarse`. */
-function twigs(spec, bark, count, coarse) {
+/** Bare winter crown: its branches (`bareBranches`), with `fan` thin twigs at each one's end, none thinner than `wood`. */
+function twigs(spec, bark, count, fan, wood) {
+  const thin = Math.max(TWIG, wood);
   const random = seededRandom(spec.seed + 1);
   const between = ([low, high]) => low + random() * (high - low);
   const size = Math.min(1, spec.width / 6);
   const parts = [];
   if (spec.birch) bark = BIRCH_TWIGS;
   for (const { from, to, radius, end, tip } of bareBranches(spec, count)) {
-    parts.push(taper(from, to, radius, end, bark, 3));
-    if (coarse || !tip) continue;
+    parts.push(taper(from, to, Math.max(radius, wood), Math.max(end, wood), bark, 3));
+    if (!tip) continue;
     const along = new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).normalize();
-    for (let k = 0; k < TWIGS; k += 1) {
-      const start = new THREE.Vector3(...from).lerp(new THREE.Vector3(...to), 0.1 + (0.9 * (k + 1)) / TWIGS);
+    for (let k = 0; k < fan; k += 1) {
+      const start = new THREE.Vector3(...from).lerp(new THREE.Vector3(...to), 0.1 + (0.9 * (k + 1)) / fan);
       const way = along.clone().add(new THREE.Vector3(random() - 0.5, random() * 0.6, random() - 0.5).multiplyScalar(1.7)).normalize().multiplyScalar(between(TWIG_LENGTH) * size);
-      parts.push(taper(start.toArray(), start.clone().add(way).toArray(), TWIG, 0, bark, 3));
+      parts.push(taper(start.toArray(), start.clone().add(way).toArray(), thin, 0, bark, 3));
     }
   }
   return parts;
@@ -252,7 +254,7 @@ function barkUvs(trunk) {
   return trunk;
 }
 
-function build(id, plain, { season, detail, uniforms, own }) {
+function build(id, plain, { season, detail, wood, uniforms, own }) {
   const spec = { ...OUTLINES[id], ...plain };
   const random = seededRandom(spec.seed);
   const hexes = spec.palette[season];
@@ -267,9 +269,9 @@ function build(id, plain, { season, detail, uniforms, own }) {
   const farTrunk = cylinder(spec.trunkRadius[0], spec.trunkRadius[1], spec.trunkHeight, 5, bark, 0, spec.trunkHeight / 2, 0, true);
   const farBody = leafy
     ? merge([farTrunk, inner(1, spec.card[0] * 0.1, 0.9)])
-    : merge([farTrunk, ...twigs(spec, bark, 9, true)]);
+    : merge([farTrunk, ...twigs(spec, bark, 9, 0, wood)]);
   const far = [{ geometry: own(farBody), material }];
-  if (!leafy) return { near: [{ geometry: own(merge([trunkParts(spec, bark), ...twigs(spec, bark, 28, false)])), material }], far };
+  if (!leafy) return { near: [{ geometry: own(merge([trunkParts(spec, bark), ...twigs(spec, bark, ...(detail ? BARE.detail : BARE.low), wood)])), material }], far };
   if (!detail) {
     // Low: a trunk and a solid crown wearing leaves (owner's look of 2026-12-01), in the other levels' outline, as one
     // mesh: the tablet is short of draw calls. The leaf texture, stretched along the trunk, reads as bark there.

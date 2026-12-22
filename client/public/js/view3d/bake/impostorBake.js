@@ -92,6 +92,9 @@ void main() {
 }
 `;
 
+/** Least radius of a bare tree's branches in its pictures, metres: about half a texel of Low's, so twigs do not fall between them. */
+const PICTURE_WOOD = 0.09;
+
 /**
  * @typedef {object} ImpostorAtlas
  * @property {import("../../three.js").Texture} colour sRGB, alpha the tree's outline
@@ -190,7 +193,7 @@ export function createImpostorBake({ renderer, season, kinds, grid, tile, atlasM
 
   function stageKind(kind) {
     const asset = assets(kind);
-    const staged = core.stage(asset.id, asset.options);
+    const staged = core.stage(asset.id, { ...asset.options, wood: PICTURE_WOOD });
     scene.add(staged.object);
     const meshes = [];
     staged.object.traverse((child) => {
