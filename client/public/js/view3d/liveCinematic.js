@@ -12,10 +12,9 @@ export const LIVE_CINEMATIC = Object.freeze({
   buildBudgetMs: 4,
   // Their reach (m): the game's models stand in beyond it, a visible swap, so twice the recordings' 250 m.
   buildingsClose: 500,
-  // The Mac bench (2026-12-11, forest 100 → 33 ms p50): the grown trees are larger than the ones the woods were
-  // planned for, so two thirds of them still read as a forest; their pictures from 100 m (the light 3D trees beyond
+  // The Mac bench (2026-12-11, forest 100 → 33 ms p50, with the woods thinned to the share every level now has): the
+  // trees' pictures from 100 m (the light 3D trees beyond
   // were most of the cost); the sun's map kept for 4 m, in an 80 m box without leaf cards.
-  treeKeep: 0.65,
   // From 100 m (60 m behind the front row) the pictures are big on screen: 256 px a view instead of 96, in an atlas
   // up to 8192 px (about 270 MB on the Mac).
   impostors: Object.freeze({ ...qualitySettings("ultra").impostors, near: 100, tile: 256, max: 8192, facePosition: true }),

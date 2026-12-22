@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { clearOfHouses, fitTreesToPlots, grownRoadside, splitByRoad, thinTrees } from "../public/js/view3d/scene/houseClearance.js";
-import { setCinematicPlants } from "../public/js/view3d/assets/nature/cinematic/kit.js";
 
 // One 10 × 10 m plot at the origin, its street to the north (facing −z).
 const plots = [{ x: 0, z: 0, width: 10, depth: 10, facing: [0, -1] }];
@@ -34,13 +33,10 @@ test("the plot's turn counts: its width runs along the street", () => {
   assert.equal(fitTreesToPlots(Float32Array.from([7, 0, 0, 0, 1]), turned, 4).length, 0);
 });
 
-test("only the grown trees are fitted round the village houses", () => {
+test("trees are fitted round the village houses at every level", () => {
   const plan = { settlements: [{ plots }] };
   const trees = { almond: Float32Array.from(tree(6)) };
-  assert.equal(clearOfHouses(trees, plan), trees);
-  setCinematicPlants(true);
   assert.equal(clearOfHouses(trees, plan).almond.length, 0);
-  setCinematicPlants(false);
 });
 
 test("thinning keeps about the share asked for, the same trees every time", () => {
@@ -64,10 +60,7 @@ test("trees near a road are the front row, the others stand behind", () => {
 
 test("the roadside's 3D trees and their pictures are the same fitted list (no picture of a dropped tree)", () => {
   const plan = { settlements: [{ plots }], roadside: { almond: Float32Array.from([...tree(6), ...tree(30)]) } };
-  setCinematicPlants(true);
   const first = grownRoadside(plan);
   assert.equal(first.almond.length, 5);
   assert.equal(grownRoadside(plan), first);
-  setCinematicPlants(false);
-  assert.equal(grownRoadside(plan), plan.roadside);
 });

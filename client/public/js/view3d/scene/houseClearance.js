@@ -1,11 +1,12 @@
 /**
- * Keeps the grown trees' crowns out of the houses (Cinematic): the planner keeps only a tree's trunk off a house
- * plot, and a grown tree's crown is wide enough to reach through the walls of a house that fills its plot. A tree
+ * Keeps the trees' crowns out of the houses: the planner keeps only a tree's trunk off a house
+ * plot, and a crown (as wide at every level as Cinematic's grown trees') is wide enough to reach through the walls of a house that fills its plot. A tree
  * whose crown would reach a plot is shrunk, whole, to fit the gap; one with less than `minGap` metres is left out.
  */
 import { STRIDE } from "./plantChunks.js";
 import { cinematicPlants, crownReach } from "../assets/nature/cinematic/kit.js";
 import { MASK } from "../../world/plan/masks.js";
+import { placeLot } from "../../world/plan/thin.js";
 
 const CELL = 32;
 
@@ -54,20 +55,20 @@ export function fitTreesToPlots(items, plots, crown, { minGap = 2 } = {}) {
 }
 
 /**
- * The plan's plants of each kind (`plan.trees`, `plan.roadside`) with the grown trees fitted round the settlements'
- * house plots; as they are without the grown plants.
+ * The plan's plants of each kind (`plan.trees`, `plan.roadside`) with the trees fitted round the settlements'
+ * house plots.
  * @param {Record<string, Float32Array>|undefined} plants
  * @param {{settlements?: {plots: object[]}[]}} plan
  */
 export function clearOfHouses(plants, plan) {
-  if (!plants || !cinematicPlants()) return plants;
+  if (!plants) return plants;
   const plots = (plan.settlements ?? []).flatMap((settlement) => settlement.plots);
   return Object.fromEntries(Object.entries(plants).map(([id, items]) => [id, fitTreesToPlots(items, plots, crownReach(id))]));
 }
 
 /**
- * Every tree kept with chance `keep`, by its place (the same trees whenever the world is built): the grown trees are
- * larger than the game's the woods were planned for, so a thinner wood still reads as full (a live Cinematic trial).
+ * Every tree kept with chance `keep`, by its place (the same trees whenever the world is built): a live Cinematic
+ * trial, by the same lots the plan is thinned by (plan/thin.js).
  * @param {Float32Array} items
  * @param {number} keep 0…1
  */
@@ -75,8 +76,7 @@ export function thinTrees(items, keep) {
   if (keep >= 1) return items;
   const out = [];
   for (let o = 0; o + STRIDE <= items.length; o += STRIDE) {
-    const h = Math.sin(items[o] * 12.9898 + items[o + 2] * 78.233) * 43758.5453;
-    if (h - Math.floor(h) < keep) out.push(...items.subarray(o, o + STRIDE));
+    if (placeLot(items[o], items[o + 2]) < keep) out.push(...items.subarray(o, o + STRIDE));
   }
   return Float32Array.from(out);
 }
@@ -149,7 +149,6 @@ const verges = new WeakMap();
  * the roadside layer and the impostor layer, so no picture stands for a tree the 3D layer left out.
  */
 export function grownRoadside(plan) {
-  if (!cinematicPlants()) return plan.roadside;
   if (!verges.has(plan)) verges.set(plan, clearOfHouses(plan.roadside, plan));
   return verges.get(plan);
 }

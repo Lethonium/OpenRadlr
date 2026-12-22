@@ -21,17 +21,15 @@ test("?quality=cinematic asks for it, anything else does not", () => {
   assert.equal(liveCinematicAsked(""), false);
 });
 
-test("live Cinematic rides Ultra with the woods at two thirds, pictures from 100 m and the sun's map kept", () => {
+test("live Cinematic rides Ultra with pictures from 100 m and the sun's map kept", () => {
   enableLiveCinematic(true);
   const ultra = qualitySettings("ultra");
-  assert.equal(ultra.treeKeep, 0.65);
   assert.equal(ultra.impostors.near, 100);
   assert.deepEqual(ultra.shadowCache, { step: 4, turn: 0.002 });
   assert.equal(ultra.shadowHalf, 80);
   assert.equal(ultra.impostors.tile, 256);
   assert.equal(ultra.impostors.max, 8192);
   enableLiveCinematic(false);
-  assert.equal(qualitySettings("ultra").treeKeep, undefined);
 });
 
 test("live Cinematic builds the grown houses out to 500 m, recordings keep 250 m", () => {
