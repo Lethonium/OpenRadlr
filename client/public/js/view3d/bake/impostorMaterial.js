@@ -62,11 +62,12 @@ export function impostorDither(material, { near, band }) {
  * Instance attributes: `impostorFoot` (vec3, where the tree stands), `impostorYawScale` (vec2), `impostorKind`
  * (float, the kind's index in the atlas layout).
  * @param {{atlas: import("../bake/impostorBake.js").ImpostorAtlas, kinds: {block: number[], shape: number[], near: number}[],
- *   band: number, blend: boolean, reach?: number}} options `reach` the distance (m) past which nothing is drawn (default: none); per kind (in layout order) its tile origin and size in uv
+ *   band: number, blend: boolean, reach?: number, facePosition?: boolean}} options `reach` the distance (m) past which nothing is drawn (default: none);
+ *   `facePosition` turns each card towards the camera's place instead of the screen (pictures seen close up and off-centre); per kind (in layout order) its tile origin and size in uv
  *   (`block`: u0, v0, tile u, tile v), its picture centre and radius (`shape`: x, y, z over the foot, radius) and its switch
  * @returns {import("../../three.js").MeshStandardMaterial}
  */
-export function impostorMaterial({ atlas, kinds, band, blend, reach = Infinity }) {
+export function impostorMaterial({ atlas, kinds, band, blend, reach = Infinity, facePosition = false }) {
   const material = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   const count = Math.max(1, kinds.length);
   const shared = {
@@ -82,18 +83,19 @@ export function impostorMaterial({ atlas, kinds, band, blend, reach = Infinity }
   material.userData.impostor = shared;
   const hook = (shader) => {
     Object.assign(shader.uniforms, shared);
-    shader.vertexShader = `${impostorVertexHead(count, blend)}\n${shader.vertexShader.replace("#include <begin_vertex>", IMPOSTOR_VERTEX)}`;
+    shader.vertexShader = `${impostorVertexHead(count, blend, facePosition)}\n${shader.vertexShader.replace("#include <begin_vertex>", IMPOSTOR_VERTEX)}`;
     shader.fragmentShader = `${IMPOSTOR_FRAGMENT_HEAD}\n${shader.fragmentShader
       .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n  if (impostorNoise() >= vImpostorFade) discard;")
       .replace("#include <map_fragment>", IMPOSTOR_MAP)
       .replace("#include <normal_fragment_begin>", IMPOSTOR_NORMAL)}`;
   };
-  hook.key = `impostor${count}${blend ? "b" : ""}`;
+  hook.key = `impostor${count}${blend ? "b" : ""}${facePosition ? "p" : ""}`;
   return addHook(material, hook);
 }
 
-const impostorVertexHead = (count, blend) => /* glsl */ `
+const impostorVertexHead = (count, blend, facePosition = false) => /* glsl */ `
 ${blend ? "#define IMPOSTOR_BLEND" : ""} // i18n-ok: shader code
+${facePosition ? "#define IMPOSTOR_FACE_POSITION" : ""} // i18n-ok: shader code
 attribute vec3 impostorFoot;
 attribute vec2 impostorYawScale;
 attribute float impostorKind;
@@ -138,6 +140,15 @@ const IMPOSTOR_VERTEX = /* glsl */ `
   // Facing the camera in screen space (also when looking straight down from the drone).
   vec3 impostorRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 impostorUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+#ifdef IMPOSTOR_FACE_POSITION
+  // Turned towards the camera's place in the bake's own frame (its right is y × d): a picture seen close up near
+  // the screen's edge then holds the whole crown (a screen-facing card cuts it). Not from straight above.
+  vec3 impostorToEye = normalize(cameraPosition - impostorFoot - impostorTurn(impostorShapeOf.xyz, impostorYaw) * impostorYawScale.y);
+  if (abs(impostorToEye.y) < 0.98) {
+    impostorRight = normalize(cross(vec3(0.0, 1.0, 0.0), impostorToEye));
+    impostorUp = cross(impostorToEye, impostorRight);
+  }
+#endif
   vec3 impostorCorner = (impostorRight * position.x + impostorUp * position.y) * impostorRadius;
   vec3 transformed = impostorCentre + impostorCorner;
   // Past the reach the quad collapses to a point: nothing is drawn.

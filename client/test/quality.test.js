@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QUALITY_LEVELS, canvasAntialias, impostorFade, qualityLevel, setImpostorNear, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
+import { QUALITY_LEVELS, canvasAntialias, cinematicWorld, graphicsSwitch, graphicsValue, isCinematicChoice, impostorFade, qualityLevel, setImpostorNear, setUltraExtras, offSwitchesAt, setHiddenLayers, setPixelShare, setQualityOff, qualitySettings, renderPixelRatio, switchDistance, movingShadows } from "../public/js/view3d/quality.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -82,7 +82,7 @@ test("each level has grass rings that grow outwards, and Low stays lighter than 
     previous = blades;
   }
   assert.ok(qualitySettings("low").grassRings[3].r < qualitySettings("medium").grassRings[3].r);
-  assert.ok(bladeCount(qualitySettings("low").grassRings) <= 22_000, "Low limits grass submissions");
+  assert.ok(bladeCount(qualitySettings("low").grassRings) <= 28_000, "Low limits grass submissions");
 });
 
 test("tree detail: cards come closer than hulls, leaf shadows are off on Low, the roadside reaches further with quality", () => {
@@ -102,9 +102,9 @@ test("the quality tables are frozen", () => {
   assert.ok(Object.isFrozen(grassRings) && Object.isFrozen(grassRings[0]) && Object.isFrozen(treeLod));
 });
 
-test("every level has riders full and reach", () => {
-  const expected = { low: [1, 300], medium: [4, 450], high: [8, 600], ultra: [16, 600] };
-  for (const level of QUALITY_LEVELS) assert.deepEqual({ ...qualitySettings(level).riders }, { full: expected[level][0], reach: expected[level][1] }, level);
+test("every level has riders full, reach and kit", () => {
+  const expected = { low: [1, 300, 256], medium: [4, 450, 512], high: [8, 600, 512], ultra: [16, 600, 1024] };
+  for (const level of QUALITY_LEVELS) assert.deepEqual({ ...qualitySettings(level).riders }, { full: expected[level][0], reach: expected[level][1], kit: expected[level][2] }, level);
   const fulls = QUALITY_LEVELS.map((level) => qualitySettings(level).riders.full);
   assert.deepEqual(fulls, [...fulls].sort((a, b) => a - b));
   assert.ok(fulls[0] >= 1);
@@ -223,11 +223,11 @@ test("?off=impostors draws no impostors at any level", () => {
 });
 
 test("offSwitchesAt leaves out the effects a level has off already", () => {
-  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "pixels75", "pixels60", "nearimpostors", "leangrass", "lowshadow", "cachedshadows", "groundshade", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
+  assert.deepEqual(offSwitchesAt("low"), ["dynres", "preload", "impostors", "pixels75", "pixels60", "pixels133", "nearimpostors", "leangrass", "lowshadow", "cachedshadows", "groundshade", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "plainground"]);
+  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "pixels133", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "groundlast", "plainground", "keptshadows"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {
@@ -329,9 +329,9 @@ test("tree pictures from half the distance, even inside the shadow box", () => {
   try {
     setQualityOff(["nearimpostors"]);
     const medium = qualitySettings("medium");
-    assert.equal(medium.impostors.near, 130);
-    assert.equal(switchDistance(medium, 10), 130 / 2 * 2);
-    assert.equal(switchDistance(medium, 5), 65);
+    assert.equal(medium.impostors.near, 90);
+    assert.equal(switchDistance(medium, 10), 90);
+    assert.equal(switchDistance(medium, 5), 45);
   } finally {
     setQualityOff([]);
   }
@@ -376,4 +376,78 @@ test("a level's share of the pixels is for touch screens: a desktop draws all of
 test("Medium blurs the distance as High and Ultra do: on the phone it costs no frame time (bench, 2026-12-01)", () => {
   assert.equal(qualitySettings("medium").depthOfField, true);
   assert.equal(qualitySettings("low").depthOfField, false, "Low draws straight to the canvas, without the final pass");
+});
+
+test("Ultra takes the extras, the other levels do not", () => {
+  setUltraExtras({ shadowHalf: 99 });
+  assert.equal(qualitySettings("ultra").shadowHalf, 99);
+  assert.equal(qualitySettings("high").shadowHalf, 130);
+  setUltraExtras(null);
+  assert.equal(qualitySettings("ultra").shadowHalf, 130);
+});
+
+test("an ?off= switch still applies over the extras", () => {
+  setUltraExtras({ shadowHalf: 99 });
+  setQualityOff(["leanshadow"]);
+  assert.equal(qualitySettings("ultra").shadowHalf, 80);
+  setQualityOff([]);
+  setUltraExtras(null);
+});
+
+test("each saving trial changes only its own setting", () => {
+  setQualityOff(["keptshadows", "halfssao", "close25"]);
+  const ultra = qualitySettings("ultra");
+  assert.deepEqual(ultra.shadowCache, { step: 4, turn: 0.002 });
+  assert.equal(ultra.ssao.full, false);
+  assert.equal(ultra.ssao.samples, 16);
+  assert.equal(ultra.treeClose, 25);
+  assert.equal(ultra.shadowHalf, 130);
+  setQualityOff([]);
+});
+
+test("the full trees' trial applies only with live Cinematic's extras", () => {
+  assert.equal(offSwitchesAt("ultra").includes("close25"), false);
+  setUltraExtras({});
+  assert.equal(offSwitchesAt("ultra").includes("close25"), true);
+  setUltraExtras(null);
+});
+
+test("a stored Cinematic choice rides the Ultra level (live Cinematic is Ultra with the grown world)", () => {
+  assert.equal(qualityLevel("cinematic"), "ultra");
+  assert.equal(isCinematicChoice("cinematic"), true);
+  assert.equal(isCinematicChoice("ultra"), false);
+});
+
+test("a ride's world coming up with Cinematic saved keeps it, and builds no second world", () => {
+  // show3d hands the saved choice back to setQuality as it is (graphicsValue), not as a level.
+  const choice = graphicsSwitch({ picked: graphicsValue("cinematic"), viewQuality: "ultra", cinematicOn: true });
+  assert.deepEqual(choice, { stored: "cinematic", level: "ultra", cinematic: true, rebuild: false });
+});
+
+test("switching between Ultra and Cinematic builds the world again, at Ultra both times", () => {
+  assert.deepEqual(graphicsSwitch({ picked: "cinematic", viewQuality: "ultra", cinematicOn: false }), { stored: "cinematic", level: "ultra", cinematic: true, rebuild: true });
+  assert.deepEqual(graphicsSwitch({ picked: "ultra", viewQuality: "ultra", cinematicOn: true }), { stored: "ultra", level: "ultra", cinematic: false, rebuild: true });
+  assert.equal(graphicsSwitch({ picked: "high", viewQuality: "high", cinematicOn: false }).rebuild, false);
+});
+
+test("?quality=cinematic rides Cinematic at Ultra whatever is picked, and keeps the pick", () => {
+  assert.deepEqual(graphicsSwitch({ picked: "medium", viewQuality: "ultra", cinematicOn: true, asked: true }), { stored: "medium", level: "ultra", cinematic: true, rebuild: false });
+});
+
+test("a picked graphics value is stored as a level or Cinematic", () => {
+  assert.equal(graphicsValue("cinematic"), "cinematic");
+  assert.equal(graphicsValue("low"), "low");
+  assert.equal(graphicsValue("nonsense"), "high");
+});
+
+test("only a ride's world is live Cinematic: the menu's island and the studio keep their normal assets", () => {
+  assert.equal(cinematicWorld({ ride: true, asked: false, stored: "cinematic" }), true);
+  assert.equal(cinematicWorld({ ride: true, asked: true, stored: "high" }), true);
+  assert.equal(cinematicWorld({ ride: true, asked: false, stored: "ultra" }), false);
+  assert.equal(cinematicWorld({ ride: false, asked: false, stored: "cinematic" }), false);
+  assert.equal(cinematicWorld({ ride: false, asked: true, stored: "cinematic" }), false);
+});
+
+test("the studio displays a saved Cinematic ride as Ultra", () => {
+  assert.equal(graphicsValue("cinematic", { studio: true }), "ultra");
 });

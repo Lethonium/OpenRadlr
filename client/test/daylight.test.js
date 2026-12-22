@@ -132,3 +132,12 @@ test("snow weather snows and rain wets the ground", () => {
   assert.equal(rain.snowing, false);
   assert.ok(rain.wetness > 0);
 });
+
+test("by day the sunlit ground throws light back up, so shaded walls and crowns are not black; at night it does not", () => {
+  const share = (time) => {
+    const { hemiGround, hemiSky } = environmentAt(resolvePreset(time), "summer");
+    return hemiGround.reduce((a, b) => a + b) / hemiSky.reduce((a, b) => a + b);
+  };
+  assert.ok(share("day") > 0.4 && share("day") < 0.7, `day ${share("day")}`);
+  assert.ok(share("night") < 0.3, `night ${share("night")}`);
+});

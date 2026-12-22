@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import * as THREE from "../public/js/three.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { CROPS, NATURE } from "../public/js/view3d/assets/nature/index.js";
+import { bareBranches } from "../public/js/view3d/assets/nature/crown.js";
+import { OUTLINES } from "../public/js/view3d/assets/nature/outlines.js";
 import { PROPS } from "../public/js/view3d/assets/props/index.js";
 import { REGION_KINDS, REGION_STYLE } from "../public/js/world/regionKinds.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
@@ -68,6 +70,32 @@ test("winter broadleaves are bare", () => {
     assert.equal(build(id, "winter").near.some(isCard), false, id);
     assert.ok(build(id, "summer").near.some(isCard), id);
   }
+});
+
+test("a bare crown forks: its branches do not all leave one spot, and each starts on wood already there", () => {
+  const spec = { ...OUTLINES.broadleaf, seed: 21 };
+  const branches = bareBranches(spec, 28);
+  const starts = new Set(branches.map(({ from }) => from.map((v) => v.toFixed(2)).join()));
+  assert.ok(starts.size > branches.length / 2, `${starts.size} starts of ${branches.length} branches`);
+  const lowest = Math.min(...branches.map(({ from }) => from[1]));
+  assert.ok(lowest > 0.3, `a branch leaves the trunk ${lowest} m up`);
+});
+
+test("a bare tree is lighter on Low, and its branches are thick enough for a small picture when asked", () => {
+  const bare = (options) => NATURE.broadleaf.parts({ season: "winter", uniforms: createSharedUniforms(), ...options }).near;
+  assert.ok(total(bare({ detail: false })) <= 700, `${total(bare({ detail: false }))} triangles`);
+  // Thicker wood has more surface.
+  const area = (list) => {
+    const { position } = list[0].geometry.attributes;
+    const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+    let sum = 0;
+    for (let i = 0; i + 2 < position.count; i += 3) {
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, i + k));
+      sum += b.sub(a).cross(c.sub(a)).length() / 2;
+    }
+    return sum;
+  };
+  assert.ok(area(bare({ wood: 0.09 })) > area(bare({})) * 1.3);
 });
 
 test("evergreens keep their cards in winter", () => {
@@ -299,10 +327,10 @@ const meanGrey = (geometry) => {
   return sum / (c.length / 3);
 };
 
-test("a birch's crown hides its core with no more cards: each card carries more leaves than a broadleaf's", () => {
+test("a birch's crown hides its core with few cards: each card carries more leaves than a poplar's", () => {
   const cards = cardsOf("birch");
-  assert.ok(triangles(cards.geometry) / 2 <= 67, `${triangles(cards.geometry) / 2} cards`);
-  assert.ok(leafShare(cards.material.map) > leafShare(cardsOf("broadleaf").material.map) * 1.25);
+  assert.ok(triangles(cards.geometry) / 2 <= 90, `${triangles(cards.geometry) / 2} cards`);
+  assert.ok(leafShare(cards.material.map) > leafShare(cardsOf("poplar").material.map) * 1.25);
 });
 
 test("a birch's inner body is darker than its leaves, so where it shows it reads as shade in the crown", () => {

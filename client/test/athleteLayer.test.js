@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import * as THREE from "../public/js/three.js";
+import { BODY, PARTS } from "../public/js/view3d/assets/riders/person/body.js";
 import { lookOf } from "../public/js/view3d/assets/riders/look.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { PENGUIN_SCALE } from "../public/js/view3d/assets/riders/penguinOutfit.js";
@@ -119,7 +120,8 @@ test("a changed tint repaints the kit", () => {
   const { layer } = make();
   const pixel = () => {
     const { data, width } = layer.rigOf(SOLID_ID).mesh.material.map.image;
-    const at = ((width / 4) * width + width / 4) * 4;
+    const jersey = BODY.part.indexOf(PARTS.indexOf("jersey"));
+    const at = (Math.floor(BODY.uv[jersey * 2 + 1] * width) * width + Math.floor(BODY.uv[jersey * 2] * width)) * 4;
     return [data[at], data[at + 1], data[at + 2]];
   };
   layer.update(frame([entry(SOLID_ID, [5, 0, 0], { tint: [1, 0, 0] })]));

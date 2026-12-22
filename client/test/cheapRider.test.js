@@ -77,3 +77,11 @@ test("the baking cyclist is freed and the bakes free with the owner", () => {
   owner.disposeAll();
   assert.equal(tracker.live(), 0);
 });
+
+test("only the jersey takes the tint: skin, shorts and helmet keep their colours", () => {
+  const { riders } = make();
+  const count = (name) => meshes(riders, name)[0].geometry.attributes.position.count / 3;
+  assert.ok(count("jersey") > 250 && count("jersey") < count("rest") / 4, `${count("jersey")} of ${count("rest")}`);
+  const { color } = meshes(riders, "rest")[0].geometry.attributes;
+  for (let i = 0; i < color.count; i += 1) assert.ok(!(color.getX(i) > 0.8 && color.getY(i) < 0.05 && color.getZ(i) > 0.8), "the marker colour shows");
+});

@@ -130,7 +130,7 @@ export class StudioView3D {
   #makeRiders(settings) {
     this.riderLayer?.dispose();
     if (this.riderLayer) this.scene.remove(this.riderLayer.object);
-    this.riderLayer = createRiderLayer({ settings: { ...settings, riders: RIDER_SETTINGS }, uniforms: this.#uniforms, track: this.tracker.track });
+    this.riderLayer = createRiderLayer({ settings: { ...settings, riders: { ...RIDER_SETTINGS, kit: settings.riders.kit } }, uniforms: this.#uniforms, track: this.tracker.track });
     this.riderLayer.setEnvironment({ night: 0 });
     this.scene.add(this.riderLayer.object);
   }

@@ -8,6 +8,7 @@
  * drawn. Without an atlas (not baked yet, or the device cannot) it draws
  * nothing and the woods keep their old 3D far trees.
  */
+import { grownRoadside, woodsRows } from "./houseClearance.js";
 import * as THREE from "../../three.js";
 import { cloudShadows, heightFog, addHook } from "../assets/materials.js";
 import { impostorMaterial } from "../bake/impostorMaterial.js";
@@ -55,28 +56,33 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
     const { own } = owner;
     const kinds = [...next.layout.kinds.entries()];
     const { width, height } = next.layout;
-    const shapes = kinds.map(([, entry]) => ({
+    const { front, back } = woodsRows(plan, settings);
+    const verge = grownRoadside(plan);
+    // Live Cinematic (`backRow`): the trees behind the front row are kinds of their own, the same pictures from closer.
+    const backLevel = settings.backRow ? { ...settings, impostors: { ...settings.impostors, near: settings.backRow.near } } : settings;
+    const shapeOf = (entry, level) => ({
       block: [entry.x / width, entry.y / height, next.layout.tile / width, next.layout.tile / height],
       shape: [...entry.center, entry.radius],
-      near: switchDistance(settings, entry.height),
+      near: switchDistance(level, entry.height),
       top: entry.center[1] + entry.radius,
-    }));
+    });
+    const shapes = [...kinds.map(([, entry]) => shapeOf(entry, settings)), ...(settings.backRow ? kinds.map(([, entry]) => shapeOf(entry, backLevel)) : [])];
     nearest = Math.min(...shapes.map((shape) => shape.near));
-    const material = own(impostorMaterial({ atlas: next, kinds: shapes, band: settings.impostors.band, blend: settings.impostors.blend }));
+    const material = own(impostorMaterial({ atlas: next, kinds: shapes, band: settings.impostors.band, blend: settings.impostors.blend, facePosition: Boolean(settings.impostors.facePosition) }));
     addHook(material, cloudShadows(uniforms));
     addHook(material, heightFog(uniforms));
 
     // Every instance by cell: foot (3), yaw and scale (2), kind (1).
     const byCell = new Map();
     kinds.forEach(([id], index) => {
-      for (const items of [plan.trees?.[id], plan.roadside?.[id]]) {
+      for (const [items, kind] of [[front?.[id], index], [verge?.[id], index], [back[id], index + kinds.length]]) {
         const total = Math.floor((items?.length ?? 0) / STRIDE);
         for (let i = 0; i < total; i += 1) {
           const o = i * STRIDE;
           const key = `${Math.floor(items[o] / IMPOSTOR_CELL)},${Math.floor(items[o + 2] / IMPOSTOR_CELL)}`;
           let cell = byCell.get(key);
           if (!cell) byCell.set(key, (cell = []));
-          cell.push(items[o], items[o + 1], items[o + 2], items[o + 3], items[o + 4], index);
+          cell.push(items[o], items[o + 1], items[o + 2], items[o + 3], items[o + 4], kind);
         }
       }
     });

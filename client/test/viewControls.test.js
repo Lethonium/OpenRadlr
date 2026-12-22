@@ -40,6 +40,12 @@ test("every ride offers the frame rate readout off and on, and saving the perfor
   for (const studio of [false, true]) assert.deepEqual(ids(viewControls({ studio }).fps), ["off", "on", "save"]);
 });
 
-test("every ride offers the graphics levels to pick directly, automatic first", () => {
-  for (const studio of [false, true]) assert.deepEqual(ids(viewControls({ studio }).graphics), ["auto", "low", "medium", "high", "ultra"]);
+test("every ride offers the graphics levels to pick directly, automatic first, and Cinematic on the road", () => {
+  assert.deepEqual(ids(viewControls({ studio: false }).graphics), ["auto", "low", "medium", "high", "ultra", "cinematic"]);
+  assert.deepEqual(ids(viewControls({ studio: true }).graphics), ["auto", "low", "medium", "high", "ultra"]);
+});
+
+test("Cinematic is marked experimental", () => {
+  const cinematic = viewControls({ studio: false }).graphics.find((item) => item.id === "cinematic");
+  assert.match(cinematic.label, /experimental/i);
 });

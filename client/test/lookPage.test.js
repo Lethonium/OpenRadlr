@@ -10,10 +10,18 @@ import de from "../public/js/i18n/de.js";
 
 const slotOf = (model, id) => model.flatMap((group) => group.slots).find((slot) => slot.id === id);
 
-test("every slot shows on the page, in its group, in catalogue order", () => {
+test("every slot shows on the page, in its group, in catalogue order, but the body comes first", () => {
   const model = lookPageModel(rolledChoice(1), {});
   assert.deepEqual(model.map((group) => group.id), LOOK_GROUPS);
-  assert.deepEqual(model.flatMap((group) => group.slots.map((slot) => slot.id)), Object.keys(LOOK_SLOTS));
+  const shown = model.flatMap((group) => group.slots.map((slot) => slot.id));
+  assert.equal(shown[0], "body");
+  assert.deepEqual(shown.slice(1), Object.keys(LOOK_SLOTS).filter((id) => id !== "body"));
+});
+
+test("woman and man are open to everyone, side by side", () => {
+  const { control, options } = slotOf(lookPageModel({ ...rolledChoice(1), body: "woman" }, {}), "body");
+  assert.equal(control, "seg");
+  assert.deepEqual(options.map(({ id, selected, locked }) => [id, selected, locked]), [["man", false, false], ["woman", true, false]]);
 });
 
 test("the chosen piece is selected, locked pieces say what unlocks them", () => {
