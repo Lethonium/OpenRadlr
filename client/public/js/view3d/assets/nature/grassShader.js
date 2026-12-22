@@ -68,3 +68,34 @@ export const GRASS_FRAGMENT_HEAD = "uniform float uGlow; uniform vec3 uSunDirV; 
 
 export const GRASS_EMISSIVE = `#include <emissivemap_fragment>
   totalEmissiveRadiance += vGCol*uGlow*vGY; { float bl = pow(max(dot(normalize(-vViewPosition), uSunDirV), 0.0), 3.0); totalEmissiveRadiance += vGCol*uSunCol*bl*vGY*uGlow*12.0; }`;
+
+/**
+ * The vertex shader for strips of blades: a strip stands across the view (turned a little at random), its foot follows
+ * the ground along its width, and it is lit as flat grass.
+ */
+export const stripVertex = (vertexShader) =>
+  `varying vec3 vStrip;\n${vertexShader
+    .replace("float ang = rnd*6.2831853;", "vec2 away = p - uCam.xz; float ang = atan(away.x, -away.y) + (rnd - 0.5)*1.5; vStrip = vec3(position.x + 0.5, position.y, rnd*97.0);") // i18n-ok (GLSL)
+    .replace("gPos = vec3(p.x, hS(p) - 0.03, p.y) + r;", "gPos = vec3(p.x, hS(p + xa.xz*lp.x) - 0.03, p.y) + r;") // i18n-ok (GLSL)
+    .replace("xa*position.x*1.2", "xa*(fract(rnd*9.7) - 0.5)*0.5")}`; // i18n-ok (GLSL)
+
+export const STRIP_FRAGMENT_HEAD = "varying vec3 vStrip; uniform float uBlades;\n"; // i18n-ok (GLSL)
+
+/**
+ * Cuts the blades out of a strip: two rows of tapering, leaning blades of their own height and shade. Blades thinner
+ * than a pixel are widened to one, so distant grass closes up instead of flickering.
+ */
+export const STRIP_FRAGMENT = `
+  { float shade = 0.0;
+    for (int row = 0; row < 2; row++) {
+      float at = vStrip.x*uBlades + float(row)*0.5;
+      float wide = fwidth(at);
+      float k = floor(at);
+      vec3 h = fract(sin(vec3(k + vStrip.z + float(row)*31.0)*vec3(12.9898, 78.233, 39.425))*43758.5453);
+      float tall = 0.45 + 0.55*h.x;
+      float up = vStrip.y/tall;
+      float off = abs(at - k - 0.5 - (h.y - 0.5)*0.7*up*up);
+      if (up < 1.0 && off < max(0.46*pow(1.0 - up, 0.7), wide*0.5)) shade = max(shade, (0.66 + 0.36*h.z)*mix(0.45, 1.0, up));
+    }
+    if (shade == 0.0) discard;
+    diffuseColor.rgb *= shade*vec3(0.92, 1.0, 0.95); }`;
