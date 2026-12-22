@@ -9,6 +9,7 @@
  */
 import * as THREE from "../../../three.js";
 import { GROUND_SHADE_GLSL } from "../hookChunks.js";
+import { PICTURE_BLADES, bladeTexture } from "./bladePicture.js";
 import { createOwner } from "../owner.js";
 import { GRASS_EMISSIVE, GRASS_FRAGMENT_HEAD, GRASS_VERTEX_BLADE, GRASS_VERTEX_HEAD, STRIP_FRAGMENT, STRIP_FRAGMENT_HEAD, stripVertex } from "./grassShader.js";
 
@@ -93,12 +94,13 @@ export function createGrassRing({ ring, world, res, heightTex, colorTex, clearTe
   const tile = ring.r * 2;
   const count = Math.max(1, Math.round(ring.dens * tile * tile));
   const base = ring.blades ? stripGeometry() : bladeGeometry(ring.segs);
-  // The roots, sorted into TILES × TILES squares of the ring's tile: each square is a draw of its own.
-  const span = tile / TILES;
-  const bins = Array.from({ length: TILES * TILES }, () => []);
+  // The roots, sorted into squares of the ring's tile: each square is a draw of its own.
+  const side = squaresPerSide(ring);
+  const span = tile / side;
+  const bins = Array.from({ length: side * side }, () => []);
   for (let i = 0; i < count; i += 1) {
     const root = [random() * tile, random() * tile, random()];
-    bins[Math.min(TILES - 1, Math.floor(root[1] / span)) * TILES + Math.min(TILES - 1, Math.floor(root[0] / span))].push(root);
+    bins[Math.min(side - 1, Math.floor(root[1] / span)) * side + Math.min(side - 1, Math.floor(root[0] / span))].push(root);
   }
   // Strips are matt: lit as flat grass, a shine would whiten the whole meadow against the sun.
   const material = owner.own(ring.blades ? new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 }));
@@ -116,7 +118,8 @@ export function createGrassRing({ ring, world, res, heightTex, colorTex, clearTe
     uKBox: { value: clearBox ?? new THREE.Vector4(-1e6, -1e6, 2e6, 2e6) },
     uBlade: { value: bladeHeight * (ring.h ?? 1) },
     uBladeW: { value: ring.w },
-    uBlades: { value: ring.blades ?? 1 },
+    // The share of the blade picture a strip shows.
+    ...(ring.blades ? { uBlades: { value: ring.blades / PICTURE_BLADES }, uBladeMap: { value: owner.own(bladeTexture()) } } : {}),
     uTime: shared.time,
     uWind: shared.wind,
     // How much light shines through a blade.
@@ -153,7 +156,7 @@ export function createGrassRing({ ring, world, res, heightTex, colorTex, clearTe
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;
     object.add(mesh);
-    tiles.push({ mesh, x: (b % TILES) * span, z: Math.floor(b / TILES) * span });
+    tiles.push({ mesh, x: (b % side) * span, z: Math.floor(b / side) * span });
   }
   base.dispose();
   const xs = [];
@@ -191,6 +194,8 @@ export function createGrassRing({ ring, world, res, heightTex, colorTex, clearTe
 
 /** Squares per side a ring's tile is split into, so the squares out of view or without grass are not drawn. */
 export const TILES = 4;
+/** Strips have so few triangles that leaving squares out saves an eighth of them, for five times the draw calls. */
+const squaresPerSide = (ring) => (ring.blades ? 1 : TILES);
 
 /**
  * Where roots from [a, a + size) of a ring's tile land once wrapped around the camera at `c`
