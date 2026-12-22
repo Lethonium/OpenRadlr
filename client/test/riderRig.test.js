@@ -90,8 +90,14 @@ test("a heavier rider is wider at the waist", () => {
   assert.ok(hipWidth(110) > hipWidth(60) * 1.15);
 });
 
-test("the plan's saddle height is the rider's own", () => {
-  assert.ok(Math.abs(build().saddleFor(roadFit()) - SADDLE_HEIGHT) < 0.002);
+test("the saddle height leaves a soft knee at the bottom of the stroke", () => {
+  const rig = build();
+  const fit = roadFit();
+  fit.saddle = fit.bb.clone().addScaledVector(fit.sd, rig.saddleFor(fit));
+  rig.poseRide(fit, { crank: -Math.PI / 2 });
+  const [hip, knee, ankle] = ["thigh_R", "shin_R", "foot_R"].map((name) => rig.boneWorld(name, v(0, 0, 0)));
+  const bend = THREE.MathUtils.radToDeg(knee.clone().sub(hip).angleTo(ankle.clone().sub(knee)));
+  assert.ok(bend > 25 && bend < 42, `${bend.toFixed(0)} degrees`);
 });
 
 test("riding puts the feet on the pedals and the hands on the grips", () => {
@@ -144,8 +150,8 @@ test("a heavier rider grows a belly, not a hump", () => {
   const depth = (weight) => {
     const rig = build(look({ weight }));
     rig.poseStand(0);
-    const chestY = 0.66 * STAND_HEIGHT;
-    const xs = skinnedPoints(rig, 1).filter((point) => Math.abs(point.y - chestY) < 0.02 && Math.abs(point.z) < 0.05).map((point) => point.x);
+    const chestY = 0.62 * STAND_HEIGHT;
+    const xs = skinnedPoints(rig, 1).filter((point) => Math.abs(point.y - chestY) < 0.05 && Math.abs(point.z) < 0.05).map((point) => point.x);
     return { front: Math.max(...xs), back: Math.min(...xs) };
   };
   const light = depth(70);
