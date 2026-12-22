@@ -76,9 +76,9 @@ const TUCK_SPEED = Object.freeze([10, 12.5]);
  *   texture?: import("../../../three.js").Texture}} [options] `seed` drives the standing and the glances; `texture` is a shared kit
  * @returns {Cyclist}
  */
-export function createCyclist(look, { own = (resource) => resource, uniforms = createSharedUniforms(), seed = 0, texture, figure, kitSize } = {}) {
+export function createCyclist(look, { own = (resource) => resource, uniforms = createSharedUniforms(), seed = 0, texture, kitSize } = {}) {
   const random = seededRandom(seed);
-  const rider = createRider(look, { own, uniforms, texture, figure, kitSize });
+  const rider = createRider(look, { own, uniforms, texture, kitSize });
   const scale = clamp(look.height / REFERENCE_HEIGHT, ...SCALE_RANGE);
   const saddleHeight = rider.saddleFor(bikeGeometry(look.bike, { scale }));
   const bike = createBike({ type: look.bike, frame: look.frame, accent: look.frameAccent, scale, saddleHeight, own, uniforms });
@@ -256,7 +256,7 @@ export function create({ track, uniforms, bike, type = bike ?? "road", frame = "
   const owner = createOwner(track);
   const chosen = Object.fromEntries(LOOK_FIELDS.map((field) => [field, options[field]]));
   const look = { ...BENCH_LOOK, bike: type, trailer: trailer === "sleigh" ? "sleigh" : null, frame, frameAccent: accent, ...Object.fromEntries(Object.entries(chosen).filter(([, value]) => value !== undefined)) };
-  const cyclist = createCyclist(look, { own: owner.own, uniforms, seed: 1, figure: options.figure, kitSize: options.kitSize });
+  const cyclist = createCyclist(look, { own: owner.own, uniforms, seed: 1, kitSize: options.kitSize });
   const grade = standing ? BENCH_CLIMB : 0;
   const metres = speed / 3.6;
   const update = (dt, t) => cyclist.ride(dt, { cadence: benchCadence(metres, grade), speed: metres, grade, t, standing: !!standing });

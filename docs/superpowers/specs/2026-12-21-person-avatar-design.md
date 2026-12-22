@@ -191,3 +191,13 @@ The old body is removed at the end of step 5, not kept beside the new one.
 - Sunglasses for nine in ten riders without a saved look.
 - `long` hair becomes a low tie; the ponytail stays an earned piece.
 - Cheap far riders share one body.
+
+## As built (2026-12-22)
+
+- Body and shapes as designed; ADR 0050. A dressed rider has 3,100 to 3,750 triangles depending on hat and hair.
+- Normal maps are about 105 kB each, a little over the 100 planned.
+- Riders wear a 64 px kit at once and get 256 px, then the level's size, from the queue: even 256 px takes 20 ms to paint.
+- `long` hair is a low bun. The haircut was redone after gate 2 (sideburns, round the ears, a tapered nape).
+- The Look page's preview has a "Riding / Standing" switch; standing is beside the bike.
+- In the downward dog the hands hang about 40 cm off the ground. So they did on the old rider: the clip needs a fix of its
+  own.
