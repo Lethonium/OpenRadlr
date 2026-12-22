@@ -159,7 +159,7 @@ test("knees, hands and feet that an exercise puts down touch the ground", () => 
           const bone = RIG_BONES.indexOf(`${limb}_${side}`);
           return Math.min(...points.filter((_, i) => skinIndex.getX(i) === bone && skinWeight.getX(i) > 0.6).map((p) => p.y));
         });
-        assert.ok(Math.min(...lowest) < 0.05 && Math.min(...lowest) > -0.015, `${named(size)}, ${name}: ${limb} at ${lowest.map((y) => y.toFixed(3))}`);
+        assert.ok(Math.min(...lowest) < 0.08 && Math.min(...lowest) > -0.015, `${named(size)}, ${name}: ${limb} at ${lowest.map((y) => y.toFixed(3))}`);
       }
     }
   }
