@@ -20,6 +20,18 @@ whether the power came from a real trainer or power meter):
 These are the same ideas other training tools use under trademarked names;
 OpenRadlr only says "weighted power" and "Load".
 
+## Plan a workout
+
+During a ride, open **Menu → Training → New workout**. Add and rearrange
+blocks, set an optional cadence and use **Save** to put the workout in your
+library. Choose **Start workout** to ride it. **Edit workout** also works
+on an imported `.zwo`. Use **Export .zwo** to take a copy to another app.
+
+Power entered in watts is stored relative to your current FTP. The preview
+estimates load from the squared target over time, with 100 points for one
+hour at FTP. Free riding adds time without a power target. The measured load
+after a ride can differ because it uses your recorded power.
+
 ## Estimating FTP from rides
 
 After a ride is saved, the best efforts of the **last 90 days** (all rides
@@ -79,6 +91,22 @@ the first 60 s of the ramp) the test ends as a failure, like falling below the
 target. Estimates depend on your
 trainer's calibration, and the ramp is capped at 3 × FTP, so with a very low
 profile FTP the top steps are cut.
+
+## Follow a training plan
+
+In **Profile → Goals**, choose **Get back on the bike** (four weeks),
+**Build FTP** or **Climbing** (six weeks each). Choose **Start plan** to
+begin this week. Each Monday opens the next week. Use **Move** to change a
+session's day within the week. You can ride the sessions in any order.
+
+On a road ride, open **Menu → Training** and choose **Ride** next to the
+planned session. Targets use your current FTP. Finish all the blocks to
+check it off. Stopping or skipping a block leaves it available. The ride
+counts towards your season goals as usual. Phone paddles do not count.
+
+**Leave plan** clears the schedule and its progress after confirmation.
+Your ride history and season goals stay. The schedule follows a linked
+account as one setting, with the newest change winning.
 
 ## Where the FTP came from
 

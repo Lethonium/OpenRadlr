@@ -9,6 +9,10 @@ Thanks for helping build OpenRadlr! This guide covers how we work.
 3. Write a failing test, make it pass, refactor (see below).
 4. Run `make check` — it runs exactly what CI runs.
 5. Open a pull request with a short description of *why* the change is needed.
+   If it changes what riders see (a menu, the HUD, the world), add screenshots
+   to the description: the new state, and the old one next to it when something
+   changed. Dragging the images into GitHub's editor is enough; `make screenshot`
+   can take them from a running app (see `AGENTS.md`).
 
 Commit messages use Conventional Commits with an imperative description
 (`feat: Add sprint marker to route format`). Use `fix:` for bug fixes and `!`

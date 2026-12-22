@@ -24,6 +24,8 @@ export const DEVICE_KEYS = [
   "openradlr.videoQuality",
   // A ride that loads or runs: still set on the next visit, this device crashed (most likely out of memory).
   "openradlr.rideRunning",
+  // Riders blocked on this device (ride/blocklist.js): whoever rides here doesn't see their chat.
+  "openradlr.blocked",
 ];
 // The performance bench (bench.html) measures this device; it reads storage directly, not through a rider. Remote shots
 // (bench/shots.js) keep their state for this tab, in session storage.

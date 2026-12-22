@@ -211,8 +211,9 @@ Things to know:
 
 Set `OPENRADLR_OBN_URL` (a `ws://` or `wss://` URL of an OpenBikeNet server) to share the
 tracks (routes with `openbikenet`, such as the velodrome) with riders of other apps. The server
-then sends the name, position, speed, power and cadence of the riders on those tracks, and shows
-the riders of other apps to everyone in the world (the tracks have no bots). One connection
+sends each rider's name, position and speed. It also sends power and cadence unless the rider
+turns off **Share power and cadence** in the start menu. The choice is saved in the rider's
+profile. Riders from other apps appear to everyone in the world (the tracks have no bots). One connection
 serves all tracks. Empty or unset = not connected; nothing is sent. If the connection
 drops, the other apps' riders vanish and the server reconnects with a growing pause (1 s up to
 a minute). `/api/info` marks the route with `"shared": true` while the link is configured.
@@ -244,6 +245,20 @@ closed after 120 s. Chat is limited to bursts of 5, then one message every
 2 s. Trainer data is still trusted (watts are only clamped to 2500 W); this
 is about keeping a small community server usable, not about stopping a
 determined cheater.
+
+## Reports
+
+Riders can report another rider from the app (a tap on them in the Riders drawer or on their chat line; see
+[Moderation](protocol.md#moderation)). Each report is one `WARN` line in the server log under the target
+`openradlr::report`, with both riders' names and ids, the reason and the reported rider's last chat lines:
+
+```bash
+docker compose logs server | grep openradlr::report
+```
+
+Keep `RUST_LOG` at `warn` or more detailed for them to appear (the default `info` does). Reports stay only in your
+logs; say how long you keep logs in your privacy policy. Answer them promptly: app stores expect an operator who
+acts on reports, and a support address riders can write to.
 
 ## Routes
 
