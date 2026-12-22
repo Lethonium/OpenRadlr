@@ -1,6 +1,6 @@
 /**
  * The road as quads, pure: asphalt, gravel (or snow) verges, a ploughed bank
- * with its ruts, edge lines and dashed lane dividers, and the round pads
+ * with its ruts, edge lines and a dashed centre line, and the round pads
  * where roads of a network meet. The same samples, widths, heights and
  * clear/skip rules the road was always drawn with; only the drawing changed
  * (a layer turns the quads into meshes, see view3d/scene/roadLayer.js).
@@ -12,7 +12,7 @@ import { add, scale } from "../vec.js";
 import { createStrips, mergeStrips } from "./strips.js";
 
 /** What a quad is, for colouring and for the draw order. */
-export const ROAD_KIND = Object.freeze({ asphalt: 0, verge: 1, marking: 2, bank: 3, rut: 4, edge: 5, pavement: 6 });
+export const ROAD_KIND = Object.freeze({ asphalt: 0, verge: 1, marking: 2, bank: 3, rut: 4, edge: 5, pavement: 6, gutter: 7 });
 /** Metres of road per texture tile. */
 export const TILE = 12;
 
@@ -22,13 +22,14 @@ const tile = (along, across) => [along / TILE, across / TILE];
  * One road's quads. `skip(d)` leaves out stretches another road already
  * drew; `bankAt(x, z)` (0..1) flattens a season's ploughed bank near
  * junctions, where lines also stop; `bank` ({height}) raises snow shoulders
- * and `rut` ({width}) wears two ruts per lane.
+ * and `rut` ({width}) wears two ruts per lane. `townEdge(x, z)` says what lies beside the road in a town: "kerb" (a
+ * paved gutter up to the kerb instead of a gravel verge), "mouth" (the asphalt of a side street) or null (countryside).
  * @param {import("../../route/geometry.js").RouteGeometry} route
  * @param {{step?: number, markingStep?: number, lift?: number, skip?: (d: number) => boolean,
- *   outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null}} [options]
+ *   outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null, townEdge?: ((x: number, z: number) => "kerb"|"mouth"|null) | null}} [options]
  * @returns {import("./strips.js").Strips}
  */
-export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, bank = null, rut = null } = {}) {
+export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, bank = null, rut = null, townEdge = null } = {}) {
   const strips = createStrips();
   const half = roadHalfWidth(route.lanes);
   const laneEdge = (route.lanes * LANE_WIDTH) / 2;
@@ -66,6 +67,14 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
     for (const side of [-1, 1]) {
       const inner = side * half;
       const outer = side * (half + VERGE);
+      const middle = townEdge && add(scale(add(f0.center, f1.center), 0.5), scale(f0.right, side * (half + VERGE / 2)));
+      const town = middle && townEdge(middle[0], middle[2]);
+      if (town) {
+        const drop = town === "kerb" ? -0.02 : -0.2;
+        const corners = [edgeAt(f0, inner, -0.01), edgeAt(f0, outer, drop), edgeAt(f1, outer, drop), edgeAt(f1, inner, -0.01)];
+        strips.quad(corners, { kind: town === "kerb" ? ROAD_KIND.gutter : ROAD_KIND.asphalt, uv: [tile(d0, inner), tile(d0, outer), tile(d1, outer), tile(d1, inner)] });
+        continue;
+      }
       const corners = [edgeAt(f0, inner, -0.03), edgeAt(f0, outer, drop0), edgeAt(f1, outer, drop1), edgeAt(f1, inner, -0.03)];
       strips.quad(corners, { kind: ROAD_KIND.verge, uv: [tile(d0, inner), tile(d0, outer), tile(d1, outer), tile(d1, inner)] });
       if (bank && (bank0 > 0 || bank1 > 0)) {
@@ -90,7 +99,7 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
     }
   }
 
-  // Edge lines (solid) and lane dividers (dashed, one step on, one off).
+  // Edge lines (solid) and a country road's centre line (dashed, one step on, one off): the riding lanes are unmarked.
   const stripe = (offset, width, dashed, kind) => {
     for (let d = 0; d < route.length; d += markingStep) {
       if (dashed && Math.floor(d / markingStep) % 2 === 1) continue;
@@ -117,7 +126,7 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
   };
   stripe(-laneEdge, 0.12, false, ROAD_KIND.edge);
   stripe(laneEdge, 0.12, false, ROAD_KIND.edge);
-  for (let lane = 1; lane < route.lanes; lane += 1) stripe(-laneEdge + lane * LANE_WIDTH, 0.1, true, ROAD_KIND.marking);
+  if (route.lanes > 1) stripe(0, 0.12, true, ROAD_KIND.marking);
   return strips.build();
 }
 

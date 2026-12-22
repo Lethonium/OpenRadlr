@@ -182,7 +182,8 @@ test("a pavement's kerb stands a steady height over the street, and its back edg
   const { world, plan } = valley();
   const drawn = drawnGround(world.terrain);
   // Squares left out: they are paved higher, as one surface.
-  const strips = streetStrips(plan.settlements.map((each) => ({ ...each, square: null })), world.terrain, { ground: drawn.grid });
+  // The main street's pavements go by the road's height: the next test.
+  const strips = streetStrips(plan.settlements.map((each) => ({ ...each, square: null, streets: each.streets.map((s) => (s.existing ? { ...s, route: undefined } : s)) })), world.terrain, { ground: drawn.grid });
   const tops = quadsOfKind(strips, ROAD_KIND.pavement).filter(upward);
   assert.ok(tops.length > 0);
   for (const { corners } of tops) {
@@ -193,6 +194,28 @@ test("a pavement's kerb stands a steady height over the street, and its back edg
     const [edgeA, edgeB] = [[corners[0], corners[3]], [corners[1], corners[2]]];
     assert.ok((isKerb(edgeA) && isBack(edgeB)) || (isKerb(edgeB) && isBack(edgeA)), `kerb ${[...edgeA, ...edgeB].map(kerb)} over the drawn ground ${[...edgeA, ...edgeB].map((c) => c[1] - drawn.at(c[0], c[2]))}`);
   }
+});
+
+test("a main street's kerb stands a step over its road, all along it", () => {
+  const { world, plan } = valley();
+  const drawn = drawnGround(world.terrain);
+  let checked = 0;
+  for (const settlement of plan.settlements) {
+    const main = settlement.streets.find((s) => s.existing);
+    if (!main) continue;
+    const strips = streetStrips([{ ...settlement, square: null, streets: [main] }], world.terrain, { ground: drawn.grid });
+    const inner = roadHalfWidth(main.route.lanes) + VERGE;
+    const beside = Array.from({ length: Math.ceil(main.to - main.from) }, (_, i) => ({ ...main.route.positionAt(main.from + i), elevation: main.route.elevationAt(main.from + i) }));
+    for (const { corners } of quadsOfKind(strips, ROAD_KIND.pavement).filter(upward)) {
+      for (const [x, y, z] of corners) {
+        if (distToLine(main.points, [x, z]) > inner + 0.05) continue;
+        const road = beside.reduce((best, at) => (Math.hypot(at.x - x, -at.y - z) < Math.hypot(best.x - x, -best.y - z) ? at : best)).elevation;
+        assert.ok(y - road > 0.05 && y - road < 0.3, `kerb ${(y - road).toFixed(2)} m over the road`);
+        checked += 1;
+      }
+    }
+  }
+  assert.ok(checked > 50);
 });
 
 test("a pavement has kerb faces down into the ground along both edges", () => {

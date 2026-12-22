@@ -56,7 +56,7 @@ export function streetCorners(strips, town, streets, { front, back, bottom, pain
         emit([raised(p, front), raised(r, back), raised(s, back), raised(q, front)], ROAD_KIND.pavement);
         const [dx, dz] = sub2(p, r);
         for (const [l, h, top, sign] of [[p, q, front, 1], [r, s, back, -1]]) {
-          emit([raised(l, top), raised(h, top), raised(h, bottom), raised(l, bottom)], ROAD_KIND.pavement, 0.85, [dx * sign, 0, dz * sign]);
+          emit([raised(l, top), raised(h, top), raised(h, bottom), raised(l, bottom)], ROAD_KIND.pavement, 1.1, [dx * sign, 0, dz * sign]);
         }
       }
     }

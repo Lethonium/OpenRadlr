@@ -407,5 +407,6 @@ function roadPalette(style) {
   set(ROAD_KIND.rut, style.rut?.color ?? style.surface);
   set(ROAD_KIND.edge, style.edge);
   set(ROAD_KIND.pavement, style.pavement ?? style.verge);
+  set(ROAD_KIND.gutter, style.pavement ?? style.verge);
   return colors;
 }

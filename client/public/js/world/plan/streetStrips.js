@@ -4,7 +4,7 @@
  * as a paved quad grid and the farms' gravel drives. Same `Strips` format as `roadStrips`, so the road layer
  * draws them with the road.
  */
-import { ROAD_LIFT, VERGE, roadFrame, roadHalfWidth } from "../roads.js";
+import { ROAD_LIFT, VERGE, roadFrame, roadHalfWidth, roadSurfaceAt } from "../roads.js";
 import { ROAD_KIND, TILE } from "./roadStrips.js";
 import { pavementRuns, streetCorners } from "./streetCorners.js";
 import { createStrips } from "./strips.js";
@@ -89,8 +89,26 @@ function kerbFace(strips, points, { o, side, kind, top, low, step, skip = () => 
     if (skip([p.x, p.z]) || skip([q.x, q.z])) continue;
     const corners = [[p.x, top(p.x, p.z), p.z], [q.x, top(q.x, q.z), q.z], [q.x, low(q.x, q.z) - KERB_FOOT, q.z], [p.x, low(p.x, p.z) - KERB_FOOT, p.z]];
     const [d0, d1] = [samples[i].d, samples[i + 1].d];
-    strips.quad(corners, { kind, shade: 0.85, uv: [tile(d0, 0), tile(d1, 0), tile(d1, KERB), tile(d0, KERB)], facing: [p.n[0] * side, 0, p.n[1] * side] });
+    strips.quad(corners, { kind, shade: 1.1, uv: [tile(d0, 0), tile(d1, 0), tile(d1, KERB), tile(d0, KERB)], facing: [p.n[0] * side, 0, p.n[1] * side] });
   }
+}
+
+/** Where a main street's point list was sampled from its road, metres (settlements/streets.js). */
+const MAIN_STEP = 8;
+
+/** Height of the road's surface beside a main street at `(x, z)`. */
+function roadLevel({ points, route, from }) {
+  return (x, z) => {
+    let best = { distance: Infinity, d: from };
+    for (let i = 0; i + 1 < points.length; i += 1) {
+      const [ax, az] = points[i];
+      const [dx, dz] = [points[i + 1][0] - ax, points[i + 1][1] - az];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const distance = Math.hypot(x - ax - dx * t, z - az - dz * t);
+      if (distance < best.distance) best = { distance, d: from + (i + t) * MAIN_STEP };
+    }
+    return roadSurfaceAt(route, best.d, { lift: 0 });
+  };
 }
 
 /** Half the width the road network already draws at a street, or half its own width. */
@@ -153,16 +171,20 @@ export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farm
       // The main street's pavement starts outside its road and verge.
       const inner = street.existing ? Math.max(half, roadHalfWidth(street.route?.lanes ?? 4) + VERGE) : half;
       const wide = street.pavement ?? settlement.pavement;
+      // Beside the main road the ground lies in the road's bed, lower than its asphalt: the kerb goes by the road there.
+      const level = street.existing && street.route ? roadLevel(street) : null;
+      const kerb = level ? (x, z) => Math.max(level(x, z) + KERB, surface(0)(x, z)) : front;
+      const outer = level ? (x, z) => Math.max(level(x, z) + KERB / 2, back(x, z)) : back;
       // The kerb stands a steady height over the street; the back edge rides on the ground, as the near mesh draws it.
       for (const run of pavementRuns(street, cuts.get(street))) for (const side of [-1, 1]) {
         const [o0, o1] = [side * inner, side * (inner + wide)];
-        const y = (x, z, o) => (Math.abs(o) <= inner + 1e-6 ? front(x, z) : back(x, z));
+        const y = (x, z, o) => (Math.abs(o) <= inner + 1e-6 ? kerb(x, z) : outer(x, z));
         // No kerb across another street's asphalt.
         ribbon(strips, run, { o0: Math.min(o0, o1), o1: Math.max(o0, o1), kind: ROAD_KIND.pavement, y, step, skip: touchesOther });
         // The kerb towards the street, and the pavement's back edge, down into the ground: no gap under either.
         const edge = (m) => onOther(m, 0.1);
-        kerbFace(strips, run, { o: o0, side: -side, kind: ROAD_KIND.pavement, top: front, low, step, skip: edge });
-        kerbFace(strips, run, { o: o1, side, kind: ROAD_KIND.pavement, top: back, low, step, skip: edge });
+        kerbFace(strips, run, { o: o0, side: -side, kind: ROAD_KIND.pavement, top: kerb, low, step, skip: edge });
+        kerbFace(strips, run, { o: o1, side, kind: ROAD_KIND.pavement, top: outer, low, step, skip: edge });
       }
     }
     if (settlement.square) paveSquare(strips, settlement, surface(KERB * 1.5), step);
@@ -173,6 +195,29 @@ export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farm
     if (points.length >= 2) ribbon(strips, points, { o0: -DRIVE_WIDTH / 2, o1: DRIVE_WIDTH / 2, kind: ROAD_KIND.verge, y: surface(0), step });
   }
   return strips.build();
+}
+
+/**
+ * What lies beside the main road in a town, for `roadStrips`' `townEdge`: "kerb" along a main street's pavement,
+ * "mouth" where a side street opens onto it, null outside the towns.
+ */
+export function townEdges(settlements) {
+  const mains = settlements.flatMap(({ streets }) => {
+    const drawn = streets.filter((s) => s.draw !== false);
+    return drawn.filter((s) => s.existing && s.points.length > 1).map((main) => {
+      const reach = roadHalf(main) + VERGE;
+      const [xs, zs] = [0, 1].map((k) => main.points.map((p) => p[k]));
+      const box = [Math.min(...xs) - reach, Math.max(...xs) + reach, Math.min(...zs) - reach, Math.max(...zs) + reach];
+      return { points: main.points, reach, box, sides: drawn.filter((s) => !s.existing) };
+    });
+  });
+  return (x, z) => {
+    for (const { points, reach, box, sides } of mains) {
+      if (x < box[0] || x > box[1] || z < box[2] || z > box[3] || distanceTo(points, [x, z]) > reach) continue;
+      return sides.some((s) => distanceTo(s.points, [x, z]) < s.width / 2 + 0.3) ? "mouth" : "kerb";
+    }
+    return null;
+  };
 }
 
 /** The square as a grid of quads in the settlement's local frame (`a` along the main road, `b` across). */

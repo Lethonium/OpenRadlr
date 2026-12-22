@@ -16,7 +16,7 @@ const ALPHA_CUT = 0.42;
  * @returns {import("../../../three.js").MeshStandardMaterial}
  */
 export function foliageMaterial(map, { wind = 0.02, uniforms }) {
-  const material = new THREE.MeshStandardMaterial({ map, alphaTest: ALPHA_CUT, side: THREE.DoubleSide, roughness: 0.8, metalness: 0, vertexColors: true });
+  const material = new THREE.MeshStandardMaterial({ map, alphaTest: ALPHA_CUT, side: THREE.DoubleSide, roughness: 1, metalness: 0, vertexColors: true });
   return addHook(noFlip(translucent(windify(material, wind, uniforms), 0.8, uniforms)), cloudShadows(uniforms));
 }
 
@@ -29,6 +29,14 @@ export function foliageMaterial(map, { wind = 0.02, uniforms }) {
 export function bodyMaterial(uniforms, wind = 0.02, roughness = 0.85) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0 });
   return addHook(wind > 0 ? windify(material, wind, uniforms) : material, cloudShadows(uniforms));
+}
+
+/**
+ * One material for a whole Low tree, trunk and solid crown: matt and light-only (Lambert), swaying, wearing `map`.
+ * @param {ReturnType<typeof import("../materials.js").createSharedUniforms>} uniforms
+ */
+export function mattMaterial(map, { wind = 0.02, uniforms }) {
+  return addHook(windify(new THREE.MeshLambertMaterial({ vertexColors: true, map }), wind, uniforms), cloudShadows(uniforms));
 }
 
 /** The shadow-map twin of a foliage material: casts the leaf outlines, not the quads. */

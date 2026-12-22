@@ -329,9 +329,9 @@ test("tree pictures from half the distance, even inside the shadow box", () => {
   try {
     setQualityOff(["nearimpostors"]);
     const medium = qualitySettings("medium");
-    assert.equal(medium.impostors.near, 130);
-    assert.equal(switchDistance(medium, 10), 130 / 2 * 2);
-    assert.equal(switchDistance(medium, 5), 65);
+    assert.equal(medium.impostors.near, 90);
+    assert.equal(switchDistance(medium, 10), 90);
+    assert.equal(switchDistance(medium, 5), 45);
   } finally {
     setQualityOff([]);
   }

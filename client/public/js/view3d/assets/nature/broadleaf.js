@@ -20,6 +20,7 @@ const ROUND = {
   card: [1.5, 2.3],
   up: 0.5,
   leaves: 110,
+  hullShade: 0.35,
   // Cinematic's broadleaf has greener leaves than the poplar's.
   palette: { ...LEAVES, summer: ["#4f8a2e", "#5d9636", "#6aa03c", "#467f2b"] },
   description: "Round leafy tree: trunk and branches, inner canopy, leaf cards. Green in spring and summer, turns in autumn, bare in winter.", // i18n-ok

@@ -8,10 +8,10 @@
 import * as THREE from "../../../three.js";
 import { seededRandom } from "../../../world/noise.js";
 import { defineAsset } from "./asset.js";
-import { bodyMaterial, foliageDepth, foliageMaterial, leafCards } from "./foliage.js";
+import { bodyMaterial, foliageDepth, foliageMaterial, leafCards, mattMaterial } from "./foliage.js";
 import { leafMassTexture, leafTexture } from "./foliageTextures.js";
 import { OUTLINES } from "./outlines.js";
-import { colour, cylinder, ico, merge, taper } from "../geom.js";
+import { colour, computeWeldedNormals, cylinder, ico, merge, taper } from "../geom.js";
 
 const SNOW = colour("#eef2f7");
 
@@ -86,13 +86,10 @@ function wrap({ tufts }, { middle, half }, detail, reach, color) {
   const own = tufts.map((t) => new THREE.Vector3(...t).sub(middle).divide(half));
   const length = own.map((t) => Math.max(t.length(), 0.01));
   const surface = ico(1, detail, color);
-  const { position, color: shades, normal } = surface.attributes;
+  const { position, color: shades } = surface.attributes;
   const [d, size] = [new THREE.Vector3(), new THREE.Vector3().copy(half).addScalar(reach)];
-  const around = new Map();
-  const keys = [];
   for (let i = 0; i < position.count; i += 1) {
     d.fromBufferAttribute(position, i).normalize();
-    keys.push(`${d.x.toFixed(3)},${d.y.toFixed(3)},${d.z.toFixed(3)}`);
     let [out, clump] = [0.35, 0];
     own.forEach((t, k) => {
       const aim = t.dot(d) / length[k];
@@ -104,10 +101,8 @@ function wrap({ tufts }, { middle, half }, detail, reach, color) {
     const shade = 0.6 + 0.5 * clump;
     shades.setXYZ(i, shades.getX(i) * shade, shades.getY(i) * shade, shades.getZ(i) * shade);
   }
-  surface.computeVertexNormals();
   // Smooth over the shared corners: a crown has clumps, not facets.
-  keys.forEach((key, i) => around.set(key, (around.get(key) ?? new THREE.Vector3()).add(d.fromBufferAttribute(normal, i))));
-  keys.forEach((key, i) => normal.setXYZ(i, ...d.copy(around.get(key)).normalize().toArray()));
+  computeWeldedNormals(surface);
   return surface;
 }
 
@@ -149,7 +144,7 @@ function sunlitBody(geometry, sunlit, shade) {
 }
 
 /** Metres of crown one copy of the leaf texture covers on a Low crown. */
-const LEAF_TILE = 2.6;
+const LEAF_TILE = 2.2;
 
 /**
  * The crown of a Low tree: the surface round its leaves, in the leaf colour, lit as one crown, with UVs in metres
@@ -176,6 +171,18 @@ function lowCrown(spec, palette, shape, sunlit) {
   return crown;
 }
 
+/** A Low trunk's UVs and colours for the leaf texture it shares with the crown (which darkens by about a third). */
+function barkUvs(trunk) {
+  const { position, color } = trunk.attributes;
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i += 1) {
+    uv.set([(position.getX(i) + position.getZ(i)) * 0.8, position.getY(i) * 0.15], i * 2);
+    color.setXYZ(i, color.getX(i) * 1.35, color.getY(i) * 1.35, color.getZ(i) * 1.35);
+  }
+  trunk.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return trunk;
+}
+
 function build(id, plain, { season, detail, uniforms, own }) {
   const spec = { ...OUTLINES[id], ...plain };
   const random = seededRandom(spec.seed);
@@ -195,10 +202,11 @@ function build(id, plain, { season, detail, uniforms, own }) {
   const far = [{ geometry: own(farBody), material }];
   if (!leafy) return { near: [{ geometry: own(merge([trunkParts(spec, bark), ...twigs(spec, bark, 24, false)])), material }], far };
   if (!detail) {
-    // Low: the trunk, and a solid crown wearing leaves (owner's look of 2026-12-01), in the other levels' outline.
-    const crownMaterial = own(bodyMaterial(uniforms, spec.wind ?? 0.02));
-    crownMaterial.map = own(leafMassTexture(128, spec.seed, 0.55));
-    return { near: [{ geometry: own(trunkParts(spec, bark)), material }, { geometry: own(lowCrown(spec, palette, crown, sunlit)), material: crownMaterial }], far };
+    // Low: a trunk and a solid crown wearing leaves (owner's look of 2026-12-01), in the other levels' outline, as one
+    // mesh: the tablet is short of draw calls. The leaf texture, stretched along the trunk, reads as bark there.
+    const map = own(leafMassTexture(128, spec.seed, 0.55));
+    const tree = merge([barkUvs(trunkParts(spec, bark)), lowCrown(spec, palette, crown, sunlit)]);
+    return { near: [{ geometry: own(tree), material: own(mattMaterial(map, { wind: spec.wind ?? 0.02, uniforms })) }], far };
   }
   const near = [{ geometry: own(merge([trunkParts(spec, bark), inner(1, -spec.card[1] * (spec.hull ?? 0.75), spec.hullShade ?? 0.5)])), material }];
   // A card reaches past its tuft: moved in by part of a card, the crown stays as wide as its outline.

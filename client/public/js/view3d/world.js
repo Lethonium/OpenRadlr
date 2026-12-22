@@ -49,7 +49,7 @@ import { planClouds } from "../world/clouds.js";
 import { planWorld } from "../world/plan/index.js";
 import { ROAD_KIND, junctionPads, roadStrips } from "../world/plan/roadStrips.js";
 import { riverStrips } from "../world/plan/riverStrips.js";
-import { streetStrips, townCrossings } from "../world/plan/streetStrips.js";
+import { streetStrips, townCrossings, townEdges } from "../world/plan/streetStrips.js";
 import { mergeStrips } from "../world/plan/strips.js";
 import { buildBridges } from "./bridges.js";
 import { buildRoadPosts } from "./roadPosts.js";
@@ -339,6 +339,8 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // On a network the ridden route runs on roads of the index: those aren't "other" roads to it.
   const ridden = new Set(network ? roads.filter((road) => sharedStretches(road, [route]).length > 0) : []);
   const pads = network ? junctionPads(network) : null;
+  // Snow is ploughed up against the kerbs: no gutter to see in winter.
+  const townEdge = biome.road.bank ? null : townEdges(plan.settlements);
   const strips = pads ? [pads] : [];
   const outsideBend = pads ? asphaltClearance(pads) : null;
   const posts = [];
@@ -357,6 +359,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
         rut: long ? null : (biome.road.rut ?? null),
         lift: i === 0 ? ROAD_LIFT.ridden : ROAD_LIFT.other,
         skip,
+        townEdge,
         ...(junctionPoints.length ? { bankAt, paintAt, outsideBend } : {}),
       }),
     );
