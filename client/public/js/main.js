@@ -8,7 +8,7 @@ import { renderAndroidAppLink, renderExternalLink } from "./view/externalLink.js
 import { loadAnalytics } from "./analytics.js";
 import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
 import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
-import { KnownDevices, grantedDevices, whenInRange } from "./ble/knownDevices.js";
+import { KnownDevices, grantedDevices, openInRange } from "./ble/knownDevices.js";
 import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
 import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, missingHalfHint, needsDownButton, remapForDown, rideModes } from "./view/deviceSetup.js";
 import { connectController, openController } from "./ble/controllers.js";
@@ -2892,16 +2892,7 @@ async function autoConnect(entry, device) {
   const taken = () => (entry.kind === "controller" ? spec.has(entry.id) : spec.has());
   if (taken()) return;
   await connectDevice(
-    async () => {
-      await whenInRange(device);
-      const opened = await spec.open(device);
-      // Picked by hand meanwhile: that one stays.
-      if (taken()) {
-        opened.disconnect();
-        throw Object.assign(new Error("already connected"), { name: "AbortError" }); // i18n-ok
-      }
-      return opened;
-    },
+    () => openInRange(device, { open: spec.open, taken }),
     (opened) => connected(entry.kind, opened),
     entry.kind,
     { deviceName: entry.name, pending: entry.kind === "controller" ? t("devices.pressButtonOn", { name: entry.name }) : t("devices.looking", { name: entry.name }) },
