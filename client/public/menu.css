@@ -173,7 +173,7 @@
 @media (hover: hover) { .m-btn:hover { border-color: rgba(255,255,255,.4); } }
 .m-btn:active { transform: scale(.97); }
 /* A label that works as a button (a file picker) takes no colour from the page's labels */
-label.m-btn { color: var(--m-ink); }
+label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 .m-btn svg { width: 20px; height: 20px; }
 .m-btn.m-primary { background: var(--m-accent); border-color: var(--m-accent); color: var(--m-accent-ink); font-weight: 800; font-style: italic; font-size: var(--m-t-lg); padding: 0 var(--m-s6); }
 .m-btn.m-primary kbd { color: var(--m-accent-ink); border-color: rgba(0,0,0,.35); font-style: normal; }
