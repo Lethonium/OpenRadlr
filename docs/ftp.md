@@ -30,7 +30,8 @@ on an imported file. Use **Export .zwo** to take a copy to another app.
 **Import .zwo, .erg or .mrc** in the same list loads a workout made elsewhere
 (`client/public/js/ride/ergFile.js`), up to 512 KB. `.erg` files hold watts,
 which are stored relative to your FTP at that moment, so set your FTP first;
-`.mrc` files hold percent of FTP. Steps and ramps are kept. Course files with
+`.mrc` files hold percent of FTP. Steps, ramps and decimal commas are read; a line that
+could mean two things is refused. Course files with
 grades instead of power are refused.
 
 Power entered in watts is stored relative to your current FTP. The preview

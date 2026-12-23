@@ -62,6 +62,20 @@ test("a .zwo still loads", () => {
   assert.equal(parse('<workout_file><name>Z</name><workout><SteadyState Duration="60" Power="0.9"/></workout></workout_file>', { fileName: "z.zwo" }).name, "Z");
 });
 
+test("decimal commas are read when something else separates the columns", () => {
+  const steps = [[330, 0.5, 0.5, "steady"], [270, 1, 1, "steady"]];
+  for (const gap of ["\t", " ", ";", " ; "]) {
+    const data = [["0,00", "100"], ["5,50", "100"], ["5,50", "200,0"], ["10,00", "200,0"]].map((point) => point.join(gap)).join("\n");
+    assert.deepEqual(shape(parse(course("WATTS", data))), steps, JSON.stringify(gap));
+  }
+});
+
+test("columns separated by commas still load", () => {
+  for (const data of ["0,100\n5,100", "0.00, 100\n5.00, 100", "0,100 LAP\n5,100,LAP"]) {
+    assert.deepEqual(shape(parse(course("WATTS", data))), [[300, 0.5, 0.5, "steady"]], data);
+  }
+});
+
 test("broken files say what is wrong", () => {
   const fails = (text, message, options) => assert.throws(() => parse(text, options), { message });
   fails("hello", "This is not a .zwo, .erg or .mrc workout file.");
@@ -69,6 +83,9 @@ test("broken files say what is wrong", () => {
   fails(course("WATTS", ""), "A workout needs at least one block.");
   fails(course("WATTS", "0 100"), "A workout needs at least one block.");
   fails(course("WATTS", "0 100\n5 abc"), "Line 2 of the workout's data can't be read.");
+  // Decimal commas between comma-separated columns: no telling which number is which.
+  fails(course("WATTS", "0,00,100\n5,00,100"), "Line 1 of the workout's data can't be read.");
+  fails(course("WATTS", "0,00, 100\n5,00, 100"), "Line 1 of the workout's data can't be read.");
   fails(course("WATTS", "0 100\n5 100\n4 100"), "Line 3 of the workout's data goes back in time.");
   fails(course("WATTS", "0 5000\n5 5000"), "Block 1 has an invalid power.");
   fails(course("WATTS", "0 100\n500 100"), "Workouts may be at most 6 hours long.");

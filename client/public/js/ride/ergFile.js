@@ -7,20 +7,23 @@
 import { t } from "../i18n/i18n.js";
 import { parseZwo, workoutFromBlocks } from "./workout.js";
 
-/** "5.00 180", with whatever some apps add after the numbers (a lap mark). */
-const POINT = /^(\d+(?:\.\d+)?)[\s,;]+(\d+(?:\.\d+)?)(?:[\s,;].*)?$/;
+/** "5.00 180" or "5,00;180", with whatever some apps add after the numbers (a lap mark). */
+const POINT = /^(\d+(?:[.,]\d+)?)(?:\s*;\s*|\s+)(\d+(?:[.,]\d+)?)(?:[\s,;].*)?$/;
+/** "5.00,180": commas between the columns. A digit after a further comma may be a decimal comma, so that is no point. */
+const COMMA_POINT = /^(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:[\s;].*|,(?!\s*\d).*)?$/;
+const number = (text) => Number(text.replace(",", "."));
 const share = (value) => Math.round(value * 1e4) / 1e4;
 
 /** The points of the data section as `{s, power}`, power as a share of FTP. */
 function coursePoints(data, scale) {
   const points = [];
   data.split(/\r\n?|\n/).map((line) => line.trim()).filter(Boolean).forEach((line, index) => {
-    const match = POINT.exec(line);
+    const match = POINT.exec(line) ?? COMMA_POINT.exec(line);
     if (!match) throw new Error(t("workout.error.badLine", { n: index + 1 }));
     // Whole seconds from the start, not per block, so rounded minutes don't add up to a drift.
-    const s = Math.round(Number(match[1]) * 60);
+    const s = Math.round(number(match[1]) * 60);
     if (points.length && s < points.at(-1).s) throw new Error(t("workout.error.backInTime", { n: index + 1 }));
-    points.push({ s, power: share(Number(match[2]) * scale) });
+    points.push({ s, power: share(number(match[2]) * scale) });
   });
   return points;
 }
