@@ -128,6 +128,7 @@
     <link rel="modulepreload" href="js/view/badges.js" />
     <link rel="modulepreload" href="js/view/boardCrop.js" />
     <link rel="modulepreload" href="js/view/cafeCardsView.js" />
+    <link rel="modulepreload" href="js/view/calibrateDialog.js" />
     <link rel="modulepreload" href="js/view/canvas.js" />
     <link rel="modulepreload" href="js/view/deleteConfirm.js" />
     <link rel="modulepreload" href="js/view/deviceSetup.js" />
@@ -207,6 +208,7 @@
     <link rel="modulepreload" href="js/world/seasons.js" />
     <link rel="modulepreload" href="js/world/weather.js" />
     <link rel="modulepreload" href="js/audio/rideSounds.js" />
+    <link rel="modulepreload" href="js/ble/calibration.js" />
     <link rel="modulepreload" href="js/ble/cyclingPower.js" />
     <link rel="modulepreload" href="js/ble/ftms.js" />
     <link rel="modulepreload" href="js/ble/gattConnect.js" />
@@ -481,6 +483,7 @@
                     <button type="button" id="connect-trainer" class="primary-small" data-gesture-only data-i18n="start.connect">Connect</button>
                   </span>
                 </div>
+                <button type="button" id="calibrate-trainer" class="secondary small device-calibrate" data-i18n="calibrate.button" hidden>Calibrate</button>
                 <p id="power-only-note" class="field-hint" hidden></p>
                 <label id="virtual-shifting-row" class="check" hidden><input id="virtual-shifting" type="checkbox" /> <span data-i18n="start.virtualShifting">Virtual shifting</span> <span class="check-hint" data-i18n="start.zwiftCogOrOne">Zwift Cog or one fixed gear</span></label>
                 <!-- One line: the gear the chain really sits in; shifting happens in software from there -->
@@ -516,6 +519,7 @@
                     <button type="button" id="connect-meter" class="secondary small" data-gesture-only data-i18n="start.add">Add</button>
                   </span>
                 </div>
+                <button type="button" id="calibrate-meter" class="secondary small device-calibrate" data-i18n="calibrate.button" hidden>Calibrate</button>
                 <div id="addon-hr" class="device-line addon" data-state="idle">
                   <span class="device-dot" aria-hidden="true"></span>
                   <span class="device-text">
@@ -1893,6 +1897,20 @@
         <div class="m-row">
           <button type="button" id="account-delete-cancel" class="m-btn" data-i18n="pin.cancel">Cancel</button>
           <button type="button" id="account-delete-go" class="m-btn m-danger" data-i18n="account.delete.go">Delete for good</button>
+        </div>
+      </div>
+    </div>
+    <!-- Calibrating the connected trainer or power meter (view/calibrateDialog.js) -->
+    <div id="calibrate-dialog" class="m-host m-confirm-host" role="dialog" aria-modal="true" aria-labelledby="calibrate-title" hidden>
+      <div class="m-confirm-scrim"></div>
+      <div class="m-confirm m-glass">
+        <h2 id="calibrate-title" class="m-display"></h2>
+        <p id="calibrate-device" class="m-hint"></p>
+        <p id="calibrate-text" role="status"></p>
+        <p id="calibrate-error" class="m-error" role="alert" hidden></p>
+        <div class="m-row">
+          <button type="button" id="calibrate-cancel" class="m-btn"></button>
+          <button type="button" id="calibrate-go" class="m-btn m-primary"></button>
         </div>
       </div>
     </div>

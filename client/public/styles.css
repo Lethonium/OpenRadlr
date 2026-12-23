@@ -1128,6 +1128,11 @@ label output {
   white-space: nowrap;
 }
 
+/* "Calibrate", under its device's name */
+.device-calibrate {
+  justify-self: start;
+}
+
 /* The trainer's options (virtual shifting, gears, power-only note) sit under its name. */
 #trainer-panel > :not(.device-line, .bluetooth-note) {
   margin-left: 37px;

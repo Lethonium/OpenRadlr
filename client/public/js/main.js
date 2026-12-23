@@ -17,6 +17,7 @@ import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
 import { FTP_ROW, focusWorkoutRow, IMPORT_ROW, NEW_ROW, ownRows, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
 import { upgradeSelect } from "./view/selectChoices.js";
+import { createCalibrateDialog } from "./view/calibrateDialog.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
 import { Blocklist } from "./ride/blocklist.js";
@@ -1488,6 +1489,7 @@ function initSetup() {
     // The chooser lists only the remembered devices: one tap and a confirm.
     $(`reconnect-${kind}`).addEventListener("click", (event) => pick(event.currentTarget, missingDevices(kind).map((entry) => entry.name)));
   }
+  wireCalibration();
   // The strong controller focus ring only while a controller drives the focus.
   window.addEventListener("pointerdown", () => {
     document.documentElement.classList.remove("controller-nav");
@@ -2823,6 +2825,31 @@ function renderDeviceLine(kind) {
     detail.textContent = line.detail;
     // The whole sentence where a narrow screen cuts it short.
     detail.title = line.detail;
+  }
+  if (kind === "trainer" || kind === "meter") $(`calibrate-${kind}`).hidden = !calibratable(kind);
+}
+
+/** The device on `kind`'s line that can be calibrated now, or null. */
+function calibratable(kind) {
+  const device = kind === "trainer" ? lineTrainer() : ridingMeter();
+  return device?.connected && device.calibration ? device : null;
+}
+
+/** "Calibrate" for the trainer and the power meter, while connected and before the ride. */
+function wireCalibration() {
+  app.calibrateDialog = createCalibrateDialog({
+    els: {
+      root: $("calibrate-dialog"), title: $("calibrate-title"), device: $("calibrate-device"), text: $("calibrate-text"),
+      error: $("calibrate-error"), cancel: $("calibrate-cancel"), go: $("calibrate-go"),
+    },
+    stack: panels,
+    cover: (on) => ($("setup").inert = on),
+  });
+  for (const kind of ["trainer", "meter"]) {
+    $(`calibrate-${kind}`).addEventListener("click", () => {
+      const device = calibratable(kind);
+      if (device && !app.ride) app.calibrateDialog.open(device);
+    });
   }
 }
 

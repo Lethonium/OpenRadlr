@@ -27,6 +27,16 @@ import {
   parseControlPointResponse,
   parseIndoorBikeData,
 } from "./ftms.js";
+import {
+  CYCLING_POWER_CONTROL_POINT,
+  CYCLING_POWER_FEATURE,
+  FITNESS_MACHINE_FEATURE,
+  FITNESS_MACHINE_STATUS,
+  runSpinDown,
+  runZeroOffset,
+  supportsSpinDown,
+  supportsZeroOffset,
+} from "./calibration.js";
 import { ReadingMerger } from "./readingMerger.js";
 import { Reconnector } from "./reconnector.js";
 import { HEART_RATE_MEASUREMENT, HEART_RATE_SERVICE, parseHeartRate } from "./heartRate.js";
@@ -73,6 +83,10 @@ export class SmartTrainer extends Emitter {
   #controlRefused = false;
   #lastControlAttempt = -Infinity;
   #timers;
+  /** The services of this connection, for a calibration. */
+  #services = { ftms: null, cps: null };
+  /** How it can be calibrated ("spinDown", "zeroOffset", null: not at all); undefined until asked once. */
+  #calibration;
   connected = false;
 
   /**
@@ -191,7 +205,28 @@ export class SmartTrainer extends Emitter {
     this.#controlPoint = controlPoint || null;
     if (controlPoint) await this.#takeControl();
     else log?.info("No FTMS control point: resistance will not follow the road");
+    this.#services = { ftms, cps };
+    // Once: a reconnect in the middle of a ride shouldn't wait for it.
+    if (this.#calibration === undefined) {
+      if (controlPoint && (await hasFeature(ftms, FITNESS_MACHINE_FEATURE, supportsSpinDown, log))) this.#calibration = "spinDown";
+      else this.#calibration = cps && (await hasFeature(cps, CYCLING_POWER_FEATURE, supportsZeroOffset, log)) ? "zeroOffset" : null;
+    }
     this.connected = true;
+  }
+
+  /** @returns {"spinDown" | "zeroOffset" | null} */
+  get calibration() {
+    return this.#calibration ?? null;
+  }
+
+  /** Runs the calibration it supports, see ble/calibration.js. Not during a ride: grades would get in its way. */
+  async calibrate({ onStep, signal, timers = globalThis }) {
+    if (this.#calibration === "zeroOffset") return zeroOffset(this.#services.cps, { signal, timers, log: this.log });
+    const status = await this.#services.ftms.getCharacteristic(FITNESS_MACHINE_STATUS);
+    this.log?.info("Spin down started");
+    await runSpinDown({ control: this.#controlPoint, status, onStep, onSpeed: (listener) => this.on("speed", listener), signal, timers });
+    this.log?.info("Spin down done");
+    return { offset: null };
   }
 
   #emitMerged(source, reading) {
@@ -201,6 +236,7 @@ export class SmartTrainer extends Emitter {
   #onBikeData = (event) => {
     const parsed = parseIndoorBikeData(event.target.value);
     this.log?.packet("ftms", event.target.value, parsed);
+    if (parsed.speedKmh !== undefined) this.emit("speed", parsed.speedKmh);
     this.#emitMerged("ftms", parsed);
   };
 
@@ -330,6 +366,23 @@ async function optionalCharacteristic(service, uuid, name, log) {
   }
 }
 
+/** Whether the device reports `supports` in its feature characteristic; no when it can't be read (the apps' Bluetooth can't yet). */
+async function hasFeature(service, uuid, supports, log) {
+  try {
+    return supports(await (await service.getCharacteristic(uuid)).readValue());
+  } catch (error) {
+    log?.info(`Calibration not offered (${error.name ?? error.message})`);
+    return false;
+  }
+}
+
+async function zeroOffset(service, { signal, timers, log }) {
+  const control = await service.getCharacteristic(CYCLING_POWER_CONTROL_POINT);
+  const result = await runZeroOffset({ control, signal, timers });
+  log?.info(`Zero offset done: ${result.offset}`);
+  return result;
+}
+
 async function subscribe(characteristic, name, log) {
   try {
     await characteristic.startNotifications();
@@ -409,8 +462,12 @@ class Sensor extends Emitter {
     this.reset();
     measurement.addEventListener("characteristicvaluechanged", this.#onMeasurement);
     await measurement.startNotifications();
+    await this.opened(service);
     this.connected = true;
   }
+
+  /** The measurement flows: what else a kind of sensor wants from its service. */
+  async opened() {}
 
   #onMeasurement = (event) => this.emit("data", this.read(event.target.value));
 
@@ -444,6 +501,8 @@ export class HeartRateMonitor extends Sensor {
 export class PowerMeter extends Sensor {
   static SERVICE = CYCLING_POWER_SERVICE;
   static MEASUREMENT = CYCLING_POWER_MEASUREMENT;
+  #service = null;
+  #canZero;
   #cadence;
   #now;
 
@@ -455,6 +514,20 @@ export class PowerMeter extends Sensor {
 
   reset() {
     this.#cadence = new CadenceCalculator();
+  }
+
+  async opened(service) {
+    this.#service = service;
+    this.#canZero ??= await hasFeature(service, CYCLING_POWER_FEATURE, supportsZeroOffset, this.log);
+  }
+
+  /** @returns {"zeroOffset" | null} */
+  get calibration() {
+    return this.#canZero ? "zeroOffset" : null;
+  }
+
+  calibrate({ signal, timers = globalThis }) {
+    return zeroOffset(this.#service, { signal, timers, log: this.log });
   }
 
   read(view) {
