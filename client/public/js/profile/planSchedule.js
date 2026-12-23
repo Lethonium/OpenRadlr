@@ -103,12 +103,13 @@ export function createTrainingPlan({ storage, now, onChange = () => {}, onError 
     return schedule(state, now()).sessions.some((s) => s.key === session.key && !s.done) ? state : null;
   }
 
-  /** How plan `id` would lead up to `event`; null when no week is left before it. */
+  /** How plan `id` would lead up to `event`; null when no session day is left before it. */
   function preview(id, event) {
     const plan = findPlan(id);
     if (!plan || dayStart(event) === null) return null;
     const { weeks, first, skipped } = layout(plan, now(), event);
-    if (skipped >= weeks.length || dayStart(event) < new Date(now()).setHours(0, 0, 0, 0)) return null;
+    const today = new Date(now()).setHours(0, 0, 0, 0);
+    if (!weeks.some((week, i) => Object.keys(week).some((day) => addDays(first, 7 * i + Number(day) - 1) >= today))) return null;
     return { startsAt: first > now() ? first : null, skipped, weeks: plan.weeks.length };
   }
 

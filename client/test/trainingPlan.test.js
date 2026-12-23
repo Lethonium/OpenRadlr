@@ -228,7 +228,7 @@ test("with less time the early weeks are left out and don't count as missed", ()
 });
 
 test("the last week has no session on the event's day or after it", () => {
-  assert.deepEqual(names(towards("2026-03-05").read()), ["2 Endurance 45"]);
+  assert.deepEqual(names(towards("2026-03-05", { now: march(2) }).read()), ["2 Endurance 45"]);
 });
 
 test("an event early in the week makes the week before it the easier one", () => {
@@ -239,6 +239,13 @@ test("an event early in the week makes the week before it the easier one", () =>
 
 test("a past, too early or unreadable date starts no plan", () => {
   for (const event of ["2026-03-03", "2026-03-04", "2025-05-16", "2026-02-31", "soon", ""]) assert.equal(towards(event).started, false, event);
+});
+
+test("no plan starts once the last session's day before the event is over", () => {
+  // Friday March 6 has sessions on Tuesday and Thursday.
+  const started = (now) => towards("2026-03-06", { now }).started;
+  assert.deepEqual([started(march(5)), started(march(6))], [true, false]);
+  assert.equal(towards("2026-03-07", { now: march(6) }).started, false);
 });
 
 test("a preview says how a date would work out without starting anything", () => {
