@@ -35,6 +35,12 @@ function loop() {
   });
 }
 
+test("the top of a one-way climb is a summit though the server rounds the last point down", () => {
+  const climb = new RouteGeometry({ id: "climb", name: "Climb", loop: false, points: [[0, 0, 0], [1000.004, 0, 80]], markers: [{ type: "climb", distance: 0, length: 1000.1 }] });
+  const watch = new MilestoneWatch({ totals: null, unitM: KM, summits: new Set() });
+  assert.deepEqual(rideUp(watch, climb, 0, 1000).map((m) => m.kind), ["summit"]);
+});
+
 /** Rides `w` along `route` from `from` to `to` metres in 50 m steps; returns everything reached on the way. */
 const rideUp = (w, route, from, to) => {
   const reached = [];

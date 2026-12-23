@@ -3770,7 +3770,11 @@ function wireConnection(connection) {
       if (trackDistance && !app.workout && !app.finished) collectCafeStamp(before, me?.road);
     }
     // At the top of a climb the ride is over. After this state is handled, so the last metres count.
-    if (!app.workout && !app.ride?.solo && atTheEnd(app.route, me)) queueMicrotask(() => { if (connection === app.connection) finishRide(); });
+    if (!app.workout && !app.finished && atTheEnd(app.route, me)) {
+      // The next frame comes too late for the summit.
+      checkMilestones(me, now());
+      if (!app.ride?.solo) queueMicrotask(() => { if (connection === app.connection) finishRide(); });
+    }
   });
   on("studio_state", (message) => {
     app.state = message;

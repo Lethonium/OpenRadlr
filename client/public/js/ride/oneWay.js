@@ -14,3 +14,8 @@ const END_TOLERANCE_M = 0.5;
 export function atTheEnd(route, me) {
   return Boolean(route && me) && route.loop === false && route.id !== OFF_ROUTE_ID && me.distance >= route.length - END_TOLERANCE_M;
 }
+
+/** Where a stretch that ends at `metres` is done: one to the last point of a one-way route ends where the ride does. */
+export function reachableEnd(route, metres) {
+  return route.loop === false ? Math.min(metres, route.length - END_TOLERANCE_M) : route.wrap(metres);
+}
