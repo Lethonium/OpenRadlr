@@ -44,6 +44,11 @@ export function pickerRows(workouts, selectedId, { fatigued = false } = {}) {
   ];
 }
 
+/** The start menu's rows: the rider's saved workouts, each opening in the builder. */
+export function ownRows(workouts) {
+  return workouts.map((workout) => ({ id: workout.id, name: workoutName(workout), minutes: Math.round(totalDuration(workout) / 60) }));
+}
+
 /** The detail of the picked row: a workout's summary and description, or the FTP test. */
 export function pickerDetail(workouts, selectedId) {
   const picked = resolvePick(workouts, selectedId);
@@ -75,7 +80,7 @@ export function startLabel({ page, selectedId, workouts, busy, studio, canTest =
  * Draws the rows into `listEl`, one button each. A tap reports the row id and
  * starts nothing; the caller decides what a pick means.
  * @param {HTMLElement} listEl
- * @param {{id: string, name: string, minutes: number | null, selected: boolean}[]} rows
+ * @param {{id: string, name: string, minutes: number | null, selected?: boolean}[]} rows without `selected`, a row is a plain button
  * @param {{onPick: (id: string) => void, doc?: Document}} options
  */
 export function renderWorkoutRows(listEl, rows, { onPick, doc = document }) {
@@ -84,7 +89,7 @@ export function renderWorkoutRows(listEl, rows, { onPick, doc = document }) {
     button.type = "button";
     button.className = "m-wrow";
     button.dataset.row = row.id;
-    button.setAttribute("aria-pressed", String(row.selected));
+    if (row.selected !== undefined) button.setAttribute("aria-pressed", String(row.selected));
     const name = doc.createElement("span");
     name.textContent = row.name;
     button.append(name);
@@ -98,4 +103,9 @@ export function renderWorkoutRows(listEl, rows, { onPick, doc = document }) {
     return button;
   });
   listEl.replaceChildren(...buttons);
+}
+
+/** Focuses the row with `id`; `fallback` when it is gone. New rows drop the focus the old ones had. */
+export function focusWorkoutRow(listEl, id, fallback) {
+  ([...listEl.children].find((row) => row.dataset.row === id) ?? fallback).focus();
 }
