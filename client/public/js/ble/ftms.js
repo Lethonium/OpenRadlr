@@ -7,6 +7,7 @@
 
 export const FTMS_SERVICE = 0x1826;
 export const INDOOR_BIKE_DATA = 0x2ad2;
+export const TREADMILL_DATA = 0x2acd;
 export const CONTROL_POINT = 0x2ad9;
 
 export const OpCode = Object.freeze({
@@ -59,6 +60,38 @@ export function parseIndoorBikeData(view) {
   if (flags & Flag.AVERAGE_POWER) offset += 2;
   if (flags & Flag.EXPENDED_ENERGY) offset += 5;
   if (flags & Flag.HEART_RATE) result.heartRate = view.getUint8(offset);
+  return result;
+}
+
+const TreadmillFlag = Object.freeze({
+  MORE_DATA: 1 << 0, // 0 means instantaneous speed IS present
+  AVERAGE_SPEED: 1 << 1,
+  TOTAL_DISTANCE: 1 << 2,
+  INCLINATION: 1 << 3,
+});
+
+/**
+ * Parses a Treadmill Data notification: belt speed and incline. The fields after them (elevation,
+ * pace, energy, heart rate, power) are not used; the raw packet is in the diagnostics.
+ * Layout: Bluetooth SIG "GATT Specification Supplement", Treadmill Data.
+ * @param {DataView} view
+ * @returns {{speedKmh?: number, inclinePercent?: number}} a field the packet leaves out is missing
+ */
+export function parseTreadmillData(view) {
+  const flags = view.getUint16(0, true);
+  let offset = 2;
+  const result = {};
+  if ((flags & TreadmillFlag.MORE_DATA) === 0) {
+    result.speedKmh = view.getUint16(offset, true) / 100;
+    offset += 2;
+  }
+  if (flags & TreadmillFlag.AVERAGE_SPEED) offset += 2;
+  if (flags & TreadmillFlag.TOTAL_DISTANCE) offset += 3;
+  if (flags & TreadmillFlag.INCLINATION) {
+    const incline = view.getInt16(offset, true);
+    // 0x7FFF: the treadmill has no value to tell.
+    if (incline !== 0x7fff) result.inclinePercent = incline / 10;
+  }
   return result;
 }
 

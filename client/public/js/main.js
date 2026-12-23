@@ -7,7 +7,8 @@ import { nativeControl, enrichNativeSample } from "./native/backgroundRide.js";
 import { renderAndroidAppLink, renderExternalLink } from "./view/externalLink.js";
 import { loadAnalytics } from "./analytics.js";
 import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
-import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, PowerMeter, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
+import { estimateBadge } from "./ble/deviceKinds.js";
+import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, PowerMeter, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasEstimatedPower, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
 import { KnownDevices, grantedDevices, whenInRange } from "./ble/knownDevices.js";
 import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
 import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, remapForDown, rideModes } from "./view/deviceSetup.js";
@@ -2644,7 +2645,7 @@ function renderAdventMenu(routes = routesOf(app.info)) {
 /** The scheduled events from the last /api/info, with the server's clock carried forward. */
 function menuEventRows() {
   const info = app.info;
-  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer) }, enteredEventId()) : [];
+  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !hasEstimatedPower(app.trainer) }, enteredEventId()) : [];
 }
 
 /** The scheduled events in the start menu's Events tab and the ride menu. */
@@ -2769,10 +2770,10 @@ function connected(kind, device) {
 const CHOOSER_NAMES = () => ({ trainer: t("setup.chooser.trainer"), hr: t("setup.chooser.hr"), meter: t("setup.chooser.meter"), controller: t("setup.chooser.controller") });
 
 /** The real trainer on the line (paddles and the simulator aren't Bluetooth devices). */
-const lineTrainer = () => (app.trainer && deviceKind(app.trainer) === "trainer" ? app.trainer : null);
+const lineTrainer = () => (app.trainer && ["trainer", "treadmill"].includes(deviceKind(app.trainer)) ? app.trainer : null);
 
-/** The power meter counts next to a real trainer only. */
-const ridingMeter = () => (lineTrainer() ? app.powerMeter : null);
+/** The power meter counts next to a real trainer only; next to an estimated source it could not make the ride a measured one. */
+const ridingMeter = () => (app.trainer && deviceKind(app.trainer) === "trainer" ? app.powerMeter : null);
 
 /** Remembered devices of `kind` that aren't connected, by name. */
 const rememberedNames = (kind) => (isBluetoothAvailable() ? [...new Set(missingDevices(kind).map((entry) => entry.name))] : []);
@@ -2874,7 +2875,7 @@ function renderRideModes() {
   for (const panel of document.querySelectorAll(".mode-panel")) panel.hidden = panel.dataset.for !== mode;
   const addons = addonsShown(mode, bluetooth, picked);
   $("addon-hr").hidden = !addons.hr;
-  $("addon-meter").hidden = !addons.meter;
+  $("addon-meter").hidden = !addons.meter || hasEstimatedPower(app.trainer);
   $("addon-controller").hidden = !addons.controller;
   if (!app.ride && picked?.kind !== "workout") applyRideMode(mode);
   if (app.trainer instanceof HeartRateTrainer) renderHeartPower(app.trainer);
@@ -2894,7 +2895,7 @@ function applyRideMode(mode) {
     const trainer = new HeartRateTrainer({ ...savedAnchors(readSetting(HEART_POWER_KEY)), ftp: Number($("ftp").value) });
     trainer.pair(app.heartRateMonitor);
     useTrainer(trainer);
-  } else if (mode === "trainer" && kind && kind !== "trainer") {
+  } else if (mode === "trainer" && kind && kind !== "trainer" && kind !== "treadmill") {
     dropTrainer();
     initKnownDevices(["trainer"]);
   } else return;
@@ -2970,7 +2971,7 @@ function showTrainerControl(trainer) {
   const could = couldControlResistance(trainer);
   renderDeviceLine("trainer");
   $("power-only-note").hidden = controllable || paddles;
-  $("power-only-note").textContent = blocked ? t("devices.blockedNote") : t("devices.powerOnlyNoteLong");
+  $("power-only-note").textContent = blocked ? t("devices.blockedNote") : trainer.isTreadmill ? t("treadmill.setupNote") : t("devices.powerOnlyNoteLong");
   // Power-only trainers: no ERG, no virtual shifting. A blocked one keeps the rider's choice for when it's free.
   $("virtual-shifting").disabled = !could;
   $("virtual-shifting-row").hidden = !could;
@@ -2978,7 +2979,7 @@ function showTrainerControl(trainer) {
   showShiftingSettings();
   // In a ride, the HUD says it too.
   $("power-only").hidden = controllable || paddles;
-  $("power-only").textContent = blocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
+  $("power-only").textContent = blocked ? t("hud.resistanceBlocked") : (estimateBadge(deviceKind(trainer)) ?? t("hud.powerOnly"));
 }
 
 function useTrainer(trainer) {
@@ -2987,6 +2988,9 @@ function useTrainer(trainer) {
   app.lastTrainerDataAt = null;
   showTrainerControl(trainer);
   trainer.on("control", () => showTrainerControl(trainer));
+
+  // A treadmill has no use for a power meter's row.
+  if (hasEstimatedPower(trainer)) $("addon-meter").hidden = true;
 
   // Live check on the setup screen: the rider sees right away whether data arrives.
   app.lastReading = null;
@@ -3406,6 +3410,7 @@ async function joinRide(restored = null, suggested = null) {
   app.connection = connection;
   if (app.trainer instanceof PaddleTrainer) app.trainer.setFtp(app.profile.ftp);
   if (app.trainer instanceof HeartRateTrainer) app.trainer.ftp = app.profile.ftp;
+  if (app.trainer?.isTreadmill) app.trainer.weightKg = app.profile.weightKg;
   const joinAt = joinAtMetres(location.search);
   if (app.profile.buddyName && !app.studio && !route?.shared && !vehicleCode && !boardCode && !app.pendingEvent) {
     ride.buddy = ridingBuddy(app.profile.buddyName, await app.history.list(), Date.now());
@@ -3542,7 +3547,7 @@ function joinFailed(error) {
 /** A long hard ride nudges the riding level up (studio rides count too). */
 function learnLevel() {
   const samples = app.recorder?.samples;
-  if (!samples?.length || app.trainer instanceof HeartRateTrainer) return;
+  if (!samples?.length || hasEstimatedPower(app.trainer)) return;
   const level = levelAfterRide(levelOf(app.profile), samples);
   if (level === levelOf(app.profile)) return;
   app.profile = profiles.save({ ...app.profile, levelW: level });
@@ -3869,8 +3874,9 @@ async function startRide(suggested = null) {
   }
   $("power-only").hidden = canControl(app.trainer) || app.trainer instanceof PaddleTrainer;
   const estimated = app.trainer instanceof HeartRateTrainer;
-  $("power-only").textContent = estimated ? t("hrPower.badge") : app.trainer?.controlBlocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
-  $("power-only").title = t(estimated ? "hrPower.hint" : "ride.yourTrainerOnlySends");
+  const estimate = estimateBadge(deviceKind(app.trainer));
+  $("power-only").textContent = estimate ? estimate : app.trainer?.controlBlocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
+  $("power-only").title = t(estimate ? "hrPower.hint" : "ride.yourTrainerOnlySends");
   $("trainer-warning").textContent = t(estimated ? "hrPower.missing" : "ride.noDataFromYour");
   document.body.classList.add("riding");
   $("hud-route").textContent = app.route.name;
@@ -4111,7 +4117,10 @@ async function startNativeRide() {
 }
 
 function startRoad({ simulated, setSimPower }) {
-  $("hr-race-note").hidden = !(app.trainer instanceof HeartRateTrainer);
+  $("hr-race-note").hidden = !hasEstimatedPower(app.trainer);
+  const raceNote = app.trainer instanceof HeartRateTrainer ? "hrPower.note" : "treadmill.note";
+  $("hr-race-note").dataset.i18n = raceNote;
+  $("hr-race-note").textContent = t(raceNote);
   $("start-race").addEventListener("click", () => app.connection.startRace(Number($("race-laps").value)));
   $("leave-race").addEventListener("click", () => app.connection.leaveRace());
   $("race-call-button").addEventListener("click", () => toggleRace());
@@ -4638,7 +4647,7 @@ function studioFrame() {
 /** The day's lemons on `route` (none off the routes); the all-time count carries over from the last route. */
 function startLemonHunt(route) {
   const total = app.lemonHunt?.total ?? (Number.parseInt(readSetting(LEMONS_KEY) ?? "", 10) || 0);
-  app.lemonHunt = !(app.trainer instanceof HeartRateTrainer) && route && route.id !== OFF_ROUTE_ID ? new LemonHunt({ route, lemons: lemonsFor(route, lemonDay(Date.now())), total }) : null;
+  app.lemonHunt = !hasEstimatedPower(app.trainer) && route && route.id !== OFF_ROUTE_ID ? new LemonHunt({ route, lemons: lemonsFor(route, lemonDay(Date.now())), total }) : null;
   if (!app.lemonHunt) app.lemonTotal = total;
   app.view3d?.setLemons(app.lemonHunt?.lemons);
 }
@@ -5529,10 +5538,10 @@ function profileRideItem(row, record, backedUp = false) {
   name.className = "profile-ride-name";
   title.append(name);
   if (row.device) {
-    const icon = document.querySelector(`.mode-card[data-mode="${row.device === "paddle" ? "paddles" : row.device}"] svg`)?.cloneNode(true);
+    const icon = document.querySelector(`.mode-card[data-mode="${{ paddle: "paddles", treadmill: "trainer" }[row.device] ?? row.device}"] svg`)?.cloneNode(true);
     if (icon) {
       icon.setAttribute("role", "img");
-      icon.setAttribute("aria-label", row.device === "hr" ? t("hrPower.badge") : row.device === "paddle" ? t("devices.paddlesLabel") : t("start.simulator"));
+      icon.setAttribute("aria-label", estimateBadge(row.device) ?? (row.device === "paddle" ? t("devices.paddlesLabel") : t("start.simulator")));
       icon.removeAttribute("aria-hidden");
       title.append(icon);
     }
@@ -6281,7 +6290,7 @@ function textElement(tag, text) {
 }
 
 function checkMilestones(me, time) {
-  if (!app.milestones || !app.recorder || app.trainer instanceof HeartRateTrainer) return;
+  if (!app.milestones || !app.recorder || hasEstimatedPower(app.trainer)) return;
   // The ride's climbing comes from the recorder; reading it every frame would be wasteful.
   let earned = [];
   if (time - app.milestoneReadAt >= 2) {
@@ -6572,7 +6581,7 @@ function openFinish() {
   $("finish-note").textContent = empty
     ? t("finish.note.tooShort")
     : !exportable
-      ? t(app.trainer instanceof HeartRateTrainer ? "hrPower.note" : "finish.note.paddle")
+      ? t(app.trainer instanceof HeartRateTrainer ? "hrPower.note" : hasEstimatedPower(app.trainer) ? "treadmill.note" : "finish.note.paddle")
       : !measured ? t("finish.note.simulated") : "";
   $("finish-retained").hidden = !app.finishRecoverable || app.rideSaved;
   setupFinishUpload();
@@ -7491,7 +7500,7 @@ function toggleRace() {
   if (app.finished) return;
   if (app.state?.vehicle) return;
   const event = app.state?.event;
-  if (app.trainer instanceof HeartRateTrainer && event?.kind !== "group_ride") return;
+  if (hasEstimatedPower(app.trainer) && event?.kind !== "group_ride") return;
   if (event) {
     const joinable = event.phase === "lobby" || (event.phase === "running" && event.kind === "group_ride");
     if (event.entered) return app.connection.leaveEvent();
@@ -7513,7 +7522,7 @@ function hasKeyboard() {
 /** Lobby banner, running pill and power sharing line of the scheduled event. */
 function renderEventCall(event) {
   const keyboard = hasKeyboard();
-  const banner = app.trainer instanceof HeartRateTrainer && event?.kind !== "group_ride" ? null : eventBanner(event, { keyboard });
+  const banner = hasEstimatedPower(app.trainer) && event?.kind !== "group_ride" ? null : eventBanner(event, { keyboard });
   $("event-call").hidden = !banner;
   if (banner) {
     $("event-call-text").textContent = banner;
@@ -7568,7 +7577,7 @@ function renderRaceCall(race, me) {
   const entered = inRace(race, me, app.riderId);
   const call = $("race-call");
   $("leave-race").hidden = !entered;
-  call.hidden = race.phase !== "countdown" || app.trainer instanceof HeartRateTrainer;
+  call.hidden = race.phase !== "countdown" || hasEstimatedPower(app.trainer);
   if (call.hidden) return;
   const others = (race.entrants ?? []).filter((id) => id !== app.riderId).length;
   call.classList.toggle("entered", entered);
@@ -7861,7 +7870,7 @@ function renderMenuStart() {
     busy: Boolean(app.training?.workout) || app.ftpTest?.state !== "idle",
     studio: Boolean(app.studio),
     // An estimate based on FTP cannot measure FTP.
-    canTest: !(app.trainer instanceof HeartRateTrainer),
+    canTest: !hasEstimatedPower(app.trainer),
   });
   const start = $("menu-foot-start");
   start.hidden = !label;
@@ -8533,7 +8542,7 @@ function updatePanels() {
   $("start-race").disabled = race.phase === "countdown" || race.phase === "running";
   // The server reserves the route for an event, so no race can start on it.
   const blocked = eventBlocksRace(event);
-  $("race-controls").hidden = blocked || app.trainer instanceof HeartRateTrainer;
+  $("race-controls").hidden = blocked || hasEstimatedPower(app.trainer);
   $("race-blocked").hidden = !blocked;
   $("race-blocked").textContent = blocked ? t("race.blocked", { kind: event.kind === "group_ride" ? t("race.kindGroupRide") : t("race.kindRace") }) : "";
   renderRaceCall(race, me);

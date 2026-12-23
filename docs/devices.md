@@ -8,6 +8,7 @@ for native builds and testing.
 | Device | Protocol | Status |
 | --- | --- | --- |
 | Smart trainers (e.g. Wahoo KICKR Core, Van Rysel D500) | Bluetooth FTMS `0x1826` and/or Cycling Power `0x1818` | Supported: power, cadence, simulation mode |
+| Treadmills | Bluetooth FTMS `0x1826` with *Treadmill Data* `0x2ACD` | Read only, with estimated power. Tested with byte fixtures only: [reports welcome](https://github.com/Lethonium/OpenRadlr/issues/45) |
 | Heart rate straps | Bluetooth Heart Rate `0x180D` | Supported, shown locally only |
 | Power meters (pedals, crank, spider) next to a trainer | Bluetooth Cycling Power `0x1818` | Supported: power, and cadence if the meter counts crank turns. Tested with byte fixtures only |
 | Zwift Cog (single gear) | none — a passive sprocket | Supported via virtual shifting over FTMS |
@@ -60,6 +61,22 @@ pedals is no dropout. The Android app follows the same rule in the background
 
 **ERG:** the trainer still holds the target by its own measurement, so a meter
 that reads differently shows a few watts more or less than the target.
+
+## Treadmills
+
+A treadmill that speaks FTMS connects with the same button as a trainer. Your avatar still rides a
+bike; the game turns your run into watts.
+
+- **Read only.** The client never asks a treadmill for control and never writes to it. You set speed
+  and incline on the treadmill; the road does not change them.
+- **The estimate** (`ble/treadmillPower.js`) is the cycling power that takes the same oxygen, from the
+  ACSM equations for walking, running and leg cycling, with your weight. 10 km/h on the flat is about
+  2.8 W/kg. It fits a steady run of an average runner; holding the rails or a very light step is not
+  seen.
+- A stopped belt is 0 W, so the ride pauses as usual.
+- The treadmill's own power field is not used. It is in the raw packets of the diagnostics.
+- As with power from heart rate, others see that it is an estimate. Group rides are open. There are
+  no races, achievements, goals, ride files or Strava upload.
 
 ## Diagnostics
 

@@ -118,7 +118,7 @@ function rideRow(record, routes, locale) {
     time: formatDuration(Number.isFinite(record.durationS) ? record.durationS : 0),
     power: Number.isFinite(record.avgPower) ? `${Math.round(record.avgPower)} W` : "–",
     climbing: formatElevation(Number.isFinite(record.elevationGainM) ? record.elevationGainM : 0),
-    device: ["paddle", "sim", "hr"].includes(record.device) ? record.device : null,
+    device: ["paddle", "sim", "hr", "treadmill"].includes(record.device) ? record.device : null,
   };
 }
 
