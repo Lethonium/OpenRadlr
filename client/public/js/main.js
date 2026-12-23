@@ -15,7 +15,7 @@ import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
-import { FTP_ROW, IMPORT_ROW, NEW_ROW, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
+import { FTP_ROW, focusWorkoutRow, IMPORT_ROW, NEW_ROW, ownRows, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
@@ -28,7 +28,8 @@ import { createTrainingPlan } from "./profile/planSchedule.js";
 import { renderPlan } from "./view/planView.js";
 import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
 import { trainingForm } from "./profile/trainingForm.js";
-import { bestEfforts } from "./ride/powerAnalysis.js";
+import { bestEfforts, timeInZones } from "./ride/powerAnalysis.js";
+import { renderZoneTimes } from "./view/zoneTimes.js";
 import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawForm, drawTimeline, formModel, timelineModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
@@ -70,6 +71,7 @@ import { MAX_BOARDS, cropWindow, prepareImage } from "./profile/myBoards.js";
 import { dragCrop, initialCrop, zoomCrop } from "./view/boardCrop.js";
 import { boardErrorKey, myBoardsLines, thumbSize } from "./view/myBoardsView.js";
 import { joinAtMetres } from "./ride/joinAt.js";
+import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
@@ -308,6 +310,7 @@ const WEATHER_KEY = "openride.weather";
 const WEATHER_PICKERS = ["start-weather", "menu-weather"];
 const LAYOUT_KEY = "openride.layout";
 const ROUTE_KEY = "openride.route";
+const OPENED_INVITE = readInvite(location.search);
 const RIDE_MODE_KEY = "openride.rideMode";
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
@@ -899,6 +902,10 @@ const app = {
   /** Stops the Overview following the phone/wide layout switch. */
   overviewUnwatch: null,
   vehicleCode: null,
+  /** The invite link this page was opened with, until a ride starts with it. */
+  invite: OPENED_INVITE,
+  /** My own link this ride: null (none), "share" (waiting for its code) or "out". */
+  inviting: null,
   boardingCode: null,
   pendingBoardCode: null,
   lastVehicleAt: 0,
@@ -1031,7 +1038,7 @@ const app = {
   eventStartedAt: null,
   /** Text lines of an event's results, kept in the results list. */
   eventResults: null,
-  routeId: readSetting(ROUTE_KEY),
+  routeId: OPENED_INVITE?.routeId ?? readSetting(ROUTE_KEY),
   pacerWkg: null,
   /** The season picker's choice (auto or a season), the season it shows now and the biome that goes with it; every client may pick its own (cosmetic only). */
   seasonMode: seasonState().mode,
@@ -1514,6 +1521,7 @@ function initSetup() {
 
 /** The workout cards of the Workout tab: the saved choice preselected, the cue checkbox below. */
 function initWorkoutSetup() {
+  initWorkoutBuilder();
   $("workout-cards").addEventListener("keydown", (event) => {
     if (event.key === "Escape" /* i18n-ok */ && app.workoutFigure !== null) pickWorkoutFigure(app.workoutPick, null);
   });
@@ -1541,6 +1549,7 @@ function renderWorkoutPick() {
     onFigure: pickWorkoutFigure,
   });
   $("workout-hint").textContent = t("workout.figureHint");
+  renderOwnWorkouts();
 }
 
 function pickWorkout(id) {
@@ -2401,6 +2410,7 @@ async function gateActiveRider() {
 
 /** Hides and disables the start menu, so a locked rider's data is never in view or usable meanwhile. */
 function coverPage(on) {
+  if (on) app.workoutBuilder?.close();
   $("setup").inert = on;
   document.body.classList.toggle("pin-gate", on);
 }
@@ -2564,6 +2574,7 @@ function renderStartMenu() {
   renderRideModes();
   // Vehicles are on the roads: no boarding from the workout card.
   $("board-start").hidden = workout || Boolean(selected?.local);
+  $("invite-start").hidden = !selected || app.invite?.routeId !== selected.id;
   const join = $("join");
   const needsStrava = Boolean(app.info?.strava?.required) && !app.stravaAccount;
   if (!join.dataset.busy) {
@@ -3310,7 +3321,8 @@ async function joinRide(restored = null, suggested = null) {
   app.restored = restored;
 
   const route = pickRoute(rideChoices(), app.routeId);
-  const pacerWkg = restored || boardCode || app.pendingEvent ? null : app.pacerWkg;
+  const inviteCode = !restored && !vehicleCode && !boardCode && !app.pendingEvent && app.invite?.routeId === route?.id ? app.invite?.code : undefined;
+  const pacerWkg = restored || boardCode || inviteCode || app.pendingEvent ? null : app.pacerWkg;
   // Callbacks of this join check it is still the current ride.
   const ride = { unbindKeyboard: null, solo: Boolean(route?.local) };
   app.ride = ride;
@@ -3366,6 +3378,7 @@ async function joinRide(restored = null, suggested = null) {
     look: myLookCode(),
     tan: ride.tan,
     vehicleCode,
+    inviteCode,
     pacerWkg,
     routeId: route?.id,
     level: levelOf(app.profile),
@@ -3425,6 +3438,14 @@ async function joinRide(restored = null, suggested = null) {
   });
   app.session.start();
   await startRide(suggested);
+  if (inviteCode) inviteUsed(connection);
+}
+
+/** The invite link brought me here: says whether I start beside my friend, and is used up. */
+function inviteUsed(connection) {
+  app.invite = null;
+  history.replaceState(history.state, "", withoutInvite(location.href));
+  notify(t(connection.beside === null ? "invite.ended" : "invite.beside"));
 }
 
 /** The café workout (#77): joins the default route's world without a trainer and runs the plan. */
@@ -3503,7 +3524,6 @@ function endRide() {
   app.ride = null;
   app.pacerWkg = null;
   closeDrawers();
-  app.workoutBuilder = null;
   app.menuDialog?.dispose();
   app.menuDialog = null;
   app.overviewView?.dispose();
@@ -3669,6 +3689,7 @@ function wireConnection(connection) {
   const on = (type, handler) => connection.on(type, (message) => connection === app.connection && handler(message));
   // Finish after this telemetry tick, so releasing the trainer is its last command.
   on("finish", () => queueMicrotask(() => { if (connection === app.connection) finishRide(); }));
+  on("invite", onInviteCode);
   on("rejoined", (message) => {
     app.riderId = message.rider_id;
     segments.reset();
@@ -3840,6 +3861,7 @@ async function startRide(suggested = null) {
     refreshResistance();
   });
   initModeration();
+  initInvite();
   $("chat-form").addEventListener("submit", (event) => {
     event.preventDefault();
     app.connection.chat($("chat-input").value);
@@ -4188,6 +4210,37 @@ function renderVehicle(vehicle) {
   const time = now();
   app.seatEnergy.add(vehicle, Math.min(1, Math.max(0, time - app.lastVehicleAt)));
   app.lastVehicleAt = time;
+}
+
+// --------------------------------------------------------------- invite ---
+
+/** Asks the server for my link's code; riders I blocked can't use it. */
+function requestInvite() {
+  app.connection?.invite([...app.blocklist.names]);
+}
+
+/** The Riders drawer's invite button: the code arrives as an `invite` message. */
+function initInvite() {
+  app.inviting = null;
+  $("invite-friend").addEventListener("click", () => {
+    app.inviting = "share"; // i18n-ok (a state)
+    requestInvite();
+  });
+  $("invite-link").addEventListener("focus", (event) => event.target.select());
+}
+
+const INVITE_TEXT = Object.freeze({ shared: "invite.shared", copied: "invite.copied", shown: "invite.shown" });
+
+/** My link's code: shares or copies the link, unless only the blocked names changed. */
+async function onInviteCode({ code }) {
+  if (app.inviting !== "share") return;
+  app.inviting = "out"; // i18n-ok (a state)
+  const url = inviteUrl({ href: location.href, routeId: app.lastOnRoute?.routeId ?? app.rideRoute.id, code });
+  const field = $("invite-link");
+  field.value = url;
+  field.hidden = false;
+  const result = await shareInvite(url, { navigator, touch: matchMedia("(pointer: coarse)").matches, title: t("invite.title") });
+  $("invite-status").textContent = t(INVITE_TEXT[result]);
 }
 
 /** The code I tried is on another route: restart there and board on joining. */
@@ -4750,7 +4803,7 @@ function makeBackup(id) {
  */
 function snapshotsAdopted(id) {
   if (id !== riders.active) return;
-  if (app.workoutBuilder) refreshWorkoutLibrary(selectedWorkout());
+  if (app.training) refreshWorkoutLibrary(selectedWorkout());
   app.profile = profiles.load();
   loadGoalsState();
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
@@ -5500,6 +5553,11 @@ function profileRideDetail(record) {
     timeline.section.hidden = true;
     detail.append(timeline.section);
   }
+  const zones = document.createElement("section");
+  zones.className = "profile-ride-section zone-times";
+  zones.hidden = true;
+  const zoneList = document.createElement("ol");
+  zones.append(textElement("h3", t("zones.title")), zoneList);
   const curve = chartSection("profilePage.rides.curve", "profilePage.rides.curveLabel");
   const keys = document.createElement("p");
   keys.className = "profile-ride-keys";
@@ -5526,6 +5584,8 @@ function profileRideDetail(record) {
         drawTimeline(svg, model, size, { elevationText: formatElevation, averageText: (watts) => t("profilePage.rides.average", { watts }) }),
       );
       if (!curve.section.isConnected) timeline.section.after(curve.section);
+      timeline.section.after(zones);
+      renderZoneTimes(zones, zoneList, countsForProgress(record.device) ? timeInZones(recording.samples, recording.pauses, record.ftp) : null, record.ftp);
       showCurve(bestEfforts(recording.samples, recording.pauses, CHART_DURATIONS));
     });
   }
@@ -6478,6 +6538,9 @@ function openFinish() {
   for (const element of $("ride").children) element.inert = element.id !== "finish";
   $("finish-title").focus();
   $("finish-chart").hidden = empty;
+  // Taps and estimates say nothing about training zones.
+  const zones = countsForProgress(deviceKind(app.trainer)) ? timeInZones(app.recorder.samples, app.recorder.pauses, app.profile.ftp) : null;
+  renderZoneTimes($("finish-zones"), $("finish-zones-list"), zones, app.profile.ftp);
   if (!empty) drawPowerChart($("finish-chart"), { samples: app.recorder.samples, ftp: app.profile.ftp, colors: themeColors(), windowS: null });
 }
 
@@ -7544,18 +7607,34 @@ function refreshWorkoutLibrary(selected, saved = null) {
   renderWorkoutPicker();
 }
 
-function initTraining({ simulated, setSimPower }) {
-  const training = app.training;
-  app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore)];
+/** The rider's saved workouts in the start menu's Workout tab, each opening in the builder. */
+function renderOwnWorkouts() {
+  const own = loadWorkouts(riderStore);
+  $("own-workout-rows").hidden = own.length === 0;
+  renderWorkoutRows($("own-workout-rows"), ownRows(own), { onPick: (id) => app.workoutBuilder.open(own.find((workout) => workout.id === id)) });
+}
+
+/** The builder opens from the start menu and from a ride's Training page; both show what it saves. */
+function initWorkoutBuilder() {
   app.workoutBuilder = createWorkoutBuilder({
-    root: $("workout-builder"), menu: $("menu"), stack: panels, ftp: () => training.ftp,
+    root: $("workout-builder"), behind: () => (app.training ? $("menu") : $("setup")), stack: panels, ftp: () => app.training?.ftp ?? app.profile.ftp,
     onSave: (original, draft) => {
       const id = original?.id ?? randomBytes(16).join("-");
       saveWorkout(riderStore, id, draft, accountClient.serverNow());
-      refreshWorkoutLibrary({ id }, original);
+      if (app.training) refreshWorkoutLibrary({ id }, original);
+      renderOwnWorkouts();
       app.account?.backupNow();
+      // The row that opened the builder was just replaced, so closing can't give it the focus back.
+      if (original && !app.training) return () => focusWorkoutRow($("own-workout-rows"), id, $("own-workout-new"));
     },
   });
+  $("own-workout-new").addEventListener("click", () => app.workoutBuilder.open());
+}
+
+function initTraining({ simulated, setSimPower }) {
+  const training = app.training;
+  app.workoutBuilder.close();
+  app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore)];
   $("workout-edit").addEventListener("click", () => app.workoutBuilder.open(selectedWorkout()));
   $("workout-export").addEventListener("click", () => {
     const workout = selectedWorkout();
@@ -8333,6 +8412,7 @@ function initModeration() {
     cheer: (riderId) => app.connection?.cheer(riderId),
     onDone: (kind, name) => {
       notify(t(DONE_TEXT[kind], { name }));
+      if (kind !== "reported" && app.inviting) requestInvite();
       const me = app.state && myRider(app.state.riders);
       if (me && !$("social").hidden) renderRiderLists(me);
     },

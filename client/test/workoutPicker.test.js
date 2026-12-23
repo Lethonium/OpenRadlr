@@ -10,6 +10,8 @@ import {
   resolvePick,
   pickerDetail,
   startLabel,
+  ownRows,
+  focusWorkoutRow,
   renderWorkoutRows,
 } from "../public/js/view/workoutPicker.js";
 
@@ -113,4 +115,28 @@ test("no FTP test start where power is only estimated (heart-rate strap)", () =>
   const base = { page: "training", selectedId: FTP_ROW, workouts, busy: false, studio: false };
   assert.equal(startLabel({ ...base, canTest: false }), null);
   assert.equal(startLabel({ ...base, selectedId: "0", canTest: false }), "Start Endurance 45");
+});
+
+test("the start menu's rows are plain buttons that name a saved workout and open it by its id", () => {
+  const list = fakeEl("div");
+  const picked = [];
+  const saved = { ...createWorkout({ name: "Tuesday", segments: [{ durationS: 1800, from: 0.7 }] }), id: "w1" };
+  const rows = ownRows([saved]);
+  assert.deepEqual(rows, [{ id: "w1", name: "Tuesday", minutes: 30 }]);
+  renderWorkoutRows(list, rows, { onPick: (id) => picked.push(id), doc });
+  assert.equal(list.children[0].getAttribute("aria-pressed") ?? null, null);
+  list.children[0].fire("click");
+  assert.deepEqual(picked, ["w1"]);
+});
+
+test("after an edit the focus is on the workout's new row, or on the fallback once it is deleted", () => {
+  const list = fakeEl("div");
+  const fallback = fakeEl("button");
+  const rows = [{ id: "w1", name: "Tuesday", minutes: 30 }, { id: "w2", name: "Friday", minutes: 45 }];
+  renderWorkoutRows(list, rows, { onPick() {}, doc });
+  focusWorkoutRow(list, "w2", fallback);
+  assert.equal(doc.activeElement, list.children[1]);
+  renderWorkoutRows(list, rows.slice(0, 1), { onPick() {}, doc });
+  focusWorkoutRow(list, "w2", fallback);
+  assert.equal(doc.activeElement, fallback);
 });
