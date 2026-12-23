@@ -39,6 +39,22 @@ estimates load from the squared target over time, with 100 points for one
 hour at FTP. Free riding adds time without a power target. The measured load
 after a ride can differ because it uses your recorded power.
 
+## Fitness and fatigue
+
+**Profile → Overview** shows whether training is building up
+(`client/public/js/profile/trainingForm.js`), worked out on the device from the
+load each ride record keeps:
+
+- **Fitness** is the usual load per day, a running average over about 6 weeks.
+- **Fatigue** is the same over about 1 week.
+- The words follow fatigue as a share of fitness: above 1.3 *tired*, 0.8 to 1.3
+  *steady*, 0.4 to 0.8 *fresh*, below that *well rested*.
+
+The chart covers up to 12 weeks. It appears once the first ride is 3 weeks old,
+with at least 3 rides in the last 6 weeks. Rides with power estimated from heart
+rate, phone paddles and the simulator don't count, and neither do yoga and
+bodyweight workouts.
+
 ## Estimating FTP from rides
 
 After a ride is saved, the best efforts of the **last 90 days** (all rides
