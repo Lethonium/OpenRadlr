@@ -1058,6 +1058,7 @@ export default {
   "overview.ftpLine": "FTP {watts} W",
   "overview.chart": "Power, last 10 minutes",
   "overview.chartLabel": "Power chart",
+  "zones.title": "Time in power zones",
   "overview.strip": "Live power, speed and grade",
   "lemons.picked.one": "🍋 Golden lemon! {n} this ride",
   "lemons.picked.other": "🍋 Golden lemon! {n} this ride",
