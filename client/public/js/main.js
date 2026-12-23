@@ -56,7 +56,7 @@ import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
 import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
-import { bindKeyboard } from "./input/keyboard.js";
+import { bindEscape, bindKeyboard } from "./input/keyboard.js";
 import { createGpxPicker } from "./view/gpxPicker.js";
 import { SoloRide } from "./ride/soloRide.js";
 import { GameConnection } from "./net/connection.js";
@@ -1418,6 +1418,8 @@ function initSetup() {
   }
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
+  // During a ride its own keys do this (bindKeyboard).
+  bindEscape(window, () => !app.ride && panels.closeTop());
   // The start settings: the same controls and pictures as the ride's View page.
   upgradeOnce($("start-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
   upgradeOnce($("start-weather"), { kind: "seg" });
