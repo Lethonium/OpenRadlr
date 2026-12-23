@@ -21,7 +21,7 @@ import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
 import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
-import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
+import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows, routeName } from "./view/profilePage.js";
 import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
 import { createTrainingPlan } from "./profile/planSchedule.js";
@@ -71,9 +71,11 @@ import { boardErrorKey, myBoardsLines, thumbSize } from "./view/myBoardsView.js"
 import { joinAtMetres } from "./ride/joinAt.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
+import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
+import { bindConnection, canSend, mountSend } from "./view/intervalsView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
 import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines } from "./view/events.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
@@ -1039,6 +1041,7 @@ const app = {
   rideMode: readSetting(RIDE_MODE_KEY),
   infoTimer: null,
   strava: new StravaClient(),
+  intervals: new IntervalsUploads({ client: new IntervalsClient(), storage: ownStorage }),
   uploadReceipts: new UploadReceipts(),
   finishUpload: null,
   recoveryUpload: null,
@@ -1114,6 +1117,12 @@ function renderLanguageSelect() {
 /** The active rider's storage (the roster and device keys live outside it). */
 function browserStorage() {
   return riderStore;
+}
+
+/** The storage of the rider who is active now, for work that outlasts a switch to another one. */
+function ownStorage() {
+  const id = riders.active;
+  return riderStorage(rawStorage, () => id);
 }
 
 function changeLanguage(code) {
@@ -5196,9 +5205,17 @@ function updateRideAudio(me, riders) {
 
 /** Settings before joining a ride. */
 function initSettingsDialog() {
+  const renderConnection = bindConnection({
+    elements: {
+      form: $("intervals-form"), athleteId: $("intervals-athlete"), apiKey: $("intervals-key"), connect: $("intervals-connect"),
+      error: $("intervals-error"), linked: $("intervals-linked"), who: $("intervals-who"), auto: $("intervals-auto"), disconnect: $("intervals-disconnect"),
+    },
+    client: app.intervals.client, storage: ownStorage,
+  });
   app.settingsDialog = createMenuDialog({
-    root: $("settings-dialog"), stack: panels, pages: ["view", "ride", "sound", "devices"],
+    root: $("settings-dialog"), stack: panels, pages: ["view", "ride", "sound", "devices", "connections"],
     onPage: (page) => {
+      if (page === "connections") renderConnection();
       if (page === "sound") renderAudioControls($("start-audio"), audio.settings, changeAudio);
     },
   });
@@ -5512,6 +5529,13 @@ function profileRideDetail(record) {
     files.append(textElement("h3", t("profilePage.rides.files")), buttons, problem);
     detail.append(files);
   }
+  if (hasStream && canSend(record) && loadConnection(browserStorage())) {
+    const send = document.createElement("section");
+    send.className = "profile-ride-section intervals-send";
+    send.setAttribute("aria-label", t("intervals.title"));
+    mountSend({ root: send, uploads: app.intervals, rideId: String(record.id), makeFile: () => pastRideFit(record) });
+    detail.append(send);
+  }
   const remove = textElement("button", t("profilePage.delete.ride.action"));
   remove.type = "button";
   remove.className = "profile-ride-remove";
@@ -5579,6 +5603,15 @@ function timelineLegend(recording) {
 function rideRecording(id) {
   if (app.openedStream?.id !== id) app.openedStream = { id, recording: app.streams.get(id) };
   return app.openedStream.recording;
+}
+
+/** A past ride's FIT file for Intervals.icu; null when its stream can't be read. */
+async function pastRideFit(record) {
+  const recording = await rideRecording(record.id);
+  if (!recording) return null;
+  const routes = rideChoices();
+  const { bytes, name: fileName } = rideFile("fit", record, recording, routes);
+  return { bytes, fileName, name: `OpenRadlr · ${routeName(record.routeId, routes)}` }; // i18n-ok (names the activity)
 }
 
 /** Saves one file of a past ride, made again from its stream; false when the stream can't be read. */
@@ -6402,6 +6435,7 @@ function openFinish() {
       : !measured ? t("finish.note.simulated") : "";
   $("finish-retained").hidden = !app.finishRecoverable || app.rideSaved;
   setupFinishUpload();
+  setupFinishIntervals();
   $("finish").hidden = false;
   // Nothing behind the summary can be reached or opened any more; the next ride gets a fresh ride screen.
   for (const element of $("ride").children) element.inert = element.id !== "finish";
@@ -6462,6 +6496,24 @@ function setupFinishUpload() {
       $("finish-retained").hidden = true;
     },
   });
+}
+
+/** The finished ride for Intervals.icu, once the rider connected it; sent at once when they want that. */
+function setupFinishIntervals() {
+  const recorder = app.recorder;
+  const connection = loadConnection(browserStorage());
+  const visible = connection !== null && !app.ride?.solo && !recorder.empty && hasRealPowerSource(app.trainer);
+  $("finish-intervals").hidden = !visible;
+  if (!visible) return;
+  const rideId = String(recorder.samples[0].t);
+  const name = rideName();
+  const makeFile = () => ({
+    bytes: recorder.toFit({ indoor: Boolean(app.studio), splits: app.finishSplits }),
+    fileName: rideFileName(recorder.samples[0].t, app.studio ? "spin-studio" : app.rideRoute.id, "fit"),
+    name,
+  });
+  mountSend({ root: $("finish-intervals"), uploads: app.intervals, rideId, makeFile });
+  if (connection.auto) app.intervals.send(rideId, makeFile);
 }
 
 function setupRecoveryUpload() {

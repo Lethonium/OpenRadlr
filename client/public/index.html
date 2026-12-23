@@ -38,6 +38,7 @@
     <link rel="modulepreload" href="js/native/backgroundRide.js" />
     <link rel="modulepreload" href="js/net/account.js" />
     <link rel="modulepreload" href="js/net/connection.js" />
+    <link rel="modulepreload" href="js/net/intervals.js" />
     <link rel="modulepreload" href="js/net/passkeys.js" />
     <link rel="modulepreload" href="js/net/protocol.js" />
     <link rel="modulepreload" href="js/net/reconnector.js" />
@@ -137,6 +138,7 @@
     <link rel="modulepreload" href="js/view/goalsView.js" />
     <link rel="modulepreload" href="js/view/gpxPicker.js" />
     <link rel="modulepreload" href="js/view/hud.js" />
+    <link rel="modulepreload" href="js/view/intervalsView.js" />
     <link rel="modulepreload" href="js/view/loadingScreen.js" />
     <link rel="modulepreload" href="js/view/lookPage.js" />
     <link rel="modulepreload" href="js/view/mapPreview.js" />
@@ -576,6 +578,7 @@
                 <button type="button" id="settings-nav-ride" data-menu-nav="ride"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="m-n-title" data-i18n="settingsDialog.ride">Ride</span></button>
                 <button type="button" id="settings-nav-sound" data-menu-nav="sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg><span class="m-n-title" data-i18n="audio.title">Sound</span></button>
                 <button type="button" id="settings-nav-devices" data-menu-nav="devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4m-3 14h2"/></svg><span class="m-n-title" data-i18n="settingsDialog.devices">Devices</span></button>
+                <button type="button" id="settings-nav-connections" data-menu-nav="connections"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.4l1-1"/></svg><span class="m-n-title" data-i18n="settingsDialog.connections">Connections</span></button>
               </nav>
               <main class="m-main menu-pages">
                 <div class="menu-page" data-menu-page="view" role="region" aria-labelledby="settings-nav-view" hidden>
@@ -674,6 +677,37 @@
                     </dialog>
                   </section>
                   </div>
+                </div>
+                <div class="menu-page" data-menu-page="connections" role="region" aria-labelledby="settings-nav-connections" hidden>
+                  <header class="m-page-head"><h2 class="m-display" data-i18n="settingsDialog.connections">Connections</h2></header>
+                  <section class="m-panel m-glass m-settings" aria-labelledby="intervals-title">
+                    <h3 id="intervals-title" class="m-field-label" data-i18n="intervals.title">Intervals.icu</h3>
+                    <p class="m-hint" data-i18n="intervals.lede">Send your rides to your training log at Intervals.icu. Your API key stays on this device and goes only to intervals.icu: never to this server, your account's backup or an exported file.</p>
+                    <form id="intervals-form" class="m-settings" novalidate>
+                      <label class="m-field">
+                        <span class="m-field-label" data-i18n="intervals.athleteId">Athlete ID</span>
+                        <input id="intervals-athlete" class="m-input" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="i123456" aria-describedby="intervals-where" />
+                      </label>
+                      <label class="m-field">
+                        <span class="m-field-label" data-i18n="intervals.apiKey">API key</span>
+                        <input id="intervals-key" class="m-input" type="password" autocomplete="off" maxlength="200" aria-describedby="intervals-where" />
+                      </label>
+                      <p id="intervals-where" class="m-hint" data-i18n="intervals.where">You find both on intervals.icu under Settings → Developer Settings.</p>
+                      <button type="submit" id="intervals-connect" class="m-btn m-strong" data-i18n="intervals.connect">Connect</button>
+                    </form>
+                    <p id="intervals-error" class="m-error" role="alert" hidden></p>
+                    <div id="intervals-linked" class="m-settings" hidden>
+                      <p id="intervals-who" class="m-field-label"></p>
+                      <div class="m-field">
+                        <label class="m-switch-row">
+                          <span class="m-field-label" data-i18n="intervals.auto">Send each ride when I finish</span>
+                          <input id="intervals-auto" class="m-switch" type="checkbox" role="switch" aria-describedby="intervals-auto-hint" />
+                        </label>
+                        <p id="intervals-auto-hint" class="m-hint" data-i18n="intervals.autoHint">Rides with measured power go. Rides on your own GPX files never do: they can start at your home.</p>
+                      </div>
+                      <button type="button" id="intervals-disconnect" class="m-btn m-quiet" data-i18n="intervals.disconnect">Disconnect</button>
+                    </div>
+                  </section>
                 </div>
               </main>
               <footer class="m-screen-foot">
@@ -973,7 +1007,7 @@
                         <button type="button" id="pin-remove" class="m-btn" data-i18n="pin.button.remove">Remove PIN</button>
                       </div>
                     </section>
-                    <section class="m-panel m-glass"><p class="m-hint" data-i18n="profilePage.data.note">What leaves this device: while you ride, the server gets your name, weight, riding level and rider key, and your live ride. A ride goes to Strava only when you upload it, and to an account only once you save this rider there. Everything else stays here.</p></section>
+                    <section class="m-panel m-glass"><p class="m-hint" data-i18n="profilePage.data.note">What leaves this device: while you ride, the server gets your name, weight, riding level and rider key, and your live ride. A ride goes to Strava only when you upload it, to Intervals.icu only once you connect it, and to an account only once you save this rider there. Everything else stays here.</p></section>
                   </div>
                 </div>
               </main>
@@ -1709,6 +1743,8 @@
               <p id="finish-strava-detail" class="visually-hidden" hidden></p>
               <p id="finish-strava-storage" class="visually-hidden" hidden data-i18n="strava.storageWarning">Upload status can’t be saved in this browser. Keep this page open until confirmed, or download your ride.</p>
             </section>
+            <!-- Once Intervals.icu is connected: this ride's button, status and link (intervalsView.js) -->
+            <section id="finish-intervals" class="intervals-send" aria-label="Intervals.icu" data-i18n-attr="aria-label:intervals.title" hidden></section>
             <details id="finish-files" class="finish-files">
               <summary data-i18n="finish.saveFiles">Download ride file</summary>
               <div class="modal-actions">

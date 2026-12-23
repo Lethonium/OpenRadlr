@@ -7502,6 +7502,23 @@ body.working-out #paddles {
 
 }
 
+/* A ride for Intervals.icu, on the finish screen and in a past ride: how it went, then the button or the link. */
+.intervals-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.intervals-status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.intervals-send[data-tone="success"] .intervals-status { color: var(--terrain-edge); }
+.intervals-send[data-tone="error"] .intervals-status { color: var(--danger); }
+
 /* The files of a past ride (from its stream): small buttons in a row. */
 .profile-ride-file-buttons {
   display: flex;
