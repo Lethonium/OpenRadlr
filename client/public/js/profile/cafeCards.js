@@ -37,14 +37,28 @@ export function crossedCafe(network, before, after, rideDistanceM) {
 }
 
 /** Keep at most five distinct UTC days per café, like the daily reset for golden lemons. */
+function validStamps(saved) {
+  const entries = Object.entries(saved ?? {}).filter(([, days]) => Array.isArray(days));
+  return Object.fromEntries(entries.map(([id, days]) => [id, [...new Set(days.filter(Number.isSafeInteger))].slice(0, STAMPS_PER_CARD)]));
+}
+
 export function loadCafeStamps(storage) {
   try {
-    const saved = JSON.parse(storage.getItem(CAFE_STAMPS_KEY) ?? "{}");
-    const entries = Object.entries(saved).filter(([, days]) => Array.isArray(days));
-    return Object.fromEntries(entries.map(([id, days]) => [id, [...new Set(days.filter(Number.isSafeInteger))].slice(0, STAMPS_PER_CARD)]));
+    return validStamps(JSON.parse(storage.getItem(CAFE_STAMPS_KEY) ?? "{}"));
   } catch {
     return {};
   }
+}
+
+/** Both devices' stamps, café by café. A day both have counts once, and a full card stays as it is. */
+export function mergeCafeStamps(mine, theirs) {
+  const merged = { ...mine };
+  for (const [id, days] of Object.entries(validStamps(theirs))) {
+    const own = Object.hasOwn(mine, id) ? mine[id] : [];
+    const added = days.filter((day) => !own.includes(day)).slice(0, STAMPS_PER_CARD - own.length);
+    if (added.length) merged[id] = [...own, ...added].sort((a, b) => a - b);
+  }
+  return merged;
 }
 
 export function stampCafe(stamps, id, nowMs) {
