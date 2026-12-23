@@ -1,7 +1,7 @@
 /** The Training menu's editor. A draft belongs to this dialog until the rider saves it. */
 import { t } from "../i18n/i18n.js";
-import { workoutFromBlocks, totalDuration } from "../ride/workout.js";
-import { blockKinds, newBlock, copyBlock, moveBlock, plannedLoad } from "../ride/workoutBuilder.js";
+import { plannedLoad, workoutFromBlocks, totalDuration } from "../ride/workout.js";
+import { blockKinds, newBlock, copyBlock, moveBlock } from "../ride/workoutBuilder.js";
 import { formatDuration, formatNumber } from "../util/format.js";
 import { createChoiceGroup } from "./choiceGroup.js";
 import { createMenuDialog } from "./menuDialog.js";

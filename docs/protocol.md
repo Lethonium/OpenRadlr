@@ -73,6 +73,7 @@ resuming withdraws the rider from their previous event and race.
 | `resume` | – | ride on after a pause |
 | `workout` | `exercise`: `squats` \| `situps` \| `pushups` \| `jumping_jacks` \| `plank` \| `burpees` \| `sun_salutation` \| `forward_fold` \| `downward_dog` \| `cobra` \| `child_pose` \| `low_lunge` \| `pigeon` \| `null`, `side`?: `right` \| `left` | the exercise being done now, or `null` for rest; `side` applies to the sided poses `low_lunge` and `pigeon` only (default `right`; dropped for any other exercise or rest; an unknown one gets `unknown_side`); only for a `workout` rider (others get `not_in_workout`, an unknown id `unknown_exercise`). A workout rider gets `in_workout` for `input`, `start_race`, `join_race`, `join_event`, `turn`, `create_vehicle`, `board_vehicle`, `pause` and `resume`; `telemetry` is ignored |
 | `chat` | `text` (≤ 200 chars) | at most 5 in a row, then one every 2 s. Offensive words are masked with `*` (as in rider names), see [Moderation](#moderation) |
+| `cheer` | `rider_id` | a friendly "nice ride" for one other human rider on the same map, or in the same studio room (#260); no reply. 5 in a row, then one every 10 s (`cheer_rate_limited`). Cheers for oneself, bots, riders of other apps and unknown riders are dropped |
 | `report` | `rider_id`, `reason`: `chat` \| `name` \| `other` | reports another human rider to the operator; no reply. 3 in a row, then one every 20 s (`report_rate_limited`). See [Moderation](#moderation) |
 | `leave` | – | leaving on purpose: the rider is removed at once and the server closes the connection |
 | `stay` | – | answer to an `afk_warning` that has `can_stay`; ignored when no warning is open or it is the final one. Leave now in that warning sends `leave` |
@@ -102,6 +103,7 @@ omitted from state. Clients derive a bot’s tan from its `style`.
 | `event` | `event` with a `kind` (see below) |
 | `afk_warning` | `leave_in_s` (the answer window), `can_stay` (false on the final warning) — see the paragraph on timeouts above |
 | `chat` | `rider_id`, `name`, `text` |
+| `cheer` | `rider_id`, `name`: this rider cheers for you; sent to you alone. The client shows nothing from blocked riders, or at all when the rider turned cheers off |
 | `error` | `code`, `message` |
 | `pair_code` | `code` (6 characters), `expires_in_s` (300): the code for the screen the connection offered; a new `pair_offer` replaces it |
 | `paired` | `key`, `name` (the name the tablet offered): the screen the phone is now paired with |
@@ -248,7 +250,7 @@ Error codes: `bad_message`, `protocol_mismatch`, `hello_required`,
 `join_required`, `already_joined`, `invalid_name`, `invalid_weight`,
 `server_full`, `unknown_route`, `race_rejected`, `pause_rejected` (no pause in a race, event or vehicle), `unknown_event`, `event_not_open` (the lobby is not open yet), `event_closed` (a race has started), `not_on_route` (the event is on another route), `turn_rejected` (no such road
 at the junction ahead, or entered in a race), `device_not_allowed` (the
-server turned the simulated trainer or phone paddles off), `chat_rate_limited`, `report_rate_limited`,
+server turned the simulated trainer or phone paddles off), `chat_rate_limited`, `cheer_rate_limited`, `report_rate_limited`,
 `unknown_vehicle` (no vehicle has this code), `vehicle_full`, `vehicle_elsewhere` (the code
 belongs to another world; `message` is `route:<id>` to rejoin with), `not_captain`, `in_event` (seated riders can't join events or races and the other way round),
 `invalid_vehicle` (unsupported kind or seat count), `vehicle_rate_limited` (`create_vehicle` and `board_vehicle` share a slow per-connection limit: 3 at once, then one every 2 s), `already_aboard`, `in_vehicle` (joining an event while seated),
@@ -462,5 +464,5 @@ What App Store guideline 1.2 asks of an app with chat: a filter, a way to report
   names and the reported rider's last 5 chat lines as the server saw them (not text from the reporter), at `WARN`
   level under the target `openradlr::report`. A rider who left can still be reported for 5 minutes, with what they
   said. Reports about oneself, bots and unknown riders are dropped. See [Deployment](deploy.md#reports).
-- **Block**: on the device. The client keeps blocked names (`openradlr.blocked`) and hides their chat; nothing goes
+- **Block**: on the device. The client keeps blocked names (`openradlr.blocked`) and hides their chat and cheers; nothing goes
   to the server.

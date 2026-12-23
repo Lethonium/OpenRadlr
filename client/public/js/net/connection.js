@@ -7,7 +7,7 @@ import { joinMessage } from "../profile/riderKey.js";
 /**
  * One connection to a game server.
  *
- * Emits: "state", "resistance", "event", "chat", "invite", "error", "close".
+ * Emits: "state", "resistance", "event", "chat", "cheer", "invite", "error", "close".
  * The WebSocket constructor is injected so tests can use a fake socket.
  */
 export class GameConnection extends Emitter {
@@ -180,6 +180,11 @@ export class GameConnection extends Emitter {
 
   chat(text) {
     if (text.trim()) this.#send(ClientMessages.chat(text));
+  }
+
+  /** Cheers for another rider; only that rider hears of it. */
+  cheer(riderId) {
+    this.#send(ClientMessages.cheer(riderId));
   }
 
   /** Reports another rider to the server's operator (no reply). */

@@ -21,14 +21,15 @@ import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
 import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
-import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
+import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows, trainingFormTexts } from "./view/profilePage.js";
 import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
 import { createTrainingPlan } from "./profile/planSchedule.js";
 import { renderPlan } from "./view/planView.js";
 import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
+import { trainingForm } from "./profile/trainingForm.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
-import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, timelineModel } from "./view/rideCharts.js";
+import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawForm, drawTimeline, formModel, timelineModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
@@ -88,7 +89,8 @@ import { draftInfo } from "./ride/draft.js";
 import { applyDifficulty } from "./ride/difficulty.js";
 import { RideSession } from "./ride/rideSession.js";
 import { TrainingControl } from "./ride/trainingControl.js";
-import { PRESET_WORKOUTS, parseZwo, segmentLabel, workoutName } from "./ride/workout.js";
+import { parseWorkoutFile } from "./ride/ergFile.js";
+import { PRESET_WORKOUTS, segmentLabel, workoutName } from "./ride/workout.js";
 import { Gearbox, shiftingCommand } from "./ride/virtualShifting.js";
 import { climbFeelVisible } from "./ride/climbFeel.js";
 import { RiderSmoother } from "./ride/smoothing.js";
@@ -309,6 +311,8 @@ const OPENED_INVITE = readInvite(location.search);
 const RIDE_MODE_KEY = "openride.rideMode";
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
+/** "off" when the rider wants no cheers from others (#260). */
+const CHEERS_KEY = "openradlr.cheers";
 /** The old "Classic rider" setting, carried into the rider look once (#25). */
 const CLASSIC_RIDER_KEY = "openride.classicRider";
 /** How many golden lemons this browser's rider has collected, all rides together. */
@@ -1241,6 +1245,7 @@ function fillSetupFields() {
   refreshFtpFields();
   $("split-mode").value = SPLIT_SETTINGS.includes(app.profile.splitMode) ? app.profile.splitMode : "auto";
   $("auto-pause").checked = Boolean(app.profile.autoPause);
+  $("show-cheers").checked = readSetting(CHEERS_KEY) !== "off";
   renderSharing();
   showLevel();
   setDifficultyInputs(app.profile.difficulty);
@@ -3734,6 +3739,14 @@ function wireConnection(connection) {
     if (app.blocklist.has(name)) return;
     notify(`${name}: ${text}`, "chat", id === app.riderId ? undefined : { id, name });
   });
+  on("cheer", ({ rider_id: id, name }) => {
+    if (readSetting(CHEERS_KEY) === "off" || app.blocklist.has(name)) return;
+    // Like a chat line: a tap opens the sheet, to cheer back or to block.
+    const text = t("cheer.received", { name });
+    notify(text, "chat", { id, name });
+    // Phones hide the ticker: there the banner says it, unless a milestone is up.
+    if (!$("hud-ticker").getClientRects().length && $("milestone-banner").hidden) showMilestone(text);
+  });
   on("afk_warning", (warning) => {
     app.afkPrompt?.open(warning);
     // Show it now, not on the next frame, so focus can land on a visible button.
@@ -3758,6 +3771,7 @@ function wireConnection(connection) {
     // A refused turn: the server's plan stands, the next state shows it.
     if (code === "turn_rejected") app.myRoad = app.myRoad && { ...app.myRoad, next: null };
     if (code === "vehicle_elsewhere" && boardElsewhere(elsewhereRoute(message))) return;
+    if (code === "cheer_rate_limited") return notify(t("cheer.rateLimited"), "error");
     if (code === "team_full") return notify(t("events.teamFull"), "error");
     if (code === "invalid_team") return notify(t("events.teamCode"), "error");
     notify(vehicleErrorLine(code) ?? message, "error");
@@ -4971,8 +4985,11 @@ function initProfile() {
     focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : $("account-delete-confirm").hidden ? root : $("account-delete-confirm")),
     trapAlso: [$("delete-confirm"), $("account-delete-confirm")],
     onPage: (page) => {
-      // A canvas on a hidden page has no size: draw the chart when its page shows.
-      if (page === "overview") renderProfileFtp();
+      // A chart on a hidden page has no size: draw it when its page shows.
+      if (page === "overview") {
+        renderTrainingForm();
+        renderProfileFtp();
+      }
       if (page === "goals") renderProfilePlan();
       if (page === "look") renderLook();
       else app.lookPreview?.stop();
@@ -5253,6 +5270,7 @@ function initSettingsDialog() {
     },
   });
   $("start-settings-open").addEventListener("click", () => app.settingsDialog.open());
+  $("show-cheers").addEventListener("change", (event) => writeSetting(CHEERS_KEY, event.target.checked ? "on" : "off"));
 }
 
 /** Opens the profile on `page` and fills it from fresh reads of the stores. */
@@ -5300,6 +5318,7 @@ async function refreshProfileRides() {
   if (!records.some((record) => String(record.id) === String(app.profileOpenRide))) app.profileOpenRide = null;
   const focused = document.activeElement?.closest?.("#profile-rides [data-ride]")?.dataset.ride;
   renderProfileOverview();
+  renderTrainingForm();
   renderProfileAchievements();
   renderProfileRides();
   renderProfileData();
@@ -5313,6 +5332,7 @@ function renderProfile() {
   renderProfileBoards();
   renderProfileOverview();
   renderProfileAchievements();
+  renderTrainingForm();
   renderProfileFtp();
   renderProfileRides();
   renderProfileData();
@@ -5365,6 +5385,23 @@ function achievementBadge(id, options) {
   badge.className = "achievement-badge";
   badge.innerHTML = badgeSvg(id, options);
   return badge;
+}
+
+/** Fitness and fatigue over the weeks, or a sentence while there is too little to chart. */
+function renderTrainingForm() {
+  if (!app.profileData) return;
+  const { records } = app.profileData;
+  const form = trainingForm(records, Date.now());
+  $("training-form-panel").hidden = records.length === 0;
+  $("training-form").hidden = !form;
+  $("training-form-note").hidden = Boolean(form);
+  if (!form) return;
+  const texts = trainingFormTexts(form, { locale: getLocale() });
+  for (const part of ["state", "detail", "fitness", "fatigue"]) $(`training-form-${part}`).textContent = texts[part];
+  const svg = $("training-form-chart");
+  svg.setAttribute("aria-label", texts.label);
+  if (!svg.getBoundingClientRect().width) return;
+  drawWhenSized(svg, (size) => formModel(form.days, size, texts.date), (chart, model, size) => drawForm(chart, model, size, texts.day));
 }
 
 /** FTP over time: set and estimated, or a sentence while there is too little to chart. */
@@ -7559,7 +7596,7 @@ function initTraining({ simulated, setSimPower }) {
     if (!file) return;
     try {
       if (file.size > 512 * 1024) throw new Error(t("training.fileTooLarge"));
-      const workout = parseZwo(await file.text());
+      const workout = parseWorkoutFile(await file.text(), { ftp: app.profile.ftp, fileName: file.name });
       app.workouts.push(workout);
       app.trainingPick = String(app.workouts.length - 1);
       renderWorkoutPicker();
@@ -8276,21 +8313,22 @@ function onMyRoute(rider) {
   return onRoute(rider, app.route.id);
 }
 
-/** What the feed says after a report or a block. */
-const DONE_TEXT = Object.freeze({ reported: "moderation.reported", blocked: "moderation.blocked", unblocked: "moderation.unblocked" });
+/** What the feed says after a cheer, a report or a block. */
+const DONE_TEXT = Object.freeze({ cheered: "cheer.sent", reported: "moderation.reported", blocked: "moderation.blocked", unblocked: "moderation.unblocked" });
 
 /**
- * Report and block (App Store guideline 1.2): a tap on another rider in the Riders drawer
+ * Cheer (#260), report and block (App Store guideline 1.2): a tap on another rider in the Riders drawer
  * or on their chat line opens the sheet. Set up once; blocks are kept on this device.
  */
 function initModeration() {
   if (app.riderActions) return;
   const sheet = $("rider-actions");
   app.riderActions = createRiderActions({
-    els: { root: sheet, title: $("rider-actions-title"), report: $("rider-actions-report"), block: $("rider-actions-block"), cancel: $("rider-actions-cancel"), reasons: [...sheet.querySelectorAll("[data-reason]")] },
+    els: { root: sheet, title: $("rider-actions-title"), report: $("rider-actions-report"), block: $("rider-actions-block"), cancel: $("rider-actions-cancel"), cheer: $("rider-actions-cheer"), reasons: [...sheet.querySelectorAll("[data-reason]")] },
     stack: panels,
     blocklist: app.blocklist,
     report: (riderId, reason) => app.connection?.report(riderId, reason),
+    cheer: (riderId) => app.connection?.cheer(riderId),
     onDone: (kind, name) => {
       notify(t(DONE_TEXT[kind], { name }));
       if (kind !== "reported" && app.inviting) requestInvite();
