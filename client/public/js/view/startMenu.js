@@ -136,8 +136,9 @@ export function stageStats(picked, nowS = Date.now() / 1000) {
   return `${routeCharacter(picked)} · ${routeStats(picked)} · ${routeRiders(picked)}`;
 }
 
-/** What a card is for: riding a route, a studio class or the workout. */
+/** What a card is for: riding a route, a famous climb (ridden once, to the top), a studio class or the workout. */
 export function activityOf(route) {
+  if (route?.one_way) return "climb";
   return route?.kind === "studio" || route?.kind === "workout" ? route.kind : "ride";
 }
 
@@ -152,7 +153,7 @@ export function pickForActivity(routes, activity, preferredId) {
   return cards.find((route) => route.id === preferredId) ?? cards[0] ?? null;
 }
 
-const activityLabels = () => ({ ride: t("menu.tab.ride"), studio: t("menu.tab.studio"), workout: t("menu.workout"), events: t("events.title") });
+const activityLabels = () => ({ ride: t("menu.tab.ride"), climb: t("menu.tab.climbs"), studio: t("menu.tab.studio"), workout: t("menu.workout"), events: t("events.title") });
 
 /**
  * The tabs above the cards, only for what the server offers. Events count the
@@ -161,7 +162,7 @@ const activityLabels = () => ({ ride: t("menu.tab.ride"), studio: t("menu.tab.st
  * @param {{joinable: boolean, countdown: string}[]} events rows from `eventRows`
  */
 export function activityTabs(routes, events) {
-  const tabs = ["ride", "studio", "workout"]
+  const tabs = ["ride", "climb", "studio", "workout"]
     .map((id) => ({ id, label: activityLabels()[id], count: rideCards(routesFor(id, routes)).length, live: false }))
     .filter((tab) => tab.count > 0);
   if (events.length) tabs.push({ id: "events", label: activityLabels().events, count: events.length, live: events.some((row) => row.joinable || row.countdown === t("events.running")) });

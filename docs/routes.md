@@ -43,7 +43,7 @@ world of its own and is not confirmed against the official course yet (see
 | --- | --- |
 | `description` | Optional one-liner for the route picker. |
 | `points` | `[x, y, elevation]` in metres. At least two points. |
-| `loop` | Routes are ridden as loops; a closing segment to the first point is added if needed. |
+| `loop` | `true` (default): ridden in laps; a closing segment to the first point is added if needed. `false`: a one-way route, ridden once from the first point to the last (see [Famous climbs](#famous-climbs)). |
 | `lanes` | Number of lanes (1 or more). |
 | `seed` | Seed for client-side decoration (trees, villages, farms) so every client draws the same world. |
 | `map` | Optional: `{ "id", "seed" }` of the shared map the route belongs to (see below). |
@@ -123,12 +123,48 @@ It projects the track to metres around its start, resamples it to 10 m,
 smooths the elevation (`--sigma`, a Gaussian over distance, default 60 m),
 flattens any stretch steeper than 11.5 % over 50 m, finds the sustained climbs
 and simplifies the points. The track must end within 200 m of its start
-(routes are loops). `--markers` is a JSON array of `{ "type": "climb" |
+(for a road ridden one way see [Famous climbs](#famous-climbs)). `--markers` is a JSON array of `{ "type": "climb" |
 "sprint", "name", "lat", "lon" | "distance", "length" }` that names climbs and
 adds sprints. The report on stderr shows length, climbing, the steepest grade
 and every climb, with the deviation from `--target-length` / `--target-climb`;
 nothing is scaled to hit a target. A route without `map` gets its own
 generated island in 3D.
+
+## Famous climbs
+
+Five real climbs, each a world of its own under **Climbs** in the start menu:
+
+| Route | From | Length | Up | Published |
+| --- | --- | --- | --- | --- |
+| *Sa Calobra* | Port de Sa Calobra, Mallorca | 9.6 km | 648 m | 9.5 km, 668 m |
+| *Alpe d'Huez* | Le Bourg-d'Oisans | 13.8 km | 1,107 m | 13.8 km, 1,120 m |
+| *Mont Ventoux* | Bédoin | 21.5 km | 1,579 m | 21.5 km, 1,610 m |
+| *Passo dello Stelvio* | Prato allo Stelvio | 24.8 km | 1,847 m | 24.3 km, 1,808 m |
+| *Col du Tourmalet* | Luz-Saint-Sauveur | 18.9 km | 1,391 m | 19 km, 1,404 m |
+
+They are ridden one way: you start at the bottom, and the ride finishes at the top. Riders on the
+same climb see each other and draft, and bots leave at the top. There are no laps, so there are no
+races and no scheduled events on them.
+
+One command makes a climb from a GPX of its road, ridden uphill:
+
+```
+make climb GPX=track.gpx ID=my-climb NAME="My Climb" ARGS="--geo 37.6,3 --to-top"
+```
+
+`tools/climb.mjs` takes the heights from the Copernicus elevation model instead of the GPX
+(`--keep-elevation` keeps the file's), smooths them over 120 m, caps ramps at about 11.5 % over 50 m
+and writes `routes/my-climb.json`. `--to-top` ends it at the highest point. Give each climb a `--geo` at
+sea, so an exported ride doesn't land on the real road and its segments.
+
+The bundled ones are listed in `routes/sources/climbs.json` with the published figures; a test keeps
+each within 4 % of them. `make climbs` converts their GPX files again, `make climbs ARGS=--fetch` also
+routes the roads over OpenStreetMap again. The world around a climb is generated, not the real
+mountain. Tunnels and galleries are ridden in the open.
+
+Road geometry of all five © OpenStreetMap contributors, ODbL. Elevation: Copernicus DEM GLO-30
+© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the
+European Union and ESA. Both notices are also in each GPX in `routes/sources/`.
 
 ## Lanzarote Lava 180
 

@@ -8,10 +8,12 @@ export const MENU_PAGES = ["overview", "view", "vehicle", "race", "events", "tra
 // The studio's View page would hold only road controls.
 const STUDIO_HIDDEN = new Set(["view", "vehicle", "race", "events"]);
 
-export function visiblePages({ studio, solo = false, hasEvents, hasGoals = false }) {
+export function visiblePages({ studio, solo = false, oneWay = false, hasEvents, hasGoals = false }) {
   return MENU_PAGES.filter((id) => {
     if (studio && STUDIO_HIDDEN.has(id)) return false;
     if (solo && (id === "vehicle" || id === "race" || id === "events")) return false;
+    // Races ride laps.
+    if (oneWay && id === "race") return false;
     if (id === "events" && !hasEvents) return false;
     if (id === "goals" && !hasGoals) return false;
     return true;

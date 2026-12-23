@@ -173,6 +173,12 @@ test("the activity tabs: only what the server offers, events with their count an
   assert.equal(activityTabs(worlds, [{ id: "c", joinable: false, countdown: "running" }]).at(-1).live, true);
 });
 
+test("climbs ridden to the top have a tab of their own", () => {
+  const all = routesOf({ routes: [...routes, { id: "ventoux", name: "Mont Ventoux", one_way: true }] });
+  assert.deepEqual(activityTabs(all, []).map((tab) => [tab.id, tab.count]), [["ride", 3], ["climb", 1], ["workout", 1]]);
+  assert.deepEqual(routesFor("climb", all).map((route) => route.id), ["ventoux"]);
+});
+
 test("the shown activity: the chosen tab while it exists, else the picked card's", () => {
   const tabs = activityTabs(routesOf({ routes }), []);
   assert.equal(shownActivity(tabs, "events", { id: "col" }), "ride");

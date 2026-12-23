@@ -185,6 +185,9 @@ pub struct RouteSummary {
     /// Riders of other apps ride this route too (OpenBikeNet is connected); absent otherwise.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub shared: bool,
+    /// Ridden once from start to finish instead of in laps; absent for loops.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub one_way: bool,
 }
 
 impl RouteSummary {
@@ -199,6 +202,7 @@ impl RouteSummary {
             players: entry.game.players_on(&entry.file.id),
             phone_players: entry.game.phones_on(&entry.file.id),
             shared: entry.shared,
+            one_way: !entry.file.is_loop,
         }
     }
 }

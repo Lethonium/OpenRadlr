@@ -178,3 +178,9 @@ for (const [metres, code] of [[10, "short"], [110000, "long"]]) {
     assert.throws(() => gpxToRoute(track, { local: true }), { code });
   });
 }
+
+test("a one-way route keeps its ends apart, even when they are close", () => {
+  const bend = loopWith((d) => d * 0.05, 3000);
+  const { route } = gpxToRoute(gpxOf(bend), { id: "x", name: "X", oneWay: true });
+  assert.equal(route.loop, false);
+});

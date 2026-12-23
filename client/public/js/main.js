@@ -72,6 +72,7 @@ import { dragCrop, initialCrop, zoomCrop } from "./view/boardCrop.js";
 import { boardErrorKey, myBoardsLines, thumbSize } from "./view/myBoardsView.js";
 import { joinAtMetres } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
+import { atTheEnd } from "./ride/oneWay.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
@@ -1048,7 +1049,7 @@ const app = {
   seasonMode: seasonState().mode,
   season: seasonState().season,
   biome: biomeForSeason(seasonState().season),
-  /** The start menu's tab ("ride", "studio", "workout", "events"); null: the picked card's. */
+  /** The start menu's tab ("ride", "climb", "studio", "workout", "events"); null: the picked card's. */
   activity: null,
   /** The route the Ride tab goes back to. */
   rideRouteId: readSetting(ROUTE_KEY),
@@ -2533,7 +2534,7 @@ function renderStartMenu() {
   $("setup").dataset.activity = activity;
   $("gpx-picker").hidden = activity !== "ride";
   gpxPicker.show(selected);
-  $("buddy-field").hidden = activity !== "ride" || !selected || selected.shared === true;
+  $("buddy-field").hidden = (activity !== "ride" && activity !== "climb") || !selected || selected.shared === true;
   $("activity-tabs").hidden = tabs.length < 2;
   renderActivityTabs($("activity-tabs"), tabs, activity, (id) => {
     app.activity = id;
@@ -3768,6 +3769,8 @@ function wireConnection(connection) {
       app.rideDistance = app.capture.distance;
       if (trackDistance && !app.workout && !app.finished) collectCafeStamp(before, me?.road);
     }
+    // At the top of a climb the ride is over. After this state is handled, so the last metres count.
+    if (!app.workout && !app.ride?.solo && atTheEnd(app.route, me)) queueMicrotask(() => { if (connection === app.connection) finishRide(); });
   });
   on("studio_state", (message) => {
     app.state = message;
@@ -7343,7 +7346,7 @@ function initMenu() {
 
 /** The menu's pages for this ride. */
 function menuPages(rows = menuEventRows()) {
-  return visiblePages({ studio: Boolean(app.studio), solo: app.ride?.solo, hasEvents: rows.length > 0, hasGoals: liveGoals().length > 0 });
+  return visiblePages({ studio: Boolean(app.studio), solo: app.ride?.solo, oneWay: app.rideRoute?.loop === false, hasEvents: rows.length > 0, hasGoals: liveGoals().length > 0 });
 }
 
 /** What the Overview page shows: the recording so far and the live figures of the HUD. */

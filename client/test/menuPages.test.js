@@ -110,3 +110,7 @@ test("training status in the studio is its trainer mode", () => {
 test("solo GPX riders can change view and train without the multiplayer pages", () => {
   assert.deepEqual(visiblePages({ solo: true, hasEvents: true }), ["overview", "view", "training", "settings"]);
 });
+
+test("a one-way climb has no race page: races ride laps", () => {
+  assert.ok(!visiblePages({ oneWay: true, hasEvents: false }).includes("race"));
+});

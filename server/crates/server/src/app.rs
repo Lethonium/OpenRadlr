@@ -139,6 +139,8 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
     let route_list: Vec<(String, String, f64)> = groups
         .iter()
         .flat_map(|(_, group)| group)
+        // Races ride laps, and a group ride would end at the top: no events on one-way routes yet.
+        .filter(|file| file.is_loop)
         .map(|file| {
             file.to_route()
                 .map(|route| (file.id.clone(), file.name.clone(), route.length()))

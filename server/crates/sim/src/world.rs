@@ -259,6 +259,8 @@ pub enum WorldError {
     OffRoute,
     /// An event is scheduled on the route: no manual races.
     EventScheduled,
+    /// Races ride laps, a one-way route has none.
+    OneWay,
     NoSuchVehicle,
     VehicleFull,
     /// Only the captain steers.
@@ -284,6 +286,7 @@ impl fmt::Display for WorldError {
             WorldError::Racing => write!(f, "race entrants can't turn off their route"),
             WorldError::OffRoute => write!(f, "races are ridden on a route: ride back onto one first"),
             WorldError::EventScheduled => write!(f, "an event is scheduled on this route"),
+            WorldError::OneWay => write!(f, "there are no races on a one-way route"),
             WorldError::NoSuchVehicle => write!(f, "there is no such vehicle"),
             WorldError::VehicleFull => write!(f, "the vehicle has no free seat"),
             WorldError::NotCaptain => write!(f, "only the captain steers the vehicle"),
@@ -823,6 +826,9 @@ impl World {
         if state.reserved {
             return Err(WorldError::EventScheduled);
         }
+        if self.routes[route].is_one_way() {
+            return Err(WorldError::OneWay);
+        }
         let event = state.race.request_start(laps).map_err(WorldError::Race)?;
         state.entrants.clear();
         if let Some(id) = starter.filter(|id| self.riders.get(id).is_some_and(|r| r.route == route)) {
@@ -1252,8 +1258,7 @@ impl World {
         let Some(rider) = self.riders.get_mut(&id) else {
             return;
         };
-        let length = self.routes[rider.route].length();
-        rider.position = position.rem_euclid(length);
+        rider.position = self.routes[rider.route].wrap(position);
     }
 
     fn update_race_progress(&mut self, route: RouteIndex) {
@@ -1453,11 +1458,25 @@ impl World {
         !self.config.routes_without_bots.iter().any(|r| r == id)
     }
 
+    /// Bots at the end of a one-way route leave; new ones start further down.
+    fn retire_arrived_bots(&mut self) {
+        let arrived: Vec<RiderId> = self
+            .riders
+            .values()
+            .filter(|r| r.is_bot() && self.routes[r.route].is_end(r.position) && !self.seat_of.contains_key(&r.id))
+            .map(|r| r.id)
+            .collect();
+        for id in arrived {
+            self.leave_without_rebalance(id);
+        }
+    }
+
     /// Keeps every route at `target_riders`: company for its humans first
     /// (far bots making room), then groups where the route is emptiest;
     /// surplus bots leave once no human is nearby.
     fn balance_population(&mut self) {
         self.retire_buddies();
+        self.retire_arrived_bots();
         for route in 0..self.routes.len() {
             let target = if self.has_bots(route) {
                 self.config.target_riders
@@ -1504,8 +1523,8 @@ impl World {
     fn keeps_company(&self, route: RouteIndex, at: f64, bot: f64) -> bool {
         let line = &self.routes[route];
         let ahead = line.forward_gap(at, bot);
-        ahead <= self.config.company_radius_m.min(line.length() / 2.0)
-            || line.length() - ahead <= self.config.company_behind_m
+        ahead <= self.config.company_radius_m.min(line.circuit() / 2.0)
+            || line.circuit() - ahead <= self.config.company_behind_m
     }
 
     /// Bots of `route` keeping the human at route position `at` company.
@@ -1640,6 +1659,10 @@ impl World {
                 -self.rng.range_f64(350.0, 600.0)
             };
             let position = self.routes[route].wrap(at + offset);
+            // Past the ends of a one-way route there is no road to start on.
+            if self.routes[route].is_one_way() && position != at + offset {
+                continue;
+            }
             let xy = self.routes[route].position_at(position);
             if humans.iter().all(|&h| distance(h, xy) >= self.config.spawn_clear_m) {
                 return Some((position, level * factor));
@@ -1855,7 +1878,7 @@ impl World {
                 } else {
                     let all_behind = mates
                         .iter()
-                        .all(|&p| route.forward_gap(p, rider.position) < route.length() / 2.0);
+                        .all(|&p| route.forward_gap(p, rider.position) < route.circuit() / 2.0);
                     waiting_for_group = all_behind && nearest > GROUP_WAIT_M;
                 }
             }
@@ -1944,6 +1967,9 @@ impl Roads<'_> {
         let Some(network) = self.network else {
             let route = &self.routes[rider.route];
             rider.position = route.wrap(rider.position + advance);
+            if route.is_end(rider.position) {
+                rider.speed = 0.0;
+            }
             return;
         };
         if let Some(mut off) = rider.off_route {
@@ -2038,7 +2064,7 @@ impl Field<'_> {
             .filter(|s| s.id != me.id && s.route == me.route && s.on_route && me.on_route)
             .filter(|s| (s.lane - lane).abs() < s.half_width.max(me.half_width))
             .map(|s| route.forward_gap(s.position, me.position))
-            .filter(|&gap| gap > 0.0 && gap < route.length() / 2.0)
+            .filter(|&gap| gap > 0.0 && gap < route.circuit() / 2.0)
             .min_by(f64::total_cmp)
     }
 
@@ -2049,10 +2075,10 @@ impl Field<'_> {
         if s.route == me.route && s.on_route && me.on_route {
             let route = &self.routes[me.route];
             let gap = route.forward_gap(me.position, s.position);
-            return Some(if gap < route.length() / 2.0 {
+            return Some(if gap < route.circuit() / 2.0 {
                 gap
             } else {
-                gap - route.length()
+                gap - route.circuit()
             });
         }
         let ((step, offset, next), (theirs, their_offset, _)) = (me.road?, s.road?);
@@ -2130,7 +2156,7 @@ impl Field<'_> {
 mod tests {
     use super::*;
     use crate::rng::SplitMix64;
-    use crate::route::tests::{flat_loop, square_loop, step};
+    use crate::route::tests::{flat_loop, one_way_climb, square_loop, step};
     use crate::route::{Marker, Point, RouteSpec, WalkStep};
 
     pub(super) const DT: f64 = 0.05;
@@ -2198,6 +2224,47 @@ mod tests {
         assert!(!world.entrants(0).any(|id| id == pacer));
         world.leave(me);
         assert!(world.rider(pacer).is_some());
+    }
+
+    #[test]
+    fn a_rider_stays_at_the_end_of_a_one_way_route() {
+        let mut world = world_with(
+            one_way_climb(),
+            SimConfig {
+                target_riders: 0,
+                ..SimConfig::default()
+            },
+        );
+        let me = world.join_human("Anna", 75.0);
+        world.place_at(me, 995.0);
+        for _ in 0..200 {
+            world.set_telemetry(me, 300.0, None).unwrap();
+            world.tick(DT);
+        }
+        let rider = world.rider(me).unwrap();
+        assert_eq!((rider.position, rider.speed), (1000.0, 0.0));
+    }
+
+    #[test]
+    fn bots_at_the_end_of_a_one_way_route_make_room_for_new_ones() {
+        let mut world = world_with(
+            one_way_climb(),
+            SimConfig {
+                target_riders: 3,
+                ..SimConfig::default()
+            },
+        );
+        let first = world.riders().next().unwrap().id;
+        world.place_at(first, 1000.0);
+        world.tick(DT);
+        assert!(world.rider(first).is_none());
+        assert_eq!(world.riders().count(), 3);
+    }
+
+    #[test]
+    fn a_one_way_route_has_no_races() {
+        let mut world = world_with(one_way_climb(), SimConfig::default());
+        assert_eq!(world.start_race(1, None), Err(WorldError::OneWay));
     }
 
     #[test]

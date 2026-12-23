@@ -97,6 +97,9 @@ uploaded to Strava.
   (Full body, Core, Tabata), do timed exercises at the outdoor gym next to the
   start café and watch your avatar do them on the mat, visible to everyone
   passing ([docs/workouts.md](docs/workouts.md)).
+- **Famous climbs** — Alpe d'Huez, Mont Ventoux, the Stelvio, the Tourmalet and
+  Sa Calobra from open map data, ridden from the bottom to the top
+  ([docs/routes.md](docs/routes.md#famous-climbs)).
 - **Scheduled events** — a group ride every hour and a race every two, with a
   lobby; in group rides the strong share power with those behind, and bots are
   matched to the riders ([docs/events.md](docs/events.md)).

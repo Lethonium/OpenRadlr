@@ -217,6 +217,12 @@ check: lint test ## Everything CI runs
 routes: ## Regenerate the bundled map's road network and routes (tools/valley-map.mjs)
 	$(NODE) tools/valley-map.mjs
 
+.PHONY: climb climbs
+climb: ## Turn a GPX of a climb into a one-way route: make climb GPX=track.gpx ID=my-climb NAME="My Climb" [ARGS="--to-top"]
+	$(NODE) tools/climb.mjs "$(GPX)" --id "$(ID)" --name "$(NAME)" $(ARGS)
+climbs: ## Regenerate the bundled famous climbs (tools/climb.mjs; ARGS=--fetch routes their roads again)
+	$(NODE) tools/climb.mjs --bundled $(ARGS)
+
 .PHONY: person
 person: client/node_modules ## Rebuild the rider's body from MakeHuman's CC0 mesh (tools/person/build.mjs; needs Node and the network once)
 	$(NODE) tools/person/build.mjs
