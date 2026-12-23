@@ -9,7 +9,7 @@ import { eventRows } from "../public/js/view/events.js";
 test("a Bluetooth rider can explicitly choose a strap alone", () => {
   const modes = rideModes({ info: {}, bluetooth: true });
   assert.equal(chooseRideMode("hr", modes, true), "hr");
-  assert.deepEqual(addonsShown("hr", true), { hr: true, controller: false });
+  assert.deepEqual(addonsShown("hr", true), { hr: true, controller: false, meter: false });
   assert.ok(!rideModes({ info: {}, bluetooth: false }).some((mode) => mode.id === "hr"));
 });
 
