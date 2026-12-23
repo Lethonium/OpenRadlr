@@ -432,6 +432,7 @@ label.m-btn { color: var(--m-ink); }
 .welcome-head { display: flex; align-items: center; justify-content: space-between; gap: var(--m-s3); }
 .welcome-page { display: grid; gap: var(--m-s4); }
 .welcome-page[hidden] { display: none; }
+.welcome-page .m-cards { --m-card-min: 96px; }
 .m-confirm .m-row .m-btn { flex: 1 1 140px; }
 
 
