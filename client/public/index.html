@@ -65,6 +65,7 @@
     <link rel="modulepreload" href="js/profile/segmentBests.js" />
     <link rel="modulepreload" href="js/profile/snapshotSync.js" />
     <link rel="modulepreload" href="js/profile/stats.js" />
+    <link rel="modulepreload" href="js/profile/trainingForm.js" />
     <link rel="modulepreload" href="js/profile/workoutLibrary.js" />
     <link rel="modulepreload" href="js/ride/afkPrompt.js" />
     <link rel="modulepreload" href="js/ride/blocklist.js" />
@@ -72,6 +73,7 @@
     <link rel="modulepreload" href="js/ride/climbFeel.js" />
     <link rel="modulepreload" href="js/ride/difficulty.js" />
     <link rel="modulepreload" href="js/ride/draft.js" />
+    <link rel="modulepreload" href="js/ride/ergFile.js" />
     <link rel="modulepreload" href="js/ride/finishController.js" />
     <link rel="modulepreload" href="js/ride/ftpEstimate.js" />
     <link rel="modulepreload" href="js/ride/ftpTestSession.js" />
@@ -638,6 +640,10 @@
                       <span class="m-field-label" data-i18n="rider.autoPause">Auto-pause when I stop</span>
                       <input id="auto-pause" class="m-switch" type="checkbox" role="switch" />
                     </label>
+                    <label class="m-switch-row">
+                      <span class="m-field-label" data-i18n="cheer.setting">Show cheers from other riders</span>
+                      <input id="show-cheers" class="m-switch" type="checkbox" role="switch" checked />
+                    </label>
                     <div class="m-field ride-only" id="difficulty-row">
                       <span class="m-field-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
                       <input id="difficulty" name="difficulty" type="range" min="0" max="100" step="5" aria-labelledby="difficulty-label" aria-describedby="difficulty-hint" />
@@ -768,6 +774,19 @@
                       <p id="profile-ftp" class="m-hint"></p>
                       <button type="button" id="profile-goals-link" class="goal-link" hidden></button>
                       <p id="profile-empty" class="m-hint" hidden></p>
+                    </section>
+                    <section id="training-form-panel" class="m-panel m-glass m-wide" hidden>
+                      <h3 data-i18n="profilePage.form.title">Fitness and fatigue</h3>
+                      <div id="training-form" class="training-form">
+                        <p><strong id="training-form-state"></strong> <span id="training-form-detail"></span></p>
+                        <svg id="training-form-chart" class="ride-chart" role="img"></svg>
+                        <ul class="profile-legend">
+                          <li class="legend-fitness" id="training-form-fitness"></li>
+                          <li class="legend-fatigue" id="training-form-fatigue"></li>
+                        </ul>
+                        <p class="m-hint" data-i18n="profilePage.form.about">Average load per day: one hour at your FTP is 100 points. Rides on the simulator, on phone paddles or with power estimated from heart rate don't count.</p>
+                      </div>
+                      <p id="training-form-note" class="m-hint" hidden data-i18n="profilePage.form.notEnough">Ride with a power meter or smart trainer a few times over three weeks. Then you see here whether your training is building up and when you are tired.</p>
                     </section>
                     <section id="profile-totals-panel" class="m-panel m-glass">
                       <h3 data-i18n="profilePage.totals">Totals</h3>
@@ -1360,7 +1379,7 @@
           <div class="drawer-head"><h2 data-i18n="drawer.riders">Riders</h2><button type="button" class="icon-button" data-close aria-label="Close" data-i18n-attr="aria-label:drawer.close">×</button></div>
           <p id="online-summary" class="field-hint" data-i18n="drawer.countingRiders">Counting riders…</p>
           <ol id="rider-list" class="rider-list"></ol>
-          <p class="field-hint" data-i18n="moderation.listHint">Tap a rider or a message to report or block them.</p>
+          <p class="field-hint" data-i18n="moderation.listHint">Tap a rider or a message to cheer, report or block them.</p>
           <h3 id="bot-heading" class="rider-subhead" hidden data-i18n="drawer.botsNearby">Bots nearby</h3>
           <ol id="bot-list" class="rider-list bots" hidden></ol>
           <h2 data-i18n="drawer.feed">Feed</h2>
@@ -1514,7 +1533,7 @@
                           </div>
                         </div>
                       </section>
-                      <input id="workout-file" type="file" accept=".zwo,.xml,application/xml,text/xml,application/octet-stream" hidden />
+                      <input id="workout-file" type="file" accept=".zwo,.erg,.mrc,.xml,application/xml,text/xml,text/plain,application/octet-stream" hidden />
                     </div>
                     <div id="workout-running" class="m-row m-row-start" hidden>
                       <button type="button" id="workout-skip" class="m-btn" data-i18n="ride.skipBlock">Skip block</button>
@@ -1761,6 +1780,7 @@
           <div class="m-confirm-scrim"></div>
           <div class="m-confirm m-glass">
             <h2 id="rider-actions-title" class="m-display"></h2>
+            <button type="button" id="rider-actions-cheer" class="m-btn m-strong" data-i18n="cheer.send">Cheer</button>
             <p id="rider-actions-text" data-i18n="moderation.text">Report tells the people who run this server, with this rider's name and last messages. Block hides their messages on this device.</p>
             <div class="m-field">
               <div class="m-field-label"><span id="rider-actions-why" data-i18n="moderation.why">What's wrong?</span></div>

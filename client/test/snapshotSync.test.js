@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { PLANS } from "../public/js/profile/planLibrary.js";
 import { FIELDS_KEY, LEMONS_FROM_KEY, adoptSnapshots, syncSection } from "../public/js/profile/snapshotSync.js";
 
 const PROFILE = "openride.profile.v1";
@@ -8,6 +9,7 @@ const GOALS = "openradlr.goals";
 const LEMONS = "openradlr.lemons";
 const SUMMITS = "openradlr.summits";
 const ACHIEVEMENTS = "openradlr.achievements";
+const STAMPS = "openradlr.cafeStamps";
 
 function memoryStorage(entries = {}) {
   const map = new Map(Object.entries(entries));
@@ -23,8 +25,8 @@ const profile = (fields) => JSON.stringify(fields);
 const readProfile = (storage) => JSON.parse(storage.getItem(PROFILE));
 
 /** Another device's snapshot as `syncSection` would publish it. */
-function remote(riderId, { fields = {}, lemonsOwn = 0, summits = [], achievements = {}, bestLaps = [] } = {}) {
-  return { riderId, snapshot: { sync: { version: 1, fields, lemonsOwn }, progress: { summits, lemons: lemonsOwn, achievements }, bestLaps } };
+function remote(riderId, { fields = {}, lemonsOwn = 0, summits = [], achievements = {}, cafeStamps, bestLaps = [] } = {}) {
+  return { riderId, snapshot: { sync: { version: 1, fields, lemonsOwn }, progress: { summits, lemons: lemonsOwn, achievements, cafeStamps }, bestLaps } };
 }
 
 async function adopt(storage, remotes, { now = 1000, ghosts = memoryStore(), riders } = {}) {
@@ -103,6 +105,50 @@ test("the rider's training plan follows their account as one setting", async () 
   assert.equal(other.getItem(key), value);
 });
 
+const PLAN = "openradlr.trainingPlan";
+const planText = (fields) => JSON.stringify({ version: 1, id: "return", startedAt: 100, done: [], moves: {}, ...fields });
+
+/** The plan here after a run that finds `theirs` on the account; `at` is when each side last changed its plan. */
+async function adoptPlan(mine, theirs, { mineAt = 10, at = 20 } = {}) {
+  const storage = memoryStorage({ [PLAN]: mine, [FIELDS_KEY]: JSON.stringify({ trainingPlan: { value: mine, at: mineAt } }) });
+  const { changed } = await adopt(storage, [remote("r2", { fields: { trainingPlan: { value: theirs, at } } })]);
+  return { changed, storage, plan: JSON.parse(storage.getItem(PLAN)) };
+}
+
+const [FIRST, SECOND] = Object.keys(PLANS.find((plan) => plan.id === "return").weeks[0]).map((day) => `0.${day}`);
+
+test("sessions finished on two devices both stay done, whichever changed last", async () => {
+  for (const at of [5, 10, 20]) {
+    const { changed, plan } = await adoptPlan(planText({ done: [FIRST] }), planText({ done: [SECOND] }), { at });
+    assert.equal(changed, true);
+    assert.deepEqual(plan.done, [FIRST, SECOND]);
+  }
+});
+
+test("two devices with the same plan end up with the same ticks", async () => {
+  const { storage } = await adoptPlan(planText({ done: [FIRST] }), planText({ done: [SECOND] }));
+  const other = await adoptPlan(planText({ done: [SECOND] }), planText({ done: [FIRST] }), { mineAt: 20, at: 10 });
+  assert.equal(other.storage.getItem(PLAN), storage.getItem(PLAN));
+  const again = await adopt(storage, [{ riderId: "r2", snapshot: { sync: syncSection(other.storage) } }], { now: 2000 });
+  assert.equal(again.changed, false);
+});
+
+test("the newer copy of the same plan still says where its sessions were moved", async () => {
+  const { plan } = await adoptPlan(planText({ done: [FIRST], moves: { [SECOND]: 6 } }), planText({ moves: { [SECOND]: 7 } }));
+  assert.deepEqual(plan, { version: 1, id: "return", startedAt: 100, done: [FIRST], moves: { [SECOND]: 7 } });
+});
+
+test("a plan replaced or started again elsewhere replaces this one, without its ticks", async () => {
+  for (const fields of [{ id: PLANS.find((plan) => plan.id !== "return").id }, { startedAt: 200 }]) {
+    const { plan } = await adoptPlan(planText({ done: [FIRST] }), planText(fields));
+    assert.deepEqual(plan.done, []);
+  }
+});
+
+test("a plan left elsewhere is left here too", async () => {
+  assert.equal((await adoptPlan(planText({ done: [FIRST] }), null)).plan, null);
+});
+
 test("a value removed here syncs as removed", async () => {
   const storage = memoryStorage({ [GOALS]: "{}" });
   await adopt(storage, [], { now: 100 });
@@ -127,6 +173,38 @@ test("summits and achievements add up, each achievement dated by its first", asy
   await adopt(storage, [remote("r2", { summits: ["a", "b"], achievements: { firstRide: 300, climber: 900 } })]);
   assert.deepEqual(JSON.parse(storage.getItem(SUMMITS)).sort(), ["a", "b"]);
   assert.deepEqual(JSON.parse(storage.getItem(ACHIEVEMENTS)).earned, { firstRide: 300, century: 700, climber: 900 });
+});
+
+async function adoptStamps(mine, theirs) {
+  const storage = memoryStorage(mine ? { [STAMPS]: JSON.stringify(mine) } : {});
+  const { changed } = await adopt(storage, [remote("r2", { cafeStamps: theirs })]);
+  return { changed, stamps: JSON.parse(storage.getItem(STAMPS)) };
+}
+
+test("café stamps of different days add up, café by café", async () => {
+  const { changed, stamps } = await adoptStamps({ "hill-cafe": [3] }, { "hill-cafe": [1], "beach-cafe": [2] });
+  assert.equal(changed, true);
+  assert.deepEqual(stamps, { "hill-cafe": [1, 3], "beach-cafe": [2] });
+});
+
+test("a café stamp both devices have counts once", async () => {
+  const { stamps } = await adoptStamps({ "hill-cafe": [1, 2] }, { "hill-cafe": [2, 3] });
+  assert.deepEqual(stamps["hill-cafe"], [1, 2, 3]);
+});
+
+test("a café card stops at five stamps, and a full one stays as it is", async () => {
+  assert.equal((await adoptStamps({ "hill-cafe": [1, 2, 3] }, { "hill-cafe": [4, 5, 6] })).stamps["hill-cafe"].length, 5);
+  const full = await adoptStamps({ "hill-cafe": [5, 6, 7, 8, 9] }, { "hill-cafe": [1, 2] });
+  assert.equal(full.changed, false);
+  assert.deepEqual(full.stamps["hill-cafe"], [5, 6, 7, 8, 9]);
+});
+
+test("a snapshot with broken café stamps changes nothing", async () => {
+  for (const broken of [undefined, null, [], "x", { "hill-cafe": "1" }, { "hill-cafe": [1.5, "2"] }]) {
+    const { changed, stamps } = await adoptStamps({ "hill-cafe": [1] }, broken);
+    assert.equal(changed, false);
+    assert.deepEqual(stamps, { "hill-cafe": [1] });
+  }
 });
 
 test("lemons add up over the devices without counting any twice", async () => {

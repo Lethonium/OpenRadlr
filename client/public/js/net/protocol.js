@@ -75,6 +75,8 @@ export const ClientMessages = Object.freeze({
   stay: () => ({ type: "stay" }),
   resume: () => ({ type: "resume" }),
   chat: (text) => ({ type: "chat", text }),
+  /** A cheer for one other rider (#260). */
+  cheer: (riderId) => ({ type: "cheer", rider_id: riderId }),
   /** Reports another rider to the server's operator; `reason` is "chat", "name" or "other". */
   report: (riderId, reason) => ({ type: "report", rider_id: riderId, reason }),
   /** Leaving on purpose: the server removes the rider at once. */
@@ -89,7 +91,7 @@ export const ClientMessages = Object.freeze({
   display: (data) => ({ type: "display", data }),
 });
 
-const SERVER_TYPES = new Set(["welcome", "joined", "state", "studio_state", "resistance", "event", "chat", "error", "afk_warning", "pair_code", "paired", "pair_claimed", "watch_status", "display"]);
+const SERVER_TYPES = new Set(["welcome", "joined", "state", "studio_state", "resistance", "event", "chat", "cheer", "error", "afk_warning", "pair_code", "paired", "pair_claimed", "watch_status", "display"]);
 
 /**
  * Parses a server frame. Returns null for anything that is not a known message.
