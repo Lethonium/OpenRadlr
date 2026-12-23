@@ -3214,7 +3214,6 @@ body.riding {
   z-index: 6;
   max-width: calc(100% - 2 * var(--gap));
   max-height: calc(100% - var(--gap) * 2 - 52px);
-  overflow-y: auto;
 }
 
 .view-popover[hidden] {
