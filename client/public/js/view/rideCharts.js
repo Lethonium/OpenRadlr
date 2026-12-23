@@ -1,9 +1,9 @@
 /**
- * The charts of an opened ride, in the manner of a training platform's analysis:
+ * The charts of an opened ride and the profile's fitness chart, in the manner of a training platform's analysis:
  * the power curve (best power over a logarithmic time axis) and, for a ride with
  * its stream (ride/rideStream.js), the ride over time: power, its average, heart
- * rate and elevation. The models are pure (scales, paths, ticks); `drawCurve` and
- * `drawTimeline` turn them into SVG with the page's colours (styles.css).
+ * rate and elevation. The models are pure (scales, paths, ticks); `drawCurve`,
+ * `drawTimeline` and `drawForm` turn them into SVG with the page's colours (styles.css).
  */
 
 import { MAX_GAP_S, measuredPowerWork, mergedClosedPauses, pausedMsBetween } from "../ride/powerAnalysis.js";
@@ -259,6 +259,38 @@ export function timelineModel(recording, { width, height, buckets = Math.round(w
   return { plot, points, power, averagePower, averageY: fixed(toPowerY(averagePower)), heartRate, heartTicks, elevation, xTicks, yTicks: wattTicks(powerTop, toPowerY) };
 }
 
+/** Weeks between two dates of the fitness chart's axis, and the room a date needs. */
+const FORM_WEEKS = [1, 2, 4];
+const MIN_DATE_GAP_PX = 64;
+
+/**
+ * Fitness and fatigue per day on one axis, load points a day.
+ * @param {{t: number, fitness: number, fatigue: number}[]} days from profile/trainingForm.js
+ * @param {{width: number, height: number}} size
+ * @param {(ms: number) => string} dateLabel
+ */
+export function formModel(days, size, dateLabel) {
+  if (days.length < 2) return null;
+  const plot = plotOf(size);
+  const top = Math.max(5, niceMax(Math.max(...days.flatMap(({ fitness, fatigue }) => [fitness, fatigue]))));
+  const dayPx = (plot.right - plot.left) / (days.length - 1);
+  const toX = (index) => plot.left + index * dayPx;
+  const toY = (load) => plot.bottom - (load / top) * (plot.bottom - plot.top);
+  const points = days.map(({ t, fitness, fatigue }, i) => ({ t, fitness: Math.round(fitness), fatigue: Math.round(fatigue), x: fixed(toX(i)), y: fixed(toY(fitness)) }));
+  const step = [1, 2, 5, 10, 20, 25, 50, 100].find((s) => top / s <= 5) ?? 200;
+  const yTicks = [];
+  for (let load = 0; load <= top + 1e-9; load += step) yTicks.push({ y: fixed(toY(load)), label: String(load) });
+  // Dates count back from today, the day the rider looks for.
+  const every = 7 * (FORM_WEEKS.find((weeks) => weeks * 7 * dayPx >= MIN_DATE_GAP_PX) ?? FORM_WEEKS.at(-1));
+  const xTicks = [];
+  for (let i = days.length - 1; i >= 0; i -= every) xTicks.unshift({ x: fixed(toX(i)), label: dateLabel(days[i].t) });
+  return {
+    plot, points, xTicks, yTicks,
+    fitness: linePath(points),
+    fatigue: linePath(days.map(({ fatigue }, i) => ({ x: toX(i), y: toY(fatigue) }))),
+  };
+}
+
 // ---------------------------------------------------------------- drawing ---
 
 function node(tag, attributes = {}, text = null) {
@@ -355,4 +387,12 @@ export function drawTimeline(svg, model, size, { elevationText = (m) => `${m} m`
       .filter(Boolean)
       .join(" · "),
   );
+}
+
+/** Draws fitness and fatigue into `svg`; `describe` gives a day's readout. */
+export function drawForm(svg, model, size, describe) {
+  frame(svg, model, size);
+  svg.append(node("path", { class: "chart-line-fatigue", d: model.fatigue }));
+  svg.append(node("path", { class: "chart-line-fitness", d: model.fitness }));
+  follow(svg, model, model.points, describe);
 }

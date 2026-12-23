@@ -2658,7 +2658,7 @@ body.riding {
 
 /* --- profile dialog --------------------------------------------------- */
 
-/* The FTP chart's two lines: checked for colour-blind separation against the card. */
+/* The two lines of the FTP and the fitness chart: checked for colour-blind separation against the card. */
 .profile-dialog {
   --ftp-set: #e8650f;
   --ftp-estimate: #2596cf;
@@ -2704,6 +2704,19 @@ body.riding {
   border: 0;
   border-radius: 50%;
   background: var(--ftp-set);
+}
+
+.profile-legend .legend-fitness::before {
+  border-top-color: var(--ftp-estimate);
+}
+
+.training-form {
+  display: grid;
+  gap: var(--m-s3);
+}
+
+.training-form p {
+  margin: 0;
 }
 
 .rider-heading {
@@ -3201,7 +3214,6 @@ body.riding {
   z-index: 6;
   max-width: calc(100% - 2 * var(--gap));
   max-height: calc(100% - var(--gap) * 2 - 52px);
-  overflow-y: auto;
 }
 
 .view-popover[hidden] {
@@ -7581,6 +7593,18 @@ body.working-out #paddles {
   stroke-width: 1.5;
   stroke-linejoin: round;
   opacity: 0.9;
+}
+
+.chart-line-fitness,
+.chart-line-fatigue {
+  fill: none;
+  stroke: var(--ftp-set);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart-line-fitness {
+  stroke: var(--ftp-estimate);
 }
 
 .chart-area-elevation {

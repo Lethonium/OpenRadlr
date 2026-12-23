@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PROFILE_PAGES, RIDES_PAGE_SIZE, curveRows, dataRows, ftpChartLabel, ftpChartModel, overviewLines, rideExtras, rideRows, routeName } from "../public/js/view/profilePage.js";
+import { PROFILE_PAGES, RIDES_PAGE_SIZE, curveRows, dataRows, ftpChartLabel, ftpChartModel, overviewLines, rideExtras, rideRows, routeName, trainingFormTexts } from "../public/js/view/profilePage.js";
 
 const profile = { name: "Ralf", weightKg: 74, ftp: 245, ftpSource: "tested", ftpDate: null, levelW: 252, units: "metric" };
 const zero = { rides: 0, distanceM: 0, durationS: 0, elevationGainM: 0 };
@@ -251,4 +251,14 @@ test("progress with only café stamps can be deleted", () => {
   const [row] = dataRows([{ id: "progress", count: { summits: 0, lemons: 0, achievements: 0, stamps: 3 }, readable: true }]);
   assert.match(row.count, /3 café stamps/);
   assert.equal(row.canDelete, true);
+});
+
+test("trainingFormTexts: the state in words, and today's numbers in the legend and for screen readers", () => {
+  const days = [{ t: Date.UTC(2026, 9, 1, 12), fitness: 20.4, fatigue: 22 }, { t: Date.UTC(2026, 11, 22, 12), fitness: 33.6, fatigue: 48.2 }];
+  const texts = trainingFormTexts({ days, state: "tired" }, { locale: "en" });
+  assert.equal(texts.state, "Tired.");
+  assert.match(texts.fitness, /^Fitness 34:/);
+  assert.match(texts.fatigue, /^Fatigue 48:/);
+  assert.equal(texts.day(days[0]), "Oct 1 · Fitness 20 · Fatigue 22");
+  assert.equal(texts.label, "Fitness and fatigue since Oct 1: fitness went from 20 to 34, fatigue is 48 today. Tired.");
 });

@@ -113,6 +113,16 @@ export function createWorkout({ name, description = "", segments }) {
 export const totalDuration = (workout) => workout.segments.reduce((sum, s) => sum + s.durationS, 0);
 
 /**
+ * The planned load on rideLoad's scale: 100 points for an hour at FTP. The mean square of a linear
+ * ramp is (a² + ab + b²) / 3. Free blocks set no target, so they add nothing.
+ */
+export function plannedLoad(workout) {
+  const seconds = workout.segments.reduce((sum, { durationS, from, to, free }) =>
+    free ? sum : sum + durationS * (from * from + from * to + to * to) / 3, 0);
+  return Math.round(seconds / 3.6) / 10;
+}
+
+/**
  * Where we are in a workout after `elapsedS` seconds.
  * @returns {{finished: boolean, index: number, segment: Segment | null, fraction: number,
  *            segmentRemainingS: number, remainingS: number}}
