@@ -55,6 +55,7 @@ import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
 import { bindKeyboard } from "./input/keyboard.js";
 import { createGpxPicker } from "./view/gpxPicker.js";
 import { SoloRide } from "./ride/soloRide.js";
+import { categoryOf, raceOfMyWave } from "./ride/raceCategory.js";
 import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
@@ -2613,7 +2614,7 @@ function renderAdventMenu(routes = routesOf(app.info)) {
 /** The scheduled events from the last /api/info, with the server's clock carried forward. */
 function menuEventRows() {
   const info = app.info;
-  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer) }, enteredEventId()) : [];
+  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer), category: categoryOf(levelOf(app.profile), app.profile.weightKg), live: app.ride ? app.state?.event : null }, enteredEventId()) : [];
 }
 
 /** The scheduled events in the start menu's Events tab and the ride menu. */
@@ -2651,7 +2652,7 @@ function joinEventFromMenu(row) {
 function joinEventFromRide(row) {
   if (!app.connection) return;
   if (row.routeId === app.route?.id) {
-    app.connection.joinEvent(row.id, row.teamCode);
+    app.connection.joinEvent(row.id, row.teamCode, row.raceUp);
     if (row.teamCode) closeMenu();
     return;
   }
@@ -3372,7 +3373,7 @@ async function joinRide(restored = null, suggested = null) {
   if (app.ride !== ride) return connection.leave();
   if (route?.kind === "studio") closeMenuStage(null, null);
   if (!ride.solo && app.pendingEvent) {
-    connection.joinEvent(app.pendingEvent.id, app.pendingEvent.teamCode);
+    connection.joinEvent(app.pendingEvent.id, app.pendingEvent.teamCode, app.pendingEvent.raceUp);
     app.pendingEvent = null;
   }
   if (!ride.solo && boardCode) {
@@ -8291,7 +8292,7 @@ function updatePanels() {
   renderOnline();
   renderGoalLine();
   if (app.layout === "broadcast") renderRiderList($("hud-nearby"), nearbyRiders(me, app.state.riders, app.route, 7), app.riderId);
-  const race = app.state.race;
+  const race = raceOfMyWave(app.state.race, app.state.event, me);
   // Event results stay until the next race is called.
   if (race.phase === "countdown") {
     app.eventResults = null;

@@ -85,6 +85,32 @@ In a group ride the strong help the weak, so nobody rides alone:
 The ride screen shows it as `−50 W → Anna, Ben` (you give) or
 `+30 W from Chris` (you receive).
 
+## Race categories
+
+Scheduled races start in waves, so you race people of about your own level. Your
+[riding level](#riding-level) gives the category:
+
+| Category | Riding level |
+| --- | --- |
+| A | over 4.0 W/kg |
+| B | 3.2 to 4.0 W/kg |
+| C | 2.5 up to 3.2 W/kg |
+| D | under 2.5 W/kg |
+
+- The event list and the lobby banner show your category. Name tags and the results show
+  the letter too.
+- You can **race up** in a stronger category when you join, never down.
+- The strongest wave starts first, the next ones 15 seconds apart. A later wave waits on the
+  line and sees its own countdown. Its clock and its places start with it.
+- If you would be the only human in your wave, you ride with the next one: the stronger one if
+  there is somebody in it, else the weaker one. With nobody in either you race the bots of your
+  own category.
+- Nobody is stopped from riding above their category's level.
+
+The letters are the same in the game and in `client/public/js/ride/raceCategory.js`; the rules
+are in `server/crates/sim/src/category.rs`. Races started from the menu, group rides and team
+trials have no categories.
+
 ## Bots in events
 
 For races and group rides, event bots are drawn once, when the event starts, from the entrants' W/kg:
@@ -92,6 +118,9 @@ for each human 4 bots, up to 24 (a bots-only event has 12).
 
 - 70 % are pack bots at 0.95–1.10 × a human's W/kg.
 - 30 % are spread from 2.0 to 4.5 W/kg, widened to cover the humans.
+
+In a race each wave gets its own bots: 4 for each human in it, sharing the 24 between the
+waves. There the 30 % are spread over the category's range instead (A up to 4.8, D from 1.8 W/kg).
 
 They never change strength during the event. Bots are marked as bots in the
 lists and results.

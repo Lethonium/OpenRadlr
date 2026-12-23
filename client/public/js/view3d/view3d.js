@@ -1199,6 +1199,17 @@ export class View3D {
       badge.textContent = t("hrPower.badge");
       element.append(badge);
     }
+    // The race category comes and goes with the race.
+    let category = element.querySelector(".badge-category");
+    if (rider.category && !category) {
+      category = document.createElement("span");
+      category.className = "badge badge-category";
+      element.prepend(category);
+    }
+    if (category) {
+      category.textContent = rider.category ?? "";
+      category.hidden = !rider.category;
+    }
     if (rider.device === "paddle" && !element.querySelector(".badge-paddle")) {
       const badge = document.createElement("span");
       badge.className = "badge badge-paddle";

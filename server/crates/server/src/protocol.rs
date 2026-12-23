@@ -7,6 +7,7 @@ use crate::moderation::ReportReason;
 use crate::obn::remote::RemoteRider;
 use crate::screens::WatchView;
 use crate::studio_mirror::StudioSeat;
+use openradlr_sim::category::Category;
 use openradlr_sim::events::{EventInfo, EventKind, EventLength, EventNotice, EventResult, EventView, TeamStanding};
 use openradlr_sim::physics::RiderPhysics;
 use openradlr_sim::race::{RaceEvent, RacePhase, RaceResult};
@@ -126,6 +127,8 @@ pub enum ClientMessage {
     JoinEvent {
         event_id: String,
         team: Option<String>,
+        /// Racing up: a stronger category (`A` to `D`) than the rider's own.
+        category: Option<String>,
     },
     /// Withdraw from the scheduled event.
     LeaveEvent,
@@ -484,6 +487,22 @@ pub struct EventState {
     pub nth: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team: Option<TeamState>,
+    /// The waves of a race, strongest first; left out for other events.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub waves: Vec<WaveState>,
+    /// The viewer's wave in a race (`A` to `D`); before they enter, their level's category.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<&'static str>,
+}
+
+/// One start of a race.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WaveState {
+    pub category: &'static str,
+    /// Humans in it.
+    pub riders: usize,
+    /// Seconds until it starts; negative once it rides.
+    pub starts_in_s: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -534,6 +553,9 @@ pub struct EventResultState {
     pub rider_id: RiderId,
     pub name: String,
     pub is_bot: bool,
+    /// The race's wave; `place` and `time_s` count within it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub place: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -598,6 +620,9 @@ pub struct RiderState {
     pub road: Option<RoadState>,
     /// Current lap in a race (1-based), `None` outside a race.
     pub lap: Option<u32>,
+    /// The wave the rider races in (`A` to `D`); left out outside a race with waves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<&'static str>,
     /// Continuous lane position, 0 = leftmost lane.
     pub lane: f64,
     /// Speed in m/s.
@@ -665,6 +690,7 @@ impl RiderState {
             distance: round2(r.distance),
             road: None,
             lap: None,
+            category: None,
             lane: f64::from(r.id % u32::from(lanes.max(1))),
             speed: round2(r.speed),
             power: r.power.round(),
@@ -696,6 +722,7 @@ impl RiderState {
             distance: 0.0,
             road: None,
             lap: None,
+            category: None,
             lane: 0.0,
             speed: 0.0,
             power: s.power.round(),
@@ -804,6 +831,9 @@ pub struct RaceResultState {
     pub rider_id: RiderId,
     pub name: String,
     pub is_bot: bool,
+    /// The rider's wave; `time_s` counts from its start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<&'static str>,
     pub time_s: f64,
 }
 
@@ -830,6 +860,9 @@ pub enum GameEvent {
         rider_id: RiderId,
         name: String,
         is_bot: bool,
+        /// The rider's wave; `position` and `time_s` count within it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        category: Option<&'static str>,
         position: usize,
         time_s: f64,
     },
@@ -912,6 +945,7 @@ fn event_results(results: &[EventResult]) -> Vec<EventResultState> {
             rider_id: r.rider_id,
             name: r.name.clone(),
             is_bot: r.is_bot,
+            category: r.category.map(Category::letter),
             place: r.place,
             time_s: r.time_s.map(round2),
             distance_m: r.distance_m.round(),
@@ -950,6 +984,16 @@ pub fn event_state(world: &World, view: EventView) -> EventState {
             .map(|(rider_id, name)| EntrantState { rider_id, name })
             .collect(),
         entered: view.entered,
+        waves: view
+            .waves
+            .into_iter()
+            .map(|w| WaveState {
+                category: w.category.letter(),
+                riders: w.riders,
+                starts_in_s: round2(w.starts_in_s),
+            })
+            .collect(),
+        category: view.category.map(Category::letter),
         sharing: view.sharing.map(|flow: Flow| SharingState {
             gap_s: round1(flow.gap_s),
             given_w: flow.given_w.round(),
@@ -1032,6 +1076,7 @@ fn results(results: &[RaceResult]) -> Vec<RaceResultState> {
             rider_id: r.rider_id,
             name: r.name.clone(),
             is_bot: r.is_bot,
+            category: r.category.map(Category::letter),
             time_s: round2(r.time_s),
         })
         .collect()
@@ -1091,6 +1136,7 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
             }),
         }),
         lap,
+        category: r.race_wave.map(|w| w.category.letter()),
         lane: round2(r.lane),
         speed: round2(r.speed),
         power: r.power.round(),
@@ -1330,12 +1376,14 @@ pub fn event_message(
                     rider_id,
                     name,
                     is_bot,
+                    category,
                     position,
                     time_s,
                 } => GameEvent::RiderFinished {
                     rider_id,
                     name,
                     is_bot,
+                    category: category.map(Category::letter),
                     position,
                     time_s: round2(time_s),
                 },
@@ -1523,6 +1571,7 @@ mod tests {
             distance: 0.0,
             road: None,
             lap: None,
+            category: None,
             lane: 0.0,
             speed: 0.0,
             power: 0.0,
@@ -1793,7 +1842,8 @@ mod tests {
             ClientMessage::parse(r#"{"type":"join_event","event_id":"x"}"#).unwrap(),
             ClientMessage::JoinEvent {
                 event_id: "x".into(),
-                team: None
+                team: None,
+                category: None,
             }
         );
         assert_eq!(
@@ -1804,7 +1854,8 @@ mod tests {
             ClientMessage::parse(r#"{"type":"join_event","event_id":"tt","team":"AB"}"#).unwrap(),
             ClientMessage::JoinEvent {
                 event_id: "tt".into(),
-                team: Some("AB".into())
+                team: Some("AB".into()),
+                category: None,
             }
         );
         let json = ServerMessage::Event {

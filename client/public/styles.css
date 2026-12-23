@@ -3334,6 +3334,8 @@ body.riding {
 }
 
 .badge.badge-remote,
+.label3d .badge.badge-category { margin: 0 6px 0 0; font-weight: 700; }
+
 .label3d .badge.badge-remote {
   color: var(--remote);
   border-color: var(--remote);

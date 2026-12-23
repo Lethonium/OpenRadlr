@@ -18,11 +18,12 @@ use crate::bot::{
     pack_levels, BotBrain, BotProfile, BotSituation, BotTuning, LaneView, LineAhead, LineKind, Passer,
     DEFAULT_LEVEL_WKG,
 };
+use crate::category::{wave_starts, Category};
 use crate::drafting::DraftParams;
 use crate::names;
 use crate::network::{Network, RoadKey};
 use crate::physics::{self, Body, PhysicsParams, RiderPhysics, StepInput};
-use crate::race::{Race, RaceError, RaceEvent, RacePhase};
+use crate::race::{Race, RaceError, RaceEvent, RacePhase, RaceWave};
 use crate::rng::{RandomSource, SplitMix64};
 use crate::route::{MarkerKind, Route};
 use crate::sharing::SharingTuning;
@@ -147,6 +148,8 @@ pub struct Rider {
     /// Odometer reading at the race start, if this rider takes part in the race.
     pub race_start_odometer: Option<f64>,
     pub race_finished: bool,
+    /// The wave this rider starts in; held on the line until its start.
+    pub race_wave: Option<RaceWave>,
     /// The team's first entrant identifies its slipstream for this trial, even if they leave.
     pub draft_team: Option<RiderId>,
     /// Riding the network away from any route (`position` then counts the
@@ -192,6 +195,13 @@ impl Rider {
             Controller::Bot(brain) => brain.profile().pacer_wkg,
             Controller::Human { .. } => None,
         }
+    }
+
+    /// Whether the rider is still held on the line, `clock_s` into the race of their route.
+    pub fn waits_for_wave(&self, clock_s: Option<f64>) -> bool {
+        self.race_wave
+            .zip(clock_s)
+            .is_some_and(|(wave, clock)| clock < wave.starts_at_s)
     }
 
     /// Distance ridden in the current race, if participating.
@@ -670,6 +680,7 @@ impl World {
                 cadence: None,
                 race_start_odometer: None,
                 race_finished: false,
+                race_wave: None,
                 draft_team: None,
                 off_route: None,
                 turn: None,
@@ -860,6 +871,7 @@ impl World {
         if !self.races[rider.route].entrants.remove(&id) {
             return;
         }
+        rider.race_wave = None;
         if !rider.race_finished {
             rider.race_start_odometer = None;
         }
@@ -917,6 +929,7 @@ impl World {
             .copied()
             .collect();
         let race_laps: Vec<Option<u32>> = self.races.iter().map(|r| r.race.running_laps()).collect();
+        let race_clocks: Vec<Option<f64>> = self.races.iter().map(|r| r.race.elapsed_s()).collect();
         let lane_step = dt / self.config.lane_change_s.max(1e-6);
         let roads = Roads {
             routes: &self.routes,
@@ -1087,6 +1100,9 @@ impl World {
                 // The brake holds a parked rider at a stop, even on a descent.
                 rider.speed = (rider.speed - self.config.park_brake_mps2 * dt).max(0.0);
             }
+            if rider.waits_for_wave(race_clocks[rider.route]) {
+                rider.speed = 0.0;
+            }
             rider.accel = (rider.speed - speed_before) / dt;
             let advance = rider.speed * dt;
             roads.advance(rider, advance);
@@ -1159,7 +1175,9 @@ impl World {
     /// Puts the route's entrants on its start line; nobody else is moved. The
     /// race counts from the line, also for riders in the rows behind it.
     fn line_up_for_race(&mut self, route: RouteIndex) {
-        let ids: Vec<RiderId> = self.races[route].entrants.iter().copied().collect();
+        let mut ids: Vec<RiderId> = self.races[route].entrants.iter().copied().collect();
+        // Waves stand in the order they start in, the first one on the line.
+        ids.sort_by_key(|id| self.riders.get(id).and_then(|r| r.race_wave).map(|w| w.category));
         let behind = self.line_up(route, &ids);
         for rider in self.riders.values_mut().filter(|r| ids.contains(&r.id)) {
             rider.race_start_odometer = Some(rider.odometer + behind.get(&rider.id).copied().unwrap_or(0.0));
@@ -1222,7 +1240,10 @@ impl World {
         });
         for rider in finishers {
             rider.race_finished = true;
-            if let Some(event) = state.race.record_finish(rider.id, &rider.name, rider.is_bot()) {
+            if let Some(event) = state
+                .race
+                .record_finish(rider.id, &rider.name, rider.is_bot(), rider.race_wave)
+            {
                 self.events.push(WorldEvent::Race { route, event });
             }
         }
@@ -1245,6 +1266,7 @@ impl World {
         for rider in self.riders.values_mut().filter(|r| r.route == route) {
             rider.race_start_odometer = None;
             rider.race_finished = false;
+            rider.race_wave = None;
         }
         state.entrants.clear();
     }
@@ -1282,6 +1304,19 @@ impl World {
         laps: u32,
         entrants: &[RiderId],
     ) -> Result<(), WorldError> {
+        self.start_race_in_waves(route, laps, entrants, &BTreeMap::new())
+    }
+
+    /// [`World::start_scheduled_race`] with one start per category in `waves`, strongest
+    /// first: the later ones are held on the line (see [`wave_starts`]). Entrants without a
+    /// category start with the race.
+    pub fn start_race_in_waves(
+        &mut self,
+        route: RouteIndex,
+        laps: u32,
+        entrants: &[RiderId],
+        waves: &BTreeMap<RiderId, Category>,
+    ) -> Result<(), WorldError> {
         if route >= self.races.len() {
             return Err(WorldError::UnknownRoute(route));
         }
@@ -1301,9 +1336,14 @@ impl World {
                     .is_some_and(|r| r.route == route && r.off_route.is_none())
             })
             .collect();
+        let starts = wave_starts(&waves.values().copied().collect());
         for id in &valid {
             if let Some(rider) = self.riders.get_mut(id) {
                 rider.turn = None;
+                rider.race_wave = waves.get(id).map(|&category| RaceWave {
+                    category,
+                    starts_at_s: starts[&category],
+                });
             }
         }
         let state = &mut self.races[route];
@@ -1315,12 +1355,20 @@ impl World {
     }
 
     /// Spawns `count` bots on `route` matched to `levels_wkg` (they stay while
-    /// entered or in a group ride). Returns their ids.
-    pub fn spawn_event_bots(&mut self, route: RouteIndex, count: usize, levels_wkg: &[f64]) -> Vec<RiderId> {
+    /// entered or in a group ride), the ones beyond the pack over `spread_wkg`. Returns their ids.
+    pub fn spawn_event_bots(
+        &mut self,
+        route: RouteIndex,
+        count: usize,
+        levels_wkg: &[f64],
+        spread_wkg: (f64, f64),
+    ) -> Vec<RiderId> {
         if route >= self.routes.len() || !self.has_bots(route) {
             return Vec::new();
         }
-        (0..count).map(|_| self.spawn_bot_matched(route, levels_wkg)).collect()
+        (0..count)
+            .map(|_| self.spawn_bot_matched(route, levels_wkg, spread_wkg))
+            .collect()
     }
 
     pub(crate) fn set_draft_team(&mut self, id: RiderId, team: Option<RiderId>) {
@@ -1661,9 +1709,9 @@ impl World {
         names::generate_unique(self.rng.as_mut(), &taken)
     }
 
-    fn spawn_bot_matched(&mut self, route: RouteIndex, levels: &[f64]) -> RiderId {
+    fn spawn_bot_matched(&mut self, route: RouteIndex, levels: &[f64], spread: (f64, f64)) -> RiderId {
         let name = self.unique_name();
-        let profile = BotProfile::matched(&name, levels, self.rng.as_mut());
+        let profile = BotProfile::matched_within(&name, levels, spread, self.rng.as_mut());
         let lanes = self.routes[route].lanes();
         let lane = self.rng.index(usize::from(lanes)) as u8;
         let position = self.emptiest_position(route);
@@ -1701,6 +1749,7 @@ impl World {
                 cadence: None,
                 race_start_odometer: None,
                 race_finished: false,
+                race_wave: None,
                 draft_team: None,
                 off_route: None,
                 turn: None,
@@ -2285,7 +2334,7 @@ mod tests {
             Box::new(SplitMix64::new(7)),
         );
         let me = world.join_human_on(1, "Anna", 70.0).unwrap();
-        world.spawn_event_bots(1, 4, &[]);
+        world.spawn_event_bots(1, 4, &[], BotProfile::SPREAD_WKG);
         ride(&mut world, 5.0, &[(me, 200.0)]);
         let bots_on = |route| world.riders().filter(|r| r.route == route && r.is_bot()).count();
         assert_eq!(bots_on(0), 3);
@@ -3607,7 +3656,7 @@ mod tests {
             ..SimConfig::default()
         };
         let mut world = world_with(square_loop(), config);
-        let bots = world.spawn_event_bots(0, 6, &[3.0]);
+        let bots = world.spawn_event_bots(0, 6, &[3.0], BotProfile::SPREAD_WKG);
         assert_eq!(bots.len(), 6);
         for &id in &bots {
             world.set_group_ride(id, true);
@@ -3926,7 +3975,7 @@ mod tests {
     fn a_bot_sees_the_next_line_the_human_and_who_comes_past() {
         let mut world = empty_world(marked_loop());
         let anna = world.join_human("Anna", 70.0);
-        let bot = world.spawn_bot_matched(0, &[]);
+        let bot = world.spawn_bot_matched(0, &[], BotProfile::SPREAD_WKG);
         place(&mut world, bot, 1200.0, 8.0);
         place(&mut world, anna, 1205.0, 10.0);
         let seen = surroundings_of(&world, bot);
