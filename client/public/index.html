@@ -637,6 +637,10 @@
                       <span class="m-field-label" data-i18n="rider.autoPause">Auto-pause when I stop</span>
                       <input id="auto-pause" class="m-switch" type="checkbox" role="switch" />
                     </label>
+                    <label class="m-switch-row">
+                      <span class="m-field-label" data-i18n="cheer.setting">Show cheers from other riders</span>
+                      <input id="show-cheers" class="m-switch" type="checkbox" role="switch" checked />
+                    </label>
                     <div class="m-field ride-only" id="difficulty-row">
                       <span class="m-field-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
                       <input id="difficulty" name="difficulty" type="range" min="0" max="100" step="5" aria-labelledby="difficulty-label" aria-describedby="difficulty-hint" />
@@ -1359,7 +1363,7 @@
           <div class="drawer-head"><h2 data-i18n="drawer.riders">Riders</h2><button type="button" class="icon-button" data-close aria-label="Close" data-i18n-attr="aria-label:drawer.close">×</button></div>
           <p id="online-summary" class="field-hint" data-i18n="drawer.countingRiders">Counting riders…</p>
           <ol id="rider-list" class="rider-list"></ol>
-          <p class="field-hint" data-i18n="moderation.listHint">Tap a rider or a message to report or block them.</p>
+          <p class="field-hint" data-i18n="moderation.listHint">Tap a rider or a message to cheer, report or block them.</p>
           <h3 id="bot-heading" class="rider-subhead" hidden data-i18n="drawer.botsNearby">Bots nearby</h3>
           <ol id="bot-list" class="rider-list bots" hidden></ol>
           <h2 data-i18n="drawer.feed">Feed</h2>
@@ -1756,6 +1760,7 @@
           <div class="m-confirm-scrim"></div>
           <div class="m-confirm m-glass">
             <h2 id="rider-actions-title" class="m-display"></h2>
+            <button type="button" id="rider-actions-cheer" class="m-btn m-strong" data-i18n="cheer.send">Cheer</button>
             <p id="rider-actions-text" data-i18n="moderation.text">Report tells the people who run this server, with this rider's name and last messages. Block hides their messages on this device.</p>
             <div class="m-field">
               <div class="m-field-label"><span id="rider-actions-why" data-i18n="moderation.why">What's wrong?</span></div>

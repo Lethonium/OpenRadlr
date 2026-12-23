@@ -203,6 +203,21 @@ test("a report names the rider and the reason", async () => {
   assert.deepEqual(socket().sent.at(-1), { type: "report", rider_id: 7, reason: "name" });
 });
 
+test("a cheer names the rider it is for, and one from another rider comes in", async () => {
+  const { connection, socket } = connectionWithSocket();
+  const joined = connection.join({ name: "Anna", weightKg: 70 });
+  socket().open();
+  socket().receive({ type: "welcome" });
+  socket().receive({ type: "joined", rider_id: 1 });
+  await joined;
+  connection.cheer(7);
+  assert.deepEqual(socket().sent.at(-1), { type: "cheer", rider_id: 7 });
+  const cheers = [];
+  connection.on("cheer", ({ rider_id: id, name }) => cheers.push([id, name]));
+  socket().receive({ type: "cheer", rider_id: 7, name: "Ben" });
+  assert.deepEqual(cheers, [[7, "Ben"]]);
+});
+
 test("join sends resume fields and keeps the token", async () => {
   const { connection, socket } = connectionWithSocket();
   const joined = connection.join({ name: "Anna", weightKg: 70, resumeToken: "t", resume: { routeId: "r", distanceM: 12 } });

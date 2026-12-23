@@ -125,6 +125,10 @@ pub enum PlayerCommand {
     Chat {
         text: String,
     },
+    /// A cheer for another rider (#260).
+    Cheer {
+        rider_id: RiderId,
+    },
     Report {
         rider_id: RiderId,
         reason: ReportReason,
@@ -158,6 +162,11 @@ const REPORT_BURST: f64 = 3.0;
 /// Seconds until one more report is allowed.
 const REPORT_INTERVAL_S: f64 = 20.0;
 
+/// Cheers a connection may send at once: a small group in a row.
+const CHEER_BURST: f64 = 5.0;
+/// Seconds until one more cheer is allowed.
+const CHEER_INTERVAL_S: f64 = 10.0;
+
 pub struct Session {
     phase: Phase,
     info: Arc<ServerInfo>,
@@ -168,6 +177,7 @@ pub struct Session {
     display: TokenBucket,
     /// Reports: a few at once, then one every [`REPORT_INTERVAL_S`].
     reports: TokenBucket,
+    cheers: TokenBucket,
     dropped: u32,
     opened_s: f64,
     last_message_s: f64,
@@ -190,6 +200,7 @@ impl Session {
             vehicles: TokenBucket::new(limits.vehicle_burst, 1.0 / limits.vehicle_interval_s.max(0.001)),
             display: TokenBucket::new(2.0, 2.0),
             reports: TokenBucket::new(REPORT_BURST, 1.0 / REPORT_INTERVAL_S),
+            cheers: TokenBucket::new(CHEER_BURST, 1.0 / CHEER_INTERVAL_S),
             dropped: 0,
             opened_s: now_s,
             last_message_s: now_s,
@@ -466,6 +477,13 @@ impl Session {
                 }
             }
             (Phase::Joined(_), ClientMessage::Leave) => Action::Leave,
+            (Phase::Joined(_), ClientMessage::Cheer { rider_id }) => {
+                if self.cheers.allow(now_s) {
+                    Action::Forward(PlayerCommand::Cheer { rider_id })
+                } else {
+                    Action::Reply(ServerMessage::error("cheer_rate_limited", "a few cheers at a time"))
+                }
+            }
             (Phase::Joined(_), ClientMessage::Report { rider_id, reason }) => {
                 if self.reports.allow(now_s) {
                     Action::Forward(PlayerCommand::Report { rider_id, reason })
@@ -858,6 +876,20 @@ mod tests {
                 reason: ReportReason::Name
             })
         ));
+    }
+
+    #[test]
+    fn cheers_are_forwarded_up_to_their_own_limit() {
+        let mut s = joined_session();
+        let cheer = r#"{"type":"cheer","rider_id":7}"#;
+        for _ in 0..CHEER_BURST as usize {
+            assert!(matches!(
+                s.on_text(cheer, 1.0),
+                Action::Forward(PlayerCommand::Cheer { rider_id: 7 })
+            ));
+        }
+        assert!(is_error(&s.on_text(cheer, 1.0), "cheer_rate_limited"));
+        assert!(matches!(s.on_text(cheer, 1.0 + CHEER_INTERVAL_S), Action::Forward(_)));
     }
 
     #[test]

@@ -45,6 +45,10 @@ fn to_command(rider_id: RiderId, command: PlayerCommand) -> Command {
         PlayerCommand::LeaveEvent => Command::LeaveEvent { rider_id },
         PlayerCommand::Turn { edge } => Command::Turn { rider_id, edge },
         PlayerCommand::Chat { text } => Command::Chat { rider_id, text },
+        PlayerCommand::Cheer { rider_id: cheered } => Command::Cheer {
+            rider_id,
+            cheered_id: cheered,
+        },
         PlayerCommand::Report {
             rider_id: reported,
             reason,
