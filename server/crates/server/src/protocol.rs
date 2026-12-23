@@ -138,6 +138,10 @@ pub enum ClientMessage {
     Chat {
         text: String,
     },
+    /// A friendly "nice ride" for one other rider (#260); no reply.
+    Cheer {
+        rider_id: RiderId,
+    },
     /// Reports another rider to the operator: an offensive name, abusive chat or
     /// anything else. Logged with that rider's last chat lines; no reply.
     Report {
@@ -377,6 +381,11 @@ pub enum ServerMessage {
         rider_id: RiderId,
         name: String,
         text: String,
+    },
+    /// Another rider cheers for the receiver (#260).
+    Cheer {
+        rider_id: RiderId,
+        name: String,
     },
     Error {
         code: String,

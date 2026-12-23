@@ -1067,6 +1067,21 @@ impl GameCore {
         self.broadcast(&ServerMessage::Chat { rider_id, name, text });
     }
 
+    /// A cheer from one joined rider to another on this map; bots and riders of other apps have no
+    /// client to tell. A sink that has closed is noticed by the next broadcast.
+    pub fn cheer(&mut self, rider_id: RiderId, cheered_id: RiderId) {
+        if rider_id == cheered_id || !self.clients.contains_key(&rider_id) {
+            return;
+        }
+        let (Some(from), Some(cheered)) = (self.world.rider(rider_id), self.clients.get(&cheered_id)) else {
+            return;
+        };
+        let _ = cheered.sink.deliver(ServerMessage::Cheer {
+            rider_id,
+            name: from.name.clone(),
+        });
+    }
+
     /// A joined rider's report about another human rider, with what that rider said
     /// last; `None` for oneself, bots and riders this world doesn't know. A rider who
     /// left can still be reported for a while ([`crate::moderation::KEEP_AFTER_LEAVING_S`]).
@@ -1390,6 +1405,10 @@ impl Game for GameCore {
 
     fn chat(&mut self, rider_id: RiderId, text: &str) {
         GameCore::chat(self, rider_id, text);
+    }
+
+    fn cheer(&mut self, rider_id: RiderId, cheered_id: RiderId) {
+        GameCore::cheer(self, rider_id, cheered_id);
     }
 
     fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report> {
@@ -1790,6 +1809,36 @@ mod tests {
         assert!(
             log.contains("openradlr::report") && log.contains("rider=Ben") && log.contains("get lost"),
             "{log}"
+        );
+    }
+
+    #[test]
+    fn a_cheer_reaches_only_the_rider_it_is_for() {
+        let mut game = game(0, 10);
+        let (anna, anna_sink) = join(&mut game, "Anna");
+        let (ben, ben_sink) = join(&mut game, "Ben");
+        let (_, cleo_sink) = join(&mut game, "Cleo");
+        game.cheer(anna, ben);
+        let cheer = ServerMessage::Cheer {
+            rider_id: anna,
+            name: "Anna".into(),
+        };
+        assert_eq!(count(&ben_sink.take(), |m| *m == cheer), 1);
+        for sink in [&anna_sink, &cleo_sink] {
+            assert_eq!(count(&sink.take(), |m| matches!(m, ServerMessage::Cheer { .. })), 0);
+        }
+    }
+
+    #[test]
+    fn cheering_oneself_or_an_unknown_rider_does_nothing() {
+        let mut game = game(0, 10);
+        let (anna, anna_sink) = join(&mut game, "Anna");
+        game.cheer(anna, anna);
+        game.cheer(anna, 9999);
+        game.cheer(9999, anna);
+        assert_eq!(
+            count(&anna_sink.take(), |m| matches!(m, ServerMessage::Cheer { .. })),
+            0
         );
     }
 
