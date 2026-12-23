@@ -1069,6 +1069,7 @@ export default {
   "overview.ftpLine": "FTP {watts} W",
   "overview.chart": "Leistung, letzte 10 Minuten",
   "overview.chartLabel": "Leistungsdiagramm",
+  "zones.title": "Zeit in Leistungszonen",
   "overview.strip": "Aktuelle Leistung, Geschwindigkeit und Steigung",
   "lemons.picked.one": "🍋 Goldene Zitrone! {n} auf dieser Fahrt",
   "lemons.picked.other": "🍋 Goldene Zitrone! {n} auf dieser Fahrt",

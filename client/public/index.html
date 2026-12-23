@@ -178,6 +178,7 @@
     <link rel="modulepreload" href="js/view/workoutPicker.js" />
     <link rel="modulepreload" href="js/view/workoutStudioView.js" />
     <link rel="modulepreload" href="js/view/workoutView.js" />
+    <link rel="modulepreload" href="js/view/zoneTimes.js" />
     <link rel="modulepreload" href="js/view2d/viewMode.js" />
     <link rel="modulepreload" href="js/view3d/assets/riders/look.js" />
     <link rel="modulepreload" href="js/view3d/chaseCamera.js" />
@@ -1643,7 +1644,11 @@
             <p id="finish-tan" class="finish-goals" data-i18n="look.tanSharper" hidden>Your tan lines got sharper.</p>
             <p id="finish-goals" class="finish-goals" hidden></p>
             <canvas id="finish-chart" class="power-chart" role="img" aria-label="Power chart" data-i18n-attr="aria-label:overview.chartLabel"></canvas>
-            <table id="finish-splits" class="splits" hidden></table>
+            <section id="finish-zones" class="zone-times" hidden>
+              <h3 data-i18n="zones.title">Time in power zones</h3>
+              <ol id="finish-zones-list"></ol>
+            </section>
+            <div class="profile-splits"><table id="finish-splits" class="splits" hidden></table></div>
             <section id="ftp-prompt" class="ftp-prompt" aria-live="polite" hidden>
               <p id="ftp-prompt-title" class="ftp-prompt-title"></p>
               <p id="ftp-prompt-detail" class="muted"></p>

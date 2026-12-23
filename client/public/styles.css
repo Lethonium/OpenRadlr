@@ -3157,6 +3157,10 @@ body.riding {
   overflow-x: auto;
 }
 
+.profile-splits:has(> [hidden]) {
+  display: none;
+}
+
 .profile-splits th,
 .profile-splits td {
   white-space: nowrap;
@@ -7654,6 +7658,49 @@ body.working-out #paddles {
 .ride-chart-legend .legend-elevation::before {
   height: 8px;
   background: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+
+/* Time in power zones: zone, its watts, a bar and the time, the columns shared by all rows. */
+.m-modal .zone-times {
+  display: grid;
+  gap: 8px;
+}
+
+.zone-times ol {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--num);
+  font-size: 13px;
+}
+
+.zone-times li {
+  display: contents;
+}
+
+.zone-times li > span:first-of-type {
+  color: var(--muted);
+}
+
+.zone-times li > strong:last-child {
+  text-align: right;
+}
+
+.zone-time-bar {
+  height: 12px;
+}
+
+.zone-time-bar::before {
+  content: "";
+  display: block;
+  width: calc(var(--length) * 100%);
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--zone);
 }
 
 /* The curve's key figures under it: 5 s, 1, 5 and 20 min and the longest. */

@@ -1069,6 +1069,7 @@ export default {
   "overview.ftpLine": "FTP {watts} W",
   "overview.chart": "Puissance, 10 dernières minutes",
   "overview.chartLabel": "Graphique de puissance",
+  "zones.title": "Temps par zone de puissance",
   "overview.strip": "Puissance, vitesse et pente en direct",
   "lemons.picked.one": "🍋 Citron doré ! {n} sur cette sortie",
   "lemons.picked.other": "🍋 Citron doré ! {n} sur cette sortie",
