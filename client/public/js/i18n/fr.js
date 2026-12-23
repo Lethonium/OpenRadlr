@@ -964,6 +964,7 @@ export default {
   "setup.err.network": "Connexion impossible. Réveille-le avec quelques coups de pédale, ferme les autres applis qui l'utilisent, puis réessaie.",
   "setup.err.unknown": "Connexion impossible ({message}). Paramètres → Diagnostic des appareils donne les détails.",
   "setup.err.sameDevice": "C’est le home-trainer sur lequel tu roules. Choisis le capteur de puissance de ton vélo.",
+  "setup.err.sameMeter": "C’est ton capteur de puissance. Choisis ton home-trainer.",
   "setup.live.waiting": "Connecté · en attente de données…",
   "setup.live.silent": "Aucune donnée depuis {s} s : le home-trainer est-il réveillé et libre de toute autre appli ?",
   "setup.live.idle": "Connecté · pédale pour vérifier",

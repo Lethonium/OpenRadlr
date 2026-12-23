@@ -623,7 +623,7 @@ function drawVideoOverlay() {
   const riders = overlayDistances(scene.riders, app.riderId, shown, length);
   const shift = overlayShift(scene.riders, app.riderId, shown, length);
   const lemons = (app.lemonHunt?.lemons ?? []).map((lemon) => ({ ...lemon, distance: app.route.wrap(lemon.distance + shift) }));
-  app.videoOverlay.draw({ frame, shown, riders, myId: app.riderId, myCadence: app.session?.latest.cadence ?? 0, lemons, timeS: scene.timeS, colors: scene.colors, colourCode: scene.colourCode });
+  app.videoOverlay.draw({ frame, shown, riders, myId: app.riderId, myCadence: app.session?.freshReading().cadence ?? 0, lemons, timeS: scene.timeS, colors: scene.colors, colourCode: scene.colourCode });
 }
 
 function canLoadWorld() {
@@ -2701,7 +2701,7 @@ const hasController = (id) => app.controllers.some((c) => c.id === id);
 /** Each kind of device: through the chooser (`names`: only these) or, already granted, without it. */
 const DEVICES = {
   trainer: {
-    connect: (names) => SmartTrainer.connect(undefined, { log: deviceLog, names }),
+    connect: (names) => SmartTrainer.connect(undefined, { log: deviceLog, names, isTaken: (device) => device.id === app.powerMeter?.id }),
     open: (device) => SmartTrainer.open(device, { log: deviceLog }),
     use: (trainer) => useTrainer(trainer),
     has: () => Boolean(app.trainer),
@@ -3165,7 +3165,7 @@ function startDisplayFeed() {
         heartRate: app.session.latest.heartRate,
         grade: app.session.serverGrade,
         ftp: app.profile.ftp,
-        cadence: app.session.latest.cadence,
+        cadence: app.session.freshReading().cadence,
         recording: overviewRecording(),
         workout: state ? { workout, state: { ...state, targetWatts: training.targetWatts() } } : null,
         goalLine: goals[0] ?? null,
@@ -6252,7 +6252,7 @@ function initAfkPrompt() {
 function renderAfkPrompt() {
   const prompt = app.afkPrompt;
   if (!prompt) return;
-  if (app.session) prompt.power(app.session.latest.power);
+  if (app.session) prompt.power(app.session.freshReading().power);
   // An ended ride or a lost connection (the server starts a fresh clock on resume) has no prompt.
   const visible = prompt.visible && !app.finished && !app.offline;
   const canStay = prompt.canStay;
@@ -6855,7 +6855,7 @@ function takePhoto() {
   const stats = photoStats({
     distanceM: app.rideDistance,
     elapsedS: now() - app.rideStartedAt,
-    power: app.session.latest.power,
+    power: app.session.freshReading().power,
     speed: me?.speed ?? 0,
     gradePercent: me && app.route.gradeAt ? app.route.gradeAt(me.distance) : 0,
   });
@@ -7199,7 +7199,7 @@ function overviewRecording() {
     samples: app.recorder.samples,
     pauses: app.recorder.pauses,
     ftp: app.profile.ftp,
-    live: liveReading({ me, route: app.route, power: app.session?.latest.power }),
+    live: liveReading({ me, route: app.route, power: app.session?.freshReading().power }),
   };
 }
 
@@ -7764,9 +7764,10 @@ function resetWorkoutHud() {
 }
 
 function renderWorkoutProgress(time) {
-  const state = app.training.tick(time, app.session.latest);
+  const reading = app.session.workoutReading();
+  const state = app.training.tick(time, reading);
   // After the training clock, so the ramp's elapsed seconds are current
-  app.ftpTest?.tick(time, app.session.latest);
+  app.ftpTest?.tick(time, reading);
   if (app.ftpTest?.state === "warmup") renderFtpTest();
   const workout = app.training.workout;
   if (!state || state.finished || !workout) return;
@@ -7776,7 +7777,7 @@ function renderWorkoutProgress(time) {
   const stats = app.workoutPower;
   if (stats.lastT !== null && !paused) {
     const dt = Math.min(1, time - stats.lastT);
-    stats.joules += (app.session.latest.power || 0) * dt;
+    stats.joules += reading.power * dt;
     stats.seconds += dt;
   }
   stats.lastT = time;
@@ -8458,7 +8459,7 @@ function frame() {
     dispose2d();
     $("view-note").textContent = t("view.unavailable");
   }
-  const draw2d = () => app.view2d?.render({ riders, myId: app.riderId, me, myCadence: app.session.latest.cadence, draft, lemons: app.lemonHunt?.lemons, ghost, timeS: time, utcSeconds: Date.now() / 1000, colors });
+  const draw2d = () => app.view2d?.render({ riders, myId: app.riderId, me, myCadence: app.session.freshReading().cadence, draft, lemons: app.lemonHunt?.lemons, ghost, timeS: time, utcSeconds: Date.now() / 1000, colors });
   // Another route (a turn at a junction) or its recording just listed: the Video button for it, and the Video view
   // when that is the stored choice (a ride starts on the map until it knows its route has a recording).
   const videoKey = `${app.routeFile?.id ?? ""}:${routeHasVideo()}`;
@@ -8478,7 +8479,7 @@ function frame() {
     drawVideoOverlay();
   } else if (app.viewMode === "3d") {
     // Null while the world is rebuilt under its overlay.
-    app.view3d?.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.latest.cadence, timeS: time, utcSeconds: Date.now() / 1000, colors, colourCode: wearsColourCode(app.state, me, app.riderId) });
+    app.view3d?.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.freshReading().cadence, timeS: time, utcSeconds: Date.now() / 1000, colors, colourCode: wearsColourCode(app.state, me, app.riderId) });
   } else {
     draw2d();
   }

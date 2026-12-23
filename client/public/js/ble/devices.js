@@ -123,16 +123,18 @@ export class SmartTrainer extends Emitter {
 
   /**
    * Opens the browser's device picker and connects to the chosen trainer.
-   * `names` lists only trainers with these names (reconnecting a remembered one).
+   * `names` lists only trainers with these names (reconnecting a remembered one);
+   * a device that `isTaken` (the power meter) is refused.
    * @param {Bluetooth} [bluetooth]
-   * @param {{log?: import("./deviceLog.js").DeviceLog | null, merger?: ReadingMerger, now?: () => number, names?: string[], setTimeout?: Function, clearTimeout?: Function}} [options]
+   * @param {{log?: import("./deviceLog.js").DeviceLog | null, merger?: ReadingMerger, now?: () => number, names?: string[], isTaken?: (device: object) => boolean, setTimeout?: Function, clearTimeout?: Function}} [options]
    */
-  static async connect(bluetooth = globalThis.navigator.bluetooth, { names, ...options } = {}) {
+  static async connect(bluetooth = globalThis.navigator.bluetooth, { names, isTaken = () => false, ...options } = {}) {
     const device = await bluetooth.requestDevice({
       filters: names?.length ? names.map((name) => ({ name })) : [{ services: [FTMS_SERVICE] }, { services: [CYCLING_POWER_SERVICE] }],
       optionalServices: [FTMS_SERVICE, CYCLING_POWER_SERVICE],
     });
     options.log?.info(`Selected "${device.name ?? "unnamed"}"`);
+    if (isTaken(device)) throw Object.assign(new Error(t("setup.err.sameMeter")), { code: "SAME_DEVICE" });
     return SmartTrainer.open(device, options);
   }
 

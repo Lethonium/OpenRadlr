@@ -964,6 +964,7 @@ export default {
   "setup.err.network": "Verbindung nicht möglich. Weck es mit ein paar Pedaltritten, schließe andere Apps, die es nutzen, und versuche es erneut.",
   "setup.err.unknown": "Verbindung nicht möglich ({message}). Unter Einstellungen → Gerätediagnose stehen die Details.",
   "setup.err.sameDevice": "Das ist die Rolle, auf der du fährst. Wähle den Wattmesser an deinem Rad.",
+  "setup.err.sameMeter": "Das ist dein Wattmesser. Wähle deine Rolle.",
   "setup.live.waiting": "Verbunden · warte auf Daten …",
   "setup.live.silent": "Seit {s} s keine Daten: Ist die Rolle wach und frei von anderen Apps?",
   "setup.live.idle": "Verbunden · tritt zum Testen in die Pedale",

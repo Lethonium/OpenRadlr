@@ -26,6 +26,8 @@ export class RideSession {
   #cadenceAt = -Infinity;
   #heartRateAt = -Infinity;
   #strapAt = -Infinity;
+  /** What counted at the last packet of the trainer or the meter. */
+  #counted = { power: 0, cadence: null };
   #meter = { power: 0, powerAt: -Infinity, cadence: null, cadenceAt: -Infinity };
   /** Whose power counts now: "meter" or "trainer". */
   powerSource;
@@ -111,6 +113,26 @@ export class RideSession {
     return { power, cadence, heartRate };
   }
 
+  /**
+   * `freshReading()` for the workout clock. Devices go quiet when nobody pedals: a rider who
+   * stopped stays stopped then, and a short dropout goes on with the last reading.
+   */
+  workoutReading(t = this.now()) {
+    const { power, cadence } = this.freshReading(t);
+    const silent = t - this.#powerAt > this.staleMs && t - this.#meter.powerAt > this.meterStaleMs;
+    return {
+      power: silent ? this.#counted.power : power,
+      cadence: cadence ?? (power > 0 ? null : this.#counted.cadence),
+    };
+  }
+
+  /** After a packet of the trainer or the meter. */
+  #count(t) {
+    const reading = this.freshReading(t);
+    this.#counted = { power: reading.power, cadence: reading.cadence ?? this.#counted.cadence };
+    this.onReading(reading);
+  }
+
   start() {
     this.#unsubscribe.push(
       this.trainer.on("data", ({ power, cadence, heartRate }) => {
@@ -127,7 +149,7 @@ export class RideSession {
           this.latest.heartRate = heartRate;
           this.#heartRateAt = t;
         }
-        this.onReading(this.freshReading(t));
+        this.#count(t);
       }),
       this.trainer.on("disconnected", () => {
         this.#powerAt = -Infinity;
@@ -176,7 +198,7 @@ export class RideSession {
         const t = this.now();
         if (Number.isFinite(power)) Object.assign(meter, { power, powerAt: t });
         if (Number.isFinite(cadence)) Object.assign(meter, { cadence, cadenceAt: t });
-        this.onReading(this.freshReading(t));
+        this.#count(t);
       }),
       this.powerMeter.on("disconnected", () => {
         Object.assign(meter, { powerAt: -Infinity, cadenceAt: -Infinity, startedAt: -Infinity });

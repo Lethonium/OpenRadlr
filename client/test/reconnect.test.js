@@ -169,6 +169,11 @@ test("the trainer being ridden can't be its own power meter", async () => {
   await assert.rejects(powerMeter({ isTaken: (device) => device.id === "pedals" }), { code: "SAME_DEVICE" });
 });
 
+test("the power meter being used can't be the trainer too", async () => {
+  const fake = fakeTrainer({ name: "Pedals", id: "pedals", services: {} });
+  await assert.rejects(SmartTrainer.connect(fake.bluetooth, { isTaken: (device) => device.id === "pedals" }), { code: "SAME_DEVICE" });
+});
+
 test("a remembered strap or controller is asked for by name", async () => {
   const strap = fakeTrainer({ name: "TICKR", services: { [HEART_RATE]: { [HR_MEASUREMENT]: {} } } });
   await HeartRateMonitor.connect(strap.bluetooth, { names: ["TICKR"] });

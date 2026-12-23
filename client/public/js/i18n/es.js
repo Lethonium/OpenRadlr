@@ -964,6 +964,7 @@ export default {
   "setup.err.network": "No se pudo conectar. Despiértalo con unas pedaladas, cierra otras apps que lo usen y vuelve a intentarlo.",
   "setup.err.unknown": "No se pudo conectar ({message}). Ajustes → Diagnóstico de dispositivos tiene los detalles.",
   "setup.err.sameDevice": "Ese es el rodillo en el que ruedas. Elige el medidor de potencia de tu bici.",
+  "setup.err.sameMeter": "Ese es tu medidor de potencia. Elige tu rodillo.",
   "setup.live.waiting": "Conectado · esperando datos…",
   "setup.live.silent": "Sin datos desde hace {s} s: ¿está despierto el rodillo y libre de otras apps?",
   "setup.live.idle": "Conectado · pedalea para comprobarlo",

@@ -103,3 +103,36 @@ test("the meter counts again once it is back", () => {
   assert.equal(session.freshReading().power, 212);
   assert.deepEqual(sources, ["trainer", "meter"]);
 });
+
+test("the workout counts the meter's power and cadence", () => {
+  const { session, trainer, meter } = ride();
+  trainer.emit("data", { power: 230, cadence: 0 });
+  meter.emit("data", { power: 210, cadence: 88 });
+  assert.deepEqual(session.workoutReading(), { power: 210, cadence: 88 });
+});
+
+test("a workout paused by stopping stays paused when the meter falls asleep", () => {
+  const { session, trainer, meter, wait } = ride();
+  meter.emit("data", { power: 0, cadence: 0 });
+  wait(4000);
+  trainer.emit("data", { power: 0 });
+  assert.equal(session.workoutReading().cadence, 0);
+  wait(60_000);
+  assert.equal(session.workoutReading().cadence, 0);
+});
+
+test("a workout goes on when the trainer without cadence steps in for the meter", () => {
+  const { session, trainer, meter, wait } = ride();
+  meter.emit("data", { power: 0, cadence: 0 });
+  wait(4000);
+  trainer.emit("data", { power: 230 });
+  assert.deepEqual(session.workoutReading(), { power: 230, cadence: null });
+});
+
+test("a dropout of everything keeps the workout's last reading", () => {
+  const { session, trainer, meter, wait } = ride();
+  trainer.emit("data", { power: 230, cadence: 85 });
+  meter.emit("data", { power: 210, cadence: 88 });
+  wait(6000);
+  assert.deepEqual(session.workoutReading(), { power: 210, cadence: 88 });
+});

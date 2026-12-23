@@ -964,6 +964,7 @@ export default {
   "setup.err.network": "Couldn't connect. Wake it with a few pedal strokes, close other apps using it, then try again.",
   "setup.err.unknown": "Couldn't connect ({message}). Settings → Device diagnostics has the details.",
   "setup.err.sameDevice": "That is the trainer you ride with. Pick the power meter on your bike.",
+  "setup.err.sameMeter": "That is your power meter. Pick your trainer.",
   "setup.live.waiting": "Connected · waiting for data…",
   "setup.live.silent": "No data for {s} s: is the trainer awake and free of other apps?",
   "setup.live.idle": "Connected · pedal to check",
