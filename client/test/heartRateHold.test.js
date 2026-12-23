@@ -50,6 +50,14 @@ test("without fresh heart rate the power is held, then lowered, never raised", (
   assert.equal(lost.at(-1), 0.5 * FTP);
 });
 
+test("a strap without skin contact, sending 0, counts as no signal", () => {
+  const hold = new HeartRateHold({ ftp: FTP, power: 120 });
+  const watts = [];
+  for (let s = 0; s < 300; s += 1) watts.push(hold.update(s, { ...pedalling, heartRate: 0, target: 130 }));
+  assert.ok(watts.every((w) => w <= watts[0]), `rose to ${Math.max(...watts)} W`);
+  assert.equal(watts.at(-1), 0.5 * FTP);
+});
+
 test("a signal lost at an easy power does not raise it to the fallback", () => {
   const hold = new HeartRateHold({ ftp: FTP, power: 70 });
   assert.equal(ride({ target: 180, minutes: 5, hold, lost: () => true }).last.watts, 80);

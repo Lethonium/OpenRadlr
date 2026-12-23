@@ -51,10 +51,11 @@ export class HeartRateHold {
    * Call often; it acts every ten seconds.
    * @param {number} nowS
    * @param {{heartRate: number|null, power: number, cadence: number|null, target: number, held?: boolean}} reading
-   *   `heartRate` is null when there is no fresh one; `held`: the ride is paused
+   *   `heartRate` is null when there is no fresh one, and a strap without skin contact may send 0; `held`: the ride is paused
    * @returns {number} the target watts
    */
-  update(nowS, { heartRate, power, cadence, target, held = false }) {
+  update(nowS, { heartRate: measured, power, cadence, target, held = false }) {
+    const heartRate = measured > 0 ? measured : null;
     this.#lastSignalS ??= nowS;
     if (heartRate !== null) this.#lastSignalS = nowS;
     this.#lastStep ??= { s: nowS, heartRate };
