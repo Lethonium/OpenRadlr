@@ -317,8 +317,9 @@ label.m-btn { color: var(--m-ink); }
 
 /* View settings: the ride's quick sheet and the menu's View page share these sections */
 .m-quick-sections, .m-view-sections { display: grid; gap: var(--m-s5); }
-/* The ride's View sheet: kit styles, but not a size container of its own (its width is not the app's) */
-.view-popover.m-host { container-type: normal; }
+/* The ride's View sheet: kit styles, but not a size container of its own (its width is not the app's). It scrolls
+   although it is a host, and takes the pointer although the HUD around it lets it through. */
+.view-popover.m-host { container-type: normal; overflow-y: auto; pointer-events: auto; }
 .m-view-sections .m-cards { --m-card-min: 120px; }
 .m-view-sections h3 { margin: 0; }
 .view-note:empty { display: none; }
