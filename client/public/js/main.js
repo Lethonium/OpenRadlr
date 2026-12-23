@@ -15,7 +15,7 @@ import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
 import { createMenuDialog } from "./view/menuDialog.js";
-import { FTP_ROW, IMPORT_ROW, NEW_ROW, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
+import { FTP_ROW, focusWorkoutRow, IMPORT_ROW, NEW_ROW, ownRows, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
@@ -1506,6 +1506,7 @@ function initSetup() {
 
 /** The workout cards of the Workout tab: the saved choice preselected, the cue checkbox below. */
 function initWorkoutSetup() {
+  initWorkoutBuilder();
   $("workout-cards").addEventListener("keydown", (event) => {
     if (event.key === "Escape" /* i18n-ok */ && app.workoutFigure !== null) pickWorkoutFigure(app.workoutPick, null);
   });
@@ -1533,6 +1534,7 @@ function renderWorkoutPick() {
     onFigure: pickWorkoutFigure,
   });
   $("workout-hint").textContent = t("workout.figureHint");
+  renderOwnWorkouts();
 }
 
 function pickWorkout(id) {
@@ -2393,6 +2395,7 @@ async function gateActiveRider() {
 
 /** Hides and disables the start menu, so a locked rider's data is never in view or usable meanwhile. */
 function coverPage(on) {
+  if (on) app.workoutBuilder?.close();
   $("setup").inert = on;
   document.body.classList.toggle("pin-gate", on);
 }
@@ -3495,7 +3498,6 @@ function endRide() {
   app.ride = null;
   app.pacerWkg = null;
   closeDrawers();
-  app.workoutBuilder = null;
   app.menuDialog?.dispose();
   app.menuDialog = null;
   app.overviewView?.dispose();
@@ -4742,7 +4744,7 @@ function makeBackup(id) {
  */
 function snapshotsAdopted(id) {
   if (id !== riders.active) return;
-  if (app.workoutBuilder) refreshWorkoutLibrary(selectedWorkout());
+  if (app.training) refreshWorkoutLibrary(selectedWorkout());
   app.profile = profiles.load();
   loadGoalsState();
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
@@ -7503,18 +7505,34 @@ function refreshWorkoutLibrary(selected, saved = null) {
   renderWorkoutPicker();
 }
 
-function initTraining({ simulated, setSimPower }) {
-  const training = app.training;
-  app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore)];
+/** The rider's saved workouts in the start menu's Workout tab, each opening in the builder. */
+function renderOwnWorkouts() {
+  const own = loadWorkouts(riderStore);
+  $("own-workout-rows").hidden = own.length === 0;
+  renderWorkoutRows($("own-workout-rows"), ownRows(own), { onPick: (id) => app.workoutBuilder.open(own.find((workout) => workout.id === id)) });
+}
+
+/** The builder opens from the start menu and from a ride's Training page; both show what it saves. */
+function initWorkoutBuilder() {
   app.workoutBuilder = createWorkoutBuilder({
-    root: $("workout-builder"), menu: $("menu"), stack: panels, ftp: () => training.ftp,
+    root: $("workout-builder"), behind: () => (app.training ? $("menu") : $("setup")), stack: panels, ftp: () => app.training?.ftp ?? app.profile.ftp,
     onSave: (original, draft) => {
       const id = original?.id ?? randomBytes(16).join("-");
       saveWorkout(riderStore, id, draft, accountClient.serverNow());
-      refreshWorkoutLibrary({ id }, original);
+      if (app.training) refreshWorkoutLibrary({ id }, original);
+      renderOwnWorkouts();
       app.account?.backupNow();
+      // The row that opened the builder was just replaced, so closing can't give it the focus back.
+      if (original && !app.training) return () => focusWorkoutRow($("own-workout-rows"), id, $("own-workout-new"));
     },
   });
+  $("own-workout-new").addEventListener("click", () => app.workoutBuilder.open());
+}
+
+function initTraining({ simulated, setSimPower }) {
+  const training = app.training;
+  app.workoutBuilder.close();
+  app.workouts = [...PRESET_WORKOUTS, ...loadWorkouts(riderStore)];
   $("workout-edit").addEventListener("click", () => app.workoutBuilder.open(selectedWorkout()));
   $("workout-export").addEventListener("click", () => {
     const workout = selectedWorkout();

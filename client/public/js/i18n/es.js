@@ -590,6 +590,8 @@ export default {
   "ride.markerToGo": "{label}: faltan {distance}",
   "ride.markerIn": "{label} en {distance}",
   "builder.new": "Nuevo entrenamiento",
+  "builder.own": "Entrenamientos para tu rodillo",
+  "builder.ownHint": "Prepara aquí una sesión para tu rodillo. Durante una salida, empiézala desde Menú → Entrenamiento.",
   "builder.edit": "Editar entrenamiento",
   "builder.export": "Exportar .zwo",
   "builder.title": "Editor de sesiones",

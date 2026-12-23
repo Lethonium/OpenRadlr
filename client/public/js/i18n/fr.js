@@ -590,6 +590,8 @@ export default {
   "ride.markerToGo": "{label} : encore {distance}",
   "ride.markerIn": "{label} dans {distance}",
   "builder.new": "Nouvel entraînement",
+  "builder.own": "Séances pour ton home-trainer",
+  "builder.ownHint": "Prépare ici une séance pour ton home-trainer. Pendant une sortie, lance-la depuis Menu → Entraînement.",
   "builder.edit": "Modifier l’entraînement",
   "builder.export": "Exporter en .zwo",
   "builder.title": "Éditeur de séances",

@@ -8274,6 +8274,21 @@ body.working-out #paddles {
   }
 }
 
+/* The start menu's trainer workouts, under the café workout cards. */
+#own-workouts {
+  display: grid;
+  gap: var(--m-s3);
+  margin-top: var(--m-s5);
+}
+
+#own-workouts :is(h3, p) {
+  margin: 0;
+}
+
+#own-workout-new {
+  justify-self: start;
+}
+
 /* Keep the workout preview and save action in their own rows while the blocks scroll. */
 #workout-builder .m-screen {
   grid-template-columns: minmax(0, 1fr);
