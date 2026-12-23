@@ -1890,7 +1890,7 @@ mod tests {
 
     #[test]
     fn estimated_power_cannot_start_or_enter_a_manual_race() {
-        for device in [r#""hr""#, r#""treadmill""#] {
+        for device in [r#""hr""#, r#""treadmill""#, r#""speed""#] {
             let mut game = game(0, 10);
             let (id, sink) = join(&mut game, "Anna");
             let (other, _) = join(&mut game, "Ben");

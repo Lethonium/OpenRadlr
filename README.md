@@ -81,7 +81,8 @@ uploaded to Strava.
   player cap, rate limits, optional "Connect with Strava" (as account and for
   uploads).
 - **Browser client** — Web Bluetooth for smart trainers (FTMS and Cycling Power,
-  e.g. Wahoo KICKR Core, Van Rysel D500) and heart rate straps, a simulated trainer,
+  e.g. Wahoo KICKR Core, Van Rysel D500), speed sensors on a trainer without electronics
+  (estimated power) and heart rate straps, a simulated trainer,
   trainer difficulty, virtual shifting (for Zwift Cog and single-gear setups), a
   ERG mode with structured workouts (built-in presets and `.zwo`, `.erg` and `.mrc` import),
   low-poly 3D view with chase camera, a top-down 2D map view, an elevation profile, a

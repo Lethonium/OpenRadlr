@@ -25,6 +25,7 @@
     <link rel="modulepreload" href="js/ble/deviceLog.js" />
     <link rel="modulepreload" href="js/ble/devices.js" />
     <link rel="modulepreload" href="js/ble/knownDevices.js" />
+    <link rel="modulepreload" href="js/ble/speedSensor.js" />
     <link rel="modulepreload" href="js/build.js" />
     <link rel="modulepreload" href="js/display/displayFrame.js" />
     <link rel="modulepreload" href="js/i18n/apply.js" />
@@ -130,6 +131,7 @@
     <link rel="modulepreload" href="js/view/boardCrop.js" />
     <link rel="modulepreload" href="js/view/cafeCardsView.js" />
     <link rel="modulepreload" href="js/view/canvas.js" />
+    <link rel="modulepreload" href="js/view/choiceGroup.js" />
     <link rel="modulepreload" href="js/view/deleteConfirm.js" />
     <link rel="modulepreload" href="js/view/deviceSetup.js" />
     <link rel="modulepreload" href="js/view/events.js" />
@@ -235,7 +237,6 @@
     <link rel="modulepreload" href="js/route/gpxRoutes.js" />
     <link rel="modulepreload" href="js/route/network.js" />
     <link rel="modulepreload" href="js/util/emitter.js" />
-    <link rel="modulepreload" href="js/view/choiceGroup.js" />
     <link rel="modulepreload" href="js/view/dom.js" />
     <link rel="modulepreload" href="js/view/icons.js" />
     <link rel="modulepreload" href="js/view/remoteRiders.js" />
@@ -485,6 +486,15 @@
                 </div>
                 <p id="power-only-note" class="field-hint" hidden></p>
                 <label id="virtual-shifting-row" class="check" hidden><input id="virtual-shifting" type="checkbox" /> <span data-i18n="start.virtualShifting">Virtual shifting</span> <span class="check-hint" data-i18n="start.zwiftCogOrOne">Zwift Cog or one fixed gear</span></label>
+                <!-- A classic trainer with a speed sensor on its wheel: which one it is decides the watts -->
+                <div id="speed-sensor-setup" class="speed-sensor trainer-only" hidden>
+                  <div id="speed-sensor-type"></div>
+                  <label class="m-field-label" for="speed-sensor-watts"><span id="speed-sensor-watts-label"></span> <output id="speed-sensor-watts-value"></output></label>
+                  <input id="speed-sensor-watts" type="range" min="80" max="400" step="5" />
+                  <label class="m-field-label" for="speed-sensor-wheel"><span data-i18n="speedSensor.wheel">Tyre circumference</span> <output id="speed-sensor-wheel-value"></output></label>
+                  <input id="speed-sensor-wheel" type="range" min="1500" max="2350" step="1" />
+                  <p class="field-hint" data-i18n="speedSensor.hint">The trainer's manual or its maker's website shows the watts at a speed. A 700 × 25 tyre is 2105 mm around.</p>
+                </div>
                 <!-- One line: the gear the chain really sits in; shifting happens in software from there -->
                 <div id="gear-settings" class="gear-line trainer-only" hidden>
                   <span class="gear-line-label" data-i18n="start.chainOn">Chain on</span>
