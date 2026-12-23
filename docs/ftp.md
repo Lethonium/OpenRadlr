@@ -25,7 +25,14 @@ OpenRadlr only says "weighted power" and "Load".
 During a ride, open **Menu → Training → New workout**. Add and rearrange
 blocks, set an optional cadence and use **Save** to put the workout in your
 library. Choose **Start workout** to ride it. **Edit workout** also works
-on an imported `.zwo`. Use **Export .zwo** to take a copy to another app.
+on an imported file. Use **Export .zwo** to take a copy to another app.
+
+**Import .zwo, .erg or .mrc** in the same list loads a workout made elsewhere
+(`client/public/js/ride/ergFile.js`), up to 512 KB. `.erg` files hold watts,
+which are stored relative to your FTP at that moment, so set your FTP first;
+`.mrc` files hold percent of FTP. Steps, ramps and decimal commas are read; a line that
+could mean two things is refused. Course files with
+grades instead of power are refused.
 
 Power entered in watts is stored relative to your current FTP. The preview
 estimates load from the squared target over time, with 100 points for one
@@ -46,6 +53,22 @@ rises while you are not pedalling, the ride is paused or no fresh heart rate
 arrives. After 20 seconds without a signal it eases down to half of your FTP.
 Road grades and virtual gears have no effect meanwhile. While the Android app
 is in the background, the power stays where it was.
+
+## Fitness and fatigue
+
+**Profile → Overview** shows whether training is building up
+(`client/public/js/profile/trainingForm.js`), worked out on the device from the
+load each ride record keeps:
+
+- **Fitness** is the usual load per day, a running average over about 6 weeks.
+- **Fatigue** is the same over about 1 week.
+- The words follow fatigue as a share of fitness: above 1.3 *tired*, 0.8 to 1.3
+  *steady*, 0.4 to 0.8 *fresh*, below that *well rested*.
+
+The chart covers up to 12 weeks. It appears once the first ride is 3 weeks old,
+with at least 3 rides in the last 6 weeks. Rides with power estimated from heart
+rate, phone paddles and the simulator don't count, and neither do yoga and
+bodyweight workouts.
 
 ## Estimating FTP from rides
 
