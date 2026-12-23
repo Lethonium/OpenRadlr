@@ -35,6 +35,7 @@ pub mod guard;
 pub mod headers;
 pub mod healthcheck;
 pub mod http;
+pub mod invites;
 pub mod map_file;
 pub mod moderation;
 pub mod obn;

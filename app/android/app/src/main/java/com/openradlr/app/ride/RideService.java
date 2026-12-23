@@ -48,7 +48,7 @@ public class RideService extends Service {
     private RideJournal journal;
     private JSObject baseline;
     private long riderId = -1, anchorWall, anchorElapsed, lastNotification;
-    private String trainerId, hrId, error;
+    private String trainerId, hrId, meterId, error;
     private boolean imperial;
     private boolean active, ended, background, writing, canControl, controlRefused, afkWarning;
     private byte[] lastControl;
@@ -101,7 +101,7 @@ public class RideService extends Service {
             try {
                 if (active) { fail.accept("A ride is already active"); return; }
                 baseline = data.getJSObject("snapshot", new JSObject());
-                trainerId = data.getString("trainerId"); hrId = data.getString("hrId");
+                trainerId = data.getString("trainerId"); hrId = data.getString("hrId"); meterId = data.getString("meterId");
                 if (trainerId == null || socket == null || riderId < 0) { fail.accept("Connect a trainer and join a ride first"); return; }
                 samples.clear(); error = null; ended = false; controlRefused = afkWarning = false;
                 anchorWall = System.currentTimeMillis(); anchorElapsed = SystemClock.elapsedRealtime();
@@ -118,7 +118,7 @@ public class RideService extends Service {
                 for (JSObject packet : freshBle.values()) {
                     if (SystemClock.elapsedRealtime() - packet.optLong("at") > 2000) continue;
                     String[] parts = packet.optString("event").split("\\|", -1);
-                    if (parts.length == 4) engine.packet(parts[1].equals(trainerId) ? "trainer" : parts[1].equals(hrId) ? "hr" : "other", shortUuid(parts[3]), packet.getJSObject("value", new JSObject()).optString("value", ""), packet.optLong("at"));
+                    if (parts.length == 4) engine.packet(role(parts[1]), shortUuid(parts[3]), packet.getJSObject("value", new JSObject()).optString("value", ""), packet.optLong("at"));
                 }
                 active = true;
                 worker.removeCallbacks(tick); worker.post(tick);
@@ -242,16 +242,22 @@ public class RideService extends Service {
                     String response = value.optString("value", "").replace(" ", "").toLowerCase(java.util.Locale.ROOT);
                     if (response.length() >= 6 && response.startsWith("80") && !response.substring(4, 6).equals("01")) { canControl = false; controlRefused = true; }
                 }
-                if (active && engine != null) engine.packet(parts[1].equals(trainerId) ? "trainer" : parts[1].equals(hrId) ? "hr" : "other", shortUuid(parts[3]), value.optString("value", ""), now);
+                if (active && engine != null) engine.packet(role(parts[1]), shortUuid(parts[3]), value.optString("value", ""), now);
             }
             if (parts.length == 2 && parts[0].equals("disconnected")) {
                 disconnectedDevices.add(parts[1]);
                 if (parts[1].equals(trainerId) && engine != null) engine.disconnected();
-                if (active && background && (parts[1].equals(trainerId) || parts[1].equals(hrId))) reconnectDevice(parts[1], 0);
+                if (parts[1].equals(meterId) && engine != null) engine.meterDisconnected();
+                if (active && background && !role(parts[1]).equals("other")) reconnectDevice(parts[1], 0);
             }
             if (!active || !background) emit(packet);
         }));
     }); }
+    /** What a connected device is in this ride. */
+    private String role(String id) {
+        return id.equals(trainerId) ? "trainer" : id.equals(hrId) ? "hr" : id.equals(meterId) ? "meter" : "other";
+    }
+
     public void bleOperation(String method, JSObject options, Consumer<JSObject> ok, Consumer<String> fail) {
         execute(() -> {
             if (background && active && (method.equals("write") || method.equals("writeWithoutResponse"))

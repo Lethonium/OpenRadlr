@@ -1,14 +1,31 @@
 /** The same week's sessions in Profile → Goals and the road ride's Training menu. */
-import { getLocale, t } from "../i18n/i18n.js";
+import { getLocale, t, tn } from "../i18n/i18n.js";
 import { PLANS } from "../profile/planLibrary.js";
 import { totalDuration, workoutName } from "../ride/workout.js";
 import { formatNumber } from "../util/format.js";
 
 const whole = (n) => formatNumber(n, 0);
 
+const dayAndMonth = (ms) => new Date(ms).toLocaleDateString(getLocale(), { day: "numeric", month: "long" });
+
+/** What an event date means for the chosen plan, from `preview` (planSchedule.js). */
+export function eventHint(preview) {
+  if (!preview) return t("plans.event.tooSoon");
+  const { startsAt, skipped, weeks } = preview;
+  if (startsAt !== null) return t("plans.event.waits", { date: dayAndMonth(startsAt) });
+  if (skipped >= weeks) return t("plans.event.easyOnly");
+  return skipped ? tn("plans.event.skips", skipped, { count: whole(weeks) }) : t("plans.event.fits");
+}
+
+/** The countdown under an active plan's name, or "" without an event ahead. */
+export function eventCountdown(event) {
+  if (!event || event.daysLeft < 0) return "";
+  return event.daysLeft === 0 ? t("plans.event.today") : tn("plans.event.in", event.daysLeft, { date: dayAndMonth(event.at) });
+}
+
 export function renderPlan(root, schedule, { training, onRide, confirmLeave } = {}) {
   const active = schedule.read();
-  root.hidden = Boolean(training && (!active || active.finished));
+  root.hidden = Boolean(training && (!active || active.finished || active.startsAt !== null));
   root.replaceChildren();
   if (root.hidden) return;
 
@@ -32,6 +49,7 @@ export function renderPlan(root, schedule, { training, onRide, confirmLeave } = 
     for (const plan of PLANS) {
       const card = button("", () => {
         choice = plan;
+        showEvent();
         for (const other of cards.children) other.setAttribute("aria-pressed", String(other === card));
       }, "m-card");
       card.setAttribute("aria-pressed", String(plan === choice));
@@ -40,16 +58,31 @@ export function renderPlan(root, schedule, { training, onRide, confirmLeave } = 
       card.append(element("span", "m-card-label", t(plan.nameKey)), element("small", "", t("plans.length", { count, rides })));
       cards.append(card);
     }
+    const event = element("label", "m-field");
+    const date = element("input", "m-input");
+    date.type = "date";
+    const hint = element("p", "m-hint");
+    hint.setAttribute("aria-live", "polite");
+    event.append(element("span", "m-field-label", t("plans.event")), date);
     const start = button(t("plans.start"), () => {
-      if (schedule.start(choice.id) || schedule.read()) refresh();
+      if (schedule.start(choice.id, date.value ? { event: date.value } : {}) || schedule.read()) refresh();
     }, "m-btn m-strong");
-    root.append(element("h3", "m-field-label", t("plans.title")), cards, start);
+    function showEvent() {
+      const preview = date.value ? schedule.preview(choice.id, date.value) : null;
+      hint.hidden = !date.value;
+      hint.textContent = date.value ? eventHint(preview) : "";
+      start.disabled = Boolean(date.value) && !preview;
+    }
+    date.addEventListener("input", showEvent);
+    showEvent();
+    root.append(element("h3", "m-field-label", t("plans.title")), cards, event, hint, start);
     return;
   }
 
-  const { plan, monday, week, sessions, done, total, finished } = active;
+  const { plan, monday, week, weeks, sessions, done, total, finished, startsAt, event } = active;
   const name = t(plan.nameKey);
-  const when = finished ? t("plans.ended") : t("goals.weekOf", { index: whole(week), count: whole(plan.weeks.length) });
+  const waiting = startsAt !== null;
+  const when = finished ? t("plans.ended") : waiting ? t("plans.startsOn", { date: dayAndMonth(startsAt) }) : t("goals.weekOf", { index: whole(week), count: whole(weeks) });
   const progress = t("plans.progress", { done: whole(done), total: whole(total) });
   root.append(element("h3", "m-field-label", name), element("div", "m-field-label", `${when} · ${progress}`));
   const bar = element("div", "progress");
@@ -57,7 +90,9 @@ export function renderPlan(root, schedule, { training, onRide, confirmLeave } = 
   fill.style.width = `${Math.round(100 * done / total)}%`;
   bar.append(fill);
   root.append(bar);
-  if (!training && !finished) root.append(element("p", "m-hint", t("plans.hint")));
+  const countdown = eventCountdown(event);
+  if (countdown) root.append(element("p", "m-hint", countdown));
+  if (!training && !finished && !waiting) root.append(element("p", "m-hint", t("plans.hint")));
 
   const date = new Date(monday);
   const weekday = (day, length) => {

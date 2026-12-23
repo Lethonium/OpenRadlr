@@ -22,10 +22,11 @@ OpenRadlr only says "weighted power" and "Load".
 
 ## Plan a workout
 
-During a ride, open **Menu → Training → New workout**. Add and rearrange
+Open **New workout** in the start menu's **Workout** tab, or during a ride in
+**Menu → Training**. Both show the workouts you saved. Add and rearrange
 blocks, set an optional cadence and use **Save** to put the workout in your
-library. Choose **Start workout** to ride it. **Edit workout** also works
-on an imported file. Use **Export .zwo** to take a copy to another app.
+library. During a ride, choose **Start workout** to ride it. **Edit workout**
+also works on an imported file. Use **Export .zwo** to take a copy to another app.
 
 **Import .zwo, .erg or .mrc** in the same list loads a workout made elsewhere
 (`client/public/js/ride/ergFile.js`), up to 512 KB. `.erg` files hold watts,
@@ -136,6 +137,12 @@ In **Profile → Goals**, choose **Get back on the bike** (four weeks),
 **Build FTP** or **Climbing** (six weeks each). Choose **Start plan** to
 begin this week. Each Monday opens the next week. Use **Move** to change a
 session's day within the week. You can ride the sessions in any order.
+
+Training for an event? Enter its date before you start the plan. The plan
+then ends with one extra, easier week before the event, and shows the days
+left. With more time than the plan needs, it starts later. With less, it
+leaves out the first weeks. An event from Monday to Wednesday makes the week
+before it the easier one. Without a date, nothing changes.
 
 On a road ride, open **Menu → Training** and choose **Ride** next to the
 planned session. Targets use your current FTP. Finish all the blocks to

@@ -22,6 +22,25 @@ public class RideEngineTest {
         engine.tick(7000, 7000);
         assertEquals(0, engine.power(7000), 0);
     }
+    /** 210 W at crank turn 1, then a second later 210 W at 88 rpm. */
+    private static RideEngine withPowerMeter() {
+        RideEngine engine = new RideEngine(sample -> {});
+        engine.packet("meter", "2a63", "2000d20001000004", 0);
+        engine.packet("meter", "2a63", "2000d2000200ba06", 1000);
+        engine.packet("trainer", "2ad2", "44001c0cB400e600", 1000);
+        return engine;
+    }
+    @Test public void aPowerMeterCountsInsteadOfTheTrainer() {
+        assertArrayEquals(new double[] {210, 88}, withPowerMeter().telemetry(1000), .5);
+    }
+    @Test public void theTrainerStepsInForASilentPowerMeter() {
+        assertEquals(230, withPowerMeter().power(4500), 0);
+    }
+    @Test public void theTrainerStepsInAtOnceForALostPowerMeter() {
+        RideEngine engine = withPowerMeter();
+        engine.meterDisconnected();
+        assertArrayEquals(new double[] {230, 90}, engine.telemetry(1000), 0);
+    }
     @Test public void truncatedPacketsDoNotTurnIntoInventedReadings() {
         RideEngine engine = new RideEngine(sample -> {});
         engine.packet("trainer", "2ad2", "4400", 1000);
