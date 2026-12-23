@@ -76,6 +76,7 @@
     <link rel="modulepreload" href="js/ride/difficulty.js" />
     <link rel="modulepreload" href="js/ride/draft.js" />
     <link rel="modulepreload" href="js/ride/ergFile.js" />
+    <link rel="modulepreload" href="js/ride/eventReminders.js" />
     <link rel="modulepreload" href="js/ride/finishController.js" />
     <link rel="modulepreload" href="js/ride/ftpEstimate.js" />
     <link rel="modulepreload" href="js/ride/ftpTestSession.js" />
@@ -375,6 +376,7 @@
               <p id="routes-empty" class="muted" hidden data-i18n="menu.routes.empty">Waiting for the server…</p>
               <section id="events" class="events" aria-labelledby="events-title" hidden>
                 <h2 id="events-title" class="visually-hidden" data-i18n="events.title">Events</h2>
+                <p id="event-hint" class="m-hint" role="status"></p>
                 <ul id="event-list" class="event-list"></ul>
               </section>
               <p id="community-distance" class="muted community-distance" hidden></p>
@@ -1560,7 +1562,7 @@
                 <div class="menu-page" data-menu-page="events" role="region" aria-labelledby="menu-nav-events-title" hidden>
                   <div class="route-only" id="events-panel" hidden>
                     <header class="m-page-head"><h2 class="m-display" data-i18n="events.title">Events</h2></header>
-                    <section class="m-panel m-glass"><ul id="ride-event-list" class="event-list"></ul></section>
+                    <section class="m-panel m-glass"><p id="ride-event-hint" class="m-hint" role="status"></p><ul id="ride-event-list" class="event-list"></ul></section>
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="training" role="region" aria-labelledby="menu-nav-training-title" hidden>

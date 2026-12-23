@@ -20,6 +20,7 @@ const RIDER_KEYS = [
   "openradlr.look",
   "openradlr.goals",
   "openradlr.workouts",
+  "openradlr.eventReminders",
   "openride.view",
   "openride.camera",
   "openride.time",
