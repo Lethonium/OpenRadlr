@@ -40,7 +40,7 @@ export function pickerRows(workouts, selectedId, { fatigued = false } = {}) {
     ...workoutRows,
     { id: FTP_ROW, name: t("ftp.ramp.name"), minutes: null, selected: picked === FTP_ROW },
     { id: NEW_ROW, name: t("builder.new"), minutes: null, selected: false },
-    { id: IMPORT_ROW, name: t("drawer.importZwo"), minutes: null, selected: false },
+    { id: IMPORT_ROW, name: t("drawer.importWorkout"), minutes: null, selected: false },
   ];
 }
 
