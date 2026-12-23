@@ -134,6 +134,7 @@ const LIGHTNING = 3;
  * @property {{position: number[], yaw: number}[]} [lemons] the golden lemons to draw, `position` their centre (none when missing)
  * @property {{position: number[], yaw: number, slot: 0|1}[]} [goalBoards] the goal boards out, at most two, `position` the base of the board (none when missing)
  * @property {{floors: number, open: number}} [studio] the spin studio's storeys and how many are lit (none when missing: the building stays as it was)
+ * @property {string[]} [asleep] landmarks still waiting for their world project (#91), by project id
  * @property {{gym: object, index: number} | null} [statueGlow] the statue plinth to light (none when missing)
  */
 

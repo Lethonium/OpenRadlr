@@ -3,7 +3,7 @@
  * windmills), shown by the camera's distance (`settings.buildings`). The windmills' sails turn by `t` within
  * `buildings.near`, the lighthouse lamp glows by `env.night` and is seen from as far as the building reaches. The
  * balloons are loose meshes flown round their loops by the scene's clock (#127's formula): visual only, clients
- * need not agree.
+ * need not agree. A landmark in `frame.asleep` waits for its world project (#91): sails still, lamp dark, no balloons.
  */
 import * as THREE from "../../three.js";
 import { BUILDINGS } from "../assets/buildings/index.js";
@@ -164,23 +164,29 @@ export function createLandmarkLayer(plan, { season = "summer", settings, uniform
     turners: turners.list,
     update(frame) {
       const { x, z } = frame.camera.position;
-      grown?.update(frame);
+      const asleep = frame.asleep ?? [];
+      const lamp = lit && !asleep.includes("lighthouse");
+      const flying = !asleep.includes("balloons");
+      const mills = asleep.includes("windmills") ? { ...frame, t: 0 } : frame;
+      grown?.update(mills);
       for (const entry of landmarks) {
         entry.lod.update(frame.camera);
-        if (entry.kind === "lighthouse" && entry.glow) entry.glow.visible = lit && Math.hypot(x - entry.x, z - entry.z) < reach.far;
+        if (entry.kind === "lighthouse" && entry.glow) entry.glow.visible = lamp && Math.hypot(x - entry.x, z - entry.z) < reach.far;
         if (entry.beam) {
-          entry.beam.visible = lit && Math.hypot(x - entry.x, z - entry.z) < reach.far;
+          entry.beam.visible = lamp && Math.hypot(x - entry.x, z - entry.z) < reach.far;
           entry.beam.rotation.y = ((frame.t / BEAM.turn) * Math.PI * 2) % (Math.PI * 2);
         }
       }
       for (const balloon of balloons) {
+        balloon.mesh.visible = flying;
+        if (!flying) continue;
         const [bx, by, bz] = balloonAt(balloon.flight, frame.t);
         balloon.mesh.position.set(bx, by, bz);
         const close = Math.hypot(x - bx, z - bz) < reach.near * BALLOON_NEAR;
         balloon.mesh.geometry = close ? balloon.shape.near : balloon.shape.far;
         balloon.burner.visible = close && lit;
       }
-      turners.update(frame, reach);
+      turners.update(mills, reach);
     },
     pending: () => grown?.pending() ?? 0,
     setEnvironment(env) {

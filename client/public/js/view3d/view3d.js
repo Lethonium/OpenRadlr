@@ -346,7 +346,9 @@ export class View3D {
    *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
    *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false, asleep = () => [] } = {}) {
+    /** Which landmarks still sleep (world projects, #91): `() => string[]`, asked every frame. */
+    this.asleep = asleep;
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     /** A touch screen draws its level's share of the pixels, a desktop all of them (`renderPixelRatio`). */
@@ -923,7 +925,7 @@ export class View3D {
     this.#drawn = true;
     this.engine.beginFrame(env);
     const timings = this.timings;
-    this.worldScene.update({ timings, dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, goalBoards: this.goalBoards, studio, statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
+    this.worldScene.update({ timings, dt, t: timeS, utcSeconds, camera: this.worldCamera, focus: me ? me.position : this.camera.target, heading: groundHeading(me ? me.forward : forward), shadows: shadows && lens.shadows, riders: roadRiders, athletes, vehicles, crowd, lemons, goalBoards: this.goalBoards, studio, asleep: this.asleep(), statueGlow: this.#glow.gym ? { gym: this.#glow.gym, index: this.#glow.index } : null });
     this.worldScene.stepBake?.(BAKE.frameMs);
     if (this.worldScene.shadowsDue?.()) this.engine.refreshShadows?.();
     if (this.#backdrop?.backdrop) this.#backdrop.backdrop.object.visible = Boolean(backdrop);
