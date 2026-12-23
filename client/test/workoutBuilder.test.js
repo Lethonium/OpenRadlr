@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseZwo, totalDuration, workoutFromBlocks, workoutName } from "../public/js/ride/workout.js";
+import { parseZwo, plannedLoad, totalDuration, workoutFromBlocks, workoutName } from "../public/js/ride/workout.js";
 import { TrainingControl } from "../public/js/ride/trainingControl.js";
-import { newBlock, moveBlock, copyBlock, plannedLoad, toZwo } from "../public/js/ride/workoutBuilder.js";
+import { newBlock, moveBlock, copyBlock, toZwo } from "../public/js/ride/workoutBuilder.js";
 import { loadWorkouts, saveWorkout, WORKOUTS_KEY } from "../public/js/profile/workoutLibrary.js";
 import { adoptSnapshots } from "../public/js/profile/snapshotSync.js";
 import { backupSnapshot } from "../public/js/profile/localData.js";

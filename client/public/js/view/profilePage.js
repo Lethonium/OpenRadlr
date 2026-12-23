@@ -238,6 +238,30 @@ function chartDate(ms, locale) {
   }
 }
 
+const FORM_STATES = {
+  tired: ["profilePage.form.tired", "profilePage.form.tired.detail"],
+  steady: ["profilePage.form.steady", "profilePage.form.steady.detail"],
+  fresh: ["profilePage.form.fresh", "profilePage.form.fresh.detail"],
+  resting: ["profilePage.form.resting", "profilePage.form.resting.detail"],
+};
+
+/** The words around the fitness chart: today's state, the legend with today's numbers, a day's readout and the chart for screen readers. */
+export function trainingFormTexts({ days, state }, { locale } = {}) {
+  const numbers = ({ fitness, fatigue }) => ({ fitness: formatNumber(fitness, 0), fatigue: formatNumber(fatigue, 0) });
+  const today = numbers(days.at(-1));
+  const [name, detail] = FORM_STATES[state].map((key) => t(key));
+  const date = (ms) => chartDate(ms, locale);
+  return {
+    state: name,
+    detail,
+    fitness: t("profilePage.form.fitness", { load: today.fitness }),
+    fatigue: t("profilePage.form.fatigue", { load: today.fatigue }),
+    date,
+    day: (day) => t("profilePage.form.day", { date: date(day.t), ...numbers(day) }),
+    label: t("profilePage.form.chart", { ...today, date: date(days[0].t), before: numbers(days[0]).fitness, state: name }),
+  };
+}
+
 /**
  * Where the FTP lines go on a `width` × `height` chart: set FTP as points
  * (tests marked), the estimate with `null` where a week has none (a gap in

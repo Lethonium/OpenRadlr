@@ -9,7 +9,7 @@ export const CLIENT_VERSION = "web-0.1.0";
 
 const handshake = {
   hello: () => ({ type: "hello", protocol_version: PROTOCOL_VERSION, client_version: CLIENT_VERSION }),
-  join: ({ name, weightKg, publicKey, signature, routeId, ftp, level, device, vehicleCode, resumeToken, resume, screenKey, shareEffort }) => ({
+  join: ({ name, weightKg, publicKey, signature, routeId, ftp, level, device, vehicleCode, inviteCode, resumeToken, resume, screenKey, shareEffort }) => ({
     type: "join",
     name,
     weight_kg: weightKg,
@@ -29,6 +29,8 @@ const handshake = {
     ...(device && device !== "trainer" ? { device } : {}),
     // Board a shared vehicle on joining; the server picks the world from the code.
     ...(vehicleCode ? { vehicle_code: vehicleCode } : {}),
+    // From an invite link: start beside the friend who shared it, if they still ride.
+    ...(inviteCode ? { invite_code: inviteCode } : {}),
     // Back after a dropped connection: the same rider if the server still holds them (#73).
     ...(resumeToken ? { resume_token: resumeToken } : {}),
     // Otherwise start where the ride left off.
@@ -62,6 +64,8 @@ export const ClientMessages = Object.freeze({
   leaveEvent: () => ({ type: "leave_event" }),
   /** The road to take at the next junction (#15); null for the default. */
   turn: (edge) => ({ type: "turn", edge: edge ?? null }),
+  /** Asks for the code of my invite link (answered with `invite`); `blocked` names can't use it. */
+  invite: (blocked) => ({ type: "invite", blocked }),
   createVehicle: ({ kind, seats, bots }) => ({ type: "create_vehicle", kind, seats, bots }),
   boardVehicle: (code) => ({ type: "board_vehicle", code }),
   leaveVehicle: () => ({ type: "leave_vehicle" }),
@@ -75,6 +79,8 @@ export const ClientMessages = Object.freeze({
   stay: () => ({ type: "stay" }),
   resume: () => ({ type: "resume" }),
   chat: (text) => ({ type: "chat", text }),
+  /** A cheer for one other rider (#260). */
+  cheer: (riderId) => ({ type: "cheer", rider_id: riderId }),
   /** Reports another rider to the server's operator; `reason` is "chat", "name" or "other". */
   report: (riderId, reason) => ({ type: "report", rider_id: riderId, reason }),
   /** Leaving on purpose: the server removes the rider at once. */
@@ -89,7 +95,7 @@ export const ClientMessages = Object.freeze({
   display: (data) => ({ type: "display", data }),
 });
 
-const SERVER_TYPES = new Set(["welcome", "joined", "state", "studio_state", "resistance", "event", "chat", "error", "afk_warning", "pair_code", "paired", "pair_claimed", "watch_status", "display"]);
+const SERVER_TYPES = new Set(["welcome", "joined", "state", "studio_state", "resistance", "event", "chat", "cheer", "error", "afk_warning", "pair_code", "paired", "pair_claimed", "invite", "watch_status", "display"]);
 
 /**
  * Parses a server frame. Returns null for anything that is not a known message.
