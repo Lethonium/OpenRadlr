@@ -3404,6 +3404,16 @@ body.riding {
   color: var(--danger);
 }
 
+.invite {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.invite input {
+  width: 100%;
+}
+
 .chat {
   display: flex;
   gap: 6px;
