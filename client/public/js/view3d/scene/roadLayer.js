@@ -8,7 +8,7 @@
  */
 import * as THREE from "../../three.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
-import { asphaltTexture, kindColors } from "../assets/road.js";
+import { asphaltTexture, kindColors, pavementTexture } from "../assets/road.js";
 import { roadPostGeometry } from "../assets/props/roadPost.js";
 import { ROAD_KIND } from "../../world/plan/roadStrips.js";
 import { groundShadeHook } from "./groundShade.js";
@@ -131,11 +131,14 @@ export function createRoadLayer(roads, { uniforms, track, settings = null, shade
     return made;
   };
   const surface = material(SURFACE_OFFSET, own(asphaltTexture()));
+  const paving = roads.strips.kinds.includes(ROAD_KIND.pavement) ? material(SURFACE_OFFSET, own(pavementTexture())) : null;
   const marks = material(MARK_OFFSET, null);
   for (const [name, keep, made] of [
-    ["road-surface", (kind) => !MARK_KINDS.has(kind), surface],
+    ["road-surface", (kind) => !MARK_KINDS.has(kind) && kind !== ROAD_KIND.pavement, surface],
+    ["pavement", (kind) => kind === ROAD_KIND.pavement, paving],
     ["road-marks", (kind) => MARK_KINDS.has(kind), marks],
   ]) {
+    if (!made) continue;
     for (const geometry of areaGeometries(roads.strips, keep, palette)) {
       const mesh = new THREE.Mesh(own(geometry), made);
       mesh.name = name;
@@ -146,7 +149,7 @@ export function createRoadLayer(roads, { uniforms, track, settings = null, shade
   addPosts(roads.posts ?? [], roads.style.post, group, own);
   // Markings and posts far away are sub-pixel but a draw call per area each: drawn within the level's reach only.
   const detail = group.children
-    .filter((mesh) => mesh.name !== "road-surface")
+    .filter((mesh) => mesh.name !== "road-surface" && mesh.name !== "pavement")
     .map((mesh) => {
       const sphere = mesh.isInstancedMesh ? mesh.boundingSphere : (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere);
       return { mesh, sphere, kind: mesh.name === "road-marks" ? "marks" : "posts" };
@@ -169,6 +172,10 @@ export function createRoadLayer(roads, { uniforms, track, settings = null, shade
       const wet = env.wetness ?? 0;
       surface.color.setScalar(1 - (1 - WET.shade) * wet);
       surface.roughness = DRY_ROUGHNESS - (DRY_ROUGHNESS - WET.roughness) * wet;
+      if (paving) {
+        paving.color.copy(surface.color);
+        paving.roughness = surface.roughness;
+      }
       marks.color.setScalar(1 - (1 - WET.markShade) * wet);
     },
     dispose() {

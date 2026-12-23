@@ -106,3 +106,57 @@ test("landmark and island layers dispose everything", () => {
     assert.equal(own.live(), 0, make.name);
   }
 });
+
+test("a tall offshore island has a summit away from the centre of its base", () => {
+  const island = { x: 0, z: 0, turn: 0, radius: 500, height: 300, squash: 0.7, peakTurn: 0, sea: 0, dark: false };
+  const layer = createIslandLayer({ islands: [island] }, options());
+  const points = layer.object.children[0].geometry.attributes.position;
+  let top = 0;
+  for (let i = 1; i < points.count; i++) if (points.getY(i) > points.getY(top)) top = i;
+  assert.ok(Math.abs(points.getX(top)) > island.radius * 0.15);
+  layer.dispose();
+});
+
+test("an offshore ridge slopes down to a shoreline with no stacked rock cap", () => {
+  const island = { x: 0, z: 0, turn: 0, radius: 500, height: 300, squash: 0.7, peakTurn: 0, sea: 0, dark: false };
+  for (const [level, limit] of [["high", 320], ["low", 80]]) {
+    const layer = createIslandLayer({ islands: [island] }, options(level));
+    const geometry = layer.object.children[0].geometry;
+    assert.ok((geometry.index?.count ?? geometry.attributes.position.count) / 3 <= limit);
+    geometry.computeBoundingBox();
+    assert.ok(geometry.boundingBox.min.y < 0 && geometry.boundingBox.max.y >= island.height);
+    layer.dispose();
+  }
+});
+
+test("the tall island has a second high shoulder across the saddle", () => {
+  const island = { x: 0, z: 0, turn: 0, radius: 500, height: 300, squash: 0.7, peakTurn: 0, sea: 0, dark: false };
+  const layer = createIslandLayer({ islands: [island] }, options());
+  const points = layer.object.children[0].geometry.attributes.position;
+  let shoulder = 0;
+  for (let i = 0; i < points.count; i++) {
+    if (points.getX(i) < -0.3 * island.radius) shoulder = Math.max(shoulder, points.getY(i));
+  }
+  assert.ok(shoulder > 0.7 * island.height);
+  layer.dispose();
+});
+
+test("island faces wind upwards from summit to shore at both detail levels", () => {
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (const level of ["low", "medium"]) {
+    const layer = createIslandLayer(plan, options(level));
+    assert.ok(layer.object.children.length > 0);
+    for (const { geometry } of layer.object.children) {
+      const { position, normal } = geometry.attributes;
+      const vertex = (i) => geometry.index ? geometry.index.getX(i) : i;
+      for (let i = 0; i < (geometry.index?.count ?? position.count); i += 3) {
+        a.fromBufferAttribute(position, vertex(i));
+        b.fromBufferAttribute(position, vertex(i + 1));
+        c.fromBufferAttribute(position, vertex(i + 2));
+        assert.ok(b.sub(a).cross(c.sub(a)).y > 0, level + " triangle " + i / 3);
+      }
+      for (let i = 0; i < normal.count; i++) assert.ok(normal.getY(i) > 0, level + " normal " + i);
+    }
+    layer.dispose();
+  }
+});

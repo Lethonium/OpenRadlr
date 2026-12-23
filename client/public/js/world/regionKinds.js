@@ -48,7 +48,7 @@ export const REGION_STYLE = frozen({
   meadow: {
     ground: ground(rgb(0.95, 1.02, 0.93), rgb(0.98, 1, 0.91), rgb(1.02, 0.94, 0.78), rgb(0.94, 0.96, 0.98)),
     trees: { mix: { broadleaf: 0.6, birch: 0.2, poplar: 0.1, bush: 0.1 }, density: 14 },
-    verge: { mix: { bush: 0.5, broadleaf: 0.3, birch: 0.2 }, perMetre: 0.14 },
+    verge: { mix: { wildflowers: 0.25, bush: 0.25, broadleaf: 0.3, birch: 0.2 }, perMetre: 0.14 },
     props: { kinds: list("picketFence", "hayBale"), every: 60 },
     fieldShare: 0.36,
     houses: "cottage",
@@ -57,7 +57,7 @@ export const REGION_STYLE = frozen({
   farmBelt: {
     ground: ground(rgb(0.96, 1.02, 0.9), rgb(1, 1, 0.88), rgb(1.06, 0.94, 0.72), rgb(0.94, 0.95, 0.96)),
     trees: { mix: { poplar: 0.4, broadleaf: 0.4, bush: 0.2 }, density: 8 },
-    verge: { mix: { bush: 0.5, poplar: 0.3, broadleaf: 0.2 }, perMetre: 0.12 },
+    verge: { mix: { wildflowers: 0.25, bush: 0.25, poplar: 0.3, broadleaf: 0.2 }, perMetre: 0.12 },
     props: { kinds: list("hayBale", "picketFence"), every: 36 },
     fieldShare: 0.55,
     houses: "cottage",

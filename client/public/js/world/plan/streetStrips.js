@@ -136,6 +136,23 @@ function ribbon(strips, points, { o0, o1, kind, y, step, skip = () => false }) {
     const middle = [0, 2].map((a) => corners.reduce((sum, c) => sum + c[a], 0) / 4);
     if (skip([middle[0], middle[1]], corners)) continue;
     const [d0, d1] = [samples[i].d, samples[i + 1].d];
+    // A ridge can poke through a wide side street. Split only where the
+    // centre of a cross-section rises above its two edges.
+    if (kind === ROAD_KIND.asphalt) {
+      const centre = (o0 + o1) / 2;
+      const a = at(f0, centre);
+      const b = at(f1, centre);
+      if (2 * a[1] > corners[0][1] + corners[1][1] + 0.1 || 2 * b[1] > corners[2][1] + corners[3][1] + 0.1) {
+        // A half-width strip can enter the main road even if the full strip's centre was clear.
+        const half = (quad, left, right) => {
+          const mid = [0, 2].map((axis) => quad.reduce((sum, c) => sum + c[axis], 0) / 4);
+          if (!skip(mid, quad)) strips.quad(quad, { kind, uv: [tile(d0, left), tile(d0, right), tile(d1, right), tile(d1, left)] });
+        };
+        half([corners[0], a, b, corners[3]], o0, centre);
+        half([a, corners[1], corners[2], b], centre, o1);
+        continue;
+      }
+    }
     strips.quad(corners, { kind, uv: [tile(d0, o0), tile(d0, o1), tile(d1, o1), tile(d1, o0)] });
   }
 }
@@ -156,7 +173,7 @@ export function streetStrips(settlements, terrain, { step = 2, lift = 0.06, farm
   const low = (x, z) => Math.min(terrain.height(x, z), drawn(x, z));
   for (const settlement of settlements) {
     const drawn = settlement.streets.filter((s) => s.draw !== false);
-    const front = (x, z) => terrain.height(x, z) + lift + KERB;
+    const front = surface(KERB);
     const back = surface(0);
     const cuts = streetCorners(strips, settlement, drawn, { front, back, bottom: (x, z) => low(x, z) - KERB_FOOT, paint: surface(0.018) });
     for (const street of drawn) {

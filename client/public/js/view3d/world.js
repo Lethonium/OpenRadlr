@@ -11,6 +11,7 @@
  *
  * World axes: X = route x (east), Y = up, Z = −route y (north is −Z).
  */
+import { scenicEnds } from "./scenicEnds.js";
 import { ARCH_HEIGHT, BANNERS, archSpots, bannerPlacements } from "./banners.js";
 import { boardClearings, boardSites, placeBoards } from "./boards.js";
 import { plotBoxes } from "./labelSight.js";
@@ -42,6 +43,8 @@ import { BRIDGE_HALF_LENGTH, RIVER, buildRiverPath, withRivers } from "../world/
 import { inStretch, resolveZones } from "../world/zones.js";
 import { cellKey, normalize, yawFor } from "./math.js";
 import { resolveBiome, temperate } from "./biomes/index.js";
+import { heightSampler } from "./scene/grassField.js";
+import { MASK, maskAt } from "../world/plan/masks.js";
 import { groundGrid } from "../world/groundGrid.js";
 import { paintLandUse, shadeLandPaint } from "../world/landPaint.js";
 import { shadeCasters } from "../world/groundShadeBake.js";
@@ -113,13 +116,40 @@ export function buildGroundGrids(terrain, ground, { season, long, regions, landU
   };
 }
 
+function groundPlants(plan, groundHeight, water, offPavement, clear) {
+  // The placement model is continuous, but the renderer interpolates a
+  // triangular grid. Anchor both near and distant instances to that grid.
+  // Exclude the final paved footprints, including side streets and turn pads.
+  const buildings = new Occupancy(16);
+  for (const box of plotBoxes(plan)) buildings.add(box.x, box.z, Math.hypot(box.halfX, box.halfZ) + 1);
+  for (const group of [plan.trees, plan.roadside]) {
+    for (const [kind, data] of Object.entries(group)) {
+      let kept = 0;
+      for (let i = 0; i < data.length; i += 5) {
+        const x = data[i], z = data[i + 2];
+        const y = groundHeight(x, z);
+        if (y <= water || !offPavement(x, z, 0.9) || (clear && !clear(x, z, 0.9))) continue;
+        if (buildings.blocked(x, z)) continue;
+        if (kind === "bush" || kind === "wildflowers") {
+          const rise = Math.hypot(groundHeight(x + 1, z) - groundHeight(x - 1, z), groundHeight(x, z + 1) - groundHeight(x, z - 1));
+          if (rise >= 1.6) continue;
+        }
+        if (kept !== i) data.copyWithin(kept, i, i + 5);
+        data[kept + 1] = y;
+        kept += 5;
+      }
+      if (kept !== data.length) group[kind] = data.slice(0, kept);
+    }
+  }
+}
+
 // Index the actual asphalt once, including rounded turns and decorative town streets.
 // Extend each triangle's bounds by the largest clearance queried below.
-function asphaltClearance({ positions, indices, kinds }) {
+function surfaceClearance({ positions, indices, kinds }, kind = ROAD_KIND.asphalt) {
   const cells = new Map();
   const cell = (x) => Math.floor(x / 16);
   for (let i = 0; i < indices.length; i += 3) {
-    if (kinds[indices[i]] !== ROAD_KIND.asphalt) continue;
+    if (kinds[indices[i]] !== kind) continue;
     const a = 3 * indices[i];
     const b = 3 * indices[i + 1];
     const c = 3 * indices[i + 2];
@@ -153,9 +183,12 @@ function asphaltClearance({ positions, indices, kinds }) {
   };
 }
 
+// A local GPX can be a closed lap as well as a point-to-point track.
+const needsTrackClearance = (route) => !route.loop || route.id?.startsWith("gpx-");
+
 // Rotate about the timing point and leave a margin around both 0.5 m feet.
-function junctionArch([x, , z], heading, minHalfWidth, clear) {
-  const maxHalfWidth = minHalfWidth + 4;
+function junctionArch([x, , z], heading, minHalfWidth, clear, extra = 4) {
+  const maxHalfWidth = minHalfWidth + extra;
   for (let halfWidth = minHalfWidth; halfWidth <= maxHalfWidth; halfWidth++) {
     for (let degrees = 0; degrees <= 45; degrees += 5) {
       for (const sign of [-1, 1]) {
@@ -182,7 +215,10 @@ export function archPlacements(route, junctions = [], clear = null) {
     const fork = junctionBankAt(junctions, frame.center[0], frame.center[2]) === 0;
     const halfWidth = (roadHalfWidth(route.lanes) + 0.6) * (fork ? 2 : 1);
     const heading = yawFor(normalize([frame.forward[0], 0, frame.forward[2]]));
-    const span = fork && clear ? junctionArch(frame.center, heading, halfWidth, clear) : { yaw: heading, halfWidth };
+    // A finish alongside the outbound leg may need to span both carriageways.
+    const span = clear && (fork || needsTrackClearance(route))
+      ? junctionArch(frame.center, heading, halfWidth, clear, fork ? 4 : 2 * halfWidth + 1)
+      : { yaw: heading, halfWidth };
     if (!span) return null;
     return { kind: spot.kind, text: spot.text, position: frame.center, ...span, height: banner ? BANNERS.bottom + BANNERS.height : ARCH_HEIGHT, banner };
   };
@@ -299,7 +335,8 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   const ordered = network ? roads : [...routes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const seed = network ? network.seed : mapSeed(route);
   const zonesOf = new Map(routes.map((r) => [r, resolveZones(r)]));
-  const base = network ? networkTerrain(network, [...roads, ...tracks], { keepClear: mapRoutes }) : terrainModel(ordered, { seed });
+  const ends = !network && ordered.length === 1 && route.loop === false ? scenicEnds(route) : [];
+  const base = network ? networkTerrain(network, [...roads, ...tracks], { keepClear: mapRoutes }) : terrainModel([...ordered, ...ends], { seed });
   const sea = waterLevel(base.index);
   const rivers = ordered.flatMap((r) => zonesOf.get(r).rivers.map((z) => ({ ...buildRiverPath(r, base, z.at, r.seed >>> 0, sea), route: r })));
   const terrain = rivers.length > 0 ? withRivers(base, rivers, sea - RIVER.mouthDepth) : { ...base, riverDistance: () => Infinity };
@@ -325,13 +362,15 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // Keep the same junctions clear of scenery and road detail, whichever
   // route the rider arrives on.
   const junctionPoints = junctionClearings(network);
+  const towns = new Occupancy(100);
+  for (const { center, radius } of plan.settlements) towns.add(center[0], center[1], radius);
   const bankAt = (x, z) => junctionBankAt(junctionPoints, x, z);
   // Lane paint can approach closer than raised shoulders and scenery.
   const paintAt = (x, z) => junctionPoints.every(([px, pz]) => Math.hypot(x - px, z - pz) > 13);
   if (junctionPoints.length) {
     for (const town of plan.settlements) town.lamps = town.lamps.filter(({ x, z }) => bankAt(x, z) > 0);
   }
-  const grids = buildGroundGrids(terrain, ground, { season, long, regions, landUse: plan.landUse, casters: shadeCasters(plan) });
+  const grids = buildGroundGrids(terrain, ground, { season, long, regions });
 
   // The ridden road on top; the others skip what is already drawn and sit
   // lower where they overlap it at junctions, markings included.
@@ -342,7 +381,7 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // Snow is ploughed up against the kerbs: no gutter to see in winter.
   const townEdge = biome.road.bank ? null : townEdges(plan.settlements);
   const strips = pads ? [pads] : [];
-  const outsideBend = pads ? asphaltClearance(pads) : null;
+  const outsideBend = pads ? surfaceClearance(pads) : null;
   const posts = [];
   // Where a road crosses a river on a bridge: no posts or rails there (the parapets stand in their place).
   const onBridge = (r, d) => rivers.some((river) => river.route === r && Math.abs(r.wrap(d - river.at + r.length / 2) - r.length / 2) < BRIDGE_HALF_LENGTH + 6);
@@ -355,6 +394,10 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     strips.push(
       roadStrips(r, {
         ...(long ? { step: LONG.roadStep, markingStep: LONG.markingStep } : {}),
+        villageAt: (d) => {
+          const { x, y } = r.positionAt(d);
+          return towns.blocked(x, -y) || inStretch(r, zonesOf.get(r).villages, d);
+        },
         bank: biome.road.bank ?? null,
         rut: long ? null : (biome.road.rut ?? null),
         lift: i === 0 ? ROAD_LIFT.ridden : ROAD_LIFT.other,
@@ -366,11 +409,12 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     buildRoadPosts(r, { biome, detail: !long, skip: (d) => skip(d) || onBridge(r, d), clear: (x, z) => !bankAt(x, z) || otherRoad(x, z), into: posts });
   }
 
+  for (const end of ends) strips.push(roadStrips(end, { bank: biome.road.bank, rut: biome.road.rut }));
   // The towns' streets, squares and pavements and the farms' drives ride with the road.
-  strips.push(
-    streetStrips(plan.settlements, terrain, { farms: plan.farms, ground: { x0: ground.bounds.x0, z0: ground.bounds.z0, cell: nearCell(ground) } }),
-    townCrossings(plan.settlements),
-  );
+  const groundHeight = heightSampler(grids.near);
+  const streets = streetStrips(plan.settlements, terrain, { farms: plan.farms, ground: grids.near });
+  const offPavement = surfaceClearance(streets, ROAD_KIND.pavement);
+  strips.push(streets, townCrossings(plan.settlements));
 
   // Places other features must keep clear of.
   const occupancy = new Occupancy();
@@ -430,15 +474,79 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
   // The crowd follows the starting route, but an exit through its barriers
   // must be open even before a rider picks that road.
   const surface = mergeStrips(strips);
-  const clear = network ? asphaltClearance(surface) : null;
+  // Imported tracks can run back alongside themselves without a junction node.
+  const standalone = !network && needsTrackClearance(route);
+  const clear = network || standalone ? surfaceClearance(surface) : null;
+  groundPlants(plan, groundHeight, ground.water, offPavement, clear);
+  // Only the plants left after clearance should cast baked shadows.
+  grids.paint = shadeLandPaint(paintLandUse(plan.landUse.parcels, { bounds: ground.bounds, season }), shadeCasters(plan));
   const outside = ([x, , z]) => bankAt(x, z) > 0;
-  if (junctionPoints.length) {
+  if (junctionPoints.length || standalone) {
     const clearSegment = ({ a, b }) => outside(a) && outside(b);
-    furniture.barriers = furniture.barriers.filter(({ a, b }) =>
-      clear(a[0], a[2], 0.25) && clear(b[0], b[2], 0.25) && clear((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0.25));
-    furniture.rails = furniture.rails.filter(clearSegment);
-    furniture.signs = furniture.signs.filter((sign) => outside(sign.position));
+    const offRoad = ({ a, b }) =>
+      clear(a[0], a[2], 0.25) && clear(b[0], b[2], 0.25) && clear((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0.25);
+    furniture.barriers = furniture.barriers.filter(offRoad);
+    furniture.rails = furniture.rails.filter(standalone ? offRoad : clearSegment);
+    furniture.signs = furniture.signs.filter(({ position, kind }) => outside(position) && ((!standalone && kind !== "chevron") || clear(position[0], position[2], 0.8)));
   }
+
+  // Follow the rendered shoulder with the feet while the beam follows the road grade.
+  const railSpace = new Occupancy(4);
+  for (const rail of furniture.rails) {
+    const { a, b } = rail;
+    rail.footA = groundHeight(a[0], a[2]);
+    rail.footB = groundHeight(b[0], b[2]);
+    const steps = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2])) || 1;
+    for (let i = 0; i <= steps; i++) railSpace.add(a[0] + (b[0] - a[0]) * i / steps, a[2] + (b[2] - a[2]) * i / steps, 0.65);
+  }
+  furniture.signs = furniture.signs.filter(({ position: [x, , z] }) => !railSpace.blocked(x, z));
+  // Reserve the fixed signs first, then the main crowds before loose groups.
+  const standing = new Occupancy(4);
+  for (const { position: [x, , z] } of furniture.signs) standing.add(x, z, 1.2);
+  const spectators = people.filter(({ position: [x, , z] }) => {
+    if (standing.blocked(x, z) || railSpace.blocked(x, z) || (clear && !clear(x, z, 0.6))) return false;
+    standing.add(x, z, 0.85);
+    return true;
+  });
+
+  for (const { position } of [...spectators, ...furniture.signs]) position[1] = groundHeight(position[0], position[2]);
+  for (const { a, b } of furniture.barriers) {
+    for (const p of [a, b]) p[1] = groundHeight(p[0], p[2]);
+  }
+
+  // Markers and guardrails use the same shoulder offset. Reserve the final
+  // runs after junction trimming, including their end posts and the crowd.
+  const reserved = new Occupancy(8);
+  const reserveSpan = ({ a, b }) => {
+    reserved.add((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, Math.hypot(a[0] - b[0], a[2] - b[2]) / 2 + 0.65);
+  };
+  furniture.rails.forEach(reserveSpan);
+  // A permanent rail already separates riders and spectators on a descent.
+  furniture.barriers = furniture.barriers.filter(({ a, b }) =>
+    !reserved.blocked(a[0], a[2]) && !reserved.blocked(b[0], b[2]) &&
+    !reserved.blocked((a[0] + b[0]) / 2, (a[2] + b[2]) / 2));
+  furniture.barriers.forEach(reserveSpan);
+  for (const { position: [x, , z] } of [...furniture.signs, ...spectators]) reserved.add(x, z, 1.2);
+  // A snowman faces the road along local -Z. If the shoulder is occupied,
+  // try the snowy verge behind it, away from pavement, buildings and drops.
+  const markers = posts.filter(({ position, yaw, kind }) => {
+    const [x, y, z] = position;
+    if ((!standalone || clear(x, z, 0.6)) && !reserved.blocked(x, z) && offPavement(x, z, 0.6)) {
+      position[1] = groundHeight(x, z);
+      return true;
+    }
+    if (kind !== "marker" && kind !== "kmMarker") return false;
+    const px = x + 2.8 * Math.sin(yaw);
+    const pz = z + 2.8 * Math.cos(yaw);
+    if (!offPavement(px, pz, 0.6) || reserved.blocked(px, pz) || occupancy.blocked(px, pz, 1) || avoid(px, pz, 1)) return false;
+    if (maskAt(plan.masks, px, pz) !== MASK.verge || (clear && !clear(px, pz, 1))) return false;
+    const py = groundHeight(px, pz);
+    if (Math.abs(py - y) > 0.9 || py < ground.water + 1) return false;
+    position[0] = px;
+    position[1] = py;
+    position[2] = pz;
+    return true;
+  });
 
   // The river's colour is a bare colour or an object with colour, opacity and (frozen) ice patches.
   const river = Array.isArray(biome.river) ? { color: biome.river } : (biome.river ?? {});
@@ -464,8 +572,8 @@ export function buildWorld(route, { others = [], network = null, biome = tempera
     overview: worldOverview(terrain, ground.water),
     arches: archPlacements(route, junctionPoints, clear),
     furniture,
-    roads: { strips: surface, style: roadStyle(biome), posts },
+    roads: { strips: surface, style: roadStyle(biome), posts: markers },
     rivers: { strips: riverStrips(rivers, riverStyle), bridges: buildBridges(rivers, terrain, biome), style: riverStyle },
-    crowd: { people: clear ? people.filter(({ position }) => clear(position[0], position[2], 0.6)) : people, figure: biome.people.motion === "clap" ? "penguin" : "person" },
+    crowd: { people: spectators, figure: biome.people.motion === "clap" ? "penguin" : "person" },
   };
 }

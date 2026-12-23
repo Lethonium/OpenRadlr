@@ -49,12 +49,12 @@ test("signs and the flamme rouge are drawn once each", () => {
   assert.equal(make({ biome: "temperate", furniture: { ...furniture, flammeRouge: null } }).layer.object.getObjectByName("flamme-rouge"), undefined);
 });
 
-test("each crowd barrier is a board and a post, coloured by its stripe", () => {
+test("crowd barriers share interior supports and close both ends", () => {
   const barriers = [{ a: [0, 1, 4], b: [3, 1, 4], color: [0.9, 0.1, 0.1] }, { a: [3, 1, 4], b: [6, 1, 4], color: [0.1, 0.1, 0.9] }];
   const { layer } = make({ biome: "temperate", furniture: { ...furniture, barriers } });
   const boards = layer.object.getObjectByName("barriers");
   assert.equal(boards.count, 2);
-  assert.equal(layer.object.getObjectByName("barrier-posts").count, 2);
+  assert.equal(layer.object.getObjectByName("barrier-posts").count, 3);
   const colour = new THREE.Color();
   boards.getColorAt(1, colour);
   assert.ok(Math.abs(colour.b - 0.9) < 1e-6);
@@ -76,4 +76,17 @@ test("rails far apart are separate meshes, and the ones beyond the level's reach
   camera.position.set(0, 2, 0);
   layer.update({ camera, focus: [0, 0, 0] });
   assert.deepEqual(rails.map((mesh) => mesh.visible), [true, false]);
+});
+
+test("guardrails have grounded supports at both ends of a continuous run", () => {
+  const { layer } = make();
+  const posts = layer.object.getObjectByName("rail-posts");
+  assert.equal(posts.count, 4);
+  posts.geometry.computeBoundingBox();
+  assert.ok(posts.geometry.boundingBox.min.y < -0.55, "reach below the sloping shoulder");
+});
+
+test("a connected run has rounded terminals only at its free ends", () => {
+  const { layer } = make();
+  assert.equal(layer.object.getObjectByName("rail-ends").count, 2);
 });

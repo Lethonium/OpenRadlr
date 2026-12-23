@@ -22,22 +22,28 @@ const tile = (along, across) => [along / TILE, across / TILE];
  * One road's quads. `skip(d)` leaves out stretches another road already
  * drew; `bankAt(x, z)` (0..1) flattens a season's ploughed bank near
  * junctions, where lines also stop; `bank` ({height}) raises snow shoulders
- * and `rut` ({width}) wears two ruts per lane. `townEdge(x, z)` says what lies beside the road in a town: "kerb" (a
+ * and `rut` ({width}) wears a pair of tracks. `townEdge(x, z)` says what lies beside the road in a town: "kerb" (a
  * paved gutter up to the kerb instead of a gravel verge), "mouth" (the asphalt of a side street) or null (countryside).
  * @param {import("../../route/geometry.js").RouteGeometry} route
  * @param {{step?: number, markingStep?: number, lift?: number, skip?: (d: number) => boolean,
- *   outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null, townEdge?: ((x: number, z: number) => "kerb"|"mouth"|null) | null}} [options]
+ *   villageAt?: (d: number) => boolean, outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null, townEdge?: ((x: number, z: number) => "kerb"|"mouth"|null) | null}} [options]
  * @returns {import("./strips.js").Strips}
  */
-export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, bank = null, rut = null, townEdge = null } = {}) {
+export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, villageAt = () => false, bank = null, rut = null, townEdge = null } = {}) {
   const strips = createStrips();
   const half = roadHalfWidth(route.lanes);
   const laneEdge = (route.lanes * LANE_WIDTH) / 2;
   const random = seededRandom((route.seed >>> 0) ^ 0xa5f);
   const edgeAt = (frame, offset, extra = 0) => add(add(frame.center, scale(frame.right, offset)), [0, lift + extra, 0]);
-  const shoulder = (k) => (bank ? -0.2 + (bank.height + 0.2) * k : -0.2);
+  const shoulder = (k, [x, , z], side) => {
+    const drift = 0.94 + 0.18 * Math.sin(x * 0.29 + side * z * 0.21 + side);
+    return bank ? -0.2 + (bank.height * drift + 0.2) * k : -0.2;
+  };
   const ploughed = (frame) => (bankAt ? bankAt(frame.center[0], frame.center[2]) : 1);
 
+  // Sample the verge at shared world positions, including the loop seam.
+  // Leave the ploughed bank and the pavement clearance intact.
+  const gravel = ([x, , z], side) => VERGE * (0.76 + 0.24 * Math.sin(x * 0.43 + side * z * 0.37 + side));
   // Wear follows distance so changing the strip resolution keeps repairs in place.
   const wear = (d) => seededRandom((route.seed ^ (Math.floor(d / 36) * 7919)) >>> 0)();
   const count = Math.ceil(route.length / step);
@@ -62,9 +68,9 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
     if (!clear0 && !clear1) continue;
     const bank0 = bank ? clear0 : 0;
     const bank1 = bank ? clear1 : 0;
-    const drop0 = shoulder(bank0);
-    const drop1 = shoulder(bank1);
     for (const side of [-1, 1]) {
+      const drop0 = shoulder(bank0, f0.center, side);
+      const drop1 = shoulder(bank1, f1.center, side);
       const inner = side * half;
       const outer = side * (half + VERGE);
       const middle = townEdge && add(scale(add(f0.center, f1.center), 0.5), scale(f0.right, side * (half + VERGE / 2)));
@@ -75,8 +81,10 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
         strips.quad(corners, { kind: town === "kerb" ? ROAD_KIND.gutter : ROAD_KIND.asphalt, uv: [tile(d0, inner), tile(d0, outer), tile(d1, outer), tile(d1, inner)] });
         continue;
       }
-      const corners = [edgeAt(f0, inner, -0.03), edgeAt(f0, outer, drop0), edgeAt(f1, outer, drop1), edgeAt(f1, inner, -0.03)];
-      strips.quad(corners, { kind: ROAD_KIND.verge, uv: [tile(d0, inner), tile(d0, outer), tile(d1, outer), tile(d1, inner)] });
+      const outer0 = bank ? outer : side * (half + gravel(f0.center, side));
+      const outer1 = bank ? outer : side * (half + gravel(f1.center, side));
+      const corners = [edgeAt(f0, inner, -0.03), edgeAt(f0, outer0, drop0), edgeAt(f1, outer1, drop1), edgeAt(f1, inner, -0.03)];
+      strips.quad(corners, { kind: ROAD_KIND.verge, uv: [tile(d0, inner), tile(d0, outer0), tile(d1, outer1), tile(d1, inner)] });
       if (bank && (bank0 > 0 || bank1 > 0)) {
         // Close the shoulder down to the ground so the bank has a face.
         strips.quad([edgeAt(f0, outer, drop0), edgeAt(f1, outer, drop1), edgeAt(f1, outer, -0.5), edgeAt(f0, outer, -0.5)], {
@@ -86,10 +94,9 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
         });
       }
     }
-    // Two darker ruts per lane, worn through the snow.
+    // One pair of worn tracks on the ploughed carriageway.
     if (rut && clear0 && clear1) {
-      for (let lane = 0; lane < route.lanes; lane += 1) {
-        const offset = -laneEdge + (lane + 0.5) * LANE_WIDTH;
+      for (const offset of [-laneEdge / 2, laneEdge / 2]) {
         const at = (f, o) => edgeAt(f, o, 0.005);
         strips.quad([at(f0, offset - rut.width / 2), at(f0, offset + rut.width / 2), at(f1, offset + rut.width / 2), at(f1, offset - rut.width / 2)], {
           kind: ROAD_KIND.rut,
@@ -102,7 +109,10 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
   // Edge lines (solid) and a country road's centre line (dashed, one step on, one off): the riding lanes are unmarked.
   const stripe = (offset, width, dashed, kind) => {
     for (let d = 0; d < route.length; d += markingStep) {
-      if (dashed && Math.floor(d / markingStep) % 2 === 1) continue;
+      if (dashed) {
+        if (villageAt(d)) continue;
+        if (Math.floor(d / markingStep) % 2 === 1 && Math.abs(route.gradeAt(d)) < 5) continue;
+      }
       const end = Math.min(route.length, d + markingStep);
       if (skip(d) && skip(end)) continue;
       const f0 = roadFrame(route, d);

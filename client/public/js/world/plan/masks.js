@@ -206,7 +206,7 @@ export function stampField(masks, { x, z, width, depth, yaw }, value = MASK.fiel
  * Marks the rectangle (centre, size, `yaw` of its width axis) as built: free, verge and field cells become built,
  * road and river cells keep their value.
  */
-export function stampBuilt(masks, { x, z, width, depth, yaw }) {
+export function stampBuilt(masks, { x, z, width, depth, yaw, paved = false }) {
   const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
   const reach = Math.hypot(width, depth) / 2 + masks.cell;
   const i0 = Math.max(0, Math.floor((x - reach - masks.x0) / masks.cell));
@@ -221,6 +221,12 @@ export function stampBuilt(masks, { x, z, width, depth, yaw }) {
       const across = -dx * s + dz * c;
       const index = j * masks.columns + i;
       const value = masks.data[index];
+      // A town square may overlap road cells. Preserve the road mask but
+      // keep the grass line outside the paved rectangle as well.
+      if (paved && masks.roadGap) {
+        const gap = Math.max(Math.abs(along) - width / 2, Math.abs(across) - depth / 2);
+        masks.roadGap[index] = Math.min(masks.roadGap[index], gapByte(gap - 0.4));
+      }
       const builtable = value === MASK.free || value === MASK.verge || value === MASK.field || value === MASK.meadow;
       if (builtable && Math.abs(along) <= width / 2 + masks.cell / 2 && Math.abs(across) <= depth / 2 + masks.cell / 2) masks.data[index] = MASK.built;
     }

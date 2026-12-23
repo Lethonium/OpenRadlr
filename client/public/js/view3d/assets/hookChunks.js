@@ -59,7 +59,8 @@ export const HEIGHT_FOG_VERTEX = `#include <project_vertex>
 /** Fragment: Three's exp2 fog, thinner above `uHFBase` metres. */
 export const HEIGHT_FOG_FRAGMENT = `#ifdef USE_FOG
   float hfThin = exp(-max(vHFW.y - uHFBase, 0.0) * uHFFall);
-  float hfFactor = (1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth)) * hfThin;
+  float haze = fogDensity * vFogDepth;
+  float hfFactor = (1.0 - exp(-haze * haze)) * mix(0.2, 1.0, hfThin);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(hfFactor, 0.0, 1.0));
 #endif`;
 

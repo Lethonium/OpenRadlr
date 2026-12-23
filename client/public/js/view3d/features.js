@@ -102,10 +102,18 @@ export function buildSpectators(route, terrain, { seed, perSide = 16, biome = te
     people.push({ position: [p[0], terrain.height(p[0], p[2]), p[2]], yaw, shirt: crowd.tint ? shirt : [1, 1, 1], armsUp, motion: crowd.motion, phase, scale: size, rank, flag });
   };
 
-  const spots = [0];
+  const spots = [route.markers.find((m) => m.type === "start_finish")?.distance ?? 0];
   for (const marker of route.markers) if (marker.type === "climb") spots.push(marker.distance + (marker.length ?? 0));
   const sprints = route.markers.filter((m) => m.type === "sprint").map((m) => m.distance + (m.length ?? 0));
-  for (const spot of [...spots, ...sprints]) {
+  // A rounded climb distance can put the summit just past the finish on a loop.
+  // Share one crowd when both lines are inside the same 24 m half-section.
+  const groups = [];
+  for (const line of [...spots, ...sprints]) {
+    // Keep the entire 48 m run on the track. Sampling past an open end
+    // would clamp several barriers and spectators to the same point.
+    const spot = route.loop ? line : Math.max(24, Math.min(route.length - 24, line));
+    if (groups.some((other) => Math.abs(route.signedGap(other, spot)) < 24)) continue;
+    groups.push(spot);
     // Split the group around a junction, moving its barriers with it.
     const gap = crowdGap(spot);
     // Barriers.
@@ -120,12 +128,15 @@ export function buildSpectators(route, terrain, { seed, perSide = 16, biome = te
         barriers.push({ a: [p0[0], terrain.height(p0[0], p0[2]), p0[2]], b: [p1[0], terrain.height(p1[0], p1[2]), p1[2]], color });
       }
     }
-    // People, two loose rows per side.
+    // Friends cheer together in staggered groups of four. Leave a gap
+    // between groups and keep the split at a junction clear.
     for (const side of [-1, 1]) {
       for (let k = 0; k < perSide; k += 1) {
-        const along = (random() - 0.5) * 44;
+        const spacing = 44 / Math.ceil(perSide / 4);
+        const middle = (Math.floor(k / 4) + 0.5) * spacing - 22;
+        const along = middle + ((k % 4) - 1.5 + (random() - 0.5) * 0.3) * Math.min(1.35, spacing / 5);
         const f = roadFrame(route, spot + along + (along < 0 ? -gap : gap));
-        const lateral = half + 1.0 + (k % 2) * 0.8 + random() * 0.4;
+        const lateral = half + 1.2 + (k % 2) * 0.65 + random() * 0.4;
         person(add(f.center, scale(f.right, side * lateral)), scale(f.right, -side), 0);
       }
     }
@@ -190,8 +201,14 @@ export function roadsideFurniture(route, terrain, { skip = () => false, markers 
     const grade = route.gradeAt(d);
     if (skip(d)) continue;
     const f0 = roadFrame(route, d);
-    const f1 = roadFrame(route, d + railStep);
-    let sides = (twoWay ? Math.abs(grade) - 2 : -grade) < railGrade ? [] : [-1, 1];
+    const f1 = roadFrame(route, Math.min(route.length, d + railStep));
+    // A cross-slope can need protection even on a level road.
+    const steep = (twoWay ? Math.abs(grade) - 2 : -grade) >= railGrade;
+    let sides = [-1, 1].filter((side) => {
+      const at = (offset) => terrain.height(f0.center[0] + side * offset * f0.right[0], f0.center[2] + side * offset * f0.right[2]);
+      const drop = at(half) - at(half + 8);
+      return drop > 2.5 || (steep && drop > -1);
+    });
     if (sides.length === 0 && cliffs.some((c) => d >= c.from && d <= c.to)) {
       const gap = (side) => seaDistance(terrain, f0.center[0], f0.center[2], f0.right[0] * side, f0.right[2] * side);
       sides = [gap(1) < gap(-1) ? 1 : -1];
@@ -199,10 +216,13 @@ export function roadsideFurniture(route, terrain, { skip = () => false, markers 
     for (const side of sides) furniture.rails.push({ a: add(f0.center, scale(f0.right, side * (half + 0.3))), b: add(f1.center, scale(f1.right, side * (half + 0.3))) });
   }
 
-  // Signs and the flamme rouge belong to the ridden route only.
+  if (rails) furniture.signs.push(...bendSigns(route, terrain, half, skip));
+
+  // Climb signs and the flamme rouge belong to the ridden route only.
   if (!markers) return furniture;
 
   const sign = (distance) => {
+    if (!route.loop && (distance < 0 || distance > route.length)) return;
     const f = roadFrame(route, distance);
     const pos = add(f.center, scale(f.right, half + 0.9));
     furniture.signs.push({ kind: "warning", position: [pos[0], terrain.height(pos[0], pos[2]), pos[2]], yaw: yawFor(scale(f.forward, -1)) });
@@ -219,6 +239,38 @@ export function roadsideFurniture(route, terrain, { skip = () => false, markers 
     furniture.flammeRouge = { position: [...f.center], yaw: yawFor(scale(normalize([f.forward[0], 0, f.forward[2]]), -1)), halfWidth: half + 0.6 };
   }
   return furniture;
+}
+
+// A board every 12 m while the heading changes by at least 22° over 24 m.
+// Compare horizontal normals so a steep crest alone never looks like a turn.
+function bendSigns(route, terrain, half, skip) {
+  const signs = [];
+  const step = 12;
+  const threshold = Math.cos(22 * Math.PI / 180);
+  if (route.length < 4 * step) return signs;
+  // Loop frames wrap. Sample the seam once and leave at least one step before it.
+  const first = route.loop ? 0 : 2 * step;
+  const last = route.length - (route.loop ? step : 2 * step);
+  let before = roadFrame(route, first - step);
+  let frame = roadFrame(route, first);
+  for (let d = first; d <= last; d += step) {
+    const after = roadFrame(route, d + step);
+    const [x, , z] = before.right;
+    const [u, , v] = after.right;
+    if (x * u + z * v <= threshold && !skip(d)) {
+      const outside = z * u > x * v ? 1 : -1;
+      const position = add(frame.center, scale(frame.right, outside * (half + 1)));
+      const ground = terrain.height(position[0], position[2]);
+      if (Math.abs(ground - position[1]) < 0.9) {
+        position[1] = ground;
+        // The arrow points along local +X, toward the inside from either approach.
+        signs.push({ kind: "chevron", position, yaw: yawFor(scale(frame.forward, -outside)) });
+      }
+    }
+    before = frame;
+    frame = after;
+  }
+  return signs;
 }
 
 // --------------------------------------------------------------- bike café ---

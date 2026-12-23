@@ -108,6 +108,13 @@ test("every river crossing has a bridge at least as high as the road", () => {
   }
 });
 
+test("gravel narrows and widens along the grass while adjacent sections still meet", () => {
+  const verge = quadsOf(roadStrips(squareRoute()), ROAD_KIND.verge);
+  const widths = verge.slice(0, 20).map(({ corners: [a, b] }) => Math.hypot(a[0] - b[0], a[2] - b[2]));
+  assert.ok(Math.max(...widths) - Math.min(...widths) > 0.15);
+  assert.deepEqual(verge[0].corners[2], verge[2].corners[1]);
+});
+
 test("winter tyre tracks stop at the open junction like lane markings", () => {
   const apron = roadStrips(squareRoute(), { rut: { width: 0.36 }, bankAt: () => 0 });
   assert.equal(quadsOf(apron, ROAD_KIND.rut).length, 0);
@@ -131,6 +138,24 @@ test("an opening in the shoulder cuts only the edge paint facing that opening", 
   const edges = quadsOf(roadStrips(route, { outsideBend }), ROAD_KIND.edge);
   assert.deepEqual(edges[0].corners, plain[0].corners);
   assert.ok(edges.length < plain.length);
+});
+
+test("ploughed banks vary along the roadside", () => {
+  const banks = quadsOf(roadStrips(squareRoute(), { bank: { height: 0.3 } }), ROAD_KIND.bank);
+  const depths = banks.map(({ corners: [a, , , b] }) => a[1] - b[1]);
+  assert.ok(Math.max(...depths) - Math.min(...depths) > 0.05);
+});
+
+test("village streets leave the centre clear", () => {
+  const strips = roadStrips(squareRoute(), { villageAt: () => true });
+  assert.equal(quadsOf(strips, ROAD_KIND.marking).length, 0);
+});
+
+test("steep roads carry a continuous centre line", () => {
+  const route = squareRoute();
+  route.gradeAt = () => -8;
+  const strips = roadStrips(route);
+  assert.equal(quadsOf(strips, ROAD_KIND.edge).length, 2 * quadsOf(strips, ROAD_KIND.marking).length);
 });
 
 test("a road has one dashed centre line however wide it is, and a single lane has none", () => {

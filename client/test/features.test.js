@@ -1,6 +1,7 @@
 /** Roadside furniture placement: guard rails, signs and the flamme rouge come out as plain data. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { gpxToRoute } from "../public/js/route/gpxImport.js";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { readFileSync } from "node:fs";
 import { GYM_TOP, Occupancy, buildBikeCafe, buildOutdoorGym, buildSpectators, cafeClearing, roadsideFurniture } from "../public/js/view3d/features.js";
@@ -48,19 +49,19 @@ test("village boards stand at both ends of a zone", () => {
   assert.deepEqual(signs.map((s) => [s.kind, Math.round(s.position[0])]), [["village", 200], ["village", 500]]);
 });
 
-test("spectators stand where they always stood", () => {
-  // Recorded from the crowd the adapter drew before it moved to the new world.
+test("Rolling Hills shares one finish crowd with the final climb and has stable supporter groups", () => {
+  // Pin the seeded placement, shirts and flags of the first groups.
   const hills = new RouteGeometry(JSON.parse(readFileSync(new URL("../../routes/rolling-hills.json", import.meta.url))));
   const terrain = { height: (x, z) => 0.01 * x + 0.005 * z, distanceToRoad: () => Infinity };
   const { people } = buildSpectators(hills, terrain, { seed: hills.seed >>> 0 });
-  assert.equal(people.length, 231);
+  assert.equal(people.filter((p) => p.rank === 0).length, 2 * 2 * 16, "finish and sprint, 16 per side");
   const first = people.slice(0, 5).map((p) => ({ position: p.position.map((v) => Math.round(v * 1e4) / 1e4), shirt: p.shirt, flag: p.flag }));
   assert.deepEqual(first, [
-    { position: [2407.5981, 19.3755, -940.1048], shirt: [0.55, 0.3, 0.75], flag: null },
-    { position: [2409.0382, 19.4033, -937.4248], shirt: [0.2, 0.45, 0.85], flag: [0.18, 0.62, 0.3] },
-    { position: [2408.7767, 19.4152, -934.514], shirt: [0.15, 0.15, 0.18], flag: null },
-    { position: [2408.1242, 19.367, -942.8467], shirt: [0.2, 0.45, 0.85], flag: null },
-    { position: [2405.7885, 19.2956, -952.4521], shirt: [0.95, 0.95, 0.95], flag: null },
+    { position: [2402.22, 19.1751, -969.4296], shirt: [0.55, 0.3, 0.75], flag: null },
+    { position: [2403.3359, 19.192, -968.2772], shirt: [0.2, 0.45, 0.85], flag: [0.18, 0.62, 0.3] },
+    { position: [2403.0727, 19.1967, -966.8023], shirt: [0.15, 0.15, 0.18], flag: null },
+    { position: [2403.942, 19.2109, -965.6981], shirt: [0.2, 0.45, 0.85], flag: null },
+    { position: [2404.851, 19.2557, -958.5719], shirt: [0.95, 0.95, 0.95], flag: null },
   ]);
 });
 
@@ -98,4 +99,73 @@ test("a café is data: its spot, yaw and the paved forecourt along the road", ()
   const clearing = cafeClearing(route);
   assert.equal(clearing.radius, 14);
   assert.ok(Math.hypot(clearing.x - cafe.position[0], clearing.z - cafe.position[2]) < 1e-6, "centred on the café");
+});
+
+test("bend boards stand outside both turns and point across the road toward the inside", () => {
+  for (const turn of [-1, 1]) {
+    const route = straight([[0, 0, 0], [96, 0, 0], [96, turn * 96, 0]]);
+    const { signs } = roadsideFurniture(route, flat, { markers: false });
+    const boards = signs.filter((s) => s.kind === "chevron");
+    assert.ok(boards.length > 0);
+    for (const { position: [x, , z], yaw } of boards) {
+      assert.ok(x > 96 || turn * z > 0);
+      assert.ok((96 - x) * Math.cos(yaw) + z * Math.sin(yaw) > 0);
+    }
+    assert.deepEqual(roadsideFurniture(route, flat, { skip: () => true }).signs, []);
+  }
+});
+
+test("an open GPX finish has a full run of barriers and spectators before the arch", () => {
+  const track = '<gpx><trk><trkseg><trkpt lat="50" lon="7"><ele>40</ele></trkpt><trkpt lat="50.01" lon="7"><ele>40</ele></trkpt></trkseg></trk></gpx>';
+  const { route: file } = gpxToRoute(track, { local: true, id: "gpx-flat", name: "Flat" });
+  const route = new RouteGeometry(file);
+  const { people, barriers } = buildSpectators(route, flat, { seed: 1 });
+  assert.equal(people.length, 32);
+  assert.ok(people.every(({ position: [, , z] }) => -z > route.length - 48 && -z < route.length));
+  assert.equal(barriers.length, 32);
+  for (const { a, b } of barriers) assert.ok(-a[2] >= route.length - 48.01 && Math.abs(a[2] - b[2] - 3) < 0.01);
+});
+
+test("climb warnings outside an open track never pile up at its endpoints", () => {
+  const route = straight([[0, 0, 0], [1000, 0, 0]], [{ type: "climb", distance: 40, length: 960 }]);
+  assert.equal(roadsideFurniture(route, flat, {}).signs.length, 0);
+});
+
+test("the scenic bends continue both GPX endpoints without moving the finish", async () => {
+  const { scenicEnds } = await import("../public/js/view3d/scenicEnds.js");
+  const route = straight([[0, 0, 40], [500, 0, 50]]);
+  const [start, finish] = scenicEnds(route);
+  assert.deepEqual(roadFrame(start, 0).center, roadFrame(route, 0).center);
+  assert.deepEqual(roadFrame(finish, 0).center, roadFrame(route, route.length).center);
+  assert.ok(start.positionAt(40).x < -35 && finish.positionAt(40).x > 535);
+  assert.ok(Math.abs(finish.positionAt(100).y) > 20);
+  assert.ok(finish.elevationAt(10) > 50);
+  assert.deepEqual(scenicEnds({ loop: true }), []);
+});
+
+test("a level road with a drop to one side gets a rail only on that edge", () => {
+  const route = straight([[0, 0, 10], [400, 0, 10]]);
+  const { rails } = roadsideFurniture(route, { height: (x, z) => z > 9 ? 2 : 10 }, { markers: false });
+  assert.ok(rails.length && rails.every(({ a }) => a[2] > 0));
+});
+
+test("finish supporters gather in small groups along each side", () => {
+  const route = straight([[0, 0, 0], [1000, 0, 0]], [{ type: "start_finish", distance: 1000 }]);
+  const { people } = buildSpectators(route, flat, { seed: 1 });
+  for (const { position: [x, , z] } of people) {
+    assert.ok(people.some(({ position: [u, , v] }) => z * v > 0 && Math.abs(x - u) > 0.8 && Math.abs(x - u) < 2));
+  }
+});
+
+test("scenic ends have distinct start and finish ids", async () => {
+  const { scenicEnds } = await import("../public/js/view3d/scenicEnds.js");
+  const route = straight([[0, 0, 0], [500, 0, 0]]);
+  assert.deepEqual(scenicEnds(route).map((end) => end.id), ["t-start", "t-finish"]);
+});
+
+test("chevrons cover the bend across a loop seam without doubling up at the finish", () => {
+  const route = new RouteGeometry({ id: "loop", name: "Loop", lanes: 4, seed: 1, loop: true, points: [[0, 0, 0], [100, 0, 0], [100, 100, 0], [0, 100, 0]] });
+  const { signs } = roadsideFurniture(route, flat, { markers: false });
+  const nearStart = signs.filter(({ kind, position: [x, , z] }) => kind === "chevron" && Math.hypot(x, z) < 10);
+  assert.equal(nearStart.length, 1);
 });

@@ -56,13 +56,12 @@ export function groundColor({ height, slope, roadDistance, riverDistance, noise,
   let colour = mix(linear(look.grass), linear(look.grassDry), smoothstep(0.62, 0.85, noise));
   if (tint) colour = times(colour, tint);
   colour = colour.map((c) => c * (1 + (fine - 0.5) * 0.12));
-  if (height < water + BEACH_HEIGHT) colour = linear(look.sand);
+  if (height < water + BEACH_HEIGHT + 1.5) colour = mix(linear(look.sand), colour, smoothstep(BEACH_HEIGHT - 1.5, BEACH_HEIGHT + 1.5, height - water));
   if (roadDistance < VERGE_REACH + VERGE_FADE) colour = mix(linear(look.soil), colour, smoothstep(VERGE_REACH, VERGE_REACH + VERGE_FADE, roadDistance));
   if (riverDistance < RIVER_BED) colour = linear(look.soil).map((c) => c * 0.7);
-  const bare = smoothstep(ROCK_SLOPE, ROCK_FULL, slope);
-  const steep = bare > 0.5;
+  const bare = smoothstep(ROCK_SLOPE, ROCK_FULL, slope + (fine - 0.5) * 0.14);
   if (bare > 0) colour = mix(colour, linear(look.rock), bare);
-  if (!steep && look.snowCover > 0 && height - water >= look.snowLine) colour = mix(colour, SNOW, look.snowCover);
+  if (look.snowCover > 0 && height - water >= look.snowLine) colour = mix(colour, SNOW, look.snowCover * (1 - bare));
   return /** @type {Rgb} */ (colour);
 }
 

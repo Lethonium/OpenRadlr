@@ -14,6 +14,9 @@ export const CROWNS = Object.freeze({
   birch: Object.freeze({ radius: 2.2, strength: 0.35 }),
   poplar: Object.freeze({ radius: 1.6, strength: 0.35 }),
   cypress: Object.freeze({ radius: 1.1, strength: 0.35 }),
+  picketFence: Object.freeze({ radius: 1.5, strength: 0.18 }),
+  bench: Object.freeze({ radius: 1, strength: 0.24 }),
+  wildflowers: Object.freeze({ radius: 0.55, strength: 0.16 }),
   bush: Object.freeze({ radius: 1.2, strength: 0.3 }),
   hayBale: Object.freeze({ radius: 1, strength: 0.25 }),
   hedge: Object.freeze({ radius: 0.9, strength: 0.25 }),
@@ -34,7 +37,7 @@ const CORE = 0.35;
 /**
  * The casters of `plan`: `[x, z, radius, strength]` for each plant of a known kind in its woods, verge and rows, the
  * radius its crown's spread (`SPREAD`).
- * @param {{trees?: Record<string, Float32Array>, roadside?: Record<string, Float32Array>, landRows?: Record<string, Float32Array>}} plan
+ * @param {{trees?: Record<string, Float32Array>, roadside?: Record<string, Float32Array>, landRows?: Record<string, Float32Array>, settlements?: object[], farms?: object[]}} plan
  * @returns {number[][]}
  */
 export function shadeCasters(plan) {
@@ -46,6 +49,10 @@ export function shadeCasters(plan) {
       for (let i = 0; i + 4 < list.length; i += 5) casters.push([list[i], list[i + 2], crown.radius * SPREAD * list[i + 4], crown.strength]);
     }
   }
+  for (const town of plan.settlements ?? []) {
+    for (const plot of town.plots) casters.push([plot.x, plot.z, Math.hypot(plot.width, plot.depth) * 0.7, 0.35]);
+  }
+  for (const farm of plan.farms ?? []) casters.push([farm.x, farm.z, 10, 0.3]);
   return casters;
 }
 

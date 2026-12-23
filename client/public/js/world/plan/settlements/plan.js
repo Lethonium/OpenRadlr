@@ -74,10 +74,9 @@ function stampSettlement(masks, layout) {
   for (const street of layout.streets) {
     // The main street's road is the network's: its pavements, outside its road and verge (as streetStrips.js), only
     // move the grass line out, to their edge.
-    if (street.existing) {
-      stampPavementGap(masks, street.points, roadHalfWidth(street.route?.lanes ?? 4) + VERGE + (street.pavement ?? layout.pavement));
-      continue;
-    }
+    const half = street.existing ? roadHalfWidth(street.route?.lanes ?? 4) + VERGE : street.width / 2;
+    if (street.draw !== false) stampPavementGap(masks, street.points, half + (street.pavement ?? layout.pavement));
+    if (street.existing) continue;
     for (let i = 1; i < street.points.length; i += 1) {
       const [a, b] = [street.points[i - 1], street.points[i]];
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -85,7 +84,7 @@ function stampSettlement(masks, layout) {
     }
   }
   const { square, quay } = layout;
-  if (square) stampBuilt(masks, { x: square.center[0], z: square.center[1], width: square.width, depth: square.depth, yaw: Math.atan2(layout.frame.u[1], layout.frame.u[0]) });
+  if (square) stampBuilt(masks, { paved: true, x: square.center[0], z: square.center[1], width: square.width, depth: square.depth, yaw: Math.atan2(layout.frame.u[1], layout.frame.u[0]) });
   if (quay) stampBuilt(masks, { x: quay.x, z: quay.z, width: quay.length, depth: quay.width * 2, yaw: Math.atan2(quay.sea[1], quay.sea[0]) });
   for (const prop of layout.props) if (prop.role === "church" || prop.role === "windmills") stampBuilt(masks, { x: prop.x, z: prop.z, width: prop.radius * 2, depth: prop.radius * 2, yaw: 0 });
 }

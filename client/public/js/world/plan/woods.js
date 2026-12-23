@@ -21,6 +21,7 @@ export const WOODS = Object.freeze({
 });
 /** [min, max] scale per plant; the others use `DEFAULT_SIZE`. */
 const SIZE = Object.freeze({ bush: Object.freeze([0.6, 1.1]), rock: Object.freeze([0.5, 1.6]), lavender: Object.freeze([0.8, 1.2]) });
+const FOREST_SIZE = Object.freeze([0.65, 1.6]);
 const DEFAULT_SIZE = Object.freeze([0.8, 1.3]);
 
 const smooth = (edge0, edge1, x) => {
@@ -137,18 +138,27 @@ export function planWoods({ terrain, roads, regions, forests = [], seed, bounds,
       const random = seededRandom((Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ seed) >>> 0);
       const n = Math.floor(expected[k] * (wooded[k] ? 1 : scale) + random());
       const side = Math.max(1, Math.ceil(Math.sqrt(n)));
+      // Gather neighbouring slots into small stands, leaving glades between them.
+      // Keep every candidate inside its block and check the final spot against the masks.
+      const within = (slot, jitter) => {
+        const pos = slot + jitter;
+        if (!wooded[k]) return pos / side;
+        const start = slot - slot % 3;
+        const middle = (start + Math.min(side, start + 3)) / 2;
+        return (pos + (middle - pos) * 0.32) / side;
+      };
       const kindShares = mixes[k].map(([kind, d]) => [kind, d / mixes[k].reduce((sum, [, e]) => sum + e, 0)]);
       for (let t = 0; t < n && placed < limit; t += 1) {
         const [cell, ux, uz, uKind, uPlant, uYaw, uSize] = [random(), random(), random(), random(), random(), random(), random()];
         const slot = Math.min(side * side - 1, Math.floor(((t + cell) / n) * side * side));
-        const x = grid.x0 + (i + ((slot % side) + ux) / side) * block;
-        const z = grid.z0 + (j + (Math.floor(slot / side) + uz) / side) * block;
+        const x = grid.x0 + (i + within(slot % side, ux)) * block;
+        const z = grid.z0 + (j + within(Math.floor(slot / side), uz)) * block;
         if (!clearAt(masks, x, z)) continue;
         const y = terrain.height(x, z);
         if (y < water + WOODS.minAbove) continue;
         const kind = pickFrom(kindShares, uKind);
         const plant = pickFrom(Object.entries(REGION_STYLE[kind].trees.mix), uPlant);
-        const [low, high] = SIZE[plant] ?? DEFAULT_SIZE;
+        const [low, high] = SIZE[plant] ?? (wooded[k] ? FOREST_SIZE : DEFAULT_SIZE);
         (lists[plant] ??= []).push(x, y, z, uYaw * Math.PI * 2, low + (high - low) * uSize);
         placed += 1;
       }

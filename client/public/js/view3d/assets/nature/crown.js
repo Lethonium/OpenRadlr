@@ -298,4 +298,3 @@ function build(id, plain, { season, detail, wood, uniforms, own }) {
  * @param {CrownSpec} spec
  */
 export const crownTree = ({ id, name, impostor = false }, spec) => defineAsset({ id, name, description: spec.description, impostor }, (options) => build(id, spec, options));
-

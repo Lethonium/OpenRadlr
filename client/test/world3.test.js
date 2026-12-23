@@ -8,6 +8,7 @@ import { GYM_SIGN } from "../public/js/world/venues.js";
 import { Occupancy, roadsideFurniture } from "../public/js/view3d/features.js";
 import { BRIDGE_HALF_LENGTH, RIVER, buildRiverPath } from "../public/js/world/rivers.js";
 import { inStretch, resolveZones } from "../public/js/world/zones.js";
+import { heightSampler, bakeGrassClear } from "../public/js/view3d/scene/grassField.js";
 import { buildWorld, sharedStretches } from "../public/js/view3d/world.js";
 import { JUNCTION_BANK_CLEAR, JUNCTION_BANK_FADE, VERGE, junctionBankAt, junctionClearings, mapSeed, roadFrame, roadHalfWidth, terrainModel } from "../public/js/world/roads.js";
 import { squareRoute } from "./helpers.js";
@@ -846,4 +847,148 @@ test("the town crossing beyond Hilltop Café has a row of white bars across the 
     if (Math.hypot(dx, dz) < 4) bars.push(dx * right[0] + dz * right[2]);
   }
   assert.ok(bars.length >= 6 && Math.min(...bars) < -2 && Math.max(...bars) > 2);
+});
+
+test("Valley markers stand on the ground clear of guardrails and crowd barriers", () => {
+  const { rails, barriers } = mapWorld.furniture;
+  const height = heightSampler(mapWorld.ground.near);
+  const segments = [...rails, ...barriers];
+  assert.ok(mapWorld.roads.posts.length > 0);
+  for (const { position: [x, y, z] } of mapWorld.roads.posts) {
+    assert.equal(y, height(x, z));
+    for (const { a, b } of segments) {
+      const dx = b[0] - a[0], dz = b[2] - a[2];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)));
+      assert.ok(Math.hypot(x - a[0] - t * dx, z - a[2] - t * dz) >= 0.6);
+    }
+  }
+});
+
+test("Valley spectators have room to stand without intersecting each other or signs", () => {
+  const people = mapWorld.crowd.people;
+  for (const [i, { position: [x, , z] }] of people.entries()) {
+    for (const { position: [u, , v] } of [...people.slice(0, i), ...mapWorld.furniture.signs]) {
+      assert.ok(Math.hypot(u - x, v - z) >= 0.8);
+    }
+  }
+});
+
+test("Balcony Road uses the permanent rail where a crowd lines a descent", () => {
+  const { furniture: { rails, barriers } } = buildWorld(loadRoute("balcony-road"), { network, others: valley, detail: "low" });
+  assert.ok(barriers.length > 0);
+  for (const { a: [x, , z] } of barriers) {
+    assert.ok(!rails.some(({ a }) => Math.hypot(a[0] - x, a[2] - z) < 0.6));
+  }
+});
+
+// Pavement geometry includes vertical kerb faces in the same mesh as the walking surface.
+function pavementTops() {
+  const { positions, kinds } = mapWorld.roads.strips;
+  const tops = [];
+  for (let i = 0; i < kinds.length; i += 4) {
+    if (kinds[i] !== ROAD_KIND.pavement) continue;
+    const corners = [0, 1, 2, 3].map((j) => positions.subarray(3 * (i + j), 3 * (i + j + 1)));
+    const [a, b, c] = corners;
+    const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+    if (Math.abs(area) > 1e-6) tops.push(corners);
+  }
+  return tops;
+}
+
+test("village pavement tops stand clear of the rendered terrain", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  const tops = pavementTops();
+  assert.ok(tops.length > 0);
+  for (const corners of tops) {
+    for (const [x, y, z] of corners) assert.ok(y >= height(x, z) + 0.059);
+  }
+});
+
+test("grass stays off paved footpaths along the Valley's cycling roads", () => {
+  const { data, x0, z0, width, columns } = bakeGrassClear(mapWorld.plan.masks);
+  const cell = width / columns;
+  for (const [a, , c] of pavementTops()) {
+    const mid = (axis) => (a[axis] + c[axis]) / 2;
+    const x = (mid(0) - x0) / cell - 0.5;
+    const z = (mid(2) - z0) / cell - 0.5;
+    const k = Math.floor(z) * columns + Math.floor(x);
+    const row = (j) => data[j] + (data[j + 1] - data[j]) * (x % 1);
+    assert.ok(row(k) + (row(k + columns) - row(k)) * (z % 1) < 128);
+  }
+});
+
+test("roadside markers leave village pavements open", () => {
+  const { positions, kinds } = mapWorld.roads.strips;
+  for (let i = 0; i < kinds.length; i += 4) {
+    if (kinds[i] !== ROAD_KIND.pavement) continue;
+    const x = (positions[i * 3] + positions[i * 3 + 6]) / 2;
+    const z = (positions[i * 3 + 2] + positions[i * 3 + 8]) / 2;
+    assert.ok(!mapWorld.roads.posts.some(({ position }) => Math.hypot(x - position[0], z - position[2]) < 1.0));
+  }
+});
+
+test("the middle of a pavement slab stays above the ground across a ridge", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  for (const [a, , c] of pavementTops()) {
+    const mid = (axis) => (a[axis] + c[axis]) / 2;
+    assert.ok(mid(1) >= height(mid(0), mid(2)));
+  }
+});
+
+test("tree and verge roots follow the rendered terrain triangles", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  for (const group of [mapWorld.plan.trees, mapWorld.plan.roadside]) {
+    for (const data of Object.values(group)) {
+      for (let i = 0; i < data.length; i += 5) assert.equal(data[i + 1], Math.fround(height(data[i], data[i + 2])));
+    }
+  }
+});
+
+test("the Valley includes wildflower patches clear of the asphalt and footpaths", () => {
+  const patches = mapWorld.plan.roadside.wildflowers;
+  assert.ok(patches?.length > 0);
+  for (let i = 0; i < patches.length; i += 5) {
+    const x = patches[i], z = patches[i + 2];
+    assert.ok(!paved(x, z));
+    assert.notEqual(maskAt(mapWorld.plan.masks, x, z), MASK.built);
+  }
+});
+
+test("a GPX finish doubling back alongside the outbound leg leaves both lanes open", () => {
+  const route = new RouteGeometry({
+    id: "gpx-hairpin", name: "Hairpin", loop: false, lanes: 4, seed: 1,
+    points: [[0, 0, 40], [600, 0, 40], [600, 8, 40], [300, 8, 40]],
+    markers: [{ type: "start_finish", distance: 908 }],
+  });
+  const scene = buildWorld(route, { detail: "low" });
+  const finish = scene.arches.find((a) => a.kind === "start_finish");
+  assert.ok(finish);
+  const feet = [-1, 1].map((s) => finish.position[2] + s * Math.sin(finish.yaw) * finish.halfWidth);
+  assert.ok(feet.every((z) => Math.abs(z) > roadHalfWidth(4)));
+  assert.ok(scene.crowd.people.length > 0);
+  assert.ok(scene.crowd.people.every(({ position: [x, , z] }) => x >= 300 && x < 348 && Math.abs(z) > roadHalfWidth(4)));
+});
+
+test("shrubs and flower patches avoid rock faces on the rendered grid", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  for (const data of [mapWorld.plan.roadside.bush, mapWorld.plan.roadside.wildflowers]) {
+    for (let i = 0; i < data.length; i += 5) {
+      const x = data[i], z = data[i + 2];
+      assert.ok(Math.hypot(height(x + 1, z) - height(x - 1, z), height(x, z + 1) - height(x, z - 1)) < 1.6);
+    }
+  }
+});
+
+test("guardrail posts reach the terrain on the low side of a bend", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  assert.ok(mapWorld.furniture.rails.length);
+  for (const { a, b, footA, footB } of mapWorld.furniture.rails) {
+    assert.ok(footA <= height(a[0], a[2]));
+    assert.ok(footB <= height(b[0], b[2]));
+  }
+});
+
+test("spectators stand on the rendered shoulder", () => {
+  const height = heightSampler(mapWorld.ground.near);
+  for (const { position: [x, y, z] } of mapWorld.crowd.people) assert.equal(y, height(x, z));
 });

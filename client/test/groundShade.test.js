@@ -72,3 +72,10 @@ test("the ground's shade darkens the colour after the other hooks have set it, s
   const fragment = shader.fragmentShader;
   assert.ok(fragment.indexOf("groundShade(vGSW)") > fragment.lastIndexOf("diffuseColor.rgb = mix(diffuseColor.rgb, lp.rgb, la)"), "after the paint");
 });
+
+test("buildings cast contact shade on the village ground", () => {
+  const settlement = { plots: [{ x: 5, z: 10, width: 10, depth: 8 }] };
+  const [[x, z, radius]] = shadeCasters({ settlements: [settlement] });
+  assert.deepEqual([x, z], [5, 10]);
+  assert.ok(radius >= 6);
+});
