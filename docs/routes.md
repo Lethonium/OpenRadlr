@@ -107,6 +107,14 @@ Linked accounts still sync ride summaries, but the route and GPS samples stay
 on this device. Strava upload is unavailable for these rides. Local FIT, GPX
 and TCX downloads can include your actual location.
 
+## Making a route from distance and climbing
+
+**Make a route** on the Ride tab needs no file: pick a distance (3 to 100 km) and the climbing, look at the
+shape and the profile, take another road if you don't like it, and save. The result is a loop on no real place.
+It is kept and ridden like an imported GPX, with the same limits. The climbing goes up to 30 m per
+kilometre: more would need walls, because a loop also comes down again. The rules are in
+`client/public/js/route/routeMaker.js`.
+
 ## Converting a GPX for the server
 
 `tools/gpx-route.mjs` turns a GPX track into a route file (step 1 of #16; the

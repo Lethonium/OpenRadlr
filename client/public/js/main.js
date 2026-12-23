@@ -56,6 +56,7 @@ import { createOverviewView, drawPowerChart, liveReading, overviewMode } from ".
 import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
 import { bindKeyboard } from "./input/keyboard.js";
 import { createGpxPicker } from "./view/gpxPicker.js";
+import { createRouteMakerDialog } from "./view/routeMakerDialog.js";
 import { SoloRide } from "./ride/soloRide.js";
 import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
@@ -1380,6 +1381,19 @@ const gpxPicker = createGpxPicker({
     renderStartMenu();
   },
 });
+
+/** The route maker's shape (north up) and profile. */
+function drawRoutePreview(file) {
+  const route = new RouteGeometry(file);
+  const { minX, maxX, minY, maxY } = route.bounds;
+  const size = Math.max(maxX - minX, maxY - minY);
+  const at = ([x, y]) => [50 + ((x - (minX + maxX) / 2) / size) * 88, 50 - ((y - (minY + maxY) / 2) / size) * 88].map((value) => value.toFixed(1));
+  $("route-maker-map").querySelector("path").setAttribute("d", `M${file.points.map((point) => at(point).join(" ")).join("L")}Z`);
+  const [cx, cy] = at(file.points[0]);
+  $("route-maker-map").querySelector("circle").setAttribute("cx", cx);
+  $("route-maker-map").querySelector("circle").setAttribute("cy", cy);
+  drawProfile($("route-maker-profile"), { route, riders: [], myId: null, colors: themeColors() });
+}
 
 // Keep local routes out of server-only choices (events, boarding, workout venues).
 const rideChoices = () => [...routesOf(app.info), ...gpxPicker.cards];
@@ -5059,6 +5073,18 @@ function initProfile() {
     stack: panels,
     fallbackFocus: () => root.querySelector("[data-menu-close]"),
   });
+  const routeMaker = createRouteMakerDialog({
+    els: {
+      root: $("route-maker"), form: $("route-maker-form"), length: $("route-maker-length"), lengthValue: $("route-maker-length-value"),
+      climb: $("route-maker-climb"), climbValue: $("route-maker-climb-value"), name: $("route-maker-name"), steepest: $("route-maker-steepest"),
+      other: $("route-maker-other"), cancel: $("route-maker-cancel"),
+    },
+    stack: panels,
+    newSeed: () => 1 + Math.floor(Math.random() * 1e9),
+    draw: drawRoutePreview,
+    save: (options) => gpxPicker.make(options),
+  });
+  $("route-maker-open").addEventListener("click", (event) => routeMaker.open(event.currentTarget));
   app.pinDialog = createPinDialog({
     els: {
       root: $("pin-dialog"),

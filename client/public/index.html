@@ -164,6 +164,7 @@
     <link rel="modulepreload" href="js/view/rideFiles.js" />
     <link rel="modulepreload" href="js/view/riderActions.js" />
     <link rel="modulepreload" href="js/view/riderSwitcher.js" />
+    <link rel="modulepreload" href="js/view/routeMakerDialog.js" />
     <link rel="modulepreload" href="js/view/screensDialog.js" />
     <link rel="modulepreload" href="js/view/seasonPicker.js" />
     <link rel="modulepreload" href="js/view/selectChoices.js" />
@@ -232,6 +233,7 @@
     <link rel="modulepreload" href="js/ride/rideStreamStore.js" />
     <link rel="modulepreload" href="js/route/gpxRoutes.js" />
     <link rel="modulepreload" href="js/route/network.js" />
+    <link rel="modulepreload" href="js/route/routeMaker.js" />
     <link rel="modulepreload" href="js/util/emitter.js" />
     <link rel="modulepreload" href="js/view/choiceGroup.js" />
     <link rel="modulepreload" href="js/view/dom.js" />
@@ -364,6 +366,7 @@
               <div id="gpx-picker" class="m-row m-row-start" hidden>
                 <input type="file" id="gpx-file" accept=".gpx,application/gpx+xml" hidden />
                 <button type="button" id="gpx-add" class="m-btn" data-i18n="gpx.add">Import GPX</button>
+                <button type="button" id="route-maker-open" class="m-btn" data-i18n="routeMaker.open">Make a route</button>
                 <button type="button" id="gpx-remove" class="m-btn m-danger" data-i18n="gpx.remove" hidden>Delete route</button>
                 <p id="gpx-error" class="m-error" role="alert" hidden></p>
               </div>
@@ -1869,6 +1872,35 @@
         </div>
       </div>
     </main>
+    <!-- A route from a distance and an amount of climbing (view/routeMakerDialog.js) -->
+    <div id="route-maker" class="m-host m-confirm-host" role="dialog" aria-modal="true" aria-labelledby="route-maker-title" hidden>
+      <div class="m-confirm-scrim"></div>
+      <form id="route-maker-form" class="m-confirm m-glass" novalidate autocomplete="off">
+        <h2 id="route-maker-title" class="m-display" data-i18n="routeMaker.title">Make a route</h2>
+        <div class="m-route-preview">
+          <svg id="route-maker-map" viewBox="0 0 100 100" role="img" aria-label="Shape of the route" data-i18n-attr="aria-label:routeMaker.shape"><path></path><circle r="3"></circle></svg>
+          <canvas id="route-maker-profile" aria-label="Elevation profile of the picked route" data-i18n-attr="aria-label:menu.profile.label"></canvas>
+        </div>
+        <p id="route-maker-steepest" class="m-hint"></p>
+        <div class="m-field">
+          <label class="m-field-label" for="route-maker-length"><span data-i18n="routeMaker.length">Distance</span> <output id="route-maker-length-value"></output></label>
+          <input id="route-maker-length" type="range" min="3" max="100" step="1" value="20" />
+        </div>
+        <div class="m-field">
+          <label class="m-field-label" for="route-maker-climb"><span data-i18n="routeMaker.climb">Climbing</span> <output id="route-maker-climb-value"></output></label>
+          <input id="route-maker-climb" type="range" min="0" max="600" step="10" value="200" />
+        </div>
+        <div class="m-field">
+          <label class="m-field-label" for="route-maker-name" data-i18n="routeMaker.name">Name</label>
+          <input id="route-maker-name" class="m-input" type="text" maxlength="48" />
+        </div>
+        <button type="button" id="route-maker-other" class="m-btn" data-i18n="routeMaker.another">Another road</button>
+        <div class="m-row">
+          <button type="button" id="route-maker-cancel" class="m-btn" data-i18n="pin.cancel">Cancel</button>
+          <button type="submit" class="m-btn m-primary" data-i18n="routeMaker.save">Save route</button>
+        </div>
+      </form>
+    </div>
     <!-- A locked rider asks for the PIN here (view/pinDialog.js); a lock in the UI, not encryption -->
     <div id="pin-dialog" class="m-host m-confirm-host pin-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-dialog-title" aria-describedby="pin-dialog-hint" hidden>
       <div class="m-confirm-scrim"></div>
