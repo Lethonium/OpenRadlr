@@ -8,11 +8,11 @@
 import { t } from "../i18n/i18n.js";
 
 const STORAGE_KEY = "openradlr.devices";
-const KINDS = ["trainer", "hr", "controller"];
+const KINDS = ["trainer", "hr", "meter", "controller"];
 /** A Zwift Play is two devices; a third controller pushes out the oldest. */
 export const MAX_CONTROLLERS = 2;
 
-/** @typedef {{kind: "trainer" | "hr" | "controller", id: string, name: string}} KnownDevice */
+/** @typedef {{kind: "trainer" | "hr" | "meter" | "controller", id: string, name: string}} KnownDevice */
 
 export class KnownDevices {
   /** @param {Storage | null} [storage] */
@@ -36,7 +36,7 @@ export class KnownDevices {
   }
 
   /**
-   * Remembers a connected device. One trainer and one heart rate monitor (a
+   * Remembers a connected device. One trainer, heart rate monitor and power meter (a
    * new one replaces the old), up to MAX_CONTROLLERS controllers.
    * @param {KnownDevice["kind"]} kind
    * @param {{id?: string, label?: string, name?: string}} device

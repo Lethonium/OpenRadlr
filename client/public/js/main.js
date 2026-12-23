@@ -7,10 +7,10 @@ import { nativeControl, enrichNativeSample } from "./native/backgroundRide.js";
 import { renderAndroidAppLink, renderExternalLink } from "./view/externalLink.js";
 import { loadAnalytics } from "./analytics.js";
 import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
-import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
+import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, PowerMeter, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
 import { KnownDevices, grantedDevices, whenInRange } from "./ble/knownDevices.js";
 import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
-import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, missingHalfHint, needsDownButton, remapForDown, rideModes } from "./view/deviceSetup.js";
+import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, remapForDown, rideModes } from "./view/deviceSetup.js";
 import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
@@ -842,6 +842,10 @@ const app = {
   redrawStage: null,
   trainer: null,
   heartRateMonitor: null,
+  /** The bike's own power meter next to the trainer, and its last packet. */
+  powerMeter: null,
+  lastMeterReading: null,
+  lastMeterDataAt: null,
   /** Zwift Click / Play / Ride controllers (a Play pair is two). */
   controllers: [],
   /** Handlers of the current ride's actions, shared by keyboard and controllers. */
@@ -963,7 +967,7 @@ const app = {
   lastHeartRateAt: null,
   lastHeartRate: null,
   /** Per device line: a pick or connect in progress, or the one that just failed (deviceLine() decides what shows). */
-  deviceAttempts: { trainer: null, hr: null, controller: null },
+  deviceAttempts: { trainer: null, hr: null, meter: null, controller: null },
   /** The open drawer was opened with the controller (+ and − together): its buttons navigate it. */
   drawerByController: false,
   /** All controllers' presses as one stream (MergedControllers), made with the first controller. */
@@ -1411,6 +1415,7 @@ function initSetup() {
     $("profile-form").classList.add("no-bluetooth");
     $("connect-trainer").disabled = true;
     $("connect-hr").disabled = true;
+    $("connect-meter").disabled = true;
     $("connect-controller").disabled = true;
   }
   initKnownDevices();
@@ -1575,6 +1580,7 @@ function initStartMenu() {
     // Live checks notice data that stopped.
     renderDeviceLine("trainer");
     renderDeviceLine("hr");
+    renderDeviceLine("meter");
     // Nothing sends resistance in the menu: ask a blocked trainer again from here.
     Promise.resolve(app.trainer?.retryControl?.()).catch(() => {});
   }, 1000);
@@ -2706,6 +2712,12 @@ const DEVICES = {
     use: (monitor) => useHeartRateMonitor(monitor),
     has: () => Boolean(app.heartRateMonitor),
   },
+  meter: {
+    connect: (names) => PowerMeter.connect(undefined, { log: deviceLog, names, isTaken: (device) => device.id === app.trainer?.id }),
+    open: (device) => PowerMeter.open(device, { log: deviceLog }),
+    use: (meter) => usePowerMeter(meter),
+    has: () => Boolean(app.powerMeter),
+  },
   controller: {
     connect: (names) => connectController(undefined, { log: deviceLog, names, isConnected: (device) => hasController(device.id) }),
     open: (device) => openController(device, { log: deviceLog }),
@@ -2729,10 +2741,13 @@ function connected(kind, device) {
 }
 
 /** What the browser's device window should list, for the line's hint while it is open. */
-const CHOOSER_NAMES = () => ({ trainer: t("setup.chooser.trainer"), hr: t("setup.chooser.hr"), controller: t("setup.chooser.controller") });
+const CHOOSER_NAMES = () => ({ trainer: t("setup.chooser.trainer"), hr: t("setup.chooser.hr"), meter: t("setup.chooser.meter"), controller: t("setup.chooser.controller") });
 
 /** The real trainer on the line (paddles and the simulator aren't Bluetooth devices). */
 const lineTrainer = () => (app.trainer && deviceKind(app.trainer) === "trainer" ? app.trainer : null);
+
+/** The power meter counts next to a real trainer only. */
+const ridingMeter = () => (lineTrainer() ? app.powerMeter : null);
 
 /** Remembered devices of `kind` that aren't connected, by name. */
 const rememberedNames = (kind) => (isBluetoothAvailable() ? [...new Set(missingDevices(kind).map((entry) => entry.name))] : []);
@@ -2751,6 +2766,12 @@ function deviceLineInput(kind) {
     const monitor = app.heartRateMonitor;
     if (!monitor) return base;
     return { ...base, device: { label: monitor.label, connected: monitor.connected !== false }, live: heartRateCheck({ sinceDataMs: since(app.lastHeartRateAt), heartRate: app.lastHeartRate }) };
+  }
+  if (kind === "meter") {
+    const meter = app.powerMeter;
+    if (!meter) return base;
+    const live = meterCheck({ sinceDataMs: since(app.lastMeterDataAt), power: app.lastMeterReading?.power, cadence: app.lastMeterReading?.cadence });
+    return { ...base, device: { label: meter.label, connected: meter.connected !== false }, live };
   }
   const controllers = app.controllers;
   if (!controllers.length) return base;
@@ -2790,7 +2811,7 @@ function renderDeviceLines() {
     settings.onclick = () => nativeRide.openSettings(help.settings).catch(() => notify(t("setup.settingsUnavailable"), "error"));
   }
 
-  const connectedNow = { trainer: Boolean(lineTrainer()), hr: Boolean(app.heartRateMonitor), controller: app.controllers.length > 0 };
+  const connectedNow = { trainer: Boolean(lineTrainer()), hr: Boolean(app.heartRateMonitor), meter: Boolean(app.powerMeter), controller: app.controllers.length > 0 };
   for (const kind of Object.keys(DEVICES)) {
     renderDeviceLine(kind);
     const names = rememberedNames(kind);
@@ -2828,6 +2849,7 @@ function renderRideModes() {
   for (const panel of document.querySelectorAll(".mode-panel")) panel.hidden = panel.dataset.for !== mode;
   const addons = addonsShown(mode, bluetooth, picked);
   $("addon-hr").hidden = !addons.hr;
+  $("addon-meter").hidden = !addons.meter;
   $("addon-controller").hidden = !addons.controller;
   if (!app.ride && picked?.kind !== "workout") applyRideMode(mode);
   if (app.trainer instanceof HeartRateTrainer) renderHeartPower(app.trainer);
@@ -2980,6 +3002,23 @@ function useHeartRateMonitor(monitor) {
     renderDeviceLine("hr");
     notify(t("devices.isBack", { label: monitor.label }));
   });
+  renderDeviceLines();
+}
+
+function usePowerMeter(meter) {
+  app.powerMeter?.disconnect();
+  app.powerMeter = meter;
+  app.lastMeterDataAt = null;
+  app.lastMeterReading = null;
+  meter.on("data", (reading) => {
+    if (app.powerMeter !== meter) return;
+    app.lastMeterDataAt = now();
+    app.lastMeterReading = reading;
+    if (!app.ride) renderDeviceLine("meter");
+  });
+  // In a ride the session tells whose power counts (onPowerSource).
+  meter.on("disconnected", () => renderDeviceLine("meter"));
+  meter.on("reconnected", () => renderDeviceLine("meter"));
   renderDeviceLines();
 }
 
@@ -3389,6 +3428,8 @@ async function joinRide(restored = null, suggested = null) {
     connection,
     trainer: app.trainer,
     heartRateMonitor: app.heartRateMonitor,
+    powerMeter: ridingMeter(),
+    onPowerSource: (source) => notify(t(source === "meter" ? "devices.meterBack" : "devices.meterLost", { label: app.powerMeter.label }), source === "meter" ? "event" : "error"),
     flat: Boolean(app.studio),
     resistanceModel: (roadGrade) => {
       // The road (flat in the studio: no grades arrive), with virtual gears if on.
@@ -3989,7 +4030,7 @@ async function startNativeRide() {
     canControl: canControl(app.trainer), nowS: now(),
   });
   try {
-    await nativeRide.start({ snapshot: rideSnapshot(), trainerId: app.trainer.id, hrId: app.heartRateMonitor?.id ?? null, control: control() }, {
+    await nativeRide.start({ snapshot: rideSnapshot(), trainerId: app.trainer.id, hrId: app.heartRateMonitor?.id ?? null, meterId: ridingMeter()?.id ?? null, control: control() }, {
       onSamples: (samples) => {
         for (const sample of samples) recorder.add(enrichNativeSample(sample, app.routes.get(sample.route), toLatLon));
         if (app.recorder === recorder) updateSplits();
