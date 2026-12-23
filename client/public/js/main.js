@@ -2992,7 +2992,7 @@ function useController(controller) {
   setTimeout(renderDeviceLines, 3000);
   // All controllers feed one stream: a Click's two halves may both report a press (one relays the other).
   // In ERG a combined OpenBikeControl press changes the target instead of shifting (shift() ignores it there).
-  app.controllerInput ??= new MergedControllers(new ControllerInput({ erg: () => app.training?.mode === "erg" || Boolean(app.studio?.erg) }));
+  app.controllerInput ??= new MergedControllers(new ControllerInput({ erg: () => Boolean(app.training?.holdsPower || app.studio?.erg) }));
   controller.on("buttons", (pressed) => {
     if (pressed.length) {
       const known = controller.seen.size;
@@ -3382,7 +3382,7 @@ async function joinRide(restored = null, suggested = null) {
 
   app.gearbox = app.profile.virtualShifting && controllable ? new Gearbox() : null;
   $("ride-difficulty-panel").hidden = Boolean(app.gearbox);
-  app.training = new TrainingControl({ ftp: app.profile.ftp, canControl: controllable });
+  app.training = new TrainingControl({ ftp: app.profile.ftp, canControl: controllable, hasHeartRate: () => Boolean(app.heartRateMonitor) });
   // Per ride, so its test flag lives and dies with the ride record
   app.ftpTest = new FtpTestSession({ training: app.training, getSamples: () => app.recorder?.samples ?? [] });
   app.session = new RideSession({
@@ -3390,7 +3390,7 @@ async function joinRide(restored = null, suggested = null) {
     trainer: app.trainer,
     heartRateMonitor: app.heartRateMonitor,
     flat: Boolean(app.studio),
-    resistanceModel: (roadGrade) => {
+    resistanceModel: (roadGrade, reading) => {
       // The road (flat in the studio: no grades arrive), with virtual gears if on.
       const road = () => {
         // The server's Crr, so the trainer's rolling resistance matches the game's (#22).
@@ -3401,7 +3401,10 @@ async function joinRide(restored = null, suggested = null) {
         const dragFactor = 1 - (draft?.savingPercent ?? 0) / 100;
         return shiftingCommand({ roadGrade, gearbox: app.gearbox, profile: app.profile, physics, me, dragFactor });
       };
-      return app.studio ? app.studio.command(road, now()) : app.training.command(road);
+      if (app.studio) return app.studio.command(road, now());
+      // Here, not in the frame loop: resistance is refreshed while the page is hidden too.
+      app.training.holdHeartRate(now(), reading);
+      return app.training.command(road);
     },
     onReading: () => {
       if (!app.workout && !app.finished && !(nativeRide?.active && app.nativeSyncing) && app.pause?.pausedAt) updatePause(now(), app.capture?.me ?? null);
@@ -4041,8 +4044,8 @@ function startRoad({ simulated, setSimPower }) {
     laneLeft: () => (app.finished ? undefined : notCaptain() ? captainSteersHint() : app.junction ? chooseTurn(stepOption(app.junction, -1)) : app.connection.laneLeft()),
     laneRight: () => (app.finished ? undefined : notCaptain() ? captainSteersHint() : app.junction ? chooseTurn(stepOption(app.junction, +1)) : app.connection.laneRight()),
     // ERG target or workout intensity; otherwise the simulated trainer's power.
-    powerUp: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(+1) : simulated && setSimPower(app.trainer.power + 10)),
-    powerDown: () => (app.training.mode === "erg" || app.training.guided ? adjustErg(-1) : simulated && setSimPower(app.trainer.power - 10)),
+    powerUp: () => (app.training.holdsPower || app.training.guided ? adjustErg(+1) : simulated && setSimPower(app.trainer.power + 10)),
+    powerDown: () => (app.training.holdsPower || app.training.guided ? adjustErg(-1) : simulated && setSimPower(app.trainer.power - 10)),
     toggleMute,
     shiftUp: () => shift(+1),
     shiftDown: () => shift(-1),
@@ -6963,7 +6966,7 @@ function initShifting() {
 /** Shifts one gear; the same entry point serves keyboard, buttons and controllers. */
 function shift(direction) {
   // Every ignored shift says why in the device report: "shifting stopped" is otherwise guesswork.
-  const ignored = !app.gearbox ? "no gears in this ride (virtual shifting off, or no trainer that can change resistance)" : app.training.mode === "erg" || app.studio?.erg ? "ERG holds the power" : null; // i18n-ok (device log)
+  const ignored = !app.gearbox ? "no gears in this ride (virtual shifting off, or no trainer that can change resistance)" : app.training.holdsPower || app.studio?.erg ? "ERG holds the power" : null; // i18n-ok (device log)
   if (ignored) return deviceLog.info(`Shift ignored: ${ignored}`);
   const from = app.gearbox.gear;
   const changed = direction > 0 ? app.gearbox.shiftUp() : app.gearbox.shiftDown();
@@ -7185,6 +7188,7 @@ function menuStatusContext() {
     workoutName: training?.workout ? workoutName(training.workout) : null,
     trainingMode: training?.mode,
     ergTarget: training?.ergTarget,
+    heartTarget: training?.heartTarget,
     eventCount: menuEventRows().length,
     units: app.profile.units,
     goalLine: hudGoal(liveGoals(), { routeId: app.route?.id ?? null }),
@@ -7477,6 +7481,7 @@ function initTraining({ simulated, setSimPower }) {
 
   $("mode-sim").addEventListener("click", () => training.setMode("sim"));
   $("mode-erg").addEventListener("click", () => training.setMode("erg"));
+  $("mode-heart").addEventListener("click", () => training.setMode("heart"));
   for (const [id, direction] of [
     ["erg-up", +1],
     ["erg-down", -1],
@@ -7673,10 +7678,13 @@ function renderRidePlan() {
 function renderTraining({ simulated }) {
   if (app.menuDialog?.page === "training") renderRidePlan();
   const training = app.training;
-  const erg = training.mode === "erg";
+  const erg = training.holdsPower;
+  const heart = training.mode === "heart";
   const running = Boolean(training.workout);
   $("mode-sim").setAttribute("aria-pressed", String(!erg));
-  $("mode-erg").setAttribute("aria-pressed", String(erg));
+  $("mode-erg").setAttribute("aria-pressed", String(erg && !heart));
+  $("mode-heart").setAttribute("aria-pressed", String(heart));
+  $("mode-heart").hidden = !training.canControl || !training.hasHeartRate();
   $("mode-erg").disabled = !training.canControl;
   $("mode-erg").title = training.canControl ? "" : t("training.noHold");
   // The ramp is its own workout: no picker or manual target while a test runs
@@ -7692,12 +7700,13 @@ function renderTraining({ simulated }) {
   $("workout-picker").hidden = running && !testing;
   $("workout-running").hidden = !running;
   renderWorkoutPicker();
-  $("workout-name").textContent = running ? workoutName(training.workout) : erg ? t("training.ergManual") : t("training.none");
+  $("workout-name").textContent = running ? workoutName(training.workout) : heart ? t("training.heartRate") : erg ? t("training.ergManual") : t("training.none");
   $("erg-badge").hidden = !erg && !training.guided;
-  $("erg-badge").textContent = training.guided ? t("training.guided") : "ERG";
+  $("erg-badge").textContent = training.guided ? t("training.guided") : heart ? t("training.bpm", { bpm: training.heartTarget }) : "ERG";
   $("hud-gear-tile").hidden = !app.gearbox || erg;
   if (!running) resetWorkoutHud();
-  $("erg-target").textContent = `${training.ergTarget} W`;
+  $("erg-target").textContent = heart ? t("training.bpm", { bpm: training.heartTarget }) : `${training.ergTarget} W`;
+  $("heart-hint").hidden = !heart;
   $("intensity-value").textContent = `${Math.round(training.intensity * 100)} %`;
   $("erg-hint").hidden = !erg;
   $("power-hint").hidden = !simulated || erg;
