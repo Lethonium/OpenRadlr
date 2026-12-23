@@ -8,16 +8,27 @@ class FakeCharacteristic {
   writes = [];
   notifying = false;
 
-  constructor(uuid, { failNotify = false, failWrite = false, onWrite = null } = {}) {
+  constructor(uuid, { failNotify = false, failWrite = false, failRead = false, onWrite = null, value = [] } = {}) {
     this.uuid = uuid;
     this.failNotify = failNotify;
     this.failWrite = failWrite;
     this.onWrite = onWrite;
+    this.failRead = failRead;
+    this.stored = value;
+  }
+
+  async readValue() {
+    if (this.failRead) throw new Error("GATT operation not permitted.");
+    return new DataView(Uint8Array.from(this.stored).buffer);
   }
 
   addEventListener(type, listener) {
     // Like EventTarget: the same listener is only registered once.
     if (type === "characteristicvaluechanged" && !this.#listeners.includes(listener)) this.#listeners.push(listener);
+  }
+
+  removeEventListener(type, listener) {
+    if (type === "characteristicvaluechanged") this.#listeners = this.#listeners.filter((one) => one !== listener);
   }
 
   async startNotifications() {
@@ -46,7 +57,7 @@ class FakeCharacteristic {
   notify(bytes) {
     if (!this.notifying) return;
     const value = new DataView(Uint8Array.from(bytes).buffer);
-    for (const listener of this.#listeners) listener({ target: { value } });
+    for (const listener of [...this.#listeners]) listener({ target: { value } });
   }
 }
 
