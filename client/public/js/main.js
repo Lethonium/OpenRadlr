@@ -21,14 +21,15 @@ import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
 import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
-import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
+import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows, trainingFormTexts } from "./view/profilePage.js";
 import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
 import { createTrainingPlan } from "./profile/planSchedule.js";
 import { renderPlan } from "./view/planView.js";
 import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
+import { trainingForm } from "./profile/trainingForm.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
-import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawTimeline, timelineModel } from "./view/rideCharts.js";
+import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawForm, drawTimeline, formModel, timelineModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
@@ -87,7 +88,8 @@ import { draftInfo } from "./ride/draft.js";
 import { applyDifficulty } from "./ride/difficulty.js";
 import { RideSession } from "./ride/rideSession.js";
 import { TrainingControl } from "./ride/trainingControl.js";
-import { PRESET_WORKOUTS, parseZwo, segmentLabel, workoutName } from "./ride/workout.js";
+import { parseWorkoutFile } from "./ride/ergFile.js";
+import { PRESET_WORKOUTS, segmentLabel, workoutName } from "./ride/workout.js";
 import { Gearbox, shiftingCommand } from "./ride/virtualShifting.js";
 import { climbFeelVisible } from "./ride/climbFeel.js";
 import { RiderSmoother } from "./ride/smoothing.js";
@@ -4933,8 +4935,11 @@ function initProfile() {
     focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : $("account-delete-confirm").hidden ? root : $("account-delete-confirm")),
     trapAlso: [$("delete-confirm"), $("account-delete-confirm")],
     onPage: (page) => {
-      // A canvas on a hidden page has no size: draw the chart when its page shows.
-      if (page === "overview") renderProfileFtp();
+      // A chart on a hidden page has no size: draw it when its page shows.
+      if (page === "overview") {
+        renderTrainingForm();
+        renderProfileFtp();
+      }
       if (page === "goals") renderProfilePlan();
       if (page === "look") renderLook();
       else app.lookPreview?.stop();
@@ -5263,6 +5268,7 @@ async function refreshProfileRides() {
   if (!records.some((record) => String(record.id) === String(app.profileOpenRide))) app.profileOpenRide = null;
   const focused = document.activeElement?.closest?.("#profile-rides [data-ride]")?.dataset.ride;
   renderProfileOverview();
+  renderTrainingForm();
   renderProfileAchievements();
   renderProfileRides();
   renderProfileData();
@@ -5276,6 +5282,7 @@ function renderProfile() {
   renderProfileBoards();
   renderProfileOverview();
   renderProfileAchievements();
+  renderTrainingForm();
   renderProfileFtp();
   renderProfileRides();
   renderProfileData();
@@ -5328,6 +5335,23 @@ function achievementBadge(id, options) {
   badge.className = "achievement-badge";
   badge.innerHTML = badgeSvg(id, options);
   return badge;
+}
+
+/** Fitness and fatigue over the weeks, or a sentence while there is too little to chart. */
+function renderTrainingForm() {
+  if (!app.profileData) return;
+  const { records } = app.profileData;
+  const form = trainingForm(records, Date.now());
+  $("training-form-panel").hidden = records.length === 0;
+  $("training-form").hidden = !form;
+  $("training-form-note").hidden = Boolean(form);
+  if (!form) return;
+  const texts = trainingFormTexts(form, { locale: getLocale() });
+  for (const part of ["state", "detail", "fitness", "fatigue"]) $(`training-form-${part}`).textContent = texts[part];
+  const svg = $("training-form-chart");
+  svg.setAttribute("aria-label", texts.label);
+  if (!svg.getBoundingClientRect().width) return;
+  drawWhenSized(svg, (size) => formModel(form.days, size, texts.date), (chart, model, size) => drawForm(chart, model, size, texts.day));
 }
 
 /** FTP over time: set and estimated, or a sentence while there is too little to chart. */
@@ -7522,7 +7546,7 @@ function initTraining({ simulated, setSimPower }) {
     if (!file) return;
     try {
       if (file.size > 512 * 1024) throw new Error(t("training.fileTooLarge"));
-      const workout = parseZwo(await file.text());
+      const workout = parseWorkoutFile(await file.text(), { ftp: app.profile.ftp, fileName: file.name });
       app.workouts.push(workout);
       app.trainingPick = String(app.workouts.length - 1);
       renderWorkoutPicker();

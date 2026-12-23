@@ -2,7 +2,7 @@
 import { goalWeek } from "../profile/seasonGoals.js";
 import { weekStart } from "../profile/stats.js";
 import { rideLoad } from "./powerAnalysis.js";
-import { PRESET_WORKOUTS } from "./workout.js";
+import { PRESET_WORKOUTS, plannedLoad } from "./workout.js";
 
 const preset = (name) => PRESET_WORKOUTS.find((workout) => workout.name === name);
 const recovery = preset("Recovery 20");
@@ -51,13 +51,8 @@ export function suggestWorkout(history, ftp, goals, nowMs) {
 
 /** Presets and imports already express every power target as a fraction of the rider's FTP. */
 export function workoutDifficulty(workout, fatigued) {
-  let peak = 0;
-  let load = 0;
-  for (const { from, to, durationS } of workout.segments) {
-    peak = Math.max(peak, from, to);
-    // Same scale as rideLoad (100 for one hour at FTP), using each block's mean target.
-    load += ((from + to) / 2) ** 2 * durationS / 36;
-  }
+  const peak = Math.max(0, ...workout.segments.flatMap(({ from, to }) => [from, to]));
+  const load = plannedLoad(workout);
   if (peak > 1 || load >= 75 || (fatigued && (peak >= 0.85 || load >= 45))) return "hard";
   if (peak > 0.75 || load >= 40 || (fatigued && peak > 0.6)) return "moderate";
   return "easy";

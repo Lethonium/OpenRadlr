@@ -74,6 +74,16 @@ test("a hard day raises the difficulty of an imported workout with targets relat
   assert.equal(workoutDifficulty(PRESET_WORKOUTS.find((w) => w.name === "VO2max 5×3"), false), "hard");
 });
 
+test("a long ramp counts what it asks for, not the square of its average", () => {
+  const ramp = { segments: [{ durationS: 8000, from: 0, to: 0.75 }] }; // 41.7 points; its average squared gives 31.3
+  assert.equal(workoutDifficulty(ramp, false), "moderate");
+});
+
+test("free riding adds nothing to a workout's difficulty, as in the builder's load", () => {
+  const free = parseZwo('<workout_file><workout><FreeRide Duration="7200"/></workout></workout_file>');
+  assert.equal(workoutDifficulty(free, false), "easy");
+});
+
 test("the last fourteen local dates include today, ignoring future and simulated records", () => {
   const pick = suggestWorkout([ride(-3), ride(9, { device: "sim" }), ride(12)], 200, none, now);
   assert.equal(pick.workout.name, "Easy spin 30");
