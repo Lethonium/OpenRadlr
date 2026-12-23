@@ -1133,6 +1133,10 @@ label output {
   justify-self: start;
 }
 
+#calibrate-meter {
+  margin-left: 37px;
+}
+
 /* The trainer's options (virtual shifting, gears, power-only note) sit under its name. */
 #trainer-panel > :not(.device-line, .bluetooth-note) {
   margin-left: 37px;
