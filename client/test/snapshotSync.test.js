@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { PLANS } from "../public/js/profile/planLibrary.js";
 import { FIELDS_KEY, LEMONS_FROM_KEY, adoptSnapshots, syncSection } from "../public/js/profile/snapshotSync.js";
 
 const PROFILE = "openride.profile.v1";
@@ -102,6 +103,50 @@ test("the rider's training plan follows their account as one setting", async () 
   const other = memoryStorage();
   await adopt(other, [{ riderId: "r1", snapshot: { sync: syncSection(storage) } }]);
   assert.equal(other.getItem(key), value);
+});
+
+const PLAN = "openradlr.trainingPlan";
+const planText = (fields) => JSON.stringify({ version: 1, id: "return", startedAt: 100, done: [], moves: {}, ...fields });
+
+/** The plan here after a run that finds `theirs` on the account; `at` is when each side last changed its plan. */
+async function adoptPlan(mine, theirs, { mineAt = 10, at = 20 } = {}) {
+  const storage = memoryStorage({ [PLAN]: mine, [FIELDS_KEY]: JSON.stringify({ trainingPlan: { value: mine, at: mineAt } }) });
+  const { changed } = await adopt(storage, [remote("r2", { fields: { trainingPlan: { value: theirs, at } } })]);
+  return { changed, storage, plan: JSON.parse(storage.getItem(PLAN)) };
+}
+
+const [FIRST, SECOND] = Object.keys(PLANS.find((plan) => plan.id === "return").weeks[0]).map((day) => `0.${day}`);
+
+test("sessions finished on two devices both stay done, whichever changed last", async () => {
+  for (const at of [5, 10, 20]) {
+    const { changed, plan } = await adoptPlan(planText({ done: [FIRST] }), planText({ done: [SECOND] }), { at });
+    assert.equal(changed, true);
+    assert.deepEqual(plan.done, [FIRST, SECOND]);
+  }
+});
+
+test("two devices with the same plan end up with the same ticks", async () => {
+  const { storage } = await adoptPlan(planText({ done: [FIRST] }), planText({ done: [SECOND] }));
+  const other = await adoptPlan(planText({ done: [SECOND] }), planText({ done: [FIRST] }), { mineAt: 20, at: 10 });
+  assert.equal(other.storage.getItem(PLAN), storage.getItem(PLAN));
+  const again = await adopt(storage, [{ riderId: "r2", snapshot: { sync: syncSection(other.storage) } }], { now: 2000 });
+  assert.equal(again.changed, false);
+});
+
+test("the newer copy of the same plan still says where its sessions were moved", async () => {
+  const { plan } = await adoptPlan(planText({ done: [FIRST], moves: { [SECOND]: 6 } }), planText({ moves: { [SECOND]: 7 } }));
+  assert.deepEqual(plan, { version: 1, id: "return", startedAt: 100, done: [FIRST], moves: { [SECOND]: 7 } });
+});
+
+test("a plan replaced or started again elsewhere replaces this one, without its ticks", async () => {
+  for (const fields of [{ id: PLANS.find((plan) => plan.id !== "return").id }, { startedAt: 200 }]) {
+    const { plan } = await adoptPlan(planText({ done: [FIRST] }), planText(fields));
+    assert.deepEqual(plan.done, []);
+  }
+});
+
+test("a plan left elsewhere is left here too", async () => {
+  assert.equal((await adoptPlan(planText({ done: [FIRST] }), null)).plan, null);
 });
 
 test("a value removed here syncs as removed", async () => {

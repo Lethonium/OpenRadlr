@@ -13,7 +13,8 @@ them ([ADR 0041](adr/0041-account-ride-sync.md),
 [spec](superpowers/specs/2026-12-10-account-ride-sync-design.md)).
 The profile, look, goals and progress sync too: the newest change of a field
 wins. Summits, achievements, lemons and café stamps add up (a café card stops
-at five). Each lap, climb and sprint keeps its fastest time
+at five). Each lap, climb and sprint keeps its fastest time. Two devices on the
+same training plan keep the sessions finished on either
 ([ADR 0042](adr/0042-account-profile-sync.md),
 [spec](superpowers/specs/2026-12-10-account-profile-sync-design.md)).
 

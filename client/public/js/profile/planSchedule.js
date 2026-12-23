@@ -8,9 +8,9 @@ const WEEK_MS = 7 * 86_400_000;
 const dayOfWeek = (day) => Number.isInteger(day) && day >= 1 && day <= 7;
 const findPlan = (id) => PLANS.find((plan) => plan.id === id);
 
-function load(storage) {
+function parsePlan(text) {
   try {
-    const state = JSON.parse(storage.getItem(PLAN_KEY));
+    const state = JSON.parse(text);
     const plan = findPlan(state?.id);
     if (!plan || state.version !== 1 || !Number.isFinite(state.startedAt) || !Number.isFinite(weekStart(state.startedAt))) return null;
     // A slot keeps its original weekday even when moved. Ignore unknown or repeated slots.
@@ -19,6 +19,14 @@ function load(storage) {
     const moves = {};
     for (const key of slots) if (dayOfWeek(state.moves?.[key])) moves[key] = state.moves[key];
     return { version: 1, id: plan.id, startedAt: state.startedAt, done, moves };
+  } catch {
+    return null;
+  }
+}
+
+function load(storage) {
+  try {
+    return parsePlan(storage.getItem(PLAN_KEY));
   } catch {
     return null;
   }
@@ -45,6 +53,14 @@ function schedule(state, now) {
 }
 
 const samePlan = (state, session) => state && state.id === session.id && state.startedAt === session.startedAt;
+
+/** The stored plan `text`, with the sessions another copy of the same plan has finished ticked too. */
+export function withFinishedSessions(text, other) {
+  const state = parsePlan(text);
+  const theirs = parsePlan(other);
+  if (!theirs || !samePlan(state, theirs) || theirs.done.every((key) => state.done.includes(key))) return text;
+  return JSON.stringify(parsePlan(JSON.stringify({ ...state, done: [...state.done, ...theirs.done] })));
+}
 
 export function createTrainingPlan({ storage, now, onChange = () => {}, onError = () => {} }) {
   function save(state) {
