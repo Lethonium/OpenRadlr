@@ -351,7 +351,7 @@ label.m-btn { color: var(--m-ink); }
 /* A summary card over the ride (finish, workout): centred glass, scrolls inside; full screen on phones (styles.css) */
 .m-modal {
   width: min(720px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
-  padding: var(--m-s6); display: grid; align-content: start; gap: var(--m-s4); color: var(--m-ink); background: rgba(16,20,26,.9);
+  padding: var(--m-s6); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--m-s4); color: var(--m-ink); background: rgba(16,20,26,.9);
 }
 .m-modal .m-display { font-size: var(--m-t-2xl); }
 .m-modal h3 { margin: 0; font-size: var(--m-t-lg); }
