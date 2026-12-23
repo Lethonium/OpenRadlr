@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { t } from "../public/js/i18n/i18n.js";
 import { PLANS } from "../public/js/profile/planLibrary.js";
 import { createTrainingPlan, PLAN_KEY } from "../public/js/profile/planSchedule.js";
+import { eventCountdown, eventHint } from "../public/js/view/planView.js";
 import { riderStorage } from "../public/js/profile/riderStorage.js";
 import { TrainingControl } from "../public/js/ride/trainingControl.js";
 import { PRESET_WORKOUTS, totalDuration } from "../public/js/ride/workout.js";
@@ -186,4 +187,105 @@ test("a stale leave confirmation cannot delete a replacement from another device
   plan.start("climbing");
   assert.equal(plan.leave(old), false);
   assert.equal(plan.read().plan.id, "climbing");
+});
+
+// Towards an event: "climbing" has six weeks, plus the easier one the event is in.
+function towards(event, { now = march(4), id = "climbing" } = {}) {
+  const { load, clock, storage, plan } = setup();
+  plan.leave(plan.read());
+  clock.now = now;
+  const started = plan.start(id, { event });
+  return { started, read: () => load().read(), at: (time) => { clock.now = time; return load().read(); }, plan, clock, storage };
+}
+const day = (month, date) => new Date(2026, month - 1, date, 12).getTime();
+const midnight = (month, date) => new Date(2026, month - 1, date).getTime();
+const names = ({ sessions }) => sessions.map((s) => `${s.day} ${s.workout.name}`);
+
+test("without an event a plan starts this week and has no easier week added", () => {
+  const { plan } = setup();
+  const read = plan.read();
+  assert.deepEqual([read.week, read.weeks, read.total, read.event, read.startsAt, read.skipped], [1, 4, 9, null, null, 0]);
+});
+
+test("with more time than the plan needs it waits, then ends in the event's week", () => {
+  const { read, at } = towards("2026-05-16");
+  assert.equal(read().startsAt, midnight(3, 30));
+  assert.deepEqual(read().sessions, []);
+  assert.equal(read().finished, false);
+  const first = at(day(3, 30));
+  assert.deepEqual([first.week, first.weeks, first.startsAt], [1, 7, null]);
+  assert.deepEqual(names(first), ["2 Endurance 45", "4 Sweet Spot 3×8", "7 Endurance 45"]);
+  assert.deepEqual(names(at(day(5, 12))), ["2 Endurance 45", "4 Recovery 20"]);
+  assert.equal(at(day(5, 18)).finished, true);
+});
+
+test("with less time the early weeks are left out and don't count as missed", () => {
+  const { read } = towards("2026-03-28");
+  const now = read();
+  assert.deepEqual([now.skipped, now.week, now.weeks, now.startsAt], [3, 4, 7, null]);
+  assert.deepEqual(names(now), ["2 Endurance 45", "7 Endurance 45"]);
+  assert.equal(now.total, 2 + 3 + 3 + 2);
+});
+
+test("the last week has no session on the event's day or after it", () => {
+  assert.deepEqual(names(towards("2026-03-05", { now: march(2) }).read()), ["2 Endurance 45"]);
+});
+
+test("an event early in the week makes the week before it the easier one", () => {
+  const { at } = towards("2026-03-17");
+  assert.deepEqual(names(at(day(3, 10))), ["2 Endurance 45", "4 Recovery 20"]);
+  assert.equal(at(day(3, 16)).finished, true);
+});
+
+test("a past, too early or unreadable date starts no plan", () => {
+  for (const event of ["2026-03-03", "2026-03-04", "2025-05-16", "2026-02-31", "soon", ""]) assert.equal(towards(event).started, false, event);
+});
+
+test("no plan starts once the last session's day before the event is over", () => {
+  // Friday March 6 has sessions on Tuesday and Thursday.
+  const started = (now) => towards("2026-03-06", { now }).started;
+  assert.deepEqual([started(march(5)), started(march(6))], [true, false]);
+  assert.equal(towards("2026-03-07", { now: march(6) }).started, false);
+});
+
+test("a preview says how a date would work out without starting anything", () => {
+  const { plan } = setup();
+  plan.leave(plan.read());
+  assert.deepEqual(plan.preview("climbing", "2026-05-16"), { startsAt: midnight(3, 30), skipped: 0, weeks: 6 });
+  assert.deepEqual(plan.preview("climbing", "2026-03-28"), { startsAt: null, skipped: 3, weeks: 6 });
+  assert.equal(plan.preview("climbing", "2026-03-04"), null);
+  assert.equal(plan.read(), null);
+});
+
+test("the days until the event count calendar days, also over a clock change", () => {
+  const { read, at } = towards("2026-05-16");
+  assert.equal(read().event.daysLeft, 73);
+  assert.equal(at(new Date(2026, 4, 15, 23, 59).getTime()).event.daysLeft, 1);
+  assert.equal(at(day(5, 16)).event.daysLeft, 0);
+});
+
+test("moving and finishing sessions keeps the event", () => {
+  const { plan, read } = towards("2026-03-28");
+  assert.equal(plan.move(read().sessions[0], 5), true);
+  assert.equal(read().event.date, "2026-03-28");
+  assert.equal(read().sessions[0].day, 5);
+});
+
+test("a damaged event date in a stored plan falls back to a plan without one", () => {
+  const { storage, read } = towards("2026-05-16");
+  storage.setItem(PLAN_KEY, JSON.stringify({ ...JSON.parse(storage.getItem(PLAN_KEY)), event: "x" }));
+  assert.equal(read().event, null);
+  assert.equal(read().week, 1);
+});
+
+test("the event texts say what happens to the plan and how long is left", () => {
+  assert.equal(eventHint(null), "This date is too soon for a plan. Choose a later one.");
+  assert.match(eventHint({ startsAt: midnight(3, 30), skipped: 0, weeks: 6 }), /starts on March 30 /);
+  assert.match(eventHint({ startsAt: null, skipped: 0, weeks: 6 }), /^Your plan ends/);
+  assert.match(eventHint({ startsAt: null, skipped: 1, weeks: 6 }), /all 6 weeks, so your plan leaves out the first one/);
+  assert.match(eventHint({ startsAt: null, skipped: 3, weeks: 6 }), /the first 3\./);
+  assert.match(eventHint({ startsAt: null, skipped: 6, weeks: 6 }), /only the easier last week/);
+  const event = (daysLeft) => eventCountdown({ at: midnight(5, 16), daysLeft });
+  assert.deepEqual([event(2), event(1), event(-1), eventCountdown(null)], ["2 days until your event on May 16", "1 day until your event on May 16", "", ""]);
+  assert.match(event(0), /today/);
 });

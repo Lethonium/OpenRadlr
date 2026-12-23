@@ -173,7 +173,7 @@
 @media (hover: hover) { .m-btn:hover { border-color: rgba(255,255,255,.4); } }
 .m-btn:active { transform: scale(.97); }
 /* A label that works as a button (a file picker) takes no colour from the page's labels */
-label.m-btn { color: var(--m-ink); }
+label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 .m-btn svg { width: 20px; height: 20px; }
 .m-btn.m-primary { background: var(--m-accent); border-color: var(--m-accent); color: var(--m-accent-ink); font-weight: 800; font-style: italic; font-size: var(--m-t-lg); padding: 0 var(--m-s6); }
 .m-btn.m-primary kbd { color: var(--m-accent-ink); border-color: rgba(0,0,0,.35); font-style: normal; }
@@ -351,7 +351,7 @@ label.m-btn { color: var(--m-ink); }
 /* A summary card over the ride (finish, workout): centred glass, scrolls inside; full screen on phones (styles.css) */
 .m-modal {
   width: min(720px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
-  padding: var(--m-s6); display: grid; align-content: start; gap: var(--m-s4); color: var(--m-ink); background: rgba(16,20,26,.9);
+  padding: var(--m-s6); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--m-s4); color: var(--m-ink); background: rgba(16,20,26,.9);
 }
 .m-modal .m-display { font-size: var(--m-t-2xl); }
 .m-modal h3 { margin: 0; font-size: var(--m-t-lg); }
@@ -429,6 +429,11 @@ label.m-btn { color: var(--m-ink); }
 .m-confirm .m-display { font-size: var(--m-t-xl); }
 .m-confirm .pin-input { text-align: center; font-size: var(--m-t-xl); letter-spacing: .4em; }
 .m-confirm p { margin: 0; color: var(--m-ink-2); }
+/* The welcome on a first visit: a step's fields under its question */
+.welcome-head { display: flex; align-items: center; justify-content: space-between; gap: var(--m-s3); }
+.welcome-page { display: grid; gap: var(--m-s4); }
+.welcome-page[hidden] { display: none; }
+.welcome-page .m-cards { --m-card-min: 96px; }
 .m-confirm .m-row .m-btn { flex: 1 1 140px; }
 
 

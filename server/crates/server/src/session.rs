@@ -64,6 +64,8 @@ pub enum Action {
         device: DeviceKind,
         /// The vehicle to board right away; its world replaces `route_id`.
         vehicle_code: Option<String>,
+        /// Start beside the rider who made this invite link, if they still ride.
+        invite_code: Option<String>,
         /// The token of an earlier `joined`: reattach that rider if the server still holds them.
         resume_token: Option<String>,
         /// Place the rider where the ride left off; ignored with a vehicle code.
@@ -137,6 +139,10 @@ pub enum PlayerCommand {
         kind: String,
         seats: u8,
         bots: bool,
+    },
+    /// The code of my invite link, refused to these names.
+    Invite {
+        blocked: Vec<String>,
     },
     BoardVehicle {
         code: String,
@@ -313,6 +319,7 @@ impl Session {
                     device,
                     pacer_wkg,
                     vehicle_code,
+                    invite_code,
                     resume_token,
                     resume,
                     screen_key,
@@ -351,6 +358,7 @@ impl Session {
                         device,
                         pacer_wkg: None,
                         vehicle_code: None,
+                        invite_code: None,
                         resume_token,
                         resume: None,
                         screen_key,
@@ -369,6 +377,7 @@ impl Session {
                         device,
                         pacer_wkg,
                         vehicle_code,
+                        invite_code,
                         resume_token,
                         resume,
                         screen_key,
@@ -444,6 +453,7 @@ impl Session {
             (Phase::Joined(_), ClientMessage::CreateVehicle { kind, seats, bots }) => {
                 Action::Forward(PlayerCommand::CreateVehicle { kind, seats, bots })
             }
+            (Phase::Joined(_), ClientMessage::Invite { blocked }) => Action::Forward(PlayerCommand::Invite { blocked }),
             (Phase::Joined(_), ClientMessage::BoardVehicle { code }) => {
                 Action::Forward(PlayerCommand::BoardVehicle { code })
             }
@@ -628,6 +638,7 @@ mod tests {
                 device: DeviceKind::Trainer,
                 pacer_wkg: None,
                 vehicle_code: None,
+                invite_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
@@ -711,6 +722,7 @@ mod tests {
                 device: DeviceKind::Trainer,
                 pacer_wkg: None,
                 vehicle_code: None,
+                invite_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
@@ -961,13 +973,14 @@ mod tests {
     fn a_workout_join_drops_vehicle_codes_and_resume_points() {
         let mut s = session();
         s.on_text(HELLO, 0.0);
-        let join = r#"{"type":"join","name":"Anna","weight_kg":70,"device":"workout","pacer_wkg":2.2,"vehicle_code":"ABC","resume":{"route_id":"loop","distance_m":500}}"#;
+        let join = r#"{"type":"join","name":"Anna","weight_kg":70,"device":"workout","pacer_wkg":2.2,"vehicle_code":"ABC","invite_code":"ABC","resume":{"route_id":"loop","distance_m":500}}"#;
         assert!(matches!(
             s.on_text(join, 0.1),
             Action::Join {
                 device: DeviceKind::Workout,
                 pacer_wkg: None,
                 vehicle_code: None,
+                invite_code: None,
                 resume: None,
                 ..
             }

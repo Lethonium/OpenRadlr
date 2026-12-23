@@ -120,6 +120,7 @@ async function shoot(browser, shot, size, opts) {
       // High, stored: the app's default level, kept out of the first-run pick (headless software GL is slow).
       localStorage.setItem("openride.view", "3d");
       localStorage.setItem("openride.quality", "high");
+      localStorage.setItem("openradlr.guide", "done");
       localStorage.setItem("openradlr.locale", lang);
       for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
     }, { storage: shot.storage ?? {}, lang: opts.lang });

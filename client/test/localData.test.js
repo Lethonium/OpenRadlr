@@ -454,3 +454,13 @@ test("café stamps are exported and deleted with progress, and survive clearing 
   await deleteItem("progress", sources);
   assert.equal(s.getItem("openradlr.cafeStamps"), null);
 });
+
+test("the Intervals.icu key is in neither the export nor the account backup, and goes with the rider's settings", async () => {
+  const s = fakeStorage({ "openradlr.intervals": JSON.stringify({ athleteId: "i1", apiKey: "APIKEY" }), "openradlr.intervalsSent": JSON.stringify({ athleteId: "i1", rides: {} }) });
+  const exported = await exportData({ storage: s, stores: stores(), now: 1 });
+  const backup = await backupSnapshot({ storage: s, stores: stores(), now: 1 });
+  assert.ok(!JSON.stringify([exported, backup]).includes("APIKEY"));
+  assert.equal(backup.settings["openradlr.intervalsSent"], undefined);
+  await deleteItem("settings", { storage: s, stores: stores() });
+  assert.equal(s.getItem("openradlr.intervals"), null);
+});
