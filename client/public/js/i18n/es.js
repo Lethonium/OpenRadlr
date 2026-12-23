@@ -957,7 +957,7 @@ export default {
   "menu.tab.climbs": "Puertos",
   "menu.climb.thisWeek": "Esta semana",
   "menu.climb.from": "Desde el {date}",
-  "menu.climb.openNote": "El puerto de la semana: todos lo suben hasta el {date}.",
+  "menu.climb.openNote": "El puerto de la semana: todos lo suben juntos. El siguiente se abre el {date}.",
   "menu.climb.closedNote": "Se abre para todos el {date}. Hasta entonces lo subes en solitario.",
   "menu.tab.studio": "Estudio",
   "strava.line.required": "Este servidor necesita una cuenta de Strava para pedalear. Así se mantiene fuera a los bots; subir tus salidas sigue siendo cosa tuya.",

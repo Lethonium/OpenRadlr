@@ -957,7 +957,7 @@ export default {
   "menu.tab.climbs": "Anstiege",
   "menu.climb.thisWeek": "Diese Woche",
   "menu.climb.from": "Ab {date}",
-  "menu.climb.openNote": "Der Anstieg der Woche: Bis {date} fahren ihn alle zusammen.",
+  "menu.climb.openNote": "Der Anstieg der Woche: Alle fahren ihn zusammen. Der nächste öffnet am {date}.",
   "menu.climb.closedNote": "Für alle geöffnet ab {date}. Bis dahin fährst du ihn allein.",
   "menu.tab.studio": "Studio",
   "strava.line.required": "Dieser Server braucht ein Strava-Konto zum Fahren. So bleiben Bots draußen; das Hochladen bleibt deine Entscheidung.",

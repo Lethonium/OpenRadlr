@@ -323,7 +323,7 @@ const closedClimb = { id: "b", name: "Closed", one_way: true, players: 0, opens_
 
 test("this week's climb says so on its card and until when under its name", () => {
   assert.equal(routeCard(openClimb).tag, "This week");
-  assert.match(stageLede(openClimb), /This week's climb: everybody rides it until Monday, December 28\.$/);
+  assert.match(stageLede(openClimb), /This week's climb: everybody rides it together\. The next one opens on Monday, December 28\.$/);
   assert.equal(routeRiders(openClimb), "2 riders");
 });
 

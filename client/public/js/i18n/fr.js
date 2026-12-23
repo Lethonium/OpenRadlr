@@ -957,7 +957,7 @@ export default {
   "menu.tab.climbs": "Cols",
   "menu.climb.thisWeek": "Cette semaine",
   "menu.climb.from": "Dès le {date}",
-  "menu.climb.openNote": "Le col de la semaine : tout le monde y roule jusqu'au {date}.",
+  "menu.climb.openNote": "Le col de la semaine : tout le monde le monte ensemble. Le suivant ouvre le {date}.",
   "menu.climb.closedNote": "Il ouvre à tous le {date}. D'ici là, tu le montes en solo.",
   "menu.tab.studio": "Studio",
   "strava.line.required": "Ce serveur demande un compte Strava pour rouler. Cela tient les bots à l'écart ; l'envoi de tes sorties reste ton choix.",

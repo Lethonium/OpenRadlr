@@ -957,7 +957,7 @@ export default {
   "menu.tab.climbs": "Climbs",
   "menu.climb.thisWeek": "This week",
   "menu.climb.from": "From {date}",
-  "menu.climb.openNote": "This week's climb: everybody rides it until {date}.",
+  "menu.climb.openNote": "This week's climb: everybody rides it together. The next one opens on {date}.",
   "menu.climb.closedNote": "It opens to everybody on {date}. Until then you ride it alone.",
   "menu.tab.studio": "Studio",
   "strava.line.required": "This server needs a Strava account to ride. It keeps bots out; uploading stays your choice.",
