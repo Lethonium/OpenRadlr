@@ -11,6 +11,7 @@ import {
   pickerDetail,
   startLabel,
   ownRows,
+  focusWorkoutRow,
   renderWorkoutRows,
 } from "../public/js/view/workoutPicker.js";
 
@@ -126,4 +127,16 @@ test("the start menu's rows are plain buttons that name a saved workout and open
   assert.equal(list.children[0].getAttribute("aria-pressed") ?? null, null);
   list.children[0].fire("click");
   assert.deepEqual(picked, ["w1"]);
+});
+
+test("after an edit the focus is on the workout's new row, or on the fallback once it is deleted", () => {
+  const list = fakeEl("div");
+  const fallback = fakeEl("button");
+  const rows = [{ id: "w1", name: "Tuesday", minutes: 30 }, { id: "w2", name: "Friday", minutes: 45 }];
+  renderWorkoutRows(list, rows, { onPick() {}, doc });
+  focusWorkoutRow(list, "w2", fallback);
+  assert.equal(doc.activeElement, list.children[1]);
+  renderWorkoutRows(list, rows.slice(0, 1), { onPick() {}, doc });
+  focusWorkoutRow(list, "w2", fallback);
+  assert.equal(doc.activeElement, fallback);
 });

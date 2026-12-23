@@ -104,3 +104,8 @@ export function renderWorkoutRows(listEl, rows, { onPick, doc = document }) {
   });
   listEl.replaceChildren(...buttons);
 }
+
+/** Focuses the row with `id`; `fallback` when it is gone. New rows drop the focus the old ones had. */
+export function focusWorkoutRow(listEl, id, fallback) {
+  ([...listEl.children].find((row) => row.dataset.row === id) ?? fallback).focus();
+}

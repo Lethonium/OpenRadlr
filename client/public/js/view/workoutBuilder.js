@@ -19,7 +19,7 @@ const PROFILES = {
 
 /**
  * One editor for the page's life. `behind()` is the screen it opens over, which takes no input meanwhile;
- * `ftp()` is the rider's FTP now.
+ * `ftp()` is the rider's FTP now. `onSave` may return a function that places the focus once the editor has closed.
  */
 export function createWorkoutBuilder({ root, behind, stack, ftp, onSave }) {
   const doc = root.ownerDocument;
@@ -209,8 +209,9 @@ export function createWorkoutBuilder({ root, behind, stack, ftp, onSave }) {
 
   function save(value) {
     try {
-      onSave(original, value);
+      const focus = onSave(original, value);
       dialog.close();
+      focus?.();
     } catch {
       dialog.cancelConfirm();
       showError(t("builder.failed"));
