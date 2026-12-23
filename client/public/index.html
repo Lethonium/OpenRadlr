@@ -226,6 +226,7 @@
     <link rel="modulepreload" href="js/profile/planLibrary.js" />
     <link rel="modulepreload" href="js/ride/fitFile.js" />
     <link rel="modulepreload" href="js/ride/ftpTest.js" />
+    <link rel="modulepreload" href="js/ride/heartRateHold.js" />
     <link rel="modulepreload" href="js/ride/liveStats.js" />
     <link rel="modulepreload" href="js/ride/paddleModel.js" />
     <link rel="modulepreload" href="js/ride/rideStreamStore.js" />
@@ -1553,12 +1554,14 @@
                     <div class="m-seg mode-switch" role="group" aria-label="Trainer mode" data-i18n-attr="aria-label:drawer.trainerMode">
                       <button type="button" id="mode-sim" aria-pressed="true" data-i18n="drawer.roadSim">Road (sim)</button>
                       <button type="button" id="mode-erg" aria-pressed="false">ERG</button>
+                      <button type="button" id="mode-heart" aria-pressed="false" data-i18n="training.heartRate" hidden>Heart rate</button>
                     </div>
                     <div id="erg-manual" class="erg-row" hidden>
                       <button type="button" id="erg-down" class="m-btn m-icon-btn" aria-label="Lower target" data-i18n-attr="aria-label:drawer.lowerTarget">−</button>
                       <output id="erg-target" class="erg-value">150 W</output>
                       <button type="button" id="erg-up" class="m-btn m-icon-btn" aria-label="Raise target" data-i18n-attr="aria-label:drawer.raiseTarget">+</button>
                     </div>
+                    <p id="heart-hint" class="m-hint" data-i18n="training.heartHint" hidden>Your trainer slowly changes the resistance until your heart rate settles here. It never goes above 90 % of your FTP.</p>
                     <div id="erg-intensity" class="erg-row" hidden>
                       <button type="button" id="intensity-down" class="m-btn m-icon-btn" aria-label="Lower intensity" data-i18n-attr="aria-label:ride.lowerIntensity">−</button>
                       <output id="intensity-value" class="erg-value">100 %</output>

@@ -40,6 +40,21 @@ estimates load from the squared target over time, with 100 points for one
 hour at FTP. Free riding adds time without a power target. The measured load
 after a ride can differ because it uses your recorded power.
 
+## Hold a heart rate
+
+With a trainer that can change its resistance and a heart-rate strap, **Menu →
+Training** also offers **Heart rate**. Pick a target with − and +. The trainer
+then moves your power in small steps every ten seconds until your heart rate
+settles there (`client/public/js/ride/heartRateHold.js`).
+
+Your heart answers about a minute late, so the power follows where your heart
+rate is heading. It starts at your current power, at most 65 % of FTP, comes
+down faster than it goes up and stays between 40 % and 90 % of FTP. It never
+rises while you are not pedalling, the ride is paused or no fresh heart rate
+arrives. After 20 seconds without a signal it eases down to half of your FTP.
+Road grades and virtual gears have no effect meanwhile. While the Android app
+is in the background, the power stays where it was.
+
 ## Fitness and fatigue
 
 **Profile → Overview** shows whether training is building up
