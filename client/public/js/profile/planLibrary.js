@@ -6,6 +6,9 @@ const vo2 = "VO2max 5×3";
 const seiler = "Seiler 4×8";
 const over = "Over-unders 3×9"; // i18n-ok
 
+/** The easier week before an event: two short, light rides. */
+export const EASY_WEEK = { 2: endurance, 4: "Recovery 20" };
+
 export const PLANS = [
   {
     id: "return", nameKey: "plans.return",

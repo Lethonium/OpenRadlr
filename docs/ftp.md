@@ -123,6 +123,12 @@ In **Profile → Goals**, choose **Get back on the bike** (four weeks),
 begin this week. Each Monday opens the next week. Use **Move** to change a
 session's day within the week. You can ride the sessions in any order.
 
+Training for an event? Enter its date before you start the plan. The plan
+then ends with one extra, easier week before the event, and shows the days
+left. With more time than the plan needs, it starts later. With less, it
+leaves out the first weeks. An event from Monday to Wednesday makes the week
+before it the easier one. Without a date, nothing changes.
+
 On a road ride, open **Menu → Training** and choose **Ride** next to the
 planned session. Targets use your current FTP. Finish all the blocks to
 check it off. Stopping or skipping a block leaves it available. The ride
