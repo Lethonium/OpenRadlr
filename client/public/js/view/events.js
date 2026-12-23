@@ -43,6 +43,12 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
     }));
 }
 
+/** My wave of a race with categories, while it still waits for its start after the first wave's; else undefined. */
+export function waitingWave(event) {
+  const wave = event?.entered ? event.waves?.find((candidate) => candidate.category === event.category) : undefined;
+  return wave && wave.starts_in_s > Math.max(0, event.starts_in_s) + 1 ? wave : undefined;
+}
+
 /**
  * The lobby banner's text, and the countdown of a later wave held on the line; null otherwise.
  * @param {object | undefined} event

@@ -76,7 +76,7 @@ import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines } from "./view/events.js";
+import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines, waitingWave } from "./view/events.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
@@ -3709,6 +3709,8 @@ function wireConnection(connection) {
       if (lobby?.team && lobby.team.riders.length < lobby.nth) return notify(t("events.teamShort", { nth: lobby.nth }), "error");
     }
     if (event.kind === "event_finished") eventFinished(event);
+    // A later wave is still held on the line: its banner counts down, so no "go!" yet.
+    if (event.kind === "race_started" && waitingWave(app.state?.event)) return;
     const text = describeEvent(event, app.riderId, app.state?.vehicle?.id ?? null);
     if (text) notify(text);
   });
