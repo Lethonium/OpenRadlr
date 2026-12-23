@@ -72,3 +72,13 @@ test("a suspended context resumes on later gestures without replacing its channe
   assert.equal(resumed, true);
   assert.equal(starts(), 1);
 });
+
+test("the spoken cues are off until the rider picks them, for each rider", () => {
+  const { audio, switchTo } = setup();
+  assert.equal(audio.settings.spoken, "off");
+  audio.set({ spoken: "all" });
+  switchTo("guest");
+  assert.equal(audio.settings.spoken, "off");
+  switchTo("main");
+  assert.equal(audio.settings.spoken, "all");
+});

@@ -1,8 +1,10 @@
 import { t } from "../i18n/i18n.js";
 import { formatNumber } from "../util/format.js";
+import { createChoiceGroup } from "./choiceGroup.js";
 
 // Shared by Settings before the ride and the live ride menu.
-export function renderAudioControls(root, settings, change) {
+// `canSpeak`: the browser has a voice for the spoken cues.
+export function renderAudioControls(root, settings, change, { canSpeak = false } = {}) {
   function element(tag, className, text) {
     const node = root.ownerDocument.createElement(tag);
     if (className) node.className = className;
@@ -38,4 +40,19 @@ export function renderAudioControls(root, settings, change) {
     field.append(label, slider);
     root.append(field);
   }
+  if (!canSpeak) return;
+
+  const field = element("div", "m-field");
+  const choices = element("div");
+  createChoiceGroup({
+    root: choices,
+    kind: "seg",
+    options: [{ id: "off", label: t("spoken.off") }, { id: "key", label: t("spoken.key") }, { id: "all", label: t("spoken.all") }],
+    value: settings.spoken,
+    label: t("spoken.title"),
+    onPick: (spoken) => change({ spoken }),
+    doc: root.ownerDocument,
+  });
+  field.append(element("span", "m-field-label", t("spoken.title")), choices, element("p", "m-hint", t("spoken.hint")));
+  root.append(field);
 }

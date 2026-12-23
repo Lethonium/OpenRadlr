@@ -65,26 +65,36 @@ const MARKER_LABELS = {
  * The next climb, sprint or start/finish line ahead of `distance` on the loop,
  * within `lookahead` metres. If I'm inside a climb or sprint, that one is
  * reported with `inside: true` and the metres left to its end.
- * @returns {{type: string, label: string, inM: number, inside: boolean} | null}
+ * @returns {{marker: {type: string, name?: string, distance: number}, inM: number, inside: boolean} | null}
  */
-export function nextMarker(route, distance, lookahead = Infinity) {
+export function markerAhead(route, distance, lookahead = Infinity) {
   let best = null;
   for (const marker of route.markers) {
-    const base = MARKER_LABELS[marker.type];
-    if (!base) continue;
-    const label = typeof marker.name === "string" && marker.name ? `${base} · ${marker.name}` : base;
+    if (!MARKER_LABELS[marker.type]) continue;
     const ahead = routeOffset(route, distance, marker.distance);
     const length = marker.length ?? 0;
     // Inside a segment: the start lies behind me but the end is still ahead.
     const sinceStart = routeOffset(route, marker.distance, distance);
     if (length > 0 && sinceStart >= 0 && sinceStart < length) {
-      return { type: marker.type, label, inM: length - sinceStart, inside: true };
+      return { marker, inM: length - sinceStart, inside: true };
     }
     if (ahead >= 0 && ahead <= lookahead && (!best || ahead < best.inM)) {
-      best = { type: marker.type, label, inM: ahead, inside: false };
+      best = { marker, inM: ahead, inside: false };
     }
   }
   return best;
+}
+
+/**
+ * markerAhead() with the marker's label for the screen.
+ * @returns {{type: string, label: string, inM: number, inside: boolean} | null}
+ */
+export function nextMarker(route, distance, lookahead) {
+  const next = markerAhead(route, distance, lookahead);
+  if (!next) return null;
+  const { type, name } = next.marker;
+  const base = MARKER_LABELS[type];
+  return { type, label: typeof name === "string" && name ? `${base} · ${name}` : base, inM: next.inM, inside: next.inside };
 }
 
 /** A completed effort in the ticker. Unnamed stretches are distinguished by their start distance. */
