@@ -20,6 +20,7 @@ use crate::connection;
 use crate::guard::{client_ip, origin_allowed, ConnectionLimits, Slots};
 use crate::map_file::Maps;
 use crate::protocol::{DeviceKind, EventInfoWire, PROTOCOL_VERSION};
+use crate::rotation::Opening;
 use crate::route_file::RouteFile;
 use crate::stats::DistanceStats;
 use crate::studio::{STUDIO_ID, STUDIO_NAME};
@@ -188,11 +189,24 @@ pub struct RouteSummary {
     /// Ridden once from start to finish instead of in laps; absent for loops.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub one_way: bool,
+    /// This week's climb: Unix time when the next one takes over (ADR 0055).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_until_s: Option<f64>,
+    /// A climb in another climb's week: Unix time when it opens to everybody. Until then it can't be joined.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opens_at_s: Option<f64>,
 }
 
 impl RouteSummary {
-    fn of(entry: &WorldEntry) -> Self {
+    fn of(entry: &WorldEntry, opening: Option<Opening>) -> Self {
+        let (open_until_s, opens_at_s) = match opening {
+            Some(Opening::Open { until_s }) => (Some(until_s), None),
+            Some(Opening::Closed { from_s }) => (None, Some(from_s)),
+            None => (None, None),
+        };
         Self {
+            open_until_s,
+            opens_at_s,
             id: entry.file.id.clone(),
             name: entry.file.name.clone(),
             description: entry.file.description.clone(),
@@ -521,8 +535,12 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         phone_players: state.worlds.phone_count(),
         max_players: state.max_players,
         max_phone_players: state.max_paddle_players,
-        route: RouteSummary::of(state.worlds.default_world()),
-        routes: state.worlds.iter().map(RouteSummary::of).collect(),
+        route: RouteSummary::of(state.worlds.default_world(), None),
+        routes: state
+            .worlds
+            .iter()
+            .map(|entry| RouteSummary::of(entry, state.worlds.opening(entry.id(), now_s)))
+            .collect(),
         strava: StravaInfo {
             enabled: state.strava.is_some(),
             required: state.strava.as_ref().is_some_and(|s| s.required),

@@ -142,6 +142,13 @@ Five real climbs, each a world of its own under **Climbs** in the start menu:
 | *Passo dello Stelvio* | Prato allo Stelvio | 24.8 km | 1,847 m | 24.3 km, 1,808 m |
 | *Col du Tourmalet* | Luz-Saint-Sauveur | 18.9 km | 1,391 m | 19 km, 1,404 m |
 
+**One climb a week.** Five long roads of their own would spread the riders so thin that nobody meets.
+So one climb is open to everybody, and the next one takes over on Monday at 00:00 UTC, in the order of
+their ids. The others are ridden alone, on the rider's device, without the server's riders and bots.
+The server works the week out from the clock (`rotation.rs`); there is nothing to set. A server with a
+single climb keeps it open, and so does one whose default route is a climb. A new climb joins the
+rotation as soon as its file is in `routes/`.
+
 They are ridden one way: you start at the bottom, and the ride finishes at the top. Riders on the
 same climb see each other and draft, and bots leave at the top. There are no laps, so there are no
 races and no scheduled events on them.
