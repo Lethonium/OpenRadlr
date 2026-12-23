@@ -565,6 +565,8 @@ pub struct EventInfoWire {
     /// `upcoming`, `lobby` or `running`.
     pub phase: String,
     pub entrants: usize,
+    /// Riders who said they will come (`POST /api/events/sign-up`); filled in for `/api/info`.
+    pub signed_up: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nth: Option<usize>,
 }
@@ -980,6 +982,7 @@ pub fn event_info(world_route_ids: &[String], info: EventInfo) -> EventInfoWire 
         starts_at_s: info.starts_at_s,
         phase: phase_str(info.phase),
         entrants: info.entrants,
+        signed_up: 0,
     }
 }
 

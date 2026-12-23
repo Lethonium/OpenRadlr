@@ -13,6 +13,7 @@ use crate::obn::SharedRoute;
 use crate::resume::ResumeTokens;
 use crate::route_file::{load_routes, RouteFile};
 use crate::runtime::spawn_game;
+use crate::signups::SignUps;
 use crate::stats::DistanceStats;
 use crate::studio::StudioCore;
 use crate::studio_mirror::StudioMirror;
@@ -362,6 +363,9 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         allow_simulated_trainer: config.allow_simulated_trainer,
         allow_paddle_mode: config.allow_paddle_mode,
         stats: stats.clone(),
+        sign_ups: Arc::new(SignUps::new(
+            config.data_dir.as_ref().map(|dir| dir.join("event-signups.json")),
+        )),
         afk: AfkStats::default(),
         pair_codes: crate::pair_codes::PairCodes::new(),
         screens: crate::screens::Screens::new(),
