@@ -138,6 +138,8 @@ async fn a_guest_joins_the_lobby_and_the_host_calls_it_off() {
         if answer["type"] == "state" {
             break answer;
         }
+        // Once per server update: asked faster, the rate limit drops the question unanswered.
+        until(&mut guest, |m| m["type"] == "state").await;
     };
     assert_eq!(state["event"]["name"], "Anna · Rolling Hills");
 
