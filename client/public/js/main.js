@@ -309,6 +309,8 @@ const ROUTE_KEY = "openride.route";
 const RIDE_MODE_KEY = "openride.rideMode";
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
+/** "off" when the rider wants no cheers from others (#260). */
+const CHEERS_KEY = "openradlr.cheers";
 /** The old "Classic rider" setting, carried into the rider look once (#25). */
 const CLASSIC_RIDER_KEY = "openride.classicRider";
 /** How many golden lemons this browser's rider has collected, all rides together. */
@@ -1237,6 +1239,7 @@ function fillSetupFields() {
   refreshFtpFields();
   $("split-mode").value = SPLIT_SETTINGS.includes(app.profile.splitMode) ? app.profile.splitMode : "auto";
   $("auto-pause").checked = Boolean(app.profile.autoPause);
+  $("show-cheers").checked = readSetting(CHEERS_KEY) !== "off";
   renderSharing();
   showLevel();
   setDifficultyInputs(app.profile.difficulty);
@@ -3718,6 +3721,14 @@ function wireConnection(connection) {
     if (app.blocklist.has(name)) return;
     notify(`${name}: ${text}`, "chat", id === app.riderId ? undefined : { id, name });
   });
+  on("cheer", ({ rider_id: id, name }) => {
+    if (readSetting(CHEERS_KEY) === "off" || app.blocklist.has(name)) return;
+    // Like a chat line: a tap opens the sheet, to cheer back or to block.
+    const text = t("cheer.received", { name });
+    notify(text, "chat", { id, name });
+    // Phones hide the ticker: there the banner says it, unless a milestone is up.
+    if (!$("hud-ticker").getClientRects().length && $("milestone-banner").hidden) showMilestone(text);
+  });
   on("afk_warning", (warning) => {
     app.afkPrompt?.open(warning);
     // Show it now, not on the next frame, so focus can land on a visible button.
@@ -3742,6 +3753,7 @@ function wireConnection(connection) {
     // A refused turn: the server's plan stands, the next state shows it.
     if (code === "turn_rejected") app.myRoad = app.myRoad && { ...app.myRoad, next: null };
     if (code === "vehicle_elsewhere" && boardElsewhere(elsewhereRoute(message))) return;
+    if (code === "cheer_rate_limited") return notify(t("cheer.rateLimited"), "error");
     if (code === "team_full") return notify(t("events.teamFull"), "error");
     if (code === "invalid_team") return notify(t("events.teamCode"), "error");
     notify(vehicleErrorLine(code) ?? message, "error");
@@ -5208,6 +5220,7 @@ function initSettingsDialog() {
     },
   });
   $("start-settings-open").addEventListener("click", () => app.settingsDialog.open());
+  $("show-cheers").addEventListener("change", (event) => writeSetting(CHEERS_KEY, event.target.checked ? "on" : "off"));
 }
 
 /** Opens the profile on `page` and fills it from fresh reads of the stores. */
@@ -8250,21 +8263,22 @@ function onMyRoute(rider) {
   return onRoute(rider, app.route.id);
 }
 
-/** What the feed says after a report or a block. */
-const DONE_TEXT = Object.freeze({ reported: "moderation.reported", blocked: "moderation.blocked", unblocked: "moderation.unblocked" });
+/** What the feed says after a cheer, a report or a block. */
+const DONE_TEXT = Object.freeze({ cheered: "cheer.sent", reported: "moderation.reported", blocked: "moderation.blocked", unblocked: "moderation.unblocked" });
 
 /**
- * Report and block (App Store guideline 1.2): a tap on another rider in the Riders drawer
+ * Cheer (#260), report and block (App Store guideline 1.2): a tap on another rider in the Riders drawer
  * or on their chat line opens the sheet. Set up once; blocks are kept on this device.
  */
 function initModeration() {
   if (app.riderActions) return;
   const sheet = $("rider-actions");
   app.riderActions = createRiderActions({
-    els: { root: sheet, title: $("rider-actions-title"), report: $("rider-actions-report"), block: $("rider-actions-block"), cancel: $("rider-actions-cancel"), reasons: [...sheet.querySelectorAll("[data-reason]")] },
+    els: { root: sheet, title: $("rider-actions-title"), report: $("rider-actions-report"), block: $("rider-actions-block"), cancel: $("rider-actions-cancel"), cheer: $("rider-actions-cheer"), reasons: [...sheet.querySelectorAll("[data-reason]")] },
     stack: panels,
     blocklist: app.blocklist,
     report: (riderId, reason) => app.connection?.report(riderId, reason),
+    cheer: (riderId) => app.connection?.cheer(riderId),
     onDone: (kind, name) => {
       notify(t(DONE_TEXT[kind], { name }));
       const me = app.state && myRider(app.state.riders);
