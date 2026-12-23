@@ -16,6 +16,9 @@ test("builds protocol messages", () => {
   assert.equal("device" in ClientMessages.join({ name: "Anna", weightKg: 70, device: "trainer" }), false);
   assert.equal(ClientMessages.join({ name: "A", weightKg: 70, vehicleCode: "ABC234" }).vehicle_code, "ABC234");
   assert.equal("vehicle_code" in ClientMessages.join({ name: "A", weightKg: 70 }), false);
+  assert.equal(ClientMessages.join({ name: "A", weightKg: 70, inviteCode: "ABC234" }).invite_code, "ABC234");
+  assert.equal("invite_code" in ClientMessages.join({ name: "A", weightKg: 70 }), false);
+  assert.deepEqual(ClientMessages.invite(["ben"]), { type: "invite", blocked: ["ben"] });
   assert.deepEqual(ClientMessages.createVehicle({ kind: "beer_bike", seats: 7, bots: true }), {
     type: "create_vehicle",
     kind: "beer_bike",
@@ -201,6 +204,21 @@ test("a report names the rider and the reason", async () => {
   await joined;
   connection.report(7, "name");
   assert.deepEqual(socket().sent.at(-1), { type: "report", rider_id: 7, reason: "name" });
+});
+
+test("a cheer names the rider it is for, and one from another rider comes in", async () => {
+  const { connection, socket } = connectionWithSocket();
+  const joined = connection.join({ name: "Anna", weightKg: 70 });
+  socket().open();
+  socket().receive({ type: "welcome" });
+  socket().receive({ type: "joined", rider_id: 1 });
+  await joined;
+  connection.cheer(7);
+  assert.deepEqual(socket().sent.at(-1), { type: "cheer", rider_id: 7 });
+  const cheers = [];
+  connection.on("cheer", ({ rider_id: id, name }) => cheers.push([id, name]));
+  socket().receive({ type: "cheer", rider_id: 7, name: "Ben" });
+  assert.deepEqual(cheers, [[7, "Ben"]]);
 });
 
 test("join sends resume fields and keeps the token", async () => {

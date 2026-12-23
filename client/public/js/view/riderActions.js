@@ -1,6 +1,6 @@
 /**
- * The sheet a tap on another rider (in the rider list or a chat line) opens: report
- * them to the server's operator with a reason, or block them on this device (App Store
+ * The sheet a tap on another rider (in the rider list or a chat line) opens: cheer for
+ * them (#260), report them to the server's operator with a reason, or block them on this device (App Store
  * guideline 1.2). Cancel has the focus. The DOM elements, the panel stack (Esc and
  * back), the block list and the report sender are injected.
  */
@@ -9,14 +9,15 @@ import { t } from "../i18n/i18n.js";
 
 /**
  * @param {{
- *   els: {root: any, title: any, report: any, block: any, cancel: any, reasons: any[]},
+ *   els: {root: any, title: any, report: any, block: any, cancel: any, cheer: any, reasons: any[]},
  *   stack: {push: (panel: {close: () => void}) => () => void},
  *   blocklist: {has: (name: string) => boolean, block: (name: string) => void, unblock: (name: string) => void},
  *   report: (riderId: number, reason: "chat" | "name" | "other") => void,
- *   onDone?: (kind: "reported" | "blocked" | "unblocked", name: string) => void,
+ *   cheer: (riderId: number) => void,
+ *   onDone?: (kind: "cheered" | "reported" | "blocked" | "unblocked", name: string) => void,
  * }} options
  */
-export function createRiderActions({ els, stack, blocklist, report, onDone = () => {} }) {
+export function createRiderActions({ els, stack, blocklist, report, cheer, onDone = () => {} }) {
   let current = null;
 
   function pick(reason) {
@@ -43,6 +44,13 @@ export function createRiderActions({ els, stack, blocklist, report, onDone = () 
     close();
     onDone("reported", rider.name);
   });
+  els.cheer.addEventListener("click", () => {
+    if (!current) return;
+    const { rider } = current;
+    cheer(rider.id);
+    close();
+    onDone("cheered", rider.name);
+  });
   els.block.addEventListener("click", () => {
     if (!current) return;
     const { rider } = current;
@@ -59,7 +67,9 @@ export function createRiderActions({ els, stack, blocklist, report, onDone = () 
       close();
       current = { rider, reason: "chat", remove: stack.push({ close }) };
       els.title.textContent = rider.name;
-      els.block.textContent = t(blocklist.has(rider.name) ? "moderation.unblock" : "moderation.block");
+      const blocked = blocklist.has(rider.name);
+      els.cheer.hidden = blocked;
+      els.block.textContent = t(blocked ? "moderation.unblock" : "moderation.block");
       pick("chat");
       els.root.hidden = false;
       els.cancel.focus();

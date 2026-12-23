@@ -65,6 +65,7 @@
     <link rel="modulepreload" href="js/profile/segmentBests.js" />
     <link rel="modulepreload" href="js/profile/snapshotSync.js" />
     <link rel="modulepreload" href="js/profile/stats.js" />
+    <link rel="modulepreload" href="js/profile/trainingForm.js" />
     <link rel="modulepreload" href="js/profile/workoutLibrary.js" />
     <link rel="modulepreload" href="js/ride/afkPrompt.js" />
     <link rel="modulepreload" href="js/ride/blocklist.js" />
@@ -72,12 +73,14 @@
     <link rel="modulepreload" href="js/ride/climbFeel.js" />
     <link rel="modulepreload" href="js/ride/difficulty.js" />
     <link rel="modulepreload" href="js/ride/draft.js" />
+    <link rel="modulepreload" href="js/ride/ergFile.js" />
     <link rel="modulepreload" href="js/ride/finishController.js" />
     <link rel="modulepreload" href="js/ride/ftpEstimate.js" />
     <link rel="modulepreload" href="js/ride/ftpTestSession.js" />
     <link rel="modulepreload" href="js/ride/ghostLap.js" />
     <link rel="modulepreload" href="js/ride/goalBoards.js" />
     <link rel="modulepreload" href="js/ride/heartPower.js" />
+    <link rel="modulepreload" href="js/ride/inviteLink.js" />
     <link rel="modulepreload" href="js/ride/joinAt.js" />
     <link rel="modulepreload" href="js/ride/junction.js" />
     <link rel="modulepreload" href="js/ride/lemons.js" />
@@ -176,6 +179,7 @@
     <link rel="modulepreload" href="js/view/workoutPicker.js" />
     <link rel="modulepreload" href="js/view/workoutStudioView.js" />
     <link rel="modulepreload" href="js/view/workoutView.js" />
+    <link rel="modulepreload" href="js/view/zoneTimes.js" />
     <link rel="modulepreload" href="js/view2d/viewMode.js" />
     <link rel="modulepreload" href="js/view3d/assets/riders/look.js" />
     <link rel="modulepreload" href="js/view3d/chaseCamera.js" />
@@ -424,6 +428,12 @@
               <div id="workout-cards" class="workout-cards" role="radiogroup" aria-label="Workout" data-i18n-attr="aria-label:workout.title"></div>
               <p id="workout-hint" class="field-hint" aria-live="polite"></p>
               <label class="check"><input id="workout-cues" type="checkbox" checked /> <span data-i18n="workout.cues">Beep in the last 3 seconds</span></label>
+              <section id="own-workouts" aria-labelledby="own-workouts-title">
+                <h3 id="own-workouts-title" data-i18n="builder.own">Workouts for your trainer</h3>
+                <p class="field-hint" data-i18n="builder.ownHint">Plan a session for your trainer here. During a ride, start it from Menu → Training.</p>
+                <div id="own-workout-rows" class="m-wlist" role="group" aria-labelledby="own-workouts-title"></div>
+                <button type="button" id="own-workout-new" class="m-btn" data-i18n="builder.new">New workout</button>
+              </section>
             </fieldset>
 
             <fieldset id="devices">
@@ -529,6 +539,7 @@
 
             <!-- Always in reach: the card's own footer on wide screens, a bar at the bottom of the screen on phones. -->
             <div class="dock-actions">
+              <p id="invite-start" class="field-hint" data-i18n="invite.start" hidden>A friend invited you: you start beside them.</p>
               <p id="setup-error" class="error" role="alert"></p>
               <button type="submit" id="join" class="m-btn m-primary" data-i18n="menu.join">Ride</button>
               <!-- A friend's tandem or beer bike: a valid code turns Ride into Board -->
@@ -636,6 +647,10 @@
                     <label class="m-switch-row">
                       <span class="m-field-label" data-i18n="rider.autoPause">Auto-pause when I stop</span>
                       <input id="auto-pause" class="m-switch" type="checkbox" role="switch" />
+                    </label>
+                    <label class="m-switch-row">
+                      <span class="m-field-label" data-i18n="cheer.setting">Show cheers from other riders</span>
+                      <input id="show-cheers" class="m-switch" type="checkbox" role="switch" checked />
                     </label>
                     <div class="m-field ride-only" id="difficulty-row">
                       <span class="m-field-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
@@ -767,6 +782,19 @@
                       <p id="profile-ftp" class="m-hint"></p>
                       <button type="button" id="profile-goals-link" class="goal-link" hidden></button>
                       <p id="profile-empty" class="m-hint" hidden></p>
+                    </section>
+                    <section id="training-form-panel" class="m-panel m-glass m-wide" hidden>
+                      <h3 data-i18n="profilePage.form.title">Fitness and fatigue</h3>
+                      <div id="training-form" class="training-form">
+                        <p><strong id="training-form-state"></strong> <span id="training-form-detail"></span></p>
+                        <svg id="training-form-chart" class="ride-chart" role="img"></svg>
+                        <ul class="profile-legend">
+                          <li class="legend-fitness" id="training-form-fitness"></li>
+                          <li class="legend-fatigue" id="training-form-fatigue"></li>
+                        </ul>
+                        <p class="m-hint" data-i18n="profilePage.form.about">Average load per day: one hour at your FTP is 100 points. Rides on the simulator, on phone paddles or with power estimated from heart rate don't count.</p>
+                      </div>
+                      <p id="training-form-note" class="m-hint" hidden data-i18n="profilePage.form.notEnough">Ride with a power meter or smart trainer a few times over three weeks. Then you see here whether your training is building up and when you are tired.</p>
                     </section>
                     <section id="profile-totals-panel" class="m-panel m-glass">
                       <h3 data-i18n="profilePage.totals">Totals</h3>
@@ -1358,8 +1386,13 @@
         <aside id="social" class="drawer drawer-left" aria-label="Riders and chat" hidden data-i18n-attr="aria-label:ride.ridersAndChat">
           <div class="drawer-head"><h2 data-i18n="drawer.riders">Riders</h2><button type="button" class="icon-button" data-close aria-label="Close" data-i18n-attr="aria-label:drawer.close">×</button></div>
           <p id="online-summary" class="field-hint" data-i18n="drawer.countingRiders">Counting riders…</p>
+          <div id="invite" class="invite route-only">
+            <button type="button" id="invite-friend" class="secondary small" data-i18n="invite.button">Invite a friend</button>
+            <p id="invite-status" class="field-hint" aria-live="polite" data-i18n="invite.hint">Your link starts them beside you while you ride.</p>
+            <input id="invite-link" readonly hidden aria-label="Invite link" data-i18n-attr="aria-label:invite.link">
+          </div>
           <ol id="rider-list" class="rider-list"></ol>
-          <p class="field-hint" data-i18n="moderation.listHint">Tap a rider or a message to report or block them.</p>
+          <p class="field-hint" data-i18n="moderation.listHint">Tap a rider or a message to cheer, report or block them.</p>
           <h3 id="bot-heading" class="rider-subhead" hidden data-i18n="drawer.botsNearby">Bots nearby</h3>
           <ol id="bot-list" class="rider-list bots" hidden></ol>
           <h2 data-i18n="drawer.feed">Feed</h2>
@@ -1513,7 +1546,7 @@
                           </div>
                         </div>
                       </section>
-                      <input id="workout-file" type="file" accept=".zwo,.xml,application/xml,text/xml,application/octet-stream" hidden />
+                      <input id="workout-file" type="file" accept=".zwo,.erg,.mrc,.xml,application/xml,text/xml,text/plain,application/octet-stream" hidden />
                     </div>
                     <div id="workout-running" class="m-row m-row-start" hidden>
                       <button type="button" id="workout-skip" class="m-btn" data-i18n="ride.skipBlock">Skip block</button>
@@ -1610,67 +1643,6 @@
             </div>
         </div>
 
-        <div id="workout-builder" class="menu-dialog m-host" role="dialog" aria-labelledby="builder-title" hidden>
-          <div class="m-screen">
-            <header class="m-screen-head">
-              <h2 id="builder-title" class="m-display" data-i18n="builder.title">Workout builder</h2>
-              <span class="m-spacer"></span>
-              <output id="builder-total"></output>
-              <button type="button" data-menu-close class="m-btn m-icon-btn" aria-label="Close" data-i18n-attr="aria-label:drawer.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-              <canvas id="builder-preview" aria-label="Power profile of the selected workout" data-i18n-attr="aria-label:drawer.workoutPreview"></canvas>
-              <p class="m-error" role="alert" id="builder-error" hidden></p>
-            </header>
-            <div class="m-main">
-              <div class="m-panels">
-                <section class="m-panel m-glass">
-                  <label class="m-field"><span class="m-field-label" data-i18n="builder.name">Workout name</span>
-                    <input id="builder-name" class="m-input" type="text" maxlength="80" required />
-                  </label>
-                  <div class="m-field">
-                    <h3 data-i18n="builder.add">Add a block</h3>
-                    <div class="m-cards" id="builder-add"></div>
-                  </div>
-                  <div class="m-field">
-                    <h3 data-i18n="builder.blocks">Your blocks</h3>
-                    <div id="builder-blocks"></div>
-                  </div>
-                </section>
-                <section class="m-panel m-glass" id="builder-details">
-                  <h3 id="builder-current" tabindex="-1"></h3>
-                  <div class="m-row m-row-start" id="builder-actions">
-                    <button type="button" id="builder-up" class="m-btn m-icon-btn" aria-label="Move up" data-i18n-attr="aria-label:builder.up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
-                    <button type="button" id="builder-down" class="m-btn m-icon-btn" aria-label="Move down" data-i18n-attr="aria-label:builder.down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 7 7 7-7M12 19V5"/></svg></button>
-                    <button type="button" id="builder-copy" class="m-btn" data-i18n="builder.copy">Duplicate</button>
-                    <button type="button" id="builder-remove" class="m-btn m-danger" data-i18n="builder.remove">Remove</button>
-                  </div>
-                  <div id="builder-units"></div>
-                  <div id="builder-fields"></div>
-                  <p class="m-hint" data-i18n="builder.hint">Watts are saved as a percentage of your current FTP. Free riding adds time but no estimated load.</p>
-                </section>
-              </div>
-            </div>
-            <footer class="m-screen-foot">
-              <button type="button" id="builder-delete" class="m-btn m-danger" hidden>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>
-                <span class="m-label" data-i18n="builder.delete">Delete workout</span>
-              </button>
-              <span class="m-spacer"></span>
-              <button type="button" id="builder-save" class="m-btn m-primary" data-i18n="unfinished.save">Save</button>
-            </footer>
-          </div>
-          <div id="builder-confirm" class="m-confirm-host" role="alertdialog" aria-modal="true" aria-labelledby="builder-question" hidden>
-            <div class="m-confirm-scrim"></div>
-            <div class="m-confirm m-glass">
-              <h2 id="builder-question" class="m-display"></h2>
-              <p data-i18n="builder.deleteHint">This removes the workout from your library on this device and any synced devices.</p>
-              <div class="m-row">
-                <button type="button" id="builder-cancel" class="m-btn" data-i18n="drawer.finishCancel">Cancel</button>
-                <button type="button" id="builder-erase" class="m-btn m-primary" data-i18n="builder.delete">Delete workout</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
         <div id="finish" class="modal m-modal-host" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>
           <div class="modal-card m-modal m-glass">
             <h2 id="finish-title" class="m-display" tabindex="-1" data-i18n="ride.rideComplete">Ride complete</h2>
@@ -1679,7 +1651,11 @@
             <p id="finish-tan" class="finish-goals" data-i18n="look.tanSharper" hidden>Your tan lines got sharper.</p>
             <p id="finish-goals" class="finish-goals" hidden></p>
             <canvas id="finish-chart" class="power-chart" role="img" aria-label="Power chart" data-i18n-attr="aria-label:overview.chartLabel"></canvas>
-            <table id="finish-splits" class="splits" hidden></table>
+            <section id="finish-zones" class="zone-times" hidden>
+              <h3 data-i18n="zones.title">Time in power zones</h3>
+              <ol id="finish-zones-list"></ol>
+            </section>
+            <div class="profile-splits"><table id="finish-splits" class="splits" hidden></table></div>
             <section id="ftp-prompt" class="ftp-prompt" aria-live="polite" hidden>
               <p id="ftp-prompt-title" class="ftp-prompt-title"></p>
               <p id="ftp-prompt-detail" class="muted"></p>
@@ -1756,6 +1732,7 @@
           <div class="m-confirm-scrim"></div>
           <div class="m-confirm m-glass">
             <h2 id="rider-actions-title" class="m-display"></h2>
+            <button type="button" id="rider-actions-cheer" class="m-btn m-strong" data-i18n="cheer.send">Cheer</button>
             <p id="rider-actions-text" data-i18n="moderation.text">Report tells the people who run this server, with this rider's name and last messages. Block hides their messages on this device.</p>
             <div class="m-field">
               <div class="m-field-label"><span id="rider-actions-why" data-i18n="moderation.why">What's wrong?</span></div>
@@ -1779,6 +1756,68 @@
           <button type="button" id="keep-trying" class="secondary" data-i18n="ride.keepTrying">Keep trying</button>
         </div>
       </section>
+
+      <!-- Over the start menu and the ride alike, so it outlives a ride's screen. -->
+      <div id="workout-builder" class="menu-dialog m-host" role="dialog" aria-labelledby="builder-title" hidden>
+        <div class="m-screen">
+          <header class="m-screen-head">
+            <h2 id="builder-title" class="m-display" data-i18n="builder.title">Workout builder</h2>
+            <span class="m-spacer"></span>
+            <output id="builder-total"></output>
+            <button type="button" data-menu-close class="m-btn m-icon-btn" aria-label="Close" data-i18n-attr="aria-label:drawer.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+            <canvas id="builder-preview" aria-label="Power profile of the selected workout" data-i18n-attr="aria-label:drawer.workoutPreview"></canvas>
+            <p class="m-error" role="alert" id="builder-error" hidden></p>
+          </header>
+          <div class="m-main">
+            <div class="m-panels">
+              <section class="m-panel m-glass">
+                <label class="m-field"><span class="m-field-label" data-i18n="builder.name">Workout name</span>
+                  <input id="builder-name" class="m-input" type="text" maxlength="80" required />
+                </label>
+                <div class="m-field">
+                  <h3 data-i18n="builder.add">Add a block</h3>
+                  <div class="m-cards" id="builder-add"></div>
+                </div>
+                <div class="m-field">
+                  <h3 data-i18n="builder.blocks">Your blocks</h3>
+                  <div id="builder-blocks"></div>
+                </div>
+              </section>
+              <section class="m-panel m-glass" id="builder-details">
+                <h3 id="builder-current" tabindex="-1"></h3>
+                <div class="m-row m-row-start" id="builder-actions">
+                  <button type="button" id="builder-up" class="m-btn m-icon-btn" aria-label="Move up" data-i18n-attr="aria-label:builder.up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
+                  <button type="button" id="builder-down" class="m-btn m-icon-btn" aria-label="Move down" data-i18n-attr="aria-label:builder.down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 7 7 7-7M12 19V5"/></svg></button>
+                  <button type="button" id="builder-copy" class="m-btn" data-i18n="builder.copy">Duplicate</button>
+                  <button type="button" id="builder-remove" class="m-btn m-danger" data-i18n="builder.remove">Remove</button>
+                </div>
+                <div id="builder-units"></div>
+                <div id="builder-fields"></div>
+                <p class="m-hint" data-i18n="builder.hint">Watts are saved as a percentage of your current FTP. Free riding adds time but no estimated load.</p>
+              </section>
+            </div>
+          </div>
+          <footer class="m-screen-foot">
+            <button type="button" id="builder-delete" class="m-btn m-danger" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>
+              <span class="m-label" data-i18n="builder.delete">Delete workout</span>
+            </button>
+            <span class="m-spacer"></span>
+            <button type="button" id="builder-save" class="m-btn m-primary" data-i18n="unfinished.save">Save</button>
+          </footer>
+        </div>
+        <div id="builder-confirm" class="m-confirm-host" role="alertdialog" aria-modal="true" aria-labelledby="builder-question" hidden>
+          <div class="m-confirm-scrim"></div>
+          <div class="m-confirm m-glass">
+            <h2 id="builder-question" class="m-display"></h2>
+            <p data-i18n="builder.deleteHint">This removes the workout from your library on this device and any synced devices.</p>
+            <div class="m-row">
+              <button type="button" id="builder-cancel" class="m-btn" data-i18n="drawer.finishCancel">Cancel</button>
+              <button type="button" id="builder-erase" class="m-btn m-primary" data-i18n="builder.delete">Delete workout</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
     <!-- A locked rider asks for the PIN here (view/pinDialog.js); a lock in the UI, not encryption -->
     <div id="pin-dialog" class="m-host m-confirm-host pin-dialog" role="dialog" aria-modal="true" aria-labelledby="pin-dialog-title" aria-describedby="pin-dialog-hint" hidden>

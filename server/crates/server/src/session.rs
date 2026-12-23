@@ -64,6 +64,8 @@ pub enum Action {
         device: DeviceKind,
         /// The vehicle to board right away; its world replaces `route_id`.
         vehicle_code: Option<String>,
+        /// Start beside the rider who made this invite link, if they still ride.
+        invite_code: Option<String>,
         /// The token of an earlier `joined`: reattach that rider if the server still holds them.
         resume_token: Option<String>,
         /// Place the rider where the ride left off; ignored with a vehicle code.
@@ -125,6 +127,10 @@ pub enum PlayerCommand {
     Chat {
         text: String,
     },
+    /// A cheer for another rider (#260).
+    Cheer {
+        rider_id: RiderId,
+    },
     Report {
         rider_id: RiderId,
         reason: ReportReason,
@@ -133,6 +139,10 @@ pub enum PlayerCommand {
         kind: String,
         seats: u8,
         bots: bool,
+    },
+    /// The code of my invite link, refused to these names.
+    Invite {
+        blocked: Vec<String>,
     },
     BoardVehicle {
         code: String,
@@ -158,6 +168,11 @@ const REPORT_BURST: f64 = 3.0;
 /// Seconds until one more report is allowed.
 const REPORT_INTERVAL_S: f64 = 20.0;
 
+/// Cheers a connection may send at once: a small group in a row.
+const CHEER_BURST: f64 = 5.0;
+/// Seconds until one more cheer is allowed.
+const CHEER_INTERVAL_S: f64 = 10.0;
+
 pub struct Session {
     phase: Phase,
     info: Arc<ServerInfo>,
@@ -168,6 +183,7 @@ pub struct Session {
     display: TokenBucket,
     /// Reports: a few at once, then one every [`REPORT_INTERVAL_S`].
     reports: TokenBucket,
+    cheers: TokenBucket,
     dropped: u32,
     opened_s: f64,
     last_message_s: f64,
@@ -190,6 +206,7 @@ impl Session {
             vehicles: TokenBucket::new(limits.vehicle_burst, 1.0 / limits.vehicle_interval_s.max(0.001)),
             display: TokenBucket::new(2.0, 2.0),
             reports: TokenBucket::new(REPORT_BURST, 1.0 / REPORT_INTERVAL_S),
+            cheers: TokenBucket::new(CHEER_BURST, 1.0 / CHEER_INTERVAL_S),
             dropped: 0,
             opened_s: now_s,
             last_message_s: now_s,
@@ -302,6 +319,7 @@ impl Session {
                     device,
                     pacer_wkg,
                     vehicle_code,
+                    invite_code,
                     resume_token,
                     resume,
                     screen_key,
@@ -340,6 +358,7 @@ impl Session {
                         device,
                         pacer_wkg: None,
                         vehicle_code: None,
+                        invite_code: None,
                         resume_token,
                         resume: None,
                         screen_key,
@@ -358,6 +377,7 @@ impl Session {
                         device,
                         pacer_wkg,
                         vehicle_code,
+                        invite_code,
                         resume_token,
                         resume,
                         screen_key,
@@ -433,6 +453,7 @@ impl Session {
             (Phase::Joined(_), ClientMessage::CreateVehicle { kind, seats, bots }) => {
                 Action::Forward(PlayerCommand::CreateVehicle { kind, seats, bots })
             }
+            (Phase::Joined(_), ClientMessage::Invite { blocked }) => Action::Forward(PlayerCommand::Invite { blocked }),
             (Phase::Joined(_), ClientMessage::BoardVehicle { code }) => {
                 Action::Forward(PlayerCommand::BoardVehicle { code })
             }
@@ -466,6 +487,13 @@ impl Session {
                 }
             }
             (Phase::Joined(_), ClientMessage::Leave) => Action::Leave,
+            (Phase::Joined(_), ClientMessage::Cheer { rider_id }) => {
+                if self.cheers.allow(now_s) {
+                    Action::Forward(PlayerCommand::Cheer { rider_id })
+                } else {
+                    Action::Reply(ServerMessage::error("cheer_rate_limited", "a few cheers at a time"))
+                }
+            }
             (Phase::Joined(_), ClientMessage::Report { rider_id, reason }) => {
                 if self.reports.allow(now_s) {
                     Action::Forward(PlayerCommand::Report { rider_id, reason })
@@ -610,6 +638,7 @@ mod tests {
                 device: DeviceKind::Trainer,
                 pacer_wkg: None,
                 vehicle_code: None,
+                invite_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
@@ -693,6 +722,7 @@ mod tests {
                 device: DeviceKind::Trainer,
                 pacer_wkg: None,
                 vehicle_code: None,
+                invite_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
@@ -861,6 +891,20 @@ mod tests {
     }
 
     #[test]
+    fn cheers_are_forwarded_up_to_their_own_limit() {
+        let mut s = joined_session();
+        let cheer = r#"{"type":"cheer","rider_id":7}"#;
+        for _ in 0..CHEER_BURST as usize {
+            assert!(matches!(
+                s.on_text(cheer, 1.0),
+                Action::Forward(PlayerCommand::Cheer { rider_id: 7 })
+            ));
+        }
+        assert!(is_error(&s.on_text(cheer, 1.0), "cheer_rate_limited"));
+        assert!(matches!(s.on_text(cheer, 1.0 + CHEER_INTERVAL_S), Action::Forward(_)));
+    }
+
+    #[test]
     fn reports_have_their_own_slow_limit() {
         let mut s = joined_session();
         let report = r#"{"type":"report","rider_id":7,"reason":"chat"}"#;
@@ -929,13 +973,14 @@ mod tests {
     fn a_workout_join_drops_vehicle_codes_and_resume_points() {
         let mut s = session();
         s.on_text(HELLO, 0.0);
-        let join = r#"{"type":"join","name":"Anna","weight_kg":70,"device":"workout","pacer_wkg":2.2,"vehicle_code":"ABC","resume":{"route_id":"loop","distance_m":500}}"#;
+        let join = r#"{"type":"join","name":"Anna","weight_kg":70,"device":"workout","pacer_wkg":2.2,"vehicle_code":"ABC","invite_code":"ABC","resume":{"route_id":"loop","distance_m":500}}"#;
         assert!(matches!(
             s.on_text(join, 0.1),
             Action::Join {
                 device: DeviceKind::Workout,
                 pacer_wkg: None,
                 vehicle_code: None,
+                invite_code: None,
                 resume: None,
                 ..
             }
