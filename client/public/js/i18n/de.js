@@ -808,6 +808,7 @@ export default {
   "strava.msg.denied": "Strava wurde nicht verbunden (du hast bei Strava abgebrochen).",
   "strava.msg.expired": "Die Strava-Anmeldung hat zu lange gedauert oder kam aus einem anderen Tab. Bitte versuche es erneut.",
   "strava.msg.failed": "Strava hat nicht wie erwartet geantwortet. Bitte versuche es gleich noch einmal.",
+  "strava.msg.tooMany": "Auf diesem Gerät sind zu viele Fahrer mit Strava verbunden. Trenne zuerst einen davon.",
   "unfinished.label": "Unfertige Fahrt · {distance} · vor {age}",
   "unfinished.finishedLabel": "Beendete Fahrt · {distance} · vor {age}",
   "unfinished.ageMin": "{n} Min.",

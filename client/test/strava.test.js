@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { StravaClient, activityUrl, appLoginResult, stravaMessage } from "../public/js/net/strava.js";
+import { StravaClient, activityUrl, appLoginResult, asRider, stravaMessage } from "../public/js/net/strava.js";
 
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
-function client(responses) {
+function client(responses, options = {}) {
   const calls = [];
   const fetch = async (url, options = {}) => {
     calls.push({ url, ...options });
     const next = responses.shift();
     return typeof next === "function" ? next(url, options) : next;
   };
-  return { strava: new StravaClient({ fetch, sleep: async () => {} }), calls };
+  return { strava: new StravaClient({ fetch, sleep: async () => {}, ...options }), calls };
 }
 
 test("me is null when not connected", async () => {
@@ -91,4 +91,25 @@ test("leaving the screen while waiting stops the next status request", async () 
   const strava = new StravaClient({ fetch: async () => { requests++; }, sleep: async () => { active = false; } });
   await strava.waitForActivity({ id: 9 }, { shouldContinue: () => active });
   assert.equal(requests, 0);
+});
+
+test("the first rider of a device keeps the plain URLs", () => {
+  assert.equal(asRider("/ws", "main"), "/ws");
+});
+
+test("another rider is named in every kind of URL", () => {
+  assert.equal(asRider("/ws", "k3x9q0ab"), "/ws?rider=k3x9q0ab");
+  assert.equal(asRider("/api/strava/upload?name=a", "k3x9q0ab"), "/api/strava/upload?name=a&rider=k3x9q0ab");
+});
+
+test("a client asks as its own rider in every call", async () => {
+  const { strava, calls } = client([reply(200, {}), reply(200, { url: "u" }), reply(204, {}), reply(204, {}), reply(200, { id: 9 }), reply(200, { id: 9, activity_id: 7 })], { rider: "k3x9q0ab" });
+  await strava.me();
+  await strava.startAppLogin();
+  await strava.claimAppLogin("t1");
+  await strava.logout();
+  await strava.waitForActivity(await strava.upload("<?xml", "Ride"));
+  assert.equal(calls.length, 6);
+  assert.deepEqual(calls.filter(({ url }) => !/[?&]rider=k3x9q0ab$/.test(url)), []);
+  assert.equal(strava.loginUrl, "/auth/strava?rider=k3x9q0ab");
 });

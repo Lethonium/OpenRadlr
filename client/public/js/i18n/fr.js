@@ -808,6 +808,7 @@ export default {
   "strava.msg.denied": "Strava n'a pas été connecté (tu as annulé sur Strava).",
   "strava.msg.expired": "La connexion à Strava a pris trop de temps ou venait d'un autre onglet. Réessaie.",
   "strava.msg.failed": "Strava n'a pas répondu comme prévu. Réessaie dans un instant.",
+  "strava.msg.tooMany": "Trop de coureurs de cet appareil sont connectés à Strava. Déconnecte d’abord l’un d’eux.",
   "unfinished.label": "Sortie inachevée · {distance} · il y a {age}",
   "unfinished.finishedLabel": "Sortie terminée · {distance} · il y a {age}",
   "unfinished.ageMin": "{n} min",

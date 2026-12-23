@@ -75,7 +75,7 @@ import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/invite
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
-import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
+import { StravaClient, appLoginResult, asRider, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { bindConnection, canSend, mountSend } from "./view/intervalsView.js";
@@ -1055,7 +1055,8 @@ const app = {
   /** The preferred power source (null: what this browser does best). */
   rideMode: readSetting(RIDE_MODE_KEY),
   infoTimer: null,
-  strava: new StravaClient(),
+  /** The active rider's own Strava connection (#113). */
+  strava: new StravaClient({ rider: activeRider() }),
   intervals: new IntervalsUploads({ client: new IntervalsClient(), storage: ownStorage }),
   uploadReceipts: new UploadReceipts(),
   finishUpload: null,
@@ -1503,7 +1504,7 @@ function initSetup() {
     if (!canOpen(riders, riders.active, unlockedRider)) return;
     const action = $("join").dataset.action;
     // The server rides with Strava accounts only: the button takes the rider there.
-    if (action === "strava") return nativeApp?.signIn ? connectStravaInApp() : location.assign("/auth/strava");
+    if (action === "strava") return nativeApp?.signIn ? connectStravaInApp() : location.assign(app.strava.loginUrl);
     if (action === "board") return boardFromMenu();
     const typed = $("board-code").value.trim();
     if (typed && action !== "workout" && !$("board-start").hidden) return showSetupError(normaliseCode(typed).error);
@@ -1636,7 +1637,9 @@ function initStartMenu() {
     });
   }
   $("strava-logout").addEventListener("click", async () => {
-    await app.strava.logout().catch(() => {});
+    const strava = app.strava;
+    await strava.logout().catch(() => {});
+    if (strava !== app.strava) return; // another rider meanwhile
     app.stravaAccount = null;
     renderStartMenu();
     if (app.unfinished && !$("unfinished-save").hidden) setupRecoveryUpload();
@@ -2144,23 +2147,24 @@ async function connectStravaInApp() {
     $("strava-message").hidden = !text;
   };
   showMessage("");
+  const strava = app.strava;
   try {
-    const start = await app.strava.startAppLogin();
+    const start = await strava.startAppLogin();
     const { result, ticket } = appLoginResult(await nativeApp.signIn(new URL(start, location.href).href));
     if (result !== "connected" || !ticket) return showMessage(stravaMessage(result) ?? stravaMessage("failed"));
-    await app.strava.claimAppLogin(ticket);
-    await loadStravaAccount();
+    await strava.claimAppLogin(ticket);
+    if (strava === app.strava) await loadStravaAccount();
   } catch (error) {
+    if (error.code === "too_many_riders") return showMessage(stravaMessage("too_many"));
     if (error.name !== "AbortError") showMessage(t("strava.connectFailed", { message: error.message }));
   }
 }
 
 async function loadStravaAccount() {
-  try {
-    app.stravaAccount = await app.strava.me();
-  } catch {
-    app.stravaAccount = null;
-  }
+  const strava = app.strava;
+  const account = await strava.me().catch(() => null);
+  if (strava !== app.strava) return; // another rider meanwhile
+  app.stravaAccount = account;
   // A connected Strava account fills an empty name.
   if (app.stravaAccount && !$("name").value.trim()) $("name").value = app.stravaAccount.name;
   renderStartMenu();
@@ -2268,6 +2272,10 @@ function applyRoster(roster) {
   // Reads that started for the previous rider are dropped when they finish (loadProfile, refreshUnfinished).
   app.riderGeneration += 1;
   app.profile = profiles.load();
+  // Their own Strava account: the start menu asks for it when it is drawn below.
+  app.strava = new StravaClient({ rider: roster.active });
+  app.stravaAccount = undefined;
+  $("strava-message").hidden = true;
   // Progress: the season goals, and what the profile and goals pages read from the history.
   loadGoalsState();
   // The calendar waits for the new rider's rides, not the last rider's doors.
@@ -2375,6 +2383,7 @@ async function forgetRider(id) {
         riders = roster;
         saveRiders(rawStorage, riders);
         renderRiderSwitcher();
+        leaveStrava(id);
       }
       if (fresh) {
         // Like a fresh install: stored defaults and a key pair for the new rider.
@@ -2478,6 +2487,11 @@ async function addNewRider() {
   $("name").select();
 }
 
+/** A deleted rider's Strava login goes too. Offline it runs out by itself: nobody gets this rider id again. */
+function leaveStrava(id) {
+  if (app.info?.strava?.enabled) new StravaClient({ rider: id }).logout().catch(() => {});
+}
+
 function renderAccount() {
   const strava = app.info?.strava;
   if (strava?.enabled && app.stravaAccount === undefined) {
@@ -2493,6 +2507,7 @@ function renderAccount() {
   $("strava-disconnected").hidden = line.connected;
   // Where Strava is required, the Ride button is the way to connect: no second button.
   $("strava-connect").hidden = line.connected || line.required;
+  $("strava-connect").href = app.strava.loginUrl;
   if (line.connected) $("strava-name").textContent = line.text;
   else $("strava-disconnected").textContent = line.required ? t("strava.accountNeeded") : line.text;
   $("strava-hint").hidden = !line.required;
@@ -3401,7 +3416,7 @@ async function joinRide(restored = null, suggested = null) {
 
   const connection = ride.solo
     ? new SoloRide({ route: app.route, now })
-    : new GameConnection({ url: defaultServerUrl(), ...(createRideSocket && { createSocket: createRideSocket }) });
+    : new GameConnection({ url: asRider(defaultServerUrl(), activeRider()), ...(createRideSocket && { createSocket: createRideSocket }) });
   wireConnection(connection);
   app.connection = connection;
   if (app.trainer instanceof PaddleTrainer) app.trainer.setFtp(app.profile.ftp);
@@ -3521,7 +3536,7 @@ async function joinWorkout(profile, errors) {
   const loaded = await loadRideWorld3d(ride, { device: "workout", startM: 0, workout: true });
   if (!loaded) return;
 
-  const connection = new GameConnection({ url: defaultServerUrl(), ...(createRideSocket && { createSocket: createRideSocket }) });
+  const connection = new GameConnection({ url: asRider(defaultServerUrl(), activeRider()), ...(createRideSocket && { createSocket: createRideSocket }) });
   wireConnection(connection);
   app.connection = connection;
   app.riderId = await connection.join({ ...app.profile, sign: signAsRider, look: myLookCode(), tan: ride.tan, routeId, level: levelOf(app.profile), device: "workout" });
@@ -6267,6 +6282,7 @@ async function deleteActiveRider() {
     riders = roster;
     saveRiders(rawStorage, riders);
     renderRiderSwitcher();
+    leaveStrava(id);
   } finally {
     coverPage(false);
   }
@@ -6631,7 +6647,7 @@ function setupFinishUpload() {
     onConnect: async () => {
       await app.finishSave;
       if (!app.finishRecoverable && !confirm(t("strava.connectUnsaved"))) return;
-      location.assign("/auth/strava");
+      location.assign(app.strava.loginUrl);
     },
     onSuccess: () => {
       if (app.recorder !== recorder) return;
@@ -6710,7 +6726,7 @@ function connectionLost(lost) {
 
 /** One attempt: a new connection that asks for the same rider back. */
 async function rejoin(lost) {
-  const connection = new GameConnection({ url: defaultServerUrl(), ...(createRideSocket && { createSocket: createRideSocket }) });
+  const connection = new GameConnection({ url: asRider(defaultServerUrl(), activeRider()), ...(createRideSocket && { createSocket: createRideSocket }) });
   wireConnection(connection);
   try {
     const riderId = await connection.join({

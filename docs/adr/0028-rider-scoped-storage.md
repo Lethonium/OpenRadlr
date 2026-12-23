@@ -34,7 +34,7 @@ heart rate strap and second screens connected.
   start menu without a reload, so Bluetooth and cockpit pairing stay connected.
   It is refused during a ride or with a dialog open. Late async results are
   dropped when the rider generation has changed.
-- **Strava stays per device** until #113.
+- **Strava stays per device** until #113 (since then per rider: [ADR 0053](0053-strava-session-per-rider.md)).
 
 ## Consequences
 

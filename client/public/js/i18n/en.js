@@ -808,6 +808,7 @@ export default {
   "strava.msg.denied": "Strava wasn't connected (you cancelled on Strava).",
   "strava.msg.expired": "The Strava login took too long or came from another tab. Please try again.",
   "strava.msg.failed": "Strava didn't answer as expected. Please try again in a moment.",
+  "strava.msg.tooMany": "Too many riders on this device are connected to Strava. Disconnect one of them first.",
   "unfinished.label": "Unfinished ride · {distance} · {age} ago",
   "unfinished.finishedLabel": "Finished ride · {distance} · {age} ago",
   "unfinished.ageMin": "{n} min",

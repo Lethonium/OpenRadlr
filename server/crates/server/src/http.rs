@@ -14,7 +14,7 @@
 
 use crate::afk::{AfkCounts, AfkStats};
 use crate::app::unix_now_s;
-use crate::auth::{self, Strava};
+use crate::auth::{self, RiderQuery, Strava};
 use crate::client_requests::ClientRequests;
 use crate::connection;
 use crate::guard::{client_ip, origin_allowed, ConnectionLimits, Slots};
@@ -583,6 +583,7 @@ async fn websocket(
     upgrade: WebSocketUpgrade,
     State(state): State<AppState>,
     headers: HeaderMap,
+    Query(who): Query<RiderQuery>,
     extensions: Extensions,
 ) -> Response {
     let protection = Arc::clone(&state.protection);
@@ -612,7 +613,7 @@ async fn websocket(
     // Strava as the account: one connection per athlete.
     let mut athlete_permit = None;
     if let Some(strava) = state.strava.as_deref().filter(|s| s.required) {
-        let Some((_, account)) = strava.account(&headers) else {
+        let Some((_, account)) = strava.account(&headers, &who) else {
             return (StatusCode::UNAUTHORIZED, "connect your Strava account first").into_response();
         };
         match strava.riders.try_acquire(account.athlete_id) {
