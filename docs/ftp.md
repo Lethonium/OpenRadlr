@@ -25,7 +25,13 @@ OpenRadlr only says "weighted power" and "Load".
 During a ride, open **Menu → Training → New workout**. Add and rearrange
 blocks, set an optional cadence and use **Save** to put the workout in your
 library. Choose **Start workout** to ride it. **Edit workout** also works
-on an imported `.zwo`. Use **Export .zwo** to take a copy to another app.
+on an imported file. Use **Export .zwo** to take a copy to another app.
+
+**Import .zwo, .erg or .mrc** in the same list loads a workout made elsewhere
+(`client/public/js/ride/ergFile.js`), up to 512 KB. `.erg` files hold watts,
+which are stored relative to your FTP at that moment, so set your FTP first;
+`.mrc` files hold percent of FTP. Steps and ramps are kept. Course files with
+grades instead of power are refused.
 
 Power entered in watts is stored relative to your current FTP. The preview
 estimates load from the squared target over time, with 100 points for one

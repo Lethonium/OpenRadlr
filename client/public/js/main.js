@@ -87,7 +87,8 @@ import { draftInfo } from "./ride/draft.js";
 import { applyDifficulty } from "./ride/difficulty.js";
 import { RideSession } from "./ride/rideSession.js";
 import { TrainingControl } from "./ride/trainingControl.js";
-import { PRESET_WORKOUTS, parseZwo, segmentLabel, workoutName } from "./ride/workout.js";
+import { parseWorkoutFile } from "./ride/ergFile.js";
+import { PRESET_WORKOUTS, segmentLabel, workoutName } from "./ride/workout.js";
 import { Gearbox, shiftingCommand } from "./ride/virtualShifting.js";
 import { climbFeelVisible } from "./ride/climbFeel.js";
 import { RiderSmoother } from "./ride/smoothing.js";
@@ -7509,7 +7510,7 @@ function initTraining({ simulated, setSimPower }) {
     if (!file) return;
     try {
       if (file.size > 512 * 1024) throw new Error(t("training.fileTooLarge"));
-      const workout = parseZwo(await file.text());
+      const workout = parseWorkoutFile(await file.text(), { ftp: app.profile.ftp, fileName: file.name });
       app.workouts.push(workout);
       app.trainingPick = String(app.workouts.length - 1);
       renderWorkoutPicker();

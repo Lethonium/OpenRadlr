@@ -139,7 +139,7 @@ riders between 4 Hz server snapshots and blending out corrections.
 the grade (difficulty, virtual shifting), *ERG* sends a target power, set by hand
 or by a running workout. `ride/workout.js` holds the workout model (steady blocks,
 ramps, intervals as fractions of FTP), the player (pauses when the rider stops
-pedalling) and a parser for the `.zwo` format. Like gears, ERG is purely a client
+pedalling) and a parser for the `.zwo` format; `ride/ergFile.js` adds `.erg` and `.mrc`. Like gears, ERG is purely a client
 concern: power still drives the in-game speed, so riders in ERG ride together with
 everyone else.
 
