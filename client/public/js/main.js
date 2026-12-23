@@ -21,6 +21,8 @@ import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
 import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
+import { createRideTips } from "./view/rideTips.js";
+import { createWelcomeGuide } from "./view/welcomeGuide.js";
 import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows } from "./view/profilePage.js";
 import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
@@ -80,6 +82,7 @@ import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } fr
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
 import { riderRows } from "./view/riderSwitcher.js";
+import { Guide } from "./profile/guide.js";
 import { deviceStorage, riderDbName, riderIdsInStorage, riderStorage } from "./profile/riderStorage.js";
 import { ProfileStore, keepValid, validateProfile } from "./profile/profileStore.js";
 import { RiderKey } from "./profile/riderKey.js";
@@ -778,6 +781,8 @@ const rawStorage = (() => {
     return undefined;
   }
 })();
+/** The welcome guide of a new device (#258): reads the storage before anything is kept there. */
+const guide = new Guide(rawStorage);
 /** The riders on this device and which one is active (#112). */
 /**
  * The roster: `{active, ids}`. Module-level rather than on `app`, because the `app` literal
@@ -1426,13 +1431,7 @@ function initSetup() {
     renderSharing();
   });
   for (const card of document.querySelectorAll(".mode-card")) {
-    card.addEventListener("click", () => {
-      if (card.getAttribute("aria-disabled") === "true") return;
-      app.rideMode = card.dataset.mode;
-      writeSetting(RIDE_MODE_KEY, app.rideMode);
-      renderRideModes();
-      renderEvents();
-    });
+    card.addEventListener("click", () => card.getAttribute("aria-disabled") !== "true" && chooseMode(card.dataset.mode));
   }
   for (const anchor of ["rest", "threshold"]) {
     $(`hr-${anchor}`).addEventListener("click", () => {
@@ -1495,6 +1494,7 @@ function initSetup() {
   initRecovery();
   initProfile();
   initSettingsDialog();
+  initWelcome();
   bindAccount();
 }
 
@@ -2809,6 +2809,89 @@ function renderDeviceLines() {
   }
 }
 
+/** The rider picked how they ride: a card on the start menu, or in the welcome guide. */
+function chooseMode(mode) {
+  app.rideMode = mode;
+  writeSetting(RIDE_MODE_KEY, mode);
+  renderRideModes();
+  renderEvents();
+}
+
+/** The welcome on a first visit (#258); the settings show it again. It fills in the start menu's own fields. */
+function initWelcome() {
+  const root = $("welcome");
+  const modes = () => rideModes({ info: app.info, picked: pickRoute(rideChoices(), app.routeId), bluetooth: isBluetoothAvailable() });
+  const icon = (id) => {
+    const svg = document.querySelector(`.mode-card[data-mode="${id}"] svg`).cloneNode(true);
+    for (const [name, value] of Object.entries({ fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(name, value);
+    return svg;
+  };
+  const noTrainer = () => (isBluetoothAvailable() ? "" : `${t("start.thisBrowserCanT")} ${t("start.useChrome")}`);
+  app.welcome = createWelcomeGuide({
+    els: {
+      root, step: $("welcome-step"), close: $("welcome-close"), skip: $("welcome-skip"), next: $("welcome-next"), pages: [...root.querySelectorAll("[data-welcome-page]")],
+      name: $("welcome-name"), weight: $("welcome-weight"), error: $("welcome-error"), modes: $("welcome-modes"), modeHint: $("welcome-mode-hint"),
+    },
+    stack: panels,
+    rider: {
+      read: () => ({ name: $("name").value, weight: $("weight").value }),
+      save: ({ name, weight }) => {
+        const errors = validateProfile({ ...app.profile, name, weightKg: displayToKg(weight) });
+        if (errors.length) return errors;
+        $("name").value = name;
+        $("weight").value = weight;
+        keepFormEdits();
+        return [];
+      },
+    },
+    modes: {
+      list: () => modes().filter((mode) => mode.available).map((mode) => ({ ...mode, icon: icon(mode.id), note: mode.id === "trainer" ? noTrainer() : "" })),
+      chosen: () => chooseRideMode(app.rideMode, modes(), isBluetoothAvailable()),
+      choose: chooseMode,
+    },
+    onOpen: () => {
+      guide.welcomed();
+      $("setup").inert = true;
+    },
+    onClose: () => {
+      $("setup").inert = false;
+      $("join").focus({ preventScroll: true });
+    },
+  });
+  $("guide-again").addEventListener("click", () => {
+    app.settingsDialog.close();
+    app.welcome.open();
+  });
+  // A page opened for a picture (`?shot`, `?at`) shows the menu or the road.
+  const params = new URLSearchParams(location.search);
+  if (guide.welcomeDue && !params.has("shot") && !params.has("at")) app.welcome.open();
+}
+
+/** The first ride's tips on the HUD; doing what a tip says ticks it off. */
+function startRideTips() {
+  if (!guide.takeRideTips()) return;
+  const steer = { text: t(touchScreen() ? "guide.tipSteerTouch" : "guide.tipSteer"), actions: ["laneLeft", "laneRight"] };
+  const tips = createRideTips({
+    els: { root: $("ride-tip"), count: $("ride-tip-count"), text: $("ride-tip-text"), next: $("ride-tip-next"), close: $("ride-tip-close") },
+    tips: [
+      // The paddles say how to steer themselves.
+      ...(app.trainer instanceof PaddleTrainer ? [] : [steer]),
+      { text: t("guide.tipView"), actions: ["toggleView", "cycleCamera"] },
+      { text: t("guide.tipMenu"), actions: ["toggleMenu"] },
+    ],
+  });
+  for (const name of ["laneLeft", "laneRight", "toggleView", "cycleCamera", "toggleMenu"]) {
+    const action = app.actions[name];
+    app.actions[name] = () => {
+      tips.did(name);
+      return action();
+    };
+  }
+  $("hud-view").addEventListener("click", () => tips.did("toggleView"));
+  $("open-menu").addEventListener("click", () => tips.did("toggleMenu"));
+  tips.start();
+}
+
 /** The ride-mode cards and the panel of the chosen one; outside a ride the trainer follows the choice. */
 function renderRideModes() {
   const picked = pickRoute(rideChoices(), app.routeId);
@@ -3043,6 +3126,7 @@ function lonelyHalfHint() {
 
 /** Whatever the rider navigates with a controller right now; null while riding. */
 function navigationRoot() {
+  if (app.welcome?.isOpen) return $("welcome");
   if (!$("finish").hidden) return $("finish");
   for (const id of ["menu", "social"]) if (!$(id).hidden) return $(id);
   if (!$("setup").hidden) return $("setup");
@@ -3831,6 +3915,7 @@ async function startRide(suggested = null) {
   if (app.studio) startStudio({ simulated, setSimPower });
   else {
     startRoad({ simulated, setSimPower });
+    startRideTips();
     if (suggested) app.training.startWorkout(suggested);
   }
   startGoals();
