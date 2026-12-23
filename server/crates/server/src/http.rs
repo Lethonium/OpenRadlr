@@ -18,6 +18,7 @@ use crate::auth::{self, Strava};
 use crate::client_requests::ClientRequests;
 use crate::connection;
 use crate::guard::{client_ip, origin_allowed, ConnectionLimits, Slots};
+use crate::hosted_http;
 use crate::map_file::Maps;
 use crate::protocol::{DeviceKind, EventInfoWire, PROTOCOL_VERSION};
 use crate::route_file::RouteFile;
@@ -32,7 +33,7 @@ use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{header, Extensions, HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use openradlr_sim::studio::{ClassPlan, Timetable, LOBBY_S, SEATS_PER_ROOM, SLOT_S};
 use serde::{Deserialize, Serialize};
@@ -100,6 +101,8 @@ pub struct AppState {
     pub screens: crate::screens::Screens,
     /// The account service at `/id` (ADR 0032), if this server runs it.
     pub id: Option<Arc<openradlr_id::service::IdService>>,
+    /// Events riders host themselves (#215); `None` on a server without events.
+    pub hosted: Option<Arc<crate::hosted::HostedEvents>>,
     /// Recorded videos (#174), if this server has any.
     pub video_dir: Option<Arc<PathBuf>>,
 }
@@ -129,6 +132,8 @@ pub struct InfoResponse {
     pub now_s: f64,
     /// Scheduled events of all worlds, soonest start first.
     pub events: Vec<EventInfoWire>,
+    /// Whether riders can host their own events (#215).
+    pub hosting: bool,
     /// The spin studio, if this server hosts one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub studio: Option<StudioSummary>,
@@ -326,6 +331,8 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
         .route("/api/route", get(route))
         .route("/api/map", get(map))
         .route("/api/studio", get(studio))
+        .route("/api/events/hosted", get(hosted_http::list).post(hosted_http::host))
+        .route("/api/events/hosted/{code}", delete(hosted_http::cancel))
         .route("/ws", get(websocket))
         .route("/auth/strava", get(auth::login))
         .route("/auth/strava/callback", get(auth::callback))
@@ -505,6 +512,7 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         .games()
         .into_iter()
         .flat_map(|game| game.events())
+        .filter(|event| !event.unlisted)
         .collect();
     events.sort_by(|a, b| a.starts_at_s.total_cmp(&b.starts_at_s));
     Json(InfoResponse {
@@ -526,6 +534,7 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         account: state.id.is_some(),
         now_s,
         events,
+        hosting: state.hosted.is_some(),
         studio: state.worlds.studio().map(|entry| StudioSummary::of(entry, now_s)),
         simulated_trainer: state.allow_simulated_trainer,
         paddle_mode: state.allow_paddle_mode,

@@ -10,7 +10,7 @@ use crate::race::RacePhase;
 use crate::schedule::{Occurrence, Phase, Schedule};
 use crate::sharing::{Flow, Member, Sharing};
 use crate::world::{RiderId, RouteIndex, World};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Power sharing is recomputed once this many seconds have accumulated.
 const SHARE_INTERVAL_S: f64 = 1.0;
@@ -97,6 +97,8 @@ pub struct EventInfo {
     pub phase: Phase,
     /// Human entrants so far.
     pub entrants: usize,
+    /// Only for riders with its link (see [`Events::add_unlisted`]).
+    pub unlisted: bool,
 }
 
 /// The event in its lobby or running on a rider's route, as that rider sees it.
@@ -156,6 +158,8 @@ pub enum EventNotice {
         route: RouteIndex,
         id: String,
         kind: EventKind,
+        /// An unlisted event is news for these riders only; `None` is everybody on the route.
+        only: Option<Vec<RiderId>>,
     },
     Finished {
         route: RouteIndex,
@@ -165,7 +169,11 @@ pub enum EventNotice {
         teams: Vec<TeamStanding>,
         /// Whether any human took part (bots-only events finish quietly).
         announce: bool,
+        /// As in [`EventNotice::Started`].
+        only: Option<Vec<RiderId>>,
     },
+    /// The host called an unlisted event off while these riders waited in its lobby.
+    Cancelled { riders: Vec<RiderId> },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -220,6 +228,8 @@ pub struct Events {
     /// Per definition: the occurrence already running when the server booted.
     /// A group ride of it starts when the first rider joins.
     booted_over: Vec<Option<u64>>,
+    /// Ids of the events riders host themselves (#215): shown to entrants only, gone once over.
+    unlisted: HashSet<String>,
     notices: Vec<EventNotice>,
     /// Whether `sync` has run: occurrences already running at the first call are skipped.
     synced: bool,
@@ -439,9 +449,79 @@ impl Events {
             active: (0..n).map(|_| None).collect(),
             done: vec![None; n],
             booted_over: vec![None; n],
+            unlisted: HashSet::new(),
             notices: Vec::new(),
             synced: false,
         }
+    }
+
+    /// Adds an event a rider hosts: nobody hears of it but those who join by its id. Without
+    /// entrants it does not start, a group ride then starts with its first late rider. The caller
+    /// keeps the route's events apart (see [`Schedule::overlaps`]).
+    pub fn add_unlisted(&mut self, def: EventDef) {
+        self.unlisted.insert(def.id.clone());
+        self.defs.push(def);
+        self.active.push(None);
+        self.done.push(None);
+        self.booted_over.push(None);
+    }
+
+    /// Calls an unlisted event off, before it starts. False if there is none, or it runs already.
+    pub fn cancel_unlisted(&mut self, world: &mut World, id: &str) -> bool {
+        let Some(i) = self
+            .defs
+            .iter()
+            .position(|def| def.id == id && self.unlisted.contains(id))
+        else {
+            return false;
+        };
+        match &self.active[i] {
+            Some(active) if active.stage == Stage::Running => return false,
+            Some(active) => {
+                let riders: Vec<RiderId> = active.humans().map(|e| e.id).collect();
+                if !riders.is_empty() {
+                    self.notices.push(EventNotice::Cancelled { riders });
+                }
+                self.close(i, world);
+            }
+            None => {}
+        }
+        self.forget(i);
+        true
+    }
+
+    fn forget(&mut self, i: usize) {
+        let def = self.defs.remove(i);
+        self.unlisted.remove(&def.id);
+        self.active.remove(i);
+        self.done.remove(i);
+        self.booted_over.remove(i);
+    }
+
+    /// Drops the occurrence in its lobby or running: its riders are free, and the route if no other event is on it.
+    fn close(&mut self, i: usize, world: &mut World) -> Option<Active> {
+        let active = self.active[i].take()?;
+        for e in &active.entrants {
+            if e.team.is_some() {
+                world.set_draft_team(e.id, None);
+            }
+            world.set_group_ride(e.id, false);
+            world.set_power_adjust(e.id, 0.0);
+            world.lock_turns(e.id, false);
+        }
+        let route = self.defs[i].route;
+        let mut others = self.defs.iter().zip(&self.active);
+        if !others.any(|(def, active)| active.is_some() && def.route == route) {
+            world.reserve_route(route, false);
+        }
+        Some(active)
+    }
+
+    /// Who hears about event `i`: everybody on the route, or only its entrants.
+    fn audience(&self, i: usize, active: &Active) -> Option<Vec<RiderId>> {
+        self.unlisted
+            .contains(&self.defs[i].id)
+            .then(|| active.humans().map(|e| e.id).collect())
     }
 
     /// Advances the events to `now_s`; call it after every `world.tick(dt)`.
@@ -483,6 +563,12 @@ impl Events {
                 self.step(i, world, now_s, dt);
             }
         }
+        for i in (0..self.defs.len()).rev() {
+            let over = self.active[i].is_none() && self.defs[i].schedule.at(now_s).is_none();
+            if over && self.unlisted.contains(&self.defs[i].id) {
+                self.forget(i);
+            }
+        }
     }
 
     fn open_lobby(&mut self, i: usize, world: &mut World, occurrence: &Occurrence, now_s: f64) {
@@ -497,13 +583,15 @@ impl Events {
         }
         let def = &self.defs[i];
         world.reserve_route(def.route, true);
-        self.notices.push(EventNotice::Lobby {
-            route: def.route,
-            id: def.id.clone(),
-            name: def.name.clone(),
-            kind: def.kind,
-            starts_in_s: occurrence.starts_at_s - now_s,
-        });
+        if !self.unlisted.contains(&def.id) {
+            self.notices.push(EventNotice::Lobby {
+                route: def.route,
+                id: def.id.clone(),
+                name: def.name.clone(),
+                kind: def.kind,
+                starts_in_s: occurrence.starts_at_s - now_s,
+            });
+        }
         self.active[i] = Some(Active::new(occurrence));
     }
 
@@ -517,6 +605,15 @@ impl Events {
 
     fn start(&mut self, i: usize, world: &mut World) {
         let route = self.defs[i].route;
+        if self.unlisted.contains(&self.defs[i].id) {
+            let nobody = |a: &Active| !a.humans().any(|e| world.rider(e.id).is_some());
+            if let Some(index) = self.active[i].as_ref().filter(|a| nobody(a)).map(|a| a.index) {
+                self.close(i, world);
+                self.done[i] = Some(index);
+                self.booted_over[i] = Some(index);
+                return;
+            }
+        }
         let Some(mut active) = self.active[i].take() else {
             return;
         };
@@ -591,10 +688,12 @@ impl Events {
             }
         }
         active.stage = Stage::Running;
+        let only = self.audience(i, &active);
         self.notices.push(EventNotice::Started {
             route,
             id: self.defs[i].id.clone(),
             kind: self.defs[i].kind,
+            only,
         });
         self.active[i] = Some(active);
         if !ok {
@@ -642,10 +741,11 @@ impl Events {
     }
 
     fn finish(&mut self, i: usize, world: &mut World) {
-        let def = &self.defs[i];
-        let Some(active) = self.active[i].take() else {
+        let Some(active) = self.close(i, world) else {
             return;
         };
+        let only = self.audience(i, &active);
+        let def = &self.defs[i];
         let mut results = Vec::new();
         match def.kind {
             EventKind::Race => {
@@ -685,22 +785,6 @@ impl Events {
             }
         }
         let announce = active.entrants.iter().any(|e| !e.is_bot);
-        for e in &active.entrants {
-            if e.team.is_some() {
-                world.set_draft_team(e.id, None);
-            }
-            world.set_group_ride(e.id, false);
-            world.set_power_adjust(e.id, 0.0);
-            world.lock_turns(e.id, false);
-        }
-        let route_busy = self
-            .defs
-            .iter()
-            .zip(&self.active)
-            .any(|(d, a)| a.is_some() && d.route == def.route);
-        if !route_busy {
-            world.reserve_route(def.route, false);
-        }
         self.notices.push(EventNotice::Finished {
             route: def.route,
             id: def.id.clone(),
@@ -708,6 +792,7 @@ impl Events {
             results: results.into_iter().map(|(_, r)| r).collect(),
             teams: active.standings(def.kind, None),
             announce,
+            only,
         });
         self.done[i] = Some(active.index);
     }
@@ -750,7 +835,9 @@ impl Events {
             }
         }
         let Some(active) = self.active[i].as_mut() else {
-            return Err(EventError::NotOpen);
+            // An unlisted event that is over, or started without anybody.
+            let over = self.unlisted.contains(id) && self.done[i].is_some();
+            return Err(if over { EventError::Closed } else { EventError::NotOpen });
         };
         if active.has(rider) {
             return Ok(());
@@ -854,6 +941,9 @@ impl Events {
             .find_map(|(i, active)| active.as_ref().filter(|_| self.defs[i].route == route).map(|a| (i, a)))?;
         let def = &self.defs[i];
         let entered = active.has(rider);
+        if !entered && self.unlisted.contains(&def.id) {
+            return None;
+        }
         let team = if entered && matches!(def.kind, EventKind::TeamTimeTrial { .. }) {
             active
                 .standings(def.kind, Some(self.length_m(i, world)))
@@ -905,6 +995,7 @@ impl Events {
                     starts_at_s: occurrence.starts_at_s,
                     phase: occurrence.phase,
                     entrants,
+                    unlisted: self.unlisted.contains(&def.id),
                 })
             })
             .collect()
@@ -1617,5 +1708,119 @@ mod tests {
         assert_eq!(infos.len(), 1);
         assert_eq!((infos[0].starts_at_s, infos[0].lobby_opens_at_s), (300.0, 180.0));
         assert_eq!((infos[0].phase, infos[0].entrants), (Phase::Upcoming, 0));
+    }
+
+    // --- events riders host themselves (#215) --------------------------------
+
+    /// A rig where a rider hosts `def`, with its lobby from 180 s and its start at 300 s.
+    fn hosted(def: EventDef) -> Rig {
+        let mut rig = Rig::new(Vec::new());
+        rig.tick(&[]);
+        rig.events.add_unlisted(def);
+        rig
+    }
+
+    fn once(def: EventDef) -> EventDef {
+        EventDef {
+            schedule: ride_def().schedule,
+            ..def
+        }
+    }
+
+    #[test]
+    fn an_unlisted_event_shows_only_to_its_entrants() {
+        let mut rig = hosted(ride_def());
+        let guest = rig.human("Guest", 3.0);
+        let onlooker = rig.human("Onlooker", 3.0);
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, guest, "ride", rig.now).unwrap();
+        assert!(rig
+            .events
+            .view_for(&rig.world, guest, rig.now)
+            .is_some_and(|v| v.entered));
+        assert_eq!(rig.events.view_for(&rig.world, onlooker, rig.now), None);
+        assert!(rig.notices.is_empty(), "{:?}", rig.notices);
+    }
+
+    #[test]
+    fn an_unlisted_event_is_announced_to_its_entrants_alone() {
+        let mut rig = hosted(once(race_def()));
+        let guest = rig.human("Guest", 3.0);
+        rig.human("Onlooker", 3.0);
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, guest, "race", rig.now).unwrap();
+        rig.run_to(800.0, &[(guest, 300.0)]);
+        let audiences: Vec<_> = rig
+            .notices
+            .iter()
+            .filter_map(|n| match n {
+                EventNotice::Started { only, .. } | EventNotice::Finished { only, .. } => Some(only.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(audiences, [Some(vec![guest]), Some(vec![guest])]);
+    }
+
+    #[test]
+    fn an_unlisted_event_nobody_joined_stays_away() {
+        let mut rig = hosted(ride_def());
+        rig.run_to(301.0, &[]);
+        assert!(rig.world.riders().all(|r| !r.is_bot()));
+        assert!(rig.notices.is_empty(), "{:?}", rig.notices);
+    }
+
+    #[test]
+    fn a_late_guest_starts_an_unlisted_group_ride_nobody_was_on() {
+        let mut rig = hosted(ride_def());
+        rig.run_to(400.0, &[]);
+        let guest = rig.human("Guest", 3.0);
+        assert_eq!(rig.events.join(&mut rig.world, guest, "ride", rig.now), Ok(()));
+        assert!(rig.world.rider(guest).unwrap().in_group_ride);
+    }
+
+    #[test]
+    fn an_unlisted_race_is_closed_once_its_start_has_passed() {
+        let mut rig = hosted(once(race_def()));
+        rig.run_to(301.0, &[]);
+        let guest = rig.human("Guest", 3.0);
+        assert_eq!(
+            rig.events.join(&mut rig.world, guest, "race", rig.now),
+            Err(EventError::Closed)
+        );
+    }
+
+    #[test]
+    fn an_unlisted_event_is_forgotten_after_its_end() {
+        let mut rig = hosted(ride_def());
+        rig.run_to(1801.0, &[]);
+        let guest = rig.human("Guest", 3.0);
+        assert_eq!(
+            rig.events.join(&mut rig.world, guest, "ride", rig.now),
+            Err(EventError::Unknown)
+        );
+    }
+
+    #[test]
+    fn a_cancelled_event_frees_the_riders_in_its_lobby_and_tells_them() {
+        let mut rig = hosted(ride_def());
+        let guest = rig.human("Guest", 3.0);
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, guest, "ride", rig.now).unwrap();
+        assert!(rig.events.cancel_unlisted(&mut rig.world, "ride"));
+        rig.tick(&[]);
+        assert!(!rig.world.rider(guest).unwrap().turns_locked);
+        assert_eq!(rig.notices, [EventNotice::Cancelled { riders: vec![guest] }]);
+    }
+
+    #[test]
+    fn a_running_or_listed_event_cannot_be_cancelled() {
+        let mut rig = hosted(ride_def());
+        let guest = rig.human("Guest", 3.0);
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, guest, "ride", rig.now).unwrap();
+        rig.run_to(301.0, &[]);
+        assert!(!rig.events.cancel_unlisted(&mut rig.world, "ride"));
+        let mut rig = Rig::new(vec![ride_def()]);
+        assert!(!rig.events.cancel_unlisted(&mut rig.world, "ride"));
     }
 }

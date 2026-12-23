@@ -72,6 +72,8 @@ import { dragCrop, initialCrop, zoomCrop } from "./view/boardCrop.js";
 import { boardErrorKey, myBoardsLines, thumbSize } from "./view/myBoardsView.js";
 import { joinAtMetres } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
+import { HostedEvents, eventCodeOf, eventLink } from "./ride/hostedEvents.js";
+import { createHostDialog, hostedRows, renderHostedList } from "./view/hostedEvents.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
@@ -817,6 +819,8 @@ const trainingPlan = createTrainingPlan({
 const signAsRider = (message) => profiles.sign(message);
 
 const deviceLog = new DeviceLog(deviceLogOptions(location.search));
+/** Rides and races the active rider hosts or signed up for (#215). */
+const hosted = new HostedEvents({ storage: riderStore });
 /** Every open panel, so Esc closes the top one. */
 const panels = createPanelStack();
 let removeDrawerPanel = null;
@@ -1594,6 +1598,7 @@ function watchDockHeight() {
 
 function initStartMenu() {
   stepDownAfterCrash();
+  initHostedEvents();
   openStartMenu();
   watchDockHeight();
   // Countdowns tick every second between the (slower) info refreshes; so does the trainer check.
@@ -1659,6 +1664,7 @@ function openStartMenu() {
     $("screens").hidden = !app.info?.screens;
     syncMenuVideo();
     renderStartMenu();
+    refreshHosted();
   };
   initMenuStage();
   // The menu learns the pick, so opening the Workout tab shows its gym.
@@ -2304,6 +2310,9 @@ function applyRoster(roster) {
   renderUnfinished();
   refreshUnfinished();
   app.account?.riderChanged();
+  hosted.riderChanged();
+  sayHosted("");
+  refreshHosted();
 }
 
 /** Switches to rider `id` in place; false when a ride or a dialog is open or the rider is unknown. */
@@ -2528,7 +2537,7 @@ function renderStartMenu() {
   // Tabs split the cards by what you do there; the last route ridden is kept for the Ride tab.
   if (activityOf(selected) === "ride" && selected) app.rideRouteId = selected.id;
   const events = menuEventRows();
-  const tabs = activityTabs(routes, events);
+  const tabs = activityTabs(routes, [...events, ...menuHostedRows()], { hosting: Boolean(app.info?.hosting) });
   const activity = shownActivity(tabs, app.activity, selected);
   $("setup").dataset.activity = activity;
   $("gpx-picker").hidden = activity !== "ride";
@@ -2647,14 +2656,125 @@ function menuEventRows() {
   return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer) }, enteredEventId()) : [];
 }
 
+/** The server's clock now, from the last /api/info; ours until it answered. */
+const serverNowS = () => (Number.isFinite(app.info?.now_s) ? app.info.now_s + (Date.now() - app.infoAt) / 1000 : Date.now() / 1000);
+
+/** The rides this rider hosts, signed up for or opened a link to. */
+function menuHostedRows() {
+  if (!app.info?.hosting) return [];
+  return hostedRows(hosted.events, { nowS: serverNowS(), routes: app.info.routes ?? [], canRace: !(app.trainer instanceof HeartRateTrainer), enteredId: enteredEventId() });
+}
+
+/** A line about hosted rides, where their list is ("" clears it). */
+function sayHosted(text) {
+  for (const id of ["hosted-note", "ride-hosted-note"]) {
+    $(id).textContent = text;
+    $(id).hidden = !text;
+  }
+}
+
+/** Asks the server about them, and says what was called off or is about to start. */
+async function refreshHosted() {
+  if (!app.info?.hosting) return;
+  const opened = hosted.invited;
+  const generation = app.riderGeneration;
+  const calledOff = await hosted.refresh();
+  if (generation !== app.riderGeneration) return;
+  const riding = Boolean(app.ride) && !$("ride").hidden;
+  const tell = (text, ride = text) => {
+    sayHosted(text);
+    if (riding) notify(ride);
+  };
+  if (opened && hosted.missing) sayHosted(t("hosted.missing"));
+  for (const event of calledOff) tell(t("hosted.calledOff", { name: event.name }));
+  for (const event of hosted.takeReminders()) {
+    if (event.id === enteredEventId()) continue;
+    const text = { name: event.name, time: formatDuration(Math.max(0, event.starts_at_s - serverNowS())) };
+    tell(t("hosted.soonMenu", text), t("hosted.soon", text));
+  }
+  if (riding) renderEvents();
+  else renderStartMenu();
+}
+
+/** Joining signs up too, so the ride stays in the list. */
+const joinHosted = (join) => (row) => {
+  if (!row.saved) hosted.signUp(row.event);
+  join(row);
+};
+
+const hostedActions = {
+  onSignUp(row) {
+    hosted.signUp(row.event);
+    sayHosted("");
+    renderEvents();
+  },
+  async onShare(row, button) {
+    const url = eventLink(row.code, location.origin);
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      // Closed without sharing: nothing to say.
+      return navigator.share({ title: row.name, url }).catch(() => {});
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      button.textContent = t("hosted.copied");
+      setTimeout(() => (button.textContent = t("hosted.share")), 2000);
+    } catch {
+      // No clipboard without https: the rider copies it from here.
+      sayHosted(url);
+    }
+  },
+  async onDrop(row) {
+    sayHosted("");
+    if (!row.mine) hosted.signOff(row.code);
+    else if (!(await hosted.cancel(row.code).catch(() => false))) sayHosted(t("hosted.callOffFailed"));
+    renderEvents();
+  },
+};
+
+function initHostedEvents() {
+  const dialog = createHostDialog({
+    els: { root: $("host-dialog"), form: $("host-form"), kind: $("host-kind"), route: $("host-route"), length: $("host-length"), start: $("host-start"), name: $("host-name"), error: $("host-error"), cancel: $("host-cancel"), go: $("host-go") },
+    stack: panels,
+    routes: () => app.info?.routes ?? [],
+    skewS: () => serverNowS() - Date.now() / 1000,
+    host: (request) => hosted.host({ ...request, host: app.profile.name?.trim() || t("rider.title") }),
+    onHosted: (event) => {
+      sayHosted(t("hosted.created", { name: event.name }));
+      renderStartMenu();
+      $("hosted-list").querySelector("button")?.focus();
+    },
+  });
+  $("host-ride").addEventListener("click", () => dialog.open(app.routeId));
+  const code = eventCodeOf(location.search);
+  if (!code) return;
+  // A shared link opens the ride it is for; the address is tidied, so a reload keeps the rider's own choice.
+  hosted.invite(code);
+  app.activity = "events";
+  const url = new URL(location.href);
+  url.searchParams.delete("event");
+  history.replaceState(history.state, "", url);
+}
+
 /** The scheduled events in the start menu's Events tab and the ride menu. */
 function renderEvents(rows = menuEventRows()) {
   const riding = Boolean(app.ride) && !$("ride").hidden;
-  $("events").hidden = rows.length === 0 || riding || $("setup").dataset.activity !== "events";
-  if (!$("events").hidden) renderEventList($("event-list"), rows, joinEventFromMenu);
-  $("events-panel").hidden = rows.length === 0 || !riding;
+  const planned = menuHostedRows();
+  const hosting = Boolean(app.info?.hosting);
+  $("events").hidden = (rows.length === 0 && !hosting) || riding || $("setup").dataset.activity !== "events";
+  if (!$("events").hidden) {
+    renderEventList($("event-list"), rows, joinEventFromMenu);
+    $("hosted").hidden = !hosting;
+    $("hosted-empty").hidden = planned.length > 0;
+    renderHostedList($("hosted-list"), planned, { ...hostedActions, onJoin: joinHosted(joinEventFromMenu) });
+  }
+  $("events-panel").hidden = rows.length + planned.length === 0 || !riding;
   // Each second while riding: rebuilt only while the menu that shows it is open (opening it renders it).
-  if (!$("events-panel").hidden && app.menuDialog?.isOpen) renderEventList($("ride-event-list"), rows, joinEventFromRide, leaveEventFromRide);
+  if (!$("events-panel").hidden && app.menuDialog?.isOpen) {
+    renderEventList($("ride-event-list"), rows, joinEventFromRide, leaveEventFromRide);
+    $("ride-timetable").hidden = rows.length === 0;
+    $("ride-hosted").hidden = planned.length === 0;
+    renderHostedList($("ride-hosted-list"), planned, { ...hostedActions, onJoin: joinHosted(joinEventFromRide), onLeave: leaveEventFromRide });
+  }
   app.menuDialog?.refreshPages(menuPages(rows));
 }
 
@@ -3828,6 +3948,7 @@ function wireConnection(connection) {
     if (code === "turn_rejected") app.myRoad = app.myRoad && { ...app.myRoad, next: null };
     if (code === "vehicle_elsewhere" && boardElsewhere(elsewhereRoute(message))) return;
     if (code === "cheer_rate_limited") return notify(t("cheer.rateLimited"), "error");
+    if (code === "event_cancelled") return notify(t("hosted.missing"), "error");
     if (code === "team_full") return notify(t("events.teamFull"), "error");
     if (code === "invalid_team") return notify(t("events.teamCode"), "error");
     notify(vehicleErrorLine(code) ?? message, "error");
@@ -7130,6 +7251,7 @@ async function refreshServerPlayers() {
     // The ride menu lists events from the same info.
     app.info = info;
     app.infoAt = Date.now();
+    refreshHosted();
     if (app.state) renderOnline();
   } catch {
     // Keep the last known count; the game connection reports real outages.
@@ -7343,7 +7465,7 @@ function initMenu() {
 
 /** The menu's pages for this ride. */
 function menuPages(rows = menuEventRows()) {
-  return visiblePages({ studio: Boolean(app.studio), solo: app.ride?.solo, hasEvents: rows.length > 0, hasGoals: liveGoals().length > 0 });
+  return visiblePages({ studio: Boolean(app.studio), solo: app.ride?.solo, hasEvents: rows.length + menuHostedRows().length > 0, hasGoals: liveGoals().length > 0 });
 }
 
 /** What the Overview page shows: the recording so far and the live figures of the HUD. */
@@ -7382,7 +7504,7 @@ function menuStatusContext() {
     trainingMode: training?.mode,
     ergTarget: training?.ergTarget,
     heartTarget: training?.heartTarget,
-    eventCount: menuEventRows().length,
+    eventCount: menuEventRows().length + menuHostedRows().length,
     units: app.profile.units,
     goalLine: hudGoal(liveGoals(), { routeId: app.route?.id ?? null }),
   };

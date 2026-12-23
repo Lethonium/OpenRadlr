@@ -45,6 +45,26 @@ laps are chosen to come close to 12 km.
 An event that is already running when the server boots is skipped: it restarts
 as upcoming for its next slot.
 
+## Host your own
+
+**Events → Host a ride** plans a group ride or a race: route, length, start and, if you like, a
+name. You get a link to send to your friends. No account is needed.
+
+- The ride is seen only by riders who have the link; no list shows it. The link is the
+  invitation, so there is no password. Whoever has it can pass it on.
+- Opening the link shows the ride with **Sign up**. Signed-up rides stay under **Events** on that
+  device, for that rider. Others see you only once you are in the lobby.
+- The lobby opens 10 minutes before the start, like for every event. The Events tab then shows a
+  dot, and during a ride a line says it is about to start.
+- **Call off** ends it for everyone, up to the start. Only the device it was planned on can do that.
+- Nobody there at the start? A race is over then; a group ride waits for the first rider until its
+  time is up. Bots fill the field as in any other event.
+- A race rides the whole laps closest to the length you picked. One event at a time per route: when
+  the route is taken, the sheet names the next free start.
+
+Limits: 5–100 km, from a minute to 28 days ahead, 40 characters for the name, five rides at once per
+address and then one every ten minutes, 500 on the server.
+
 ## Team time trials
 
 Agree on a code with your teammates, then enter it in **Events** and press
@@ -114,6 +134,11 @@ The start screen shows it as `Riding level 3.1 W/kg (from your rides)`.
 | --- | --- | --- |
 | `OPENRADLR_EVENTS` | `default` | `default` (the built-in timetable), `off` (no events) or the path of an events file |
 | `OPENRADLR_EVENT_LOBBY_S` | `600` | Seconds the lobby opens before the start (0–3600) |
+
+`off` also turns off the rides riders host themselves. Those are kept in
+`hosted-events.json` in the data directory (`OPENRADLR_DATA_DIR`) and survive a restart; without a
+data directory they are lost with it. The file has names riders typed and only a hash of each host's
+key. An event that ended is removed.
 
 With a lobby above about 900 seconds the built-in race and the next group ride
 overlap. The server refuses to start then, naming the two events.

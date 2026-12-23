@@ -2,10 +2,11 @@
 
 use crate::afk::AfkStats;
 use crate::auth::Strava;
-use crate::config::Config;
-use crate::events_file::{load_entries, resolve};
+use crate::config::{Config, EventsSetting};
+use crate::events_file::{load_entries, resolve, schedule_of};
 use crate::game::{GameCore, GameSettings};
 use crate::guard::Slots;
+use crate::hosted::{HostRoute, HostedEvents};
 use crate::http::{router, AppState, Protection};
 use crate::map_file::load_maps;
 use crate::obn::link::spawn_link;
@@ -149,6 +150,25 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         .map(|(_, group)| group.iter().map(|f| f.id.clone()).collect())
         .collect();
     let event_entries = load_entries(&config.events, &route_list, &world_routes, config.event_lobby_s)?;
+    // Events riders host themselves (#215) go around the timetable, and are kept over a restart.
+    let hosted = (config.events != EventsSetting::Off).then(|| {
+        let routes = route_list.iter().map(|(id, name, length_m)| HostRoute {
+            id: id.clone(),
+            name: name.clone(),
+            length_m: *length_m,
+        });
+        let timetable = event_entries
+            .iter()
+            .map(|entry| (entry.route_id.clone(), schedule_of(entry, config.event_lobby_s)));
+        let file = config.data_dir.as_ref().map(|dir| dir.join("hosted-events.json"));
+        Arc::new(HostedEvents::new(
+            routes.collect(),
+            timetable.collect(),
+            config.event_lobby_s,
+            file,
+            unix_now_s(),
+        ))
+    });
     // One registry for all route games: a code typed into the wrong world can point to the right one.
     let vehicle_codes = VehicleCodes::new();
     // One registry for every game: a resume token finds its rider's world (#73).
@@ -184,8 +204,14 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         world.set_code_source(Box::new(crate::secure_random::OsRandom));
         let route_ids: Vec<String> = group.iter().map(|f| f.id.clone()).collect();
         let defs = resolve(&event_entries, &route_ids, config.event_lobby_s)?;
+        let mut events = Events::new(defs);
+        for event in hosted.iter().flat_map(|hosted| hosted.all()) {
+            if let Some(def) = event.def(route_ids.iter().map(String::as_str)) {
+                events.add_unlisted(def);
+            }
+        }
         let mut core = GameCore::new(world, settings)
-            .with_events(Events::new(defs), unix_now_s)
+            .with_events(events, unix_now_s)
             .with_stats(stats.clone())
             // The map's first route stands for the world: a route id clients can rejoin with.
             .with_vehicle_codes(vehicle_codes.clone(), route_ids[0].clone())
@@ -366,6 +392,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         pair_codes: crate::pair_codes::PairCodes::new(),
         screens: crate::screens::Screens::new(),
         id,
+        hosted,
         video_dir: config.video_dir.clone().map(Arc::new),
     };
     let headers = crate::headers::security_headers(config.analytics.as_ref(), config.public_url.as_deref());

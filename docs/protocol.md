@@ -197,6 +197,24 @@ Game events (`event` message): `event_lobby` (`event_id`, `name`,
 `avg_wkg`, `given_kj` and `received_kj`. Event payloads use `event_kind`
 because `kind` names the event type.
 
+#### Hosted events (#215)
+
+Riders plan their own events over HTTP ([ADR 54](adr/0054-hosted-events.md)). They have the id
+`hosted-<CODE>` and are entered with `join_event` like any other, but `state.event` and the event
+messages reach only their entrants, and `events[]` in `/api/info` leaves them out. `hosting` there
+says whether the server takes them.
+
+| | |
+| --- | --- |
+| `POST /api/events/hosted` | `{host, title?, kind, route_id, distance_m, starts_at_s}` (`kind`: `race` or `group_ride`) → 201 `{event, key}`. The `key` calls the event off; keep it secret, the server doesn't show it again |
+| `GET /api/events/hosted?codes=A,B` | `{now_s, events[]}`: those of the codes that are not over or called off |
+| `DELETE /api/events/hosted/{code}` | with the header `x-host-key`: 204, or 404 for a wrong key or an event that started |
+
+`event` has the fields of `events[]` plus `code`, `host`, `distance_m` and `laps` (races). Refusals
+are `{code, detail}`: 400 `invalid` (`detail` names the field), 404 `hosting_off`, 409 `route_busy`
+(`detail` is `{free_at_s, now_s}`; `free_at_s` is `null` when no start fits within a day) and 429
+`too_many`. Riders in the lobby of an event that is called off get the error `event_cancelled`.
+
 #### Team time trials (#216)
 
 For `ttt`, `events[]` in `/api/info` and `state.event` carry `nth` (2–6).
@@ -373,7 +391,7 @@ when `OPENRADLR_ALLOWED_ORIGINS` is set and the page's origin isn't listed, and
 | Route | Response |
 | --- | --- |
 | `GET /healthz` | `ok` |
-| `GET /api/info` | name, version, protocol version, auth mode, `players` (all routes, phone riders included), `phone_players` (of those, on phone paddles), `max_players` (seats for the others) and `max_phone_players` (seats for phone riders, counted apart), `routes[]` (`id`, `name`, `description`, `length_m`, `elevation_gain_m`, `players` riding it and `phone_players` among them, `shared`: true on a route shared with other apps through OpenBikeNet, left out otherwise; default first), `route` (the default, for older clients), `studio` (`id`, `name`, `players`, `rooms` (open rooms, at least 1), `class` and `next` with `class_id`, `name`, `starts_at_s`; missing when closed), `strava` (`enabled`, `required`), `privacy_url` (the operator's privacy policy; missing unless `OPENRADLR_PRIVACY_URL` is set), `discord_url` (the operator's community invite; missing unless `OPENRADLR_DISCORD_URL` is set), `analytics` (`domain`, `script`: the page analytics the client loads, #12; missing unless the operator set `OPENRADLR_ANALYTICS_DOMAIN`), `distance_m` (`trainer`, `paddle`: metres ridden on this server in total, see below), `screens` (`true`: this server relays to [second screens](#second-screens)), `videos` (`menu`: whether `/video/menu/island.mp4` exists; `routes`: `{id, qualities}` of routes with `/video/routes/<id>/track.json` and `video-<height>.mp4` in at least one of 720, 1080, 2160 (`qualities`: those heights, ascending, the same frames); `{"menu": false, "routes": []}` unless `OPENRADLR_VIDEO_DIR` is set, #174), `now_s` (the server clock, Unix time) and `events[]` (soonest first: `id`, `name`, `kind`, `route_id`, `lobby_opens_at_s`, `starts_at_s`, `phase` `upcoming` \| `lobby` \| `running`, `entrants`) |
+| `GET /api/info` | name, version, protocol version, auth mode, `players` (all routes, phone riders included), `phone_players` (of those, on phone paddles), `max_players` (seats for the others) and `max_phone_players` (seats for phone riders, counted apart), `routes[]` (`id`, `name`, `description`, `length_m`, `elevation_gain_m`, `players` riding it and `phone_players` among them, `shared`: true on a route shared with other apps through OpenBikeNet, left out otherwise; default first), `route` (the default, for older clients), `studio` (`id`, `name`, `players`, `rooms` (open rooms, at least 1), `class` and `next` with `class_id`, `name`, `starts_at_s`; missing when closed), `strava` (`enabled`, `required`), `privacy_url` (the operator's privacy policy; missing unless `OPENRADLR_PRIVACY_URL` is set), `discord_url` (the operator's community invite; missing unless `OPENRADLR_DISCORD_URL` is set), `analytics` (`domain`, `script`: the page analytics the client loads, #12; missing unless the operator set `OPENRADLR_ANALYTICS_DOMAIN`), `distance_m` (`trainer`, `paddle`: metres ridden on this server in total, see below), `screens` (`true`: this server relays to [second screens](#second-screens)), `videos` (`menu`: whether `/video/menu/island.mp4` exists; `routes`: `{id, qualities}` of routes with `/video/routes/<id>/track.json` and `video-<height>.mp4` in at least one of 720, 1080, 2160 (`qualities`: those heights, ascending, the same frames); `{"menu": false, "routes": []}` unless `OPENRADLR_VIDEO_DIR` is set, #174), `now_s` (the server clock, Unix time) and `events[]` (soonest first: `id`, `name`, `kind`, `route_id`, `lobby_opens_at_s`, `starts_at_s`, `phase` `upcoming` \| `lobby` \| `running`, `entrants`), `hosting` (`true`: riders may [host events](#hosted-events-215)) |
 | `GET /api/route?id=…` | a route file (see [routes](routes.md)); the default route without `id`, 404 for unknown ids |
 | `GET /api/map?id=…` | a shared map's road network file, unchanged (see [routes](routes.md#road-networks)); 404 for maps without one |
 | `GET /video/…` | recorded videos and camera tracks from `OPENRADLR_VIDEO_DIR` (#174), with range requests; never compressed but for `track.json`; 404 without the setting |

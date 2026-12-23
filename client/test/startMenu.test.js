@@ -173,6 +173,10 @@ test("the activity tabs: only what the server offers, events with their count an
   assert.equal(activityTabs(worlds, [{ id: "c", joinable: false, countdown: "running" }]).at(-1).live, true);
 });
 
+test("the Events tab stays without any event while riders may host their own", () => {
+  assert.deepEqual(activityTabs(routesOf({ routes }), [], { hosting: true }).at(-1), { id: "events", label: "Events", count: 0, live: false });
+});
+
 test("the shown activity: the chosen tab while it exists, else the picked card's", () => {
   const tabs = activityTabs(routesOf({ routes }), []);
   assert.equal(shownActivity(tabs, "events", { id: "col" }), "ride");
