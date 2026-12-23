@@ -585,6 +585,8 @@ export default {
   "ride.markerToGo": "{label}: {distance} to go",
   "ride.markerIn": "{label} in {distance}",
   "builder.new": "New workout",
+  "builder.own": "Workouts for your trainer",
+  "builder.ownHint": "Plan a session for your trainer here. During a ride, start it from Menu → Training.",
   "builder.edit": "Edit workout",
   "builder.export": "Export .zwo",
   "builder.title": "Workout builder",

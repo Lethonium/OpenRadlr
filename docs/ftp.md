@@ -22,10 +22,11 @@ OpenRadlr only says "weighted power" and "Load".
 
 ## Plan a workout
 
-During a ride, open **Menu → Training → New workout**. Add and rearrange
+Open **New workout** in the start menu's **Workout** tab, or during a ride in
+**Menu → Training**. Both show the workouts you saved. Add and rearrange
 blocks, set an optional cadence and use **Save** to put the workout in your
-library. Choose **Start workout** to ride it. **Edit workout** also works
-on an imported `.zwo`. Use **Export .zwo** to take a copy to another app.
+library. During a ride, choose **Start workout** to ride it. **Edit workout**
+also works on an imported `.zwo`. Use **Export .zwo** to take a copy to another app.
 
 Power entered in watts is stored relative to your current FTP. The preview
 estimates load from the squared target over time, with 100 points for one

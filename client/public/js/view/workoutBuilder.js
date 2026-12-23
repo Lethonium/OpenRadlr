@@ -1,4 +1,4 @@
-/** The Training menu's editor. A draft belongs to this dialog until the rider saves it. */
+/** The workout editor, over the ride's Training menu or the start menu. A draft belongs to this dialog until the rider saves it. */
 import { t } from "../i18n/i18n.js";
 import { workoutFromBlocks, totalDuration } from "../ride/workout.js";
 import { blockKinds, newBlock, copyBlock, moveBlock, plannedLoad } from "../ride/workoutBuilder.js";
@@ -17,16 +17,21 @@ const PROFILES = {
   freeRide: "M2 15q5-12 10-3t10-3", cooldown: "M2 6 22 18",
 };
 
-export function createWorkoutBuilder({ root, menu, stack, ftp, onSave }) {
+/**
+ * One editor for the page's life. `behind()` is the screen it opens over, which takes no input meanwhile;
+ * `ftp()` is the rider's FTP now.
+ */
+export function createWorkoutBuilder({ root, behind, stack, ftp, onSave }) {
   const doc = root.ownerDocument;
   const el = (id) => root.querySelector(`#builder-${id}`);
   const canvas = el("preview");
   let original, blocks, selected, dragging = null;
+  let units, covered = null;
   const observer = new ResizeObserver(() => preview());
   const dialog = createMenuDialog({
     root, stack,
     onChange: ({ open, confirming }) => {
-      menu.inert = open;
+      if (covered) covered.inert = open;
       el("confirm").hidden = !confirming;
       root.querySelector(".m-screen").inert = confirming;
       if (confirming) el("cancel").focus();
@@ -42,11 +47,6 @@ export function createWorkoutBuilder({ root, menu, stack, ftp, onSave }) {
     if (event.key === "Escape") stack.closeTop(); // i18n-ok
   });
 
-  const units = createChoiceGroup({
-    root: el("units"), kind: "seg", label: t("ride.power"), value: "ftp",
-    options: [{ id: "ftp", label: "% FTP" }, { id: "watts", label: "W" }],
-    onPick: () => { renderFields(); renderList(); },
-  });
   const scale = () => units.value === "ftp" ? 100 : ftp();
   const power = (fraction) => `${formatNumber(fraction * scale(), 0)} ${units.value === "ftp" ? "%" : "W"}`;
   const title = (index) => `${formatNumber(index + 1)} · ${t(LABELS[blocks[index].kind])}`;
@@ -180,7 +180,7 @@ export function createWorkoutBuilder({ root, menu, stack, ftp, onSave }) {
     }
   }
 
-  for (const kind of blockKinds) {
+  function addButton(kind) {
     const add = Object.assign(doc.createElement("button"), { type: "button", className: "m-card" });
     const art = Object.assign(doc.createElement("span"), { className: "m-art" });
     art.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${PROFILES[kind]}"/></svg>`;
@@ -189,7 +189,7 @@ export function createWorkoutBuilder({ root, menu, stack, ftp, onSave }) {
       blocks.push(newBlock(kind));
       select(blocks.length - 1);
     });
-    el("add").append(add);
+    return add;
   }
 
   function move(direction) {
@@ -233,6 +233,15 @@ export function createWorkoutBuilder({ root, menu, stack, ftp, onSave }) {
 
   return {
     open(workout = null) {
+      covered = behind();
+      // Here rather than once: the language may have changed since the last time.
+      units ??= createChoiceGroup({
+        root: el("units"), kind: "seg", label: t("ride.power"), value: "ftp",
+        options: [{ id: "ftp", label: "% FTP" }, { id: "watts", label: "W" }],
+        onPick: () => { renderFields(); renderList(); },
+      });
+      el("units").setAttribute("aria-label", t("ride.power"));
+      el("add").replaceChildren(...blockKinds.map(addButton));
       original = workout;
       blocks = workout ? workout.blocks.map((block) => ({ ...block })) : ["warmup", "steady", "cooldown"].map(newBlock);
       el("name").value = workout?.name ?? "";

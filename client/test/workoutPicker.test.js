@@ -10,6 +10,7 @@ import {
   resolvePick,
   pickerDetail,
   startLabel,
+  ownRows,
   renderWorkoutRows,
 } from "../public/js/view/workoutPicker.js";
 
@@ -113,4 +114,16 @@ test("no FTP test start where power is only estimated (heart-rate strap)", () =>
   const base = { page: "training", selectedId: FTP_ROW, workouts, busy: false, studio: false };
   assert.equal(startLabel({ ...base, canTest: false }), null);
   assert.equal(startLabel({ ...base, selectedId: "0", canTest: false }), "Start Endurance 45");
+});
+
+test("the start menu's rows are plain buttons that name a saved workout and open it by its id", () => {
+  const list = fakeEl("div");
+  const picked = [];
+  const saved = { ...createWorkout({ name: "Tuesday", segments: [{ durationS: 1800, from: 0.7 }] }), id: "w1" };
+  const rows = ownRows([saved]);
+  assert.deepEqual(rows, [{ id: "w1", name: "Tuesday", minutes: 30 }]);
+  renderWorkoutRows(list, rows, { onPick: (id) => picked.push(id), doc });
+  assert.equal(list.children[0].getAttribute("aria-pressed") ?? null, null);
+  list.children[0].fire("click");
+  assert.deepEqual(picked, ["w1"]);
 });
