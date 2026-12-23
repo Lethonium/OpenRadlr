@@ -4201,6 +4201,26 @@ body.riding {
   top: 250px;
 }
 
+/* The first ride's tips: a card in the notices column. */
+.ride-tip {
+  display: grid;
+  gap: 6px;
+  width: min(340px, 100%);
+  padding: 12px 14px;
+  font-size: 15px;
+  pointer-events: auto;
+}
+
+.ride-tip[hidden] {
+  display: none;
+}
+
+.ride-tip-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* Race announcement: join during the countdown */
 .race-call {
   position: absolute;

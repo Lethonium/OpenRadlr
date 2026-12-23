@@ -26,6 +26,8 @@ export const DEVICE_KEYS = [
   "openradlr.rideRunning",
   // Riders blocked on this device (ride/blocklist.js): whoever rides here doesn't see their chat.
   "openradlr.blocked",
+  // The welcome guide comes once per device (profile/guide.js).
+  "openradlr.guide",
 ];
 // The performance bench (bench.html) measures this device; it reads storage directly, not through a rider. Remote shots
 // (bench/shots.js) keep their state for this tab, in session storage.
