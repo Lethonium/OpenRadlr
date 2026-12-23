@@ -12,6 +12,7 @@ import { HEART_POWER_KEY } from "../ride/heartPower.js";
 import { ACHIEVEMENTS_KEY, loadAchievements } from "./achievements.js";
 import { CAFE_STAMPS_KEY, loadCafeStamps } from "./cafeCards.js";
 import { GOALS_KEY, loadGoals } from "./seasonGoals.js";
+import { INTERVALS_KEY, INTERVALS_SENT_KEY } from "../net/intervals.js";
 import { RIDERS_KEY, removeRider } from "./riders.js";
 import { SEGMENT_BESTS_KEY, loadSegmentBests } from "./segmentBests.js";
 import { SYNC_KEYS, syncSection } from "./snapshotSync.js";
@@ -23,8 +24,9 @@ const SUMMITS_KEY = "openradlr.summits";
 const LEMONS_KEY = "openradlr.lemons";
 const PROGRESS_KEYS = [SUMMITS_KEY, LEMONS_KEY, ACHIEVEMENTS_KEY, CAFE_STAMPS_KEY];
 // Pairing secrets stay out of the export: this device's key for its second
-// screens, and on a phone used as a cockpit, the tablet's key.
-const SECRET_KEYS = ["openradlr.screenKey", "openradlr.cockpit"];
+// screens, and on a phone used as a cockpit, the tablet's key. So does the rider's
+// Intervals.icu API key (net/intervals.js).
+const SECRET_KEYS = ["openradlr.screenKey", "openradlr.cockpit", INTERVALS_KEY];
 const STORE_OF = { rides: "history", bestLaps: "ghosts", unfinished: "autosave", boards: "boards", gpx: "gpx" };
 // The autosave keeps one ride ("current") and its photos.
 const UNFINISHED_KEY = "current";
@@ -124,12 +126,13 @@ const ACCOUNT_KEYS = ["openradlr.account.rider", "openradlr.account.backedUp", "
 /**
  * What the account backup keeps besides the rides (ADR 0032): the export without the rides
  * (they go one by one), the unfinished ride, the secrets and the account link.
- * Heart rate consent covers rides and splits only. Calibration stays on this device.
+ * Heart rate consent covers rides and splits only. Calibration and what went to
+ * Intervals.icu stay on this device.
  */
 export async function backupSnapshot({ storage, stores, now }) {
   const profile = { ...parseJson(storage.getItem(PROFILE_KEY), null) };
   delete profile.privateKeyJwk;
-  const kept = (key) => key !== HEART_POWER_KEY && !SECRET_KEYS.includes(key) && !ACCOUNT_KEYS.includes(key);
+  const kept = (key) => key !== HEART_POWER_KEY && key !== INTERVALS_SENT_KEY && !SECRET_KEYS.includes(key) && !ACCOUNT_KEYS.includes(key);
   const settings = Object.fromEntries(settingsKeys(storage).filter(kept).map((key) => [key, storage.getItem(key)]));
   return {
     version: 1,
