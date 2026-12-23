@@ -353,6 +353,14 @@ struct RouteRace {
     entrants: BTreeSet<RiderId>,
 }
 
+/// Where a new rider enters the road, and how fast.
+struct JoinSpot {
+    position: f64,
+    lane: f64,
+    target_lane: u8,
+    speed: f64,
+}
+
 pub struct World {
     routes: Vec<Route>,
     /// The map's road network; without one nobody can turn.
@@ -624,32 +632,77 @@ impl World {
         pacer_wkg: Option<f64>,
     ) -> Result<RiderId, WorldError> {
         let road = self.routes.get(route).ok_or(WorldError::UnknownRoute(route))?;
-        let (position, lane, target_lane, speed) = if let Some(wkg) = pacer_wkg {
+        let spot = if let Some(wkg) = pacer_wkg {
             let pacer = self
                 .riders
                 .values()
                 .find(|r| r.route == route && r.pacer_wkg() == Some(wkg))
                 .ok_or(WorldError::UnknownPacer)?;
-            let row = self.config.spacing.grid_row;
-            let mut at = road.wrap(pacer.position - row);
             // Several people can pick the same wheel together. File in behind the last one.
-            for _ in 0..self.riders.len() {
-                if !self.riders.values().any(|r| {
-                    r.route == route
-                        && !r.parked
-                        && r.off_route.is_none()
-                        && self.config.draft.same_lane(r.lane, pacer.lane)
-                        && road.loop_distance(at, r.position) < self.config.spacing.min_gap
-                }) {
-                    break;
-                }
-                at = road.wrap(at - row);
+            JoinSpot {
+                position: self.free_spot(route, pacer.lane, pacer.position - self.config.spacing.grid_row),
+                lane: pacer.lane,
+                target_lane: pacer.target_lane,
+                speed: pacer.speed,
             }
-            (at, pacer.lane, pacer.target_lane, pacer.speed)
         } else {
             let lane = road.lanes() / 2;
-            (0.0, f64::from(lane), lane, 0.0)
+            JoinSpot {
+                position: 0.0,
+                lane: f64::from(lane),
+                target_lane: lane,
+                speed: 0.0,
+            }
         };
+        Ok(self.add_human(route, name, weight_kg, spot))
+    }
+
+    /// Adds a human rider next to `friend`, on their route and at their speed: in the lane
+    /// beside them, or on their wheel where the road has one lane. `None` if they aren't riding.
+    pub fn join_human_beside(&mut self, friend: RiderId, name: &str, weight_kg: f64) -> Option<RiderId> {
+        let friend = self.riders.get(&friend)?;
+        let route = friend.route;
+        let (target_lane, back) = match friend.target_lane {
+            lane if lane + 1 < self.routes[route].lanes() => (lane + 1, 0.0),
+            0 => (0, self.config.spacing.grid_row),
+            lane => (lane - 1, 0.0),
+        };
+        let lane = f64::from(target_lane);
+        let spot = JoinSpot {
+            position: self.free_spot(route, lane, friend.position - back),
+            lane,
+            target_lane,
+            speed: friend.speed,
+        };
+        Some(self.add_human(route, name, weight_kg, spot))
+    }
+
+    /// The first free spot in `lane` at `position` or behind it, a row at a time.
+    fn free_spot(&self, route: RouteIndex, lane: f64, position: f64) -> f64 {
+        let road = &self.routes[route];
+        let mut at = road.wrap(position);
+        for _ in 0..self.riders.len() {
+            if !self.riders.values().any(|r| {
+                r.route == route
+                    && !r.parked
+                    && r.off_route.is_none()
+                    && self.config.draft.same_lane(r.lane, lane)
+                    && road.loop_distance(at, r.position) < self.config.spacing.min_gap
+            }) {
+                break;
+            }
+            at = road.wrap(at - self.config.spacing.grid_row);
+        }
+        at
+    }
+
+    fn add_human(&mut self, route: RouteIndex, name: &str, weight_kg: f64, spot: JoinSpot) -> RiderId {
+        let JoinSpot {
+            position,
+            lane,
+            target_lane,
+            speed,
+        } = spot;
         let id = self.allocate_id();
         self.riders.insert(
             id,
@@ -691,7 +744,7 @@ impl World {
             route,
         });
         self.balance_population();
-        Ok(id)
+        id
     }
 
     /// Removes a rider. Returns `false` if the rider did not exist.
@@ -2210,6 +2263,45 @@ mod tests {
         let human = world.join_human_on(0, "Anna", 70.0).unwrap();
         world.set_level(human, level).unwrap();
         (world, human)
+    }
+
+    /// Anna riding at 300 m, and Ben joining beside her.
+    fn joined_beside(world: &mut World) -> (Rider, Rider) {
+        let anna = world.join_human("Anna", 70.0);
+        world.place_at(anna, 300.0);
+        world.riders.get_mut(&anna).unwrap().speed = 8.0;
+        let ben = world.join_human_beside(anna, "Ben", 70.0).unwrap();
+        (world.rider(anna).unwrap().clone(), world.rider(ben).unwrap().clone())
+    }
+
+    #[test]
+    fn an_invited_rider_starts_in_the_lane_beside_their_friend() {
+        let (anna, ben) = joined_beside(&mut world_with(square_loop(), SimConfig::default()));
+        assert_eq!(ben.position, anna.position);
+        assert_eq!(ben.target_lane.abs_diff(anna.target_lane), 1);
+    }
+
+    #[test]
+    fn an_invited_rider_starts_at_their_friends_speed() {
+        let (anna, ben) = joined_beside(&mut world_with(square_loop(), SimConfig::default()));
+        assert_eq!(ben.speed, anna.speed);
+    }
+
+    #[test]
+    fn a_second_invited_rider_lines_up_behind_the_first() {
+        let mut world = world_with(square_loop(), SimConfig::default());
+        let (anna, ben) = joined_beside(&mut world);
+        let carla = world.join_human_beside(anna.id, "Carla", 70.0).unwrap();
+        let gap = ben.position - world.rider(carla).unwrap().position;
+        assert!(gap >= world.config.spacing.min_gap, "{gap}");
+    }
+
+    #[test]
+    fn nobody_starts_beside_a_rider_who_left() {
+        let mut world = world_with(square_loop(), SimConfig::default());
+        let anna = world.join_human("Anna", 70.0);
+        world.leave(anna);
+        assert_eq!(world.join_human_beside(anna, "Ben", 70.0), None);
     }
 
     #[test]

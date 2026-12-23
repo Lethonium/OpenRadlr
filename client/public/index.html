@@ -78,6 +78,7 @@
     <link rel="modulepreload" href="js/ride/ghostLap.js" />
     <link rel="modulepreload" href="js/ride/goalBoards.js" />
     <link rel="modulepreload" href="js/ride/heartPower.js" />
+    <link rel="modulepreload" href="js/ride/inviteLink.js" />
     <link rel="modulepreload" href="js/ride/joinAt.js" />
     <link rel="modulepreload" href="js/ride/junction.js" />
     <link rel="modulepreload" href="js/ride/lemons.js" />
@@ -529,6 +530,7 @@
 
             <!-- Always in reach: the card's own footer on wide screens, a bar at the bottom of the screen on phones. -->
             <div class="dock-actions">
+              <p id="invite-start" class="field-hint" data-i18n="invite.start" hidden>A friend invited you: you start beside them.</p>
               <p id="setup-error" class="error" role="alert"></p>
               <button type="submit" id="join" class="m-btn m-primary" data-i18n="menu.join">Ride</button>
               <!-- A friend's tandem or beer bike: a valid code turns Ride into Board -->
@@ -1358,6 +1360,11 @@
         <aside id="social" class="drawer drawer-left" aria-label="Riders and chat" hidden data-i18n-attr="aria-label:ride.ridersAndChat">
           <div class="drawer-head"><h2 data-i18n="drawer.riders">Riders</h2><button type="button" class="icon-button" data-close aria-label="Close" data-i18n-attr="aria-label:drawer.close">×</button></div>
           <p id="online-summary" class="field-hint" data-i18n="drawer.countingRiders">Counting riders…</p>
+          <div id="invite" class="invite route-only">
+            <button type="button" id="invite-friend" class="secondary small" data-i18n="invite.button">Invite a friend</button>
+            <p id="invite-status" class="field-hint" aria-live="polite" data-i18n="invite.hint">Your link starts them beside you while you ride.</p>
+            <input id="invite-link" readonly hidden aria-label="Invite link" data-i18n-attr="aria-label:invite.link">
+          </div>
           <ol id="rider-list" class="rider-list"></ol>
           <p class="field-hint" data-i18n="moderation.listHint">Tap a rider or a message to report or block them.</p>
           <h3 id="bot-heading" class="rider-subhead" hidden data-i18n="drawer.botsNearby">Bots nearby</h3>

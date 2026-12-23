@@ -16,6 +16,9 @@ test("builds protocol messages", () => {
   assert.equal("device" in ClientMessages.join({ name: "Anna", weightKg: 70, device: "trainer" }), false);
   assert.equal(ClientMessages.join({ name: "A", weightKg: 70, vehicleCode: "ABC234" }).vehicle_code, "ABC234");
   assert.equal("vehicle_code" in ClientMessages.join({ name: "A", weightKg: 70 }), false);
+  assert.equal(ClientMessages.join({ name: "A", weightKg: 70, inviteCode: "ABC234" }).invite_code, "ABC234");
+  assert.equal("invite_code" in ClientMessages.join({ name: "A", weightKg: 70 }), false);
+  assert.deepEqual(ClientMessages.invite(["ben"]), { type: "invite", blocked: ["ben"] });
   assert.deepEqual(ClientMessages.createVehicle({ kind: "beer_bike", seats: 7, bots: true }), {
     type: "create_vehicle",
     kind: "beer_bike",

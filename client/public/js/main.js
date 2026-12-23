@@ -69,6 +69,7 @@ import { MAX_BOARDS, cropWindow, prepareImage } from "./profile/myBoards.js";
 import { dragCrop, initialCrop, zoomCrop } from "./view/boardCrop.js";
 import { boardErrorKey, myBoardsLines, thumbSize } from "./view/myBoardsView.js";
 import { joinAtMetres } from "./ride/joinAt.js";
+import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
@@ -304,6 +305,7 @@ const WEATHER_KEY = "openride.weather";
 const WEATHER_PICKERS = ["start-weather", "menu-weather"];
 const LAYOUT_KEY = "openride.layout";
 const ROUTE_KEY = "openride.route";
+const OPENED_INVITE = readInvite(location.search);
 const RIDE_MODE_KEY = "openride.rideMode";
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
@@ -893,6 +895,10 @@ const app = {
   /** Stops the Overview following the phone/wide layout switch. */
   overviewUnwatch: null,
   vehicleCode: null,
+  /** The invite link this page was opened with, until a ride starts with it. */
+  invite: OPENED_INVITE,
+  /** My own link this ride: null (none), "share" (waiting for its code) or "out". */
+  inviting: null,
   boardingCode: null,
   pendingBoardCode: null,
   lastVehicleAt: 0,
@@ -1025,7 +1031,7 @@ const app = {
   eventStartedAt: null,
   /** Text lines of an event's results, kept in the results list. */
   eventResults: null,
-  routeId: readSetting(ROUTE_KEY),
+  routeId: OPENED_INVITE?.routeId ?? readSetting(ROUTE_KEY),
   pacerWkg: null,
   /** The season picker's choice (auto or a season), the season it shows now and the biome that goes with it; every client may pick its own (cosmetic only). */
   seasonMode: seasonState().mode,
@@ -2550,6 +2556,7 @@ function renderStartMenu() {
   renderRideModes();
   // Vehicles are on the roads: no boarding from the workout card.
   $("board-start").hidden = workout || Boolean(selected?.local);
+  $("invite-start").hidden = !selected || app.invite?.routeId !== selected.id;
   const join = $("join");
   const needsStrava = Boolean(app.info?.strava?.required) && !app.stravaAccount;
   if (!join.dataset.busy) {
@@ -3296,7 +3303,8 @@ async function joinRide(restored = null, suggested = null) {
   app.restored = restored;
 
   const route = pickRoute(rideChoices(), app.routeId);
-  const pacerWkg = restored || boardCode || app.pendingEvent ? null : app.pacerWkg;
+  const inviteCode = !restored && !vehicleCode && !boardCode && !app.pendingEvent && app.invite?.routeId === route?.id ? app.invite?.code : undefined;
+  const pacerWkg = restored || boardCode || inviteCode || app.pendingEvent ? null : app.pacerWkg;
   // Callbacks of this join check it is still the current ride.
   const ride = { unbindKeyboard: null, solo: Boolean(route?.local) };
   app.ride = ride;
@@ -3352,6 +3360,7 @@ async function joinRide(restored = null, suggested = null) {
     look: myLookCode(),
     tan: ride.tan,
     vehicleCode,
+    inviteCode,
     pacerWkg,
     routeId: route?.id,
     level: levelOf(app.profile),
@@ -3411,6 +3420,14 @@ async function joinRide(restored = null, suggested = null) {
   });
   app.session.start();
   await startRide(suggested);
+  if (inviteCode) inviteUsed(connection);
+}
+
+/** The invite link brought me here: says whether I start beside my friend, and is used up. */
+function inviteUsed(connection) {
+  app.invite = null;
+  history.replaceState(history.state, "", withoutInvite(location.href));
+  notify(t(connection.beside === null ? "invite.ended" : "invite.beside"));
 }
 
 /** The café workout (#77): joins the default route's world without a trainer and runs the plan. */
@@ -3655,6 +3672,7 @@ function wireConnection(connection) {
   const on = (type, handler) => connection.on(type, (message) => connection === app.connection && handler(message));
   // Finish after this telemetry tick, so releasing the trainer is its last command.
   on("finish", () => queueMicrotask(() => { if (connection === app.connection) finishRide(); }));
+  on("invite", onInviteCode);
   on("rejoined", (message) => {
     app.riderId = message.rider_id;
     segments.reset();
@@ -3817,6 +3835,7 @@ async function startRide(suggested = null) {
     refreshResistance();
   });
   initModeration();
+  initInvite();
   $("chat-form").addEventListener("submit", (event) => {
     event.preventDefault();
     app.connection.chat($("chat-input").value);
@@ -4165,6 +4184,37 @@ function renderVehicle(vehicle) {
   const time = now();
   app.seatEnergy.add(vehicle, Math.min(1, Math.max(0, time - app.lastVehicleAt)));
   app.lastVehicleAt = time;
+}
+
+// --------------------------------------------------------------- invite ---
+
+/** Asks the server for my link's code; riders I blocked can't use it. */
+function requestInvite() {
+  app.connection?.invite([...app.blocklist.names]);
+}
+
+/** The Riders drawer's invite button: the code arrives as an `invite` message. */
+function initInvite() {
+  app.inviting = null;
+  $("invite-friend").addEventListener("click", () => {
+    app.inviting = "share"; // i18n-ok (a state)
+    requestInvite();
+  });
+  $("invite-link").addEventListener("focus", (event) => event.target.select());
+}
+
+const INVITE_TEXT = Object.freeze({ shared: "invite.shared", copied: "invite.copied", shown: "invite.shown" });
+
+/** My link's code: shares or copies the link, unless only the blocked names changed. */
+async function onInviteCode({ code }) {
+  if (app.inviting !== "share") return;
+  app.inviting = "out"; // i18n-ok (a state)
+  const url = inviteUrl({ href: location.href, routeId: app.lastOnRoute?.routeId ?? app.rideRoute.id, code });
+  const field = $("invite-link");
+  field.value = url;
+  field.hidden = false;
+  const result = await shareInvite(url, { navigator, touch: matchMedia("(pointer: coarse)").matches, title: t("invite.title") });
+  $("invite-status").textContent = t(INVITE_TEXT[result]);
 }
 
 /** The code I tried is on another route: restart there and board on joining. */
@@ -8243,6 +8293,7 @@ function initModeration() {
     report: (riderId, reason) => app.connection?.report(riderId, reason),
     onDone: (kind, name) => {
       notify(t(DONE_TEXT[kind], { name }));
+      if (kind !== "reported" && app.inviting) requestInvite();
       const me = app.state && myRider(app.state.riders);
       if (me && !$("social").hidden) renderRiderLists(me);
     },

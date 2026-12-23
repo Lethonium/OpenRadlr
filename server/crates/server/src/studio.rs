@@ -225,6 +225,7 @@ impl Game for StudioCore {
             rider_id,
             resume_token,
             physics: self.physics_of(rider_id),
+            beside: None,
         });
         let _ = sink.deliver(self.state_of(room, &self.seats()));
         self.clients.insert(rider_id, sink);
@@ -279,6 +280,7 @@ impl Game for StudioCore {
             rider_id,
             resume_token: token.to_owned(),
             physics,
+            beside: None,
         });
         let _ = sink.deliver(state);
         *client = sink;
