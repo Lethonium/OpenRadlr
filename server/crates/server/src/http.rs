@@ -19,6 +19,7 @@ use crate::client_requests::ClientRequests;
 use crate::connection;
 use crate::guard::{client_ip, origin_allowed, ConnectionLimits, Slots};
 use crate::map_file::Maps;
+use crate::projects::{ProjectStatus, Projects};
 use crate::protocol::{DeviceKind, EventInfoWire, PROTOCOL_VERSION};
 use crate::route_file::RouteFile;
 use crate::stats::DistanceStats;
@@ -92,6 +93,7 @@ pub struct AppState {
     pub allow_paddle_mode: bool,
     /// Community distance totals (#65).
     pub stats: DistanceStats,
+    pub projects: Projects,
     /// AFK warning counters, shared by all connections.
     pub afk: AfkStats,
     /// Pairing codes for second screens.
@@ -149,6 +151,9 @@ pub struct InfoResponse {
     /// Metres ridden on this server since the counters began, by device (#65).
     /// The device is the client's own claim, so this is a vanity counter.
     pub distance_m: DistanceInfo,
+    /// Where the world projects stand (#91); absent when the server has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub projects: Option<ProjectStatus>,
     /// Whether this server pairs second screens (always true).
     pub screens: bool,
     /// Recorded videos the client may play (#174).
@@ -544,6 +549,7 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
                 paddle: totals.paddle_m.round(),
             }
         },
+        projects: (!state.projects.is_empty()).then(|| state.projects.status(state.stats.snapshot())),
         screens: true,
     })
 }

@@ -41,6 +41,7 @@ pub mod moderation;
 pub mod obn;
 pub mod pair_codes;
 pub mod players;
+pub mod projects;
 pub mod protocol;
 pub mod resume;
 pub mod route_file;

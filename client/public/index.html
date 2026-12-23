@@ -108,6 +108,7 @@
     <link rel="modulepreload" href="js/ride/warmUp.js" />
     <link rel="modulepreload" href="js/ride/workout.js" />
     <link rel="modulepreload" href="js/ride/workoutBuilder.js" />
+    <link rel="modulepreload" href="js/ride/worldProjects.js" />
     <link rel="modulepreload" href="js/route/geo.js" />
     <link rel="modulepreload" href="js/route/geometry.js" />
     <link rel="modulepreload" href="js/route/worldMap.js" />
@@ -373,6 +374,11 @@
               <section id="events" class="events" aria-labelledby="events-title" hidden>
                 <h2 id="events-title" class="visually-hidden" data-i18n="events.title">Events</h2>
                 <ul id="event-list" class="event-list"></ul>
+              </section>
+              <section id="community-project" class="community-project" aria-labelledby="community-project-task" hidden>
+                <p class="m-field-label"><span id="community-project-task"></span> <output id="community-project-amount"></output></p>
+                <div class="progress"><span id="community-project-bar"></span></div>
+                <p class="muted" data-i18n="projects.hint">Every kilometre ridden on this server counts.</p>
               </section>
               <p id="community-distance" class="muted community-distance" hidden></p>
             </div>

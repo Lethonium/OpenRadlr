@@ -702,6 +702,16 @@ kbd {
   gap: 12px;
 }
 
+.community-project {
+  display: grid;
+  gap: var(--m-s2);
+  margin-top: var(--m-s5);
+}
+
+.community-project p {
+  margin: 0;
+}
+
 .community-distance {
   margin: 16px 0 0;
 }
