@@ -181,6 +181,7 @@
     <link rel="modulepreload" href="js/view/workoutPicker.js" />
     <link rel="modulepreload" href="js/view/workoutStudioView.js" />
     <link rel="modulepreload" href="js/view/workoutView.js" />
+    <link rel="modulepreload" href="js/view/workoutWindow.js" />
     <link rel="modulepreload" href="js/view/zoneTimes.js" />
     <link rel="modulepreload" href="js/view2d/viewMode.js" />
     <link rel="modulepreload" href="js/view3d/assets/riders/look.js" />
@@ -1327,6 +1328,7 @@
                 <output data-m="intensity">100 %</output>
                 <button type="button" id="hud-intensity-up" aria-label="Raise intensity" data-i18n-attr="aria-label:ride.raiseIntensity">+</button>
               </span>
+              <button type="button" id="hud-window" class="glass" aria-pressed="false" data-i18n="training.window" hidden>Small window</button>
               <button type="button" id="hud-stop" class="glass" data-i18n="ride.stop">Stop</button>
             </div>
             <div class="targets glass">
@@ -1600,6 +1602,7 @@
                       <button type="button" id="workout-skip" class="m-btn" data-i18n="ride.skipBlock">Skip block</button>
                       <button type="button" id="workout-stop" class="m-btn" data-i18n="drawer.stopWorkout">Stop workout</button>
                     </div>
+                    <button type="button" id="workout-window" class="m-btn" aria-pressed="false" data-i18n="training.window" hidden>Small window</button>
                     <p id="training-note" class="m-hint"></p>
                   </section>
                   <section class="m-panel m-glass m-field" id="sim-panel" hidden>

@@ -93,6 +93,9 @@ uploaded to Strava.
   every 30 minutes, riders sit side by side in rooms of 16 (bots fill the
   empty bikes), a coach calls the blocks, targets come from each rider's FTP
   (ERG or own gears) and the room board ranks time on target.
+- **Small workout window** — power, target and time left stay on top of a film
+  while you ride a workout (desktop browsers with Document Picture-in-Picture,
+  such as Chrome and Edge)
 - **Café workouts** — a bodyweight circuit without a bike: pick a preset
   (Full body, Core, Tabata), do timed exercises at the outdoor gym next to the
   start café and watch your avatar do them on the mat, visible to everyone
