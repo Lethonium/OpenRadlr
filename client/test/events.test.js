@@ -123,3 +123,15 @@ test("my wave waits while the race before it has started, and in the lobby when 
   assert.equal(waitingWave({ ...race, entered: false }), undefined);
   assert.equal(waitingWave({ kind: "group_ride", phase: "running", entered: true, starts_in_s: -5 }), undefined);
 });
+
+test("a doubtful race result carries a quiet mark, and only its rider reads why", () => {
+  const results = [{ rider_id: 1, name: "Anna", place: 1, time_s: 600, avg_wkg: 7, doubt: "above_human" }, { rider_id: 2, name: "Ben", place: 2, time_s: 700, avg_wkg: 3 }];
+  assert.deepEqual(eventResultRows(results, "race", 2), ["#1 Anna · 10:00 · 7.0 W/kg · unverified", "#2 You · 11:40 · 3.0 W/kg"]);
+  const mine = eventResultRows(results, "race", 1);
+  assert.equal(mine.length, 3);
+  assert.match(mine[1], /^Unverified: more power/);
+});
+
+test("a doubt this version does not know shows nothing", () => {
+  assert.deepEqual(eventResultRows([{ rider_id: 1, name: "Anna", place: 1, time_s: 600, avg_wkg: 3, doubt: "new" }], "race", 1), ["#1 You · 10:00 · 3.0 W/kg"]);
+});

@@ -18,6 +18,7 @@ pub mod events;
 pub mod names;
 pub mod network;
 pub mod physics;
+pub mod plausibility;
 pub mod race;
 pub mod rng;
 pub mod route;

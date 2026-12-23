@@ -105,11 +105,27 @@ Scheduled races start in waves, so you race people of about your own level. Your
 - If you would be the only human in your wave, you ride with the next one: the stronger one if
   there is somebody in it, else the weaker one. With nobody in either you race the bots of your
   own category.
-- Nobody is stopped from riding above their category's level.
+- Nobody is stopped from riding above their category's level, but the result can be marked
+  (see below).
 
 The letters are the same in the game and in `client/public/js/ride/raceCategory.js`; the rules
 are in `server/crates/sim/src/category.rs`. Races started from the menu, group rides and team
 trials have no categories.
+
+## Unverified results
+
+In a scheduled race the server follows every human's power and marks a result that is hard to
+believe as **unverified**. The place stays, nobody is banned, and the rider reads why under their
+own result. Usually the trainer needs calibrating, or the weight or FTP is wrong.
+
+| Reason | Rule |
+| --- | --- |
+| Above what the best riders hold | over 24 W/kg for 5 s, 11.5 for 1 min, 7.6 for 5 min or 6.4 for 20 min |
+| Power with still legs | 100 W or more at cadence 0 for 20 s, from a trainer that did report cadence |
+| Far above the riding level | over 1.7 × the level for 5 min or 1.4 × for 20 min, and over 3 W/kg |
+
+The rules are in `server/crates/sim/src/plausibility.rs`. `OPENRADLR_RACE_CHECK=false` turns them off.
+Races started from the menu are not checked.
 
 ## Bots in events
 
@@ -143,6 +159,7 @@ The start screen shows it as `Riding level 3.1 W/kg (from your rides)`.
 | --- | --- | --- |
 | `OPENRADLR_EVENTS` | `default` | `default` (the built-in timetable), `off` (no events) or the path of an events file |
 | `OPENRADLR_EVENT_LOBBY_S` | `600` | Seconds the lobby opens before the start (0–3600) |
+| `OPENRADLR_RACE_CHECK` | `true` | Mark [unverified results](#unverified-results) |
 
 With a lobby above about 900 seconds the built-in race and the next group ride
 overlap. The server refuses to start then, naming the two events.

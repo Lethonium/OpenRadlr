@@ -137,17 +137,27 @@ export function eventResultRows(results, kind, myId, teams = []) {
       ...eventResultRows(wave.results.map((result) => ({ ...result, category: undefined })), kind, myId),
     ]);
   }
-  return results.map((result) => {
+  return results.flatMap((result) => {
     const name = result.rider_id === myId ? t("panels.you") : `${result.name}${result.is_bot ? ` ${t("panels.botSuffix")}` : ""}`;
     const wkg = `${formatNumber(result.avg_wkg, 1)} W/kg`;
     if (kind === "race") {
-      return result.place === undefined || result.place === null ? t("events.dnf", { name }) : `#${result.place} ${name} · ${formatDuration(result.time_s)} · ${wkg}`;
+      return result.place === undefined || result.place === null ? t("events.dnf", { name }) : [`#${result.place} ${name} · ${formatDuration(result.time_s)} · ${wkg}${DOUBTS[result.doubt] ? ` · ${t("events.unverified")}` : ""}`, ...doubtLine(result, myId)];
     }
     const parts = [name, formatDistanceWithUnit(result.distance_m, 1), wkg];
     if (result.given_kj >= 1) parts.push(t("events.gave", { kj: Math.round(result.given_kj) }));
     return parts.join(" · ");
   });
 }
+
+/** Why a race result is unverified (docs/events.md), by the server's code. */
+const DOUBTS = Object.freeze({
+  above_human: "events.doubt.aboveHuman",
+  no_cadence: "events.doubt.noCadence",
+  above_level: "events.doubt.aboveLevel",
+});
+
+/** The reason under my own result; other riders only see the mark. */
+const doubtLine = (result, myId) => (result.rider_id === myId && DOUBTS[result.doubt] ? [t(DOUBTS[result.doubt])] : []);
 
 function eventDetail(row) {
   const riders = tn("events.entered", row.entrants);
