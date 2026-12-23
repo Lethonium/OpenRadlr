@@ -28,7 +28,8 @@ import { createTrainingPlan } from "./profile/planSchedule.js";
 import { renderPlan } from "./view/planView.js";
 import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
 import { trainingForm } from "./profile/trainingForm.js";
-import { bestEfforts } from "./ride/powerAnalysis.js";
+import { bestEfforts, timeInZones } from "./ride/powerAnalysis.js";
+import { renderZoneTimes } from "./view/zoneTimes.js";
 import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawForm, drawTimeline, formModel, timelineModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
@@ -5483,6 +5484,11 @@ function profileRideDetail(record) {
     timeline.section.hidden = true;
     detail.append(timeline.section);
   }
+  const zones = document.createElement("section");
+  zones.className = "profile-ride-section zone-times";
+  zones.hidden = true;
+  const zoneList = document.createElement("ol");
+  zones.append(textElement("h3", t("zones.title")), zoneList);
   const curve = chartSection("profilePage.rides.curve", "profilePage.rides.curveLabel");
   const keys = document.createElement("p");
   keys.className = "profile-ride-keys";
@@ -5509,6 +5515,8 @@ function profileRideDetail(record) {
         drawTimeline(svg, model, size, { elevationText: formatElevation, averageText: (watts) => t("profilePage.rides.average", { watts }) }),
       );
       if (!curve.section.isConnected) timeline.section.after(curve.section);
+      timeline.section.after(zones);
+      renderZoneTimes(zones, zoneList, countsForProgress(record.device) ? timeInZones(recording.samples, recording.pauses, record.ftp) : null, record.ftp);
       showCurve(bestEfforts(recording.samples, recording.pauses, CHART_DURATIONS));
     });
   }
@@ -6444,6 +6452,9 @@ function openFinish() {
   for (const element of $("ride").children) element.inert = element.id !== "finish";
   $("finish-title").focus();
   $("finish-chart").hidden = empty;
+  // Taps and estimates say nothing about training zones.
+  const zones = countsForProgress(deviceKind(app.trainer)) ? timeInZones(app.recorder.samples, app.recorder.pauses, app.profile.ftp) : null;
+  renderZoneTimes($("finish-zones"), $("finish-zones-list"), zones, app.profile.ftp);
   if (!empty) drawPowerChart($("finish-chart"), { samples: app.recorder.samples, ftp: app.profile.ftp, colors: themeColors(), windowS: null });
 }
 
