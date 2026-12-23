@@ -140,3 +140,23 @@ test("the tall island has a second high shoulder across the saddle", () => {
   assert.ok(shoulder > 0.7 * island.height);
   layer.dispose();
 });
+
+test("island faces wind upwards from summit to shore at both detail levels", () => {
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (const level of ["low", "medium"]) {
+    const layer = createIslandLayer(plan, options(level));
+    assert.ok(layer.object.children.length > 0);
+    for (const { geometry } of layer.object.children) {
+      const { position, normal } = geometry.attributes;
+      const vertex = (i) => geometry.index ? geometry.index.getX(i) : i;
+      for (let i = 0; i < (geometry.index?.count ?? position.count); i += 3) {
+        a.fromBufferAttribute(position, vertex(i));
+        b.fromBufferAttribute(position, vertex(i + 1));
+        c.fromBufferAttribute(position, vertex(i + 2));
+        assert.ok(b.sub(a).cross(c.sub(a)).y > 0, level + " triangle " + i / 3);
+      }
+      for (let i = 0; i < normal.count; i++) assert.ok(normal.getY(i) > 0, level + " normal " + i);
+    }
+    layer.dispose();
+  }
+});

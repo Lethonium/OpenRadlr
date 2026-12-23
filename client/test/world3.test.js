@@ -8,6 +8,7 @@ import { GYM_SIGN } from "../public/js/world/venues.js";
 import { Occupancy, roadsideFurniture } from "../public/js/view3d/features.js";
 import { BRIDGE_HALF_LENGTH, RIVER, buildRiverPath } from "../public/js/world/rivers.js";
 import { inStretch, resolveZones } from "../public/js/world/zones.js";
+import { heightSampler, bakeGrassClear } from "../public/js/view3d/scene/grassField.js";
 import { buildWorld, sharedStretches } from "../public/js/view3d/world.js";
 import { JUNCTION_BANK_CLEAR, JUNCTION_BANK_FADE, VERGE, junctionBankAt, junctionClearings, mapSeed, roadFrame, roadHalfWidth, terrainModel } from "../public/js/world/roads.js";
 import { squareRoute } from "./helpers.js";
@@ -879,8 +880,6 @@ test("Balcony Road uses the permanent rail where a crowd lines a descent", () =>
     assert.ok(!rails.some(({ a }) => Math.hypot(a[0] - x, a[2] - z) < 0.6));
   }
 });
-
-import { heightSampler, bakeGrassClear } from "../public/js/view3d/scene/grassField.js";
 
 // Pavement geometry includes vertical kerb faces in the same mesh as the walking surface.
 function pavementTops() {

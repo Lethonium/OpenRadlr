@@ -156,3 +156,16 @@ test("finish supporters gather in small groups along each side", () => {
     assert.ok(people.some(({ position: [u, , v] }) => z * v > 0 && Math.abs(x - u) > 0.8 && Math.abs(x - u) < 2));
   }
 });
+
+test("scenic ends have distinct start and finish ids", async () => {
+  const { scenicEnds } = await import("../public/js/view3d/scenicEnds.js");
+  const route = straight([[0, 0, 0], [500, 0, 0]]);
+  assert.deepEqual(scenicEnds(route).map((end) => end.id), ["t-start", "t-finish"]);
+});
+
+test("chevrons cover the bend across a loop seam without doubling up at the finish", () => {
+  const route = new RouteGeometry({ id: "loop", name: "Loop", lanes: 4, seed: 1, loop: true, points: [[0, 0, 0], [100, 0, 0], [100, 100, 0], [0, 100, 0]] });
+  const { signs } = roadsideFurniture(route, flat, { markers: false });
+  const nearStart = signs.filter(({ kind, position: [x, , z] }) => kind === "chevron" && Math.hypot(x, z) < 10);
+  assert.equal(nearStart.length, 1);
+});

@@ -20,6 +20,7 @@ export function scenicEnds(route) {
         const along = sign * 4 * Math.cos(angle);
         const across = 4 * Math.sin(angle);
         const [px, py, h] = points.at(-1);
+        // Undo the quarter turn from forward to right and flip world Z to route Y.
         const x = px + along * right[2] + across * right[0];
         const y = py + along * right[0] - across * right[2];
         const near = index.nearest(x, -y, 1, (s) => Math.abs(s.distance - end) > 20);
@@ -28,7 +29,7 @@ export function scenicEnds(route) {
       }
       if (points.length > best.length) best = points;
     }
-    if (best.length > 1) ends.push(new RouteGeometry({ id: route.id + sign, name: route.name, seed: route.seed, lanes: route.lanes, loop: false, points: best }));
+    if (best.length > 1) ends.push(new RouteGeometry({ id: route.id + (sign < 0 ? "-start" : "-finish"), name: route.name, seed: route.seed, lanes: route.lanes, loop: false, points: best }));
   }
   return ends;
 }

@@ -248,9 +248,12 @@ function bendSigns(route, terrain, half, skip) {
   const step = 12;
   const threshold = Math.cos(22 * Math.PI / 180);
   if (route.length < 4 * step) return signs;
-  let before = roadFrame(route, step);
-  let frame = roadFrame(route, 2 * step);
-  for (let d = 2 * step; d <= route.length - 2 * step; d += step) {
+  // Loop frames wrap. Sample the seam once and leave at least one step before it.
+  const first = route.loop ? 0 : 2 * step;
+  const last = route.length - (route.loop ? step : 2 * step);
+  let before = roadFrame(route, first - step);
+  let frame = roadFrame(route, first);
+  for (let d = first; d <= last; d += step) {
     const after = roadFrame(route, d + step);
     const [x, , z] = before.right;
     const [u, , v] = after.right;
