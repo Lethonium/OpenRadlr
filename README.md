@@ -83,11 +83,11 @@ uploaded to Strava.
 - **Browser client** — Web Bluetooth for smart trainers (FTMS and Cycling Power,
   e.g. Wahoo KICKR Core, Van Rysel D500) and heart rate straps, a simulated trainer,
   trainer difficulty, virtual shifting (for Zwift Cog and single-gear setups), a
-  ERG mode with structured workouts (built-in presets and `.zwo` import),
+  ERG mode with structured workouts (built-in presets and `.zwo`, `.erg` and `.mrc` import),
   low-poly 3D view with chase camera, a top-down 2D map view, an elevation profile, a
   minimap, nearby riders, race panel and chat; live player counts in the start
   menu and during the ride; ride photos and a summary image; ride summary with
-  `.tcx`/`.gpx`/`.fit` download and Strava upload (as a virtual ride with its climbing), placed on the map in a virtual world off Mallorca;
+  `.tcx`/`.gpx`/`.fit` download and Strava upload (as a virtual ride with its climbing), placed on the map in a virtual world off Mallorca, or sent to [Intervals.icu](docs/intervals.md);
   power-only trainers and power meters (no resistance control) are supported.
 - **Spin studio** — stationary group classes next to the roads: a class starts
   every 30 minutes, riders sit side by side in rooms of 16 (bots fill the
@@ -239,6 +239,7 @@ All settings live in `.env`; see [`.env.example`](.env.example) for descriptions
 - [Devices](docs/devices.md) — FTMS, heart rate, Zwift Click/Play/Ride and OpenBikeControl controllers
 - [App](docs/app.md) — the iOS and Android app: building, testing, own server
 - [Routes](docs/routes.md) — route file format
+- [Intervals.icu](docs/intervals.md) — sending rides to a rider's own training log
 - [Deploying](docs/deploy.md) — production behind a reverse proxy, Strava, limits
 - [Decisions](docs/adr/) — architecture decision records
 - [Contributing](CONTRIBUTING.md) — workflow, TDD, conventions

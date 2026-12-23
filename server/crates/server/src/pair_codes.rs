@@ -42,21 +42,23 @@ struct State {
 impl State {
     fn fresh_code(&mut self) -> String {
         loop {
-            let code: String = (0..CODE_LEN).map(|_| self.alphabet_char()).collect();
+            let code = random_code(&mut *self.random);
             if !self.codes.contains_key(&code) {
                 return code;
             }
         }
     }
+}
 
-    fn alphabet_char(&mut self) -> char {
-        loop {
-            let byte = (self.random)() as usize;
-            if byte < UNBIASED_BYTE_LIMIT {
-                return PAIR_ALPHABET[byte % PAIR_ALPHABET.len()] as char;
-            }
+/// A short code people can read out, drawn from `random` bytes.
+pub fn random_code(random: &mut (dyn FnMut() -> u8 + Send)) -> String {
+    let mut letter = || loop {
+        let byte = random() as usize;
+        if byte < UNBIASED_BYTE_LIMIT {
+            return PAIR_ALPHABET[byte % PAIR_ALPHABET.len()] as char;
         }
-    }
+    };
+    (0..CODE_LEN).map(|_| letter()).collect()
 }
 
 /// Pairing code to the screen waiting for it. Cloning shares the registry.
@@ -67,7 +69,8 @@ pub struct PairCodes {
     clock: Arc<dyn Fn() -> f64 + Send + Sync>,
 }
 
-fn os_random() -> u8 {
+/// One byte from the operating system.
+pub fn os_random() -> u8 {
     let mut byte = [0u8; 1];
     random_bytes(&mut byte);
     byte[0]

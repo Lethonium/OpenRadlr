@@ -45,6 +45,10 @@ fn to_command(rider_id: RiderId, command: PlayerCommand) -> Command {
         PlayerCommand::LeaveEvent => Command::LeaveEvent { rider_id },
         PlayerCommand::Turn { edge } => Command::Turn { rider_id, edge },
         PlayerCommand::Chat { text } => Command::Chat { rider_id, text },
+        PlayerCommand::Cheer { rider_id: cheered } => Command::Cheer {
+            rider_id,
+            cheered_id: cheered,
+        },
         PlayerCommand::Report {
             rider_id: reported,
             reason,
@@ -59,6 +63,7 @@ fn to_command(rider_id: RiderId, command: PlayerCommand) -> Command {
             seats,
             bots,
         },
+        PlayerCommand::Invite { blocked } => Command::Invite { rider_id, blocked },
         PlayerCommand::BoardVehicle { code } => Command::BoardVehicle { rider_id, code },
         PlayerCommand::LeaveVehicle => Command::LeaveVehicle { rider_id },
         PlayerCommand::Pause { on } => Command::Pause { rider_id, on },
@@ -132,6 +137,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         device,
                         pacer_wkg,
                         vehicle_code,
+                        invite_code,
                         resume_token,
                         resume,
                         screen_key,
@@ -200,7 +206,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                             continue;
                         };
                         let sink = Box::new(ChannelSink(outbox.clone()));
-                        let world = JoinTarget { game: game_handle, pacer_wkg };
+                        let world = JoinTarget { game: game_handle, pacer_wkg, invite_code };
                         let host_name = screen_key.is_some().then(|| name.clone());
                         match world.join(name, weight_kg, ftp_w, level_w, route.map(str::to_owned), vehicle_code, start_m, share_effort, sink).await {
                             Ok(Ok(JoinedRider { rider_id, epoch: joined_epoch })) => {
