@@ -113,3 +113,9 @@ test("group gap line", () => {
   assert.equal(groupGapLine(5), "+0:05 ahead of the group");
   assert.equal(groupGapLine(NaN), "");
 });
+
+test("an event whose lobby is still closed can be marked for a reminder, a marked one says so", () => {
+  const reminded = ({ id, startsAtS }) => id === "late" && startsAtS === 5600;
+  const rows = eventRows(info, 1000 * 1000, { ...fmt, reminded });
+  assert.deepEqual(rows.map(({ id, remindable, reminded }) => [id, remindable, reminded]), [["now", false, false], ["run", false, false], ["soon", false, false], ["late", true, true]]);
+});
