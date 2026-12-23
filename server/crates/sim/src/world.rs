@@ -658,9 +658,10 @@ impl World {
     }
 
     /// Adds a human rider next to `friend`, on their route and at their speed: in the lane
-    /// beside them, or on their wheel where the road has one lane. `None` if they aren't riding.
+    /// beside them, or on their wheel where the road has one lane. `None` if they aren't riding,
+    /// or are off-route: their position is then no place on the route.
     pub fn join_human_beside(&mut self, friend: RiderId, name: &str, weight_kg: f64) -> Option<RiderId> {
-        let friend = self.riders.get(&friend)?;
+        let friend = self.riders.get(&friend).filter(|friend| friend.off_route.is_none())?;
         let route = friend.route;
         let (target_lane, back) = match friend.target_lane {
             lane if lane + 1 < self.routes[route].lanes() => (lane + 1, 0.0),
@@ -2301,6 +2302,14 @@ mod tests {
         let mut world = world_with(square_loop(), SimConfig::default());
         let anna = world.join_human("Anna", 70.0);
         world.leave(anna);
+        assert_eq!(world.join_human_beside(anna, "Ben", 70.0), None);
+    }
+
+    #[test]
+    fn nobody_starts_beside_a_rider_who_is_off_route() {
+        let mut world = world_with(square_loop(), SimConfig::default());
+        let anna = world.join_human("Anna", 70.0);
+        world.force_off_route(anna);
         assert_eq!(world.join_human_beside(anna, "Ben", 70.0), None);
     }
 

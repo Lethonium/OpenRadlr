@@ -302,10 +302,10 @@ now, at their speed, in the next lane (on their wheel on a one-lane road), or
 behind whoever is already there. `joined.beside` is then their rider id.
 
 The code works while that rider is in the world, on the routes of that map.
-An unknown or expired code, one of another map and a name in the rider's
-`blocked` list all get an ordinary join without `beside`, so nobody learns
-which it was. `vehicle_code`, `resume_token` and `resume` come before
-`invite_code`, and `pacer_wkg` after it. The spin studio and workouts ignore it.
+An unknown or expired code, one of another map, a rider who is off-route just
+then and a name in the rider's `blocked` list all get an ordinary join without
+`beside`, so nobody learns which it was. `vehicle_code`, `resume_token` and
+`resume` come before `invite_code`, and `pacer_wkg` after it. The spin studio and workouts ignore it.
 Codes and blocked names are kept in memory only, until the rider leaves.
 
 ### Second screens
