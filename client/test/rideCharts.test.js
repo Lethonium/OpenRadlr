@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHART_DURATIONS, curveKeyPoints, curveModel, durationLabel, nearestPoint, niceMax, timelineModel } from "../public/js/view/rideCharts.js";
+import { CHART_DURATIONS, curveKeyPoints, curveModel, durationLabel, formModel, nearestPoint, niceMax, timelineModel } from "../public/js/view/rideCharts.js";
 
 const SIZE = { width: 600, height: 200 };
 const T0 = Date.UTC(2026, 10, 25, 7, 0, 0);
@@ -200,4 +200,28 @@ test("the timeline's readout sits on the power line", () => {
   const [first, last] = [model.points[0], model.points.at(-1)];
   assert.ok(first.y > last.y, "more power, higher up");
   assert.ok(model.points.every((p) => p.y >= model.plot.top && p.y <= model.plot.bottom));
+});
+
+const formDays = (count, fitness = 30, fatigue = 40) => Array.from({ length: count }, (_, i) => ({ t: i, fitness, fatigue }));
+
+test("fitness and fatigue share one axis from zero, across the whole plot", () => {
+  const model = formModel(formDays(84), SIZE, String);
+  assert.equal(model.points[0].x, model.plot.left);
+  assert.equal(model.points.at(-1).x, model.plot.right);
+  assert.deepEqual(model.yTicks.map(({ label }) => label), ["0", "10", "20", "30", "40"]);
+  assert.equal(model.points[0].y, model.yTicks[3].y);
+});
+
+test("the fitness chart's dates count back from today and never crowd", () => {
+  for (const width of [300, 600, 1200]) {
+    const { xTicks, plot } = formModel(formDays(84), { width, height: 200 }, String);
+    assert.equal(xTicks.at(-1).x, plot.right);
+    assert.ok(xTicks.length > 1);
+    assert.ok(xTicks.every(({ x }, i) => i === 0 || x - xTicks[i - 1].x >= 64), `at ${width} px`);
+  }
+});
+
+test("a very light training still gets whole numbers on the axis", () => {
+  const labels = formModel(formDays(20, 1, 2), SIZE, String).yTicks.map(({ label }) => label);
+  assert.deepEqual(labels, ["0", "1", "2", "3", "4", "5"]);
 });

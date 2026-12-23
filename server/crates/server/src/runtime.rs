@@ -118,6 +118,8 @@ pub trait Game: Send + 'static {
     /// Cosmetic cycling tan from the join (#92).
     fn set_tan(&mut self, _rider_id: RiderId, _tan: u8) {}
     fn chat(&mut self, rider_id: RiderId, text: &str);
+    /// A cheer for one other rider (#260), told to that rider only.
+    fn cheer(&mut self, rider_id: RiderId, cheered_id: RiderId);
     /// A rider's report about another rider, for the operator's log (App Store guideline 1.2).
     fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report>;
     fn tick(&mut self);
@@ -200,6 +202,10 @@ pub enum Command {
     Chat {
         rider_id: RiderId,
         text: String,
+    },
+    Cheer {
+        rider_id: RiderId,
+        cheered_id: RiderId,
     },
     Report {
         reporter_id: RiderId,
@@ -496,6 +502,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
         Command::LeaveEvent { rider_id } => core.leave_event(rider_id),
         Command::Turn { rider_id, edge } => core.turn(rider_id, edge.as_deref()),
         Command::Chat { rider_id, text } => core.chat(rider_id, &text),
+        Command::Cheer { rider_id, cheered_id } => core.cheer(rider_id, cheered_id),
         Command::Report {
             reporter_id,
             rider_id,
