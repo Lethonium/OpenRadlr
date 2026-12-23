@@ -5,9 +5,11 @@
  */
 
 import { t, tn } from "../i18n/i18n.js";
-import { formatDistanceWithUnit, formatDuration, formatElevation, formatNumber, formatSpeed, speedUnit } from "../util/format.js";
+import { distanceUnit, formatDistanceWithUnit, formatDuration, formatElevation, formatNumber, formatSpeed, speedUnit, unitMetres } from "../util/format.js";
 import { levelLabel } from "../profile/level.js";
 import { ftpProvenance } from "./ftpProvenance.js";
+import { amount } from "./goalsView.js";
+import { durationLabel } from "./rideCharts.js";
 
 export const PROFILE_PAGES = ["goals", "overview", "achievements", "look", "boards", "rides", "account", "data"];
 export const RIDES_PAGE_SIZE = 20;
@@ -236,6 +238,38 @@ function chartDate(ms, locale) {
   } catch {
     return new Date(ms).toLocaleDateString(undefined, format);
   }
+}
+
+const VOLUME_KEYS = { time: "durationS", distance: "distanceM" };
+
+/**
+ * The week chart in `metric` ("time" or "distance"): how to read a week's value (in hours, km or mi),
+ * and the words around the bars.
+ * @param {ReturnType<import("../profile/stats.js").weeklyVolume>} weeks
+ * @param {ReturnType<import("../profile/stats.js").usualWeek>} usual
+ */
+export function weeksTexts(weeks, usual, metric, { locale } = {}) {
+  const key = VOLUME_KEYS[metric];
+  const [perUnit, unit] = metric === "time" ? [3600, "h"] : [unitMetres(), distanceUnit()];
+  const date = (ms) => chartDate(ms, locale);
+  const now = amount(metric, weeks.at(-1)[key]);
+  const summary = usual ? t("profilePage.weeks.usual", { now, usual: amount(metric, usual[key]) }) : t("profilePage.weeks.now", { now });
+  return {
+    valueOf: (week) => week[key] / perUnit,
+    valueLabel: (value) => `${formatNumber(value, Number.isInteger(value) ? 0 : 1)} ${unit}`,
+    dateLabel: date,
+    summary,
+    week: (week) => t("profilePage.weeks.week", { date: date(week.t), value: amount(metric, week[key]), rides: tn("profilePage.rideCount", week.rides) }),
+    label: t("profilePage.weeks.chart", { date: date(weeks[0].t), summary }),
+  };
+}
+
+/** The best power chart in words: a point's readout with the day it was ridden, and its key figures for screen readers. */
+export function bestPowerTexts({ days }, keyPoints, { locale } = {}) {
+  return {
+    point: ({ seconds, watts }) => t("profilePage.bestPower.point", { duration: durationLabel(seconds), watts, date: chartDate(days[seconds], locale) }),
+    label: t("profilePage.bestPower.chart", { list: keyPoints.map(({ label, watts }) => `${label} ${watts}`).join(", ") }),
+  };
 }
 
 const FORM_STATES = {
