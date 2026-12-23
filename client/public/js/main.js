@@ -21,15 +21,16 @@ import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
 import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
-import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows, trainingFormTexts } from "./view/profilePage.js";
+import { PROFILE_PAGES, RIDES_PAGE_SIZE, bestPowerTexts, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows, trainingFormTexts, weeksTexts } from "./view/profilePage.js";
 import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
 import { createTrainingPlan } from "./profile/planSchedule.js";
 import { renderPlan } from "./view/planView.js";
-import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
+import { bestPowers, ftpSeries, hasFtpChart, periodTotals, usualWeek, weeklyVolume } from "./profile/stats.js";
+import { createChoiceGroup } from "./view/choiceGroup.js";
 import { trainingForm } from "./profile/trainingForm.js";
 import { bestEfforts } from "./ride/powerAnalysis.js";
-import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawForm, drawTimeline, formModel, timelineModel } from "./view/rideCharts.js";
+import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawForm, drawTimeline, drawWeeks, formModel, timelineModel, weeksModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
@@ -4924,6 +4925,8 @@ function initProfile() {
     onPage: (page) => {
       // A chart on a hidden page has no size: draw it when its page shows.
       if (page === "overview") {
+        renderWeeks();
+        renderBestPower();
         renderTrainingForm();
         renderProfileFtp();
       }
@@ -5254,6 +5257,8 @@ async function refreshProfileRides() {
   if (!records.some((record) => String(record.id) === String(app.profileOpenRide))) app.profileOpenRide = null;
   const focused = document.activeElement?.closest?.("#profile-rides [data-ride]")?.dataset.ride;
   renderProfileOverview();
+  renderWeeks();
+  renderBestPower();
   renderTrainingForm();
   renderProfileAchievements();
   renderProfileRides();
@@ -5268,6 +5273,8 @@ function renderProfile() {
   renderProfileBoards();
   renderProfileOverview();
   renderProfileAchievements();
+  renderWeeks();
+  renderBestPower();
   renderTrainingForm();
   renderProfileFtp();
   renderProfileRides();
@@ -5321,6 +5328,50 @@ function achievementBadge(id, options) {
   badge.className = "achievement-badge";
   badge.innerHTML = badgeSvg(id, options);
   return badge;
+}
+
+/** The last weeks as bars, by riding time or distance. */
+function renderWeeks() {
+  if (!app.profileData) return;
+  const { records } = app.profileData;
+  const weeks = weeklyVolume(records, Date.now());
+  $("weeks-panel").hidden = !records.some((record) => record.kind !== "workout");
+  if (app.weeksLocale !== getLocale()) {
+    const value = app.weeksMetric?.value ?? "time";
+    app.weeksMetric?.dispose();
+    app.weeksLocale = getLocale();
+    app.weeksMetric = createChoiceGroup({
+      root: $("weeks-metric"), kind: "seg", label: t("profilePage.weeks.by"), value,
+      options: [{ id: "time", label: t("profilePage.rides.stat.time") }, { id: "distance", label: t("profilePage.rides.stat.distance") }],
+      onPick: renderWeeks,
+    });
+  }
+  const metric = app.weeksMetric.value;
+  const texts = weeksTexts(weeks, usualWeek(weeks), metric, { locale: getLocale() });
+  const svg = $("weeks-chart");
+  const drawn = drawWhenSized(svg, (size) => weeksModel(weeks, size, texts), (chart, model, size) => drawWeeks(chart, model, size, texts.week));
+  svg.toggleAttribute("hidden", !drawn);
+  $("weeks-metric").hidden = !drawn;
+  svg.setAttribute("aria-label", texts.label);
+  $("weeks-summary").textContent = drawn ? texts.summary : t("profilePage.weeks.none");
+}
+
+/** The best power over the last 90 days, or a sentence while no ride has measured watts. */
+function renderBestPower() {
+  if (!app.profileData) return;
+  const { records } = app.profileData;
+  const best = bestPowers(records, Date.now());
+  const svg = $("best-power-chart");
+  const keyPoints = curveKeyPoints(best?.curve);
+  const texts = best && bestPowerTexts(best, keyPoints, { locale: getLocale() });
+  const drawn = Boolean(best) && drawWhenSized(svg, (size) => curveModel(best.curve, size), (chart, model, size) => drawCurve(chart, model, size, texts.point));
+  $("best-power-panel").hidden = $("weeks-panel").hidden;
+  svg.toggleAttribute("hidden", !drawn);
+  $("best-power-note").hidden = drawn;
+  $("best-power-keys").hidden = !drawn;
+  if (!drawn) return;
+  svg.setAttribute("aria-label", texts.label);
+  $("best-power-keys").replaceChildren(...keyFigures(keyPoints));
 }
 
 /** Fitness and fatigue over the weeks, or a sentence while there is too little to chart. */
@@ -5446,6 +5497,15 @@ function profileRideItem(row, record, backedUp = false) {
   return item;
 }
 
+/** A power curve's key figures: "5 min 280 W". */
+function keyFigures(keyPoints) {
+  return keyPoints.map(({ label, watts }) => {
+    const key = textElement("span", `${label} `);
+    key.append(textElement("strong", watts));
+    return key;
+  });
+}
+
 /** An opened ride: its other figures as tiles, best power as bars, the splits, and deleting. */
 function profileRideDetail(record) {
   const detail = document.createElement("div");
@@ -5476,11 +5536,7 @@ function profileRideDetail(record) {
   const showCurve = (points) => {
     const drawn = drawWhenSized(curve.svg, (size) => curveModel(points, size), drawCurve);
     curve.section.hidden = !drawn;
-    keys.replaceChildren(...curveKeyPoints(points).map(({ label, watts }) => {
-      const key = textElement("span", `${label} `);
-      key.append(textElement("strong", watts));
-      return key;
-    }));
+    keys.replaceChildren(...keyFigures(curveKeyPoints(points)));
   };
   if (curveModel(record.curve, { width: 600, height: 200 })) {
     detail.append(curve.section);

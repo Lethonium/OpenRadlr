@@ -7567,6 +7567,15 @@ body.working-out #paddles {
   fill: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
+/* The weeks before this one step back. */
+.chart-bar {
+  fill: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.chart-bar-current {
+  fill: var(--accent);
+}
+
 .chart-line-heart {
   fill: none;
   stroke: #ff5d7a;

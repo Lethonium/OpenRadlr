@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 
-import { decodeSeedValue, parseMenuShotList, SHOT_SIZES, shotFile } from "./menuShotList.mjs";
+import { decodeSeedValue, seedAt, parseMenuShotList, SHOT_SIZES, shotFile } from "./menuShotList.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_OUT_DIR = path.join(os.homedir(), ".cache", "openradlr", "screenshots", "menu");
@@ -66,7 +66,7 @@ async function joinRide(page) {
 
 /** Writes seed `name` (menuShotSeeds/<name>.json) into the page's localStorage and IndexedDB. */
 async function writeSeed(page, name) {
-  const seed = JSON.parse(readFileSync(path.join(HERE, "menuShotSeeds", `${name}.json`), "utf8"));
+  const seed = seedAt(JSON.parse(readFileSync(path.join(HERE, "menuShotSeeds", `${name}.json`), "utf8")), Date.now());
   await page.evaluate(async ({ seed, decodeSource }) => {
     const decode = (0, eval)(`(${decodeSource})`);
     for (const [key, value] of Object.entries(seed.localStorage ?? {})) localStorage.setItem(key, value);

@@ -126,6 +126,7 @@
     <link rel="modulepreload" href="js/view/boardCrop.js" />
     <link rel="modulepreload" href="js/view/cafeCardsView.js" />
     <link rel="modulepreload" href="js/view/canvas.js" />
+    <link rel="modulepreload" href="js/view/choiceGroup.js" />
     <link rel="modulepreload" href="js/view/deleteConfirm.js" />
     <link rel="modulepreload" href="js/view/deviceSetup.js" />
     <link rel="modulepreload" href="js/view/events.js" />
@@ -227,7 +228,6 @@
     <link rel="modulepreload" href="js/route/gpxRoutes.js" />
     <link rel="modulepreload" href="js/route/network.js" />
     <link rel="modulepreload" href="js/util/emitter.js" />
-    <link rel="modulepreload" href="js/view/choiceGroup.js" />
     <link rel="modulepreload" href="js/view/dom.js" />
     <link rel="modulepreload" href="js/view/icons.js" />
     <link rel="modulepreload" href="js/view/remoteRiders.js" />
@@ -768,6 +768,18 @@
                       <p id="profile-ftp" class="m-hint"></p>
                       <button type="button" id="profile-goals-link" class="goal-link" hidden></button>
                       <p id="profile-empty" class="m-hint" hidden></p>
+                    </section>
+                    <section id="weeks-panel" class="m-panel m-glass" hidden>
+                      <h3 data-i18n="profilePage.weeks.title">Riding per week</h3>
+                      <div id="weeks-metric"></div>
+                      <svg id="weeks-chart" class="ride-chart" role="img"></svg>
+                      <p id="weeks-summary" class="m-hint"></p>
+                    </section>
+                    <section id="best-power-panel" class="m-panel m-glass" hidden>
+                      <h3 data-i18n="profilePage.bestPower.title">Best power in 90 days</h3>
+                      <svg id="best-power-chart" class="ride-chart" role="img"></svg>
+                      <p id="best-power-keys" class="profile-ride-keys"></p>
+                      <p id="best-power-note" class="m-hint" hidden data-i18n="profilePage.bestPower.notEnough">The most power you held, from 5 seconds to an hour. Ride with a power meter or smart trainer to fill it in.</p>
                     </section>
                     <section id="training-form-panel" class="m-panel m-glass m-wide" hidden>
                       <h3 data-i18n="profilePage.form.title">Fitness and fatigue</h3>
