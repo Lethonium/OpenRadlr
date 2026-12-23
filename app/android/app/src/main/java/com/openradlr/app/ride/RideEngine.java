@@ -34,8 +34,10 @@ public final class RideEngine {
     private Double cadence, embeddedHeartRate, strapHeartRate;
     private long ftmsAt = Long.MIN_VALUE / 2, cpsAt = Long.MIN_VALUE / 2;
     private long cadenceAt = Long.MIN_VALUE / 2, heartAt = Long.MIN_VALUE / 2, strapAt = Long.MIN_VALUE / 2;
-    private int crankRevs = -1, crankTime;
-    private long crankChangedAt;
+    private final Crank trainerCrank = new Crank(), meterCrank = new Crank();
+    private double meterPower;
+    private Double meterCadence;
+    private long meterAt = Long.MIN_VALUE / 2, meterCadenceAt = Long.MIN_VALUE / 2;
     private long lastTick = -1, lastSample = Long.MIN_VALUE / 2, stateAt = Long.MIN_VALUE / 2;
     private double speed, routeM;
     private double odometer = Double.NaN;
@@ -77,12 +79,18 @@ public final class RideEngine {
                 if (nextPower != null) { ftmsPower = clamp(nextPower, 0, 4000); ftmsAt = now; }
                 if (nextCadence != null) { cadence = clamp(nextCadence, 0, 250); cadenceAt = now; }
                 if (nextHr != null) { embeddedHeartRate = validHr(nextHr); heartAt = now; }
-            } else if (characteristic.equals("2a63") && role.equals("trainer")) {
+            } else if (characteristic.equals("2a63") && (role.equals("trainer") || role.equals("meter"))) {
+                boolean meter = role.equals("meter");
                 int flags = u16(b);
                 double power = b.getShort();
                 int p = 4 + ((flags & 1) != 0 ? 1 : 0) + ((flags & 4) != 0 ? 2 : 0) + ((flags & 16) != 0 ? 6 : 0);
-                if ((flags & 32) != 0) crank(Short.toUnsignedInt(b.getShort(p)), Short.toUnsignedInt(b.getShort(p + 2)), now);
-                cpsPower = clamp(power, 0, 4000); cpsAt = now;
+                if ((flags & 32) != 0) {
+                    Double rpm = (meter ? meterCrank : trainerCrank).update(Short.toUnsignedInt(b.getShort(p)), Short.toUnsignedInt(b.getShort(p + 2)), now);
+                    if (rpm != null && meter) { meterCadence = rpm; meterCadenceAt = now; }
+                    else if (rpm != null) { cadence = rpm; cadenceAt = now; }
+                }
+                if (meter) { meterPower = clamp(power, 0, 4000); meterAt = now; }
+                else { cpsPower = clamp(power, 0, 4000); cpsAt = now; }
             } else if (characteristic.equals("2a37") && role.equals("hr")) {
                 int flags = Byte.toUnsignedInt(b.get());
                 strapHeartRate = validHr((flags & 1) == 0 ? Byte.toUnsignedInt(b.get()) : u16(b));
@@ -93,31 +101,41 @@ public final class RideEngine {
         }
     }
 
-    private void crank(int revs, int time, long now) {
-        if (crankRevs >= 0) {
-            int dRevs = (revs - crankRevs + 65536) % 65536, dTime = (time - crankTime + 65536) % 65536;
-            if (dRevs > 0 && dTime > 0) { cadence = clamp(dRevs * 60.0 * 1024 / dTime, 0, 250); crankChangedAt = now; }
-            else if (now - crankChangedAt > 3000) cadence = 0.0;
-            cadenceAt = now;
-        } else crankChangedAt = now;
-        crankRevs = revs; crankTime = time;
+    /** Crank turns to cadence; null until two packets are in. */
+    private static final class Crank {
+        private int revs = -1, time;
+        private long changedAt;
+        private Double rpm;
+
+        Double update(int nextRevs, int nextTime, long now) {
+            if (revs >= 0) {
+                int dRevs = (nextRevs - revs + 65536) % 65536, dTime = (nextTime - time + 65536) % 65536;
+                if (dRevs > 0 && dTime > 0) { rpm = clamp(dRevs * 60.0 * 1024 / dTime, 0, 250); changedAt = now; }
+                else if (now - changedAt > 3000) rpm = 0.0;
+            } else changedAt = now;
+            revs = nextRevs; time = nextTime;
+            return rpm;
+        }
     }
 
-    public synchronized boolean fresh(long now) { return now - Math.max(ftmsAt, cpsAt) <= 5000; }
+    public synchronized boolean fresh(long now) { return now - Math.max(meterAt, Math.max(ftmsAt, cpsAt)) <= 5000; }
     public synchronized double progress() {
         double total = 0; for (double[] s : control.segments) total += s[0];
         if (total > 0) return clamp(control.elapsed / total, 0, 1);
         double length = routeLengths.getOrDefault(route, 0.0);
         return length > 0 ? clamp(routeM / length, 0, 1) : -1;
     }
+    /** The power meter's while it reports, else the trainer's, as in ride/rideSession.js. */
     public synchronized double power(long now) {
+        if (now - meterAt <= 3000) return meterPower;
         if (now - ftmsAt <= 2000) return ftmsPower;
         return now - cpsAt <= 5000 ? cpsPower : now - ftmsAt <= 5000 ? ftmsPower : 0;
     }
-    public synchronized Double cadence(long now) { return now - cadenceAt <= 5000 ? cadence : null; }
+    public synchronized Double cadence(long now) { return now - meterCadenceAt <= 3000 ? meterCadence : now - cadenceAt <= 5000 ? cadence : null; }
     public synchronized Double heartRate(long now) { return now - strapAt <= 5000 ? strapHeartRate : now - heartAt <= 5000 ? embeddedHeartRate : null; }
     public synchronized double[] telemetry(long now) { Double rpm = cadence(now); return new double[] {power(now), rpm == null ? Double.NaN : rpm}; }
     public synchronized void disconnected() { ftmsAt = cpsAt = cadenceAt = Long.MIN_VALUE / 2; }
+    public synchronized void meterDisconnected() { meterAt = meterCadenceAt = Long.MIN_VALUE / 2; }
     public synchronized void resistance(double grade) { if (!Double.isFinite(grade)) return; this.grade = grade; if (!hasGrade) easedGrade = grade; hasGrade = true; }
 
     /** Server positions wrap on a lap. Do not invent distance during an outage. */
@@ -173,7 +191,7 @@ public final class RideEngine {
         if (!paused) durationS += dt;
         if (background && !paused) {
             Double rpm = cadence(now);
-            if (control.classClock || (now - Math.max(ftmsAt, cpsAt) <= 5000 && (rpm == null || rpm >= 15))) control.elapsed += dt;
+            if (control.classClock || (fresh(now) && (rpm == null || rpm >= 15))) control.elapsed += dt;
         }
         if (hasGrade) {
             double gap = grade - easedGrade, step = gap * (1 - Math.exp(-dt / 1.5));

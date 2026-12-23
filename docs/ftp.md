@@ -22,15 +22,38 @@ OpenRadlr only says "weighted power" and "Load".
 
 ## Plan a workout
 
-During a ride, open **Menu → Training → New workout**. Add and rearrange
+Open **New workout** in the start menu's **Workout** tab, or during a ride in
+**Menu → Training**. Both show the workouts you saved. Add and rearrange
 blocks, set an optional cadence and use **Save** to put the workout in your
-library. Choose **Start workout** to ride it. **Edit workout** also works
-on an imported `.zwo`. Use **Export .zwo** to take a copy to another app.
+library. During a ride, choose **Start workout** to ride it. **Edit workout**
+also works on an imported file. Use **Export .zwo** to take a copy to another app.
+
+**Import .zwo, .erg or .mrc** in the same list loads a workout made elsewhere
+(`client/public/js/ride/ergFile.js`), up to 512 KB. `.erg` files hold watts,
+which are stored relative to your FTP at that moment, so set your FTP first;
+`.mrc` files hold percent of FTP. Steps, ramps and decimal commas are read; a line that
+could mean two things is refused. Course files with
+grades instead of power are refused.
 
 Power entered in watts is stored relative to your current FTP. The preview
 estimates load from the squared target over time, with 100 points for one
 hour at FTP. Free riding adds time without a power target. The measured load
 after a ride can differ because it uses your recorded power.
+
+## Hold a heart rate
+
+With a trainer that can change its resistance and a heart-rate strap, **Menu →
+Training** also offers **Heart rate**. Pick a target with − and +. The trainer
+then moves your power in small steps every ten seconds until your heart rate
+settles there (`client/public/js/ride/heartRateHold.js`).
+
+Your heart answers about a minute late, so the power follows where your heart
+rate is heading. It starts at your current power, at most 65 % of FTP, comes
+down faster than it goes up and stays between 40 % and 90 % of FTP. It never
+rises while you are not pedalling, the ride is paused or no fresh heart rate
+arrives. After 20 seconds without a signal it eases down to half of your FTP.
+Road grades and virtual gears have no effect meanwhile. While the Android app
+is in the background, the power stays where it was.
 
 ## Fitness and fatigue
 
@@ -114,6 +137,12 @@ In **Profile → Goals**, choose **Get back on the bike** (four weeks),
 **Build FTP** or **Climbing** (six weeks each). Choose **Start plan** to
 begin this week. Each Monday opens the next week. Use **Move** to change a
 session's day within the week. You can ride the sessions in any order.
+
+Training for an event? Enter its date before you start the plan. The plan
+then ends with one extra, easier week before the event, and shows the days
+left. With more time than the plan needs, it starts later. With less, it
+leaves out the first weeks. An event from Monday to Wednesday makes the week
+before it the easier one. Without a date, nothing changes.
 
 On a road ride, open **Menu → Training** and choose **Ride** next to the
 planned session. Targets use your current FTP. Finish all the blocks to
