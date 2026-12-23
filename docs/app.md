@@ -178,6 +178,10 @@ handed over to the web view in steps:
    session cookie. The page then shows the account without reloading, so
    connected devices stay connected.
 
+With several riders on the device, the page adds `?rider=<id>` in steps 1 and
+3, so the login lands on the rider who started it
+([ADR 0053](adr/0053-strava-session-per-rider.md)).
+
 The ticket only reaches the phone that signed in. Someone who sends a victim
 their own login link holds the secret but never sees the ticket, and another
 app that grabs the `openradlr://` link has no secret. The server code is

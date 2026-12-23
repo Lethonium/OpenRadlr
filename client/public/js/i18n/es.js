@@ -808,6 +808,7 @@ export default {
   "strava.msg.denied": "No se conectó Strava (cancelaste en Strava).",
   "strava.msg.expired": "El inicio de sesión en Strava tardó demasiado o vino de otra pestaña. Inténtalo de nuevo.",
   "strava.msg.failed": "Strava no respondió como se esperaba. Inténtalo de nuevo en un momento.",
+  "strava.msg.tooMany": "Hay demasiados ciclistas de este dispositivo conectados a Strava. Desconecta primero a uno.",
   "unfinished.label": "Salida sin terminar · {distance} · hace {age}",
   "unfinished.finishedLabel": "Salida terminada · {distance} · hace {age}",
   "unfinished.ageMin": "{n} min",
