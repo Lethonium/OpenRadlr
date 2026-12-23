@@ -10,7 +10,8 @@
  *   left (`FIELDS_KEY`); the FTP is dated by when it was set. A value this device never
  *   synced is dated 1 when it is its own choice and 0 when it is the default, so a
  *   fresh device takes the account's profile and an older one keeps its own choices.
- * - **Summits and achievements** add up; an achievement keeps its first date.
+ * - **Summits, achievements and café stamps** add up; an achievement keeps its first date,
+ *   a café card stops at five stamps.
  * - **Lemons** are a count per device: each publishes the lemons it picked itself
  *   (`lemonsOwn`), and a device's total is its own plus the others' (`LEMONS_FROM_KEY`).
  * - **Laps and segments:** each keeps its fastest time.
@@ -20,6 +21,7 @@
  */
 
 import { loadAchievements, saveAchievements } from "./achievements.js";
+import { CAFE_STAMPS_KEY, loadCafeStamps, mergeCafeStamps } from "./cafeCards.js";
 import { DEFAULT_PROFILE, keepValid } from "./profileStore.js";
 import { PLAN_KEY } from "./planSchedule.js";
 import { GOALS_KEY } from "./seasonGoals.js";
@@ -195,11 +197,13 @@ function adoptFields(storage, snapshots, now) {
   return changed;
 }
 
-/** Summits and achievements add up; an achievement keeps its first date. */
+/** Summits, achievements and café stamps add up; an achievement keeps its first date. */
 function adoptProgress(storage, snapshots) {
   let changed = false;
   const summits = new Set(parse(storage.getItem(SUMMITS_KEY), []));
   const earned = { ...loadAchievements(storage).earned };
+  const cafeStamps = loadCafeStamps(storage);
+  let stamps = cafeStamps;
   const before = { summits: summits.size, earned: JSON.stringify(earned) };
   for (const { snapshot } of snapshots) {
     const progress = isObject(snapshot.progress) ? snapshot.progress : {};
@@ -207,6 +211,7 @@ function adoptProgress(storage, snapshots) {
     for (const [id, at] of Object.entries(isObject(progress.achievements) ? progress.achievements : {})) {
       if (Number.isFinite(at) && !(earned[id] <= at)) earned[id] = at;
     }
+    stamps = mergeCafeStamps(stamps, progress.cafeStamps);
   }
   if (summits.size !== before.summits) {
     storage.setItem(SUMMITS_KEY, JSON.stringify([...summits]));
@@ -214,6 +219,10 @@ function adoptProgress(storage, snapshots) {
   }
   if (JSON.stringify(earned) !== before.earned) {
     saveAchievements(storage, { earned });
+    changed = true;
+  }
+  if (!same(stamps, cafeStamps)) {
+    storage.setItem(CAFE_STAMPS_KEY, JSON.stringify(stamps));
     changed = true;
   }
   return changed;

@@ -8,6 +8,7 @@ const GOALS = "openradlr.goals";
 const LEMONS = "openradlr.lemons";
 const SUMMITS = "openradlr.summits";
 const ACHIEVEMENTS = "openradlr.achievements";
+const STAMPS = "openradlr.cafeStamps";
 
 function memoryStorage(entries = {}) {
   const map = new Map(Object.entries(entries));
@@ -23,8 +24,8 @@ const profile = (fields) => JSON.stringify(fields);
 const readProfile = (storage) => JSON.parse(storage.getItem(PROFILE));
 
 /** Another device's snapshot as `syncSection` would publish it. */
-function remote(riderId, { fields = {}, lemonsOwn = 0, summits = [], achievements = {}, bestLaps = [] } = {}) {
-  return { riderId, snapshot: { sync: { version: 1, fields, lemonsOwn }, progress: { summits, lemons: lemonsOwn, achievements }, bestLaps } };
+function remote(riderId, { fields = {}, lemonsOwn = 0, summits = [], achievements = {}, cafeStamps, bestLaps = [] } = {}) {
+  return { riderId, snapshot: { sync: { version: 1, fields, lemonsOwn }, progress: { summits, lemons: lemonsOwn, achievements, cafeStamps }, bestLaps } };
 }
 
 async function adopt(storage, remotes, { now = 1000, ghosts = memoryStore(), riders } = {}) {
@@ -127,6 +128,38 @@ test("summits and achievements add up, each achievement dated by its first", asy
   await adopt(storage, [remote("r2", { summits: ["a", "b"], achievements: { firstRide: 300, climber: 900 } })]);
   assert.deepEqual(JSON.parse(storage.getItem(SUMMITS)).sort(), ["a", "b"]);
   assert.deepEqual(JSON.parse(storage.getItem(ACHIEVEMENTS)).earned, { firstRide: 300, century: 700, climber: 900 });
+});
+
+async function adoptStamps(mine, theirs) {
+  const storage = memoryStorage(mine ? { [STAMPS]: JSON.stringify(mine) } : {});
+  const { changed } = await adopt(storage, [remote("r2", { cafeStamps: theirs })]);
+  return { changed, stamps: JSON.parse(storage.getItem(STAMPS)) };
+}
+
+test("café stamps of different days add up, café by café", async () => {
+  const { changed, stamps } = await adoptStamps({ "hill-cafe": [3] }, { "hill-cafe": [1], "beach-cafe": [2] });
+  assert.equal(changed, true);
+  assert.deepEqual(stamps, { "hill-cafe": [1, 3], "beach-cafe": [2] });
+});
+
+test("a café stamp both devices have counts once", async () => {
+  const { stamps } = await adoptStamps({ "hill-cafe": [1, 2] }, { "hill-cafe": [2, 3] });
+  assert.deepEqual(stamps["hill-cafe"], [1, 2, 3]);
+});
+
+test("a café card stops at five stamps, and a full one stays as it is", async () => {
+  assert.equal((await adoptStamps({ "hill-cafe": [1, 2, 3] }, { "hill-cafe": [4, 5, 6] })).stamps["hill-cafe"].length, 5);
+  const full = await adoptStamps({ "hill-cafe": [5, 6, 7, 8, 9] }, { "hill-cafe": [1, 2] });
+  assert.equal(full.changed, false);
+  assert.deepEqual(full.stamps["hill-cafe"], [5, 6, 7, 8, 9]);
+});
+
+test("a snapshot with broken café stamps changes nothing", async () => {
+  for (const broken of [undefined, null, [], "x", { "hill-cafe": "1" }, { "hill-cafe": [1.5, "2"] }]) {
+    const { changed, stamps } = await adoptStamps({ "hill-cafe": [1] }, broken);
+    assert.equal(changed, false);
+    assert.deepEqual(stamps, { "hill-cafe": [1] });
+  }
 });
 
 test("lemons add up over the devices without counting any twice", async () => {

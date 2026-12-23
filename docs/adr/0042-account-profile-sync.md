@@ -28,7 +28,7 @@ without counting anything twice.
 - **Progress adds up.** Summits are a union; an achievement keeps its earliest date; the best lap
   of a route is the faster one. Lemons are a count per device: each publishes the lemons it picked
   itself, and its total is its own plus the others'. A rider whose snapshot couldn't be fetched
-  keeps its last count.
+  keeps its last count. Café stamps are a union of their days per café, up to the five a card holds.
 - Snapshots of older clients, without dates, only add their progress.
 
 ## Consequences
