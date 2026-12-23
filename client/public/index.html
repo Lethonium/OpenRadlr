@@ -65,6 +65,7 @@
     <link rel="modulepreload" href="js/profile/segmentBests.js" />
     <link rel="modulepreload" href="js/profile/snapshotSync.js" />
     <link rel="modulepreload" href="js/profile/stats.js" />
+    <link rel="modulepreload" href="js/profile/trainingForm.js" />
     <link rel="modulepreload" href="js/profile/workoutLibrary.js" />
     <link rel="modulepreload" href="js/ride/afkPrompt.js" />
     <link rel="modulepreload" href="js/ride/blocklist.js" />
@@ -767,6 +768,19 @@
                       <p id="profile-ftp" class="m-hint"></p>
                       <button type="button" id="profile-goals-link" class="goal-link" hidden></button>
                       <p id="profile-empty" class="m-hint" hidden></p>
+                    </section>
+                    <section id="training-form-panel" class="m-panel m-glass m-wide" hidden>
+                      <h3 data-i18n="profilePage.form.title">Fitness and fatigue</h3>
+                      <div id="training-form" class="training-form">
+                        <p><strong id="training-form-state"></strong> <span id="training-form-detail"></span></p>
+                        <svg id="training-form-chart" class="ride-chart" role="img"></svg>
+                        <ul class="profile-legend">
+                          <li class="legend-fitness" id="training-form-fitness"></li>
+                          <li class="legend-fatigue" id="training-form-fatigue"></li>
+                        </ul>
+                        <p class="m-hint" data-i18n="profilePage.form.about">Average load per day: one hour at your FTP is 100 points. Rides on the simulator, on phone paddles or with power estimated from heart rate don't count.</p>
+                      </div>
+                      <p id="training-form-note" class="m-hint" hidden data-i18n="profilePage.form.notEnough">Ride with a power meter or smart trainer a few times over three weeks. Then you see here whether your training is building up and when you are tired.</p>
                     </section>
                     <section id="profile-totals-panel" class="m-panel m-glass">
                       <h3 data-i18n="profilePage.totals">Totals</h3>
