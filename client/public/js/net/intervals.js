@@ -39,7 +39,7 @@ export function readConnection({ athleteId, apiKey }) {
 
 export function loadConnection(storage) {
   const { athleteId, apiKey, name, auto } = readJson(storage, INTERVALS_KEY) ?? {};
-  if (typeof athleteId !== "string" || typeof apiKey !== "string") return null;
+  if (typeof athleteId !== "string" || typeof apiKey !== "string") return null; // pragma: allowlist secret (a type check)
   return { athleteId, apiKey, name: typeof name === "string" ? name : "", auto: auto === true };
 }
 

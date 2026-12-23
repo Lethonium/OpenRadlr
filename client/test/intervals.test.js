@@ -6,7 +6,7 @@ const memory = () => {
   const values = new Map();
   return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: (key) => values.delete(key) };
 };
-const LINK = { athleteId: "i123", apiKey: "secret" };
+const LINK = { athleteId: "i123", apiKey: "secret" }; // pragma: allowlist secret (a test placeholder)
 const reply = (status, body = {}) => ({ ok: status < 400, status, json: async () => body });
 const clientAnswering = (answer) => {
   const calls = [];
@@ -19,9 +19,9 @@ const clientAnswering = (answer) => {
 const FILE = { bytes: new Uint8Array([1, 2, 3]), fileName: "ride.fit", name: "OpenRadlr · Hills" };
 
 test("what a rider pastes is trimmed; a wrong athlete id or an empty key is refused", () => {
-  assert.deepEqual(readConnection({ athleteId: " i123 ", apiKey: " secret\n" }), LINK);
-  assert.deepEqual(readConnection({ athleteId: "I123", apiKey: "secret" }), LINK);
-  assert.equal(readConnection({ athleteId: "Anna", apiKey: "secret" }), null);
+  assert.deepEqual(readConnection({ athleteId: " i123 ", apiKey: " secret\n" }), LINK); // pragma: allowlist secret (a test placeholder)
+  assert.deepEqual(readConnection({ athleteId: "I123", apiKey: "secret" }), LINK); // pragma: allowlist secret (a test placeholder)
+  assert.equal(readConnection({ athleteId: "Anna", apiKey: "secret" }), null); // pragma: allowlist secret (a test placeholder)
   assert.equal(readConnection({ athleteId: "i123", apiKey: " " }), null);
 });
 
@@ -154,7 +154,7 @@ test("another athlete starts without the old receipts; the same one keeps them",
   const { client } = clientAnswering(reply(201, { activities: [{ id: "i77" }] }));
   const { uploads: sender, storage } = uploads(client);
   await sender.send("1000", () => FILE);
-  saveConnection(storage, { ...LINK, apiKey: "new" });
+  saveConnection(storage, { ...LINK, apiKey: "new" }); // pragma: allowlist secret (a test placeholder)
   assert.equal(sender.state("1000").phase, "sent");
   saveConnection(storage, { ...LINK, athleteId: "i9" });
   assert.equal(sender.state("1000").phase, "idle");
