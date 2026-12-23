@@ -808,6 +808,7 @@ const speech = createSpeech({
   Utterance: globalThis.SpeechSynthesisUtterance,
   locale: getLocale,
   settings: () => audio.settings,
+  hidden: () => document.hidden,
 });
 /** What this ride says out loud (#217); a new ride starts afresh. */
 const spokenCues = () => (app.spokenCues ??= new SpokenCues({ say: speech.say, level: () => audio.settings.spoken }));
@@ -6949,6 +6950,8 @@ function initRecovery() {
       return;
     }
     stopRideAudio();
+    // The studio's coach goes on in the background, as before.
+    if (!app.studio) speech.stop();
     if (nativeRide?.active) { app.nativeWasHidden = true; app.nativeSyncing = true; }
     saveRide();
     saveWorkoutRecord();

@@ -8,10 +8,10 @@ class Utterance {
   }
 }
 
-function setup({ muted = false, master = 80 } = {}) {
+function setup({ muted = false, master = 80, hidden = false } = {}) {
   const log = [];
   const synthesis = { speaking: false, pending: false, speak: (u) => log.push([u.text, u.lang, u.volume]), cancel: () => log.push("cancel") };
-  const speech = createSpeech({ synthesis, Utterance, locale: () => "de", settings: () => ({ muted, master }) });
+  const speech = createSpeech({ synthesis, Utterance, locale: () => "de", settings: () => ({ muted, master }), hidden: () => hidden });
   return { log, synthesis, speech };
 }
 
@@ -53,4 +53,10 @@ test("a browser without speech synthesis stays silent", () => {
   speech.unlock();
   speech.stop();
   assert.equal(speech.available, false);
+});
+
+test("a cue is not said while the app is in the background", () => {
+  const { log, speech } = setup({ hidden: true });
+  speech.say("Lap 1");
+  assert.deepEqual(log, []);
 });

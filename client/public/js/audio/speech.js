@@ -3,9 +3,9 @@
  * false and nothing is said.
  *
  * @param {{synthesis?: SpeechSynthesis, Utterance?: typeof SpeechSynthesisUtterance, locale: () => string,
- *   settings: () => {muted: boolean, master: number}}} browser
+ *   settings: () => {muted: boolean, master: number}, hidden?: () => boolean}} browser `hidden`: the app is in the background
  */
-export function createSpeech({ synthesis, Utterance, locale, settings }) {
+export function createSpeech({ synthesis, Utterance, locale, settings, hidden = () => false }) {
   const available = Boolean(synthesis && Utterance);
 
   function speak(text, volume) {
@@ -19,9 +19,9 @@ export function createSpeech({ synthesis, Utterance, locale, settings }) {
 
   return {
     available,
-    /** Says it after what is being said; a minor text is dropped instead of waiting. */
+    /** Says it after what is being said; a minor text is dropped instead of waiting. Silent in the background. */
     say(text, { minor = false } = {}) {
-      if (silent() || (minor && (synthesis.speaking || synthesis.pending))) return;
+      if (silent() || hidden() || (minor && (synthesis.speaking || synthesis.pending))) return;
       speak(text, settings().master / 100);
     },
     /** Says it now, instead of anything still being said. */
