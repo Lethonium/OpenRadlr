@@ -153,7 +153,7 @@ function remindButton(row, onRemind) {
  */
 export function renderEventList(list, rows, { onJoin, onLeave, onRemind }) {
   // Same events as before: only refresh the texts, so focus and clicks survive.
-  const key = rows.map((row) => [row.id, row.name, row.routeId, row.nth, row.joinable, row.entered, row.remindable, row.reminded, getLocale()].join("|")).join("\n");
+  const key = rows.map((row) => [row.id, row.startsAtS, row.name, row.routeId, row.nth, row.joinable, row.entered, row.remindable, row.reminded, getLocale()].join("|")).join("\n");
   if (list.dataset.key === key) {
     rows.forEach((row, i) => (list.children[i].querySelector(".muted").textContent = eventDetail(row)));
     return;

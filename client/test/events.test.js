@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, sharingLine } from "../public/js/view/events.js";
+import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine } from "../public/js/view/events.js";
+import { fakeDoc, fakeEl } from "./fakeDom.js";
 
 test("formats countdowns", () => {
   assert.equal(formatCountdown(760), "12:40");
@@ -118,4 +119,27 @@ test("an event whose lobby is still closed can be marked for a reminder, a marke
   const reminded = ({ id, startsAtS }) => id === "late" && startsAtS === 5600;
   const rows = eventRows(info, 1000 * 1000, { ...fmt, reminded });
   assert.deepEqual(rows.map(({ id, remindable, reminded }) => [id, remindable, reminded]), [["now", false, false], ["run", false, false], ["soon", false, false], ["late", true, true]]);
+});
+
+test("a reminder is for the start on screen, also when the same event comes back with its next one", (t) => {
+  const doc = fakeDoc();
+  const createElement = doc.createElement;
+  doc.createElement = (tag) => {
+    const el = createElement(tag);
+    el.querySelector = (selector) => el.all().find((node) => node.className === selector.slice(1));
+    return el;
+  };
+  const before = globalThis.document;
+  globalThis.document = doc;
+  t.after(() => (globalThis.document = before));
+  const list = fakeEl("ul");
+  const picked = [];
+  const show = (nowS, startS) => {
+    const event = { id: "race", kind: "race", name: "Race", route_id: "x", phase: "upcoming", starts_at_s: startS, lobby_opens_at_s: startS - 300, entrants: 0 };
+    renderEventList(list, eventRows({ now_s: nowS, routes: [], events: [event] }, nowS * 1000, fmt), { onRemind: (row) => picked.push(row.startsAtS) });
+  };
+  show(1000, 5000);
+  show(6000, 12200);
+  list.all().find((el) => el.className.includes("event-remind")).fire("click");
+  assert.deepEqual(picked, [12200]);
 });
