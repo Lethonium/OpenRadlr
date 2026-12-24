@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, sharingLine, shownEvents } from "../public/js/view/events.js";
+import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine, shownEvents } from "../public/js/view/events.js";
+import { fakeDoc, fakeEl } from "./fakeDom.js";
 
 test("formats countdowns", () => {
   assert.equal(formatCountdown(760), "12:40");
@@ -135,4 +136,27 @@ test("the list shows the next six events and later ones I'm in for, or all", () 
   const rows = Array.from({ length: 9 }, (_, i) => ({ id: i, coming: i === 7 }));
   assert.deepEqual(shownEvents(rows, false).map((row) => row.id), [0, 1, 2, 3, 4, 5, 7]);
   assert.equal(shownEvents(rows, true).length, 9);
+});
+
+test("a sign-up is for the start on screen, also when the same event comes back with its next one", (t) => {
+  const doc = fakeDoc();
+  const createElement = doc.createElement;
+  doc.createElement = (tag) => {
+    const el = createElement(tag);
+    el.querySelector = (selector) => el.all().find((node) => node.className === selector.slice(1));
+    return el;
+  };
+  const before = globalThis.document;
+  globalThis.document = doc;
+  t.after(() => (globalThis.document = before));
+  const list = fakeEl("ul");
+  const picked = [];
+  const show = (nowS, startS) => {
+    const event = { id: "race", kind: "race", name: "Race", route_id: "x", phase: "upcoming", starts_at_s: startS, lobby_opens_at_s: startS - 300, entrants: 0 };
+    renderEventList(list, eventRows({ now_s: nowS, routes: [], events: [event] }, nowS * 1000, fmt), { onSignUp: (row) => picked.push(row.startsAtS) });
+  };
+  show(1000, 5000);
+  show(6000, 12200);
+  list.all().find((el) => el.className.includes("event-sign-up")).fire("click");
+  assert.deepEqual(picked, [12200]);
 });

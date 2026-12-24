@@ -163,6 +163,23 @@ async fn joining_an_advertised_pacer_starts_on_its_wheel_in_the_first_snapshot()
 }
 
 #[tokio::test]
+async fn an_invite_code_starts_a_friend_beside_the_rider() {
+    let addr = start_server(0).await;
+    let mut anna = connect(addr).await;
+    hello(&mut anna).await;
+    send(&mut anna, r#"{"type":"join","name":"Anna","weight_kg":70}"#).await;
+    let host = expect_type(&mut anna, "joined").await["rider_id"].clone();
+    send(&mut anna, r#"{"type":"invite"}"#).await;
+    let code = expect_type(&mut anna, "invite").await["code"].clone();
+
+    let mut ben = connect(addr).await;
+    hello(&mut ben).await;
+    let join = serde_json::json!({ "type": "join", "name": "Ben", "weight_kg": 70, "invite_code": code });
+    send(&mut ben, &join.to_string()).await;
+    assert_eq!(expect_type(&mut ben, "joined").await["beside"], host);
+}
+
+#[tokio::test]
 async fn a_server_without_bots_cannot_offer_or_join_a_pacer() {
     let addr = start_server(0).await;
     let (_, body) = http_get(addr, "/api/info").await;

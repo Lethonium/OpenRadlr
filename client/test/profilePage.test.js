@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PROFILE_PAGES, RIDES_PAGE_SIZE, curveRows, dataRows, ftpChartLabel, ftpChartModel, overviewLines, rideExtras, rideRows, routeName, trainingFormTexts } from "../public/js/view/profilePage.js";
+import { setUnits } from "../public/js/util/format.js";
+import { PROFILE_PAGES, RIDES_PAGE_SIZE, bestPowerTexts, curveRows, dataRows, ftpChartLabel, ftpChartModel, overviewLines, rideExtras, rideRows, routeName, trainingFormTexts, weeksTexts } from "../public/js/view/profilePage.js";
 
 const profile = { name: "Ralf", weightKg: 74, ftp: 245, ftpSource: "tested", ftpDate: null, levelW: 252, units: "metric" };
 const zero = { rides: 0, distanceM: 0, durationS: 0, elevationGainM: 0 };
@@ -261,4 +262,32 @@ test("trainingFormTexts: the state in words, and today's numbers in the legend a
   assert.match(texts.fatigue, /^Fatigue 48:/);
   assert.equal(texts.day(days[0]), "Oct 1 · Fitness 20 · Fatigue 22");
   assert.equal(texts.label, "Fitness and fatigue since Oct 1: fitness went from 20 to 34, fatigue is 48 today. Tired.");
+});
+
+const WEEK_MS = 7 * 86_400_000;
+const twoWeeks = [{ t: Date.UTC(2026, 10, 2, 12), rides: 2, durationS: 9000, distanceM: 80467 }, { t: Date.UTC(2026, 10, 2, 12) + WEEK_MS, rides: 1, durationS: 3600, distanceM: 32187 }];
+
+test("weeksTexts: this week beside a usual one, in hours", () => {
+  const texts = weeksTexts(twoWeeks, { durationS: 9000, distanceM: 80467 }, "time", { locale: "en-GB" });
+  assert.equal(texts.summary, "1 h this week. You usually ride 2:30 h a week.");
+  assert.equal(texts.valueOf(twoWeeks[0]), 2.5);
+  assert.equal(texts.week(twoWeeks[0]), "Week of 2 Nov · 2:30 h · 2 rides");
+  assert.equal(texts.label, "Riding per week since 2 Nov. 1 h this week. You usually ride 2:30 h a week.");
+});
+
+test("weeksTexts: distance in the rider's units, and no comparison in the first week", () => {
+  setUnits("imperial");
+  try {
+    const texts = weeksTexts(twoWeeks, null, "distance", { locale: "en-US" });
+    assert.equal(texts.summary, "20 mi this week.");
+    assert.equal(texts.valueLabel(20), "20 mi");
+  } finally {
+    setUnits("metric");
+  }
+});
+
+test("bestPowerTexts: a point says how long, how much and when", () => {
+  const texts = bestPowerTexts({ days: { 300: Date.UTC(2026, 10, 2, 12) } }, [{ label: "5 min", watts: "280 W" }], { locale: "en-GB" });
+  assert.equal(texts.point({ seconds: 300, watts: 280 }), "5 min · 280 W · 2 Nov");
+  assert.equal(texts.label, "Best power in the last 90 days: 5 min 280 W");
 });

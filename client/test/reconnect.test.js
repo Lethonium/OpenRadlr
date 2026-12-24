@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DeviceLog } from "../public/js/ble/deviceLog.js";
-import { HeartRateMonitor, SmartTrainer } from "../public/js/ble/devices.js";
+import { HeartRateMonitor, PowerMeter, SmartTrainer } from "../public/js/ble/devices.js";
 import { KnownDevices, MAX_CONTROLLERS, grantedDevices, whenInRange } from "../public/js/ble/knownDevices.js";
 import { RECONNECT_DELAYS_MS } from "../public/js/ble/reconnector.js";
 import { ZwiftController } from "../public/js/ble/zwiftController.js";
@@ -127,6 +127,51 @@ test("a heart rate strap reconnects after a drop and keeps one listener", async 
   monitor.on("data", ({ heartRate }) => beats.push(heartRate));
   fake.characteristics[HR_MEASUREMENT].notify([0x00, 142]);
   assert.deepEqual(beats, [142]);
+});
+
+// ----------------------------------------------------------- power meter ---
+
+const CYCLING_POWER = 0x1818;
+const POWER_MEASUREMENT = 0x2a63;
+/** A packet with crank data: watts, turns so far and their time (1/1024 s). */
+const cranks = (power, turns, time) => [0x20, 0x00, power & 0xff, power >> 8, turns, 0, time & 0xff, time >> 8];
+
+async function powerMeter(options = {}) {
+  const fake = fakeTrainer({ name: "Pedals", id: "pedals", services: { [CYCLING_POWER]: { [POWER_MEASUREMENT]: {} } } });
+  const meter = await PowerMeter.connect(fake.bluetooth, options);
+  const readings = [];
+  meter.on("data", (reading) => readings.push(reading));
+  return { ...fake, meter, readings, send: (bytes) => fake.characteristics[POWER_MEASUREMENT].notify(bytes) };
+}
+
+test("a power meter reports its power and the cadence of its crank", async () => {
+  const { readings, send } = await powerMeter({ now: () => 0 });
+  send(cranks(200, 1, 1024));
+  send(cranks(210, 2, 1024 + 683));
+  assert.deepEqual(readings, [{ power: 200 }, { power: 210, cadence: 90 }]);
+});
+
+test("a power meter without crank data reports power alone", async () => {
+  const { readings, send } = await powerMeter();
+  send([0x00, 0x00, 180, 0]);
+  assert.deepEqual(readings, [{ power: 180 }]);
+});
+
+test("a power meter reconnects after a drop", async () => {
+  const timers = manualTimers();
+  const { meter, device } = await powerMeter({ setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout });
+  device.gatt.disconnect();
+  await timers.runNext();
+  assert.equal(meter.connected, true);
+});
+
+test("the trainer being ridden can't be its own power meter", async () => {
+  await assert.rejects(powerMeter({ isTaken: (device) => device.id === "pedals" }), { code: "SAME_DEVICE" });
+});
+
+test("the power meter being used can't be the trainer too", async () => {
+  const fake = fakeTrainer({ name: "Pedals", id: "pedals", services: {} });
+  await assert.rejects(SmartTrainer.connect(fake.bluetooth, { isTaken: (device) => device.id === "pedals" }), { code: "SAME_DEVICE" });
 });
 
 test("a remembered strap or controller is asked for by name", async () => {

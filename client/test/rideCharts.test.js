@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHART_DURATIONS, curveKeyPoints, curveModel, durationLabel, formModel, nearestPoint, niceMax, timelineModel } from "../public/js/view/rideCharts.js";
+import { CHART_DURATIONS, curveKeyPoints, curveModel, durationLabel, formModel, nearestPoint, niceMax, timelineModel, weeksModel } from "../public/js/view/rideCharts.js";
 
 const SIZE = { width: 600, height: 200 };
 const T0 = Date.UTC(2026, 10, 25, 7, 0, 0);
@@ -224,4 +224,42 @@ test("the fitness chart's dates count back from today and never crowd", () => {
 test("a very light training still gets whole numbers on the axis", () => {
   const labels = formModel(formDays(20, 1, 2), SIZE, String).yTicks.map(({ label }) => label);
   assert.deepEqual(labels, ["0", "1", "2", "3", "4", "5"]);
+});
+
+/** Hours ridden per week, as profile/stats.js gives them. */
+const weeksOf = (...hours) => hours.map((h, i) => ({ t: T0 + i * 7 * 86_400_000, durationS: h * 3600 }));
+const inHours = { valueOf: (week) => week.durationS / 3600, valueLabel: (h) => `${h} h`, dateLabel: (ms) => `d${Math.round((ms - T0) / 86_400_000)}` };
+
+test("weeks are bars on one baseline, as high as their value, with this week marked", () => {
+  const model = weeksModel(weeksOf(2, 4, 1), SIZE, inHours);
+  const heights = model.bars.map((bar) => model.plot.bottom - bar.top);
+  assert.ok(Math.abs(heights[1] - heights[0] * 2) < 0.2 && Math.abs(heights[0] - heights[2] * 2) < 0.2);
+  assert.deepEqual(model.bars.map(({ current }) => current), [false, false, true]);
+});
+
+test("bars keep apart and stay inside the chart", () => {
+  const { bars, plot } = weeksModel(weeksOf(2, 4, 1, 3), SIZE, inHours);
+  assert.ok(bars[0].x - bars[0].width / 2 >= plot.left && bars.at(-1).x + bars.at(-1).width / 2 <= plot.right);
+  for (let i = 1; i < bars.length; i += 1) assert.ok(bars[i].x - bars[i - 1].x - bars[i].width >= 2);
+});
+
+test("a week without a ride has no bar but can still be read out", () => {
+  const [, rest] = weeksModel(weeksOf(2, 0, 1), SIZE, inHours).bars;
+  assert.equal(rest.path, null);
+  assert.equal(rest.value, 0);
+});
+
+test("the weeks' axis has a few round values from zero up, over the highest bar", () => {
+  assert.deepEqual(weeksModel(weeksOf(2, 5.2, 1), SIZE, inHours).yTicks.map(({ label }) => label), ["0 h", "2 h", "4 h", "6 h"]);
+  assert.deepEqual(weeksModel(weeksOf(0.3), SIZE, inHours).yTicks.map(({ label }) => label), ["0 h", "0.1 h", "0.2 h", "0.3 h"]);
+});
+
+test("dates under the weeks count back from this one and keep their distance", () => {
+  const { xTicks } = weeksModel(weeksOf(...Array(12).fill(1)), { width: 360, height: 180 }, inHours);
+  assert.equal(xTicks.at(-1).label, "d77");
+  for (let i = 1; i < xTicks.length; i += 1) assert.ok(xTicks[i].x - xTicks[i - 1].x >= 64);
+});
+
+test("no chart while no week has a ride", () => {
+  assert.equal(weeksModel(weeksOf(0, 0), SIZE, inHours), null);
 });
