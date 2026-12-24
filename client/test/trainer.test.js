@@ -98,11 +98,11 @@ test("uses FTMS when it is the only source", () => {
 
 // --- Connecting to trainers ------------------------------------------------
 
-test("asks the browser for FTMS or Cycling Power trainers", async () => {
+test("asks the browser for FTMS or Cycling Power trainers and speed sensors", async () => {
   const { bluetooth } = await connect({ services: { [FTMS]: { [BIKE_DATA]: {} } } });
   const request = bluetooth.requests[0];
-  assert.deepEqual(request.filters, [{ services: [FTMS] }, { services: [CPS] }]);
-  assert.deepEqual(request.optionalServices, [FTMS, CPS]);
+  assert.deepEqual(request.filters, [{ services: [FTMS] }, { services: [CPS] }, { services: [CSC] }]);
+  assert.deepEqual(request.optionalServices, [FTMS, CPS, CSC]);
 });
 
 test("delivers FTMS data and takes control", async () => {
@@ -328,4 +328,58 @@ test("a treadmill packet without the speed keeps the last one", async () => {
 test("a treadmill ride counts as estimated: no Strava, no ride files", async () => {
   const { trainer } = await treadmill();
   assert.deepEqual([deviceKind(trainer), hasRealPowerSource(trainer), canExportRide(trainer)], ["treadmill", false, false]);
+});
+
+// --- Speed sensors on a classic trainer (#253) -------------------------------
+
+const CSC = 0x1816;
+const CSC_DATA = 0x2a5b;
+const speedSensor = (options) => connect({ services: { [CSC]: { [CSC_DATA]: {} } } }, options);
+/** Wheel turns so far at a time in 1/1024 s. */
+const wheel = (turns, time) => [0x01, turns & 0xff, turns >> 8, 0, 0, time & 0xff, time >> 8];
+
+test("a speed sensor's wheel turns become power on the rider's trainer", async () => {
+  const { trainer, characteristics, readings } = await speedSensor();
+  trainer.setup = { type: "magnetic", wattsAt30: 200, wheelMm: 2000 };
+  characteristics[CSC_DATA].notify(wheel(100, 0));
+  // 25 turns of 2 m in 6 s: 30 km/h.
+  characteristics[CSC_DATA].notify(wheel(125, 6 * 1024));
+  assert.equal(readings.at(-1).power, 200);
+});
+
+test("a wheel that stopped is 0 W after a moment", async () => {
+  let now = 0;
+  const { characteristics, readings } = await speedSensor({ now: () => now });
+  characteristics[CSC_DATA].notify(wheel(100, 0));
+  characteristics[CSC_DATA].notify(wheel(104, 1024));
+  assert.ok(readings.at(-1).power > 0);
+  now = 4000;
+  characteristics[CSC_DATA].notify(wheel(104, 1024));
+  assert.equal(readings.at(-1).power, 0);
+});
+
+test("a cadence sensor alone gives no power", async () => {
+  const { characteristics, readings } = await speedSensor();
+  characteristics[CSC_DATA].notify([0x02, 10, 0, 0, 4]);
+  assert.deepEqual(readings, []);
+});
+
+test("a trainer that measures power is never estimated from its speed", async () => {
+  const { trainer } = await connect({ services: { [CPS]: { [POWER]: {} }, [CSC]: { [CSC_DATA]: {} } } });
+  assert.equal(deviceKind(trainer), "trainer");
+});
+
+test("a speed sensor whose counter starts again gives no power for that jump", async () => {
+  const { characteristics, readings } = await speedSensor();
+  characteristics[CSC_DATA].notify(wheel(5000, 0));
+  characteristics[CSC_DATA].notify(wheel(5004, 1024));
+  const riding = readings.at(-1).power;
+  characteristics[CSC_DATA].notify(wheel(2, 2048));
+  characteristics[CSC_DATA].notify(wheel(6, 3072));
+  assert.deepEqual([Math.max(...readings.map((r) => r.power)), readings.at(-1).power], [riding, riding]);
+});
+
+test("a ride with a speed sensor counts as estimated", async () => {
+  const { trainer } = await speedSensor();
+  assert.deepEqual([deviceKind(trainer), hasRealPowerSource(trainer), canExportRide(trainer), couldControlResistance(trainer)], ["speed", false, false, false]);
 });

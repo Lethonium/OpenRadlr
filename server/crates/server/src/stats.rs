@@ -31,7 +31,7 @@ impl Distance {
             DeviceKind::Trainer => self.trainer_m += metres,
             DeviceKind::Paddle => self.paddle_m += metres,
             // Neither keyboard nor estimated power is measured. Workouts stay parked.
-            DeviceKind::Sim | DeviceKind::Hr | DeviceKind::Treadmill | DeviceKind::Workout => {}
+            DeviceKind::Sim | DeviceKind::Hr | DeviceKind::Treadmill | DeviceKind::Speed | DeviceKind::Workout => {}
         }
     }
 }

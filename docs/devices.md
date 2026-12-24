@@ -9,6 +9,7 @@ for native builds and testing.
 | --- | --- | --- |
 | Smart trainers (e.g. Wahoo KICKR Core, Van Rysel D500) | Bluetooth FTMS `0x1826` and/or Cycling Power `0x1818` | Supported: power, cadence, simulation mode |
 | Treadmills | Bluetooth FTMS `0x1826` with *Treadmill Data* `0x2ACD` | Read only, with estimated power. Tested with byte fixtures only: [reports welcome](https://github.com/Lethonium/OpenRadlr/issues/45) |
+| Speed sensors on a trainer without electronics | Bluetooth Cycling Speed and Cadence `0x1816` | Read only, with estimated power. Tested with byte fixtures only |
 | Heart rate straps | Bluetooth Heart Rate `0x180D` | Supported, shown locally only |
 | Power meters (pedals, crank, spider) next to a trainer | Bluetooth Cycling Power `0x1818` | Supported: power, and cadence if the meter counts crank turns. Tested with byte fixtures only |
 | Zwift Cog (single gear) | none — a passive sprocket | Supported via virtual shifting over FTMS |
@@ -79,6 +80,25 @@ bike; the game turns your run into watts.
   recording knows trainers only.
 - As with power from heart rate, others see that it is an estimate. Group rides are open. There are
   no races, achievements, goals, ride files or Strava upload.
+
+## Speed sensors on a classic trainer
+
+A trainer without electronics works with a Bluetooth speed sensor on the rear wheel (#253). It connects
+with the trainer's button.
+
+- **The rider's trainer** is set under the button: fluid, magnetic or wind, its watts at 30 km/h, and the
+  tyre's circumference. The trainer's manual or its maker's website shows the watts at a speed. The
+  settings stay on this device.
+- **The estimate** (`ble/speedSensor.js`) follows the shape of the resistance: a magnetic trainer grows
+  with the speed, wind and fluid grow mostly with its cube. The curve goes through the rider's own watts at
+  30 km/h. Tyre pressure, roller pressure and temperature change the real number.
+- **Measured power goes first.** A device that also has FTMS or Cycling Power is read there instead.
+- A speed above 120 km/h is left out: the sensor's counter started again.
+- In the Android app the ride is recorded only while the app is open and in front, as with a treadmill.
+- A sensor for cadence only gives no power, so the ride says that no data arrives.
+- The road does not change the resistance: shift gears to feel a climb.
+- The same rules as for every estimate: others see it, group rides are open, and there are no races,
+  achievements, goals, ride files or Strava upload.
 
 ## Diagnostics
 

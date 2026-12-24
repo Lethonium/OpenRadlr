@@ -7,7 +7,8 @@ import { nativeControl, enrichNativeSample } from "./native/backgroundRide.js";
 import { renderAndroidAppLink, renderExternalLink } from "./view/externalLink.js";
 import { loadAnalytics } from "./analytics.js";
 import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
-import { estimateBadge } from "./ble/deviceKinds.js";
+import { estimateBadge, estimateNote, estimateNoteKey } from "./ble/deviceKinds.js";
+import { SPEED_SENSOR_KEY, TRAINER_TYPES, savedSetup } from "./ble/speedSensor.js";
 import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, PowerMeter, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasEstimatedPower, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
 import { KnownDevices, grantedDevices, whenInRange } from "./ble/knownDevices.js";
 import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
@@ -1455,6 +1456,8 @@ function initSetup() {
   // The gears show with a trainer that can change resistance (useTrainer), not before.
   $("gear-settings").hidden = true;
   $("virtual-shifting").addEventListener("change", showShiftingSettings);
+  $("speed-sensor-watts").addEventListener("input", (event) => changeSpeedSensor({ wattsAt30: Number(event.target.value) }));
+  $("speed-sensor-wheel").addEventListener("input", (event) => changeSpeedSensor({ wheelMm: Number(event.target.value) }));
   // Name, weight, FTP and settings are kept as they change, not only when riding.
   $("profile-form").addEventListener("change", keepFormEdits);
   $("share-effort").addEventListener("change", (event) => {
@@ -2798,8 +2801,11 @@ function connected(kind, device) {
 /** What the browser's device window should list, for the line's hint while it is open. */
 const CHOOSER_NAMES = () => ({ trainer: t("setup.chooser.trainer"), hr: t("setup.chooser.hr"), meter: t("setup.chooser.meter"), controller: t("setup.chooser.controller") });
 
+/** What connects on the trainer's line. */
+const BLUETOOTH_KINDS = ["trainer", "treadmill", "speed"];
+
 /** The real trainer on the line (paddles and the simulator aren't Bluetooth devices). */
-const lineTrainer = () => (app.trainer && ["trainer", "treadmill"].includes(deviceKind(app.trainer)) ? app.trainer : null);
+const lineTrainer = () => (app.trainer && BLUETOOTH_KINDS.includes(deviceKind(app.trainer)) ? app.trainer : null);
 
 /** The power meter counts next to a real trainer only; next to an estimated source it could not make the ride a measured one. */
 const ridingMeter = () => (app.trainer && deviceKind(app.trainer) === "trainer" ? app.powerMeter : null);
@@ -3007,7 +3013,7 @@ function applyRideMode(mode) {
     const trainer = new HeartRateTrainer({ ...savedAnchors(readSetting(HEART_POWER_KEY)), ftp: Number($("ftp").value) });
     trainer.pair(app.heartRateMonitor);
     useTrainer(trainer);
-  } else if (mode === "trainer" && kind && kind !== "trainer" && kind !== "treadmill") {
+  } else if (mode === "trainer" && kind && !BLUETOOTH_KINDS.includes(kind)) {
     dropTrainer();
     initKnownDevices(["trainer"]);
   } else return;
@@ -3020,6 +3026,7 @@ function dropTrainer() {
   app.trainer = null;
   renderDeviceLines();
   $("power-only-note").hidden = true;
+  $("speed-sensor-setup").hidden = true;
   $("virtual-shifting-row").hidden = true;
   showShiftingSettings();
 }
@@ -3074,6 +3081,34 @@ function trainerLabel(trainer) {
 }
 
 
+let speedSensorTypes = null;
+
+/** The classic trainer behind a speed sensor: its kind, its watts at 30 km/h and the tyre. */
+function renderSpeedSensor() {
+  const { type, wattsAt30, wheelMm } = app.trainer.setup;
+  speedSensorTypes ??= createChoiceGroup({
+    root: $("speed-sensor-type"),
+    kind: "seg",
+    options: [],
+    value: type,
+    label: t("speedSensor.type"),
+    onPick: (picked) => changeSpeedSensor({ type: picked, wattsAt30: TRAINER_TYPES[picked].wattsAt30 }),
+  });
+  speedSensorTypes.setOptions([{ id: "fluid", label: t("speedSensor.fluid") }, { id: "magnetic", label: t("speedSensor.magnetic") }, { id: "wind", label: t("speedSensor.wind") }], type);
+  $("speed-sensor-watts").value = String(wattsAt30);
+  $("speed-sensor-watts-label").textContent = t("speedSensor.watts", { speed: `${formatNumber((30 * 1000) / unitMetres(), unitMetres() === 1000 ? 0 : 1)} ${speedUnit()}` });
+  $("speed-sensor-watts-value").textContent = `${wattsAt30} W`;
+  $("speed-sensor-wheel").value = String(wheelMm);
+  $("speed-sensor-wheel-value").textContent = `${wheelMm} mm`;
+}
+
+function changeSpeedSensor(change) {
+  if (!app.trainer?.isSpeedSensor) return;
+  app.trainer.setup = { ...app.trainer.setup, ...change };
+  writeSetting(SPEED_SENSOR_KEY, JSON.stringify(app.trainer.setup));
+  renderSpeedSensor();
+}
+
 /** What the trainer lets us do: label, the note, virtual shifting. Again whenever control changes. */
 function showTrainerControl(trainer) {
   const controllable = canControl(trainer);
@@ -3083,7 +3118,9 @@ function showTrainerControl(trainer) {
   const could = couldControlResistance(trainer);
   renderDeviceLine("trainer");
   $("power-only-note").hidden = controllable || paddles;
-  $("power-only-note").textContent = blocked ? t("devices.blockedNote") : trainer.isTreadmill ? t("treadmill.setupNote") : t("devices.powerOnlyNoteLong");
+  $("power-only-note").textContent = blocked ? t("devices.blockedNote") : trainer.isTreadmill ? t("treadmill.setupNote") : trainer.isSpeedSensor ? t("speedSensor.setupNote") : t("devices.powerOnlyNoteLong");
+  $("speed-sensor-setup").hidden = !trainer.isSpeedSensor;
+  if (trainer.isSpeedSensor) renderSpeedSensor();
   // Power-only trainers: no ERG, no virtual shifting. A blocked one keeps the rider's choice for when it's free.
   $("virtual-shifting").disabled = !could;
   $("virtual-shifting-row").hidden = !could;
@@ -3097,11 +3134,12 @@ function showTrainerControl(trainer) {
 function useTrainer(trainer) {
   app.trainer?.disconnect();
   app.trainer = trainer;
+  if (trainer.isSpeedSensor) trainer.setup = savedSetup(readSetting(SPEED_SENSOR_KEY));
   app.lastTrainerDataAt = null;
   showTrainerControl(trainer);
   trainer.on("control", () => showTrainerControl(trainer));
 
-  // A treadmill has no use for a power meter's row.
+  // A treadmill or a speed sensor has no use for a power meter's row.
   if (hasEstimatedPower(trainer)) $("addon-meter").hidden = true;
 
   // Live check on the setup screen: the rider sees right away whether data arrives.
@@ -4233,9 +4271,11 @@ async function startNativeRide() {
 
 function startRoad({ simulated, setSimPower }) {
   $("hr-race-note").hidden = !hasEstimatedPower(app.trainer);
-  const raceNote = app.trainer instanceof HeartRateTrainer ? "hrPower.note" : "treadmill.note";
-  $("hr-race-note").dataset.i18n = raceNote;
-  $("hr-race-note").textContent = t(raceNote);
+  const raceNote = estimateNoteKey(deviceKind(app.trainer));
+  if (raceNote) {
+    $("hr-race-note").dataset.i18n = raceNote;
+    $("hr-race-note").textContent = t(raceNote);
+  }
   $("start-race").addEventListener("click", () => app.connection.startRace(Number($("race-laps").value)));
   $("leave-race").addEventListener("click", () => app.connection.leaveRace());
   $("race-call-button").addEventListener("click", () => toggleRace());
@@ -5703,7 +5743,7 @@ function profileRideItem(row, record, backedUp = false) {
   name.className = "profile-ride-name";
   title.append(name);
   if (row.device) {
-    const icon = document.querySelector(`.mode-card[data-mode="${{ paddle: "paddles", treadmill: "trainer" }[row.device] ?? row.device}"] svg`)?.cloneNode(true);
+    const icon = document.querySelector(`.mode-card[data-mode="${{ paddle: "paddles", treadmill: "trainer", speed: "trainer" }[row.device] ?? row.device}"] svg`)?.cloneNode(true);
     if (icon) {
       icon.setAttribute("role", "img");
       icon.setAttribute("aria-label", estimateBadge(row.device) ?? (row.device === "paddle" ? t("devices.paddlesLabel") : t("start.simulator")));
@@ -6751,7 +6791,7 @@ function openFinish() {
   $("finish-note").textContent = empty
     ? t("finish.note.tooShort")
     : !exportable
-      ? t(app.trainer instanceof HeartRateTrainer ? "hrPower.note" : hasEstimatedPower(app.trainer) ? "treadmill.note" : "finish.note.paddle")
+      ? (estimateNote(deviceKind(app.trainer)) ?? t("finish.note.paddle"))
       : !measured ? t("finish.note.simulated") : "";
   $("finish-retained").hidden = !app.finishRecoverable || app.rideSaved;
   setupFinishUpload();

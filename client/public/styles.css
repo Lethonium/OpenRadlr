@@ -1078,6 +1078,12 @@ label output {
   transition: border-color 0.2s ease;
 }
 
+/* The trainer's type and the values of a speed sensor on its wheel. */
+.speed-sensor {
+  display: grid;
+  gap: 12px;
+}
+
 .device-text {
   display: grid;
   gap: 1px;

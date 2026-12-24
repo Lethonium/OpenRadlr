@@ -30,6 +30,7 @@ import {
   parseTreadmillData,
 } from "./ftms.js";
 import { isEstimate } from "./deviceKinds.js";
+import { MAX_WHEEL_KMH, SPEED_CADENCE_MEASUREMENT, SPEED_CADENCE_SERVICE, parseSpeedCadence, savedSetup, speedPower } from "./speedSensor.js";
 import { treadmillPower } from "./treadmillPower.js";
 import { ReadingMerger } from "./readingMerger.js";
 import { Reconnector } from "./reconnector.js";
@@ -63,7 +64,8 @@ export function isBluetoothAvailable(nav = globalThis.navigator) {
  * trainer offers; both are merged (see ReadingMerger).
  * Control: FTMS control point (simulation mode). If control fails the trainer
  * still delivers data, it just does not change resistance.
- * A treadmill that speaks FTMS connects here too, see `isTreadmill`.
+ * A treadmill that speaks FTMS connects here too (see `isTreadmill`), and so does a speed sensor on a
+ * trainer without electronics (see `isSpeedSensor`).
  */
 export class SmartTrainer extends Emitter {
   #device;
@@ -87,6 +89,10 @@ export class SmartTrainer extends Emitter {
    */
   isTreadmill = false;
   weightKg = DEFAULT_WEIGHT_KG;
+  /** A speed sensor: power is estimated from the wheel speed and `setup`, the rider's trainer. */
+  isSpeedSensor = false;
+  setup = savedSetup(null);
+  #wheel = new CadenceCalculator();
   #timers;
   connected = false;
 
@@ -145,8 +151,8 @@ export class SmartTrainer extends Emitter {
    */
   static async connect(bluetooth = globalThis.navigator.bluetooth, { names, isTaken = () => false, ...options } = {}) {
     const device = await bluetooth.requestDevice({
-      filters: names?.length ? names.map((name) => ({ name })) : [{ services: [FTMS_SERVICE] }, { services: [CYCLING_POWER_SERVICE] }],
-      optionalServices: [FTMS_SERVICE, CYCLING_POWER_SERVICE],
+      filters: names?.length ? names.map((name) => ({ name })) : [{ services: [FTMS_SERVICE] }, { services: [CYCLING_POWER_SERVICE] }, { services: [SPEED_CADENCE_SERVICE] }],
+      optionalServices: [FTMS_SERVICE, CYCLING_POWER_SERVICE, SPEED_CADENCE_SERVICE],
     });
     options.log?.info(`Selected "${device.name ?? "unnamed"}"`);
     if (isTaken(device)) throw Object.assign(new Error(t("setup.err.sameMeter")), { code: "SAME_DEVICE" });
@@ -181,8 +187,11 @@ export class SmartTrainer extends Emitter {
     const controlPoint = ftms && (await optionalCharacteristic(ftms, CONTROL_POINT, "FTMS Control Point", log)); // i18n-ok
     const treadmillData = ftms && !bikeData && (await optionalCharacteristic(ftms, TREADMILL_DATA, "Treadmill Data", log)); // i18n-ok
     const powerMeasurement = !treadmillData && cps && (await optionalCharacteristic(cps, CYCLING_POWER_MEASUREMENT, "Cycling Power Measurement", log)); // i18n-ok
+    // Last: many power meters and trainers offer it too, and measured power is better than an estimate.
+    const csc = !bikeData && !powerMeasurement && !treadmillData && (await optionalService(server, SPEED_CADENCE_SERVICE, "Speed and Cadence", log)); // i18n-ok
+    const speedCadence = csc && (await optionalCharacteristic(csc, SPEED_CADENCE_MEASUREMENT, "Speed and Cadence Measurement", log)); // i18n-ok
 
-    if (!bikeData && !powerMeasurement && !treadmillData) {
+    if (!bikeData && !powerMeasurement && !treadmillData && !speedCadence) {
       device.gatt.disconnect();
       throw new Error(t("devices.error.noData"));
     }
@@ -203,12 +212,19 @@ export class SmartTrainer extends Emitter {
       powerMeasurement.addEventListener("characteristicvaluechanged", this.#onPowerMeasurement);
       if (await subscribe(powerMeasurement, "Cycling Power Measurement", log)) this.sources.push("cps"); // i18n-ok
     }
+    if (speedCadence) {
+      this.#cadence = new CadenceCalculator();
+      this.#wheel = new CadenceCalculator();
+      speedCadence.addEventListener("characteristicvaluechanged", this.#onSpeedCadence);
+      if (await subscribe(speedCadence, "Speed and Cadence Measurement", log)) this.sources.push("csc"); // i18n-ok
+    }
     if (this.sources.length === 0) {
       device.gatt.disconnect();
       throw new Error(t("devices.error.noSubscribe"));
     }
 
     this.isTreadmill = Boolean(treadmillData);
+    this.isSpeedSensor = Boolean(speedCadence);
     this.#controlPoint = (!this.isTreadmill && controlPoint) || null;
     if (this.isTreadmill) log?.info("A treadmill: read only, power is estimated");
     else if (controlPoint) await this.#takeControl();
@@ -232,6 +248,22 @@ export class SmartTrainer extends Emitter {
     // A treadmill may split its fields over several packets: what is missing stays as it was.
     this.#belt = { ...this.#belt, ...parsed };
     this.emit("data", { power: treadmillPower({ ...this.#belt, weightKg: this.weightKg }) });
+  };
+
+  #onSpeedCadence = (event) => {
+    const parsed = parseSpeedCadence(event.target.value);
+    this.log?.packet("csc", event.target.value, parsed);
+    const reading = {};
+    if (parsed.crankRevolutions !== undefined) {
+      reading.cadence = this.#cadence.update({ revolutions: parsed.crankRevolutions, eventTime: parsed.crankEventTime }, this.#now()) ?? undefined;
+    }
+    // A cadence sensor alone says nothing about power: no reading, so the ride says that no data arrives.
+    if (parsed.wheelRevolutions === undefined) return;
+    const rpm = this.#wheel.update({ revolutions: parsed.wheelRevolutions % 0x10000, eventTime: parsed.wheelEventTime }, this.#now()) ?? 0;
+    const speedKmh = (rpm * 60 * this.setup.wheelMm) / 1e6;
+    // Faster than any trainer's wheel: the sensor's counter started again.
+    if (speedKmh > MAX_WHEEL_KMH) return;
+    this.emit("data", { ...reading, power: speedPower(speedKmh, this.setup) });
   };
 
   #onPowerMeasurement = (event) => {
@@ -648,6 +680,7 @@ export function deviceKind(trainer) {
   if (trainer instanceof PaddleTrainer) return "paddle";
   if (trainer instanceof SimulatedTrainer) return "sim";
   if (trainer?.isTreadmill) return "treadmill";
+  if (trainer?.isSpeedSensor) return "speed";
   return "trainer";
 }
 
