@@ -5,7 +5,7 @@
 ## Context
 
 The bay (ADR 0057) is to grow into a map of its own with the same density: four islands and many small ones on 5 × 5
-squares of 1,280 m, about 7 km² of land, with a mountain of 1,000 m.
+squares of 1,280 m, about 7 km² of land, with a mountain of 300 m.
 Its engine built one square, once, behind the loading screen, and everything in it assumed that square: heights on the
 page's main thread, the sea's maps, the pictures on the ground, the hills behind it as painted scenery. Many times that
 would neither load in time nor fit into a phone.

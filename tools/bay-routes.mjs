@@ -79,7 +79,7 @@ function climb() {
   return {
     id: "the-climb",
     name: "The Climb",
-    description: "From the fishing port through the olive terraces and the village square, up the hairpins and round the mountain to the chapel at 1,000 m, and the same road home.",
+    description: "From the fishing port through the olive terraces and the village square, once round the mountain above the sea, then up the hairpins to the chapel at 300 m, and the same road home.",
     loop: true,
     lanes: 2,
     seed: 370,

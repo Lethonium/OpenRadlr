@@ -1,7 +1,8 @@
 # Islands in the bay's style
 
 Date: 2026-12-24 · Branch: `feat/bay` (PR #300) · Status: approved by the owner on 2026-12-24;
-changed the same day from one island to four (map approved by the owner: "Yes, this looks absolutely great")
+changed the same day from one island to four (map approved by the owner: "Yes, this looks absolutely great"),
+and from a mountain of 1,000 m to one of 300 m after the owner had ridden it
 
 ## Why
 
@@ -11,13 +12,16 @@ visual detail", with beach, forest, mountains to climb and a small village, and 
 
 Two wishes came later and changed the shape of it: instead of one island several of the size of one to three bays, with
 small ones scattered between them and long bridges, so that there is water between them for rowing (issue #302); and a real
-climb: "300 meters is not enough. I think we should aim more like 1,000 meters."
+climb: "300 meters is not enough. I think we should aim more like 1,000 meters." That was built and ridden, and did not work on an
+island of this size: "the mountain is just way too large and steep. [...] Lets keep the island there but let's try a way more realistic
+300m mountain".
 
 ## Goals
 
 - Four islands around a sheltered inner sea, on which every place that can be reached looks as finished as the bay.
 - Variety within one ride: beach, pine wood, bare mountain, stone village, olive terraces, harbour, bridges over the sea.
-- A real climb to 1,000 m with hairpins, and once around the mountain, to a summit from which all islands can be seen.
+- A climb to 300 m on a mountain that looks as if it had always stood there: once around it above the sea, then hairpins to a summit from
+  which all islands can be seen.
 - Water between the islands that is worth rowing on.
 - Four routes that share roads, so riders meet. People on foot can go everywhere.
 - It runs on the owner's tablet, phone and MacBook as well as the bay does.
@@ -79,7 +83,7 @@ x is east, z is south, metres; the bay's middle is the origin and the middle of 
 
 | Island | Size | What it is |
 |---|---|---|
-| **Mountain Island**, west | about 2 bays | Grey limestone up to 1,000 m, steep on three sides, a broad ridge in the south for the road. Fishing port and olive terraces in the south, the village on the slope at about 90 m, a chapel ruin on the summit |
+| **Mountain Island**, west | about 2 bays | Grey limestone up to 300 m, with ridges and valleys as water leaves them, wooded slopes that run out gently to the sea. Fishing port and olive terraces in the south, the village on the slope at about 35 m, a chapel ruin on the summit |
 | **Bay Island**, middle | about 1 bay | The bay as it is; the coast is drawn around its square |
 | **Forest Island**, south | 0.6 | Closed pine and holm oak wood, a gorge, an old charcoal clearing |
 | **Beach Island**, east | 0.7 | 900 m of pale sand, dunes, a beach bar, the harbour with a mole and a slipway |
@@ -122,7 +126,7 @@ are measured.
 | Route | Way | Length | Climbing |
 |---|---|---|---|
 | **The Bay** | unchanged | 3.5 km | 87 m |
-| **The Climb** | Fishing port, terraces, village square, hairpins up the ridge, once around the mountain between 600 and 900 m, hairpins to the chapel; the same road back down | 28 km a lap: 13.9 km up, 13.9 km down | 970 m |
+| **The Climb** | Fishing port, terraces, village square, once around the mountain, hairpins on its southern shoulder to the chapel; the same road back down | 14.3 km a lap: 7.1 km up, 7.1 km down | 280 m |
 | **Island Hopping** | Over all four islands and their bridges | 10.8 km | about 200 m |
 | **Forest Round** | Around Forest Island | 2.3 km | about 60 m |
 

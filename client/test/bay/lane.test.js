@@ -103,7 +103,7 @@ test("the flights along a big drop have walls too, with open stretches between t
     if (bendAt(i).radius < 150 || points[i].y - islandShape(...beside(i, side * 8)) < 4) continue;
     steep++; if (walled.some((w) => w.side === side && w.from <= points[i].s && w.to >= points[i].s)) safe++;
   }
-  assert.ok(steep > 300 && safe > 0.35 * steep && safe < 0.7 * steep, `${safe} of ${steep}`);
+  assert.ok(steep > 100 && safe > 0.35 * steep && safe < 0.7 * steep, `${safe} of ${steep}`);
   assert.ok(Math.max(...walled.map(({ from, to }) => to - from)) < 420);
 });
 

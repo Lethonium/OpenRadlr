@@ -64,9 +64,9 @@ test("there is a wood on the lower slopes and none at the top", () => {
   assert.ok(of.village.trees.length > 2000, `${of.village.trees.length} trees at the village`);
   for (const { layout, trees, shrubs } of grown) {
     assert.ok(shrubs.length > 700, `${layout.id}: ${shrubs.length} shrubs`);
-    assert.deepEqual(trees.filter(({ y }) => y > 830), []);
+    assert.deepEqual(trees.filter(({ y }) => y > 275), []);
   }
-  for (const id of ["summit", "mountain", "west-flank", "village"]) assert.ok(of[id].rocks.length > 500, `${id}: ${of[id].rocks.length} rocks`);
+  for (const id of ["summit", "mountain", "west-flank", "village"]) assert.ok(of[id].rocks.length > 400, `${id}: ${of[id].rocks.length} rocks`);
 });
 
 test("fewer plants are fewer of the same", () => {

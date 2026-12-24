@@ -318,7 +318,7 @@ export default {
   "route.bay.name": "The Bay",
   "route.bay.description": "Los senderos de una pequeña bahía: la playa, el pinar, el puente estrecho, el puerto y vuelta. También puedes explorarla a pie, sin rodillo.",
   "route.the-climb.name": "The Climb",
-  "route.the-climb.description": "Desde el puerto pesquero, por los bancales de olivos y la plaza del pueblo, por las curvas de herradura y alrededor de la montaña hasta la ermita a 1000 m; vuelta por la misma carretera.",
+  "route.the-climb.description": "Desde el puerto pesquero, por los bancales de olivos y la plaza del pueblo, la vuelta a la montaña sobre el mar y luego las curvas de herradura hasta la ermita a 300 m; vuelta por la misma carretera.",
   "route.cape-loop.name": "Cape Loop",
   "route.cape-loop.description": "Por las playas de la costa sur, sobre los acantilados bajos del cabo sureste y de vuelta por el valle y las bahías del oeste.",
   "route.col-de-la-forge.name": "Col de la Forge",

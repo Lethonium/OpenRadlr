@@ -1,11 +1,11 @@
-// What grows on the slopes that the climb winds up, by height: a wood of pines and holm oaks up to about 450 m, scrub to 750 m, above that bare
-// grey karst with cushions between the rocks. All areas that the
-// climb passes above the port share it, so nobody sees where one ends.
+// What grows on the slopes that the climb winds up, by height: a wood of pines and holm oaks up to about 170 m, scrub and
+// single trees to 250 m, above that bare grey karst with cushions between the rocks. All areas that the climb passes above the port share it, so
+// nobody sees where one ends.
 import { clamp, lerp, makeNoise, smoothstep } from '../../core/noise.js';
 import { beltAt } from '../../island/massif.js';
 const N = makeNoise(431);
 
-/** Closed wood below, single trees up to 800 m. */
+/** Closed wood below, single trees almost up to the top. */
 export function slopeWood(x, z, h) {
   const patch = N.fbm(x * 0.011, z * 0.011, 3), belt = beltAt(h), up = belt + 55 * patch, closed = smoothstep(-0.32, 0.12, patch) * (1 - smoothstep(175, 262, up));
   return clamp(Math.max(closed, 0.16 * (1 - smoothstep(262, 322, belt)) * smoothstep(-0.2, 0.2, N.n2(x * 0.02 + 7, z * 0.02))));

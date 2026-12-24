@@ -177,7 +177,7 @@ For this to look right, routes on one map must agree where they meet:
 `routes/drafts/` holds routes that are not finished: the server reads only
 `*.json` directly in `routes/`. To try one, copy it into the folder that your
 server reads (`OPENRADLR_ROUTES_DIR`). *The Climb* on the bay's islands waits
-there (28 km a lap, 970 m up, from the fishing port to the summit and back).
+there (14.3 km a lap, 280 m up, from the fishing port to the summit and back).
 
 *The Bay* and *The Climb* share the map `bay-island`. Both files and the map
 come from `make bay-routes`; the island itself has its own engine

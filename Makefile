@@ -217,6 +217,10 @@ check: lint test ## Everything CI runs
 routes: ## Regenerate the bundled map's road network and routes (tools/valley-map.mjs)
 	$(NODE) tools/valley-map.mjs
 
+.PHONY: bay-mountain
+bay-mountain: ## Grow the mountain of the bay's islands (tools/bay-mountain.mjs)
+	$(NODE) tools/bay-mountain.mjs
+
 .PHONY: bay-climb
 bay-climb: ## Trace the climb of the bay's islands on the bare mountain (tools/bay-climb.mjs)
 	$(NODE) tools/bay-climb.mjs

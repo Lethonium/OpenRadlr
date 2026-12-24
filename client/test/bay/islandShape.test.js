@@ -30,15 +30,15 @@ test("the ground runs on over the bay's edge without a step", () => {
       assert.ok(Math.abs(islandShape(...inside) - islandShape(...beyond)) < 0.6, `${name} at ${s}`);
 });
 
-test("the summit is the highest place, at about 1,000 m", () => {
+test("the summit is the highest place, at about 300 m", () => {
   const top = [...survey(20)].reduce((a, b) => (b[2] > a[2] ? b : a));
-  assert.ok(top[2] > 995 && top[2] < 1020, `${top}`);
+  assert.ok(top[2] > 295 && top[2] < 308, `${top}`);
   assert.equal(areaAt(top[0], top[1]).id, "summit");
 });
 
 test("the village lies on the slope", () => {
   const height = islandShape(-1390, 410);
-  assert.ok(height > 80 && height < 95, `${height}`);
+  assert.ok(height > 30 && height < 50, `${height}`);
 });
 
 test("the sea is all around", () => {
@@ -115,7 +115,7 @@ function sees([x, z, up], [tx, tz, tup]) {
 }
 const square = CLIMB.points.find((p) => p.s >= CLIMB.square);
 
-for (const [name, x, z] of [["the square", square.x, square.z], ["the port", CLIMB.points[0].x, CLIMB.points[0].z], ["the bay's middle", 0, 0], ["the bay's beach", -215, 40], ["the beach island", 1900, 700], ["the forest island", 100, 1850], ["the captain's house", -96, 218]])
+for (const [name, x, z] of [["the square", square.x, square.z], ["the port", CLIMB.points[0].x, CLIMB.points[0].z], ["the bay's middle", 0, 0], ["the boats off the bay's beach", -100, 150], ["the beach island", 1900, 700], ["the forest island", -300, 1500]])
   test(`from beside the chapel one sees ${name}`, () => {
     const around = Array.from({ length: 16 }, (_, i) => [SUMMIT.x + 25 * Math.cos((i * Math.PI) / 8), SUMMIT.z + 25 * Math.sin((i * Math.PI) / 8), 1.7]);
     assert.ok(around.some((from) => sees(from, [x, z, 8])));
@@ -135,16 +135,19 @@ test("the hairpins are seen from the square", () => {
   assert.ok(seen.length > 0.2 * above.length, `${seen.length} of ${above.length}`);
 });
 
-test("the mountain is steep, but not beside the lane", () => {
-  let land = 0, steep = 0;
+test("the mountain is no wall: a walker gets up nearly everywhere, and it is not steep beside the lane", () => {
+  const slopes = [];
+  let steep = 0;
   for (let x = -2700; x < -1100; x += 8)
     for (let z = -1700; z < 700; z += 8) {
       if (islandShape(x, z) <= 0) continue;
-      land++;
       const slope = Math.hypot(islandShape(x + 1, z) - islandShape(x - 1, z), islandShape(x, z + 1) - islandShape(x, z - 1)) / 2;
+      slopes.push(slope);
       if (slope <= 1.2) continue;
       steep++;
       assert.equal(nearRoad(x, z, 10), null, `${slope} at ${x}, ${z}`);
     }
-  assert.ok(steep > 0.06 * land, `${steep} of ${land}`);
+  slopes.sort((a, b) => a - b);
+  assert.ok(steep < 0.02 * slopes.length, `${steep} of ${slopes.length}`);
+  assert.ok(slopes[slopes.length >> 1] < 0.5, `half of it is steeper than ${slopes[slopes.length >> 1]}`);
 });

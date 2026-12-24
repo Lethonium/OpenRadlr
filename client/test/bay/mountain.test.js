@@ -48,7 +48,7 @@ test("one arch still stands on the summit", () => {
   const chapel = built[0].sites.find(({ name }) => name === "chapel-ruin");
   let top = -Infinity;
   for (const [, y] of corners(chapel)) top = Math.max(top, y);
-  assert.ok(top > 1000 + 3.5 && top < 1000 + 8, `${top}`);
+  assert.ok(top > SUMMIT.y + 3.5 && top < SUMMIT.y + 8, `${top}`);
   for (const [x, , z] of corners(chapel)) assert.ok(Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 12);
 });
 

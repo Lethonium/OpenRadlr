@@ -16,6 +16,12 @@ The owner approved a new map after Task 7: four islands around an inner sea, and
 below are done and stay as they were written; **where their numbers differ from Task 6b, Task 6b counts**. Tasks 6b to 11 are the way
 from here. After Task 6b the owner rides the bare climb and says whether height and road feel right; the details come after that.
 
+## Changed again on 2026-12-24: a mountain of 300 m
+
+The owner rode Task 6b and turned the mountain down: "Ok the mountain is just way too large and steep. This isnt going anywhere. Lets keep
+the island there but let's try a way more realistic 300m mountain ok?" So **Task 6b2 replaces the form, the road and the numbers of Task
+6b**; coasts, areas and everything else of it stay. As before, the owner rides it before the details of Task 6c.
+
 ## Where this fits
 
 | Step | Adds |
@@ -36,10 +42,10 @@ from here. After Task 6b the owner rides the bare climb and says whether height 
 ## Global Constraints
 
 - Areas are squares of 1,280 m, five by five, the bay in the middle: summit (−2560, −1280), mountain (−1280, −1280), west flank (−2560, 0), village (−1280, 0), terraces (−1280, 1280). x east, z south, y up, metres.
-- The climb: 28 km a lap ±10 %, 970 m up ±10 %, "averages 7 % and is nowhere steeper than 10 %; the hairpins themselves are flatter", one climb marker in the upward direction only, a turning place at the top.
+- The climb: 14.3 km a lap ±10 %, 280 m up ±10 %, averages 4 % and is nowhere steeper than 9 %; the hairpins themselves are flatter, one climb marker in the upward direction only, a turning place at the top.
 - The road: "an old, pale, patched asphalt lane 4 m wide with stone edges, low walls on the outside of bends and along part of the steep flights, no markings".
 - The village: "About 25 houses from the bay's house kit (stone walls, tiled roofs, shutters), a church, a square with a fountain and a café under plane trees, steps between the houses, walls with bougainvillea, washing lines, cats, lamps that light up at dusk. The road goes through the square. Houses cannot be entered, except the church."
-- The mountain: grey limestone, summit at 1,000 m with a chapel ruin and a view over all islands.
+- The mountain: grey limestone, summit at 300 m with a chapel ruin and a view over all islands.
 - Each area gets three to five places composed by hand. New plants: holm oak, almond, plane tree, bougainvillea, no others.
 - The bay's square: its heights, plants, buildings, light and route stay as they are. `client/test/bay/bayHeights.json` is not touched.
 - Port and terraces are ground, road and wild plants only.
@@ -297,9 +303,24 @@ test("the steps of building an area are small", () => { /* longest synchronous s
 - [x] **Step 5: Compare** frame cost and memory with `/bay-before`, roughly, as there is no graphics card here. Memory near the top was 1.8 times the bay alone; raw ground was held after it had gone to the graphics card. Without that it is 1.35 times on a touch device and 1.33 on a computer. Time for a frame in software: no more than in the bay
 - [ ] **Step 6: Commit, push, test address,** and ask the owner to ride it
 
+### Task 6b2: A mountain of 300 m
+
+**Files:**
+- Create: `tools/bay-mountain.mjs` (`make bay-mountain`), `client/public/bay/src/island/massifGrid.js` (made by it)
+- Modify: `island/{massif,sketch,shape,air}.js`, `tools/bay-climb.mjs` (rewritten), `worlds/mountain/{buildings,layout,slopes}.js`, ground and route files, texts of the route
+- Test: `client/test/bay/{islandShape,roads,mountain,sow,lane,air,islandRoutes}.test.js`
+
+**Interfaces:** `massifHeight`, `SUMMIT`, `beltAt`, `CLIMB`, `TURNS` as before; `RIDGE` is gone; `SEAT` (`mountain/buildings.js`)
+
+- [x] **Step 1:** the tests say what is wanted: a summit at 300 m, a mountain nearly everywhere gentle enough to walk (half of it below 27°, less than 2 % too steep), a climb of 7 km and 280 m, nowhere above 9 %, once around the peak
+- [x] **Step 2:** the form is grown: the land rises while streams cut into it and steep slopes slide; towards the sea it runs out gently
+- [x] **Step 3:** the road is found: the cheapest way at a gentle grade past a few given places, without coming too close to itself
+- [x] **Step 4: Look at it** at High and with `TOUCH=1`
+- [ ] **Step 5: Commit, push, test address,** and ask the owner to ride it
+
 ### Task 6c: The mountain in detail
 
-After the owner's yes to Task 6b. Rock faces, scree and gullies of the high mountain, the balcony (a hairpin with a gap in the wall and the bay below) and the snow pit at new places beside the road, one more composed place on the way around the mountain. Tests as in Task 6.
+After the owner's yes to Task 6b2. Rock faces, scree and gullies of the high mountain, the balcony (a hairpin with a gap in the wall and the bay below) and the snow pit at new places beside the road, one more composed place on the way around the mountain. Tests as in Task 6.
 
 ### Task 7: Plants of the village
 

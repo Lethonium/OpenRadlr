@@ -21,19 +21,19 @@ function pieces({ points }) {
 }
 const lengthOf = (route) => pieces(route).reduce((sum, { length }) => sum + length, 0);
 
-test("the climb's lap is 28 km long, more or less", () => assert.ok(lengthOf(climb) > 27_200 && lengthOf(climb) < 28_200, `${lengthOf(climb)}`));
+test("the climb's lap is 14 km long, more or less", () => assert.ok(lengthOf(climb) > 13_300 && lengthOf(climb) < 14_400, `${lengthOf(climb)}`));
 
-test("the climb goes up 970 m, more or less", () => {
+test("the climb goes up 280 m, more or less", () => {
   const up = pieces(climb).reduce((sum, { rise }) => sum + Math.max(0, rise), 0);
-  assert.ok(up > 960 && up < 980, `${up}`);
+  assert.ok(up > 272 && up < 288, `${up}`);
 });
 
-test("the climb is never steeper than 10 %", () => {
+test("the climb is never steeper than 9 %", () => {
   const all = pieces(climb);
   for (let i = 0; i + 5 < all.length; i++) {
     const five = all.slice(i, i + 5);
     const grade = five.reduce((sum, { rise }) => sum + rise, 0) / five.reduce((sum, { length }) => sum + length, 0);
-    assert.ok(Math.abs(grade) <= 0.1, `${grade} at ${all[i].from}`);
+    assert.ok(Math.abs(grade) <= 0.09, `${grade} at ${all[i].from}`);
   }
 });
 

@@ -54,18 +54,19 @@ export function pathUp(K, ctx) {
   const door = [CHAPEL.x - Math.sin(CHAPEL.yaw) * 7.6, CHAPEL.z - Math.cos(CHAPEL.yaw) * 7.6], dx = door[0] - TOP.x, dz = door[1] - TOP.z, l = Math.hypot(dx, dz), from = [TOP.x + dx / l * (TOP.r + 1.4), TOP.z + dz / l * (TOP.r + 1.4)], bend = (t, off) => [from[0] + (door[0] - from[0]) * t - dz / l * off, from[1] + (door[1] - from[1]) * t + dx / l * off];
   treads(K, ctx.heightfield, [from, bend(.3, 1.6), bend(.62, -1.3), door], 1.5, { slope: .2, from: .3 });
 }
-/** A stone seat at the western rim of the level place: the sunset over the island. */
-export function summitSeat(K, ctx) { const g = K.s, x = TOP.x - 13, z = TOP.z + 1; g.frame(x, ctx.heightfield.heightAt(x, z), z, Math.PI / 2, 0); stoneSeat(g); g.frame(0, 0, 0, 0); }
+/** A stone seat at the south-western rim of the level place, beside the lane that comes in from the west: the sunset over the sea. */
+export const SEAT = Object.freeze({ x: TOP.x - 9, z: TOP.z + 9.4 });
+export function summitSeat(K, ctx) { const g = K.s, { x, z } = SEAT; g.frame(x, ctx.heightfield.heightAt(x, z), z, Math.PI / 2, 0); stoneSeat(g); g.frame(0, 0, 0, 0); }
 
 /** Where the slope breaks off below a hairpin; it looks at the bay. */
-export const BALCONY = Object.freeze({ x: -1388, z: -533, yaw: -2.1 });
+export const BALCONY = Object.freeze({ x: -1860, z: -296, yaw: -1.77 });
 export function balcony(K, ctx) {
   const { x, z, yaw } = BALCONY, hf = ctx.heightfield, R = 4.6, half = 1.25, L = 2 * half * R, toView = Math.atan2(-Math.sin(yaw), -Math.cos(yaw)), at = (u) => { const t = toView - half + u / R; return [x + Math.sin(t) * R, z + Math.cos(t) * R, t]; };
   const lowest = Math.min(...[0, .25, .5, .75, 1].map((q) => hf.heightAt(...at(q * L)))), high = (u) => { const [a, b] = at(u); return Math.max(hf.heightAt(a, b), lowest) + .62 - .3 * (1 - clamp(Math.min(u, L - u) / 1.4)) + .04 * Math.sin(u * 1.7); };
   K.frame(0, 0, 0, 0, -99); fieldWall(K, at, L, high, (a, b) => hf.heightAt(a, b)); const g = K.s, [sx, sz] = [x + Math.sin(yaw) * .8, z + Math.cos(yaw) * .8]; g.frame(sx, hf.heightAt(sx, sz), sz, yaw, 0); stoneSeat(g); g.frame(0, 0, 0, 0);
 }
 /** A round store without its roof, where snow was pressed into ice for the summer. */
-export const SNOW_PIT = Object.freeze({ x: -1474, z: -158, r: 4.4, yaw: Math.PI / 2 });
+export const SNOW_PIT = Object.freeze({ x: -1876, z: -528, r: 4.4, yaw: Math.PI / 2 });
 export function snowPit(K, ctx) {
   const { x, z, yaw } = SNOW_PIT, hf = ctx.heightfield, R = 3.7, door = Math.atan2(-Math.sin(yaw), -Math.cos(yaw)), gap = .2, L = (2 * Math.PI - 2 * gap) * R, y = hf.heightAt(x, z), at = (u) => { const t = door + gap + u / R; return [x + Math.sin(t) * R, z + Math.cos(t) * R, t]; }, g = K.s;
   K.frame(0, 0, 0, 0, -99); fieldWall(K, at, L, (u) => y + 1.75 + .1 * Math.sin(u * .8) - .75 * Math.exp(-(((u - L * .62) / 1.7) ** 2)), (a, b) => Math.min(y, hf.heightAt(a, b)), { th: .8, w: .38, h: .24, colors: [...LIMESTONE, WALLS[1], WALLS[4]] });

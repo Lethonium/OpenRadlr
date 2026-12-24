@@ -13,15 +13,15 @@ test("in the whole bay the haze is what it was", () => {
 });
 
 test("from the summit even the island furthest away shows", () => {
-  assert.ok(seen(1000, 4000) > 0.4 && seen(2, 4000) < 0.1, `${seen(1000, 4000)}`);
+  assert.ok(seen(300, 4000) > 0.4 && seen(2, 4000) < 0.1, `${seen(300, 4000)}`);
 });
 
 test("on the way up the air never gets thicker", () => {
-  for (let y = 0; y < 1000; y += 10) assert.ok(airAt(y + 10, 1) <= airAt(y, 1));
+  for (let y = 0; y < 300; y += 10) assert.ok(airAt(y + 10, 1) <= airAt(y, 1));
 });
 
 test("the sea has faded into the haze before the picture ends, however thin the air", () => {
-  const thinnest = airAt(1100, SKY.fog) / SKY.fog;
+  const thinnest = airAt(330, SKY.fog) / SKY.fog;
   assert.ok(SEA_FADE.end / Math.max(SEA_FADE.least, thinnest) < VIEW_M);
 });
 

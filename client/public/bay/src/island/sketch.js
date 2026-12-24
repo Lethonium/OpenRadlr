@@ -8,7 +8,7 @@ const N = makeNoise(5);
 export const SEA_BED = -28;
 
 // What the road asks for (roads.js), on a grid of 16 m where it has a say: exact is only needed close by.
-const PC = 16, REACH = 300, PX = GRID.x0 + 640, PZ = -1400, PW = 101, PH = 156; let pull = null; const asked = { lift: 0, near: 0 };
+const PC = 16, REACH = 300, PX = GRID.x0 + 640, PZ = -1776, PW = 101, PH = 180; let pull = null; const asked = { lift: 0, near: 0 };
 /** roadPull (roads.js), fast. near is REACH or more where the road has no say. The answer is one object, filled anew by the next call. */
 export function roadAsks(x, z) {
   const u = (x - PX) / PC, v = (z - PZ) / PC; asked.near = REACH; asked.lift = 0; if (u < 0 || v < 0 || u >= PW - 1 || v >= PH - 1) return asked;
@@ -18,21 +18,26 @@ export function roadAsks(x, z) {
   return asked;
 }
 
-/** The mountain's rock with its gullies and ribs, which keep off the road. */
+/** The mountain with smaller gullies and ribs in it than its grid holds; they keep off the road. */
 function mountain(x, z, d) {
-  const { near } = roadAsks(x, z), rock = massifHeight(x, z), top = Math.hypot(x - SUMMIT.x, z - SUMMIT.z);
-  const wild = (0.3 * smoothstep(30, 60, near) + 0.7 * smoothstep(70, 180, near)) * smoothstep(60, 220, rock) * smoothstep(20, 130, top) * smoothstep(0, 200, d);
-  return rock + wild * (95 * (0.55 - 2.6 * Math.abs(N.fbm(x * 0.0036 + 3, z * 0.0036, 4))) + 14 * N.fbm(x * 0.017, z * 0.017, 3)) + smoothstep(20, 80, near) * 9 * N.fbm(x * 0.0071, z * 0.0071, 3) * smoothstep(10, 60, rock);
+  const { near } = roadAsks(x, z), rock = massifHeight(x, z), top = Math.hypot(x - SUMMIT.x, z - SUMMIT.z), steep = Math.hypot(massifHeight(x + 8, z) - massifHeight(x - 8, z), massifHeight(x, z + 8) - massifHeight(x, z - 8)) / 16;
+  const wild = smoothstep(30, 90, near) * smoothstep(12, 60, rock) * smoothstep(20, 130, top) * smoothstep(0, 120, d) * lerp(0.35, 1, smoothstep(0.2, 0.7, steep));
+  return rock + wild * (10 * (0.55 - 2.6 * Math.abs(N.fbm(x * 0.0062 + 3, z * 0.0062, 4))) + 4 * N.fbm(x * 0.02, z * 0.02, 3));
 }
+
+/** Metres to the waterline of the finished ground, above 0 on land: the coast with its small coves. */
+const waterline = (x, z) => shoreDist(x, z) + 17 * N.fbm(x * 0.013, z * 0.013, 4);
+/** How high the mountain may be so close to the sea (m): a bank, no wall, or whoever swims could not walk ashore. */
+export const mountainBank = (x, z) => { const d = waterline(x, z); return d < 0 ? 0 : d * 0.62 + 0.45 * Math.max(0, d - 14); };
 
 /** Height of the plain land and of the sea bed around it (m). */
 export function plainHeight(x, z) {
-  const d = shoreDist(x, z) + 17 * N.fbm(x * 0.013, z * 0.013, 4); if (d < 0) return Math.max(SEA_BED, d * 0.3);
+  const d = waterline(x, z); if (d < 0) return Math.max(SEA_BED, d * 0.3);
   const rough = N.fbm(x * 0.0026, z * 0.0026, 2) + 0.2 * N.fbm(x * 0.012, z * 0.012, 3), island = islandAt(x, z); let h;
   if (island === 'mountain') h = mountain(x, z, d);
   else if (island === 'bay') h = 3 + 14 * smoothstep(0, 25, d) + 62 * smoothstep(10, 210, d) + 34 * rough * smoothstep(20, 170, d);
   else if (island === 'forest') h = 3 + 10 * smoothstep(0, 30, d) + 78 * smoothstep(15, 300, d) + 36 * rough * smoothstep(20, 220, d);
   else if (island === 'beach') h = 2 + 2.5 * smoothstep(8, 40, d) + 34 * smoothstep(55, 260, d) + 18 * rough * smoothstep(50, 220, d);
   else h = 2 + 20 * smoothstep(0, 55, d) + 12 * N.fbm(x * 0.02, z * 0.02, 3) * smoothstep(5, 30, d);
-  return Math.min(d * 0.48 + 1.9 * Math.max(0, d - 45), Math.max(h, 1.5 + clamp(d * 0.12, 0, 12))); // from the waterline up, no wall at the shore: whoever swims can walk ashore
+  return Math.min(island === 'mountain' ? mountainBank(x, z) : d * 0.48 + 1.9 * Math.max(0, d - 45), Math.max(h, 1.5 + clamp(d * 0.12, 0, 12)));
 }
