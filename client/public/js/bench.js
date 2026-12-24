@@ -13,9 +13,10 @@ import { MENU_PIXEL_SHARE, canvasAntialias, renderPixelRatio, qualitySettings, s
 import { RouteGeometry } from "./route/geometry.js";
 import { fetchMapNeighbours, fetchMapNetwork, roadNetworkOf } from "./route/worldMap.js";
 import { SEASONS, biomeForSeason } from "./world/seasons.js";
+import { BAY_ROUTE_ID, isBayRoute, loadBayRide } from "./bay/bayRoute.js";
 import { STUTTER_MS, headroom, refreshHz, summarize, verdict } from "./bench/benchStats.js";
 import { enableLiveCinematic } from "./view3d/liveCinematic.js";
-import { beginVariant, benchSpots, currentVariant, finished, recordVariant, resumeRun, startRun } from "./bench/benchPlan.js";
+import { BAY_SPOTS, beginVariant, benchSpots, currentVariant, finished, recordVariant, resumeRun, startRun } from "./bench/benchPlan.js";
 import { benchReport } from "./bench/benchReport.js";
 import { GpuTimer } from "./bench/gpuTimer.js";
 import { Stretch } from "./bench/stretch.js";
@@ -44,6 +45,8 @@ const MEASURE_MS = 10_000;
 const STRETCH_M = Math.ceil((SPEED * (SETTLE_MS + MEASURE_MS)) / 1000) + 12;
 /** How long a variant may take to build and warm its world before it is given up (ms). */
 const READY_LIMIT_MS = 90_000;
+/** The same for the bay, which computes its ground and plants on the device. */
+const BAY_READY_LIMIT_MS = 240_000;
 /** A fixed summer noon (UTC seconds), so the sky and the clouds are the same every run. */
 const NOON_UTC = Date.UTC(2026, 6, 1, 12) / 1000;
 const ME = "bench";
@@ -181,6 +184,40 @@ async function loadWorld(routeId, level) {
   return { route, routes, network: network ? roadNetworkOf(network) : null, scene };
 }
 
+const touchDevice = () => Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches);
+
+/** The bay's view as a ride uses it, built, with nothing adapting. */
+async function openBay(run, variant) {
+  const route = new RouteGeometry(await fetchRouteFile(run.route));
+  const { BayView } = await loadBayRide();
+  const view = new BayView(el("world"), { scene: null, route, quality: variant.level, touch: false, volume: () => ({ muted: true, level: 0 }), steady: true });
+  await view.loading;
+  return { view, route, surface: view.engine.renderer.domElement };
+}
+
+/** The island's view as a ride uses it. */
+async function openIsland(run, variant) {
+  const world = await loadWorld(run.route, variant.level);
+  const view = new View3D(canvas, el("labels3d"), world.route, world.scene, {
+    weather: { date: null, override: null },
+    quality: variant.level,
+    antialias: canvasAntialias({ level: variant.level, coarsePointer: touchDevice() }),
+    touch: touchDevice(),
+  });
+  view.routes = world.routes;
+  view.network = world.network;
+  return { view, route: world.route, surface: canvas, overview: world.scene.overview };
+}
+
+/** The resolution `view` draws at, in device pixels. */
+function drawnSize(view, level) {
+  if (view.drawnSize) return view.drawnSize;
+  const width = Math.round(canvas.clientWidth);
+  const height = Math.round(canvas.clientHeight);
+  const ratio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, qualitySettings(level), { touch: view.touch }) * Math.sqrt(view.pixelShare) * view.drawScale;
+  return { width: Math.round(width * ratio), height: Math.round(height * ratio) };
+}
+
 // ---- one variant
 
 const round1 = (values) => values.map((v) => Math.round(v * 10) / 10);
@@ -196,25 +233,18 @@ async function measureVariant(run, label) {
   enableLiveCinematic(Boolean(run.cinematic));
   const began = performance.now();
   showStatus(`${label}\nbuilding the world…`); // i18n-ok
-  const world = await loadWorld(run.route, variant.level);
+  const bay = isBayRoute(run.route);
+  const { view, route, surface, overview } = await (bay ? openBay : openIsland)(run, variant);
   const builtMs = performance.now() - began;
-  const coarsePointer = Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches);
-  const view = new View3D(canvas, el("labels3d"), world.route, world.scene, {
-    weather: { date: null, override: null },
-    quality: variant.level,
-    antialias: canvasAntialias({ level: variant.level, coarsePointer }),
-    touch: coarsePointer,
-  });
-  view.routes = world.routes;
-  view.network = world.network;
+  const readyLimitMs = bay ? BAY_READY_LIMIT_MS : READY_LIMIT_MS;
   view.setTimeMode("day");
   // A GPU out of memory drops the context: the variant ends there, as failed.
   let lost = false;
-  canvas.addEventListener("webglcontextlost", () => (lost = true), { once: true });
+  surface.addEventListener("webglcontextlost", () => (lost = true), { once: true });
   // `?lens=drone`: the start menu's drone view flying its orbit over the island, no riders, instead of the ride.
-  const drone = run.lens === "drone" ? new MenuCamera(world.scene.overview, { intro: false }) : null;
+  const drone = run.lens === "drone" && overview ? new MenuCamera(overview, { intro: false }) : null;
   if (drone) {
-    view.lens = droneLens(world.scene.overview);
+    view.lens = droneLens(overview);
     view.camera = drone;
     view.pixelShare = MENU_PIXEL_SHARE;
   }
@@ -237,12 +267,12 @@ async function measureVariant(run, label) {
     view.render({ riders: [{ id: ME, distance, lane: 0, speed: SPEED, power: 200, cadence: 85 }], myId: ME, myCadence: 85, timeS: time / 1000, utcSeconds: NOON_UTC + time / 1000, colors: COLORS });
   };
 
-  const spots = benchSpots(world.route.length, STRETCH_M, run.at);
+  const spots = benchSpots(route.length, STRETCH_M, run.at ?? (bay ? BAY_SPOTS : null));
   // Shaders compiled, impostors baked, layers built: until then the frames say nothing about the device.
   showStatus(`${label}\ncompiling and baking…`); // i18n-ok
   await frames((time) => {
     draw(time, spots[0]);
-    return view.busy && performance.now() - began < READY_LIMIT_MS;
+    return view.busy && performance.now() - began < readyLimitMs;
   });
   const readyMs = Math.round(performance.now() - began);
   if (view.busy) return { ...variant, timedOut: true, readyMs };
@@ -256,9 +286,6 @@ async function measureVariant(run, label) {
   view.timings = createTimings(() => performance.now());
   /** Each measured frame's main-thread time by part. */
   const parts = [];
-  const width = Math.round(canvas.clientWidth);
-  const height = Math.round(canvas.clientHeight);
-  const ratio = renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, qualitySettings(variant.level), { touch: view.touch }) * Math.sqrt(view.pixelShare);
   const results = [];
   for (const [index, at] of spots.entries()) {
     const stretch = new Stretch({ settleMs: SETTLE_MS, measureMs: MEASURE_MS });
@@ -334,6 +361,7 @@ async function measureVariant(run, label) {
     const known = results.map((r) => r[key]).filter((v) => v !== null);
     return known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : null;
   };
+  const drawn = drawnSize(view, variant.level);
   return {
     ...variant,
     summary,
@@ -341,7 +369,7 @@ async function measureVariant(run, label) {
     headroom: headroom(summary),
     calls: mean("calls"),
     triangles: mean("triangles"),
-    drawn: `${Math.round(width * ratio * view.drawScale)}x${Math.round(height * ratio * view.drawScale)}`, // i18n-ok
+    drawn: `${drawn.width}x${drawn.height}`, // i18n-ok
     memory,
     builtMs: Math.round(builtMs),
     readyMs,
@@ -431,17 +459,19 @@ function showReport(last, title) {
 const pageChoice = () => ({ from: el("from").value, upTo: el("up-to").value, ref: el("ref").value });
 
 /** Starts a run (`remoteId`: the remote command it answers). */
-async function begin(mode, { from, upTo, ref } = pageChoice(), remoteId = null) {
+async function begin(asked, { from, upTo, ref } = pageChoice(), remoteId = null) {
   el("note").textContent = "Measuring the screen…"; // i18n-ok
   for (const button of document.querySelectorAll("button")) button.disabled = true;
-  const route = params.get("route");
+  // The bay has its own engine and levels, so a run on its route is always a run of the bay.
+  const mode = isBayRoute(params.get("route")) ? "bay" : asked;
+  const route = mode === "bay" ? BAY_ROUTE_ID : params.get("route");
   const header = await deviceHeader(mode, ref, route);
   if (remoteId) header.remote = remote;
   // `?only=pcf,shadow1k`: an effects run of just these switches.
   const only = (params.get("only") ?? "").split(",").map((name) => name.trim()).filter(Boolean);
   // On before the variants are picked: the live Cinematic trials only apply with it.
   enableLiveCinematic(params.has("cinematic"));
-  const run = startRun({ mode, from, upTo, ref, only, route, startedAt: header.started });
+  const run = startRun({ mode, from, upTo, ref, only, touch: touchDevice(), route, startedAt: header.started });
   // The report finds its reference by the level the run measures at (an unknown `ref` is measured at Medium).
   header.ref = run.ref;
   // `?lens=drone`: measured in the start menu's drone view.
@@ -546,7 +576,7 @@ else if (command) {
   sessionStorage.removeItem(LOG_KEY);
   begin(command.mode, commandChoice(command, pageChoice()), command.id);
 } else {
-  for (const mode of ["levels", "effects", "scenery"]) el(`run-${mode}`).addEventListener("click", () => begin(mode));
+  for (const mode of ["levels", "effects", "scenery", "bay"]) el(`run-${mode}`).addEventListener("click", () => begin(mode));
   const last = readJson(localStorage, LAST_KEY);
   if (last?.header) showReport(last, "Last report"); // i18n-ok
   if (remote) waitForCommands();

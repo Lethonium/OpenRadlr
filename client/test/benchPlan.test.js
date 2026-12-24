@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SCENERY_GROUPS, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
+import { BAY_SPOTS, SCENERY_GROUPS, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
 
 const plain = (level) => ({ level, off: [], hide: [], pixels: 1, label: null });
 
@@ -129,4 +129,22 @@ test("a run keeps the reference level its variants are measured at, also for an 
 
 test("named spots replace the shares, clamped to the route", () => {
   assert.deepEqual(benchSpots(10_000, 120, [38, 6138, 9990]), [38, 6138, 9880]);
+});
+
+test("a bay run on a computer measures the bay's own levels", () => {
+  assert.deepEqual(benchVariants({ mode: "bay" }).map((v) => v.level), ["low", "medium", "high", "ultra"]);
+});
+
+test("a bay run on a touch device begins with the drawing made for it, then tries the fuller ones", () => {
+  assert.deepEqual(benchVariants({ mode: "bay", touch: true }).map((v) => v.level), ["mobile", "low", "medium"]);
+});
+
+test("a bay level out of reach skips the ones above it", () => {
+  const run = recordVariant(startRun({ mode: "bay", touch: true, route: "bay", startedAt: "" }), { level: "mobile", crashed: true });
+  assert.ok(run.results.slice(1).every((r) => r.skipped));
+  assert.equal(finished(run), true);
+});
+
+test("the bay's stretches fit on its loop", () => {
+  assert.deepEqual(benchSpots(3567, 121, BAY_SPOTS), [...BAY_SPOTS]);
 });

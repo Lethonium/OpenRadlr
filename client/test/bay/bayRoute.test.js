@@ -14,6 +14,7 @@ test("touch screens get the lighter drawing whatever level is set", () => {
   assert.equal(bayQuality("cinematic", false), "ultra");
   assert.equal(bayQuality("low", false), "low");
   assert.equal(bayQuality("unknown", false), "high");
+  assert.equal(bayQuality("mobile", false), "mobile");
 });
 
 test("auto follows the clock, the other times of day are fixed", () => {

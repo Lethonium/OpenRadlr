@@ -18,7 +18,7 @@ export class Pacer {
     if (raw > 0.002 && raw < 0.1) { this.raws.push(raw); if (this.raws.length >= 60) { const s = this.raws.sort((a, b) => a - b), hz = snap(1 / s[12]); if (hz !== this.hz) { this.seen = this.cand === hz ? this.seen + 1 : 1; this.cand = hz; if (this.seen >= (hz > this.hz ? 2 : 8)) { this.hz = hz; this.divide(); } } else this.seen = 0; this.raws = []; } }
     if (now - this.prev < (this.period - 0.5 / this.hz) * 1000) return 0;
     const d = (now - this.prev) / 1000, n = Math.max(1, Math.round(d * this.hz)), dt = d < 0.25 ? n / this.hz : 0.1; this.prev = now; this.t += dt;
-    if (d < 0.5) { this.acc += d; this.drawn++; if (n > this.div) this.missed++; } this.P.timed = this.drawn % 5 === 0; if (this.acc > 2) this.judge(); return Math.min(dt, 0.1);
+    if (d < 0.5) { this.acc += d; this.drawn++; if (n > this.div) this.missed++; } this.P.timed = this.adapt && this.drawn % 5 === 0; if (this.acc > 2) this.judge(); return Math.min(dt, 0.1);
   }
   judge() {
     this.fps = this.drawn / this.acc; const miss = this.missed / this.drawn, B = this.period * 1000; let ms = this.P.gpuMs || 0; this.miss = miss; this.acc = this.drawn = this.missed = 0; if (this.warm > 0) { this.warm -= 60; return; }

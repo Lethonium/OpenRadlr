@@ -18,6 +18,9 @@ const CAMERAS = Object.freeze({
   pov: { dist: 4.4, pitch: -0.12, side: 0, firstPerson: true },
 });
 
+/** Frames per second no screen reaches: the pacer then leaves no refresh out. */
+const EVERY_REFRESH = 1000;
+
 export class BayView {
   #wrap;
   #canvas;
@@ -41,7 +44,8 @@ export class BayView {
 
   /**
    * @param {HTMLElement} wrap the box to fill, with our own canvas (`#world3d`) and labels in it
-   * @param {{scene: object | null, route: object, quality: string, touch: boolean, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void}} options
+   * @param {{scene: object | null, route: object, quality: string, touch: boolean, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean}} options
+   *   steady: draws every refresh at the level's own resolution, for the performance bench
    */
   constructor(wrap, options) {
     this.#wrap = wrap;
@@ -69,6 +73,10 @@ export class BayView {
       throw error;
     }
     if (this.#disposed) return;
+    if (this.#options.steady) {
+      world.pacer.adapt = false;
+      world.pacer.setRate(EVERY_REFRESH);
+    }
     this.#people = new People(world, { labels: this.#wrap.querySelector("#labels3d") });
     world.onFrame = (dt) => this.#people.step(dt);
     this.#people.setWalkers(this.#walkers);
@@ -104,6 +112,17 @@ export class BayView {
   get frameStats() {
     const stats = this.#world?.pipe?.stats;
     return stats ? { calls: stats.calls, triangles: stats.tris } : null;
+  }
+
+  /** The picture's size before it is enlarged to the screen's, in device pixels. */
+  get drawnSize() {
+    const { iW: width, iH: height } = this.#world.pipe;
+    return { width, height };
+  }
+
+  /** What the engine draws, by layer (the bench names shaders by it). */
+  get worldScene() {
+    return { scene: this.#world.scene };
   }
 
   frameWork() {

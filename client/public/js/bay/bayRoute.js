@@ -8,11 +8,11 @@ export const BAY_ROUTE_ID = "bay";
 
 export const isBayRoute = (routeId) => routeId === BAY_ROUTE_ID;
 
-/** The bay's level for one of ours; a touch device gets the drawing made for phones and tablets. */
+/** The bay's level for one of ours; a touch device gets the drawing made for phones and tablets ("mobile"). */
 export function bayQuality(level, touch) {
   if (touch) return "mobile";
   if (level === "cinematic") return "ultra";
-  return ["low", "medium", "high", "ultra"].includes(level) ? level : "high";
+  return ["mobile", "low", "medium", "high", "ultra"].includes(level) ? level : "high";
 }
 
 /** The hour of the bay's sky for a time-of-day setting; "live" follows the clock. */
