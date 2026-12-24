@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine } from "../public/js/view/events.js";
+import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine, shownEvents } from "../public/js/view/events.js";
 import { fakeDoc, fakeEl } from "./fakeDom.js";
 
 test("formats countdowns", () => {
@@ -115,13 +115,30 @@ test("group gap line", () => {
   assert.equal(groupGapLine(NaN), "");
 });
 
-test("an event whose lobby is still closed can be marked for a reminder, a marked one says so", () => {
-  const reminded = ({ id, startsAtS }) => id === "late" && startsAtS === 5600;
-  const rows = eventRows(info, 1000 * 1000, { ...fmt, reminded });
-  assert.deepEqual(rows.map(({ id, remindable, reminded }) => [id, remindable, reminded]), [["now", false, false], ["run", false, false], ["soon", false, false], ["late", true, true]]);
+test("I can sign up for an event whose lobby is still closed, and it shows that I'm in", () => {
+  const coming = ({ id, startsAtS }) => id === "late" && startsAtS === 5600;
+  const rows = eventRows(info, 1000 * 1000, { ...fmt, coming });
+  assert.deepEqual(rows.map(({ id, canSignUp, coming }) => [id, canSignUp, coming]), [["now", false, false], ["run", false, false], ["soon", false, false], ["late", true, true]]);
 });
 
-test("a reminder is for the start on screen, also when the same event comes back with its next one", (t) => {
+test("a row knows how many are coming, or that the server does not count", () => {
+  const events = [{ ...info.events[0], signed_up: 4 }, { ...info.events[0], id: "old" }];
+  assert.deepEqual(eventRows({ ...info, events }, 1000 * 1000, fmt).map((row) => row.signedUp), [4, undefined]);
+});
+
+test("an event on another day says the day and has no countdown", () => {
+  const events = [{ ...info.events[0], starts_at_s: 1000 + 3 * 86_400, lobby_opens_at_s: 400 + 3 * 86_400 }];
+  const [row] = eventRows({ ...info, events }, 1000 * 1000, fmt);
+  assert.deepEqual([row.startLabel, row.countdown, row.note], ["So 00:16", "", ""]);
+});
+
+test("the list shows the next six events and later ones I'm in for, or all", () => {
+  const rows = Array.from({ length: 9 }, (_, i) => ({ id: i, coming: i === 7 }));
+  assert.deepEqual(shownEvents(rows, false).map((row) => row.id), [0, 1, 2, 3, 4, 5, 7]);
+  assert.equal(shownEvents(rows, true).length, 9);
+});
+
+test("a sign-up is for the start on screen, also when the same event comes back with its next one", (t) => {
   const doc = fakeDoc();
   const createElement = doc.createElement;
   doc.createElement = (tag) => {
@@ -136,10 +153,10 @@ test("a reminder is for the start on screen, also when the same event comes back
   const picked = [];
   const show = (nowS, startS) => {
     const event = { id: "race", kind: "race", name: "Race", route_id: "x", phase: "upcoming", starts_at_s: startS, lobby_opens_at_s: startS - 300, entrants: 0 };
-    renderEventList(list, eventRows({ now_s: nowS, routes: [], events: [event] }, nowS * 1000, fmt), { onRemind: (row) => picked.push(row.startsAtS) });
+    renderEventList(list, eventRows({ now_s: nowS, routes: [], events: [event] }, nowS * 1000, fmt), { onSignUp: (row) => picked.push(row.startsAtS) });
   };
   show(1000, 5000);
   show(6000, 12200);
-  list.all().find((el) => el.className.includes("event-remind")).fire("click");
+  list.all().find((el) => el.className.includes("event-sign-up")).fire("click");
   assert.deepEqual(picked, [12200]);
 });

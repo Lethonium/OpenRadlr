@@ -49,6 +49,7 @@ pub mod screens;
 pub mod secure_random;
 pub mod session;
 pub mod session_store;
+pub mod signups;
 pub mod stats;
 pub mod strava;
 pub mod strava_api;

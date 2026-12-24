@@ -4,7 +4,7 @@
 
 use crate::config::{ConfigError, EventsSetting};
 use openradlr_sim::events::{EventDef, EventKind, EventLength};
-use openradlr_sim::schedule::Schedule;
+use openradlr_sim::schedule::{Schedule, Zone};
 use serde::Deserialize;
 
 const KEY: &str = "OPENRADLR_EVENTS";
@@ -24,7 +24,29 @@ pub enum EntryKind {
     GroupRide,
 }
 
-/// One repeating event as written in the events file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Day {
+    Mon,
+    Tue,
+    Wed,
+    Thu,
+    Fri,
+    Sat,
+    Sun,
+}
+
+const WEEK: [Day; 7] = [Day::Mon, Day::Tue, Day::Wed, Day::Thu, Day::Fri, Day::Sat, Day::Sun];
+
+/// The clock `at` goes by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EntryZone {
+    Utc,
+    CentralEurope,
+}
+
+/// One repeating event as written in the events file: every `every_s` seconds, or `at` a time of day.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EventEntry {
@@ -36,9 +58,14 @@ pub struct EventEntry {
     pub route_id: String,
     pub laps: Option<u32>,
     pub distance_m: Option<f64>,
-    pub every_s: f64,
+    pub every_s: Option<f64>,
+    /// Only with `every_s`.
     #[serde(default)]
     pub offset_s: f64,
+    /// "18:30", on `days` (every day without them) by the clock of `zone` (UTC without it).
+    pub at: Option<String>,
+    pub days: Option<Vec<Day>>,
+    pub zone: Option<EntryZone>,
     /// Falls back to `OPENRADLR_EVENT_LOBBY_S`.
     pub lobby_s: Option<f64>,
     pub duration_s: f64,
@@ -60,9 +87,98 @@ fn gcd(a: u64, b: u64) -> u64 {
     }
 }
 
-/// The default timetable for one world whose routes are `routes` (id, name, length in m):
+/// Routes the default timetable leaves out when it has others: tracks and rides that take all day.
+const RIDE_ROUTE_M: std::ops::RangeInclusive<f64> = 2_000.0..=50_000.0;
+/// The longest race that fits its time limit.
+const RACE_LONGEST_M: f64 = 16_000.0;
+const LONG_RIDE_M: f64 = 40_000.0;
+const LONG_RIDE_DURATION_S: f64 = 7200.0;
+
+fn race_laps(length_m: f64) -> u32 {
+    if length_m > 0.0 {
+        (RACE_TARGET_M / length_m).round().max(1.0) as u32
+    } else {
+        1
+    }
+}
+
+/// The weekdays in event ids, in the order of [`WEEK`].
+const DAY_NAMES: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/// The default timetable of a server with `routes` (id, name, length in m), few enough that riders meet:
+/// a group ride at 18:30 and at 20:30, a race at 19:30, and a longer ride on Sundays at 10:00, all
+/// Central European time. Each day has other routes.
+pub fn evening_events(routes: &[(String, String, f64)]) -> Vec<EventEntry> {
+    type Route = (String, String, f64);
+    let some_or_all = |fits: &dyn Fn(&Route) -> bool| -> Vec<Route> {
+        let fitting: Vec<Route> = routes.iter().filter(|r| fits(r)).cloned().collect();
+        if fitting.is_empty() {
+            routes.to_vec()
+        } else {
+            fitting
+        }
+    };
+    let rides = some_or_all(&|r| RIDE_ROUTE_M.contains(&r.2));
+    let races = some_or_all(&|r| RIDE_ROUTE_M.contains(&r.2) && f64::from(race_laps(r.2)) * r.2 <= RACE_LONGEST_M);
+    let Some(longest) = rides.iter().max_by(|a, b| a.2.total_cmp(&b.2)) else {
+        return Vec::new();
+    };
+    let entry = |id: &str, name: &str, at: &str, (route_id, route_name, _): &Route, day: usize| EventEntry {
+        id: format!("{id}-{}", DAY_NAMES[day]),
+        name: format!("{name} · {route_name}"),
+        kind: EntryKind::GroupRide,
+        nth: None,
+        route_id: route_id.clone(),
+        laps: None,
+        distance_m: Some(GROUP_RIDE_DISTANCE_M),
+        every_s: None,
+        offset_s: 0.0,
+        at: Some(at.into()),
+        days: Some(vec![WEEK[day]]),
+        zone: Some(EntryZone::CentralEurope),
+        lobby_s: None,
+        duration_s: GROUP_RIDE_DURATION_S,
+    };
+    // One entry per weekday, so the list holds every event of the week; `from` routes into the list on Monday.
+    let through_the_week = |id: &str, name: &str, at: &str, of: &[Route], from: usize| -> Vec<EventEntry> {
+        (0..7)
+            .map(|day| entry(id, name, at, &of[(day + from) % of.len()], day))
+            .collect()
+    };
+    let mut entries = through_the_week("group-ride", "Group ride", "18:30", &rides, 0);
+    entries.extend(
+        through_the_week("race", "Race", "19:30", &races, 0)
+            .into_iter()
+            .map(|race| {
+                let length_m = races.iter().find(|r| r.0 == race.route_id).map_or(0.0, |r| r.2);
+                EventEntry {
+                    kind: EntryKind::Race,
+                    laps: Some(race_laps(length_m)),
+                    distance_m: None,
+                    duration_s: RACE_DURATION_S,
+                    ..race
+                }
+            }),
+    );
+    // Half the list further, so the two rides of a day are on different routes.
+    entries.extend(through_the_week(
+        "late-ride",
+        "Group ride",
+        "20:30",
+        &rides,
+        rides.len().div_ceil(2),
+    ));
+    entries.push(EventEntry {
+        distance_m: Some(LONG_RIDE_M),
+        duration_s: LONG_RIDE_DURATION_S,
+        ..entry("long-ride", "Sunday ride", "10:00", longest, 6)
+    });
+    entries
+}
+
+/// The hourly timetable for one world whose routes are `routes` (id, name, length in m):
 /// a group ride every hour, and a race every two hours on the next hour's route.
-pub fn builtin_events(routes: &[(String, String, f64)], lobby_s: f64) -> Vec<EventEntry> {
+pub fn hourly_events(routes: &[(String, String, f64)], lobby_s: f64) -> Vec<EventEntry> {
     let n = routes.len();
     let group_ride = |i: usize, every_s: f64, offset_s: f64| {
         let (id, name, _) = &routes[i];
@@ -74,29 +190,30 @@ pub fn builtin_events(routes: &[(String, String, f64)], lobby_s: f64) -> Vec<Eve
             route_id: id.clone(),
             laps: None,
             distance_m: Some(GROUP_RIDE_DISTANCE_M),
-            every_s,
+            every_s: Some(every_s),
             offset_s,
+            at: None,
+            days: None,
+            zone: None,
             lobby_s: Some(lobby_s),
             duration_s: GROUP_RIDE_DURATION_S,
         }
     };
     let race = |j: usize, every_s: f64, offset_s: f64| {
         let (id, name, length_m) = &routes[j];
-        let laps = if *length_m > 0.0 {
-            (RACE_TARGET_M / length_m).round().max(1.0) as u32
-        } else {
-            1
-        };
         EventEntry {
             id: format!("race-{id}"),
             name: format!("Race · {name}"),
             kind: EntryKind::Race,
             nth: None,
             route_id: id.clone(),
-            laps: Some(laps),
+            laps: Some(race_laps(*length_m)),
             distance_m: None,
-            every_s,
+            every_s: Some(every_s),
             offset_s,
+            at: None,
+            days: None,
+            zone: None,
             lobby_s: Some(lobby_s),
             duration_s: RACE_DURATION_S,
         }
@@ -130,7 +247,7 @@ pub fn parse_entries(text: &str) -> Result<Vec<EventEntry>, ConfigError> {
     })
 }
 
-/// The entries to run: built-ins per world (`Default`), the file's (`File`) or
+/// The entries to run: the built-in ones (`Default`, or `Hourly` per world), the file's (`File`) or
 /// none (`Off`), validated. `routes` lists every route (id, name, length in m)
 /// and `worlds` the route ids of each world.
 pub fn load_entries(
@@ -141,14 +258,15 @@ pub fn load_entries(
 ) -> Result<Vec<EventEntry>, ConfigError> {
     let entries = match setting {
         EventsSetting::Off => return Ok(Vec::new()),
-        EventsSetting::Default => worlds
+        EventsSetting::Default => evening_events(routes),
+        EventsSetting::Hourly => worlds
             .iter()
             .flat_map(|world| {
                 let in_world: Vec<(String, String, f64)> = world
                     .iter()
                     .filter_map(|id| routes.iter().find(|r| &r.0 == id).cloned())
                     .collect();
-                builtin_events(&in_world, lobby_s)
+                hourly_events(&in_world, lobby_s)
             })
             .collect(),
         EventsSetting::File(path) => {
@@ -165,12 +283,59 @@ pub fn load_entries(
     Ok(entries)
 }
 
-fn schedule_of(entry: &EventEntry, lobby_s: f64) -> Schedule {
-    Schedule::Every {
-        every_s: entry.every_s,
-        offset_s: entry.offset_s,
-        lobby_s: entry.lobby_s.unwrap_or(lobby_s),
-        duration_s: entry.duration_s,
+/// "18:30" → seconds after midnight.
+fn time_of_day(text: &str) -> Option<f64> {
+    let (hours, minutes) = text.split_once(':')?;
+    let two_digits =
+        |s: &str| (s.len() == 2 && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse::<u32>().ok())?;
+    let (hours, minutes) = (two_digits(hours)?, two_digits(minutes)?);
+    (hours < 24 && minutes < 60).then(|| f64::from(hours * 3600 + minutes * 60))
+}
+
+/// When the entry happens. `lobby_s` is the default for an entry without its own.
+fn schedule_of(entry: &EventEntry, lobby_s: f64) -> Result<Schedule, ConfigError> {
+    let id = &entry.id;
+    let wrong = |reason: String| Err(error(id.clone(), reason));
+    let lobby_s = entry.lobby_s.unwrap_or(lobby_s);
+    let duration_s = entry.duration_s;
+    match (entry.every_s, &entry.at) {
+        (Some(every_s), None) => {
+            if entry.days.is_some() || entry.zone.is_some() {
+                return wrong(format!("event {id:?} has days or zone without at"));
+            }
+            if !(every_s.is_finite() && every_s > 0.0) {
+                return wrong(format!("event {id:?} needs every_s above zero"));
+            }
+            Ok(Schedule::Every {
+                every_s,
+                offset_s: entry.offset_s,
+                lobby_s,
+                duration_s,
+            })
+        }
+        (None, Some(at)) => {
+            if entry.offset_s != 0.0 {
+                return wrong(format!("event {id:?} has offset_s without every_s"));
+            }
+            let Some(at_s) = time_of_day(at) else {
+                return wrong(format!("event {id:?} needs at as a time like \"18:30\""));
+            };
+            let days = WEEK.map(|day| entry.days.as_ref().is_none_or(|days| days.contains(&day)));
+            if !days.contains(&true) {
+                return wrong(format!("event {id:?} has no days"));
+            }
+            Ok(Schedule::Daily {
+                days,
+                at_s,
+                zone: match entry.zone {
+                    None | Some(EntryZone::Utc) => Zone::Utc,
+                    Some(EntryZone::CentralEurope) => Zone::CentralEurope,
+                },
+                lobby_s,
+                duration_s,
+            })
+        }
+        _ => wrong(format!("event {id:?} needs either every_s or at")),
     }
 }
 
@@ -203,9 +368,6 @@ pub fn validate(entries: &[EventEntry], all_route_ids: &[String], lobby_s: f64) 
             _ => {}
         }
         let positive = |v: f64| v.is_finite() && v > 0.0;
-        if !positive(entry.every_s) {
-            return Err(error(id.clone(), format!("event {id:?} needs every_s above zero")));
-        }
         if !positive(entry.duration_s) {
             return Err(error(id.clone(), format!("event {id:?} needs duration_s above zero")));
         }
@@ -232,9 +394,13 @@ pub fn validate(entries: &[EventEntry], all_route_ids: &[String], lobby_s: f64) 
             ));
         }
     }
+    let schedules = entries
+        .iter()
+        .map(|entry| schedule_of(entry, lobby_s))
+        .collect::<Result<Vec<_>, _>>()?;
     for (i, a) in entries.iter().enumerate() {
-        for b in &entries[i + 1..] {
-            if a.route_id == b.route_id && schedule_of(a, lobby_s).overlaps(&schedule_of(b, lobby_s)) {
+        for (j, b) in entries.iter().enumerate().skip(i + 1) {
+            if a.route_id == b.route_id && schedules[i].overlaps(&schedules[j]) {
                 return Err(error(
                     format!("{}, {}", a.id, b.id),
                     format!("events {:?} and {:?} overlap on route {:?}", a.id, b.id, a.route_id),
@@ -275,7 +441,7 @@ pub fn resolve(entries: &[EventEntry], world_routes: &[String], lobby_s: f64) ->
             },
             route,
             length,
-            schedule: schedule_of(entry, lobby_s),
+            schedule: schedule_of(entry, lobby_s)?,
         });
     }
     Ok(defs)
@@ -305,8 +471,11 @@ mod tests {
             route_id: route.into(),
             laps: None,
             distance_m: Some(1000.0),
-            every_s,
+            every_s: Some(every_s),
             offset_s,
+            at: None,
+            days: None,
+            zone: None,
             lobby_s: None,
             duration_s: 600.0,
         }
@@ -315,7 +484,7 @@ mod tests {
     /// Start times (seconds) of every occurrence within 12 hours, by entry.
     fn starts(entry: &EventEntry) -> Vec<f64> {
         (0..200)
-            .map(|k| k as f64 * entry.every_s + entry.offset_s)
+            .map(|k| k as f64 * entry.every_s.unwrap() + entry.offset_s)
             .filter(|s| *s < 12.0 * HOUR_S)
             .collect()
     }
@@ -339,9 +508,9 @@ mod tests {
     }
 
     #[test]
-    fn builtins_never_overlap() {
+    fn hourly_events_never_overlap() {
         for n in 1..=4 {
-            let entries = builtin_events(&routes(n), 600.0);
+            let entries = hourly_events(&routes(n), 600.0);
             validate(&entries, &ids(n), 600.0).unwrap_or_else(|e| panic!("n = {n}: {e}"));
             for hour in 0..12 {
                 let at_hour = |e: &&EventEntry| starts(e).iter().any(|s| (*s - hour as f64 * HOUR_S).abs() < 1.0);
@@ -366,7 +535,7 @@ mod tests {
 
     #[test]
     fn race_avoids_the_group_ride_route() {
-        let entries = builtin_events(&routes(3), 600.0);
+        let entries = hourly_events(&routes(3), 600.0);
         for h in (0..12).step_by(2) {
             let at = |kind: EntryKind, offset: f64| {
                 entries
@@ -388,8 +557,8 @@ mod tests {
     }
 
     #[test]
-    fn builtin_names_ids_and_laps() {
-        let entries = builtin_events(&routes(2), 600.0);
+    fn hourly_names_ids_and_laps() {
+        let entries = hourly_events(&routes(2), 600.0);
         assert!(entries
             .iter()
             .any(|e| e.id == "group-ride-r0" && e.name == "Group ride · Route 0"));
@@ -399,12 +568,12 @@ mod tests {
         assert_eq!(race.offset_s, 1200.0); // h = 0: (0 + 1) mod 2 == 1
                                            // With an even number of routes only every second route gets a race.
         assert!(entries.iter().all(|e| e.id != "race-r0"));
-        let entries = builtin_events(&routes(3), 600.0);
+        let entries = hourly_events(&routes(3), 600.0);
         let race0 = entries.iter().find(|e| e.id == "race-r0").unwrap();
         assert_eq!(race0.offset_s, 2.0 * HOUR_S + 1200.0); // h = 2: (2 + 1) mod 3 == 0
-        assert_eq!(race0.every_s, 6.0 * HOUR_S);
+        assert_eq!(race0.every_s, Some(6.0 * HOUR_S));
         assert_eq!(race0.laps, Some(3)); // 12000 / 4000
-        assert!(builtin_events(&[], 600.0).is_empty());
+        assert!(hourly_events(&[], 600.0).is_empty());
     }
 
     #[test]
@@ -464,8 +633,115 @@ mod tests {
         assert!(load_entries(&EventsSetting::Off, &routes(2), &worlds, 600.0)
             .unwrap()
             .is_empty());
+        let hourly = load_entries(&EventsSetting::Hourly, &routes(2), &worlds, 600.0).unwrap();
+        assert_eq!(hourly.len(), 3); // two group rides, one race
         let default = load_entries(&EventsSetting::Default, &routes(2), &worlds, 600.0).unwrap();
-        assert_eq!(default.len(), 3); // two group rides, one race
+        assert_eq!(default.len(), 22); // each day: early ride, race, late ride; and the Sunday ride
+    }
+
+    /// The weekday (0 is Monday), minute of the day and entry of every start in the week from a Monday
+    /// in January, in Central European time.
+    fn week(entries: &[EventEntry]) -> Vec<(usize, u32, &EventEntry)> {
+        let mut starts: Vec<_> = entries
+            .iter()
+            .flat_map(|e| {
+                let at = (time_of_day(e.at.as_ref().unwrap()).unwrap() / 60.0) as u32;
+                let days = e.days.clone().unwrap();
+                days.into_iter()
+                    .map(move |d| (WEEK.iter().position(|w| *w == d).unwrap(), at, e))
+            })
+            .collect();
+        starts.sort_by_key(|s| (s.0, s.1));
+        starts
+    }
+
+    #[test]
+    fn the_default_timetable_has_three_events_an_evening_and_a_sunday_ride() {
+        for n in 1..=12 {
+            let entries = evening_events(&routes(n));
+            validate(&entries, &ids(n), 600.0).unwrap_or_else(|e| panic!("n = {n}: {e}"));
+            let times: Vec<(usize, u32)> = week(&entries).iter().map(|s| (s.0, s.1)).collect();
+            let mut expected: Vec<(usize, u32)> = (0..7)
+                .flat_map(|d| [(d, 1110), (d, 1170), (d, 1230)])
+                .chain([(6, 600)])
+                .collect();
+            expected.sort_unstable();
+            assert_eq!(times, expected, "n = {n}");
+        }
+        assert!(evening_events(&[]).is_empty());
+    }
+
+    #[test]
+    fn the_two_rides_of_an_evening_are_on_different_routes() {
+        let entries = evening_events(&routes(5));
+        for day in week(&entries).chunk_by(|a, b| a.0 == b.0) {
+            let on = |minute| &day.iter().find(|s| s.1 == minute).unwrap().2.route_id;
+            assert_ne!(on(1110), on(1230));
+        }
+    }
+
+    #[test]
+    fn the_default_timetable_leaves_out_tracks_and_day_long_routes() {
+        let route = |id: &str, length_m: f64| (id.to_owned(), id.to_owned(), length_m);
+        let all = [
+            route("track", 250.0),
+            route("hills", 7800.0),
+            route("tour", 35_000.0),
+            route("epic", 180_000.0),
+        ];
+        let entries = evening_events(&all);
+        let used = |kind: EntryKind| {
+            let mut ids: Vec<&str> = entries
+                .iter()
+                .filter(|e| e.kind == kind)
+                .map(|e| e.route_id.as_str())
+                .collect();
+            ids.sort_unstable();
+            ids.dedup();
+            ids
+        };
+        assert_eq!(used(EntryKind::GroupRide), ["hills", "tour"]);
+        assert_eq!(used(EntryKind::Race), ["hills"]);
+        assert_eq!(entries.last().unwrap().route_id, "tour");
+        // A server with nothing but a track still has events.
+        assert!(!evening_events(&all[..1]).is_empty());
+    }
+
+    #[test]
+    fn a_file_entry_can_name_a_time_of_day() {
+        let parse = |when: &str| {
+            let text = format!(
+                r#"[{{"id":"x","name":"X","kind":"group_ride","route_id":"r0","distance_m":9000,"duration_s":900,{when}}}]"#
+            );
+            let entries = parse_entries(&text)?;
+            validate(&entries, &ids(1), 600.0)?;
+            Ok::<_, ConfigError>(resolve(&entries, &ids(1), 600.0)?[0].schedule)
+        };
+        assert_eq!(
+            parse(r#""at":"07:05","days":["sat","sun"],"zone":"central_europe""#).unwrap(),
+            Schedule::Daily {
+                days: [false, false, false, false, false, true, true],
+                at_s: 25_500.0,
+                zone: Zone::CentralEurope,
+                lobby_s: 600.0,
+                duration_s: 900.0
+            }
+        );
+        assert!(parse(r#""at":"07:05""#).is_ok());
+        for wrong in [
+            r#""at":"7:05""#,
+            r#""at":"24:00""#,
+            r#""at":"07:60""#,
+            r#""at":"07:05","days":[]"#,
+            r#""at":"07:05","days":["someday"]"#,
+            r#""at":"07:05","zone":"mars""#,
+            r#""at":"07:05","every_s":3600"#,
+            r#""at":"07:05","offset_s":60"#,
+            r#""every_s":3600,"days":["sat"]"#,
+            r#""offset_s":60"#,
+        ] {
+            assert!(parse(wrong).is_err(), "{wrong}");
+        }
     }
 
     #[test]
@@ -476,7 +752,7 @@ mod tests {
         let defs = resolve(&entries, &ids(1), 450.0).unwrap();
         let lobby = |d: &EventDef| match d.schedule {
             Schedule::Every { lobby_s, .. } => lobby_s,
-            Schedule::Once { lobby_s, .. } => lobby_s,
+            Schedule::Once { lobby_s, .. } | Schedule::Daily { lobby_s, .. } => lobby_s,
         };
         assert_eq!(lobby(&defs[0]), 450.0);
         assert_eq!(lobby(&defs[1]), 60.0);

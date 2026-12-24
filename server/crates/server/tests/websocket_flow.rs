@@ -938,6 +938,51 @@ async fn info_lists_scheduled_events() {
     assert!(events[0]["starts_at_s"].as_f64().unwrap() > 1.0e9);
 }
 
+async fn http_post(addr: SocketAddr, path: &str, body: &str) -> (u16, String) {
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let request = format!(
+        "POST {path} HTTP/1.1\r\nHost: test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).await.unwrap();
+    let body = response.split_once("\r\n\r\n").map(|(_, b)| b.to_owned());
+    (response[9..12].parse().unwrap(), body.unwrap_or_default())
+}
+
+#[tokio::test]
+async fn riders_sign_up_for_an_event_of_the_built_in_timetable_and_everyone_sees_how_many() {
+    let addr = start_server_with(Config {
+        events: openradlr_server::config::EventsSetting::Default,
+        routes_dir: Some(PathBuf::from(ROUTES_DIR)),
+        ..test_config(0)
+    })
+    .await;
+    let last_event = || async {
+        let (_, body) = http_get(addr, "/api/info").await;
+        let info: Value = serde_json::from_str(&body).unwrap();
+        info["events"].as_array().unwrap().last().unwrap().clone()
+    };
+    let event = last_event().await;
+    assert_eq!(event["signed_up"], 0);
+    let request = |starts_at_s: f64, coming: bool| {
+        serde_json::json!({ "id": event["id"], "starts_at_s": starts_at_s, "token": "a1b2c3d4e5f6a7b8", "coming": coming })
+            .to_string()
+    };
+    let start = event["starts_at_s"].as_f64().unwrap();
+    let path = "/api/events/sign-up";
+    assert_eq!(
+        http_post(addr, path, &request(start, true)).await,
+        (200, r#"{"signed_up":1}"#.into())
+    );
+    assert_eq!(last_event().await["signed_up"], 1);
+    // Nothing starts an hour later.
+    assert_eq!(http_post(addr, path, &request(start + 3600.0, true)).await.0, 404);
+    http_post(addr, path, &request(start, false)).await;
+    assert_eq!(last_event().await["signed_up"], 0);
+}
+
 #[tokio::test]
 async fn servers_can_turn_phone_paddles_off() {
     let addr = start_server_with(Config {

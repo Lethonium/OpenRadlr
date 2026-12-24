@@ -6,6 +6,7 @@
 //! | `/api/info`        | Server name, version, players, the routes to pick    |
 //! | `/api/route?id=…`  | A full route file (the default route without `id`)   |
 //! | `/api/map?id=…`    | A shared map's road network file, unchanged          |
+//! | `/api/events/sign-up` | Counts a rider as coming to a scheduled event  |
 //! | `/api/studio`      | Spin studio classes and the upcoming timetable       |
 //! | `/ws`              | WebSocket game protocol                              |
 //! | `/auth/*`, `/api/me`, `/api/strava/*` | Strava account and uploads (see [`crate::auth`]) |
@@ -21,6 +22,7 @@ use crate::guard::{client_ip, origin_allowed, ConnectionLimits, Slots};
 use crate::map_file::Maps;
 use crate::protocol::{DeviceKind, EventInfoWire, PROTOCOL_VERSION};
 use crate::route_file::RouteFile;
+use crate::signups::{SignUpError, SignUpRequest, SignUps};
 use crate::stats::DistanceStats;
 use crate::studio::{STUDIO_ID, STUDIO_NAME};
 use crate::worlds::{StudioEntry, WorldEntry, Worlds};
@@ -92,6 +94,8 @@ pub struct AppState {
     pub allow_paddle_mode: bool,
     /// Community distance totals (#65).
     pub stats: DistanceStats,
+    /// Riders who said they will come to an event (#261).
+    pub sign_ups: Arc<SignUps>,
     /// AFK warning counters, shared by all connections.
     pub afk: AfkStats,
     /// Pairing codes for second screens.
@@ -323,6 +327,7 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
         .route("/healthz", get(healthz))
         .route("/internal/metrics", get(metrics))
         .route("/api/info", get(info))
+        .route("/api/events/sign-up", post(sign_up))
         .route("/api/route", get(route))
         .route("/api/map", get(map))
         .route("/api/studio", get(studio))
@@ -498,14 +503,45 @@ mod metrics_tests {
     }
 }
 
+#[derive(Debug, Serialize)]
+struct SignUpResponse {
+    signed_up: usize,
+}
+
+/// "I'm in" for an event whose lobby is still closed, or not after all. 404 when no event starts then.
+async fn sign_up(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    extensions: Extensions,
+    Json(request): Json<SignUpRequest>,
+) -> Response {
+    let peer = extensions.get::<ConnectInfo<SocketAddr>>().map(|info| info.0);
+    let forwarded_for = headers.get("x-forwarded-for").and_then(|value| value.to_str().ok());
+    let from = client_ip(peer, forwarded_for, state.protection.trust_proxy);
+    let known = events_of(&state)
+        .iter()
+        .any(|event| event.id == request.id && (event.starts_at_s - request.starts_at_s).abs() < 1.0);
+    if !known {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match state.sign_ups.set(&request, from, unix_now_s()) {
+        Ok(signed_up) => Json(SignUpResponse { signed_up }).into_response(),
+        Err(SignUpError::Invalid) => StatusCode::BAD_REQUEST.into_response(),
+        Err(SignUpError::TooMany) => StatusCode::TOO_MANY_REQUESTS.into_response(),
+    }
+}
+
+fn events_of(state: &AppState) -> Vec<EventInfoWire> {
+    let games = state.worlds.games();
+    games.into_iter().flat_map(|game| game.events()).collect()
+}
+
 async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
     let now_s = unix_now_s();
-    let mut events: Vec<EventInfoWire> = state
-        .worlds
-        .games()
-        .into_iter()
-        .flat_map(|game| game.events())
-        .collect();
+    let mut events = events_of(&state);
+    for event in &mut events {
+        event.signed_up = state.sign_ups.count(&event.id, event.starts_at_s);
+    }
     events.sort_by(|a, b| a.starts_at_s.total_cmp(&b.starts_at_s));
     Json(InfoResponse {
         name: state.info.name.clone(),

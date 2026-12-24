@@ -30,8 +30,10 @@ impl AuthMode {
 /// Where scheduled events come from (`OPENRADLR_EVENTS`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EventsSetting {
-    /// The built-in timetable on every world.
+    /// The built-in timetable: a few events a day, in the evening in Central Europe.
     Default,
+    /// The built-in timetable with something every hour, on every world.
+    Hourly,
     /// No scheduled events.
     Off,
     /// A JSON events file.
@@ -412,6 +414,7 @@ impl Config {
 
         let events = match reader.raw("OPENRADLR_EVENTS").as_deref() {
             None | Some("" | "default") => EventsSetting::Default,
+            Some("hourly") => EventsSetting::Hourly,
             Some("off") => EventsSetting::Off,
             Some(path) => EventsSetting::File(PathBuf::from(path)),
         };
@@ -1040,6 +1043,10 @@ mod tests {
         assert_eq!(
             config(&[("OPENRADLR_EVENTS", "off")]).unwrap().events,
             EventsSetting::Off
+        );
+        assert_eq!(
+            config(&[("OPENRADLR_EVENTS", "hourly")]).unwrap().events,
+            EventsSetting::Hourly
         );
         let c = config(&[
             ("OPENRADLR_EVENTS", "/etc/events.json"),

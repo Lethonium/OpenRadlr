@@ -3,6 +3,9 @@ import { getLocale, t, tn } from "../i18n/i18n.js";
 
 /** Pure helpers for scheduled events: the menu list, lobby banner, power sharing and results. */
 
+const DAY_S = 86_400;
+/** Two evenings of the built-in timetable. */
+const SHOWN_EVENTS = 6;
 const ICONS = { race: "🏁", group_ride: "👥" };
 
 /** Seconds → "12:40" / "1:02:05"; negative counts as zero. */
@@ -13,13 +16,20 @@ export const formatCountdown = (seconds) => formatDuration(seconds);
  * the difference between the server clock and ours so server time counts.
  * @param {object} info
  * @param {number} nowMs
- * @param {{locale?: string, timeZone?: string, canRace?: boolean, reminded?: (event: {id: string, startsAtS: number}) => boolean}} format
+ * @param {{locale?: string, timeZone?: string, canRace?: boolean, coming?: (event: {id: string, startsAtS: number}) => boolean}} format
  * @param {string | null} enteredId the event I'm entered in, if any
  */
-export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), timeZone, canRace = true, reminded = () => false } = {}, enteredId = null) {
+export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), timeZone, canRace = true, coming = () => false } = {}, enteredId = null) {
   const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23", timeZone });
   const skewMs = info.now_s * 1000 - nowMs;
-  const label = (seconds) => clock.format(new Date(seconds * 1000 - skewMs));
+  const day = new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone });
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone });
+  const label = (seconds) => {
+    const date = new Date(seconds * 1000 - skewMs);
+    // The weekday unless it is today.
+    return day.format(date) === day.format(new Date(nowMs)) ? clock.format(date) : `${weekday.format(date)} ${clock.format(date)}`;
+  };
+  const soon = (event) => event.starts_at_s - info.now_s < DAY_S;
   const routeNames = new Map((info.routes ?? []).map((route) => [route.id, route.name]));
   return [...(info.events ?? [])]
     .sort((a, b) => a.starts_at_s - b.starts_at_s)
@@ -33,19 +43,24 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
       routeId: event.route_id,
       routeName: routeNames.get(event.route_id) ?? event.route_id,
       startLabel: label(event.starts_at_s),
-      countdown: event.phase === "running" ? t("events.running") : t("events.in", { time: formatCountdown(event.starts_at_s - info.now_s) }),
+      countdown: event.phase === "running" ? t("events.running") : !soon(event) ? "" : t("events.in", { time: formatCountdown(event.starts_at_s - info.now_s) }),
       entrants: event.entrants,
+      /** How many said they will come; undefined on a server that does not count. */
+      signedUp: event.signed_up,
       nth: event.nth,
       entered: event.id === enteredId,
-      // Once the lobby is open there is nothing left to be reminded of: join.
-      remindable: event.phase === "upcoming" && event.id !== enteredId,
-      reminded: reminded({ id: event.id, startsAtS: event.starts_at_s }),
+      upcoming: event.phase === "upcoming",
+      // Once the lobby is open there is nothing left to sign up for: join.
+      canSignUp: event.phase === "upcoming" && event.id !== enteredId,
+      coming: coming({ id: event.id, startsAtS: event.starts_at_s }),
       joinable: (canRace || event.kind === "group_ride") && event.id !== enteredId && (event.phase === "lobby" || (event.phase === "running" && event.kind === "group_ride")),
-      note: event.phase === "upcoming" ? t("events.lobbyOpens", { time: label(event.lobby_opens_at_s) }) : "",
+      note: event.phase === "upcoming" && soon(event) ? t("events.lobbyOpens", { time: label(event.lobby_opens_at_s) }) : "",
     }));
 }
 
-/** The lobby line shown while an event waits to start, or null. */
+/** The next events, and later ones I'm in for. @param {boolean} all every event */
+export const shownEvents = (rows, all) => rows.filter((row, i) => all || i < SHOWN_EVENTS || row.coming || row.entered);
+
 /**
  * The lobby banner's text; null outside the lobby.
  * @param {object | undefined} event
@@ -129,31 +144,41 @@ export function eventResultRows(results, kind, myId, teams = []) {
 }
 
 function eventDetail(row) {
-  const riders = tn("events.entered", row.entrants);
+  // Nobody yet is no news worth a line.
+  const riders = !row.upcoming ? tn("events.entered", row.entrants) : row.signedUp > 0 ? tn("events.signedUp", row.signedUp) : "";
+  const start = row.countdown ? `${row.startLabel} (${row.countdown})` : row.startLabel;
   const rule = row.nth ? t("events.teamRule", { nth: row.nth }) : "";
-  return [row.routeName, `${row.startLabel} (${row.countdown})`, riders, rule, row.note].filter(Boolean).join(" · ");
+  return [row.routeName, start, riders, rule, row.note].filter(Boolean).join(" · ");
 }
 
-/** The button that marks an event for a reminder, or takes the mark back. */
-function remindButton(row, onRemind) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "secondary event-remind";
-  button.setAttribute("aria-pressed", String(row.reminded));
-  button.textContent = row.reminded ? t("events.reminded") : t("events.remind");
-  button.setAttribute("aria-label", `${button.textContent}: ${row.name}, ${row.startLabel}`);
-  button.addEventListener("click", () => onRemind(row));
-  return button;
+/** "I'm in" or the way back, and the calendar file once I am. */
+function signUpButtons(row, { onSignUp, onCalendar }) {
+  const make = (className, label, onClick) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    button.setAttribute("aria-label", `${label}: ${row.name}, ${row.startLabel}`);
+    button.addEventListener("click", onClick);
+    return button;
+  };
+  const actions = document.createElement("span");
+  actions.className = "event-actions";
+  const signUp = make("secondary event-sign-up", row.coming ? t("events.signedUpMe") : t("events.signUp"), () => onSignUp(row));
+  signUp.setAttribute("aria-pressed", String(row.coming));
+  actions.append(signUp);
+  if (row.coming) actions.append(make("secondary event-calendar", t("events.calendar"), () => onCalendar(row)));
+  return actions;
 }
 
 /**
  * Writes the events list; `onJoin(row)` runs for the Join button of a joinable row, `onLeave(row)` for the Leave
- * button of the one I'm in, `onRemind(row)` for the reminder button of one whose lobby is still closed.
+ * button of the one I'm in, `onSignUp(row)` and `onCalendar(row)` for one whose lobby is still closed.
  * Text only: names come from the server.
  */
-export function renderEventList(list, rows, { onJoin, onLeave, onRemind }) {
+export function renderEventList(list, rows, { onJoin, onLeave, onSignUp, onCalendar }) {
   // Same events as before: only refresh the texts, so focus and clicks survive.
-  const key = rows.map((row) => [row.id, row.startsAtS, row.name, row.routeId, row.nth, row.joinable, row.entered, row.remindable, row.reminded, getLocale()].join("|")).join("\n");
+  const key = rows.map((row) => [row.id, row.startsAtS, row.name, row.routeId, row.nth, row.joinable, row.entered, row.canSignUp, row.coming, row.startLabel, getLocale()].join("|")).join("\n");
   if (list.dataset.key === key) {
     rows.forEach((row, i) => (list.children[i].querySelector(".muted").textContent = eventDetail(row)));
     return;
@@ -208,7 +233,7 @@ export function renderEventList(list, rows, { onJoin, onLeave, onRemind }) {
           button.addEventListener("click", () => onJoin(row));
         }
         item.append(button);
-      } else if (row.remindable) item.append(remindButton(row, onRemind));
+      } else if (row.canSignUp) item.append(signUpButtons(row, { onSignUp, onCalendar }));
       return item;
     }),
   );
