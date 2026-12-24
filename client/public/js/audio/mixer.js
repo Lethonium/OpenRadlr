@@ -1,3 +1,5 @@
+import { SPOKEN_LEVELS } from "./spokenCues.js";
+
 // One context per page. Channel inputs are GainNodes, shared by all rides.
 const CHANNELS = ["ride", "world", "radio", "cues"];
 const KEY = "openradlr.audio";
@@ -23,7 +25,7 @@ export class AudioMixer {
     } catch {
       // Fall back to defaults for corrupt or unavailable storage.
     }
-    this.settings = { muted: saved?.muted === true, hinted: saved?.hinted === true };
+    this.settings = { muted: saved?.muted === true, hinted: saved?.hinted === true, spoken: SPOKEN_LEVELS.includes(saved?.spoken) ? saved.spoken : "off" };
     for (const name of levels) {
       const value = saved?.[name];
       this.settings[name] = Number.isFinite(value) && value >= 0 && value <= 100 ? value : name === "master" ? 50 : 100;
