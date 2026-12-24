@@ -31,10 +31,12 @@ impl MessageSink for ChannelSink {
 }
 
 /// A continued ride resumes at a fixed distance. A pace partner moves until the join tick.
-#[derive(Debug, Clone, Copy)]
+/// An invite code starts beside its rider, or as usual once it no longer works.
+#[derive(Debug, Clone)]
 pub enum RideStart {
     Resume(f64),
     Pacer(f64),
+    Invite(String),
 }
 
 /// What the game loop needs from a world. Commands a world doesn't support
@@ -107,6 +109,8 @@ pub trait Game: Send + 'static {
     fn set_studio_riders(&mut self, _rider_id: RiderId) {}
     /// Starts a shared vehicle with the rider as captain.
     fn create_vehicle(&mut self, _rider_id: RiderId, _kind: &str, _seats: u8, _bots: bool) {}
+    /// Answers with the code of the rider's invite link, refused to `blocked`.
+    fn invite(&mut self, _rider_id: RiderId, _blocked: &[String]) {}
     fn board_vehicle(&mut self, _rider_id: RiderId, _code: &str) {}
     fn leave_vehicle(&mut self, _rider_id: RiderId) {}
     /// Parks (`on`) or unparks the rider (a pause, #89); the studio ignores it.
@@ -118,6 +122,8 @@ pub trait Game: Send + 'static {
     /// Cosmetic cycling tan from the join (#92).
     fn set_tan(&mut self, _rider_id: RiderId, _tan: u8) {}
     fn chat(&mut self, rider_id: RiderId, text: &str);
+    /// A cheer for one other rider (#260), told to that rider only.
+    fn cheer(&mut self, rider_id: RiderId, cheered_id: RiderId);
     /// A rider's report about another rider, for the operator's log (App Store guideline 1.2).
     fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report>;
     fn tick(&mut self);
@@ -134,6 +140,7 @@ pub enum Command {
         level_w: Option<f64>,
         route_id: Option<String>,
         vehicle_code: Option<String>,
+        invite_code: Option<String>,
         start_m: Option<f64>,
         share_effort: bool,
         sink: Box<dyn MessageSink>,
@@ -202,6 +209,10 @@ pub enum Command {
         rider_id: RiderId,
         text: String,
     },
+    Cheer {
+        rider_id: RiderId,
+        cheered_id: RiderId,
+    },
     Report {
         reporter_id: RiderId,
         rider_id: RiderId,
@@ -216,6 +227,10 @@ pub enum Command {
     BoardVehicle {
         rider_id: RiderId,
         code: String,
+    },
+    Invite {
+        rider_id: RiderId,
+        blocked: Vec<String>,
     },
     LeaveVehicle {
         rider_id: RiderId,
@@ -264,6 +279,8 @@ pub struct GameStopped;
 pub struct JoinTarget<'a> {
     pub game: &'a GameHandle,
     pub pacer_wkg: Option<f64>,
+    /// The code of an invite link, to start beside its rider.
+    pub invite_code: Option<String>,
 }
 
 impl JoinTarget<'_> {
@@ -284,6 +301,7 @@ impl JoinTarget<'_> {
         let command = Command::Join {
             name,
             pacer_wkg: self.pacer_wkg,
+            invite_code: self.invite_code.clone(),
             weight_kg,
             ftp_w,
             level_w,
@@ -424,6 +442,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
         Command::Join {
             name,
             pacer_wkg,
+            invite_code,
             weight_kg,
             ftp_w,
             level_w,
@@ -443,6 +462,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
                 vehicle_code.as_deref(),
                 start_m
                     .map(RideStart::Resume)
+                    .or_else(|| invite_code.map(RideStart::Invite))
                     .or_else(|| pacer_wkg.map(RideStart::Pacer)),
                 sink,
             );
@@ -498,6 +518,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
         Command::LeaveEvent { rider_id } => core.leave_event(rider_id),
         Command::Turn { rider_id, edge } => core.turn(rider_id, edge.as_deref()),
         Command::Chat { rider_id, text } => core.chat(rider_id, &text),
+        Command::Cheer { rider_id, cheered_id } => core.cheer(rider_id, cheered_id),
         Command::Report {
             reporter_id,
             rider_id,
@@ -514,6 +535,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             bots,
         } => core.create_vehicle(rider_id, &kind, seats, bots),
         Command::BoardVehicle { rider_id, code } => core.board_vehicle(rider_id, &code),
+        Command::Invite { rider_id, blocked } => core.invite(rider_id, &blocked),
         Command::LeaveVehicle { rider_id } => core.leave_vehicle(rider_id),
         Command::Pause { rider_id, on } => core.pause(rider_id, on),
         Command::Workout {

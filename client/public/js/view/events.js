@@ -14,11 +14,11 @@ export const formatCountdown = (seconds) => formatDuration(seconds);
  * the difference between the server clock and ours so server time counts.
  * @param {object} info
  * @param {number} nowMs
- * @param {{locale?: string, timeZone?: string, canRace?: boolean, category?: string, live?: object}} format `category` is
+ * @param {{locale?: string, timeZone?: string, canRace?: boolean, reminded?: (event: {id: string, startsAtS: number}) => boolean, category?: string, live?: object}} format `category` is
  *   my level's, for races; `live` the event of my route as the server last sent it, with the real waves
  * @param {string | null} enteredId the event I'm entered in, if any
  */
-export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), timeZone, canRace = true, category, live } = {}, enteredId = null) {
+export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), timeZone, canRace = true, reminded = () => false, category, live } = {}, enteredId = null) {
   const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23", timeZone });
   const skewMs = info.now_s * 1000 - nowMs;
   const label = (seconds) => clock.format(new Date(seconds * 1000 - skewMs));
@@ -29,6 +29,9 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
       id: event.id,
       icon: ICONS[event.kind] ?? ICONS.race,
       name: event.name,
+      kind: event.kind,
+      startsAtS: event.starts_at_s,
+      lobbyOpensAtS: event.lobby_opens_at_s,
       routeId: event.route_id,
       routeName: routeNames.get(event.route_id) ?? event.route_id,
       startLabel: label(event.starts_at_s),
@@ -36,6 +39,9 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
       entrants: event.entrants,
       nth: event.nth,
       entered: event.id === enteredId,
+      // Once the lobby is open there is nothing left to be reminded of: join.
+      remindable: event.phase === "upcoming" && event.id !== enteredId,
+      reminded: reminded({ id: event.id, startsAtS: event.starts_at_s }),
       joinable: (canRace || event.kind === "group_ride") && event.id !== enteredId && (event.phase === "lobby" || (event.phase === "running" && event.kind === "group_ride")),
       category: event.kind !== "race" ? undefined : event.id === enteredId && live?.category ? live.category : category,
       waves: event.id === live?.id ? (live.waves ?? []).map((wave) => `${wave.category}: ${wave.riders}`).join(" · ") : "",
@@ -157,10 +163,26 @@ function eventDetail(row) {
   return [row.routeName, `${row.startLabel} (${row.countdown})`, riders, rule, category, waves, row.note].filter(Boolean).join(" · ");
 }
 
-/** Writes the events list; `onJoin(row)` runs for the Join button of a joinable row, `onLeave(row)` for the Leave button of the one I'm in. Text only: names come from the server. */
-export function renderEventList(list, rows, onJoin, onLeave) {
+/** The button that marks an event for a reminder, or takes the mark back. */
+function remindButton(row, onRemind) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary event-remind";
+  button.setAttribute("aria-pressed", String(row.reminded));
+  button.textContent = row.reminded ? t("events.reminded") : t("events.remind");
+  button.setAttribute("aria-label", `${button.textContent}: ${row.name}, ${row.startLabel}`);
+  button.addEventListener("click", () => onRemind(row));
+  return button;
+}
+
+/**
+ * Writes the events list; `onJoin(row)` runs for the Join button of a joinable row, `onLeave(row)` for the Leave
+ * button of the one I'm in, `onRemind(row)` for the reminder button of one whose lobby is still closed.
+ * Text only: names come from the server.
+ */
+export function renderEventList(list, rows, { onJoin, onLeave, onRemind }) {
   // Same events as before: only refresh the texts, so focus and clicks survive.
-  const key = rows.map((row) => [row.id, row.name, row.routeId, row.nth, row.joinable, row.entered, row.entered || row.category, getLocale()].join("|")).join("\n");
+  const key = rows.map((row) => [row.id, row.startsAtS, row.name, row.routeId, row.nth, row.joinable, row.entered, row.remindable, row.reminded, row.entered || row.category, getLocale()].join("|")).join("\n");
   if (list.dataset.key === key) {
     rows.forEach((row, i) => (list.children[i].querySelector(".muted").textContent = eventDetail(row)));
     return;
@@ -227,7 +249,7 @@ export function renderEventList(list, rows, onJoin, onLeave) {
           button.addEventListener("click", () => onJoin(row));
         }
         item.append(button);
-      }
+      } else if (row.remindable) item.append(remindButton(row, onRemind));
       return item;
     }),
   );

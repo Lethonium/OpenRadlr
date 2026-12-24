@@ -7,7 +7,7 @@ import { joinMessage } from "../profile/riderKey.js";
 /**
  * One connection to a game server.
  *
- * Emits: "state", "resistance", "event", "chat", "error", "close".
+ * Emits: "state", "resistance", "event", "chat", "cheer", "invite", "error", "close".
  * The WebSocket constructor is injected so tests can use a fake socket.
  */
 export class GameConnection extends Emitter {
@@ -21,6 +21,8 @@ export class GameConnection extends Emitter {
   resumeToken = null;
   /** The server's physics for this rider (`joined.physics`, #22), `null` from an older server. */
   physics = null;
+  /** The friend an invite put me next to (`joined.beside`), `null` if it wasn't used. */
+  beside = null;
   /** How long the server keeps a dropped rider, in seconds (from `welcome`). */
   graceS = 0;
 
@@ -61,6 +63,7 @@ export class GameConnection extends Emitter {
             this.riderId = message.rider_id;
             this.resumeToken = message.resume_token ?? null;
             this.physics = message.physics ?? null;
+            if (!rejoined) this.beside = message.beside ?? null;
             if (this.#look ?? profile.look) this.#send(ClientMessages.look(this.#look ?? profile.look));
             resolve(message.rider_id);
             if (rejoined) this.emit("rejoined", message);
@@ -107,6 +110,10 @@ export class GameConnection extends Emitter {
 
   laneRight() {
     this.#send(ClientMessages.laneRight());
+  }
+
+  invite(blocked) {
+    this.#send(ClientMessages.invite(blocked));
   }
 
   joinRace() {
@@ -173,6 +180,11 @@ export class GameConnection extends Emitter {
 
   chat(text) {
     if (text.trim()) this.#send(ClientMessages.chat(text));
+  }
+
+  /** Cheers for another rider; only that rider hears of it. */
+  cheer(riderId) {
+    this.#send(ClientMessages.cheer(riderId));
   }
 
   /** Reports another rider to the server's operator (no reply). */

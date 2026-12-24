@@ -20,12 +20,12 @@ function fakeEl(dataset = {}) {
 
 function setup() {
   const reasons = ["chat", "name", "other"].map((reason) => fakeEl({ reason }));
-  const els = { root: fakeEl(), title: fakeEl(), report: fakeEl(), block: fakeEl(), cancel: fakeEl(), reasons };
+  const els = { root: fakeEl(), title: fakeEl(), report: fakeEl(), block: fakeEl(), cancel: fakeEl(), cheer: fakeEl(), reasons };
   const stack = createPanelStack();
   const blocklist = new Blocklist({ storage: null });
   const sent = [];
   const done = [];
-  const actions = createRiderActions({ els, stack, blocklist, report: (id, reason) => sent.push([id, reason]), onDone: (kind, name) => done.push([kind, name]) });
+  const actions = createRiderActions({ els, stack, blocklist, report: (id, reason) => sent.push([id, reason]), cheer: (id) => sent.push([id, "cheer"]), onDone: (kind, name) => done.push([kind, name]) });
   return { els, stack, blocklist, sent, done, actions };
 }
 
@@ -62,6 +62,23 @@ test("Block blocks the rider and says so", () => {
   actions.open({ id: 7, name: "Tom" });
   els.block.fire("click");
   assert.deepEqual([blocklist.has("Tom"), done], [true, [["blocked", "Tom"]]]);
+});
+
+test("Cheer goes to the rider the sheet is open for, once, and closes it", () => {
+  const { els, sent, done, actions } = setup();
+  actions.open({ id: 7, name: "Tom" });
+  els.cheer.fire("click");
+  els.cheer.fire("click");
+  assert.deepEqual([sent, done, els.root.hidden], [[[7, "cheer"]], [["cheered", "Tom"]], true]);
+});
+
+test("a blocked rider can't be cheered", () => {
+  const { els, blocklist, actions } = setup();
+  blocklist.block("Tom");
+  actions.open({ id: 7, name: "Tom" });
+  assert.equal(els.cheer.hidden, true);
+  actions.open({ id: 8, name: "Eva" });
+  assert.equal(els.cheer.hidden, false);
 });
 
 test("for a blocked rider the button unblocks", () => {

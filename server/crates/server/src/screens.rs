@@ -168,7 +168,10 @@ impl HostGuard {
     pub fn publish(&self, message: &ServerMessage) {
         if matches!(
             message,
-            ServerMessage::Welcome { .. } | ServerMessage::Joined { .. } | ServerMessage::Error { .. }
+            ServerMessage::Welcome { .. }
+                | ServerMessage::Joined { .. }
+                | ServerMessage::Invite { .. }
+                | ServerMessage::Error { .. }
         ) {
             return;
         }
@@ -423,6 +426,7 @@ mod tests {
                 crr: 0.005,
                 air_density: 1.2,
             },
+            beside: None,
         });
         host.publish(&ServerMessage::error("bad", "no"));
         assert!(rx.try_recv().is_err());

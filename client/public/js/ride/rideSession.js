@@ -11,6 +11,8 @@ import { applyDifficulty } from "./difficulty.js";
  * - eases the road's grade from the server into the trainer over a few
  *   seconds, so a change of grade comes as a ramp, not a jolt; gear and
  *   difficulty changes still apply at once.
+ * With a power meter its power (and cadence, if it counts that) replaces the
+ * trainer's while it reports; the trainer keeps the resistance.
  *
  * Heart rate is never sent to the game; with a paired second screen it is forwarded to that screen only (ADR 0026).
  */
@@ -24,6 +26,11 @@ export class RideSession {
   #cadenceAt = -Infinity;
   #heartRateAt = -Infinity;
   #strapAt = -Infinity;
+  /** What counted at the last packet of the trainer or the meter. */
+  #counted = { power: 0, cadence: null };
+  #meter = { power: 0, powerAt: -Infinity, cadence: null, cadenceAt: -Infinity };
+  /** Whose power counts now: "meter" or "trainer". */
+  powerSource;
   #unsubscribe = [];
   #offResistance = null;
   #timer = null;
@@ -33,6 +40,8 @@ export class RideSession {
    *   connection: {sendTelemetry: Function, on: Function},
    *   trainer: {on: Function, setGrade: (grade: number) => Promise<void>},
    *   heartRateMonitor?: {on: Function} | null,
+   *   powerMeter?: {on: Function} | null,
+   *   onPowerSource?: (source: "meter" | "trainer") => void,
    *   getDifficulty?: () => number,
    *   resistanceModel?: (serverGrade: number, latest: object) => number | {grade: number} | {power: number},
    *   setInterval?: Function, clearInterval?: Function, periodMs?: number,
@@ -47,6 +56,8 @@ export class RideSession {
     connection,
     trainer,
     heartRateMonitor = null,
+    powerMeter = null,
+    onPowerSource = () => {},
     getDifficulty = () => 1,
     resistanceModel = (grade) => applyDifficulty(grade, getDifficulty()),
     setInterval: schedule = (fn, ms) => globalThis.setInterval(fn, ms),
@@ -59,6 +70,7 @@ export class RideSession {
     flat = false,
     now = () => Date.now(),
     staleMs = 5000,
+    meterStaleMs = 3000,
     onReading = () => {},
     onError = () => {},
   }) {
@@ -66,6 +78,8 @@ export class RideSession {
       connection,
       trainer,
       heartRateMonitor,
+      powerMeter,
+      onPowerSource,
       resistanceModel,
       schedule,
       cancel,
@@ -77,9 +91,11 @@ export class RideSession {
       flat,
       now,
       staleMs,
+      meterStaleMs,
       onReading,
       onError,
     });
+    this.powerSource = powerMeter ? "meter" : "trainer";
   }
 
   /**
@@ -87,11 +103,34 @@ export class RideSession {
    * drops to 0 W / null cadence after `staleMs` without hiding a live HR strap.
    */
   freshReading(t = this.now()) {
-    const power = t - this.#powerAt <= this.staleMs ? this.latest.power : 0;
-    const cadence = t - this.#cadenceAt <= this.staleMs ? this.latest.cadence : null;
+    const meter = this.#meter;
+    const fromTrainer = t - this.#powerAt <= this.staleMs ? this.latest.power : 0;
+    const power = t - meter.powerAt <= this.meterStaleMs ? meter.power : fromTrainer;
+    const trainerCadence = t - this.#cadenceAt <= this.staleMs ? this.latest.cadence : null;
+    const cadence = t - meter.cadenceAt <= this.meterStaleMs ? meter.cadence : trainerCadence;
     const hrAt = this.heartRateMonitor ? this.#strapAt : this.#heartRateAt;
     const heartRate = t - hrAt <= this.staleMs ? this.latest.heartRate : null;
     return { power, cadence, heartRate };
+  }
+
+  /**
+   * `freshReading()` for the workout clock. Devices go quiet when nobody pedals: a rider who
+   * stopped stays stopped then, and a short dropout goes on with the last reading.
+   */
+  workoutReading(t = this.now()) {
+    const { power, cadence } = this.freshReading(t);
+    const silent = t - this.#powerAt > this.staleMs && t - this.#meter.powerAt > this.meterStaleMs;
+    return {
+      power: silent ? this.#counted.power : power,
+      cadence: cadence ?? (power > 0 ? null : this.#counted.cadence),
+    };
+  }
+
+  /** After a packet of the trainer or the meter. */
+  #count(t) {
+    const reading = this.freshReading(t);
+    this.#counted = { power: reading.power, cadence: reading.cadence ?? this.#counted.cadence };
+    this.onReading(reading);
   }
 
   start() {
@@ -110,7 +149,7 @@ export class RideSession {
           this.latest.heartRate = heartRate;
           this.#heartRateAt = t;
         }
-        this.onReading(this.freshReading(t));
+        this.#count(t);
       }),
       this.trainer.on("disconnected", () => {
         this.#powerAt = -Infinity;
@@ -133,8 +172,10 @@ export class RideSession {
         }),
       );
     }
+    if (this.powerMeter) this.#listenToMeter();
     this.#listenToServer();
     this.#timer = this.schedule(() => {
+      if (this.powerMeter) this.#checkPowerSource();
       const { power, cadence } = this.freshReading();
       this.connection.sendTelemetry({ power, cadence });
       const arrived = this.#ease(this.periodMs / 1000);
@@ -146,6 +187,36 @@ export class RideSession {
       this.roadGrade = 0;
       this.refreshResistance();
     }
+  }
+
+  #listenToMeter() {
+    const meter = this.#meter;
+    // It has a moment to send its first packet before the trainer steps in.
+    meter.startedAt = this.now();
+    this.#unsubscribe.push(
+      this.powerMeter.on("data", ({ power, cadence }) => {
+        const t = this.now();
+        if (Number.isFinite(power)) Object.assign(meter, { power, powerAt: t });
+        if (Number.isFinite(cadence)) Object.assign(meter, { cadence, cadenceAt: t });
+        this.#count(t);
+      }),
+      this.powerMeter.on("disconnected", () => {
+        Object.assign(meter, { powerAt: -Infinity, cadenceAt: -Infinity, startedAt: -Infinity });
+      }),
+    );
+  }
+
+  /** Tells when the trainer steps in for a silent meter, and when the meter is back. */
+  #checkPowerSource() {
+    const t = this.now();
+    const { powerAt, startedAt } = this.#meter;
+    const silent = t - Math.max(powerAt, startedAt) > this.meterStaleMs;
+    // A meter falls asleep when nobody pedals: that isn't a dropout.
+    const riding = t - this.#powerAt <= this.staleMs && this.latest.power > 0;
+    const source = !silent ? "meter" : riding ? "trainer" : this.powerSource;
+    if (source === this.powerSource) return;
+    this.powerSource = source;
+    this.onPowerSource(source);
   }
 
   #listenToServer() {
