@@ -1,6 +1,6 @@
 # A small island in the bay's style
 
-Date: 2026-12-24 · Branch: `feat/bay` (PR #300) · Status: outline approved 2026-12-24, this document awaits the owner's yes
+Date: 2026-12-24 · Branch: `feat/bay` (PR #300) · Status: approved by the owner on 2026-12-24, both lanes included
 
 ## Why
 
@@ -138,7 +138,7 @@ Its paths, plants, buildings, light, water and route stay as they are. Three thi
 - the outer 80 m or so in the west, north and south, which are coarse today, become real ground that meets the neighbours;
 - the view inland shows the real mountain, village and forest instead of the backdrop;
 - the two lanes above are cut through scrub and wood where nobody walks today. Without them the bay stays an island on the
-  island, and its riders never meet the others. **The owner decides this one.**
+  island, and its riders never meet the others. The owner said yes to them.
 
 Everything within 560 m of its middle, except 8 m to either side of the two lanes, has the same heights as before: a test
 compares them. Neighbours start at the seam with the bay's own height function and only move away from it further out, so
