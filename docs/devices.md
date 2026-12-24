@@ -93,6 +93,8 @@ with the trainer's button.
   with the speed, wind and fluid grow mostly with its cube. The curve goes through the rider's own watts at
   30 km/h. Tyre pressure, roller pressure and temperature change the real number.
 - **Measured power goes first.** A device that also has FTMS or Cycling Power is read there instead.
+- A speed above 120 km/h is left out: the sensor's counter started again.
+- In the Android app the ride is recorded only while the app is open and in front, as with a treadmill.
 - A sensor for cadence only gives no power, so the ride says that no data arrives.
 - The road does not change the resistance: shift gears to feel a climb.
 - The same rules as for every estimate: others see it, group rides are open, and there are no races,

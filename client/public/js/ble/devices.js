@@ -30,7 +30,7 @@ import {
   parseTreadmillData,
 } from "./ftms.js";
 import { isEstimate } from "./deviceKinds.js";
-import { SPEED_CADENCE_MEASUREMENT, SPEED_CADENCE_SERVICE, parseSpeedCadence, savedSetup, speedPower } from "./speedSensor.js";
+import { MAX_WHEEL_KMH, SPEED_CADENCE_MEASUREMENT, SPEED_CADENCE_SERVICE, parseSpeedCadence, savedSetup, speedPower } from "./speedSensor.js";
 import { treadmillPower } from "./treadmillPower.js";
 import { ReadingMerger } from "./readingMerger.js";
 import { Reconnector } from "./reconnector.js";
@@ -260,7 +260,10 @@ export class SmartTrainer extends Emitter {
     // A cadence sensor alone says nothing about power: no reading, so the ride says that no data arrives.
     if (parsed.wheelRevolutions === undefined) return;
     const rpm = this.#wheel.update({ revolutions: parsed.wheelRevolutions % 0x10000, eventTime: parsed.wheelEventTime }, this.#now()) ?? 0;
-    this.emit("data", { ...reading, power: speedPower((rpm * 60 * this.setup.wheelMm) / 1e6, this.setup) });
+    const speedKmh = (rpm * 60 * this.setup.wheelMm) / 1e6;
+    // Faster than any trainer's wheel: the sensor's counter started again.
+    if (speedKmh > MAX_WHEEL_KMH) return;
+    this.emit("data", { ...reading, power: speedPower(speedKmh, this.setup) });
   };
 
   #onPowerMeasurement = (event) => {

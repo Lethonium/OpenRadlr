@@ -45,6 +45,9 @@ export const WATTS_AT_30 = Object.freeze({ min: 80, max: 400 });
 export const WHEEL_MM = Object.freeze({ min: 1500, max: 2350, usual: 2105 });
 export const SPEED_SENSOR_KEY = "openradlr.speedSensor";
 
+/** No wheel on a trainer turns faster. */
+export const MAX_WHEEL_KMH = 120;
+
 const DEFAULT_SETUP = Object.freeze({ type: "fluid", wattsAt30: TRAINER_TYPES.fluid.wattsAt30, wheelMm: WHEEL_MM.usual });
 const within = (value, { min, max }, fallback) => (Number.isFinite(value) && value >= min && value <= max ? value : fallback);
 

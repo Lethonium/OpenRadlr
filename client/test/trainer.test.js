@@ -369,6 +369,16 @@ test("a trainer that measures power is never estimated from its speed", async ()
   assert.equal(deviceKind(trainer), "trainer");
 });
 
+test("a speed sensor whose counter starts again gives no power for that jump", async () => {
+  const { characteristics, readings } = await speedSensor();
+  characteristics[CSC_DATA].notify(wheel(5000, 0));
+  characteristics[CSC_DATA].notify(wheel(5004, 1024));
+  const riding = readings.at(-1).power;
+  characteristics[CSC_DATA].notify(wheel(2, 2048));
+  characteristics[CSC_DATA].notify(wheel(6, 3072));
+  assert.deepEqual([Math.max(...readings.map((r) => r.power)), readings.at(-1).power], [riding, riding]);
+});
+
 test("a ride with a speed sensor counts as estimated", async () => {
   const { trainer } = await speedSensor();
   assert.deepEqual([deviceKind(trainer), hasRealPowerSource(trainer), canExportRide(trainer), couldControlResistance(trainer)], ["speed", false, false, false]);
