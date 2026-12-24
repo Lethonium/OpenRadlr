@@ -438,6 +438,7 @@ impl GameCore {
             race,
             route_riders,
             event,
+            route_taken,
             vehicle,
         } = state
         else {
@@ -454,12 +455,18 @@ impl GameCore {
             race,
             route_riders,
             event,
+            route_taken,
             vehicle,
         }
     }
 
-    /// `state` as `viewer` gets it: with riders of other apps and of the studio.
-    fn decorate(&self, viewer: RiderId, state: ServerMessage) -> ServerMessage {
+    /// `state` as `viewer` gets it: with riders of other apps and of the studio, and whether an event
+    /// they can't see has their route.
+    fn decorate(&self, viewer: RiderId, mut state: ServerMessage) -> ServerMessage {
+        if let ServerMessage::State { route_taken, .. } = &mut state {
+            let events = self.events.as_ref();
+            *route_taken = events.is_some_and(|(events, _)| events.has_route_from(&self.world, viewer));
+        }
         self.with_studio(viewer, self.with_remotes(viewer, state))
     }
 
@@ -477,6 +484,7 @@ impl GameCore {
             race,
             mut route_riders,
             event,
+            route_taken,
             vehicle,
         } = state
         else {
@@ -509,6 +517,7 @@ impl GameCore {
             race,
             route_riders,
             event,
+            route_taken,
             vehicle,
         }
     }

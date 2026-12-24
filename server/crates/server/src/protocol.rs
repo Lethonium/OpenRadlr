@@ -371,6 +371,9 @@ pub enum ServerMessage {
         /// The scheduled event of your route, while its lobby is open or it runs.
         #[serde(skip_serializing_if = "Option::is_none")]
         event: Option<Box<EventState>>,
+        /// An event the viewer can't see has your route: no race can start on it. Absent otherwise.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        route_taken: bool,
         /// The viewer's own vehicle, while they sit in one.
         #[serde(skip_serializing_if = "Option::is_none")]
         vehicle: Option<VehicleState>,
@@ -1224,6 +1227,7 @@ pub fn state_message(
             remote: 0,
         },
         event,
+        route_taken: false,
         vehicle: own_vehicle.map(|v| vehicle_state(world, v)),
     })
 }
@@ -1689,6 +1693,7 @@ mod tests {
                 remote: 0,
             },
             event: None,
+            route_taken: false,
             vehicle: Some(VehicleState {
                 id: 3,
                 code: "ABC234".into(),
@@ -1740,6 +1745,7 @@ mod tests {
                 remote: 0,
             },
             event: None,
+            route_taken: false,
             vehicle: None,
         }
         .to_json();
@@ -1824,6 +1830,7 @@ mod tests {
                 remote: 0,
             },
             event: None,
+            route_taken: false,
             vehicle: None,
         }
         .to_json();
@@ -1895,6 +1902,7 @@ mod tests {
                 remote: 0,
             },
             event: None,
+            route_taken: false,
             vehicle: None,
         }
         .to_json();

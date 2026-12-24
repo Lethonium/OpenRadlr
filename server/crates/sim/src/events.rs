@@ -477,13 +477,7 @@ impl Events {
         };
         match &self.active[i] {
             Some(active) if active.stage == Stage::Running => return false,
-            Some(active) => {
-                let riders: Vec<RiderId> = active.humans().map(|e| e.id).collect();
-                if !riders.is_empty() {
-                    self.notices.push(EventNotice::Cancelled { riders });
-                }
-                self.close(i, world);
-            }
+            Some(_) => self.call_off(i, world),
             None => {}
         }
         self.forget(i);
@@ -510,11 +504,28 @@ impl Events {
             world.lock_turns(e.id, false);
         }
         let route = self.defs[i].route;
-        let mut others = self.defs.iter().zip(&self.active);
-        if !others.any(|(def, active)| active.is_some() && def.route == route) {
+        let mut others = 0..self.defs.len();
+        if !others.any(|j| self.active[j].is_some() && self.defs[j].route == route && self.holds_route(j)) {
             world.reserve_route(route, false);
         }
         Some(active)
+    }
+
+    /// Whether event `i` keeps races of riders off its route. A group ride riders host does not: it
+    /// needs no race, and the others can't see why theirs is refused.
+    fn holds_route(&self, i: usize) -> bool {
+        self.defs[i].kind != EventKind::GroupRide || !self.unlisted.contains(&self.defs[i].id)
+    }
+
+    /// Whether an event only its entrants see keeps races off the rider's route.
+    pub fn has_route_from(&self, world: &World, rider: RiderId) -> bool {
+        let route = world.rider(rider).map(|r| r.route);
+        self.active.iter().enumerate().any(|(i, active)| {
+            Some(self.defs[i].route) == route
+                && self.unlisted.contains(&self.defs[i].id)
+                && self.holds_route(i)
+                && active.as_ref().is_some_and(|active| !active.has(rider))
+        })
     }
 
     /// Who hears about event `i`: everybody on the route, or only its entrants.
@@ -552,6 +563,9 @@ impl Events {
                 continue;
             };
             if active.stage == Stage::Lobby && now_s >= active.starts_at_s {
+                if self.waits(i, world, now_s) {
+                    continue;
+                }
                 self.start(i, world);
                 if matches!(self.defs[i].kind, EventKind::TeamTimeTrial { .. }) {
                     // This tick moved the lobby riders before they lined up. Start the clock at zero.
@@ -571,6 +585,35 @@ impl Events {
         }
     }
 
+    /// A race riders host does not stop a race others ride: it starts when that one is over, with its
+    /// whole time ahead, and is called off if its time runs out before.
+    fn waits(&mut self, i: usize, world: &mut World, now_s: f64) -> bool {
+        let unlisted_race = self.defs[i].kind == EventKind::Race && self.unlisted.contains(&self.defs[i].id);
+        let Some(active) = self.active[i].as_mut().filter(|_| unlisted_race) else {
+            return false;
+        };
+        if !world.is_race_ridden(self.defs[i].route) {
+            active.ends_at_s += now_s - active.starts_at_s;
+            active.starts_at_s = now_s;
+            return false;
+        }
+        if now_s >= active.ends_at_s {
+            let index = active.index;
+            self.call_off(i, world);
+            self.done[i] = Some(index);
+        }
+        true
+    }
+
+    /// Closes the event in its lobby and tells the riders in it.
+    fn call_off(&mut self, i: usize, world: &mut World) {
+        let riders: Vec<RiderId> = self.active[i].iter().flat_map(Active::humans).map(|e| e.id).collect();
+        if !riders.is_empty() {
+            self.notices.push(EventNotice::Cancelled { riders });
+        }
+        self.close(i, world);
+    }
+
     fn open_lobby(&mut self, i: usize, world: &mut World, occurrence: &Occurrence, now_s: f64) {
         // A race of the same route still in its grace period ends now, results out.
         let route = self.defs[i].route;
@@ -581,8 +624,10 @@ impl Events {
                 self.finish(j, world);
             }
         }
+        if self.holds_route(i) {
+            world.reserve_route(route, true);
+        }
         let def = &self.defs[i];
-        world.reserve_route(def.route, true);
         if !self.unlisted.contains(&def.id) {
             self.notices.push(EventNotice::Lobby {
                 route: def.route,
@@ -664,8 +709,13 @@ impl Events {
                 world.start_scheduled_race(route, laps, &ids).is_ok()
             }
             EventKind::GroupRide | EventKind::TeamTimeTrial { .. } => {
-                // A manual race still running on the route stops for the ride.
-                world.complete_race(route);
+                // A manual race still running on the route stops for the ride, or loses its riders to it.
+                if self.holds_route(i) {
+                    world.complete_race(route);
+                }
+                for &id in &ids {
+                    world.clear_race(id);
+                }
                 behind = world.line_up(route, &ids);
                 if self.defs[i].kind == EventKind::GroupRide {
                     for &id in &ids {
@@ -871,6 +921,7 @@ impl Events {
                     entrant.start_odometer = odometer - last.distance_m;
                     entrant.distance_m = last.distance_m;
                 }
+                world.clear_race(rider);
                 world.set_group_ride(rider, true);
             }
         }
@@ -1786,6 +1837,119 @@ mod tests {
         assert_eq!(
             rig.events.join(&mut rig.world, guest, "race", rig.now),
             Err(EventError::Closed)
+        );
+    }
+
+    /// `rider` calls a race of 10 km.
+    fn call_race(rig: &mut Rig, rider: RiderId) {
+        rig.world.start_race(5, Some(rider)).unwrap();
+    }
+
+    #[test]
+    fn an_unlisted_group_ride_leaves_races_to_the_others() {
+        let mut rig = hosted(ride_def());
+        let guest = rig.human("Guest", 3.0);
+        let onlooker = rig.human("Onlooker", 3.0);
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, guest, "ride", rig.now).unwrap();
+        call_race(&mut rig, onlooker);
+        rig.run_to(310.0, &[(guest, 200.0)]);
+        assert!(rig.world.race(0).running_laps().is_some(), "the race goes on");
+        assert!(rig.world.rider(guest).unwrap().in_group_ride);
+        assert!(rig.world.is_entered(onlooker) && !rig.world.is_entered(guest));
+    }
+
+    #[test]
+    fn a_racer_who_is_in_an_unlisted_group_ride_leaves_the_race_for_it() {
+        let mut rig = hosted(ride_def());
+        let guest = rig.human("Guest", 3.0);
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, guest, "ride", rig.now).unwrap();
+        call_race(&mut rig, guest);
+        rig.run_to(301.0, &[(guest, 200.0)]);
+        let rider = rig.world.rider(guest).unwrap();
+        assert!(!rig.world.is_entered(guest) && rider.race_start_odometer.is_none());
+        let ridden = rig.events.active[0].as_ref().unwrap().entrants[0].distance_m;
+        assert!(
+            (0.0..50.0).contains(&ridden),
+            "distances count from the ride's start: {ridden}"
+        );
+    }
+
+    #[test]
+    fn a_group_ride_does_not_race_on_the_side() {
+        let mut rig = hosted(ride_def());
+        let guest = rig.human("Guest", 3.0);
+        let onlooker = rig.human("Onlooker", 3.0);
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, guest, "ride", rig.now).unwrap();
+        rig.run_to(301.0, &[]);
+        assert_eq!(rig.world.start_race(1, Some(guest)), Err(WorldError::InEvent));
+        call_race(&mut rig, onlooker);
+        assert_eq!(rig.world.join_race(guest), Err(WorldError::InEvent));
+        let racers: Vec<_> = rig.world.entrants(0).collect();
+        assert_eq!(racers, [onlooker], "its bots stay with the ride");
+    }
+
+    #[test]
+    fn an_unlisted_race_waits_for_the_race_on_its_route() {
+        let mut rig = hosted(once(race_def()));
+        let guest = rig.human("Guest", 3.0);
+        let onlooker = rig.human("Onlooker", 3.0);
+        call_race(&mut rig, onlooker);
+        rig.run_to(200.0, &[(onlooker, 30.0)]);
+        rig.events.join(&mut rig.world, guest, "race", rig.now).unwrap();
+        rig.run_to(320.0, &[(onlooker, 30.0)]);
+        assert!(rig.world.is_entered(onlooker) && !rig.world.is_entered(guest));
+        assert_eq!(
+            rig.events.view_for(&rig.world, guest, rig.now).unwrap().phase,
+            Phase::Lobby
+        );
+        rig.world.leave_race(onlooker);
+        rig.tick(&[]);
+        assert!(rig.world.is_entered(guest) && !rig.world.is_entered(onlooker));
+        let ends_at_s = rig.events.active[0].as_ref().unwrap().ends_at_s;
+        assert!((ends_at_s - 1820.0).abs() < 1.0, "it has its whole time: {ends_at_s}");
+    }
+
+    #[test]
+    fn an_unlisted_race_does_not_wait_for_a_race_nobody_rides_any_more() {
+        let mut rig = hosted(once(race_def()));
+        let guest = rig.human("Guest", 3.0);
+        let gone = rig.human("Gone", 3.0);
+        call_race(&mut rig, gone);
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, guest, "race", rig.now).unwrap();
+        rig.run_to(301.0, &[]);
+        assert!(rig.world.is_entered(guest));
+    }
+
+    #[test]
+    fn an_unlisted_race_is_called_off_if_the_route_never_gets_free() {
+        let mut rig = hosted(once(race_def()));
+        let guest = rig.human("Guest", 3.0);
+        let onlooker = rig.human("Onlooker", 3.0);
+        call_race(&mut rig, onlooker);
+        rig.run_to(200.0, &[(onlooker, 30.0)]);
+        rig.events.join(&mut rig.world, guest, "race", rig.now).unwrap();
+        rig.run_to(1801.0, &[(onlooker, 30.0)]);
+        assert_eq!(rig.notices, [EventNotice::Cancelled { riders: vec![guest] }]);
+        assert!(!rig.world.rider(guest).unwrap().turns_locked);
+        assert!(rig.world.is_entered(onlooker));
+    }
+
+    #[test]
+    fn strangers_hear_that_an_unlisted_race_has_the_route() {
+        let mut rig = hosted(once(race_def()));
+        let guest = rig.human("Guest", 3.0);
+        let onlooker = rig.human("Onlooker", 3.0);
+        assert!(!rig.events.has_route_from(&rig.world, onlooker));
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, guest, "race", rig.now).unwrap();
+        assert!(rig.events.has_route_from(&rig.world, onlooker));
+        assert!(
+            !rig.events.has_route_from(&rig.world, guest),
+            "its entrants see the event itself"
         );
     }
 

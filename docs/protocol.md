@@ -97,7 +97,7 @@ omitted from state. Clients derive a bot’s tan from its `style`.
 | `welcome` | `protocol_version`, `server_name`, `server_version`, `auth_mode`, `route_id`, `grace_s` (how long a dropped rider is kept), `challenge` (random per connection, see [Signed join](#signed-join)) |
 | `joined` | `rider_id`, `resume_token` (send it back in `join` after a dropped connection), `physics` (`mass_kg` rider plus bike, `cda_m2`, `crr`, `air_density`: what the server rides you with on a solo bike), `beside`? (the rider an `invite_code` put you next to) |
 | `invite` | `code` | the code of my invite link, the same for the whole ride |
-| `state` | `tick`, `riders[]` (the riders around you), `race` (your route's, see below), `route_riders` (`humans`, `bots`, `remote`?: everyone on your route; `remote` counts riders of other apps, see below, and is left out when 0), `event`? (your route's scheduled event, see below), `vehicle`? (your own vehicle, see below) — about 4 Hz |
+| `state` | `tick`, `riders[]` (the riders around you), `race` (your route's, see below), `route_riders` (`humans`, `bots`, `remote`?: everyone on your route; `remote` counts riders of other apps, see below, and is left out when 0), `event`? (your route's scheduled event, see below), `route_taken`? (true while a hosted race you didn't enter has your route, see below; left out otherwise), `vehicle`? (your own vehicle, see below) — about 4 Hz |
 | `studio_state` | spin studio only, for the rider's room: `tick`, `room` (0-based), `rooms`, `class` (`id`, `name`, `starts_at_s` Unix time, `elapsed_s` — negative in the lobby), `riders[]`, `road_riders[]`? (what the room's windows show, in the shape of `state`'s `riders[]`: the riders on the road outside the studio building and the riders of the other rooms, the latter with `studio`; left out when empty and on servers without the valley map) — about 4 Hz |
 | `resistance` | `grade_percent` — when the grade under the rider changes |
 | `event` | `event` with a `kind` (see below) |
@@ -215,6 +215,12 @@ leaves room for one.
 are `{code, detail}`: 400 `invalid` (`detail` names the field), 404 `hosting_off`, 409 `route_busy`
 (`detail` is `{free_at_s, now_s}`; `free_at_s` is `null` when no start fits within a day) and 429
 `too_many`. Riders in the lobby of an event that is called off get the error `event_cancelled`.
+
+A hosted group ride leaves the route to everybody: others can start races beside it. A hosted race
+takes the route from its lobby on. The other riders get `route_taken: true`, without its name or id, and
+their `start_race` is refused. A race already under way there is ridden to its end first: until then the
+hosted race stays in its lobby with a negative `starts_in_s`. If that takes longer than its time limit,
+it is called off (`event_cancelled`).
 
 #### Team time trials (#216)
 

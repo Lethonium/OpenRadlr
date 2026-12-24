@@ -59,7 +59,11 @@ fn now_s() -> f64 {
 
 impl Server {
     async fn host(&self, starts_in_s: f64) -> (StatusCode, Value) {
-        let request = json!({ "host": "Anna", "kind": "group_ride", "route_id": "rolling-hills",
+        self.host_a("group_ride", starts_in_s).await
+    }
+
+    async fn host_a(&self, kind: &str, starts_in_s: f64) -> (StatusCode, Value) {
+        let request = json!({ "host": "Anna", "kind": kind, "route_id": "rolling-hills",
             "distance_m": 20_000, "starts_at_s": now_s() + starts_in_s });
         let response = self
             .http
@@ -178,4 +182,26 @@ async fn a_server_without_a_gap_in_its_timetable_offers_no_hosting() {
     let info = server.get("/api/info").await;
     assert_eq!(info["hosting"], false);
     assert_eq!(info["routes"][0]["no_hosting"], true);
+}
+
+#[tokio::test]
+async fn strangers_can_race_beside_a_hosted_ride_but_hear_that_a_hosted_race_has_the_route() {
+    for (kind, taken) in [("group_ride", false), ("race", true)] {
+        let server = start_server().await;
+        let (_, created) = server.host_a(kind, 300.0).await;
+        let code = created["event"]["code"].as_str().unwrap();
+        let mut stranger = server.rider("Cem").await;
+        // The lobby opens with one of the game's next ticks.
+        for _ in 0..4 {
+            until(&mut stranger, |m| m["type"] == "state").await;
+        }
+        let state = until(&mut stranger, |m| m["type"] == "state").await;
+        assert_eq!(state["route_taken"] == true, taken, "{kind}");
+        assert!(!state.to_string().contains(code));
+        send(&mut stranger, json!({ "type": "start_race", "laps": 1 })).await;
+        let answer = until(&mut stranger, |m| {
+            m["type"] == "error" || m["race"]["phase"] == "countdown"
+        });
+        assert_eq!(answer.await["type"] == "error", taken, "{kind}");
+    }
 }

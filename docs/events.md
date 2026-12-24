@@ -62,6 +62,9 @@ name. You get a link to send to your friends. No account is needed.
   device, for that rider. Others see you only once you are in the lobby.
 - The lobby opens 10 minutes before the start, like for every event. The Events tab then shows a
   dot, and during a ride a line says it is about to start.
+- A group ride leaves the route to the others, who can start races beside it. A race needs the route
+  for itself from the lobby on: the others then read that a private race has it, without its name. A
+  race they are already riding is not stopped; yours starts when it is over.
 - **Call off** ends it for everyone, up to the start. Only the device it was planned on can do that.
 - Nobody there at the start? A race is over then; a group ride waits for the first rider until its
   time is up. Bots fill the field as in any other event.

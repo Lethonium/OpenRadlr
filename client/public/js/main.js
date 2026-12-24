@@ -86,7 +86,7 @@ import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { bindConnection, canSend, mountSend } from "./view/intervalsView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines } from "./view/events.js";
+import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, racesOffLine, renderEventList, sharingLine, teamLines } from "./view/events.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
@@ -2806,9 +2806,6 @@ function toggleReminder(row) {
   renderEvents();
   list?.children[index]?.querySelector(".event-remind")?.focus();
 }
-
-/** True while a scheduled event holds my route (lobby or running). */
-const eventBlocksRace = (event) => Boolean(event && (event.phase === "lobby" || event.phase === "running"));
 
 /** The scheduled event I'm entered in, or null. */
 const enteredEventId = () => (app.state?.event?.entered ? app.state.event.id : null);
@@ -7859,7 +7856,9 @@ function renderRaceCall(race, me) {
   const entered = inRace(race, me, app.riderId);
   const call = $("race-call");
   $("leave-race").hidden = !entered;
-  call.hidden = race.phase !== "countdown" || app.trainer instanceof HeartRateTrainer;
+  // Who rides in an event can't join; others may race beside a hosted group ride.
+  const inEvent = app.state.event?.entered && app.state.event.phase === "running";
+  call.hidden = race.phase !== "countdown" || inEvent || app.trainer instanceof HeartRateTrainer;
   if (call.hidden) return;
   const others = (race.entrants ?? []).filter((id) => id !== app.riderId).length;
   call.classList.toggle("entered", entered);
@@ -8817,16 +8816,16 @@ function updatePanels() {
   $("race-status").textContent = status;
   // The race banner covers the countdown; the pill shows a running race, and a finished one to its riders.
   $("race-status").hidden = !showsRaceStatus(race, app.riderId);
-  if (event?.phase === "running" && event.entered && (!race.phase || race.phase === "idle")) {
+  if (event?.phase === "running" && event.entered && (event.kind === "group_ride" || !race.phase || race.phase === "idle")) {
     $("race-status").textContent = t("race.running", { name: event.name });
     $("race-status").hidden = false;
   }
   $("start-race").disabled = race.phase === "countdown" || race.phase === "running";
   // The server reserves the route for an event, so no race can start on it.
-  const blocked = eventBlocksRace(event);
-  $("race-controls").hidden = blocked || app.trainer instanceof HeartRateTrainer;
-  $("race-blocked").hidden = !blocked;
-  $("race-blocked").textContent = blocked ? t("race.blocked", { kind: event.kind === "group_ride" ? t("race.kindGroupRide") : t("race.kindRace") }) : "";
+  const racesOff = racesOffLine(app.state, { racing: inRace(race, me, app.riderId) });
+  $("race-controls").hidden = Boolean(racesOff) || app.trainer instanceof HeartRateTrainer;
+  $("race-blocked").hidden = !racesOff;
+  $("race-blocked").textContent = racesOff;
   renderRaceCall(race, me);
   renderVehicle(app.state.vehicle ?? null);
   renderJunction(race, me);

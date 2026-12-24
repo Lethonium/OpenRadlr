@@ -54,6 +54,8 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
 export function eventBanner(event, { keyboard = true } = {}) {
   if (!event || event.phase !== "lobby") return null;
   const kind = { race: t("events.kind.race"), group_ride: t("events.kind.groupRide"), ttt: t("events.kind.trial") }[event.kind] ?? t("events.kind.event");
+  // Only a hosted race is still in its lobby after its start: it lets the race on its route finish.
+  if (event.starts_in_s < 0) return t("events.bannerWaiting", { kind, action: event.entered ? t("events.youreIn") : t("events.jToJoin") });
   const time = formatCountdown(event.starts_in_s);
   if (event.team) {
     const action = `${event.team.code} · ${event.team.riders.length}/${event.nth}`;
@@ -61,6 +63,16 @@ export function eventBanner(event, { keyboard = true } = {}) {
   }
   if (!event.entered && !keyboard) return t("events.bannerTouch", { kind, time });
   return t("events.banner", { kind, time, action: event.entered ? t("events.youreIn") : t("events.jToJoin") });
+}
+
+/**
+ * Why no race can be started on my route, "" when one can.
+ * @param {{event?: any, route_taken?: boolean}} state the server's `state`
+ * @param {{racing?: boolean}} options `racing`: I'm in a race that began before a private one took the route
+ */
+export function racesOffLine({ event, route_taken: taken }, { racing = false } = {}) {
+  if (event?.phase === "lobby" || event?.phase === "running") return t("race.blocked", { kind: event.kind === "group_ride" ? t("race.kindGroupRide") : t("race.kindRace") });
+  return taken && !racing ? t("race.blockedPrivate") : "";
 }
 
 /**
