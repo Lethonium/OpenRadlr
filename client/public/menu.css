@@ -428,6 +428,12 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 }
 .m-confirm .m-display { font-size: var(--m-t-xl); }
 .m-confirm .pin-input { text-align: center; font-size: var(--m-t-xl); letter-spacing: .4em; }
+/* The made route's shape beside its profile */
+.m-route-preview { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--m-s3); align-items: center; }
+.m-route-preview svg { width: 96px; height: 96px; }
+.m-route-preview canvas { width: 100%; height: 96px; }
+.m-route-preview path { fill: none; stroke: var(--m-accent); stroke-width: 3; stroke-linejoin: round; }
+.m-route-preview circle { fill: var(--m-ink); }
 .m-confirm p { margin: 0; color: var(--m-ink-2); }
 /* The welcome on a first visit: a step's fields under its question */
 .welcome-head { display: flex; align-items: center; justify-content: space-between; gap: var(--m-s3); }

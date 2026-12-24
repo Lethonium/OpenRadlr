@@ -28,18 +28,21 @@ export function createGpxPicker({ input, add, remove, error, confirm, redraw }) 
     }
   }
 
+  /** Adds the route `action` stores and picks it. */
+  const append = (action) => change(async (routes) => {
+    const card = await action(routes);
+    return () => {
+      cards = [...cards, card];
+      redraw(card.id);
+    };
+  });
+
   add.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
     const [file] = input.files;
     input.value = "";
     if (!file) return;
-    return change(async (routes) => {
-      const card = await routes.add(file);
-      return () => {
-        cards = [...cards, card];
-        redraw(card.id);
-      };
-    });
+    return append((routes) => routes.add(file));
   });
   remove.addEventListener("click", () => {
     const card = selected;
@@ -56,6 +59,8 @@ export function createGpxPicker({ input, add, remove, error, confirm, redraw }) 
 
   return {
     get cards() { return cards; },
+    /** Stores a route made from a distance and climbing (#264) and picks it. */
+    make: (options) => append((routes) => routes.make(options)),
     show(card) {
       selected = cards.find((item) => item.id === card?.id);
       remove.hidden = !selected;

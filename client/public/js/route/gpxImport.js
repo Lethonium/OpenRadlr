@@ -123,7 +123,7 @@ export function smoothElevation(nodes, sigma = 60) {
 }
 
 /** Steepest grade over `window` metres, and the node it starts at. */
-function steepestGrade(nodes, window = GRADE_WINDOW_M) {
+export function steepestGrade(nodes, window = GRADE_WINDOW_M) {
   const d = distances(nodes);
   let steepest = { grade: 0, index: 0 };
   let j = 0;
@@ -249,7 +249,7 @@ function round(value, step) {
 }
 
 /** Length including a loop’s closing segment, and total climbing. */
-function measure(points, loop) {
+export function measure(points, loop) {
   let length = 0;
   let climb = 0;
   for (let i = 0; i < points.length - (loop ? 0 : 1); i++) {
