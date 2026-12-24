@@ -1,0 +1,42 @@
+THE BAY - credits and licences
+
+Scenery, textures, sounds and code of the bay came from a small game that was made with
+Claude (Anthropic); they are computed when the bay loads. The people are the exception:
+their bodies, faces, clothes and movements come from Microsoft Rocketbox.
+
+Third-party parts
+-----------------
+three.js 0.180.0 - MIT License - Copyright 2010-2025 three.js authors
+  https://threejs.org - full text in lib/three-LICENSE.txt
+
+Microsoft Rocketbox avatars and motion capture (a woman, a man, and their walking,
+running and idle clips) - MIT License - Copyright (c) 2020 Microsoft
+  https://github.com/microsoft/Microsoft-Rocketbox
+  converted and repainted for the bay; full text in
+  src/avatars/LICENSE-ROCKETBOX.txt
+  Built from the glTF versions by rocketbox-threejs
+  (MIT, Copyright (c) 2026 bassem chagra)
+  https://github.com/ch-bas/rocketbox-threejs
+
+"Hash without Sine" - a few small random-number formulas in the shaders
+  MIT License - Copyright (c) 2014 David Hoskins
+  https://www.shadertoy.com/view/4djSRW
+
+MIT License
+-----------
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in the
+Software without restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
