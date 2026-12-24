@@ -1,7 +1,7 @@
 // The island from afar: the ground of every area on a grid of 8 m with one baked picture for all, and what lies beyond the island. Always there;
 // an area that is held in full hides its far form.
 import * as THREE from '../../lib/three.module.min.js';
-import { batch } from '../assets/lod.js';
+import { batch, tops } from '../assets/lod.js';
 import { farGeometry } from '../worlds/bay/terrain-maps.js';
 import { terrainMaterial } from '../worlds/bay/terrain-material.js';
 import { squarePictures } from '../worlds/bay/terrain-textures.js';
@@ -16,8 +16,8 @@ export class FarForm {
     this.object = new THREE.Group(); this.object.name = 'island-far'; const steps = squarePictures(ctx, plainMaps(made), { x: FAR.x, z: FAR.z, size: 2 * FAR.half, lines: FAR.res }, { weights: 0, color: ctx.quality.detail >= 1 ? 2048 : 1024, wild: 1 });
     let step; do step = steps.next(); while (!step.done); this.#world = step.value; this.#solid = terrainMaterial(ctx, 'distant', { world: this.#world });
     for (const { id } of AREAS) {
-      const own = made.tiles.filter((tile) => areaAt(tile.x, tile.z).id === id), share = { value: 0 }, fading = terrainMaterial(ctx, 'distant', { world: this.#world, share });
-      const mesh = batch(ctx, own.map((tile) => ({ levels: geometries(tile.levels) })), this.#solid, { name: `far-${id}`, dist: [500, 1000, 2200, 1e9], shift: { near: [1, 9, -1], far: [1, 9, -1], mirror: [1, 1, 1e9] }, cull: (i, d, p) => p === 3 && own[i].hi < 0 });
+      const own = made.tiles.filter((tile) => areaAt(tile.x, tile.z).id === id), top = tops(own), share = { value: 0 }, fading = terrainMaterial(ctx, 'distant', { world: this.#world, share });
+      const mesh = batch(ctx, own.map((tile) => ({ levels: geometries(tile.levels) })), this.#solid, { name: `far-${id}`, dist: [500, 1000, 2200, 1e9], shift: { near: [1, 9, -1], far: [1, 9, -1], mirror: [1, 1, 1e9] }, cull: (i, d, p) => p === 3 && top[i] < 0 });
       mesh.renderOrder = 3; mesh.castShadow = mesh.receiveShadow = false; this.object.add(mesh); this.#areas.set(id, { mesh, share, fading });
     }
     // Areas that come later change over with this shader: drawn once behind the loading screen, so that it is ready.

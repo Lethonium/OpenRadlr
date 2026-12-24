@@ -1,6 +1,6 @@
 // The ground of the bay: error-bounded tiles over the height grid, a swept rocky coast, batched rocks, the sea cave and the land beyond.
 import * as THREE from '../../../lib/three.module.min.js';
-import { batch, simplify, DEPTH } from '../../assets/lod.js';
+import { batch, simplify, DEPTH, tops } from '../../assets/lod.js';
 import * as L from './layout.js'; import { terrainTextures } from './terrain-textures.js'; import { terrainMaterial } from './terrain-material.js';
 import { groundData, maskTextures, groundTiles, karstAt } from './terrain-maps.js';
 import { rockSet, placeRocks, rockBatch, rockColliders, moreRocks } from './terrain-rocks.js'; import { wallPieces } from './terrain-isles.js'; import { traceCoast, traceCrown, drawBack, coastPieces } from './terrain-coast.js';
@@ -13,8 +13,8 @@ export async function createWorld(ctx) {
   terrainTextures(ctx, maskTextures(D)); mark('maps'); await tick();
   const runs = traceCoast(D); drawBack(D, runs); mark('coast'); await tick();
   const depth = DEPTH(), sets = [], add = (m, order, cast = true) => { m.renderOrder = order; m.castShadow = cast; m.receiveShadow = true; m.customDepthMaterial = depth; root.add(m); if (m.levels) sets.push(m.levels); return m; };
-  const tiles = groundTiles(D, q.detail, HOLES, gone); mark('tiles'); await tick(); const G = terrainMaterial(ctx, 'ground');
-  add(batch(ctx, tiles.map((t) => ({ levels: t.levels })), G, { name: 'bay-ground', dist: [26, 80, 210, 1e9], shift: { near: [2.2, 1, 1e9], far: [1, 9, 1e9], mirror: [2.5, 2, 1e9] }, cull: (i, d, p) => (p > 0 && tiles[i].hi < (p === 3 ? 0 : -2.5)) }), 2); await tick();
+  const tiles = groundTiles(D, q.detail, HOLES, gone), top = tops(tiles); mark('tiles'); await tick(); const G = terrainMaterial(ctx, 'ground');
+  add(batch(ctx, tiles.map((t) => ({ levels: t.levels })), G, { name: 'bay-ground', dist: [26, 80, 210, 1e9], shift: { near: [2.2, 1, 1e9], far: [1, 9, 1e9], mirror: [2.5, 2, 1e9] }, cull: (i, d, p) => (p > 0 && top[i] < (p === 3 ? 0 : -2.5)) }), 2); await tick();
   const rock = terrainMaterial(ctx, 'rock'), shapes = rockSet(); await tick(); mark('shapes');
   const rocks = placeRocks(ctx, D, runs), big = { x: K.mouth[0] + 11.5, z: K.mouth[1] + 12.5, s: 2.9 }; rocks.push({ kind: 'block', x: big.x, z: big.z, y: -0.55, s: big.s, sx: 1.05, sy: 1.15, sz: 1, yaw: 0.7, tx: 0.1, tz: -0.08, shape: 1 }); // stands in front of the cave
   for (const [x, z, y, s, yaw] of [[231.5, 330.5, 9.6, 4.6, 0.4], [226.5, 331.5, 9.0, 3.6, 1.2]]) rocks.push({ kind: 'block', x, z, y, s, sx: 1.1, sy: 0.95, sz: 1, yaw, tx: 0.1, tz: 0.05, shape: 2 }); // over the entrance

@@ -1,6 +1,6 @@
 // Land that nobody has shaped yet: the island's bare ground, with grass, scrub and rock by height and slope.
 import * as THREE from '../../../lib/three.module.min.js';
-import { batch, DEPTH } from '../../assets/lod.js';
+import { batch, DEPTH, tops } from '../../assets/lod.js';
 import { Heightfield } from '../../core/heightfield.js';
 import { HALF, RES } from '../../island/grid.js';
 import { nearRoad, ROAD_HALF } from '../../island/roads.js';
@@ -20,8 +20,8 @@ export function* buildPlain(ctx, area, made, { wild = 1 } = {}) {
   const object = new THREE.Group(), material = terrainMaterial(ctx, 'ground', { world }), share = { value: 0 }, fading = terrainMaterial(ctx, 'ground', { world, share }), depth = DEPTH(), sets = [], ground = []; object.name = `area-${area.id}`;
   const part = (tile) => Math.min(GROUPS - 1, Math.floor((tile.x - area.x + HALF) / (2 * HALF) * GROUPS)) + GROUPS * Math.min(GROUPS - 1, Math.floor((tile.z - area.z + HALF) / (2 * HALF) * GROUPS));
   for (let k = 0; k < GROUPS * GROUPS; k++) {
-    const own = made.tiles.filter((tile) => part(tile) === k); if (!own.length) continue;
-    const mesh = batch(ctx, own.map((tile) => ({ levels: geometries(tile.levels) })), fading, { name: 'plain-ground', dist: [26, 80, 210, 1e9], shift: { near: [2.2, 1, 1e9], far: [1, 9, 1e9], mirror: [2.5, 2, 1e9] }, cull: (i, d, p) => p > 0 && own[i].hi < (p === 3 ? 0 : -2.5) });
+    const own = made.tiles.filter((tile) => part(tile) === k), top = tops(own); if (!own.length) continue;
+    const mesh = batch(ctx, own.map((tile) => ({ levels: geometries(tile.levels) })), fading, { name: 'plain-ground', dist: [26, 80, 210, 1e9], shift: { near: [2.2, 1, 1e9], far: [1, 9, 1e9], mirror: [2.5, 2, 1e9] }, cull: (i, d, p) => p > 0 && top[i] < (p === 3 ? 0 : -2.5) });
     mesh.renderOrder = 2; mesh.customDepthMaterial = depth; object.add(mesh); ground.push(mesh); sets.push(mesh.levels); yield;
   }
   const lane = made.lane ? yield* buildLane(ctx, made.lane) : null; if (lane) object.add(lane.object);

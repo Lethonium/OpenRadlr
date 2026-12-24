@@ -119,9 +119,9 @@ export function terrainTextures(ctx, maps = null) {
 export function* squarePictures(ctx, maps, place, { weights, color, strips = 1, wild = 0 }) {
   const r = ctx.renderer, tx = terrainTextures(ctx), at = new THREE.Vector4(place.x, place.z, place.size, place.lines - 1), out = { place: at }, made = [];
   const target = (size) => { const t = new THREE.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 2 }); made.push(t); return t; };
-  const u = { tLay: tx.layers, tNoise: tx.noise, tH: maps.height, tM: maps.mask, tP: maps.path, uMean: tx.mean, uPlace: at, uWild: wild }, uniforms = Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }]));
+  const uniforms = Object.fromEntries(Object.entries({ tLay: tx.layers, tNoise: tx.noise, tH: maps.height, tM: maps.mask, tP: maps.path, uMean: tx.mean, uPlace: at, uWild: wild }).map(([k, value]) => [k, { value }]));
   const bake = function* (t, defines) { for (let i = 0; i < strips; i++) { for (const x of t.textures) x.generateMipmaps = i === strips - 1; pass(r, { glslVersion: THREE.GLSL3, defines, vertexShader: 'out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: WORLD }, uniforms, t, 0, i / strips, (i + 1) / strips); yield; } return t.textures; };
   if (weights) [out.w0, out.w1] = yield* bake(target(weights), { WEIGHTS: 1 });
-  [out.color, out.normal] = yield* bake(target(color), {}); for (const t of [maps.height, maps.mask, maps.path]) t.dispose();
+  [out.color, out.normal] = yield* bake(target(color), {}); for (const t of [maps.height, maps.mask, maps.path]) t.dispose(); for (const k of ['tH', 'tM', 'tP']) uniforms[k].value = null; // `dispose` keeps this function's things alive
   out.dispose = () => { for (const t of made) t.dispose(); }; return out;
 }

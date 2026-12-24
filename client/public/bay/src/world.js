@@ -65,7 +65,7 @@ export class World {
       loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, keep: [def.id], build: (id, made) => (areaOf(id).finished ? buildFinished : buildPlain)(ctx, areaOf(id), made, this.parts),
       show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
     });
-    this.shown = new Map(); this.waterOf = (id) => (id === def.id ? fields.water : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.shown.get(id)?.setNear(near); } });
+    this.shown = new Map(); const own = fields.water; this.waterOf = (id) => (id === def.id ? own : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.shown.get(id)?.setNear(near); } });
     this.moorBoats(); this.bikes = def.bikes.map((b) => new Bicycle(this, b)); this.initDrops();
     const rig = await this.makePerson(this.o.figure);
     this.player = new Player(this, rig); this.player.cam = this.camera; this.players = [this.player]; this.hearBody(this.player); this.toSpawn();
