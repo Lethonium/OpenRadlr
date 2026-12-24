@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, sharingLine, waitingWave } from "../public/js/view/events.js";
+import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine, waitingWave } from "../public/js/view/events.js";
+import { fakeDoc, fakeEl } from "./fakeDom.js";
 
 test("formats countdowns", () => {
   assert.equal(formatCountdown(760), "12:40");
@@ -134,4 +135,33 @@ test("a doubtful race result carries a quiet mark, and only its rider reads why"
 
 test("a doubt this version does not know shows nothing", () => {
   assert.deepEqual(eventResultRows([{ rider_id: 1, name: "Anna", place: 1, time_s: 600, avg_wkg: 3, doubt: "new" }], "race", 1), ["#1 You · 10:00 · 3.0 W/kg"]);
+});
+
+test("an event whose lobby is still closed can be marked for a reminder, a marked one says so", () => {
+  const reminded = ({ id, startsAtS }) => id === "late" && startsAtS === 5600;
+  const rows = eventRows(info, 1000 * 1000, { ...fmt, reminded });
+  assert.deepEqual(rows.map(({ id, remindable, reminded }) => [id, remindable, reminded]), [["now", false, false], ["run", false, false], ["soon", false, false], ["late", true, true]]);
+});
+
+test("a reminder is for the start on screen, also when the same event comes back with its next one", (t) => {
+  const doc = fakeDoc();
+  const createElement = doc.createElement;
+  doc.createElement = (tag) => {
+    const el = createElement(tag);
+    el.querySelector = (selector) => el.all().find((node) => node.className === selector.slice(1));
+    return el;
+  };
+  const before = globalThis.document;
+  globalThis.document = doc;
+  t.after(() => (globalThis.document = before));
+  const list = fakeEl("ul");
+  const picked = [];
+  const show = (nowS, startS) => {
+    const event = { id: "race", kind: "race", name: "Race", route_id: "x", phase: "upcoming", starts_at_s: startS, lobby_opens_at_s: startS - 300, entrants: 0 };
+    renderEventList(list, eventRows({ now_s: nowS, routes: [], events: [event] }, nowS * 1000, fmt), { onRemind: (row) => picked.push(row.startsAtS) });
+  };
+  show(1000, 5000);
+  show(6000, 12200);
+  list.all().find((el) => el.className.includes("event-remind")).fire("click");
+  assert.deepEqual(picked, [12200]);
 });

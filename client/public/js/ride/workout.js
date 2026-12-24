@@ -113,6 +113,16 @@ export function createWorkout({ name, description = "", segments }) {
 export const totalDuration = (workout) => workout.segments.reduce((sum, s) => sum + s.durationS, 0);
 
 /**
+ * The planned load on rideLoad's scale: 100 points for an hour at FTP. The mean square of a linear
+ * ramp is (a² + ab + b²) / 3. Free blocks set no target, so they add nothing.
+ */
+export function plannedLoad(workout) {
+  const seconds = workout.segments.reduce((sum, { durationS, from, to, free }) =>
+    free ? sum : sum + durationS * (from * from + from * to + to * to) / 3, 0);
+  return Math.round(seconds / 3.6) / 10;
+}
+
+/**
  * Where we are in a workout after `elapsedS` seconds.
  * @returns {{finished: boolean, index: number, segment: Segment | null, fraction: number,
  *            segmentRemainingS: number, remainingS: number}}
@@ -334,12 +344,8 @@ export const PRESET_WORKOUTS = Object.freeze([
   }),
 ]);
 
+/** Upper edges of training zones 1–5 as a fraction of FTP; zone 6 is everything above. */
+export const ZONE_EDGES = Object.freeze([0.56, 0.76, 0.91, 1.06, 1.21]);
+
 /** Training zone (1–6, Coggan-style) for a fraction of FTP, used for colours. */
-export function zoneFor(fraction) {
-  if (fraction < 0.56) return 1;
-  if (fraction < 0.76) return 2;
-  if (fraction < 0.91) return 3;
-  if (fraction < 1.06) return 4;
-  if (fraction < 1.21) return 5;
-  return 6;
-}
+export const zoneFor = (fraction) => 1 + ZONE_EDGES.filter((edge) => fraction >= edge).length;

@@ -225,6 +225,7 @@ impl Game for StudioCore {
             rider_id,
             resume_token,
             physics: self.physics_of(rider_id),
+            beside: None,
         });
         let _ = sink.deliver(self.state_of(room, &self.seats()));
         self.clients.insert(rider_id, sink);
@@ -279,6 +280,7 @@ impl Game for StudioCore {
             rider_id,
             resume_token: token.to_owned(),
             physics,
+            beside: None,
         });
         let _ = sink.deliver(state);
         *client = sink;
@@ -326,6 +328,24 @@ impl Game for StudioCore {
             text,
         };
         self.send_to_room(room, &message);
+    }
+
+    /// A cheer stays in the rider's room, as chat does.
+    fn cheer(&mut self, rider_id: RiderId, cheered_id: RiderId) {
+        if rider_id == cheered_id || !self.clients.contains_key(&rider_id) {
+            return;
+        }
+        let room = self.room_of(rider_id);
+        if room.is_none() || room != self.room_of(cheered_id) {
+            return;
+        }
+        let (Some(from), Some(cheered)) = (self.studio.rider(rider_id), self.clients.get(&cheered_id)) else {
+            return;
+        };
+        let _ = cheered.deliver(ServerMessage::Cheer {
+            rider_id,
+            name: from.name.clone(),
+        });
     }
 
     fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report> {
@@ -659,6 +679,22 @@ mod tests {
         };
         assert_eq!(chats(&riders[1].1), 1);
         assert_eq!(chats(&riders[16].1), 0);
+    }
+
+    #[test]
+    fn a_studio_cheer_reaches_only_a_rider_in_the_same_room() {
+        let mut core = core(0, 50);
+        let riders: Vec<(RiderId, RecordingSink)> = (0..17).map(|i| join(&mut core, &format!("R{i}"))).collect();
+        core.cheer(riders[0].0, riders[1].0);
+        core.cheer(riders[0].0, riders[16].0);
+        core.cheer(riders[0].0, riders[0].0);
+        let cheers = |sink: &RecordingSink| {
+            sink.take()
+                .into_iter()
+                .filter(|m| matches!(m, ServerMessage::Cheer { .. }))
+                .count()
+        };
+        assert_eq!([0, 1, 2, 16].map(|i| cheers(&riders[i].1)), [0, 1, 0, 0]);
     }
 
     #[test]

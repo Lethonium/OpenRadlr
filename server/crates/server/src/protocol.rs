@@ -89,6 +89,9 @@ pub enum ClientMessage {
         /// Board this vehicle on joining (the server picks the world from it).
         #[serde(default)]
         vehicle_code: Option<String>,
+        /// The code of an invite link: start beside the rider who made it, if they still ride here.
+        #[serde(default)]
+        invite_code: Option<String>,
         /// A token an earlier `joined` gave out; reattach that rider if the
         /// server still holds it.
         #[serde(default)]
@@ -142,6 +145,10 @@ pub enum ClientMessage {
     Chat {
         text: String,
     },
+    /// A friendly "nice ride" for one other rider (#260); no reply.
+    Cheer {
+        rider_id: RiderId,
+    },
     /// Reports another rider to the operator: an offensive name, abusive chat or
     /// anything else. Logged with that rider's last chat lines; no reply.
     Report {
@@ -157,6 +164,12 @@ pub enum ClientMessage {
         /// Seat bots fill the empty seats.
         #[serde(default = "default_true")]
         bots: bool,
+    },
+    /// Asks for the code of my invite link (answered with `invite`). `blocked` replaces the
+    /// names it is refused to.
+    Invite {
+        #[serde(default)]
+        blocked: Vec<String>,
     },
     BoardVehicle {
         code: String,
@@ -343,6 +356,13 @@ pub enum ServerMessage {
         /// What the server rides you with on a solo bike, for the client's
         /// virtual shifting (#22).
         physics: PhysicsWire,
+        /// The rider an `invite_code` put you next to; absent if it wasn't used.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        beside: Option<RiderId>,
+    },
+    /// The code for your invite link; it works while you ride.
+    Invite {
+        code: String,
     },
     /// The riders around you (and everyone in your route's race), and your
     /// route's race.
@@ -381,6 +401,11 @@ pub enum ServerMessage {
         rider_id: RiderId,
         name: String,
         text: String,
+    },
+    /// Another rider cheers for the receiver (#260).
+    Cheer {
+        rider_id: RiderId,
+        name: String,
     },
     Error {
         code: String,
@@ -1453,6 +1478,7 @@ mod tests {
                 device: DeviceKind::Trainer,
                 pacer_wkg: None,
                 vehicle_code: None,
+                invite_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
@@ -1475,6 +1501,7 @@ mod tests {
                 device: DeviceKind::Trainer,
                 pacer_wkg: None,
                 vehicle_code: None,
+                invite_code: None,
                 resume_token: None,
                 resume: None,
                 screen_key: None,
@@ -1768,6 +1795,7 @@ mod tests {
                 crr: 0.005,
                 air_density: 1.225,
             },
+            beside: None,
         }
         .to_json();
         let value: serde_json::Value = serde_json::from_str(&json).unwrap();
@@ -1788,6 +1816,7 @@ mod tests {
                 crr: 0.005,
                 air_density: 1.225,
             },
+            beside: None,
         }
         .to_json();
         assert!(json.contains(r#""resume_token":"t""#));

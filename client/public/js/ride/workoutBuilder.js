@@ -22,13 +22,6 @@ export function copyBlock(blocks, index) {
   return next;
 }
 
-/** 100 points for an hour at FTP. The mean square of a linear ramp is (a² + ab + b²) / 3. */
-export function plannedLoad(workout) {
-  const seconds = workout.segments.reduce((sum, { durationS, from, to, free }) =>
-    free ? sum : sum + durationS * (from * from + from * to + to * to) / 3, 0);
-  return Math.round(seconds / 3.6) / 10;
-}
-
 const escapeXml = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 function blockXml({ kind, durationS, from, to, repeat, offS, cadence, offCadence }) {

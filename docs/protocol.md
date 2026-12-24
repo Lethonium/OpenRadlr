@@ -57,7 +57,7 @@ resuming withdraws the rider from their previous event and race.
 | `type` | Fields | When |
 | --- | --- | --- |
 | `hello` | `protocol_version`, `client_version` | first message |
-| `join` | `name` (1–24 chars), `weight_kg` (30–200), `route_id`?, `ftp_w`?, `level_w`?, `device`?, `vehicle_code`?, `public_key`?, `signature`?, `features`?, `share_effort`? | after `welcome`; `ftp_w` sets the studio's targets (default 2.5 W/kg); `level_w` is the riding level the event bots are matched to; `device` is `trainer` (default), `sim`, `paddle` (phone paddles) or `workout` (no bike: a parked bodyweight workout at the route start; the studio refuses it with `unknown_route`, and `vehicle_code` and `resume` are ignored); `vehicle_code` boards that vehicle on joining (the server picks the world from it, `route_id` is ignored); `resume_token` and `resume` (`route_id`, `distance_m`) come back after a dropped connection, see [Reconnecting](#reconnecting); `features` is a list of optional extras, and `"studio_riders"` adds the spin studio's riders to `riders[]` on a world with the studio building (unknown entries are ignored); `screen_key`? (the tablet's second-screen key, 32 lowercase hex characters: the connection becomes the host of that screen, see [Second screens](#second-screens)) |
+| `join` | `name` (1–24 chars), `weight_kg` (30–200), `route_id`?, `ftp_w`?, `level_w`?, `device`?, `vehicle_code`?, `invite_code`?, `public_key`?, `signature`?, `features`?, `share_effort`? | after `welcome`; `ftp_w` sets the studio's targets (default 2.5 W/kg); `level_w` is the riding level the event bots are matched to; `device` is `trainer` (default), `sim`, `paddle` (phone paddles) or `workout` (no bike: a parked bodyweight workout at the route start; the studio refuses it with `unknown_route`, and `vehicle_code` and `resume` are ignored); `vehicle_code` boards that vehicle on joining (the server picks the world from it, `route_id` is ignored); `resume_token` and `resume` (`route_id`, `distance_m`) come back after a dropped connection, see [Reconnecting](#reconnecting); `features` is a list of optional extras, and `"studio_riders"` adds the spin studio's riders to `riders[]` on a world with the studio building (unknown entries are ignored); `screen_key`? (the tablet's second-screen key, 32 lowercase hex characters: the connection becomes the host of that screen, see [Second screens](#second-screens)) |
 | `telemetry` | `power`, `cadence`? | about 4 Hz |
 | `input` | `action`: `lane_left` \| `lane_right` | on key or button press |
 | `start_race` | `laps` (1–`OPENRADLR_MAX_RACE_LAPS`) | a rider on a route when no race is running there, except with estimated power |
@@ -65,6 +65,7 @@ resuming withdraws the rider from their previous event and race.
 | `join_event` | `event_id`, `team`?, `category`? | enter an event whose lobby is open (a running group ride too). A team code is required for `ttt`. `category` (`A` to `D`) races up in a stronger category than your level's; a weaker or unknown one is ignored |
 | `leave_event` | – | withdraw from the event |
 | `turn` | `edge` (a road leaving the junction ahead) or `null` | before a junction: the road to take there; `null` stays on the route (straight on off it) |
+| `invite` | `blocked`? (names, default none) | asks for the code of my [invite link](#invite-links), answered with `invite`; `blocked` replaces the names that can't use it. Refused with `in_workout` during a workout; the spin studio ignores it |
 | `create_vehicle` | `kind` (`tandem` \| `beer_bike`), `seats` (beer bike: 5, 7 or 9; a tandem ignores it), `bots` (default true: seat bots fill free seats) | start a [shared vehicle](vehicles.md); the sender becomes captain |
 | `board_vehicle` | `code` | board the vehicle with this code (case and spaces ignored) |
 | `leave_vehicle` | – | get off; you ride on solo |
@@ -72,6 +73,7 @@ resuming withdraws the rider from their previous event and race.
 | `resume` | – | ride on after a pause |
 | `workout` | `exercise`: `squats` \| `situps` \| `pushups` \| `jumping_jacks` \| `plank` \| `burpees` \| `sun_salutation` \| `forward_fold` \| `downward_dog` \| `cobra` \| `child_pose` \| `low_lunge` \| `pigeon` \| `null`, `side`?: `right` \| `left` | the exercise being done now, or `null` for rest; `side` applies to the sided poses `low_lunge` and `pigeon` only (default `right`; dropped for any other exercise or rest; an unknown one gets `unknown_side`); only for a `workout` rider (others get `not_in_workout`, an unknown id `unknown_exercise`). A workout rider gets `in_workout` for `input`, `start_race`, `join_race`, `join_event`, `turn`, `create_vehicle`, `board_vehicle`, `pause` and `resume`; `telemetry` is ignored |
 | `chat` | `text` (≤ 200 chars) | at most 5 in a row, then one every 2 s. Offensive words are masked with `*` (as in rider names), see [Moderation](#moderation) |
+| `cheer` | `rider_id` | a friendly "nice ride" for one other human rider on the same map, or in the same studio room (#260); no reply. 5 in a row, then one every 10 s (`cheer_rate_limited`). Cheers for oneself, bots, riders of other apps and unknown riders are dropped |
 | `report` | `rider_id`, `reason`: `chat` \| `name` \| `other` | reports another human rider to the operator; no reply. 3 in a row, then one every 20 s (`report_rate_limited`). See [Moderation](#moderation) |
 | `leave` | – | leaving on purpose: the rider is removed at once and the server closes the connection |
 | `stay` | – | answer to an `afk_warning` that has `can_stay`; ignored when no warning is open or it is the final one. Leave now in that warning sends `leave` |
@@ -93,13 +95,15 @@ omitted from state. Clients derive a bot’s tan from its `style`.
 | `type` | Fields |
 | --- | --- |
 | `welcome` | `protocol_version`, `server_name`, `server_version`, `auth_mode`, `route_id`, `grace_s` (how long a dropped rider is kept), `challenge` (random per connection, see [Signed join](#signed-join)) |
-| `joined` | `rider_id`, `resume_token` (send it back in `join` after a dropped connection), `physics` (`mass_kg` rider plus bike, `cda_m2`, `crr`, `air_density`: what the server rides you with on a solo bike) |
+| `joined` | `rider_id`, `resume_token` (send it back in `join` after a dropped connection), `physics` (`mass_kg` rider plus bike, `cda_m2`, `crr`, `air_density`: what the server rides you with on a solo bike), `beside`? (the rider an `invite_code` put you next to) |
+| `invite` | `code` | the code of my invite link, the same for the whole ride |
 | `state` | `tick`, `riders[]` (the riders around you), `race` (your route's, see below), `route_riders` (`humans`, `bots`, `remote`?: everyone on your route; `remote` counts riders of other apps, see below, and is left out when 0), `event`? (your route's scheduled event, see below), `vehicle`? (your own vehicle, see below) — about 4 Hz |
 | `studio_state` | spin studio only, for the rider's room: `tick`, `room` (0-based), `rooms`, `class` (`id`, `name`, `starts_at_s` Unix time, `elapsed_s` — negative in the lobby), `riders[]`, `road_riders[]`? (what the room's windows show, in the shape of `state`'s `riders[]`: the riders on the road outside the studio building and the riders of the other rooms, the latter with `studio`; left out when empty and on servers without the valley map) — about 4 Hz |
 | `resistance` | `grade_percent` — when the grade under the rider changes |
 | `event` | `event` with a `kind` (see below) |
 | `afk_warning` | `leave_in_s` (the answer window), `can_stay` (false on the final warning) — see the paragraph on timeouts above |
 | `chat` | `rider_id`, `name`, `text` |
+| `cheer` | `rider_id`, `name`: this rider cheers for you; sent to you alone. The client shows nothing from blocked riders, or at all when the rider turned cheers off |
 | `error` | `code`, `message` |
 | `pair_code` | `code` (6 characters), `expires_in_s` (300): the code for the screen the connection offered; a new `pair_offer` replaces it |
 | `paired` | `key`, `name` (the name the tablet offered): the screen the phone is now paired with |
@@ -256,7 +260,7 @@ Error codes: `bad_message`, `protocol_mismatch`, `hello_required`,
 `join_required`, `already_joined`, `invalid_name`, `invalid_weight`,
 `server_full`, `unknown_route`, `race_rejected`, `pause_rejected` (no pause in a race, event or vehicle), `unknown_event`, `event_not_open` (the lobby is not open yet), `event_closed` (a race has started), `not_on_route` (the event is on another route), `turn_rejected` (no such road
 at the junction ahead, or entered in a race), `device_not_allowed` (the
-server turned the simulated trainer or phone paddles off), `chat_rate_limited`, `report_rate_limited`,
+server turned the simulated trainer or phone paddles off), `chat_rate_limited`, `cheer_rate_limited`, `report_rate_limited`,
 `unknown_vehicle` (no vehicle has this code), `vehicle_full`, `vehicle_elsewhere` (the code
 belongs to another world; `message` is `route:<id>` to rejoin with), `not_captain`, `in_event` (seated riders can't join events or races and the other way round),
 `invalid_vehicle` (unsupported kind or seat count), `vehicle_rate_limited` (`create_vehicle` and `board_vehicle` share a slow per-connection limit: 3 at once, then one every 2 s), `already_aboard`, `in_vehicle` (joining an event while seated),
@@ -300,6 +304,21 @@ the new rider at that spot on that route, at 0 m/s in the default lane.
 `vehicle_code` it is ignored, the spin studio ignores it, and it never enters a
 race, event or vehicle. The browser keeps its ride in IndexedDB and only offers
 to continue for 12 hours.
+
+### Invite links
+
+A rider asks for a code with `invite` and shares a link with it. The browser
+app's link is `https://<server>/?ride=<route_id>&invite=<code>`. A `join` with
+that `invite_code` starts beside the rider who made it: on the route they ride
+now, at their speed, in the next lane (on their wheel on a one-lane road), or
+behind whoever is already there. `joined.beside` is then their rider id.
+
+The code works while that rider is in the world, on the routes of that map.
+An unknown or expired code, one of another map, a rider who is off-route just
+then and a name in the rider's `blocked` list all get an ordinary join without
+`beside`, so nobody learns which it was. `vehicle_code`, `resume_token` and
+`resume` come before `invite_code`, and `pacer_wkg` after it. The spin studio and workouts ignore it.
+Codes and blocked names are kept in memory only, until the rider leaves.
 
 ### Second screens
 
@@ -403,6 +422,7 @@ and speed. Local telemetry is unchanged. Send the choice on every join, includin
 Shared vehicles (#55) added `create_vehicle`, `board_vehicle`, `leave_vehicle`,
 `vehicle_code` in `join`, `state.vehicle`, `riders[].vehicle` and `cadence`, the
 three vehicle game events and the vehicle error codes within version 2.
+Invite links (#259) added the `invite` messages, `invite_code` in `join` and `beside` in `joined` within version 2.
 Pausing (#89) added `pause`, `resume`, `riders[].parked` and `pause_rejected` within version 2.
 Second screens (#87) added `pair_offer`, `pair_code`, `pair_claim`, `paired`, `pair_claimed`, `watch`, `watch_status`, `display`, `join.screen_key`, `screens` in `/api/info` and the `bad_screen_key`, `pair_code_invalid`, `pair_code_expired` and `too_many_screens` errors within version 2.
 Workouts (#77) added `device: "workout"`, the `workout` message, `riders[].exercise` and the `in_workout`, `not_in_workout` and `unknown_exercise` errors within version 2. The yoga poses (`sun_salutation`, `forward_fold`, `downward_dog`, `cobra`, `child_pose`, `low_lunge`, `pigeon`), `workout.side`, `riders[].side` and the `unknown_side` error were added to it too.
@@ -457,5 +477,5 @@ What App Store guideline 1.2 asks of an app with chat: a filter, a way to report
   names and the reported rider's last 5 chat lines as the server saw them (not text from the reporter), at `WARN`
   level under the target `openradlr::report`. A rider who left can still be reported for 5 minutes, with what they
   said. Reports about oneself, bots and unknown riders are dropped. See [Deployment](deploy.md#reports).
-- **Block**: on the device. The client keeps blocked names (`openradlr.blocked`) and hides their chat; nothing goes
+- **Block**: on the device. The client keeps blocked names (`openradlr.blocked`) and hides their chat and cheers; nothing goes
   to the server.

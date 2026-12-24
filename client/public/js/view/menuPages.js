@@ -52,10 +52,11 @@ export function pageStatus(id, ctx) {
   }
 }
 
-/** Studio trainer mode, else the running workout, else ERG with its target, else the road simulation. */
-function trainingStatus({ studio, studioErg, workoutName, trainingMode, ergTarget }) {
+/** Studio trainer mode, else the running workout, else ERG or heart rate with its target, else the road simulation. */
+function trainingStatus({ studio, studioErg, workoutName, trainingMode, ergTarget, heartTarget }) {
   if (studio) return studioErg ? "ERG" : t("drawer.roadSim"); // i18n-ok: a mode name, as on the toggle
   if (workoutName) return workoutName;
+  if (trainingMode === "heart") return t("training.bpm", { bpm: heartTarget });
   if (trainingMode === "erg") return t("menuPage.status.erg", { watts: ergTarget });
   return t("drawer.roadSim");
 }

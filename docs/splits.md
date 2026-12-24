@@ -40,6 +40,16 @@ Forge laps are 12.9 km).
 - FIT: one `lap` message per split, session `laps` = number of splits. TCX:
   one `<Lap>` per split. GPX has no laps.
 
+## Time in power zones
+
+The finish screen and an opened ride under **Profile → Rides** show how long you
+rode in each power zone, as bars with the zone's watts
+(`client/public/js/view/zoneTimes.js`). The zones are shares of the FTP you rode
+with: up to 55 %, 75 %, 90 %, 105 %, 120 % and above. Coasting counts as zone 1;
+pauses and gaps in the recording count nowhere. Rides on phone paddles or with
+power estimated from heart rate have no zones, and past rides only show them on
+the device that recorded every second of the ride.
+
 ## Ride history
 
 When the finish screen opens, a summary of the ride is saved in the browser

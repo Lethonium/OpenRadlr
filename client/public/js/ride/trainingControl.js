@@ -3,6 +3,7 @@
  *
  * - "sim": the road decides (grade, difficulty, virtual shifting)
  * - "erg": a target power decides — set by hand, or by a running workout
+ * - "heart": a target heart rate decides; the power follows it slowly (heartRateHold.js)
  *
  * Trainers that only report power (`canControl: false`) never enter ERG
  * mode: a workout then runs "guided" — targets are shown, the rider holds
@@ -15,15 +16,18 @@
  * Emits: "change" (any state change), "workoutFinished" (workout).
  */
 import { Emitter } from "../util/emitter.js";
+import { HeartRateHold } from "./heartRateHold.js";
 import { WorkoutPlayer } from "./workout.js";
 
 export const ERG_LIMITS = Object.freeze({ min: 50, max: 1000, step: 5 });
 export const INTENSITY_LIMITS = Object.freeze({ min: 0.5, max: 1.5, step: 0.05 });
+export const HEART_LIMITS = Object.freeze({ min: 90, max: 180, step: 2 });
 const PAUSE_BELOW_CADENCE = 15;
 
 export class TrainingControl extends Emitter {
   mode = "sim";
   ergTarget = 150;
+  heartTarget = 130;
   intensity = 1;
   player = null;
   /** The ride is paused (#89): the workout clock stands still whatever the cadence. */
@@ -33,11 +37,14 @@ export class TrainingControl extends Emitter {
   #state = null;
   // A planned workout earns credit only if all its blocks were ridden.
   #onComplete = null;
+  /** The power that holds the heart rate, in "heart" mode once a reading came. */
+  #hold = null;
 
-  /** @param {{ftp: number, canControl?: boolean}} options */
-  constructor({ ftp, canControl = true }) {
+  /** @param {{ftp: number, canControl?: boolean, hasHeartRate?: () => boolean}} options */
+  constructor({ ftp, canControl = true, hasHeartRate = () => false }) {
     super();
     this.ftp = ftp;
+    this.hasHeartRate = hasHeartRate;
     this.canControl = canControl;
     this.ergTarget = Math.round((ftp * 0.6) / ERG_LIMITS.step) * ERG_LIMITS.step;
   }
@@ -48,16 +55,23 @@ export class TrainingControl extends Emitter {
 
   /** @returns {boolean} false if the trainer can't do the mode */
   setMode(mode) {
-    if (mode !== "sim" && mode !== "erg") throw new Error(`Unknown mode ${mode}`);
-    if (mode === "erg" && !this.canControl) return false;
-    if (mode === "sim") {
+    if (mode !== "sim" && mode !== "erg" && mode !== "heart") throw new Error(`Unknown mode ${mode}`);
+    if (mode !== "sim" && !this.canControl) return false;
+    if (mode === "heart" && !this.hasHeartRate()) return false;
+    if (mode !== "erg") {
       this.player = null;
       this.#onComplete = null;
       this.#locked = false;
     }
+    if (mode !== this.mode) this.#hold = null;
     this.mode = mode;
     this.emit("change");
     return true;
+  }
+
+  /** The trainer holds a power, set by hand, by a workout or by the heart rate; the road doesn't decide. */
+  get holdsPower() {
+    return this.mode !== "sim";
   }
 
   get locked() {
@@ -66,15 +80,17 @@ export class TrainingControl extends Emitter {
 
   /** A workout without ERG: targets to follow, resistance unchanged. */
   get guided() {
-    return Boolean(this.player) && this.mode !== "erg";
+    return Boolean(this.player) && !this.holdsPower;
   }
 
-  /** +/− by one step: target watts by hand, intensity during a workout. */
+  /** +/− by one step: target watts or heart rate by hand, intensity during a workout. */
   adjust(direction) {
-    if (this.#locked || (this.mode !== "erg" && !this.player)) return false;
+    if (this.#locked || (!this.holdsPower && !this.player)) return false;
     if (this.player) {
       const next = this.intensity + direction * INTENSITY_LIMITS.step;
       this.intensity = Math.round(Math.min(INTENSITY_LIMITS.max, Math.max(INTENSITY_LIMITS.min, next)) * 100) / 100;
+    } else if (this.mode === "heart") {
+      this.heartTarget = Math.min(HEART_LIMITS.max, Math.max(HEART_LIMITS.min, this.heartTarget + direction * HEART_LIMITS.step));
     } else {
       this.ergTarget = Math.min(ERG_LIMITS.max, Math.max(ERG_LIMITS.min, this.ergTarget + direction * ERG_LIMITS.step));
     }
@@ -98,6 +114,13 @@ export class TrainingControl extends Emitter {
     this.#onComplete = null;
     this.#locked = false;
     this.emit("change");
+  }
+
+  /** Moves the power towards the target heart rate; call with the fresh readings before each command. */
+  holdHeartRate(nowS, reading) {
+    if (this.mode !== "heart") return;
+    this.#hold ??= new HeartRateHold({ ftp: this.ftp, power: reading.power });
+    this.#hold.update(nowS, { ...reading, target: this.heartTarget, held: this.held });
   }
 
   skipSegment() {
@@ -134,13 +157,14 @@ export class TrainingControl extends Emitter {
     return this.#state ?? this.player.state();
   }
 
-  /** Target watts (workout or manual ERG), else null. */
+  /** Target watts (workout, manual ERG or the one that holds the heart rate), else null. */
   targetWatts() {
     if (this.player) {
       const state = this.workoutState();
       if (state?.segment?.free) return null;
       return Math.round((state?.targetWatts ?? 0) * this.intensity);
     }
+    if (this.mode === "heart") return this.#hold?.watts ?? null;
     return this.mode === "erg" ? this.ergTarget : null;
   }
 
@@ -150,6 +174,6 @@ export class TrainingControl extends Emitter {
    */
   command(simulation) {
     const target = this.targetWatts();
-    return this.mode === "erg" && target !== null ? { power: target } : simulation();
+    return this.holdsPower && target !== null ? { power: target } : simulation();
   }
 }
