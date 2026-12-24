@@ -23,8 +23,8 @@ impl World {
         }
         let road = self.route(bot.route);
         let ahead = road.forward_gap(bot.position, rider.position);
-        let gap = if ahead > road.length() / 2.0 {
-            ahead - road.length()
+        let gap = if ahead > road.circuit() / 2.0 {
+            ahead - road.circuit()
         } else {
             ahead
         };
@@ -112,7 +112,7 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::super::tests::{ride, world_with};
-    use crate::route::tests::square_loop;
+    use crate::route::tests::{one_way_climb, square_loop};
     use crate::{SimConfig, World};
 
     fn populated() -> World {
@@ -150,6 +150,17 @@ mod tests {
         assert!(power(6, 0) > 2.0);
         assert!(power(7, 0) <= 1.66);
         assert!(power(1, 100) <= 1.66);
+    }
+
+    #[test]
+    fn a_buddy_ahead_on_a_climb_waits_for_its_rider() {
+        let mut world = world_with(one_way_climb(), SimConfig::default());
+        let anna = world.join_human("Anna", 75.0);
+        let buddy = world.spawn_buddy(anna, "Gus Tailwind", None, 0).unwrap();
+        world.place_at(anna, 100.0);
+        world.place_at(buddy, 120.0);
+        ride(&mut world, 0.5, &[(anna, 100.0)]);
+        assert!(world.rider(buddy).unwrap().power < 100.0);
     }
 
     #[test]

@@ -270,12 +270,12 @@ function measure(points, loop) {
  */
 export function gpxToRoute(text, options) {
   const { id, name, description, seed = 1, lanes = 4, geo, markers = [], sigma = 60, targetLength, targetClimb } = options;
-  const { local = false } = options;
+  const { local = false, oneWay = false } = options;
   const track = parseGpx(text, { local });
   const projected = projectTrack(track);
   const end = projected.at(-1);
-  const loop = Math.hypot(end.x, end.y) <= LOOP_TOLERANCE_M;
-  if (!loop && !local) throw new Error("the track does not end within 200 m of its start");
+  const loop = !oneWay && Math.hypot(end.x, end.y) <= LOOP_TOLERANCE_M;
+  if (!loop && !local && !oneWay) throw new Error("the track does not end within 200 m of its start");
   // Check before resampling: even two points can be thousands of kilometres apart.
   if (local) {
     const length = distances(projected).at(-1);

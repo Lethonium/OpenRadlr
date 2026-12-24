@@ -15,7 +15,7 @@ pub struct RouteFile {
     /// One line for the route picker.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// Routes are always ridden as loops in the proof of concept.
+    /// `false`: ridden once, from the first point to the last (a famous climb, #211).
     #[serde(rename = "loop", default = "default_true")]
     pub is_loop: bool,
     pub lanes: u8,
@@ -153,10 +153,10 @@ impl RouteFile {
         Self::parse(&json)
     }
 
-    /// Total climbing over one lap in metres, including the closing segment.
+    /// Total climbing over one lap in metres, including a loop's closing segment.
     pub fn elevation_gain_m(&self) -> f64 {
         let n = self.points.len();
-        (0..n)
+        (0..if self.is_loop { n } else { n.saturating_sub(1) })
             .map(|i| self.points[(i + 1) % n][2] - self.points[i][2])
             .filter(|rise| *rise > 0.0)
             .sum()
@@ -184,7 +184,8 @@ impl RouteFile {
                 },
             })
             .collect();
-        Route::new(RouteSpec {
+        let build = if self.is_loop { Route::new } else { Route::one_way };
+        build(RouteSpec {
             id: self.id.clone(),
             name: self.name.clone(),
             lanes: self.lanes,
@@ -268,6 +269,15 @@ mod tests {
         "points": [[0, 0, 100], [500, 0, 110], [500, 500, 100]],
         "markers": [{ "type": "start_finish", "distance": 0 }, { "type": "sprint", "distance": 600, "length": 300 }]
     }"#;
+
+    #[test]
+    fn a_route_that_is_no_loop_is_ridden_one_way() {
+        let json = r#"{"id":"climb","name":"Climb","loop":false,"lanes":4,"seed":1,"points":[[0,0,0],[1000,0,80]]}"#;
+        let file = RouteFile::parse(json).unwrap();
+        let route = file.to_route().unwrap();
+        assert!(route.is_one_way());
+        assert_eq!((route.length(), file.elevation_gain_m()), (1000.0, 80.0));
+    }
 
     #[test]
     fn json_parses_and_converts_into_a_route() {

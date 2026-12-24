@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickRoute, routeCharacter, routeStats, routesOf, serverStatus, studioTagline, buildLabel, communityDistance, routeRiders, workoutRoute, workoutTagline, stageStats, stageHeadline, stageLede, devicesVisible, privacyUrl, serverName, activityOf, routesFor, pickForActivity, activityTabs, shownActivity, showsCards, routeCard, stravaLine, joinAction, routeDescription, sharedNote, rideCards, cardIdOf, cardPick, directionsOf } from "../public/js/view/startMenu.js";
+import { pickRoute, routeCharacter, routeStats, routesOf, serverStatus, studioTagline, buildLabel, communityDistance, routeRiders, workoutRoute, workoutTagline, stageStats, stageHeadline, stageLede, devicesVisible, privacyUrl, serverName, activityOf, routesFor, pickForActivity, activityTabs, shownActivity, showsCards, routeCard, stravaLine, joinAction, routeDescription, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, ridesAlone } from "../public/js/view/startMenu.js";
 import { PRESETS } from "../public/js/workout/presets.js";
 
 const routes = [
@@ -173,6 +173,12 @@ test("the activity tabs: only what the server offers, events with their count an
   assert.equal(activityTabs(worlds, [{ id: "c", joinable: false, countdown: "running" }]).at(-1).live, true);
 });
 
+test("climbs ridden to the top have a tab of their own", () => {
+  const all = routesOf({ routes: [...routes, { id: "ventoux", name: "Mont Ventoux", one_way: true }] });
+  assert.deepEqual(activityTabs(all, []).map((tab) => [tab.id, tab.count]), [["ride", 3], ["climb", 1], ["workout", 1]]);
+  assert.deepEqual(routesFor("climb", all).map((route) => route.id), ["ventoux"]);
+});
+
 test("the shown activity: the chosen tab while it exists, else the picked card's", () => {
   const tabs = activityTabs(routesOf({ routes }), []);
   assert.equal(shownActivity(tabs, "events", { id: "col" }), "ride");
@@ -308,4 +314,31 @@ test("a local route offers a solo ride even when the public server is full", () 
   assert.equal(joinAction({ selected, full: true, boardCode: "AZ12" }).kind, "ride");
   assert.equal(routeRiders(selected), "Solo");
   assert.match(stageLede(selected), /this device/);
+});
+
+// Noon, so the day is the same in every time zone the tests may run in.
+const day = (date) => Date.parse(`2026-12-${date}T12:00:00Z`) / 1000;
+const openClimb = { id: "a", name: "Open", one_way: true, players: 2, open_until_s: day(28) };
+const closedClimb = { id: "b", name: "Closed", one_way: true, players: 0, opens_at_s: day(28) };
+
+test("this week's climb says so on its card and until when under its name", () => {
+  assert.equal(routeCard(openClimb).tag, "This week");
+  assert.match(stageLede(openClimb), /This week's climb: everybody rides it together\. The next one opens on Monday, December 28\.$/);
+  assert.equal(routeRiders(openClimb), "2 riders");
+});
+
+test("a climb in another climb's week says when it opens", () => {
+  assert.equal(routeCard(closedClimb).tag, "From Dec 28");
+  assert.match(stageLede(closedClimb), /It opens to everybody on Monday, December 28\. Until then you ride it alone\.$/);
+});
+
+test("a closed climb is ridden alone, also when the server is full", () => {
+  assert.deepEqual([openClimb, closedClimb, routes[0], null].map(ridesAlone), [false, true, false, false]);
+  assert.equal(routeRiders(closedClimb), "Solo");
+  assert.equal(joinAction({ selected: closedClimb, full: true }).kind, "ride");
+});
+
+test("climbs are listed in the order they open, this week's first", () => {
+  const later = { ...closedClimb, id: "c", opens_at_s: day(31) };
+  assert.deepEqual(routesFor("climb", [later, closedClimb, openClimb]).map((route) => route.id), ["a", "b", "c"]);
 });

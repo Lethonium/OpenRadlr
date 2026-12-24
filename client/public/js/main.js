@@ -76,6 +76,7 @@ import { dragCrop, initialCrop, zoomCrop } from "./view/boardCrop.js";
 import { boardErrorKey, myBoardsLines, thumbSize } from "./view/myBoardsView.js";
 import { joinAtMetres } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
+import { atTheEnd } from "./ride/oneWay.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
@@ -156,7 +157,7 @@ import { drawRaceTimeline } from "./view/raceTimelineView.js";
 import { drawMapPreview } from "./view/mapPreview.js";
 import { MenuStage } from "./view/menuStage.js";
 import { BUILD } from "./build.js";
-import { buildLabel, communityDistance, pickRoute, renderRoutes, routesOf, serverStatus, stageHeadline, stageLede, stageStats, workoutRoute, devicesVisible, serverName, joinAction, stravaLine, activityOf, activityTabs, pickForActivity, renderActivityTabs, routesFor, shownActivity, showsCards, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, renderDirections, pacerChoices, renderPacers } from "./view/startMenu.js";
+import { buildLabel, communityDistance, pickRoute, renderRoutes, routesOf, serverStatus, stageHeadline, stageLede, stageStats, workoutRoute, devicesVisible, serverName, joinAction, stravaLine, activityOf, activityTabs, pickForActivity, renderActivityTabs, routesFor, ridesAlone, shownActivity, showsCards, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, renderDirections, pacerChoices, renderPacers } from "./view/startMenu.js";
 import { PRESETS } from "./workout/presets.js";
 import { renderWorkoutCards } from "./view/workoutCards.js";
 import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
@@ -1055,7 +1056,7 @@ const app = {
   seasonMode: seasonState().mode,
   season: seasonState().season,
   biome: biomeForSeason(seasonState().season),
-  /** The start menu's tab ("ride", "studio", "workout", "events"); null: the picked card's. */
+  /** The start menu's tab ("ride", "climb", "studio", "workout", "events"); null: the picked card's. */
   activity: null,
   /** The route the Ride tab goes back to. */
   rideRouteId: readSetting(ROUTE_KEY),
@@ -2537,7 +2538,7 @@ function renderStartMenu() {
   $("setup").dataset.activity = activity;
   $("gpx-picker").hidden = activity !== "ride";
   gpxPicker.show(selected);
-  $("buddy-field").hidden = activity !== "ride" || !selected || selected.shared === true;
+  $("buddy-field").hidden = (activity !== "ride" && activity !== "climb") || !selected || selected.shared === true || ridesAlone(selected);
   $("activity-tabs").hidden = tabs.length < 2;
   renderActivityTabs($("activity-tabs"), tabs, activity, (id) => {
     app.activity = id;
@@ -2583,8 +2584,8 @@ function renderStartMenu() {
   $("devices").hidden = !devicesVisible(selected, isBluetoothAvailable());
   renderRideModes();
   // Vehicles are on the roads: no boarding from the workout card.
-  $("board-start").hidden = workout || Boolean(selected?.local);
-  $("invite-start").hidden = !selected || app.invite?.routeId !== selected.id;
+  $("board-start").hidden = workout || ridesAlone(selected);
+  $("invite-start").hidden = !selected || ridesAlone(selected) || app.invite?.routeId !== selected.id;
   const join = $("join");
   const needsStrava = Boolean(app.info?.strava?.required) && !app.stravaAccount;
   if (!join.dataset.busy) {
@@ -3476,7 +3477,7 @@ async function joinRide(restored = null, suggested = null) {
   const inviteCode = !restored && !vehicleCode && !boardCode && !app.pendingEvent && app.invite?.routeId === route?.id ? app.invite?.code : undefined;
   const pacerWkg = restored || boardCode || inviteCode || app.pendingEvent ? null : app.pacerWkg;
   // Callbacks of this join check it is still the current ride.
-  const ride = { unbindKeyboard: null, solo: Boolean(route?.local) };
+  const ride = { unbindKeyboard: null, solo: ridesAlone(route), imported: Boolean(route?.local) };
   app.ride = ride;
   app.menu?.pause();
   $("join").disabled = true;
@@ -3880,6 +3881,12 @@ function wireConnection(connection) {
       app.capture.onRoadState(me, app.route, { trackDistance });
       app.rideDistance = app.capture.distance;
       if (trackDistance && !app.workout && !app.finished) collectCafeStamp(before, me?.road);
+    }
+    // At the top of a climb the ride is over. After this state is handled, so the last metres count.
+    if (!app.workout && !app.finished && atTheEnd(app.route, me)) {
+      // The next frame comes too late for the summit.
+      checkMilestones(me, now());
+      if (!app.ride?.solo) queueMicrotask(() => { if (connection === app.connection) finishRide(); });
     }
   });
   on("studio_state", (message) => {
@@ -6792,7 +6799,7 @@ function setupFinishUpload() {
   app.finishUpload = null;
   const recorder = app.recorder;
   // Imported tracks can start at home. Keep both their name and GPS samples off Strava.
-  const visible = !app.ride?.solo && !recorder.empty && hasRealPowerSource(app.trainer) && Boolean(app.info?.strava?.enabled);
+  const visible = !app.ride?.imported && !recorder.empty && hasRealPowerSource(app.trainer) && Boolean(app.info?.strava?.enabled);
   $("finish-strava").hidden = !visible;
   if (!visible) return;
   app.finishUpload = mountUpload("finish-strava", recorder, rideName(), {
@@ -6815,7 +6822,7 @@ function setupFinishUpload() {
 function setupFinishIntervals() {
   const recorder = app.recorder;
   const connection = loadConnection(browserStorage());
-  const visible = connection !== null && !app.ride?.solo && !recorder.empty && hasRealPowerSource(app.trainer);
+  const visible = connection !== null && !app.ride?.imported && !recorder.empty && hasRealPowerSource(app.trainer);
   $("finish-intervals").hidden = !visible;
   if (!visible) return;
   const rideId = String(recorder.samples[0].t);
@@ -7028,7 +7035,7 @@ function rideSnapshot() {
     ...(app.nativeRideId && { nativeRideId: app.nativeRideId }),
     savedAt: Date.now(),
     serverUrl: defaultServerUrl(),
-    ...(app.ride?.solo && { solo: true }),
+    ...(app.ride?.imported && { solo: true }),
     routeId: app.route.id,
     routeName: app.rideRoute.name,
     studio: Boolean(app.studio),
@@ -7512,7 +7519,7 @@ function initMenu() {
 
 /** The menu's pages for this ride. */
 function menuPages(rows = menuEventRows()) {
-  return visiblePages({ studio: Boolean(app.studio), solo: app.ride?.solo, hasEvents: rows.length > 0, hasGoals: liveGoals().length > 0 });
+  return visiblePages({ studio: Boolean(app.studio), solo: app.ride?.solo, oneWay: app.rideRoute?.loop === false, hasEvents: rows.length > 0, hasGoals: liveGoals().length > 0 });
 }
 
 /** What the Overview page shows: the recording so far and the live figures of the HUD. */

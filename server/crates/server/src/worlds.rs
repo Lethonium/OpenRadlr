@@ -3,6 +3,7 @@
 //! studio. Riders pick a route on the start screen and join its world.
 
 use crate::resume::ResumeTokens;
+use crate::rotation::{opening, Opening};
 use crate::route_file::RouteFile;
 use crate::runtime::GameHandle;
 use crate::studio::STUDIO_ID;
@@ -100,6 +101,18 @@ impl Worlds {
             (Some(studio), Some(STUDIO_ID)) => Some((&studio.game, None)),
             _ => self.get(id).map(|entry| (&entry.game, Some(entry.id()))),
         }
+    }
+
+    /// When the climb `id` is open to everybody; `None` for every route that always is: loops, and
+    /// the default route, which clients fall back to.
+    pub fn opening(&self, id: &str, now_s: f64) -> Option<Opening> {
+        let climbs: Vec<&str> = self.entries[1..]
+            .iter()
+            .filter(|entry| !entry.file.is_loop)
+            .map(WorldEntry::id)
+            .collect();
+        let index = climbs.iter().position(|climb| *climb == id)?;
+        opening(index, climbs.len(), now_s)
     }
 
     pub fn studio(&self) -> Option<&StudioEntry> {

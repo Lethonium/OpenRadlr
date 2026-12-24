@@ -2,12 +2,14 @@
 //! machine (see [`crate::session`]) and carries out what it decides.
 
 use crate::afk::{AfkEvent, AfkOutcome};
+use crate::app::unix_now_s;
 use crate::game::JoinError;
 use crate::guard::SlotPermit;
 use crate::http::AppState;
 use crate::pair_codes::PAIR_CODE_TTL_S;
 use crate::protocol::{DeviceKind, ServerMessage};
 use crate::resume::JoinedRider;
+use crate::rotation::Opening;
 use crate::runtime::{ChannelSink, Command, GameHandle, JoinTarget};
 use crate::screens::{HostGuard, WatchGuard};
 use crate::secure_random::random_token;
@@ -201,6 +203,14 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                 .await;
                             continue;
                         };
+                        // A ride that began before Monday may go on after a dropped connection.
+                        let closed = |id| matches!(state.worlds.opening(id, unix_now_s()), Some(Opening::Closed { .. }));
+                        if start_m.is_none() && vehicle_code.is_none() && route.is_some_and(closed) {
+                            let _ = outbox
+                                .send(ServerMessage::error("climb_closed", "this climb is not open this week"))
+                                .await;
+                            continue;
+                        }
                         let Some(seat) = state.protection.seats_for(device).try_acquire(()) else {
                             let _ = outbox.send(join_error(JoinError::ServerFull)).await;
                             continue;

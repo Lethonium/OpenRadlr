@@ -1,0 +1,53 @@
+[
+  {
+    "id": "sa-calobra",
+    "name": "Sa Calobra",
+    "description": "Mallorca's most famous road: from the sea through 26 hairpins to the Coll dels Reis.",
+    "track": [[39.846565, 2.797098], [39.8262, 2.8262]],
+    "toTop": true,
+    "length": 9500,
+    "climb": 668,
+    "geo": "37.6,1.0",
+    "seed": 951
+  },
+  {
+    "id": "alpe-dhuez",
+    "name": "Alpe d'Huez",
+    "description": "21 numbered hairpins above Le Bourg-d'Oisans, steepest right at the bottom.",
+    "track": [[45.0600, 6.0385], [45.0925, 6.0710]],
+    "length": 13800,
+    "climb": 1120,
+    "geo": "37.6,1.4",
+    "seed": 1952
+  },
+  {
+    "id": "mont-ventoux",
+    "name": "Mont Ventoux",
+    "description": "From Bédoin through the forest and over the bare, windy summit slopes.",
+    "track": [[44.1243, 5.1806], [44.1736, 5.2789]],
+    "length": 21500,
+    "climb": 1610,
+    "geo": "37.6,1.8",
+    "seed": 1909
+  },
+  {
+    "id": "passo-stelvio",
+    "name": "Passo dello Stelvio",
+    "description": "48 hairpins from Prato to 2,758 m, one of the highest paved passes in the Alps.",
+    "track": [[46.6180, 10.5905], [46.5285, 10.4530]],
+    "length": 24300,
+    "climb": 1808,
+    "geo": "37.6,2.2",
+    "seed": 2758
+  },
+  {
+    "id": "col-du-tourmalet",
+    "name": "Col du Tourmalet",
+    "description": "The Pyrenean classic from Luz-Saint-Sauveur, long and steady with a steep last kilometre.",
+    "track": [[42.8725, -0.0030], [42.9083, 0.1453]],
+    "length": 19000,
+    "climb": 1404,
+    "geo": "37.6,2.6",
+    "seed": 2115
+  }
+]
