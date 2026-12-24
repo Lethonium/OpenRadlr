@@ -23,7 +23,8 @@ vec4 seaAt(vec2 p){ return twoLayers(tM,p); }`;
 
 const layers = (first, size, format) => {
   const data = new Uint16Array(first.length * 2), t = new THREE.DataArrayTexture(data, size, size, 2); data.set(first);
-  t.format = format; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+  t.format = format; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  t.userData.keep = true; return t; // read by boats and swimmers and written again in the next area, so core/lean.js must not give it back
 };
 
 export class SeaLayers {

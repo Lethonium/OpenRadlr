@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { LeanPipeline } from "../../public/bay/src/core/lean.js";
 import { Heightfield } from "../../public/bay/src/core/heightfield.js";
 import { areaOf, HALF, RES } from "../../public/bay/src/island/grid.js";
 import { FAR, IslandGround } from "../../public/bay/src/island/ground.js";
@@ -86,6 +87,19 @@ test("the shader reads what the page reads", () => {
   assert.equal(data.length, 2 * width * width * 4);
   assert.deepEqual(sea.uniforms.uFine.value.toArray(), [0, 0, HALF, 1]);
   assert.ok(sea.uniforms.tHF.value.image.depth === 2);
+});
+
+test("on phones and tablets the sea is still there once the graphics card has it", () => {
+  const sea = layers();
+  const lean = { seen: new WeakSet(), frameN: 0 };
+  for (const { value } of [sea.uniforms.tHF, sea.uniforms.tM]) {
+    LeanPipeline.prototype.slimTexture.call(lean, value); // gives back what the page need not keep
+    value.onUpdate?.(value);
+  }
+  const { amp } = sea.at(500, 0);
+  assert.ok(amp > 0);
+  for (let i = 0; i < 4; i++) sea.update(FADE_S / 2, 0, 1280, () => harbour);
+  assert.equal(sea.id, "harbour");
 });
 
 test("the water names no more than 16 pictures", () => {

@@ -117,6 +117,24 @@ test("a load that fails is tried again only when the area is wanted anew", async
   assert.deepEqual(log, ["load village", "load village"]);
 });
 
+test("the land around a place is complete when all of it is there, also before anybody asked for it", async () => {
+  const { host, answer, go } = setup();
+  go("bay");
+  assert.equal(host.complete(...AT.bay), true);
+  assert.equal(host.complete(...AT.west), false);
+  go("west");
+  assert.equal(host.complete(...AT.west), false);
+  await answer("village");
+  assert.equal(host.complete(...AT.west), true);
+});
+
+test("land that cannot be had is not waited for", async () => {
+  const { host, refuse, go } = setup();
+  go("west");
+  await refuse("village");
+  assert.equal(host.complete(...AT.west), true);
+});
+
 test("leaving while an area loads: nothing is shown and nothing fails", async () => {
   const { host, log, answer, go } = setup();
   go("west");

@@ -12,8 +12,8 @@ would neither load in time nor fit into a phone.
 ## Decision
 
 - **Areas.** The island is a grid of 3 × 3 squares of the bay's size (`island/grid.js`). `AreaHost` holds the ones
-  within 500 m of the person and lets go of them beyond 620 m, so never more than four. The bay is one of them and stays
-  loaded.
+  within 500 m of the person and lets go of them beyond 620 m, so never more than four. The bay stays
+  loaded all the time, on top of these: at the far corners that makes five.
 - **Beside the page.** A worker computes an area's heights, ground meshes and sea maps (`areaMaker.js`). What needs the
   graphics card is made in slices of 4 ms per frame, and the area then fades in over its far form.
 - **A far form that is always there.** All nine squares on a grid of 8 m with one baked picture. It replaces the painted

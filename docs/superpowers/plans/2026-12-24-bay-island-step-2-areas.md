@@ -330,4 +330,19 @@ test("the map keeps people beyond its picture at its edge");
 
 ## Findings
 
-Filled in during Tasks 4, 5 and 8: time until ready before and after, longest blocking steps of the bay's build, download size, bench reports.
+Measured on the development machine (4 cores, no graphics card, Chromium in software, level Low), before = 202c3012. The numbers say how the two versions compare, not how fast a device is.
+
+| | Before | After | Budget |
+|---|---|---|---|
+| Time until ready | 57 s | 59 s (61–83 s over all runs, before 56–91 s) | 1.2 × |
+| Longest single step while the bay is built | 15.0 s (the ground's pictures) | 13.7 s | |
+| Download before the first walk, packed | about 4 MB | 9.1 MB: menu 1.7, bay 7.4, of it 5.1 heights | 12 MB |
+| Page memory after a tour of the island | 588 MB (the bay alone) | 793–842 MB, three areas held at the end | 1.5 × |
+| An area changing over near the village, ten pictures in a row | | no hole, no jump | |
+
+- The heights had to be finer than planned: rounded to 1/128 m, half of the bay's trees and rocks moved, because their places are drawn by lot against the heights. At 1/32768 m none of 7,305 plants moved. That makes the bay's file 4.7 MB instead of about 2.
+- The hills on the horizon look different from before: they are the real island now.
+- The sky was a ball of 2,800 m around the bay's middle and went black at the west beach. It now goes along with the camera.
+- The bay stays loaded for good, so at the corner of cape, mountain, forest and village five areas are held, not four. Memory there is still to be measured on a phone.
+- The review found that the bay would not have opened on phones and tablets: their drawing gives back pictures the page still reads. Compare at the touch level before every step from now on.
+- Bench reports from a tablet, a phone and a MacBook, before and after: still to come from the owner. Frame rate and stutters on a real device are not known until then.

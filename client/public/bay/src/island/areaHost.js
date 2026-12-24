@@ -20,6 +20,9 @@ export class AreaHost {
   get held() { return [...this.#o.keep, ...[...this.#areas].filter(([, entry]) => entry.part).map(([id]) => id)]; }
   get busy() { return this.#o.slices.busy || [...this.#areas.values()].some((entry) => !entry.part && !entry.failed); }
 
+  /** Whether all that is wanted around a place is there or cannot be had, also if nobody has asked for it yet. */
+  complete(x, z) { const { keep } = this.#o; return !this.busy && wantedAreas(x, z, 0, new Set([...keep, ...this.#areas.keys()])).every((id) => keep.includes(id) || this.#areas.has(id)); }
+
   /** Where the person is and where they are heading (compass, radians). */
   update(x, z, heading) {
     if (this.#left) return; const { keep } = this.#o, wanted = wantedAreas(x, z, heading, new Set([...keep, ...this.#areas.keys()]));

@@ -101,9 +101,10 @@ export class BayView {
     return !this.#drawn;
   }
 
-  /** Whether land around the rider is still being made. */
+  /** Whether land around the rider is still to be made. */
   get landComing() {
-    return this.#world?.areas?.busy ?? false;
+    const { areas, player } = this.#world ?? {};
+    return areas ? !areas.complete(player.pos.x, player.pos.z) : false;
   }
 
   /** Takes an area of the island away and makes it anew, for the bench. Settles when it is there again. */
