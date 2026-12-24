@@ -17,6 +17,7 @@ const ROWS = [
   { kind: "graphics", heading: "viewPopover.graphics", items: (c) => c.graphics ?? [], control: "seg" },
   { kind: "videoQuality", heading: "viewPopover.videoQuality", items: (c) => c.videoQuality ?? [], control: "seg", quick: true },
   { kind: "fps", heading: "viewPopover.fps", items: (c) => c.fps ?? [], control: "seg" },
+  { kind: "maxFps", heading: "viewPopover.maxFps", items: (c) => c.maxFps ?? [], control: "seg" },
 ];
 
 const CHOICES = "img/choices";

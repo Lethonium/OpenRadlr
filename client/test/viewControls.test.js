@@ -22,8 +22,8 @@ test("the studio offers its own cameras and no layouts", () => {
 
 test("every option carries a label", () => {
   for (const studio of [false, true]) {
-    const { cameras, layouts, modes, times, seasons, fps, graphics } = viewControls({ studio });
-    const all = [...cameras, ...(layouts ?? []), ...modes, ...times, ...seasons, ...fps, ...graphics];
+    const { cameras, layouts, modes, times, seasons, fps, maxFps, graphics } = viewControls({ studio });
+    const all = [...cameras, ...(layouts ?? []), ...modes, ...times, ...seasons, ...fps, ...maxFps, ...graphics];
     assert.deepEqual(all.filter((item) => typeof item.label !== "string" || item.label === ""), []);
   }
 });
@@ -38,6 +38,10 @@ test("the studio has no seasons (its room looks the same all year)", () => {
 
 test("every ride offers the frame rate readout off and on, and saving the performance log", () => {
   for (const studio of [false, true]) assert.deepEqual(ids(viewControls({ studio }).fps), ["off", "on", "save"]);
+});
+
+test("every ride offers the frame rate limits, the screen's own rate first", () => {
+  for (const studio of [false, true]) assert.deepEqual(ids(viewControls({ studio }).maxFps), ["screen", "60", "30"]);
 });
 
 test("every ride offers the graphics levels to pick directly, automatic first, and Cinematic on the road", () => {

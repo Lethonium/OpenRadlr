@@ -7401,6 +7401,7 @@ function viewSelected() {
     time: $("time-mode").value,
     season: app.seasonMode,
     fps: showFps() ? "on" : "off",
+    maxFps: maxFps(),
     graphics: graphicsChoice(),
     has3d: Boolean(app.view3d) || canLoadWorld(),
     hasSide: Boolean(app.view2d) || canLoadWorld(),
@@ -7420,6 +7421,7 @@ function pickView(kind, id) {
   else if (kind === "videoQuality") setVideoQuality(id);
   else if (kind === "fps" && id === "save") downloadPerfLog();
   else if (kind === "fps") setShowFps(id === "on");
+  else if (kind === "maxFps") setMaxFps(id);
 }
 
 /** After a key or the ride changed the view: the sheet and the page show it. */
