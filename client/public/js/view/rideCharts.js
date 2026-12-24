@@ -1,5 +1,5 @@
 /**
- * The charts of an opened ride and the profile's fitness chart, in the manner of a training platform's analysis:
+ * The charts of an opened ride and the profile's weeks, best powers and fitness, in the manner of a training platform's analysis:
  * the power curve (best power over a logarithmic time axis) and, for a ride with
  * its stream (ride/rideStream.js), the ride over time: power, its average, heart
  * rate and elevation. The models are pure (scales, paths, ticks); `drawCurve`,
@@ -259,9 +259,48 @@ export function timelineModel(recording, { width, height, buckets = Math.round(w
   return { plot, points, power, averagePower, averageY: fixed(toPowerY(averagePower)), heartRate, heartTicks, elevation, xTicks, yTicks: wattTicks(powerTop, toPowerY) };
 }
 
-/** Weeks between two dates of the fitness chart's axis, and the room a date needs. */
+/** Weeks between two dates on an axis, and the room a date needs. */
 const FORM_WEEKS = [1, 2, 4];
 const MIN_DATE_GAP_PX = 64;
+
+const WEEK_STEPS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+const BAR_MAX_PX = 28;
+const BAR_RADIUS = 4;
+
+/** A bar with rounded top corners, standing on `bottom`. */
+function barPath(x, width, top, bottom) {
+  const r = Math.min(BAR_RADIUS, bottom - top, width / 2);
+  const [left, right] = [x - width / 2, x + width / 2];
+  return `M${fixed(left)} ${bottom} V${fixed(top + r)} Q${fixed(left)} ${fixed(top)} ${fixed(left + r)} ${fixed(top)} H${fixed(right - r)} Q${fixed(right)} ${fixed(top)} ${fixed(right)} ${fixed(top + r)} V${bottom} Z`;
+}
+
+/**
+ * One bar per week, this week (the last) marked `current`; null while no week has anything.
+ * @param {{t: number}[]} weeks from profile/stats.js, oldest first
+ * @param {{width: number, height: number}} size
+ * @param {{valueOf: (week: object) => number, valueLabel: (value: number) => string, dateLabel: (ms: number) => string}} what
+ */
+export function weeksModel(weeks, size, { valueOf, valueLabel, dateLabel }) {
+  const values = weeks.map(valueOf);
+  const highest = Math.max(0, ...values);
+  if (!(highest > 0)) return null;
+  const plot = plotOf(size);
+  const step = WEEK_STEPS.find((s) => highest / s <= 4 + 1e-9) ?? niceMax(highest / 4);
+  const steps = Math.ceil(highest / step - 1e-9);
+  const toY = (value) => plot.bottom - (value / (steps * step)) * (plot.bottom - plot.top);
+  const slot = (plot.right - plot.left) / weeks.length;
+  const width = fixed(Math.min(BAR_MAX_PX, slot * 0.7));
+  const toX = (index) => plot.left + (index + 0.5) * slot;
+  const bars = weeks.map((week, i) => ({
+    week, value: values[i], x: fixed(toX(i)), width, top: fixed(toY(values[i])), current: i === weeks.length - 1,
+    path: values[i] > 0 ? barPath(toX(i), width, toY(values[i]), plot.bottom) : null,
+  }));
+  const yTicks = Array.from({ length: steps + 1 }, (_, i) => ({ y: fixed(toY(i * step)), label: valueLabel(Math.round(i * step * 100) / 100) }));
+  // Dates count back from this week, the one the rider looks for.
+  const every = FORM_WEEKS.find((count) => count * slot >= MIN_DATE_GAP_PX) ?? FORM_WEEKS.at(-1);
+  const xTicks = bars.filter((_, i) => (weeks.length - 1 - i) % every === 0).map((bar) => ({ x: bar.x, label: dateLabel(bar.week.t) }));
+  return { plot, bars, xTicks, yTicks };
+}
 
 /**
  * Fitness and fatigue per day on one axis, load points a day.
@@ -362,12 +401,19 @@ function hide(drawing) {
   for (const el of [drawing.guide, drawing.dot, drawing.label]) el.setAttribute("visibility", "hidden");
 }
 
-/** Draws the power curve into `svg`. */
-export function drawCurve(svg, model, size) {
+/** Draws the weeks as bars into `svg`; `describe` gives a week's readout. */
+export function drawWeeks(svg, model, size, describe) {
+  frame(svg, model, size);
+  for (const bar of model.bars) if (bar.path) svg.append(node("path", { class: bar.current ? "chart-bar chart-bar-current" : "chart-bar", d: bar.path }));
+  follow(svg, model, model.bars, (bar) => describe(bar.week));
+}
+
+/** Draws the power curve into `svg`; `describe` gives a point's readout. */
+export function drawCurve(svg, model, size, describe = (p) => `${durationLabel(p.seconds)} · ${p.watts} W`) {
   frame(svg, model, size);
   svg.append(node("path", { class: "chart-area-power", d: model.area }));
   svg.append(node("path", { class: "chart-line-power", d: model.line }));
-  follow(svg, model, model.points, (p) => `${durationLabel(p.seconds)} · ${p.watts} W`);
+  follow(svg, model, model.points, describe);
 }
 
 /**

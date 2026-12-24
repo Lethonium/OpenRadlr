@@ -75,6 +75,8 @@ bike; the game turns your run into watts.
   seen.
 - A stopped belt is 0 W, so the ride pauses as usual.
 - The treadmill's own power field is not used. It is in the raw packets of the diagnostics.
+- In the Android app the run is recorded only while the app is open and in front; its background
+  recording knows trainers only.
 - As with power from heart rate, others see that it is an estimate. Group rides are open. There are
   no races, achievements, goals, ride files or Strava upload.
 

@@ -17,7 +17,7 @@
   { "name": "profile-goals", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-goals" }] },
   { "name": "profile-goal-form", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-goals" }, { "click": "#profile-goal-new" }] },
   { "name": "profile-overview", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-overview" }] },
-  { "name": "profile-overview-seeded", "start": "menu", "seed": "rides", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-overview" }] },
+  { "name": "profile-overview-seeded", "start": "menu", "seed": "season", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-overview" }] },
   { "name": "profile-achievements", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-achievements" }] },
   { "name": "profile-look", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-look" }] },
   { "name": "profile-look-end", "start": "menu", "steps": [{ "click": "#rider-switch" }, { "click": "#rider-picker button", "nth": 0 }, { "click": "#profile-nav-look" }, { "scroll": "#look-choices" }] },
