@@ -1,0 +1,126 @@
+/**
+ * Writes the road map of the bay's island and the routes on it (docs/routes.md, "Road networks"):
+ *   routes/maps/bay-island.json    the places and the roads between them
+ *   routes/drafts/the-climb.json   The Climb; drafts are not read by the server
+ *   routes/bay.json                The Bay: its points stay as they are, only the map and the walk over its roads are added
+ * Run it with `make bay-routes` after changing the climb's line (client/public/bay/src/island/roads.js) or the bay's
+ * (client/public/js/bay/pathLoop.js), and commit the files; client/test/bay/islandRoutes.test.js fails while they are out of date.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+
+import { CLIMB } from "../client/public/bay/src/island/roads.js";
+import { CLIMB_LOOP, climbHeightAt, climbPlaceAt } from "../client/public/js/bay/climbLoop.js";
+import { heightAt, LOOP_LENGTH, placeAt } from "../client/public/js/bay/pathLoop.js";
+
+const ROUTES = new URL("../routes/", import.meta.url);
+const MAP = { id: "bay-island", seed: 77 };
+/** Metres between the points of a road and of a route. */
+const STEP = 4;
+
+const cm = (value) => +value.toFixed(2);
+/** A place in a file: x east, y north, height. */
+const point = (x, z, y) => [cm(x), cm(-z), cm(y)];
+/** Points every STEP m of a stretch, both ends included. */
+const sampled = (from, to, at) => {
+  const n = Math.max(1, Math.round((to - from) / STEP));
+  return Array.from({ length: n + 1 }, (_, i) => at(from + ((to - from) * i) / n));
+};
+const lengthOf = (points) => points.reduce((sum, [x, y], i) => (i ? sum + Math.hypot(x - points[i - 1][0], y - points[i - 1][1]) : 0), 0);
+const lapOf = (points) => lengthOf([...points, points[0]]);
+
+/** The point of the climb's road at `s`. */
+const roadAt = (s) => {
+  const p = CLIMB.points.reduce((best, q) => (Math.abs(q.s - s) < Math.abs(best.s - s) ? q : best));
+  return point(p.x, p.z, p.y);
+};
+const pathAt = (s) => {
+  const { x, z } = placeAt(s);
+  return point(x, z, heightAt(s));
+};
+/** Where the bay's loop is nearest to a place, between two distances. */
+const nearestOnLoop = (x, z, from, to) => {
+  const metres = Array.from({ length: Math.floor(to - from) + 1 }, (_, i) => from + i);
+  const away = (s) => Math.hypot(placeAt(s).x - x, placeAt(s).z - z);
+  return metres.reduce((best, s) => (away(s) < away(best) ? s : best));
+};
+
+/** The bay's loop runs from the jetty to the harbour, home, on to the outer point and home again. */
+const jetty = placeAt(0);
+const harbourTurn = nearestOnLoop(456.5, -71.6, 0, LOOP_LENGTH / 2);
+const homeAgain = nearestOnLoop(jetty.x, jetty.z, harbourTurn, LOOP_LENGTH - 400);
+const pointTurn = nearestOnLoop(391.5, 283, homeAgain, LOOP_LENGTH);
+
+const edge = (id, from, to, points) => ({ id, from, to, type: "lane", length: cm(lengthOf(points)), points, markers: [], zones: [] });
+const EDGES = [
+  edge("climb-low", "harbour", "village-square", sampled(0, CLIMB.square, roadAt)),
+  edge("climb-high", "village-square", "summit", sampled(CLIMB.square, CLIMB.length, roadAt)),
+  edge("bay-north", "bay-jetty", "bay-harbour", sampled(0, harbourTurn, pathAt)),
+  edge("bay-south", "bay-jetty", "bay-point", sampled(homeAgain, pointTurn, pathAt)),
+];
+const ends = (id) => EDGES.find((road) => road.id === id).points;
+const node = (id, kind, name, [x, y, elevation]) => ({ id, kind, name, x, y, elevation });
+const NODES = [
+  node("harbour", "turn", "Harbour", ends("climb-low")[0]),
+  node("village-square", "village", "Village square", ends("climb-low").at(-1)),
+  node("summit", "turn", "Summit", ends("climb-high").at(-1)),
+  node("bay-jetty", "junction", "Jetty", ends("bay-north")[0]),
+  node("bay-harbour", "turn", "Bay harbour", ends("bay-north").at(-1)),
+  node("bay-point", "turn", "Outer point", ends("bay-south").at(-1)),
+];
+
+/** A walk as the route file has it, from [road, direction, where it ends as a share of the lap]. */
+const walkOf = (lap, steps) =>
+  steps.map(([id, dir, end], i) => ({ edge: id, dir, from: i ? cm(steps[i - 1][2] * lap) : 0, to: cm(end * lap), length: EDGES.find((road) => road.id === id).length }));
+
+function climb() {
+  const points = sampled(0, CLIMB_LOOP.length, (s) => point(climbPlaceAt(s).x, climbPlaceAt(s).z, climbHeightAt(s))).slice(0, -1);
+  const lap = lapOf(points);
+  const share = (s) => s / CLIMB_LOOP.length;
+  return {
+    id: "the-climb",
+    name: "The Climb",
+    description: "From the harbour through the olive terraces and the village square, up the hairpins to the chapel on the summit, and the same road home.",
+    loop: true,
+    lanes: 2,
+    seed: 370,
+    map: MAP,
+    markers: [
+      { type: "start_finish", distance: 0 },
+      { type: "climb", distance: 60, length: Math.round(share(CLIMB_LOOP.top) * lap) - 90 },
+    ],
+    zones: [],
+    walk: walkOf(lap, [["climb-low", 1, share(CLIMB_LOOP.square)], ["climb-high", 1, share(CLIMB_LOOP.top)], ["climb-high", -1, 1 - share(CLIMB_LOOP.square)], ["climb-low", -1, 1]]),
+    points,
+  };
+}
+
+function bay() {
+  const { points, map: _map, walk: _walk, ...rest } = JSON.parse(readFileSync(new URL("bay.json", ROUTES), "utf8"));
+  const share = (s) => s / LOOP_LENGTH;
+  const walk = walkOf(lapOf(points), [["bay-north", 1, share(harbourTurn)], ["bay-north", -1, share(homeAgain)], ["bay-south", 1, share(pointTurn)], ["bay-south", -1, 1]]);
+  return { ...rest, map: MAP, walk, points };
+}
+
+/** JSON with a line for each point and each step of a walk. */
+const text = (file) =>
+  `${JSON.stringify(file, (key, value) => (key === "points" || key === "walk" ? value.map((entry) => `@${JSON.stringify(entry)}@`) : value), 2).replace(/"@(.*?)@"/g, (_, entry) => entry.replaceAll('\\"', '"'))}\n`;
+
+/** The files as they belong into routes/: name to content. */
+export function files() {
+  const routes = [bay(), climb()];
+  // Nothing is drawn from this map, the island has its own engine; the smallest land there is lets every reader of maps read it.
+  const terrain = { x0: -3200, y0: -1920, cell: 3840, columns: 2, rows: 2, scale: 0.1, heights: Buffer.alloc(8).toString("base64") };
+  const map = {
+    ...{ id: MAP.id, name: "Bay Island", seed: MAP.seed, version: 1, terrain, nodes: NODES, edges: EDGES },
+    routes: routes.map(({ id, name, description, seed, walk }) => ({ id, name, description, seed, walk: walk.map((step) => [step.edge, step.dir]) })),
+  };
+  return { "bay.json": text(routes[0]), "drafts/the-climb.json": text(routes[1]), "maps/bay-island.json": text(map) };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  for (const folder of ["drafts/", "maps/"]) mkdirSync(new URL(folder, ROUTES), { recursive: true });
+  for (const [name, content] of Object.entries(files())) {
+    writeFileSync(new URL(name, ROUTES), content);
+    console.log(`routes/${name}  ${(content.length / 1000).toFixed(0)} kB`);
+  }
+}

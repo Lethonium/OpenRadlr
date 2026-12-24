@@ -317,6 +317,8 @@ export default {
   "route.balcony-road.description": "Up to the hilltop café, then west along the high road under the ridge, with views over the whole valley.",
   "route.bay.name": "The Bay",
   "route.bay.description": "The footpaths around a small bay: beach, pine wood, the narrow bridge, the harbour and home again. You can also explore it on foot, without a trainer.",
+  "route.the-climb.name": "The Climb",
+  "route.the-climb.description": "From the harbour through the olive terraces and the village square, up the hairpins to the chapel on the summit, and the same road home.",
   "route.cape-loop.name": "Cape Loop",
   "route.cape-loop.description": "Along the beaches of the south coast, over the low cliffs of the south-eastern cape and back by the valley and the western bays.",
   "route.col-de-la-forge.name": "Col de la Forge",

@@ -221,6 +221,10 @@ routes: ## Regenerate the bundled map's road network and routes (tools/valley-ma
 bay-ground: ## Compute the ground files of the bay's island (tools/bay-ground.mjs)
 	$(NODE) tools/bay-ground.mjs
 
+.PHONY: bay-routes
+bay-routes: ## Write the road map of the bay's island and its routes (tools/bay-routes.mjs)
+	$(NODE) tools/bay-routes.mjs
+
 .PHONY: person
 person: client/node_modules ## Rebuild the rider's body from MakeHuman's CC0 mesh (tools/person/build.mjs; needs Node and the network once)
 	$(NODE) tools/person/build.mjs

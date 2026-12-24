@@ -42,18 +42,19 @@ export function shoreDist(x, z) {
 const hump = (x, z, cx, cz, r, power = 2) => Math.exp(-((Math.hypot(x - cx, z - cz) / r) ** power));
 
 /** The peak: a horn of rock just behind the road's end, with room for a chapel. */
-export const SUMMIT = Object.freeze({ x: -1280, z: -1298 });
+export const SUMMIT = Object.freeze({ x: -1286, z: -1312 });
 // The crests that leave it, as [x, z, height]: a long one west with a second horn on it, a short one north-east that breaks off, a spur north, and
-// the way up from the road's end.
+// the walkers' way up from the road's end.
 const TOP = [SUMMIT.x, SUMMIT.z, 384];
-const CRESTS = [[TOP, [-1370, -1300, 348], [-1490, -1262, 326], [-1600, -1190, 374], [-1690, -1165, 322], [-1800, -1050, 262], [-1930, -960, 188], [-2060, -820, 110]],
-  [TOP, [-1190, -1330, 338], [-1080, -1300, 318], [-985, -1215, 350], [-900, -1120, 266], [-840, -1000, 190]], [TOP, [-1300, -1400, 296], [-1370, -1510, 190], [-1400, -1600, 110]], [[TOP[0], TOP[1] + 4, TOP[2]], [-1280, -1267, 370]]];
+const PATH_UP = [[TOP[0] + 1, TOP[1] + 4, TOP[2]], [-1276, -1277, 370]];
+const CRESTS = [[TOP, [-1370, -1306, 348], [-1490, -1262, 326], [-1600, -1190, 374], [-1690, -1165, 322], [-1800, -1050, 262], [-1930, -960, 188], [-2060, -820, 110]],
+  [TOP, [-1190, -1336, 338], [-1080, -1300, 318], [-985, -1215, 350], [-900, -1120, 266], [-840, -1000, 190]], [TOP, [-1300, -1400, 296], [-1370, -1510, 190], [-1400, -1600, 110]], PATH_UP];
 /** Height of the rock that hangs from the crests: steep below them, easing towards the foot. */
 export function crestHeight(x, z) {
   let best = -99;
-  for (const line of CRESTS) for (let i = 1; i < line.length; i++) {
+  for (const line of CRESTS) for (let i = 1, easy = line === PATH_UP; i < line.length; i++) {
     const [ax, az, ah] = line[i - 1], [bx, bz, bh] = line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), d = Math.max(0, Math.hypot(x - ax - dx * t, z - az - dz * t) - 4), h = lerp(ah, bh, t);
-    best = Math.max(best, h - 0.42 * d - 105 * (1 - Math.exp(-d / 75)));
+    best = Math.max(best, h - 0.42 * d - (easy ? 0 : 105 * (1 - Math.exp(-d / 75))));
   }
   return best;
 }

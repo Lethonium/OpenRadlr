@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CLIMB, nearRoad, roadPull } from "../../public/bay/src/island/roads.js";
+import { CLIMB, nearRoad, roadPull, TURNS } from "../../public/bay/src/island/roads.js";
 
 const { points: P } = CLIMB;
 const step = (i) => Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
@@ -61,7 +61,7 @@ test("two flights keep 100 m apart", () => {
 const places = Array.from({ length: 200 }, (_, n) => {
   const p = P[(n * 7919) % P.length], a = n * 2.4, d = (n * 37) % 200;
   return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d];
-});
+}).filter(([x, z]) => TURNS.every((turn) => Math.hypot(turn.x - x, turn.z - z) > 220));
 
 test("the nearest road is found from beside it", () => {
   for (const [x, z] of places) {
@@ -75,6 +75,13 @@ test("the nearest road is found from beside it", () => {
     assert.ok(Math.abs(near.d - best) < 0.05, `${near.d} instead of ${best}`);
     const p = P.reduce((m, q) => (Math.abs(q.s - near.s) < Math.abs(m.s - near.s) ? q : m));
     assert.ok(Math.abs(Math.hypot(p.x - x, p.z - z) - best) < 1.5 && Math.abs(p.y - near.y) < 0.2);
+  }
+});
+
+test("a turning place is road from rim to rim", () => {
+  for (const { x, z, y, r } of TURNS) {
+    assert.deepEqual({ ...nearRoad(x, z) }, { d: 0, s: nearRoad(x, z).s, y });
+    assert.ok(Math.abs(nearRoad(x + r, z).d - 2) < 1e-6 || nearRoad(x + r, z).d < 2);
   }
 });
 

@@ -26,12 +26,14 @@ function evened(line) {
   for (let k = 0, i = 0; k <= n; k++) { const q = (s.at(-1) * k) / n; while (i < line.length - 2 && s[i + 1] < q) i++; const t = (q - s[i]) / (s[i + 1] - s[i]); out.push({ x: lerp(line[i][0], line[i + 1][0], t), z: lerp(line[i][1], line[i + 1][1], t), y: 0, s: q }); }
   return out;
 }
+/** Metres at either end in which the grade comes and goes: where riders turn round it is level. */
+const EASE = 36;
 /** The rise shared out evenly up to the village and ever more of it from there to the top, so the summit stands over the hairpins; less in sharp bends. */
 function risen(points, square) {
-  const n = points.length - 1, W = 6, later = (p) => lerp(0.72, 1.42, smoothstep(0, 1, (p.s - square) / (points[n].s - square))) ** (p.s > square), turn = (a, b, c) => { const u = Math.atan2(b.z - a.z, b.x - a.x), v = Math.atan2(c.z - b.z, c.x - b.x); return Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))); };
+  const n = points.length - 1, W = 6, later = (p) => lerp(0.7, 1.48, smoothstep(0, 1, (p.s - square) / (points[n].s - square))) ** (p.s > square), turn = (a, b, c) => { const u = Math.atan2(b.z - a.z, b.x - a.x), v = Math.atan2(c.z - b.z, c.x - b.x); return Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))); };
   let w = points.map((p, i) => { const a = points[Math.max(0, i - W)], b = points[Math.min(n, i + W)]; return lerp(1, IN_BENDS, smoothstep(0.5 / BEND_R, 1 / BEND_R, i && i < n ? turn(a, p, b) / (W * STEP) : 0)); });
   for (let k = 0; k < 40; k++) w = w.map((v, i) => (w[Math.max(0, i - 1)] + 2 * v + w[Math.min(n, i + 1)]) / 4);
-  w = w.map((v, i) => v * later(points[i]));
+  w = w.map((v, i) => v * later(points[i]) * lerp(0.02, 1, smoothstep(0, EASE, Math.min(points[i].s, points[n].s - points[i].s))));
   let sum = 0; for (let i = 1; i <= n; i++) sum += w[i]; points[0].y = FROM; for (let i = 1; i <= n; i++) points[i].y = points[i - 1].y + ((TO - FROM) * w[i]) / sum;
   return points;
 }
@@ -41,6 +43,12 @@ export const CLIMB = (() => {
   const points = evened(rounded([...LOW, ...HIGH])), [x, z] = LOW.at(-1); let square = points[0]; for (const p of points) if (Math.hypot(p.x - x, p.z - z) < Math.hypot(square.x - x, square.z - z)) square = p;
   risen(points, square.s); return Object.freeze({ points, length: points.at(-1).s, square: square.s });
 })();
+
+const TURN_R = 10.5;
+/** The level places where riders turn round, at the harbour and at the summit; as wide as the lane they count as road: [{x, z, y, s, r, dx, dz}], the direction that of arriving. */
+export const TURNS = Object.freeze([[CLIMB.points[0], CLIMB.points[4]], [CLIMB.points.at(-1), CLIMB.points.at(-5)]].map(([end, before]) => {
+  const l = Math.hypot(end.x - before.x, end.z - before.z), dx = (end.x - before.x) / l, dz = (end.z - before.z) / l; return Object.freeze({ x: end.x + dx * 8.5, z: end.z + dz * 8.5, y: end.y, s: end.s, r: TURN_R, dx, dz });
+}));
 
 // Which pieces of the road (from point i - 1 to i) pass through a cell of the plane.
 const CELL = 32, cells = new Map(), key = (i, j) => i * 4096 + j;
@@ -53,13 +61,14 @@ function measure(i, x, z) {
 }
 /**
  * The road nearest to a place, or null when there is none within reach. The answer is one object that the next call fills anew.
- * @returns {{d: number, s: number, y: number} | null} metres to its middle, along it, and its height
+ * @returns {{d: number, s: number, y: number} | null} metres to its middle (in a turning place 0, or to 2 m inside its rim), along it, and its height
  */
 export function nearRoad(x, z, reach = 260) {
-  found.d = reach; const i = Math.floor(x / CELL), j = Math.floor(z / CELL), n = Math.ceil(reach / CELL) + 1; let any = false;
+  found.d = reach; const i = Math.floor(x / CELL), j = Math.floor(z / CELL), n = Math.ceil(reach / CELL) + 1;
+  for (const t of TURNS) { const d = Math.max(0, Math.hypot(x - t.x, z - t.z) - t.r + ROAD_HALF); if (d < found.d) { found.d = d; found.s = t.s; found.y = t.y; } }
   // Ring by ring outwards: a ring further off than what was found cannot hold anything nearer.
-  for (let r = 0; r <= n && (r - 1) * CELL - STEP <= found.d; r++) for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v += Math.abs(u) === r ? 1 : 2 * r || 1) { const a = cells.get(key(i + u, j + v)); if (a) { any = true; for (const k of a) measure(k, x, z); } }
-  return any && found.d < reach ? found : null;
+  for (let r = 0; r <= n && (r - 1) * CELL - STEP <= found.d; r++) for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v += Math.abs(u) === r ? 1 : 2 * r || 1) { const a = cells.get(key(i + u, j + v)); if (a) for (const k of a) measure(k, x, z); }
+  return found.d < reach ? found : null;
 }
 
 const PULL = 5, pulled = { y: 0, near: 0 }; // every tenth metre is enough for that

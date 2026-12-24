@@ -564,4 +564,14 @@ mod tests {
         let flat = RouteFile::parse(r#"{"id":"x","name":"x","lanes":2,"seed":1,"points":[[0,0,0],[9,0,0]]}"#).unwrap();
         assert_eq!(flat.elevation_gain_m(), 0.0);
     }
+
+    #[test]
+    fn routes_in_drafts_are_not_served() {
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        assert!(routes.join("drafts/the-climb.json").exists());
+        let (files, warnings) = load_routes(&routes.join("rolling-hills.json"), Some(&routes)).unwrap();
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(files.iter().any(|file| file.id == "bay"));
+        assert!(files.iter().all(|file| file.id != "the-climb"));
+    }
 }

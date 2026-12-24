@@ -172,6 +172,17 @@ For this to look right, routes on one map must agree where they meet:
 - Roads that don't meet stay a few hundred metres apart, so terrain can slope
   between them.
 
+## Drafts
+
+`routes/drafts/` holds routes that are not finished: the server reads only
+`*.json` directly in `routes/`. To try one, copy it into the folder that your
+server reads (`OPENRADLR_ROUTES_DIR`). *The Climb* on the bay's island waits
+there (12 km, 364 m up, from the harbour to the summit and back).
+
+*The Bay* and *The Climb* share the map `bay-island`. Both files and the map
+come from `make bay-routes`; the island itself has its own engine
+(`client/public/bay/`) and draws nothing from the map's `terrain`.
+
 ## Road networks
 
 A map can have a road network (ADR 0010, #26): `routes/maps/<map id>.json`,
