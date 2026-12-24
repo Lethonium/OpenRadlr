@@ -2294,6 +2294,30 @@ body.riding {
   font-weight: 700;
 }
 
+/* The small workout window on top of other windows (#266): a document of its own. */
+.float-workout {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--hud-text);
+}
+
+.float-row,
+.float-target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.float-block {
+  font-weight: 600;
+}
+
 .targets {
   position: absolute;
   left: 50%;

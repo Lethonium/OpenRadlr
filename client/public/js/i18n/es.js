@@ -675,6 +675,8 @@ export default {
   "training.paused": " (en pausa)",
   "training.next": "Siguiente: {label} {time} · {watts} W",
   "training.lastBlock": "Último bloque",
+  "training.window": "Ventana pequeña",
+  "training.windowError": "No se abrió la ventana pequeña: {message}",
   "view.mode3d": "3D",
   "view.map": "Mapa",
   "view.side": "Lateral",
