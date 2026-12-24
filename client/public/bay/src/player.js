@@ -82,7 +82,7 @@ export class Player {
     { let q = null, qd = 1.7; for (const b of this.W.bikes || []) { const d = b.rider ? 99 : b.near(this); if (d < qd) { qd = d; q = b; } } if (q) return { label: 'takeBike', run: () => q.mount(this) }; }
     const B = this.W.parts?.buildings, f = _s.set(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw)); let door = null, dd = 1.9, seat = null, sd = 1.25;
     for (const d of B?.doors || []) { const x = d.x - this.pos.x, z = d.z - this.pos.z, r = Math.hypot(x, z); if (r < dd && Math.abs(d.y - this.pos.y) < 1.6 && (r < 0.7 || (x * f.x + z * f.z) / r > 0.25)) { dd = r; door = d; } }
-    for (const q of B?.seats || []) { const r = Math.hypot(q.x - this.pos.x, q.z - this.pos.z); if (r < sd && Math.abs(q.y - this.pos.y - 0.45) < 0.5) { sd = r; seat = q; } }
+    for (const q of this.W.seats?.() ?? []) { const r = Math.hypot(q.x - this.pos.x, q.z - this.pos.z); if (r < sd && Math.abs(q.y - this.pos.y - 0.45) < 0.5) { sd = r; seat = q; } }
     if (door && !(seat && sd < dd * 0.6)) return { label: door.want ?? door.open > 0.5 ? 'closeDoor' : 'openDoor', run: () => { door.want = !(door.want ?? door.open > 0.5); this.W.sound('leave', { pos: this.pos, strength: 0.35 }); } };
     if (seat) return { label: 'sitDown', run: () => this.sit(seat) };
     return null;

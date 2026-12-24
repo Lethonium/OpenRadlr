@@ -2,6 +2,7 @@
 import * as THREE from '../../../lib/three.module.min.js';
 import { mergeVertices } from '../../../lib/addons/utils/BufferGeometryUtils.js';
 import { rng, smoothstep, clamp, lerp } from '../../core/noise.js';
+import { Levels, sibling } from '../../assets/lod.js';
 import * as L from './layout.js'; import { N, BED, karstAt } from './terrain-maps.js';
 const n3 = (x, y, z, o = 3) => (N.fbm(x + z * 0.37, y - z * 0.61, o) + N.fbm(y + 17 + x * 0.29, z + x * 0.53, o) + N.fbm(z - 9 - y * 0.41, x - y * 0.33 + 5, o)) / 1.8;
 const hash = (a, b = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -60,6 +61,21 @@ export function placeRocks(ctx, D, lines) {
 }
 const M4 = new THREE.Matrix4(), QT = new THREE.Quaternion(), EU = new THREE.Euler(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3();
 export const rockMatrix = (r) => M4.compose(P3.set(r.x, r.y, r.z), QT.setFromEuler(EU.set(r.tx, r.yaw, r.tz, 'YXZ')), S3.set(r.s * r.sx, r.s * r.sy, r.s * r.sz)).clone();
+// How rocks are drawn: a level's distance grows with the rock, and small ones cast no far shadow.
+function dress(ctx, mesh, rocks, name) {
+  const size = Float32Array.from(rocks, (r) => r.s); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true;
+  new Levels(ctx, mesh, rocks.map((r) => mesh.shapes[r.kind][r.shape]), { dist: [7, 24, 80, 300], scale: size, centre: true, shift: { near: [2.2, 1, 1e9], far: [1, 9, 1e9], mirror: [3, 2, 170] }, cull: (i, d, p) => (p === 1 ? size[i] < 0.3 && d > 40 : p === 2 ? size[i] < 0.9 : p === 3 ? rocks[i].y < -size[i] || size[i] < 0.5 : false) }); return mesh;
+}
+/** The bay's rocks. The batch holds every shape, so that other areas can draw the same ones. set: rockSet() */
+export function rockBatch(ctx, rocks, set, material) {
+  const all = Object.values(set).flat(2), count = (of) => all.reduce((n, g) => n + of(g), 0), mesh = new THREE.BatchedMesh(rocks.length, count((g) => g.attributes.position.count), count((g) => g.index.count), material);
+  mesh.shapes = Object.fromEntries(Object.entries(set).map(([kind, shapes]) => [kind, shapes.map((levels) => levels.map((g) => { g.computeBoundingSphere(); return mesh.addGeometry(g); }))])); for (const g of all) g.dispose();
+  rocks.forEach((r, i) => { mesh.addInstance(mesh.shapes[r.kind][r.shape][0]); mesh.setMatrixAt(i, rockMatrix(r)); }); return dress(ctx, mesh, rocks, 'bay-rocks');
+}
+/** Rocks of another area, in small steps. of: the bay's */
+export function* moreRocks(ctx, rocks, of) {
+  const mesh = sibling(of, rocks.length); mesh.shapes = of.shapes; for (let i = 0; i < rocks.length; i++) { mesh.addInstance(of.shapes[rocks[i].kind][rocks[i].shape][0]); mesh.setMatrixAt(i, rockMatrix(rocks[i])); if (i % 400 === 399) yield; } yield; return dress(ctx, mesh, rocks, 'area-rocks');
+}
 // What the player bumps into. Rocks that lie low are left to the feet; those that are too steep to be reached are left out.
 export function rockColliders(rocks, D, max) {
   const HX = { slab: [1.02, 0.62, 0.72], block: [0.84, 0.70, 0.76], ledge: [1.2, 0.36, 0.84], crag: [1.1, 0.78, 0.66] }, list = []; for (const r of rocks) { const [hx, hy, hz] = HX[r.kind], g = D.at(r.x, r.z), top = r.y + hy * r.s * r.sy; if (r.s < 0.5 || top < Math.max(g, -0.35) + 0.42 || (g < -1.2 && top < -0.4)) continue; const steep = Math.hypot(D.at(r.x + 2, r.z) - D.at(r.x - 2, r.z), D.at(r.x, r.z + 2) - D.at(r.x, r.z - 2)) / 4; list.push({ w: r.s * (steep > 1.3 && g > 6 ? 0.35 : 1) * (g > 40 && L.pathDist(r.x, r.z) > 8.5 && Math.hypot(r.x - L.PEAK.x, r.z - L.PEAK.z) > 70 ? 0.4 : 1), c: { kind: 'obb', x: r.x, y: r.y, z: r.z, hx: hx * r.s * r.sx, hy: hy * r.s * r.sy, hz: hz * r.s * r.sz, yaw: r.yaw } }); }

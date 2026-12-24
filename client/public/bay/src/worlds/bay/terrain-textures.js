@@ -50,7 +50,7 @@ const vec3 ASPHALT=vec3(.315,.288,.240); // what the lane (mode road) looks like
 const WORLD = /* glsl */`precision highp float;in vec2 vUv;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
 uniform highp sampler2DArray tLay;uniform highp sampler2D tH;uniform sampler2D tNoise,tM,tP;uniform vec3 uMean[${SCANS.length}];
 uniform vec4 uPlace; // middle x and z, size (m), lines - 1
-uniform float uWild; // 1 where nobody has planted anything: the picture shows the bushes that are missing
+uniform float uWild; // above 0 where nobody has planted anything: the picture shows the bushes that are missing
 ${COLORS}
 float hf(ivec2 i){return texelFetch(tH,clamp(i,ivec2(0),ivec2(uPlace.w)),0).r;}
 float hAt(vec2 w){vec2 u=((w-uPlace.xy)/uPlace.z+.5)*uPlace.w,f=fract(u);ivec2 i=ivec2(floor(u));return mix(mix(hf(i),hf(i+ivec2(1,0)),f.x),mix(hf(i+ivec2(0,1)),hf(i+ivec2(1,1)),f.x),f.y);}
@@ -114,12 +114,12 @@ export function terrainTextures(ctx, maps = null) {
 }
 /**
  * The pictures of one square, drawn in small steps: { color, normal, w0, w1, place, dispose() }.
- * maps: heights, masks and paths (freed at the end); place: { x, z, size, lines }; sizes: { weights: 0 for none, color, strips }; wild: land that nobody has planted.
+ * maps: heights, masks and paths (freed at the end); place: { x, z, size, lines }; sizes: { weights: 0 for none, color, strips }; wild: 0...1 how much the picture shows of plants that nobody has planted.
  */
-export function* squarePictures(ctx, maps, place, { weights, color, strips = 1, wild = false }) {
+export function* squarePictures(ctx, maps, place, { weights, color, strips = 1, wild = 0 }) {
   const r = ctx.renderer, tx = terrainTextures(ctx), at = new THREE.Vector4(place.x, place.z, place.size, place.lines - 1), out = { place: at }, made = [];
   const target = (size) => { const t = new THREE.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 2 }); made.push(t); return t; };
-  const u = { tLay: tx.layers, tNoise: tx.noise, tH: maps.height, tM: maps.mask, tP: maps.path, uMean: tx.mean, uPlace: at, uWild: wild ? 1 : 0 }, uniforms = Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }]));
+  const u = { tLay: tx.layers, tNoise: tx.noise, tH: maps.height, tM: maps.mask, tP: maps.path, uMean: tx.mean, uPlace: at, uWild: wild }, uniforms = Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }]));
   const bake = function* (t, defines) { for (let i = 0; i < strips; i++) { for (const x of t.textures) x.generateMipmaps = i === strips - 1; pass(r, { glslVersion: THREE.GLSL3, defines, vertexShader: 'out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: WORLD }, uniforms, t, 0, i / strips, (i + 1) / strips); yield; } return t.textures; };
   if (weights) [out.w0, out.w1] = yield* bake(target(weights), { WEIGHTS: 1 });
   [out.color, out.normal] = yield* bake(target(color), {}); for (const t of [maps.height, maps.mask, maps.path]) t.dispose();

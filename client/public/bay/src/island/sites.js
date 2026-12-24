@@ -1,0 +1,20 @@
+// What people have built in an area, as plain arrays: made in the worker, the page only hands them to the graphics card.
+import { siteLevels } from '../worlds/bay/buildings-levels.js';
+import { site } from '../worlds/bay/buildings-parts.js';
+
+const arrays = (g) => ({ ...Object.fromEntries(Object.entries(g.attributes).map(([name, { array, itemSize, normalized }]) => [name, { array, itemSize, normalized }])), index: { array: g.index.array } });
+
+/**
+ * @param {import('./areaLayout.js').AreaLayout} layout
+ * @param {import('../core/heightfield.js').Heightfield} heightfield the area's
+ * @param {number} detail the level's (core/quality.js)
+ * @returns {{sites: {name: string, levels: object[], sphere: number[]}[], colliders: object[], seats: object[]}} levels: fine to coarse, the same object where two are the same
+ */
+export function makeSites(layout, heightfield, detail) {
+  const ctx = { layout, heightfield, quality: { detail } }, out = { sites: [], colliders: [], seats: [] };
+  for (const [name, seed, build, ...args] of layout.sites) {
+    const K = site(ctx, name, seed); build(K, ctx, ...args); const levels = siteLevels(K); out.colliders.push(...K.s.cols); out.seats.push(...K.s.seats); if (!levels) continue;
+    const made = new Map(levels.map((g) => [g, arrays(g)])), { center, radius } = levels[0].boundingSphere; out.sites.push({ name, levels: levels.map((g) => made.get(g)), sphere: [center.x, center.y, center.z, radius] });
+  }
+  return out;
+}

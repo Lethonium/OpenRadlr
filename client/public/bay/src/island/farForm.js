@@ -13,7 +13,7 @@ export class FarForm {
   #areas = new Map(); #world; #solid; #ready; #beyond;
   /** @param {object} made the island as areaMaker.js makes it */
   constructor(ctx, made, bay) { // bay: its height field, where the sea bed begins
-    this.object = new THREE.Group(); this.object.name = 'island-far'; const steps = squarePictures(ctx, plainMaps(made), { x: FAR.x, z: FAR.z, size: 2 * FAR.half, lines: FAR.res }, { weights: 0, color: ctx.quality.detail >= 1 ? 2048 : 1024, wild: true });
+    this.object = new THREE.Group(); this.object.name = 'island-far'; const steps = squarePictures(ctx, plainMaps(made), { x: FAR.x, z: FAR.z, size: 2 * FAR.half, lines: FAR.res }, { weights: 0, color: ctx.quality.detail >= 1 ? 2048 : 1024, wild: 1 });
     let step; do step = steps.next(); while (!step.done); this.#world = step.value; this.#solid = terrainMaterial(ctx, 'distant', { world: this.#world });
     for (const { id } of AREAS) {
       const own = made.tiles.filter((tile) => areaAt(tile.x, tile.z).id === id), share = { value: 0 }, fading = terrainMaterial(ctx, 'distant', { world: this.#world, share });

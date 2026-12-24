@@ -1,0 +1,31 @@
+// What every finished area says about itself besides its ground: where things may grow, and what was put there by hand.
+import { ROAD_HALF, nearRoad } from './roads.js';
+
+/**
+ * @typedef {{id: string, x: number, z: number, yaw: number}} Place somewhere worth stopping: the eye and where it looks (yaw 0 = north, turning left)
+ * @typedef {object} AreaLayout
+ * @property {string} id the area
+ * @property {(x: number, z: number, h: number) => number} wood 0...1 how close the trees stand
+ * @property {(x: number, z: number, h: number) => number} scrub 0...1 how much of the ground bushes cover
+ * @property {(x: number, z: number, h: number) => number} stony 0...1 how much bare rock there is
+ * @property {(x: number, z: number, h: number) => number} [green] 0...1 how much of the usual grass there is
+ * @property {{x: number, z: number, r: number, grass?: boolean}[]} free circles in which nothing is sown; grass: except grass and herbs
+ * @property {[name: string, seed: number, build: Function, ...args: any[]][]} sites what is built (island/sites.js)
+ * @property {Place[]} places
+ * @property {object[]} rocks set by hand: like those of sow.js, their height read from the ground
+ * @property {object[]} trees set by hand: { v, x, z, s, yaw }
+ * @property {{x: number, y: number, z: number, w: number, l: number, h: number, yaw: number}[]} blocks its houses as seen from another area
+ */
+const AHEAD = 40;
+/** @returns {AreaLayout & {isClear: (x: number, z: number, margin: number) => boolean, isGreen: (x: number, z: number, margin: number) => boolean, inView: (x: number, z: number, r: number) => boolean}} */
+export function areaLayout({ free = [], sites = [], places = [], rocks = [], trees = [], blocks = [], ...own }) {
+  const views = places.map(({ x, z, yaw }) => ({ x, z, dx: -Math.sin(yaw), dz: -Math.cos(yaw) }));
+  return Object.freeze({
+    free, sites, places, rocks, trees, blocks, ...own,
+    isClear: (x, z, margin = 0) => free.every((f) => Math.hypot(x - f.x, z - f.z) > f.r + margin) && !nearRoad(x, z, ROAD_HALF + 0.3 + margin),
+    /** Whether grass may stand there. */
+    isGreen: (x, z, margin = 0) => free.every((f) => f.grass || Math.hypot(x - f.x, z - f.z) > f.r + margin) && blocks.every((b) => { const a = x - b.x, c = z - b.z, n = Math.cos(b.yaw), s = Math.sin(b.yaw); return Math.abs(a * n - c * s) > b.w / 2 + margin || Math.abs(a * s + c * n) > b.l / 2 + margin; }),
+    /** Whether something of radius r would stand between a composed place and its view. */
+    inView: (x, z, r) => views.some((v) => { const a = x - v.x, b = z - v.z, far = a * v.dx + b * v.dz; return Math.hypot(a, b) < 6 + r || (far > 0 && far < AHEAD && Math.abs(a * v.dz - b * v.dx) < 2.5 + r + far * 0.12); }),
+  });
+}

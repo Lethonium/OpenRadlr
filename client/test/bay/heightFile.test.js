@@ -86,4 +86,4 @@ for (const id of ON_THE_CLIMB) test(`the download of ${id} stays small`, () => a
 
 test("every area knows whether it has a file", () => assert.deepEqual(new Set(AREAS.filter((area) => area.file).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB])));
 
-test("only the bay is finished", () => assert.deepEqual(AREAS.filter((area) => area.finished).map((area) => area.id), ["bay"]));
+test("the bay, the village and the mountain are finished", () => assert.deepEqual(new Set(AREAS.filter((area) => area.finished).map((area) => area.id)), new Set(["bay", "village", "mountain"])));

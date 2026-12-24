@@ -14,7 +14,7 @@ export const WALL = Object.freeze({ off: 2.72, half: 0.27, piece: 2.4, high: 0.5
 export const EDGE = Object.freeze({ off: ROAD_HALF + 0.1, piece: 3, shapes: 5 });
 export const WALL_SHAPES = 4;
 /** Walls that no bend asks for, and places where a wall would stand in a view: metres along the climb, side 1 = right on the way up. */
-const MORE = [[2875, 2945, -1], [3350, 3415, 1], [3490, 3560, 1], [3825, 3900, -1], [4290, 4375, 1], [4665, 4745, -1], [5025, 5095, 1]].map(([from, to, side]) => ({ from, to, side })), OPEN = [];
+const MORE = [[2875, 2945, -1], [3350, 3415, 1], [3490, 3560, 1], [3825, 3900, -1], [4120, 4260, 1], [4290, 4375, 1], [4665, 4745, -1], [5025, 5095, 1]].map(([from, to, side]) => ({ from, to, side })), OPEN = [{ from: 4216, to: 4234, side: 1 }]; // the way to the balcony
 
 const { points, length: LENGTH } = CLIMB, LAST = points.length - 1, SPAN = LENGTH / LAST;
 /** The lane's middle at s metres, its direction there and its rise per metre. */

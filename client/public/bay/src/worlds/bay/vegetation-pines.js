@@ -154,3 +154,5 @@ export function pineMaterials(ctx) {
   depth.onBeforeCompile = (s) => { bind(s); s.vertexShader = vs(s.vertexShader).replace('step(.85,aV.x))/dot(tM[1].xyz,tM[1].xyz);', 'step(.85,aV.x))/dot(tM[1].xyz,tM[1].xyz);if(aV.x>.85){vec3 tl=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);transformed-=transpose(mat3(tM))*tl*(aV.x>.96?.3:1.)/length(tM[1].xyz);}'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vV;').replace('#include <map_fragment>', 'diffuseColor.a=vV.x>.5?texture2D(map,vMapUv).a:1.;'); }; depth.customProgramCacheKey = () => 'bay-pine-depth';
   return { mat, depth, map, bark, uFr };
 }
+/** What a person bumps into: the trunks. */
+export const trunks = (trees) => trees.flatMap((t) => { const s = SPECS[t.v], y1 = t.y + s.H * t.s * 0.8, c = Math.cos(t.yaw), n = Math.sin(t.yaw); return s.stems.filter((p) => p[0][1] < 0.5).map((p) => ({ kind: 'cyl', x: t.x + (p[0][0] * c + p[0][2] * n) * t.s, z: t.z + (-p[0][0] * n + p[0][2] * c) * t.s, r: clamp(s.r0 * t.s * 1.3, 0.12, 0.35), y0: t.y - 0.6, y1: SPECS[t.v].name.startsWith('Leaning') ? t.y + 1.9 * t.s : y1 })); });

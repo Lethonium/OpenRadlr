@@ -166,6 +166,8 @@ export class GroundCover {
       if (tray.owner !== this) { J.k = 0; J.held = -1; tray.owner = this; tray.n = 0; } // the other view of a split screen used the tray meanwhile: this cell starts again
       if (!this.sow[J.grid.fine ? 'fine' : 'base'](J, tray, this.r, until)) return; J.on = false; this.store(J.grid, J.grid.slot(J.i, J.j), J.i, J.j, tray); if (until !== Infinity) return; }
   }
+  /** Sows the cells of a square anew: what grows there has changed. */
+  forget({ x, z }, half) { this.job.on = false; for (const G of this.grids) for (let s = 0; s < G.n; s++) if (Math.abs((G.ci[s] + 0.5) * G.size - x) < half && Math.abs((G.cj[s] + 0.5) * G.size - z) < half) { G.ci[s] = 1e6; G.pending = true; } }
   setEye(p) { this.mats.uEye.value.copy(p); this.mats.tI.value = this.tex; }
   update(p) {
     const P = this.ctx.pipeline; this.mats.uFr.value = P?.taa ? P.frameN % 32 : 0; this.setEye(p); this.eye.copy(p); for (const G of this.grids) { const a = Math.floor(p.x / G.size), b = Math.floor(p.z / G.size); if (a !== G.ei || b !== G.ej) { G.ei = a; G.ej = b; G.pending = true; this.sort(G); } }

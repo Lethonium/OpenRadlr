@@ -1,9 +1,9 @@
 // Where trees and shrubs stand, and the near trees: real meshes in one batch. What is farther away is drawn by vegetation-far.js.
 import * as THREE from '../../../lib/three.module.min.js';
 import { rng, clamp, lerp, smoothstep, makeNoise } from '../../core/noise.js';
-import { Levels } from '../../assets/lod.js';
+import { Levels, sibling } from '../../assets/lod.js';
 import { PAGES } from './story.js';
-import { NEAR_LEVELS, OLIVE, CYPRESS, FIG, skeleton } from './vegetation-pines.js';
+import { NEAR_LEVELS, OLIVE, CYPRESS, FIG, SPECS, skeleton } from './vegetation-pines.js';
 
 export const SHRUB_NEAR = 46; // metres: ground cover inside, pictures outside
 export const SHRUBS = ['lentisk', 'olive', 'rosemary', 'heather', 'dead', 'spurge', 'palm'];
@@ -80,12 +80,19 @@ function plantIsles({ layout: L, heightfield: hf, quality }, trees, shrubs, { st
 
 // ---- drawing ----
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
-export class NearWood extends THREE.BatchedMesh {
-  constructor(ctx, trees, geo, mats, D) {
-    const used = [...new Set(trees.map((t) => t.v))], all = used.map((v) => Array.from({ length: NEAR_LEVELS }, (_, l) => geo(v, l))); let nv = 0, ni = 0; for (const a of all) for (const g of a) { nv += g.attributes.position.count; ni += g.index.count; }
-    super(trees.length, nv, ni, mats.mat); this.name = 'pines-near'; this.customDepthMaterial = mats.depth; this.castShadow = this.receiveShadow = true; const ids = new Map(used.map((v, i) => [v, all[i].map((g) => this.addGeometry(g))])), col = new THREE.Color();
-    trees.forEach((t, i) => { const L = ids.get(t.v); this.addInstance(L[0]); /* upright, as in its picture */ _m.compose(_v.set(t.x, t.y, t.z), _q.setFromEuler(_e.set(0, t.yaw, 0)), _s.setScalar(t.s)); this.setMatrixAt(i, _m); this.setColorAt(i, col.setRGB(...t.col)); });
-    // the last level only casts shadows: trunk and two cards per pad
-    new Levels(ctx, this, trees.map((t) => ids.get(t.v)), { dist: [D * 0.17, D * 0.45, D, 1e9], centre: true, sort: true, fade: 0.5, until: D, hide: NEAR_LEVELS - 1, shift: { near: [1.5, 1, 86], far: [1, 0, -1], mirror: [1, 0, -1] } }); this.levels.fadeFrame = mats.uFr;
-  }
+const _c = new THREE.Color();
+function stand(mesh, i, t, id) { mesh.addInstance(id); /* upright, as in its picture */ _m.compose(_v.set(t.x, t.y, t.z), _q.setFromEuler(_e.set(0, t.yaw, 0)), _s.setScalar(t.s)); mesh.setMatrixAt(i, _m); mesh.setColorAt(i, _c.setRGB(...t.col)); }
+// The last level only casts shadows: trunk and two cards per pad.
+function dress(ctx, mesh, trees, kinds, mats, D) {
+  mesh.name = 'pines-near'; mesh.customDepthMaterial = mats.depth; mesh.castShadow = mesh.receiveShadow = true; mesh.kinds = kinds;
+  new Levels(ctx, mesh, trees.map((t) => kinds[t.v]), { dist: [D * 0.17, D * 0.45, D, 1e9], centre: true, sort: true, fade: 0.5, until: D, hide: NEAR_LEVELS - 1, shift: { near: [1.5, 1, 86], far: [1, 0, -1], mirror: [1, 0, -1] } }); mesh.levels.fadeFrame = mats.uFr; return mesh;
+}
+/** The bay's near trees. The batch holds every kind of tree there is, so that other areas can draw the same shapes. */
+export function nearWood(ctx, trees, geo, mats, D) {
+  const all = SPECS.map((_, v) => Array.from({ length: NEAR_LEVELS }, (_, l) => geo(v, l))); let nv = 0, ni = 0; for (const a of all) for (const g of a) { nv += g.attributes.position.count; ni += g.index.count; }
+  const mesh = new THREE.BatchedMesh(trees.length, nv, ni, mats.mat), kinds = all.map((a) => a.map((g) => mesh.addGeometry(g))); trees.forEach((t, i) => stand(mesh, i, t, kinds[t.v][0])); return dress(ctx, mesh, trees, kinds, mats, D);
+}
+/** Near trees of another area, in small steps. of: the bay's */
+export function* moreWood(ctx, trees, of, mats, D) {
+  const mesh = sibling(of, trees.length); for (let i = 0; i < trees.length; i++) { stand(mesh, i, trees[i], of.kinds[trees[i].v][0]); if (i % 400 === 399) yield; } yield; return dress(ctx, mesh, trees, of.kinds, mats, D);
 }

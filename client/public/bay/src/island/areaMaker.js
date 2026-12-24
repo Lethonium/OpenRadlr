@@ -3,13 +3,20 @@
 import { clamp, makeNoise, smoothstep } from '../core/noise.js';
 import { Heightfield } from '../core/heightfield.js';
 import { groundTiles, LEVEL_ERR, TILE_M } from '../worlds/bay/terrain-maps.js';
+import { rockColliders } from '../worlds/bay/terrain-rocks.js';
+import { trunks } from '../worlds/bay/vegetation-pines.js';
 import { laneLines, laneMap, makeLane } from '../worlds/road/make.js';
 import { areaHeights } from './areaHeights.js';
 import { areaOf, HALF, RES } from './grid.js';
 import { FAR } from './ground.js';
+import { LAYOUTS } from './layouts.js';
+import { COLLIDER, pack, ROCK, SHRUB, TREE } from './packed.js';
+import { nearRoad } from './roads.js';
 import { plainGrass, seaPictures } from './seaMap.js';
+import { makeSites } from './sites.js';
 import { shoreDist } from './sketch.js';
-const N = makeNoise(612), MASK = 320, TROD = 1024;
+import { sowArea } from './sow.js';
+const N = makeNoise(612), MASK = 320, TROD = 1024, SOLID_ROCKS = 900;
 
 const nothingGone = () => false;
 // Tile sizes and errors (m) of the two forms. The far one lies on a grid of 8 m and is seen from 500 m away and more.
@@ -26,6 +33,19 @@ function plainMask(field) {
   }
   return out;
 }
+// The same for a finished area: its own wood and grass, and grey rock instead of the shore's tan beds.
+function ownMask(field, layout) {
+  const out = new Uint8Array(MASK * MASK * 4), cell = (2 * field.half) / MASK, at = (i) => (i + 0.5) * cell - field.half;
+  for (let j = 0, k = 0; j < MASK; j++) for (let i = 0; i < MASK; i++, k += 4) { const x = field.x + at(i), z = field.z + at(j), y = field.heightAt(x, z); out[k + 1] = 255 * layout.wood(x, z, y); out[k + 2] = 255 * plainGrass(x, z, y) * layout.green(x, z, y); }
+  return out;
+}
+// Its plants, rocks and buildings, packed for the way to the page.
+function ownThings(field, layout, detail, veg) {
+  const { trees, shrubs, rocks } = sowArea(layout, field, { veg, detail }), { sites, colliders, seats } = makeSites(layout, field, detail);
+  // of the rocks only so many can be bumped into: the big ones, and those beside the road first
+  const worth = (c) => (c.hx + c.hz) / (1 + (nearRoad(c.x, c.z, 200)?.d ?? 200) / 40), solid = rockColliders(rocks, { at: (x, z) => field.heightAt(x, z) }, Infinity).sort((a, b) => worth(b) - worth(a)).slice(0, SOLID_ROCKS);
+  return { trees: pack(trees, TREE), shrubs: pack(shrubs, SHRUB), rocks: pack(rocks, ROCK), colliders: pack([...trunks(trees), ...solid, ...colliders], COLLIDER), sites, seats };
+}
 // The heights on fewer lines: enough for pictures, and a quarter of what has to go to the graphics card.
 function thin(field) { const n = (field.res >> 1) + 1, step = (2 * field.half) / (n - 1), out = new Float32Array(n * n); for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++) out[k++] = field.heightAt(field.x - field.half + i * step, field.z - field.half + j * step); return out; }
 
@@ -36,13 +56,13 @@ function cut(field, detail, form) {
 
 /**
  * @param {string} id an area, or 'island' for the far form of all of them
- * @param {{readFile?: (id: string) => Promise<Uint8Array>, detail?: number, res?: number}} options detail: the level's (core/quality.js)
- * @returns {Promise<{heights: Float32Array, coarse?: Float32Array, mask?: Uint8Array, trod?: Uint8Array | null, tiles?: object[], lane?: object | null, water: {bed: Uint16Array, sea: Uint16Array} | null}>} trod: what the climb's lane does to the ground's picture, lane: worlds/road/make.js, water: seaMap.js
+ * @param {{readFile?: (id: string) => Promise<Uint8Array>, detail?: number, veg?: number, res?: number}} options detail and veg: the level's (core/quality.js)
+ * @returns {Promise<{heights: Float32Array, coarse?: Float32Array, mask?: Uint8Array, trod?: Uint8Array | null, tiles?: object[], lane?: object | null, water: {bed: Uint16Array, sea: Uint16Array} | null}>} trod: what the climb's lane does to the ground's picture, lane: worlds/road/make.js, water: seaMap.js. A finished area also has its trees, shrubs, rocks and colliders (packed.js), its sites (sites.js) and seats; the bay only its heights and water, it is built in its own way (worlds/bay/)
  */
-export async function makeArea(id, { readFile, detail = 1, res = RES }) {
+export async function makeArea(id, { readFile, detail = 1, veg = 1, res = RES }) {
   if (id === 'island') { const heights = await areaHeights(id, { readFile }), field = Heightfield.from({ ...FAR, data: heights }); return { heights, coarse: heights.slice(), mask: plainMask(field), trod: laneMap(FAR.x, FAR.z, 2 * FAR.half, TROD), tiles: cut(field, detail, DISTANT), water: seaPictures(field) }; }
-  const area = areaOf(id), heights = await areaHeights(id, { readFile, res }), field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights }), water = seaPictures(field); if (area.finished) return { heights, water };
-  return { heights, coarse: thin(field), mask: plainMask(field), trod: laneMap(area.x, area.z, 2 * HALF, TROD), tiles: cut(field, detail, { ...NEAR, lanes: laneLines(area) }), lane: makeLane(area, field), water };
+  const area = areaOf(id), heights = await areaHeights(id, { readFile, res }), field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights }), water = seaPictures(field), layout = LAYOUTS[id]; if (area.finished && !layout) return { heights, water };
+  return { ...(layout ? ownThings(field, layout, detail, veg) : null), heights, coarse: thin(field), mask: layout ? ownMask(field, layout) : plainMask(field), trod: laneMap(area.x, area.z, 2 * HALF, TROD), tiles: cut(field, detail, { ...NEAR, lanes: laneLines(area) }), lane: makeLane(area, field), water };
 }
 /** The buffers to hand over with a message. */
-export const parcels = ({ heights, coarse, mask, trod, water, lane, tiles = [] }) => [...new Set([heights, coarse, mask, trod, water?.bed, water?.sea, ...[...tiles, ...(lane?.pieces ?? [])].flatMap(({ levels }) => levels.flatMap(Object.values))])].filter(Boolean).map((array) => array.buffer);
+export const parcels = ({ heights, coarse, mask, trod, water, lane, tiles = [], trees, shrubs, rocks, colliders, sites = [] }) => [...new Set([heights, coarse, mask, trod, water?.bed, water?.sea, ...[trees, shrubs, rocks, colliders].map((list) => list?.data), ...[...tiles, ...(lane?.pieces ?? [])].flatMap(({ levels }) => levels.flatMap(Object.values)), ...sites.flatMap(({ levels }) => levels.filter(Boolean).flatMap((g) => Object.values(g).map(({ array }) => array)))])].filter(Boolean).map((array) => array.buffer);

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "../../public/bay/lib/three.module.min.js";
 import { CARD } from "../../public/bay/src/worlds/bay/vegetation-far.js";
-import { NearWood } from "../../public/bay/src/worlds/bay/vegetation-forest.js";
+import { nearWood } from "../../public/bay/src/worlds/bay/vegetation-forest.js";
 import { buildPine, NEAR_LEVELS, skeleton } from "../../public/bay/src/worlds/bay/vegetation-pines.js";
 
 /** Trees turn from meshes into flat pictures this far away (metres). */
@@ -15,7 +15,7 @@ function oneTree(lod) {
   const ctx = { camera, quality: { lod }, renderer: { initTexture() {} } };
   const shapes = Array.from({ length: NEAR_LEVELS }, (_, level) => buildPine(ROUND_CROWN, level));
   const tree = { v: ROUND_CROWN, x: 0, y: 0, z: 0, yaw: 0, s: 1, col: [1, 1, 1] };
-  const wood = new NearWood(ctx, [tree], (v, level) => shapes[level], { mat: new THREE.MeshBasicMaterial(), uFr: { value: 0 } }, SWAP);
+  const wood = nearWood(ctx, [tree], (v, level) => shapes[level], { mat: new THREE.MeshBasicMaterial(), uFr: { value: 0 } }, SWAP);
   const { mid } = skeleton(ROUND_CROWN);
   return {
     /** How many shapes of the tree are drawn from `d` metres away, `dt` seconds after the last look. */

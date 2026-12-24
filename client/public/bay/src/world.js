@@ -11,6 +11,7 @@ import { release } from './core/release.js';
 import { getQuality } from './core/quality.js';
 import { AreaHost } from './island/areaHost.js';
 import { AreaLoader } from './island/areaLoader.js';
+import { buildFinished } from './island/buildArea.js';
 import { Fade } from './island/fade.js';
 import { FarForm } from './island/farForm.js';
 import { areaAt, areaOf } from './island/grid.js';
@@ -51,7 +52,7 @@ export class World {
     await stage(0);
     const names = Object.keys(def.modules), loaded = await Promise.all(names.map((n) => def.modules[n]()));
     const mods = (this.mods = Object.fromEntries(names.map((n, i) => [n, loaded[i]]))); this.stay();
-    const { detail } = getQuality(this.o.quality, null), fields = await openGround((this.loader = new AreaLoader({ detail })), detail); this.stay();
+    const { detail, veg } = getQuality(this.o.quality, null), fields = await openGround((this.loader = new AreaLoader({ detail, veg })), { detail, veg }); this.stay();
     const ctx = (this.ctx = createContext(this.canvas, this.o.quality, def, fields));
     this.scene = ctx.scene; this.camera = ctx.camera; this.pipe = ctx.pipeline; this.hf = ctx.ground;
     this.audio = mods.audio.createAudio(); this.audio.muted = !!this.o.muted;
@@ -60,7 +61,7 @@ export class World {
     await stage(def.steps.length + 1);
     this.water = this.parts.water; this.col = new Colliders(Object.values(this.parts).flatMap((p) => p.colliders || []));
     this.areas = new AreaHost({
-      loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, keep: [def.id], build: (id, made) => buildPlain(ctx, areaOf(id), made),
+      loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, keep: [def.id], build: (id, made) => (areaOf(id).finished ? buildFinished : buildPlain)(ctx, areaOf(id), made, this.parts),
       show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
     });
     this.shown = new Map(); this.waterOf = (id) => (id === def.id ? fields.water : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.shown.get(id)?.setNear(near); } });
@@ -167,6 +168,8 @@ export class World {
   paddleFx(b, side) { const s = side === 'left' || side < 0 ? -1 : 1, p = _v.set(s * (b.halfWidth + 0.45), 0, b.rig.seats.stern.z - 0.55).applyMatrix4(b.object.matrixWorld); this.ripple(p.x, p.z, 0.55, 0.28); this.emit(p.x, 0.03, p.z, 7, 1.1, 0.6); this.sound('paddle', { pos: p.clone(), strength: 1, side: s }); }
   ripple(x, z, s, r) { this.water?.addRipple?.(x, z, s, r); }
   waterAt(x, z) { return this.water?.heightAt?.(x, z) || 0; }
+  /** Every place to sit that is there now. */
+  * seats() { yield* this.parts.buildings?.seats ?? []; for (const part of this.shown?.values() ?? []) yield* part.seats ?? []; }
   surfaceAt(x, z) { return areaAt(x, z)?.id === this.def.id ? this.parts.terrain?.surfaceAt?.(x, z) || 'gravel' : plainSurface(this.hf, x, z); }
   sound(name, opts) { this.audio?.trigger(name, opts); }
   notice(id) { this.o.onNotice?.(id); }

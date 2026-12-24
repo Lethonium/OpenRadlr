@@ -1,4 +1,9 @@
 // Work cut into small steps and done between frames, so that building an area does not hold up the picture.
+
+/** Does such work in one go, for the loading screen. @param {number} ms after so long the page gets a moment */
+export async function atOnce(steps, ms = 30) {
+  for (let last = performance.now(); ;) { const { done, value } = steps.next(); if (done) return value; if (performance.now() - last > ms) { await new Promise((r) => setTimeout(r)); last = performance.now(); } }
+}
 export class Slices {
   #queue = []; #now; #budget;
   /** @param {{now?: () => number, budgetMs?: number}} options budgetMs: a frame's share; the step that passes it is the last */
