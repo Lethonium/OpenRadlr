@@ -86,6 +86,13 @@ test("there is no wall and no drop right beside the lane", () => {
     for (const side of [-8, 8]) assert.ok(Math.abs(islandShape(x + rx * side, z + rz * side) - y) <= 6.5, `${side} m beside ${s} m`);
 });
 
+test("the lane lies in the slope: up on one side, down on the other", () => {
+  const above = [...along(10)].filter((p) => p.s > CLIMB.square + 60 && p.s < CLIMB.length - 60);
+  const fall = above.map(({ x, z, y, rx, rz }) => [-8, 8].map((side) => y - islandShape(x + rx * side, z + rz * side)));
+  const sloping = fall.filter((sides) => Math.max(...sides) > 1.2 && Math.min(...sides) < -0.6);
+  assert.ok(sloping.length > 0.5 * above.length, `${sloping.length} of ${above.length}`);
+});
+
 /** Whether the land lets one place see another, both given with their height above the ground. */
 function sees([x, z, up], [tx, tz, tup]) {
   const y = islandShape(x, z) + up, ty = Math.max(0, islandShape(tx, tz)) + tup, d = Math.hypot(tx - x, tz - z);

@@ -109,25 +109,44 @@ const FAR = /* glsl */`{gE=vec3(0.);vec3 p=vW,n=normalize(vNw);vec4 a=texture2D(
  float w=smoothstep(.34,.50,a.g*.45+b.r*.35+d.g*.2+smoothstep(120.,60.,p.y)*.12),st=smoothstep(.44,.56,e.r*.4+d.b*.35+b.b*.25+smoothstep(.95,.75,n.y)*.2);
  vec3 c=mix(vec3(.30,.185,.095),vec3(.50,.45,.375),st);c=mix(c,vec3(.115,.130,.045),smoothstep(.45,.58,e.g*.5+d.a*.5)*.8);c=mix(c,mix(vec3(.040,.062,.022),vec3(.105,.135,.045),e.a*.6+d.r*.4),w*.8);c=mix(c,vec3(.30,.29,.22),step(p.y,-.3));
  gC=c*(.8+.4*d.r);gR=.95;gAO=mix(.7,1.,b.r);gN=normalize(n-vec3(d.a-.5,0.,d.b-.5)*.9-vec3(b.a-.5,0.,b.g-.5)*.5);}`;
+// The climb's lane: old asphalt, bleached and patched in three ages, with cracks and an edge that crumbles into sand and straw.
+// vR = metres to the right of its middle, along it, and to the asphalt's edge. Further off its picture on the ground takes over.
+const ROAD = /* glsl */`{setup();vec3 p=vW,n=normalize(vNw);float dth=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(gD>150.+45.*dth)discard;
+ vec4 nl=TG(tNoise,p.xz*.043,gDx.xz*.043,gDy.xz*.043),nf=TG(tNoise,p.xz*.19,gDx.xz*.19,gDy.xz*.19),ng=TG(tNoise,p.xz*.83,gDx.xz*.83,gDy.xz*.83);
+ float edge=vR.z-.42*smoothstep(.42,.72,nf.a*.6+ng.r*.4)-.10*ng.a;if(edge<0.)discard;
+ float near=LEAN_K(1.)>0.?1.-smoothstep(16.,38.,gD):1.-smoothstep(8.,16.,gD),wide=gD*.0007;
+ vec3 c=ASPHALT*mix(.80,1.20,smoothstep(.32,.68,nl.r*.55+nf.g*.45))*(.90+.20*ng.b);float h=.5,seam=0.;
+ for(int i=0;i<2;i++){float L=i==0?9.:5.3,q=vR.y/L+float(i)*.37,id=floor(q);vec2 r=vec2(fract(sin(id*12.9898+float(i)*4.1)*43758.5453),fract(sin(id*78.233+float(i)*7.7)*24634.6345)),r2=vec2(fract(r.x*91.7),fract(r.y*57.3));if(r.x>(i==0?.55:.42))continue;
+  vec2 b=vec2(mix(.35,i==0?1.7:.8,r2.x),mix(.5,L*.42,r2.y)),d=abs(vec2(vR.x-(r.y-.5)*(3.6-b.x),(fract(q)-.5)*L)+(nf.rb-.5)*.55)-b;float e=max(d.x,d.y)+(ng.r-.5)*.10,in_=1.-smoothstep(-.015-wide,.015+wide,e);
+  vec3 a=r2.y<.34?vec3(.112,.105,.095):r2.y<.68?vec3(.190,.174,.148):vec3(.365,.330,.270);c=mix(c,a*(.86+.28*nf.a),in_*.80);seam=max(seam*(1.-in_),1.-smoothstep(.006+wide,.026+wide*2.,abs(e)));}
+ c*=1.-.42*seam*mix(.35,1.,near);
+ float worn=smoothstep(.46,.60,nl.b*.55+nf.b*.45+.10*smoothstep(1.,1.9,abs(vR.x))),w=.0026+wide*.45,ck=(1.-smoothstep(w,w*2.6,abs(nf.r-.5)))*smoothstep(.42,.56,nl.g);
+ ck=max(ck,(1.-smoothstep(w*2.2,w*6.,min(abs(ng.r-.5),abs(ng.g-.5))))*worn*.85);ck*=1.-smoothstep(30.,70.,gD);c*=1.-.62*ck;
+ float track=exp(-pow((abs(vR.x)-.78)/.30,2.));c*=1.+.07*track-.06*smoothstep(.34,.0,abs(vR.x));
+ float dust=clamp(1.-edge/(.16+.75*nf.g*nf.g*2.),0.,1.);dust=max(dust*dust,.55*ck*worn);vec3 sand=vec3(.47,.375,.255)*(.72+.5*ng.b),dry=vec3(.205,.185,.070)*(.5+1.1*ng.a);vec3 g=vec3(0.);
+ if(near>0.){vec2 u=p.xz/T_SCAN*1.7,x=gDx.xz/T_SCAN*1.7,y=gDy.xz/T_SCAN*1.7;vec4 a=TL(L_SCAN+3.,u,x,y),s=TL(L_SLOPE+1.,u,x,y);a.rgb*=a.rgb*.625;float v=clamp(dot(a.rgb,vec3(.33))/dot(uMean[3],vec3(.33)),.35,1.9);h=a.a;
+  c*=mix(1.,mix(.72,1.18,v*.6),near*.75);sand=mix(sand,a.rgb*(.75+.4*ng.b),near);vec2 t=(s.zw*2.-1.)*(.34+.5*dust);g=vec3(t.x,0.,t.y)*near;}
+ c=mix(c,sand,dust*.85);c=mix(c,dry,smoothstep(.52,.62,nf.a*.5+ng.g*.5)*smoothstep(.42,.05,edge)*.8);
+ gC=c;gR=mix(.90,.97,dust);gAO=mix(1.,mix(.62,1.,smoothstep(.12,.55,h)),near);gN=normalize(n-g);}`;
 // distant = ground that is never seen from close by: its baked picture alone
-const MODES = { ground: '#define NEAR_K 1.\n' + GROUND, distant: '#define NEAR_K 0.\n' + GROUND, rock: ROCK, far: FAR };
+const MODES = { ground: '#define NEAR_K 1.\n' + GROUND, distant: '#define NEAR_K 0.\n' + GROUND, rock: ROCK, road: ROAD, far: FAR };
 // Lookups sit inside branches, so they pass explicit gradients. SwiftShader (headless pictures) ignores anisotropy on those and gets the plain call.
 let isSoft; const soft = (r) => (isSoft ??= (() => { const g = r.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software/i.test(String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER))); })());
 // share: how much of it is shown while two forms change over ({ value }): k > 0 shows the pixels below k, k < 0 all the others
 // world: the baked pictures of its square (squarePictures), without it the bay's
 export function terrainMaterial(ctx, mode, { shore = 1, world = null, share = null } = {}) {
-  const tx = terrainTextures(ctx), px = world || tx, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), rock = mode === 'rock';
+  const tx = terrainTextures(ctx), px = world || tx, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), rock = mode === 'rock', road = mode === 'road'; if (road) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const u = (m.userData.uniforms = { tLay: { value: tx.layers }, tNoise: { value: tx.noise }, uMean: { value: tx.mean }, tWC: { value: px.color || null }, tWN: { value: px.normal || null }, tW0: { value: px.w0 || null }, tW1: { value: px.w1 || null }, uPlace: { value: px.place || new THREE.Vector4(0, 0, 1, 1) }, uShore: { value: shore }, uSunCol: ctx.uniforms.uSunCol });
   if (share) u.uShow = share; m.customProgramCacheKey = () => `bay-terrain-${mode}${share ? '-share' : ''}`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW,vNw;${rock ? 'attribute vec4 aK;varying vec4 vK;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW,vNw;${rock ? 'attribute vec4 aK;varying vec4 vK;' : road ? 'attribute vec3 lane;varying vec3 vR;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
  {vec4 wp=vec4(position,1.);
  #ifdef USE_BATCHING
  wp=batchingMatrix*wp;
  #endif
- vW=(modelMatrix*wp).xyz;vNw=(vec4(transformedNormal,0.)*viewMatrix).xyz;}${rock ? 'vK=aK;' : ''}`);
-    let q = s.fragmentShader.replace('#include <common>', `#include <common>\n#define MIP ${(ctx.quality.taa ? ctx.quality.scale * 0.785 : 1).toFixed(3)}\n${soft(ctx.renderer) ? '#define TG(t,u,x,y) texture2D(t,u)\n#define TL(l,u,x,y) texture(tLay,vec3(u,l))' : '#define TG(t,u,x,y) textureGrad(t,u,x,y)\n#define TL(l,u,x,y) textureGrad(tLay,vec3(u,l),x,y)'}\n${LIB}${rock ? 'varying vec4 vK;' : ''}${share ? 'uniform float uShow;' : ''}`)
+ vW=(modelMatrix*wp).xyz;vNw=(vec4(transformedNormal,0.)*viewMatrix).xyz;}${rock ? 'vK=aK;' : road ? 'vR=lane;transformed.y+=min(.18,.0011*distance(vW,cameraPosition));' : ''}`); // the further away, the coarser the ground: the lane keeps above it
+    let q = s.fragmentShader.replace('#include <common>', `#include <common>\n#define MIP ${(ctx.quality.taa ? ctx.quality.scale * 0.785 : 1).toFixed(3)}\n${soft(ctx.renderer) ? '#define TG(t,u,x,y) texture2D(t,u)\n#define TL(l,u,x,y) texture(tLay,vec3(u,l))' : '#define TG(t,u,x,y) textureGrad(t,u,x,y)\n#define TL(l,u,x,y) textureGrad(tLay,vec3(u,l),x,y)'}\n${LIB}${rock ? 'varying vec4 vK;' : road ? 'varying vec3 vR;' : ''}${share ? 'uniform float uShow;' : ''}`)
       .replace('#include <color_fragment>', `${share ? '{float q=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(uShow>=0.?q>=uShow:q<-uShow)discard;}\n' : ''}${MODES[mode]}\ndiffuseColor.rgb*=gC;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <normal_fragment_maps>', 'if(!(dot(gN,gN)>.5))gN=vec3(0.,1.,0.);normal=normalize((viewMatrix*vec4(gN,0.)).xyz);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=gE;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO;reflectedLight.indirectSpecular*=gAO*gAO;reflectedLight.directDiffuse*=mix(1.,gAO,.35);');

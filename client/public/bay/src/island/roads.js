@@ -71,13 +71,16 @@ export function nearRoad(x, z, reach = 260) {
   return found.d < reach ? found : null;
 }
 
-const PULL = 5, pulled = { y: 0, near: 0 }; // every tenth metre is enough for that
+const PULL = 5, BROAD = 90, TILT = 1.5, pulled = { y: 0, near: 0 }; // every tenth metre is enough for that
+// The slope that all flights lie on, seen from afar: the heights around a place averaged over about 90 m.
+function broad(x, z) { let sum = 0, w = 0; const { points } = CLIMB; for (let i = 0; i < points.length; i += PULL) { const p = points[i], k = 1 / ((p.x - x) ** 2 + (p.z - z) ** 2 + BROAD ** 2) ** 2; sum += p.y * k; w += k; } return sum / w; }
+let own = null; // of every point looked at: its height without the slope's
 /**
- * The height that the road asks of the land around a place: all its flights together, the near ones most.
+ * The height that the road asks of the land around a place: all its flights together, the near ones most, and across each of them the slope runs on.
  * @returns {{y: number, near: number}} near: metres to the nearest point looked at
  */
 export function roadPull(x, z) {
-  let sum = 0, w = 0, best = Infinity; const { points } = CLIMB;
-  for (let i = 0; i < points.length; i += PULL) { const p = points[i], d = (p.x - x) ** 2 + (p.z - z) ** 2, k = 1 / (d + 100) ** 2; sum += p.y * k; w += k; if (d < best) best = d; }
-  pulled.y = sum / w; pulled.near = Math.sqrt(best); return pulled;
+  let sum = 0, w = 0, best = Infinity, all = 0, v = 0; const { points } = CLIMB; own ??= Float64Array.from({ length: Math.ceil(points.length / PULL) }, (_, i) => points[i * PULL].y - TILT * broad(points[i * PULL].x, points[i * PULL].z));
+  for (let i = 0, o = 0; i < points.length; i += PULL, o++) { const p = points[i], d = (p.x - x) ** 2 + (p.z - z) ** 2, k = 1 / (d + 100) ** 2, b = 1 / (d + BROAD ** 2) ** 2; sum += own[o] * k; w += k; all += p.y * b; v += b; if (d < best) best = d; }
+  pulled.y = sum / w + (TILT * all) / v; pulled.near = Math.sqrt(best); return pulled;
 }

@@ -13,6 +13,8 @@ export const SEAM_M = 160;
 const FLANK = [25, 210];
 /** From here to the side (m) the lane's bank may begin, one metre up or down for each metre. */
 const BANK = 2.8, FLAT = 2.4;
+/** The lane is cut into the slope: close by, the land goes up and down this much more, but not under the summit, which looks over its last bends. */
+const CUT = 1.6;
 const BAY = areaOf('bay');
 
 // Bare bands of rock between the flights, the way limestone lies: the land stays level for a while and then steps up to where it belongs.
@@ -30,7 +32,7 @@ function roadLand(x, z) {
   const h = Math.max(land === 1 ? flank : lerp(plainHeight(x, z), flank, land), y > 300 ? crestHeight(x, z) : -99); if (near > 60) return h;
   const road = nearRoad(x, z, 48); if (!road) return h;
   const { d } = road, off = d < FLAT ? 0 : Math.max(0, d - BANK) + 0.05 * Math.max(0, d - 11) ** 2;
-  return road.y + clamp(h - road.y, -off, off);
+  return road.y + clamp((h - road.y) * (1 + CUT * smoothstep(34, 7, d) * smoothstep(358, 335, road.y)), -off, off);
 }
 
 export function islandShape(x, z) {

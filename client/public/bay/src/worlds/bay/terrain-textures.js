@@ -44,6 +44,7 @@ vec3 karstC(vec2 a,vec2 b,float n){float v=a.y*.5+b.y*.5,h=a.x*.6+b.x*.4;vec3 c=
 vec3 strataC(vec2 a,vec2 b,float n){float v=a.y*.5+b.y*.5,h=a.x*.6+b.x*.4;vec3 c=mix(vec3(.235,.138,.070),vec3(.56,.385,.220),smoothstep(.24,.70,v*.6+h*.4+(n-.5)*.3));
  c=mix(c,vec3(.47,.385,.285),.5*smoothstep(.54,.36,b.y));return c*mix(.34,1.05,smoothstep(.16,.46,a.x))*mix(.62,1.04,smoothstep(.18,.46,b.x));}
 vec3 stainC(float h){return mix(vec3(.23,.072,.026),vec3(.58,.250,.100),h);}
+const vec3 ASPHALT=vec3(.315,.288,.240); // what the lane (mode road) looks like from afar
 `;
 // Reads heights (32 bit) and the masks from terrain-maps.js. WEIGHTS: how much of each kind of ground. Otherwise: the finished look for distance.
 const WORLD = /* glsl */`precision highp float;in vec2 vUv;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
@@ -80,6 +81,7 @@ void main(){vec2 w=(vUv-.5)*uPlace.z+uPlace.xy;float y=hAt(w),e=max(.73,uPlace.z
  c=mix(c,rc,smoothstep(.3,.7,rock+(a.z-.5)*.5*(1.-abs(2.*rock-1.))));c=mix(c,scrub,sc*.35*stony);
  c=mix(c,uMean[1]*(.8+.4*n3.b),litter*.9);c=mix(c,uMean[3]*(.88+.24*n3.r),path);c=mix(c,uMean[4]*(.94+.12*n2.r),sand*land);c=mix(c,uMean[6]*(.90+.2*n2.g),sand*(1.-land));c=mix(c,uMean[5],peb*smoothstep(3.2,1.8,y));
  c=mix(c,rc*vec3(.42,.42,.27)+vec3(.010,.012,.004),rock*(1.-land)*.8);c=mix(c,vec3(.085,.098,.036)*(.7+.6*n3.r),grass*(1.-rock)*smoothstep(-.9,-2.,y)*.86);
+ c=mix(c,ASPHALT*(.86+.28*n2.r),P.b); // the lane: only pictures of areas that it runs through have any blue here
  float ao=0.;for(int i=0;i<8;i++){vec2 d=vec2(cos(float(i)*.7854+.3),sin(float(i)*.7854+.3));float t=0.;for(int j=0;j<4;j++){float s=j==0?2.5:j==1?7.:j==2?18.:42.;t=max(t,(hAt(w+d*s)-y)/s);}ao+=1.-t/sqrt(1.+t*t);}ao/=8.;
  vec2 g=(aw.y*vec2(a.x+b.x-1.,a.y+b.y-1.))*rock*1.2;vec3 N=normalize(n-vec3(g.x,0.,g.y));
  o0=vec4(sqrt(clamp(c*1.5,0.,1.)),rock);o1=vec4(n.xz*.5+.5,clamp(.5+.5*(dot(N.xz-n.xz,vec2(.7)))*2.,0.,1.),clamp(ao*1.06,0.,1.));
