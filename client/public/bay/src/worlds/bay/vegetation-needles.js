@@ -6,7 +6,7 @@ import { LEAF_CELLS, LEAF_PAINT } from './vegetation-leaves.js';
 import { paint, toTexture, css, mix3, ramp, path, wood, at } from './vegetation-textures.js';
 
 // Picture sizes in metres: spray 0.62 x 0.31, rose 0.34, bough 1.35, clump 2.4 x 2.0 (its lower edge is the limb).
-export const TREE_ATLAS = { w: 2048, h: 1536, cells: { spray0: [0, 0, 512, 256], spray1: [512, 0, 512, 256], spray2: [1024, 0, 512, 256], spray3: [1536, 0, 512, 256], rose0: [0, 256, 256, 256], rose1: [256, 256, 256, 256], dead0: [512, 256, 512, 256], dead1: [1024, 256, 512, 256], dry: [1536, 256, 512, 256], bough0: [0, 512, 512, 512], bough1: [512, 512, 512, 512], clump0: [1024, 512, 512, 512], clump1: [1536, 512, 512, 512], ...LEAF_CELLS } };
+export const TREE_ATLAS = { w: 2048, h: 2048, cells: { spray0: [0, 0, 512, 256], spray1: [512, 0, 512, 256], spray2: [1024, 0, 512, 256], spray3: [1536, 0, 512, 256], rose0: [0, 256, 256, 256], rose1: [256, 256, 256, 256], dead0: [512, 256, 512, 256], dead1: [1024, 256, 512, 256], dry: [1536, 256, 512, 256], bough0: [0, 512, 512, 512], bough1: [512, 512, 512, 512], clump0: [1024, 512, 512, 512], clump1: [1536, 512, 512, 512], ...LEAF_CELLS } };
 const GREEN = [[14, 23, 10], [38, 58, 20], [74, 101, 32], [110, 138, 46], [152, 174, 78]], YOUNG = [[24, 33, 9], [62, 84, 20], [106, 132, 36], [144, 166, 58], [180, 194, 100]], DUSTY = [[20, 27, 18], [46, 60, 38], [78, 95, 60], [112, 128, 86], [150, 162, 122]], DRY = [[42, 28, 18], [92, 62, 38], [138, 98, 58], [172, 130, 82], [198, 160, 112]];
 const TWIG = [104, 84, 68], GREY = [138, 128, 118];
 

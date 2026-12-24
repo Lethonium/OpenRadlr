@@ -8,7 +8,7 @@ import { TREE_ATLAS, treeAtlas, barkTexture } from './vegetation-needles.js';
 import { FADE_VS, FADE_FS } from '../../assets/lod.js';
 
 // stems: control points; r0, r1 = radius at foot and top. tiers: crown shells {c centre, R radius, E half height, n puffs, pr puff radius, f flatness}.
-// sp = distance between tufts, cb = height of the first limb, bark: 0 grey below and orange above, 1 pale and weathered.
+// sp = distance between tufts, cb = height of the first limb, bark: 0 grey below and orange above, 1 pale and weathered, 2 grey, 3 pale with patches where it has flaked off.
 export const SPECS = [
   { name: 'Young, bushy', H: 3.4, seed: 11, r0: 0.07, stems: [[[0, 0, 0], [0.05, 0.9, 0.04], [-0.05, 1.9, 0.02], [0.03, 2.9, 0]]], tiers: [{ c: [0, 1.75, 0], R: 1.1, E: 1.3, n: 15, pr: 0.56, f: 0.95 }], sp: 0.36, cb: 0.5, bark: 0, cones: 5, dead: 5 },
   { name: 'Bushy, forked (terrace)', H: 5.4, seed: 29, r0: 0.15, stems: [[[0, 0, 0], [0.03, 0.8, 0], [-0.06, 1.55, 0.02], [-0.5, 2.6, 0.1], [-0.7, 3.7, 0.1]], [[-0.05, 1.45, 0.02], [0.35, 2.4, -0.1], [0.55, 3.6, 0]]], tiers: [{ c: [0.15, 3.75, 0], R: 1.6, E: 1.35, n: 17, pr: 0.84, f: 0.86 }, { c: [-1.05, 2.75, 0.35], R: 1, E: 0.55, n: 6, pr: 0.66, f: 0.8 }], sp: 0.46, cb: 1.5, bark: 0, cones: 9, dead: 12 },
@@ -23,13 +23,17 @@ export const SPECS = [
   { name: 'Olive', leaf: 'olive', H: 3.8, seed: 101, r0: 0.19, gnarl: 0.7, up: [0.35, -0.3], stems: [[[0, 0, 0], [-0.06, 0.55, 0.04], [0.1, 1.1, 0], [0.35, 1.9, 0.1], [0.5, 2.8, 0.1]], [[0.08, 1, 0], [-0.4, 1.7, -0.15], [-0.6, 2.6, -0.2]]], tiers: [{ c: [0, 2.6, 0], R: 1.15, E: 1, n: 14, pr: 0.68, f: 0.88 }], sp: 0.46, cb: 1.2, bark: 2, cones: 0, dead: 5 },
   { name: 'Cypress', leaf: 'cypress', H: 8.6, seed: 103, r0: 0.14, up: [1.5, 1.2], stems: [[[0, 0, 0], [0.03, 2.4, 0], [-0.03, 5, 0.02], [0, 8, 0]]], tiers: [{ c: [0, 4.2, 0], R: 0.44, E: 4.1, n: 30, pr: 0.46, f: 1.5 }], sp: 0.4, cb: 0.7, bark: 0, cones: 0, dead: 0 },
   { name: 'Fig', leaf: 'fig', H: 3.1, seed: 107, r0: 0.11, gnarl: 0.4, up: [0.5, 0.1], stems: [[[0, 0, 0], [0.12, 0.5, 0.1], [0.5, 1.2, 0.3], [0.9, 2.1, 0.4]], [[-0.1, 0, 0.05], [-0.35, 0.6, -0.1], [-0.7, 1.4, -0.35], [-0.8, 2.2, -0.5]], [[0, 0, -0.1], [0.05, 0.7, -0.35], [0.2, 1.6, -0.7]]], tiers: [{ c: [0, 1.85, 0], R: 1.25, E: 0.85, n: 13, pr: 0.68, f: 0.8 }], sp: 0.5, cb: 0.7, bark: 2, cones: 0, dead: 3 },
+  // trees of the mountain and the village
+  { name: 'Holm oak', leaf: 'oak', H: 6.9, seed: 113, r0: 0.27, gnarl: 0.45, up: [0.35, -0.15], stems: [[[0, 0, 0], [0.1, 0.8, 0.05], [-0.08, 1.7, 0], [-0.6, 3, 0.25], [-0.9, 4.6, 0.4]], [[-0.06, 1.6, 0], [0.6, 2.7, -0.3], [1, 4.4, -0.5]]], tiers: [{ c: [0, 4.35, 0], R: 2.55, E: 1.95, n: 19, pr: 1.25, f: 0.88 }], sp: 0.64, cb: 1.7, bark: 2, cones: 0, dead: 9 },
+  { name: 'Almond', leaf: 'almond', H: 4.3, seed: 127, r0: 0.15, gnarl: 0.6, up: [0.5, -0.1], stems: [[[0, 0, 0], [0.07, 0.5, 0.03], [0, 1.05, 0], [-0.55, 2, 0.25], [-0.85, 3.2, 0.35]], [[0, 0.95, 0], [0.5, 1.8, 0.1], [0.95, 3.1, 0.15]], [[0, 1, 0], [0.05, 1.9, -0.5], [0.15, 3, -0.85]]], tiers: [{ c: [0, 3, 0], R: 1.5, E: 1.05, n: 15, pr: 0.7, f: 0.85 }], sp: 0.5, cb: 1.1, bark: 2, cones: 0, dead: 10 },
+  { name: 'Plane tree', leaf: 'plane', H: 9.6, seed: 131, r0: 0.3, gnarl: 0.25, up: [0.45, -0.05], stems: [[[0, 0, 0], [0.05, 1.4, 0], [-0.04, 2.9, 0.03], [-0.75, 4.9, 0.3], [-1, 7.6, 0.4]], [[-0.03, 2.75, 0], [0.8, 4.6, 0.3], [1.35, 7, 0.45]], [[-0.03, 2.8, 0], [0.1, 4.7, -0.8], [0.2, 7.1, -1.4]]], tiers: [{ c: [0, 6.5, 0], R: 3.1, E: 2.1, n: 19, pr: 1.45, f: 0.78 }], sp: 0.8, cb: 2.9, bark: 3, cones: 0, dead: 0 },
 ];
-export const PINES = 8, OLIVE = 8, CYPRESS = 10, FIG = 11; // the first eight are pines
-const LEAVES = { pine: { spray: ['spray0', 'spray1', 'spray2', 'spray3'], rose: ['rose0', 'rose1'], bough: ['bough0', 'bough1'], clump: ['clump0', 'clump1'], wide: 0.27 }, olive: { spray: ['oliveSpray0', 'oliveSpray1'], bough: ['oliveBough', 'oliveBough'], clump: ['oliveBough', 'oliveBough'], wide: 0.27 }, cypress: { spray: ['cypress'], bough: ['cypress', 'cypress'], clump: ['cypress', 'cypress'], wide: 0.42, upright: true }, fig: { spray: ['figSpray'], bough: ['figBough', 'figBough'], clump: ['figBough', 'figBough'], wide: 0.27 } };
+export const PINES = 8, OLIVE = 8, CYPRESS = 10, FIG = 11, HOLM_OAK = 12, ALMOND = 13, PLANE = 14; // the first eight are pines
+const LEAVES = { pine: { spray: ['spray0', 'spray1', 'spray2', 'spray3'], rose: ['rose0', 'rose1'], bough: ['bough0', 'bough1'], clump: ['clump0', 'clump1'], wide: 0.27 }, olive: { spray: ['oliveSpray0', 'oliveSpray1'], bough: ['oliveBough', 'oliveBough'], clump: ['oliveBough', 'oliveBough'], wide: 0.27 }, cypress: { spray: ['cypress'], bough: ['cypress', 'cypress'], clump: ['cypress', 'cypress'], wide: 0.42, upright: true }, fig: { spray: ['figSpray'], bough: ['figBough', 'figBough'], clump: ['figBough', 'figBough'], wide: 0.27 }, oak: { spray: ['oakSpray'], rose: ['oakRose'], bough: ['oakBough', 'oakBough'], clump: ['oakBough', 'oakBough'], wide: 0.27 }, almond: { spray: ['almondSpray'], bough: ['almondBough', 'almondBough'], clump: ['almondBough', 'almondBough'], wide: 0.27 }, plane: { spray: ['planeSpray'], bough: ['planeBough', 'planeBough'], clump: ['planeBough', 'planeBough'], wide: 0.27 } };
 export const NEAR_LEVELS = 4; // near, middle, far, and one that only casts shadows
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), GOLD = 2.39996;
 
-class Buf { // growable vertex and index store. kind: 0 bark, 0.2 pale bark, 0.7 dead wood, 1 needles
+class Buf { // growable vertex and index store. kind: 0 bark, 0.2 pale bark, 0.24 flaking bark of a plane, 0.32 grey bark, 0.7 dead wood, 1 needles
   constructor() { this.p = []; this.n = []; this.u = []; this.a = []; this.i = []; this.c = 0; }
   v(p, n, u, v, kind, ao, flex, ph) { this.p.push(p.x, p.y, p.z); const l = 127 / (n.length() || 1); this.n.push(n.x * l, n.y * l, n.z * l, 0); this.u.push(u, v); this.a.push(kind * 255, clamp(ao) * 255, clamp(flex) * 255, clamp(ph) * 255); return this.c++; }
   quad(a, b, c, d) { this.i.push(a, b, c, b, d, c); }
@@ -63,7 +67,7 @@ export function skeleton(vi) {
   for (const t of tufts) { const R = t.R * 0.95, x = (t.c.x - g0.x) / h, y = (t.c.y - g0.y) / h, z = (t.c.z - g0.z) / h, q = Math.ceil(R / h); for (let i = Math.max(0, (x | 0) - q); i <= Math.min(nx - 1, (x | 0) + q); i++) for (let j = Math.max(0, (y | 0) - q); j <= Math.min(ny - 1, (y | 0) + q); j++) for (let k = Math.max(0, (z | 0) - q); k <= Math.min(nz - 1, (z | 0) + q); k++) { const u = Math.hypot(i + 0.5 - x, j + 0.5 - y, k + 0.5 - z) * h / R; if (u < 1) D[(k * ny + j) * nx + i] += (1 - u * u) * 0.55; } }
   const rays = [[0, 1, 0]]; for (let i = 0; i < 8; i++) { const e = i & 1 ? 0.3 : 0.95, a = i * 0.785 + 0.3; rays.push([Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)]); }
   const light = (p) => { let sum = 0; const x = (p.x - g0.x) / h, y = (p.y - g0.y) / h, z = (p.z - g0.z) / h; for (const d of rays) { let th = 0; for (let k = 1; k < 11 && th < 6; k++) { const i = Math.floor(x + d[0] * k), j = Math.floor(y + d[1] * k), l = Math.floor(z + d[2] * k); if (i >= 0 && j >= 0 && l >= 0 && i < nx && j < ny && l < nz) th += D[(l * ny + j) * nx + i]; } sum += Math.exp(-th * 0.62); } return clamp(0.1 + 1.02 * Math.pow(sum / rays.length, 0.85)); };
-  const K = { s, puffs, stems, limbs, tufts, branches, light, bark: [0, 0.2, 0.32][s.bark] }; let R2 = 0; const lo = V(1e9, 1e9, 1e9), hi = V(-1e9, 0, -1e9); for (const f of puffs) { lo.min(f.c.clone().sub(f.r)); hi.max(f.c.clone().add(f.r)); } lo.y = 0; K.mid = lo.clone().add(hi).multiplyScalar(0.5); for (const f of puffs) R2 = Math.max(R2, f.c.distanceTo(K.mid) + f.r.x); K.rad = Math.max(R2, K.mid.y) + 0.6; K.wide = Math.max(hi.x - lo.x, hi.z - lo.z) / 2; skel.set(vi, K); return K;
+  const K = { s, puffs, stems, limbs, tufts, branches, light, bark: [0, 0.2, 0.32, 0.24][s.bark] }; let R2 = 0; const lo = V(1e9, 1e9, 1e9), hi = V(-1e9, 0, -1e9); for (const f of puffs) { lo.min(f.c.clone().sub(f.r)); hi.max(f.c.clone().add(f.r)); } lo.y = 0; K.mid = lo.clone().add(hi).multiplyScalar(0.5); for (const f of puffs) R2 = Math.max(R2, f.c.distanceTo(K.mid) + f.r.x); K.rad = Math.max(R2, K.mid.y) + 0.6; K.wide = Math.max(hi.x - lo.x, hi.z - lo.z) / 2; skel.set(vi, K); return K;
 }
 
 const FULL = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -96,6 +100,8 @@ export function buildPine(vi, lod) {
   const g = b.geometry(); g.boundingSphere.center.copy(K.mid); g.boundingSphere.radius = K.rad + 0.6; return g;
 }
 
+// Bark of a plane tree: smooth, grey-olive, with pale patches where plates have come off. The pine's bark, read very large, gives the outlines.
+export const PLANE_BARK = /* glsl */`vec3 planeBark(sampler2D t,vec2 u){float a=texture2D(t,u*vec2(.5,.75)).a,b=texture2D(t,u*vec2(.7,1.05)+vec2(.37,.61)).a,f=texture2D(t,u*vec2(2.,.5)).g;return mix(mix(vec3(.27,.25,.19),vec3(.42,.39,.27),smoothstep(.42,.5,a)),vec3(.62,.58,.44),smoothstep(.5,.56,b))*(.82+.4*f);}`;
 export const WIND = /* glsl */`
 uniform float uTime,uGust;uniform vec3 uWind;
 // gust strength travelling over the land with the wind
@@ -132,12 +138,12 @@ export function pineMaterials(ctx) {
   const vs = (src) => src.replace('#include <common>', `#include <common>\nattribute vec4 aV;varying vec4 vV;${WIND}\n#ifdef USE_BATCHING\n#define TREE_M (modelMatrix*batchingMatrix)\n#else\n#define TREE_M modelMatrix\n#endif`).replace('#include <begin_vertex>', 'vV=aV;mat4 tM=TREE_M;vec3 transformed=position+transpose(mat3(tM))*swing(position,max(position.y,0.)*length(tM[1].xyz),tM[3].xz,aV,step(.85,aV.x))/dot(tM[1].xyz,tM[1].xyz);');
   const mat = new THREE.MeshStandardMaterial(opt); mat.name = 'pine';
   mat.onBeforeCompile = (s) => { bind(s); s.vertexShader = FADE_VS(vs(s.vertexShader));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vV;varying float vFd;uniform float uFr,uFine,uSoft;uniform sampler2D uBark;\n#define EDGE_BIAS uFine\n#define EDGE_SOFT uSoft')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vV;varying float vFd;uniform float uFr,uFine,uSoft;uniform sampler2D uBark;\n${PLANE_BARK}\n#define EDGE_BIAS uFine\n#define EDGE_SOFT uSoft`)
       .replace('#include <map_fragment>', /* glsl */`${FADE_FS}float leaf=step(.5,vV.x),green=step(.85,vV.x),vTrans=green*mix(.85,.32,smoothstep(6.,45.,length(vViewPosition)));vec4 bk=vec4(.5);if(leaf>.5){vec4 lf=texture2D(map,vMapUv,uFine);vec3 tint=mix(vec3(.84,.98,.98),vec3(1.12,1.10,.84),vV.w);
         #ifdef USE_COLOR
         tint*=vColor;
         #endif
-        diffuseColor=vec4(lf.rgb*mix(vec3(.72),tint,green),lf.a);}else{bk=texture2D(uBark,vMapUv);vec3 warm=mix(vec3(.80,.79,.80),mix(vec3(1.0,.72,.58),vec3(1.22,.84,.62),bk.a),vV.w);diffuseColor=vec4(bk.rgb*mix(warm,vec3(1.16,1.14,1.11),step(.1,vV.x)),1.);if(vV.x>.26)diffuseColor.rgb=mix(vec3(.20),mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.7),.55)*vec3(1.02,1.0,.92);}`)
+        diffuseColor=vec4(lf.rgb*mix(vec3(.72),tint,green),lf.a);}else{bk=texture2D(uBark,vMapUv);vec3 warm=mix(vec3(.80,.79,.80),mix(vec3(1.0,.72,.58),vec3(1.22,.84,.62),bk.a),vV.w);diffuseColor=vec4(bk.rgb*mix(warm,vec3(1.16,1.14,1.11),step(.1,vV.x)),1.);if(vV.x>.22&&vV.x<.26){diffuseColor.rgb=planeBark(uBark,vMapUv);bk.a=.7;}if(vV.x>.26)diffuseColor.rgb=mix(vec3(.20),mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.7),.55)*vec3(1.02,1.0,.92);}`)
       .replace('#include <color_fragment>', '').replace('#include <alphatest_fragment>', EDGE)
       .replace('#include <normal_fragment_begin>', /* glsl */`#include <normal_fragment_begin>
         normal=normalize(vNormal);if(leaf<.5){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec2 dh=vec2(dFdx(bk.a),dFdy(bk.a))*.02;normal=normalize(abs(dt)*normal-sign(dt)*(dh.x*r1+dh.y*r2));}`)
