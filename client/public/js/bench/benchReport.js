@@ -52,6 +52,12 @@ function spotsLine(result) {
   return parts.length ? `        ${parts.join(" · ")}` : null;
 }
 
+/** What it cost to make an area of the bay's island while riding (benchPlan.js BAY_LOADING). */
+function loadingLine({ area, readyMs, summary }) {
+  const took = readyMs === null ? "not there in time" : `${(readyMs / 1000).toFixed(1)} s`; // i18n-ok
+  return `        loading ${area} ${took} · longest ${Math.round(summary.max ?? 0)} ms · p95 ${ms(summary.p95)} · stut ${summary.stutters}`; // i18n-ok
+}
+
 /**
  * What the frames before a level's stutters did, tallied over its stretches, the commonest first ("upload 2 · ? 1":
  * `?` is nothing counted, i.e. the GPU, a garbage collection or the browser), or null without stutters.
@@ -123,6 +129,7 @@ export function benchReport(header, results) {
     lines.push(levelLine(result));
     const spots = spotsLine(result);
     if (spots) lines.push(spots);
+    if (result.loading) lines.push(loadingLine(result.loading));
     const causes = stutterCauses(result.spots ?? []);
     if (causes) lines.push(`        stutters after: ${causes}`); // i18n-ok
     const compiled = compiledLine(result.spots ?? []);

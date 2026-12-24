@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BAY_SPOTS, SCENERY_GROUPS, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
+import { BAY_LOADING, BAY_SPOTS, SCENERY_GROUPS, bayStretches, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
+import { wantedAreas } from "../public/bay/src/island/grid.js";
+import { placeAt } from "../public/js/bay/pathLoop.js";
 
 const plain = (level) => ({ level, off: [], hide: [], pixels: 1, label: null });
 
@@ -147,4 +149,19 @@ test("a bay level out of reach skips the ones above it", () => {
 
 test("the bay's stretches fit on its loop", () => {
   assert.deepEqual(benchSpots(3567, 121, BAY_SPOTS), [...BAY_SPOTS]);
+});
+
+test("a bay run rides past its four spots, then once more while the land north of it is taken away and built again", () => {
+  assert.deepEqual(bayStretches(3567, 121), [...BAY_SPOTS.map((at) => ({ at, reload: null })), { at: 640, reload: "coves" }]);
+});
+
+test("a bay run asked for its own places measures those alone", () => {
+  assert.deepEqual(bayStretches(3567, 121, [100]), [{ at: 100, reload: null }]);
+});
+
+test("where the bay's loading is measured, the area it loads is near enough to be wanted", () => {
+  for (let at = BAY_LOADING.at; at < BAY_LOADING.at + 200; at += 10) {
+    const { x, z } = placeAt(at);
+    assert.ok(wantedAreas(x, z, 0, new Set()).includes(BAY_LOADING.reload), `${x}, ${z}`);
+  }
 });

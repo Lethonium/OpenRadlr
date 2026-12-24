@@ -16,7 +16,7 @@ import { SEASONS, biomeForSeason } from "./world/seasons.js";
 import { BAY_ROUTE_ID, isBayRoute, loadBayRide } from "./bay/bayRoute.js";
 import { STUTTER_MS, headroom, refreshHz, summarize, verdict } from "./bench/benchStats.js";
 import { enableLiveCinematic } from "./view3d/liveCinematic.js";
-import { BAY_SPOTS, beginVariant, benchSpots, currentVariant, finished, recordVariant, resumeRun, startRun } from "./bench/benchPlan.js";
+import { bayStretches, beginVariant, benchSpots, currentVariant, finished, recordVariant, resumeRun, startRun } from "./bench/benchPlan.js";
 import { benchReport } from "./bench/benchReport.js";
 import { GpuTimer } from "./bench/gpuTimer.js";
 import { Stretch } from "./bench/stretch.js";
@@ -41,6 +41,10 @@ const LAST_KEY = "openradlr.bench.last";
 const SPEED = 30 / 3.6;
 const SETTLE_MS = 3000;
 const MEASURE_MS = 10_000;
+/** How long the bay's loading stretch is measured (ms): a phone needs several seconds for an area. */
+const LOADING_MS = 20_000;
+/** How long a stretch waits for land that is still being made before it starts (ms). */
+const LAND_LIMIT_MS = 60_000;
 /** How far a stretch rides (m), with some to spare. */
 const STRETCH_M = Math.ceil((SPEED * (SETTLE_MS + MEASURE_MS)) / 1000) + 12;
 /** How long a variant may take to build and warm its world before it is given up (ms). */
@@ -267,11 +271,11 @@ async function measureVariant(run, label) {
     view.render({ riders: [{ id: ME, distance, lane: 0, speed: SPEED, power: 200, cadence: 85 }], myId: ME, myCadence: 85, timeS: time / 1000, utcSeconds: NOON_UTC + time / 1000, colors: COLORS });
   };
 
-  const spots = benchSpots(route.length, STRETCH_M, run.at ?? (bay ? BAY_SPOTS : null));
+  const spots = bay ? bayStretches(route.length, STRETCH_M, run.at) : benchSpots(route.length, STRETCH_M, run.at).map((at) => ({ at, reload: null }));
   // Shaders compiled, impostors baked, layers built: until then the frames say nothing about the device.
   showStatus(`${label}\ncompiling and baking…`); // i18n-ok
   await frames((time) => {
-    draw(time, spots[0]);
+    draw(time, spots[0].at);
     return view.busy && performance.now() - began < readyLimitMs;
   });
   const readyMs = Math.round(performance.now() - began);
@@ -287,8 +291,16 @@ async function measureVariant(run, label) {
   /** Each measured frame's main-thread time by part. */
   const parts = [];
   const results = [];
-  for (const [index, at] of spots.entries()) {
-    const stretch = new Stretch({ settleMs: SETTLE_MS, measureMs: MEASURE_MS });
+  for (const [index, { at, reload }] of spots.entries()) {
+    const waited = performance.now();
+    showStatus(`${label}\nmaking the land around ${(at / 1000).toFixed(1)} km…`); // i18n-ok
+    await frames((time) => {
+      draw(time, at);
+      return view.landComing && performance.now() - waited < LAND_LIMIT_MS;
+    });
+    const stretch = new Stretch({ settleMs: SETTLE_MS, measureMs: reload ? LOADING_MS : MEASURE_MS });
+    /** The area taken away and made anew while this stretch is measured, and how long it took. */
+    const loading = reload ? { area: reload, began: null, readyMs: null } : null;
     // What the frame before each stutter did: new shaders, uploads, textures, or nothing counted ("?").
     let hitches;
     const stutters = [];
@@ -330,6 +342,10 @@ async function measureVariant(run, label) {
       gpu.end();
       const cpu = performance.now() - before;
       const phase = stretch.frame(time, cpu);
+      if (loading && phase === "measuring" && loading.began === null) {
+        loading.began = performance.now();
+        view.reloadArea(loading.area).then(() => (loading.readyMs = Math.round(performance.now() - loading.began)));
+      }
       stretch.gpu(gpu.poll());
       const hitch = hitches.frame(time, view.frameWork());
       if (hitch && phase !== "settling") stutters.push({ at: Math.round(at + (SPEED * (time - start)) / 1000), ms: hitch.ms, tags: hitch.tags });
@@ -352,13 +368,14 @@ async function measureVariant(run, label) {
     });
     document.removeEventListener("visibilitychange", onHide);
     parts.push(...stretchParts);
-    results.push({ at: Math.round(at), ...stretch.result(), stutters, compiled, calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null, scale: counted ? Math.round((scales / counted) * 100) / 100 : null });
+    results.push({ at: Math.round(at), loading, ...stretch.result(), stutters, compiled, calls: counted ? Math.round(calls / counted) : null, triangles: counted ? Math.round(triangles / counted) : null, scale: counted ? Math.round((scales / counted) * 100) / 100 : null });
   }
 
-  const all = (key) => results.flatMap((r) => r[key]);
+  const ridden = results.filter((r) => !r.loading);
+  const all = (key) => ridden.flatMap((r) => r[key]);
   const summary = summarize({ frameMs: all("frameMs"), cpuMs: all("cpuMs"), gpuMs: all("gpuMs") });
   const mean = (key) => {
-    const known = results.map((r) => r[key]).filter((v) => v !== null);
+    const known = ridden.map((r) => r[key]).filter((v) => v !== null);
     return known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : null;
   };
   const drawn = drawnSize(view, variant.level);
@@ -374,7 +391,8 @@ async function measureVariant(run, label) {
     builtMs: Math.round(builtMs),
     readyMs,
     cpuParts: medianTimes(parts),
-    spots: results.map((r) => ({
+    loading: results.filter((r) => r.loading).map((r) => ({ area: r.loading.area, readyMs: r.loading.readyMs, summary: summarize(r), stutters: r.stutters }))[0] ?? null,
+    spots: ridden.map((r) => ({
       at: r.at,
       summary: summarize(r),
       restarts: r.restarts,

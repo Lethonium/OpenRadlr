@@ -13,6 +13,8 @@ const TRIAL_LABELS = Object.freeze({ shadow2: "shadows every 2nd frame", bloomq:
 const BAY_LEVELS = Object.freeze({ computer: ["low", "medium", "high", "ultra"], touch: ["mobile", "low", "medium"] });
 /** Where the bay is measured (metres along its loop): the shore, the pine climb, the bridge, the plateau's cliffs. */
 export const BAY_SPOTS = Object.freeze([300, 640, 980, 3000]);
+/** The bay's last stretch: while it rides here, this area of the island is taken away and made anew (what a border costs). */
+export const BAY_LOADING = Object.freeze({ at: 640, reload: "coves" });
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 
@@ -84,6 +86,15 @@ export function benchVariants({ mode, from = "medium", upTo = "medium", ref = "m
  */
 export function benchSpots(length, stretchM, at = null) {
   return (at ?? SPOT_SHARES.map((share) => share * length)).map((metres) => Math.max(0, Math.min(metres, length - stretchM)));
+}
+
+/**
+ * The stretches of a bay run: its spots, then the one that loads; or, asked for places of its own (`at`), those alone.
+ * @returns {{at: number, reload: string | null}[]}
+ */
+export function bayStretches(length, stretchM, at = null) {
+  const spots = benchSpots(length, stretchM, at ?? BAY_SPOTS).map((metres) => ({ at: metres, reload: null }));
+  return at ? spots : [...spots, { ...BAY_LOADING }];
 }
 
 /**
