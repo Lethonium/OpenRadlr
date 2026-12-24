@@ -1,6 +1,6 @@
 # Bay Island, Step 2: Several Areas in the Engine — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** The bay's engine holds an island of nine areas, with the bay as the only finished one and plain ground around it that you can see and walk on.
 
@@ -66,7 +66,7 @@ One plan per step, written when the step before it has the owner's yes. All comm
   - `sampleAt(i): number` offset of grid line `i` from the middle, exactly ±640 at both ends
   - `wantedAreas(x, z, heading, held: Set<id>): string[]` most urgent first, at most four
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test("nine areas lie around the bay", () => {
@@ -95,10 +95,10 @@ test("of two neighbours at the same distance the one ahead comes first", () => {
 
 Heading is the compass angle in radians, 0 = north, clockwise.
 
-- [ ] **Step 2: Run** `NODETEST test/bay/islandGrid.test.js` — FAIL, module not found
-- [ ] **Step 3: Implement `grid.js`**, no imports, so the worker, the tool and the page can all use it
-- [ ] **Step 4: Run** the same — PASS
-- [ ] **Step 5: Commit** `feat: Lay out the bay's island as a grid of areas`
+- [x] **Step 2: Run** `NODETEST test/bay/islandGrid.test.js` — FAIL, module not found
+- [x] **Step 3: Implement `grid.js`**, no imports, so the worker, the tool and the page can all use it
+- [x] **Step 4: Run** the same — PASS
+- [x] **Step 5: Commit** `feat: Lay out the bay's island as a grid of areas`
 
 ### Task 2: The island's shape, with seams that meet
 
@@ -115,8 +115,8 @@ Heading is the compass angle in radians, 0 = north, clockwise.
 
 `islandShape` is the bay's `BAY_GROUND.shape` inside the bay's square. Outside it runs from `openShape` to `plainHeight` with `smoothstep(0, SEAM_M, outside(bay, x, z))`; the bay's function was checked to run on without a break for 240 m. `plainHeight` follows the design: summit about 370 m in the middle of the mountain area, village shelf at 120–160 m, cape up to 80 m, the rest falling to the coast; no detail by hand.
 
-- [ ] **Step 1: Make the fixture from today's code, before any change:** 2,000 places within 554 m of the middle (seeded), plus one every 5 m along `PATHS`, as `[x, z, BAY_GROUND.shape(x, z)]` to 4 decimals
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 1: Make the fixture from today's code, before any change:** 2,000 places within 554 m of the middle (seeded), plus one every 5 m along `PATHS`, as `[x, z, BAY_GROUND.shape(x, z)]` to 4 decimals
+- [x] **Step 2: Write the failing tests**
 
 ```js
 test("the bay keeps its heights", () => { for (const [x, z, h] of fixture) assert.ok(Math.abs(islandShape(x, z) - h) < 1e-3); });
@@ -128,10 +128,10 @@ test("the village lies on the slope", () => { const h = islandShape(-1280, 300);
 test("the sea is all around", () => { /* every 40 m along the outer border of the grid: islandShape < -10 */ });
 ```
 
-- [ ] **Step 3: Run** `NODETEST test/bay/islandShape.test.js` — FAIL
-- [ ] **Step 4: Implement** both files and the two edits
-- [ ] **Step 5: Run** `NODETEST test/bay/*.test.js` — PASS (the riding line reads `openShape`, so `pathLoop.test.js` shows whether it moved)
-- [ ] **Step 6: Commit** `feat: Shape the land around the bay`
+- [x] **Step 3: Run** `NODETEST test/bay/islandShape.test.js` — FAIL
+- [x] **Step 4: Implement** both files and the two edits
+- [x] **Step 5: Run** `NODETEST test/bay/*.test.js` — PASS (the riding line reads `openShape`, so `pathLoop.test.js` shows whether it moved)
+- [x] **Step 6: Commit** `feat: Shape the land around the bay`
 
 ### Task 3: Height files
 
@@ -151,7 +151,7 @@ test("the sea is all around", () => { /* every 40 m along the outer border of th
 
 Format: `OBG1`, `res` as uint16, then gzip over two byte planes (low bytes, high bytes) of the zigzag-coded difference to `left + above − above-left`. Measured: 2.44 MB at 1/128 m, 2.82 MB at 1/256 m. Only finished areas get a file; the others are computed on the device from the same functions, so nothing half-done is committed.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test("heights survive the file", async () => { /* 64 x 64 of islandShape: decoded equals roundHeight of each */ });
@@ -164,10 +164,10 @@ test("the committed files match the code", async () => {
 test("the bay's download stays small", () => assert.ok(statSync(bayBin).size < 2_700_000));
 ```
 
-- [ ] **Step 2: Run** `NODETEST test/bay/heightFile.test.js` — FAIL
-- [ ] **Step 3: Implement** the module and the tool (`node tools/bay-ground.mjs`, prints name, size and seconds per file), run `make bay-ground`
-- [ ] **Step 4: Run** the test — PASS
-- [ ] **Step 5: Commit** `feat: Compute the bay's ground ahead` (files included)
+- [x] **Step 2: Run** `NODETEST test/bay/heightFile.test.js` — FAIL
+- [x] **Step 3: Implement** the module and the tool (`node tools/bay-ground.mjs`, prints name, size and seconds per file), run `make bay-ground`
+- [x] **Step 4: Run** the test — PASS
+- [x] **Step 5: Commit** `feat: Compute the bay's ground ahead` (files included)
 
 ### Task 4: One ground, loaded by a worker
 
@@ -187,7 +187,7 @@ test("the bay's download stays small", () => assert.ok(statSync(bayBin).size < 2
   - `class AreaLoader { constructor({makeWorker, onError}); load(id): Promise<{heights, tiles}>; dispose() }`; `load` twice for one id gives the same promise
   - `ctx.ground: IslandGround`; `ctx.heightfield` stays the bay's own field, so the bay's parts read what they read today
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test("a held area answers with its own heights, the rest from the far grid");
@@ -200,11 +200,11 @@ test("a worker that fails rejects the load and the next load asks again");
 test("dispose ends the worker and pending loads never call back");
 ```
 
-- [ ] **Step 2: Run** both files — FAIL
-- [ ] **Step 3: Implement.** `areaWorker.js` only passes messages to `areaHeights` and hands the arrays over as transferables; `areaHeights` runs in Node as well. `tiles` stays empty until Task 5. `createContext` becomes able to wait: the bay's field comes from the loader before the first part is built
-- [ ] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
-- [ ] **Step 5: Ride The Bay in the browser** (`ride.cjs`, `walk.cjs`); compare with pictures of the commit before: no visible difference, and note the time until ready before and after
-- [ ] **Step 6: Commit** `feat: Load the bay's ground from a file, in a worker`
+- [x] **Step 2: Run** both files — FAIL
+- [x] **Step 3: Implement.** `areaWorker.js` only passes messages to `areaHeights` and hands the arrays over as transferables; `areaHeights` runs in Node as well. `tiles` stays empty until Task 5. `createContext` becomes able to wait: the bay's field comes from the loader before the first part is built
+- [x] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
+- [x] **Step 5: Ride The Bay in the browser** (`ride.cjs`, `walk.cjs`); compare with pictures of the commit before: no visible difference, and note the time until ready before and after
+- [x] **Step 6: Commit** `feat: Load the bay's ground from a file, in a worker`
 
 ### Task 5: Areas come and go
 
@@ -225,7 +225,7 @@ test("dispose ends the worker and pending loads never call back");
 
 Plain ground uses the bay's ground material with grass, scrub earth and rock by height and slope, no plants, stones or paths. Its heights, tiles and masks are made in the worker; the page only uploads them, one tile group per slice. Baked ground pictures are 1024² for a plain area.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test("an area is loaded, built in slices, then shown and solid"); // order: load → build → ground.add + colliders → show
@@ -239,12 +239,12 @@ test("removing one area's colliders leaves the others standing");
 test("people stay within 300 m of the coast and may leave the bay on land"); // boundIsland leaves (-900, 0) alone
 ```
 
-- [ ] **Step 2: Run** the four files — FAIL
-- [ ] **Step 3: Implement**; `world.js` calls `areaHost.update` from `draw` with the player's place, at most four times a second, and waits for `settled()` once before `warmUp`
-- [ ] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
-- [ ] **Step 5: Look at it:** walk from the bay over the west, north and south edge; no gap or step at the seam, the ground's colours run on. The 12 comparison places inside the bay look as before (except what is behind them)
-- [ ] **Step 6: Measure** the longest blocking step of the bay's own build (`times` in `terrain.js`, the same marks for the other parts) and write the numbers under "Findings" at the end of this file, for step 3
-- [ ] **Step 7: Commit** `feat: Hold several areas around the player`
+- [x] **Step 2: Run** the four files — FAIL
+- [x] **Step 3: Implement**; `world.js` calls `areaHost.update` from `draw` with the player's place, at most four times a second, and waits for `settled()` once before `warmUp`
+- [x] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
+- [x] **Step 5: Look at it:** walk from the bay over the west, north and south edge; no gap or step at the seam, the ground's colours run on. The 12 comparison places inside the bay look as before (except what is behind them)
+- [x] **Step 6: Measure** the longest blocking step of the bay's own build (`times` in `terrain.js`, the same marks for the other parts) and write the numbers under "Findings" at the end of this file, for step 3
+- [x] **Step 7: Commit** `feat: Hold several areas around the player`
 
 ### Task 6: The island from afar
 
@@ -260,7 +260,7 @@ test("people stay within 300 m of the coast and may leave the bay on land"); // 
   - `class Fade { constructor({seconds = 0.8}); show(id, on); step(dt); near(id): number }`, 0…1; the far form shows `1 − near`
   - material uniform `uShow` (0…1): below 1, pixels are left out by the same fixed pattern in both forms, so together they always cover the ground
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test("the far form covers all nine areas and follows the far grid"); // each tile's bounds = its square, 200 vertices equal heightAt
@@ -270,11 +270,11 @@ test("the ranges across the sea stay"); // highest vertex in the east > 100 m
 test("near and far together always add up to one, and a fade turned round goes back from where it is");
 ```
 
-- [ ] **Step 2: Run** `NODETEST test/bay/farForm.test.js` — FAIL
-- [ ] **Step 3: Implement.** The bay's far tile exists but stays hidden, as the bay is always held
-- [ ] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
-- [ ] **Step 5: Look at it** from the bay's peak (128, −330), the beach and the bridge, and from the summit (`at=-1280,-1280` from Task 7, or a camera in the shot script). Take ten pictures in a row while a neighbour loads: no hole, no jump
-- [ ] **Step 6: Commit** `feat: Show the rest of the island from afar`
+- [x] **Step 2: Run** `NODETEST test/bay/farForm.test.js` — FAIL
+- [x] **Step 3: Implement.** The bay's far tile exists but stays hidden, as the bay is always held
+- [x] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
+- [x] **Step 5: Look at it** from the bay's peak (128, −330), the beach and the bridge, and from the summit (`at=-1280,-1280` from Task 7, or a camera in the shot script). Take ten pictures in a row while a neighbour loads: no hole, no jump
+- [x] **Step 6: Commit** `feat: Show the rest of the island from afar`
 
 ### Task 7: The sea around the island, and walking there
 
@@ -291,7 +291,7 @@ test("near and far together always add up to one, and a fade turned round goes b
   - `class SeaLayers { constructor({far, fine}); follow(id); at(x, z): {amp, d, chop} }`, the same mix on the CPU, so boats float where the picture shows the water
   - `startPlace(search: string): {x, z} | null` for `?at=x,z`, inside the island's bounds
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test("in the bay the sea reads as before"); // 500 places more than 40 m inside: amp, d, chop equal to seaMap's
@@ -301,11 +301,11 @@ test("a start place outside the island or not a number is ignored"); // "?at=999
 test("the map keeps people beyond its picture at its edge");
 ```
 
-- [ ] **Step 2: Run** both files — FAIL
-- [ ] **Step 3: Implement.** The fine layer is swapped with a partial upload when the area changes. `seaSight` keeps its 20 m points in the bay and takes 40 m points elsewhere. A walk with `at` waits until that area is held before the figure is placed; the figure is lifted if near ground arrives above its feet
-- [ ] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
-- [ ] **Step 5: Look at it:** water in the bay as before (surface, under water, night glow); kayak out of the bay around the south edge; swim on the west coast
-- [ ] **Step 6: Commit** `feat: Walk, swim and paddle around the whole island`
+- [x] **Step 2: Run** both files — FAIL
+- [x] **Step 3: Implement.** The fine layer is swapped with a partial upload when the area changes. `seaSight` keeps its 20 m points in the bay and takes 40 m points elsewhere. A walk with `at` waits until that area is held before the figure is placed; the figure is lifted if near ground arrives above its feet
+- [x] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
+- [x] **Step 5: Look at it:** water in the bay as before (surface, under water, night glow); kayak out of the bay around the south edge; swim on the west coast
+- [x] **Step 6: Commit** `feat: Walk, swim and paddle around the whole island`
 
 ### Task 8: Proof, papers, hand-over
 
@@ -318,14 +318,14 @@ test("the map keeps people beyond its picture at its edge");
 - Consumes: `AreaHost.dispose/update`, `STUTTER_MS`
 - Produces: a fifth bay stretch `{at: 640, reload: "village"}` that drops and loads a neighbour while it measures; its report line starts with `loading`
 
-- [ ] **Step 1: Write the failing tests:** a bay run has the four spots and then the loading stretch; the report names it and gives its longest frame and stutters
-- [ ] **Step 2: Run** `NODETEST test/benchPlan.test.js test/benchReport.test.js` — FAIL
-- [ ] **Step 3: Implement**, then run again — PASS
-- [ ] **Step 4: Compare the bay picture by picture:** the 12 places at High and on the touch level, before (b30605ae) and after, side by side. Every difference is either the view inland or a fault to mend
-- [ ] **Step 5: Add up the download** before the first ride: at most 12 MB compressed
-- [ ] **Step 6: Write the ADR** (one square → areas; height files in the repository; computed when missing; two sea layers because of the 16 samplers) and the bench page's paragraph
-- [ ] **Step 7: Full check:** `make check` in Docker (`~/.cache/openradlr/bay-shots/final.sh`) — lint clean, all tests pass
-- [ ] **Step 8: Commit** `feat: Measure loading an area on the bench`, push to `feat/bay`, add pictures from the bay, the seam and the summit to PR #300
+- [x] **Step 1: Write the failing tests:** a bay run has the four spots and then the loading stretch; the report names it and gives its longest frame and stutters
+- [x] **Step 2: Run** `NODETEST test/benchPlan.test.js test/benchReport.test.js` — FAIL
+- [x] **Step 3: Implement**, then run again — PASS
+- [x] **Step 4: Compare the bay picture by picture:** the 12 places at High and on the touch level, before (b30605ae) and after, side by side. Every difference is either the view inland or a fault to mend
+- [x] **Step 5: Add up the download** before the first ride: at most 12 MB compressed
+- [x] **Step 6: Write the ADR** (one square → areas; height files in the repository; computed when missing; two sea layers because of the 16 samplers) and the bench page's paragraph
+- [x] **Step 7: Full check:** `make check` in Docker (`~/.cache/openradlr/bay-shots/final.sh`) — lint clean, all tests pass
+- [x] **Step 8: Commit** `feat: Measure loading an area on the bench`, push to `feat/bay`, add pictures from the bay, the seam and the summit to PR #300
 - [ ] **Step 9: Ask the owner** to open the test address, walk out of the bay, ride The Bay, and run the bench on tablet, phone and MacBook. Step 3's plan starts after the yes
 
 ## Findings
@@ -345,4 +345,5 @@ Measured on the development machine (4 cores, no graphics card, Chromium in soft
 - The sky was a ball of 2,800 m around the bay's middle and went black at the west beach. It now goes along with the camera.
 - The bay stays loaded for good, so at the corner of cape, mountain, forest and village five areas are held, not four. Memory there is still to be measured on a phone.
 - The review found that the bay would not have opened on phones and tablets: their drawing gives back pictures the page still reads. Compare at the touch level before every step from now on.
+- Swimmers could not get back on land almost anywhere on the sketched coast: it rose too steeply. Only the cape keeps cliffs now.
 - Bench reports from a tablet, a phone and a MacBook, before and after: still to come from the owner. Frame rate and stutters on a real device are not known until then.
