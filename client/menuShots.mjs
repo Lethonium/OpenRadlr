@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 
-import { decodeSeedValue, parseMenuShotList, SHOT_SIZES, shotFile } from "./menuShotList.mjs";
+import { decodeSeedValue, seedAt, parseMenuShotList, SHOT_SIZES, shotFile } from "./menuShotList.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_OUT_DIR = path.join(os.homedir(), ".cache", "openradlr", "screenshots", "menu");
@@ -66,7 +66,7 @@ async function joinRide(page) {
 
 /** Writes seed `name` (menuShotSeeds/<name>.json) into the page's localStorage and IndexedDB. */
 async function writeSeed(page, name) {
-  const seed = JSON.parse(readFileSync(path.join(HERE, "menuShotSeeds", `${name}.json`), "utf8"));
+  const seed = seedAt(JSON.parse(readFileSync(path.join(HERE, "menuShotSeeds", `${name}.json`), "utf8")), Date.now());
   await page.evaluate(async ({ seed, decodeSource }) => {
     const decode = (0, eval)(`(${decodeSource})`);
     for (const [key, value] of Object.entries(seed.localStorage ?? {})) localStorage.setItem(key, value);
@@ -120,6 +120,7 @@ async function shoot(browser, shot, size, opts) {
       // High, stored: the app's default level, kept out of the first-run pick (headless software GL is slow).
       localStorage.setItem("openride.view", "3d");
       localStorage.setItem("openride.quality", "high");
+      localStorage.setItem("openradlr.guide", "done");
       localStorage.setItem("openradlr.locale", lang);
       for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
     }, { storage: shot.storage ?? {}, lang: opts.lang });

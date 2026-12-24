@@ -19,7 +19,8 @@
  * `storage` holds localStorage entries (strings) written before the app loads, e.g. a second rider with a PIN.
  * `seed` names a fixture in `menuShotSeeds/` (`rides` → `menuShotSeeds/rides.json`): a rider's localStorage and
  * IndexedDB records, written before the app loads too, for the states with data in them (rides, boards, an
- * unfinished ride). Its bytes and blobs are tagged base64, see `decodeSeedValue`.
+ * unfinished ride). Its bytes and blobs are tagged base64, see `decodeSeedValue`. A seed with `takenAt` keeps its
+ * age: its rides move by whole weeks to today, see `seedAt`.
  */
 
 export const SHOT_STARTS = Object.freeze(["menu", "ride"]);
@@ -86,6 +87,21 @@ export function parseMenuShotList(json) {
  */
 export function shotFile(name, size, lang) {
   return `${name}-${size}${lang === "en" ? "" : `-${lang}`}.png`;
+}
+
+const WEEK_MS = 7 * 86_400_000;
+
+/**
+ * A seed as if it had been taken today: the start and end of its rides move by the whole weeks since `takenAt`, so
+ * charts of the last weeks still have something to show and a Tuesday ride stays on a Tuesday. A seed without
+ * `takenAt` stays as it is.
+ */
+export function seedAt(seed, nowMs) {
+  if (!seed.takenAt) return seed;
+  const shift = Math.floor((nowMs - seed.takenAt) / WEEK_MS) * WEEK_MS;
+  const history = Object.entries(seed.indexedDB["openradlr-history"]);
+  const moved = history.map(([key, ride]) => [key, { ...ride, startedAt: ride.startedAt + shift, endedAt: ride.endedAt + shift }]);
+  return { ...seed, indexedDB: { ...seed.indexedDB, "openradlr-history": Object.fromEntries(moved) } };
 }
 
 /**
