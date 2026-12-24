@@ -6,8 +6,11 @@ import { PICTURE_M } from "../view/bayPreview.js";
 
 const INK = "#26303a";
 
-/** Bay metres to map pixels. */
-export const onMap = (metres, size) => (metres / PICTURE_M + 0.5) * size;
+/** So near its edge the map shows what lies beyond it, as a share of its size. */
+const EDGE = 0.02;
+
+/** Bay metres to map pixels. Whoever is further out stays at the map's edge. */
+export const onMap = (metres, size) => Math.min(1 - EDGE, Math.max(EDGE, metres / PICTURE_M + 0.5)) * size;
 
 /** @returns {Promise<HTMLImageElement>} */
 export async function loadBayMap(src = "bay/map.jpg") {

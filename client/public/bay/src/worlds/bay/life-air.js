@@ -9,7 +9,7 @@ const _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3
 const GULLS = 13, SWIFTS = 14, FLIES = 7, DRAGONS = 4, CRABS = 9;
 export class Flock {
   constructor(ctx, herd, { shags = [], walls = [], bare = false } = {}) {
-    this.ctx = ctx; this.hf = ctx.heightfield; this.L = ctx.layout; this.herd = herd; const r = (this.r = rng(202)), L = this.L; let n = 0; const take = (k) => { const i = n; n += k; return i; }; this.P = new Float32Array(9); this.np = 0; this.fear = null; this.hour = 12; this.turn = 0;
+    this.ctx = ctx; this.hf = ctx.ground; this.L = ctx.layout; this.herd = herd; const r = (this.r = rng(202)), L = this.L; let n = 0; const take = (k) => { const i = n; n += k; return i; }; this.P = new Float32Array(9); this.np = 0; this.fear = null; this.hour = 12; this.turn = 0;
     const set = (i, layer, size, tint = 1) => { const d = herd.d, o = i * 16; d[o + 3] = size; d[o + 10] = layer; d[o + 11] = tint; d[o + 7] = r() * 6.28; };
     // gulls: places they circle over, and places to sit
     this.haunts = bare ? [[0, 5, 0, 3]] : [[L.JETTY.x + 10, 16, L.JETTY.z - 40, 22], [-34, 20, -58, 26], [60, 26, 100, 34], [L.ISLET.x, 24, L.ISLET.z, 34], [330, 26, 322, 30], [220, 30, -196, 36], [-190, 18, 40, 30], [128, 150, -330, 50], [L.ISLE.harbour.x, 20, L.ISLE.harbour.z, 26], [L.ROCK.x, 22, L.ROCK.z, 24]];

@@ -1,7 +1,7 @@
 // Wind and the catamaran. The sail trims itself; the skipper steers and decides how much sail stands.
 import * as THREE from '../../../lib/three.module.min.js';
-import { Boat } from '../../player.js'; import { clamp, lerp, smoothstep } from '../../core/noise.js'; import { REACH as LIMIT } from './layout.js';
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+import { Boat } from '../../player.js'; import { clamp, lerp, smoothstep } from '../../core/noise.js'; import { seaLimit } from '../../island/bounds.js';
+const _limit = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Wind { // blows from `from` (yaw towards which one would look to face it), slowly veering, with gusts
   constructor() { this.from = -1.35; this.speed = 6; this.t = 0; }
   step(dt, hour) { this.t += dt; const t = this.t; this.from = -1.35 + 0.5 * Math.sin(t * 0.011) + 0.22 * Math.sin(t * 0.037 + 1) + (hour > 18.5 || hour < 7 ? 1.4 : 0) * 0.6; this.gust = 0.5 + 0.5 * Math.sin(t * 0.13 + 2 * Math.sin(t * 0.05)); this.speed = lerp(4.6, 7.2, this.gust) * (hour > 19.5 || hour < 6 ? 0.8 : 1); }
@@ -31,7 +31,7 @@ export class Catamaran extends Boat {
     // under a bridge only as far as the mast fits
     { const B = W.parts?.buildings?.bridge, mx = this.pos.x + fx * 0.75, mz = this.pos.z + fz * 0.75, air = B ? B.air(mx, mz) : Infinity; if (air < 13) { this.pos.x -= this.vel.x * dt * 1.6; this.pos.z -= this.vel.z * dt * 1.6; this.vel.multiplyScalar(-0.3); if (this.bumpT <= 0) { this.bumpT = 1.5; W.sound('bump', { pos: this.pos, strength: 0.5 }); W.notice('mast'); } } }
     // out at sea the wind turns everybody round; e = how far one is past the inner line
-    const A4 = LIMIT, R = 0, e = Math.max(this.pos.x - A4.x1, A4.x0 - this.pos.x, this.pos.z - A4.z1, A4.z0 - this.pos.z); if (e > R - 40) { const inward = Math.atan2(this.pos.x - clamp(this.pos.x, A4.x0 + 90, A4.x1 - 90), this.pos.z - clamp(this.pos.z, A4.z0 + 90, A4.z1 - 90)), t = wrap(inward - this.yaw); this.yawVel += clamp(t, -1, 1) * dt * 1.6 * smoothstep(R - 40, R, e); this.pos.x = clamp(this.pos.x, A4.x0, A4.x1); this.pos.z = clamp(this.pos.z, A4.z0, A4.z1); if (!this.told) { this.told = true; W.notice('openSea'); } } else if (e < R - 70) this.told = false;
+    const { past, x, z } = seaLimit(this.pos.x, this.pos.z, _limit); if (past > -40) { this.yawVel += clamp(wrap(Math.atan2(-x, -z) - this.yaw), -1, 1) * dt * 1.6 * smoothstep(-40, 0, past); W.def.bound(this.pos); if (!this.told) { this.told = true; W.notice('openSea'); } } else if (past < -70) this.told = false;
   }
   pose(dt, W) {
     const h = (x, z) => W.waterAt(x, z), fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), cx = Math.cos(this.yaw), cz = -Math.sin(this.yaw), l = this.halfLength * 0.7, w = this.halfWidth * 0.8, b = h(this.pos.x + fx * l, this.pos.z + fz * l), a = h(this.pos.x - fx * l, this.pos.z - fz * l), r = h(this.pos.x + cx * w, this.pos.z + cz * w), q = h(this.pos.x - cx * w, this.pos.z - cz * w), k = 1 - Math.exp(-3.2 * dt); this.lift = (this.lift || 0) + ((a + b + r + q) / 4 - (this.lift || 0)) * k; this.pitch += ((b - a) / (2 * l) * 0.9 + 0.012 * Math.max(0, this.speed - 3) - this.pitch) * k; this.roll += ((r - q) / (2 * w) * 0.6 - this.heel - this.roll) * k;

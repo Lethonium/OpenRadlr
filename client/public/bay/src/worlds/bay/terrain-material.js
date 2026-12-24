@@ -2,7 +2,7 @@
 // Far ground reads two baked world pictures and one noise. Within about 50 m it is composed from scanned layers, front to back: what is fully covered is never read.
 import * as THREE from '../../../lib/three.module.min.js';
 import { terrainTextures, LAYER, COLORS } from './terrain-textures.js';
-import { TILE, SCANS } from './terrain-scan.js'; import { BED, SPAN } from './terrain-maps.js'; import * as L from './layout.js';
+import { TILE, SCANS } from './terrain-scan.js'; import { BED } from './terrain-maps.js'; import * as L from './layout.js';
 const f = (v) => v.toFixed(4), v3 = (...a) => `vec3(${a.map(f).join(',')})`;
 // rows of the rotation that lays the beds level
 const BY = BED.clone(), BX = new THREE.Vector3(1, 0, 0).addScaledVector(BY, -BY.x).normalize(), BZ = new THREE.Vector3().crossVectors(BX, BY);
@@ -11,10 +11,9 @@ const LIB = /* glsl */`
 #define L_SCAN ${LAYER.scan}.
 #define L_SLOPE ${LAYER.slope}.
 #define T_SCAN ${TILE.toFixed(2)}
-#define SPAN ${SPAN.toFixed(1)}
 #define S_ROT mat2(.7986,.6018,-.6018,.7986)
 #define BEDS mat3(${[BX.x, BY.x, BZ.x, BX.y, BY.y, BZ.y, BX.z, BY.z, BZ.z].map(f).join(',')})
-varying vec3 vW,vNw;uniform highp sampler2DArray tLay;uniform sampler2D tNoise,tWC,tWN,tW0,tW1;uniform vec3 uMean[${SCANS.length}];uniform float uShore;uniform vec3 uSunCol;
+varying vec3 vW,vNw;uniform highp sampler2DArray tLay;uniform sampler2D tNoise,tWC,tWN,tW0,tW1;uniform vec3 uMean[${SCANS.length}];uniform vec4 uPlace;uniform float uShore;uniform vec3 uSunCol;
 vec3 gC,gN,gE,gDx,gDy,gT;float gR,gAO,gD;vec2 gP,uA,uB,xA,yA,xB,yB;
 ${COLORS}
 // Distance that picks the detail level. Reflections (camera below the sea, land above it) always take the cheap path.
@@ -59,16 +58,16 @@ vec3 toward(int m,vec3 c,float k){return mix(vec3(1.),clamp(c/uMean[m],.3,2.2),k
 // Lean: beyond a few metres the baked picture of the world and one noise, close by the one scanned layer that weighs most here.
 const GROUND = /* glsl */`
 #ifdef LEAN
-{setup();vec3 p=vW;float y=p.y;vec2 uW=p.xz/SPAN+.5;vec4 wc=TG(tWC,uW,gDx.xz/SPAN,gDy.xz/SPAN),wn=TG(tWN,uW,gDx.xz/SPAN,gDy.xz/SPAN),nf=TG(tNoise,p.xz*.19,gDx.xz*.19,gDy.xz*.19);
- vec3 fc=decodeC(wc),n=decodeN(wn),c=fc*(.62+.42*nf.a+.34*nf.r)*(.80+.4*wn.b),N=wc.a>.3?normalize(n-vec3(nf.g-.5,0.,nf.b-.5)*.9*wc.a):n;float r=.93,ao=wn.a,near=1.-smoothstep(9.,17.,gD);
+{setup();vec3 p=vW;float y=p.y;vec2 uW=(p.xz-uPlace.xy)/uPlace.z+.5;vec4 wc=TG(tWC,uW,gDx.xz/uPlace.z,gDy.xz/uPlace.z),wn=TG(tWN,uW,gDx.xz/uPlace.z,gDy.xz/uPlace.z),nf=TG(tNoise,p.xz*.19,gDx.xz*.19,gDy.xz*.19);
+ vec3 fc=decodeC(wc),n=decodeN(wn),c=fc*(.62+.42*nf.a+.34*nf.r)*(.80+.4*wn.b),N=wc.a>.3?normalize(n-vec3(nf.g-.5,0.,nf.b-.5)*.9*wc.a):n;float r=.93,ao=wn.a,near=NEAR_K*(1.-smoothstep(9.,17.,gD));
  if(near>0.){vec4 W0=textureLod(tW0,uW,0.),W1=textureLod(tW1,uW,0.);float wv=(nf.r-.5)*.4,land=step(-.08,y);float w[7];w[0]=.30;w[1]=W0.b*(.75+.5*nf.b);w[2]=W0.a*(.8+.6*nf.a);w[3]=(W0.g+wv)*land*1.2;w[4]=W1.r*land;w[5]=W1.g*1.1;w[6]=y<.1?.6:0.;float rk=W0.r+wv*.7;int m=0;float b=w[0],s=0.;for(int i=1;i<7;i++){if(w[i]>b){s=b;b=w[i];m=i;}else s=max(s,w[i]);}
   vec4 t;vec3 g;if(rk>max(b,.35)){s=b;b=rk;project3(n);vec3 q;vec2 a;tri(step(W1.b,.5),p,gDx,gDy,.31,q,a);t=vec4(fc*(.55+.95*a.x*.6+.5*a.y*.6),a.x);g=q;}else{vec2 u=p.xz/T_SCAN,x=gDx.xz/T_SCAN,z=gDy.xz/T_SCAN;float M=float(m);t=TL(L_SCAN+M,u,x,z);t.rgb*=t.rgb*.625*toward(m,fc,.45);vec4 q=TL(L_SLOPE+floor(M*.5),u,x,z);vec2 h=(mod(M,2.)>.5?q.zw:q.xy)*2.-1.;g=vec3(h.x,0.,h.y);}
   float k=near*mix(.45,1.,smoothstep(0.,.12,b-s));c=mix(c,t.rgb*(.84+.32*nf.a),k);N=normalize(mix(N,normalize(n-g*.9),k));ao*=mix(1.,mix(.5,1.,smoothstep(.12,.58,t.a)),k);
   if(uShore>.5&&y<1.2){float wet=(1.-smoothstep(.10,.42,y+(nf.a-.5)*.4))*land*(1.-W0.r);c*=1.-.5*wet;r=mix(r,.42,wet);}}
  washed(p,.5,nf.g,wc.a,c,r);gC=c;gR=r;gAO=ao;gN=N;}
 #else
-{setup();vec3 p=vW;float y=p.y;vec2 uW=p.xz/SPAN+.5;vec4 wc=TG(tWC,uW,gDx.xz/SPAN,gDy.xz/SPAN),wn=TG(tWN,uW,gDx.xz/SPAN,gDy.xz/SPAN);
- vec3 fc=decodeC(wc),n=decodeN(wn),c=fc,N=n;float r=.93,ao=wn.a,far=smoothstep(30.,52.,gD);
+{setup();vec3 p=vW;float y=p.y;vec2 uW=(p.xz-uPlace.xy)/uPlace.z+.5;vec4 wc=TG(tWC,uW,gDx.xz/uPlace.z,gDy.xz/uPlace.z),wn=TG(tWN,uW,gDx.xz/uPlace.z,gDy.xz/uPlace.z);
+ vec3 fc=decodeC(wc),n=decodeN(wn),c=fc,N=n;float r=.93,ao=wn.a,far=max(1.-NEAR_K,smoothstep(30.,52.,gD));
  vec4 nf=TG(tNoise,p.xz*.19,gDx.xz*.19,gDy.xz*.19);
  if(far>0.){float k=1.-smoothstep(160.,420.,gD);c*=mix(1.,.62+.42*nf.a+.34*nf.r,k*.9)*(.80+.4*wn.b);if(wc.a>.3){N=normalize(n-vec3(nf.g-.5,0.,nf.b-.5)*.9*wc.a*k);washed(p,.5,nf.g,wc.a,c,r);}}
  if(far<1.){
@@ -110,13 +109,16 @@ const FAR = /* glsl */`{gE=vec3(0.);vec3 p=vW,n=normalize(vNw);vec4 a=texture2D(
  float w=smoothstep(.34,.50,a.g*.45+b.r*.35+d.g*.2+smoothstep(120.,60.,p.y)*.12),st=smoothstep(.44,.56,e.r*.4+d.b*.35+b.b*.25+smoothstep(.95,.75,n.y)*.2);
  vec3 c=mix(vec3(.30,.185,.095),vec3(.50,.45,.375),st);c=mix(c,vec3(.115,.130,.045),smoothstep(.45,.58,e.g*.5+d.a*.5)*.8);c=mix(c,mix(vec3(.040,.062,.022),vec3(.105,.135,.045),e.a*.6+d.r*.4),w*.8);c=mix(c,vec3(.30,.29,.22),step(p.y,-.3));
  gC=c*(.8+.4*d.r);gR=.95;gAO=mix(.7,1.,b.r);gN=normalize(n-vec3(d.a-.5,0.,d.b-.5)*.9-vec3(b.a-.5,0.,b.g-.5)*.5);}`;
-const MODES = { ground: GROUND, rock: ROCK, far: FAR };
+// distant = ground that is never seen from close by: its baked picture alone
+const MODES = { ground: '#define NEAR_K 1.\n' + GROUND, distant: '#define NEAR_K 0.\n' + GROUND, rock: ROCK, far: FAR };
 // Lookups sit inside branches, so they pass explicit gradients. SwiftShader (headless pictures) ignores anisotropy on those and gets the plain call.
 let isSoft; const soft = (r) => (isSoft ??= (() => { const g = r.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software/i.test(String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER))); })());
-export function terrainMaterial(ctx, mode, { shore = 1 } = {}) {
-  const tx = terrainTextures(ctx), m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), rock = mode === 'rock';
-  const u = (m.userData.uniforms = { tLay: { value: tx.layers }, tNoise: { value: tx.noise }, uMean: { value: tx.mean }, tWC: { value: tx.color || null }, tWN: { value: tx.normal || null }, tW0: { value: tx.w0 || null }, tW1: { value: tx.w1 || null }, uShore: { value: shore }, uSunCol: ctx.uniforms.uSunCol });
-  m.customProgramCacheKey = () => 'bay-terrain-' + mode;
+// share: how much of it is shown while two forms change over ({ value }): k > 0 shows the pixels below k, k < 0 all the others
+// world: the baked pictures of its square (squarePictures), without it the bay's
+export function terrainMaterial(ctx, mode, { shore = 1, world = null, share = null } = {}) {
+  const tx = terrainTextures(ctx), px = world || tx, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), rock = mode === 'rock';
+  const u = (m.userData.uniforms = { tLay: { value: tx.layers }, tNoise: { value: tx.noise }, uMean: { value: tx.mean }, tWC: { value: px.color || null }, tWN: { value: px.normal || null }, tW0: { value: px.w0 || null }, tW1: { value: px.w1 || null }, uPlace: { value: px.place || new THREE.Vector4(0, 0, 1, 1) }, uShore: { value: shore }, uSunCol: ctx.uniforms.uSunCol });
+  if (share) u.uShow = share; m.customProgramCacheKey = () => `bay-terrain-${mode}${share ? '-share' : ''}`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW,vNw;${rock ? 'attribute vec4 aK;varying vec4 vK;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -125,8 +127,8 @@ export function terrainMaterial(ctx, mode, { shore = 1 } = {}) {
  wp=batchingMatrix*wp;
  #endif
  vW=(modelMatrix*wp).xyz;vNw=(vec4(transformedNormal,0.)*viewMatrix).xyz;}${rock ? 'vK=aK;' : ''}`);
-    let q = s.fragmentShader.replace('#include <common>', `#include <common>\n#define MIP ${(ctx.quality.taa ? ctx.quality.scale * 0.785 : 1).toFixed(3)}\n${soft(ctx.renderer) ? '#define TG(t,u,x,y) texture2D(t,u)\n#define TL(l,u,x,y) texture(tLay,vec3(u,l))' : '#define TG(t,u,x,y) textureGrad(t,u,x,y)\n#define TL(l,u,x,y) textureGrad(tLay,vec3(u,l),x,y)'}\n${LIB}${rock ? 'varying vec4 vK;' : ''}`)
-      .replace('#include <color_fragment>', `${MODES[mode]}\ndiffuseColor.rgb*=gC;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
+    let q = s.fragmentShader.replace('#include <common>', `#include <common>\n#define MIP ${(ctx.quality.taa ? ctx.quality.scale * 0.785 : 1).toFixed(3)}\n${soft(ctx.renderer) ? '#define TG(t,u,x,y) texture2D(t,u)\n#define TL(l,u,x,y) texture(tLay,vec3(u,l))' : '#define TG(t,u,x,y) textureGrad(t,u,x,y)\n#define TL(l,u,x,y) textureGrad(tLay,vec3(u,l),x,y)'}\n${LIB}${rock ? 'varying vec4 vK;' : ''}${share ? 'uniform float uShow;' : ''}`)
+      .replace('#include <color_fragment>', `${share ? '{float q=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(uShow>=0.?q>=uShow:q<-uShow)discard;}\n' : ''}${MODES[mode]}\ndiffuseColor.rgb*=gC;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <normal_fragment_maps>', 'if(!(dot(gN,gN)>.5))gN=vec3(0.,1.,0.);normal=normalize((viewMatrix*vec4(gN,0.)).xyz);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=gE;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO;reflectedLight.indirectSpecular*=gAO*gAO;reflectedLight.directDiffuse*=mix(1.,gAO,.35);');
     // unlit lamps and faces turned from the sun cost nothing, and matte ground skips the glossy sky lookup

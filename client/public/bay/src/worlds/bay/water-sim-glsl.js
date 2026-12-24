@@ -1,4 +1,5 @@
 // Small passes of the sea: wave tiles, foam and noise tile, caustics, ripples around the player, long trails, particles.
+import { BED_GLSL } from '../../island/seaLayers.js';
 import { GLSL_NOISE } from '../../core/noise.js';
 export const N_WAVES = 48, MAX_BODIES = 10, MAX_DROPS = 24, MAX_STAMPS = 12;
 export const VS_QUAD = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -40,13 +41,14 @@ float bodyMask(vec2 p,vec4 b,vec2 s){ vec2 d=p-b.xy; float x=dot(d,b.zw),z=dot(d
 // Wave equation on a window that scrolls with the player. r height, g velocity per step, b foam, a stirred energy (the glow).
 // uD: x, z, radius (negative: stir only), strength.
 export const FS_SIM = /* glsl */`
-varying vec2 vUv; uniform sampler2D tS,tHF; uniform vec2 uShift,uCentre; uniform float uSize,uRes,uC,uHalf; uniform int uNB,uND;
+varying vec2 vUv; uniform sampler2D tS; uniform vec2 uShift,uCentre; uniform float uSize,uRes,uC; uniform int uNB,uND;
 uniform vec4 uB0[${MAX_BODIES}],uB1[${MAX_BODIES}],uBS[${MAX_BODIES}],uD[${MAX_DROPS}];
 ${BODY}
+${BED_GLSL}
 vec4 S(vec2 o){ vec2 u=vUv+uShift+o/uRes; if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))) return vec4(0.); return textureLod(tS,u,0.); }
 void main(){
   vec2 p=uCentre+(vUv-.5)*uSize; vec4 c=S(vec2(0.)),l=S(vec2(-1,0)),r=S(vec2(1,0)),d=S(vec2(0,-1)),u=S(vec2(0,1));
-  float bed=textureLod(tHF,(p+uHalf)/(2.*uHalf),0.).x;
+  float bed=bedAt(p);
   float k=uC*clamp(-bed*1.6,.12,1.);
   c.y+=k*(l.x+r.x+d.x+u.x-4.*c.x)+.05*((l.y+r.y+d.y+u.y)*.25-c.y)-.0045*c.x; c.y*=.9962; c.x=(c.x+c.y)*.9992;
   c.z=mix(c.z,(l.z+r.z+d.z+u.z)*.25,.12)*.9925; c.w=mix(c.w,(l.w+r.w+d.w+u.w)*.25,.06)*.989+smoothstep(.0022,.011,abs(c.y))*.045;

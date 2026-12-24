@@ -1,12 +1,12 @@
 // The Bay: pines, limestone and turquoise water. What the world core (world.js) needs to know about this place.
-import * as layout from './layout.js'; import { BAY_GROUND } from './ground.js'; import { clamp } from '../../core/noise.js'; import { SKY } from './sky.js';
+import * as layout from './layout.js'; import { BAY_GROUND } from './ground.js'; import { boundIsland } from '../../island/bounds.js'; import { SKY } from './sky.js';
 const L = layout;
 export default {
   id: 'bay', layout, ground: BAY_GROUND, sky: SKY, air: { density: 0.55, radius: 560, top: 150, blur: [110, 1100] }, spawn: L.SPAWN,
   modules: { terrain: () => import('./terrain.js'), vegetation: () => import('./vegetation.js'), water: () => import('./water.js'), buildings: () => import('./buildings.js'), boats: () => import('./boats.js'), life: () => import('./life.js'), character: () => import('../../assets/character.js'), audio: () => import('../../assets/audio.js') },
   // Built in this order: later parts ask the earlier ones where there is room.
   steps: [['terrain'], ['water'], ['buildings'], ['vegetation'], ['life'], ['boats']],
-  bound(p) { const m = L.REACH; p.x = clamp(p.x, m.x0, m.x1); p.z = clamp(p.z, m.z0, m.z1); },
+  bound: boundIsland,
   boats: { kayak: { ...L.DINGHY_SPAWN, color: '#d8622a' }, catamaran: { ...L.CAT_SPAWN } },
   bikes: [{ x: -117.2, z: 187.9, yaw: 0.55, color: '#2f7f7a' }, { x: -118.6, z: 188.4, yaw: 0.63, color: '#d0603a' }],
   // Metres to the water's edge, for the sound of the waves.

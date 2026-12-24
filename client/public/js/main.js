@@ -79,6 +79,7 @@ import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/invite
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { isBayRoute, loadBayRide, loadBayWalk } from "./bay/bayRoute.js";
+import { startPlace } from "./bay/startPlace.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
@@ -703,6 +704,7 @@ async function walkInBay() {
       timeMode,
       sound: () => audio.settings,
       isBlocked: (name) => app.blocklist.has(name),
+      at: startPlace(location.search),
       onTimeMode: (mode) => writeSetting(TIME_KEY, mode),
       onSound: (change) => changeAudio(change),
       onLeave: () => location.reload(),

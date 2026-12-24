@@ -101,6 +101,16 @@ export class BayView {
     return !this.#drawn;
   }
 
+  /** Whether land around the rider is still being made. */
+  get landComing() {
+    return this.#world?.areas?.busy ?? false;
+  }
+
+  /** Takes an area of the island away and makes it anew, for the bench. Settles when it is there again. */
+  reloadArea(id) {
+    return this.#world.areas.reload(id);
+  }
+
   get engine() {
     return { renderer: this.#world?.ctx?.renderer };
   }

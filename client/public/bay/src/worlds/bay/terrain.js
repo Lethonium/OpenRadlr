@@ -2,7 +2,7 @@
 import * as THREE from '../../../lib/three.module.min.js';
 import { batch, simplify, DEPTH } from '../../assets/lod.js';
 import * as L from './layout.js'; import { terrainTextures } from './terrain-textures.js'; import { terrainMaterial } from './terrain-material.js';
-import { groundData, maskTextures, groundTiles, farGeometry, karstAt } from './terrain-maps.js';
+import { groundData, maskTextures, groundTiles, karstAt } from './terrain-maps.js';
 import { rockSet, placeRocks, rockMatrix, rockColliders } from './terrain-rocks.js'; import { wallPieces } from './terrain-isles.js'; import { traceCoast, traceCrown, drawBack, coastPieces } from './terrain-coast.js';
 import { buildCave, roofColliders, caveInfo, hollow, near, doorway } from './terrain-cave.js';
 const tick = () => new Promise((r) => setTimeout(r)), K = L.CAVE;
@@ -15,7 +15,6 @@ export async function createWorld(ctx) {
   const depth = DEPTH(), sets = [], add = (m, order, cast = true) => { m.renderOrder = order; m.castShadow = cast; m.receiveShadow = true; m.customDepthMaterial = depth; root.add(m); if (m.levels) sets.push(m.levels); return m; };
   const tiles = groundTiles(D, q.detail, HOLES, gone); mark('tiles'); await tick(); const G = terrainMaterial(ctx, 'ground');
   add(batch(ctx, tiles.map((t) => ({ levels: t.levels })), G, { name: 'bay-ground', dist: [26, 80, 210, 1e9], shift: { near: [2.2, 1, 1e9], far: [1, 9, 1e9], mirror: [2.5, 2, 1e9] }, cull: (i, d, p) => (p > 0 && tiles[i].hi < (p === 3 ? 0 : -2.5)) }), 2); await tick();
-  const far = new THREE.Mesh(farGeometry(D), terrainMaterial(ctx, 'far')); far.name = 'bay-far'; far.renderOrder = 3; far.receiveShadow = far.castShadow = false; far.frustumCulled = false; root.add(far); mark('far');
   const rock = terrainMaterial(ctx, 'rock'), shapes = rockSet(); await tick(); mark('shapes');
   const rocks = placeRocks(ctx, D, runs), big = { x: K.mouth[0] + 11.5, z: K.mouth[1] + 12.5, s: 2.9 }; rocks.push({ kind: 'block', x: big.x, z: big.z, y: -0.55, s: big.s, sx: 1.05, sy: 1.15, sz: 1, yaw: 0.7, tx: 0.1, tz: -0.08, shape: 1 }); // stands in front of the cave
   for (const [x, z, y, s, yaw] of [[231.5, 330.5, 9.6, 4.6, 0.4], [226.5, 331.5, 9.0, 3.6, 1.2]]) rocks.push({ kind: 'block', x, z, y, s, sx: 1.1, sy: 0.95, sz: 1, yaw, tx: 0.1, tz: 0.05, shape: 2 }); // over the entrance

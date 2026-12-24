@@ -8,6 +8,15 @@ import { Bicycle } from './bike.js';
 import { Lights } from './torch.js';
 import { Pacer } from './core/pacer.js';
 import { release } from './core/release.js';
+import { getQuality } from './core/quality.js';
+import { AreaHost } from './island/areaHost.js';
+import { AreaLoader } from './island/areaLoader.js';
+import { Fade } from './island/fade.js';
+import { FarForm } from './island/farForm.js';
+import { areaAt, areaOf } from './island/grid.js';
+import { openGround } from './island/openGround.js';
+import { Slices } from './island/slices.js';
+import { buildPlain, plainSurface } from './worlds/plain/index.js';
 import { rng } from './core/noise.js';
 import BAY from './worlds/bay/index.js';
 
@@ -42,12 +51,19 @@ export class World {
     await stage(0);
     const names = Object.keys(def.modules), loaded = await Promise.all(names.map((n) => def.modules[n]()));
     const mods = (this.mods = Object.fromEntries(names.map((n, i) => [n, loaded[i]]))); this.stay();
-    const ctx = (this.ctx = createContext(this.canvas, this.o.quality, def));
-    this.scene = ctx.scene; this.camera = ctx.camera; this.pipe = ctx.pipeline; this.hf = ctx.heightfield;
+    const { detail } = getQuality(this.o.quality, null), fields = await openGround((this.loader = new AreaLoader({ detail })), detail); this.stay();
+    const ctx = (this.ctx = createContext(this.canvas, this.o.quality, def, fields));
+    this.scene = ctx.scene; this.camera = ctx.camera; this.pipe = ctx.pipeline; this.hf = ctx.ground;
     this.audio = mods.audio.createAudio(); this.audio.muted = !!this.o.muted;
     for (let i = 0; i < def.steps.length; i++) { await stage(i + 1); for (const part of def.steps[i]) await this.addPart(part); }
+    this.far = new FarForm(ctx, fields.distant, ctx.heightfield); this.far.setNear(def.id, 1); this.scene.add(this.far.object); await this.rest();
     await stage(def.steps.length + 1);
     this.water = this.parts.water; this.col = new Colliders(Object.values(this.parts).flatMap((p) => p.colliders || []));
+    this.areas = new AreaHost({
+      loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, keep: [def.id], build: (id, made) => buildPlain(ctx, areaOf(id), made),
+      show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
+    });
+    this.shown = new Map(); this.waterOf = (id) => (id === def.id ? fields.water : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.shown.get(id)?.setNear(near); } });
     this.moorBoats(); this.bikes = def.bikes.map((b) => new Bicycle(this, b)); this.initDrops();
     const rig = await this.makePerson(this.o.figure);
     this.player = new Player(this, rig); this.player.cam = this.camera; this.players = [this.player]; this.hearBody(this.player); this.toSpawn();
@@ -103,6 +119,11 @@ export class World {
   // --- the person --------------------------------------------------------------
   toSpawn() { const s = this.def.spawn; this.player.place(s.x, s.z, s.yaw, s.y); }
   /** Back to the jetty, with the kayak at its mooring: the way out for somebody who is stuck. */
+  /** Puts the person anywhere on the island. Settles when the ground there is built. */
+  async goTo({ x, z }) {
+    const put = () => this.player.place(x, z, 0); let there = false; put(); this.areaIn = 0; this.tendAreas(0);
+    this.areas.settled(areaAt(x, z).id).then(() => (there = true)); while (!there && !this.left) { this.tendAreas(1); await this.rest(); } put(); // the second time on its near ground
+  }
   backToJetty() { this.toSpawn(); const k = this.def.boats.kayak, b = this.boats[0]; b.pos.set(k.x, 0, k.z); b.yaw = k.yaw; b.vel.set(0, 0, 0); b.yawVel = b.roll = b.pitch = 0; b.pose(1, this); }
   interact(second = false) { const a = this.player.action(); (second ? a?.second : a)?.run(); }
   toggleView() { const P = this.player; P.fp = !(P.fp || P.dist < 1); if (!P.fp) P.dist = Math.max(P.dist, 3.2); }
@@ -146,7 +167,7 @@ export class World {
   paddleFx(b, side) { const s = side === 'left' || side < 0 ? -1 : 1, p = _v.set(s * (b.halfWidth + 0.45), 0, b.rig.seats.stern.z - 0.55).applyMatrix4(b.object.matrixWorld); this.ripple(p.x, p.z, 0.55, 0.28); this.emit(p.x, 0.03, p.z, 7, 1.1, 0.6); this.sound('paddle', { pos: p.clone(), strength: 1, side: s }); }
   ripple(x, z, s, r) { this.water?.addRipple?.(x, z, s, r); }
   waterAt(x, z) { return this.water?.heightAt?.(x, z) || 0; }
-  surfaceAt(x, z) { return this.parts.terrain?.surfaceAt?.(x, z) || 'gravel'; }
+  surfaceAt(x, z) { return areaAt(x, z)?.id === this.def.id ? this.parts.terrain?.surfaceAt?.(x, z) || 'gravel' : plainSurface(this.hf, x, z); }
   sound(name, opts) { this.audio?.trigger(name, opts); }
   notice(id) { this.o.onNotice?.(id); }
   /** Browsers allow sound only after a click or a key press: call this from one. */
@@ -174,10 +195,16 @@ export class World {
     u.uTime.value = this.time; u.uGust.value = 0.45 + 0.3 * Math.sin(this.time * 0.11) + 0.2 * Math.sin(this.time * 0.37 + 1);
     this.onFrame?.(dt); this.ctx.tick = (this.ctx.tick || 0) + 1; this.draw(dt); this.hear(dt);
   }
+  // Areas come and go around the person. Not before everything is ready: the start waits for the bay alone.
+  tendAreas(dt) {
+    this.far.update(dt); if (!this.built) return; const P = this.player, at = this.free ? this.camera.position : P.pos;
+    if ((this.areaIn = (this.areaIn ?? 0) - dt) <= 0) { this.areaIn = 0.25; this.areas.update(at.x, at.z, -P.yaw); }
+    this.areas.run(); this.fade.step(dt); for (const part of this.shown.values()) part.update(dt); this.ctx.sea.update(dt, at.x, at.z, this.waterOf);
+  }
   draw(dt) {
     const c = this.ctx, P = this.player, cam = this.camera, at = cam.position; if (!this.free) P.camera(cam, dt);
     const env = (this.env ??= { player: { pos: P.pos, vel: P.vel, mode: '' }, boats: this.boats, underwater: false, others: null }); env.player.mode = P.mode; env.underwater = at.y < 0;
-    for (const p of Object.values(this.parts)) p.update?.(dt, this.time, env);
+    this.tendAreas(dt); for (const p of Object.values(this.parts)) p.update?.(dt, this.time, env);
     this.lights.view(P, cam);
     // indoors and under water the eye gets used to the dark
     const inside = this.parts.buildings?.inside?.(at.x, at.z, at.y) ? 1 : 0; P.indoor = (P.indoor || 0) + (inside - (P.indoor || 0)) * (1 - Math.exp(-2.5 * dt)); P.deep = (P.deep || 0) + ((at.y < -0.05 ? 1 : 0) - (P.deep || 0)) * (1 - Math.exp(-3 * dt));
@@ -207,7 +234,7 @@ export class World {
 
   /** Gives everything back; a world that is still loading stops at its next step first. */
   async quit() {
-    this.left = true; if (!this.built) await this.ready?.catch(() => {}); this.pause(); for (const b of this.bikes) b.sound?.dispose(); this.audio?.dispose?.(); this.pipe?.dispose();
-    if (!this.ctx) return; for (const p of Object.values(this.parts)) p.dispose?.(); this.ctx.sky.dispose(); release(); this.ctx.renderer.dispose(); this.ctx.renderer.forceContextLoss();
+    this.left = true; if (!this.built) await this.ready?.catch(() => {}); this.pause(); (this.areas ?? this.loader)?.dispose(); for (const b of this.bikes) b.sound?.dispose(); this.audio?.dispose?.(); this.pipe?.dispose();
+    if (!this.ctx) return; for (const p of Object.values(this.parts)) p.dispose?.(); this.far?.dispose(); this.ctx.sea.dispose(); this.ctx.sky.dispose(); release(); this.ctx.renderer.dispose(); this.ctx.renderer.forceContextLoss();
   }
 }

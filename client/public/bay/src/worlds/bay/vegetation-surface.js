@@ -1,9 +1,10 @@
 // The ground that plants stand on: the height map, and along the shore the top of the rock mesh that the terrain builder sweeps along it.
 import * as THREE from '../../../lib/three.module.min.js';
 import { clamp } from '../../core/noise.js';
+import { HALF } from '../../island/grid.js';
 const C = 0.5, M = 64, NONE = -1e8, _n = new THREE.Vector3();
 export function plantGround(ctx, terrain) {
-  const hf = ctx.heightfield, base = terrain?.groundAt || ((x, z) => hf.heightAt(x, z)), tiles = new Map(), mesh = terrain?.object?.getObjectByName('bay-coast'); let li = 1e9, lj = 0, lt = null;
+  const own = terrain?.groundAt || ((x, z) => ctx.heightfield.heightAt(x, z)), base = (x, z) => (Math.abs(x) <= HALF && Math.abs(z) <= HALF ? own(x, z) : ctx.ground.heightAt(x, z)), tiles = new Map(), mesh = terrain?.object?.getObjectByName('bay-coast'); let li = 1e9, lj = 0, lt = null;
   const tile = (i, j, make) => { if (i === li && j === lj && (lt || !make)) return lt; const k = (i + 512) * 2048 + j + 512; let t = tiles.get(k); if (!t && make) tiles.set(k, (t = new Float32Array(M * M).fill(NONE))); li = i; lj = j; return (lt = t); };
   if (mesh?.levels) { // draw every triangle that looks up into a grid of highest points
     const P = mesh.geometry.attributes.position.array, I = mesh.geometry.index.array; for (const ids of mesh.levels.ids) { if (ids[0] < 0) continue; const g = mesh._geometryInfo[ids[0]]; for (let k = g.start; k < g.start + g.count; k += 3) {

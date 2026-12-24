@@ -5,7 +5,7 @@ import { FullScreenQuad } from '../../../lib/addons/postprocessing/Pass.js';
 import { Mirrors } from '../../core/mirrors.js'; import { rng, clamp, lerp, smoothstep } from '../../core/noise.js';
 import { N_WAVES, MAX_BODIES, MAX_DROPS, MAX_STAMPS, VS_QUAD, FS_TILE, FS_NOISE, VS_CAUSTIC, FS_CAUSTIC, FS_SIM, FS_DERIVE, FS_TRAIL, FS_BLUR, VS_MOTES, FS_MOTES } from './water-sim-glsl.js';
 import { MAX_HOLES, VS_WATER, FS_WATER, LEVELS, LEAN_HEIGHT, LEAN_MAIN } from './water-glsl.js'; import { leanSurface, Probe } from '../../core/lean-water.js';
-import { SWELL, LAP_T, seaMap, seaSight, lapHeight, caveMask } from './water-maps.js';
+import { SWELL, LAP_T, seaSight, lapHeight, caveMask } from './water-maps.js';
 
 const TILE_A = 33.7, TILE_B = 5.3, RIP = 51.2, TRAIL = 288, STEP = 1 / 60, WAVE_SPEED = 1.1, G = 9.81, SIGMA = 7.4e-5, TAU = Math.PI * 2;
 const omega = (k) => Math.sqrt(G * k + SIGMA * k * k * k);
@@ -23,7 +23,7 @@ function waveSet(seed, size, lo, hi, rms, dir, fall, wide) {
 }
 
 export async function createWorld(ctx, opts = {}) {
-  const { quality, sky, uniforms: U, layout: L } = ctx, R = ctx.renderer, lean = !!quality.lean, tier = lean ? 0 : quality.water ?? 2, map = await seaMap(ctx);
+  const { quality, sky, uniforms: U, layout: L } = ctx, R = ctx.renderer, lean = !!quality.lean, tier = lean ? 0 : quality.water ?? 2, map = ctx.sea;
   await new Promise((r) => setTimeout(r)); const sight = seaSight(ctx), wdir = new THREE.Vector2(U.uWind.value.x, U.uWind.value.z).normalize(), wa = Math.atan2(wdir.y, wdir.x);
   const hf = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false }, mip = { ...hf, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(R.capabilities.getMaxAnisotropy(), quality.aniso * 2, 12) }, RT = (n, o) => new THREE.WebGLRenderTarget(n, n, o);
   // wave tiles
@@ -39,8 +39,7 @@ export async function createWorld(ctx, opts = {}) {
   // ripple window around the player, and the long trails
   const N = tier ? 512 : 256, simOpt = { type: THREE.FloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, lin = { ...hf, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
   let S0 = RT(N, simOpt), S1 = RT(N, simOpt), T0 = RT(384, lin), T1 = RT(384, lin); const ripRT = RT(N, { ...mip, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 4 }), glowRT = RT(N / 2, lin);
-  const hfTex = { value: ctx.heightfield.texture }, half = { value: ctx.heightfield.half };
-  const simQ = quad(FS_SIM, { tS: { value: null }, tHF: hfTex, uShift: { value: new THREE.Vector2() }, uCentre: { value: new THREE.Vector2() }, uSize: { value: RIP }, uRes: { value: N }, uC: { value: (WAVE_SPEED * STEP * N / RIP) ** 2 }, uHalf: half, uNB: { value: 0 }, uND: { value: 0 }, uB0: { value: v4(MAX_BODIES) }, uB1: { value: v4(MAX_BODIES) }, uBS: { value: v4(MAX_BODIES) }, uD: { value: v4(MAX_DROPS) } }), su = simQ.material.uniforms;
+  const simQ = quad(FS_SIM, { tS: { value: null }, ...map.uniforms, uShift: { value: new THREE.Vector2() }, uCentre: { value: new THREE.Vector2() }, uSize: { value: RIP }, uRes: { value: N }, uC: { value: (WAVE_SPEED * STEP * N / RIP) ** 2 }, uNB: { value: 0 }, uND: { value: 0 }, uB0: { value: v4(MAX_BODIES) }, uB1: { value: v4(MAX_BODIES) }, uBS: { value: v4(MAX_BODIES) }, uD: { value: v4(MAX_DROPS) } }), su = simQ.material.uniforms;
   const derQ = quad(FS_DERIVE, { tS: { value: null }, uRes: { value: N }, uSize: { value: RIP } }), glowQ = quad(FS_DERIVE, { tS: { value: null }, uRes: { value: N }, uSize: { value: RIP } }, { defines: { GLOW: 1 } });
   const trailQ = quad(FS_TRAIL, { tS: { value: null }, uShift: { value: new THREE.Vector2() }, uCentre: { value: new THREE.Vector2() }, uSize: { value: TRAIL }, uDt: { value: 0 }, uPx: { value: 1 / 384 }, uN: { value: 0 }, uA: { value: v4(MAX_STAMPS) }, uB: { value: v4(MAX_STAMPS) } }), qu = trailQ.material.uniforms;
   // reflection: broken up by the waves anyway, so it can be small
@@ -50,10 +49,10 @@ export async function createWorld(ctx, opts = {}) {
   const swell = SWELL.map(([len, share, d], i) => { const k = TAU / len, r = Math.PI + d; return { x: Math.cos(r) * k, z: Math.sin(r) * k, a: share, w: omega(k), p: i * 1.9 }; });
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; const val = (v) => ({ value: v }), M4 = () => val(new THREE.Matrix4()), V3 = (...p) => val(new THREE.Vector3(...p));
   const u = {
-    tColor: val(null), tDepth: val(null), tRefl: val(null), tReflD: val(null), tA: val(tiles[0].rt.texture), tB: val(tiles[1].rt.texture), tC: val(causticRT.texture), tR: val(ripRT.texture), tHF: hfTex, tS0: val(null), tS1: val(null), tG: val(glowRT.texture), tM: val(map.texture), tN: val(noiseRT.texture), tT: val(T0.texture),
+    tColor: val(null), tDepth: val(null), tRefl: val(null), tReflD: val(null), tA: val(tiles[0].rt.texture), tB: val(tiles[1].rt.texture), tC: val(causticRT.texture), tR: val(ripRT.texture), ...map.uniforms, tS0: val(null), tS1: val(null), tG: val(glowRT.texture), tN: val(noiseRT.texture), tT: val(T0.texture),
     uCamW: M4(), uVP: M4(), uVPr: M4(), uPr: M4(), uM0: M4(), uM1: M4(), uTan: val(new THREE.Vector2()), uJ: val(new THREE.Vector2()), uCam: V3(), uL: V3(), uLCol: U.uSunCol, uHor: U.uHor, uZen: U.uZen, uGlow: sky.uniforms.uGlow, uNight: U.uNight, uFog: val(sky.fogColor),
     uDeep: V3(0.004, 0.054, 0.176), uTurq: V3(0.010, 0.190, 0.190), uUw: V3(), uRip: V3(0, 0, RIP), uTr: V3(0, 0, TRAIL), uSw: val(v4(swell.length)), uHole: val(v4(MAX_HOLES)), uHoleS: val(Array.from({ length: MAX_HOLES }, () => new THREE.Vector2(1, 1))), uNH: val(0), uNF: val(new THREE.Vector2()), uPx: val(new THREE.Vector2()), uWdir: val(wdir), uTile: val(new THREE.Vector2(TILE_A, TILE_B)),
-    uMouth: val(new THREE.Vector2(...L.CAVE.mouth)), uCave: val(new THREE.Vector4(L.CAVE.x, L.CAVE.z, L.CAVE.r, 0)), uT: val(0), uLap: val(0), uWindK: val(1), uClar: val(1), uFogD: val(0), uShadow: val(0), uHasR: val(0), uHalf: half, uFoam: val(1), uTan2: val(0), uTop: val(0.5), uHA: val(tiles[0].high), uCap: val(0), uBio: val(0.6), uBioN: val(0), uSea: val(0),
+    uMouth: val(new THREE.Vector2(...L.CAVE.mouth)), uCave: val(new THREE.Vector4(L.CAVE.x, L.CAVE.z, L.CAVE.r, 0)), uT: val(0), uLap: val(0), uWindK: val(1), uClar: val(1), uFogD: val(0), uShadow: val(0), uHasR: val(0), uFoam: val(1), uTan2: val(0), uTop: val(0.5), uHA: val(tiles[0].high), uCap: val(0), uBio: val(0.6), uBioN: val(0), uSea: val(0),
     uLampP: val(new THREE.Vector4()), uLampD: V3(0, 0, -1), uPl: val(new THREE.Vector4()),
   };
   const waterQ = new FullScreenQuad(new THREE.ShaderMaterial({ defines: { ...LEVELS[tier] }, vertexShader: VS_WATER, fragmentShader: FS_WATER, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
@@ -154,7 +153,7 @@ export async function createWorld(ctx, opts = {}) {
   // Values of the moment that do not depend on the way of drawing. C = the eye.
   function values(C) {
     const gust = U.uGust.value, night = U.uNight.value; u.uL.value.copy(sky.lightDir); u.uWindK.value = st.wind * (0.5 + 0.8 * gust); u.uCap.value = smoothstep(0.55, 0.95, gust * Math.min(1.3, st.wind)); u.uBio.value = st.glow; u.uSea.value = (st.sea || 0) * smoothstep(0.3, 0.9, night); u.uBioN.value = st.glow * smoothstep(0.15, 0.85, night); u.uCave.value.w = st.glow * (0.55 + 0.45 * night);
-    { const d = smoothstep(3, 16, -ctx.heightfield.heightAt(C.x, C.z)); u.uUw.value.set(lerp(0.014, 0.005, d), lerp(0.235, 0.125, d), lerp(0.265, 0.27, d)); }
+    { const d = smoothstep(3, 16, -ctx.ground.heightAt(C.x, C.z)); u.uUw.value.set(lerp(0.014, 0.005, d), lerp(0.235, 0.125, d), lerp(0.265, 0.27, d)); }
     const s0 = sky.sun.shadow, s1 = sky.far.shadow, on = !!(sky.sun.castShadow && s0.map && s1.map); u.uShadow.value = on ? 1 : 0; u.tS0.value = s0.map.texture; u.tS1.value = s1.map.texture; u.uM0.value.copy(s0.matrix); u.uM1.value.copy(s1.matrix);
     let n = 0; for (const o of boats) { const H = o.hulls, k = H ? H.length : 1, m = o.object.matrixWorld.elements; if (Math.hypot(m[12] - C.x, m[14] - C.z) > 140) continue; o.object.updateWorldMatrix(true, false); const l = Math.hypot(m[0], m[2]) || 1, X = m[0] / l, Z = m[2] / l; for (let i = 0; i < k && n < MAX_HOLES; i++, n++) { const f = H ? H[i] : 0; u.uHole.value[n].set(m[12] + X * f, m[14] + Z * f, X, Z); u.uHoleS.value[n].set(o.halfLength, o.halfWidth); } } u.uNH.value = n;
   }
@@ -164,7 +163,7 @@ export async function createWorld(ctx, opts = {}) {
     focus: null, // optional {x,z}: centre of the ripple window instead of the player or camera
     mirrorCost: { calls: 0, tris: 0 }, map,
     prepare(r, scene, camera, force = false) {
-      const rt = r.getRenderTarget(), ac = r.autoClear; r.autoClear = true; st.last.setFromMatrixPosition(camera.matrixWorld); const { x, y, z } = st.last; map.at(x, z); u.uTop.value = map.amp * 0.95 + tiles[0].high * 2.9 * map.chop * 1.4 + 0.18; st.level = map.d > -2 ? api.heightAt(x, z) : 0; const deep = y < u.uTop.value;
+      const rt = r.getRenderTarget(), ac = r.autoClear; r.autoClear = true; st.last.setFromMatrixPosition(camera.matrixWorld); const { x, y, z } = st.last; const here = map.at(x, z); u.uTop.value = here.amp * 0.95 + tiles[0].high * 2.9 * here.chop * 1.4 + 0.18; st.level = here.d > -2 ? api.heightAt(x, z) : 0; const deep = y < u.uTop.value;
       api.skipped = deep ? false : !sight.test(camera, ctx.view || 0) ? 'view' : opts.parts?.buildings?.lakeInView?.(camera) === false ? 'room' : false; if (deep) { const B = sight.box; B[0] = B[1] = -1; B[2] = B[3] = 1; }
       if (lean) { api.skipped = api.skipped === 'view' ? 'view' : 'room'; u.uPx.value.set(1 / ctx.pipeline.W, 1 / ctx.pipeline.H); surface.visible = api.skipped !== 'view'; if (surface.visible) { drawTiles(r, deep); u.uFogD.value = scene.fog?.density || 0; values(u.uCam.value.copy(st.last)); u.tT.value = T0.texture; surface.follow(x, z); if (y > 0 && quality.probe) (probe ??= new Probe(ctx, surface, 240, quality.probe)).step(r, scene, st.last, quality.probeEvery, () => { eye.copy(st.last); specks(scene); }, () => { for (const o of hidden) o.visible = true; hidden.length = 0; }); } r.setRenderTarget(rt); r.autoClear = ac; return; }
       if (api.skipped !== 'view') { const M = mirrors.get(ctx.view || 0), on = quality.reflect > 0 && !api.skipped, due = on && mirrors.due(M, camera, quality.mirrorEvery || 1, st.last.y >= st.level * (1 - smoothstep(1, 3, Math.abs(st.last.y))) ? 1 : -1, force); if (!on) { M.side = 0; if (!api.skipped) M.has = 0; } if (st.tiled !== ctx.tick || !ctx.tick) { st.tiled = ctx.tick; drawTiles(r, deep, due && quality.mirrorEvery > 1); } if (due) drawMirror(r, scene, camera); } r.setRenderTarget(rt); r.autoClear = ac; u.uFogD.value = scene.fog?.density || 0;
@@ -182,7 +181,7 @@ export async function createWorld(ctx, opts = {}) {
     update(dt, time, env) { if (dt <= 0 && st.time === time) return; const xr = R.xr.enabled; R.xr.enabled = false; try { api.advance(dt, time, env); } finally { R.xr.enabled = xr; } },
     advance(dt, time, env) { st.time = time; u.uT.value = time % 3600; phases(); if (dt > 0) simulate(Math.min(dt, 0.1), env); },
     // Height of the swell and the lap on the shore at a place, in metres. The short chop (a few cm) is left out.
-    heightAt(x, z) { map.at(x, z); const d = map.d, A = map.amp; if (d < -8) return 0; let h = 0; const W = u.uSw.value; for (let i = 0; i < W.length; i++) { const s = W[i]; h += s.z * Math.sin(s.x * x + s.y * z - s.w); } h *= A; return d < 13 ? h + lapHeight(x, z, d, A, -ctx.heightfield.heightAt(x, z), st.time) : h; },
+    heightAt(x, z) { const { d, amp: A } = map.at(x, z); if (d < -8) return 0; let h = 0; const W = u.uSw.value; for (let i = 0; i < W.length; i++) { const s = W[i]; h += s.z * Math.sin(s.x * x + s.y * z - s.w); } h *= A; return d < 13 ? h + lapHeight(x, z, d, A, -ctx.ground.heightAt(x, z), st.time) : h; },
     addRipple: add,
     // [{ object, halfLength, halfWidth, hulls? }]. hulls = sideways offsets of the hulls in metres, hullHalfWidth (or else halfWidth) is then that of ONE hull. object.userData.hulls works too.
     setBoats(l) { boats = (l || []).map((o) => ({ object: o.object, halfLength: o.halfLength, halfWidth: o.hullHalfWidth ?? o.object.userData.hullHalfWidth ?? o.halfWidth, hulls: o.hulls || o.object.userData.hulls || null })); },
@@ -201,7 +200,7 @@ export async function createWorld(ctx, opts = {}) {
     // Reflections and water detail may change at any time; the size of the wave tiles follows when the world is loaded again.
     setQuality(q) { mirrors.forget(); if (surface) { surface.material.defines.WQ = q.water; surface.material.needsUpdate = true; return; } for (const m of [waterQ.material, shaftQ.material]) if (m.defines.WQ !== LEVELS[q.water].WQ) { Object.assign(m.defines, LEVELS[q.water]); m.needsUpdate = true; } },
     get probe() { return probe; },
-    dispose() { probe?.dispose(); surface?.geometry.dispose(); surface?.material.dispose(); mirrors.dispose(); for (const t of [...tiles.map((t) => t.rt), noiseRT, causticRT, S0, S1, T0, T1, ripRT, sh0, sh1, glowRT]) t.dispose(); map.texture.dispose(); for (const q of [tileQ, simQ, derQ, trailQ, waterQ, shaftQ, blurQ, glowQ]) { q.material.dispose(); q.dispose(); } cg.dispose(); cm.material.dispose(); motes.free(); plank.free(); white.dispose(); },
+    dispose() { probe?.dispose(); surface?.geometry.dispose(); surface?.material.dispose(); mirrors.dispose(); for (const t of [...tiles.map((t) => t.rt), noiseRT, causticRT, S0, S1, T0, T1, ripRT, sh0, sh1, glowRT]) t.dispose(); for (const q of [tileQ, simQ, derQ, trailQ, waterQ, shaftQ, blurQ, glowQ]) { q.material.dispose(); q.dispose(); } cg.dispose(); cm.material.dispose(); motes.free(); plank.free(); white.dispose(); },
   };
   for (const k of ['clarity', 'wind', 'tint', 'foam', 'glow']) if (opts[k] != null) api.setParam(k, opts[k]);
   return api;

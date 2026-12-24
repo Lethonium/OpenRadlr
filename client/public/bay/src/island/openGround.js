@@ -1,0 +1,20 @@
+// The ground a world starts with: the whole island on the far grid, and the bay in full.
+import { Heightfield } from '../core/heightfield.js';
+import { fetchHeights } from './areaHeights.js';
+import { makeArea } from './areaMaker.js';
+import { areaOf, HALF, RES } from './grid.js';
+import { FAR, IslandGround } from './ground.js';
+import { SeaLayers } from './seaLayers.js';
+const kept = new Map(); // the same for every world, so a ride after a walk need not load them again
+
+/**
+ * @param {import('./areaLoader.js').AreaLoader} loader
+ * @param {number} detail the level's (core/quality.js)
+ * @returns {Promise<{heightfield: Heightfield, ground: IslandGround, distant: object, sea: SeaLayers, water: object}>} the bay's field, all heights, what the far form is made of, the sea, and the bay's pictures of it
+ */
+export async function openGround(loader, detail) {
+  const read = (id) => loader.load(id).catch((error) => { console.warn(`ground without a worker: ${error.message}`); return makeArea(id, { readFile: fetchHeights, detail }); });
+  const open = async (id, key = id) => { if (!kept.has(key)) kept.set(key, await read(id)); return kept.get(key); };
+  const { x, z } = areaOf('bay'), [distant, bay] = await Promise.all([open('island', `island ${detail}`), open('bay')]), far = Heightfield.from({ ...FAR, data: distant.heights }), heightfield = (bay.field ??= Heightfield.from({ x, z, half: HALF, res: RES, data: bay.heights }));
+  const ground = new IslandGround({ far }); ground.add('bay', heightfield); return { heightfield, ground, distant, water: bay.water, sea: new SeaLayers({ far: distant.water, fine: { id: 'bay', ...bay.water } }) };
+}

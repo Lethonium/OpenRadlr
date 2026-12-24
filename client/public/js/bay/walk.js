@@ -37,8 +37,8 @@ export class Walk {
   /**
    * @param {HTMLElement} root `#walk`
    * @param {{url: string, walker: {name: string, routeId: string, look: string | null}, routeLength: number, level: string, touch: boolean, timeMode: string,
-   *   sound: () => {muted: boolean, master: number}, isBlocked?: (name: string) => boolean, onTimeMode: (mode: string) => void, onSound: (change: object) => void,
-   *   onLeave: () => void, onStep?: (id: string, share: number) => void}} options sound: the app's settings, master 0-100
+   *   sound: () => {muted: boolean, master: number}, isBlocked?: (name: string) => boolean, at?: {x: number, z: number} | null, onTimeMode: (mode: string) => void, onSound: (change: object) => void,
+   *   onLeave: () => void, onStep?: (id: string, share: number) => void}} options sound: the app's settings, master 0-100; at: where to start instead of the jetty
    */
   constructor(root, options) {
     this.#root = root;
@@ -58,10 +58,11 @@ export class Walk {
   /** Builds the bay and starts walking. */
   async start() {
     const world = this.#world;
-    const { url, walker, routeLength, touch, timeMode, isBlocked = () => false } = this.#options;
+    const { url, walker, routeLength, touch, timeMode, isBlocked = () => false, at = null } = this.#options;
     // Without its picture the map stays blue; the walk goes on.
     loadBayMap().then((picture) => (this.#map = picture), (error) => console.warn(error));
     await world.build();
+    if (at) await world.goTo(at);
     world.setHour(bayHour(timeMode));
     this.#applySound();
     this.#menu();

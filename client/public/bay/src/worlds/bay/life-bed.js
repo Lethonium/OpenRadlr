@@ -3,15 +3,17 @@
 // The fixed life of the whole bay lies in one table that is uploaded once; each frame a short list picks what is near and in view.
 import * as THREE from '../../../lib/three.module.min.js';
 import { rng, clamp, lerp, smoothstep, makeNoise } from '../../core/noise.js';
+import { BED_GLSL } from '../../island/seaLayers.js';
 import { Herd, herdMaterial, seen, BED as KIND } from './life-herd.js';
 import { BED, DEN, stoneAt } from './life-geo2.js';
 const N = makeNoise(733), G = 640, S2 = 2, HALF = 640;
 export const LODS = [{ block: 110, leaves: 7, seg: 3, to: 7.5, wide: 1.1, max: 60 }, { block: 46, leaves: 6, seg: 2, to: 14, wide: 1.9, max: 160 }, { block: 40, leaves: 5, seg: 1, to: 40, wide: 4.2, max: 900 }], RANKS = 110;
 function tuft({ leaves, seg }) { const p = [], ix = []; let n = 0; for (let k = 0; k < leaves; k++) { for (let j = 0; j < seg; j++) { p.push(-1, j / seg, k, 1, j / seg, k); if (j) ix.push(n - 2, n - 1, n, n - 1, n + 1, n); n += 2; } p.push(0, 1, k); ix.push(n - 2, n - 1, n); n++; } const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); return g; }
-const VS = /* glsl */`attribute vec3 aCell;uniform sampler2D tHF;uniform vec3 uEye;uniform vec4 uDiv[2];uniform float uTime,uPx;uniform vec2 uSwell;varying vec4 vL;varying vec2 vS;
+const VS = /* glsl */`attribute vec3 aCell;uniform vec3 uEye;uniform vec4 uDiv[2];uniform float uTime,uPx;uniform vec2 uSwell;varying vec4 vL;varying vec2 vS;
+${BED_GLSL}
 vec4 h4(vec2 p){vec4 q=fract(vec4(p.xyxy)*vec4(.1031,.1030,.0973,.1099));q+=dot(q,q.wzxy+33.33);return fract((q.xxyz+q.yzzw)*q.zywx);}`;
 const GROW = /* glsl */`int id=gl_InstanceID%BLOCK;float rank=(float(id)+.5)/RANKS;vec2 hs=fract(h4(aCell.xy*3.7+511.).xy+float(id)*vec2(.7548777,.5698403)),gp=aCell.xy+hs*2.;vec4 rr=h4(gp*91.7+3000.);
- float by=textureLod(tHF,(gp+${HALF}.)/${2 * HALF}.,0.).r;vec3 root=vec3(gp.x,by-.03,gp.y);float di=distance(root,uEye);
+ float by=bedAt(gp);vec3 root=vec3(gp.x,by-.03,gp.y);float di=distance(root,uEye);
  float keep=di<7.5?mix(1.,.418,smoothstep(4.5,7.2,di)):mix(.418,.364,smoothstep(11.,14.,di));float grow=clamp((aCell.z-rr.x*.62)*7.,0.,1.)*clamp((keep-rank)*22.+1.,0.,1.)*(1.-smoothstep(33.,40.,di));
  float leaf=position.z;vec4 lr=h4(gp*37.+leaf*13.7);root.xz+=(h4(gp*53.+leaf*7.1).xy-.5)*.46;float t=position.y,a=leaf*2.39996+rr.z*6.28318,LL=mix(.45,.9,rr.y)*(.5+.5*aCell.z)*(.45+.55*lr.x)*grow;LL=min(LL,max(-by*.62,0.));
  vec2 dir=vec2(cos(a),sin(a));float dp=exp(by*.055),ph=uTime*1.18-dot(gp,vec2(-.30,.10));vec2 sd=normalize(uSwell);float A=length(uSwell)*dp;
@@ -27,7 +29,7 @@ export class Meadow {
   constructor(ctx) {
     this.ctx = ctx; const hf = ctx.heightfield, L = ctx.layout, D = (this.D = new Uint8Array(G * G)); this.lo = new Int8Array(G * G); const q = clamp(ctx.quality.veg, 0.4, 1.3); this.reach = lerp(0.72, 1, clamp((q - 0.35) / 0.65));
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = (i + 0.5) * S2 - HALF, z = (j + 0.5) * S2 - HALF, h = hf.heightAt(x, z); if (h > -1.7 || h < -15.5) continue; const g = L.seagrass(x, z); if (g < 0.05 || (x > 396 && hf.slopeAt(x, z, 1.2) > 0.65)) continue; const w = L.WRECK, c = L.CAVE, k = g * smoothstep(-1.7, -2.6, h) * smoothstep(-15.5, -13, h) * smoothstep(2.4, 4.5, Math.hypot(x - w.x, (z - w.z))) * smoothstep(c.r, c.r + 4, Math.hypot(x - c.x, z - c.z)); D[j * G + i] = k * 255; this.lo[j * G + i] = Math.max(-127, h * 8); }
-    const U = ctx.uniforms, share = (this.u = { tHF: { value: hf.texture }, uEye: { value: new THREE.Vector3() }, uDiv: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uTime: U.uTime, uPx: { value: 0.001 }, uSwell: { value: new THREE.Vector2(-0.34, 0.11) }, uHor: U.uHor, uZen: U.uZen, uSunDir: U.uSunDir, uSunCol: U.uSunCol }); this.object = new THREE.Group(); this.object.name = 'seagrass';
+    const U = ctx.uniforms, share = (this.u = { ...ctx.sea.uniforms, uEye: { value: new THREE.Vector3() }, uDiv: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uTime: U.uTime, uPx: { value: 0.001 }, uSwell: { value: new THREE.Vector2(-0.34, 0.11) }, uHor: U.uHor, uZen: U.uZen, uSunDir: U.uSunDir, uSunCol: U.uSunCol }); this.object = new THREE.Group(); this.object.name = 'seagrass';
     this.meshes = LODS.map((l, k) => { const g = tuft(l), b = Math.max(6, Math.round(l.block * Math.min(1, q))), a = new THREE.InstancedBufferAttribute(new Float32Array(l.max * 3), 3, false, b); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aCell', a); g.instanceCount = 0; const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.name = 'seagrass' + k; m.defines = { BLOCK: b, WIDE: l.wide.toFixed(1), RANKS: (RANKS * Math.min(1, q)).toFixed(1) };
       m.onBeforeCompile = (s) => { Object.assign(s.uniforms, share); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VS).replace('#include <beginnormal_vertex>', GROW + 'vec3 objectNormal=NN;').replace('#include <begin_vertex>', 'vec3 transformed=P;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vL;varying vec2 vS;uniform vec3 uHor,uZen,uSunDir,uSunCol;').replace('#include <map_fragment>', LOOK).replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_fragment_maps>', 'irradiance+=PI*((uHor*.45+uZen*.55)*(.35+.65*t)+uSunCol*max(uSunDir.y,0.)*.07*t);').replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse*=(.22+.98*t);'); }; m.customProgramCacheKey = () => 'bay-seagrass';

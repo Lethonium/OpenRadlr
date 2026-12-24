@@ -9,7 +9,7 @@ const wrap = (a) => { a = (a + Math.PI) % 6.283185; return (a < 0 ? a + 6.283185
 const HOME = [[-128, 52], [-74, 96], [10, 74], [70, 48], [122, -8], [96, -88], [20, -118], [-66, -108], [-134, -58]]; // round of the turtle
 export class Shoal {
   constructor(ctx, herd, bed, base = 0) {
-    this.ctx = ctx; this.hf = ctx.heightfield; this.herd = herd; this.bed = bed; const veg = clamp(ctx.quality.veg, 0.4, 1.2), G = (this.groups = []); let n = 0; const r = (this.r = rng(97));
+    this.ctx = ctx; this.hf = ctx.ground; this.herd = herd; this.bed = bed; const veg = clamp(ctx.quality.veg, 0.4, 1.2), G = (this.groups = []); let n = 0; const r = (this.r = rng(97));
     const add = (type, sp, count, o = {}) => { G.push({ type, sp, i0: n, n: count, x: 0, y: -4, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, on: false, site: -1, t: r() * 100, show: 1, ...o }); n += count; return G[G.length - 1]; };
     this.school = add('school', 'salema', Math.round(340 * lerp(0.6, 1, veg)), { long: 6.5, wide: 1.5, high: 1.05, speed: 0.6 }); for (let i = 0; i < 5; i++) add('group', 'bream', 6, { rad: 1.3, high: 0.5 }); for (let i = 0; i < 4; i++) add('hover', 'chromis', Math.round(28 * lerp(0.6, 1, veg)), { rad: 1.7, high: 0.95 }); for (let i = 0; i < 6; i++) add('rock', 'wrasse', 3, { rad: 1.6, high: 0.3 }); for (let i = 0; i < 2; i++) add('school', 'garfish', 5, { long: 2.2, wide: 0.8, high: 0.07, speed: 0.8, top: true });
     this.grouper = add('grouper', 'grouper', 1); this.guide = add('guide', 'golden', 7, { rad: 0.75, high: 0.35, show: 0 });

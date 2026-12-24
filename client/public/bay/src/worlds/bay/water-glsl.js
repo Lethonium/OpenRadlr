@@ -1,4 +1,5 @@
 // The sea itself: one full-screen pass that meets the surface with the view ray, above and below the water. See water.js for the passes.
+import { SEA_GLSL } from '../../island/seaLayers.js';
 import { GLSL_NOISE } from '../../core/noise.js';
 import { BODY } from './water-sim-glsl.js';
 export const MAX_HOLES = 8, N_SWELL = 5;
@@ -12,10 +13,10 @@ void main(){ vUv=uv; vRay=mat3(uCamW)*vec3((position.xy+uJ)*uTan,-1.); gl_Positi
 
 export const FS_WATER = /* glsl */`
 varying vec2 vUv; varying vec3 vRay; vec3 dFdxRay,dFdyRay;
-uniform sampler2D tColor,tDepth,tRefl,tReflD,tA,tB,tC,tR,tHF,tShaft,tG,tM,tN,tT; uniform highp sampler2DShadow tS0,tS1;
+uniform sampler2D tColor,tDepth,tRefl,tReflD,tA,tB,tC,tR,tShaft,tG,tN,tT; uniform highp sampler2DShadow tS0,tS1;
 uniform mat4 uVP,uVPr,uPr,uM0,uM1; uniform vec3 uCam,uL,uLCol,uHor,uZen,uGlow,uDeep,uTurq,uUw,uFog,uRip,uTr; uniform vec4 uSw[${N_SWELL}];
 uniform vec4 uHole[${MAX_HOLES}]; uniform vec2 uHoleS[${MAX_HOLES}]; uniform int uNH;
-uniform vec2 uNF,uPx,uWdir,uTile,uMouth; uniform float uT,uLap,uWindK,uClar,uFogD,uShadow,uHasR,uHalf,uNight,uFoam,uTan2,uTop,uHA,uCap,uBio,uBioN,uSea;
+uniform vec2 uNF,uPx,uWdir,uTile,uMouth; uniform float uT,uLap,uWindK,uClar,uFogD,uShadow,uHasR,uNight,uFoam,uTan2,uTop,uHA,uCap,uBio,uBioN,uSea;
 uniform vec4 uLampP,uPl,uCave; uniform vec3 uLampD;
 ${GLSL_NOISE}
 ${BODY}
@@ -25,8 +26,7 @@ float sq(float x){ return x*x; }
 float lin(float d){ return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); }
 float sceneZ(vec2 u){ return lin(textureLod(tDepth,u,0.).x); }
 vec2 toUv(mat4 m,vec3 p){ vec4 c=m*vec4(p,1.); return c.xy/max(c.w,1e-3)*.5+.5; }
-float bedAt(vec2 p){ return textureLod(tHF,(p+uHalf)/(2.*uHalf),0.).x; }
-vec4 seaAt(vec2 p){ return textureLod(tM,(p+uHalf)/(2.*uHalf),0.); }        // r swell, g metres to the shore, b seagrass, a chop
+${SEA_GLSL}
 vec2 ripUv(vec2 p){ return (p-uRip.xy)/uRip.z+.5; }
 float ripFade(vec2 u){ vec2 e=abs(u-.5)*2.; return 1.-smoothstep(.85,.98,max(e.x,e.y)); }
 vec3 trail(vec2 p){ vec2 u=(p-uTr.xy)/uTr.z+.5,e=abs(u-.5)*2.; float f=1.-smoothstep(.86,.98,max(e.x,e.y)); return f>0.?textureLod(tT,u,0.).rgb*f:vec3(0.); }
