@@ -26,8 +26,8 @@ test("heights survive the file", async () => {
   assert.deepEqual(heights, Float32Array.from(patch, roundHeight));
 });
 
-test("a height is kept to 4 mm", () => {
-  for (const height of [0.001, 12.3456, -7.777]) assert.ok(Math.abs(roundHeight(height) - height) <= 1 / 256);
+test("a height is kept so exactly that the bay's trees stand where they always did", () => {
+  for (const height of [0.001, 12.3456, -7.777]) assert.ok(Math.abs(roundHeight(height) - height) <= 1 / 65536);
 });
 
 test("the summit and the sea bed fit", () => {
@@ -61,6 +61,6 @@ test("the island's committed file matches the code", async () => {
   for (const [i, j] of spread(1000, FAR_RES)) assert.equal(heights[j * FAR_RES + i], roundHeight(islandShape(GRID.x0 + i * FAR_M, GRID.z0 + j * FAR_M)), STALE);
 });
 
-test("the bay's download stays small", () => assert.ok(statSync(file("bay")).size < 2_700_000));
+test("the bay's download stays small", () => assert.ok(statSync(file("bay")).size < 5_000_000));
 
 test("every area knows whether it has a file", () => assert.deepEqual(AREAS.filter((area) => area.file).map((area) => area.id), ["bay"]));

@@ -80,8 +80,9 @@ export function shape(x, z) {
   const dc = Math.hypot(x - K.x, z - K.z) + 1.6 * N.n2(x * 0.2, z * 0.2), dm = L.segDist(x, z, K.x + 6, K.z + 10, K.mouth[0], K.mouth[1] + 4) + 0.7 * N.n2(x * 0.3 + 5, z * 0.3); let pit = 1 - smoothstep(K.r - 2.2, K.r - 0.2, dc); const ledge = smoothstep(K.r - 6.5, K.r - 5, dc) * smoothstep(0.2, 0.6, Math.sin(Math.atan2(x - K.x, z - K.z) + 2.4)); pit = Math.max(pit, 1 - smoothstep(3.0, 4.4, dm)); if (pit > 0) h = lerp(h, lerp(K.floor + 0.5 * N.fbm(x * 0.1, z * 0.1, 2), 0.55, ledge * (1 - smoothstep(4, 6, 8 - dm))), pit);
   return h;
 }
-// The deep water far out in the east is read from a grid of 8 m, which saves its share of the building time.
+// The outer strip in the north, west and south lies on a grid of 8 m, like the deep water in the east. It runs on beyond the bay's edge
+// (island/shape.js). Finer it would move every tree and rock of the bay: where they stand is drawn by lot, and each lot hangs on the ones before.
 const strip = new Map(), node = (i, j) => { const k = i * 1000 + j; let h = strip.get(k); if (h === undefined) strip.set(k, (h = shape(i * 8 - 648, j * 8 - 648))); return h; };
 const rough = (x, z) => { const u = (x + 648) / 8, v = (z + 648) / 8, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j; return (node(i, j) * (1 - f) + node(i + 1, j) * f) * (1 - g) + (node(i, j + 1) * (1 - f) + node(i + 1, j + 1) * f) * g; };
-const quick = (x, z) => { const o = x > 430 ? -95 - L.coastRaw(x, z) : 0; return o <= 0 ? shape(x, z) : o > 14 ? rough(x, z) : lerp(shape(x, z), rough(x, z), o / 14); };
+const quick = (x, z) => { let o = Math.max(-x, Math.abs(z)) - 566; if (o < 14 && x > 430) o = Math.max(o, -95 - L.coastRaw(x, z)); /* and the deep water far out */ return o <= 0 ? shape(x, z) : o > 14 ? rough(x, z) : lerp(shape(x, z), rough(x, z), o / 14); };
 export const BAY_GROUND = { shape: quick, half: L.HALF, res: L.RES };
