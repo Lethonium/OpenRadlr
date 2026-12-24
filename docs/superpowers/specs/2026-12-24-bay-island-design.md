@@ -66,6 +66,10 @@ The owner approved A with the outline.
 
 ## The island
 
+![Map of the island with its areas and four routes](https://raw.githubusercontent.com/Lethonium/OpenRadlr/pr-screenshots/the-bay/island-map.jpg)
+
+The bay on the map is measured; the rest is a sketch to scale. Coast and roads may still move.
+
 The bay lies in the middle of the east coast and opens to the east. x is east, z is south, metres, the bay's own origin.
 Area centres are at x = −2560, −1280, 0 and z = −1280, 0, 1280.
 
