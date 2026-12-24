@@ -281,6 +281,7 @@ mod tests {
             distance: 0.0,
             road: None,
             lap: None,
+            category: None,
             lane: 0.0,
             speed: 0.0,
             power: 100.0,

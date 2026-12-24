@@ -61,6 +61,7 @@ import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
 import { bindEscape, bindKeyboard } from "./input/keyboard.js";
 import { createGpxPicker } from "./view/gpxPicker.js";
 import { SoloRide } from "./ride/soloRide.js";
+import { categoryOf, raceOfMyWave } from "./ride/raceCategory.js";
 import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
@@ -84,7 +85,7 @@ import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { bindConnection, canSend, mountSend } from "./view/intervalsView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines } from "./view/events.js";
+import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines, waitingWave } from "./view/events.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
@@ -2648,7 +2649,7 @@ function renderAdventMenu(routes = routesOf(app.info)) {
 /** The scheduled events from the last /api/info, with the server's clock carried forward. */
 function menuEventRows() {
   const info = app.info;
-  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer), reminded: (event) => eventReminders().has(event) }, enteredEventId()) : [];
+  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer), reminded: (event) => eventReminders().has(event), category: categoryOf(levelOf(app.profile), app.profile.weightKg), live: app.ride ? app.state?.event : null }, enteredEventId()) : [];
 }
 
 /** The scheduled events in the start menu's Events tab and the ride menu. */
@@ -2711,7 +2712,7 @@ function joinEventFromMenu(row) {
 function joinEventFromRide(row) {
   if (!app.connection) return;
   if (row.routeId === app.route?.id) {
-    app.connection.joinEvent(row.id, row.teamCode);
+    app.connection.joinEvent(row.id, row.teamCode, row.raceUp);
     if (row.teamCode) closeMenu();
     return;
   }
@@ -3551,7 +3552,7 @@ async function joinRide(restored = null, suggested = null) {
   if (app.ride !== ride) return connection.leave();
   if (route?.kind === "studio") closeMenuStage(null, null);
   if (!ride.solo && app.pendingEvent) {
-    connection.joinEvent(app.pendingEvent.id, app.pendingEvent.teamCode);
+    connection.joinEvent(app.pendingEvent.id, app.pendingEvent.teamCode, app.pendingEvent.raceUp);
     app.pendingEvent = null;
   }
   if (!ride.solo && boardCode) {
@@ -3900,6 +3901,8 @@ function wireConnection(connection) {
       if (lobby?.team && lobby.team.riders.length < lobby.nth) return notify(t("events.teamShort", { nth: lobby.nth }), "error");
     }
     if (event.kind === "event_finished") eventFinished(event);
+    // A later wave is still held on the line: its banner counts down, so no "go!" yet.
+    if (event.kind === "race_started" && waitingWave(app.state?.event)) return;
     const text = describeEvent(event, app.riderId, app.state?.vehicle?.id ?? null);
     if (text) notify(text);
   });
@@ -8681,7 +8684,7 @@ function updatePanels() {
   renderOnline();
   renderGoalLine();
   if (app.layout === "broadcast") renderRiderList($("hud-nearby"), nearbyRiders(me, app.state.riders, app.route, 7), app.riderId);
-  const race = app.state.race;
+  const race = raceOfMyWave(app.state.race, app.state.event, me);
   // Event results stay until the next race is called.
   if (race.phase === "countdown") {
     app.eventResults = null;

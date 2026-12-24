@@ -119,6 +119,7 @@ pub enum PlayerCommand {
     JoinEvent {
         event_id: String,
         team: Option<String>,
+        category: Option<String>,
     },
     LeaveEvent,
     Turn {
@@ -437,9 +438,18 @@ impl Session {
             (Phase::Joined(_), ClientMessage::StartRace { laps }) => Action::Forward(PlayerCommand::StartRace { laps }),
             (Phase::Joined(_), ClientMessage::JoinRace) => Action::Forward(PlayerCommand::JoinRace),
             (Phase::Joined(_), ClientMessage::LeaveRace) => Action::Forward(PlayerCommand::LeaveRace),
-            (Phase::Joined(_), ClientMessage::JoinEvent { event_id, team }) => {
-                Action::Forward(PlayerCommand::JoinEvent { event_id, team })
-            }
+            (
+                Phase::Joined(_),
+                ClientMessage::JoinEvent {
+                    event_id,
+                    team,
+                    category,
+                },
+            ) => Action::Forward(PlayerCommand::JoinEvent {
+                event_id,
+                team,
+                category,
+            }),
             (Phase::Joined(_), ClientMessage::LeaveEvent) => Action::Forward(PlayerCommand::LeaveEvent),
             (Phase::Joined(_), ClientMessage::Turn { edge }) => Action::Forward(PlayerCommand::Turn { edge }),
             (Phase::Joined(_), ClientMessage::CreateVehicle { .. } | ClientMessage::BoardVehicle { .. })

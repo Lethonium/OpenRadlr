@@ -159,12 +159,20 @@ impl BotProfile {
 
     /// Share of matched bots that ride near a human's level (the rest are field bots).
     const PACK_SHARE: f64 = 0.70;
+    /// The W/kg the field bots span at least.
+    pub const SPREAD_WKG: (f64, f64) = (2.0, 4.5);
 
     /// The profile of cast member `name` to ride with humans of the given
     /// levels: mostly pack bots at 0.95-1.10 x one human's level, the rest
     /// field bots spanning at least 2.0..4.5 W/kg, widened to the humans'
     /// extremes. Without levels this is [`BotProfile::character`].
     pub fn matched(name: &str, levels_wkg: &[f64], rng: &mut dyn RandomSource) -> Self {
+        Self::matched_within(name, levels_wkg, Self::SPREAD_WKG, rng)
+    }
+
+    /// [`BotProfile::matched`] with the bots beyond the pack spread over `spread` W/kg
+    /// (a race wave's band) instead of all amateur levels.
+    pub fn matched_within(name: &str, levels_wkg: &[f64], spread: (f64, f64), rng: &mut dyn RandomSource) -> Self {
         let mut profile = Self::character(name, rng);
         if levels_wkg.is_empty() {
             return profile;
@@ -174,7 +182,7 @@ impl BotProfile {
         } else {
             let slowest = levels_wkg.iter().copied().fold(f64::INFINITY, f64::min);
             let fastest = levels_wkg.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-            rng.range_f64(slowest.min(2.0), fastest.max(4.5))
+            rng.range_f64(slowest.min(spread.0), fastest.max(spread.1))
         };
         profile
     }

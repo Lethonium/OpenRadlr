@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine } from "../public/js/view/events.js";
+import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine, waitingWave } from "../public/js/view/events.js";
 import { fakeDoc, fakeEl } from "./fakeDom.js";
 
 test("formats countdowns", () => {
@@ -113,6 +113,16 @@ test("group gap line", () => {
   assert.equal(groupGapLine(-4.9), "with the group");
   assert.equal(groupGapLine(5), "+0:05 ahead of the group");
   assert.equal(groupGapLine(NaN), "");
+});
+
+test("my wave waits while the race before it has started, and in the lobby when it starts later", () => {
+  const waves = [{ category: "B", riders: 2, starts_in_s: 0 }, { category: "C", riders: 2, starts_in_s: 15 }];
+  const race = { kind: "race", phase: "running", entered: true, category: "C", starts_in_s: -0.1, waves };
+  assert.equal(waitingWave(race)?.category, "C");
+  assert.equal(waitingWave({ ...race, phase: "lobby", starts_in_s: 0 })?.category, "C");
+  assert.equal(waitingWave({ ...race, category: "B" }), undefined);
+  assert.equal(waitingWave({ ...race, entered: false }), undefined);
+  assert.equal(waitingWave({ kind: "group_ride", phase: "running", entered: true, starts_in_s: -5 }), undefined);
 });
 
 test("an event whose lobby is still closed can be marked for a reminder, a marked one says so", () => {

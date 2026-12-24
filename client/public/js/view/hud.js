@@ -105,6 +105,7 @@ export function raceProgress(rider, routeLength) {
 /**
  * Everything the race layout shows, or null if I'm not racing.
  * Finished riders (in `race.results`) rank ahead of everyone still riding.
+ * In a race with waves only my own wave counts (its finishers: ride/raceCategory.js raceOfMyWave).
  * Groups: riders closer than `groupGapM` to the one in front ride together.
  * Time gaps divide the distance by my speed (at least `minSpeed` m/s).
  */
@@ -115,7 +116,7 @@ export function raceStanding(race, riders, myId, routeLength, { groupGapM = 15, 
 
   const finished = race.results?.length ?? 0;
   const racing = riders
-    .filter((rider) => rider.lap !== null && rider.lap !== undefined)
+    .filter((rider) => rider.lap !== null && rider.lap !== undefined && rider.category === me.category)
     .map((rider) => ({ rider, progress: raceProgress(rider, routeLength) }))
     .sort((a, b) => b.progress - a.progress);
   const myIndex = racing.findIndex((entry) => entry.rider.id === myId);

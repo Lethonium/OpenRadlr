@@ -21,6 +21,7 @@ use crate::stats::DistanceStats;
 use crate::studio_mirror::{StudioMirror, StudioSeat, SEAT_TTL_S};
 use crate::vehicle_codes::VehicleCodes;
 use openradlr_sim::bot::human_level_wkg;
+use openradlr_sim::category::Category;
 use openradlr_sim::events::Events;
 use openradlr_sim::vehicle::VehicleKind;
 use openradlr_sim::world::{VehicleChange, WorldError};
@@ -1030,6 +1031,11 @@ impl GameCore {
     }
 
     pub fn join_event_with_team(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>) {
+        self.enter_event(rider_id, event_id, team, None);
+    }
+
+    /// `category` races up; one weaker than the rider's own is ignored.
+    fn enter_event(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>, category: Option<Category>) {
         if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
             return;
         }
@@ -1045,7 +1051,10 @@ impl GameCore {
             return;
         };
         let result = match &mut self.events {
-            Some((events, clock)) => events.join_team(&mut self.world, rider_id, event_id, clock(), team),
+            Some((events, clock)) => match category {
+                Some(category) => events.join_race_up(&mut self.world, rider_id, event_id, clock(), category),
+                None => events.join_team(&mut self.world, rider_id, event_id, clock(), team),
+            },
             None => Err(openradlr_sim::events::EventError::Unknown),
         };
         if let Err(e) = result {
@@ -1399,8 +1408,8 @@ impl Game for GameCore {
         GameCore::leave_race(self, rider_id);
     }
 
-    fn join_event(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>) {
-        self.join_event_with_team(rider_id, event_id, team);
+    fn join_event(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>, category: Option<&str>) {
+        self.enter_event(rider_id, event_id, team, category.and_then(Category::parse));
     }
 
     fn leave_event(&mut self, rider_id: RiderId) {
@@ -2394,6 +2403,30 @@ mod tests {
         assert!(mine.place.is_some() && mine.time_s.is_some());
         assert!(theirs.place.is_none() && theirs.time_s.is_none());
         assert!(results.iter().any(|r| r.is_bot));
+    }
+
+    #[test]
+    fn a_race_shows_the_waves_and_lets_a_rider_race_up() {
+        let mut game = race_game();
+        let (me, sink) = join(&mut game, "Anna");
+        set_clock(60.0);
+        tick_n(&mut game, 1);
+        let mut seen = |category: Option<&str>| {
+            Game::join_event(&mut game, me, "race", None, category);
+            tick_n(&mut game, 5);
+            let ServerMessage::State { event: Some(event), .. } = latest_state(&sink.take()).clone() else {
+                panic!("no event in the state");
+            };
+            (
+                event.category,
+                event.waves.iter().map(|w| w.category).collect::<Vec<_>>(),
+            )
+        };
+        // Nothing but a weight given: the assumed level of 2.8 W/kg.
+        assert_eq!(seen(None), (Some("C"), vec!["C"]));
+        assert_eq!(seen(Some("A")), (Some("A"), vec!["A"]));
+        assert_eq!(seen(Some("D")), (Some("C"), vec!["C"]));
+        assert_eq!(seen(Some("X")), (Some("C"), vec!["C"]));
     }
 
     #[test]

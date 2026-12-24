@@ -124,8 +124,8 @@ export class GameConnection extends Emitter {
     this.#send(ClientMessages.leaveRace());
   }
 
-  joinEvent(id, team) {
-    this.#send(ClientMessages.joinEvent(id, team));
+  joinEvent(id, team, category) {
+    this.#send(ClientMessages.joinEvent(id, team, category));
   }
 
   leaveEvent() {
