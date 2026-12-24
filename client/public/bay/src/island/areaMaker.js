@@ -40,7 +40,7 @@ function cut(field, detail, form) {
  */
 export async function makeArea(id, { readFile, detail = 1, res = RES }) {
   if (id === 'island') { const heights = await areaHeights(id, { readFile }), field = Heightfield.from({ ...FAR, data: heights }); return { heights, coarse: heights.slice(), mask: plainMask(field), tiles: cut(field, detail, DISTANT), water: seaPictures(field) }; }
-  const area = areaOf(id), heights = await areaHeights(id, { readFile, res }), field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights }), water = seaPictures(field); if (area.file) return { heights, water };
+  const area = areaOf(id), heights = await areaHeights(id, { readFile, res }), field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights }), water = seaPictures(field); if (area.finished) return { heights, water };
   return { heights, coarse: thin(field), mask: plainMask(field), tiles: cut(field, detail, NEAR), water };
 }
 /** The buffers to hand over with a message. */

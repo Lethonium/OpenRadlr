@@ -1,6 +1,7 @@
 // The island as sketched: its coast and the lie of its land, for every area that is not finished yet. A finished area shapes its own ground.
 import { clamp, lerp, makeNoise, smoothstep } from '../core/noise.js';
 import { GRID } from './grid.js';
+import { roadPull } from './roads.js';
 const N = makeNoise(5);
 export const SEA_BED = -28;
 
@@ -39,14 +40,50 @@ export function shoreDist(x, z) {
 }
 
 const hump = (x, z, cx, cz, r, power = 2) => Math.exp(-((Math.hypot(x - cx, z - cz) / r) ** power));
+
+/** The peak: a horn of rock just behind the road's end, with room for a chapel. */
+export const SUMMIT = Object.freeze({ x: -1280, z: -1298 });
+// The crests that leave it, as [x, z, height]: a long one west with a second horn on it, a short one north-east that breaks off, a spur north, and
+// the way up from the road's end.
+const TOP = [SUMMIT.x, SUMMIT.z, 384];
+const CRESTS = [[TOP, [-1370, -1300, 348], [-1490, -1262, 326], [-1600, -1190, 374], [-1690, -1165, 322], [-1800, -1050, 262], [-1930, -960, 188], [-2060, -820, 110]],
+  [TOP, [-1190, -1330, 338], [-1080, -1300, 318], [-985, -1215, 350], [-900, -1120, 266], [-840, -1000, 190]], [TOP, [-1300, -1400, 296], [-1370, -1510, 190], [-1400, -1600, 110]], [[TOP[0], TOP[1] + 4, TOP[2]], [-1280, -1267, 370]]];
+/** Height of the rock that hangs from the crests: steep below them, easing towards the foot. */
+export function crestHeight(x, z) {
+  let best = -99;
+  for (const line of CRESTS) for (let i = 1; i < line.length; i++) {
+    const [ax, az, ah] = line[i - 1], [bx, bz, bh] = line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), d = Math.max(0, Math.hypot(x - ax - dx * t, z - az - dz * t) - 4), h = lerp(ah, bh, t);
+    best = Math.max(best, h - 0.42 * d - 105 * (1 - Math.exp(-d / 75)));
+  }
+  return best;
+}
+
+// The height that the road asks for, and the distance to it, on a grid of 16 m: exact is only needed close by.
+const PC = 16, REACH = 960, PX = -2480, PZ = -2230, PW = 181, PH = 281; let pull = null; const asked = { y: 0, near: 0 };
+/** roadPull (roads.js), fast. near is REACH or more where the road has no say. The answer is one object, filled anew by the next call. */
+export function roadAsks(x, z) {
+  const u = (x - PX) / PC, v = (z - PZ) / PC; asked.near = REACH; if (u < 0 || v < 0 || u >= PW - 1 || v >= PH - 1) return asked;
+  if (!pull) { pull = new Float32Array(PW * PH * 2); for (let j = 0, k = 0; j < PH; j++) for (let i = 0; i < PW; i++) { const p = roadPull(PX + i * PC, PZ + j * PC); pull[k++] = p.y; pull[k++] = p.near; } }
+  const i = u | 0, j = v | 0, f = u - i, g = v - j, k = (j * PW + i) * 2, at = (o) => lerp(lerp(pull[k + o], pull[k + 2 + o], f), lerp(pull[k + PW * 2 + o], pull[k + PW * 2 + 2 + o], f), g);
+  asked.y = at(0); asked.near = at(1); const own = smoothstep(110, 80, asked.near); if (own) { const p = roadPull(x, z); asked.y = lerp(asked.y, p.y, own); asked.near = lerp(asked.near, p.near, own); }
+  return asked;
+}
+
+/** The mountain: rock below its crests, and a broad foot around everything the road climbs over. Far below the ground where it has no say. */
+function mountain(x, z, d) {
+  const { y, near } = roadAsks(x, z), crest = crestHeight(x, z); if (near >= REACH && crest < 0) return -99;
+  const lower = smoothstep(130, 230, y), foot = near < REACH ? y - lerp(0.2, 0.52, lower) * Math.max(0, near - 20) - 40 * lower * smoothstep(60, 200, near) : -99, rock = Math.max(foot, crest); // the sides break off once the road is high
+  const wild = (0.3 * smoothstep(35, 70, near) + 0.7 * smoothstep(90, 200, near)) * smoothstep(60, 150, rock); // gullies and ribs, only where nobody rides
+  return rock + wild * (58 * (N.ridged(x * 0.0042 + 3, z * 0.0042, 3) - 0.55) + 13 * N.fbm(x * 0.02, z * 0.02, 3)) * smoothstep(0, 200, d);
+}
+
 /** Height of the plain land and of the sea bed around it (m). */
 export function plainHeight(x, z) {
   const d = shoreDist(x, z) + 14 * N.fbm(x * 0.012, z * 0.012, 3); if (d < 0) return Math.max(SEA_BED, d * 0.3);
   const cape = hump(x, z, -2650, -1500, 620), beach = hump(x, z, -2640, 1180, 520), rough = N.fbm(x * 0.0026, z * 0.0026, 2) + 0.12 * N.fbm(x * 0.014, z * 0.014, 2);
   let h = lerp(3 + 10 * smoothstep(0, 40, d) + 48 * smoothstep(20, 420, d), 3 * smoothstep(0, 40, d) + 4 * smoothstep(20, 120, d) + 40 * smoothstep(150, 600, d), beach);
-  h += cape * 52 * smoothstep(0, 70, d) + 26 * rough * smoothstep(30, 350, d) * (1 - 0.8 * hump(x, z, -1280, -1280, 260)) + 80 * hump(x, z, -1280, 120, 620); // the cape's cliffs, and the slope the village lies on
-  const r = Math.hypot(x + 1280, z + 1280), a = Math.atan2(z + 1280, x + 1280), ridges = 1 + smoothstep(0, 120, r) * (0.16 * Math.sin(a * 5 + 1.2 + r * 0.002) + 0.1 * Math.sin(a * 9 + 2)); // the mountain, with its spurs
-  h += 318 * Math.exp(-((r / (500 * ridges)) ** 1.35)) * smoothstep(0, 300, d);
+  h += cape * 52 * smoothstep(0, 70, d) + 26 * rough * smoothstep(30, 350, d) + 34 * hump(x, z, -1280, 120, 620) - 24 * hump(x, z, -170, 960, 260); // the cape's cliffs, the slope the village lies on, and a dip that opens the view of the harbour
+  h = Math.max(h, mountain(x, z, d));
   h -= 55 * Math.exp(-(((z + 60 + 0.07 * (x + 2200) + 60 * Math.sin(x * 0.006)) / 60) ** 2)) * smoothstep(-2900, -2600, x) * smoothstep(-1750, -1980, x); // the gorge
   return Math.min(d * lerp(0.48, 1.5, smoothstep(0.35, 0.7, cape)) + 1.5 * Math.max(0, d - 60), Math.max(h, 1.5 + Math.min(14, d * 0.12))); // from the waterline up, no wall at the shore: whoever swims can walk ashore, only the cape has cliffs
 }

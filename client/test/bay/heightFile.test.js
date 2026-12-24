@@ -3,7 +3,7 @@ import { readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 
 import { AREAS, areaOf, GRID, RES, sampleAt } from "../../public/bay/src/island/grid.js";
-import { decodeHeights, encodeHeights, FAR_M, FAR_RES, roundHeight, sampleArea } from "../../public/bay/src/island/heightFile.js";
+import { decodeHeights, encodeHeights, FAR_M, FAR_RES, finenessOf, roundHeight, sampleArea } from "../../public/bay/src/island/heightFile.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
 
 const file = (name) => new URL(`../../public/bay/ground/${name}.bin`, import.meta.url);
@@ -23,7 +23,7 @@ function* spread(count, res) {
 test("heights survive the file", async () => {
   const { res, heights } = await decodeHeights(await encodeHeights(patch, PATCH));
   assert.equal(res, PATCH);
-  assert.deepEqual(heights, Float32Array.from(patch, roundHeight));
+  assert.deepEqual(heights, Float32Array.from(patch, (height) => roundHeight(height)));
 });
 
 test("a height is kept so exactly that the bay's trees stand where they always did", () => {
@@ -33,6 +33,21 @@ test("a height is kept so exactly that the bay's trees stand where they always d
 test("the summit and the sea bed fit", () => {
   assert.equal(roundHeight(384), 384);
   assert.equal(roundHeight(-30), -30);
+});
+
+test("coarser heights survive the file too", async () => {
+  const { heights } = await decodeHeights(await encodeHeights(patch, PATCH, 8));
+  assert.deepEqual(heights, Float32Array.from(patch, (height) => roundHeight(height, 8)));
+});
+
+test("a file of the older kind is refused", async () => {
+  const bytes = await encodeHeights(patch, PATCH);
+  bytes[3] = 50; // "OBG2"
+  await assert.rejects(decodeHeights(bytes), /not a height file/);
+});
+
+test("the bay and the far form keep the finest steps, all other areas coarser ones", () => {
+  assert.deepEqual(["bay", "island", "village", "coves"].map(finenessOf), [15, 15, 8, 8]);
 });
 
 test("a file that is cut short is refused", async () => {
@@ -49,11 +64,15 @@ test("an area is sampled from corner to corner", () => {
   assert.equal(heights[4], roundHeight(islandShape(coves.x + 640, coves.z - 640)));
 });
 
-test("the bay's committed file matches the code", async () => {
-  const { res, heights } = await decodeHeights(readFileSync(file("bay")));
-  assert.equal(res, RES);
-  for (const [i, j] of spread(3000, RES)) assert.equal(heights[j * RES + i], roundHeight(islandShape(sampleAt(i), sampleAt(j))), STALE);
-});
+const ON_THE_CLIMB = ["village", "mountain", "terraces", "harbour"];
+
+for (const id of ["bay", ...ON_THE_CLIMB])
+  test(`the committed file of ${id} matches the code`, async () => {
+    const { res, heights } = await decodeHeights(readFileSync(file(id)));
+    const { x, z } = areaOf(id);
+    assert.equal(res, RES);
+    for (const [i, j] of spread(3000, RES)) assert.equal(heights[j * RES + i], roundHeight(islandShape(x + sampleAt(i), z + sampleAt(j)), finenessOf(id)), STALE);
+  });
 
 test("the island's committed file matches the code", async () => {
   const { res, heights } = await decodeHeights(readFileSync(file("island")));
@@ -63,4 +82,8 @@ test("the island's committed file matches the code", async () => {
 
 test("the bay's download stays small", () => assert.ok(statSync(file("bay")).size < 5_000_000));
 
-test("every area knows whether it has a file", () => assert.deepEqual(AREAS.filter((area) => area.file).map((area) => area.id), ["bay"]));
+for (const id of ON_THE_CLIMB) test(`the download of ${id} stays small`, () => assert.ok(statSync(file(id)).size < 2_000_000, `${statSync(file(id)).size}`));
+
+test("every area knows whether it has a file", () => assert.deepEqual(new Set(AREAS.filter((area) => area.file).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB])));
+
+test("only the bay is finished", () => assert.deepEqual(AREAS.filter((area) => area.finished).map((area) => area.id), ["bay"]));

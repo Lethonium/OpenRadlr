@@ -26,19 +26,20 @@ function evened(line) {
   for (let k = 0, i = 0; k <= n; k++) { const q = (s.at(-1) * k) / n; while (i < line.length - 2 && s[i + 1] < q) i++; const t = (q - s[i]) / (s[i + 1] - s[i]); out.push({ x: lerp(line[i][0], line[i + 1][0], t), z: lerp(line[i][1], line[i + 1][1], t), y: 0, s: q }); }
   return out;
 }
-/** The rise shared out evenly, but less of it where the road turns sharply. */
-function risen(points) {
-  const n = points.length - 1, W = 6, turn = (a, b, c) => { const u = Math.atan2(b.z - a.z, b.x - a.x), v = Math.atan2(c.z - b.z, c.x - b.x); return Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))); };
+/** The rise shared out evenly up to the village and ever more of it from there to the top, so the summit stands over the hairpins; less in sharp bends. */
+function risen(points, square) {
+  const n = points.length - 1, W = 6, later = (p) => lerp(0.72, 1.42, smoothstep(0, 1, (p.s - square) / (points[n].s - square))) ** (p.s > square), turn = (a, b, c) => { const u = Math.atan2(b.z - a.z, b.x - a.x), v = Math.atan2(c.z - b.z, c.x - b.x); return Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))); };
   let w = points.map((p, i) => { const a = points[Math.max(0, i - W)], b = points[Math.min(n, i + W)]; return lerp(1, IN_BENDS, smoothstep(0.5 / BEND_R, 1 / BEND_R, i && i < n ? turn(a, p, b) / (W * STEP) : 0)); });
   for (let k = 0; k < 40; k++) w = w.map((v, i) => (w[Math.max(0, i - 1)] + 2 * v + w[Math.min(n, i + 1)]) / 4);
+  w = w.map((v, i) => v * later(points[i]));
   let sum = 0; for (let i = 1; i <= n; i++) sum += w[i]; points[0].y = FROM; for (let i = 1; i <= n; i++) points[i].y = points[i - 1].y + ((TO - FROM) * w[i]) / sum;
   return points;
 }
 
 /** The climb from the harbour (first point) to the summit (last). square: metres to the middle of the village square. */
 export const CLIMB = (() => {
-  const points = risen(evened(rounded([...LOW, ...HIGH]))), [x, z] = LOW.at(-1); let square = points[0]; for (const p of points) if (Math.hypot(p.x - x, p.z - z) < Math.hypot(square.x - x, square.z - z)) square = p;
-  return Object.freeze({ points, length: points.at(-1).s, square: square.s });
+  const points = evened(rounded([...LOW, ...HIGH])), [x, z] = LOW.at(-1); let square = points[0]; for (const p of points) if (Math.hypot(p.x - x, p.z - z) < Math.hypot(square.x - x, square.z - z)) square = p;
+  risen(points, square.s); return Object.freeze({ points, length: points.at(-1).s, square: square.s });
 })();
 
 // Which pieces of the road (from point i - 1 to i) pass through a cell of the plane.

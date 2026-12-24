@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { AREA_M, areaAt, GRID, HALF } from "../../public/bay/src/island/grid.js";
+import { CLIMB, nearRoad } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
+import { SUMMIT } from "../../public/bay/src/island/sketch.js";
 
 const before = JSON.parse(readFileSync(new URL("./bayHeights.json", import.meta.url), "utf8"));
 
@@ -61,4 +63,64 @@ test("a swimmer can walk ashore everywhere but at the cape's cliffs", () => {
   }
   assert.ok(shore > 1000);
   assert.ok(steep.length < shore * 0.01, `${steep.length} of ${shore}: ${steep.slice(0, 5).join(" | ")}`);
+});
+
+/** Points of the climb every `step` metres, with the direction to its right. */
+function* along(step) {
+  const { points } = CLIMB;
+  for (let i = 1; i < points.length - 1; i += step / 2) {
+    const dx = points[i + 1].x - points[i - 1].x, dz = points[i + 1].z - points[i - 1].z, l = Math.hypot(dx, dz);
+    yield { ...points[i], rx: -dz / l, rz: dx / l };
+  }
+}
+
+test("the ground on the lane is the road", () => {
+  for (const { x, z, y, s, rx, rz } of along(10)) {
+    assert.ok(Math.abs(islandShape(x, z) - y) < 0.03, `${islandShape(x, z)} instead of ${y} at ${s} m`);
+    for (const side of [-1.8, 1.8]) assert.ok(Math.abs(islandShape(x + rx * side, z + rz * side) - y) < 0.12, `beside it at ${s} m`);
+  }
+});
+
+test("there is no wall and no drop right beside the lane", () => {
+  for (const { x, z, y, s, rx, rz } of along(10))
+    for (const side of [-8, 8]) assert.ok(Math.abs(islandShape(x + rx * side, z + rz * side) - y) <= 6.5, `${side} m beside ${s} m`);
+});
+
+/** Whether the land lets one place see another, both given with their height above the ground. */
+function sees([x, z, up], [tx, tz, tup]) {
+  const y = islandShape(x, z) + up, ty = Math.max(0, islandShape(tx, tz)) + tup, d = Math.hypot(tx - x, tz - z);
+  for (let s = 8; s < d - 12; s += 8) if (islandShape(x + ((tx - x) * s) / d, z + ((tz - z) * s) / d) > y + ((ty - y) * s) / d) return false;
+  return true;
+}
+const square = CLIMB.points.find((p) => p.s >= CLIMB.square);
+
+for (const [name, x, z] of [["the square", square.x, square.z], ["the harbour", -20, 1262], ["the bay's middle", 0, 0], ["the bay's beach", -215, 40], ["the long beach", -2640, 1180], ["the cape", -2850, -1700], ["the captain's house", -96, 218]])
+  test(`the summit sees ${name}`, () => assert.ok(sees([SUMMIT.x, SUMMIT.z, 2], [x, z, 8])));
+
+test("from the road's end a walker gets up to the summit", () => {
+  const end = CLIMB.points.at(-1);
+  for (let t = 0; t < 1; t += 0.02) {
+    const at = (u) => islandShape(end.x + (SUMMIT.x - end.x) * u, end.z + (SUMMIT.z - end.z) * u);
+    assert.ok(Math.abs(at(t + 0.02) - at(t)) / (0.02 * Math.hypot(SUMMIT.x - end.x, SUMMIT.z - end.z)) < 0.8, `at ${t}`);
+  }
+});
+
+test("the hairpins are seen from the square", () => {
+  const above = [...along(20)].filter((p) => p.s > CLIMB.square + 100);
+  const seen = above.filter((p) => sees([square.x, square.z, 1.7], [p.x, p.z, 1.5]));
+  assert.ok(seen.length > 0.35 * above.length, `${seen.length} of ${above.length}`);
+});
+
+test("the mountain is steep, but not beside the lane", () => {
+  let land = 0, steep = 0;
+  for (let x = -1920; x < -HALF; x += 8)
+    for (let z = -1920; z < -HALF; z += 8) {
+      if (islandShape(x, z) <= 0) continue;
+      land++;
+      const slope = Math.hypot(islandShape(x + 1, z) - islandShape(x - 1, z), islandShape(x, z + 1) - islandShape(x, z - 1)) / 2;
+      if (slope <= 1) continue;
+      steep++;
+      assert.equal(nearRoad(x, z, 12), null, `${slope} at ${x}, ${z}`);
+    }
+  assert.ok(steep > 0.06 * land, `${steep} of ${land}`);
 });

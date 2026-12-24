@@ -28,9 +28,9 @@ test("a held area answers with its own heights, the rest from the far grid", () 
   assert.ok(ground.has("village"));
 });
 
-test("on the border between two held areas both sides give the same height", () => {
+test("on the border between two held areas both sides give the same height, but for their rounding", () => {
   const [bay, village] = [area("bay"), area("village")];
-  for (let z = -640; z <= 640; z += 25) assert.ok(Math.abs(bay.heightAt(-640, z) - village.heightAt(-640, z)) < 1e-6, `${z}`);
+  for (let z = -640; z <= 640; z += 25) assert.ok(Math.abs(bay.heightAt(-640, z) - village.heightAt(-640, z)) < 0.0025, `${z}`);
 });
 
 test("beyond the island the sea is deep", () => {
