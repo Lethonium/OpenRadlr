@@ -118,12 +118,12 @@ export class World {
 
   // --- the person --------------------------------------------------------------
   toSpawn() { const s = this.def.spawn; this.player.place(s.x, s.z, s.yaw, s.y); }
-  /** Back to the jetty, with the kayak at its mooring: the way out for somebody who is stuck. */
-  /** Puts the person anywhere on the island. Settles when the ground there is built. */
+  /** Puts the person anywhere on the island. Settles when the land around that place is built. */
   async goTo({ x, z }) {
     const put = () => this.player.place(x, z, 0); let there = false; put(); this.areaIn = 0; this.tendAreas(0);
-    this.areas.settled(areaAt(x, z).id).then(() => (there = true)); while (!there && !this.left) { this.tendAreas(1); await this.rest(); } put(); // the second time on its near ground
+    this.areas.settled(areaAt(x, z).id).then(() => (there = true)); while (!(there && this.areas.complete(x, z))) { this.tendAreas(1); await this.rest(); } put(); // the second time on its near ground
   }
+  /** Back to the jetty, with the kayak at its mooring: the way out for somebody who is stuck. */
   backToJetty() { this.toSpawn(); const k = this.def.boats.kayak, b = this.boats[0]; b.pos.set(k.x, 0, k.z); b.yaw = k.yaw; b.vel.set(0, 0, 0); b.yawVel = b.roll = b.pitch = 0; b.pose(1, this); }
   interact(second = false) { const a = this.player.action(); (second ? a?.second : a)?.run(); }
   toggleView() { const P = this.player; P.fp = !(P.fp || P.dist < 1); if (!P.fp) P.dist = Math.max(P.dist, 3.2); }

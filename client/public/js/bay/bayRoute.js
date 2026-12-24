@@ -1,12 +1,15 @@
 /**
- * The Bay: a small world with its own engine (public/bay/), ridden on its footpaths and explored on foot. Its files are
+ * The Bay's island: a small world with its own engine (public/bay/), ridden on and explored on foot. Its files are
  * large, so they load only with the first ride or walk there.
  */
 
-/** The route file's id (routes/bay.json). */
+/** The Bay (routes/bay.json); a walk begins there too. */
 export const BAY_ROUTE_ID = "bay";
 
-export const isBayRoute = (routeId) => routeId === BAY_ROUTE_ID;
+/** All routes on the island; each has its way in ways.js. */
+const ISLAND_ROUTES = new Set([BAY_ROUTE_ID, "the-climb"]);
+
+export const isBayRoute = (routeId) => ISLAND_ROUTES.has(routeId);
 
 /** The bay's level for one of ours; a touch device gets the drawing made for phones and tablets ("mobile"). */
 export function bayQuality(level, touch) {

@@ -1,13 +1,13 @@
 /**
- * The bay as the 3D view of a ride: stands in for View3D (view3d/view3d.js) on the bay's route. The ride, its HUD, the
+ * The bay as the 3D view of a ride: stands in for View3D (view3d/view3d.js) on the routes of the bay's island. The ride, its HUD, the
  * trainer and the chat stay OpenRadlr's; only the picture and the sound of the place come from the bay.
  */
 import { World, LEFT } from "../../bay/src/world.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
 import { figureOf } from "./figure.js";
 import { GuidedBike } from "./guidedBike.js";
-import { LOOP_LENGTH } from "./pathLoop.js";
 import { People } from "./people.js";
+import { wayOf } from "./ways.js";
 
 /** The ride's cameras: distance (metres), pitch and turn from straight behind (radians). */
 const CAMERAS = Object.freeze({
@@ -44,8 +44,8 @@ export class BayView {
 
   /**
    * @param {HTMLElement} wrap the box to fill, with our own canvas (`#world3d`) and labels in it
-   * @param {{scene: object | null, route: object, quality: string, touch: boolean, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean}} options
-   *   steady: draws every refresh at the level's own resolution, for the performance bench
+   * @param {{scene: object | null, route: object, quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean}} options
+   *   startM: where on the route the ride begins; steady: draws every refresh at the level's own resolution, for the performance bench
    */
   constructor(wrap, options) {
     this.#wrap = wrap;
@@ -73,6 +73,8 @@ export class BayView {
       throw error;
     }
     if (this.#disposed) return;
+    await this.#startLand();
+    if (this.#disposed) return;
     if (this.#options.steady) {
       world.pacer.adapt = false;
       world.pacer.setRate(EVERY_REFRESH);
@@ -80,11 +82,26 @@ export class BayView {
     this.#people = new People(world, { labels: this.#wrap.querySelector("#labels3d") });
     world.onFrame = (dt) => this.#people.step(dt);
     this.#people.setWalkers(this.#walkers);
-    this.#bike = new GuidedBike(world, this.#figure.frame);
+    this.#bike = new GuidedBike(world, this.#figure.frame, this.#way);
     this.#bike.mount(world.player);
     this.setTimeMode(this.timeMode);
     this.setCameraMode(this.camera.mode);
     world.wake();
+  }
+
+  /** Outside the bay the land around the start is made first: nobody sets off on the coarse far form. */
+  async #startLand() {
+    const way = this.#way;
+    if (!way.solid) return;
+    try {
+      await this.#world.goTo(way.placeAt(((this.#options.startM ?? 0) * way.length) / this.route.length));
+    } catch (error) {
+      if (error.message !== LEFT) throw error;
+    }
+  }
+
+  get #way() {
+    return wayOf(this.route.id);
   }
 
   get #figure() {
@@ -143,6 +160,8 @@ export class BayView {
 
   setRoute(route) {
     this.route = route;
+    // On a road between two routes the way stays the one ridden last.
+    if (this.#bike && this.#way) this.#bike.rail.way = this.#way;
   }
 
   setTimeMode(mode) {
@@ -181,10 +200,11 @@ export class BayView {
       this.#size = size;
       world.resize();
     }
-    const scale = LOOP_LENGTH / this.route.length;
+    const { id, length } = this.route;
+    const { rail } = this.#bike;
     const me = riders.find((rider) => rider.id === myId);
-    if (me) this.#bike.rail.tell({ s: me.distance * scale, lane: me.lane, speed: me.speed, power: me.power });
-    this.#people.setRiders(riders, { myId, scale });
+    if (me) rail.tell({ s: (me.distance * rail.way.length) / length, lane: me.lane, speed: me.speed, power: me.power });
+    this.#people.setRiders(riders, { myId, lengths: { [id]: length } });
     world.setVolume(this.#options.volume());
     const dt = world.pacer.step(performance.now());
     if (!dt) return;

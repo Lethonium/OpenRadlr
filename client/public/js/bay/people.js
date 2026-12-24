@@ -1,5 +1,5 @@
 /**
- * Everybody else in the bay: riders on the loop, walkers on foot, swimming, on a bicycle or in a boat. Only the
+ * Everybody else in the bay: riders on their ways, walkers on foot, swimming, on a bicycle or in a boat. Only the
  * nearest few get a body, and a body that is no longer needed is used again for the next person.
  */
 import * as THREE from "../../bay/lib/three.module.min.js";
@@ -7,6 +7,7 @@ import { createBike } from "../../bay/src/bike-model.js";
 import { figureOf } from "./figure.js";
 import { Rail, groundOf } from "./rail.js";
 import { Trail } from "./roam.js";
+import { wayOf } from "./ways.js";
 
 /** Nobody farther away than this is drawn, no name farther than that (metres). */
 const RANGE_M = 260;
@@ -53,19 +54,22 @@ export class People {
   }
 
   /**
-   * The riders of the world, `distance` in route metres; `scale` turns those into metres of the loop.
-   * @param {object[]} riders @param {{myId?: number | null, scale: number}} options
+   * The riders of the world, each on the way of their route; those of a route elsewhere are left out.
+   * @param {object[]} riders `distance` in metres of their route
+   * @param {{myId?: number | null, lengths?: Record<string, number>}} options lengths: how long a route is on the server; one that is not given is as long as its way
    */
-  setRiders(riders, { myId = null, scale }) {
+  setRiders(riders, { myId = null, lengths = {} } = {}) {
     const seen = new Set();
-    for (const rider of riders) {
+    const here = riders.filter((rider) => wayOf(rider.route));
+    for (const rider of here) {
       if (rider.id === myId) continue;
+      const way = wayOf(rider.route);
       const other = this.#other(`r${rider.id}`, "ride", rider, seen);
-      other.rail ??= new Rail({ ground: groundOf(this.#world), crank: rider.id % 6 });
-      other.rail.tell({ s: rider.distance * scale, lane: rider.lane, speed: rider.speed, power: rider.power });
+      if (other.rail?.way !== way) other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
+      other.rail.tell({ s: (rider.distance * way.length) / (lengths[rider.route] ?? way.length), lane: rider.lane, speed: rider.speed, power: rider.power });
     }
     this.#forget("ride", seen);
-    this.counts.riding = riders.length;
+    this.counts.riding = here.length;
   }
 
   /** The other walkers, as the server lists them. */

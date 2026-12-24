@@ -6,7 +6,6 @@ import { World } from "../../bay/src/world.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
 import { drawPlaces, loadBayMap } from "./bayMap.js";
 import { figureOf } from "./figure.js";
-import { LOOP_LENGTH } from "./pathLoop.js";
 import { People } from "./people.js";
 import { SIGN_OF_LIFE_MS, roamOf, sameRoam } from "./roam.js";
 import { WalkControls } from "./walkControls.js";
@@ -78,7 +77,7 @@ export class Walk {
         if (status !== "joined") this.#people.clear();
         this.#hud.status(status);
       },
-      onRiders: (riders) => this.#people.setRiders(seen(riders), { scale: LOOP_LENGTH / routeLength }),
+      onRiders: (riders) => this.#people.setRiders(seen(riders), { lengths: { [walker.routeId]: routeLength } }),
       onWalkers: (walkers) => this.#people.setWalkers(seen(walkers)),
     });
     this.#link.open();

@@ -44,7 +44,7 @@ test("the climb is marked once, on the way up", () => {
 });
 
 test("the bay's route is the one it was", () => {
-  const { map: _map, walk: _walk, ...rest } = bay;
+  const rest = Object.fromEntries(Object.entries(bay).filter(([key]) => key !== "map" && key !== "walk"));
   assert.equal(createHash("sha256").update(JSON.stringify(rest)).digest("hex"), "061e1f94c3283483955228ad3070f15007357bb937ec5e6816befb039f433962");
 });
 

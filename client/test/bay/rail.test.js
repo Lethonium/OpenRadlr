@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { LOOP_LENGTH, placeAt } from "../../public/js/bay/pathLoop.js";
 import { Rail } from "../../public/js/bay/rail.js";
+import { wayOf } from "../../public/js/bay/ways.js";
 
-const rail = () => new Rail({ ground: (x, z, near) => near });
+const rail = () => new Rail({ way: wayOf("bay"), ground: (x, z, near) => near });
 const told = (news) => {
   const r = rail();
   r.tell({ s: 100, lane: 0, speed: 8, power: 200, ...news });

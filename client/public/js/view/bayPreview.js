@@ -1,9 +1,13 @@
-/** The start menu's map for the bay: a picture of its real ground (bay/map.jpg, made by js/bay/bayMap.js) with the route on it. */
+/** The start menu's map for the bay's island: a picture of its real ground with the route on it. */
 import { prepareCanvas } from "./canvas.js";
 import { MAP_COLORS, mapFrame } from "./mapPreview.js";
 
 /** The picture's edge in bay metres; the bay's middle is its middle. */
 export const PICTURE_M = 1180;
+/** The picture for a route: its middle and its edge in metres. */
+const BAY = Object.freeze({ src: "bay/map.jpg", x: 0, z: 0, size: PICTURE_M });
+const ISLAND = Object.freeze({ src: "bay/island.jpg", x: -1280, z: 0, size: 3840 });
+export const pictureOf = (routeId) => (routeId === "bay" ? BAY : ISLAND);
 const STEP_M = 8;
 const MARGIN_PX = 20;
 
@@ -20,22 +24,24 @@ function loopPoints(route) {
 /**
  * Where the picture goes: the whole route in view, and the picture out to both sides where there is room for it.
  * @param {[number, number][]} points the route
+ * @param {{x: number, z: number, size: number}} picture what the picture shows (pictureOf)
  * @returns {{ x: number, y: number, size: number, toScreen: (x: number, z: number) => [number, number] }} canvas pixels
  */
-export function pictureFrame(points, width, height) {
+export function pictureFrame(points, width, height, picture = BAY) {
+  const [left, top] = [picture.x - picture.size / 2, picture.z - picture.size / 2];
   const fit = mapFrame(points, width, height, MARGIN_PX).scale;
   const [minX, maxX, minZ, maxZ] = [0, 1].flatMap((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))]);
   const tall = (height - 2 * MARGIN_PX) / Math.max(1, maxZ - minZ);
-  const scale = Math.max(fit, Math.min(width / PICTURE_M, tall));
-  const size = PICTURE_M * scale;
+  const scale = Math.max(fit, Math.min(width / picture.size, tall));
+  const size = picture.size * scale;
   // The route in the middle, but no gap beside a picture that could fill it.
-  const place = (middle, room) => {
-    const at = room / 2 - (middle + PICTURE_M / 2) * scale;
+  const place = (middle, edge, room) => {
+    const at = room / 2 - (middle - edge) * scale;
     return size >= room ? Math.min(0, Math.max(room - size, at)) : at;
   };
-  const x = place((minX + maxX) / 2, width);
-  const y = place((minZ + maxZ) / 2, height);
-  return { x, y, size, toScreen: (px, pz) => [x + (px + PICTURE_M / 2) * scale, y + (pz + PICTURE_M / 2) * scale] };
+  const x = place((minX + maxX) / 2, left, width);
+  const y = place((minZ + maxZ) / 2, top, height);
+  return { x, y, size, toScreen: (px, pz) => [x + (px - left) * scale, y + (pz - top) * scale] };
 }
 
 /**
@@ -45,7 +51,7 @@ export function pictureFrame(points, width, height) {
 export function drawBayPreview(canvas, { route, picture }) {
   const { ctx, width, height } = prepareCanvas(canvas);
   const points = loopPoints(route);
-  const { x, y, size, toScreen } = pictureFrame(points, width, height);
+  const { x, y, size, toScreen } = pictureFrame(points, width, height, pictureOf(route.id));
   ctx.fillStyle = "#1d5a86";
   ctx.fillRect(0, 0, width, height);
   if (picture) ctx.drawImage(picture, x, y, size, size);

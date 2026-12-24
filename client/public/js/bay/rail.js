@@ -1,31 +1,29 @@
 /**
- * A bicycle on the bay's loop. The server says how far a rider is, in which lane and how fast; the rail moves there
+ * A bicycle on one of the island's ways (ways.js). The server says how far a rider is, in which lane and how fast; the rail moves there
  * smoothly and works out where the wheels stand, how the bike leans and how the legs turn.
  */
 import { BIKE } from "../../bay/src/bike-model.js";
 import { clamp } from "../../bay/src/core/noise.js";
-import { heightAt, loopGap, placeAt, wrapLoop } from "./pathLoop.js";
 
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const GRAVITY = 9.8;
 /** Metres off a rider's place that are no longer ridden out but jumped (a teleport, the first news). */
 const JUMP_M = 25;
-/** The paths are narrow: riders keep right, and overtake close by. */
-const laneOffset = (lane) => 0.35 + 0.4 * lane;
-
 /** The way's direction evened out over a few metres, so nobody jerks from one short segment to the next. */
-function headingAt(s) {
-  const a = placeAt(s - 1.6);
-  const b = placeAt(s + 1.6);
+function headingAt(way, s) {
+  const a = way.placeAt(s - 1.6);
+  const b = way.placeAt(s + 1.6);
   const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
   return [(b.x - a.x) / length, (b.z - a.z) / length];
 }
 
 export class Rail {
+  /** The way it is on (ways.js). */
+  way;
   #ground;
   #target = { s: 0, lane: 1, speed: 0, age: 0 };
-  /** Metres along the loop; null until the first news. */
+  /** Metres along the way; null until the first news. */
   s = null;
   speed = 0;
   x = 0;
@@ -45,17 +43,21 @@ export class Rail {
   #pedal = 0;
   #stopped = 0;
 
-  /** @param {{ground: (x: number, z: number, near: number) => number, crank?: number}} options ground: height under a wheel, near: the way's own height there */
-  constructor({ ground, crank = 0 }) {
+  /**
+   * @param {{way: import("./ways.js").Way, ground: (x: number, z: number, near: number) => number, crank?: number}} options
+   *   ground: height under a wheel, near: the way's own height there
+   */
+  constructor({ way, ground, crank = 0 }) {
+    this.way = way;
     this.#ground = ground;
     this.#crank = crank;
   }
 
   /** News from the server. */
   tell({ s, lane, speed, power = 0 }) {
-    this.#target = { s: wrapLoop(s), lane, speed, age: 0 };
+    this.#target = { s: this.way.wrap(s), lane, speed, age: 0 };
     this.#power = power;
-    if (this.s !== null && Math.abs(loopGap(this.#target.s, this.s)) <= JUMP_M) return;
+    if (this.s !== null && Math.abs(this.way.gap(this.#target.s, this.s)) <= JUMP_M) return;
     this.s = this.#target.s;
     this.#lane = lane;
     this.speed = speed;
@@ -69,8 +71,8 @@ export class Rail {
     target.age += dt;
     this.speed = damp(this.speed, target.speed, 4, dt);
     // Where the server's rider must be by now; the rest of the gap closes softly.
-    const behind = loopGap(wrapLoop(target.s + target.speed * Math.min(target.age, 2)), this.s);
-    this.s = wrapLoop(this.s + this.speed * dt + behind * (1 - Math.exp(-2.2 * dt)));
+    const behind = this.way.gap(target.s + target.speed * Math.min(target.age, 2), this.s);
+    this.s = this.way.wrap(this.s + this.speed * dt + behind * (1 - Math.exp(-2.2 * dt)));
     this.#lane = damp(this.#lane, target.lane, 2.5, dt);
     this.#stand(dt);
     this.#turn(dt);
@@ -78,14 +80,16 @@ export class Rail {
 
   /** Both wheels on the ground. */
   #stand(dt) {
-    const place = placeAt(this.s);
-    const [dx, dz] = headingAt(this.s);
-    const aside = laneOffset(this.#lane);
+    const { way } = this;
+    const place = way.placeAt(this.s);
+    const [dx, dz] = headingAt(way, this.s);
+    const aside = way.aside(this.#lane);
     this.x = place.x - dz * aside;
     this.z = place.z + dx * aside;
-    const near = heightAt(this.s);
-    const front = this.#ground(this.x - dx * BIKE.zf, this.z - dz * BIKE.zf, near);
-    const rear = this.#ground(this.x - dx * BIKE.zr, this.z - dz * BIKE.zr, near);
+    const near = way.heightAt(this.s);
+    const under = (axle) => (way.solid ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
+    const front = under(BIKE.zf);
+    const rear = under(BIKE.zr);
     const y = (front + rear) / 2;
     const pitch = clamp(Math.atan2(front - rear, BIKE.zr - BIKE.zf), -0.3, 0.3);
     this.y = dt ? damp(this.y, y, 16, dt) : y;

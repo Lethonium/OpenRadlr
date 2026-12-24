@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { bayHour, bayQuality, isBayRoute } from "../../public/js/bay/bayRoute.js";
 import { ClientMessages } from "../../public/js/net/protocol.js";
 
-test("only the bay's own route is in the bay", () => {
+test("the bay's island has two routes", () => {
   assert.equal(isBayRoute("bay"), true);
+  assert.equal(isBayRoute("the-climb"), true);
   assert.equal(isBayRoute("cape-loop"), false);
   assert.equal(isBayRoute(undefined), false);
 });
@@ -26,7 +27,8 @@ test("auto follows the clock, the other times of day are fixed", () => {
 
 const features = (routeId) => ClientMessages.join({ name: "Ada", weightKg: 60, routeId }).features;
 
-test("a rider asks for the people on foot only in the bay", () => {
+test("a rider asks for the people on foot only on the bay's island", () => {
   assert.ok(features("bay").includes("walkers"));
+  assert.ok(features("the-climb").includes("walkers"));
   assert.ok(!features("cape-loop").includes("walkers"));
 });

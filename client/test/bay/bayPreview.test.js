@@ -14,6 +14,13 @@ for (const [width, height] of [[680, 300], [300, 300], [320, 480], [1200, 420]])
   });
 }
 
+test("a picture of the whole island lies where the island is", () => {
+  const island = { x: -1280, z: 0, size: 3840 };
+  const { x, y, size, toScreen } = pictureFrame([[-20, 1262], [-1280, -1265]], 680, 300, island);
+  assert.deepEqual(toScreen(-1280, 0).map(Math.round), [x + size / 2, y + size / 2].map(Math.round));
+  assert.deepEqual(toScreen(-3200, -1920).map(Math.round), [x, y].map(Math.round));
+});
+
 test("the picture's middle is the bay's middle", () => {
   const { x, y, size, toScreen } = pictureFrame(ROUTE, 680, 300);
   assert.deepEqual(toScreen(0, 0).map(Math.round), [x + size / 2, y + size / 2].map(Math.round));

@@ -19,9 +19,10 @@ export class GuidedBike {
   /** Where the camera looks from, turned from straight behind (radians): the side view. */
   side = 0;
 
-  constructor(world, colour) {
+  /** @param {object} world @param {string} colour @param {import("./ways.js").Way} way */
+  constructor(world, colour, way) {
     this.#world = world;
-    this.rail = new Rail({ ground: groundOf(world) });
+    this.rail = new Rail({ way, ground: groundOf(world) });
     this.model = createBike(world.ctx, colour);
     this.object = this.model.object;
     world.scene.add(this.object);
