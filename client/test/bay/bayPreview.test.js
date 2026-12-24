@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { pictureFrame } from "../../public/js/view/bayPreview.js";
+
+const ROUTE = [[-250, -260], [460, -260], [460, 285], [-250, 285]];
+
+for (const [width, height] of [[680, 300], [300, 300], [320, 480], [1200, 420]]) {
+  test(`the whole route is in view at ${width} × ${height}`, () => {
+    const { toScreen } = pictureFrame(ROUTE, width, height);
+    for (const [x, z] of ROUTE) {
+      const [px, py] = toScreen(x, z);
+      assert.ok(px >= 0 && px <= width && py >= 0 && py <= height, `${px}, ${py}`);
+    }
+  });
+}
+
+test("the picture's middle is the bay's middle", () => {
+  const { x, y, size, toScreen } = pictureFrame(ROUTE, 680, 300);
+  assert.deepEqual(toScreen(0, 0).map(Math.round), [x + size / 2, y + size / 2].map(Math.round));
+});

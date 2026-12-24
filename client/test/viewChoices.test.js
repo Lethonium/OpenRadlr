@@ -70,6 +70,13 @@ test("3D is locked while the world can't load, side goes when there is no side v
   assert.equal(mode.options.some((option) => option.id === "side"), false);
 });
 
+test("a world without seasons and other views does not offer them", () => {
+  const list = sections(true, { ...SELECTED, without: ["mode", "season"] });
+  assert.equal(section(list, "mode").hidden, true);
+  assert.equal(section(list, "season").hidden, true);
+  assert.equal(section(list, "time").hidden, false);
+});
+
 test("Video is offered only on a route with a recording", () => {
   const modes = (hasVideo) => section(sections(false, { ...SELECTED, mode: "map", hasVideo }), "mode").options.map((option) => option.id);
   assert.equal(modes(false).includes("video"), false);

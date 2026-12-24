@@ -3,6 +3,8 @@
  * Builders return plain objects; the connection serialises them.
  */
 
+import { isBayRoute } from "../bay/bayRoute.js";
+
 /** 2: one world per map (#14), riders carry their route; state is culled to the riders around you. */
 export const PROTOCOL_VERSION = 2;
 export const CLIENT_VERSION = "web-0.1.0";
@@ -13,8 +15,8 @@ const handshake = {
     type: "join",
     name,
     weight_kg: weightKg,
-    // The valley world then also lists the spin studio's riders.
-    features: ["studio_riders"],
+    // The valley world then also lists the spin studio's riders; in the bay there are people on foot.
+    features: isBayRoute(routeId) ? ["studio_riders", "walkers"] : ["studio_riders"],
     // A rider can turn off sharing power and cadence with other apps, also on a resumed ride.
     ...(shareEffort === false ? { share_effort: false } : {}),
     ...(publicKey ? { public_key: publicKey } : {}),
@@ -85,6 +87,10 @@ export const ClientMessages = Object.freeze({
   report: (riderId, reason) => ({ type: "report", rider_id: riderId, reason }),
   /** Leaving on purpose: the server removes the rider at once. */
   leave: () => ({ type: "leave" }),
+  /** Joins a world on foot instead of `join`: no trainer, no physics, only a place the others see. */
+  roamJoin: ({ name, routeId, look }) => ({ type: "roam_join", name, route_id: routeId, ...(look ? { look } : {}) }),
+  /** Where a walker is (`roamOf` in bay/roam.js). */
+  roam: (place) => ({ type: "roam", ...place }),
   /** A tablet offers a pairing code for its screen key. */
   pairOffer: ({ key, name }) => ({ type: "pair_offer", key, name }),
   /** A phone claims a pairing code. */
@@ -95,7 +101,7 @@ export const ClientMessages = Object.freeze({
   display: (data) => ({ type: "display", data }),
 });
 
-const SERVER_TYPES = new Set(["welcome", "joined", "state", "studio_state", "resistance", "event", "chat", "cheer", "error", "afk_warning", "pair_code", "paired", "pair_claimed", "invite", "watch_status", "display"]);
+const SERVER_TYPES = new Set(["welcome", "joined", "state", "studio_state", "resistance", "event", "chat", "cheer", "error", "afk_warning", "pair_code", "paired", "pair_claimed", "invite", "watch_status", "display", "roaming", "walkers"]);
 
 /**
  * Parses a server frame. Returns null for anything that is not a known message.

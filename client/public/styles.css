@@ -1321,7 +1321,7 @@ button.small {
   padding: 12px 24px;
 }
 
-.dock-actions #join {
+.dock-actions :is(#join, #walk-bay) {
   width: 100%;
 }
 
@@ -1368,6 +1368,12 @@ button.small {
 
   .dock-actions .board-line {
     width: auto;
+  }
+
+  /* Under Ride and the friend's code, on a row of its own. */
+  #walk-bay {
+    grid-column: 1 / -1;
+    order: 1;
   }
 
   .dock-actions .board-line label {
@@ -8392,4 +8398,382 @@ body.working-out #paddles {
   #builder-actions .m-btn:not(.m-icon-btn) { padding-inline: var(--m-s2); font-size: var(--m-t-sm); }
   #builder-add { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #builder-actions { gap: var(--m-s2); }
+}
+
+/* The bay: its own picture behind the start menu and the loading screen, since the menu's drone view shows the island. */
+.start.bay-stage .menu-world {
+  opacity: 1;
+  background: linear-gradient(90deg, rgba(15, 18, 22, 0.84), rgba(15, 18, 22, 0.4) 65%), url("bay/menu.jpg") center / cover;
+}
+
+.loading-screen.bay-stage .loading-shots {
+  background: url("bay/menu.jpg") center / cover;
+}
+
+.loading-screen.bay-stage .loading-shots img {
+  display: none;
+}
+
+/* The walk in the bay: the HUD's glass over the world, fingers steer on the picture itself. */
+.walk {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--hud-text);
+  background: #0b0e11;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.walk [data-walk="view"] {
+  touch-action: none;
+  outline: none;
+}
+
+.walk-info {
+  position: absolute;
+  top: calc(var(--gap) + env(safe-area-inset-top));
+  left: calc(var(--gap) + env(safe-area-inset-left));
+  display: grid;
+  gap: 2px;
+  max-width: 55%;
+  padding: 10px 16px;
+}
+
+.walk-people {
+  font-size: 14px;
+  color: var(--hud-muted);
+}
+
+.walk-notice,
+.walk-prompt {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100% - 2 * var(--gap)));
+}
+
+.walk-notice {
+  top: calc(var(--gap) + 84px);
+  margin: 0;
+  padding: 10px 16px;
+  text-align: center;
+}
+
+.walk-prompt {
+  bottom: 18%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 18px;
+  color: var(--hud-text);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.walk .hud kbd {
+  min-width: 26px;
+  padding: 4px 6px;
+  border: 1px solid var(--glass-line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  font: 700 13px / 1 system-ui;
+  text-align: center;
+}
+
+.walk:not([data-device="keys"]) .walk-cap-key,
+.walk:not([data-device="pad"]) .walk-cap-pad,
+.walk:not([data-device="keys"]) .walk-keys {
+  display: none;
+}
+
+.walk-keys {
+  position: absolute;
+  left: var(--gap);
+  bottom: var(--gap);
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  list-style: none;
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.walk-keys.shown {
+  opacity: 1;
+}
+
+.walk-keys li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.walk-keys span {
+  margin-left: 6px;
+}
+
+.walk-sail {
+  position: absolute;
+  right: var(--gap);
+  bottom: var(--gap);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 320px;
+  padding: 12px 16px;
+}
+
+.walk-wind {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  fill: none;
+  stroke: var(--glass-line);
+  stroke-width: 2;
+}
+
+.walk-wind .walk-hull {
+  fill: rgba(255, 255, 255, 0.18);
+  stroke: var(--hud-text);
+}
+
+.walk-wind [data-walk="wind"] {
+  transform-origin: 32px 32px;
+}
+
+.walk-wind .walk-wind-arrow {
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.walk-sail-text {
+  display: grid;
+  gap: 2px;
+}
+
+.walk-stick,
+.walk-touch {
+  display: none;
+}
+
+.walk[data-device="touch"] .walk-touch {
+  position: absolute;
+  right: calc(var(--gap) + env(safe-area-inset-right));
+  bottom: calc(var(--gap) + 24px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+
+.walk[data-device="touch"] .walk-sail {
+  bottom: auto;
+  top: calc(var(--gap) + 56px);
+}
+
+.walk-round {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--hud-text);
+  touch-action: none;
+}
+
+.walk-round[hidden] {
+  display: none;
+}
+
+.walk-round svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.walk-round:not([data-icon="bell"]) .walk-bell,
+.walk-round[data-icon="bell"] .walk-up {
+  display: none;
+}
+
+/* The stick lies where the thumb first touched; until then it waits in its corner. */
+.walk[data-device="touch"] .walk-stick {
+  position: absolute;
+  left: 92px;
+  top: calc(100% - 108px - env(safe-area-inset-bottom));
+  display: block;
+  width: 116px;
+  height: 116px;
+  margin: -58px 0 0 -58px;
+  border: 2px solid var(--glass-line);
+  border-radius: 50%;
+  background: rgba(15, 18, 22, 0.38);
+  opacity: 0.8;
+}
+
+.walk[data-device="touch"] .walk-stick.held {
+  opacity: 1;
+}
+
+.walk-stick.run {
+  border-color: var(--accent);
+}
+
+.walk-stick span {
+  position: absolute;
+  inset: 31px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.walk-over.m-host {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+}
+
+.walk-map {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: var(--m-s3);
+  width: min(720px, calc(100% - 32px), calc(100dvh - 190px));
+  padding: var(--m-s4);
+  background: rgba(16, 20, 26, 0.92);
+}
+
+.walk-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.walk-map-head .m-display {
+  font-size: var(--m-t-xl);
+}
+
+.walk-map-head svg {
+  width: 20px;
+  height: 20px;
+}
+
+.walk-map canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--m-r-md);
+  background: #1d5a86;
+}
+
+.walk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-s2) var(--m-s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--m-t-sm);
+  color: var(--m-ink-2);
+}
+
+.walk-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--m-s2);
+}
+
+.walk-legend i {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #26303a;
+  border-radius: 50%;
+  background: var(--m-ink);
+}
+
+.walk-legend .walk-dot-me {
+  border: 0;
+  border-radius: 0;
+  background: var(--m-accent);
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+}
+
+.walk-legend .walk-dot-rider {
+  background: var(--m-accent);
+}
+
+.walk-legend .walk-dot-thing {
+  border-radius: 2px;
+  background: var(--m-lemon);
+}
+
+.walk-over .walk-menu {
+  max-height: calc(100dvh - 2 * var(--m-s2));
+  overflow-y: auto;
+}
+
+/* Low screens: the map takes the height with its title and legend beside it, and the menu goes wide. */
+@media (max-height: 500px) {
+  .walk-map {
+    grid-template: auto 1fr / auto minmax(0, 1fr);
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: var(--m-s2);
+  }
+
+  .walk-map-head {
+    grid-area: 1 / 2;
+    gap: var(--m-s3);
+  }
+
+  .walk-map canvas {
+    grid-area: 1 / 1 / 3 / 2;
+    width: calc(100dvh - 2 * var(--m-s4));
+  }
+
+  .walk-legend {
+    grid-area: 2 / 2;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    padding-inline: var(--m-s2);
+  }
+
+  .walk-over .walk-menu {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    width: min(720px, calc(100% - 32px));
+    padding: var(--m-s3) var(--m-s4);
+    gap: var(--m-s3) var(--m-s6);
+  }
+
+  .walk-menu > .m-eyebrow {
+    display: none;
+  }
+
+  .walk-menu > :not(.m-switch-row, .m-switch-row + .m-field) {
+    grid-column: 1 / -1;
+  }
+
+  .walk-notice {
+    top: var(--gap);
+  }
+}
+
+@media (max-width: 640px) {
+  .walk .text-button {
+    padding: 0 12px;
+  }
+
+  .walk .text-button span {
+    display: none;
+  }
 }

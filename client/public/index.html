@@ -20,6 +20,7 @@
     <link rel="modulepreload" href="js/analytics.js" />
     <link rel="modulepreload" href="js/audio/mixer.js" />
     <link rel="modulepreload" href="js/audio/synthesis.js" />
+    <link rel="modulepreload" href="js/bay/bayRoute.js" />
     <link rel="modulepreload" href="js/ble/controllers.js" />
     <link rel="modulepreload" href="js/ble/deviceLog.js" />
     <link rel="modulepreload" href="js/ble/devices.js" />
@@ -128,6 +129,7 @@
     <link rel="modulepreload" href="js/view/adventView.js" />
     <link rel="modulepreload" href="js/view/audioControls.js" />
     <link rel="modulepreload" href="js/view/badges.js" />
+    <link rel="modulepreload" href="js/view/bayPreview.js" />
     <link rel="modulepreload" href="js/view/boardCrop.js" />
     <link rel="modulepreload" href="js/view/cafeCardsView.js" />
     <link rel="modulepreload" href="js/view/canvas.js" />
@@ -561,6 +563,7 @@
               <p id="invite-start" class="field-hint" data-i18n="invite.start" hidden>A friend invited you: you start beside them.</p>
               <p id="setup-error" class="error" role="alert"></p>
               <button type="submit" id="join" class="m-btn m-primary" data-i18n="menu.join">Ride</button>
+              <button type="button" id="walk-bay" class="m-btn" data-i18n="walk.start" hidden>Explore on foot, no trainer needed</button>
               <!-- A friend's tandem or beer bike: a valid code turns Ride into Board -->
               <div id="board-start" class="board-line">
                 <label for="board-code" data-i18n="start.joiningAFriendS">Joining a friend's tandem or beer bike?</label>
@@ -1099,6 +1102,115 @@
           <p class="loading-step" data-loading="step"></p>
           <p class="loading-tip"><span class="loading-tip-label" data-i18n="loading.tipLabel">Tip</span> <span data-loading="tip"></span></p>
           <button type="button" class="m-btn" data-loading="cancel" data-i18n="loading.cancel">Cancel</button>
+        </div>
+      </section>
+
+      <!-- The walk in the bay (js/bay/walk.js): the world, what is around me and what I can do, and the map and menu over it. -->
+      <section id="walk" class="walk" data-device="keys" hidden>
+        <canvas class="canvas-world" data-walk="view" tabindex="-1" aria-label="The bay around you" data-i18n-attr="aria-label:walk.view"></canvas>
+        <div class="labels3d" data-walk="labels" aria-hidden="true"></div>
+
+        <div class="hud">
+          <div class="walk-info glass">
+            <span class="hud-brand">Open<span>Radlr</span></span>
+            <span class="hud-route" data-i18n="route.bay.name">The Bay</span>
+            <span class="walk-people" data-walk="people"></span>
+            <span class="walk-people" data-walk="status" role="status" hidden></span>
+          </div>
+
+          <div class="hud-actions">
+            <button type="button" class="icon-button glass" data-walk="lamp" data-walk-do="lamp" title="Lamp (L)" aria-label="Lamp (L)" data-i18n-attr="title:walk.lampL,aria-label:walk.lampL" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.8.7-1 1.5-1 2.5h-5c0-1-.2-1.8-1-2.5z" /></svg>
+            </button>
+            <button type="button" class="text-button glass" data-walk-do="map" title="Map (N)" data-i18n-attr="title:walk.mapN">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></svg>
+              <span data-i18n="walk.map">Map</span>
+            </button>
+            <button type="button" class="text-button glass" data-walk-do="view" title="Your own eyes or from behind (V)" data-i18n-attr="title:walk.viewV">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+              <span data-i18n="ride.view">View</span>
+            </button>
+            <button type="button" class="text-button glass" data-walk-do="menu" title="Menu (M)" data-i18n-attr="title:ride.menuM">
+              <img class="menu-mark" src="icons/brand-mark.png" alt="" width="26" height="20" />
+              <span data-i18n="ride.menu">Menu</span>
+            </button>
+          </div>
+
+          <p class="walk-notice glass" data-walk="notice" role="status" hidden></p>
+          <button type="button" class="walk-prompt glass" data-walk="prompt" data-walk-do="act" hidden>
+            <kbd class="walk-cap-key">E</kbd><kbd class="walk-cap-pad">X</kbd>
+            <span data-walk="prompt-text"></span>
+          </button>
+          <ul class="walk-keys glass" data-walk="keys"></ul>
+
+          <div class="walk-sail glass" data-walk="sail" hidden>
+            <svg class="walk-wind" viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="29" />
+              <path class="walk-hull" d="M32 14c6 7 7 17 5 32H27c-2-15-1-25 5-32z" />
+              <g data-walk="wind"><path class="walk-wind-arrow" d="M32 1v14M27 10l5 6 5-6" /></g>
+            </svg>
+            <span class="walk-sail-text">
+              <span class="caption"><span data-i18n="walk.sail.label">Sail</span> <span data-walk="sail-amount"></span></span>
+              <strong data-walk="sail-course"></strong>
+            </span>
+          </div>
+
+          <div class="walk-stick" data-walk="stick" aria-hidden="true"><span data-walk="knob"></span></div>
+          <div class="walk-touch">
+            <button type="button" class="walk-round glass" data-walk="dive" data-walk-hold="dive" aria-label="dive" data-i18n-attr="aria-label:walk.keys.dive" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v13M6 12l6 6 6-6" /></svg>
+            </button>
+            <button type="button" class="walk-round glass" data-walk="jump" data-walk-hold="jump" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><g class="walk-up"><path d="M12 20V7M6 12l6-6 6 6" /></g><g class="walk-bell"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" /></g></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="walk-over m-host" data-walk="map" role="dialog" aria-labelledby="walk-map-title" hidden>
+          <div class="m-confirm-scrim" data-walk-do="close"></div>
+          <div class="walk-map m-glass">
+            <div class="walk-map-head">
+              <h2 id="walk-map-title" class="m-display" data-i18n="route.bay.name">The Bay</h2>
+              <button type="button" class="m-btn m-icon-btn" data-walk-do="close" data-first aria-label="Close" data-i18n-attr="aria-label:walk.close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </div>
+            <canvas data-walk="map-canvas" width="1024" height="1024" role="img" aria-label="Map of the bay" data-i18n-attr="aria-label:walk.mapLabel"></canvas>
+            <ul class="walk-legend">
+              <li><i class="walk-dot-me"></i><span data-i18n="walk.legend.you">You</span></li>
+              <li><i class="walk-dot-walker"></i><span data-i18n="walk.legend.walkers">On foot</span></li>
+              <li><i class="walk-dot-rider"></i><span data-i18n="walk.legend.riders">Riding</span></li>
+              <li><i class="walk-dot-thing"></i><span data-i18n="walk.legend.things">Boats and bicycles</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="walk-over m-host" data-walk="menu" role="dialog" aria-labelledby="walk-menu-title" hidden>
+          <div class="m-confirm-scrim" data-walk-do="close"></div>
+          <div class="m-confirm m-glass walk-menu">
+            <p class="m-eyebrow" data-i18n="route.bay.name">The Bay</p>
+            <h2 id="walk-menu-title" class="m-display" data-i18n="walk.menu.title">Take a break</h2>
+            <div class="m-field">
+              <span class="m-field-label" id="walk-time-label" data-i18n="drawer.timeOfDay">Time of day</span>
+              <div class="m-seg" role="group" aria-labelledby="walk-time-label">
+                <button type="button" data-walk-time="auto" aria-pressed="false" data-i18n="walk.menu.timeAuto">Auto</button>
+                <button type="button" data-walk-time="day" aria-pressed="false" data-i18n="drawer.timeDay">Day</button>
+                <button type="button" data-walk-time="golden" aria-pressed="false" data-i18n="drawer.timeGolden">Golden hour</button>
+                <button type="button" data-walk-time="dusk" aria-pressed="false" data-i18n="drawer.timeDusk">Dusk</button>
+                <button type="button" data-walk-time="night" aria-pressed="false" data-i18n="drawer.timeNight">Night</button>
+              </div>
+            </div>
+            <label class="m-switch-row"><span class="m-field-label" data-i18n="audio.mute">Mute sound</span><input type="checkbox" class="m-switch" role="switch" data-walk-sound="mute" /></label>
+            <div class="m-field">
+              <label class="m-field-label" for="walk-volume"><span data-i18n="audio.master">Master volume</span> <output data-walk-sound="level-text"></output></label>
+              <input type="range" id="walk-volume" data-walk-sound="level" />
+            </div>
+            <div class="m-row m-row-start">
+              <button type="button" class="m-btn" data-walk-do="jetty" data-i18n="walk.menu.jetty">Back to the jetty</button>
+              <button type="button" class="m-btn" data-walk-do="leave" data-i18n="walk.menu.leave">Back to the start menu</button>
+            </div>
+            <button type="button" class="m-btn m-primary" data-walk-do="close" data-first data-i18n="walk.menu.goOn">Walk on</button>
+          </div>
         </div>
       </section>
 
