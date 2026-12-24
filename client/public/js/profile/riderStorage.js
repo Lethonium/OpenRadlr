@@ -21,6 +21,8 @@ export const DEVICE_KEYS = [
   "openride.qualityAuto",
   // The frame rate readout is about this device's speed, like the graphics level.
   "openradlr.fps",
+  // So is the frame rate limit: what this device's screen and battery want.
+  "openradlr.maxFps",
   "openradlr.videoQuality",
   // A ride that loads or runs: still set on the next visit, this device crashed (most likely out of memory).
   "openradlr.rideRunning",
