@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { LOOP_LENGTH, placeAt } from "../../public/js/bay/pathLoop.js";
+import { Rail } from "../../public/js/bay/rail.js";
+
+const rail = () => new Rail({ ground: (x, z, near) => near });
+const told = (news) => {
+  const r = rail();
+  r.tell({ s: 100, lane: 0, speed: 8, power: 200, ...news });
+  return r;
+};
+const run = (r, seconds) => {
+  for (let t = 0; t < seconds; t += 1 / 30) r.step(1 / 30);
+};
+
+test("the first news puts the bike on the path at once", () => {
+  const r = told();
+  const place = placeAt(100);
+  assert.ok(Math.hypot(r.x - place.x, r.z - place.z) < 0.5);
+  assert.equal(r.jumped, true);
+});
+
+test("between two messages the bike rides on at its speed", () => {
+  const r = told();
+  run(r, 1);
+  assert.ok(Math.abs(r.s - 108) < 1, `at ${r.s}`);
+});
+
+test("small differences are ridden out, not jumped", () => {
+  const r = told();
+  r.jumped = false;
+  r.tell({ s: 104, lane: 0, speed: 8, power: 200 });
+  assert.equal(r.s, 100);
+  assert.equal(r.jumped, false);
+});
+
+test("a teleport jumps", () => {
+  const r = told();
+  r.jumped = false;
+  r.tell({ s: 900, lane: 0, speed: 8, power: 200 });
+  assert.ok(Math.abs(r.s - 900) < 0.001);
+  assert.equal(r.jumped, true);
+});
+
+test("the lap's end is no jump", () => {
+  const r = told({ s: LOOP_LENGTH - 3 });
+  r.jumped = false;
+  r.tell({ s: LOOP_LENGTH + 2, lane: 0, speed: 8, power: 200 });
+  assert.equal(r.jumped, false);
+});
+
+test("without news for long the bike does not run away", () => {
+  const r = told();
+  run(r, 10);
+  const far = r.s;
+  run(r, 2);
+  assert.ok(far < 100 + 8 * 6, `ran to ${far}`);
+});
+
+test("legs turn only while there is power", () => {
+  const pedalling = told({ power: 200 });
+  const coasting = told({ power: 0 });
+  run(pedalling, 1);
+  run(coasting, 1);
+  assert.ok(pedalling.state.crank > 5);
+  assert.equal(coasting.state.crank, 0);
+});
