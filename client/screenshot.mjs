@@ -32,6 +32,8 @@ const out = opts.out ?? defaultOut();
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: opts.width, height: opts.height } });
+  // Not a new rider: the welcome guide would cover the page.
+  await page.addInitScript(() => localStorage.setItem("openradlr.guide", "done"));
   await page.goto(opts.url);
   // The menu makes one fetch on load; networkidle is a good settle point, but
   // never fail the screenshot because of it.
