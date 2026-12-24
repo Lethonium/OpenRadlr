@@ -48,5 +48,5 @@ export function plainHeight(x, z) {
   const r = Math.hypot(x + 1280, z + 1280), a = Math.atan2(z + 1280, x + 1280), ridges = 1 + smoothstep(0, 120, r) * (0.16 * Math.sin(a * 5 + 1.2 + r * 0.002) + 0.1 * Math.sin(a * 9 + 2)); // the mountain, with its spurs
   h += 318 * Math.exp(-((r / (500 * ridges)) ** 1.35)) * smoothstep(0, 300, d);
   h -= 55 * Math.exp(-(((z + 60 + 0.07 * (x + 2200) + 60 * Math.sin(x * 0.006)) / 60) ** 2)) * smoothstep(-2900, -2600, x) * smoothstep(-1750, -1980, x); // the gorge
-  return Math.min(d * 1.5, Math.max(h, 1.5 + Math.min(14, d * 0.12))); // from the waterline up, no wall at the shore
+  return Math.min(d * lerp(0.48, 1.5, smoothstep(0.35, 0.7, cape)) + 1.5 * Math.max(0, d - 60), Math.max(h, 1.5 + Math.min(14, d * 0.12))); // from the waterline up, no wall at the shore: whoever swims can walk ashore, only the cape has cliffs
 }

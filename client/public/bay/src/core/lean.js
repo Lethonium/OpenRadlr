@@ -12,7 +12,7 @@ export const BLOCK = `layout(std140) uniform LeanU { highp vec4 uLn[${N}]; };
 vec3 leanSH(vec3 n){return max(uLn[10].xyz+uLn[11].xyz*n.y+uLn[12].xyz*n.z+uLn[13].xyz*n.x+uLn[14].xyz*(n.x*n.y)+uLn[15].xyz*(n.y*n.z)+uLn[16].xyz*(3.*n.z*n.z-1.)+uLn[17].xyz*(n.x*n.z)+uLn[18].xyz*(n.x*n.x-n.y*n.y),vec3(0.));}`;
 // 0 exposure, saturation, sea on, time | 1 loss along the view (rgb), night | 2 loss of the light on its way down (rgb), 1/mu | 3 shallow colour, clarity | 4 deep colour
 // 5 light the water sends back | 6 colour of the distance seen from inside | 7 loss along the view from inside | 8 direction of the sun in the water, strength of the caustics
-// 9 fog | 10-18 sky light | 19 sun direction, sun height | 20-27 hulls: x, z, axis; half length, half width | 28 free | 29 light in the air, density
+// 9 fog, density | 10-18 sky light | 19 sun direction, sun height | 20-27 hulls: x, z, axis; half length, half width | 28 free | 29 light in the air, density
 const TAIL_COMMON = /* glsl */`
 in highp vec3 vLW;
 vec3 leanGrade(vec3 c){c*=uLn[0].x;vec3 v=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);
@@ -21,7 +21,9 @@ vec3 leanGrade(vec3 c){c*=uLn[0].x;vec3 v=mat3(.59719,.076,.0284,.35458,.90834,.
 bool leanDry(vec3 p){if(p.y<-.75)return false;for(int i=20;i<28;i+=2){vec4 h=uLn[i];vec2 s=uLn[i+1].xy;if(s.x<=0.)continue;vec2 d=p.xz-h.xy;float x=abs(dot(d,h.zw)),z=dot(d,vec2(-h.w,h.z))/s.x;if(abs(z)<1.&&x<s.y*.86*(1.-pow(abs(z),2.6)))return true;}return false;}
 vec3 leanSea(vec3 c,vec3 r){if(uLn[0].z<.5)return c;float cy=cameraPosition.y,y=cy+r.y;
  if(cy>0.){if(y>=0.)return c;float l=max(length(r),1e-3),s=-r.y/l;if(leanDry(cameraPosition+r))return c;float dr=-y,path=dr/sqrt(1.-.5625*(1.-s*s));vec3 wc=mix(uLn[3].xyz,uLn[4].xyz,smoothstep(2.5,10.,dr));
-  c*=exp(-uLn[2].xyz*dr*.95*uLn[2].w);return c*exp(-uLn[1].xyz*path)+wc*uLn[5].xyz*(1.-exp(-(uLn[4].w>0.?uLn[1].xyz*1.15:vec3(.30,.10,.085)*uLn[3].w)*(path+dr*.8*uLn[2].w)));}
+  c*=exp(-uLn[2].xyz*dr*.95*uLn[2].w);c=c*exp(-uLn[1].xyz*path)+wc*uLn[5].xyz*(1.-exp(-(uLn[4].w>0.?uLn[1].xyz*1.15:vec3(.30,.10,.085)*uLn[3].w)*(path+dr*.8*uLn[2].w)));
+  // where the surface fades out (LEAN_MAIN of the water) this is all there is of the sea: it ends in the haze, not at an edge
+  float hz=uLn[9].w*l;return l>1500.?mix(c,uLn[9].xyz,max(1.-exp(-hz*hz),smoothstep(1800.,3800.,l))*smoothstep(1500.,3300.,l)):c;}
  float t=length(r);if(y>0.)t*=cy/(cy-y);else c*=exp(-uLn[2].xyz*.6*-y);vec3 k=exp(-uLn[7].xyz*t);return c*k+uLn[6].xyz*(.42+.95*smoothstep(-.9,1.,r.y/max(length(r),1e-3)))*(1.-k);}
 `;
 const TAIL_MAIN = /* glsl */`
@@ -114,7 +116,7 @@ export class LeanPipeline {
   before({ scene, camera, overlay, water, sky, time = 0 }) {
     const r = this.r, s = this.settings, gl = r.getContext(), xr = r.xr.enabled; r.xr.enabled = false; r.info.reset(); camera.layers.enable(1); camera.updateMatrixWorld(); this.adopt(scene, false); if (overlay) this.adopt(overlay, true); scene.updateMatrixWorld(); this.lights(scene, _v.setFromMatrixPosition(camera.matrixWorld).clone()); scene.updateMatrixWorld();
     const ac = r.autoClear; r.autoClear = true; this.sky = sky; if (sky) { sky.shadows.key = this; sky.shadows.ahead(scene, camera); } sky?.paint?.(this.reset);
-    this.set(0, s.exposure * 1.25 * (sky?.exposure ?? 1) * (sky?.indoor ?? 1), s.saturation, water ? 1 : 0, time % 3600); if (sky) { sky.fillLean(this); { const f = scene.fog?.color; if (f) this.set(9, f.r, f.g, f.b, 0); } this.set(19, sky.lightDir.x, sky.lightDir.y, sky.lightDir.z, sky.night); const S = sky.sunColor; this.set(29, S.r, S.g, S.b, this.air ?? 1); } water?.fillLean?.(this, camera);
+    this.set(0, s.exposure * 1.25 * (sky?.exposure ?? 1) * (sky?.indoor ?? 1), s.saturation, water ? 1 : 0, time % 3600); if (sky) { sky.fillLean(this); { const f = scene.fog?.color; if (f) this.set(9, f.r, f.g, f.b, scene.fog.density || 0); } this.set(19, sky.lightDir.x, sky.lightDir.y, sky.lightDir.z, sky.night); const S = sky.sunColor; this.set(29, S.r, S.g, S.b, this.air ?? 1); } water?.fillLean?.(this, camera);
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.g); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.ubo); if (water) water.prepare(r, scene, camera); r.autoClear = ac; r.xr.enabled = xr; this.frameN++;
   }
   draw({ scene, camera, overlay }) { const r = this.r, ac = r.autoClear; r.autoClear = true; scene.matrixWorldAutoUpdate = false; r.render(scene, camera); scene.matrixWorldAutoUpdate = true; this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles }; if (overlay?.children.length) { r.autoClear = false; r.render(overlay, camera); } r.autoClear = ac; }

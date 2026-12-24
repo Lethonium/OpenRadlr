@@ -48,3 +48,17 @@ test("more than half of the grid is land, and every area has some", () => {
   assert.ok(land.length > 0.55 * [...survey(40)].length);
   assert.equal(new Set(land.map(([x, z]) => areaAt(x, z)?.id)).size, 9);
 });
+
+test("a swimmer can walk ashore everywhere but at the cape's cliffs", () => {
+  const climbable = 1.02; // as steep as the figure can walk (player.js: the ground's normal at 0.70)
+  const steep = [];
+  let shore = 0;
+  for (const [x, z, height] of survey(10)) {
+    if (height < 0 || height > 4 || (x > -HALF && Math.abs(z) < HALF) || Math.hypot(x + 2650, z + 1500) < 600) continue;
+    shore++;
+    const slope = Math.hypot(islandShape(x + 0.75, z) - islandShape(x - 0.75, z), islandShape(x, z + 0.75) - islandShape(x, z - 0.75)) / 1.5;
+    if (slope > climbable) steep.push([x, z, +slope.toFixed(2)]);
+  }
+  assert.ok(shore > 1000);
+  assert.ok(steep.length < shore * 0.01, `${steep.length} of ${shore}: ${steep.slice(0, 5).join(" | ")}`);
+});
