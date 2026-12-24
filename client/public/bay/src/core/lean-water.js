@@ -3,7 +3,7 @@
 // everything below the surface are tinted in their own shaders (leanSea), the surface only adds what it mirrors, sparkles and foams.
 import * as THREE from '../../lib/three.module.min.js';
 export function leanSurface({ glsl, cut, main, uniforms, defines, height }) {
-  const R = 92, S = 80, p = [], I = []; p.push(0, 0, 0); for (let i = 0; i < R; i++) { const r = 0.25 * Math.pow(1.113, i) + i * 0.05; for (let j = 0; j < S; j++) { const a = ((j + (i & 1) * 0.5) / S) * Math.PI * 2; p.push(Math.sin(a) * r, 0, Math.cos(a) * r); } }
+  const R = 95, S = 80, p = [], I = []; p.push(0, 0, 0); for (let i = 0; i < R; i++) { const r = 0.25 * Math.pow(1.113, i) + i * 0.05; for (let j = 0; j < S; j++) { const a = ((j + (i & 1) * 0.5) / S) * Math.PI * 2; p.push(Math.sin(a) * r, 0, Math.cos(a) * r); } }
   const at = (i, j) => 1 + i * S + (j % S); for (let j = 0; j < S; j++) I.push(0, at(0, j), at(0, j + 1)); for (let i = 0; i + 1 < R; i++) for (let j = 0; j < S; j++) { const k = i & 1, a = at(i, j), b = at(i, j + 1), c = at(i + 1, j), d = at(i + 1, j + 1); if (k) I.push(a, d, b, a, c, d); else I.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); const u = { ...uniforms, tProbe: { value: null }, uProbe: { value: new THREE.Vector4() }, uMid: { value: new THREE.Vector2() } }, i = glsl.indexOf(cut); if (i < 0) throw new Error('lean water: ' + cut);
   const lib = glsl.slice(0, i).replace('varying vec2 vUv; varying vec3 vRay;', '').replace(/vec3 dFdxRay,dFdyRay;/, '').replace(/uniform vec3 uCam,/, 'uniform vec3 ').replace(/\buCam\b/g, 'cameraPosition');

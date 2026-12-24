@@ -6,6 +6,7 @@
 // All this is added in one place, when a shader is handed to the graphics card (installLean). Shaders may ask #ifdef LEAN. Values that all of them
 // share live in one uniform block (Globals), written once per frame.
 import * as THREE from '../../lib/three.module.min.js';
+import { seaFar } from '../island/air.js';
 const N = 32; // vec4s in the block
 export const BLOCK = `layout(std140) uniform LeanU { highp vec4 uLn[${N}]; };
 #define LEAN_SEA_ON uLn[0].z
@@ -23,7 +24,7 @@ vec3 leanSea(vec3 c,vec3 r){if(uLn[0].z<.5)return c;float cy=cameraPosition.y,y=
  if(cy>0.){if(y>=0.)return c;float l=max(length(r),1e-3),s=-r.y/l;if(leanDry(cameraPosition+r))return c;float dr=-y,path=dr/sqrt(1.-.5625*(1.-s*s));vec3 wc=mix(uLn[3].xyz,uLn[4].xyz,smoothstep(2.5,10.,dr));
   c*=exp(-uLn[2].xyz*dr*.95*uLn[2].w);c=c*exp(-uLn[1].xyz*path)+wc*uLn[5].xyz*(1.-exp(-(uLn[4].w>0.?uLn[1].xyz*1.15:vec3(.30,.10,.085)*uLn[3].w)*(path+dr*.8*uLn[2].w)));
   // where the surface fades out (LEAN_MAIN of the water) this is all there is of the sea: it ends in the haze, not at an edge
-  float hz=uLn[9].w*l,q=l*min(1.,uLn[9].w/.00042);return q>1500.?mix(c,uLn[9].xyz,max(1.-exp(-hz*hz),smoothstep(1800.,3800.,q))*smoothstep(1500.,3300.,q)):c;}
+  float hz=uLn[9].w*l,q=${seaFar('l', 'uLn[9].w')};return q>1500.?mix(c,uLn[9].xyz,max(1.-exp(-hz*hz),smoothstep(1800.,3800.,q))*smoothstep(1500.,3300.,q)):c;}
  float t=length(r);if(y>0.)t*=cy/(cy-y);else c*=exp(-uLn[2].xyz*.6*-y);vec3 k=exp(-uLn[7].xyz*t);return c*k+uLn[6].xyz*(.42+.95*smoothstep(-.9,1.,r.y/max(length(r),1e-3)))*(1.-k);}
 `;
 const TAIL_MAIN = /* glsl */`

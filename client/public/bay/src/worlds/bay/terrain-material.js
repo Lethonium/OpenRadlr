@@ -56,12 +56,14 @@ float cover(float w,float h){return smoothstep(1.-w-.14,1.-w+.14,h*.84+.08);} //
 vec3 toward(int m,vec3 c,float k){return mix(vec3(1.),clamp(c/uMean[m],.3,2.2),k);}
 `;
 // Lean: beyond a few metres the baked picture of the world and one noise, close by the one scanned layer that weighs most here.
+// Rock is always the grey one: the lines of the bedded one, not turned to lie level here, look like wood.
 const GROUND = /* glsl */`
 #ifdef LEAN
 {setup();vec3 p=vW;float y=p.y;vec2 uW=(p.xz-uPlace.xy)/uPlace.z+.5;vec4 wc=TG(tWC,uW,gDx.xz/uPlace.z,gDy.xz/uPlace.z),wn=TG(tWN,uW,gDx.xz/uPlace.z,gDy.xz/uPlace.z),nf=TG(tNoise,p.xz*.19,gDx.xz*.19,gDy.xz*.19);
  vec3 fc=decodeC(wc),n=decodeN(wn),c=fc*(.62+.42*nf.a+.34*nf.r)*(.80+.4*wn.b),N=wc.a>.3?normalize(n-vec3(nf.g-.5,0.,nf.b-.5)*.9*wc.a):n;float r=.93,ao=wn.a,near=NEAR_K*(1.-smoothstep(9.,17.,gD));
  if(near>0.){vec4 W0=textureLod(tW0,uW,0.),W1=textureLod(tW1,uW,0.);float wv=(nf.r-.5)*.4,land=step(-.08,y);float w[7];w[0]=.30;w[1]=W0.b*(.75+.5*nf.b);w[2]=W0.a*(.8+.6*nf.a);w[3]=(W0.g+wv)*land*1.2;w[4]=W1.r*land;w[5]=W1.g*1.1;w[6]=y<.1?.6:0.;float rk=W0.r+wv*.7;int m=0;float b=w[0],s=0.;for(int i=1;i<7;i++){if(w[i]>b){s=b;b=w[i];m=i;}else s=max(s,w[i]);}
-  vec4 t;vec3 g;if(rk>max(b,.35)){s=b;b=rk;project3(n);vec3 q;vec2 a;tri(step(W1.b,.5),p,gDx,gDy,.31,q,a);t=vec4(fc*(.55+.95*a.x*.6+.5*a.y*.6),a.x);g=q;}else{vec2 u=p.xz/T_SCAN,x=gDx.xz/T_SCAN,z=gDy.xz/T_SCAN;float M=float(m);t=TL(L_SCAN+M,u,x,z);t.rgb*=t.rgb*.625*toward(m,fc,.45);vec4 q=TL(L_SLOPE+floor(M*.5),u,x,z);vec2 h=(mod(M,2.)>.5?q.zw:q.xy)*2.-1.;g=vec3(h.x,0.,h.y);}
+  vec4 t;vec3 g;if(rk>max(b,.35)){s=b;b=rk;project3(n);vec3 q;vec2 a;tri(0.,p,gDx,gDy,.31,q,a);t=vec4(fc*(.55+.95*a.x*.6+.5*a.y*.6),a.x);g=q;}else{int side=n.y>.76?0:abs(n.x)>abs(n.z)?1:2;vec2 u=(side==0?p.xz:side==1?p.zy:p.xy)/T_SCAN,x=(side==0?gDx.xz:side==1?gDx.zy:gDx.xy)/T_SCAN,z=(side==0?gDy.xz:side==1?gDy.zy:gDy.xy)/T_SCAN;float M=float(m); // on steep ground from the side, or it is drawn out like wood
+   t=TL(L_SCAN+M,u,x,z);t.rgb*=t.rgb*.625*toward(m,fc,.45);vec4 q=TL(L_SLOPE+floor(M*.5),u,x,z);vec2 h=(mod(M,2.)>.5?q.zw:q.xy)*2.-1.;g=side==0?vec3(h.x,0.,h.y):side==1?vec3(0.,h.y,h.x):vec3(h.x,h.y,0.);}
   float k=near*mix(.45,1.,smoothstep(0.,.12,b-s));c=mix(c,t.rgb*(.84+.32*nf.a),k);N=normalize(mix(N,normalize(n-g*.9),k));ao*=mix(1.,mix(.5,1.,smoothstep(.12,.58,t.a)),k);
   if(uShore>.5&&y<1.2){float wet=(1.-smoothstep(.10,.42,y+(nf.a-.5)*.4))*land*(1.-W0.r);c*=1.-.5*wet;r=mix(r,.42,wet);}}
  washed(p,.5,nf.g,wc.a,c,r);gC=c;gR=r;gAO=ao;gN=N;}
