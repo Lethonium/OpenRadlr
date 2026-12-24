@@ -66,7 +66,9 @@ name. You get a link to send to your friends. No account is needed.
 - Nobody there at the start? A race is over then; a group ride waits for the first rider until its
   time is up. Bots fill the field as in any other event.
 - A race rides the whole laps closest to the length you picked. One event at a time per route: when
-  the route is taken, the sheet names the next free start.
+  the route is taken, the sheet names the next free start. A route the timetable keeps busy around
+  the clock is not offered, as with the built-in timetable on the 180 km Lanzarote route or on a
+  server with a single route.
 
 Limits: 5–100 km, from a minute to 28 days ahead, 40 characters for the name, five rides at once per
 address and then one every ten minutes, 500 on the server.

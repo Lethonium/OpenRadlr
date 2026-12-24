@@ -202,7 +202,8 @@ because `kind` names the event type.
 Riders plan their own events over HTTP ([ADR 54](adr/0054-hosted-events.md)). They have the id
 `hosted-<CODE>` and are entered with `join_event` like any other, but `state.event` and the event
 messages reach only their entrants, and `events[]` in `/api/info` leaves them out. `hosting` there
-says whether the server takes them.
+says whether the server takes them, and `no_hosting: true` marks the `routes[]` whose timetable never
+leaves room for one.
 
 | | |
 | --- | --- |

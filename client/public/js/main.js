@@ -76,7 +76,7 @@ import { dragCrop, initialCrop, zoomCrop } from "./view/boardCrop.js";
 import { boardErrorKey, myBoardsLines, thumbSize } from "./view/myBoardsView.js";
 import { joinAtMetres } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
-import { HostedEvents, eventCodeOf, eventLink } from "./ride/hostedEvents.js";
+import { HostedEvents, eventCodeOf, eventLink, hostableRoutes } from "./ride/hostedEvents.js";
 import { createHostDialog, hostedRows, renderHostedList } from "./view/hostedEvents.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
@@ -2739,7 +2739,7 @@ function initHostedEvents() {
   const dialog = createHostDialog({
     els: { root: $("host-dialog"), form: $("host-form"), kind: $("host-kind"), route: $("host-route"), length: $("host-length"), start: $("host-start"), name: $("host-name"), error: $("host-error"), cancel: $("host-cancel"), go: $("host-go") },
     stack: panels,
-    routes: () => app.info?.routes ?? [],
+    routes: () => hostableRoutes(app.info),
     skewS: () => serverNowS() - Date.now() / 1000,
     host: (request) => hosted.host({ ...request, host: app.profile.name?.trim() || t("rider.title") }),
     onHosted: (event) => {

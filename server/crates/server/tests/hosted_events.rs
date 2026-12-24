@@ -21,14 +21,20 @@ struct Server {
 
 /// A server whose own timetable has one race, a year from now, so every slot is free to host in.
 async fn start_server() -> Server {
+    let far = now_s() + 365.0 * 86_400.0;
+    start_with(
+        json!([{ "id": "far", "name": "Far", "kind": "race", "route_id": "rolling-hills", "laps": 1,
+        "every_s": far, "offset_s": 0, "lobby_s": 60, "duration_s": 600 }]),
+    )
+    .await
+}
+
+async fn start_with(timetable: Value) -> Server {
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("openradlr-hosted-e2e-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("events.json");
-    let far = now_s() + 365.0 * 86_400.0;
-    let timetable = json!([{ "id": "far", "name": "Far", "kind": "race", "route_id": "rolling-hills", "laps": 1,
-        "every_s": far, "offset_s": 0, "lobby_s": 60, "duration_s": 600 }]);
     std::fs::write(&file, timetable.to_string()).unwrap();
     let config = Config {
         route_file: PathBuf::from(ROUTES_DIR).join("rolling-hills.json"),
@@ -160,4 +166,16 @@ async fn a_taken_time_names_a_free_one() {
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(refused["code"], "route_busy");
     assert!(refused["detail"]["free_at_s"].as_f64().unwrap() > now_s() + 3900.0);
+}
+
+#[tokio::test]
+async fn a_server_without_a_gap_in_its_timetable_offers_no_hosting() {
+    let server = start_with(
+        json!([{ "id": "all-day", "name": "All day", "kind": "race", "route_id": "rolling-hills",
+        "laps": 1, "every_s": 1800, "offset_s": 0, "lobby_s": 600, "duration_s": 1200 }]),
+    )
+    .await;
+    let info = server.get("/api/info").await;
+    assert_eq!(info["hosting"], false);
+    assert_eq!(info["routes"][0]["no_hosting"], true);
 }

@@ -17,6 +17,9 @@ export function eventCodeOf(search) {
 
 export const eventLink = (code, origin) => `${origin}/?event=${code}`;
 
+/** The routes a ride can be hosted on: the timetable of some leaves no room (see docs/protocol.md). */
+export const hostableRoutes = (info) => (info?.routes ?? []).filter((route) => !route.no_hosting);
+
 /** The next quarter of an hour that is at least half an hour away. */
 export function defaultStart(nowMs) {
   const quarter = 15 * 60_000;

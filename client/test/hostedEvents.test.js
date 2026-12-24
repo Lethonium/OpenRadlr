@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HostedEvents, HOSTED_KEY, defaultStart, eventCodeOf, eventLink } from "../public/js/ride/hostedEvents.js";
+import { HostedEvents, HOSTED_KEY, defaultStart, eventCodeOf, eventLink, hostableRoutes } from "../public/js/ride/hostedEvents.js";
 
 const CODE = "ABCDEFGH";
 const event = (patch = {}) => ({ code: CODE, id: `hosted-${CODE}`, name: "Anna · Rolling Hills", starts_at_s: 5000, phase: "upcoming", ...patch });
@@ -30,6 +30,12 @@ test("a link carries the code, in any case", () => {
 
 test("the suggested start is a quarter hour, half an hour or more away", () => {
   assert.equal(defaultStart(Date.UTC(2026, 0, 1, 18, 1)).toISOString(), "2026-01-01T18:45:00.000Z");
+});
+
+test("a route without room in its timetable is not offered", () => {
+  const routes = [{ id: "rolling-hills" }, { id: "lanzarote-lava-180", no_hosting: true }];
+  assert.deepEqual(hostableRoutes({ routes }).map((route) => route.id), ["rolling-hills"]);
+  assert.deepEqual(hostableRoutes(null), []);
 });
 
 test("a link's event is shown before the rider signs up", async () => {

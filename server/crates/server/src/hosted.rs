@@ -13,7 +13,7 @@ use crate::session_store::hash_id;
 use openradlr_sim::events::{EventDef, EventKind, EventLength};
 use openradlr_sim::schedule::Schedule;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
@@ -38,6 +38,10 @@ const SPARE_S: f64 = 600.0;
 /// A free start is looked for in these steps, for a day.
 const SEARCH_STEP_S: f64 = 300.0;
 const SEARCH_S: f64 = 86_400.0;
+
+fn duration_s(distance_m: f64) -> f64 {
+    distance_m / SLOWEST_MS + SPARE_S
+}
 
 /// What a host asks for.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -121,6 +125,8 @@ pub struct HostRoute {
 
 pub struct HostedEvents {
     routes: Vec<HostRoute>,
+    /// The routes whose timetable leaves room for the shortest event.
+    open: HashSet<String>,
     /// Route and schedule of every event on the timetable.
     timetable: Vec<(String, Schedule)>,
     lobby_s: f64,
@@ -165,8 +171,9 @@ impl HostedEvents {
             }
             _ => Vec::new(),
         };
-        let hosted = Self {
+        let mut hosted = Self {
             routes,
+            open: HashSet::new(),
             timetable,
             // A race can only be joined in its lobby.
             lobby_s: lobby_s.max(120.0),
@@ -174,6 +181,8 @@ impl HostedEvents {
             list: Mutex::default(),
             hosts: Mutex::default(),
         };
+        let open = hosted.routes.iter().map(|r| &r.id).filter(|id| hosted.has_gap(id));
+        hosted.open = open.cloned().collect();
         {
             let mut list = lock(&hosted.list);
             for event in saved {
@@ -233,7 +242,7 @@ impl HostedEvents {
             distance_m,
             starts_at_s: request.starts_at_s,
             lobby_s: self.lobby_s.min(ahead_s),
-            duration_s: distance_m / SLOWEST_MS + SPARE_S,
+            duration_s: duration_s(distance_m),
         };
 
         let mut list = lock(&self.list);
@@ -288,6 +297,29 @@ impl HostedEvents {
     /// Every event that is not over.
     pub fn all(&self) -> Vec<HostedEvent> {
         lock(&self.list).clone()
+    }
+
+    /// Whether the route can ever take an event; its timetable may fill it around the clock.
+    pub fn takes(&self, route_id: &str) -> bool {
+        self.open.contains(route_id)
+    }
+
+    /// Whether any route takes events.
+    pub fn takes_any(&self) -> bool {
+        !self.open.is_empty()
+    }
+
+    /// Looks for room for the shortest event in the week the timetable repeats in.
+    fn has_gap(&self, route_id: &str) -> bool {
+        let steps = (7.0 * SEARCH_S / SEARCH_STEP_S) as u32;
+        (0..steps).any(|step| {
+            let shortest = Schedule::Once {
+                starts_at_s: SEARCH_S + f64::from(step) * SEARCH_STEP_S,
+                lobby_s: self.lobby_s,
+                duration_s: duration_s(*DISTANCE_M.start()),
+            };
+            self.is_free(&[], route_id, &shortest)
+        })
     }
 
     fn is_free(&self, list: &[HostedEvent], route_id: &str, schedule: &Schedule) -> bool {
@@ -389,6 +421,25 @@ mod tests {
         // The timetable's event ends at 12:45; the lobby needs ten minutes before the start.
         let free_at_s = Some(12.0 * HOUR + 55.0 * 60.0);
         assert_eq!(refused, Err(HostError::RouteBusy { free_at_s }));
+    }
+
+    #[test]
+    fn a_route_whose_timetable_never_leaves_a_gap_takes_no_hosted_events() {
+        let route = |id: &str| HostRoute {
+            id: id.into(),
+            name: id.into(),
+            length_m: 7000.0,
+        };
+        // Fifty minutes of event and lobby, every hour or every second hour.
+        let event = |every_s| Schedule::Every {
+            every_s,
+            offset_s: 0.0,
+            lobby_s: 600.0,
+            duration_s: 2400.0,
+        };
+        let timetable = vec![("full".into(), event(HOUR)), ("gaps".into(), event(2.0 * HOUR))];
+        let hosted = HostedEvents::new(vec![route("full"), route("gaps")], timetable, 600.0, None, 0.0);
+        assert_eq!((hosted.takes("full"), hosted.takes("gaps")), (false, true));
     }
 
     #[test]
