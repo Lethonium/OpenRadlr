@@ -83,6 +83,7 @@
     <link rel="modulepreload" href="js/ride/ghostLap.js" />
     <link rel="modulepreload" href="js/ride/goalBoards.js" />
     <link rel="modulepreload" href="js/ride/heartPower.js" />
+    <link rel="modulepreload" href="js/ride/hostedEvents.js" />
     <link rel="modulepreload" href="js/ride/inviteLink.js" />
     <link rel="modulepreload" href="js/ride/joinAt.js" />
     <link rel="modulepreload" href="js/ride/junction.js" />
@@ -143,6 +144,7 @@
     <link rel="modulepreload" href="js/view/ftpTestView.js" />
     <link rel="modulepreload" href="js/view/goalsView.js" />
     <link rel="modulepreload" href="js/view/gpxPicker.js" />
+    <link rel="modulepreload" href="js/view/hostedEvents.js" />
     <link rel="modulepreload" href="js/view/hud.js" />
     <link rel="modulepreload" href="js/view/intervalsView.js" />
     <link rel="modulepreload" href="js/view/loadingScreen.js" />
@@ -376,6 +378,16 @@
               <p id="routes-empty" class="muted" hidden data-i18n="menu.routes.empty">Waiting for the server…</p>
               <section id="events" class="events" aria-labelledby="events-title" hidden>
                 <h2 id="events-title" class="visually-hidden" data-i18n="events.title">Events</h2>
+                <!-- Rides and races riders plan themselves, reached only by a link (view/hostedEvents.js) -->
+                <section id="hosted" class="hosted m-panel m-glass" aria-labelledby="hosted-title" hidden>
+                  <div class="hosted-head">
+                    <h3 id="hosted-title" data-i18n="hosted.title">Hosted by you and friends</h3>
+                    <button type="button" id="host-ride" class="m-btn" data-i18n="hosted.host">Host a ride</button>
+                  </div>
+                  <p id="hosted-empty" class="m-hint" data-i18n="hosted.empty">Pick a route and a time, then send your friends the link.</p>
+                  <p id="hosted-note" class="m-hint" role="status" hidden></p>
+                  <ul id="hosted-list" class="event-list"></ul>
+                </section>
                 <p id="event-hint" class="m-hint" role="status"></p>
                 <ul id="event-list" class="event-list"></ul>
               </section>
@@ -1574,7 +1586,12 @@
                 <div class="menu-page" data-menu-page="events" role="region" aria-labelledby="menu-nav-events-title" hidden>
                   <div class="route-only" id="events-panel" hidden>
                     <header class="m-page-head"><h2 class="m-display" data-i18n="events.title">Events</h2></header>
-                    <section class="m-panel m-glass"><p id="ride-event-hint" class="m-hint" role="status"></p><ul id="ride-event-list" class="event-list"></ul></section>
+                    <section class="m-panel m-glass" id="ride-hosted" hidden>
+                      <h3 class="hosted-title" data-i18n="hosted.title">Hosted by you and friends</h3>
+                      <p id="ride-hosted-note" class="m-hint" role="status" hidden></p>
+                      <ul id="ride-hosted-list" class="event-list"></ul>
+                    </section>
+                    <section class="m-panel m-glass" id="ride-timetable"><p id="ride-event-hint" class="m-hint" role="status"></p><ul id="ride-event-list" class="event-list"></ul></section>
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="training" role="region" aria-labelledby="menu-nav-training-title" hidden>
@@ -1912,6 +1929,24 @@
         <div class="m-row">
           <button type="button" id="pin-dialog-cancel" class="m-btn" data-i18n="pin.cancel">Cancel</button>
           <button type="submit" id="pin-dialog-go" class="m-btn m-primary"></button>
+        </div>
+      </form>
+    </div>
+    <!-- Plans a ride or race of the rider's own (view/hostedEvents.js) -->
+    <div id="host-dialog" class="m-host m-confirm-host" role="dialog" aria-modal="true" aria-labelledby="host-dialog-title" aria-describedby="host-dialog-text" hidden>
+      <div class="m-confirm-scrim"></div>
+      <form id="host-form" class="m-confirm m-glass" novalidate autocomplete="off">
+        <h2 id="host-dialog-title" class="m-display" data-i18n="hosted.host">Host a ride</h2>
+        <p id="host-dialog-text" data-i18n="hosted.form.text">Only riders with your link see it. Bots fill the field.</p>
+        <div class="m-field"><span class="m-field-label" data-i18n="hosted.form.kind">What</span> <div id="host-kind"></div></div>
+        <label class="m-field"><span class="m-field-label" data-i18n="hosted.form.route">Route</span> <select id="host-route" class="m-input"></select></label>
+        <div class="m-field"><span class="m-field-label" data-i18n="hosted.form.length">Length</span> <div id="host-length"></div></div>
+        <label class="m-field"><span class="m-field-label" data-i18n="hosted.form.start">Start</span> <input id="host-start" class="m-input" type="datetime-local" /></label>
+        <label class="m-field"><span class="m-field-label" data-i18n="hosted.form.name">Name (optional)</span> <input id="host-name" class="m-input" type="text" maxlength="40" /></label>
+        <p id="host-error" class="m-error" role="alert" hidden></p>
+        <div class="m-row">
+          <button type="button" id="host-cancel" class="m-btn" data-i18n="moderation.cancel">Cancel</button>
+          <button type="submit" id="host-go" class="m-btn m-primary" data-i18n="hosted.form.create">Plan it</button>
         </div>
       </form>
     </div>

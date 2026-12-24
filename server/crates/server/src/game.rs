@@ -6,13 +6,14 @@
 //! [`MessageSink`], so tests can plug in an in-memory sink while production
 //! plugs in a channel to the WebSocket writer (see [`crate::runtime`]).
 
+use crate::hosted::HostedEvent;
 use crate::invites::Invites;
 use crate::moderation::{mask_offensive, RecentChat, Report, ReportReason};
 use crate::obn::outbox::LocalRider;
 use crate::obn::remote::{RemoteEvent, RemoteRider, Remotes};
 use crate::obn::SharedRoute;
 use crate::protocol::{
-    event_info, event_message, event_notice_message, event_state, nearest_riders, state_message, DeviceKind,
+    event_info, event_message, event_notice_message, event_state, nearest_riders, state_message, Audience, DeviceKind,
     EventInfoWire, EventState, Exercise, InputAction, PhysicsWire, RiderState, RiderTags, ServerMessage, Side,
 };
 use crate::resume::{Attachments, JoinedRider, ResumeTokens};
@@ -437,6 +438,7 @@ impl GameCore {
             race,
             route_riders,
             event,
+            route_taken,
             vehicle,
         } = state
         else {
@@ -453,12 +455,18 @@ impl GameCore {
             race,
             route_riders,
             event,
+            route_taken,
             vehicle,
         }
     }
 
-    /// `state` as `viewer` gets it: with riders of other apps and of the studio.
-    fn decorate(&self, viewer: RiderId, state: ServerMessage) -> ServerMessage {
+    /// `state` as `viewer` gets it: with riders of other apps and of the studio, and whether an event
+    /// they can't see has their route.
+    fn decorate(&self, viewer: RiderId, mut state: ServerMessage) -> ServerMessage {
+        if let ServerMessage::State { route_taken, .. } = &mut state {
+            let events = self.events.as_ref();
+            *route_taken = events.is_some_and(|(events, _)| events.has_route_from(&self.world, viewer));
+        }
         self.with_studio(viewer, self.with_remotes(viewer, state))
     }
 
@@ -476,6 +484,7 @@ impl GameCore {
             race,
             mut route_riders,
             event,
+            route_taken,
             vehicle,
         } = state
         else {
@@ -508,6 +517,7 @@ impl GameCore {
             race,
             route_riders,
             event,
+            route_taken,
             vehicle,
         }
     }
@@ -1053,6 +1063,18 @@ impl GameCore {
         }
     }
 
+    /// Adds an event a rider hosts on one of this world's routes, or calls it off (#215).
+    pub fn hosted_event(&mut self, event: &HostedEvent, cancel: bool) {
+        let Some((events, _)) = &mut self.events else {
+            return;
+        };
+        if cancel {
+            events.cancel_unlisted(&mut self.world, &event.id());
+        } else if let Some(def) = event.def(self.world.routes().iter().map(|r| r.id())) {
+            events.add_unlisted(def);
+        }
+    }
+
     pub fn leave_event(&mut self, rider_id: RiderId) {
         if self.clients.contains_key(&rider_id) {
             if let Some((events, _)) = &mut self.events {
@@ -1168,8 +1190,15 @@ impl GameCore {
         self.recent_chat.prune(self.clock_s());
         let notices = self.events.as_mut().map(|(events, _)| events.drain_notices());
         for notice in notices.into_iter().flatten() {
-            if let Some((route, message)) = event_notice_message(notice) {
-                self.send_to_route(route, &message);
+            match event_notice_message(notice) {
+                Some((Audience::Route(route), message)) => self.send_to_route(route, &message),
+                Some((Audience::Riders(riders), message)) => {
+                    // A closed connection is noticed with the next state.
+                    for client in riders.iter().filter_map(|id| self.clients.get(id)) {
+                        let _ = client.sink.deliver(message.clone());
+                    }
+                }
+                None => {}
             }
         }
 
@@ -1401,6 +1430,10 @@ impl Game for GameCore {
 
     fn join_event(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>) {
         self.join_event_with_team(rider_id, event_id, team);
+    }
+
+    fn hosted_event(&mut self, event: &HostedEvent, cancel: bool) {
+        GameCore::hosted_event(self, event, cancel);
     }
 
     fn leave_event(&mut self, rider_id: RiderId) {

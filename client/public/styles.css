@@ -4281,6 +4281,32 @@ body.riding {
   margin: 0;
 }
 
+.events .hosted {
+  margin-top: 12px;
+}
+
+.hosted-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.hosted-head h3,
+.hosted-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.hosted-row {
+  flex-wrap: wrap;
+}
+
+.hosted-row .event-text {
+  flex: 1 1 260px;
+}
+
 .event-list {
   list-style: none;
   margin: 12px 0 0;

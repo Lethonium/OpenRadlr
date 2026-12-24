@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine } from "../public/js/view/events.js";
+import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, racesOffLine, renderEventList, sharingLine } from "../public/js/view/events.js";
 import { fakeDoc, fakeEl } from "./fakeDom.js";
 
 test("formats countdowns", () => {
@@ -73,6 +73,25 @@ test("on a touch screen the banner has no key to press (its button joins)", () =
   const base = { kind: "group_ride", phase: "lobby", starts_in_s: 552, entered: false };
   assert.equal(eventBanner(base, { keyboard: false }), "Group ride starts in 9:12");
   assert.equal(eventBanner({ ...base, entered: true }, { keyboard: false }), "Group ride starts in 9:12 · you're in");
+});
+
+test("a hosted race that waits for the race on its route says so", () => {
+  const waiting = { kind: "race", phase: "lobby", starts_in_s: -30, entered: true };
+  assert.equal(eventBanner(waiting), "Race starts once the race on this route is over · you're in");
+});
+
+test("races are off while an event has the route", () => {
+  const event = { kind: "group_ride", phase: "lobby" };
+  assert.equal(racesOffLine({ event }), "A group ride is on this route, so races are off until it ends.");
+  assert.equal(racesOffLine({}), "");
+});
+
+test("a private race with the route says why races are off, without its name", () => {
+  assert.equal(racesOffLine({ route_taken: true }), "A private race has this route, so you can't start one until it ends.");
+});
+
+test("whoever still races when a private race takes the route keeps the controls to leave", () => {
+  assert.equal(racesOffLine({ route_taken: true }, { racing: true }), "");
 });
 
 test("a call button names its key only where there is a keyboard", () => {

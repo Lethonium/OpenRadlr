@@ -16,7 +16,7 @@ const RACE_TARGET_M: f64 = 12_000.0;
 /// The built-in race starts 20 minutes past the hour.
 const RACE_OFFSET_S: f64 = 1200.0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EntryKind {
     Race,
@@ -165,7 +165,7 @@ pub fn load_entries(
     Ok(entries)
 }
 
-fn schedule_of(entry: &EventEntry, lobby_s: f64) -> Schedule {
+pub fn schedule_of(entry: &EventEntry, lobby_s: f64) -> Schedule {
     Schedule::Every {
         every_s: entry.every_s,
         offset_s: entry.offset_s,

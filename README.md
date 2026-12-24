@@ -99,7 +99,8 @@ uploaded to Strava.
   passing ([docs/workouts.md](docs/workouts.md)).
 - **Scheduled events** — a group ride every hour and a race every two, with a
   lobby; in group rides the strong share power with those behind, and bots are
-  matched to the riders ([docs/events.md](docs/events.md)).
+  matched to the riders. Or host your own and send friends the link
+  ([docs/events.md](docs/events.md)).
 - **Shared vehicles** — ride a tandem or a beer bike (up to 9 seats) with
   friends: join with a code, everyone's power is added up, the captain steers
   and bots fill free seats ([docs/vehicles.md](docs/vehicles.md)).
@@ -198,7 +199,7 @@ All settings live in `.env`; see [`.env.example`](.env.example) for descriptions
 | `OPENRADLR_PRIVACY_URL` | – | Link to your privacy policy in the start menu |
 | `OPENRADLR_ANALYTICS_DOMAIN` / `_SCRIPT` | – | Opt-in Plausible analytics for the client: your site name, and the script URL if you self-host Plausible (off when the domain is empty) |
 | `OPENRADLR_STUDIO` | `true` | Host the spin studio (group classes) next to the routes |
-| `OPENRADLR_EVENTS` | `default` | Scheduled events: `default`, `off` or the path of an events file ([events](docs/events.md)) |
+| `OPENRADLR_EVENTS` | `default` | Scheduled events: `default`, `off` (hosted ones too) or the path of an events file ([events](docs/events.md)) |
 | `OPENRADLR_EVENT_LOBBY_S` | `600` | Seconds an event's lobby opens before the start |
 | `OPENRADLR_TICK_HZ` / `OPENRADLR_BROADCAST_HZ` | `20` / `4` | Simulation and state rate |
 | `OPENRADLR_RACE_COUNTDOWN_S` | `30` | Race countdown (time to join) in seconds |

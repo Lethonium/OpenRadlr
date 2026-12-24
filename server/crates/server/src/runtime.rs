@@ -4,6 +4,7 @@
 //! game directly; they send [`Command`]s through a [`GameHandle`].
 
 use crate::game::{JoinError, MessageSink, SinkClosed};
+use crate::hosted::HostedEvent;
 use crate::moderation::{Report, ReportReason};
 use crate::obn::remote::RemoteEvent;
 use crate::protocol::{BuddyHint, DeviceKind, EventInfoWire, Exercise, InputAction, ServerMessage, Side};
@@ -98,6 +99,8 @@ pub trait Game: Send + 'static {
     fn event_infos(&self) -> Vec<EventInfoWire> {
         Vec::new()
     }
+    /// An event a rider hosts (#215): `cancel` calls it off, before its start.
+    fn hosted_event(&mut self, _event: &HostedEvent, _cancel: bool) {}
     /// The road to take at the next junction (`None`: the default).
     fn turn(&mut self, _rider_id: RiderId, _edge: Option<&str>) {}
     /// What the rider's power comes from (shown to others where it matters).
@@ -199,6 +202,10 @@ pub enum Command {
     },
     LeaveEvent {
         rider_id: RiderId,
+    },
+    HostedEvent {
+        event: Box<HostedEvent>,
+        cancel: bool,
     },
     Turn {
         rider_id: RiderId,
@@ -514,6 +521,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             team,
         } => core.join_event(rider_id, &event_id, team.as_deref()),
         Command::LeaveEvent { rider_id } => core.leave_event(rider_id),
+        Command::HostedEvent { event, cancel } => core.hosted_event(&event, cancel),
         Command::Turn { rider_id, edge } => core.turn(rider_id, edge.as_deref()),
         Command::Chat { rider_id, text } => core.chat(rider_id, &text),
         Command::Cheer { rider_id, cheered_id } => core.cheer(rider_id, cheered_id),

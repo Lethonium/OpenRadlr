@@ -371,6 +371,9 @@ pub enum ServerMessage {
         /// The scheduled event of your route, while its lobby is open or it runs.
         #[serde(skip_serializing_if = "Option::is_none")]
         event: Option<Box<EventState>>,
+        /// An event the viewer can't see has your route: no race can start on it. Absent otherwise.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        route_taken: bool,
         /// The viewer's own vehicle, while they sit in one.
         #[serde(skip_serializing_if = "Option::is_none")]
         vehicle: Option<VehicleState>,
@@ -583,6 +586,9 @@ pub struct EventInfoWire {
     pub entrants: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nth: Option<usize>,
+    /// Hosted by a rider: only for those with its link, so not in `/api/info`.
+    #[serde(skip)]
+    pub unlisted: bool,
 }
 
 /// A rider's physics numbers on the wire; `mass_kg` is rider plus bike.
@@ -996,13 +1002,22 @@ pub fn event_info(world_route_ids: &[String], info: EventInfo) -> EventInfoWire 
         starts_at_s: info.starts_at_s,
         phase: phase_str(info.phase),
         entrants: info.entrants,
+        unlisted: info.unlisted,
     }
 }
 
-/// A scheduled-event notice and the route whose riders it concerns; `None`
+/// Who gets a notice.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Audience {
+    Route(RouteIndex),
+    Riders(Vec<RiderId>),
+}
+
+/// A scheduled-event notice and the riders it concerns; `None`
 /// for a quiet finish (nobody to announce it to).
-pub fn event_notice_message(notice: EventNotice) -> Option<(RouteIndex, ServerMessage)> {
-    let (route, event) = match notice {
+pub fn event_notice_message(notice: EventNotice) -> Option<(Audience, ServerMessage)> {
+    let audience = |route, only: Option<_>| only.map_or(Audience::Route(route), Audience::Riders);
+    let (audience, event) = match notice {
         EventNotice::Lobby {
             route,
             id,
@@ -1010,7 +1025,7 @@ pub fn event_notice_message(notice: EventNotice) -> Option<(RouteIndex, ServerMe
             kind,
             starts_in_s,
         } => (
-            route,
+            Audience::Route(route),
             GameEvent::EventLobby {
                 event_id: id,
                 name,
@@ -1018,8 +1033,8 @@ pub fn event_notice_message(notice: EventNotice) -> Option<(RouteIndex, ServerMe
                 starts_in_s: round2(starts_in_s),
             },
         ),
-        EventNotice::Started { route, id, kind } => (
-            route,
+        EventNotice::Started { route, id, kind, only } => (
+            audience(route, only),
             GameEvent::EventStarted {
                 event_id: id,
                 event_kind: kind_str(kind),
@@ -1032,12 +1047,13 @@ pub fn event_notice_message(notice: EventNotice) -> Option<(RouteIndex, ServerMe
             results,
             teams,
             announce,
+            only,
         } => {
             if !announce {
                 return None;
             }
             (
-                route,
+                audience(route, only),
                 GameEvent::EventFinished {
                     event_id: id,
                     event_kind: kind_str(kind),
@@ -1046,8 +1062,12 @@ pub fn event_notice_message(notice: EventNotice) -> Option<(RouteIndex, ServerMe
                 },
             )
         }
+        EventNotice::Cancelled { riders } => {
+            let message = ServerMessage::error("event_cancelled", "the host called this event off");
+            return Some((Audience::Riders(riders), message));
+        }
     };
-    Some((route, ServerMessage::Event { event }))
+    Some((audience, ServerMessage::Event { event }))
 }
 
 fn results(results: &[RaceResult]) -> Vec<RaceResultState> {
@@ -1207,6 +1227,7 @@ pub fn state_message(
             remote: 0,
         },
         event,
+        route_taken: false,
         vehicle: own_vehicle.map(|v| vehicle_state(world, v)),
     })
 }
@@ -1672,6 +1693,7 @@ mod tests {
                 remote: 0,
             },
             event: None,
+            route_taken: false,
             vehicle: Some(VehicleState {
                 id: 3,
                 code: "ABC234".into(),
@@ -1723,6 +1745,7 @@ mod tests {
                 remote: 0,
             },
             event: None,
+            route_taken: false,
             vehicle: None,
         }
         .to_json();
@@ -1807,6 +1830,7 @@ mod tests {
                 remote: 0,
             },
             event: None,
+            route_taken: false,
             vehicle: None,
         }
         .to_json();
@@ -1878,6 +1902,7 @@ mod tests {
                 remote: 0,
             },
             event: None,
+            route_taken: false,
             vehicle: None,
         }
         .to_json();

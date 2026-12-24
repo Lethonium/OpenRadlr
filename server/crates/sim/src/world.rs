@@ -288,7 +288,7 @@ impl fmt::Display for WorldError {
             WorldError::VehicleFull => write!(f, "the vehicle has no free seat"),
             WorldError::NotCaptain => write!(f, "only the captain steers the vehicle"),
             WorldError::AlreadyAboard => write!(f, "already aboard a vehicle"),
-            WorldError::InEvent => write!(f, "riders in a race or event can't use a vehicle"),
+            WorldError::InEvent => write!(f, "not possible in a race, an event or a vehicle"),
             WorldError::BadSeatCount => write!(f, "the vehicle has an invalid number of seats"),
             WorldError::PauseRejected => write!(f, "pausing isn't possible in a race, an event or a vehicle"),
         }
@@ -814,7 +814,8 @@ impl World {
 
     /// Announces a race on route `route`; see [`World::start_race`].
     pub fn start_race_on(&mut self, route: RouteIndex, laps: u32, starter: Option<RiderId>) -> Result<(), WorldError> {
-        if starter.is_some_and(|id| self.seat_of.contains_key(&id) || self.is_workout(id)) {
+        let in_group_ride = |id| self.riders.get(&id).is_some_and(|r| r.in_group_ride);
+        if starter.is_some_and(|id| self.seat_of.contains_key(&id) || self.is_workout(id) || in_group_ride(id)) {
             return Err(WorldError::InEvent);
         }
         let Some(state) = self.races.get_mut(route) else {
@@ -837,6 +838,7 @@ impl World {
             .riders
             .values()
             .filter(|r| r.is_bot() && r.pacer_wkg().is_none() && r.route == route && !self.seat_of.contains_key(&r.id))
+            .filter(|r| !r.in_group_ride)
             .map(|r| r.id)
             .filter(|id| !self.buddies.contains_key(id))
             .collect();
@@ -890,7 +892,7 @@ impl World {
     /// Enters a rider in the race counting down on its route.
     pub fn join_race(&mut self, id: RiderId) -> Result<(), WorldError> {
         let rider = self.riders.get_mut(&id).ok_or(WorldError::UnknownRider(id))?;
-        if self.seat_of.contains_key(&id) || rider.workout {
+        if self.seat_of.contains_key(&id) || rider.workout || rider.in_group_ride {
             return Err(WorldError::InEvent);
         }
         if rider.off_route.is_some() {
@@ -916,6 +918,32 @@ impl World {
         }
         if !rider.race_finished {
             rider.race_start_odometer = None;
+        }
+    }
+
+    /// Takes a rider out of its route's race for an event, a finisher too (the result stays).
+    pub(crate) fn clear_race(&mut self, id: RiderId) {
+        self.leave_race(id);
+        if let Some(rider) = self.riders.get_mut(&id) {
+            rider.race_start_odometer = None;
+            rider.race_finished = false;
+        }
+    }
+
+    /// Whether somebody rides the race of `route`, or is about to: a human who neither
+    /// finished nor stopped. Bots left alone, or a rider who went away, don't count.
+    pub(crate) fn is_race_ridden(&self, route: RouteIndex) -> bool {
+        let Some(state) = self.races.get(route) else {
+            return false;
+        };
+        match state.race.phase() {
+            RacePhase::Countdown { .. } => true,
+            RacePhase::Running { .. } => state
+                .entrants
+                .iter()
+                .filter_map(|id| self.riders.get(id))
+                .any(|r| !r.is_bot() && !r.race_finished && r.speed > 0.0),
+            RacePhase::Idle | RacePhase::Finished { .. } => false,
         }
     }
 

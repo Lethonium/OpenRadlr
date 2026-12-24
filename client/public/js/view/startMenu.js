@@ -158,13 +158,14 @@ const activityLabels = () => ({ ride: t("menu.tab.ride"), studio: t("menu.tab.st
  * The tabs above the cards, only for what the server offers. Events count the
  * scheduled ones and are `live` while one can be joined or is running.
  * @param {object[]} routes from `routesOf`
- * @param {{joinable: boolean, countdown: string}[]} events rows from `eventRows`
+ * @param {{joinable: boolean, countdown?: string}[]} events rows from `eventRows` and `hostedRows`
+ * @param {{hosting?: boolean}} [options] `hosting`: riders may plan their own, so the tab shows without any event
  */
-export function activityTabs(routes, events) {
+export function activityTabs(routes, events, { hosting = false } = {}) {
   const tabs = ["ride", "studio", "workout"]
     .map((id) => ({ id, label: activityLabels()[id], count: rideCards(routesFor(id, routes)).length, live: false }))
     .filter((tab) => tab.count > 0);
-  if (events.length) tabs.push({ id: "events", label: activityLabels().events, count: events.length, live: events.some((row) => row.joinable || row.countdown === t("events.running")) });
+  if (events.length || hosting) tabs.push({ id: "events", label: activityLabels().events, count: events.length, live: events.some((row) => row.joinable || row.countdown === t("events.running")) });
   return tabs;
 }
 
@@ -372,7 +373,7 @@ export function renderActivityTabs(list, tabs, current, onSelect) {
       button.setAttribute("aria-selected", String(selected));
       button.tabIndex = selected ? 0 : -1;
       // A count only where there's a choice to make; a dot while an event can be joined.
-      if (tab.count > 1 || tab.id === "events") button.append(element("span", "tab-count", String(tab.count)));
+      if (tab.count > 1 || (tab.id === "events" && tab.count > 0)) button.append(element("span", "tab-count", String(tab.count)));
       if (tab.live) button.append(element("span", "tab-live", ""));
       button.addEventListener("click", () => select(tab.id));
       return button;
