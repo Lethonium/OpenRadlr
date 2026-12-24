@@ -185,7 +185,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         let route_ids: Vec<String> = group.iter().map(|f| f.id.clone()).collect();
         let defs = resolve(&event_entries, &route_ids, config.event_lobby_s)?;
         let mut core = GameCore::new(world, settings)
-            .with_events(Events::new(defs), unix_now_s)
+            .with_events(Events::new(defs).with_power_check(config.race_check), unix_now_s)
             .with_stats(stats.clone())
             // The map's first route stands for the world: a route id clients can rejoin with.
             .with_vehicle_codes(vehicle_codes.clone(), route_ids[0].clone())

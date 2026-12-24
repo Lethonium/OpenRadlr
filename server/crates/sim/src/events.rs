@@ -7,6 +7,7 @@
 
 use crate::bot::{pack_levels, BotProfile, DEFAULT_LEVEL_WKG};
 use crate::category::{assign_waves, wave_starts, Category};
+use crate::plausibility::{Doubt, PowerCheck};
 use crate::race::RacePhase;
 use crate::schedule::{Occurrence, Phase, Schedule};
 use crate::sharing::{Flow, Member, Sharing};
@@ -158,6 +159,8 @@ pub struct EventResult {
     pub avg_wkg: f64,
     pub given_kj: f64,
     pub received_kj: f64,
+    /// A race result that is hard to believe, and why; never for bots.
+    pub doubt: Option<Doubt>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -204,6 +207,9 @@ struct Entrant {
     start_odometer: f64,
     distance_m: f64,
     energy_j: f64,
+    /// Follows a human racer's power; `None` for bots, outside races and when the checks are off.
+    check: Option<PowerCheck>,
+    level_wkg: f64,
     time_s: f64,
     given_j: f64,
     received_j: f64,
@@ -242,6 +248,8 @@ pub struct Events {
     notices: Vec<EventNotice>,
     /// Whether `sync` has run: occurrences already running at the first call are skipped.
     synced: bool,
+    /// Mark race results with power that is hard to believe.
+    check_power: bool,
 }
 
 /// A rider's riding level in W/kg.
@@ -262,6 +270,8 @@ impl Entrant {
             start_odometer: rider.odometer,
             distance_m: 0.0,
             energy_j: 0.0,
+            check: None,
+            level_wkg: level_of(world, id),
             time_s: 0.0,
             given_j: 0.0,
             received_j: 0.0,
@@ -291,6 +301,10 @@ impl Entrant {
             avg_wkg: self.avg_wkg(),
             given_kj: self.given_j / 1000.0,
             received_kj: self.received_j / 1000.0,
+            doubt: self
+                .check
+                .as_ref()
+                .and_then(|check| check.verdict(self.mass_kg, self.level_wkg)),
         }
     }
 }
@@ -455,6 +469,9 @@ impl Active {
             }
             e.distance_m = rider.odometer - e.start_odometer;
             e.energy_j += rider.power * dt;
+            if let Some(check) = &mut e.check {
+                check.sample(rider.power, rider.cadence, dt);
+            }
             e.time_s += dt;
             match def.kind {
                 EventKind::Race => e.frozen = rider.race_finished,
@@ -497,7 +514,14 @@ impl Events {
             booted_over: vec![None; n],
             notices: Vec::new(),
             synced: false,
+            check_power: true,
         }
+    }
+
+    /// Whether race results with power that is hard to believe are marked (the default).
+    pub fn with_power_check(mut self, on: bool) -> Self {
+        self.check_power = on;
+        self
     }
 
     /// Advances the events to `now_s`; call it after every `world.tick(dt)`.
@@ -861,7 +885,10 @@ impl Events {
                 }
                 entrant.team = Some(code);
             }
-            (Stage::Lobby, EventKind::Race) => entrant.category = Some(Category::of(level_of(world, rider))),
+            (Stage::Lobby, EventKind::Race) => {
+                entrant.category = Some(Category::of(level_of(world, rider)));
+                entrant.check = self.check_power.then(PowerCheck::default);
+            }
             (Stage::Lobby, EventKind::GroupRide) => {}
             (Stage::Running, EventKind::Race | EventKind::TeamTimeTrial { .. }) => return Err(EventError::Closed),
             (Stage::Running, EventKind::GroupRide) => {
@@ -1338,6 +1365,30 @@ mod tests {
         assert!(mine.distance_m >= LAP_M);
         assert!(results.iter().any(|r| r.is_bot));
         assert!(!rig.world.rider(me).unwrap().turns_locked);
+    }
+
+    /// The doubt about a level 2.8 rider who does the race at `watts`.
+    fn doubt_at(watts: f64, check: bool) -> Option<Doubt> {
+        let mut rig = Rig::new(vec![race_def()]);
+        rig.events = Events::new(vec![race_def()]).with_power_check(check);
+        let me = rig.human("Anna", 2.8);
+        rig.run_to(200.0, &[]);
+        rig.events.join(&mut rig.world, me, "race", rig.now).unwrap();
+        while rig.finished().is_none() && rig.now < 1500.0 {
+            rig.tick(&[(me, watts)]);
+        }
+        let Some(EventNotice::Finished { results, .. }) = rig.finished() else {
+            panic!("no finish")
+        };
+        assert!(results.iter().filter(|r| r.is_bot).all(|r| r.doubt.is_none()));
+        results.iter().find(|r| r.rider_id == me).unwrap().doubt
+    }
+
+    #[test]
+    fn a_race_result_is_marked_when_its_power_is_hard_to_believe() {
+        assert_eq!(doubt_at(1900.0, true), Some(Doubt::AboveHuman));
+        assert_eq!(doubt_at(200.0, true), None);
+        assert_eq!(doubt_at(1900.0, false), None, "switched off by the host");
     }
 
     /// A race about to start with riders of these levels in its lobby.

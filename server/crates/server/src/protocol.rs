@@ -10,6 +10,7 @@ use crate::studio_mirror::StudioSeat;
 use openradlr_sim::category::Category;
 use openradlr_sim::events::{EventInfo, EventKind, EventLength, EventNotice, EventResult, EventView, TeamStanding};
 use openradlr_sim::physics::RiderPhysics;
+use openradlr_sim::plausibility::Doubt;
 use openradlr_sim::race::{RaceEvent, RacePhase, RaceResult};
 use openradlr_sim::schedule::Phase;
 use openradlr_sim::sharing::Flow;
@@ -589,6 +590,9 @@ pub struct EventResultState {
     pub avg_wkg: f64,
     pub given_kj: f64,
     pub received_kj: f64,
+    /// Why a race result is unverified: `above_human`, `no_cadence` or `above_level`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doubt: Option<&'static str>,
 }
 
 /// A scheduled event in `/api/info`.
@@ -977,6 +981,7 @@ fn event_results(results: &[EventResult]) -> Vec<EventResultState> {
             avg_wkg: round1(r.avg_wkg),
             given_kj: round1(r.given_kj),
             received_kj: round1(r.received_kj),
+            doubt: r.doubt.map(Doubt::key),
         })
         .collect()
 }
