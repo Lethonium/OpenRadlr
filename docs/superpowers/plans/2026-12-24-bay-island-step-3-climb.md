@@ -293,8 +293,8 @@ test("the steps of building an area are small", () => { /* longest synchronous s
 - [x] **Step 1:** the tests say what the new map promises: four islands and their sizes, water between them, a coast that can be climbed near any cliff, 1,000 m, the climb's length, height, steepest 10 %, more than once around the peak, flights never closer than 20 m, the view from beside the chapel, walls on part of the steep flights
 - [x] **Step 2:** coasts, bare mountain, traced road, land around it, ground files, routes
 - [x] **Step 3:** bay heights test green without a change to it
-- [ ] **Step 4: Look at it** at High and with `TOUCH=1`: port, square site, hairpins, the way around the mountain, summit, the mountain from the bay, the inner sea
-- [ ] **Step 5: Compare** frame cost and memory with `/bay-before`, roughly, as there is no graphics card here
+- [x] **Step 4: Look at it** at High and with `TOUCH=1`: port, square site, hairpins, the way around the mountain, summit, the mountain from the bay, the inner sea
+- [x] **Step 5: Compare** frame cost and memory with `/bay-before`, roughly, as there is no graphics card here. Memory near the top was 1.8 times the bay alone; raw ground was held after it had gone to the graphics card. Without that it is 1.35 times on a touch device and 1.33 on a computer. Time for a frame in software: no more than in the bay
 - [ ] **Step 6: Commit, push, test address,** and ask the owner to ride it
 
 ### Task 6c: The mountain in detail
