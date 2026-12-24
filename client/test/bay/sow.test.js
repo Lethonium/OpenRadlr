@@ -1,13 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fieldOf } from "./land.js";
+import { LAYOUTS } from "../../public/bay/src/island/layouts.js";
 import { nearRoad } from "../../public/bay/src/island/roads.js";
 import { CELL, sowArea, sower } from "../../public/bay/src/island/sow.js";
-import mountain from "../../public/bay/src/worlds/mountain/layout.js";
-import village from "../../public/bay/src/worlds/village/layout.js";
 import { skeleton } from "../../public/bay/src/worlds/bay/vegetation-pines.js";
 
-const AREAS = await Promise.all([mountain, village].map(async (layout) => ({ layout, field: await fieldOf(layout.id) })));
+const AREAS = await Promise.all(Object.values(LAYOUTS).map(async (layout) => ({ layout, field: await fieldOf(layout.id) })));
 const LEVELS = [0.12, 0.22, 0.35, 0.65, 1, 1.4];
 const grown = AREAS.map(({ layout, field }) => ({ layout, field, ...sowArea(layout, field, { veg: 1 }) }));
 
@@ -31,7 +30,12 @@ test("the same place always grows the same plants", () => {
     const { x, z } = trees[Math.floor(trees.length / 2)], i = Math.floor(x / CELL), j = Math.floor(z / CELL);
     const alone = sower(layout, field, { veg: 1 }).cell(i, j);
     assert.ok(alone.trees.length > 0);
-    assert.deepEqual(alone, Object.fromEntries(Object.entries({ trees, shrubs, rocks }).map(([kind, all]) => [kind, all.filter((one) => within(one, i, j))])));
+    // (a crag leans back into its slope, now and then across the cell's border)
+    for (const [kind, all] of Object.entries({ trees, shrubs, rocks })) {
+      const whole = new Set(all.map((one) => JSON.stringify(one)));
+      for (const one of alone[kind]) assert.ok(whole.has(JSON.stringify(one)), `${layout.id}: ${JSON.stringify(one)}`);
+      if (kind !== "rocks") assert.equal(alone[kind].length, all.filter((one) => within(one, i, j)).length);
+    }
   }
 });
 
@@ -50,21 +54,23 @@ test("the plants stay within their number at every level", () => {
   for (const { layout, field } of AREAS) {
     for (const veg of LEVELS) {
       const { trees, shrubs, rocks } = sowArea(layout, field, { veg }), more = Math.max(1, veg);
-      assert.ok(trees.length <= 4000 && shrubs.length <= 8000 * more && rocks.length <= 2500, `${layout.id} ${veg}: ${trees.length} trees, ${shrubs.length} shrubs, ${rocks.length} rocks`);
+      assert.ok(trees.length <= 4000 && shrubs.length <= 8000 * more && rocks.length <= 3200, `${layout.id} ${veg}: ${trees.length} trees, ${shrubs.length} shrubs, ${rocks.length} rocks`);
     }
   }
 });
 
 test("there is a wood on the lower slopes and none at the top", () => {
-  for (const { layout, trees, shrubs, rocks } of grown) {
-    const wooded = { mountain: 700, village: 2500 }[layout.id];
-    assert.ok(trees.length > wooded && shrubs.length > 2800 && rocks.length > 700, `${layout.id}: ${trees.length} trees, ${shrubs.length} shrubs, ${rocks.length} rocks`);
-    assert.deepEqual(trees.filter(({ y }) => y > 330), []);
+  const of = Object.fromEntries(grown.map(({ layout, ...things }) => [layout.id, things]));
+  assert.ok(of.village.trees.length > 2000, `${of.village.trees.length} trees at the village`);
+  for (const { layout, trees, shrubs } of grown) {
+    assert.ok(shrubs.length > 700, `${layout.id}: ${shrubs.length} shrubs`);
+    assert.deepEqual(trees.filter(({ y }) => y > 830), []);
   }
+  for (const id of ["summit", "mountain", "west-flank", "village"]) assert.ok(of[id].rocks.length > 500, `${id}: ${of[id].rocks.length} rocks`);
 });
 
 test("fewer plants are fewer of the same", () => {
-  const { layout, field, trees } = grown[0], some = sowArea(layout, field, { veg: 0.22 }).trees, all = new Set(trees.map(({ x, z }) => `${x} ${z}`));
+  const { layout, field, trees } = grown.find((area) => area.layout.id === "village"), some = sowArea(layout, field, { veg: 0.22 }).trees, all = new Set(trees.map(({ x, z }) => `${x} ${z}`));
   assert.ok(some.length < trees.length * 0.75);
   assert.ok(some.filter(({ x, z }) => all.has(`${x} ${z}`)).length > some.length * 0.8);
 });

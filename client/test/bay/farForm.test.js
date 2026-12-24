@@ -2,29 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { Fade } from "../../public/bay/src/island/fade.js";
-import { GRID, HALF, sampleAt } from "../../public/bay/src/island/grid.js";
-import { islandShape } from "../../public/bay/src/island/shape.js";
+import { GRID } from "../../public/bay/src/island/grid.js";
+import { SEA_BED } from "../../public/bay/src/island/shape.js";
 import { farGeometry } from "../../public/bay/src/worlds/bay/terrain-maps.js";
 
-const backdrop = farGeometry({ at: (x, z) => islandShape(Math.min(x, sampleAt(1727)), z) });
-const points = [];
-for (let i = 0, p = backdrop.attributes.position.array; i < p.length; i += 3) points.push([p[i], p[i + 1], p[i + 2]]);
-
-test("the backdrop has no land where the island is", () => {
-  const inside = points.filter(([x, , z]) => x > GRID.x0 && x < HALF - 1 && Math.abs(z) < GRID.z1);
-  assert.ok(inside.length > 100);
-  for (const [x, y, z] of inside) assert.ok(y < -20, `${y} at ${x}, ${z}`);
-});
-
-test("the ranges across the sea stay", () => {
-  const top = points.reduce((a, b) => (b[1] > a[1] ? b : a));
-  assert.ok(top[1] > 100 && top[0] > 1000, `${top}`);
-});
-
-test("the sea bed runs on from the bay's eastern edge", () => {
-  const edge = points.filter(([x, , z]) => Math.abs(x - HALF) < 0.01 && Math.abs(z) < 300);
-  assert.ok(edge.length > 10);
-  for (const [x, y, z] of edge) assert.ok(Math.abs(y - islandShape(x - 0.01, z)) < 0.5, `${y} at ${z}`);
+test("beyond the map there is only sea bed, all around and without a hole at its edge", () => {
+  const { position, normal } = farGeometry().attributes;
+  const points = Array.from({ length: position.count }, (_, i) => [position.getX(i), position.getY(i), position.getZ(i)]);
+  const inner = points.filter(([x, , z]) => Math.max(Math.abs(x), Math.abs(z)) === GRID.x1);
+  assert.equal(inner.length, 4);
+  for (const [x, y, z] of points) assert.ok(y < SEA_BED && y > SEA_BED - 3 && Math.max(Math.abs(x), Math.abs(z)) >= GRID.x1);
+  assert.ok(points.some(([x]) => x > 6000) && normal.getY(0) === 1);
 });
 
 test("an area comes in over its time, and is all there at the end", () => {
@@ -37,7 +25,7 @@ test("an area comes in over its time, and is all there at the end", () => {
   assert.equal(fade.near("village"), 1);
 });
 
-test("an area nobody showed is only there from afar", () => assert.equal(new Fade().near("coves"), 0));
+test("an area nobody showed is only there from afar", () => assert.equal(new Fade().near("harbour"), 0));
 
 test("turned round half way, a fade goes back from where it is", () => {
   const fade = new Fade({ seconds: 1 });

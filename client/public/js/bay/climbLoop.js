@@ -1,6 +1,6 @@
 /**
- * The line riders follow on The Climb: from the harbour up the island's road, round the turning place at the summit,
- * down the same road and round at the harbour. `routes/drafts/the-climb.json` is made from this line
+ * The line riders follow on The Climb: from the fishing port up the mountain's road, round the turning place at the summit,
+ * down the same road and round at the port. `routes/drafts/the-climb.json` is made from this line
  * (tools/bay-routes.mjs). x east, z south, metres.
  */
 import { clamp, lerp } from "../../bay/src/core/noise.js";
@@ -26,11 +26,11 @@ function bend({ x, z, y, dx, dz }) {
   return line.map(([ahead, right]) => ({ x: end.x + dx * ahead - dz * right, z: end.z + dz * ahead + dx * right, y }));
 }
 
-const [HARBOUR, SUMMIT] = TURNS;
+const [PORT, SUMMIT] = TURNS;
 /** The road without its last metres at either end: the bends begin there. */
 const ROAD = CLIMB.points.filter(({ s }) => s > 7 && s < CLIMB.length - 7);
-const beside = bend(HARBOUR);
-/** The lap begins half way round at the harbour. */
+const beside = bend(PORT);
+/** The lap begins half way round at the port. */
 const half = beside.length >> 1;
 const LINE = [...beside.slice(half), ...ROAD, ...bend(SUMMIT), ...[...ROAD].reverse(), ...beside.slice(0, half)];
 const ALONG = LINE.reduce((sum, a, i) => {

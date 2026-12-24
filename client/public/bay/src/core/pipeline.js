@@ -73,7 +73,7 @@ export class Pipeline {
       for(int i=0;i<28;i++){vec2 e=smoothstep(vec2(0.),vec2(.04),u)*smoothstep(vec2(0.),vec2(.04),1.-u);s+=min(texture2D(tB,u).rgb,vec3(4.))*step(.99995,texture2D(tDepth,u).x)*w*e.x*e.y;w*=.955;u+=d;}gl_FragColor=vec4(s/28.,1.);}`,
       { tB: { value: this.B.texture }, tDepth: depth, uSun: { value: new THREE.Vector2() } });
     // Slight softness in the distance: a half-size disc blur that only gathers far pixels, so nothing near bleeds into it.
-    this.farQ = fsq(/* glsl */`varying vec2 vUv;uniform sampler2D tB;${LZ}uniform vec2 uPx;uniform float uR,uFrom,uTo,uTaps;float am(vec2 u){return smoothstep(uFrom,uTo,lz(u));}
+    this.farQ = fsq(/* glsl */`varying vec2 vUv;uniform sampler2D tB;${LZ}uniform vec2 uPx;uniform float uR,uFrom,uTo,uTaps;float am(vec2 u){float z=lz(u);return smoothstep(uFrom,uTo,z)*(1.-.8*smoothstep(1300.,2200.,z)*step(z,uNF.y*.9));}
       void main(){vec2 k=uPx*1.6;float a=min(am(vUv),min(min(am(vUv+k),am(vUv-k)),min(am(vUv+vec2(k.x,-k.y)),am(vUv+vec2(-k.x,k.y)))));vec3 c=min(texture2D(tB,vUv).rgb,vec3(24.));vec4 s=vec4(c,1.)*max(a,.02);if(a>.01)for(float i=0.;i<uTaps;i++){float f=i+.5,r=sqrt(f/uTaps)*uR*a,t=f*2.39996;vec2 u=vUv+vec2(cos(t),sin(t))*r*uPx;s+=vec4(min(texture2D(tB,u).rgb,vec3(24.)),1.)*am(u);}gl_FragColor=vec4(s.rgb/s.a,a);}`,
       { tB: { value: null }, tDepth: depth, uNF: NF, uTaps: { value: 12 }, uPx: { value: new THREE.Vector2() }, uR: { value: 0 }, uFrom: { value: 45 }, uTo: { value: 260 } });
     this.outQ = fsq(/* glsl */`varying vec2 vUv;uniform sampler2D tB,tR,tF,tG;uniform float uGlow,uFar,uExp,uRay,uVig,uSat,uT,uShp;uniform vec2 uRes;vec3 tm(vec3 c){return c/(1.+max(c.r,max(c.g,c.b)));}

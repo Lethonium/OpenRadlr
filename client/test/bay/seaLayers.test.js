@@ -17,7 +17,7 @@ const places = JSON.parse(readFileSync(new URL("./baySea.json", import.meta.url)
 const field = (id, res = RES) => Heightfield.from({ ...areaOf(id), half: HALF, res, data: sampleArea(areaOf(id), res) });
 const island = Heightfield.from({ ...FAR, data: (await decodeHeights(readFileSync(new URL("../../public/bay/ground/island.bin", import.meta.url)))).heights });
 const bay = { id: "bay", ...seaPictures(field("bay")) };
-const harbour = { id: "harbour", ...seaPictures(field("harbour", 865)) };
+const south = { id: "bay-south", ...seaPictures(field("bay-south", 865)) };
 const far = seaPictures(island);
 const layers = () => new SeaLayers({ far, fine: bay });
 
@@ -51,7 +51,7 @@ test("east of the island the sea goes on as at the bay's edge", () => {
 });
 
 test("open water around the island is deep and never dead calm", () => {
-  for (const [x, z] of [[-3150, 300], [-1000, 1910], [-600, -1900]]) {
+  for (const [x, z] of [[-3000, 2800], [2900, -2800], [-1280, -2900]]) {
     const { d, amp } = layers().at(x, z);
     assert.ok(d > 100, `shore at ${x}, ${z}: ${d}`);
     assert.ok(amp > 0.1, `swell at ${x}, ${z}: ${amp}`);
@@ -60,24 +60,24 @@ test("open water around the island is deep and never dead calm", () => {
 
 test("the detail goes with the person, and only fades over", () => {
   const sea = layers();
-  const waterOf = (id) => (id === "harbour" ? harbour : null);
-  const at = [100, 1000];
-  for (const ground = field("harbour", 865); ground.heightAt(...at) > 0; ) at[0]++;
+  const waterOf = (id) => (id === "bay-south" ? south : null);
+  const at = [-300, 1000];
+  for (const ground = field("bay-south", 865); ground.heightAt(...at) > 0; ) at[0]++;
   const coarse = sea.at(...at).d;
   const seen = [];
   for (let t = 0; t < 3 * FADE_S; t += 0.05) {
     sea.update(0.05, 430, 900, waterOf);
     seen.push(sea.at(...at).d);
   }
-  assert.equal(sea.id, "harbour");
+  assert.equal(sea.id, "bay-south");
   assert.ok(seen.slice(1).every((d, i) => Math.abs(d - seen[i]) < 1), `from ${coarse}: ${seen}`);
-  assert.ok(Math.abs(sea.at(...at).d) < 8, "the shore is where the harbour's heights have it");
+  assert.ok(Math.abs(sea.at(...at).d) < 8, `the shore is where the land's heights have it: ${sea.at(...at).d} at ${at}`);
 });
 
 test("just over the border, inland, or before the neighbour is there the detail stays", () => {
   const sea = layers();
   for (const [x, z] of [[430, 650], [430, 900], [-900, 0]]) for (let t = 0; t < 3; t += 0.1) sea.update(0.1, x, z, () => null);
-  sea.update(5, 430, 650, () => harbour);
+  sea.update(5, 430, 650, () => south);
   assert.equal(sea.id, "bay");
 });
 
@@ -98,8 +98,8 @@ test("on phones and tablets the sea is still there once the graphics card has it
   }
   const { amp } = sea.at(500, 0);
   assert.ok(amp > 0);
-  for (let i = 0; i < 4; i++) sea.update(FADE_S / 2, 0, 1280, () => harbour);
-  assert.equal(sea.id, "harbour");
+  for (let i = 0; i < 4; i++) sea.update(FADE_S / 2, 0, 1280, () => south);
+  assert.equal(sea.id, "bay-south");
 });
 
 test("the water names no more than 16 pictures", () => {
@@ -116,11 +116,11 @@ test("calm water reaches into the bay as before", () => {
   assert.ok(islandSea.swell(-200, 60) < islandSea.swell(500, 0));
 });
 
-test("water is looked for every 20 m in the bay and every 40 m elsewhere", () => {
+test("water is looked for every 20 m in the bay and every 40 m around the mountain", () => {
   const ground = new IslandGround({ far: island });
   const points = seaPoints(ground).filter(([, , r]) => r < 40);
   const near = (x0, x1, z0, z1) => points.filter(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1).length;
   assert.equal(near(560, 640, -600, -300), 4 * 15);
-  assert.equal(near(-3200, -3040, -200, 200), 4 * 10);
-  assert.equal(near(-1500, -1100, -200, 200), 0);
+  assert.equal(near(-3200, -3120, -640, -480), 2 * 4);
+  assert.equal(near(-2000, -1600, -200, 200), 0);
 });

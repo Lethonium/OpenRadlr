@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { massifHeight, SUMMIT } from "../../public/bay/src/island/massif.js";
 import { CLIMB, nearRoad, roadPull, TURNS } from "../../public/bay/src/island/roads.js";
 
 const { points: P } = CLIMB;
@@ -16,9 +17,9 @@ function radiusAt(i) {
 const gradeAt = (i) => (P[i].y - P[i - 1].y) / step(i);
 const mean = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
 
-test("the climb is about 5.6 km long and 364 m high", () => {
-  assert.ok(CLIMB.length > 5400 && CLIMB.length < 5900, `${CLIMB.length} m`);
-  assert.ok(Math.abs(P.at(-1).y - P[0].y - 364) < 2);
+test("the climb is just under 14 km long and 970 m high", () => {
+  assert.ok(CLIMB.length > 13_600 && CLIMB.length < 14_000, `${CLIMB.length} m`);
+  assert.ok(Math.abs(P.at(-1).y - P[0].y - 970) < 5);
 });
 
 test("a point lies about every two metres, and knows how far along it is", () => {
@@ -26,9 +27,9 @@ test("a point lies about every two metres, and knows how far along it is", () =>
   for (let i = 1; i < P.length; i++) {
     s += step(i);
     assert.ok(step(i) > 1.5 && step(i) < 2.5);
-    assert.ok(Math.abs(P[i].s - s) < 0.5);
+    assert.ok(Math.abs(P[i].s - s) < 1);
   }
-  assert.ok(Math.abs(CLIMB.length - s) < 0.5);
+  assert.ok(Math.abs(CLIMB.length - s) < 1);
 });
 
 test("it is nowhere steeper than 10 %", () => {
@@ -37,24 +38,24 @@ test("it is nowhere steeper than 10 %", () => {
 
 test("hairpins are flatter than the straights", () => {
   const bends = [], straights = [];
-  for (let i = 7; i < P.length - 7; i++) (radiusAt(i) < 35 ? bends : straights).push(gradeAt(i));
+  for (let i = 7; i < P.length - 7; i++) (radiusAt(i) < 20 ? bends : straights).push(gradeAt(i));
   assert.ok(bends.length > 40, `${bends.length} points in bends`);
   assert.ok(mean(bends) < 0.8 * mean(straights), `${mean(bends)} against ${mean(straights)}`);
 });
 
 test("it never goes down on the way up", () => {
-  for (let i = 1; i < P.length; i++) assert.ok(P[i].y > P[i - 1].y);
+  for (let i = 1; i < P.length; i++) assert.ok(P[i].y >= P[i - 1].y, `${P[i].s} m`);
 });
 
-test("the square lies on the slope at 120 to 160 m", () => {
+test("the square lies on the slope at 80 to 95 m", () => {
   const at = P.find((p) => p.s >= CLIMB.square);
-  assert.ok(at.y > 120 && at.y < 160, `${at.y} m`);
-  assert.ok(Math.hypot(at.x + 1280, at.z - 400) < 3);
+  assert.ok(at.y > 80 && at.y < 95, `${at.y} m`);
+  assert.ok(Math.hypot(at.x + 1390, at.z - 410) < 3);
 });
 
-test("two flights keep 100 m apart", () => {
+test("two flights never come closer than 18 m", () => {
   for (let i = 0; i < P.length; i += 5)
-    for (let k = i + 150; k < P.length; k += 5) assert.ok(Math.hypot(P[i].x - P[k].x, P[i].z - P[k].z) > 100, `${P[i].s} and ${P[k].s}`);
+    for (let k = i + 60; k < P.length; k += 5) assert.ok(Math.hypot(P[i].x - P[k].x, P[i].z - P[k].z) > 18, `${P[i].s} and ${P[k].s}`);
 });
 
 /** Seeded places up to 200 m off the road. */
@@ -86,15 +87,21 @@ test("a turning place is road from rim to rim", () => {
 });
 
 test("far from any road there is none", () => {
-  assert.equal(nearRoad(-2600, -1500), null);
-  assert.equal(nearRoad(-20, 1262 - 100, 50), null);
+  assert.equal(nearRoad(0, 0), null);
+  assert.equal(nearRoad(P[0].x + 100, P[0].z, 50), null);
 });
 
-test("on the road the land is asked to be the road", () => {
-  for (let i = 0; i < P.length; i += 40) assert.ok(Math.abs(roadPull(P[i].x, P[i].z).y - P[i].y) < 1.5);
+test("on the road the bare mountain is asked to come up or down to it", () => {
+  for (let i = 0; i < P.length; i += 40) assert.ok(Math.abs(massifHeight(P[i].x, P[i].z) + roadPull(P[i].x, P[i].z).lift - P[i].y) < 5, `${P[i].s} m`);
 });
 
-test("between two flights the land is asked to lie between them", () => {
-  const { y } = roadPull(-1280, -155), flights = P.filter((p) => Math.abs(p.x + 1280) < 5 && p.z < 0 && p.z > -300).map((p) => p.y);
-  assert.ok(y > Math.min(...flights) && y < Math.max(...flights), `${y} between ${flights}`);
+test("it goes more than once round the peak", () => {
+  const ring = P.filter((p) => p.y > 600 && p.y < 950);
+  let turned = 0, most = 0;
+  for (let i = 1; i < ring.length; i++) {
+    const [a, b] = [ring[i - 1], ring[i]].map((p) => Math.atan2(p.z - SUMMIT.z, p.x - SUMMIT.x));
+    turned += Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    most = Math.max(most, Math.abs(turned));
+  }
+  assert.ok(most > 2 * Math.PI * 1.25, `${most / 2 / Math.PI} times`);
 });

@@ -1,10 +1,10 @@
 // One height everywhere: the areas held in full answer for themselves, the far grid for the rest, and beyond the island the sea is deep.
 import { Heightfield } from '../core/heightfield.js';
-import { areaAt, AREA_M, GRID } from './grid.js';
+import { areaAt, GRID } from './grid.js';
 import { FAR_RES } from './heightFile.js';
 import { SEA_BED } from './shape.js';
 /** Where the far grid lies: a height field over the whole island. */
-export const FAR = Object.freeze({ x: (GRID.x0 + GRID.x1) / 2, z: 0, half: 1.5 * AREA_M, res: FAR_RES });
+export const FAR = Object.freeze({ x: 0, z: 0, half: GRID.x1, res: FAR_RES });
 
 export class IslandGround {
   #areas = new Map();

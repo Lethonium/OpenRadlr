@@ -7,7 +7,7 @@ import { CLIMB_LOOP, climbHeightAt, climbPlaceAt } from "../../public/js/bay/cli
 
 const metres = Array.from({ length: Math.floor(CLIMB_LOOP.length) }, (_, s) => s);
 
-test("the way goes up the road, round at the top, down the same road and round at the harbour", () => {
+test("the way goes up the road, round at the top, down the same road and round at the port", () => {
   const { length, top } = CLIMB_LOOP;
   assert.ok(Math.abs(top - CLIMB.length) < 50 && Math.abs(length - 2 * top) < 2, `${top} of ${length}`);
   for (const s of [500, 2000, 5000]) {

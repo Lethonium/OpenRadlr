@@ -9,7 +9,7 @@ import { islandShape } from "../../public/bay/src/island/shape.js";
 const file = (name) => new URL(`../../public/bay/ground/${name}.bin`, import.meta.url);
 const STALE = "run make bay-ground and commit the files";
 
-/** A patch of real ground: the harbour's first samples. */
+/** A patch of real ground: the land south of the bay. */
 const PATCH = 64;
 const patch = Float32Array.from({ length: PATCH * PATCH }, (_, k) => islandShape((k % PATCH) * 3 - 400, Math.floor(k / PATCH) * 3 + 560));
 
@@ -31,8 +31,7 @@ test("a height is kept so exactly that the bay's trees stand where they always d
 });
 
 test("the summit and the sea bed fit", () => {
-  assert.equal(roundHeight(384), 384);
-  assert.equal(roundHeight(-30), -30);
+  for (const id of ["summit", "island"]) for (const height of [1012, -30]) assert.equal(roundHeight(height, finenessOf(id)), height);
 });
 
 test("coarser heights survive the file too", async () => {
@@ -46,8 +45,8 @@ test("a file of the older kind is refused", async () => {
   await assert.rejects(decodeHeights(bytes), /not a height file/);
 });
 
-test("the bay and the far form keep the finest steps, all other areas coarser ones", () => {
-  assert.deepEqual(["bay", "island", "village", "coves"].map(finenessOf), [15, 15, 8, 8]);
+test("the bay keeps the finest steps, everything else coarser ones", () => {
+  assert.deepEqual(["bay", "island", "village", "bay-south"].map(finenessOf), [15, 8, 8, 8]);
 });
 
 test("a file that is cut short is refused", async () => {
@@ -58,15 +57,16 @@ test("a file that is cut short is refused", async () => {
 test("something else is refused", () => assert.rejects(decodeHeights(new TextEncoder().encode("<!doctype html>")), /not a height file/));
 
 test("an area is sampled from corner to corner", () => {
-  const coves = areaOf("coves");
-  const heights = sampleArea(coves, 5);
+  const beach = areaOf("beach");
+  const heights = sampleArea(beach, 5);
   assert.equal(heights.length, 25);
-  assert.equal(heights[4], roundHeight(islandShape(coves.x + 640, coves.z - 640)));
+  assert.equal(heights[4], roundHeight(islandShape(beach.x + 640, beach.z - 640)));
 });
 
-const ON_THE_CLIMB = ["village", "mountain", "terraces", "harbour"];
+const ON_THE_CLIMB = ["terraces", "village", "west-flank", "mountain", "summit"];
+const AROUND = ["north-islets", "inner-sea", "bay-south"]; // seen from the bay, not yet planted
 
-for (const id of ["bay", ...ON_THE_CLIMB])
+for (const id of ["bay", ...ON_THE_CLIMB, ...AROUND])
   test(`the committed file of ${id} matches the code`, async () => {
     const { res, heights } = await decodeHeights(readFileSync(file(id)));
     const { x, z } = areaOf(id);
@@ -77,13 +77,13 @@ for (const id of ["bay", ...ON_THE_CLIMB])
 test("the island's committed file matches the code", async () => {
   const { res, heights } = await decodeHeights(readFileSync(file("island")));
   assert.equal(res, FAR_RES);
-  for (const [i, j] of spread(1000, FAR_RES)) assert.equal(heights[j * FAR_RES + i], roundHeight(islandShape(GRID.x0 + i * FAR_M, GRID.z0 + j * FAR_M)), STALE);
+  for (const [i, j] of spread(1000, FAR_RES)) assert.equal(heights[j * FAR_RES + i], roundHeight(islandShape(GRID.x0 + i * FAR_M, GRID.z0 + j * FAR_M), finenessOf("island")), STALE);
 });
 
 test("the bay's download stays small", () => assert.ok(statSync(file("bay")).size < 5_000_000));
 
-for (const id of ON_THE_CLIMB) test(`the download of ${id} stays small`, () => assert.ok(statSync(file(id)).size < 2_000_000, `${statSync(file(id)).size}`));
+for (const id of [...ON_THE_CLIMB, ...AROUND]) test(`the download of ${id} stays small`, () => assert.ok(statSync(file(id)).size < 2_000_000, `${statSync(file(id)).size}`));
 
-test("every area knows whether it has a file", () => assert.deepEqual(new Set(AREAS.filter((area) => area.file).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB])));
+test("every area knows whether it has a file", () => assert.deepEqual(new Set(AREAS.filter((area) => area.file).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...AROUND])));
 
-test("the bay, the village and the mountain are finished", () => assert.deepEqual(new Set(AREAS.filter((area) => area.finished).map((area) => area.id)), new Set(["bay", "village", "mountain"])));
+test("the bay and all areas on the climb are finished", () => assert.deepEqual(new Set(AREAS.filter((area) => area.finished).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB])));

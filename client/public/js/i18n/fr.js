@@ -318,7 +318,7 @@ export default {
   "route.bay.name": "The Bay",
   "route.bay.description": "Les sentiers autour d'une petite baie : la plage, la pinède, le pont étroit, le port, puis le retour. Elle se découvre aussi à pied, sans home trainer.",
   "route.the-climb.name": "The Climb",
-  "route.the-climb.description": "Du port, par les terrasses d'oliviers et la place du village, puis les lacets jusqu'à la chapelle du sommet, et retour par la même route.",
+  "route.the-climb.description": "Du port de pêche, par les terrasses d'oliviers et la place du village, puis les lacets et le tour de la montagne jusqu'à la chapelle du sommet à 1000 m, et retour par la même route.",
   "route.cape-loop.name": "Cape Loop",
   "route.cape-loop.description": "Le long des plages de la côte sud, par les basses falaises du cap sud-est, puis retour par la vallée et les baies de l'ouest.",
   "route.col-de-la-forge.name": "Col de la Forge",

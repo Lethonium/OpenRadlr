@@ -1,7 +1,7 @@
 // Data behind the ground of the bay: heights without the cave, masks for the baked pictures, the coastline, and the ground tiles in four levels.
 import * as THREE from '../../../lib/three.module.min.js';
 import { makeNoise, smoothstep, clamp, lerp } from '../../core/noise.js';
-import * as L from './layout.js'; import { openShape } from './ground.js';
+import { GRID } from '../../island/grid.js'; import { SEA_BED } from '../../island/sketch.js'; import * as L from './layout.js'; import { openShape } from './ground.js';
 export const SPAN = L.HALF * 2, N = makeNoise(911);
 export const BED = new THREE.Vector3(0.30, 0.92, 0.25).normalize(); // the tan limestone lies in beds that dip this way everywhere
 const H0 = -L.HALF;
@@ -75,13 +75,9 @@ const QUAD = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 // Direction of the slanted edge through a cell centre (half size s): it passes through the centre of the cell twice as large. +1: from low x, low y to high x, high y.
 function diag(x, y, s) { if (s >= 256) return 1; const p = 4 * s, a = x % p > 2 * s, b = y % p > 2 * s; return a === b ? 1 : -1; }
 // ---------- everything beyond the square ----------
-// Sea bed on all sides, and blue mountains across the open sea in the east. The island itself is island/farForm.js.
-export function farGeometry(D) {
-  const A = 384, rings = [0.975, 1, 1.03, 1.08, 1.16, 1.27, 1.4, 1.56, 1.75, 2, 2.3, 2.65, 3, 3.4, 3.8, 4.1, 4.35, 4.6, 4.85, 5.1], p = new Float32Array((A + 1) * rings.length * 3), ix = []; let k = 0;
-  const height = (x, z) => { const r = Math.hypot(x, z), a = Math.atan2(x, -z); // 0 = north, 90 degrees = east
-    const far = smoothstep(2150, 2420, r + 90 * N.fbm(a * 5, 2, 2)) * smoothstep(0.62, 0.78, a) * (1 - smoothstep(1.42, 1.66, a)), mount = far * (58 + 150 * Math.max(0, N.fbm(a * 7.5 + 2, 5, 5) * 0.6 + 0.42) * (0.55 + 0.45 * smoothstep(2350, 2600, r)));
-    return far > 0 ? lerp(-29, mount, smoothstep(0, 0.25, far)) : -29; };
-  rings.forEach((s, j) => { for (let i = 0; i <= A; i++) { const a = i / A * Math.PI * 2, c = Math.sin(a), n = -Math.cos(a), q = L.HALF / Math.max(Math.abs(c), Math.abs(n)), sq = q * s, m = smoothstep(1, 1.6, s), rr = lerp(sq, L.HALF * s * 1.03, m), x = c * rr, z = n * rr, e = D.at(clamp(c * q * Math.min(1, s), -L.HALF, L.HALF), clamp(n * q * Math.min(1, s), -L.HALF, L.HALF)), w = Math.max(0, rr - q);
-    p[k++] = x; p[k++] = x < L.HALF - 0.01 ? -29 : s === 1 ? e - 0.35 : lerp(e, height(x, z), smoothstep(0, 230, w)); p[k++] = z; if (i < A && j + 1 < rings.length) { const o = j * (A + 1) + i, u = o + A + 1; ix.push(o, o + 1, u, o + 1, u + 1, u); } } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const n = g.attributes.normal; for (let j = 0; j < rings.length; j++) { const a = j * (A + 1), b = a + A; const x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l); } return g;
+// Sea bed on all sides of the map. The islands themselves are island/farForm.js.
+export function farGeometry() {
+  const from = GRID.x1, to = 2.5 * GRID.x1, y = SEA_BED - 1, p = [], ix = []; for (const r of [from, to]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.push(a * r, y, b * r);
+  for (let i = 0; i < 4; i++) { const n = (i + 1) % 4; ix.push(i, n, i + 4, n, n + 4, i + 4); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix); return g;
 }

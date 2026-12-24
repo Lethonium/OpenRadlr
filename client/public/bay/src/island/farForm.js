@@ -12,7 +12,7 @@ import { FAR } from './ground.js';
 export class FarForm {
   #areas = new Map(); #world; #solid; #ready; #beyond;
   /** @param {object} made the island as areaMaker.js makes it */
-  constructor(ctx, made, bay) { // bay: its height field, where the sea bed begins
+  constructor(ctx, made) {
     this.object = new THREE.Group(); this.object.name = 'island-far'; const steps = squarePictures(ctx, plainMaps(made), { x: FAR.x, z: FAR.z, size: 2 * FAR.half, lines: FAR.res }, { weights: 0, color: ctx.quality.detail >= 1 ? 2048 : 1024, wild: 1 });
     let step; do step = steps.next(); while (!step.done); this.#world = step.value; this.#solid = terrainMaterial(ctx, 'distant', { world: this.#world });
     for (const { id } of AREAS) {
@@ -22,7 +22,7 @@ export class FarForm {
     }
     // Areas that come later change over with this shader: drawn once behind the loading screen, so that it is ready.
     this.#ready = batch(ctx, [{ levels: geometries(made.tiles[0].levels.slice(-1)) }], terrainMaterial(ctx, 'ground', { share: { value: 0.5 } }), { name: 'far-ready', dist: [1e9] }); this.#ready.visible = false; this.object.add(this.#ready);
-    this.#beyond = new THREE.Mesh(farGeometry({ at: (x, z) => bay.heightAt(x, z) }), terrainMaterial(ctx, 'far')); Object.assign(this.#beyond, { name: 'bay-far', renderOrder: 3, castShadow: false, receiveShadow: false, frustumCulled: false }); this.object.add(this.#beyond);
+    this.#beyond = new THREE.Mesh(farGeometry(), terrainMaterial(ctx, 'far')); Object.assign(this.#beyond, { name: 'bay-far', renderOrder: 3, castShadow: false, receiveShadow: false, frustumCulled: false }); this.object.add(this.#beyond);
   }
   /** near: how much of the area its near form shows, 0...1 */
   setNear(id, near) { const { mesh, share, fading } = this.#areas.get(id); mesh.visible = near < 1; share.value = -near; mesh.material = near > 0 ? fading : this.#solid; }

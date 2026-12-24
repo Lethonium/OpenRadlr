@@ -18,11 +18,11 @@ export function lapHeight(x, z, d, amp, depth, time) {
 }
 
 const CORNERS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
-/** Points on the sea, each with the radius of the water it stands for: every 20 m in the bay, every 40 m around the rest of the island, and rings far out. */
+/** Points on the sea, each with the radius of the water it stands for: every 20 m in the bay, every 40 m in the other finished areas, further apart elsewhere, and rings far out. */
 export function seaPoints(ground) {
   const points = [];
-  for (const { id, x: mx, z: mz } of AREAS) { const S = id === 'bay' ? 20 : 40; for (let z = mz - HALF + S / 2; z < mz + HALF; z += S) for (let x = mx - HALF + S / 2; x < mx + HALF; x += S) if (CORNERS.some(([a, b]) => ground.heightAt(x + a * S * 0.35, z + b * S * 0.35) < 0)) points.push([x, z, S * 0.75]); }
-  const mx = (GRID.x0 + GRID.x1) / 2; for (let i = 0; i < 48; i++) for (const [cx, r] of [[0, 700], [0, 1100], [0, 2300], [mx, 2200], [mx, 2900]]) { const a = i / 48 * Math.PI * 2, x = cx + Math.sin(a) * r, z = Math.cos(a) * r; if ((x > GRID.x1 || x < GRID.x0 || Math.abs(z) > GRID.z1) && ground.heightAt(x, z) < -1) points.push([x, z, r * 0.09]); }
+  for (const { id, open, finished, x: mx, z: mz } of AREAS) { const S = id === 'bay' ? 20 : open ? 160 : finished ? 40 : 80; for (let z = mz - HALF + S / 2; z < mz + HALF; z += S) for (let x = mx - HALF + S / 2; x < mx + HALF; x += S) if (CORNERS.some(([a, b]) => ground.heightAt(x + a * S * 0.35, z + b * S * 0.35) < 0)) points.push([x, z, S * 0.75]); }
+  for (let i = 0; i < 48; i++) for (const r of [3400, 3900, 4700]) { const a = i / 48 * Math.PI * 2, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.abs(x) > GRID.x1 || Math.abs(z) > GRID.z1) points.push([x, z, r * 0.09]); }
   return points;
 }
 

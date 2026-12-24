@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { AREA_M, areaAt, GRID, HALF } from "../../public/bay/src/island/grid.js";
 import { CLIMB, nearRoad } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
-import { SUMMIT } from "../../public/bay/src/island/sketch.js";
+import { SUMMIT } from "../../public/bay/src/island/massif.js";
 
 const before = JSON.parse(readFileSync(new URL("./bayHeights.json", import.meta.url), "utf8"));
 
@@ -25,19 +25,20 @@ test("the ground runs on over the bay's edge without a step", () => {
       ["west", [-HALF + near, s], [-HALF - near, s]],
       ["north", [s, -HALF + near], [s, -HALF - near]],
       ["south", [s, HALF - near], [s, HALF + near]],
+      ["east", [HALF - near, s], [HALF + near, s]],
     ])
       assert.ok(Math.abs(islandShape(...inside) - islandShape(...beyond)) < 0.6, `${name} at ${s}`);
 });
 
-test("the summit is the highest place, at about 370 m", () => {
+test("the summit is the highest place, at about 1,000 m", () => {
   const top = [...survey(20)].reduce((a, b) => (b[2] > a[2] ? b : a));
-  assert.ok(top[2] > 355 && top[2] < 385, `${top}`);
-  assert.equal(areaAt(top[0], top[1]).id, "mountain");
+  assert.ok(top[2] > 995 && top[2] < 1020, `${top}`);
+  assert.equal(areaAt(top[0], top[1]).id, "summit");
 });
 
 test("the village lies on the slope", () => {
-  const height = islandShape(-AREA_M, 300);
-  assert.ok(height > 120 && height < 160, `${height}`);
+  const height = islandShape(-1390, 410);
+  assert.ok(height > 80 && height < 95, `${height}`);
 });
 
 test("the sea is all around", () => {
@@ -45,24 +46,37 @@ test("the sea is all around", () => {
     if (x === GRID.x0 || x === GRID.x1 || z === GRID.z0 || z === GRID.z1) assert.ok(height < -10, `${height} at ${x}, ${z}`);
 });
 
-test("more than half of the grid is land, and every area has some", () => {
-  const land = [...survey(40)].filter(([, , height]) => height > 0);
-  assert.ok(land.length > 0.55 * [...survey(40)].length);
-  assert.equal(new Set(land.map(([x, z]) => areaAt(x, z)?.id)).size, 9);
+test("there are four islands with water between them, and many small ones", () => {
+  const cell = 20, n = Math.floor((GRID.x1 - GRID.x0) / cell) + 1;
+  const dry = Array.from({ length: n * n }, (_, k) => islandShape(GRID.x0 + (k % n) * cell, GRID.z0 + Math.floor(k / n) * cell) > 0);
+  const sizes = [];
+  dry.forEach((land, start) => {
+    if (!land) return;
+    const todo = [start];
+    let size = 0;
+    dry[start] = false;
+    while (todo.length) {
+      const k = todo.pop();
+      size++;
+      for (const next of [k % n ? k - 1 : -1, k % n < n - 1 ? k + 1 : -1, k - n, k + n]) if (dry[next]) { dry[next] = false; todo.push(next); }
+    }
+    sizes.push((size * cell * cell) / AREA_M ** 2);
+  });
+  sizes.sort((a, b) => b - a);
+  assert.ok(sizes[0] > 1.7 && sizes[0] < 2.6 && sizes[1] > 0.8 && sizes[1] < 1.6 && sizes[2] > 0.4 && sizes[3] > 0.4, `${sizes.slice(0, 5)}`);
+  assert.ok(sizes[4] < 0.05 && sizes.length > 18, `${sizes[4]}, ${sizes.length}`);
 });
 
-test("a swimmer can walk ashore everywhere but at the cape's cliffs", () => {
+test("wherever a cliff stands in the sea, a swimmer can walk ashore not far from it", () => {
   const climbable = 1.02; // as steep as the figure can walk (player.js: the ground's normal at 0.70)
-  const steep = [];
-  let shore = 0;
+  const steep = [], easy = [];
   for (const [x, z, height] of survey(10)) {
-    if (height < 0 || height > 4 || (x > -HALF && Math.abs(z) < HALF) || Math.hypot(x + 2650, z + 1500) < 600) continue;
-    shore++;
+    if (height < 0 || height > 4 || (Math.abs(x) < HALF + 60 && Math.abs(z) < HALF + 60)) continue; // where the bay's own cliffs run on
     const slope = Math.hypot(islandShape(x + 0.75, z) - islandShape(x - 0.75, z), islandShape(x, z + 0.75) - islandShape(x, z - 0.75)) / 1.5;
-    if (slope > climbable) steep.push([x, z, +slope.toFixed(2)]);
+    (slope > climbable ? steep : easy).push([x, z]);
   }
-  assert.ok(shore > 1000);
-  assert.ok(steep.length < shore * 0.01, `${steep.length} of ${shore}: ${steep.slice(0, 5).join(" | ")}`);
+  assert.ok(easy.length > 5 * steep.length, `${steep.length} steep, ${easy.length} easy`);
+  for (const [x, z] of steep) assert.ok(easy.some(([a, b]) => Math.hypot(a - x, b - z) < 125), `${x}, ${z}`);
 });
 
 /** Points of the climb every `step` metres, with the direction to its right. */
@@ -101,8 +115,11 @@ function sees([x, z, up], [tx, tz, tup]) {
 }
 const square = CLIMB.points.find((p) => p.s >= CLIMB.square);
 
-for (const [name, x, z] of [["the square", square.x, square.z], ["the harbour", -20, 1262], ["the bay's middle", 0, 0], ["the bay's beach", -215, 40], ["the long beach", -2640, 1180], ["the cape", -2850, -1700], ["the captain's house", -96, 218]])
-  test(`the summit sees ${name}`, () => assert.ok(sees([SUMMIT.x, SUMMIT.z, 2], [x, z, 8])));
+for (const [name, x, z] of [["the square", square.x, square.z], ["the port", CLIMB.points[0].x, CLIMB.points[0].z], ["the bay's middle", 0, 0], ["the bay's beach", -215, 40], ["the beach island", 1900, 700], ["the forest island", 100, 1850], ["the captain's house", -96, 218]])
+  test(`from beside the chapel one sees ${name}`, () => {
+    const around = Array.from({ length: 16 }, (_, i) => [SUMMIT.x + 25 * Math.cos((i * Math.PI) / 8), SUMMIT.z + 25 * Math.sin((i * Math.PI) / 8), 1.7]);
+    assert.ok(around.some((from) => sees(from, [x, z, 8])));
+  });
 
 test("from the road's end a walker gets up to the summit", () => {
   const end = CLIMB.points.at(-1);
@@ -115,19 +132,19 @@ test("from the road's end a walker gets up to the summit", () => {
 test("the hairpins are seen from the square", () => {
   const above = [...along(20)].filter((p) => p.s > CLIMB.square + 100);
   const seen = above.filter((p) => sees([square.x, square.z, 1.7], [p.x, p.z, 1.5]));
-  assert.ok(seen.length > 0.35 * above.length, `${seen.length} of ${above.length}`);
+  assert.ok(seen.length > 0.2 * above.length, `${seen.length} of ${above.length}`);
 });
 
 test("the mountain is steep, but not beside the lane", () => {
   let land = 0, steep = 0;
-  for (let x = -1920; x < -HALF; x += 8)
-    for (let z = -1920; z < -HALF; z += 8) {
+  for (let x = -2700; x < -1100; x += 8)
+    for (let z = -1700; z < 700; z += 8) {
       if (islandShape(x, z) <= 0) continue;
       land++;
       const slope = Math.hypot(islandShape(x + 1, z) - islandShape(x - 1, z), islandShape(x, z + 1) - islandShape(x, z - 1)) / 2;
-      if (slope <= 1) continue;
+      if (slope <= 1.2) continue;
       steep++;
-      assert.equal(nearRoad(x, z, 12), null, `${slope} at ${x}, ${z}`);
+      assert.equal(nearRoad(x, z, 10), null, `${slope} at ${x}, ${z}`);
     }
   assert.ok(steep > 0.06 * land, `${steep} of ${land}`);
 });

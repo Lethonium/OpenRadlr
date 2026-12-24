@@ -152,7 +152,7 @@ test("the bay's stretches fit on its loop", () => {
 });
 
 test("a bay run rides past its four spots, then once more while the land north of it is taken away and built again", () => {
-  assert.deepEqual(bayStretches(3567, 121), [...BAY_SPOTS.map((at) => ({ at, reload: null })), { at: 640, reload: "coves" }]);
+  assert.deepEqual(bayStretches(3567, 121), [...BAY_SPOTS.map((at) => ({ at, reload: null })), { at: 640, reload: "north-islets" }]);
 });
 
 test("a bay run asked for its own places measures those alone", () => {

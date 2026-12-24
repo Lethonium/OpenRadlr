@@ -7,8 +7,8 @@ import { roundHeight } from "../../public/bay/src/island/heightFile.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
 
 const RES = 128;
-const terraces = areaOf("terraces");
-const { heights, coarse, mask, tiles } = await makeArea("terraces", { res: RES, detail: 1 });
+const harbour = areaOf("harbour");
+const { heights, coarse, mask, tiles } = await makeArea("harbour", { res: RES, detail: 1 });
 
 /** The corners of all finest tiles, as [x, y, z]. */
 function* corners(all) {
@@ -24,14 +24,14 @@ test("a plain area comes with its heights and the ground cut into tiles", () => 
 test("its tiles lie in its square, at its heights", () => {
   let top = -Infinity;
   for (const [x, y, z] of corners(tiles)) {
-    assert.ok(Math.abs(x - terraces.x) < 640.01 && Math.abs(z - terraces.z) < 640.01, `${x}, ${z}`);
+    assert.ok(Math.abs(x - harbour.x) < 640.01 && Math.abs(z - harbour.z) < 640.01, `${x}, ${z}`);
     top = Math.max(top, y);
   }
   assert.ok(Math.abs(top - heights.reduce((a, b) => Math.max(a, b))) < 1e-3);
 });
 
 test("its outer edge hangs down, so a seam with other detail shows no gap", () => {
-  const edge = [...corners(tiles)].filter(([x]) => Math.abs(x - (terraces.x - 640)) < 0.01);
+  const edge = [...corners(tiles)].filter(([x]) => Math.abs(x - (harbour.x - 640)) < 0.01);
   const byPlace = Map.groupBy(edge, ([, , z]) => Math.round(z));
   for (const points of byPlace.values()) assert.ok(Math.max(...points.map((p) => p[1])) - Math.min(...points.map((p) => p[1])) > 5.9);
 });
@@ -39,8 +39,8 @@ test("its outer edge hangs down, so a seam with other detail shows no gap", () =
 test("the heights for its pictures reach from corner to corner", () => {
   const n = Math.sqrt(coarse.length);
   assert.ok(Number.isInteger(n));
-  assert.ok(Math.abs(coarse[0] - roundHeight(islandShape(terraces.x - 640, terraces.z - 640))) < 0.01);
-  assert.ok(Math.abs(coarse.at(-1) - roundHeight(islandShape(terraces.x + 640, terraces.z + 640))) < 0.01);
+  assert.ok(Math.abs(coarse[0] - roundHeight(islandShape(harbour.x - 640, harbour.z - 640))) < 0.01);
+  assert.ok(Math.abs(coarse.at(-1) - roundHeight(islandShape(harbour.x + 640, harbour.z + 640))) < 0.01);
 });
 
 test("no wood is marked where nothing grows yet", () => {
@@ -57,10 +57,10 @@ test("everything is handed over, not copied", () => {
 test("the whole island is cut into tiles that each belong to one area", async () => {
   const island = await makeArea("island", { readFile: () => Promise.reject(new Error("none")), detail: 1 });
   const count = Object.groupBy(island.tiles, (tile) => areaAt(tile.x, tile.z).id);
-  assert.equal(Object.keys(count).length, 9);
+  assert.equal(Object.keys(count).length, 25);
   assert.ok(Object.values(count).every((own) => own.length === 25));
-  const farthest = Math.max(...[...corners(island.tiles)].map(([x]) => x));
-  assert.equal(farthest, 640);
+  const farthest = [...corners(island.tiles)].reduce((far, [x]) => Math.max(far, x), 0);
+  assert.equal(farthest, 3200);
 });
 
 test("the bay brings its heights and its sea only", async () => {

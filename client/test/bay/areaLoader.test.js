@@ -38,9 +38,9 @@ test("an area that was let go is asked for again", async () => {
 
 test("an area that cannot be made is refused, the others go on", async () => {
   const { workers, loader } = setup();
-  const [bad, good] = [loader.load("village"), loader.load("coves")];
+  const [bad, good] = [loader.load("village"), loader.load("harbour")];
   workers[0].onmessage({ data: { id: "village", error: "no memory" } });
-  workers[0].onmessage({ data: { id: "coves", heights: [1] } });
+  workers[0].onmessage({ data: { id: "harbour", heights: [1] } });
   await assert.rejects(bad, /no memory/);
   assert.deepEqual((await good).heights, [1]);
 });

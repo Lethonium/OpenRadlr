@@ -318,7 +318,7 @@ export default {
   "route.bay.name": "The Bay",
   "route.bay.description": "Auf den Fußwegen um eine kleine Bucht: Strand, Pinienwald, die schmale Brücke, der Hafen und wieder zurück. Du kannst sie auch zu Fuß erkunden, ohne Trainer.",
   "route.the-climb.name": "The Climb",
-  "route.the-climb.description": "Vom Hafen durch die Oliventerrassen und über den Dorfplatz, die Kehren hinauf bis zur Kapelle auf dem Gipfel und auf derselben Straße zurück.",
+  "route.the-climb.description": "Vom Fischerhafen durch die Oliventerrassen und über den Dorfplatz, die Kehren hinauf und um den Berg herum bis zur Kapelle auf 1000 m, und auf derselben Straße zurück.",
   "route.cape-loop.name": "Cape Loop",
   "route.cape-loop.description": "Entlang der Strände an der Südküste, über die niedrigen Klippen des südöstlichen Kaps und zurück durch das Tal und die westlichen Buchten.",
   "route.col-de-la-forge.name": "Col de la Forge",

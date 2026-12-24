@@ -1,51 +1,36 @@
 // The island's roads. Their line and height come first: the land (shape.js), the lane's picture, the route files (tools/bay-routes.mjs) and the
 // riders all read them here. x east, z south, metres.
-import { clamp, lerp, smoothstep } from '../core/noise.js';
+import { clamp, lerp } from '../core/noise.js';
+import { CLIMB_LINE, SQUARE_AT } from './climbLine.js';
+import { massifHeight } from './massif.js';
 
 /** Half the lane's width (m). */
 export const ROAD_HALF = 2;
-const STEP = 2, FROM = 6, TO = 370, BEND_R = 35, IN_BENDS = 0.45;
+const STEP = 2;
 
-// Corners of the climb: from the harbour to the village square, and on up the hairpins to the summit.
-const LOW = [[-20, 1262], [-150, 1210], [-300, 1130], [-480, 1165], [-640, 1060], [-800, 1090], [-930, 960], [-900, 820], [-1040, 760], [-1200, 790], [-1290, 690], [-1200, 590], [-1255, 490], [-1280, 400]];
-const HIGH = [[-1320, 290], [-1430, 180], [-1300, 95], [-1110, 60], [-1090, -30], [-1250, -70], [-1450, -90], [-1480, -190], [-1300, -235], [-1110, -260], [-1100, -360], [-1270, -400], [-1430, -430], [-1440, -530], [-1290, -575], [-1150, -610],
-  [-1150, -705], [-1280, -745], [-1400, -790], [-1385, -880], [-1260, -920], [-1180, -985], [-1240, -1075], [-1350, -1130], [-1330, -1220], [-1280, -1265]];
-
-function rounded(corners, n = 40) {
-  const out = [], at = (i) => corners[clamp(i, 0, corners.length - 1)];
-  for (let i = 0; i < corners.length - 1; i++) {
-    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    for (let k = 0; k < n; k++) { const t = k / n, f = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); out.push([f(0), f(1)]); }
-  }
-  out.push(corners.at(-1)); return out;
+/** The places of the file, with a rounded line through them. */
+function rounded(n = 6) {
+  const places = [], out = []; for (let i = 0, x = 0, z = 0, y = 0; i < CLIMB_LINE.length; i += 3) places.push([(x += CLIMB_LINE[i]) / 10, (z += CLIMB_LINE[i + 1]) / 10, (y += CLIMB_LINE[i + 2]) / 10]);
+  const at = (i) => places[clamp(i, 0, places.length - 1)];
+  for (let i = 0; i < places.length - 1; i++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; for (let k = 0; k < n; k++) { const t = k / n; out.push(b.map((_, j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); out.at(-1)[2] = clamp(out.at(-1)[2], b[2], c[2]); } }
+  out.push(places.at(-1)); return out;
 }
 /** The line as places the same distance apart. */
 function evened(line) {
   const s = [0]; for (let i = 1; i < line.length; i++) s.push(s[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const n = Math.round(s.at(-1) / STEP), out = [];
-  for (let k = 0, i = 0; k <= n; k++) { const q = (s.at(-1) * k) / n; while (i < line.length - 2 && s[i + 1] < q) i++; const t = (q - s[i]) / (s[i + 1] - s[i]); out.push({ x: lerp(line[i][0], line[i + 1][0], t), z: lerp(line[i][1], line[i + 1][1], t), y: 0, s: q }); }
+  for (let k = 0, i = 0; k <= n; k++) { const q = (s.at(-1) * k) / n; while (i < line.length - 2 && s[i + 1] < q) i++; const t = (q - s[i]) / (s[i + 1] - s[i]), [x, z, y] = line[i].map((v, j) => lerp(v, line[i + 1][j], t)); out.push({ x, z, y, s: q }); }
   return out;
 }
-/** Metres at either end in which the grade comes and goes: where riders turn round it is level. */
-const EASE = 36;
-/** The rise shared out evenly up to the village and ever more of it from there to the top, so the summit stands over the hairpins; less in sharp bends. */
-function risen(points, square) {
-  const n = points.length - 1, W = 6, later = (p) => lerp(0.7, 1.48, smoothstep(0, 1, (p.s - square) / (points[n].s - square))) ** (p.s > square), turn = (a, b, c) => { const u = Math.atan2(b.z - a.z, b.x - a.x), v = Math.atan2(c.z - b.z, c.x - b.x); return Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))); };
-  let w = points.map((p, i) => { const a = points[Math.max(0, i - W)], b = points[Math.min(n, i + W)]; return lerp(1, IN_BENDS, smoothstep(0.5 / BEND_R, 1 / BEND_R, i && i < n ? turn(a, p, b) / (W * STEP) : 0)); });
-  for (let k = 0; k < 40; k++) w = w.map((v, i) => (w[Math.max(0, i - 1)] + 2 * v + w[Math.min(n, i + 1)]) / 4);
-  w = w.map((v, i) => v * later(points[i]) * lerp(0.02, 1, smoothstep(0, EASE, Math.min(points[i].s, points[n].s - points[i].s))));
-  let sum = 0; for (let i = 1; i <= n; i++) sum += w[i]; points[0].y = FROM; for (let i = 1; i <= n; i++) points[i].y = points[i - 1].y + ((TO - FROM) * w[i]) / sum;
-  return points;
-}
 
-/** The climb from the harbour (first point) to the summit (last). square: metres to the middle of the village square. */
+/** The climb from the port (first point) to the summit (last). square: metres to the middle of the village square. */
 export const CLIMB = (() => {
-  const points = evened(rounded([...LOW, ...HIGH])), [x, z] = LOW.at(-1); let square = points[0]; for (const p of points) if (Math.hypot(p.x - x, p.z - z) < Math.hypot(square.x - x, square.z - z)) square = p;
-  risen(points, square.s); return Object.freeze({ points, length: points.at(-1).s, square: square.s });
+  const points = evened(rounded()), away = (p) => Math.hypot(p.x - SQUARE_AT[0], p.z - SQUARE_AT[1]), square = points.reduce((best, p) => (away(p) < away(best) ? p : best));
+  return Object.freeze({ points, length: points.at(-1).s, square: square.s });
 })();
 
 const TURN_R = 10.5;
-/** The level places where riders turn round, at the harbour and at the summit; as wide as the lane they count as road: [{x, z, y, s, r, dx, dz}], the direction that of arriving. */
+/** The level places where riders turn round, at the port and at the summit; as wide as the lane they count as road: [{x, z, y, s, r, dx, dz}], the direction that of arriving. */
 export const TURNS = Object.freeze([[CLIMB.points[0], CLIMB.points[4]], [CLIMB.points.at(-1), CLIMB.points.at(-5)]].map(([end, before]) => {
   const l = Math.hypot(end.x - before.x, end.z - before.z), dx = (end.x - before.x) / l, dz = (end.z - before.z) / l; return Object.freeze({ x: end.x + dx * 8.5, z: end.z + dz * 8.5, y: end.y, s: end.s, r: TURN_R, dx, dz });
 }));
@@ -71,16 +56,13 @@ export function nearRoad(x, z, reach = 260) {
   return found.d < reach ? found : null;
 }
 
-const PULL = 5, BROAD = 90, TILT = 1.5, pulled = { y: 0, near: 0 }; // every tenth metre is enough for that
-// The slope that all flights lie on, seen from afar: the heights around a place averaged over about 90 m.
-function broad(x, z) { let sum = 0, w = 0; const { points } = CLIMB; for (let i = 0; i < points.length; i += PULL) { const p = points[i], k = 1 / ((p.x - x) ** 2 + (p.z - z) ** 2 + BROAD ** 2) ** 2; sum += p.y * k; w += k; } return sum / w; }
-let own = null; // of every point looked at: its height without the slope's
+const PULL = 3, pulled = { lift: 0, near: 0 }; let lifts = null; // every sixth metre is enough for that
 /**
- * The height that the road asks of the land around a place: all its flights together, the near ones most, and across each of them the slope runs on.
- * @returns {{y: number, near: number}} near: metres to the nearest point looked at
+ * How far the road wants the bare mountain (massif.js) raised or cut around a place: what its flights ask for, the near ones most.
+ * @returns {{lift: number, near: number}} near: metres to the nearest point looked at
  */
 export function roadPull(x, z) {
-  let sum = 0, w = 0, best = Infinity, all = 0, v = 0; const { points } = CLIMB; own ??= Float64Array.from({ length: Math.ceil(points.length / PULL) }, (_, i) => points[i * PULL].y - TILT * broad(points[i * PULL].x, points[i * PULL].z));
-  for (let i = 0, o = 0; i < points.length; i += PULL, o++) { const p = points[i], d = (p.x - x) ** 2 + (p.z - z) ** 2, k = 1 / (d + 100) ** 2, b = 1 / (d + BROAD ** 2) ** 2; sum += own[o] * k; w += k; all += p.y * b; v += b; if (d < best) best = d; }
-  pulled.y = sum / w + (TILT * all) / v; pulled.near = Math.sqrt(best); return pulled;
+  const { points } = CLIMB; lifts ??= Float64Array.from({ length: Math.ceil(points.length / PULL) }, (_, i) => points[i * PULL].y - massifHeight(points[i * PULL].x, points[i * PULL].z)); let sum = 0, w = 0, best = Infinity;
+  for (let i = 0, o = 0; i < points.length; i += PULL, o++) { const p = points[i], d = (p.x - x) ** 2 + (p.z - z) ** 2, k = 1 / (d + 60) ** 2; sum += lifts[o] * k; w += k; if (d < best) best = d; }
+  pulled.lift = sum / w; pulled.near = Math.sqrt(best); return pulled;
 }

@@ -5,7 +5,7 @@ import { clamp, makeNoise, smoothstep } from '../core/noise.js';
 import * as BAY from '../worlds/bay/layout.js';
 import { caveMask } from '../worlds/bay/water-maps.js';
 import { HALF, RES } from './grid.js';
-import { shoreDist } from './sketch.js';
+import { shoreDist } from './coast.js';
 const N = makeNoise(612), F = DataUtils.toHalfFloat, SEA_N = 640;
 
 const inBay = (x, z) => Math.abs(x) <= HALF && Math.abs(z) <= HALF;

@@ -21,11 +21,11 @@ function pieces({ points }) {
 }
 const lengthOf = (route) => pieces(route).reduce((sum, { length }) => sum + length, 0);
 
-test("the climb's lap is 12 km long, more or less", () => assert.ok(lengthOf(climb) > 10_800 && lengthOf(climb) < 13_200, `${lengthOf(climb)}`));
+test("the climb's lap is 28 km long, more or less", () => assert.ok(lengthOf(climb) > 27_200 && lengthOf(climb) < 28_200, `${lengthOf(climb)}`));
 
-test("the climb goes up 360 m, more or less", () => {
+test("the climb goes up 970 m, more or less", () => {
   const up = pieces(climb).reduce((sum, { rise }) => sum + Math.max(0, rise), 0);
-  assert.ok(up > 324 && up < 396, `${up}`);
+  assert.ok(up > 960 && up < 980, `${up}`);
 });
 
 test("the climb is never steeper than 10 %", () => {

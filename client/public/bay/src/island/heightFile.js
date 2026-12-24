@@ -1,15 +1,16 @@
 // Heights as files: made ahead by tools/bay-ground.mjs, read by the page's worker. Each value is stored as its difference
 // to what its neighbours on the left and above lead to expect, its three bytes apart, and the whole thing packed.
-import { AREA_M, GRID, RES, sampleAt } from './grid.js';
+import { GRID, RES, sampleAt } from './grid.js';
 import { islandShape } from './shape.js';
 
 // Heights come in steps of 2^-fineness m. The bay's are so fine because where its trees and rocks stand is drawn by lot, and each lot hangs on
 // the ones before: a millimetre moves half a wood. Elsewhere every cell draws its own lots, and coarser steps make a quarter of the file.
+// Fine steps end at 448 m, coarse ones far above the summit.
 const FINE = 15, COARSE = 8, LOWEST = -64;
 /** The fineness that an area ('island' for all of them) is kept with. */
-export const finenessOf = (id) => (id === 'bay' || id === 'island' ? FINE : COARSE);
+export const finenessOf = (id) => (id === 'bay' ? FINE : COARSE);
 /** The whole island on a grid of 8 m, for the far form. */
-export const FAR_M = 8, FAR_RES = (3 * AREA_M) / FAR_M + 1;
+export const FAR_M = 8, FAR_RES = (GRID.x1 - GRID.x0) / FAR_M + 1;
 const MAGIC = [79, 66, 71, 51], HEAD = MAGIC.length + 3, TOP = 2 ** 24 - 1, BYTES = 3; // "OBG3", then the number of lines and the fineness
 
 const steps = (height, fineness) => Math.min(TOP, Math.max(0, Math.round((height - LOWEST) * 2 ** fineness)));
@@ -45,4 +46,4 @@ export async function decodeHeights(bytes) {
 const sample = (res, fineness, x, z) => { const out = new Float32Array(res * res); for (let j = 0, k = 0; j < res; j++) for (let i = 0; i < res; i++) out[k++] = roundHeight(islandShape(x(i), z(j)), fineness); return out; };
 /** An area's heights, computed: res x res lines from corner to corner. */
 export const sampleArea = (area, res = RES) => sample(res, finenessOf(area.id), (i) => area.x + sampleAt(i, res), (j) => area.z + sampleAt(j, res));
-export const sampleIsland = () => sample(FAR_RES, FINE, (i) => GRID.x0 + i * FAR_M, (j) => GRID.z0 + j * FAR_M);
+export const sampleIsland = () => sample(FAR_RES, COARSE, (i) => GRID.x0 + i * FAR_M, (j) => GRID.z0 + j * FAR_M);

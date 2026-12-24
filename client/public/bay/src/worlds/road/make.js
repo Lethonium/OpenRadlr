@@ -1,6 +1,6 @@
 // The climb's lane inside one square, made beside the page: the asphalt in pieces of 40 m, where its walls and edge stones stand, and what the
 // ground's baked picture shows of it. No graphics card needed.
-import { clamp, rng, smoothstep } from '../../core/noise.js';
+import { clamp, makeNoise, rng, smoothstep } from '../../core/noise.js';
 import { areaAt } from '../../island/grid.js';
 import { CLIMB, nearRoad, ROAD_HALF, TURNS } from '../../island/roads.js';
 import { islandShape } from '../../island/shape.js';
@@ -13,8 +13,6 @@ export const WALL = Object.freeze({ off: 2.72, half: 0.27, piece: 2.4, high: 0.5
 /** The same for the stones along both edges. */
 export const EDGE = Object.freeze({ off: ROAD_HALF + 0.1, piece: 3, shapes: 5 });
 export const WALL_SHAPES = 4;
-/** Walls that no bend asks for, and places where a wall would stand in a view: metres along the climb, side 1 = right on the way up. */
-const MORE = [[2875, 2945, -1], [3350, 3415, 1], [3490, 3560, 1], [3825, 3900, -1], [4120, 4260, 1], [4290, 4375, 1], [4665, 4745, -1], [5025, 5095, 1]].map(([from, to, side]) => ({ from, to, side })), OPEN = [{ from: 4216, to: 4234, side: 1 }]; // the way to the balcony
 
 const { points, length: LENGTH } = CLIMB, LAST = points.length - 1, SPAN = LENGTH / LAST;
 /** The lane's middle at s metres, its direction there and its rise per metre. */
@@ -73,21 +71,22 @@ function disc(turn, field) {
 
 // ---------- walls and edge stones ----------
 const BEND = 60, DROP = 1.5, REACH = ROAD_HALF + 6;
-/** The outside of every bend tighter than 60 m where the land falls away, a little further at both ends: [{ from, to, side }], side 1 = right on the way up. */
+/** On the flights between the bends only a big drop (m) asks for a wall, and only on some stretches, so that the view opens again and again. */
+const STEEP = 4, RUN = 90, runs = makeNoise(77), guarded = (s, side) => runs.n2(s / RUN, side * 9.7) > 0.02;
+/** The outside of every bend tighter than 60 m where the land falls away, a little further at both ends, and stretches of the flights: [{ from, to, side }], side 1 = right on the way up. */
 export function walledStretches() {
   const out = [], W = 5;
   for (const side of [-1, 1]) {
     let from = -1, to = -1; const end = () => { if (from >= 0 && to - from > 8) out.push({ from: from - 5, to: to + 5, side }); from = -1; };
     for (let i = W; i <= LAST - W; i++) {
-      const a = points[i - W], p = points[i], b = points[i + W], [ax, az, bx, bz] = [p.x - a.x, p.z - a.z, b.x - p.x, b.z - p.z], cross = ax * bz - az * bx; if (cross > 0 === (side === 1) || p.s < 16 || p.s > LENGTH - 16) continue;
-      const r = (Math.hypot(ax, az) * Math.hypot(bx, bz) * Math.hypot(b.x - a.x, b.z - a.z)) / (2 * Math.abs(cross)); if (r > BEND) continue;
-      const [x, z] = beside(p.s, side * REACH); if (p.y - islandShape(x, z) < DROP) continue;
+      const a = points[i - W], p = points[i], b = points[i + W], [ax, az, bx, bz] = [p.x - a.x, p.z - a.z, b.x - p.x, b.z - p.z], cross = ax * bz - az * bx; if (p.s < 16 || p.s > LENGTH - 16) continue;
+      const r = (Math.hypot(ax, az) * Math.hypot(bx, bz) * Math.hypot(b.x - a.x, b.z - a.z)) / (2 * Math.abs(cross)); const bend = r <= BEND && cross > 0 !== (side === 1); if (!bend && (r <= BEND || !guarded(p.s, side))) continue;
+      const [x, z] = beside(p.s, side * REACH); if (p.y - islandShape(x, z) < (bend ? DROP : STEEP)) continue;
       if (from >= 0 && p.s - to > 14) end(); if (from < 0) from = p.s; to = p.s;
     }
     end();
   }
-  const cut = (w) => OPEN.reduce((list, o) => list.flatMap((q) => (o.side !== q.side || o.to <= q.from || o.from >= q.to ? [q] : [{ ...q, to: o.from }, { ...q, from: o.to }].filter((p) => p.to - p.from > 6))), [w]);
-  return [...out, ...MORE].flatMap(cut).sort((a, b) => a.from - b.from);
+  return out.sort((a, b) => a.from - b.from);
 }
 let stretches; const walled = () => (stretches ??= walledStretches());
 

@@ -35,7 +35,7 @@ test("on the border between two held areas both sides give the same height, but 
 
 test("beyond the island the sea is deep", () => {
   const ground = new IslandGround({ far: far() });
-  assert.equal(ground.heightAt(3000, 0), SEA_BED);
+  assert.equal(ground.heightAt(3300, 0), SEA_BED);
   assert.equal(ground.heightAt(-9000, 9000), SEA_BED);
 });
 
@@ -71,5 +71,5 @@ for (const [name, readFile] of [
 
 test("an unfinished area asks for no file", async () => {
   const readFile = () => assert.fail("asked for a file");
-  assert.deepEqual(await areaHeights("coves", { readFile, res: 9 }), sampleArea(areaOf("coves"), 9));
+  assert.deepEqual(await areaHeights("harbour", { readFile, res: 9 }), sampleArea(areaOf("harbour"), 9));
 });

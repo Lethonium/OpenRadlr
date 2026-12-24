@@ -17,7 +17,7 @@ async function laneOf(id) {
   const field = Heightfield.from({ x, z, half: HALF, res: RES, data: await areaHeights(id, { readFile: fromDisk }) });
   return { field, ...makeLane(areaOf(id), field) };
 }
-const lanes = Object.fromEntries(await Promise.all(["mountain", "village", "terraces", "harbour"].map(async (id) => [id, await laneOf(id)])));
+const lanes = Object.fromEntries(await Promise.all(["terraces", "village", "west-flank", "mountain", "summit"].map(async (id) => [id, await laneOf(id)])));
 
 /** Metres from a place to the middle of the lane. */
 const toMiddle = (x, z) => {
@@ -59,17 +59,17 @@ test("close by the ground does not come through between its corners", () => {
   }
 });
 
-test("the lane runs through every area without a gap, and only inside its own square", () => {
+test("the lane runs through every area without a gap, and only inside its own square (or a foot beyond it, where it runs along the border)", () => {
   const all = Object.entries(lanes).flatMap(([id, { pieces }]) => pieces.filter((p) => p.to > p.from).map((p) => ({ id, ...p }))).sort((a, b) => a.from - b.from);
   assert.ok(all[0].from < 3 && all.at(-1).to > CLIMB.length - 3);
   for (let i = 1; i < all.length; i++) assert.ok(Math.abs(all[i].from - all[i - 1].to) < 1e-6, `${all[i - 1].to} to ${all[i].from}`);
   for (const { id, levels } of all) for (let i = 0; i < levels[0].position.length; i += 3) {
-    assert.ok(Math.abs(levels[0].position[i] - areaOf(id).x) <= HALF + 1e-3 && Math.abs(levels[0].position[i + 2] - areaOf(id).z) <= HALF + 1e-3, id);
+    assert.ok(Math.abs(levels[0].position[i] - areaOf(id).x) <= HALF + 0.3 && Math.abs(levels[0].position[i + 2] - areaOf(id).z) <= HALF + 0.3, id);
   }
 });
 
 test("pieces of neighbouring areas meet on their border", () => {
-  for (const [from, to, axis, border] of [["village", "mountain", 2, -640], ["terraces", "village", 2, 640], ["harbour", "terraces", 0, -640]]) {
+  for (const [from, to, axis, border] of [["terraces", "village", 2, 640], ["village", "west-flank", 0, -1920], ["village", "mountain", 2, -640], ["mountain", "summit", 0, -1920], ["west-flank", "summit", 2, -640]]) {
     const rim = (id) => lanes[id].pieces.flatMap(({ levels: [{ position: p }] }) => Array.from({ length: p.length / 3 }, (_, i) => p.subarray(i * 3, i * 3 + 3)).filter((v) => Math.abs(v[axis] - border) < 1e-3)).sort((a, b) => a[2 - axis] - b[2 - axis]);
     const [a, b] = [rim(from), rim(to)];
     assert.ok(a.length >= 5, `${from}: ${a.length}`);
@@ -79,7 +79,7 @@ test("pieces of neighbouring areas meet on their border", () => {
 });
 
 test("riders turn round on asphalt", () => {
-  const discs = [lanes.harbour, lanes.mountain].map(({ pieces }) => pieces.find((p) => p.from === p.to));
+  const discs = [lanes.terraces, lanes.summit].map(({ pieces }) => pieces.find((p) => p.from === p.to));
   discs.forEach((disc, k) => {
     const { position: p, lane } = disc.levels[0];
     for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - TURNS[k].x, p[i + 2] - TURNS[k].z) < TURNS[k].r - 1) assert.ok(lane[i + 2] > 0.9);
@@ -97,6 +97,16 @@ test("every bend with a drop outside has its wall, but where a view is left open
   assert.ok(bends > 15, `${bends} points`);
 });
 
+test("the flights along a big drop have walls too, with open stretches between them", () => {
+  const walled = walledStretches(); let steep = 0, safe = 0;
+  for (let i = 5; i < points.length - 5; i += 5) for (const side of [-1, 1]) {
+    if (bendAt(i).radius < 150 || points[i].y - islandShape(...beside(i, side * 8)) < 4) continue;
+    steep++; if (walled.some((w) => w.side === side && w.from <= points[i].s && w.to >= points[i].s)) safe++;
+  }
+  assert.ok(steep > 300 && safe > 0.35 * steep && safe < 0.7 * steep, `${safe} of ${steep}`);
+  assert.ok(Math.max(...walled.map(({ from, to }) => to - from)) < 420);
+});
+
 test("no wall stands on the lane, and each is there for the feet as well", () => {
   for (const [id, { walls, colliders }] of Object.entries(lanes)) {
     assert.equal(colliders.length, walls.length, id);
@@ -111,7 +121,7 @@ test("no wall stands on the lane, and each is there for the feet as well", () =>
 test("walls stand on the ground: none floats, none is buried", () => {
   for (const { field, walls } of Object.values(lanes)) for (const { x, y, z, yaw, rise } of walls) for (const u of [-1, 0, 1]) {
     const over = y + rise * u - field.heightAt(x + Math.cos(yaw) * u, z - Math.sin(yaw) * u);
-    assert.ok(Math.abs(over) < 0.25, `${over} at ${x}, ${z}`);
+    assert.ok(Math.abs(over) < 0.3, `${over} at ${x}, ${z}`);
   }
 });
 

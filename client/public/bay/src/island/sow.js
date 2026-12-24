@@ -3,6 +3,7 @@
 import { clamp, lerp, rng, smoothstep } from '../core/noise.js';
 import { HOLM_OAK, skeleton } from '../worlds/bay/vegetation-pines.js';
 import { areaOf, HALF } from './grid.js';
+import { beltAt } from './massif.js';
 import { nearRoad, ROAD_HALF } from './roads.js';
 
 export const CELL = 16;
@@ -52,8 +53,8 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
         const s = lerp(1.6, 5, size) * lerp(1.35, 1, near), l = Math.hypot(a, b); if (k < 2) put('crag', x + (a / l) * 0.12 * s, z + (b / l) * 0.12 * s, s, { yaw: Math.atan2(-a, -b) + lerp(-0.35, 0.35, turn), sink: lerp(0.6, 0.95, sink), high: r.range(0.75, 1.3) }); continue;
       }
       let above = 0; for (const [u, v] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) above = Math.max(above, field.heightAt(x + u, z + v) - h);
-      if (above > 3.6 && g < 0.95) { put(kindOf < 0.7 || h > 200 ? 'block' : 'slab', x, z, Math.min(1.5, 0.24 / (size + 0.05) ** 0.6), { sink: lerp(0.3, 0.6, sink) }); continue; } // what has fallen off it
-      if (kindOf > bare * 0.5) continue; const flat = turn < 0.45; put(flat ? 'ledge' : 'block', x, z, Math.min(h > 240 ? 2.4 : 1.6, 0.36 / (size + 0.03) ** 0.5) * (flat ? 1.35 : 1), { sink: lerp(0.55, 0.85, sink) });
+      if (above > 3.6 && g < 0.95) { put(kindOf < 0.7 || beltAt(h) > 200 ? 'block' : 'slab', x, z, Math.min(1.5, 0.24 / (size + 0.05) ** 0.6), { sink: lerp(0.3, 0.6, sink) }); continue; } // what has fallen off it
+      if (kindOf > bare * 0.5) continue; const flat = turn < 0.45; put(flat ? 'ledge' : 'block', x, z, Math.min(beltAt(h) > 240 ? 2.4 : 1.6, 0.36 / (size + 0.03) ** 0.5) * (flat ? 1.35 : 1), { sink: lerp(0.55, 0.85, sink) });
     }
     return out.filter((o) => { const reach = o.s * WIDE[o.kind] * 1.2; return o.rank < 0 || (layout.isClear(o.x, o.z, 0) && !nearRoad(o.x, o.z, EDGE_OF_ROCK + reach) && layout.free.every((f) => Math.hypot(o.x - f.x, o.z - f.z) > f.r + reach) && !(o.s > 0.8 && layout.inView(o.x, o.z, reach * 0.5))); });
   });
@@ -67,9 +68,9 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
     const r = rng(seedOf(i, j, 2)), out = handTrees(i, j).map((own) => tree(rng(seedOf(Math.round(own.x * 10), Math.round(own.z * 10), 5)), { ...own, rank: -1 })), near = worth(i, j, 0.14, 22, 110), far = lerp(1.3, 1, near); // the few of the distance are the tall ones
     for (let k = 0; k < SPOTS * SPOTS; k++) {
       const x = i * CELL + ((k % SPOTS) + r.range(0.1, 0.9)) * PITCH, z = j * CELL + (Math.floor(k / SPOTS) + r.range(0.1, 0.9)) * PITCH, rank = r(), kindOf = r(), size = r(), turn = r(), lean = r(), h = field.heightAt(x, z), own = rng(seedOf(i, j, 100 + k));
-      if (h < 2 || rank > layout.wood(x, z, h) * near * share * lerp(0.48, 1, smoothstep(190, 260, h)) || grade(x, z, 1.4).g > 1.5) continue; // the wood thins out by rank, so the last to come are the first to go
-      const open = smoothstep(205, 262, h), oak = kindOf < lerp(0.42, 0.25, open), v = oak ? HOLM_OAK : turn < open * 0.8 ? (lean < 0.6 ? 6 : 7) : kindOf < 0.48 ? 0 : kindOf < 0.52 ? 1 : kindOf < 0.62 ? 2 : kindOf < 0.7 ? 3 : kindOf < 0.86 ? 4 : 5;
-      const s = lerp(0.78, 1.2, size) * far * lerp(1, 0.68, smoothstep(170, 300, h)), w = skeleton(v).wide * s, yaw = v === 6 || v === 7 ? LEAN + lerp(-0.6, 0.6, lean) : turn * 6.283;
+      if (h < 2 || rank > layout.wood(x, z, h) * near * share * lerp(0.48, 1, smoothstep(190, 260, beltAt(h))) || grade(x, z, 1.4).g > 1.5) continue; // the wood thins out by rank, so the last to come are the first to go
+      const open = smoothstep(205, 262, beltAt(h)), oak = kindOf < lerp(0.42, 0.25, open), v = oak ? HOLM_OAK : turn < open * 0.8 ? (lean < 0.6 ? 6 : 7) : kindOf < 0.48 ? 0 : kindOf < 0.52 ? 1 : kindOf < 0.62 ? 2 : kindOf < 0.7 ? 3 : kindOf < 0.86 ? 4 : 5;
+      const s = lerp(0.78, 1.2, size) * far * lerp(1, 0.68, smoothstep(170, 300, beltAt(h))), w = skeleton(v).wide * s, yaw = v === 6 || v === 7 ? LEAN + lerp(-0.6, 0.6, lean) : turn * 6.283;
       if (nearRoad(x, z, berth(v, s, w)) || !layout.free.every((f) => Math.hypot(x - f.x, z - f.z) > f.r + w * 0.6) || layout.inView(x, z, w)) continue;
       out.push(tree(own, { v, x, z, s, yaw, rank }));
     }
@@ -82,7 +83,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
     const r = rng(seedOf(i, j, 3)), out = [], near = worth(i, j, 0.14, 45, 130);
     for (let k = 0; k < BUSHES; k++) {
       const x = (i + r()) * CELL, z = (j + r()) * CELL, lot = r(), q = r(), size = r(), group = r(), own = rng(seedOf(i, j, 200 + k)), h = field.heightAt(x, z); if (h < 2 || lot > layout.scrub(x, z, h) * near * bushy * 0.78 || grade(x, z, 0.8).g > 1.5) continue;
-      const wood = layout.wood(x, z, h), high = smoothstep(235, 300, h), kind = q < 0.42 * (1 - high) + 0.2 * wood ? 'lentisk' : q < 0.52 * (1 - high) + 0.08 ? 'olive' : q < 0.72 ? 'rosemary' : q < 0.86 ? 'heather' : q < 0.94 ? 'spurge' : q < 0.97 ? 'dead' : 'palm';
+      const wood = layout.wood(x, z, h), high = smoothstep(235, 300, beltAt(h)), kind = q < 0.42 * (1 - high) + 0.2 * wood ? 'lentisk' : q < 0.52 * (1 - high) + 0.08 ? 'olive' : q < 0.72 ? 'rosemary' : q < 0.86 ? 'heather' : q < 0.94 ? 'spurge' : q < 0.97 ? 'dead' : 'palm';
       const s = { lentisk: lerp(1.1, 2.4, size), olive: lerp(1, 1.9, size), rosemary: lerp(0.7, 1.3, size), heather: lerp(0.7, 1.35, size), dead: lerp(0.8, 1.5, size), spurge: lerp(0.55, 1.05, size), palm: lerp(0.8, 1.4, size) }[kind] * lerp(1, 0.62, high), sp = kind !== 'palm' && kind !== 'dead' && group < 0.25 + 0.4 * wood ? s * lerp(0.62, 0.95, own()) : 0;
       if (nearRoad(x, z, ROAD_HALF + 0.35 + s * 0.42 + sp) || !layout.isClear(x, z, 0.3 + s * 0.4 + sp) || stone(i, j, x, z, -0.1) || around(trees, i, j, (t) => Math.hypot(t.x - x, t.z - z) < 0.6) || (s * 0.75 > 0.9 && layout.inView(x, z, s * 0.4))) continue;
       const c = own.range(0.84, 1.14), sy = { olive: own.range(1.15, 1.6), dead: own.range(0.9, 1.4), palm: 1, lentisk: own.range(0.75, 1.1) }[kind] ?? own.range(0.85, 1.15) * lerp(1, 0.75, high);
@@ -93,7 +94,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
   return { cell: (i, j) => ({ trees: trees(i, j), shrubs: shrubs(i, j), rocks: rocks(i, j) }) };
 }
 
-/** Everything that grows in an area, and its rocks. At veg 1 never more than 4,000 trees, 8,000 bushes and 2,500 rocks. */
+/** Everything that grows in an area, and its rocks. At veg 1 never more than 4,000 trees, 8,000 bushes and 3,200 rocks. */
 export function sowArea(layout, field, options) {
   const { x, z } = areaOf(layout.id), { cell } = sower(layout, field, options), n = (2 * HALF) / CELL, out = { trees: [], shrubs: [], rocks: [] };
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const own = cell((x - HALF) / CELL + i, (z - HALF) / CELL + j); for (const kind in out) out[kind].push(...own[kind]); }

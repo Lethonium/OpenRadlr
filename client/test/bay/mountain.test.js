@@ -2,17 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fieldOf, readGround } from "./land.js";
 import { makeArea, parcels } from "../../public/bay/src/island/areaMaker.js";
+import { LAYOUTS } from "../../public/bay/src/island/layouts.js";
 import { CLIMB, nearRoad, TURNS } from "../../public/bay/src/island/roads.js";
 import { makeSites } from "../../public/bay/src/island/sites.js";
 import { sowArea } from "../../public/bay/src/island/sow.js";
-import { SUMMIT } from "../../public/bay/src/island/sketch.js";
-import { walledStretches } from "../../public/bay/src/worlds/road/make.js";
-import mountain from "../../public/bay/src/worlds/mountain/layout.js";
-import village from "../../public/bay/src/worlds/village/layout.js";
+import { SUMMIT } from "../../public/bay/src/island/massif.js";
 
-const AREAS = await Promise.all([mountain, village].map(async (layout) => ({ layout, field: await fieldOf(layout.id) })));
+const { summit } = LAYOUTS;
+const AREAS = await Promise.all([summit, LAYOUTS.mountain, LAYOUTS["west-flank"], LAYOUTS.village, LAYOUTS.terraces].map(async (layout) => ({ layout, field: await fieldOf(layout.id) })));
 const TOP = TURNS[1];
-const placeOf = (id) => [...mountain.places, ...village.places].find((place) => place.id === id);
+const placeOf = (id) => summit.places.find((place) => place.id === id);
 const built = AREAS.map(({ layout, field }) => makeSites(layout, field, 1));
 
 /** The corners of a site's finest geometry. */
@@ -21,18 +20,16 @@ function* corners(site) {
   for (let i = 0; i < position.array.length; i += 3) yield position.array.subarray(i, i + 3);
 }
 
-test("the four places of the upper climb are there", () => {
-  for (const id of ["summit", "gate", "balcony", "snow-pit"]) assert.ok(placeOf(id), id);
-  assert.ok(Math.hypot(placeOf("summit").x - TOP.x, placeOf("summit").z - TOP.z) < 60);
-  const near = (id, s) => assert.ok(Math.abs(nearRoad(placeOf(id).x, placeOf(id).z, 40).s - s) < 90, id);
-  near("balcony", 4200);
-  near("snow-pit", 3200);
-  near("gate", CLIMB.length - 150);
+test("the chapel stands on the summit and the rock gate just below it", () => {
+  assert.ok(Math.hypot(placeOf("summit").x - TOP.x, placeOf("summit").z - TOP.z) < 80);
+  const { x, z } = placeOf("gate");
+  const { s } = nearRoad(x, z, 40);
+  assert.ok(s > CLIMB.length - 600 && s < CLIMB.length - 80, `${CLIMB.length - s} m before the end`);
 });
 
 test("no building stands on the road", () => {
+  assert.ok(built[0].sites.length > 0);
   for (const { sites } of built) {
-    assert.ok(sites.length > 0);
     for (const site of sites) for (const [x, , z] of corners(site)) assert.ok((nearRoad(x, z, 12)?.d ?? 12) >= 2.6, `${site.name} at ${x}, ${z}`);
   }
 });
@@ -51,7 +48,7 @@ test("one arch still stands on the summit", () => {
   const chapel = built[0].sites.find(({ name }) => name === "chapel-ruin");
   let top = -Infinity;
   for (const [, y] of corners(chapel)) top = Math.max(top, y);
-  assert.ok(top > 384 + 3.5 && top < 384 + 8, `${top}`);
+  assert.ok(top > 1000 + 3.5 && top < 1000 + 8, `${top}`);
   for (const [x, , z] of corners(chapel)) assert.ok(Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 12);
 });
 
@@ -61,15 +58,9 @@ test("walls and ruins can be bumped into, and there is a bench to the west", () 
   assert.ok(seats.some((seat) => Math.abs(Math.atan2(Math.sin(seat.yaw - Math.PI / 2), Math.cos(seat.yaw - Math.PI / 2))) < 0.6)); // yaw 0 looks north, a quarter turn west
 });
 
-test("the wall opens where the balcony is", () => {
-  const { s } = nearRoad(placeOf("balcony").x, placeOf("balcony").z, 40), walls = walledStretches();
-  assert.ok(!walls.some((w) => w.from < s && w.to > s));
-  assert.ok(walls.some((w) => w.to <= s && s - w.to < 25) && walls.some((w) => w.from >= s && w.from - s < 25));
-});
-
 test("two crags stand close to the lane below the top, one on either side", () => {
   const { x, z, yaw } = placeOf("gate"), side = (rock) => (rock.x - x) * Math.cos(yaw) - (rock.z - z) * Math.sin(yaw);
-  const crags = sowArea(mountain, AREAS[0].field, { veg: 0.12 }).rocks.filter((rock) => rock.kind === "crag" && Math.hypot(rock.x - x, rock.z - z) < 14 && rock.s > 3);
+  const crags = sowArea(summit, AREAS[0].field, { veg: 0.12 }).rocks.filter((rock) => rock.kind === "crag" && Math.hypot(rock.x - x, rock.z - z) < 14 && rock.s > 3);
   assert.ok(crags.some((rock) => side(rock) > 0) && crags.some((rock) => side(rock) < 0));
 });
 
@@ -89,7 +80,7 @@ test("nothing grows on the summit's level place, and no crown stands in a compos
 });
 
 test("a finished area brings its plants, rocks and buildings, and hands all of it over", async () => {
-  const made = await makeArea("mountain", { readFile: readGround, detail: 0.35, veg: 0.22 }), buffers = parcels(made);
+  const made = await makeArea("summit", { readFile: readGround, detail: 0.35, veg: 0.22 }), buffers = parcels(made);
   assert.ok(made.tiles.length > 0 && made.lane && made.water);
   for (const array of [made.trees.data, made.shrubs.data, made.rocks.data, made.colliders.data, made.sites[0].levels[0].position.array]) assert.ok(buffers.includes(array.buffer));
   assert.equal(new Set(buffers).size, buffers.length);

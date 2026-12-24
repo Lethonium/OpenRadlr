@@ -168,7 +168,7 @@ vec4 above(vec3 D,float len,float zd,vec2 gx,vec2 gy,vec3 N){
     col=mix(col,lit*vec3(.80,.83,.84)*(.80+.20*n.y+.35*clamp(dot(s,uL.xz),-.4,.4)),f*.92); if(bk>.002) col+=CYAN*bk*f*.20; }
   float a=cov*mix(.30,1.,smoothstep(0.,.014,dr));
   // Haze: towards the fog colour, and at the horizon into the very sky that stands behind it, so the two always meet.
-  float hz=1.-exp(-uFogD*uFogD*t*t); vec3 fogC=zd>uNF.y*.93?mix(uFog,textureLod(tColor,vUv,0.).rgb,smoothstep(500.,1500.,t)):uFog; hz=max(hz,smoothstep(1800.,3800.,t)); return vec4(mix(col,fogC,hz),a); }
+  float hz=1.-exp(-uFogD*uFogD*t*t); vec3 fogC=zd>uNF.y*.93?mix(uFog,textureLod(tColor,vUv,0.).rgb,smoothstep(500.,1500.,t)):uFog; hz=max(hz,smoothstep(1800.,3800.,t*min(1.,uFogD/.00042))); return vec4(mix(col,fogC,hz),a); }
 
 vec3 bedMirror(vec3 P,vec3 R,vec3 S){ float t=.4,b=0.; for(int i=0;i<6;i++){ vec3 q=P+R*t; b=q.y-bedAt(q.xz); if(b<.05) break; t+=max(b*.9,.3); } vec3 q=P+R*t; float d=max(-q.y,0.);
   vec3 alb=mix(vec3(.46,.42,.33),vec3(.05,.07,.04),smoothstep(.3,.7,seaAt(q.xz).b)); vec3 c=alb*(uLCol*max(uL.y,0.)*.3+ambient())*1.2*exp(-absU()*d*1.1); c*=mix(1.,caustic(q,d),.6*exp(-d*.16)); vec3 k=exp(-exU()*t); return c*k+S*(1.-k); }
@@ -241,4 +241,4 @@ void main(){ vec3 P=vP.xyz,V=cameraPosition-P; float t=length(V); V/=t; vec3 D=-
   if(uL.y>0.&&vis>0.){ vec3 H=normalize(V+uL); vec2 e=-H.xz/max(H.y,.05)-s; float s2=var*.5+7e-5,Dn=exp(-dot(e,e)/(2.*s2))/(6.2832*s2*H.y*H.y*H.y*H.y); vec3 g=min(uLCol*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*Dn/(4.*max(cv,.05))*vis,vec3(12.))*soft; col+=g; a=max(a,min(1.,dot(g,vec3(.2)))); }
   float bk=max(uBioN,uCave.w*cave); if(bk>.002){ float e=max(energy(P.xz+n.xz*.3),tr.g*.8)+smoothstep(.35,.95,lp.z)*.55; col+=sparkle(P.xz+n.xz*.3,t,e,cave,bk)*smoothstep(0.,.15,dr)*(1.-F); } if(uSea>.002) col+=seaLight(P.xz+n.xz*.3,t,n)*(1.-cave)*smoothstep(0.,.5,dr);
   float fc=foamCover(P.xz,m,lp,m.r>.02?swellH(P.xz):0.,dr,ha,wk,tr,rf,t,cave); if(fc>.012){ float f=lace(P.xz-s*.35,fc,t)*.92; vec3 lit=uLCol*max(uL.y,.05)*vis*.318+amb*.85; float air=min(fc*fc*.75,.6)*smoothstep(.05,.6,dr); col=mix(col,(uTurq*2.2+.03)*lit*1.15,air); a=mix(a,1.,air); col=mix(col,lit*vec3(.80,.83,.84)*(.80+.20*n.y),f); a=mix(a,1.,f); }
-  float edge=smoothstep(0.,.014,dr); float hz=1.-exp(-uFogD*uFogD*t*t),out_=1.-smoothstep(1500.,3300.,t); col=mix(col,uFog*a,hz)*edge*out_; gl_FragColor=vec4(col,a*edge*out_); }`.replace(/uL_S\(D\.y\)/, '(uUw*scatterLight(1.)*exp(-absU()*max(-cameraPosition.y,0.)*.8)*(.42+.95*smoothstep(-.9,1.,D.y))*(1.-.88*cave)+vec3(.0025,.014,.036)*uNight)');
+  float edge=smoothstep(0.,.014,dr); float hz=1.-exp(-uFogD*uFogD*t*t),out_=1.-smoothstep(1500.,3300.,t*min(1.,uFogD/.00042)); col=mix(col,uFog*a,hz)*edge*out_; gl_FragColor=vec4(col,a*edge*out_); }`.replace(/uL_S\(D\.y\)/, '(uUw*scatterLight(1.)*exp(-absU()*max(-cameraPosition.y,0.)*.8)*(.42+.95*smoothstep(-.9,1.,D.y))*(1.-.88*cave)+vec3(.0025,.014,.036)*uNight)');

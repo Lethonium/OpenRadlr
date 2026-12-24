@@ -14,7 +14,7 @@ import { COLLIDER, pack, ROCK, SHRUB, TREE } from './packed.js';
 import { nearRoad } from './roads.js';
 import { plainGrass, seaPictures } from './seaMap.js';
 import { makeSites } from './sites.js';
-import { shoreDist } from './sketch.js';
+import { islandAt, shoreDist } from './coast.js';
 import { sowArea } from './sow.js';
 const N = makeNoise(612), MASK = 320, TROD = 1024, SOLID_ROCKS = 900;
 
@@ -26,7 +26,7 @@ const NEAR = { paths: [], tile: TILE_M, err: LEVEL_ERR, rim: 6 }, DISTANT = { pa
 function plainMask(field) {
   const out = new Uint8Array(MASK * MASK * 4), cell = (2 * field.half) / MASK, at = (i) => (i + 0.5) * cell - field.half;
   for (let j = 0, k = 0; j < MASK; j++) for (let i = 0; i < MASK; i++, k += 4) {
-    const x = field.x + at(i), z = field.z + at(j), y = field.heightAt(x, z), beach = smoothstep(620, 460, Math.hypot(x + 2640, z - 1180));
+    const x = field.x + at(i), z = field.z + at(j), y = field.heightAt(x, z), beach = islandAt(x, z) === 'beach' ? 1 : 0;
     out[k] = 255 * beach * smoothstep(5, 3, y) * smoothstep(110, 70, Math.abs(shoreDist(x, z)));
     out[k + 2] = 255 * plainGrass(x, z, y);
     out[k + 3] = 255 * smoothstep(-0.15, 0.2, N.fbm(x * 0.004 + 9, z * 0.004, 2)) * clamp(1.6 - y / 100);

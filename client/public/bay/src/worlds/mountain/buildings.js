@@ -2,14 +2,15 @@
 // store for snow. Built from the bay's kit; heights and lengths in metres, a building's front looks along -z.
 import { clamp, makeNoise } from '../../core/noise.js';
 import { TURNS } from '../../island/roads.js';
-import { SUMMIT } from '../../island/sketch.js';
+import { SUMMIT } from '../../island/massif.js';
+import { CHAPEL_Y } from '../../island/shape.js';
 import { C, FE, fieldWall, WALLS } from '../bay/buildings-kit.js';
 import { stoneSeat, surveyPillar } from '../bay/buildings-hill.js';
 import { treads } from '../bay/buildings-parts.js';
 const N = makeNoise(88), TOP = TURNS[1], LIMESTONE = [[.52, .47, .39], [.56, .51, .44], [.46, .42, .36], [.58, .50, .39]], BEDDING = [.50, .455, .385];
 
 /** The ruin's floor in the middle; it looks down at the bay. */
-export const CHAPEL = Object.freeze({ x: SUMMIT.x, y: 384.1, z: SUMMIT.z, yaw: -2.36, w: 5.6, l: 8.4 });
+export const CHAPEL = Object.freeze({ x: SUMMIT.x, y: CHAPEL_Y + 0.3, z: SUMMIT.z, yaw: -2.36, w: 5.6, l: 8.4 });
 const FOOT = -4.6;
 
 /** A wall from a to b that has lost its top: top(u) = height at u metres, ops = openings as in BayKit.wall. */

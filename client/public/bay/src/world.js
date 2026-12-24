@@ -12,6 +12,7 @@ import { getQuality } from './core/quality.js';
 import { AreaHost } from './island/areaHost.js';
 import { AreaLoader } from './island/areaLoader.js';
 import { buildFinished } from './island/buildArea.js';
+import { airAt } from './island/air.js';
 import { Fade } from './island/fade.js';
 import { FarForm } from './island/farForm.js';
 import { areaAt, areaOf } from './island/grid.js';
@@ -57,7 +58,7 @@ export class World {
     this.scene = ctx.scene; this.camera = ctx.camera; this.pipe = ctx.pipeline; this.hf = ctx.ground;
     this.audio = mods.audio.createAudio(); this.audio.muted = !!this.o.muted;
     for (let i = 0; i < def.steps.length; i++) { await stage(i + 1); for (const part of def.steps[i]) await this.addPart(part); }
-    this.far = new FarForm(ctx, fields.distant, ctx.heightfield); this.far.setNear(def.id, 1); this.scene.add(this.far.object); await this.rest();
+    this.far = new FarForm(ctx, fields.distant); this.far.setNear(def.id, 1); this.scene.add(this.far.object); await this.rest();
     await stage(def.steps.length + 1);
     this.water = this.parts.water; this.col = new Colliders(Object.values(this.parts).flatMap((p) => p.colliders || []));
     this.areas = new AreaHost({
@@ -208,7 +209,7 @@ export class World {
     const c = this.ctx, P = this.player, cam = this.camera, at = cam.position; if (!this.free) P.camera(cam, dt);
     const env = (this.env ??= { player: { pos: P.pos, vel: P.vel, mode: '' }, boats: this.boats, underwater: false, others: null }); env.player.mode = P.mode; env.underwater = at.y < 0;
     this.tendAreas(dt); for (const p of Object.values(this.parts)) p.update?.(dt, this.time, env);
-    this.lights.view(P, cam);
+    this.lights.view(P, cam); c.scene.fog.density = airAt(at.y, c.sky.cfg.fog);
     // indoors and under water the eye gets used to the dark
     const inside = this.parts.buildings?.inside?.(at.x, at.z, at.y) ? 1 : 0; P.indoor = (P.indoor || 0) + (inside - (P.indoor || 0)) * (1 - Math.exp(-2.5 * dt)); P.deep = (P.deep || 0) + ((at.y < -0.05 ? 1 : 0) - (P.deep || 0)) * (1 - Math.exp(-3 * dt));
     c.sky.indoor = (1 + 0.7 * P.indoor * (1 - c.sky.night)) * (1 + 0.9 * P.deep); if (this.audio && Math.abs(P.indoor - (this.quiet ?? 0)) > 0.02) { this.quiet = P.indoor; this.audio.setVolume(1 - 0.6 * P.indoor, 'ambience'); }

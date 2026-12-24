@@ -52,7 +52,7 @@ const pointTurn = nearestOnLoop(391.5, 283, homeAgain, LOOP_LENGTH);
 
 const edge = (id, from, to, points) => ({ id, from, to, type: "lane", length: cm(lengthOf(points)), points, markers: [], zones: [] });
 const EDGES = [
-  edge("climb-low", "harbour", "village-square", sampled(0, CLIMB.square, roadAt)),
+  edge("climb-low", "port", "village-square", sampled(0, CLIMB.square, roadAt)),
   edge("climb-high", "village-square", "summit", sampled(CLIMB.square, CLIMB.length, roadAt)),
   edge("bay-north", "bay-jetty", "bay-harbour", sampled(0, harbourTurn, pathAt)),
   edge("bay-south", "bay-jetty", "bay-point", sampled(homeAgain, pointTurn, pathAt)),
@@ -60,7 +60,7 @@ const EDGES = [
 const ends = (id) => EDGES.find((road) => road.id === id).points;
 const node = (id, kind, name, [x, y, elevation]) => ({ id, kind, name, x, y, elevation });
 const NODES = [
-  node("harbour", "turn", "Harbour", ends("climb-low")[0]),
+  node("port", "turn", "Fishing port", ends("climb-low")[0]),
   node("village-square", "village", "Village square", ends("climb-low").at(-1)),
   node("summit", "turn", "Summit", ends("climb-high").at(-1)),
   node("bay-jetty", "junction", "Jetty", ends("bay-north")[0]),
@@ -79,7 +79,7 @@ function climb() {
   return {
     id: "the-climb",
     name: "The Climb",
-    description: "From the harbour through the olive terraces and the village square, up the hairpins to the chapel on the summit, and the same road home.",
+    description: "From the fishing port through the olive terraces and the village square, up the hairpins and round the mountain to the chapel at 1,000 m, and the same road home.",
     loop: true,
     lanes: 2,
     seed: 370,
@@ -109,7 +109,7 @@ const text = (file) =>
 export function files() {
   const routes = [bay(), climb()];
   // Nothing is drawn from this map, the island has its own engine; the smallest land there is lets every reader of maps read it.
-  const terrain = { x0: -3200, y0: -1920, cell: 3840, columns: 2, rows: 2, scale: 0.1, heights: Buffer.alloc(8).toString("base64") };
+  const terrain = { x0: -3200, y0: -3200, cell: 6400, columns: 2, rows: 2, scale: 0.1, heights: Buffer.alloc(8).toString("base64") };
   const map = {
     ...{ id: MAP.id, name: "Bay Island", seed: MAP.seed, version: 1, terrain, nodes: NODES, edges: EDGES },
     routes: routes.map(({ id, name, description, seed, walk }) => ({ id, name, description, seed, walk: walk.map((step) => [step.edge, step.dir]) })),

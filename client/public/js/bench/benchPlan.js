@@ -14,7 +14,7 @@ const BAY_LEVELS = Object.freeze({ computer: ["low", "medium", "high", "ultra"],
 /** Where the bay is measured (metres along its loop): the shore, the pine climb, the bridge, the plateau's cliffs. */
 export const BAY_SPOTS = Object.freeze([300, 640, 980, 3000]);
 /** The bay's last stretch: while it rides here, this area of the island is taken away and made anew (what a border costs). */
-export const BAY_LOADING = Object.freeze({ at: 640, reload: "coves" });
+export const BAY_LOADING = Object.freeze({ at: 640, reload: "north-islets" });
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 
