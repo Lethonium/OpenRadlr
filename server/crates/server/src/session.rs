@@ -10,8 +10,8 @@ use crate::guard::{ConnectionLimits, TokenBucket};
 use crate::moderation::ReportReason;
 use crate::pair_codes::PAIR_CODE_TTL_S;
 use crate::protocol::{
-    valid_look, BuddyHint, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint, ServerMessage, Side,
-    PROTOCOL_VERSION,
+    valid_look, valid_roam_mode, BuddyHint, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint,
+    ServerMessage, Side, PROTOCOL_VERSION, ROAM_LIMIT, ROAM_MAX_SPEED,
 };
 use crate::screens::WatchView;
 use crate::studio::STUDIO_ID;
@@ -25,6 +25,8 @@ pub enum Phase {
     AwaitingHello,
     AwaitingJoin,
     Joined(RiderId),
+    /// On foot in a world: the walker's id.
+    Roaming(u64),
     /// A second screen watching a tablet's ride; it takes no seat.
     Watching,
 }
@@ -80,6 +82,14 @@ pub enum Action {
         /// challenge (ADR 0032); `None` for an unsigned join.
         rider_key: Option<String>,
     },
+    /// Join the world of `route_id` on foot.
+    RoamJoin {
+        name: String,
+        route_id: String,
+        look: Option<String>,
+    },
+    /// A walker's checked position.
+    Roam(Roam),
     /// Offer a pairing code for the screen `key`.
     PairOffer {
         key: String,
@@ -102,6 +112,20 @@ pub enum Action {
     Leave,
     Forward(PlayerCommand),
 }
+
+/// A walker's position as relayed: within the limits, speed clamped.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Roam {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub yaw: f64,
+    pub mode: String,
+    pub speed: f64,
+}
+
+/// Walker positions accepted per second; the rest are dropped.
+const ROAM_PER_SECOND: f64 = 15.0;
 
 /// A game command without the transport-specific parts.
 #[derive(Debug, Clone, PartialEq)]
@@ -184,6 +208,7 @@ pub struct Session {
     /// Reports: a few at once, then one every [`REPORT_INTERVAL_S`].
     reports: TokenBucket,
     cheers: TokenBucket,
+    roams: TokenBucket,
     dropped: u32,
     opened_s: f64,
     last_message_s: f64,
@@ -207,6 +232,7 @@ impl Session {
             display: TokenBucket::new(2.0, 2.0),
             reports: TokenBucket::new(REPORT_BURST, 1.0 / REPORT_INTERVAL_S),
             cheers: TokenBucket::new(CHEER_BURST, 1.0 / CHEER_INTERVAL_S),
+            roams: TokenBucket::new(4.0, ROAM_PER_SECOND),
             dropped: 0,
             opened_s: now_s,
             last_message_s: now_s,
@@ -234,6 +260,11 @@ impl Session {
         };
     }
 
+    /// Marks the connection as a walker with the id the world gave it.
+    pub fn roaming(&mut self, walker_id: u64) {
+        self.phase = Phase::Roaming(walker_id);
+    }
+
     /// Advances the AFK watch: a warning to send, or the end of the ride.
     pub fn poll_afk(&mut self, now_s: f64) -> Option<AfkEvent> {
         self.afk.poll(now_s)
@@ -246,7 +277,7 @@ impl Session {
     /// Why the connection should be closed at `now_s`, if it should.
     pub fn expired(&self, now_s: f64) -> Option<ServerMessage> {
         match self.phase {
-            Phase::Joined(_) if now_s - self.last_message_s > self.limits.idle_timeout_s => {
+            Phase::Joined(_) | Phase::Roaming(_) if now_s - self.last_message_s > self.limits.idle_timeout_s => {
                 Some(ServerMessage::error("idle_timeout", "no messages for too long"))
             }
             Phase::AwaitingJoin if self.offered_s.is_some() => self
@@ -388,6 +419,13 @@ impl Session {
                     },
                 },
             },
+            (Phase::AwaitingJoin, ClientMessage::RoamJoin { name, route_id, look }) => match look {
+                Some(look) if !valid_look(&look) => Action::Reply(ServerMessage::error(
+                    "invalid_look",
+                    "a look is 1-48 characters of 0-9 and a-z",
+                )),
+                look => Action::RoamJoin { name, route_id, look },
+            },
             (Phase::AwaitingJoin, ClientMessage::PairOffer { key, name }) => {
                 if valid_screen_key(&key) {
                     self.offered_s = Some(now_s);
@@ -408,6 +446,42 @@ impl Session {
             (Phase::AwaitingJoin, _) => Action::Reply(ServerMessage::error("join_required", "send join first")),
             (Phase::Watching, ClientMessage::Leave) => Action::Leave,
             (Phase::Watching, _) => Action::Ignore,
+            (
+                Phase::Roaming(_),
+                ClientMessage::Roam {
+                    x,
+                    y,
+                    z,
+                    yaw,
+                    mode,
+                    speed,
+                },
+            ) => {
+                let finite = [x, y, z, yaw, speed].iter().all(|v| v.is_finite());
+                let inside = [x, y, z].iter().all(|v| v.abs() <= ROAM_LIMIT);
+                // Bad or surplus positions are dropped without an answer.
+                if finite && inside && valid_roam_mode(&mode) && self.roams.allow(now_s) {
+                    Action::Roam(Roam {
+                        x,
+                        y,
+                        z,
+                        yaw,
+                        mode,
+                        speed: speed.clamp(0.0, ROAM_MAX_SPEED),
+                    })
+                } else {
+                    Action::Ignore
+                }
+            }
+            (Phase::Roaming(_), ClientMessage::Leave) => Action::Leave,
+            (
+                Phase::Roaming(_) | Phase::Joined(_),
+                ClientMessage::Hello { .. } | ClientMessage::Join { .. } | ClientMessage::RoamJoin { .. },
+            ) => Action::Reply(ServerMessage::error(
+                "already_joined",
+                "this connection has already joined",
+            )),
+            (Phase::Roaming(_), _) | (Phase::Joined(_), ClientMessage::Roam { .. }) => Action::Ignore,
             (Phase::Joined(_), ClientMessage::Display { data }) => {
                 if data.to_string().len() <= MAX_DISPLAY_BYTES && self.display.allow(now_s) {
                     Action::Display(data)
@@ -419,9 +493,6 @@ impl Session {
                 Phase::Joined(_),
                 ClientMessage::PairOffer { .. } | ClientMessage::PairClaim { .. } | ClientMessage::Watch { .. },
             ) => Action::Ignore,
-            (Phase::Joined(_), ClientMessage::Hello { .. } | ClientMessage::Join { .. }) => Action::Reply(
-                ServerMessage::error("already_joined", "this connection has already joined"),
-            ),
             (Phase::Joined(_), ClientMessage::Stay) => {
                 if self.afk.on_stay(now_s) {
                     Action::Stayed

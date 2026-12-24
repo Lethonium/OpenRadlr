@@ -12,11 +12,13 @@ use crate::obn::outbox::LocalRider;
 use crate::obn::remote::{RemoteEvent, RemoteRider, Remotes};
 use crate::obn::SharedRoute;
 use crate::protocol::{
-    event_info, event_message, event_notice_message, event_state, nearest_riders, state_message, DeviceKind,
-    EventInfoWire, EventState, Exercise, InputAction, PhysicsWire, RiderState, RiderTags, ServerMessage, Side,
+    event_info, event_message, event_notice_message, event_state, nearest_riders, spectator_state, state_message,
+    DeviceKind, EventInfoWire, EventState, Exercise, InputAction, PhysicsWire, RiderState, RiderTags, ServerMessage,
+    Side, WalkerWire,
 };
 use crate::resume::{Attachments, JoinedRider, ResumeTokens};
 use crate::runtime::{Game, RideStart};
+use crate::session::Roam;
 use crate::stats::DistanceStats;
 use crate::studio_mirror::{StudioMirror, StudioSeat, SEAT_TTL_S};
 use crate::vehicle_codes::VehicleCodes;
@@ -200,6 +202,56 @@ struct Client {
     tan: Option<u8>,
     /// The part of the rider's odometer already added to the community totals.
     counted_m: f64,
+    /// Asked for `walkers` messages (the `walkers` feature of `join`).
+    sees_walkers: bool,
+    /// Whether the last `walkers` message sent to this rider had walkers in it.
+    walkers_sent: bool,
+}
+
+/// Walkers one world takes.
+const MAX_WALKERS: usize = 50;
+/// The most walkers one `walkers` message lists.
+const MAX_WALKERS_LISTED: usize = 100;
+/// `walkers` messages per second.
+const WALKERS_HZ: u32 = 8;
+
+/// A person on foot in this world: no seat in the simulation, only a position
+/// the client reports and the server relays.
+struct Walker {
+    sink: Box<dyn MessageSink>,
+    name: String,
+    look: Option<String>,
+    route: RouteIndex,
+    /// Whether the first `roam` came in: a walker without a position is not listed.
+    placed: bool,
+    x: f64,
+    y: f64,
+    z: f64,
+    yaw: f64,
+    mode: String,
+    speed: f64,
+    /// Whether the last `walkers` message sent to this walker had walkers in it.
+    walkers_sent: bool,
+}
+
+fn round2(x: f64) -> f64 {
+    (x * 100.0).round() / 100.0
+}
+
+impl Walker {
+    fn wire(&self, id: u64) -> WalkerWire {
+        WalkerWire {
+            id,
+            name: self.name.clone(),
+            look: self.look.clone(),
+            x: round2(self.x),
+            y: round2(self.y),
+            z: round2(self.z),
+            yaw: round2(self.yaw),
+            mode: self.mode.clone(),
+            speed: round2(self.speed),
+        }
+    }
 }
 
 pub struct GameCore {
@@ -226,6 +278,9 @@ pub struct GameCore {
     /// What each rider said last, for reports.
     recent_chat: RecentChat,
     invites: Invites,
+    /// The walkers of this world and the id the next one gets.
+    walkers: HashMap<u64, Walker>,
+    next_walker_id: u64,
 }
 
 /// What a world with the spin studio building needs: the shared registry, where
@@ -313,6 +368,8 @@ impl GameCore {
             studio: None,
             recent_chat: RecentChat::default(),
             invites: Invites::default(),
+            walkers: HashMap::new(),
+            next_walker_id: 1,
         }
     }
 
@@ -681,6 +738,8 @@ impl GameCore {
                 look: None,
                 tan: None,
                 counted_m: self.world.rider(rider_id).map_or(0.0, |r| r.odometer),
+                sees_walkers: false,
+                walkers_sent: false,
             },
         );
         Ok(JoinedRider { rider_id, epoch })
@@ -1215,6 +1274,28 @@ impl GameCore {
             }
         }
 
+        if self.tick.is_multiple_of(self.settings.broadcast_every()) && !self.walkers.is_empty() {
+            let mut states: HashMap<RouteIndex, ServerMessage> = HashMap::new();
+            let mut gone = Vec::new();
+            for (&id, walker) in &self.walkers {
+                let state = states
+                    .entry(walker.route)
+                    .or_insert_with(|| self.spectator_state(walker.route));
+                if walker.sink.deliver(state.clone()).is_err() {
+                    gone.push(id);
+                }
+            }
+            for id in gone {
+                self.walkers.remove(&id);
+            }
+        }
+        if self
+            .tick
+            .is_multiple_of(u64::from((self.settings.tick_hz / WALKERS_HZ).max(1)))
+        {
+            self.send_walkers();
+        }
+
         for (&rider_id, client) in &mut self.clients {
             let Some(grade) = self.world.grade_for(rider_id) else {
                 continue;
@@ -1230,6 +1311,124 @@ impl GameCore {
                 if client.sink.deliver(message).is_err() {
                     closed.push(rider_id);
                 }
+            }
+        }
+        for rider_id in closed {
+            self.detach(rider_id);
+        }
+    }
+
+    /// Puts a walker into the world of `route_id`: `roaming`, then a first state.
+    pub fn roam_join(
+        &mut self,
+        name: &str,
+        route_id: &str,
+        look: Option<String>,
+        sink: Box<dyn MessageSink>,
+    ) -> Result<u64, JoinError> {
+        if self.walkers.len() >= MAX_WALKERS {
+            return Err(JoinError::ServerFull);
+        }
+        let name = sanitise_name(name).ok_or(JoinError::InvalidName)?;
+        let route = self.world.route_index(route_id).ok_or(JoinError::UnknownRoute)?;
+        let walker_id = self.next_walker_id;
+        self.next_walker_id += 1;
+        // A failed delivery here is cleaned up on the next tick.
+        let _ = sink.deliver(ServerMessage::Roaming { walker_id });
+        let _ = sink.deliver(self.spectator_state(route));
+        self.walkers.insert(
+            walker_id,
+            Walker {
+                sink,
+                name,
+                look,
+                route,
+                placed: false,
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                yaw: 0.0,
+                mode: "idle".to_owned(),
+                speed: 0.0,
+                walkers_sent: false,
+            },
+        );
+        Ok(walker_id)
+    }
+
+    /// The state a walker of `route` gets.
+    fn spectator_state(&self, route: RouteIndex) -> ServerMessage {
+        spectator_state(&self.world, self.tick, route, self.settings.max_visible_riders, &|id| {
+            self.tags_of(id)
+        })
+    }
+
+    pub fn roam(&mut self, walker_id: u64, roam: Roam) {
+        if let Some(walker) = self.walkers.get_mut(&walker_id) {
+            walker.placed = true;
+            walker.x = roam.x;
+            walker.y = roam.y;
+            walker.z = roam.z;
+            walker.yaw = roam.yaw;
+            walker.mode = roam.mode;
+            walker.speed = roam.speed;
+        }
+    }
+
+    pub fn roam_leave(&mut self, walker_id: u64) {
+        self.walkers.remove(&walker_id);
+    }
+
+    pub fn set_walker_view(&mut self, rider_id: RiderId) {
+        if let Some(client) = self.clients.get_mut(&rider_id) {
+            client.sees_walkers = true;
+        }
+    }
+
+    /// Sends the walkers' lists: each walker the others nearest first, each rider who asked
+    /// the first ones. Nothing to a recipient whose list is empty and was empty before.
+    fn send_walkers(&mut self) {
+        let mut placed: Vec<(u64, WalkerWire)> = self
+            .walkers
+            .iter()
+            .filter(|(_, w)| w.placed)
+            .map(|(&id, w)| (id, w.wire(id)))
+            .collect();
+        placed.sort_by_key(|(id, _)| *id);
+        let mut gone = Vec::new();
+        for (&id, walker) in &mut self.walkers {
+            let (x, z) = (walker.x, walker.z);
+            let mut others: Vec<&(u64, WalkerWire)> = placed.iter().filter(|(other, _)| *other != id).collect();
+            others.sort_by(|a, b| (a.1.x - x).hypot(a.1.z - z).total_cmp(&(b.1.x - x).hypot(b.1.z - z)));
+            others.truncate(MAX_WALKERS_LISTED);
+            if others.is_empty() && !walker.walkers_sent {
+                continue;
+            }
+            walker.walkers_sent = !others.is_empty();
+            let walkers = others.into_iter().map(|(_, wire)| wire.clone()).collect();
+            if walker.sink.deliver(ServerMessage::Walkers { walkers }).is_err() {
+                gone.push(id);
+            }
+        }
+        for id in gone {
+            self.walkers.remove(&id);
+        }
+        let everyone: Vec<WalkerWire> = placed
+            .into_iter()
+            .take(MAX_WALKERS_LISTED)
+            .map(|(_, wire)| wire)
+            .collect();
+        let mut closed = Vec::new();
+        for (&rider_id, client) in &mut self.clients {
+            if !client.sees_walkers || (everyone.is_empty() && !client.walkers_sent) {
+                continue;
+            }
+            client.walkers_sent = !everyone.is_empty();
+            let message = ServerMessage::Walkers {
+                walkers: everyone.clone(),
+            };
+            if client.sink.deliver(message).is_err() {
+                closed.push(rider_id);
             }
         }
         for rider_id in closed {
@@ -1449,6 +1648,28 @@ impl Game for GameCore {
 
     fn tick(&mut self) {
         GameCore::tick(self);
+    }
+
+    fn roam_join(
+        &mut self,
+        name: &str,
+        route_id: &str,
+        look: Option<String>,
+        sink: Box<dyn MessageSink>,
+    ) -> Result<u64, JoinError> {
+        GameCore::roam_join(self, name, route_id, look, sink)
+    }
+
+    fn roam(&mut self, walker_id: u64, roam: Roam) {
+        GameCore::roam(self, walker_id, roam);
+    }
+
+    fn roam_leave(&mut self, walker_id: u64) {
+        GameCore::roam_leave(self, walker_id);
+    }
+
+    fn set_walker_view(&mut self, rider_id: RiderId) {
+        GameCore::set_walker_view(self, rider_id);
     }
 
     fn remote(&mut self, event: RemoteEvent) {
