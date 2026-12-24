@@ -14,7 +14,7 @@ Three.js version, and losing most of what makes it worth having on the way.
 
 ## Decision
 
-The bay is a route like any other (`routes/bay.json`, 3.6 km on its footpaths), drawn by its own engine.
+The bay is a route like any other (`routes/bay.json`, 3.5 km on its footpaths), drawn by its own engine.
 
 - `client/public/bay/` holds that engine, cut down to the place itself: ground, water, plants, buildings, boats, people
   and their movements, with its own copy of Three.js. Its story, characters and screens are gone. It is treated as

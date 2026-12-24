@@ -5,9 +5,9 @@
  *
  * Positions are the bay's: x east, z south, metres.
  */
-import { clamp, lerp, makeNoise } from "../../bay/src/core/noise.js";
+import { clamp, lerp, makeNoise, smoothstep } from "../../bay/src/core/noise.js";
 import { openShape } from "../../bay/src/worlds/bay/ground.js";
-import { BRIDGE } from "../../bay/src/worlds/bay/layout.js";
+import { BRIDGE, pathDist } from "../../bay/src/worlds/bay/layout.js";
 
 /** Corners of the paths, from the outer point to the island's harbour. */
 const OUT = [
@@ -17,7 +17,7 @@ const OUT = [
 ];
 /** The turning places: the pebble beach at the harbour and the flat ground at the outer point. */
 const TURN_HARBOUR = [[449, -75], [454, -74], [456.5, -71.6], [454.5, -69.7], [449, -69.6], [444.5, -72]];
-const TURN_POINT = [[376, 281.7], [383, 280.6], [389, 280.6], [391.5, 283], [389, 285.2], [383, 286], [376, 286]];
+const TURN_POINT = [[377, 281], [383, 279.4], [389, 279.8], [391.5, 283], [389, 285.2], [383, 286], [376, 286]];
 const JETTY = [-116, 191];
 /** Half of what can be ridden on (metres). */
 const HALF_WIDTH = Object.freeze({ path: 1.7, bridge: 1.35 });
@@ -63,6 +63,96 @@ function meander(line) {
   });
 }
 
+/** Metres a rider may keep off the middle of the footpath to cut its small wiggles. */
+const CORRIDOR = 0.9;
+/** Posts and pieces of wall close beside the paths where a straight line would brush them: x, z, radius. */
+const POSTS = [
+  [-180.3, 157.3, 0.1], [-151.7, -154.4, 0.3], [-88, -187.6, 0.3], [-86.5, -188.4, 0.3], [-84.7, -188.9, 0.3], [-74, -193, 0.3],
+  [436.3, -80.8, 0.3], [434.9, -84.1, 0.35], [434.2, -86.4, 0.3], [433.5, -142.2, 0.3], [433.4, -149.8, 0.3], [433.3, -152, 0.3],
+  [433.1, -154.2, 0.3], [433.4, -156.3, 0.3], [434.2, -157.2, 0.3], [-222.6, -90, 0.3], [-111.8, 195, 0.4], [-95.2, 214, 0.1],
+  [-75.5, 222.3, 0.3], [-73.2, 222.7, 0.3], [-70.8, 223, 0.3], [-68.4, 223.6, 0.3], [-66.2, 224.5, 0.3], [-14.8, 229, 0.3],
+  [-16.6, 229.1, 0.3], [-18.3, 228.6, 0.3], [95.6, -223.8, 0.3],
+];
+/** Metres a rider needs between the line and a post. Riders keep right of the line (rail.js), so more on that side. */
+const BESIDE = Object.freeze({ left: 0.4, right: 1.5 });
+/** Metres around a place where riders keep to the footpath's middle, and where they are free of it again. */
+const HOLD = Object.freeze({ turn: [12, 34], quay: [12, 24], bend: [6, 16], bridge: [4, 16] });
+/** The harbour's level strip, with a ramp at either end. */
+const QUAY = [435, -117];
+/** Between the bridge and the harbour the path turns with walls on both sides. */
+const WALLED_BEND = [432, -153];
+
+/** How free a rider is at a point (0..1): not on the bridge, at its ends, at the quay, between walls or in the tight turning places. */
+function freedom([x, z, kind]) {
+  if (kind === "bridge") return 0;
+  const from = (places, [held, free]) => smoothstep(held, free, Math.min(...places.map(([px, pz]) => Math.hypot(x - px, z - pz))));
+  return Math.min(
+    from([TURN_HARBOUR[1], TURN_POINT[1]], HOLD.turn),
+    from([QUAY], HOLD.quay),
+    from([WALLED_BEND], HOLD.bend),
+    from([[BRIDGE.a.x, BRIDGE.a.z], [BRIDGE.b.x, BRIDGE.b.z]], HOLD.bridge),
+  );
+}
+
+/**
+ * The line a rider takes along a winding footpath. A walker follows every wiggle; a bicycle would lean from side to
+ * side a hundred times per kilometre. So the line is pulled taut like a string, inside a corridor around the middle.
+ */
+function straighten(line) {
+  const n = line.length;
+  const free = line.map(freedom);
+  // Where the line already cuts a corner there is less room left beside it.
+  const room = line.map((p) => Math.max(0.25, CORRIDOR - pathDist(p[0], p[1])));
+  const posts = line.map((p) => POSTS.filter((post) => Math.hypot(post[0] - p[0], post[1] - p[1]) < 4));
+  let x = Float64Array.from(line, (p) => p[0]);
+  let z = Float64Array.from(line, (p) => p[1]);
+  const soften = (values, times) => {
+    let from = values;
+    let to = new Float64Array(n);
+    for (let k = 0; k < times; k++) {
+      for (let i = 0; i < n; i++) to[i] = (from[(i + n - 1) % n] + 2 * from[i] + from[(i + 1) % n]) / 4;
+      [from, to] = [to, from];
+    }
+    return from;
+  };
+  /** Back into the corridor: the farther out, the harder it pulls. */
+  const keepIn = (i) => {
+    let nearest = Infinity;
+    let middle = line[i];
+    for (let k = -6; k <= 6; k++) {
+      const p = line[(i + k + n) % n];
+      const d = Math.hypot(x[i] - p[0], z[i] - p[1]);
+      if (d < nearest) [nearest, middle] = [d, p];
+    }
+    if (nearest < 1e-6) return;
+    const pull = (room[i] * Math.tanh(nearest / room[i])) / nearest;
+    x[i] = middle[0] + (x[i] - middle[0]) * pull;
+    z[i] = middle[1] + (z[i] - middle[1]) * pull;
+  };
+  /** Round the posts beside it. */
+  const keepOff = (i) => {
+    const [a, b] = [line[(i + n - 1) % n], line[(i + 1) % n]];
+    for (const [px, pz, radius] of posts[i]) {
+      const [dx, dz] = [px - x[i], pz - z[i]];
+      const d = Math.hypot(dx, dz) || 1e-6;
+      const right = dz * (b[0] - a[0]) - dx * (b[1] - a[1]) > 0;
+      const missing = radius + (right ? BESIDE.right : BESIDE.left) - d;
+      if (missing <= 0) continue;
+      x[i] -= (dx / d) * missing;
+      z[i] -= (dz / d) * missing;
+    }
+  };
+  for (let cycle = 0; cycle < 10; cycle++) {
+    [x, z] = [soften(x, 60), soften(z, 60)];
+    for (let i = 0; i < n; i++) {
+      keepIn(i);
+      keepOff(i);
+    }
+  }
+  [x, z] = [soften(x, 20), soften(z, 20)];
+  return line.map((p, i) => [lerp(p[0], x[i], free[i]), lerp(p[1], z[i], free[i]), p[2]]);
+}
+
 /** The lap begins at the jetty, on the way out. */
 function fromJetty(line) {
   let start = 0;
@@ -74,7 +164,7 @@ function fromJetty(line) {
   return [...line.slice(start), ...line.slice(0, start)];
 }
 
-const LINE = fromJetty(round(meander(round(resample(corners()), 7)), 10));
+const LINE = fromJetty(straighten(round(meander(round(resample(corners()), 7)), 10)));
 /** Metres along the loop at each point, and its length after the last. */
 const ALONG = LINE.reduce((sum, a, i) => {
   const b = LINE[(i + 1) % LINE.length];
