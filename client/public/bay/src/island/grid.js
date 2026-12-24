@@ -4,8 +4,10 @@ export const AREA_M = 1280, HALF = AREA_M / 2, RES = 1728;
 /** An area is wanted from this far before its edge (m) and let go again beyond the second. */
 export const LOAD_M = 500, DROP_M = 620;
 
+// Finished areas have their heights as a file in bay/ground/; the others are computed on the device.
+const FILES = new Set(['bay']);
 const NAMES = [['cape', 'mountain', 'coves'], ['forest', 'village', 'bay'], ['long-beach', 'terraces', 'harbour']];
-export const AREAS = Object.freeze(NAMES.flatMap((row, j) => row.map((id, i) => Object.freeze({ id, x: (i - 2) * AREA_M, z: (j - 1) * AREA_M }))));
+export const AREAS = Object.freeze(NAMES.flatMap((row, j) => row.map((id, i) => Object.freeze({ id, x: (i - 2) * AREA_M, z: (j - 1) * AREA_M, file: FILES.has(id) }))));
 export const areaOf = (id) => AREAS.find((area) => area.id === id);
 /** The whole grid. */
 export const GRID = Object.freeze({ x0: -2 * AREA_M - HALF, x1: HALF, z0: -AREA_M - HALF, z1: AREA_M + HALF });
