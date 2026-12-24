@@ -49,10 +49,13 @@ servers reject the new value. The client estimates watts locally and sends
 ordinary `telemetry` without cadence. Neither beats per minute nor the
 calibration points appear in game telemetry.
 
-The server echoes `hr` in `riders[].device` so peers can label estimates.
+A treadmill (#45) sends `"device":"treadmill"` under the same rules: its watts are estimated
+from belt speed and incline.
+
+The server echoes `hr` and `treadmill` in `riders[].device` so peers can label estimates.
 These riders can enter group rides. Starting a race, joining a countdown
-or entering a scheduled race returns `race_rejected`. Switching to `hr` when
-resuming withdraws the rider from their previous event and race.
+or entering a scheduled race returns `race_rejected`. Switching to an estimate
+when resuming withdraws the rider from their previous event and race.
 
 | `type` | Fields | When |
 | --- | --- | --- |
@@ -123,7 +126,7 @@ entered it, optional `odometer` in metres ridden since joining (only for the
 viewer, continuous across turns and laps), `next` the road they take at the next junction: their pick, else
 their route's, straight on off every route),
 `lap` (in a race, else `null`), `lane` (continuous, 0 = leftmost in riding
-direction), `speed`, `power`, and `device` (`sim`, `paddle`, `hr` or `workout`; left out for
+direction), `speed`, `power`, and `device` (`sim`, `paddle`, `hr`, `treadmill` or `workout`; left out for
 trainers and bots, so clients can mark phone paddlers and workouts), `vehicle`? (`id`, `kind`, `seat`, `seats`, `captain`: true for the current captain's seat) and `cadence` (only for seated riders, so each seat pedals at its own rate) and `parked` (true while pulled over for a pause, left out otherwise; always true for a workout rider) and `exercise` (the exercise a workout rider does now, left out at rest) and `side` (`right` or `left`, only for a sided pose, so the view can mirror the left side) and `app` (the id of the other app, for example `incyclist`, on a rider shared through OpenBikeNet; left out for riders of this server) and `look` (the rider's look code as they sent it with `look`, #25; left out when they sent none). Bots also carry `team` (their kit: `zitrone`, `moos`, `kirsche`, `lavendel`, `kreide`, `schiefer`, `petrol` or `rose`), `style` (their riding type: `rouleur`, `climber`, `sprinter`, `attacker` or `tourer`) and `move` (what they are doing: `pull`, `attack`, `answer` or `sprint`; left out while they just ride), see [bots](superpowers/specs/2026-11-10-bots-design.md) (#64); humans never have these fields. Such a remote rider has `is_bot: false`, an `id` from `0xF000_0000` upwards (each shared route its own range of `0x0100_0000`; never reused while the server runs), no physics, no drafting and no `vehicle`; clients show the name as text and mark the app. They ride only on shared routes, and every rider of that world gets them, nearest first, with their `route` (ADR 0020, 0027). A studio rider shown on the road (only to clients who asked with `features`) has `route: null`, `studio` (`room`, `seat`), an `id` from `0xE000_0000` upwards, no `vehicle`, and counts neither in `route_riders` nor against the player limit. Riders of different routes draft each other
 where they ride the same road the same way.
 
@@ -389,7 +392,7 @@ when `OPENRADLR_ALLOWED_ORIGINS` is set and the page's origin isn't listed, and
 
 `distance_m` is a community counter (#65): every tick the server adds what each
 human rider covers to the total of their `device`, `trainer` or `paddle`. The
-simulated trainer (`sim`), estimated power (`hr`) and bots count toward neither. Spin studio rides count
+simulated trainer (`sim`), estimated power (`hr`, `treadmill`) and bots count toward neither. Spin studio rides count
 like any other. Only metres are kept, no rider names, ids or keys. The device is
 the client's own claim and the server can't check it, so treat the numbers as a
 vanity counter. Each server counts its own; the totals are saved in

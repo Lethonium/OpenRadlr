@@ -778,7 +778,7 @@ impl GameCore {
     pub fn set_device(&mut self, rider_id: RiderId, device: DeviceKind) {
         // Switching to estimated power on resume gives up any race place.
         // A strap reconnecting to the same ride keeps its group membership.
-        if device == DeviceKind::Hr && self.device_of(rider_id) != DeviceKind::Hr {
+        if device.is_estimate() && !self.device_of(rider_id).is_estimate() {
             self.leave_race(rider_id);
             self.leave_event(rider_id);
         }
@@ -976,7 +976,7 @@ impl GameCore {
     }
 
     fn refuse_estimated_race(&self, rider_id: RiderId) -> bool {
-        if self.device_of(rider_id) != DeviceKind::Hr {
+        if !self.device_of(rider_id).is_estimate() {
             return false;
         }
         self.reply_error(rider_id, "race_rejected", "estimated power cannot enter races");
@@ -1889,17 +1889,19 @@ mod tests {
     }
 
     #[test]
-    fn heart_rate_power_cannot_start_or_enter_a_manual_race() {
-        let mut game = game(0, 10);
-        let (id, sink) = join(&mut game, "Anna");
-        let (other, _) = join(&mut game, "Ben");
-        game.set_device(id, serde_json::from_str(r#""hr""#).unwrap());
-        sink.take();
-        game.start_race(id, 1);
-        assert!(matches!(&sink.take()[..], [ServerMessage::Error { code, .. }] if code == "race_rejected"));
-        game.start_race(other, 1);
-        game.join_race(id);
-        assert!(matches!(&sink.take()[..], [ServerMessage::Error { code, .. }] if code == "race_rejected"));
+    fn estimated_power_cannot_start_or_enter_a_manual_race() {
+        for device in [r#""hr""#, r#""treadmill""#] {
+            let mut game = game(0, 10);
+            let (id, sink) = join(&mut game, "Anna");
+            let (other, _) = join(&mut game, "Ben");
+            game.set_device(id, serde_json::from_str(device).unwrap());
+            sink.take();
+            game.start_race(id, 1);
+            assert!(matches!(&sink.take()[..], [ServerMessage::Error { code, .. }] if code == "race_rejected"));
+            game.start_race(other, 1);
+            game.join_race(id);
+            assert!(matches!(&sink.take()[..], [ServerMessage::Error { code, .. }] if code == "race_rejected"));
+        }
     }
 
     #[test]
