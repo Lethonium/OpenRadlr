@@ -1,6 +1,7 @@
-# A small island in the bay's style
+# Islands in the bay's style
 
-Date: 2026-12-24 · Branch: `feat/bay` (PR #300) · Status: approved by the owner on 2026-12-24, both lanes included
+Date: 2026-12-24 · Branch: `feat/bay` (PR #300) · Status: approved by the owner on 2026-12-24;
+changed the same day from one island to four (map approved by the owner: "Yes, this looks absolutely great")
 
 ## Why
 
@@ -8,11 +9,16 @@ The owner on the bay: "the visuals are just absolutely great". The old island is
 detail and not this feeling". The wish: "keep the bay as is, but expand it to a whole small island that is full of this
 visual detail", with beach, forest, mountains to climb and a small village, and only three or four routes on it.
 
+Two wishes came later and changed the shape of it: instead of one island several of the size of one to three bays, with
+small ones scattered between them and long bridges, so that there is water between them for rowing (issue #302); and a real
+climb: "300 meters is not enough. I think we should aim more like 1,000 meters."
+
 ## Goals
 
-- One island, about 3.8 km across, on which every place that can be reached looks as finished as the bay.
-- Variety within one ride: beach, pine wood, gorge, bare mountain, stone village, olive terraces, harbour.
-- A real climb with hairpins, to a summit from which the whole island can be seen.
+- Four islands around a sheltered inner sea, on which every place that can be reached looks as finished as the bay.
+- Variety within one ride: beach, pine wood, bare mountain, stone village, olive terraces, harbour, bridges over the sea.
+- A real climb to 1,000 m with hairpins, and once around the mountain, to a summit from which all islands can be seen.
+- Water between the islands that is worth rowing on.
 - Four routes that share roads, so riders meet. People on foot can go everywhere.
 - It runs on the owner's tablet, phone and MacBook as well as the bay does.
 
@@ -54,69 +60,84 @@ Not measured: frame rate and memory on any real device. Step 1 closes that gap.
 
 ## Approaches
 
-- **A. Areas of the bay's size, loaded around you (picked).** The island is a grid of 3 × 3 squares of 1,280 m. The one
-  you are in and those close by are there in full, the others in a cheap far form. The bay is one of the nine and keeps
+- **A. Areas of the bay's size, loaded around you (picked).** The map is a grid of 5 × 5 squares of 1,280 m. The one
+  you are in and those close by are there in full, the others in a cheap far form. The bay is one of them and keeps
   its code and its numbers. Cost: the engine has to learn to hold several squares, and edges must meet exactly.
-- B. One bigger square. Simplest to think about, but nine times the ground, trees and pictures at once: nine times the
-  time to build and about nine times the memory. No phone holds that.
+- B. One bigger square. Simplest to think about, but many times the ground, trees and pictures at once, and as many
+  times the memory. No phone holds that.
 - C. Rebuild the look in the old island's engine. One engine to keep, but the water, plants and light would have to be
   made again, and what makes the bay good would be lost on the way (ADR 0057).
 
 The owner approved A with the outline.
 
-## The island
+## The islands
 
-![Map of the island with its areas and four routes](https://raw.githubusercontent.com/Lethonium/OpenRadlr/pr-screenshots/the-bay/island-map.jpg)
+![Map of the four islands with their routes](https://raw.githubusercontent.com/Lethonium/OpenRadlr/pr-screenshots/the-bay/islands-map-3.jpg)
 
-The bay on the map is measured; the rest is a sketch to scale. Coast and roads may still move.
+The islands are what is left of a crater's rim: an open ring around an inner sea, where the water is calmer than outside.
+x is east, z is south, metres; the bay's middle is the origin and the middle of the map.
 
-The bay lies in the middle of the east coast and opens to the east. x is east, z is south, metres, the bay's own origin.
-Area centres are at x = −2560, −1280, 0 and z = −1280, 0, 1280.
+| Island | Size | What it is |
+|---|---|---|
+| **Mountain Island**, west | about 2 bays | Grey limestone up to 1,000 m, steep on three sides, a broad ridge in the south for the road. Fishing port and olive terraces in the south, the village on the slope at about 90 m, a chapel ruin on the summit |
+| **Bay Island**, middle | about 1 bay | The bay as it is; the coast is drawn around its square |
+| **Forest Island**, south | 0.6 | Closed pine and holm oak wood, a gorge, an old charcoal clearing |
+| **Beach Island**, east | 0.7 | 900 m of pale sand, dunes, a beach bar, the harbour with a mole and a slipway |
 
-| | West | Middle | East |
-|---|---|---|---|
-| **North** | **Cape**: cliffs up to 80 m, a lighthouse, wind-bent pines, a cove reached by steps | **Mountain**: grey limestone, summit at about 370 m with a chapel ruin and a view over everything | **Coves**: broken rocky coast, small turquoise inlets, the back of the bay's headland |
-| **Middle** | **Forest**: closed pine and holm oak wood, a gorge with a dry stream bed, an old charcoal clearing | **Village**: stone houses on the slope at 120–160 m, hairpins above and below it | **The bay**, as it is |
-| **South** | **Long beach**: 900 m of pale sand, dunes, a beach bar, shallow water | **Terraces**: olive and almond terraces, dry stone walls, a farm, a well | **Harbour**: a dozen houses, boats, a mole with a light, a slipway |
+About twenty small islands lie between and around them. Only **Windmill Island** (at the bay, as today) and **Bridge
+Island** (between the forest and the beach) carry a bridge; the others are reached by boat or by swimming.
 
-The sea surrounds it: the coast runs through the eight outer areas, so well over a third of the 14.7 km² is water. The bay
-is the easternmost land: beyond its islands there is only the sea of today.
+**Bridges:** Mountain–Bay, a high one of about 380 m; Bay–Forest, about 410 m; Forest–Bridge Island–Beach, about 320 and
+140 m. Until they stand, only boats connect the islands.
 
-The village lies in the southern part of its area and the summit in the middle of the mountain's, about 1.7 km apart. The
-road between them climbs 230 m on about 3.7 km, so it crosses the slope in long flights stacked above each other. These
-hairpins, seen from the village and from the summit, are meant to be the sight of the climb.
+**Coasts** are natural: headlands, coves and beaches; no channel with parallel sides, no straight edge.
 
-Each area gets three to five **composed places** (a view, a building with its surroundings, a bend worth remembering) and
-the ground between them grown from rules, as in the bay. The table names the main ones; the rest is left to the builder.
+**Areas.** 25 squares of the bay's size, the bay in the middle. Eight of them are open sea with next to no land; they are
+only ever seen from afar. West to east, north to south:
 
-**The village** is the heart of the island. About 25 houses from the bay's house kit (stone walls, tiled roofs, shutters),
+| | | | | |
+|---|---|---|---|---|
+| sea | sea | sea | sea | sea |
+| summit | mountain | north islets | bird island | sea |
+| west flank | village | **the bay** | inner sea | beach north |
+| south cape | terraces | bay south | harbour | beach |
+| sea | wreck | forest | forest east | sea |
+
+Each area with a road gets three to five **composed places** (a view, a building with its surroundings, a bend worth
+remembering) and the ground between them grown from rules, as in the bay. The rest is left to the builder.
+
+**The village** is the heart of Mountain Island. About 25 houses from the bay's house kit (stone walls, tiled roofs, shutters),
 a church, a square with a fountain and a café under plane trees, steps between the houses, walls with bougainvillea,
 washing lines, cats, lamps that light up at dusk. The road goes through the square. Houses cannot be entered, except the
 church.
 
-**The backdrop** of today's bay (land and mountains to the west and north) disappears where the island now has real land.
-The mountain ranges far across the sea stay.
+**The backdrop** of today's bay (land and mountains to the west and north, ranges far across the sea) disappears: there is
+real land now, and beyond the map only the sea.
 
 ## Routes
 
-Four routes on one shared map `bay-island`, by the mechanism of ADR 0010. Lengths and climbing are targets, ±10 %.
+Routes on one shared map `bay-island`, by the mechanism of ADR 0010. Lengths and climbing are targets, ±10 %; The Climb's
+are measured.
 
 | Route | Way | Length | Climbing |
 |---|---|---|---|
 | **The Bay** | unchanged | 3.5 km | 87 m |
-| **The Climb** | Harbour, terraces, village square, hairpins, summit; the same road back down | 12 km a lap: 6 km up, 6 km down | 360 m |
-| **Island Loop** | Bay, harbour, terraces, long beach, forest edge, cape, coves, back over the bay's headland | 12 km | about 200 m |
-| **Forest and Terraces** | Village, gorge, forest, terraces, village | 7 km | about 180 m |
+| **The Climb** | Fishing port, terraces, village square, hairpins up the ridge, once around the mountain between 600 and 900 m, hairpins to the chapel; the same road back down | 28 km a lap: 13.9 km up, 13.9 km down | 970 m |
+| **Island Hopping** | Over all four islands and their bridges | 10.8 km | about 200 m |
+| **Forest Round** | Around Forest Island | 2.3 km | about 60 m |
 
-- The climb averages 6 % and is nowhere steeper than 10 %; the hairpins themselves are flatter. It carries one climb marker
+Rowing courses, built with issue #302: **Regatta**, 2 km straight on the inner sea; **Around the Bay**, 7.6 km; **Grand
+Tour**, 21 km around the islands.
+
+- The climb averages 7 % and is nowhere steeper than 10 %; the hairpins themselves are flatter. It carries one climb marker
   from the sea to the summit, so climb banner and best times work. It is a loop with a turning place at the top, because
   one-way routes cannot share a road network yet (ADR 0055 in PR #298).
-- **Roads:** the climb and the loop use an old, pale, patched asphalt lane 4 m wide with stone edges, low walls on the
-  outside of bends, no markings. Forest and Terraces uses gravel, packed earth and stone paving, 2.5 to 3 m wide. The bay
+- **Roads:** the climb and Island Hopping use an old, pale, patched asphalt lane 4 m wide with stone edges, low walls on the
+  outside of bends and along part of the steep flights, no markings. Forest Round uses gravel, packed earth and stone paving, 2.5 to 3 m wide. The bay
   keeps its footpaths.
-- **Into the bay:** two lanes, 2.5 m wide and unpaved, join its paths: one from the south at the captain's house, one from
-  the north-west at the coast path in the pine wood. Between them the Island Loop rides the bay's coast path past the
-  jetty and the beach, together with the riders of The Bay. See "The bay itself".
+- **Into the bay:** two lanes, 2.5 m wide and unpaved, join its paths where the bridges to Mountain Island and Forest Island
+  arrive. Island Hopping rides the bay's coast path past the jetty and the beach, together with the riders of The Bay. See
+  "The bay itself".
 - `routes/bay.json` keeps its line, length and heights. It becomes a walk over edges of the shared map, out and back on the
   same ones, and gains the two junctions, where riders may turn off as on the old island.
 - The climb's way up is one direction of its edges, the way down the other. Its marker belongs to the upward direction only,
@@ -126,36 +147,36 @@ Four routes on one shared map `bay-island`, by the mechanism of ADR 0010. Length
 
 ## On foot and by boat
 
-People can walk everywhere, swim and take boats around the whole island. Bicycles stand in the village and at the harbour
-too, kayaks at the long beach and the harbour. The map covers the island; a tap on the bay, the village, the harbour or
-the summit takes you there, because walking across takes half an hour. The open sea ends about 300 m off the coast, by the
-gentle turning back the bay uses today.
+People can walk everywhere, swim and take boats between all islands. Bicycles stand in the village and at the port too, kayaks
+at the beach and at both harbours. The map covers all islands; a tap on the bay, the village, a harbour or the summit takes
+you there, because walking across takes long. The open sea ends about 500 m off the coasts, by the gentle turning back the
+bay uses today.
 
 ## The bay itself
 
 Its paths, plants, buildings, light, water and route stay as they are. Three things change:
 
-- the outer 80 m or so in the west, north and south, which are coarse today, become real ground that meets the neighbours;
-- the view inland shows the real mountain, village and forest instead of the backdrop;
+- its square is not touched at all: the coast of Bay Island and a strip of land are drawn around it, so that no plant and no
+  stone in it moves;
+- the view shows the real mountain, the other islands and the inner sea instead of the backdrop;
 - the two lanes above are cut through scrub and wood where nobody walks today. Without them the bay stays an island on the
   island, and its riders never meet the others. The owner said yes to them.
 
-Everything within 560 m of its middle, except 8 m to either side of the two lanes, has the same heights as before: a test
-compares them. Neighbours start at the seam with the bay's own height function and only move away from it further out, so
-its hills run on without a step. The deep water in the east stays as it is.
+Its heights stay as they are, but for 8 m to either side of the two lanes: a test compares them. The ground outside starts at
+the seam with the bay's own height function and moves away from it further out, so its hills run on without a step.
 
 ## How it works
 
 1. **Area.** An area is a folder with its layout, ground, plants, buildings and warm-up views, and one description with its
    place in the grid. The bay becomes the first one; its files are wrapped, not rewritten.
 2. **Ground.** Heights of all areas are computed ahead by a tool (`make bay-ground`), stored as about 2 MB per area and
-   fetched when needed. The files are committed, as the client has no build step; about 18 MB in the end, so an area's file
+   fetched when needed. The files are committed, as the client has no build step; about 20 MB in the end, so an area's file
    is committed when the area is done, not at every change. The tool computes both sides of every edge from the same
    function, so edges cannot differ. A test compares samples of the files with the code.
 3. **Near and far.** Your area is there in full; a neighbour is loaded in full from about 500 m before its edge, in a
    worker and in slices of a few milliseconds, so the ride does not stutter. An area left behind is dropped. At most four
    are held in full, where corners meet.
-4. **Far form.** All nine areas also exist in a small form that is always loaded: ground on an 8 m grid, one baked picture,
+4. **Far form.** All areas also exist in a small form that is always loaded: ground on an 8 m grid, one baked picture,
    woods as low, soft crowns, houses as simple blocks. It is what the mountain shows from the bay and the bay from the
    summit. Loading must never show as a jump: the near form fades in where the far one stood.
 5. **Sea.** The water's map (depth, swell, distance to the shore) covers the whole island coarsely and your surroundings
@@ -165,6 +186,9 @@ its hills run on without a step. The deep water in the east stays as it is.
 
 If the code turns out to need another split than this, the builder may choose it; the bay's unchanged look, exact edges
 and the budgets below are fixed.
+
+7. **The road comes before the mountain's rock.** A tool (`make bay-climb`) traces the climb on the bare form of the mountain;
+   the land near the road then follows it, and rock, gullies and bands are laid over the rest.
 
 ## Budgets
 
@@ -188,13 +212,16 @@ Each step ends with something the owner can open on the test address, and a yes 
 1. **Benchmark for the bay** on `/bench.html`, run by the owner on tablet, phone and MacBook. Goes into PR #300.
 2. **Several areas in the engine**, with the bay as the only finished one and plain ground around it. The bay is compared
    picture by picture with today's.
-3. **Mountain, village and climb.** The hardest part first: height, hairpins, houses, the view from the top. **Here we
-   decide whether the plan holds**: is it as good as the bay, and does it run? If not, the island ends here: bay, mountain
-   and village with the climb, closed by a coast behind them.
-4. **Harbour and terraces**, which the climb's lower part passes. In step 3 they are there as ground and road only.
-5. **Long beach and forest**, then the route Forest and Terraces.
-6. **Cape and coves**, which closes the Island Loop.
-7. **Finish:** map, start menu with both islands, sounds of the new places, docs, languages.
+3. **Mountain Island with village and climb.** The hardest part first: height, hairpins, houses, the view from the top. It is
+   built in two halves: ground and road first, which the owner rides before the details are added; then rock, plants, places
+   and the village. **Here we decide whether the plan holds**: is it as good as the bay, and does it run? If not, the map ends
+   here: Bay Island and Mountain Island.
+4. **The high bridge** between Mountain and Bay Island, port and terraces, and the lane into the bay.
+5. **Forest Island** with its bridge and Forest Round.
+6. **Beach Island** with harbour, Bridge Island and its bridges, which closes Island Hopping.
+7. **Finish:** map, start menu, small islands, sounds of the new places, docs, languages.
+
+Rowing follows with issue #302, on water that is there from step 3 on.
 
 The old island stays the default in the start menu until the owner decides otherwise. The new routes stay off the public
 server until step 7.
@@ -204,16 +231,17 @@ server until step 7.
 - Plain Node tests: edges of neighbouring areas meet; the bay's heights are unchanged; every route is closed, within its
   target length and never above 10 %; no tree, rock or house stands on a road; which areas are held for a place and
   direction.
+- Every island has its size, water lies between them, and every coast can be climbed not far from where a swimmer arrives.
 - Pictures of fixed places in every area, taken by script, looked at before anything is called done.
 - The benchmark on the owner's three devices after steps 1, 3 and 7.
 
 ## Risks
 
-- **The summit view.** The whole island at once is the most expensive picture and the one that shows a cheap far form
+- **The summit view.** All islands at once are the most expensive picture and the one that shows a cheap far form
   most. It comes in step 3 for that reason. Ways out: haze, a smaller far form, a summit that looks mainly to one side.
-- **Handwork.** Eight areas at the bay's quality is by far the largest part. Areas can be dropped from the end of the order
-  and the island still works: the coast then closes earlier.
-- **Fewer riders per road.** Two islands split the riders. Shared roads on the new one and events only on the old one keep
+- **Handwork.** Three islands at the bay's quality are by far the largest part. They can be dropped from the end of the order and
+  the rest still works: that is easier with islands than with one.
+- **Fewer riders per road.** The old island and the new ones split the riders. Shared roads on the new ones and events only on the old one keep
   that small.
 - **Two engines** stay to be looked after (ADR 0057).
 
@@ -225,9 +253,9 @@ plane tree and bougainvillea.
 
 ## My calls, for the owner to check
 
-- Two narrow lanes join the bay to the island (see "The bay itself").
+- Two narrow lanes join the bay to the bridges (see "The bay itself").
 - The climb is an out-and-back lap with a turning place at the summit.
-- Asphalt lane 4 m wide on the climb and the loop; everything else unpaved or stone.
+- Asphalt lane 4 m wide on the climb and Island Hopping; everything else unpaved or stone.
 - Jumping to four places on the map when on foot.
 - Races and events stay on the old island for now.
-- Working names: The Climb, Island Loop, Forest and Terraces.
+- Working names: The Climb, Island Hopping, Forest Round, and the islands' names.

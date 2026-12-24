@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ride The Climb from the harbour through a stone village up the hairpins to a summit from which the whole island can be seen, as finished as the bay, so that the owner can decide whether the island goes on.
+**Goal:** Ride The Climb from the fishing port through a stone village up the hairpins to a summit from which the whole island can be seen, as finished as the bay, so that the owner can decide whether the island goes on.
 
 **Architecture:** One road module holds the climb's line and heights; the land, the lane's picture, the route files and the riders all read it. Mountain and village become finished areas: a worker makes everything that needs no graphics card (heights, plants, rocks, house geometry), the page adds it in small slices. The far form gets crowns and block houses, and the bay is drawn in it too when you are far away.
 
@@ -10,18 +10,22 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-24-bay-island-design.md` (step 3 of its order)
 
+## Changed on 2026-12-24: four islands, a mountain of 1,000 m
+
+The owner approved a new map after Task 7: four islands around an inner sea, and a climb to 1,000 m instead of 370 m. Tasks 1 to 7
+below are done and stay as they were written; **where their numbers differ from Task 6b, Task 6b counts**. Tasks 6b to 11 are the way
+from here. After Task 6b the owner rides the bare climb and says whether height and road feel right; the details come after that.
+
 ## Where this fits
 
 | Step | Adds |
 |---|---|
 | 1, 2 | done: bench, several areas. The owner's bench reports are open |
 | **3** | **this plan** |
-| 4 | harbour, terraces, the south lane into the bay |
-| 5 | long beach, forest, route Forest and Terraces |
-| 6 | cape, coves, the north-west lane, Island Loop |
-| 7 | map, start menu, jumping to places, sounds, docs, languages |
-
-The two lanes into the bay, and with them the junctions of The Bay, come in steps 4 and 6 with the land they cross. If the island ends after this step, the south lane is built then.
+| 4 | the high bridge to Bay Island, port, terraces, the lane into the bay |
+| 5 | Forest Island, its bridge, Forest Round |
+| 6 | Beach Island, harbour, Bridge Island and its bridges, Island Hopping |
+| 7 | map, start menu, small islands, jumping to places, sounds, docs, languages |
 
 ## What was measured before planning
 
@@ -31,14 +35,14 @@ The two lanes into the bay, and with them the junctions of The Bay, come in step
 
 ## Global Constraints
 
-- Areas are squares of 1,280 m; mountain centre (−1280, −1280), village (−1280, 0), terraces (−1280, 1280), harbour (0, 1280). x east, z south, y up, metres.
-- The climb: 12 km a lap ±10 %, 360 m up ±10 %, "averages 6 % and is nowhere steeper than 10 %; the hairpins themselves are flatter", one climb marker in the upward direction only, a turning place at the top.
-- The road: "an old, pale, patched asphalt lane 4 m wide with stone edges, low walls on the outside of bends, no markings".
+- Areas are squares of 1,280 m, five by five, the bay in the middle: summit (−2560, −1280), mountain (−1280, −1280), west flank (−2560, 0), village (−1280, 0), terraces (−1280, 1280). x east, z south, y up, metres.
+- The climb: 28 km a lap ±10 %, 970 m up ±10 %, "averages 7 % and is nowhere steeper than 10 %; the hairpins themselves are flatter", one climb marker in the upward direction only, a turning place at the top.
+- The road: "an old, pale, patched asphalt lane 4 m wide with stone edges, low walls on the outside of bends and along part of the steep flights, no markings".
 - The village: "About 25 houses from the bay's house kit (stone walls, tiled roofs, shutters), a church, a square with a fountain and a café under plane trees, steps between the houses, walls with bougainvillea, washing lines, cats, lamps that light up at dusk. The road goes through the square. Houses cannot be entered, except the church."
-- The mountain: "grey limestone, summit at about 370 m with a chapel ruin and a view over everything".
+- The mountain: grey limestone, summit at 1,000 m with a chapel ruin and a view over all islands.
 - Each area gets three to five places composed by hand. New plants: holm oak, almond, plane tree, bougainvillea, no others.
-- The bay's heights within 560 m of its middle, its plants, buildings, light and route stay as they are. `client/test/bay/bayHeights.json` is not touched.
-- Harbour and terraces are ground and road only.
+- The bay's square: its heights, plants, buildings, light and route stay as they are. `client/test/bay/bayHeights.json` is not touched.
+- Port and terraces are ground, road and wild plants only.
 - Budgets against the bay (`/bay-before`): p95 at most +10 % at every spot, the summit included; no stutter over 50 ms while an area loads; memory at most 1.5 times; ready at most 1.2 times; at most 12 MB compressed before the first ride.
 - No new samplers in the water shader (16 of 16 used). Never change the number of lights in the scene during a ride: it makes every shader compile again.
 - The Climb stays off the public server until step 7. The old island stays the default. CSP stays `'self'`.
@@ -270,6 +274,33 @@ test("the steps of building an area are small", () => { /* longest synchronous s
 - [ ] **Step 6: Look at it:** each composed place, ten steps along the road, the rock from 3 m. Bar: the bay's peak and its karst plateau, side by side
 - [ ] **Step 7: Commit** `feat: Build the mountain with its summit chapel`
 
+### Task 6b: Mountain Island, ground and road
+
+**Files:**
+- Create: `client/public/bay/src/island/{coast,massif,climbLine}.js`, `tools/bay-climb.mjs`, `client/public/bay/ground/{summit,west-flank,north-islets,inner-sea,bay-south}.bin`
+- Modify: `island/{grid,roads,sketch,shape,ground,heightFile,bounds,seaMap,layouts,areaMaker,farForm,sow}.js`, `worlds/mountain/*.js`, `worlds/road/make.js`, `worlds/bay/{water-maps,terrain-maps}.js`, `tools/bay-routes.mjs`, `Makefile` (`bay-climb`), route files
+- Delete: `worlds/village/layout.js` (its plants are the mountain's; Task 8 gives the village a layout of its own)
+- Test: all of `client/test/bay/`
+
+**Interfaces:**
+- Produces:
+  - `shoreDist(x, z)`, `broadShoreDist(x, z)`, `islandAt(x, z): 'bay' | 'mountain' | 'forest' | 'beach' | 'islet'` (`coast.js`), worked out place by place when first asked for
+  - `SUMMIT`, `massifHeight(x, z)`, `beltAt(h)` (`massif.js`): the bare mountain, and heights as the plants' belts know them
+  - `AREAS[].open`: sea that is never loaded in full
+  - `roadPull(x, z): { lift, near }`: how far the road raises or cuts the bare mountain
+  - `CLIMB` as before, 13.9 km from the port (4 m) over the square (87 m, at 1.5 km) to the turning place (974 m)
+
+- [x] **Step 1:** the tests say what the new map promises: four islands and their sizes, water between them, a coast that can be climbed near any cliff, 1,000 m, the climb's length, height, steepest 10 %, more than once around the peak, flights never closer than 20 m, the view from beside the chapel, walls on part of the steep flights
+- [x] **Step 2:** coasts, bare mountain, traced road, land around it, ground files, routes
+- [x] **Step 3:** bay heights test green without a change to it
+- [ ] **Step 4: Look at it** at High and with `TOUCH=1`: port, square site, hairpins, the way around the mountain, summit, the mountain from the bay, the inner sea
+- [ ] **Step 5: Compare** frame cost and memory with `/bay-before`, roughly, as there is no graphics card here
+- [ ] **Step 6: Commit, push, test address,** and ask the owner to ride it
+
+### Task 6c: The mountain in detail
+
+After the owner's yes to Task 6b. Rock faces, scree and gullies of the high mountain, the balcony (a hairpin with a gap in the wall and the bay below) and the snow pit at new places beside the road, one more composed place on the way around the mountain. Tests as in Task 6.
+
 ### Task 7: Plants of the village
 
 **Files:**
@@ -299,7 +330,7 @@ test("the steps of building an area are small", () => { /* longest synchronous s
   - `HOUSES: { id, x, z, y, yaw, w, l, floors, ridge, wall, shutters, extras }[]`, 25 entries set by hand
   - `lampLights(...)` gains `addLamps(owner, lamps)` and `removeLamps(owner)`: the same five lights for the whole island
 
-Layout: the houses climb the slope between z = 300 and 520 on three levels linked by stepped lanes 1.6–2.4 m wide. The square lies at `CLIMB.square`, 26 × 20 m, paved, crossed by the lane. No two houses are alike: footprint 6–11 × 5–8 m, one to three floors, plaster or bare stone, six shutter colours, and from a list balcony, outside stair, vine, arch, bench, pots, wood pile. Composed places: **the square** (fountain, café with tables under three plane trees), **the church** (bell gable, open door, one room with benches and light through coloured glass), **the washing place** (roofed basin at the lower hairpin), **the stairs of flowers** (bougainvillea on both sides, a cat), **the last house** (terrace over the hairpins below). Two bicycles stand at the fountain.
+Layout: the houses climb the slope around the square at (−1390, 410) on three levels linked by stepped lanes 1.6–2.4 m wide. The square lies at `CLIMB.square`, 26 × 20 m, paved, crossed by the lane. No two houses are alike: footprint 6–11 × 5–8 m, one to three floors, plaster or bare stone, six shutter colours, and from a list balcony, outside stair, vine, arch, bench, pots, wood pile. Composed places: **the square** (fountain, café with tables under three plane trees), **the church** (bell gable, open door, one room with benches and light through coloured glass), **the washing place** (roofed basin at the lower hairpin), **the stairs of flowers** (bougainvillea on both sides, a cat), **the last house** (terrace over the hairpins below). Two bicycles stand at the fountain.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -350,7 +381,7 @@ test("the bay is awake before its edge comes into the near forms' reach");
 ### Task 10: Mend what the whole ride shows
 
 - [ ] **Step 1: Ride the whole lap** in pictures, one every 60 m, both directions, at High and with `TOUCH=1`; list every place where the eye stops for the wrong reason
-- [ ] **Step 2: Walk** from the harbour to the summit off the road, and through every lane of the village
+- [ ] **Step 2: Walk** from the port to the summit off the road, and through every lane of the village
 - [ ] **Step 3: Fix the list**, each fault that has a rule with a failing test first
 - [ ] **Step 4: Commit** `fix: …` one per kind of fault
 
@@ -361,7 +392,7 @@ test("the bay is awake before its edge comes into the near forms' reach");
 - Test: `client/test/benchPlan.test.js`
 
 **Interfaces:**
-- Produces: `bayStretches(length, stretchM, at, route)`; `/bench.html?mode=bay&route=the-climb` measures the square (2,000 m), the hairpins (3,600), the summit (5,540), the descent (7,400) and, while the village is taken away and made anew, 1,500 m
+- Produces: `bayStretches(length, stretchM, at, route)`; `/bench.html?mode=bay&route=the-climb` measures the square (1,500 m), the hairpins (4,500), the way around the mountain (9,500), the summit (13,800), the descent (20,000) and, while the village is taken away and made anew, 1,000 m
 
 - [ ] **Step 1: Write the failing tests:** the climb has its own spots and its loading stretch; a run without a route is still The Bay
 - [ ] **Step 2: Run** `NODETEST test/benchPlan.test.js` — FAIL; implement; PASS
@@ -370,18 +401,19 @@ test("the bay is awake before its edge comes into the near forms' reach");
 - [ ] **Step 5: Final review** by one fresh reviewer, then one fixing pass
 - [ ] **Step 6: Full check** (`final.sh`): lint clean, all client tests pass; `cargo test --workspace` and clippy in Docker
 - [ ] **Step 7: Push,** put The Climb on the test address, update PR #300 with pictures
-- [ ] **Step 8: Ask the owner** to ride The Climb, walk through the village, look around on the summit and run the bench on tablet, phone and MacBook, for `/bay-before` and for the climb. **Then the owner decides:** go on with step 4, change something first, or end the island here
+- [ ] **Step 8: Ask the owner** to ride The Climb, walk through the village, look around on the summit and run the bench on tablet, phone and MacBook, for `/bay-before` and for the climb. **Then the owner decides:** go on with step 4, change something first, or end the map here
 
 ## Spec coverage
 
 | Spec, step 3 | Task |
 |---|---|
+| Four islands, mountain of 1,000 m, road around it | 6b, 6c |
 | Height, hairpins, view from the top | 1, 2, 9 |
 | Houses, square, church, lamps, cats | 7, 8 |
-| Harbour and terraces as ground and road | 2, 5 |
+| Port and terraces as ground and road | 5, 6b |
 | The Climb on a shared map, one marker | 3, 4 |
 | Lane 4 m, stone edges, walls | 5 |
 | Near in slices, far form with crowns and blocks | 6, 9 |
 | Bench after step 3, decision | 11 |
 | Off the public server | 3 |
-| Lanes into the bay | step 4 and step 6 |
+| Lanes into the bay | step 4 and step 5 |
