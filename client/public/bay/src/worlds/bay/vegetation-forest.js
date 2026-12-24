@@ -84,8 +84,8 @@ export class NearWood extends THREE.BatchedMesh {
   constructor(ctx, trees, geo, mats, D) {
     const used = [...new Set(trees.map((t) => t.v))], all = used.map((v) => Array.from({ length: NEAR_LEVELS }, (_, l) => geo(v, l))); let nv = 0, ni = 0; for (const a of all) for (const g of a) { nv += g.attributes.position.count; ni += g.index.count; }
     super(trees.length, nv, ni, mats.mat); this.name = 'pines-near'; this.customDepthMaterial = mats.depth; this.castShadow = this.receiveShadow = true; const ids = new Map(used.map((v, i) => [v, all[i].map((g) => this.addGeometry(g))])), col = new THREE.Color();
-    trees.forEach((t, i) => { const L = ids.get(t.v); this.addInstance(L[0]); _m.compose(_v.set(t.x, t.y, t.z), _q.setFromEuler(_e.set(t.tx || 0, t.yaw, t.tz || 0)), _s.setScalar(t.s)); this.setMatrixAt(i, _m); this.setColorAt(i, col.setRGB(...t.col)); });
+    trees.forEach((t, i) => { const L = ids.get(t.v); this.addInstance(L[0]); /* upright, as in its picture */ _m.compose(_v.set(t.x, t.y, t.z), _q.setFromEuler(_e.set(0, t.yaw, 0)), _s.setScalar(t.s)); this.setMatrixAt(i, _m); this.setColorAt(i, col.setRGB(...t.col)); });
     // the last level only casts shadows: trunk and two cards per pad
-    new Levels(ctx, this, trees.map((t) => ids.get(t.v)), { dist: [D * 0.17, D * 0.45, D, 1e9], centre: true, sort: true, fade: 0.5, shift: { near: [1.5, 1, 86], far: [1, 0, -1], mirror: [1, 0, -1] }, cull: (i, d, pass) => pass === 0 && this.levels.force < 0 && d > D * 1.03 }); this.levels.fadeFrame = mats.uFr;
+    new Levels(ctx, this, trees.map((t) => ids.get(t.v)), { dist: [D * 0.17, D * 0.45, D, 1e9], centre: true, sort: true, fade: 0.5, until: D, hide: NEAR_LEVELS - 1, shift: { near: [1.5, 1, 86], far: [1, 0, -1], mirror: [1, 0, -1] } }); this.levels.fadeFrame = mats.uFr;
   }
 }

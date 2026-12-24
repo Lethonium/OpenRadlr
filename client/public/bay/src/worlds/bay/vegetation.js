@@ -16,7 +16,7 @@ function kit(ctx) {
   k = { get pine() { return (pine ??= pineMaterials(ctx)); }, async pics() { return (pics ??= await takePictures(ctx, this.pine, this.geo, this.cover)); }, async far() { return (far ??= farMaterials(ctx, this.pine, await this.pics())); }, get cover() { return (cover ??= coverMaterials(ctx)); }, geo(v, l) { const id = v * 8 + l; if (!geos.has(id)) geos.set(id, buildPine(v, l)); return geos.get(id); } };
   shared.set(ctx, k); return k;
 }
-const nearDist = (ctx) => 60 * (0.55 + 0.45 * Math.min(1.4, ctx.quality.veg)), rest = () => new Promise((r) => setTimeout(r));
+const nearDist = (ctx) => 70 * (0.45 + 0.55 * Math.min(1.4, ctx.quality.veg)), rest = () => new Promise((r) => setTimeout(r));
 const colliders = (trees) => trees.flatMap((t) => { const s = SPECS[t.v], y1 = t.y + s.H * t.s * 0.8, c = Math.cos(t.yaw), n = Math.sin(t.yaw); return s.stems.filter((p) => p[0][1] < 0.5).map((p) => ({ kind: 'cyl', x: t.x + (p[0][0] * c + p[0][2] * n) * t.s, z: t.z + (-p[0][0] * n + p[0][2] * c) * t.s, r: clamp(s.r0 * t.s * 1.3, 0.12, 0.35), y0: t.y - 0.6, y1: SPECS[t.v].name.startsWith('Leaning') ? t.y + 1.9 * t.s : y1 })); });
 
 export async function createWorld(ctx, { parts } = {}) {
