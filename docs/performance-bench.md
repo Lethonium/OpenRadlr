@@ -23,6 +23,8 @@ start one of four runs:
   At the end of each level the rider passes the pine climb once more while the land north of the bay is taken away and
   made anew. That is what crossing into another part of the island costs. It has its own line in the report, `loading`,
   with the time the land took, the longest frame and the stutters, and does not count towards the level's numbers.
+  With `?route=the-climb` the same run measures the mountain island: the village square, the road around the mountain, the
+  hairpins, the summit and the way down. It ends with the village taken away and made anew while the rider comes down to it.
 
 Medium is the floor of the look (Low does not look like the game), so the effects and scenery runs measure at
 Medium: what Medium has to give up, and what it can keep, on each device.

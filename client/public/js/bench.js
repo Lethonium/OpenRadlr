@@ -271,7 +271,7 @@ async function measureVariant(run, label) {
     view.render({ riders: [{ id: ME, distance, lane: 0, speed: SPEED, power: 200, cadence: 85 }], myId: ME, myCadence: 85, timeS: time / 1000, utcSeconds: NOON_UTC + time / 1000, colors: COLORS });
   };
 
-  const spots = bay ? bayStretches(route.length, STRETCH_M, run.at) : benchSpots(route.length, STRETCH_M, run.at).map((at) => ({ at, reload: null }));
+  const spots = bay ? bayStretches(route.length, STRETCH_M, run.at, run.route) : benchSpots(route.length, STRETCH_M, run.at).map((at) => ({ at, reload: null }));
   // Shaders compiled, impostors baked, layers built: until then the frames say nothing about the device.
   showStatus(`${label}\ncompiling and baking…`); // i18n-ok
   await frames((time) => {
@@ -482,7 +482,7 @@ async function begin(asked, { from, upTo, ref } = pageChoice(), remoteId = null)
   for (const button of document.querySelectorAll("button")) button.disabled = true;
   // The bay has its own engine and levels, so a run on its route is always a run of the bay.
   const mode = isBayRoute(params.get("route")) ? "bay" : asked;
-  const route = mode === "bay" ? BAY_ROUTE_ID : params.get("route");
+  const route = mode === "bay" && !isBayRoute(params.get("route")) ? BAY_ROUTE_ID : params.get("route");
   const header = await deviceHeader(mode, ref, route);
   if (remoteId) header.remote = remote;
   // `?only=pcf,shadow1k`: an effects run of just these switches.

@@ -15,6 +15,10 @@ const BAY_LEVELS = Object.freeze({ computer: ["low", "medium", "high", "ultra"],
 export const BAY_SPOTS = Object.freeze([300, 640, 980, 3000]);
 /** The bay's last stretch: while it rides here, this area of the island is taken away and made anew (what a border costs). */
 export const BAY_LOADING = Object.freeze({ at: 640, reload: "north-islets" });
+/** The same for The Climb: the village square, around the mountain, the hairpins, the summit, and down with the sea in view. */
+export const CLIMB_SPOTS = Object.freeze([540, 3700, 5000, 6990, 9300]);
+/** Coming down to the village, which is taken away and made anew before the rider is there: the most any area holds. */
+export const CLIMB_LOADING = Object.freeze({ at: 12_300, reload: "village" });
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 
@@ -90,11 +94,13 @@ export function benchSpots(length, stretchM, at = null) {
 
 /**
  * The stretches of a bay run: its spots, then the one that loads; or, asked for places of its own (`at`), those alone.
+ * @param {string} [route] the route on the bay's island
  * @returns {{at: number, reload: string | null}[]}
  */
-export function bayStretches(length, stretchM, at = null) {
-  const spots = benchSpots(length, stretchM, at ?? BAY_SPOTS).map((metres) => ({ at: metres, reload: null }));
-  return at ? spots : [...spots, { ...BAY_LOADING }];
+export function bayStretches(length, stretchM, at = null, route = "bay") {
+  const [own, loading] = route === "the-climb" ? [CLIMB_SPOTS, CLIMB_LOADING] : [BAY_SPOTS, BAY_LOADING];
+  const spots = benchSpots(length, stretchM, at ?? own).map((metres) => ({ at: metres, reload: null }));
+  return at ? spots : [...spots, { ...loading }];
 }
 
 /**

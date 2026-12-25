@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BAY_LOADING, BAY_SPOTS, SCENERY_GROUPS, bayStretches, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
-import { wantedAreas } from "../public/bay/src/island/grid.js";
+import { BAY_LOADING, BAY_SPOTS, CLIMB_LOADING, CLIMB_SPOTS, SCENERY_GROUPS, bayStretches, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
+import { areaAt, wantedAreas } from "../public/bay/src/island/grid.js";
+import { CLIMB_LOOP, climbPlaceAt } from "../public/js/bay/climbLoop.js";
 import { placeAt } from "../public/js/bay/pathLoop.js";
 
 const plain = (level) => ({ level, off: [], hide: [], pixels: 1, label: null });
@@ -163,5 +164,22 @@ test("where the bay's loading is measured, the area it loads is near enough to b
   for (let at = BAY_LOADING.at; at < BAY_LOADING.at + 200; at += 10) {
     const { x, z } = placeAt(at);
     assert.ok(wantedAreas(x, z, 0, new Set()).includes(BAY_LOADING.reload), `${x}, ${z}`);
+  }
+});
+
+test("a run on the climb has its own spots and its own loading stretch", () => {
+  assert.deepEqual(bayStretches(CLIMB_LOOP.length, 121, null, "the-climb"), [...CLIMB_SPOTS.map((at) => ({ at, reload: null })), { ...CLIMB_LOADING }]);
+});
+
+test("the climb's spots are on different parts of the road, the summit among them", () => {
+  const areas = CLIMB_SPOTS.map((at) => climbPlaceAt(at)).map(({ x, z }) => areaAt(x, z).id);
+  assert.deepEqual([...new Set(areas)], ["village", "summit", "west-flank"]);
+});
+
+test("where the climb's loading is measured, the area it loads is wanted but not under the wheels", () => {
+  for (let at = CLIMB_LOADING.at; at < CLIMB_LOADING.at + 200; at += 10) {
+    const { x, z } = climbPlaceAt(at);
+    assert.ok(wantedAreas(x, z, 0, new Set()).includes(CLIMB_LOADING.reload), `${x}, ${z}`);
+    assert.notEqual(areaAt(x, z).id, CLIMB_LOADING.reload);
   }
 });
