@@ -6,7 +6,7 @@ import { MAP_COLORS, mapFrame } from "./mapPreview.js";
 export const PICTURE_M = 1180;
 /** The picture for a route: its middle and its edge in metres. */
 const BAY = Object.freeze({ src: "bay/map.jpg", x: 0, z: 0, size: PICTURE_M });
-const ISLAND = Object.freeze({ src: "bay/island.jpg", x: -1280, z: 0, size: 3840 });
+const ISLAND = Object.freeze({ src: "bay/island.jpg", x: -1900, z: -310, size: 3840 });
 export const pictureOf = (routeId) => (routeId === "bay" ? BAY : ISLAND);
 const STEP_M = 8;
 const MARGIN_PX = 20;

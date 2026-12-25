@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pictureFrame } from "../../public/js/view/bayPreview.js";
+import { statSync } from "node:fs";
+import { pictureFrame, pictureOf } from "../../public/js/view/bayPreview.js";
 
 const ROUTE = [[-250, -260], [460, -260], [460, 285], [-250, 285]];
 
@@ -25,3 +26,10 @@ test("the picture's middle is the bay's middle", () => {
   const { x, y, size, toScreen } = pictureFrame(ROUTE, 680, 300);
   assert.deepEqual(toScreen(0, 0).map(Math.round), [x + size / 2, y + size / 2].map(Math.round));
 });
+
+for (const id of ["bay", "the-climb"]) {
+  test(`the picture ${id} is shown on exists and is small enough for a menu`, () => {
+    const { size } = statSync(new URL(`../../public/${pictureOf(id).src}`, import.meta.url));
+    assert.ok(size > 20_000 && size < 400_000, `${size} bytes`);
+  });
+}
