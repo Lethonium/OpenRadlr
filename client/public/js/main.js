@@ -669,8 +669,8 @@ const bayStep = (screen) => (id, share) => {
 /** The ride's world plan; none for the bay, whose engine builds its own. */
 const buildRideScene = async (file, ...rest) => (isBayRoute(file.id) ? null : buildScene(file, ...rest));
 
-/** The route files that the ride's world is drawn from beside its own; the bay's engine draws none. */
-const fetchRideNeighbours = async (file) => (isBayRoute(file.id) ? [] : fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile));
+/** The other route files on the ride's map: its world is drawn from them, and riders turn onto them at a junction. */
+const fetchRideNeighbours = (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile);
 
 /** The ride's 3D view: the island's, or the bay's on its routes. `startM`: where on the route the ride begins. */
 function createRideView(scene, level, signal, screen, startM = 0) {
