@@ -76,7 +76,7 @@ The owner approved A with the outline.
 
 ## The islands
 
-![Map of the four islands with their routes](https://raw.githubusercontent.com/Lethonium/OpenRadlr/pr-screenshots/the-bay/islands-map-3.jpg)
+![Map of the four islands: land and mountain as built, dashed routes and bridges planned](https://raw.githubusercontent.com/Lethonium/OpenRadlr/pr-screenshots/the-bay/islands-map-4.jpg)
 
 The islands are what is left of a crater's rim: an open ring around an inner sea, where the water is calmer than outside.
 x is east, z is south, metres; the bay's middle is the origin and the middle of the map.
