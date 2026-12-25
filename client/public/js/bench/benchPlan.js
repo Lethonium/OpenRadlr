@@ -23,8 +23,16 @@ export const CLIMB_LOADING = Object.freeze({ at: 12_300, reload: "village" });
 export const CROSSING_SPOTS = Object.freeze([160, 800, 1350, 2150, 5250]);
 /** Coming back over the bridge towards the port, whose area is taken away and made anew. */
 export const CROSSING_LOADING = Object.freeze({ at: 4900, reload: "terraces" });
+/** The same for Forest Round: the north coast, the gorge, the pebble cove, the neck, and back under the trees. */
+export const FOREST_SPOTS = Object.freeze([180, 480, 1050, 1900, 2560]);
+/** Riding away from the neck, while the northern half of the island around the landing is taken away and made anew. */
+export const FOREST_LOADING = Object.freeze({ at: 1420, reload: "bay-south" });
+/** The same for Island Hopping: the high bridge, the shore, the timber bridge, the gorge upwards, and the way home over the ridge. */
+export const HOPPING_SPOTS = Object.freeze([800, 2300, 3700, 6300, 8000]);
+/** Coming over the ridge towards the timber bridge, whose area is taken away and made anew. */
+export const HOPPING_LOADING = Object.freeze({ at: 2560, reload: "bay-south" });
 /** @type {Record<string, [readonly number[], {at: number, reload: string}]>} */
-const ISLAND_RUNS = { "the-climb": [CLIMB_SPOTS, CLIMB_LOADING], "over-the-bridge": [CROSSING_SPOTS, CROSSING_LOADING] };
+const ISLAND_RUNS = { "the-climb": [CLIMB_SPOTS, CLIMB_LOADING], "over-the-bridge": [CROSSING_SPOTS, CROSSING_LOADING], "forest-round": [FOREST_SPOTS, FOREST_LOADING], "island-hopping": [HOPPING_SPOTS, HOPPING_LOADING] };
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 

@@ -23,10 +23,12 @@
     {"edge":"bay-round-cove","dir":-1,"from":1264.85,"to":1317.33,"length":41.3},
     {"edge":"bay-north","dir":-1,"from":1317.33,"to":2400.77,"length":1083.49},
     {"edge":"bay-shore","dir":-1,"from":2400.77,"to":2529.7,"length":128.98},
-    {"edge":"bay-south","dir":1,"from":2529.7,"to":3041.44,"length":511.94},
+    {"edge":"bay-south","dir":1,"from":2529.7,"to":2680.63,"length":150.95},
+    {"edge":"bay-outer","dir":1,"from":2680.63,"to":3041.44,"length":360.99},
     {"edge":"bay-round-point","dir":1,"from":3041.44,"to":3086.42,"length":34.16},
     {"edge":"bay-round-point","dir":-1,"from":3086.42,"to":3131.4,"length":34.16},
-    {"edge":"bay-south","dir":-1,"from":3131.4,"to":3643.47,"length":511.94}
+    {"edge":"bay-outer","dir":-1,"from":3131.4,"to":3492.46,"length":360.99},
+    {"edge":"bay-south","dir":-1,"from":3492.46,"to":3643.47,"length":150.95}
   ],
   "points": [
     [-116.85,-191.9,5.67],

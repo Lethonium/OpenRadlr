@@ -7,7 +7,7 @@
 export const BAY_ROUTE_ID = "bay";
 
 /** All routes on the island; each has its way in ways.js. */
-const ISLAND_ROUTES = new Set([BAY_ROUTE_ID, "the-climb", "over-the-bridge"]);
+const ISLAND_ROUTES = new Set([BAY_ROUTE_ID, "the-climb", "over-the-bridge", "forest-round", "island-hopping"]);
 
 export const isBayRoute = (routeId) => ISLAND_ROUTES.has(routeId);
 

@@ -15,6 +15,8 @@
  */
 import { CLIMB_LOOP, climbHeightAt, climbPlaceAt } from "./climbLoop.js";
 import { CROSSING_LOOP, crossingHeightAt, crossingPlaceAt } from "./crossingLoop.js";
+import { FOREST_LOOP, forestHeightAt, forestPlaceAt } from "./forestLoop.js";
+import { HOPPING_LOOP, hoppingHeightAt, hoppingPlaceAt } from "./hoppingLoop.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "./pathLoop.js";
 
 function way({ length, ...rest }) {
@@ -30,19 +32,21 @@ const onPath = (lane) => 0.35 + 0.4 * lane;
 const onRoad = (lane) => 0.7 + 0.5 * lane;
 /** Riders come closer together where the asphalt ends, and move apart again where it begins. */
 const NARROWS_M = 12;
-function overBridge(lane, s) {
-  const { kind } = crossingPlaceAt(s);
-  const half = (at) => (crossingPlaceAt(at).kind ? 1 : 0);
+const narrowing = (placeAt) => (lane, s) => {
+  const { kind } = placeAt(s);
+  const half = (at) => (placeAt(at).kind ? 1 : 0);
   const share = kind || half(s - NARROWS_M) || half(s + NARROWS_M) ? [-1, -0.5, 0, 0.5, 1].reduce((sum, k) => sum + half(s + k * NARROWS_M), 0) / 5 : 0;
   return onRoad(lane) + (onPath(lane) - onRoad(lane)) * share;
-}
+};
 
 const WAYS = new Map([
   // Footpaths, and a bridge that is narrower still: riders keep right, and overtake close by.
   ["bay", way({ length: LOOP_LENGTH, placeAt, heightAt, aside: onPath, solid: false })],
   // A lane of four metres with traffic both ways.
   ["the-climb", way({ length: CLIMB_LOOP.length, placeAt: climbPlaceAt, heightAt: climbHeightAt, aside: onRoad, solid: true })],
-  ["over-the-bridge", way({ length: CROSSING_LOOP.length, placeAt: crossingPlaceAt, heightAt: crossingHeightAt, aside: overBridge, solid: true })],
+  ["over-the-bridge", way({ length: CROSSING_LOOP.length, placeAt: crossingPlaceAt, heightAt: crossingHeightAt, aside: narrowing(crossingPlaceAt), solid: true })],
+  ["forest-round", way({ length: FOREST_LOOP.length, placeAt: forestPlaceAt, heightAt: forestHeightAt, aside: onPath, solid: true })],
+  ["island-hopping", way({ length: HOPPING_LOOP.length, placeAt: hoppingPlaceAt, heightAt: hoppingHeightAt, aside: narrowing(hoppingPlaceAt), solid: true })],
 ]);
 
 /**

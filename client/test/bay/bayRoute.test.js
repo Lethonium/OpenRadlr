@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { bayHour, bayQuality, isBayRoute } from "../../public/js/bay/bayRoute.js";
 import { ClientMessages } from "../../public/js/net/protocol.js";
 
-test("the bay's island has two routes", () => {
+test("the bay's island has five routes", () => {
   assert.equal(isBayRoute("bay"), true);
   assert.equal(isBayRoute("the-climb"), true);
   assert.equal(isBayRoute("over-the-bridge"), true);
+  assert.equal(isBayRoute("forest-round"), true);
+  assert.equal(isBayRoute("island-hopping"), true);
   assert.equal(isBayRoute("cape-loop"), false);
   assert.equal(isBayRoute(undefined), false);
 });
