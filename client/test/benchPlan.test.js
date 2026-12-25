@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BAY_LOADING, BAY_SPOTS, CLIMB_LOADING, CLIMB_SPOTS, SCENERY_GROUPS, bayStretches, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
+import { BAY_LOADING, BAY_SPOTS, CLIMB_LOADING, CLIMB_SPOTS, CROSSING_LOADING, CROSSING_SPOTS, SCENERY_GROUPS, bayStretches, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
 import { areaAt, wantedAreas } from "../public/bay/src/island/grid.js";
 import { CLIMB_LOOP, climbPlaceAt } from "../public/js/bay/climbLoop.js";
+import { CROSSING_LOOP, crossingPlaceAt } from "../public/js/bay/crossingLoop.js";
 import { placeAt } from "../public/js/bay/pathLoop.js";
 
 const plain = (level) => ({ level, off: [], hide: [], pixels: 1, label: null });
@@ -181,5 +182,19 @@ test("where the climb's loading is measured, the area it loads is wanted but not
     const { x, z } = climbPlaceAt(at);
     assert.ok(wantedAreas(x, z, 0, new Set()).includes(CLIMB_LOADING.reload), `${x}, ${z}`);
     assert.notEqual(areaAt(x, z).id, CLIMB_LOADING.reload);
+  }
+});
+
+test("a run over the bridge has its own spots: the terraces, the bridge, the ridge, the coast and the way down to the port", () => {
+  assert.deepEqual(bayStretches(CROSSING_LOOP.length, 121, null, "over-the-bridge"), [...CROSSING_SPOTS.map((at) => ({ at, reload: null })), { ...CROSSING_LOADING }]);
+  const kinds = CROSSING_SPOTS.map((at) => crossingPlaceAt(at)).map(({ x, z }) => areaAt(x, z).id);
+  assert.deepEqual([...new Set(kinds)], ["terraces", "village", "bay"]);
+});
+
+test("where the loading over the bridge is measured, the port's area is wanted but not under the wheels", () => {
+  for (let at = CROSSING_LOADING.at; at < CROSSING_LOADING.at + 200; at += 10) {
+    const { x, z } = crossingPlaceAt(at);
+    assert.ok(wantedAreas(x, z, 0, new Set()).includes(CROSSING_LOADING.reload), `${x}, ${z}`);
+    assert.notEqual(areaAt(x, z).id, CROSSING_LOADING.reload);
   }
 });

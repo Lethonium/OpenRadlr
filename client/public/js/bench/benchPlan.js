@@ -19,6 +19,12 @@ export const BAY_LOADING = Object.freeze({ at: 640, reload: "north-islets" });
 export const CLIMB_SPOTS = Object.freeze([540, 3700, 5000, 6990, 9300]);
 /** Coming down to the village, which is taken away and made anew before the rider is there: the most any area holds. */
 export const CLIMB_LOADING = Object.freeze({ at: 12_300, reload: "village" });
+/** The same for Over the Bridge: the olive terraces, the high bridge, the ridge, the coast path, and down through the terraces with the port in view. */
+export const CROSSING_SPOTS = Object.freeze([160, 800, 1350, 2150, 5250]);
+/** Coming back over the bridge towards the port, whose area is taken away and made anew. */
+export const CROSSING_LOADING = Object.freeze({ at: 4900, reload: "terraces" });
+/** @type {Record<string, [readonly number[], {at: number, reload: string}]>} */
+const ISLAND_RUNS = { "the-climb": [CLIMB_SPOTS, CLIMB_LOADING], "over-the-bridge": [CROSSING_SPOTS, CROSSING_LOADING] };
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 
@@ -98,7 +104,7 @@ export function benchSpots(length, stretchM, at = null) {
  * @returns {{at: number, reload: string | null}[]}
  */
 export function bayStretches(length, stretchM, at = null, route = "bay") {
-  const [own, loading] = route === "the-climb" ? [CLIMB_SPOTS, CLIMB_LOADING] : [BAY_SPOTS, BAY_LOADING];
+  const [own, loading] = ISLAND_RUNS[route] ?? [BAY_SPOTS, BAY_LOADING];
   const spots = benchSpots(length, stretchM, at ?? own).map((metres) => ({ at: metres, reload: null }));
   return at ? spots : [...spots, { ...loading }];
 }
