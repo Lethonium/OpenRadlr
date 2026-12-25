@@ -39,6 +39,9 @@ would neither load in time nor fit into a phone.
 - **Ways and walls traced ahead.** Like the climb, the lane over the ridge (`make bay-crossing`) and the walls of the olive
   terraces (`make bay-terraces`) are found by a tool and kept as lists of points. The terraces follow the slope that the road
   asks for, so road and strips agree, and the land takes its steps from the same function.
+- **Forest Island the same way.** `make bay-forest` finds the lane from the bay over the southern ridge, the line of the
+  timber bridge and the round of the island, and keeps them as points (`island/forestLines.js`). The gorge is cut into the
+  land before the ways are laid (`island/gorge.js`), and its walls get a sowing of rocks of their own.
 - **Coasts from a few arms and coves** (`island/coast.js`), bent by noise, worked out place by place when first asked for, as
   the page needs only a few of them.
 - **One sea in two layers.** The water shader already uses all 16 textures a device must offer. So its two maps became
@@ -49,7 +52,7 @@ would neither load in time nor fit into a phone.
 
 - An area can be finished on its own and replaces its plain form without touching the others.
 - The first visit downloads 5 MB of heights. Each further finished area adds up to that, but only when somebody goes there.
-- Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-crossing bay-terraces bay-lane bay-ground bay-routes`.
+- Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-crossing bay-terraces bay-forest bay-lane bay-ground bay-routes`.
 - Changing the bay's shape by a hair moves its trees. `client/test/bay/heightFile.test.js` fails until the files are
   made again.
 - Lots drawn from one long sequence are fragile. New areas draw theirs per place.

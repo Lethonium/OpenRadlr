@@ -128,8 +128,8 @@ are measured.
 | **The Bay** | its footpaths, with boardwalks where they were too steep and as a loop at either end (owner, 2026-12-25) | 3.6 km | 87 m |
 | **The Climb** | Fishing port, terraces, village square, once around the mountain, hairpins on its southern shoulder to the chapel; the same road back down | 14.3 km a lap: 7.1 km up, 7.1 km down | 280 m |
 | **Over the Bridge** | Fishing port, terraces, the high bridge, the lane over the ridge to the bay's beach, past the jetty and round the outer point, and back (built with step 4) | 5.7 km | about 140 m |
-| **Island Hopping** | Over all four islands and their bridges | 10.8 km | about 200 m |
-| **Forest Round** | Around Forest Island | 2.3 km | about 60 m |
+| **Island Hopping** | Over all four islands and their bridges; since step 5 over three, from the port to Forest Island, around it and back (10.9 km) | 10.8 km | about 200 m |
+| **Forest Round** | Around Forest Island: coast path, gorge, pebble cove, charcoal burners (built with step 5; the land needs more than the 2.3 km first planned to take in the gorge and both coasts) | 2.9 km | 57 m |
 
 Rowing courses, built with issue #302: **Regatta**, 2 km straight on the inner sea; **Around the Bay**, 7.6 km; **Grand
 Tour**, 21 km around the islands.
