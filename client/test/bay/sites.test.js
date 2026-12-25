@@ -20,8 +20,7 @@ const [arrays] = made.levels;
 const plain = (() => { const K = site({ quality: { detail: 1 }, heightfield }, "block", 5); build(K); return siteLevels(K)[0].attributes; })();
 
 test("a corner of a building takes no more than 44 bytes", () => {
-  const { index: _index, ...attributes } = arrays;
-  const bytes = Object.values(attributes).reduce((sum, { array }) => sum + array.byteLength, 0);
+  const bytes = Object.entries(arrays).reduce((sum, [name, { array }]) => sum + (name === "index" ? 0 : array.byteLength), 0);
   assert.ok(bytes / plain.position.count <= 44, `${bytes / plain.position.count} bytes`);
 });
 
