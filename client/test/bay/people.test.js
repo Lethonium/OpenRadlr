@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { People } from "../../public/js/bay/people.js";
 import { wayOf } from "../../public/js/bay/ways.js";
 
 /** As much of a world as people need before they are drawn. */
-const people = () => new People({ ctx: { quality: {} }, hf: { heightAt: () => 0 }, col: { topAt: () => ({ y: 0 }) } }, { labels: null });
+const people = (options) => new People({ ctx: { quality: {} }, hf: { heightAt: () => 0 }, col: { topAt: () => ({ y: 0 }) } }, { labels: null, ...options });
 const rider = (id, route, distance) => ({ id, name: `r${id}`, route, distance, lane: 0, speed: 0, power: 0, look: null });
 const railOf = (all, i) => [...all.places][i].rail;
 
@@ -22,6 +23,20 @@ test("a rider's distance is scaled from the route's length to the way's", () => 
   const all = people();
   all.setRiders([rider(1, "the-climb", 500)], { lengths: { "the-climb": 1000 } });
   assert.ok(Math.abs(railOf(all, 0).s - wayOf("the-climb").length / 2) < 1e-6);
+});
+
+/** How long the server says a route is (GET /api/info). */
+const served = (id) => {
+  const { points } = JSON.parse(readFileSync(new URL(`../../../routes/drafts/${id}.json`, import.meta.url), "utf8"));
+  return { id, length_m: Math.round(points.reduce((sum, [x, y], i) => sum + Math.hypot(points[(i + 1) % points.length][0] - x, points[(i + 1) % points.length][1] - y), 0)) };
+};
+
+test("riders of two routes side by side on a road they share are drawn side by side", () => {
+  const routes = ["the-climb", "over-the-bridge"].map(served);
+  const all = people({ routes });
+  // Both laps end on the same road: 200 m before the port.
+  all.setRiders(routes.map(({ id, length_m }, i) => rider(i + 1, id, length_m - 200)), { myId: 9, lengths: { "the-climb": routes[0].length_m } });
+  assert.ok(Math.hypot(railOf(all, 0).x - railOf(all, 1).x, railOf(all, 0).z - railOf(all, 1).z) < 0.6);
 });
 
 test("a rider of a route elsewhere is not drawn and not counted", () => {

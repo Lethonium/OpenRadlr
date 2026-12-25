@@ -675,7 +675,7 @@ const fetchRideNeighbours = (file) => fetchMapNeighbours(file, routesOf(app.info
 /** The ride's 3D view: the island's, or the bay's on its routes. `startM`: where on the route the ride begins. */
 function createRideView(scene, level, signal, screen, startM = 0) {
   if (isBayRoute(app.route.id)) {
-    const view = new bayRide.BayView($("world-wrap"), { scene, route: app.route, startM, quality: level, touch: touchScreen(), look: myLookCode() ?? encodeLook(currentLook()), volume: appVolume, onStep: bayStep(screen) });
+    const view = new bayRide.BayView($("world-wrap"), { scene, route: app.route, routes: routesOf(app.info), startM, quality: level, touch: touchScreen(), look: myLookCode() ?? encodeLook(currentLook()), volume: appVolume, onStep: bayStep(screen) });
     signal.addEventListener("abort", () => view.dispose());
     return view;
   }
@@ -703,7 +703,7 @@ async function walkInBay() {
     const walk = new Walk($("walk"), {
       url: defaultServerUrl(),
       walker: { name: $("name").value.trim() || app.profile.name, routeId: route.id, look: myLookCode() ?? encodeLook(currentLook()) },
-      routeLength: route.length_m,
+      routes: routesOf(app.info),
       level: rideLevel(),
       touch: touchScreen(),
       timeMode,

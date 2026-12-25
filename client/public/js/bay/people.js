@@ -26,6 +26,7 @@ export class People {
   #labels;
   #max;
   #now;
+  #lengths;
   #others = new Map();
   /** Bodies nobody uses at the moment. */
   #spare = [];
@@ -38,13 +39,15 @@ export class People {
 
   /**
    * @param {object} world the bay (bay/src/world.js), built
-   * @param {{labels: HTMLElement, now?: () => number}} options labels: the layer the names float in; now: milliseconds
+   * @param {{labels: HTMLElement, routes?: {id: string, length_m: number}[], now?: () => number}} options labels: the layer the names
+   *   float in; routes: the server's routes, for how long each is there; now: milliseconds
    */
-  constructor(world, { labels, now = () => performance.now() }) {
+  constructor(world, { labels, routes = [], now = () => performance.now() }) {
     this.#world = world;
     this.#labels = labels;
     this.#max = world.ctx.quality.lean ? 6 : 12;
     this.#now = now;
+    this.#lengths = Object.fromEntries(routes.map(({ id, length_m }) => [id, length_m]));
     world.extraMovers = () => this.#sharp;
   }
 
@@ -56,7 +59,7 @@ export class People {
   /**
    * The riders of the world, each on the way of their route; those of a route elsewhere are left out.
    * @param {object[]} riders `distance` in metres of their route
-   * @param {{myId?: number | null, lengths?: Record<string, number>}} options lengths: how long a route is on the server; one that is not given is as long as its way; between: the way of a road between two routes, by its id
+   * @param {{myId?: number | null, lengths?: Record<string, number>}} options lengths: how long a route is on the server, where it is known better than from the server's list; without either it is as long as its way; between: the way of a road between two routes, by its id
    */
   setRiders(riders, { myId = null, lengths = {}, between = null } = {}) {
     const seen = new Set();
@@ -67,7 +70,7 @@ export class People {
       const way = on(rider);
       const other = this.#other(`r${rider.id}`, "ride", rider, seen);
       if (other.rail?.way !== way) other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
-      other.rail.tell({ s: (rider.distance * way.length) / (lengths[rider.route] ?? way.length), lane: rider.lane, speed: rider.speed, power: rider.power });
+      other.rail.tell({ s: (rider.distance * way.length) / (lengths[rider.route] ?? this.#lengths[rider.route] ?? way.length), lane: rider.lane, speed: rider.speed, power: rider.power });
     }
     this.#forget("ride", seen);
     this.counts.riding = here.length;

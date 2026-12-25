@@ -37,7 +37,7 @@ export class Walk {
 
   /**
    * @param {HTMLElement} root `#walk`
-   * @param {{url: string, walker: {name: string, routeId: string, look: string | null}, routeLength: number, level: string, touch: boolean, timeMode: string,
+   * @param {{url: string, walker: {name: string, routeId: string, look: string | null}, routes: {id: string, length_m: number}[], level: string, touch: boolean, timeMode: string,
    *   sound: () => {muted: boolean, master: number}, isBlocked?: (name: string) => boolean, at?: {x: number, z: number} | null, onTimeMode: (mode: string) => void, onSound: (change: object) => void,
    *   onLeave: () => void, onStep?: (id: string, share: number) => void}} options sound: the app's settings, master 0-100; at: where to start instead of the jetty
    */
@@ -60,7 +60,7 @@ export class Walk {
   /** Builds the bay and starts walking. */
   async start() {
     const world = this.#world;
-    const { url, walker, routeLength, touch, timeMode, isBlocked = () => false, at = null } = this.#options;
+    const { url, walker, routes, touch, timeMode, isBlocked = () => false, at = null } = this.#options;
     // Without its picture the map stays blue; the walk goes on.
     loadBayMap().then((picture) => (this.#map = picture), (error) => console.warn(error));
     await world.build();
@@ -68,7 +68,7 @@ export class Walk {
     world.setHour(bayHour(timeMode));
     this.#applySound();
     this.#menu();
-    this.#people = new People(world, { labels: this.#hud.part("labels") });
+    this.#people = new People(world, { labels: this.#hud.part("labels"), routes });
     this.#controls = new WalkControls({ world, canvas: world.canvas, touch, onCommand: (name) => this.command(name), onDevice: (device) => (this.#hud.device = device) });
     this.#hud.device = this.#controls.device;
     world.onFrame = (dt) => this.#frame(dt);
@@ -80,7 +80,7 @@ export class Walk {
         if (status !== "joined") this.#people.clear();
         this.#hud.status(status);
       },
-      onRiders: (riders) => this.#people.setRiders(seen(riders), { lengths: { [walker.routeId]: routeLength } }),
+      onRiders: (riders) => this.#people.setRiders(seen(riders)),
       onWalkers: (walkers) => this.#people.setWalkers(seen(walkers)),
     });
     this.#link.open();

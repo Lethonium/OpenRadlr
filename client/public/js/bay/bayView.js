@@ -47,7 +47,7 @@ export class BayView {
 
   /**
    * @param {HTMLElement} wrap the box to fill, with our own canvas (`#world3d`) and labels in it
-   * @param {{scene: object | null, route: object, quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean}} options
+   * @param {{scene: object | null, route: object, routes?: {id: string, length_m: number}[], quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean}} options
    *   startM: where on the route the ride begins; steady: draws every refresh at the level's own resolution, for the performance bench
    */
   constructor(wrap, options) {
@@ -83,7 +83,7 @@ export class BayView {
       world.pacer.adapt = false;
       world.pacer.setRate(EVERY_REFRESH);
     }
-    this.#people = new People(world, { labels: this.#wrap.querySelector("#labels3d") });
+    this.#people = new People(world, { labels: this.#wrap.querySelector("#labels3d"), routes: this.#options.routes });
     world.onFrame = (dt) => this.#people.step(dt);
     this.#people.setWalkers(this.#walkers);
     this.#bike = new GuidedBike(world, this.#figure.frame, this.#way);

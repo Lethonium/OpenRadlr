@@ -43,6 +43,8 @@ export class Rail {
   #pedal = 0;
   #stopped = 0;
   #joins = false;
+  /** Metres to the side that are left over from the way it was on before; they fade. */
+  #over = 0;
 
   /**
    * @param {{way: import("./ways.js").Way, ground: (x: number, z: number, near: number) => number, crank?: number}} options
@@ -57,8 +59,9 @@ export class Rail {
   /** Rides on along another way that is here already: the next news says where on it. */
   follow(way) {
     if (way === this.way) return;
-    this.way = way;
+    if (this.s !== null && !this.#joins) this.#over += this.way.aside(this.#lane, this.s);
     this.#joins = this.s !== null;
+    this.way = way;
   }
 
   /** News from the server. */
@@ -68,12 +71,14 @@ export class Rail {
     if (this.#joins) {
       this.#joins = false;
       this.s = this.#target.s;
+      this.#over -= this.way.aside(this.#lane, this.s);
       return;
     }
     if (this.s !== null && Math.abs(this.way.gap(this.#target.s, this.s)) <= JUMP_M) return;
     this.s = this.#target.s;
     this.#lane = lane;
     this.speed = speed;
+    this.#over = 0;
     this.step(0);
     this.jumped = true;
   }
@@ -87,6 +92,7 @@ export class Rail {
     const behind = this.way.gap(target.s + target.speed * Math.min(target.age, 2), this.s);
     this.s = this.way.wrap(this.s + this.speed * dt + behind * (1 - Math.exp(-2.2 * dt)));
     this.#lane = damp(this.#lane, target.lane, 2.5, dt);
+    this.#over = damp(this.#over, 0, 1.5, dt);
     this.#stand(dt);
     this.#turn(dt);
   }
@@ -96,7 +102,7 @@ export class Rail {
     const { way } = this;
     const place = way.placeAt(this.s);
     const [dx, dz] = headingAt(way, this.s);
-    const aside = way.aside(this.#lane, this.s);
+    const aside = way.aside(this.#lane, this.s) + (this.#joins ? 0 : this.#over);
     this.x = place.x - dz * aside;
     this.z = place.z + dx * aside;
     const near = way.heightAt(this.s);

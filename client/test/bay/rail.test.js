@@ -49,6 +49,24 @@ test("who rides on along another way stays where they are and the camera does no
   assert.ok(Math.abs(r.s - 8) < 1, `${r.s}`);
 });
 
+test("where another way keeps riders closer to the middle the bike gets there bit by bit", () => {
+  const climb = wayOf("the-climb"), at = (s) => climb.placeAt(1000 + s);
+  const road = new RouteGeometry({ id: "x", name: "x", loop: false, lanes: 2, seed: 1, points: Array.from({ length: 50 }, (_, i) => [at(i * 2).x, -at(i * 2).z, climb.heightAt(1000 + i * 2)]), markers: [] });
+  const r = new Rail({ way: climb, ground: (x, z, near) => near });
+  r.tell({ s: 1000, lane: 1, speed: 8, power: 200 });
+  const right = () => (r.x - r.way.placeAt(r.s).x) * -r.way.placeAt(r.s).dz + (r.z - r.way.placeAt(r.s).z) * r.way.placeAt(r.s).dx;
+  let before = right();
+  const start = before;
+  r.follow(wayAlong(road));
+  r.tell({ s: 0, lane: 1, speed: 8, power: 200 });
+  for (let i = 0; i < 180; i++) {
+    r.step(1 / 60);
+    assert.ok(Math.abs(right() - before) < 0.03, `${(right() - before).toFixed(2)} m to the side in one picture`);
+    before = right();
+  }
+  assert.ok(start - before > 0.3, "it does get there");
+});
+
 test("a teleport jumps", () => {
   const r = told();
   r.jumped = false;
