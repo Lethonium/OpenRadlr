@@ -319,6 +319,8 @@ export default {
   "route.bay.description": "The footpaths around a small bay: beach, pine wood, the narrow bridge, the harbour and home again. You can also explore it on foot, without a trainer.",
   "route.the-climb.name": "The Climb",
   "route.the-climb.description": "From the fishing port through the olive terraces and the village square, once round the mountain above the sea, then up the hairpins to the chapel at 300 m, and the same road home.",
+  "route.over-the-bridge.name": "Over the Bridge",
+  "route.over-the-bridge.description": "From the fishing port over the high bridge between the two islands, along an old lane over the ridge down to the bay's beach, past the jetty and round the outer point over the water, and back.",
   "route.cape-loop.name": "Cape Loop",
   "route.cape-loop.description": "Along the beaches of the south coast, over the low cliffs of the south-eastern cape and back by the valley and the western bays.",
   "route.col-de-la-forge.name": "Col de la Forge",

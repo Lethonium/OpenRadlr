@@ -9,10 +9,10 @@ const people = () => new People({ ctx: { quality: {} }, hf: { heightAt: () => 0 
 const rider = (id, route, distance) => ({ id, name: `r${id}`, route, distance, lane: 0, speed: 0, power: 0, look: null });
 const railOf = (all, i) => [...all.places][i].rail;
 
-test("riders of both routes stand on their own road", () => {
+test("riders of all routes stand on their own road", () => {
   const all = people();
-  all.setRiders([rider(1, "bay", 900), rider(2, "the-climb", 900)], { myId: 7 });
-  ["bay", "the-climb"].forEach((route, i) => {
+  all.setRiders([rider(1, "bay", 900), rider(2, "the-climb", 900), rider(3, "over-the-bridge", 900)], { myId: 7 });
+  ["bay", "the-climb", "over-the-bridge"].forEach((route, i) => {
     const place = wayOf(route).placeAt(900);
     assert.ok(Math.hypot(railOf(all, i).x - place.x, railOf(all, i).z - place.z) < 3, route);
   });

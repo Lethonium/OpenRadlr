@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import { ROAD_HALF, TURNS } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
+import { HALF_WIDTH } from "../../public/bay/src/worlds/crossing/bridge.js";
 import { CLIMB_LOOP } from "../../public/js/bay/climbLoop.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "../../public/js/bay/pathLoop.js";
 import { Rail } from "../../public/js/bay/rail.js";
@@ -74,6 +75,25 @@ test("distances wrap, and gaps go the short way round", () => {
   assert.equal(climb.wrap(-10), climb.length - 10);
   assert.ok(Math.abs(climb.gap(5, climb.length - 5) - 10) < 1e-6);
   assert.equal(wayOf("bay").length, LOOP_LENGTH);
+});
+
+test("on the way over the bridge riders move together where the asphalt ends", () => {
+  const way = wayOf("over-the-bridge");
+  const kinds = Array.from({ length: Math.floor(way.length / 2) }, (_, s) => way.placeAt(s).kind), end = kinds.findIndex(Boolean);
+  assert.equal(way.aside(1, end - 60), climb.aside(1, 0));
+  assert.equal(way.aside(1, end + 60), wayOf("bay").aside(1, 0));
+  for (let s = 0; s < way.length; s++) assert.ok(Math.abs(way.aside(1, s + 1) - way.aside(1, s)) < 0.12, `${s}`);
+});
+
+test("on the high bridge the wheels stand on the deck, on the lane behind it on the ground", () => {
+  const way = wayOf("over-the-bridge");
+  assert.ok(Math.abs(standing(way, 800, 0, () => 0).y - way.heightAt(800)) < 0.05);
+  assert.equal(standing(way, 1700, 0, () => 42).y, 42);
+});
+
+test("riders pass each other over the whole bridge, inside its parapets", () => {
+  const way = wayOf("over-the-bridge");
+  for (let s = 560; s < 1050; s += 10) for (const lane of [0, 1]) assert.ok(way.aside(lane, s) + 0.35 < HALF_WIDTH - 0.35);
 });
 
 test("routes elsewhere have no way here", () => {

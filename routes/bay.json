@@ -17,10 +17,12 @@
     "seed": 77
   },
   "walk": [
-    {"edge":"bay-north","dir":1,"from":0,"to":1212.38,"length":1212.48},
+    {"edge":"bay-shore","dir":1,"from":0,"to":128.93,"length":128.98},
+    {"edge":"bay-north","dir":1,"from":128.93,"to":1212.38,"length":1083.49},
     {"edge":"bay-round-cove","dir":1,"from":1212.38,"to":1264.85,"length":41.3},
     {"edge":"bay-round-cove","dir":-1,"from":1264.85,"to":1317.33,"length":41.3},
-    {"edge":"bay-north","dir":-1,"from":1317.33,"to":2529.7,"length":1212.48},
+    {"edge":"bay-north","dir":-1,"from":1317.33,"to":2400.77,"length":1083.49},
+    {"edge":"bay-shore","dir":-1,"from":2400.77,"to":2529.7,"length":128.98},
     {"edge":"bay-south","dir":1,"from":2529.7,"to":3041.44,"length":511.94},
     {"edge":"bay-round-point","dir":1,"from":3041.44,"to":3086.42,"length":34.16},
     {"edge":"bay-round-point","dir":-1,"from":3086.42,"to":3131.4,"length":34.16},

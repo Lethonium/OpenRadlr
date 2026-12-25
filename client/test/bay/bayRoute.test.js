@@ -6,6 +6,7 @@ import { ClientMessages } from "../../public/js/net/protocol.js";
 test("the bay's island has two routes", () => {
   assert.equal(isBayRoute("bay"), true);
   assert.equal(isBayRoute("the-climb"), true);
+  assert.equal(isBayRoute("over-the-bridge"), true);
   assert.equal(isBayRoute("cape-loop"), false);
   assert.equal(isBayRoute(undefined), false);
 });

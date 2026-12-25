@@ -56,14 +56,15 @@ export class People {
   /**
    * The riders of the world, each on the way of their route; those of a route elsewhere are left out.
    * @param {object[]} riders `distance` in metres of their route
-   * @param {{myId?: number | null, lengths?: Record<string, number>}} options lengths: how long a route is on the server; one that is not given is as long as its way
+   * @param {{myId?: number | null, lengths?: Record<string, number>}} options lengths: how long a route is on the server; one that is not given is as long as its way; between: the way of a road between two routes, by its id
    */
-  setRiders(riders, { myId = null, lengths = {} } = {}) {
+  setRiders(riders, { myId = null, lengths = {}, between = null } = {}) {
     const seen = new Set();
-    const here = riders.filter((rider) => wayOf(rider.route));
+    const on = (rider) => wayOf(rider.route) ?? between?.[rider.route] ?? null;
+    const here = riders.filter(on);
     for (const rider of here) {
       if (rider.id === myId) continue;
-      const way = wayOf(rider.route);
+      const way = on(rider);
       const other = this.#other(`r${rider.id}`, "ride", rider, seen);
       if (other.rail?.way !== way) other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
       other.rail.tell({ s: (rider.distance * way.length) / (lengths[rider.route] ?? way.length), lane: rider.lane, speed: rider.speed, power: rider.power });

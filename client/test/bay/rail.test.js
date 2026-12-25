@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { LOOP_LENGTH, placeAt } from "../../public/js/bay/pathLoop.js";
 import { Rail } from "../../public/js/bay/rail.js";
-import { wayOf } from "../../public/js/bay/ways.js";
+import { RouteGeometry } from "../../public/js/route/geometry.js";
+import { wayAlong, wayOf } from "../../public/js/bay/ways.js";
 
 const rail = () => new Rail({ way: wayOf("bay"), ground: (x, z, near) => near });
 const told = (news) => {
@@ -33,6 +34,19 @@ test("small differences are ridden out, not jumped", () => {
   r.tell({ s: 104, lane: 0, speed: 8, power: 200 });
   assert.equal(r.s, 100);
   assert.equal(r.jumped, false);
+});
+
+test("who rides on along another way stays where they are and the camera does not jump", () => {
+  const [r, road] = [told({ s: 60 }), new RouteGeometry({ id: "x", name: "x", loop: false, lanes: 2, seed: 1, points: Array.from({ length: 50 }, (_, i) => [placeAt(60 + i * 2).x, -placeAt(60 + i * 2).z, 3]), markers: [] })];
+  r.jumped = false;
+  const before = [r.x, r.z];
+  r.follow(wayAlong(road));
+  r.tell({ s: 0, lane: 0, speed: 8, power: 200 });
+  r.step(1 / 60);
+  assert.equal(r.jumped, false);
+  assert.ok(Math.hypot(r.x - before[0], r.z - before[1]) < 0.6);
+  run(r, 1);
+  assert.ok(Math.abs(r.s - 8) < 1, `${r.s}`);
 });
 
 test("a teleport jumps", () => {

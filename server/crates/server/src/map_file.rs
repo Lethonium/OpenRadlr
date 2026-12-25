@@ -187,12 +187,12 @@ mod tests {
     }
 
     #[test]
-    fn the_bay_island_map_loads_with_both_its_routes() {
+    fn the_bay_island_map_loads_with_all_its_routes() {
         let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
         let (maps, warnings) = load_maps(&routes.join("maps"));
         assert!(warnings.is_empty(), "{warnings:?}");
         let network = maps.network("bay-island").expect("routes/maps/bay-island.json");
-        for name in ["bay.json", "drafts/the-climb.json"] {
+        for name in ["bay.json", "drafts/the-climb.json", "drafts/over-the-bridge.json"] {
             let file = crate::route_file::RouteFile::load(&routes.join(name)).unwrap();
             assert_eq!(file.map.as_ref().unwrap().id, "bay-island");
             assert!(!file.walk.is_empty(), "{name}");

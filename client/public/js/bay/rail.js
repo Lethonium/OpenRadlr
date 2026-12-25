@@ -42,6 +42,7 @@ export class Rail {
   #roll = 0;
   #pedal = 0;
   #stopped = 0;
+  #joins = false;
 
   /**
    * @param {{way: import("./ways.js").Way, ground: (x: number, z: number, near: number) => number, crank?: number}} options
@@ -53,10 +54,22 @@ export class Rail {
     this.#crank = crank;
   }
 
+  /** Rides on along another way that is here already: the next news says where on it. */
+  follow(way) {
+    if (way === this.way) return;
+    this.way = way;
+    this.#joins = this.s !== null;
+  }
+
   /** News from the server. */
   tell({ s, lane, speed, power = 0 }) {
     this.#target = { s: this.way.wrap(s), lane, speed, age: 0 };
     this.#power = power;
+    if (this.#joins) {
+      this.#joins = false;
+      this.s = this.#target.s;
+      return;
+    }
     if (this.s !== null && Math.abs(this.way.gap(this.#target.s, this.s)) <= JUMP_M) return;
     this.s = this.#target.s;
     this.#lane = lane;
@@ -83,11 +96,11 @@ export class Rail {
     const { way } = this;
     const place = way.placeAt(this.s);
     const [dx, dz] = headingAt(way, this.s);
-    const aside = way.aside(this.#lane);
+    const aside = way.aside(this.#lane, this.s);
     this.x = place.x - dz * aside;
     this.z = place.z + dx * aside;
     const near = way.heightAt(this.s);
-    const under = (axle) => (way.solid || place.kind === "deck" ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
+    const under = (axle) => (place.kind === "deck" || (way.solid && !place.kind) ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
     const front = under(BIKE.zf);
     const rear = under(BIKE.zr);
     const y = (front + rear) / 2;

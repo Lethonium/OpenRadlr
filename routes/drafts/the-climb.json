@@ -22,10 +22,12 @@
   ],
   "zones": [],
   "walk": [
-    {"edge":"climb-low","dir":1,"from":0,"to":600.89,"length":580.04},
+    {"edge":"climb-port","dir":1,"from":0,"to":460.91,"length":440.03},
+    {"edge":"climb-low","dir":1,"from":460.91,"to":600.89,"length":140},
     {"edge":"climb-high","dir":1,"from":600.89,"to":7182.93,"length":6562.07},
     {"edge":"climb-high","dir":-1,"from":7182.93,"to":13764.96,"length":6562.07},
-    {"edge":"climb-low","dir":-1,"from":13764.96,"to":14365.85,"length":580.04}
+    {"edge":"climb-low","dir":-1,"from":13764.96,"to":13904.94,"length":140},
+    {"edge":"climb-port","dir":-1,"from":13904.94,"to":14365.85,"length":440.03}
   ],
   "points": [
     [-1649.13,-819.17,4],

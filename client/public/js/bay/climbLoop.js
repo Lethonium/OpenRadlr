@@ -3,8 +3,9 @@
  * down the same road and round at the port. `routes/drafts/the-climb.json` is made from this line
  * (tools/bay-routes.mjs). x east, z south, metres.
  */
-import { clamp, lerp } from "../../bay/src/core/noise.js";
+import { lerp } from "../../bay/src/core/noise.js";
 import { CLIMB, TURNS } from "../../bay/src/island/roads.js";
+import { measuredLap } from "./lap.js";
 
 /** Radius (m) of the circle ridden on a turning place, and how far beyond the road's end its middle lies. */
 const CIRCLE = { r: 6.5, ahead: 9 };
@@ -30,42 +31,17 @@ const [PORT, SUMMIT] = TURNS;
 /** The road without its last metres at either end: the bends begin there. */
 const ROAD = CLIMB.points.filter(({ s }) => s > 7 && s < CLIMB.length - 7);
 const beside = bend(PORT);
-/** The lap begins half way round at the port. */
 const half = beside.length >> 1;
-const LINE = [...beside.slice(half), ...ROAD, ...bend(SUMMIT), ...[...ROAD].reverse(), ...beside.slice(0, half)];
-const ALONG = LINE.reduce((sum, a, i) => {
-  const b = LINE[(i + 1) % LINE.length];
-  sum.push(sum[i] + Math.hypot(b.x - a.x, b.z - a.z));
-  return sum;
-}, [0]);
-const LENGTH = ALONG[LINE.length];
+/** Every lap from the port begins half way round there, and ends there. */
+export const FROM_PORT = Object.freeze(beside.slice(half)), TO_PORT = Object.freeze(beside.slice(0, half));
+const LINE = [...FROM_PORT, ...ROAD, ...bend(SUMMIT), ...[...ROAD].reverse(), ...TO_PORT];
+const LAP = measuredLap(LINE);
 
 /** `top`: half way round at the summit; `square`: at the village square on the way up; `points` as in the route file. */
-export const CLIMB_LOOP = Object.freeze({ length: LENGTH, top: LENGTH / 2, square: ALONG[LINE.findIndex(({ s }) => s >= CLIMB.square)], points: LINE });
-
-const wrap = (s) => ((s % LENGTH) + LENGTH) % LENGTH;
-
-function pieceAt(s) {
-  const at = wrap(s);
-  let low = 0;
-  let high = LINE.length - 1;
-  while (low < high) {
-    const middle = (low + high + 1) >> 1;
-    if (ALONG[middle] <= at) low = middle;
-    else high = middle - 1;
-  }
-  const length = ALONG[low + 1] - ALONG[low] || 1;
-  return { a: LINE[low], b: LINE[(low + 1) % LINE.length], length, t: clamp((at - ALONG[low]) / length) };
-}
+export const CLIMB_LOOP = Object.freeze({ length: LAP.length, top: LAP.length / 2, square: LAP.metresTo(({ s }) => s >= CLIMB.square), points: LINE });
 
 /** The place `s` metres along the lap, and the direction of the way there. */
-export function climbPlaceAt(s) {
-  const { a, b, length, t } = pieceAt(s);
-  return { x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), dx: (b.x - a.x) / length, dz: (b.z - a.z) / length };
-}
+export const climbPlaceAt = LAP.placeAt;
 
 /** Height of the road at `s`. */
-export function climbHeightAt(s) {
-  const { a, b, t } = pieceAt(s);
-  return lerp(a.y, b.y, t);
-}
+export const climbHeightAt = LAP.heightAt;

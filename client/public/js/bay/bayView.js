@@ -8,7 +8,7 @@ import { figureOf } from "./figure.js";
 import { GuidedBike } from "./guidedBike.js";
 import { People } from "./people.js";
 import { startSteps } from "./startSteps.js";
-import { wayOf } from "./ways.js";
+import { wayAlong, wayOf } from "./ways.js";
 
 /** The ride's cameras: distance (metres), pitch and turn from straight behind (radians). */
 const CAMERAS = Object.freeze({
@@ -35,6 +35,8 @@ export class BayView {
   #size = "";
   #drawn = false;
   #disposed = false;
+  /** The way of the road I ride between two routes, while I turn from one onto the other. */
+  #between = null;
   timeMode = "day";
   camera = { mode: "chase" };
   /** What a View3D carries for the ride: the bay has none of it. */
@@ -103,7 +105,7 @@ export class BayView {
   }
 
   get #way() {
-    return wayOf(this.route.id);
+    return this.#between ?? wayOf(this.route.id);
   }
 
   get #figure() {
@@ -162,8 +164,9 @@ export class BayView {
 
   setRoute(route) {
     this.route = route;
-    // On a road between two routes the way stays the one ridden last.
-    if (this.#bike && this.#way) this.#bike.rail.way = this.#way;
+    // Between two routes one rides a road of its own (main.js, followMyRoad).
+    this.#between = wayOf(route.id) ? null : wayAlong(route);
+    this.#bike?.rail.follow(this.#way);
   }
 
   setTimeMode(mode) {
@@ -206,7 +209,7 @@ export class BayView {
     const { rail } = this.#bike;
     const me = riders.find((rider) => rider.id === myId);
     if (me) rail.tell({ s: (me.distance * rail.way.length) / length, lane: me.lane, speed: me.speed, power: me.power });
-    this.#people.setRiders(riders, { myId, lengths: { [id]: length } });
+    this.#people.setRiders(riders, { myId, lengths: { [id]: length }, between: this.#between && { [id]: this.#between } });
     world.setVolume(this.#options.volume());
     const dt = world.pacer.step(performance.now());
     if (!dt) return;
