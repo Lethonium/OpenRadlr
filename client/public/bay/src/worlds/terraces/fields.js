@@ -6,7 +6,8 @@ import { FLIGHT, inTerraces, wildness } from '../../island/terraces.js';
 import { terraceSites } from './walls.js';
 
 /** 0 where olives are looked after: nothing grows there by itself; 1 outside, and in between where the strips have gone wild. */
-const left = (x, z, wild) => { const m = inTerraces(x, z); return m ? lerp(1, wild * wildness(x, z), m) : 1; };
+const left = (x, z, share) => { if (x !== at.x || z !== at.z) { at.x = x; at.z = z; at.m = inTerraces(x, z); at.wild = at.m && wildness(x, z); } return at.m ? lerp(1, share * at.wild, at.m) : 1; };
+const at = { x: NaN, z: NaN, m: 0, wild: 0 }; // the last place: wood, scrub and stones ask for the same one after another
 
 /** @param {string} id the area */
 export function terracesOf(id) {

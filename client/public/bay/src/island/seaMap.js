@@ -28,9 +28,10 @@ function seaOf(field) {
   const n = SEA_N, H = field.half, c = (2 * H) / n, N = n * n, h = new Float32Array(N), sx = new Float32Array(N).fill(1e6), sz = new Float32Array(N).fill(1e6), at = (i) => -H + (i + 0.5) * c, X = field.x, Z = field.z; // places from the square's middle
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = field.heightAt(X + at(i), Z + at(j));
   // Seeds: the exact points where the ground crosses the water level between two neighbours. Then the nearest seed is handed on in two sweeps.
-  const offer = (k, i, j, x, z) => { const a = at(i), b = at(j), o = Math.hypot(sx[k] - a, sz[k] - b); if (Math.hypot(x - a, z - b) < o) { sx[k] = x; sz[k] = z; } };
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; for (const [q, r] of [[1, 0], [0, 1]]) { if (i + q >= n || j + r >= n) continue; const m = k + q + r * n; if (h[k] < 0 === h[m] < 0) continue; const f = h[k] / (h[k] - h[m]), x = at(i) + q * f * c, z = at(j) + r * f * c; offer(k, i, j, x, z); offer(m, i + q, j + r, x, z); } }
-  const take = (k, i, j, a, b) => { if (a < 0 || b < 0 || a >= n || b >= n) return; const m = b * n + a; if (sx[m] < 1e5) offer(k, i, j, sx[m], sz[m]); };
+  // Asked some four million times: squares of distances, and no lists made on the way.
+  const far = new Float64Array(N).fill(1e12), offer = (k, i, j, x, z) => { const u = x - at(i), v = z - at(j), d = u * u + v * v; if (d < far[k]) { far[k] = d; sx[k] = x; sz[k] = z; } };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; for (let q = 0; q < 2; q++) { const r = 1 - q; if (i + q >= n || j + r >= n) continue; const m = k + q + r * n; if (h[k] < 0 === h[m] < 0) continue; const f = h[k] / (h[k] - h[m]), x = at(i) + q * f * c, z = at(j) + r * f * c; offer(k, i, j, x, z); offer(m, i + q, j + r, x, z); } }
+  const take = (k, i, j, a, b) => { if (a < 0 || b < 0 || a >= n || b >= n) return; const m = b * n + a; if (far[m] < 1e12) offer(k, i, j, sx[m], sz[m]); };
   for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) { const k = j * n + i; take(k, i, j, i - 1, j); take(k, i, j, i, j - 1); take(k, i, j, i - 1, j - 1); take(k, i, j, i + 1, j - 1); } for (let i = n - 1; i >= 0; i--) take(j * n + i, i, j, i + 1, j); }
   for (let j = n - 1; j >= 0; j--) { for (let i = n - 1; i >= 0; i--) { const k = j * n + i; take(k, i, j, i + 1, j); take(k, i, j, i, j + 1); take(k, i, j, i + 1, j + 1); take(k, i, j, i - 1, j + 1); } for (let i = 0; i < n; i++) take(j * n + i, i, j, i - 1, j); }
   const out = new Uint16Array(N * 4);
