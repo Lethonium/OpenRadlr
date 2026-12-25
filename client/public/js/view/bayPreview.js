@@ -7,7 +7,9 @@ export const PICTURE_M = 1180;
 /** The picture for a route: its middle and its edge in metres. */
 const BAY = Object.freeze({ src: "bay/map.jpg", x: 0, z: 0, size: PICTURE_M });
 const ISLAND = Object.freeze({ src: "bay/island.jpg", x: -1900, z: -310, size: 3840 });
-export const pictureOf = (routeId) => (routeId === "bay" ? BAY : ISLAND);
+const CROSSING = Object.freeze({ src: "bay/crossing.jpg", x: -560, z: 280, size: 2700 });
+const PICTURES = { bay: BAY, "over-the-bridge": CROSSING };
+export const pictureOf = (routeId) => PICTURES[routeId] ?? ISLAND;
 const STEP_M = 8;
 const MARGIN_PX = 20;
 

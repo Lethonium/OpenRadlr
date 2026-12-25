@@ -176,10 +176,12 @@ For this to look right, routes on one map must agree where they meet:
 
 `routes/drafts/` holds routes that are not finished: the server reads only
 `*.json` directly in `routes/`. To try one, copy it into the folder that your
-server reads (`OPENRADLR_ROUTES_DIR`). *The Climb* on the bay's islands waits
-there (14.3 km a lap, 280 m up, from the fishing port to the summit and back).
+server reads (`OPENRADLR_ROUTES_DIR`). Two routes on the bay's islands wait
+there: *The Climb* (14.3 km a lap, 280 m up, from the fishing port to the summit
+and back) and *Over the Bridge* (5.7 km, from the port over the high bridge into
+the bay and back).
 
-*The Bay* and *The Climb* share the map `bay-island`. Both files and the map
+*The Bay*, *The Climb* and *Over the Bridge* share the map `bay-island`. The files and the map
 come from `make bay-routes`; the island itself has its own engine
 (`client/public/bay/`) and draws nothing from the map's `terrain`.
 

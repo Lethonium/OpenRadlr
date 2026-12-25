@@ -76,7 +76,7 @@ The owner approved A with the outline.
 
 ## The islands
 
-![Map of the four islands: land and mountain as built, dashed routes and bridges planned](https://raw.githubusercontent.com/Lethonium/OpenRadlr/pr-screenshots/the-bay/islands-map-4.jpg)
+![Map of the four islands: land, mountain and high bridge as built, dashed routes and bridges planned](https://raw.githubusercontent.com/Lethonium/OpenRadlr/pr-screenshots/the-bay/islands-map-6.jpg)
 
 The islands are what is left of a crater's rim: an open ring around an inner sea, where the water is calmer than outside.
 x is east, z is south, metres; the bay's middle is the origin and the middle of the map.
@@ -84,15 +84,15 @@ x is east, z is south, metres; the bay's middle is the origin and the middle of 
 | Island | Size | What it is |
 |---|---|---|
 | **Mountain Island**, west | about 2 bays | Grey limestone up to 300 m, with ridges and valleys as water leaves them, wooded slopes that run out gently to the sea. Fishing port and olive terraces in the south, the village on the slope at about 35 m, a chapel ruin on the summit |
-| **Bay Island**, middle | about 1 bay | The bay as it is; the coast is drawn around its square |
+| **Bay Island**, middle | about 1 bay | The bay as it is, inside an island with a coast of its own |
 | **Forest Island**, south | 0.6 | Closed pine and holm oak wood, a gorge, an old charcoal clearing |
 | **Beach Island**, east | 0.7 | 900 m of pale sand, dunes, a beach bar, the harbour with a mole and a slipway |
 
 About twenty small islands lie between and around them. Only **Windmill Island** (at the bay, as today) and **Bridge
 Island** (between the forest and the beach) carry a bridge; the others are reached by boat or by swimming.
 
-**Bridges:** Mountain–Bay, a high one of about 380 m; Bay–Forest, about 410 m; Forest–Bridge Island–Beach, about 320 and
-140 m. Until they stand, only boats connect the islands.
+**Bridges:** Mountain–Bay, a high one of 541 m, built; Bay–Forest, about 410 m; Forest–Bridge Island–Beach, about 320 and
+140 m. Until the others stand, only boats lead to those islands.
 
 **Coasts** are natural: headlands, coves and beaches; no channel with parallel sides, no straight edge.
 
@@ -127,6 +127,7 @@ are measured.
 |---|---|---|---|
 | **The Bay** | its footpaths, with boardwalks where they were too steep and as a loop at either end (owner, 2026-12-25) | 3.6 km | 87 m |
 | **The Climb** | Fishing port, terraces, village square, once around the mountain, hairpins on its southern shoulder to the chapel; the same road back down | 14.3 km a lap: 7.1 km up, 7.1 km down | 280 m |
+| **Over the Bridge** | Fishing port, terraces, the high bridge, the lane over the ridge to the bay's beach, past the jetty and round the outer point, and back (built with step 4) | 5.7 km | about 140 m |
 | **Island Hopping** | Over all four islands and their bridges | 10.8 km | about 200 m |
 | **Forest Round** | Around Forest Island | 2.3 km | about 60 m |
 
@@ -160,14 +161,14 @@ bay uses today.
 
 Its paths, plants, buildings, light, water and route stay as they are. Three things change:
 
-- its square is not touched at all: the coast of Bay Island and a strip of land are drawn around it, so that no plant and no
-  stone in it moves;
+- around its water, its paths and its houses nothing moves. Further out its hills run into the island's own land within
+  150 m. At first the whole square stayed as it was, and one saw it: "the bay island is again to square" (owner, 2026-12-25);
 - the view shows the real mountain, the other islands and the inner sea instead of the backdrop;
 - the two lanes above are cut through scrub and wood where nobody walks today. Without them the bay stays an island on the
   island, and its riders never meet the others. The owner said yes to them.
 
-Its heights stay as they are, but for 8 m to either side of the two lanes: a test compares them. The ground outside starts at
-the seam with the bay's own height function and moves away from it further out, so its hills run on without a step.
+In the part that is kept its heights stay as they are, but for 8 m to either side of the two lanes: a test compares them.
+What is kept follows the paths (`KEPT` in `island/shape.js`), so its edge is nowhere straight.
 
 ## How it works
 

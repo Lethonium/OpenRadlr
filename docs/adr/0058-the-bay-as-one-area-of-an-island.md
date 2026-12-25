@@ -33,6 +33,12 @@ would neither load in time nor fit into a phone.
   builds the houses as plain arrays (`island/sites.js`); the page hands them to the graphics card step by step.
 - **Woods and houses from afar.** `ground/crowns.bin` (129 kB) keeps 14,000 trees of the finished areas. From another area
   each is the picture it is from 170 m on anyway, and a house is a block with its roof, so nothing jumps when an area comes in.
+- **The bay's rim is the island's.** The bay's height file stays as it came, because its lots hang on it, and its plants are
+  still drawn on it. When the area is made, the land beyond its water, paths and houses is replaced by the island's own form
+  (`reshaped` in `island/shape.js`), and what stood there gives way to the island's wood (`worlds/bay/rim.js`).
+- **Ways and walls traced ahead.** Like the climb, the lane over the ridge (`make bay-crossing`) and the walls of the olive
+  terraces (`make bay-terraces`) are found by a tool and kept as lists of points. The terraces follow the slope that the road
+  asks for, so road and strips agree, and the land takes its steps from the same function.
 - **Coasts from a few arms and coves** (`island/coast.js`), bent by noise, worked out place by place when first asked for, as
   the page needs only a few of them.
 - **One sea in two layers.** The water shader already uses all 16 textures a device must offer. So its two maps became
@@ -43,7 +49,7 @@ would neither load in time nor fit into a phone.
 
 - An area can be finished on its own and replaces its plain form without touching the others.
 - The first visit downloads 5 MB of heights. Each further finished area adds up to that, but only when somebody goes there.
-- Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-ground bay-routes`.
+- Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-crossing bay-terraces bay-ground bay-routes`.
 - Changing the bay's shape by a hair moves its trees. `client/test/bay/heightFile.test.js` fails until the files are
   made again.
 - Lots drawn from one long sequence are fragile. New areas draw theirs per place.
