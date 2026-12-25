@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { massifHeight, SUMMIT } from "../../public/bay/src/island/massif.js";
-import { CLIMB, nearRoad, roadPull, TURNS } from "../../public/bay/src/island/roads.js";
+import { CLIMB, nearRoad, ROAD_HALF, roadPull, TURNS } from "../../public/bay/src/island/roads.js";
 
 const { points: P } = CLIMB;
 const step = (i) => Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
@@ -72,7 +72,7 @@ test("the nearest road is found from beside it", () => {
       const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
       best = Math.min(best, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
     }
-    const near = nearRoad(x, z);
+    const near = nearRoad(x, z, 260, "climb");
     assert.ok(Math.abs(near.d - best) < 0.05, `${near.d} instead of ${best}`);
     const p = P.reduce((m, q) => (Math.abs(q.s - near.s) < Math.abs(m.s - near.s) ? q : m));
     assert.ok(Math.abs(Math.hypot(p.x - x, p.z - z) - best) < 1.5 && Math.abs(p.y - near.y) < 0.2);
@@ -81,13 +81,13 @@ test("the nearest road is found from beside it", () => {
 
 test("a turning place is road from rim to rim", () => {
   for (const { x, z, y, r } of TURNS) {
-    assert.deepEqual({ ...nearRoad(x, z) }, { d: 0, s: nearRoad(x, z).s, y });
+    assert.deepEqual({ ...nearRoad(x, z) }, { d: 0, s: nearRoad(x, z).s, y, half: ROAD_HALF, road: "climb" });
     assert.ok(Math.abs(nearRoad(x + r, z).d - 2) < 1e-6 || nearRoad(x + r, z).d < 2);
   }
 });
 
 test("far from any road there is none", () => {
-  assert.equal(nearRoad(0, 0), null);
+  assert.equal(nearRoad(0, 0, 200), null);
   assert.equal(nearRoad(P[0].x + 100, P[0].z, 50), null);
 });
 

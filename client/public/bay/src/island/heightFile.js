@@ -1,7 +1,7 @@
 // Heights as files: made ahead by tools/bay-ground.mjs, read by the page's worker. Each value is stored as its difference
 // to what its neighbours on the left and above lead to expect, its three bytes apart, and the whole thing packed.
 import { GRID, RES, sampleAt } from './grid.js';
-import { islandShape } from './shape.js';
+import { islandShape, wildShape } from './shape.js';
 
 // Heights come in steps of 2^-fineness m. The bay's are so fine because where its trees and rocks stand is drawn by lot, and each lot hangs on
 // the ones before: a millimetre moves half a wood. Elsewhere every cell draws its own lots, and coarser steps make a quarter of the file.
@@ -43,7 +43,7 @@ export async function decodeHeights(bytes) {
   return { res, heights };
 }
 
-const sample = (res, fineness, x, z) => { const out = new Float32Array(res * res); for (let j = 0, k = 0; j < res; j++) for (let i = 0; i < res; i++) out[k++] = roundHeight(islandShape(x(i), z(j)), fineness); return out; };
-/** An area's heights, computed: res x res lines from corner to corner. */
-export const sampleArea = (area, res = RES) => sample(res, finenessOf(area.id), (i) => area.x + sampleAt(i, res), (j) => area.z + sampleAt(j, res));
+const sample = (res, fineness, x, z, shape = islandShape) => { const out = new Float32Array(res * res); for (let j = 0, k = 0; j < res; j++) for (let i = 0; i < res; i++) out[k++] = roundHeight(shape(x(i), z(j)), fineness); return out; };
+/** An area's heights, computed: res x res lines from corner to corner. The bay's are without the lane, which is cut in later (laneCut.js). */
+export const sampleArea = (area, res = RES) => sample(res, finenessOf(area.id), (i) => area.x + sampleAt(i, res), (j) => area.z + sampleAt(j, res), area.id === 'bay' ? wildShape : islandShape);
 export const sampleIsland = () => sample(FAR_RES, COARSE, (i) => GRID.x0 + i * FAR_M, (j) => GRID.z0 + j * FAR_M);

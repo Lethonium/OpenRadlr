@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { AREA_M, areaAt, GRID, HALF } from "../../public/bay/src/island/grid.js";
 import { CLIMB, nearRoad } from "../../public/bay/src/island/roads.js";
-import { islandShape } from "../../public/bay/src/island/shape.js";
+import { islandShape, wildShape } from "../../public/bay/src/island/shape.js";
 import { SUMMIT } from "../../public/bay/src/island/massif.js";
 
 const before = JSON.parse(readFileSync(new URL("./bayHeights.json", import.meta.url), "utf8"));
@@ -15,7 +15,8 @@ function* survey(step) {
 }
 
 test("the bay keeps its heights", () => {
-  for (const [x, z, height] of before) assert.ok(Math.abs(islandShape(x, z) - height) < 1e-3, `${x}, ${z}`);
+  // Before the lane is cut in; how little that changes is in crossing.test.js.
+  for (const [x, z, height] of before) assert.ok(Math.abs(wildShape(x, z) - height) < 1e-3, `${x}, ${z}`);
 });
 
 test("the ground runs on over the bay's edge without a step", () => {

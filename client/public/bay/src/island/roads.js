@@ -2,10 +2,11 @@
 // riders all read them here. x east, z south, metres.
 import { clamp, lerp } from '../core/noise.js';
 import { CLIMB_LINE, SQUARE_AT } from './climbLine.js';
+import { BRIDGE_AT, CROSSING_LINE } from './crossingLine.js';
 import { massifHeight } from './massif.js';
 
-/** Half the lane's width (m). */
-export const ROAD_HALF = 2;
+/** Half the width (m) of the asphalt lane, and of the unpaved one into the bay. */
+export const ROAD_HALF = 2, LANE_HALF = 1.25;
 const STEP = 2;
 
 /** The places of the file, with a rounded line through them. */
@@ -35,26 +36,43 @@ export const TURNS = Object.freeze([[CLIMB.points[0], CLIMB.points[4]], [CLIMB.p
   const l = Math.hypot(end.x - before.x, end.z - before.z), dx = (end.x - before.x) / l, dz = (end.z - before.z) / l; return Object.freeze({ x: end.x + dx * 8.5, z: end.z + dz * 8.5, y: end.y, s: end.s, r: TURN_R, dx, dz });
 }));
 
-// Which pieces of the road (from point i - 1 to i) pass through a cell of the plane.
-const CELL = 32, cells = new Map(), key = (i, j) => i * 4096 + j;
-for (let i = 1; i < CLIMB.points.length; i++) { const p = CLIMB.points[i], k = key(Math.floor(p.x / CELL), Math.floor(p.z / CELL)), a = cells.get(k); if (a) a.push(i); else cells.set(k, [i]); }
+/**
+ * The crossing from the climb below the village to the bay's coast path: asphalt up to the high bridge, unpaved behind it.
+ * bridge: metres from the fork to its two ends.
+ */
+export const CROSSING = (() => {
+  const points = []; for (let i = 0, x = 0, z = 0, y = 0, s = 0; i < CROSSING_LINE.length; i += 3) { const last = points.at(-1); x += CROSSING_LINE[i]; z += CROSSING_LINE[i + 1]; y += CROSSING_LINE[i + 2]; if (last) s += Math.hypot(x / 100 - last.x, z / 100 - last.z); points.push({ x: x / 100, z: z / 100, y: y / 100, s }); }
+  return Object.freeze({ points, length: points.at(-1).s, bridge: Object.freeze({ from: points[BRIDGE_AT[0]].s, to: points[BRIDGE_AT[1]].s }) });
+})();
+/** What one rides on there, s metres from the fork. */
+export const crossingKind = (s) => (s < CROSSING.bridge.from ? 'asphalt' : s <= CROSSING.bridge.to ? 'bridge' : 'lane');
 
-const found = { d: 0, s: 0, y: 0 }; // handed out again and again
-function measure(i, x, z) {
-  const a = CLIMB.points[i - 1], b = CLIMB.points[i], dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)), d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
-  if (d < found.d) { found.d = d; found.s = a.s + (b.s - a.s) * t; found.y = a.y + (b.y - a.y) * t; }
+// Which pieces of a road (from point i - 1 to i) pass through a cell of the plane. The bridge is no ground, so it is in none.
+const CELL = 32, cells = new Map(), key = (i, j) => i * 4096 + j;
+for (const [road, { points }] of [['climb', CLIMB], ['crossing', CROSSING]]) for (let i = 1; i < points.length; i++) {
+  const p = points[i]; if (road === 'crossing' && crossingKind((p.s + points[i - 1].s) / 2) === 'bridge') continue; const half = road === 'climb' || crossingKind(p.s) === 'asphalt' ? ROAD_HALF : LANE_HALF;
+  const piece = { a: points[i - 1], b: p, road, half }, k = key(Math.floor(p.x / CELL), Math.floor(p.z / CELL)), own = cells.get(k); if (own) own.push(piece); else cells.set(k, [piece]);
+}
+
+const found = { d: 0, s: 0, y: 0, half: ROAD_HALF, road: 'climb' }; // handed out again and again
+function measure({ a, b, road, half }, x, z) {
+  const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)), d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+  if (d < found.d) { found.d = d; found.s = a.s + (b.s - a.s) * t; found.y = a.y + (b.y - a.y) * t; found.road = road; found.half = half; }
 }
 /**
  * The road nearest to a place, or null when there is none within reach. The answer is one object that the next call fills anew.
- * @returns {{d: number, s: number, y: number} | null} metres to its middle (in a turning place 0, or to 2 m inside its rim), along it, and its height
+ * @param {string} [only] only this road
+ * @returns {{d: number, s: number, y: number, half: number, road: 'climb' | 'crossing'} | null} metres to its middle (in a turning place 0, or to 2 m inside its rim), along it, its height and half its width
  */
-export function nearRoad(x, z, reach = 260) {
+export function nearRoad(x, z, reach = 260, only = null) {
   found.d = reach; const i = Math.floor(x / CELL), j = Math.floor(z / CELL), n = Math.ceil(reach / CELL) + 1;
-  for (const t of TURNS) { const d = Math.max(0, Math.hypot(x - t.x, z - t.z) - t.r + ROAD_HALF); if (d < found.d) { found.d = d; found.s = t.s; found.y = t.y; } }
+  if (only !== 'crossing') for (const t of TURNS) { const d = Math.max(0, Math.hypot(x - t.x, z - t.z) - t.r + ROAD_HALF); if (d < found.d) { found.d = d; found.s = t.s; found.y = t.y; found.road = 'climb'; found.half = ROAD_HALF; } }
   // Ring by ring outwards: a ring further off than what was found cannot hold anything nearer.
-  for (let r = 0; r <= n && (r - 1) * CELL - STEP <= found.d; r++) for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v += Math.abs(u) === r ? 1 : 2 * r || 1) { const a = cells.get(key(i + u, j + v)); if (a) for (const k of a) measure(k, x, z); }
+  for (let r = 0; r <= n && (r - 1) * CELL - STEP <= found.d; r++) for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v += Math.abs(u) === r ? 1 : 2 * r || 1) { const own = cells.get(key(i + u, j + v)); if (own) for (const piece of own) if (!only || piece.road === only) measure(piece, x, z); }
   return found.d < reach ? found : null;
 }
+/** Metres to the nearest road's edge, below 0 on it; `reach` where there is none so near. */
+export const besideRoad = (x, z, reach) => { const road = nearRoad(x, z, reach + ROAD_HALF); return road ? Math.min(reach, road.d - road.half) : reach; };
 
 const PULL = 3, pulled = { lift: 0, near: 0 }; let lifts = null; // every sixth metre is enough for that
 /**

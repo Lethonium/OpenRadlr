@@ -4,7 +4,7 @@ import { BAY_GROUND } from '../worlds/bay/ground.js';
 import { melt, shoreDist } from './coast.js';
 import { areaOf, outside } from './grid.js';
 import { massifHeight, SUMMIT } from './massif.js';
-import { nearRoad, TURNS } from './roads.js';
+import { crossingKind, nearRoad, TURNS } from './roads.js';
 import { levelled } from './pads.js';
 import { faces, mountainBank, plainHeight, roadAsks } from './sketch.js';
 export { SEA_BED } from './sketch.js';
@@ -30,13 +30,28 @@ function roadLand(x, z) {
   const { lift, near } = roadAsks(x, z), land = near < FLANK[1] ? 1 - smoothstep(...FLANK, near) : 0; if (!land) return faces(x, z, plainHeight(x, z), near);
   const y = massifHeight(x, z) + lift, rough = smoothstep(6, 60, near), flank = y + rough * (3 * N.fbm(x * 0.009, z * 0.009, 3) + 1.1 * N.fbm(x * 0.05, z * 0.05, 2));
   const own = land === 1 ? flank : lerp(plainHeight(x, z), near < 60 ? flank : Math.min(flank, mountainBank(x, z) + 60 * smoothstep(100, 60, near)), land), h = levelled(x, z, summitRise(x, z, faces(x, z, own, near))); if (near > 60) return h;
-  const road = nearRoad(x, z, 48); if (!road) return h;
+  const road = nearRoad(x, z, 48, 'climb'); if (!road) return h;
   const { d } = road, off = d < FLAT ? 0 : Math.max(0, d - BANK) + 0.05 * Math.max(0, d - 11) ** 2;
   return road.y + clamp(h - road.y, -off, off);
 }
 
-export function islandShape(x, z) {
+/** The land before the crossing was cut into it: what its line is looked for on, and what the bay's trees and rocks were drawn by lot on. */
+export function wildShape(x, z) {
   const beyond = outside(BAY, x, z); if (beyond === 0) return BAY_GROUND.shape(x, z);
   const own = beyond >= SEAM_M ? 1 : smoothstep(0, seam(x, z), beyond);
   return own === 1 ? roadLand(x, z) : BAY_GROUND.shape(x, z) * (1 - own) + roadLand(x, z) * own;
 }
+
+/** The lane into the bay changes the ground only so far from its middle (m). */
+export const LANE_REACH = 8;
+/**
+ * The crossing cut into the land h. Beside the asphalt a bank as along the climb; beside the lane a steeper one, so that everything is over
+ * within LANE_REACH.
+ */
+export function crossed(x, z, h) {
+  const road = nearRoad(x, z, 48, 'crossing'); if (!road) return h; const { d, y, s } = road;
+  if (crossingKind(s) !== 'lane') { const off = Math.max(0, d - BANK), own = y + clamp(h - y, -off, off), climb = nearRoad(x, z, 6, 'climb')?.d ?? 6; return climb < 6 ? lerp(h, own, smoothstep(FLAT, 6, climb)) : own; } // at the fork the climb goes on as it is
+  if (d >= LANE_REACH) return h; const off = 1.5 * Math.max(0, d - 1.7); return lerp(y + clamp(h - y, -off, off), h, smoothstep(6, LANE_REACH, d));
+}
+
+export const islandShape = (x, z) => crossed(x, z, wildShape(x, z));

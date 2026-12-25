@@ -225,6 +225,10 @@ bay-mountain: ## Grow the mountain of the bay's islands (tools/bay-mountain.mjs)
 bay-climb: ## Trace the climb of the bay's islands on the bare mountain (tools/bay-climb.mjs)
 	$(NODE) tools/bay-climb.mjs
 
+.PHONY: bay-crossing
+bay-crossing: ## Trace the crossing of the bay's islands: road, high bridge and lane (tools/bay-crossing.mjs)
+	$(NODE) tools/bay-crossing.mjs
+
 .PHONY: bay-ground
 bay-ground: ## Compute the ground files of the bay's island (tools/bay-ground.mjs)
 	$(NODE) tools/bay-ground.mjs
