@@ -15,8 +15,8 @@ import { CELL, cheapest, evened, graded, gridOf, lengthOf, radiusAt, STEP, writt
 
 const OUT = new URL("../client/public/bay/src/island/forestLines.js", import.meta.url);
 
-/** The bridge: straight between its two ends, x, z, height. It lands north of the round. */
-const BRIDGE = [[-236, 1046, 17.5], [-228, 1402, 16.5]];
+/** The bridge: straight between its two ends, x, z, height, and how much its middle is raised (m), as carpenters build it. It lands north of the round. */
+const BRIDGE = [[-236, 1046, 17.5], [-228, 1402, 16.5]], CAMBER = 1.6;
 /** Where the lane may leave The Bay's south path, in metres along its lap. */
 const LEAVE = { from: 2570, to: 2760 };
 /** Where lane and round meet. */
@@ -81,7 +81,7 @@ const down = lane();
 const [north, south] = [BRIDGE[1], BRIDGE[0]];
 const meet = ring[0];
 const landing = evened(Array.from({ length: 21 }, (_, i) => { const t = i / 20; return [0, 1].map((j) => lerp(north[j], meet[j], t)); }));
-const over = evened(BRIDGE);
+const over = evened(BRIDGE).map(([x, z, y], i, { length }) => [x, z, y + CAMBER * (1 - ((2 * i) / (length - 1) - 1) ** 2)]);
 const line = [...down, ...over.slice(1), ...graded(landing, { shape: wildShape, first: north[2], last: meet[2] }).slice(1)];
 
 function report(name, points, skip = () => false) {

@@ -1,6 +1,6 @@
 // Wind and the catamaran. The sail trims itself; the skipper steers and decides how much sail stands.
 import * as THREE from '../../../lib/three.module.min.js';
-import { Boat } from '../../player.js'; import { clamp, lerp, smoothstep } from '../../core/noise.js'; import { airUnder } from '../crossing/bridge.js'; import { seaLimit } from '../../island/bounds.js';
+import { Boat } from '../../player.js'; import { clamp, lerp, smoothstep } from '../../core/noise.js'; import { airUnder } from '../crossing/bridges.js'; import { seaLimit } from '../../island/bounds.js';
 const _limit = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Wind { // blows from `from` (yaw towards which one would look to face it), slowly veering, with gusts
   constructor() { this.from = -1.35; this.speed = 6; this.t = 0; }
