@@ -31,7 +31,7 @@ would neither load in time nor fit into a phone.
   (`island/shape.js`), and level places for houses are cut in (`island/pads.js`).
 - **Finished areas are made by the worker too.** It sows the plants (`island/sow.js`: every cell of 16 m draws its own lots) and
   builds the houses as plain arrays (`island/sites.js`); the page hands them to the graphics card step by step.
-- **Woods and houses from afar.** `ground/crowns.bin` (129 kB) keeps 14,000 trees of the finished areas. From another area
+- **Woods and houses from afar.** `ground/crowns.bin` (192 kB) keeps 21,000 trees of the finished areas. From another area
   each is the picture it is from 170 m on anyway, and a house is a block with its roof, so nothing jumps when an area comes in.
 - **The bay's rim is the island's.** The bay's height file stays as it came, because its lots hang on it, and its plants are
   still drawn on it. When the area is made, the land beyond its water, paths and houses is replaced by the island's own form
