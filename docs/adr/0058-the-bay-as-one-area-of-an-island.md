@@ -49,7 +49,7 @@ would neither load in time nor fit into a phone.
 
 - An area can be finished on its own and replaces its plain form without touching the others.
 - The first visit downloads 5 MB of heights. Each further finished area adds up to that, but only when somebody goes there.
-- Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-crossing bay-terraces bay-ground bay-routes`.
+- Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-crossing bay-terraces bay-lane bay-ground bay-routes`.
 - Changing the bay's shape by a hair moves its trees. `client/test/bay/heightFile.test.js` fails until the files are
   made again.
 - Lots drawn from one long sequence are fragile. New areas draw theirs per place.

@@ -3,6 +3,7 @@
 import { clamp, makeNoise, rng, smoothstep } from '../../core/noise.js';
 import { areaAt } from '../../island/grid.js';
 import { CLIMB, CROSSING, crossingKind, LANE_HALF, nearRoad, ROAD_HALF, trodden, TURNS } from '../../island/roads.js';
+import { LANE_WALLS } from '../../island/laneLines.js';
 import { islandShape } from '../../island/shape.js';
 
 const PIECE = 40, STEPS = [2, 4, 8], LIFT = 0.024, ACROSS = [-1, -0.55, 0, 0.55, 1].map((k) => k * (ROAD_HALF + 0.3));
@@ -110,8 +111,17 @@ export const REST = [[684, 697], [931, 951]];
 const PARAPET = 2.42, FLARE = 10, LANE_WALL = LANE_HALF + 0.75, BANK = 1.3;
 export function crossingWalls() {
   const out = [-1, 1].flatMap((side) => [{ from: BRIDGE.from - 14, to: BRIDGE.from - 0.3, side, off: (s) => PARAPET + (WALL.off - PARAPET) * smoothstep(BRIDGE.from - 2, BRIDGE.from - 12, s) }, { from: BRIDGE.to + 0.3, to: BRIDGE.to + FLARE, side, off: (s) => PARAPET + (LANE_WALL - PARAPET) * smoothstep(BRIDGE.to, BRIDGE.to + FLARE, s) }]);
+  for (const [side, from, to] of LANE_WALLS) out.push({ from, to, side, off: () => LANE_WALL });
+  return out;
+}
+/**
+ * Where the lane needs a wall: [side, from, to] in metres from the fork. Asking the bay's old ground for that takes most of a second, so tools/bay-lane.mjs
+ * writes the answer to island/laneLines.js and rides read it there.
+ */
+export function cutStretches() {
+  const out = [], cm = (v) => +v.toFixed(2);
   for (const side of [-1, 1]) {
-    let from = -1, to = -1; const end = () => { if (from >= 0 && to - from > 7) out.push({ from: from - 1.5, to: to + 1.5, side, off: () => LANE_WALL }); from = -1; };
+    let from = -1, to = -1; const end = () => { if (from >= 0 && to - from > 7) out.push([side, cm(from - 1.5), cm(to + 1.5)]); from = -1; };
     for (const { s, y } of CROSSING.points) { if (s < BRIDGE.to + FLARE + 4 || s > CROSSING.length - 14) continue; const bank = Math.abs(y - islandShape(...OVER.beside(s, side * (LANE_HALF + 4)))); if (bank < BANK || (side > 0 && REST.some(([a, b]) => s > a && s < b)) || runs.n2(s / 34, 40 + side * 9.7) < -0.12) continue; if (from >= 0 && s - to > 5) end(); if (from < 0) from = s; to = s; }
     end();
   }

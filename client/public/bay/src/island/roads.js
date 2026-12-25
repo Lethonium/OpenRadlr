@@ -58,7 +58,7 @@ for (const [road, { points }] of [['climb', CLIMB], ['crossing', CROSSING]]) for
 
 const found = { d: 0, s: 0, y: 0, half: ROAD_HALF, road: 'climb' }; // handed out again and again
 function measure({ a, b, road, half }, x, z) {
-  const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)), d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+  const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)), u = x - a.x - dx * t, v = z - a.z - dz * t, d = Math.sqrt(u * u + v * v); // asked so often that Math.hypot is too slow
   if (d < found.d) { found.d = d; found.s = a.s + (b.s - a.s) * t; found.y = a.y + (b.y - a.y) * t; found.road = road; found.half = half; }
 }
 /**

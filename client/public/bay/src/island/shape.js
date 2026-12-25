@@ -45,11 +45,14 @@ export function firstShape(x, z) {
 
 // What is kept of it: lines of [x, z, metres to each side]. Beyond them the hills go over into the island's own form within RUN_OUT metres, so that nothing shows where the bay's square ended.
 const KEPT = [[[-140, 225, 95], [-255, 40, 105], [-205, -130, 105], [-50, -245, 110], [110, -330, 125], [350, -300, 100], [470, -130, 130], [560, 90, 80]], [[-140, 225, 95], [0, 245, 95], [170, 300, 110], [330, 300, 85], [425, 290, 48]], [[-100, 30, 180], [420, 30, 180]]], LANE_KEPT = 45, RUN_OUT = 150;
+// The square around the lane: whoever is further from it need not look for the lane.
+const LANE = CROSSING.points.filter(({ s }) => s > CROSSING.bridge.to - 60), [WEST, NORTH] = ['x', 'z'].map((key) => Math.min(...LANE.map((p) => p[key]))), [EAST, SOUTH] = ['x', 'z'].map((key) => Math.max(...LANE.map((p) => p[key])));
+const toLane = (x, z) => Math.max(WEST - x, x - EAST, NORTH - z, z - SOUTH); // metres it is away at least
 /** Metres to what is kept of the bay, 0 or less in it. */
 export function outOfBay(x, z) {
   if (x < -1000 || x > 900 || z < -800 || z > 900) return 1e3; let far = 1e3;
-  for (const line of KEPT) for (let i = 1; i < line.length; i++) { const [ax, az, ar] = line[i - 1], [bx, bz, br] = line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); far = Math.min(far, Math.hypot(x - ax - dx * t, z - az - dz * t) - lerp(ar, br, t)); }
-  const lane = nearRoad(x, z, LANE_KEPT + RUN_OUT + 40, 'crossing'); if (lane && lane.s > CROSSING.bridge.to - 60) far = Math.min(far, lane.d - LANE_KEPT); return far;
+  for (const line of KEPT) for (let i = 1; i < line.length; i++) { const [ax, az, ar] = line[i - 1], [bx, bz, br] = line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); const u = x - ax - dx * t, v = z - az - dz * t; far = Math.min(far, Math.sqrt(u * u + v * v) - lerp(ar, br, t)); }
+  if (far <= 0 || toLane(x, z) > LANE_KEPT + far) return far; const lane = nearRoad(x, z, LANE_KEPT + Math.min(far, RUN_OUT + 40), 'crossing'); if (lane && lane.s > CROSSING.bridge.to - 60) far = Math.min(far, lane.d - LANE_KEPT); return far;
 }
 /** 0 where the bay is as it came, 1 where the island's own form has taken its place. */
 const rimExact = (x, z) => { const far = outOfBay(x, z); return far <= 0 ? 0 : smoothstep(0, RUN_OUT, far + 45 * N.fbm(x * 0.006, z * 0.006, 3) * smoothstep(0, 50, far)); };

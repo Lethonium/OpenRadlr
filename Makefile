@@ -233,6 +233,10 @@ bay-crossing: ## Trace the crossing of the bay's islands: road, high bridge and 
 bay-terraces: ## Lay out the olive terraces of the bay's island (tools/bay-terraces.mjs)
 	$(NODE) tools/bay-terraces.mjs
 
+.PHONY: bay-lane
+bay-lane: ## Look up what the crossing of the bay's islands needs to know of the land (tools/bay-lane.mjs)
+	$(NODE) tools/bay-lane.mjs
+
 .PHONY: bay-ground
 bay-ground: ## Compute the ground files of the bay's island (tools/bay-ground.mjs)
 	$(NODE) tools/bay-ground.mjs

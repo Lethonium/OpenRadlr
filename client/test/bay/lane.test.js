@@ -4,10 +4,11 @@ import { test } from "node:test";
 
 import { Heightfield } from "../../public/bay/src/core/heightfield.js";
 import { areaHeights } from "../../public/bay/src/island/areaHeights.js";
+import { JOIN_Y, JOINED, LANE_WALLS } from "../../public/bay/src/island/laneLines.js";
 import { areaOf, HALF, RES } from "../../public/bay/src/island/grid.js";
 import { CLIMB, CROSSING, crossingKind, LANE_HALF, nearRoad, ROAD_HALF, TURNS } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
-import { crossingAt, crossingWalls, laneMap, makeLane, makeRoad, walledStretches } from "../../public/bay/src/worlds/road/make.js";
+import { crossingAt, crossingWalls, cutStretches, laneMap, makeLane, makeRoad, walledStretches } from "../../public/bay/src/worlds/road/make.js";
 import { SHRINE, STRAIT } from "../../public/bay/src/worlds/crossing/wayside.js";
 import { asNow, fieldOf } from "./land.js";
 
@@ -185,6 +186,13 @@ test("beyond the bridge the way is unpaved, with walls where it was cut into the
     const [red, , blue] = map.subarray((Math.floor((p.z - village.z + HALF) / px) * 1024 + Math.floor((p.x - village.x + HALF) / px)) * 4);
     assert.ok(red > 200 && blue === 0, `${p.s}: ${red}, ${blue}`);
   }
+});
+
+test("the lane's walls and the fork's heights in the file are those of the land (else: make bay-lane)", () => {
+  assert.deepEqual(LANE_WALLS, cutStretches());
+  const near = CROSSING.points.filter(({ s }) => s < JOINED);
+  assert.equal(JOIN_Y.length, near.length);
+  near.forEach((p, i) => assert.ok(Math.abs(JOIN_Y[i] - islandShape(p.x, p.z)) < 0.006, `${p.s} m`));
 });
 
 test("on foot one gets off the lane every few metres", () => {

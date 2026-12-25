@@ -4,8 +4,8 @@
  * `routes/drafts/over-the-bridge.json` is made from this line (tools/bay-routes.mjs). x east, z south, metres.
  * Where it shares a road with The Climb or The Bay it is exactly on their lines, so riders of all routes fit together.
  */
+import { JOIN_Y, JOINED } from "../../bay/src/island/laneLines.js";
 import { CLIMB, CROSSING, crossingKind } from "../../bay/src/island/roads.js";
-import { islandShape } from "../../bay/src/island/shape.js";
 import { FROM_PORT, TO_PORT } from "./climbLoop.js";
 import { measuredLap } from "./lap.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "./pathLoop.js";
@@ -24,16 +24,18 @@ const nearest = (from, to) => {
 };
 export const BEACH_OUT = nearest(0, 400), BEACH_HOME = nearest(1800, 2800);
 
-/** So far behind the fork the ground is still the climb's, whose slope the road takes over. */
-const JOINED = 30;
 /** Metres before and after the junction at the beach that the turn takes. */
 const CORNER = 6;
-const bayPoint = (s) => ({ ...placeAt(s), y: heightAt(s) });
+/** A place of The Bay's loop. Its height is looked up when somebody asks: all 1,400 of them would hold up every start by half a second. */
+function bayPoint(s) {
+  let y = null;
+  return { ...placeAt(s), get y() { return (y ??= heightAt(s)); } };
+}
 const bayPart = (from, to) => Array.from({ length: Math.floor(to - from) + 1 }, (_, i) => bayPoint(from + i));
 /** The way out: from the port to just before the junction at the beach. Beyond the bridge it is unpaved and lies on the ground. */
 const ROAD = CLIMB.points.filter(({ s }) => s > 7 && s < FORK_AT - 1);
-const WAY = [...ROAD, ...CROSSING.points.filter(({ s }) => s < CROSSING.length - CORNER).map((p) => {
-  if (p.s < JOINED) return { ...p, y: islandShape(p.x, p.z) };
+const WAY = [...ROAD, ...CROSSING.points.filter(({ s }) => s < CROSSING.length - CORNER).map((p, i) => {
+  if (p.s < JOINED) return { ...p, y: JOIN_Y[i] };
   return crossingKind(p.s) === "lane" ? { ...p, kind: "path" } : p;
 })];
 
@@ -43,7 +45,7 @@ function turn(a, b) {
   return Array.from({ length: n - 1 }, (_, i) => {
     const t = (i + 1) / n;
     const mix = (key) => (1 - t) ** 2 * a[key] + 2 * t * (1 - t) * MEET[key] + t ** 2 * b[key];
-    return { x: mix("x"), z: mix("z"), y: mix("y"), kind: "path" };
+    return { x: mix("x"), z: mix("z"), get y() { return mix("y"); }, kind: "path" };
   });
 }
 const LANE_END = WAY.at(-1);
