@@ -8,6 +8,11 @@ import { besideRoad } from './roads.js';
  * @property {(x: number, z: number, h: number) => number} wood 0...1 how close the trees stand
  * @property {(x: number, z: number, h: number) => number} scrub 0...1 how much of the ground bushes cover
  * @property {(x: number, z: number, h: number) => number} stony 0...1 how much bare rock there is
+ * @property {(x: number, z: number, h: number) => number | null} [oaks] 0...1 how many of the trees are holm oaks; without it that goes by height
+ * @property {(x: number, z: number, h: number) => number} [tall] how tall they are, 1 = as on the mountain
+ * @property {(x: number, z: number) => number} [apart] how far they keep from each other, 1 = their crowns just touch
+ * @property {(x: number, z: number) => number} [closed] 0...1 how much more trees there are beside its ways, so that the crowns meet above them
+ * @property {(x: number, z: number, h: number) => number} [wind] 0...1 how many the wind has bent
  * @property {(x: number, z: number, h: number) => number} [green] 0...1 how much of the usual grass there is
  * @property {{x: number, z: number, r: number, grass?: boolean}[]} free circles in which nothing is sown; grass: except grass and herbs
  * @property {[name: string, seed: number, build: Function, ...args: any[]][]} sites what is built (island/sites.js)

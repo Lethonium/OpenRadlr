@@ -4,11 +4,11 @@ import { clamp, lerp, smoothstep, makeNoise } from '../../core/noise.js';
 import { K, CI, CELL, FINE, push } from './vegetation-cover.js';
 import { Hash } from './vegetation-forest.js';
 import { inTheWay, nearDeck } from './decks.js';
-import { besideRoad, CROSSING, nearRoad } from '../../island/roads.js';
-// A strip of grass is left between the wheel tracks of the unpaved lane, here and there.
+import { besideRoad, CROSSING, LANE_HALF, nearRoad } from '../../island/roads.js';
+// A strip of grass is left between the wheel tracks of the unpaved lanes, here and there.
 const _strip = makeNoise(58);
 const onRoad = (x, z, m) => besideRoad(x, z, m + 0.01) < m;
-const strip = (x, z) => { const road = nearRoad(x, z, 0.26); return !!(road && road.road === 'crossing' && road.s > CROSSING.bridge.to + 6 && _strip.n2(road.s * 0.045, 3) > -0.1); };
+const strip = (x, z) => { const road = nearRoad(x, z, 0.26); return !!(road && road.half === LANE_HALF && !(road.road === 'crossing' && road.s <= CROSSING.bridge.to + 6) && _strip.n2(road.s * 0.045, 3) > -0.1); };
 const N = makeNoise(57), UP = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3(), TAU = Math.PI * 2, FLAT = { x: 0, y: 1, z: 0 };
 const DRY = [0.40, 0.32, 0.17], FRESH = [0.27, 0.29, 0.10];
 export function putShrub(T, s, nr = FLAT) { push(T, s.kind === 'palm' ? K.palm : K.shrub, CI[s.kind], s.x, s.y - 0.04 * s.s, s.z, nr, s.s, s.kind === 'palm' ? 1 : s.sy, 0.45, s.yaw, ...s.col); }

@@ -1,22 +1,26 @@
-// What stands beside the way between the two islands: signposts at both ends, a bench above the strait, and a wayside shrine where the bay comes into view.
-import { CROSSING, LANE_HALF, TURNS } from '../../island/roads.js';
+// What stands beside the ways between the islands: signposts at their ends, a bench above the strait, and a wayside shrine where the bay comes into view.
+import { CROSSING, FOREST_LANE, FOREST_ROUND, LANE_HALF, TURNS } from '../../island/roads.js';
 import { SQUARE_AT } from '../../island/climbLine.js';
-import { crossingAt } from '../road/make.js';
+import { crossingAt, wayAt } from '../road/make.js';
 import { C, WALLS } from '../bay/buildings-kit.js';
 import { stoneSeat } from '../bay/buildings-hill.js';
 import { signpost } from '../bay/buildings-parts.js';
 
 /** A place s metres from the fork and off metres to the right, with the yaw that looks away from the road there. */
-const beside = (s, off) => { const p = crossingAt(s, {}), side = Math.sign(off); return { x: p.x - p.dz * off, z: p.z + p.dx * off, yaw: Math.atan2(p.dz * side, -p.dx * side) }; };
+const besideWay = (p, off) => { const side = Math.sign(off); return { x: p.x - p.dz * off, z: p.z + p.dx * off, yaw: Math.atan2(p.dz * side, -p.dx * side) }; }, beside = (s, off) => besideWay(crossingAt(s, {}), off);
 const END = CROSSING.length, FORK_POST = beside(30, -4.5), COAST_POST = beside(END - 7, -2.3), [PORT, SUMMIT] = TURNS;
 /** The bench above the strait and the shrine: where they stand, and where one looks from there. */
 export const STRAIT = { ...beside(690, LANE_HALF + 1.6), yaw: 1.95 }, SHRINE = beside(938, LANE_HALF + 2);
 
 const BRIDGE = crossingAt((CROSSING.bridge.from + CROSSING.bridge.to) / 2, {});
+const mid = ({ points }, s) => { const { x, z } = points.find((p) => p.s >= s); return [x, z]; };
 /** The arms of the signposts: what is written on them and where they point. */
-export const SIGN_TO = { summit: ['Summit', SUMMIT.x, SUMMIT.z], bridge: ['High Bridge', BRIDGE.x, BRIDGE.z], village: ['Village', ...SQUARE_AT], port: ['Fishing Port', PORT.x, PORT.z], bay: ['The Bay', -90, 200], jetty: ['The Jetty', -105, 190], beach: ['Beach', -226, 30] };
+export const SIGN_TO = { summit: ['Summit', SUMMIT.x, SUMMIT.z], bridge: ['High Bridge', BRIDGE.x, BRIDGE.z], village: ['Village', ...SQUARE_AT], port: ['Fishing Port', PORT.x, PORT.z], bay: ['The Bay', -90, 200], jetty: ['The Jetty', -105, 190], beach: ['Beach', -226, 30], timber: ['Timber Bridge', ...mid(FOREST_LANE, (FOREST_LANE.bridge.from + FOREST_LANE.bridge.to) / 2)], forest: ['Forest Island', ...mid(FOREST_LANE, FOREST_LANE.length)], gorge: ['The Gorge', ...mid(FOREST_ROUND, 380)], cove: ['Pebble Cove', ...mid(FOREST_ROUND, 1060)], neck: ['The Neck', ...mid(FOREST_ROUND, 2160)] };
 function forkPost(K, { heightfield }) { signpost(K, heightfield, FORK_POST.x, FORK_POST.z, [SIGN_TO.bridge, SIGN_TO.bay, SIGN_TO.village, SIGN_TO.port]); }
 function coastPost(K, { heightfield }) { signpost(K, heightfield, COAST_POST.x, COAST_POST.z, [SIGN_TO.jetty, SIGN_TO.beach, SIGN_TO.bridge, SIGN_TO.village]); }
+/** Where the lane to Forest Island leaves The Bay's south path. */
+const SOUTH_POST = besideWay(wayAt('forest-lane', 7), -2.3);
+function southPost(K, { heightfield }) { signpost(K, heightfield, SOUTH_POST.x, SOUTH_POST.z, [SIGN_TO.timber, SIGN_TO.forest, SIGN_TO.jetty]); }
 const lowest = (hf, x, z, r) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => hf.heightAt(x + a, z + b)));
 function straitBench(K, { heightfield: hf }) { const { x, z, yaw } = STRAIT; K.frame(x, (hf.heightAt(x, z) + lowest(hf, x, z, 0.7)) / 2, z, yaw, 0); stoneSeat(K.s); }
 
@@ -36,6 +40,6 @@ function shrine(K, { heightfield: hf }) {
 /** On Mountain Island's side and above the strait: in the village's square. */
 export const STRAIT_SITES = [['fork-post', 2301, forkPost], ['strait-bench', 2311, straitBench]];
 /** In the bay's square. */
-export const LANE_SITES = [['shrine', 2321, shrine], ['coast-post', 2331, coastPost]];
+export const LANE_SITES = [['shrine', 2321, shrine], ['coast-post', 2331, coastPost], ['south-post', 2341, southPost]];
 /** Where nothing may grow or lie, by square. */
-export const STRAIT_FREE = [{ x: FORK_POST.x, z: FORK_POST.z, r: 1.4 }, { x: STRAIT.x, z: STRAIT.z, r: 2.4, grass: true }], LANE_FREE = [{ ...SHRINE, r: 2.6 }, { ...beside(944.5, LANE_HALF + 1.7), r: 2.4 }, { ...COAST_POST, r: 1.2 }];
+export const STRAIT_FREE = [{ x: FORK_POST.x, z: FORK_POST.z, r: 1.4 }, { x: STRAIT.x, z: STRAIT.z, r: 2.4, grass: true }], LANE_FREE = [{ ...SHRINE, r: 2.6 }, { ...beside(944.5, LANE_HALF + 1.7), r: 2.4 }, { ...COAST_POST, r: 1.2 }, { ...SOUTH_POST, r: 1.2 }];

@@ -101,10 +101,11 @@ function banked(x, z, h) {
   const ledge = y - LEDGE.fall * Math.max(0, d - 1.5), k = own < ledge && toRight(x, z, s) ? smoothstep(LEDGE.from, LEDGE.from + 6, s) * smoothstep(LEDGE.to, LEDGE.to - 6, s) : 0; return k ? lerp(own, ledge, k * smoothstep(LANE_REACH, LEDGE.wide, d)) : own;
 }
 
+const SHOULDER = 5.8; // metres from the way's middle: so wide that one can still get back up from its edge
 /** Beside the ways of Forest Island: a bank where the ground rises, a shoulder where it falls away, and everything over within LANE_REACH. */
 function trail(x, z, h) {
   const road = nearRoad(x, z, LANE_REACH, 'forest'); if (!road) return h; const { d, y } = road, own = y + clamp(h - y, -LEDGE.fall * Math.max(0, d - 1.5), 1.5 * Math.max(0, d - 1.7));
-  return h > y ? lerp(own, h, smoothstep(6, LANE_REACH, d)) : lerp(h, own, smoothstep(LANE_REACH, LEDGE.wide, d));
+  return h > y ? lerp(own, h, smoothstep(6, LANE_REACH, d)) : lerp(h, own, smoothstep(LANE_REACH, SHOULDER, d));
 }
 
 export const islandShape = (x, z) => crossed(x, z, wildShape(x, z));
