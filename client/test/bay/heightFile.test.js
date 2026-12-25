@@ -65,7 +65,7 @@ test("an area is sampled from corner to corner", () => {
 
 const ON_THE_CLIMB = ["terraces", "village", "west-flank", "mountain", "summit"];
 const BESIDE_IT = ["south-cape"]; // the same island, without the road
-const AROUND = ["north-islets", "inner-sea", "bay-south"]; // seen from the bay, not yet planted
+const AROUND = ["north-islets", "inner-sea", "bay-south", "forest"]; // seen from the bay, not yet planted
 
 for (const id of ["bay", ...ON_THE_CLIMB, ...AROUND])
   test(`the committed file of ${id} matches the code`, async () => {

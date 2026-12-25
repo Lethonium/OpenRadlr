@@ -7,7 +7,7 @@ export const LOAD_M = 500, DROP_M = 620;
 const COLUMNS = 5, REACH_M = (COLUMNS * AREA_M) / 2;
 // finished: has plants, rocks and buildings. file: its heights are a file in bay/ground/, as they are for the bay's neighbours; else they are
 // computed on the device. open: sea with next to no land, seen from afar only.
-const FINISHED = new Set(['bay', 'terraces', 'village', 'west-flank', 'summit', 'mountain', 'south-cape']), FILES = new Set([...FINISHED, 'north-islets', 'inner-sea', 'bay-south']);
+const FINISHED = new Set(['bay', 'terraces', 'village', 'west-flank', 'summit', 'mountain', 'south-cape']), FILES = new Set([...FINISHED, 'north-islets', 'inner-sea', 'bay-south', 'forest']);
 const NAMES = [['sea-1', 'sea-2', 'sea-3', 'sea-4', 'sea-5'], ['summit', 'mountain', 'north-islets', 'bird-island', 'sea-6'], ['west-flank', 'village', 'bay', 'inner-sea', 'beach-north'], ['south-cape', 'terraces', 'bay-south', 'harbour', 'beach'], ['sea-7', 'wreck', 'forest', 'forest-east', 'sea-8']];
 export const AREAS = Object.freeze(NAMES.flatMap((row, j) => row.map((id, i) => Object.freeze({ id, x: (i - 2) * AREA_M, z: (j - 2) * AREA_M, file: FILES.has(id), finished: FINISHED.has(id), open: id.startsWith('sea-') }))));
 export const areaOf = (id) => AREAS.find((area) => area.id === id);

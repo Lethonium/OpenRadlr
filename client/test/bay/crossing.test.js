@@ -69,13 +69,13 @@ test("the ground carries road and lane, flat across", () => {
   });
 });
 
-test("the bay's own ground changes only close to the lane", () => {
+test("the bay's own ground changes only close to a lane", () => {
   let changed = 0;
   for (let x = -640; x <= 640; x += 7)
     for (let z = -640; z <= 640; z += 7) {
       const same = islandShape(x, z) === wildShape(x, z);
       if (!same) changed++;
-      if ((nearRoad(x, z, 60, "crossing")?.d ?? 60) >= LANE_REACH) assert.ok(same, `${x}, ${z}`);
+      if ((nearRoad(x, z, 60, "lanes")?.d ?? 60) >= LANE_REACH) assert.ok(same, `${x}, ${z}`);
     }
   assert.ok(changed > 50, `${changed}`);
 });

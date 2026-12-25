@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 
 import { onOldGround, RIM, settled } from "../../public/bay/src/island/bayLand.js";
-import { CROSSING, crossingKind, LANE_HALF, nearRoad } from "../../public/bay/src/island/roads.js";
+import { LANE_HALF, LANES, nearRoad } from "../../public/bay/src/island/roads.js";
 import { islandShape, outOfBay, rimAt } from "../../public/bay/src/island/shape.js";
 import * as layout from "../../public/bay/src/worlds/bay/layout.js";
 import { sowRim } from "../../public/bay/src/worlds/bay/rim.js";
@@ -10,9 +10,10 @@ import { groundData } from "../../public/bay/src/worlds/bay/terrain-maps.js";
 import { place } from "../../public/bay/src/worlds/bay/vegetation-forest.js";
 import { asNow, fieldOf } from "./land.js";
 
-const lane = CROSSING.points.filter(({ x, s }) => crossingKind(s) === "lane" && x > -636);
+/** Both lanes, as far as they are in the bay's square. */
+const lane = LANES.flatMap(({ points }) => points).filter(({ x, z }) => x > -636 && z < 636);
 const context = (heightfield) => ({ layout, heightfield, quality: { veg: 1, detail: 1 }, uniforms: { uWind: { value: { x: 1, z: 0.3 } } } });
-const fromLane = (o) => nearRoad(o.x, o.z, 30, "crossing")?.d ?? 30;
+const fromLane = (o) => nearRoad(o.x, o.z, 30, "lanes")?.d ?? 30;
 const where = (o) => `${o.v ?? o.kind} ${o.x} ${o.z} ${o.s} ${o.yaw}`;
 
 let old, field, was, now;
@@ -23,7 +24,7 @@ before(async () => {
   now = onOldGround(context(field), () => place(context(field)));
 });
 
-test("the bay's file has no lane in it, the new land has", () => {
+test("the bay's file has no lanes in it, the new land has", () => {
   let dug = 0;
   for (const p of lane) {
     dug = Math.max(dug, Math.abs(old.heightAt(p.x, p.z) - p.y));
@@ -32,7 +33,7 @@ test("the bay's file has no lane in it, the new land has", () => {
   assert.ok(dug > 2, `${dug}`);
 });
 
-test("the bay's own ground is as it came, except for the lane", () => {
+test("the bay's own ground is as it came, except for the lanes", () => {
   let kept = 0;
   for (let z = -636; z < 640; z += 6) for (let x = -636; x < 640; x += 6) {
     if (outOfBay(x, z) > -8 || fromLane({ x, z }) < 12) continue; // the grid of the rim is 8 m wide

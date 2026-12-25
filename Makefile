@@ -229,6 +229,10 @@ bay-climb: ## Trace the climb of the bay's islands on the bare mountain (tools/b
 bay-crossing: ## Trace the crossing of the bay's islands: road, high bridge and lane (tools/bay-crossing.mjs)
 	$(NODE) tools/bay-crossing.mjs
 
+.PHONY: bay-forest
+bay-forest: ## Trace the ways of Forest Island and the lane to its bridge (tools/bay-forest.mjs)
+	$(NODE) tools/bay-forest.mjs
+
 .PHONY: bay-terraces
 bay-terraces: ## Lay out the olive terraces of the bay's island (tools/bay-terraces.mjs)
 	$(NODE) tools/bay-terraces.mjs
