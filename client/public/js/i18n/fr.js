@@ -1121,7 +1121,6 @@ export default {
   "viewPopover.maxFps120": "120 fps",
   "viewPopover.maxFps60": "60 fps",
   "viewPopover.maxFps30": "30 fps",
-  "viewPopover.maxFpsHint": "Une fréquence plus basse économise l'énergie et garde ton appareil plus frais.",
   "viewPopover.videoQuality": "Qualité vidéo",
   "viewPopover.fpsOff": "Désactivée",
   "viewPopover.fpsOn": "Activée",
