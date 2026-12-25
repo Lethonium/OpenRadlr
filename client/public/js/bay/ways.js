@@ -6,7 +6,8 @@
  * @property {number} length metres of a lap
  * @property {(s: number) => number} wrap
  * @property {(a: number, b: number) => number} gap how far `a` is ahead of `b`, the short way round
- * @property {(s: number) => {x: number, z: number, dx: number, dz: number}} placeAt a place, and the direction of the way there
+ * @property {(s: number) => {x: number, z: number, dx: number, dz: number, kind?: string}} placeAt a place, and the direction of
+ *   the way there; on a "deck" (a boardwalk) the wheels stand at the way's own height
  * @property {(s: number) => number} heightAt
  * @property {(lane: number) => number} aside how far to the right of the line a lane is (metres)
  * @property {boolean} solid the wheels stand at the way's own height, not on the ground: a road's land is made to fit it,

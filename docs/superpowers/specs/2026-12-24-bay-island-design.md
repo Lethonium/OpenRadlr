@@ -125,7 +125,7 @@ are measured.
 
 | Route | Way | Length | Climbing |
 |---|---|---|---|
-| **The Bay** | unchanged | 3.5 km | 87 m |
+| **The Bay** | its footpaths, with boardwalks where they were too steep and as a loop at either end (owner, 2026-12-25) | 3.6 km | 87 m |
 | **The Climb** | Fishing port, terraces, village square, once around the mountain, hairpins on its southern shoulder to the chapel; the same road back down | 14.3 km a lap: 7.1 km up, 7.1 km down | 280 m |
 | **Island Hopping** | Over all four islands and their bridges | 10.8 km | about 200 m |
 | **Forest Round** | Around Forest Island | 2.3 km | about 60 m |
@@ -142,7 +142,7 @@ Tour**, 21 km around the islands.
 - **Into the bay:** two lanes, 2.5 m wide and unpaved, join its paths where the bridges to Mountain Island and Forest Island
   arrive. Island Hopping rides the bay's coast path past the jetty and the beach, together with the riders of The Bay. See
   "The bay itself".
-- `routes/bay.json` keeps its line, length and heights. It becomes a walk over edges of the shared map, out and back on the
+- `routes/bay.json` is made from the riders' line through the bay (`client/public/js/bay/pathLoop.js`). It becomes a walk over edges of the shared map, out and back on the
   same ones, and gains the two junctions, where riders may turn off as on the old island.
 - The climb's way up is one direction of its edges, the way down the other. Its marker belongs to the upward direction only,
   so nothing is counted twice.

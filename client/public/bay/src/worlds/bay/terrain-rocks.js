@@ -3,7 +3,7 @@ import * as THREE from '../../../lib/three.module.min.js';
 import { mergeVertices } from '../../../lib/addons/utils/BufferGeometryUtils.js';
 import { rng, smoothstep, clamp, lerp } from '../../core/noise.js';
 import { Levels, sibling } from '../../assets/lod.js';
-import * as L from './layout.js'; import { N, BED, karstAt } from './terrain-maps.js';
+import { inTheWay } from './decks.js'; import * as L from './layout.js'; import { N, BED, karstAt } from './terrain-maps.js';
 const n3 = (x, y, z, o = 3) => (N.fbm(x + z * 0.37, y - z * 0.61, o) + N.fbm(y + 17 + x * 0.29, z + x * 0.53, o) + N.fbm(z - 9 - y * 0.41, x - y * 0.33 + 5, o)) / 1.8;
 const hash = (a, b = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 const smin = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k); return lerp(b, a, h) - k * h * (1 - h); };
@@ -49,7 +49,7 @@ export function placeRocks(ctx, D, lines) {
   // 6. boulders on the sea bed
   for (let i = 0; i < 900 * q; i++) { const x = R.range(-230, 430), z = R.range(-250, 330), h = at(x, z); if (h > -1.2 || h < -14 || L.sandy(x, z) > 0.2) continue; if (N.fbm(x * 0.03, z * 0.03 + 4, 3) < R.range(-0.05, 0.4)) continue; if (Math.hypot(x - L.WRECK.x, z - L.WRECK.z) < 11) continue; const s = Math.min(pow(0.4, 2.2, 0.55), -h * 0.45); if (berth(x, z, s)) continue; put(karstAt(x, z) > 0.5 ? 'block' : 'slab', x, z, s, { sink: R.range(0.5, 0.8) }); }
   for (let i = out.length - 1; i >= 0; i--) { const o = out[i]; if (o.x > 280 && (!L.isClear(o.x, o.z, o.s * 0.95) || L.pathDist(o.x, o.z) < o.s * 1.4 + 0.9) && L.isClear(o.x, o.z, o.s * 0.95, L.OLD_PATHS)) out.splice(i, 1); } // in the way of the path to the bridge
-  isleRocks(); void hf; return out;
+  isleRocks(); void hf; return out.filter((o) => !inTheWay(o.x, o.z, o.s * 1.1, o.y + o.s * 0.8));
   function isleRocks() {
     isles = true; R = rng(5151); const I = L.ISLE, K = L.ROCK, wall = (x, z) => L.olives(x, z) > 0.3;
     for (const l of lines) { if (!there(l.x[0], l.z[0])) continue; const rock = L.onRock(l.x[0], l.z[0]); for (let i = 0; i < l.x.length; i++) { const x0 = l.x[i], z0 = l.z[i]; if (R() > (rock ? 0.09 : 0.13) * q || L.pebbly(x0, z0) > 0.5 || N.fbm(x0 * 0.03, z0 * 0.03, 2) + 0.2 < R.range(-0.35, 0.3)) continue; const k = karstAt(x0, z0), o = lerp(-1.8, 4, Math.pow(R(), 1.2)), x = x0 + l.nx[i] * o, z = z0 + l.nz[i] * o, s = pow(0.42, x0 > 484 ? 2.4 : 1.6); if (!free(x, z, s, true) || at(x, z) > 2.4) continue; put(k > 0.5 ? 'block' : 'slab', x, z, s, { y: Math.max(at(x, z), -s * 0.9) }); for (let j = 0, m = 1 + Math.floor(R() * 3); j < m; j++) { const a = R() * 6.2832, d = s * R.range(0.9, 1.9), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d, c = Math.min(s * 0.6, pow(0.16, 1)); if (at(X, Z) < 1.8 && free(X, Z, c, true)) put(k > 0.5 ? 'block' : 'slab', X, Z, c, { y: Math.max(at(X, Z), -c * 1.6) }); } } }

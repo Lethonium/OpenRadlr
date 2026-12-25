@@ -2,7 +2,7 @@
  * Writes the road map of the bay's island and the routes on it (docs/routes.md, "Road networks"):
  *   routes/maps/bay-island.json    the places and the roads between them
  *   routes/drafts/the-climb.json   The Climb; drafts are not read by the server
- *   routes/bay.json                The Bay: its points stay as they are, only the map and the walk over its roads are added
+ *   routes/bay.json                The Bay: its points, the map and the walk over its roads; name, lanes and the like stay as they are
  * Run it with `make bay-routes` after changing the climb's line (client/public/bay/src/island/roads.js) or the bay's
  * (client/public/js/bay/pathLoop.js), and commit the files; client/test/bay/islandRoutes.test.js fails while they are out of date.
  */
@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { CLIMB } from "../client/public/bay/src/island/roads.js";
 import { CLIMB_LOOP, climbHeightAt, climbPlaceAt } from "../client/public/js/bay/climbLoop.js";
+import { deckOf } from "../client/public/bay/src/worlds/bay/decks.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "../client/public/js/bay/pathLoop.js";
 
 const ROUTES = new URL("../routes/", import.meta.url);
@@ -44,18 +45,33 @@ const nearestOnLoop = (x, z, from, to) => {
   return metres.reduce((best, s) => (away(s) < away(best) ? s : best));
 };
 
-/** The bay's loop runs from the jetty to the harbour, home, on to the outer point and home again. */
+/** The bay's loop runs from the jetty to the harbour, round the boardwalk there, home, on round the outer point and home again. */
 const jetty = placeAt(0);
-const harbourTurn = nearestOnLoop(456.5, -71.6, 0, LOOP_LENGTH / 2);
-const homeAgain = nearestOnLoop(jetty.x, jetty.z, harbourTurn, LOOP_LENGTH - 400);
-const pointTurn = nearestOnLoop(391.5, 283, homeAgain, LOOP_LENGTH);
+/** A boardwalk one rides round: where it leaves the path, where it is back there, and the way between the two sides, which is what the map has as its road. */
+function round(id, from, to) {
+  const { x, z } = deckOf(id).points[0];
+  const passes = Array.from({ length: Math.floor(to - from) }, (_, i) => from + i).filter((s) => Math.hypot(placeAt(s).x - x, placeAt(s).z - z) < 3);
+  const out = nearestOnLoop(x, z, passes[0], passes[0] + 6);
+  const back = nearestOnLoop(x, z, passes.at(-1) - 6, passes.at(-1));
+  const half = (back - out) / 2;
+  const middle = (d) => {
+    const [a, b] = [placeAt(out + d), placeAt(back - d)];
+    return point((a.x + b.x) / 2, (a.z + b.z) / 2, (heightAt(out + d) + heightAt(back - d)) / 2);
+  };
+  return { out, back, far: out + half, points: sampled(0, half, middle) };
+}
+const cove = round("cove", 0, LOOP_LENGTH / 2);
+const homeAgain = nearestOnLoop(jetty.x, jetty.z, cove.back, LOOP_LENGTH - 400);
+const outer = round("point", homeAgain, LOOP_LENGTH);
 
 const edge = (id, from, to, points) => ({ id, from, to, type: "lane", length: cm(lengthOf(points)), points, markers: [], zones: [] });
 const EDGES = [
   edge("climb-low", "port", "village-square", sampled(0, CLIMB.square, roadAt)),
   edge("climb-high", "village-square", "summit", sampled(CLIMB.square, CLIMB.length, roadAt)),
-  edge("bay-north", "bay-jetty", "bay-harbour", sampled(0, harbourTurn, pathAt)),
-  edge("bay-south", "bay-jetty", "bay-point", sampled(homeAgain, pointTurn, pathAt)),
+  edge("bay-north", "bay-jetty", "bay-harbour", sampled(0, cove.out, pathAt)),
+  edge("bay-round-cove", "bay-harbour", "bay-cove", [pathAt(cove.out), ...cove.points.slice(1)]),
+  edge("bay-south", "bay-jetty", "bay-cape", sampled(homeAgain, outer.out, pathAt)),
+  edge("bay-round-point", "bay-cape", "bay-point", [pathAt(outer.out), ...outer.points.slice(1)]),
 ];
 const ends = (id) => EDGES.find((road) => road.id === id).points;
 const node = (id, kind, name, [x, y, elevation]) => ({ id, kind, name, x, y, elevation });
@@ -64,8 +80,10 @@ const NODES = [
   node("village-square", "village", "Village square", ends("climb-low").at(-1)),
   node("summit", "turn", "Summit", ends("climb-high").at(-1)),
   node("bay-jetty", "junction", "Jetty", ends("bay-north")[0]),
-  node("bay-harbour", "turn", "Bay harbour", ends("bay-north").at(-1)),
-  node("bay-point", "turn", "Outer point", ends("bay-south").at(-1)),
+  node("bay-harbour", "junction", "Bay harbour", ends("bay-north").at(-1)),
+  node("bay-cove", "turn", "Pebble cove", ends("bay-round-cove").at(-1)),
+  node("bay-cape", "junction", "Cape", ends("bay-south").at(-1)),
+  node("bay-point", "turn", "Outer point", ends("bay-round-point").at(-1)),
 ];
 
 /** A walk as the route file has it, from [road, direction, where it ends as a share of the lap]. */
@@ -95,9 +113,13 @@ function climb() {
 }
 
 function bay() {
-  const { points, map: _map, walk: _walk, ...rest } = JSON.parse(readFileSync(new URL("bay.json", ROUTES), "utf8"));
+  const { points: _points, map: _map, walk: _walk, ...rest } = JSON.parse(readFileSync(new URL("bay.json", ROUTES), "utf8"));
+  const points = sampled(0, LOOP_LENGTH, pathAt).slice(0, -1);
   const share = (s) => s / LOOP_LENGTH;
-  const walk = walkOf(lapOf(points), [["bay-north", 1, share(harbourTurn)], ["bay-north", -1, share(homeAgain)], ["bay-south", 1, share(pointTurn)], ["bay-south", -1, 1]]);
+  const walk = walkOf(lapOf(points), [
+    ...[["bay-north", 1, share(cove.out)], ["bay-round-cove", 1, share(cove.far)], ["bay-round-cove", -1, share(cove.back)], ["bay-north", -1, share(homeAgain)]],
+    ...[["bay-south", 1, share(outer.out)], ["bay-round-point", 1, share(outer.far)], ["bay-round-point", -1, share(outer.back)], ["bay-south", -1, 1]],
+  ]);
   return { ...rest, map: MAP, walk, points };
 }
 

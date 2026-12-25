@@ -87,7 +87,7 @@ export class Rail {
     this.x = place.x - dz * aside;
     this.z = place.z + dx * aside;
     const near = way.heightAt(this.s);
-    const under = (axle) => (way.solid ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
+    const under = (axle) => (way.solid || place.kind === "deck" ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
     const front = under(BIKE.zf);
     const rear = under(BIKE.zr);
     const y = (front + rear) / 2;

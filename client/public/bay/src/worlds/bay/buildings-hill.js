@@ -1,5 +1,6 @@
 // White villa, chapel, watch tower, the walled terrace, dry-stone walls, steps, railings and signposts along the paths, and the summit.
 import { C, WALLS, FE, LIN, bench, lampPost, laidStones, fieldWall, pot } from './buildings-kit.js';
+import { nearDeck } from './decks.js';
 import { block, room, voussoirs, paving, treads, ropeRail, signpost, lounger, parasol, crate } from './buildings-parts.js';
 import { windowUnit, chair, shipModel, doorLeaf } from './buildings-house.js';
 import { clamp, makeNoise } from '../../core/noise.js';
@@ -103,7 +104,7 @@ export function summit(K, ctx) {
 // Steps, railings, signposts and stone seats for one path. They are chosen by looking at the ground.
 export function alongPath(K, ctx, i, clear) {
   const L = ctx.layout, hf = ctx.heightfield, len = pathLength(L, i), P = []; for (let s = 0; s <= len; s += 1) { const [x, z] = pathLine(L, i, s); P.push([x, z]); } const wheels = i === 7 || i === 9 || i === 11, more = 0; for (let k = 1; k <= more; k++) { const a = P[P.length - 2], b = P[P.length - 1]; P.push([2 * b[0] - a[0], 2 * b[1] - a[1]]); } let n = wheels ? 0 : treads(K, hf, P, L.PATHS[i].w * .95, { slope: .44, from: 2, to: len + more - (i === 2 ? 1.6 : .5) }); /* no steps where bicycles go; the way down from the mill ends on the path below it */ let run = [null, null]; const flush = (k) => { const r = run[k]; run[k] = null; if (r && r.length > 3) for (let q = 0; q < r.length; q += 14) { const e = r.slice(Math.max(0, q), q + 15); if (e.length > 1) ropeRail(K, hf, e); } };
-  if (i !== 0) for (let s = 6; s < len - 5; s += 2.2) { const [x, z, dx, dz] = pathLine(L, i, s), y = hf.heightAt(x, z); for (const [k, side] of [[0, 1], [1, -1]]) { const o = L.PATHS[i].w * .5 + 1.15, X = x - dz * o * side, Z = z + dx * o * side, h1 = hf.heightAt(X, Z), h2 = hf.heightAt(x - dz * (o + 2.6) * side, z + dx * (o + 2.6) * side), ok = clear(X, Z) && y - h2 > 2.7 && Math.abs(h1 - y) < 1.1 && L.pathDist(X, Z) > .7; if (ok) (run[k] ??= []).push([X, Z]); else flush(k); } } flush(0); flush(1); K.count = n;
+  if (i !== 0) for (let s = 6; s < len - 5; s += 2.2) { const [x, z, dx, dz] = pathLine(L, i, s), y = hf.heightAt(x, z); for (const [k, side] of [[0, 1], [1, -1]]) { const o = L.PATHS[i].w * .5 + 1.15, X = x - dz * o * side, Z = z + dx * o * side, h1 = hf.heightAt(X, Z), h2 = hf.heightAt(x - dz * (o + 2.6) * side, z + dx * (o + 2.6) * side), ok = clear(X, Z) && y - h2 > 2.7 && Math.abs(h1 - y) < 1.1 && L.pathDist(X, Z) > .7 && nearDeck(X, Z).d > .5; if (ok) (run[k] ??= []).push([X, Z]); else flush(k); } } flush(0); flush(1); K.count = n;
 }
 /** A slab on two stones for two people who look along the frame's -z. */
 export function stoneSeat(g) { g.stone(0, .33, 0, 1.75, .20, .52, 0, { color: C.sand, jit: .03, flat: true, round: .14 }); for (const e of [-.58, .58]) g.stone(e, -.05, .02, .36, .72, .42, 0, { color: WALLS[1], jit: .08, round: .16 }); g.box(0, .2, 0, .88, .23, .27); for (const e of [-.42, .42]) g.seat(e, .45, -.02, 0, 'bench'); }

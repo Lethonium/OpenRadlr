@@ -67,12 +67,26 @@ test("half of the way is ridden almost upright", () => {
 });
 
 test("the straighter line stays on the trodden ground", () => {
-  // The two turning places are open ground, not a footpath.
-  const turning = (x, z) => Math.hypot(x - 454, z + 74) < 20 || Math.hypot(x - 383, z - 281) < 20;
   for (let s = 0; s < LOOP_LENGTH; s++) {
     const { x, z, kind } = placeAt(s);
-    if (kind === "bridge" || turning(x, z)) continue;
+    if (kind !== "path") continue;
     const beside = pathDist(x, z);
     assert.ok(beside < 2, `${beside.toFixed(2)} m beside it at ${s} m (${x.toFixed(0)}, ${z.toFixed(0)})`);
+  }
+});
+
+test("nobody turns on the spot: every bend has room for a bicycle", () => {
+  for (let s = 0; s < LOOP_LENGTH; s++) {
+    const [a, b, c] = [placeAt(s - 2), placeAt(s), placeAt(s + 2)];
+    const turn = Math.atan2((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z));
+    const radius = 2 / Math.max(1e-6, Math.abs(turn));
+    assert.ok(radius > 5.5, `a radius of ${radius.toFixed(1)} m at ${s} m (${b.x.toFixed(0)}, ${b.z.toFixed(0)})`);
+  }
+});
+
+test("no slope is a wall: 25 % at most, on the old stone bridge and the harbour's ramps", () => {
+  for (let s = 0; s < LOOP_LENGTH; s++) {
+    const grade = (heightAt(s + 3) - heightAt(s - 3)) / 6;
+    assert.ok(Math.abs(grade) < 0.25, `${(grade * 100).toFixed(0)} % at ${s} m (${placeAt(s).x.toFixed(0)}, ${placeAt(s).z.toFixed(0)})`);
   }
 });

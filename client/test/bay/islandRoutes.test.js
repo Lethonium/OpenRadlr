@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
@@ -43,9 +42,14 @@ test("the climb is marked once, on the way up", () => {
   assert.ok(climbs[0].distance >= 50 && climbs[0].distance + climbs[0].length < lengthOf(climb) / 2);
 });
 
-test("the bay's route is the one it was", () => {
-  const rest = Object.fromEntries(Object.entries(bay).filter(([key]) => key !== "map" && key !== "walk"));
-  assert.equal(createHash("sha256").update(JSON.stringify(rest)).digest("hex"), "061e1f94c3283483955228ad3070f15007357bb937ec5e6816befb039f433962");
+test("the bay's lap is 3.6 km long, more or less, and never turns back on the spot", () => {
+  assert.ok(lengthOf(bay) > 3500 && lengthOf(bay) < 3750, `${lengthOf(bay)}`);
+  const at = (i) => bay.points[(i + bay.points.length) % bay.points.length];
+  bay.points.forEach((p, i) => {
+    const [a, b] = [at(i - 1), at(i + 1)];
+    const turn = Math.atan2((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]), (p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1]));
+    assert.ok(Math.abs(turn) < 0.7, `${((turn * 180) / Math.PI).toFixed(0)} degrees at ${p[0]}, ${p[1]}`);
+  });
 });
 
 for (const route of [climb, bay])

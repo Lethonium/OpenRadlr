@@ -14,7 +14,7 @@ Three.js version, and losing most of what makes it worth having on the way.
 
 ## Decision
 
-The bay is a route like any other (`routes/bay.json`, 3.5 km on its footpaths), drawn by its own engine.
+The bay is a route like any other (`routes/bay.json`, 3.6 km on its footpaths), drawn by its own engine.
 
 - `client/public/bay/` holds that engine, cut down to the place itself: ground, water, plants, buildings, boats, people
   and their movements, with its own copy of Three.js. Its story, characters and screens are gone. It is treated as
@@ -22,6 +22,9 @@ The bay is a route like any other (`routes/bay.json`, 3.5 km on its footpaths), 
 - `client/public/js/bay/` is ours and connects it. `BayView` stands in for `View3D` on this route, so the ride, its HUD,
   trainer control, races and chat are the ones riders know. `Walk` is the walk without a trainer: on foot, swimming and
   diving, in a kayak, on a catamaran or on a borrowed bicycle, with a screen in our own design.
+- A footpath is not made for wheels everywhere. Where it is too steep or ends in a dead end, riders take a boardwalk on
+  posts (`worlds/bay/decks.js`): over the slipway, down the cliff to the stone bridge, along the quay, and as a loop at
+  either end of the lap, so that nobody has to turn on the spot. The ground below and the old paths stay as they were.
 - Both load on demand; nobody who rides elsewhere downloads any of it.
 - Riders are simulated by the server as everywhere. Walkers place themselves: the client says where it is and the server
   checks the limits and passes it on (`roam_join`, `roam`, `walkers`; docs/protocol.md). Riders and walkers see each other.

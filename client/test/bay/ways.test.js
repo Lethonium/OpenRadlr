@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { ROAD_HALF, TURNS } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
 import { CLIMB_LOOP } from "../../public/js/bay/climbLoop.js";
-import { LOOP_LENGTH } from "../../public/js/bay/pathLoop.js";
+import { heightAt, LOOP_LENGTH, placeAt } from "../../public/js/bay/pathLoop.js";
 import { Rail } from "../../public/js/bay/rail.js";
 import { wayOf } from "../../public/js/bay/ways.js";
 
@@ -62,6 +62,13 @@ test("on the climb the wheels stand on the road though the ground there is still
 });
 
 test("in the bay the wheels stand on the ground", () => assert.equal(standing(wayOf("bay"), 100, 0, () => 42).y, 42));
+
+test("on the bay's boardwalks the wheels stand on the planks", () => {
+  for (let s = 0; s < LOOP_LENGTH; s += 5) {
+    if ([-1, 0, 1].some((m) => placeAt(s + m).kind !== "deck")) continue;
+    assert.ok(Math.abs(standing(wayOf("bay"), s, 0, () => 42).y - heightAt(s)) < 0.06, `at ${s} m`);
+  }
+});
 
 test("distances wrap, and gaps go the short way round", () => {
   assert.equal(climb.wrap(-10), climb.length - 10);

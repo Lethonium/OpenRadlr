@@ -2,6 +2,7 @@
 import * as THREE from '../../../lib/three.module.min.js';
 import { rng, clamp, lerp, smoothstep, makeNoise } from '../../core/noise.js';
 import { Levels, sibling } from '../../assets/lod.js';
+import { inTheWay, nearDeck } from './decks.js';
 import { PAGES } from './story.js';
 import { NEAR_LEVELS, OLIVE, CYPRESS, FIG, SPECS, skeleton } from './vegetation-pines.js';
 
@@ -10,6 +11,11 @@ export const SHRUBS = ['lentisk', 'olive', 'rosemary', 'heather', 'dead', 'spurg
 const key = (i, j) => i * 4096 + j;
 class Hash { constructor(s) { this.s = s; this.m = new Map(); } add(o) { const k = key(Math.floor(o.x / this.s), Math.floor(o.z / this.s)), a = this.m.get(k); a ? a.push(o) : this.m.set(k, [o]); } near(x, z, R, f) { const s = this.s; for (let i = Math.floor((x - R) / s); i <= Math.floor((x + R) / s); i++) for (let j = Math.floor((z - R) / s); j <= Math.floor((z + R) / s); j++) { const a = this.m.get(key(i, j)); if (a) for (let k = 0; k < a.length; k++) if (f(a[k]) === true) return true; } return false; } }
 export { Hash };
+/** True for a tree whose trunk stands in a boardwalk (decks.js) or whose crown hangs where a rider's head and shoulders pass. */
+export function overWay(t) {
+  if (nearDeck(t.x, t.z).d > t.w * 1.3 + 0.5) return false; const { tufts, puffs } = skeleton(t.v), top = t.y + t.s * Math.max(...puffs.map((f) => f.c.y)); if (inTheWay(t.x, t.z, 0.6, top)) return true;
+  const c = Math.cos(t.yaw) * t.s, s = Math.sin(t.yaw) * t.s; let n = 0; for (const { c: p, R } of tufts) { const { d, under } = nearDeck(t.x + p.x * c + p.z * s, t.z - p.x * s + p.z * c), y = t.y + p.y * t.s - under, r = R * t.s * 0.6; if (d < r - 0.8 && y > -r && y < 2.2 + r && ++n > 3) return true; } return false;
+}
 
 // 1 where a crown can be seen from the water, the beach or the paths, else 0. Trees are spent where they show.
 function seen(hf) {
@@ -55,7 +61,8 @@ export function place(ctx, stones = []) {
   // make room for the path to the bridge, then plant the islands
   const room = (o, m) => o.x < 280 || (L.isClear(o.x, o.z, m) && L.segDist(o.x, o.z, L.BRIDGE.a.x, L.BRIDGE.a.z, L.BRIDGE.b.x, L.BRIDGE.b.z) > 6 + m); for (const [A, m] of [[trees, 0.6], [shrubs, 0.5]]) { let n = 0; for (const o of A) if (room(o, m) || !free(o.x, o.z, m)) A[n++] = o; A.length = n; }
   { let n = 0; for (const t of trees) if (!inView(t.x, t.z) || (t.hand && Math.hypot(t.x - L.TERRACE.x, t.z - L.TERRACE.z) < L.TERRACE.r)) trees[n++] = t; trees.length = n; }
-  plantIsles(ctx, trees, shrubs, { stone, edge, N, lean }); return { trees, shrubs, hand, vis };
+  plantIsles(ctx, trees, shrubs, { stone, edge, N, lean }); { let n = 0; for (const t of trees) if (!overWay(t)) trees[n++] = t; trees.length = n; n = 0; for (const s of shrubs) if (!inTheWay(s.x, s.z, 0.6 * s.s + 1.1 * s.sp, s.y + 0.9 * s.s * s.sy)) shrubs[n++] = s; shrubs.length = n; } // nothing grows through the boardwalks
+  return { trees, shrubs, hand, vis };
 }
 // Olives on the terraces, wild pines in the north, a few cypresses and figs at the houses, wind-shaped things on the cliffs; hardly anything on the bare rock.
 function plantIsles({ layout: L, heightfield: hf, quality }, trees, shrubs, { stone, edge, N, lean }) {
