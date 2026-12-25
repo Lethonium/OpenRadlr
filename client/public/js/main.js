@@ -284,7 +284,7 @@ const BIOME_KEY = "openride.biome";
 const SEASON_KEY = "openride.season";
 /** View > Frame rate: "on" shows the frame rate readout. */
 const FPS_KEY = "openradlr.fps";
-/** Settings > Max frame rate: "screen" (the display's own rate), "60" or "30" (view/frameCap.js). */
+/** Settings > Max frame rate: "screen" (the display's own rate), "120", "60" or "30" (view/frameCap.js). */
 const MAX_FPS_KEY = "openradlr.maxFps";
 /** The Video view's quality: "auto", "720", "1080" or "2160" (#174). */
 const VIDEO_QUALITY_KEY = "openradlr.videoQuality";
@@ -4110,6 +4110,7 @@ let maxFpsChosen = null;
 const maxFps = () => (maxFpsChosen ??= MAX_FPS_CHOICES.includes(readSetting(MAX_FPS_KEY)) ? readSetting(MAX_FPS_KEY) : "screen");
 
 function setMaxFps(choice) {
+  if (app.ride && choice !== maxFps()) app.perfLog?.event(performance.now(), `max frame rate ${maxFps()} -> ${choice}`); // i18n-ok: a performance log line
   maxFpsChosen = choice;
   writeSetting(MAX_FPS_KEY, choice);
 }
@@ -4176,6 +4177,8 @@ function perfHeader() {
     cores: navigator.hardwareConcurrency ?? null,
     graphics: `${readSetting(QUALITY_KEY) ?? "?"}${readSetting(QUALITY_AUTO_KEY) === "1" ? " (auto)" : ""}`,
     off: QUALITY_OFF,
+    // A held frame rate looks like a slow device in the samples.
+    maxFps: maxFps(),
     impostorNear: IMPOSTOR_NEAR === 1 ? null : IMPOSTOR_NEAR,
     route: app.route?.name ?? null,
   };

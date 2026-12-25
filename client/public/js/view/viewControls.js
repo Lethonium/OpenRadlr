@@ -1,4 +1,4 @@
-// What the View popover offers on this ride: cameras, layouts, 3D, map, side, time of day, season, graphics level
+// What the View popover offers on this ride: cameras, layouts, 3D, map, side, time of day, season, graphics level,
 // the frame rate readout and its limit. Pure: no DOM; labels come translated from i18n.
 import { t } from "../i18n/i18n.js";
 import { CAMERA_MODES } from "../view3d/chaseCamera.js";
