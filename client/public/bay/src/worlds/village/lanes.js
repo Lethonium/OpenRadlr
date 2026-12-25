@@ -14,8 +14,10 @@ const yawOf = (nx, nz) => Math.atan2(nx, nz); // of something that looks along +
 const still = (g) => { const { a } = g.ch.solid; for (let i = a.length - 16; i < a.length; i += 4) a[i + 1] = .035; };
 
 /** Cobbles along an alley, and steps wherever it climbs. */
-export function alley(K, ctx, { line, w }) {
-  const hf = ctx.heightfield, P = line.map((p) => from(...p)); treads(K, hf, P, w, { slope: .13, kerb: false });
+export const alley = (K, ctx, { line, w }) => cobbles(K, ctx, line.map((p) => from(...p)), w);
+/** The same along a line of places [x, z]; steps: false for a ramp. */
+export function cobbles(K, ctx, P, w, { steps = true } = {}) {
+  const hf = ctx.heightfield; if (steps) treads(K, hf, P, w, { slope: .13, kerb: false });
   K.frame(0, 0, 0, 0, -99); let s = 0; for (let i = 1; i < P.length; i++) {
     const [a, b] = [P[i - 1], P[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, M = (u, v, k) => { const x = a[0] + dx * u + dz * (v - w / 2), z = a[1] + dz * u - dx * (v - w / 2); return [x, hf.heightAt(x, z) + k - .035, z]; };
     laidStones(K.a, K.b, l, (u) => .07 * Math.sin(u * 1.7 + s), (u) => w + .07 * Math.sin(u * 1.3 + s + 2), M, { w: .42, h: .27, colors: PALE, bulge: .06, joint: .02, vary: .18, bev: .035, chop: .2, flat: 1 });

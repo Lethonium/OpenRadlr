@@ -8,13 +8,15 @@ import { signpost } from '../bay/buildings-parts.js';
 
 /** A place s metres from the fork and off metres to the right, with the yaw that looks away from the road there. */
 const beside = (s, off) => { const p = crossingAt(s, {}), side = Math.sign(off); return { x: p.x - p.dz * off, z: p.z + p.dx * off, yaw: Math.atan2(p.dz * side, -p.dx * side) }; };
-const END = CROSSING.length, FORK_POST = beside(30, -4.5), COAST_POST = beside(END - 7, -2.3), [PORT] = TURNS;
+const END = CROSSING.length, FORK_POST = beside(30, -4.5), COAST_POST = beside(END - 7, -2.3), [PORT, SUMMIT] = TURNS;
 /** The bench above the strait and the shrine: where they stand, and where one looks from there. */
 export const STRAIT = { ...beside(690, LANE_HALF + 1.6), yaw: 1.95 }, SHRINE = beside(938, LANE_HALF + 2);
 
-const BRIDGE = crossingAt((CROSSING.bridge.from + CROSSING.bridge.to) / 2, {}), TO = { bridge: ['High Bridge', BRIDGE.x, BRIDGE.z], village: ['Village', ...SQUARE_AT], port: ['Fishing Port', PORT.x, PORT.z], bay: ['The Bay', -90, 200], jetty: ['The Jetty', -105, 190], beach: ['Beach', -226, 30] };
-function forkPost(K, { heightfield }) { signpost(K, heightfield, FORK_POST.x, FORK_POST.z, [TO.bridge, TO.bay, TO.village, TO.port]); }
-function coastPost(K, { heightfield }) { signpost(K, heightfield, COAST_POST.x, COAST_POST.z, [TO.jetty, TO.beach, TO.bridge, TO.village]); }
+const BRIDGE = crossingAt((CROSSING.bridge.from + CROSSING.bridge.to) / 2, {});
+/** The arms of the signposts: what is written on them and where they point. */
+export const SIGN_TO = { summit: ['Summit', SUMMIT.x, SUMMIT.z], bridge: ['High Bridge', BRIDGE.x, BRIDGE.z], village: ['Village', ...SQUARE_AT], port: ['Fishing Port', PORT.x, PORT.z], bay: ['The Bay', -90, 200], jetty: ['The Jetty', -105, 190], beach: ['Beach', -226, 30] };
+function forkPost(K, { heightfield }) { signpost(K, heightfield, FORK_POST.x, FORK_POST.z, [SIGN_TO.bridge, SIGN_TO.bay, SIGN_TO.village, SIGN_TO.port]); }
+function coastPost(K, { heightfield }) { signpost(K, heightfield, COAST_POST.x, COAST_POST.z, [SIGN_TO.jetty, SIGN_TO.beach, SIGN_TO.bridge, SIGN_TO.village]); }
 const lowest = (hf, x, z, r) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => hf.heightAt(x + a, z + b)));
 function straitBench(K, { heightfield: hf }) { const { x, z, yaw } = STRAIT; K.frame(x, (hf.heightAt(x, z) + lowest(hf, x, z, 0.7)) / 2, z, yaw, 0); stoneSeat(K.s); }
 

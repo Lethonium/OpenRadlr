@@ -34,9 +34,12 @@ test("no building stands on the road or hangs low over it", () => {
   }
 });
 
+// the light stands on the mole, the ropes hang between quay and boats
+const OFF_THE_GROUND = new Set(["harbour-light", "moorings"]);
 test("buildings stand in the ground and not above it", () => {
   for (const [k, { sites }] of built.entries()) {
     for (const site of sites) {
+      if (OFF_THE_GROUND.has(site.name)) continue;
       let lowest = Infinity;
       for (const [x, y, z] of corners(site)) lowest = Math.min(lowest, y - AREAS[k].field.heightAt(x, z));
       assert.ok(lowest < -0.02, `${site.name} ends ${lowest} m above the ground`);

@@ -5,6 +5,7 @@ import { BALCONY, balcony, SNOW_PIT, snowPit } from '../mountain/buildings.js';
 import { slopes } from '../mountain/slopes.js';
 import { BRIDGE_FREE, BRIDGE_SITES, bridgeForm } from '../crossing/bridge.js';
 import { STRAIT, STRAIT_FREE, STRAIT_SITES } from '../crossing/wayside.js';
+import { terracesOf } from '../terraces/fields.js';
 import { church } from './church.js';
 import { houseSites, WALL } from './houses.js';
 import { villageLife } from './life.js';
@@ -12,6 +13,7 @@ import { laneSites } from './lanes.js';
 import { alleyDist, ALLEYS, CHURCH, from, HOUSES, onSquare, SQUARE, TERRACE, WASHING } from './plan.js';
 import { SQUARE_PLACE, squareSites, squareTrees } from './square.js';
 
+const olives = terracesOf('village');
 /** Between the houses the wood has been cleared, around them it is thin. */
 const apart = (x, z) => smoothstep(42, 80, Math.hypot(x - SQUARE.x, z - SQUARE.z));
 const circle = (u, v, r) => { const [x, z] = from(u, v); return { x, z, r }; };
@@ -25,11 +27,11 @@ const beside = ALLEYS.flatMap(({ line, w }) => line.slice(1).flatMap((b, i) => {
 
 export default areaLayout({
   id: 'village', ...slopes,
-  wood: (x, z, h) => slopes.wood(x, z, h) * apart(x, z), scrub: (x, z, h) => slopes.scrub(x, z, h) * (0.45 + 0.55 * apart(x, z)),
-  free: [{ x: BALCONY.x, z: BALCONY.z, r: 6, grass: true }, { x: SNOW_PIT.x, z: SNOW_PIT.z, r: SNOW_PIT.r + 1, grass: true }, ...[-9, 0, 9].flatMap((u) => [-6, 0, 6].map((v) => circle(u, v, 7.2))), ...[...HOUSES, CHURCH, WASHING, TERRACE].flatMap(around), ...beside, ...BRIDGE_FREE, ...STRAIT_FREE],
-  sites: [['balcony', 1301, balcony], ['snow-pit', 1311, snowPit], ...squareSites, ['church', 1601, church], ...houseSites, ...laneSites, ...BRIDGE_SITES, ...STRAIT_SITES],
-  places: [{ id: 'balcony', ...BALCONY }, { id: 'snow-pit', x: SNOW_PIT.x - Math.sin(SNOW_PIT.yaw) * 7, z: SNOW_PIT.z - Math.cos(SNOW_PIT.yaw) * 7, yaw: SNOW_PIT.yaw + Math.PI }, SQUARE_PLACE, { id: 'strait', ...STRAIT }],
-  trees: squareTrees,
+  wood: (x, z, h) => slopes.wood(x, z, h) * apart(x, z) * olives.wood(x, z), scrub: (x, z, h) => slopes.scrub(x, z, h) * (0.45 + 0.55 * apart(x, z)) * olives.scrub(x, z), stony: (x, z, h) => slopes.stony(x, z, h) * olives.stony(x, z),
+  free: [{ x: BALCONY.x, z: BALCONY.z, r: 6, grass: true }, { x: SNOW_PIT.x, z: SNOW_PIT.z, r: SNOW_PIT.r + 1, grass: true }, ...[-9, 0, 9].flatMap((u) => [-6, 0, 6].map((v) => circle(u, v, 7.2))), ...[...HOUSES, CHURCH, WASHING, TERRACE].flatMap(around), ...beside, ...BRIDGE_FREE, ...STRAIT_FREE, ...olives.free],
+  sites: [['balcony', 1301, balcony], ['snow-pit', 1311, snowPit], ...squareSites, ['church', 1601, church], ...houseSites, ...laneSites, ...BRIDGE_SITES, ...STRAIT_SITES, ...olives.sites],
+  places: [{ id: 'balcony', ...BALCONY }, { id: 'snow-pit', x: SNOW_PIT.x - Math.sin(SNOW_PIT.yaw) * 7, z: SNOW_PIT.z - Math.cos(SNOW_PIT.yaw) * 7, yaw: SNOW_PIT.yaw + Math.PI }, SQUARE_PLACE, { id: 'strait', ...STRAIT }, ...olives.places],
+  trees: [...squareTrees, ...olives.trees],
   life: villageLife,
   paved: (x, z) => Math.hypot(x - SQUARE.x, z - SQUARE.z) < 75 && (onSquare(x, z) || alleyDist(x, z) < 0),
   trod: { x: SQUARE.x, z: SQUARE.z, r: 75, at: (x, z) => Math.max(smoothstep(0.9, -0.2, alleyDist(x, z)), onSquare(x, z) ? 1 : 0, ...yards.map((y) => y(x, z))) },

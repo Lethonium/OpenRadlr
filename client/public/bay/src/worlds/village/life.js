@@ -64,24 +64,26 @@ function material(ctx, Kind, options) {
   const m = new Kind(options), away = new THREE.Vector2(.8, .35); m.onBeforeCompile = (s) => { s.uniforms.uTime = ctx.uniforms.uTime; s.uniforms.uAway = { value: away }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 move;uniform float uTime;uniform vec2 uAway;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${MOVE}`).replace('#include <color_vertex>', 'vColor=color;'); }; m.customProgramCacheKey = () => `village-${m.type}`; return m;
 }
 
+/** What moves in the village. @param {object} ctx core/context.js @param {{heightAt: (x: number, z: number) => number}} ground */
+export const villageLife = (ctx, ground) => townLife(ctx, { name: 'village', middle: SQUARE, lines: LINES, birds: { ...CHURCH, n: 14 }, cats: CATS.map((c) => { const [x, z] = from(c.u, c.v); return { ...c, x, y: ground.heightAt(...from(c.u, c.from ?? c.v)) + c.up, z, yaw: Math.atan2(-SQUARE.dx, -SQUARE.dz) + c.turn }; }) });
 /**
  * @param {object} ctx core/context.js
- * @param {{heightAt: (x: number, z: number) => number}} ground
+ * @param {{name: string, middle: {x: number, z: number}, lines: object[], cats: {x: number, y: number, z: number, yaw: number, pose: string, fur: string}[], birds: {x: number, y: number, z: number, n: number}}} town birds: what they circle
  * @returns {{object: THREE.Object3D, update: (dt: number) => void, dispose: () => void}}
  */
-export function villageLife(ctx, ground) {
-  const object = new THREE.Group(), r = rng(4711), G = new Mould(), up = new THREE.Vector3(0, 1, 0); object.name = 'village-life';
-  for (const line of LINES) washing(G, line, r);
-  for (const c of CATS) { const [x, z] = from(c.u, c.v); cat(G, c, new THREE.Matrix4().compose(new THREE.Vector3(x, ground.heightAt(...from(c.u, c.from ?? c.v)) + c.up, z), new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(-SQUARE.dx, -SQUARE.dz) + c.turn), new THREE.Vector3(1.12, 1.12, 1.12))); }
-  const lit = { vertexColors: true, side: THREE.DoubleSide }, cloth = material(ctx, THREE.MeshLambertMaterial, lit), depth = material(ctx, THREE.MeshDepthMaterial, { depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), things = new THREE.Mesh(G.geometry(), cloth); things.name = 'village-washing'; things.castShadow = things.receiveShadow = true; things.customDepthMaterial = depth; things.layers.set(1); object.add(things);
-  const N = 14, birds = new THREE.InstancedMesh(swallow(), cloth, N), flock = Array.from({ length: N }, (_, i) => ({ a: r() * 6.28, R: r.range(7, 24), h: r.range(7.5, 17), v: r.range(7, 11) * (i % 4 ? 1 : -1), own: r() * 40 })); birds.name = 'village-swallows'; birds.frustumCulled = false; birds.layers.set(1); flock.forEach((b, i) => birds.setColorAt(i, new THREE.Color(b.own / 40, 0, 0))); object.add(birds);
+export function townLife(ctx, { name, middle, lines, cats, birds: around }) {
+  const object = new THREE.Group(), r = rng(4711), G = new Mould(), up = new THREE.Vector3(0, 1, 0); object.name = `${name}-life`;
+  for (const line of lines) washing(G, line, r);
+  for (const c of cats) cat(G, c, new THREE.Matrix4().compose(new THREE.Vector3(c.x, c.y, c.z), new THREE.Quaternion().setFromAxisAngle(up, c.yaw), new THREE.Vector3(1.12, 1.12, 1.12)));
+  const lit = { vertexColors: true, side: THREE.DoubleSide }, cloth = material(ctx, THREE.MeshLambertMaterial, lit), depth = material(ctx, THREE.MeshDepthMaterial, { depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), things = new THREE.Mesh(G.geometry(), cloth); things.name = `${name}-washing`; things.castShadow = things.receiveShadow = true; things.customDepthMaterial = depth; things.layers.set(1); object.add(things);
+  const N = around.n, birds = new THREE.InstancedMesh(swallow(), cloth, N), flock = Array.from({ length: N }, (_, i) => ({ a: r() * 6.28, R: r.range(7, 24), h: r.range(7.5, 17), v: r.range(7, 11) * (i % 4 ? 1 : -1), own: r() * 40 })); birds.name = `${name}-swallows`; birds.frustumCulled = false; birds.layers.set(1); flock.forEach((b, i) => birds.setColorAt(i, new THREE.Color(b.own / 40, 0, 0))); object.add(birds);
   const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(1, 1, 1); let time = 0;
   return {
     object,
     update(dt) {
-      const p = ctx.camera.position, far = Math.hypot(p.x - SQUARE.x, p.z - SQUARE.z); object.visible = far < FAR; if (!object.visible) return; birds.visible = ctx.uniforms.uNight.value < .35 && far < 90; if (!birds.visible) return; time += dt;
+      const p = ctx.camera.position, far = Math.hypot(p.x - middle.x, p.z - middle.z); object.visible = far < FAR; if (!object.visible) return; birds.visible = ctx.uniforms.uNight.value < .35 && far < 90; if (!birds.visible) return; time += dt;
       for (const [i, b] of flock.entries()) { // rounds about the bell, wider and narrower, higher and lower
-        const R = b.R * (1 + .3 * Math.sin(time * .21 + b.own)), turn = (b.v / b.R) * time + b.a, sway = .9 * Math.sin(time * .9 + b.own), climb = Math.cos(time * .43 + b.own) * .43 * 3.2; P.set(CHURCH.x + Math.cos(turn) * R, CHURCH.y + b.h + 3.2 * Math.sin(time * .43 + b.own), CHURCH.z + Math.sin(turn) * R * .8);
+        const R = b.R * (1 + .3 * Math.sin(time * .21 + b.own)), turn = (b.v / b.R) * time + b.a, sway = .9 * Math.sin(time * .9 + b.own), climb = Math.cos(time * .43 + b.own) * .43 * 3.2; P.set(around.x + Math.cos(turn) * R, around.y + b.h + 3.2 * Math.sin(time * .43 + b.own), around.z + Math.sin(turn) * R * .8);
         E.set(clamp(climb / Math.abs(b.v), -.6, .6), Math.atan2(Math.sin(turn) * Math.sign(b.v), -Math.cos(turn) * Math.sign(b.v)) + sway * .25, Math.sign(b.v) * -.55 + sway * .3, 'YXZ'); birds.setMatrixAt(i, M.compose(P, Q.setFromEuler(E), S)); }
       birds.instanceMatrix.needsUpdate = true;
     },

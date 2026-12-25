@@ -1,5 +1,6 @@
-// Level places, cut into the slope for what is built there: beside the climb, given by the metres along it, and in the village (its plan.js).
+// Level places, cut into the slope for what is built there: beside the climb, given by the metres along it, and in the village and the port (their plan.js).
 import { clamp } from '../core/noise.js';
+import { PORT, PORT_PADS } from '../worlds/port/plan.js';
 import { VILLAGE_PADS, VILLAGE_R, SQUARE } from '../worlds/village/plan.js';
 import { CLIMB } from './roads.js';
 
@@ -18,10 +19,11 @@ const BESIDE = Object.values(PADS);
 
 function level(pads, x, z, h) {
   for (const p of pads) {
-    const a = x - p.x, b = z - p.z; if (a * a + b * b > 900) continue;
-    const along = a * p.dx + b * p.dz, y = p.y + (p.rise ?? 0) * clamp(along, -p.long / 2, p.long / 2), d = Math.hypot(Math.max(0, Math.abs(along) - p.long / 2), Math.max(0, Math.abs(a * p.dz - b * p.dx) - p.deep / 2)); h = y + clamp(h - y, -(p.down ?? DOWN) * d, UP * d);
+    const a = x - p.x, b = z - p.z; if (a * a + b * b > (p.dug ? 6400 : 900)) continue;
+    const along = a * p.dx + b * p.dz, y = p.y + (p.rise ?? 0) * clamp(along, -p.long / 2, p.long / 2), d = Math.hypot(Math.max(0, Math.abs(along) - p.long / 2), Math.max(0, Math.abs(a * p.dz - b * p.dx) - p.deep / 2)); h = p.dug ? Math.min(h, y + p.dug * d) : y + clamp(h - y, -(p.down ?? DOWN) * d, UP * d);
   }
   return h;
 }
+const near = (x, z, at, r) => Math.hypot(x - at.x, z - at.z) < r;
 /** The land's height h at a place, with the level places cut into it. */
-export const levelled = (x, z, h) => level(BESIDE, x, z, Math.hypot(x - SQUARE.x, z - SQUARE.z) < VILLAGE_R ? level(VILLAGE_PADS, x, z, h) : h);
+export const levelled = (x, z, h) => level(BESIDE, x, z, near(x, z, SQUARE, VILLAGE_R) ? level(VILLAGE_PADS, x, z, h) : near(x, z, PORT, PORT.r) ? level(PORT_PADS, x, z, h) : h);

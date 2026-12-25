@@ -33,7 +33,7 @@ export function fountain(K) {
   g.post(0, 0, R + .03, -.5, .74); g.post(0, 0, .4, 0, 2.6); g.post(0, 0, R + .43, -.6, .16); for (let i = 0; i < 6; i++) { const a = i * 1.047 + .3; g.seat(Math.cos(a) * (R - .05), .76, Math.sin(a) * (R - .05), -a - Math.PI / 2, 'bench'); }
   for (const [a, k] of [[.2, 1.1], [2.3, 1], [4.4, 1.15]]) pot(g, Math.cos(a) * (R + .24), .16, Math.sin(a) * (R + .24), k); K.frame(0, 0, 0, 0, 0);
 }
-function table(g, x, z, seats, turn) {
+export function table(g, x, z, seats, turn) {
   g.lathe(x, 0, z, [[.21, 0], [.22, .02], [.05, .06], [.03, .12], [.03, .68], [.09, .71]], C.iron, { seg: 9, aux: FE }); g.lathe(x, .71, z, [[0, 0], [.35, 0], [.36, .012], [.36, .028], [.35, .035], [0, .036]], [.70, .67, .60], { seg: 18, aux: [.25, 0, 0, 0] }); g.post(x, z, .3, 0, .74);
   for (let i = 0; i < seats; i++) { const a = turn + i / seats * 6.2832; chair(g, x + Math.cos(a) * .62, 0, z + Math.sin(a) * .62, Math.PI / 2 - a, { col: i & 1 ? C.green : C.oak }); }
   for (let i = 0; i < seats; i++) { const a = turn + i / seats * 6.2832 + .3, X = x + Math.cos(a) * .2, Z = z + Math.sin(a) * .2; g.lathe(X, .748, Z, [[0, 0], [.055, .004], [.062, .012], [.03, .01], [.032, .05], [.028, .05], [0, .035]], [.82, .80, .74], { seg: 10, aux: [.25, 0, 0, 0] }); } g.lathe(x, .748, z, [[0, 0], [.03, 0], [.034, .06], [.02, .1], [.024, .11], [0, .1]], [.20, .32, .46], { seg: 8, aux: [.3, 0, 0, 0] }); for (let i = 0; i < 4; i++) g.soft(x + (g.r() - .5) * .07, .9 + .03 * g.r(), z + (g.r() - .5) * .07, .035, .035, .035, i & 1 ? C.geranium : [.78, .74, .62], { nu: 5, nv: 3, e: 1 });

@@ -14,9 +14,11 @@ export const SQUARE = Object.freeze({ x: M.x, y: M.y, z: M.z, dx: M.dx, dz: M.dz
 /** The place u metres along and v metres up from the square's middle. */
 export const from = (u, v) => [M.x + M.dx * u + M.dz * v, M.z + M.dz * u - M.dx * v];
 /** Turned so that a front looks: down the slope, up the slope, along the lane up, along the lane down. */
-const facing = (x, z) => Math.atan2(-x, -z), LOOKS = { down: facing(-M.dz, M.dx), up: facing(M.dz, -M.dx), on: facing(M.dx, M.dz), back: facing(-M.dx, -M.dz) };
+export const facing = (x, z) => Math.atan2(-x, -z);
+const LOOKS = { down: facing(-M.dz, M.dx), up: facing(M.dz, -M.dx), on: facing(M.dx, M.dz), back: facing(-M.dx, -M.dz) };
 
-const beside = (s, side, gap, l) => { const p = lane(s), off = side * (gap + l / 2); return { x: p.x - p.dz * off, z: p.z + p.dx * off, y: p.y, yaw: facing(p.dz * side, -p.dx * side) }; };
+/** A house s metres along the climb, on its right (side 1) or left, gap metres from the lane's middle, l deep, its front to the lane. */
+export const beside = (s, side, gap, l) => { const p = lane(s), off = side * (gap + l / 2); return { x: p.x - p.dz * off, z: p.z + p.dx * off, y: p.y, yaw: facing(p.dz * side, -p.dx * side) }; };
 const within = (u, v, look, y, turn = 0) => { const [x, z] = from(u, v); return { x, z, y: y ?? M.y + M.rise * u, yaw: LOOKS[look] + turn }; };
 
 const G = 'green', B = 'blue', R = 'red', N = 'brown', W = 'grey', T = 'teal';

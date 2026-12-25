@@ -14,9 +14,9 @@ export const TILES = { row: .5, lips: 1 };
 const FLOOR = .16, STOREY = 2.75, T = .42, LOFT = .95, IRON = { ch: 'misc', color: C.iron, aux: FE }, UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
 /** Whether another house stands within reach (m) of a place given in the frame of h. */
-function crowded(h, u, v, reach) {
+function crowded(all, h, u, v, reach) {
   const c = Math.cos(h.yaw), s = Math.sin(h.yaw), x = h.x + c * u + s * v, z = h.z - s * u + c * v;
-  return [...HOUSES, CHURCH].some((o) => { if (o === h) return false; const a = x - o.x, b = z - o.z, n = Math.cos(o.yaw), m = Math.sin(o.yaw); return Math.abs(a * n - b * m) < o.w / 2 + reach && Math.abs(a * m + b * n) < o.l / 2 + reach; });
+  return all.some((o) => { if (o === h) return false; const a = x - o.x, b = z - o.z, n = Math.cos(o.yaw), m = Math.sin(o.yaw); return Math.abs(a * n - b * m) < o.w / 2 + reach && Math.abs(a * m + b * n) < o.l / 2 + reach; });
 }
 /** Draws something with its own middle and direction, given in the frame of the house. */
 function turned(K, g, x, y, z, yaw, draw) { const { ox, oy, oz, yaw: own, ground } = g, p = g.world(x, y, z); g.frame(p[0], p[1], p[2], own + yaw, ground - y); draw(); g.frame(ox, oy, oz, own, ground); }
@@ -86,8 +86,8 @@ function arcade(K, h, ops, ch, color, deep) {
 }
 
 // ---------- a house ----------
-/** @param {object} K the site's kits @param {object} ctx heights and quality @param {object} h its line in plan.js */
-export function house(K, ctx, h) {
+/** @param {object} K the site's kits @param {object} ctx heights and quality @param {object} h its line in plan.js @param {object[]} all what stands around it */
+export function house(K, ctx, h, all = [...HOUSES, CHURCH]) {
   const r = rng(Math.round((h.x * 7 + h.z * 13 + h.w * 101) * 3) >>> 0), g = K.s, has = (what) => h.extras.includes(what), detail = ctx.quality.detail;
   K.tiles = TILES; K.frame(h.x, h.y, h.z, h.yaw, 0);
   const stone = h.wall === 'stone', ch = stone ? 'stone' : 'plaster', color = g.tone(WALL[h.wall], .05), col = PAINT[h.shutters], x0 = -h.w / 2, x1 = h.w / 2, z0 = -h.l / 2, z1 = h.l / 2, eave = FLOOR + h.floors * STOREY + .12 + (has('loft') ? LOFT : 0);
@@ -102,9 +102,9 @@ export function house(K, ctx, h) {
   const out = has('balcony') ? { a0: bay(dBay) - .52, a1: bay(dBay) + .52, y0: upper + .02, y1: upper + 2.12, glass: true, tall: true } : null; for (let f = 1; f < h.floors; f++) for (let i = 0; i < n; i++) ops.f.push(out && f === 1 && i === dBay ? out : win(bay(i), f, false));
   if (has('loft')) { const m = Math.max(3, Math.floor(h.w / 1.25)), y = eave - LOFT - .02; for (let i = 0; i < m; i++) { const c = x0 + h.w * (i + .5) / m; ops.f.push({ a0: c - .27, a1: c + .27, y0: y, y1: y + .62, arch: .27, dark: true }); } }
   // the sides and the back, where there is room to see them
-  const sideOf = (e) => (e > 0 ? 'r' : 'l'), stairSide = has('stair') ? (crowded(h, x1 + 1.1, -1, .2) || crowded(h, x1 + 1.1, 2, .2) ? -1 : 1) : 0;
-  for (const e of [-1, 1]) if (!crowded(h, e * (h.w / 2 + 1.1), 0, 0)) for (let f = 0; f < h.floors; f++) { if (e === stairSide) continue; for (const c of h.l > 6.8 && r() < .7 ? [-h.l / 4, h.l / 4] : [r.range(-1, 1)]) { const o = win(c, f, r() < .4); if (o.y0 > ground(e * (h.w / 2 + .3), c) + .7) ops[sideOf(e)].push(o); } }
-  for (let f = 0; f < h.floors; f++) for (let i = 0; i < n; i++) { const o = win(bay(i), f, f === 0 || r() < .3); if (r() < .78 && o.y0 > ground(bay(i), z1 + .4) + .8 && !crowded(h, bay(i), z1 + .8, 0)) ops.b.push(o); }
+  const sideOf = (e) => (e > 0 ? 'r' : 'l'), stairSide = has('stair') ? (crowded(all, h, x1 + 1.1, -1, .2) || crowded(all, h, x1 + 1.1, 2, .2) ? -1 : 1) : 0;
+  for (const e of [-1, 1]) if (!crowded(all, h, e * (h.w / 2 + 1.1), 0, 0)) for (let f = 0; f < h.floors; f++) { if (e === stairSide) continue; for (const c of h.l > 6.8 && r() < .7 ? [-h.l / 4, h.l / 4] : [r.range(-1, 1)]) { const o = win(c, f, r() < .4); if (o.y0 > ground(e * (h.w / 2 + .3), c) + .7) ops[sideOf(e)].push(o); } }
+  for (let f = 0; f < h.floors; f++) for (let i = 0; i < n; i++) { const o = win(bay(i), f, f === 0 || r() < .3); if (r() < .78 && o.y0 > ground(bay(i), z1 + .4) + .8 && !crowded(all, h, bay(i), z1 + .8, 0)) ops.b.push(o); }
   const up = stairSide ? stair(g, h, stairSide, upper) : null; if (up) ops[sideOf(stairSide)].push({ a0: up.z - .45, a1: up.z + .45, y0: upper, y1: upper + 2.02, upstairs: true });
   block(K, { x0, x1, z0, z1, y0: -3.1, eave, pitch: lerp(.34, .43, r()), ridge: h.ridge, t: T, ch, color, corners: stone, ops, over: .42, verge: .18, doors: false });
   // windows, their lintels, and the dark of the loft
