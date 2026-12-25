@@ -1963,4 +1963,5 @@ export default {
   "bay.step.boats": "Die Boote kommen ins Wasser",
   "bay.step.people": "Du wirst angezogen",
   "bay.step.warm": "Gleich kommt die Sonne",
+  "bay.step.land": "Das Land um dich entsteht",
 };

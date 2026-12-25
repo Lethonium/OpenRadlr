@@ -5,6 +5,7 @@ import { readGround } from "./land.js";
 import { makeArea } from "../../public/bay/src/island/areaMaker.js";
 import { COLLIDER, ROCK, SHRUB, TREE, unpack } from "../../public/bay/src/island/packed.js";
 import { rockBatch, rockSet, moreRocks } from "../../public/bay/src/worlds/bay/terrain-rocks.js";
+import { Colliders } from "../../public/bay/src/player.js";
 import { farWood } from "../../public/bay/src/worlds/bay/vegetation-far.js";
 import { moreWood, nearWood } from "../../public/bay/src/worlds/bay/vegetation-forest.js";
 import { SPECS } from "../../public/bay/src/worlds/bay/vegetation-pines.js";
@@ -30,12 +31,14 @@ const longestStep = (work) => Math.min(...Array.from({ length: TRIES }, () => ru
 
 const made = await makeArea("village", { readFile: readGround });
 const [trees] = run(unpack(made.trees, TREE)), [shrubs] = run(unpack(made.shrubs, SHRUB)), [rocks] = run(unpack(made.rocks, ROCK));
+const [things] = run(unpack(made.colliders, COLLIDER));
 const boulders = rockBatch(ctx, rocks.slice(0, 1), rockSet(), mats.mat);
 
 for (const [name, work] of Object.entries({
   "reading what the worker has made": function* () { for (const [list, form] of [[made.trees, TREE], [made.shrubs, SHRUB], [made.colliders, COLLIDER]]) yield* unpack(list, form); },
   "the near trees": () => moreWood(ctx, trees, wood, mats, 70),
   "trees and shrubs from afar": () => farWood(ctx, trees, shrubs, pictures, 70, 46),
+  "sorting what one bumps into": () => Colliders.sorted(things),
   "the rocks": () => moreRocks(ctx, rocks, boulders),
 })) {
   test(`the steps of building an area are small: ${name}`, () => {
@@ -58,4 +61,10 @@ test("what the worker packs comes out the same", () => {
   assert.equal(again.length, made.colliders.count);
   assert.ok(again.every((c) => (c.kind === "cyl" ? c.r > 0 : c.hx > 0 && c.hz > 0)));
   assert.ok(trees.every((t) => t.v < SPECS.length && t.s > 0.4 && t.col.length === 3) && shrubs.every((s) => s.kind && s.s > 0));
+});
+
+test("what one bumps into in an area comes and goes at once", () => {
+  const colliders = new Colliders(things), [sorted] = run(Colliders.sorted(things));
+  const longest = longestStep(function* () { colliders.addAll("village", sorted); yield; colliders.removeAll("village"); });
+  assert.ok(longest <= 2, `${longest.toFixed(1)} ms`);
 });

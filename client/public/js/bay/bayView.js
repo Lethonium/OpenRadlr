@@ -7,6 +7,7 @@ import { bayHour, bayQuality } from "./bayRoute.js";
 import { figureOf } from "./figure.js";
 import { GuidedBike } from "./guidedBike.js";
 import { People } from "./people.js";
+import { startSteps } from "./startSteps.js";
 import { wayOf } from "./ways.js";
 
 /** The ride's cameras: distance (metres), pitch and turn from straight behind (radians). */
@@ -64,7 +65,8 @@ export class BayView {
 
   async #load() {
     const { quality, touch, onStep, volume } = this.#options;
-    const world = new World({ canvas: this.#canvas, size: () => [this.#wrap.clientWidth, this.#wrap.clientHeight], quality: bayQuality(quality, touch), figure: this.#figure, muted: volume().muted, onStep });
+    const steps = startSteps(onStep, this.#way.solid);
+    const world = new World({ canvas: this.#canvas, size: () => [this.#wrap.clientWidth, this.#wrap.clientHeight], quality: bayQuality(quality, touch), figure: this.#figure, muted: volume().muted, onStep: steps.build });
     this.#world = world;
     try {
       await world.build();
@@ -73,7 +75,7 @@ export class BayView {
       throw error;
     }
     if (this.#disposed) return;
-    await this.#startLand();
+    await this.#startLand(steps.land);
     if (this.#disposed) return;
     if (this.#options.steady) {
       world.pacer.adapt = false;
@@ -90,11 +92,11 @@ export class BayView {
   }
 
   /** Outside the bay the land around the start is made first: nobody sets off on the coarse far form. */
-  async #startLand() {
+  async #startLand(onShare) {
     const way = this.#way;
     if (!way.solid) return;
     try {
-      await this.#world.goTo(way.placeAt(((this.#options.startM ?? 0) * way.length) / this.route.length));
+      await this.#world.goTo(way.placeAt(((this.#options.startM ?? 0) * way.length) / this.route.length), onShare);
     } catch (error) {
       if (error.message !== LEFT) throw error;
     }

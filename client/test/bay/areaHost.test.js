@@ -25,7 +25,8 @@ function setup() {
     build,
     slices: new Slices({ now: () => 0 }),
     ground: { add: (id, field) => log.push(`ground ${field}`), remove: (id) => log.push(`no ground ${id}`) },
-    colliders: { addAll: (id) => log.push(`solid ${id}`), removeAll: (id) => log.push(`not solid ${id}`) },
+    colliders: { addAll: (id, things) => log.push(`solid ${id}`, ...(things.list ? [] : ["not sorted"])), removeAll: (id) => log.push(`not solid ${id}`) },
+    sort: function* (list) { yield; return { list }; },
     show: (id, on) => { log.push(`${on ? "show" : "hide"} ${id}`); },
     keep: ["bay"],
   });
@@ -168,4 +169,27 @@ test("an area that cannot be loaded keeps nobody waiting", async () => {
   const waiting = host.settled("village");
   await refuse("village");
   await waiting;
+});
+
+test("how much of the land around a place is there grows step by step", async () => {
+  const { host, answer, go } = setup();
+  const seen = [host.share(...AT.west)];
+  go("west");
+  seen.push(host.share(...AT.west));
+  const answered = answer("village");
+  await Promise.resolve();
+  await Promise.resolve();
+  seen.push(host.share(...AT.west));
+  await answered;
+  seen.push(host.share(...AT.west));
+  assert.deepEqual([seen[0], seen[1], seen[3]], [0, 0, 1]);
+  assert.ok(seen[2] > 0 && seen[2] < 1, `${seen[2]}`);
+  assert.equal(host.share(...AT.bay), 1);
+});
+
+test("land that cannot be had does not hold the progress back", async () => {
+  const { host, refuse, go } = setup();
+  go("west");
+  await refuse("village");
+  assert.equal(host.share(...AT.west), 1);
 });

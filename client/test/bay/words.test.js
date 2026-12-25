@@ -26,7 +26,7 @@ test("every course has words", () => {
 
 test("every loading step has words", () => {
   const steps = between("steps: [", "\n") + between("stages = [", ";");
-  assert.deepEqual([...steps.matchAll(/\['(\w+)'\]/g)].map((match) => match[1]).sort(), words("bay.step."));
+  assert.deepEqual([...[...steps.matchAll(/\['(\w+)'\]/g)].map((match) => match[1]), "land"].sort(), words("bay.step."));
 });
 
 test("every key hint has words", () => {

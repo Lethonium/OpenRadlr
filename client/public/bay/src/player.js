@@ -5,17 +5,25 @@ import { clamp, lerp, smoothstep } from './core/noise.js';
 const STEP = 0.48, RAD = 0.3, SWIM_DEPTH = 1.25;
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+const CELL = 4, cellOf = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL), NONE = [];
 export class Colliders {
-  constructor(list = []) { this.grid = new Map(); this.owned = new Map(); this.S = 4; this.count = 0; list.forEach((c) => this.add(c)); }
-  add(c) {
-    if (c.kind === 'obb') { c.c = Math.cos(c.yaw || 0); c.s = Math.sin(c.yaw || 0); c.y0 = c.y - c.hy; c.y1 = c.y + c.hy; }
-    const r = c.kind === 'cyl' ? c.r : Math.hypot(c.hx, c.hz), S = this.S; if (![c.x, c.z, r].every(Number.isFinite)) return; this.count++;
-    for (let i = Math.floor((c.x - r - 1) / S); i <= Math.floor((c.x + r + 1) / S); i++) for (let j = Math.floor((c.z - r - 1) / S); j <= Math.floor((c.z + r + 1) / S); j++) { const k = i * 4096 + j; let a = this.grid.get(k); if (!a) this.grid.set(k, (a = [])); a.push(c); }
+  constructor(list = []) { const all = Colliders.sorted(list); let step; do step = all.next(); while (!step.done); this.own = step.value; this.areas = new Map(); }
+  get count() { let n = this.own.count; for (const { count } of this.areas.values()) n += count; return n; }
+  /** Sorts things by where they stand, in small steps. @returns {Iterator} for addAll */
+  static *sorted(list) {
+    const grid = new Map(); let count = 0, n = 0;
+    for (const c of list) {
+      if (++n % 200 === 0) yield;
+      if (c.kind === 'obb') { c.c = Math.cos(c.yaw || 0); c.s = Math.sin(c.yaw || 0); c.y0 = c.y - c.hy; c.y1 = c.y + c.hy; }
+      const r = (c.kind === 'cyl' ? c.r : Math.hypot(c.hx, c.hz)) + 1; if (![c.x, c.z, r].every(Number.isFinite)) continue; count++;
+      for (let i = Math.floor((c.x - r) / CELL); i <= Math.floor((c.x + r) / CELL); i++) for (let j = Math.floor((c.z - r) / CELL); j <= Math.floor((c.z + r) / CELL); j++) { const k = i * 4096 + j, a = grid.get(k); if (a) a.push(c); else grid.set(k, [c]); }
+    }
+    return { grid, count };
   }
-  // An area's things come and go together.
-  addAll(owner, list) { this.owned.set(owner, new Set(list)); for (const c of list) this.add(c); }
-  removeAll(owner) { const gone = this.owned.get(owner); if (!gone) return; this.owned.delete(owner); this.count -= gone.size; for (const [k, a] of this.grid) { const rest = a.filter((c) => !gone.has(c)); if (rest.length === a.length) continue; if (rest.length) this.grid.set(k, rest); else this.grid.delete(k); } }
-  near(x, z) { return this.grid.get(Math.floor(x / this.S) * 4096 + Math.floor(z / this.S)) || []; }
+  // An area's things come and go together, and at once: they keep a grid of their own.
+  addAll(owner, sorted) { this.areas.set(owner, sorted); }
+  removeAll(owner) { this.areas.delete(owner); }
+  near(x, z) { const k = cellOf(x, z); let all = this.own.grid.get(k) || NONE; for (const { grid } of this.areas.values()) { const more = grid.get(k); if (more) all = all.length ? all.concat(more) : more; } return all; }
   static local(c, x, z) { const dx = x - c.x, dz = z - c.z; return [dx * c.c - dz * c.s, dx * c.s + dz * c.c]; } // inverse of rotation.y = yaw
   static world(c, lx, lz) { return [c.x + lx * c.c + lz * c.s, c.z - lx * c.s + lz * c.c]; }
   inside(c, x, z, pad = 0) { if (c.kind === 'cyl') return Math.hypot(x - c.x, z - c.z) < c.r + pad; const [a, b] = Colliders.local(c, x, z); return Math.abs(a) < c.hx + pad && Math.abs(b) < c.hz + pad; }

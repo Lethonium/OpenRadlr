@@ -65,7 +65,7 @@ export class World {
     await stage(def.steps.length + 1);
     this.water = this.parts.water; this.col = new Colliders(Object.values(this.parts).flatMap((p) => p.colliders || []));
     this.areas = new AreaHost({
-      loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, keep: [def.id], build: (id, made) => (areaOf(id).finished ? buildFinished : buildPlain)(ctx, areaOf(id), made, this.parts),
+      loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, sort: Colliders.sorted, keep: [def.id], build: (id, made) => (areaOf(id).finished ? buildFinished : buildPlain)(ctx, areaOf(id), made, this.parts),
       show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); for (const b of this.bikes) if (!b.rider && areaAt(b.pos.x, b.pos.z)?.id === id) b.settle(); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
     });
     this.shown = new Map(); const own = fields.water; this.waterOf = (id) => (id === def.id ? own : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.farThings.setNear(id, near); this.shown.get(id)?.setNear(near); } });
@@ -123,10 +123,10 @@ export class World {
 
   // --- the person --------------------------------------------------------------
   toSpawn() { const s = this.def.spawn; this.player.place(s.x, s.z, s.yaw, s.y); }
-  /** Puts the person anywhere on the island. Settles when the land around that place is built. */
-  async goTo({ x, z }) {
+  /** Puts the person anywhere on the island. Settles when the land around that place is built. onShare hears how much of it is, 0 ... 1. */
+  async goTo({ x, z }, onShare = () => {}) {
     const put = () => this.player.place(x, z, 0); let there = false; put(); this.areaIn = 0; this.tendAreas(0);
-    this.areas.settled(areaAt(x, z).id).then(() => (there = true)); while (!(there && this.areas.complete(x, z))) { this.tendAreas(1); await this.rest(); } put(); // the second time on its near ground
+    this.areas.settled(areaAt(x, z).id).then(() => (there = true)); while (!(there && this.areas.complete(x, z))) { this.tendAreas(1); onShare(this.areas.share(x, z)); await this.rest(); } put(); // the second time on its near ground
   }
   /** Back to the jetty, with the kayak at its mooring: the way out for somebody who is stuck. */
   backToJetty() { this.toSpawn(); const k = this.def.boats.kayak, b = this.boats[0]; b.pos.set(k.x, 0, k.z); b.yaw = k.yaw; b.vel.set(0, 0, 0); b.yawVel = b.roll = b.pitch = 0; b.pose(1, this); }

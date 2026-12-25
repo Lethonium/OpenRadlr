@@ -8,6 +8,7 @@ import { drawPlaces, loadBayMap } from "./bayMap.js";
 import { figureOf } from "./figure.js";
 import { People } from "./people.js";
 import { SIGN_OF_LIFE_MS, roamOf, sameRoam } from "./roam.js";
+import { startSteps } from "./startSteps.js";
 import { WalkControls } from "./walkControls.js";
 import { WalkHud } from "./walkHud.js";
 import { WalkLink } from "./walkLink.js";
@@ -22,6 +23,7 @@ export class Walk {
   #options;
   #world;
   #hud;
+  #steps;
   #controls = null;
   #people = null;
   #link = null;
@@ -43,13 +45,14 @@ export class Walk {
     this.#root = root;
     this.#options = options;
     this.#hud = new WalkHud(root, { onCommand: (name) => this.command(name), onHold: (name, on) => this.#controls?.hold(name, on) });
+    this.#steps = startSteps(options.onStep, Boolean(options.at));
     this.#world = new World({
       canvas: this.#hud.part("view"),
       size: () => [root.clientWidth, root.clientHeight],
       quality: bayQuality(options.level, options.touch),
       figure: figureOf({ look: options.walker.look }),
       muted: options.sound().muted,
-      onStep: options.onStep,
+      onStep: this.#steps.build,
       onNotice: (id) => this.#hud.notice(id),
     });
   }
@@ -61,7 +64,7 @@ export class Walk {
     // Without its picture the map stays blue; the walk goes on.
     loadBayMap().then((picture) => (this.#map = picture), (error) => console.warn(error));
     await world.build();
-    if (at) await world.goTo(at);
+    if (at) await world.goTo(at, this.#steps.land);
     world.setHour(bayHour(timeMode));
     this.#applySound();
     this.#menu();
