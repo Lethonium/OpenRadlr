@@ -13,7 +13,7 @@ export class Colliders {
   static *sorted(list) {
     const grid = new Map(); let count = 0, n = 0;
     for (const c of list) {
-      if (++n % 200 === 0) yield;
+      if (++n % 50 === 0) yield;
       if (c.kind === 'obb') { c.c = Math.cos(c.yaw || 0); c.s = Math.sin(c.yaw || 0); c.y0 = c.y - c.hy; c.y1 = c.y + c.hy; }
       const r = (c.kind === 'cyl' ? c.r : Math.hypot(c.hx, c.hz)) + 1; if (![c.x, c.z, r].every(Number.isFinite)) continue; count++;
       for (let i = Math.floor((c.x - r) / CELL); i <= Math.floor((c.x + r) / CELL); i++) for (let j = Math.floor((c.z - r) / CELL); j <= Math.floor((c.z + r) / CELL); j++) { const k = i * 4096 + j, a = grid.get(k); if (a) a.push(c); else grid.set(k, [c]); }

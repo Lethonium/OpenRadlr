@@ -438,3 +438,24 @@ test("the bay is awake before its edge comes into the near forms' reach");
 | Bench after step 3, decision | 11 |
 | Off the public server | 3 |
 | Lanes into the bay | step 4 and step 5 |
+
+## Findings
+
+Measured on 2026-12-25 on the dev server with software rendering, against the frozen copy of the bay alone (`/bay-before`).
+Frame rates say nothing there; they wait for the owner's bench.
+
+| | The bay alone | Now | Budget |
+|---|---|---|---|
+| Time until ready, high, two runs | 148, 156 s | The Bay 160, 159 s; The Climb 163, 162 s | 1.2 × |
+| Download before the first ride of The Climb, packed | | 10.6 MB | 12 MB |
+| Memory (page, buffers, textures), touch, medium | 626 MB | bay 564, port 819, village 821, summit 870 MB | 1.5 × |
+| The same on a computer, high | 1,391 MB | bay 1,412, port 1,786, summit 2,059 MB | 1.5 × |
+| Draw calls, touch / high | 34 / 60 | village 79 / 98, summit 88 / 142 | |
+| Triangles, touch / high | 0.32 / 0.57 million | village 0.65 / 0.92, summit 0.47 / 0.98 million | |
+
+- Before the last fix the summit took 1,089 MB on touch, 1.7 times the bay: what the worker had made of houses and ground
+  stayed in memory after the graphics card had its copy.
+- On foot, checked by a script in the real page: the square, all alleys, the terrace and the whole road to the summit can be
+  walked without getting stuck. Five straight lines across the mountain end at rock faces, as they should.
+- The whole lap was looked at in pictures, both ways: every 120 m at high, every 600 m on touch.
+- Not measured: a real phone, tablet or computer.
