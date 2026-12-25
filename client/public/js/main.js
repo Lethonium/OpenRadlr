@@ -1760,7 +1760,8 @@ function probeRideQuality(time) {
   // Compiling shaders or rebuilding layers (after a step, too) is slow by itself: those frames and the next moments do not count.
   if (app.view3d.busy) return probe.settle(time, QUALITY_PROBE_SETTLE_S);
   const view = app.view3d;
-  const next = probe.frame(time, view.quality);
+  // Gaps the rider's Max frame rate makes are no slow frames.
+  const next = probe.frame(time, view.quality, activeFrameLimit());
   if (next === null) return;
   // Slow: fewer pixels first (live, no rebuild); at the floor the map for this ride and a lower level for the next.
   const action = slowFrameAction({ level: view.quality, share: view.pixelShare });

@@ -8,6 +8,11 @@
 const SLOW_MS = 40;
 /** A frame time (ms) at the lowest level above which the device is sent to 2D. */
 const UNUSABLE_MS = 70;
+/**
+ * Under a frame rate limit, a gap this many times the limit's interval is still the limit's own: where it doesn't
+ * divide the refresh rate (30 on 48 or 74.97 Hz), the gaps alternate up to a refresh longer than the interval.
+ */
+const LIMIT_SLACK = 1.5;
 const LEVELS = Object.freeze(["low", "medium", "high", "ultra"]);
 
 /**
@@ -91,17 +96,20 @@ export function nextPixelShare(share, floor = PIXEL_SHARE_FLOOR) {
 
 /**
  * The level after a first ride: the median frame time above 40 ms steps down
- * one level; at low, above 70 ms it is 2D.
+ * one level; at low, above 70 ms it is 2D. Under a frame rate limit, gaps the
+ * limit makes itself never count as slow.
  * @param {string} level
  * @param {readonly number[]} frameMs
+ * @param {number | null} [limit] the frame rate the loop is held at, null for none
  * @returns {string}
  */
-export function adjustQuality(level, frameMs) {
+export function adjustQuality(level, frameMs, limit = null) {
   if (frameMs.length === 0) return level;
   const sorted = [...frameMs].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)];
-  if (level === "low") return median > UNUSABLE_MS ? "2d" : level;
-  if (median <= SLOW_MS) return level;
+  const limitMs = limit ? (1000 / limit) * LIMIT_SLACK : 0;
+  if (level === "low") return median > Math.max(UNUSABLE_MS, limitMs) ? "2d" : level;
+  if (median <= Math.max(SLOW_MS, limitMs)) return level;
   const index = LEVELS.indexOf(level);
   return index > 0 ? LEVELS[index - 1] : level;
 }
@@ -143,16 +151,16 @@ export class QualityProbe {
   }
 
   /**
-   * A frame shown at `time` (seconds) on `level`.
+   * A frame shown at `time` (seconds) on `level`, with the loop held at `limit` fps (null for none).
    * @returns {string | null} the level to switch to ("2d" for the 2D view), or null to stay
    */
-  frame(time, level) {
+  frame(time, level, limit = null) {
     const last = this.#last;
     this.#last = time;
     if (last === null || last < this.#quietUntil) return null;
     this.#samples.push((time - last) * 1000);
     if (this.#samples.length < this.#frames) return null;
-    const next = adjustQuality(level, this.#samples);
+    const next = adjustQuality(level, this.#samples, limit);
     this.#samples = [];
     if (next === level) return null;
     this.#quietUntil = time + this.#cooldownS;
