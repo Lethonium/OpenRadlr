@@ -6,7 +6,10 @@ import { CLIMB, nearRoad } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
 import { sowArea } from "../../public/bay/src/island/sow.js";
 import { HUT, OLIVES, STEPS_AT, WALL_LINES } from "../../public/bay/src/island/terraceLines.js";
-import { inTerraces, stripAt, wallAt } from "../../public/bay/src/island/terraces.js";
+import { inTerraces, stripAt, wallAt, wildness } from "../../public/bay/src/island/terraces.js";
+import { Colliders } from "../../public/bay/src/player.js";
+import { site } from "../../public/bay/src/worlds/bay/buildings-parts.js";
+import { terraceSites } from "../../public/bay/src/worlds/terraces/walls.js";
 import { fieldOf } from "./land.js";
 
 const FIELDS = { village: await fieldOf("village"), terraces: await fieldOf("terraces") };
@@ -82,5 +85,42 @@ describe("the olive terraces", () => {
       const k = stripAt(x, z), low = wallAt(k).top, high = wallAt(k + 1).foot;
       if (inTerraces(x, z) > 0.99) assert.ok(heightAt(x, z) > low - 0.1 && heightAt(x, z) < high + 0.1, `${x}, ${z}`);
     }
+  });
+
+  describe("on foot behind the walls", () => {
+    /** Whatever carries or stops a walker there: the walls as they are built. */
+    const solid = new Colliders(
+      terraceSites(() => true).flatMap(([name, seed, make, own]) => {
+        const ctx = { quality: { detail: 0 }, heightfield: { heightAt } }, K = site(ctx, name, seed);
+        make(K, ctx, own);
+        return K.s.cols;
+      }),
+    );
+    /** Every metre of every wall: the wall's middle line there and the way up the slope. */
+    const metres = WALL_LINES.flatMap(({ k, line }) =>
+      line.slice(1).flatMap((b, i) => {
+        const a = line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), up = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+        return Array.from({ length: Math.floor(l) }, (_, n) => ({ k, x: a[0] + ((b[0] - a[0]) * (n + 0.5)) / l, z: a[1] + ((b[1] - a[1]) * (n + 0.5)) / l, up }));
+      }),
+    ).filter(({ x, z }) => STEPS_AT.every(([a, b]) => Math.hypot(x - a, z - b) > 5));
+    const carried = (x, z, from) => Math.max(heightAt(x, z), solid.topAt(x, z, from + 0.48).y);
+
+    test("nobody sinks into the earth between a wall's coping and the strip", () => {
+      const sunk = []; // whoever is lower than this gets back up with a step (player.js: 0.48 m)
+      for (const { k, x, z, up } of metres) {
+        if (wildness(x, z) > 0 || inTerraces(x, z) < 0.99) continue;
+        const { top } = wallAt(k);
+        for (let off = 0.1; off < 2.05; off += 0.1) {
+          const y = carried(x + up[0] * off, z + up[1] * off, top);
+          if (y < top - 0.45) { sunk.push(`${x.toFixed(1)}, ${z.toFixed(1)}: ${(y - top).toFixed(2)} m, ${off.toFixed(1)} m behind the face`); break; }
+        }
+      }
+      assert.deepEqual(sunk.slice(0, 5), [], `${sunk.length} of ${metres.length} places`);
+    });
+
+    test("where a wall has come down one stands on what is left of it", () => {
+      const wild = metres.filter(({ x, z }) => wildness(x, z) > 0.9), low = wild.filter(({ k, x, z, up }) => carried(x + up[0] * 0.3, z + up[1] * 0.3, wallAt(k).top) < wallAt(k).top - 0.35);
+      assert.ok(low.length > wild.length / 6, `${low.length} of ${wild.length} metres are low`);
+    });
   });
 });

@@ -34,7 +34,11 @@ function holding(K, line, top, foot, { laid = true, back = FILL, ends = [1, 1], 
     a.cell(P, (m, d, k) => [x + nz * m - nx * (o + d), y + k, z - nx * m - nz * (o + d)], { h: .12 + .06 * r(), bev: .05, color: a.tone(COLORS[(r() * COLORS.length) | 0], .2), chop: 0, tilt: .1 }); u += l;
   }
   for (const [e, u] of [[0, .16], [1, L - .16]]) if (ends[e]) { const [x, z, nx, nz] = pt(u), yaw = Math.atan2(nx, nz); for (let y = foot(u); y < top(u) - .1; y += .38) a.stone(x - nx * .2, y + .19, z - nz * .2, .42 + .12 * r(), .37, .6, yaw, { color: COLORS[(r() * 5) | 0], jit: .05, round: .1 }); }
-  for (let u = 0; u < L; u += 4) { const l = Math.min(4, L - u), [x, z, nx, nz] = pt(u + l / 2), y1 = Math.max(top(u), top(u + l)), y0 = foot(u + l / 2); s.cols.push({ kind: 'obb', x: x - nx * .3, y: (y0 + y1) / 2, z: z - nz * .3, hx: l / 2 + .04, hy: (y1 - y0) / 2, hz: .3, yaw: Math.atan2(nx, nz) }); }
+  // What one stands on and runs into: the wall itself, and the rubble behind it down to where the ground of the strip begins. Fallen parts in short pieces, as high as they still are.
+  const piece = fallen ? 1 : 2; for (let u = 0; u < L; u += piece) {
+    const l = Math.min(piece, L - u), [x, z, nx, nz] = pt(u + l / 2), yaw = Math.atan2(nx, nz), y0 = foot(u + l / 2), y1 = fallen ? top(u + l / 2) : Math.max(top(u), top(u + l));
+    for (const [from, to, y] of back > THICK ? [[0, .6, y1], [.3, back, y1 - .09]] : [[0, .6, y1]]) { const m = (from + to) / 2; s.cols.push({ kind: 'obb', x: x - nx * m, y: (y0 + y) / 2, z: z - nz * m, hx: l / 2 + (from ? .3 : .04), hy: (y - y0) / 2, hz: (to - from) / 2, yaw }); }
+  }
 }
 
 const DEEP = 0.45; // metres of wall in the ground
