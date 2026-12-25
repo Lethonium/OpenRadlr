@@ -23,9 +23,16 @@ would neither load in time nor fit into a phone.
   `make bay-ground`). Without the file they are computed on the device. The bay's are kept to 1/32768 m: where its
   trees and rocks stand is drawn by lot against the heights, and with heights rounded to 8 mm half of them moved. All others are kept to 1/256 m.
 - **Land nobody has shaped yet** is plain: the sketched shape with grass, scrub and rock painted on it, and nothing on it.
-- **The road before the rock.** `make bay-climb` traces the 14 km of The Climb at an even grade on the bare form of the mountain
-  (`island/massif.js`) and writes its line to a file. The land near the road follows it, gullies and bands of rock are laid
-  over the rest (`island/shape.js`).
+- **The mountain grown, not written.** `make bay-mountain` lets a small erosion model shape 300 m of rock and stores it as a
+  grid (`island/massifGrid.js`); ridges and valleys as water leaves them could not be had from a formula. A first mountain
+  of 1,000 m, from a formula, was too large and too steep for the island.
+- **The road before the rock.** `make bay-climb` finds the 7.1 km of The Climb on that bare mountain by least cost at a gentle
+  grade and writes its line to a file. The land near the road follows it, gullies and bands of rock are laid over the rest
+  (`island/shape.js`), and level places for houses are cut in (`island/pads.js`).
+- **Finished areas are made by the worker too.** It sows the plants (`island/sow.js`: every cell of 16 m draws its own lots) and
+  builds the houses as plain arrays (`island/sites.js`); the page hands them to the graphics card step by step.
+- **Woods and houses from afar.** `ground/crowns.bin` (129 kB) keeps 14,000 trees of the finished areas. From another area
+  each is the picture it is from 170 m on anyway, and a house is a block with its roof, so nothing jumps when an area comes in.
 - **Coasts from a few arms and coves** (`island/coast.js`), bent by noise, worked out place by place when first asked for, as
   the page needs only a few of them.
 - **One sea in two layers.** The water shader already uses all 16 textures a device must offer. So its two maps became
@@ -36,9 +43,9 @@ would neither load in time nor fit into a phone.
 
 - An area can be finished on its own and replaces its plain form without touching the others.
 - The first visit downloads 5 MB of heights. Each further finished area adds up to that, but only when somebody goes there.
-- Changing the mountain means running three tools after one another: `make bay-climb bay-ground bay-routes`.
+- Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-ground bay-routes`.
 - Changing the bay's shape by a hair moves its trees. `client/test/bay/heightFile.test.js` fails until the files are
   made again.
-- Lots drawn from one long sequence are fragile. New areas should draw theirs per place, not in a row.
+- Lots drawn from one long sequence are fragile. New areas draw theirs per place.
 - Next to a border the fine sea map changes with the person, over half a second; the far shore of a neighbour has its
   foam where the coarse map puts it.
