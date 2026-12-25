@@ -217,7 +217,7 @@ function testGym() {
   for (const z of [-0.9, 0.9]) for (let k = 0; k < 4; k += 1) spots.push({ position: [center[0] + (k - 1.5) * 1.8, center[1], center[2] + z], yaw: 0 });
   return { center, yaw: 0, spots, position: [center[0], center[1] - 0.08, center[2]], base: center[1] - 0.08, drop: 0.4, signLift: 0 };
 }
-function gymView(gyms, biome = "temperate", studio = undefined, engine = fakeEngine()) {
+function gymView(gyms, biome = "temperate", studio = undefined, engine = fakeEngine(), options = {}) {
   const route = squareRoute();
   const world = {
     biome,
@@ -225,7 +225,7 @@ function gymView(gyms, biome = "temperate", studio = undefined, engine = fakeEng
     gyms,
     studio,
   };
-  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, route, world, { engine });
+  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, route, world, { engine, ...options });
   return { view, engine };
 }
 const workoutRider = { id: 7, name: "Ana", distance: 100, lane: 1, speed: 0, power: 0, device: "workout", exercise: null, exerciseSince: 10 };
@@ -1194,6 +1194,16 @@ test("slow frames draw the view at a lower resolution, down to the level's floor
   const [, , ratio, scale] = engine.resizes.at(-1);
   assert.equal(ratio, cap, "the canvas keeps its resolution");
   assert.equal(scale, resolutionFloor, "the scene is drawn at the floor");
+});
+
+test("frames held at a frame rate limit keep the full resolution", (t) => {
+  const before = globalThis.devicePixelRatio;
+  globalThis.devicePixelRatio = 2;
+  t.after(() => { globalThis.devicePixelRatio = before; });
+  const { view, engine } = gymView([], "temperate", undefined, fakeEngine(), { frameLimit: () => 30 });
+  for (let i = 0; i < 400; i += 1) view.render({ riders: [], myId: null, timeS: 1 + i / 30, colors });
+  const [, , , scale] = engine.resizes.at(-1);
+  assert.equal(scale, 1);
 });
 
 test("a view with its own pixel share (the menu's) draws that share of its level's pixels", () => {
