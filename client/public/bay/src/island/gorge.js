@@ -29,13 +29,16 @@ export function inGorge(x, z) {
   if (best >= REACH * REACH) return null; found.d = Math.sqrt(best); found.y = y / all; found.wide = wide / all; return found;
 }
 
+/** A pool in the wide chamber, where water drips from the eastern wall: its middle, its radius, the ground around it and the water's height. */
+export const POOL = Object.freeze({ x: 26.6, z: 1784, r: 3.4, y: 32, water: 31.78 });
 const BED = 7.5; // from ledge to ledge (m of height)
 /** The walls as the limestone breaks: steep faces with ledges between them, not at the same height everywhere. */
 function beds(x, z, rise) { const dip = 2.4 * N.fbm(x * 0.012 + 5, z * 0.012, 2) + 0.7 * N.n2(x * 0.09, z * 0.09), t = (rise + dip) / BED, bed = Math.floor(t), f = t - bed, stepped = lerp(f, smoothstep(0.16, 0.84, f), 0.85); return Math.max(0, lerp(rise, (bed + stepped) * BED - dip, smoothstep(2, 7, rise))); }
 /** The land's height h at a place with the gorge cut into it. */
 export function gorgeCut(x, z, h) {
   const at = inGorge(x, z); if (!at) return h; const { d, y, wide } = at;
-  const off = d - wide * (1 + 0.35 * N.fbm(x * 0.05, z * 0.05, 2)) - 3 * N.fbm(x * 0.035 + 9, z * 0.035, 2), floor = y + 0.35 * N.fbm(x * 0.09, z * 0.09, 2) * smoothstep(2, 5, d) + 0.05 * Math.max(0, Math.min(d, wide) - 2.5);
+  const off = d - wide * (1 + 0.35 * N.fbm(x * 0.05, z * 0.05, 2)) - 3 * N.fbm(x * 0.035 + 9, z * 0.035, 2) - 7 * smoothstep(POOL.r + 7, POOL.r + 1, Math.hypot(x - POOL.x, z - POOL.z)), plain = y + 0.35 * N.fbm(x * 0.09, z * 0.09, 2) * smoothstep(2, 5, d) + 0.05 * Math.max(0, Math.min(d, wide) - 2.5);
+  const wet = Math.hypot(x - POOL.x, z - POOL.z), floor = lerp(plain, POOL.y, smoothstep(POOL.r + 13, POOL.r + 6.5, wet)) - 0.95 * smoothstep(POOL.r + 0.7, POOL.r * 0.4, wet);
   const steep = lerp(1.7, 3.3, smoothstep(-0.4, 0.4, N.n2(x * 0.0075 + 2, z * 0.0075))), cut = floor + (off <= 0 ? 0 : beds(x, z, off * steep + 0.012 * off * off));
   return -melt(-h, -cut, 0.05 + 5 * smoothstep(5, 18, h - y));
 }

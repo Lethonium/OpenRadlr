@@ -3,6 +3,7 @@ import { besideRoad } from './roads.js';
 
 /**
  * @typedef {{id: string, x: number, z: number, yaw: number}} Place somewhere worth stopping: the eye and where it looks (yaw 0 = north, turning left)
+ * @typedef {{x: number, z: number, r: number, at: (x: number, z: number) => number}} Trod
  * @typedef {object} AreaLayout
  * @property {string} id the area
  * @property {(x: number, z: number, h: number) => number} wood 0...1 how close the trees stand
@@ -13,6 +14,7 @@ import { besideRoad } from './roads.js';
  * @property {(x: number, z: number) => number} [apart] how far they keep from each other, 1 = their crowns just touch
  * @property {(x: number, z: number) => number} [closed] 0...1 how much more trees there are beside its ways, so that the crowns meet above them
  * @property {(x: number, z: number, h: number) => number} [wind] 0...1 how many the wind has bent
+ * @property {(x: number, z: number, h: number) => number} [clad] 0...1 how much of a steep wall broken rock covers
  * @property {(x: number, z: number, h: number) => number} [green] 0...1 how much of the usual grass there is
  * @property {{x: number, z: number, r: number, grass?: boolean}[]} free circles in which nothing is sown; grass: except grass and herbs
  * @property {[name: string, seed: number, build: Function, ...args: any[]][]} sites what is built (island/sites.js)
@@ -21,7 +23,7 @@ import { besideRoad } from './roads.js';
  * @property {object[]} trees set by hand: { v, x, z, s, yaw }
  * @property {(ctx: object, ground: object) => {object: object, update: (dt: number) => void, dispose: () => void}} [life] what moves there, made on the page
  * @property {(x: number, z: number) => boolean} [paved] whether one walks on stone there
- * @property {{x: number, z: number, r: number, at: (x: number, z: number) => number}} [trod] 0...1 how bare people's feet have made the ground, within r of a place
+ * @property {Trod | Trod[]} [trod] 0...1 how bare people's feet have made the ground, within r of a place
  * @property {{x: number, y: number, z: number, w: number, l: number, h: number, yaw: number}[]} blocks its houses as seen from another area
  * @property {(() => {position: number[], normal: number[], color: number[], index: number[]})[]} afar what else of it is seen from another area
  */

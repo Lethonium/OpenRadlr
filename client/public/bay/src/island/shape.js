@@ -6,7 +6,7 @@ import { areaOf, HALF, outside } from './grid.js';
 import { massifHeight, SUMMIT } from './massif.js';
 import { gorgeCut } from './gorge.js';
 import { CROSSING, crossingKind, FOREST_LANE, nearRoad, TURNS } from './roads.js';
-import { levelled } from './pads.js';
+import { levelled, levelledForest } from './pads.js';
 import { faces, mountainBank, plainHeight, roadAsks } from './sketch.js';
 import { terraced } from './terraces.js';
 export { SEA_BED } from './sketch.js';
@@ -92,7 +92,7 @@ function toStrait(x, z, h, { s, y, d }) {
  * The crossing and the ways of Forest Island cut into the land h. Beside the asphalt a bank as along the climb; beside the lane a steeper one, so that everything is over
  * within LANE_REACH.
  */
-export const crossed = (x, z, h) => underTimber(x, z, trail(x, z, underHigh(x, z, banked(x, z, h))));
+export const crossed = (x, z, h) => underTimber(x, z, trail(x, z, levelledForest(x, z, underHigh(x, z, banked(x, z, h)))));
 function banked(x, z, h) {
   const road = nearRoad(x, z, 48, 'crossing'); if (!road) return h; const { d, y, s } = road;
   if (crossingKind(s) !== 'lane') { const off = Math.max(0, d - BANK), own = y + clamp(h - y, -off, off), climb = nearRoad(x, z, 6, 'climb')?.d ?? 6; return climb < 6 ? lerp(h, own, smoothstep(FLAT, 6, climb)) : own; } // at the fork the climb goes on as it is

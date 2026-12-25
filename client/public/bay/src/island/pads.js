@@ -1,6 +1,7 @@
 // Level places, cut into the slope for what is built there: beside the climb, given by the metres along it, and in the village and the port (their plan.js).
 import { clamp } from '../core/noise.js';
 import { PORT, PORT_PADS } from '../worlds/port/plan.js';
+import { FOREST_PADS } from '../worlds/forest/plan.js';
 import { VILLAGE_PADS, VILLAGE_R, SQUARE } from '../worlds/village/plan.js';
 import { CLIMB } from './roads.js';
 
@@ -27,3 +28,5 @@ function level(pads, x, z, h) {
 const near = (x, z, at, r) => Math.hypot(x - at.x, z - at.z) < r;
 /** The land's height h at a place, with the level places cut into it. */
 export const levelled = (x, z, h) => level(BESIDE, x, z, near(x, z, SQUARE, VILLAGE_R) ? level(VILLAGE_PADS, x, z, h) : near(x, z, PORT, PORT.r) ? level(PORT_PADS, x, z, h) : h);
+/** The same for the places on Forest Island. */
+export const levelledForest = (x, z, h) => level(FOREST_PADS, x, z, h);

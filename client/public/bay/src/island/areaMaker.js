@@ -54,8 +54,8 @@ function farMask(field, trod) {
 async function farCrowns(readFile, veg) { try { return Object.fromEntries(Object.entries(await decodeCrowns(await readFile('crowns'))).map(([id, trees]) => [id, pack(crownsAt(trees, veg), TREE)])); } catch (error) { console.warn(`woods from afar: ${error.message}`); return {}; } }
 // What feet have done to the ground around its houses, drawn into the lane's picture.
 function tread(map, layout, x0, z0, size, n) {
-  const { trod } = layout; if (!trod) return map; const out = map ?? new Uint8Array(n * n * 4), px = size / n, a = (v, from) => Math.max(0, Math.floor((v - from + size / 2) / px)), b = (v, from) => Math.min(n, Math.ceil((v - from + size / 2) / px));
-  for (let j = a(trod.z - trod.r, z0); j < b(trod.z + trod.r, z0); j++) for (let i = a(trod.x - trod.r, x0); i < b(trod.x + trod.r, x0); i++) { const k = (j * n + i) * 4; out[k] = Math.max(out[k], 255 * 0.85 * trod.at(x0 - size / 2 + (i + 0.5) * px, z0 - size / 2 + (j + 0.5) * px)); }
+  const all = [layout.trod ?? []].flat(); if (!all.length) return map; const out = map ?? new Uint8Array(n * n * 4), px = size / n, a = (v, from) => Math.max(0, Math.floor((v - from + size / 2) / px)), b = (v, from) => Math.min(n, Math.ceil((v - from + size / 2) / px));
+  for (const trod of all) for (let j = a(trod.z - trod.r, z0); j < b(trod.z + trod.r, z0); j++) for (let i = a(trod.x - trod.r, x0); i < b(trod.x + trod.r, x0); i++) { const k = (j * n + i) * 4; out[k] = Math.max(out[k], 255 * 0.85 * trod.at(x0 - size / 2 + (i + 0.5) * px, z0 - size / 2 + (j + 0.5) * px)); }
   return out;
 }
 // Its plants, rocks and buildings, packed for the way to the page.

@@ -7,7 +7,7 @@ import { beltAt } from './massif.js';
 import { nearRoad, ROAD_HALF } from './roads.js';
 
 export const CELL = 16;
-const SPOTS = 3, CLOSED = 22, PITCH = CELL / SPOTS, BUSHES = 8, STONES = 4, FACES = 6, BANKS = 14;
+const SPOTS = 3, CLOSED = 22, PITCH = CELL / SPOTS, BUSHES = 8, STONES = 4, FACES = 6, CLAD = 30, BANKS = 14;
 const TRUNK = 3, EDGE_OF_ROCK = ROAD_HALF + 0.65, HEAD = 3.2; // metres from the lane's middle; leaves higher than HEAD may hang over it
 /** The wind that has shaped the trees of the open slopes, as in the bay. */
 const LEAN = -Math.atan2(0.35, 0.8);
@@ -49,11 +49,11 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
   // ---- rocks ----
   const rockDraft = kept((i, j) => {
     const drawn = rng(seedOf(i, j, 1)), out = [], near = worth(i, j, 0.16, 35, 130);
-    let r = drawn; const put = (kind, x, z, s, { sink, yaw = r() * 6.2832, high = r.range(0.85, 1.15), rank = r(), bank = false }) => {
-      const t = kind === 'slab' ? 0.1 : 0.22, y = field.heightAt(x, z) + s * HIGH[kind] * (1 - sink);
-      out.push({ kind, x, z, s, y, yaw, tx: r.range(-t, t), tz: r.range(-t, t), sx: r.range(0.85, 1.2), sy: high, sz: r.range(0.85, 1.2), shape: Math.floor(r() * SHAPES[kind]), rank, bank });
+    let r = drawn; const put = (kind, x, z, s, { sink, yaw = r() * 6.2832, high = r.range(0.85, 1.15), rank = r(), bank = false, clad = false, y: own }) => {
+      const t = kind === 'slab' ? 0.1 : 0.22, y = own ?? field.heightAt(x, z) + s * HIGH[kind] * (1 - sink);
+      out.push({ kind, x, z, s, y, yaw, tx: r.range(-t, t), tz: r.range(-t, t), sx: r.range(0.85, 1.2), sy: high, sz: r.range(0.85, 1.2), shape: Math.floor(r() * SHAPES[kind]), rank, bank, clad });
     };
-    for (const own of handRocks(i, j)) put(own.kind, own.x, own.z, own.s, { sink: own.sink ?? 0.3, yaw: own.yaw, high: own.high, rank: -1 });
+    for (const own of handRocks(i, j)) put(own.kind, own.x, own.z, own.s, { sink: own.sink ?? 0.3, yaw: own.yaw, high: own.high, y: own.y, rank: -1 });
     for (let k = 0; k < STONES; k++) {
       const x = (i + r()) * CELL, z = (j + r()) * CELL, lot = r(), kindOf = r(), size = r(), sink = r(), turn = r(), h = field.heightAt(x, z); if (h < 2 || lot > near * stones) continue;
       const { a, b, g } = grade(x, z, 2.2), bare = layout.stony(x, z, h);
@@ -70,6 +70,11 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
       const x = (i + r()) * CELL, z = (j + r()) * CELL, lot = r(), size = r(), turn = r(), sink = r(), h = field.heightAt(x, z); if (h < 40 || lot > seen * stones) continue; const { a, b, g } = grade(x, z, 2.2); if (g < 0.95) continue;
       const s = lerp(1.7, 4.3, size), l = Math.hypot(a, b); put('crag', x + (a / l) * 0.42 * s, z + (b / l) * 0.42 * s, s, { yaw: Math.atan2(-a, -b) + lerp(-0.2, 0.2, turn), sink: lerp(0.8, 1.15, sink), high: r.range(0.9, 1.5) });
     }
+    // a gorge's walls, covered with them from the floor up, the large ones first
+    r = rng(seedOf(i, j, 8)); if (layout.clad) for (let k = 0; k < CLAD; k++) {
+      const x = (i + r()) * CELL, z = (j + r()) * CELL, lot = r(), size = r(), turn = r(), sink = r(), h = field.heightAt(x, z); if (lot > layout.clad(x, z, h) * stones) continue; const { a, b, g } = grade(x, z, 1.6); if (g < 0.95) continue;
+      const s = lerp(1.3, 3.9, size), l = Math.hypot(a, b); if (s < 2.2 && layout.clad(x, z, h) < 0.85) continue; put('crag', x + (a / l) * 0.38 * s, z + (b / l) * 0.38 * s, s, { yaw: Math.atan2(-a, -b) + lerp(-0.25, 0.25, turn), sink: lerp(0.85, 1.2, sink), high: r.range(0.95, 1.6), rank: 0.95 - 0.9 * size, bank: true, clad: true });
+    }
     // and rock in the bank where the lane is cut into the slope
     r = rng(seedOf(i, j, 7)); if (nearRoad((i + 0.5) * CELL, (j + 0.5) * CELL, 22)) for (let k = 0; k < BANKS; k++) {
       const x = (i + r()) * CELL, z = (j + r()) * CELL, lot = r(), size = r(), turn = r(), sink = r(), road = nearRoad(x, z, 15), h = field.heightAt(x, z); if (!road || road.d < 3.2 || h - road.y < 0.6) continue;
@@ -78,7 +83,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
     }
     return out.filter((o) => { const reach = o.s * WIDE[o.kind] * 1.2; return o.rank < 0 || (layout.isClear(o.x, o.z, 0) && (o.bank ? offLane(o) : !nearRoad(o.x, o.z, EDGE_OF_ROCK + reach)) && layout.free.every((f) => Math.hypot(o.x - f.x, o.z - f.z) > f.r + reach) && !(o.s > 0.8 && layout.inView(o.x, o.z, reach * 0.5))); });
   });
-  const rocks = kept((i, j) => rockDraft(i, j).filter((o) => !around(rockDraft, i, j, (p) => p !== o && p.rank < o.rank && Math.hypot(p.x - o.x, p.z - o.z) < (p.s + o.s) * (p.kind === 'crag' && o.kind === 'crag' ? 0.5 : 0.7))));
+  const rocks = kept((i, j) => rockDraft(i, j).filter((o) => !around(rockDraft, i, j, (p) => p !== o && p.rank < o.rank && Math.hypot(p.x - o.x, p.z - o.z, p.clad && o.clad ? p.y - o.y : 0) < (p.s + o.s) * (p.kind === 'crag' && o.kind === 'crag' ? 0.5 : 0.7))));
   const stone = (i, j, x, z, margin) => around(rocks, i, j, (o) => Math.hypot(o.x - x, o.z - z) < o.s * 0.85 + margin);
 
   // ---- trees ----
