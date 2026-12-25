@@ -9,12 +9,11 @@ test("at 30 on a 60 Hz display every second frame is drawn", () => {
   assert.deepEqual(drawn, [true, false, true, false, true, false]);
 });
 
-test("a late frame is drawn at once and the next interval counts from it", () => {
+test("a late frame is drawn at once and the next one keeps to the schedule", () => {
   const cap = new FrameCap(30);
   cap.due(0);
   assert.equal(cap.due(45), true);
-  assert.equal(cap.due(61.7), false);
-  assert.equal(cap.due(78.3), true);
+  assert.equal(cap.due(63), true, "due at 66.7 on the schedule, not 33.3 after the late frame");
 });
 
 test("at 60 on a 180 Hz display every third frame is drawn", () => {
@@ -47,6 +46,43 @@ test("a limit holds its frame rate on any screen that is at least as fast", () =
       assert.ok(Math.abs(drawn - expected) <= expected * 0.01, `${fps} fps on ${hz} Hz drew ${drawn} frames in 10 s, not ${expected}`);
     }
   }
+});
+
+/** Runs `fps` on a `hz` screen for `seconds`; returns the gaps between drawn frames, in refreshes. */
+const gapsOn = (hz, fps, seconds) => {
+  const cap = new FrameCap(fps);
+  const gaps = new Set();
+  let last = null;
+  for (let i = 0; i < hz * seconds; i += 1) {
+    if (!cap.due((i * 1000) / hz)) continue;
+    if (last !== null) gaps.add(i - last);
+    last = i;
+  }
+  return [...gaps];
+};
+
+test("on a screen a little slower than 60 Hz the gaps stay even", () => {
+  assert.deepEqual(gapsOn(59.94, 30, 120), [2]);
+  assert.deepEqual(gapsOn(59.94, 60, 120), [1]);
+});
+
+test("on a screen a little faster than 60 Hz the gaps stay even", () => {
+  assert.deepEqual(gapsOn(60.05, 30, 120), [2]);
+  assert.deepEqual(gapsOn(60.05, 60, 120), [1]);
+});
+
+test("timestamps that jitter on a fast screen don't draw a frame a refresh early", () => {
+  const cap = new FrameCap(30);
+  const hz = 240;
+  const jitter = [0.5, -0.5, 0.3, -0.4];
+  const gaps = new Set();
+  let last = null;
+  for (let i = 0; i < hz * 60; i += 1) {
+    if (!cap.due((i * 1000) / hz + jitter[i % jitter.length])) continue;
+    if (last !== null) gaps.add(i - last);
+    last = i;
+  }
+  assert.deepEqual([...gaps], [8]);
 });
 
 test("without a limit every frame is drawn", () => {
