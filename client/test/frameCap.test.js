@@ -80,6 +80,15 @@ test("with times in whole milliseconds (Safari) the gaps near 60 and 120 Hz stay
   assert.deepEqual(gapsOn(119.88, 60, 120, Math.floor), [2]);
 });
 
+test("with times a few ms after the refresh (Safari, a busy frame) a 60 Hz screen keeps even gaps", () => {
+  // Safari's time is when the frame's callbacks ran, in whole ms: up to 6 ms after the refresh here.
+  const late = [0, 5, 2, 6, 1, 4, 3, 6, 0, 5];
+  const safari = (ms) => Math.floor(ms + late[Math.round(ms) % late.length]);
+  assert.deepEqual(gapsOn(60, 30, 120, safari), [2]);
+  assert.deepEqual(gapsOn(59.94, 30, 120, safari), [2]);
+  assert.deepEqual(gapsOn(60, 60, 120, safari), [1], "a limit at the screen's rate draws every refresh");
+});
+
 test("timestamps that jitter on a fast screen don't draw a frame a refresh early", () => {
   const cap = new FrameCap(30);
   const hz = 240;
