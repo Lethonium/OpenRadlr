@@ -11,7 +11,7 @@ import { areaAt, areaOf, HALF, RES } from './grid.js';
 import { crownsAt, decodeCrowns } from './crowns.js';
 import { FAR } from './ground.js';
 import { LAYOUTS } from './layouts.js';
-import { laneCut } from './laneCut.js';
+import { cutLane, laneCut } from './laneCut.js';
 import { COLLIDER, pack, ROCK, SHRUB, TREE } from './packed.js';
 import { nearRoad } from './roads.js';
 import { plainGrass, seaPictures } from './seaMap.js';
@@ -75,11 +75,11 @@ function cut(field, detail, form) {
 /**
  * @param {string} id an area, or 'island' for the far form of all of them
  * @param {{readFile?: (id: string) => Promise<Uint8Array>, detail?: number, veg?: number, res?: number}} options detail and veg: the level's (core/quality.js)
- * @returns {Promise<{heights: Float32Array, coarse?: Float32Array, mask?: Uint8Array, trod?: Uint8Array | null, tiles?: object[], lane?: object | null, water: {bed: Uint16Array, sea: Uint16Array} | null}>} trod: what the climb's lane does to the ground's picture, lane: worlds/road/make.js, water: seaMap.js. A finished area also has its trees, shrubs, rocks and colliders (packed.js), its sites (sites.js), seats and lamps; the bay only its heights, its water and what the lane changes (cut: laneCut.js), it is built in its own way (worlds/bay/)
+ * @returns {Promise<{heights: Float32Array, coarse?: Float32Array, mask?: Uint8Array, trod?: Uint8Array | null, tiles?: object[], lane?: object | null, water: {bed: Uint16Array, sea: Uint16Array} | null}>} trod: what the roads do to the ground's picture, lane: worlds/road/make.js, water: seaMap.js. A finished area also has its trees, shrubs, rocks and colliders (packed.js), its sites (sites.js), seats and lamps; the bay only its heights, its water and what the lane changes (cut: laneCut.js) and the walls beside it, it is built in its own way (worlds/bay/)
  */
 export async function makeArea(id, { readFile, detail = 1, veg = 1, res = RES }) {
   if (id === 'island') { const heights = await areaHeights(id, { readFile }), field = Heightfield.from({ ...FAR, data: heights }), trod = laneMap(FAR.x, FAR.z, 2 * FAR.half, TROD); return { heights, coarse: heights.slice(), mask: farMask(field, trod), trod, crowns: await farCrowns(readFile, veg), tiles: cut(field, detail, DISTANT), water: seaPictures(field) }; }
-  const area = areaOf(id), heights = await areaHeights(id, { readFile, res }), field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights }), water = seaPictures(field), layout = LAYOUTS[id]; if (area.finished && !layout) return { heights, water, cut: laneCut(field) };
+  const area = areaOf(id), heights = await areaHeights(id, { readFile, res }), field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights }), water = seaPictures(field), layout = LAYOUTS[id]; if (area.finished && !layout) { const cut = laneCut(field), after = cutLane(Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights.slice() }), cut); return { heights, water, cut, lane: makeLane(area, after) }; }
   return { ...(layout ? ownThings(field, layout, detail, veg) : null), heights, coarse: thin(field), mask: layout ? ownMask(field, layout) : plainMask(field), trod: tread(laneMap(area.x, area.z, 2 * HALF, TROD), layout ?? {}, area.x, area.z, 2 * HALF, TROD), tiles: cut(field, detail, { ...NEAR, lanes: laneLines(area) }), lane: makeLane(area, field), water };
 }
 /** The buffers to hand over with a message. */

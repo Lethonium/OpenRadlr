@@ -4,7 +4,7 @@ import { BAY_GROUND } from '../worlds/bay/ground.js';
 import { melt, shoreDist } from './coast.js';
 import { areaOf, outside } from './grid.js';
 import { massifHeight, SUMMIT } from './massif.js';
-import { crossingKind, nearRoad, TURNS } from './roads.js';
+import { CROSSING, crossingKind, nearRoad, TURNS } from './roads.js';
 import { levelled } from './pads.js';
 import { faces, mountainBank, plainHeight, roadAsks } from './sketch.js';
 export { SEA_BED } from './sketch.js';
@@ -44,14 +44,24 @@ export function wildShape(x, z) {
 
 /** The lane into the bay changes the ground only so far from its middle (m). */
 export const LANE_REACH = 8;
+const [HEAD_A, HEAD_B] = [CROSSING.bridge.from, CROSSING.bridge.to].map((s) => CROSSING.points.find((p) => p.s >= s)), SPAN = Math.hypot(HEAD_B.x - HEAD_A.x, HEAD_B.z - HEAD_A.z), AX = (HEAD_B.x - HEAD_A.x) / SPAN, AZ = (HEAD_B.z - HEAD_A.z) / SPAN;
+/** Under the bridge the ground keeps below the deck. */
+function underDeck(x, z, h) { const u = (x - HEAD_A.x) * AX + (z - HEAD_A.z) * AZ, w = (z - HEAD_A.z) * AX - (x - HEAD_A.x) * AZ; return u < 0.8 || u > SPAN - 0.8 || Math.abs(w) > 4 ? h : Math.min(h, lerp(HEAD_A.y, HEAD_B.y, u / SPAN) - 0.7); }
+/** Behind the bridge the lane is open to the strait: between these metres the land on that side does not rise above it. */
+const OPEN = [HEAD_B.s + 5, HEAD_B.s + 13, HEAD_B.s + 62, HEAD_B.s + 74];
+function toStrait(x, z, h, { s, y, d }) {
+  if (s < OPEN[0] || s > OPEN[3]) return h; const i = CROSSING.points.findIndex((p) => p.s >= s), a = CROSSING.points[i - 1], b = CROSSING.points[i]; if ((z - a.z) * (b.x - a.x) - (x - a.x) * (b.z - a.z) < 0) return h; // left of the way
+  return lerp(h, -melt(-h, -(y + 0.1), 0.8), smoothstep(OPEN[0], OPEN[1], s) * smoothstep(OPEN[3], OPEN[2], s) * smoothstep(40, 28, d));
+}
 /**
  * The crossing cut into the land h. Beside the asphalt a bank as along the climb; beside the lane a steeper one, so that everything is over
  * within LANE_REACH.
  */
-export function crossed(x, z, h) {
+export const crossed = (x, z, h) => underDeck(x, z, banked(x, z, h));
+function banked(x, z, h) {
   const road = nearRoad(x, z, 48, 'crossing'); if (!road) return h; const { d, y, s } = road;
   if (crossingKind(s) !== 'lane') { const off = Math.max(0, d - BANK), own = y + clamp(h - y, -off, off), climb = nearRoad(x, z, 6, 'climb')?.d ?? 6; return climb < 6 ? lerp(h, own, smoothstep(FLAT, 6, climb)) : own; } // at the fork the climb goes on as it is
-  if (d >= LANE_REACH) return h; const off = 1.5 * Math.max(0, d - 1.7); return lerp(y + clamp(h - y, -off, off), h, smoothstep(6, LANE_REACH, d));
+  h = toStrait(x, z, h, road); if (d >= LANE_REACH) return h; const off = 1.5 * Math.max(0, d - 1.7); return lerp(y + clamp(h - y, -off, off), h, smoothstep(6, LANE_REACH, d));
 }
 
 export const islandShape = (x, z) => crossed(x, z, wildShape(x, z));

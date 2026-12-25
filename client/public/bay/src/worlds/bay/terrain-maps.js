@@ -1,7 +1,7 @@
 // Data behind the ground of the bay: heights without the cave, masks for the baked pictures, the coastline, and the ground tiles in four levels.
 import * as THREE from '../../../lib/three.module.min.js';
 import { makeNoise, smoothstep, clamp, lerp } from '../../core/noise.js';
-import { GRID } from '../../island/grid.js'; import { SEA_BED } from '../../island/sketch.js'; import * as L from './layout.js'; import { openShape } from './ground.js';
+import { GRID } from '../../island/grid.js'; import { SEA_BED } from '../../island/sketch.js'; import { CROSSING, crossingKind, nearRoad, trodden } from '../../island/roads.js'; import * as L from './layout.js'; import { openShape } from './ground.js';
 export const SPAN = L.HALF * 2, N = makeNoise(911);
 export const BED = new THREE.Vector3(0.30, 0.92, 0.25).normalize(); // the tan limestone lies in beds that dip this way everywhere
 const H0 = -L.HALF;
@@ -22,6 +22,7 @@ export function maskTextures(D) {
   const mask = new THREE.DataTexture(m, M, M, THREE.RGBAFormat); mask.minFilter = mask.magFilter = THREE.LinearFilter; mask.needsUpdate = true;
   const P = 2048, p = new Uint8Array(P * P * 2), px = SPAN / P, seen = new Uint8Array(P * P), dot = (cx, cz, r, f) => { const a = Math.round((cx - H0) / px), b = Math.round((cz - H0) / px), n = Math.ceil(r / px); for (let j = Math.max(0, b - n); j <= Math.min(P - 1, b + n); j++) for (let i = Math.max(0, a - n); i <= Math.min(P - 1, a + n); i++) f(j * P + i, H0 + (i + 0.5) * px, H0 + (j + 0.5) * px); };
   for (const { p: q } of L.PATHS) for (let k = 1; k < q.length; k++) { const [ax, az] = q[k - 1], [bx, bz] = q[k], l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 2.5); for (let s = 0; s <= n; s++) dot(ax + (bx - ax) * s / n, az + (bz - az) * s / n, 3.6, (o, x, z) => { if (!seen[o]) { seen[o] = 1; p[o * 2] = 255 * (1 - smoothstep(0.35, 2.0, L.pathDist(x, z))); } }); }
+  for (const { x: cx, z: cz } of LANE) if (Math.abs(cx) < L.HALF + 4) dot(cx, cz, 3.6, (o, x, z) => { const road = nearRoad(x, z, 4, 'crossing'); if (road) p[o * 2] = Math.max(p[o * 2], 255 * trodden(road.d)); });
   // trodden ground at the houses, the tower and on the terrace
   for (const b of [...L.HOUSES, { ...L.TOWER, w: 8, l: 8 }, { ...L.TERRACE, w: 27, l: 27 }]) { const r = Math.max(b.w, b.l) * 0.5 + 1.5; dot(b.x, b.z, r + 3.5, (o, x, z) => { p[o * 2] = Math.max(p[o * 2], 225 * (1 - smoothstep(r - 1.5, r + 3.2, Math.hypot(x - b.x, z - b.z) + 1.6 * N.n2(x * 0.3, z * 0.3)))); }); }
   for (const [x, z] of [[124, 362], [L.ISLE.cove.x, L.ISLE.cove.z]]) dot(x, z, 34, (o, x, z) => { p[o * 2 + 1] = 255 * L.pebbly(x, z); });
@@ -45,7 +46,8 @@ export function coastLines(D, level = 0.25, open = D.open) {
 export const TILE_M = 64, LEVEL_ERR = [0.055, 0.16, 0.3, 0.9];
 // place: the square's middle, its paths, the lines of a lane that lies on the ground as a mesh of its own (kept so exact that nothing comes through it),
 // the cells along a tile, the errors of the levels, and how far the skirts on its outer edge reach down.
-export const BAY_PLACE = { x: 0, z: 0, paths: L.PATHS, tile: TILE_M, err: LEVEL_ERR, rim: 6 };
+const LANE = CROSSING.points.filter(({ x, s }) => crossingKind(s) === 'lane' && x > -L.HALF - 4);
+export const BAY_PLACE = { x: 0, z: 0, paths: [...L.PATHS, { p: LANE.map(({ x, z }) => [x, z]) }], tile: TILE_M, err: LEVEL_ERR, rim: 6 };
 export function groundTiles(D, quality, keep, gone, place = BAY_PLACE) {
   const { tile: T, err: E4 } = place, G = Math.floor(D.R / T) * T, S = G + 1, X0 = place.x - (D.R - 1) * D.cell / 2, Z0 = place.z - (D.R - 1) * D.cell / 2, { R, cell, draw } = D, h = new Float32Array(S * S), k = 1 / clamp(quality, 0.35, 1.3); for (let j = 0; j < S; j++) { const o = Math.min(j, R - 1) * R; h.set(draw.subarray(o, o + Math.min(R, S)), j * S); if (S > R) h[j * S + G] = h[j * S + G - 1]; }
   const err = new Float32Array(S * S); { const fix = []; for (const b of keep) for (let j = Math.floor((b.z0 - Z0) / cell); j <= (b.z1 - Z0) / cell; j++) for (let i = Math.floor((b.x0 - X0) / cell); i <= (b.x1 - X0) / cell; i++) fix.push(j * S + i); for (const o of fix) err[o] = 1e6; }

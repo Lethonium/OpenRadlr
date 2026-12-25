@@ -1,6 +1,6 @@
 // The island's roads. Their line and height come first: the land (shape.js), the lane's picture, the route files (tools/bay-routes.mjs) and the
 // riders all read them here. x east, z south, metres.
-import { clamp, lerp } from '../core/noise.js';
+import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { CLIMB_LINE, SQUARE_AT } from './climbLine.js';
 import { BRIDGE_AT, CROSSING_LINE } from './crossingLine.js';
 import { massifHeight } from './massif.js';
@@ -46,6 +46,8 @@ export const CROSSING = (() => {
 })();
 /** What one rides on there, s metres from the fork. */
 export const crossingKind = (s) => (s < CROSSING.bridge.from ? 'asphalt' : s <= CROSSING.bridge.to ? 'bridge' : 'lane');
+/** 0...1 how bare the unpaved lane has made the ground, d metres from its middle. */
+export const trodden = (d) => 1 - smoothstep(LANE_HALF * 0.75, LANE_HALF + 1.1, d);
 
 // Which pieces of a road (from point i - 1 to i) pass through a cell of the plane. The bridge is no ground, so it is in none.
 const CELL = 32, cells = new Map(), key = (i, j) => i * 4096 + j;

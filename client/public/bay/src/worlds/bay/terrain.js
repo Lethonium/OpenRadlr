@@ -1,7 +1,7 @@
 // The ground of the bay: error-bounded tiles over the height grid, a swept rocky coast, batched rocks, the sea cave and the land beyond.
 import * as THREE from '../../../lib/three.module.min.js';
 import { batch, simplify, DEPTH, tops } from '../../assets/lod.js';
-import { onOldGround, settled } from '../../island/laneCut.js'; import * as L from './layout.js'; import { terrainTextures } from './terrain-textures.js'; import { terrainMaterial } from './terrain-material.js';
+import { onOldGround, settled } from '../../island/laneCut.js'; import { LANE_HALF, nearRoad } from '../../island/roads.js'; import * as L from './layout.js'; import { terrainTextures } from './terrain-textures.js'; import { terrainMaterial } from './terrain-material.js';
 import { groundData, maskTextures, groundTiles, karstAt } from './terrain-maps.js';
 import { rockSet, placeRocks, rockBatch, rockColliders, moreRocks } from './terrain-rocks.js'; import { wallPieces } from './terrain-isles.js'; import { traceCoast, traceCrown, drawBack, coastPieces } from './terrain-coast.js';
 import { buildCave, roofColliders, caveInfo, hollow, near, doorway } from './terrain-cave.js';
@@ -24,7 +24,7 @@ export async function createWorld(ctx) {
   coast.push({ levels: [cave.mesh, cave.mesh, simplify(cave.mesh, 1.3, { hard: 0 })] }, { levels: [cave.drips, cave.drips, null] });
   const rock2 = terrainMaterial(ctx, 'rock'); add(batch(ctx, coast, rock2, { name: 'bay-coast', dist: [16, 60, 180, 1e9], shift: { near: [2, 1, 1e9], far: [1, 9, 1e9], mirror: [2.5, 2, 1e9] }, cull: (i, d, p) => i >= n0 && (d > (i > n0 ? 30 : p === 3 ? 12 : 110) || p === 2 || (p === 3 && i > n0)) }), 1); mark('done');
   const colliders = [...roofColliders(ctx, D)]; colliders.push({ kind: 'cyl', x: big.x, z: big.z, r: big.s * 0.86, y0: -4, y1: 1.6 }, ...rockColliders(rocks.slice(0, -12), D, 1100 - colliders.length)); const info = caveInfo(ctx, D);
-  const surfaceAt = (x, z) => { const y = hf.heightAt(x, z), a = L.pathDist(x, z); if (y > 0.3 && a < 1.3) return 'path'; if (L.sandy(x, z) > 0.5 && y < 4) return 'sand'; if (L.pebbly(x, z) > 0.5 && y < 2.6) return 'gravel'; if (hf.slopeAt(x, z, 0.8) > 0.6 || y < 3.4 || info.inside(x, y + 0.5, z)) return y < 0 ? 'sand' : 'rock'; const w = L.wood(x, z, y); return w > 0.5 ? 'needles' : y > 70 ? 'rock' : karstAt(x, z, y) > 0.6 && w < 0.2 ? 'gravel' : 'grass'; };
+  const surfaceAt = (x, z) => { const y = hf.heightAt(x, z), a = L.pathDist(x, z); if (y > 0.3 && (a < 1.3 || nearRoad(x, z, LANE_HALF))) return 'path'; if (L.sandy(x, z) > 0.5 && y < 4) return 'sand'; if (L.pebbly(x, z) > 0.5 && y < 2.6) return 'gravel'; if (hf.slopeAt(x, z, 0.8) > 0.6 || y < 3.4 || info.inside(x, y + 0.5, z)) return y < 0 ? 'sand' : 'rock'; const w = L.wood(x, z, y); return w > 0.5 ? 'needles' : y > 70 ? 'rock' : karstAt(x, z, y) > 0.6 && w < 0.2 ? 'gravel' : 'grass'; };
   root.userData.stats = { times, tiles: tiles.length, coast: n0, rocks: rocks.length, colliders: colliders.length };
   return { object: root, colliders, surfaceAt, props: [...props, ...rocks.slice(-12).map((r) => ({ x: r.x, z: r.z, y: r.y, r: r.s }))].filter((r) => r.r > 0.45), cave: info, groundAt: D.at, /** Rocks of another area, in small steps. */ stones: function* (list) { const m = yield* moreRocks(ctx, list, stones); m.customDepthMaterial = depth; m.renderOrder = 1; return m; },
     update(dt) { for (const s of sets) s.update(dt); }, dispose() { for (const m of root.children) { (m.userData._mat || m.material).dispose(); if (m.isBatchedMesh) m.dispose(); else m.geometry.dispose(); } } };

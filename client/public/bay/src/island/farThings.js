@@ -19,8 +19,9 @@ export function houseForms(blocks) {
       for (let f = 0; f + 1 <= h / FLOOR + 0.1; f++) for (let i = 0, n = Math.max(1, Math.floor((w - 0.7) / 2.3)); i < n; i++) { const u = (w * (i + 0.5)) / n - X, v = 0.95 + f * FLOOR, d = (Z + 0.1) * e; face([[u - 0.5 * e, v, d], [u + 0.5 * e, v, d], [u + 0.5 * e, v + 1.25, d], [u - 0.5 * e, v + 1.25, d]], WINDOW); }
     }
   }
-  const g = new THREE.BufferGeometry(); for (const [name, list] of [['position', P], ['normal', N], ['color', C]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3)); g.setIndex(I); return g;
+  return shape({ position: P, normal: N, color: C, index: I });
 }
+function shape({ index, ...lists }) { const g = new THREE.BufferGeometry(); for (const [name, list] of Object.entries(lists)) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3)); g.setIndex(index); return g; }
 
 const read = (steps) => { let step; do step = steps.next(); while (!step.done); return step.value; };
 /** The trees of the far form (areaMaker.js) as lists. */
@@ -36,9 +37,10 @@ export class FarThings {
    */
   constructor(ctx, crowns, layouts, vegetation) {
     this.object = new THREE.Group(); this.object.name = 'island-far-things';
-    for (const [id, { blocks }] of Object.entries(layouts)) {
+    for (const [id, { blocks, afar }] of Object.entries(layouts)) {
       const things = []; if (crowns[id]?.length) things.push(vegetation.distant(crowns[id]));
       if (blocks.length) { const houses = new THREE.Mesh(houseForms(blocks), this.#material); houses.name = `far-houses-${id}`; things.push(houses); }
+      for (const form of afar) { const one = new THREE.Mesh(shape(form()), this.#material); one.name = `far-shape-${id}`; things.push(one); }
       this.#areas.set(id, things); for (const one of things) if (one.isObject3D) this.object.add(one);
     }
   }

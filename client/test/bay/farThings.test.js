@@ -53,9 +53,9 @@ test("a house from afar is as wide, deep and high as the one up close, and stand
 
 test("woods and houses from afar make way for the real ones when these appear", () => {
   const made = [], ctx = { quality: { veg: 1 } }, wood = { distant: (trees) => (made.push(trees.length), { visible: true, levels: { update() {} }, dispose() {} }) };
-  const far = new FarThings(ctx, { village: crowns.village }, { village: LAYOUTS.village }, wood), [trees, houses] = far.of("village");
+  const far = new FarThings(ctx, { village: crowns.village }, { village: LAYOUTS.village }, wood), [trees, houses, bridge] = far.of("village");
   assert.deepEqual(made, [crowns.village.length]);
-  far.setNear("village", 0.4); assert.ok(trees.visible && houses.visible);
-  far.setNear("village", 0.6); assert.ok(!trees.visible && !houses.visible);
+  far.setNear("village", 0.4); assert.ok(trees.visible && houses.visible && bridge.visible);
+  far.setNear("village", 0.6); assert.ok(!trees.visible && !houses.visible && !bridge.visible);
   far.setNear("bay", 1); // nothing of it here: it is always there in full
 });

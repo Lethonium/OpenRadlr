@@ -22,6 +22,7 @@ import { openGround } from './island/openGround.js';
 import { Slices } from './island/slices.js';
 import { BIKES } from './worlds/village/plan.js';
 import { buildPlain, plainSurface } from './worlds/plain/index.js';
+import { buildLane } from './worlds/road/index.js';
 import { rng } from './core/noise.js';
 import BAY from './worlds/bay/index.js';
 
@@ -61,6 +62,7 @@ export class World {
     this.scene = ctx.scene; this.camera = ctx.camera; this.pipe = ctx.pipeline; this.hf = ctx.ground;
     this.audio = mods.audio.createAudio(); this.audio.muted = !!this.o.muted;
     for (let i = 0; i < def.steps.length; i++) { await stage(i + 1); for (const part of def.steps[i]) await this.addPart(part); }
+    await this.addLane(fields.lane);
     this.far = new FarForm(ctx, fields.distant); this.far.setNear(def.id, 1); this.scene.add(this.far.object); await this.rest(); this.farThings = new FarThings(ctx, openCrowns(fields.distant.crowns), LAYOUTS, this.parts.vegetation); this.scene.add(this.farThings.object); await this.rest();
     await stage(def.steps.length + 1);
     this.water = this.parts.water; this.col = new Colliders(Object.values(this.parts).flatMap((p) => p.colliders || []));
@@ -78,6 +80,11 @@ export class World {
     this.resize(); await stage(def.steps.length + 2); await this.warmUp();
   }
 
+  /** The walls beside the lane that comes over the ridge into the bay. */
+  async addLane(made) {
+    if (!made) return; const steps = buildLane(this.ctx, made); let step; while (!(step = steps.next()).done) await this.rest();
+    this.parts.lane = { ...step.value, colliders: made.colliders }; this.scene.add(step.value.object);
+  }
   async addPart(name) {
     const part = (this.parts[name] = await this.mods[name].createWorld(this.ctx, { parts: this.parts }));
     if (part.object) this.scene.add(part.object);

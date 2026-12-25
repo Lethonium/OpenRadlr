@@ -3,6 +3,7 @@
 // and afterwards the lane is there, and what stood in its way is gone.
 import { groundData } from '../worlds/bay/terrain-maps.js';
 import { CROSSING, LANE_HALF, nearRoad } from './roads.js';
+import { LANE_FREE } from '../worlds/crossing/wayside.js';
 import { crossed, LANE_REACH } from './shape.js';
 
 /** @returns {{index: Uint32Array, height: Float32Array}} the heights of a field (the bay's) that the lane changes, by their place in its data */
@@ -34,5 +35,5 @@ export function onOldGround(ctx, work) {
  */
 export function settled(ctx, things, room) {
   if (!ctx.heightfield.cut) return things; const { at } = groundData(ctx);
-  return things.filter((o) => { const road = nearRoad(o.x, o.z, LANE_REACH + 6, 'crossing'); if (!road) return true; if (road.d < LANE_HALF + room(o)) return false; const h = at(o.x, o.z); o.y += crossed(o.x, o.z, h) - h; return true; });
+  return things.filter((o) => { if (LANE_FREE.some((f) => Math.hypot(o.x - f.x, o.z - f.z) < f.r + room(o) - 0.35)) return false; const road = nearRoad(o.x, o.z, LANE_REACH + 6, 'crossing'); if (!road) return true; if (road.d < LANE_HALF + room(o)) return false; const h = at(o.x, o.z); o.y += crossed(o.x, o.z, h) - h; return true; });
 }

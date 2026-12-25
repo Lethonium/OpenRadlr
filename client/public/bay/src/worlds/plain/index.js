@@ -3,7 +3,7 @@ import * as THREE from '../../../lib/three.module.min.js';
 import { batch, DEPTH, tops } from '../../assets/lod.js';
 import { Heightfield } from '../../core/heightfield.js';
 import { HALF, RES } from '../../island/grid.js';
-import { nearRoad, ROAD_HALF } from '../../island/roads.js';
+import { besideRoad } from '../../island/roads.js';
 import { terrainMaterial } from '../bay/terrain-material.js';
 import { squarePictures } from '../bay/terrain-textures.js';
 import { buildLane } from '../road/index.js';
@@ -35,4 +35,4 @@ export function* buildPlain(ctx, area, made, { wild = 1, own = 0 } = {}) {
 }
 
 /** What feet and wheels sound like there. */
-export function plainSurface(ground, x, z) { if (nearRoad(x, z, ROAD_HALF)) return 'path'; const y = ground.heightAt(x, z); return ground.slopeAt(x, z, 0.8) > 0.6 ? 'rock' : y < 3 ? (y < 0 ? 'sand' : 'gravel') : 'grass'; }
+export function plainSurface(ground, x, z) { if (besideRoad(x, z, 1) < 0) return 'path'; const y = ground.heightAt(x, z); return ground.slopeAt(x, z, 0.8) > 0.6 ? 'rock' : y < 3 ? (y < 0 ? 'sand' : 'gravel') : 'grass'; }

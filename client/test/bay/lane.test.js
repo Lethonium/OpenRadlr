@@ -5,9 +5,12 @@ import { test } from "node:test";
 import { Heightfield } from "../../public/bay/src/core/heightfield.js";
 import { areaHeights } from "../../public/bay/src/island/areaHeights.js";
 import { areaOf, HALF, RES } from "../../public/bay/src/island/grid.js";
-import { CLIMB, TURNS } from "../../public/bay/src/island/roads.js";
+import { CLIMB, CROSSING, crossingKind, LANE_HALF, nearRoad, ROAD_HALF, TURNS } from "../../public/bay/src/island/roads.js";
+import { cutLane, laneCut } from "../../public/bay/src/island/laneCut.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
-import { laneMap, makeLane, walledStretches } from "../../public/bay/src/worlds/road/make.js";
+import { crossingAt, crossingWalls, laneMap, makeLane, makeRoad, walledStretches } from "../../public/bay/src/worlds/road/make.js";
+import { SHRINE, STRAIT } from "../../public/bay/src/worlds/crossing/wayside.js";
+import { fieldOf } from "./land.js";
 
 const fromDisk = (id) => readFile(new URL(`../../public/bay/ground/${id}.bin`, import.meta.url));
 const { points } = CLIMB;
@@ -15,7 +18,7 @@ const { points } = CLIMB;
 async function laneOf(id) {
   const { x, z } = areaOf(id);
   const field = Heightfield.from({ x, z, half: HALF, res: RES, data: await areaHeights(id, { readFile: fromDisk }) });
-  return { field, ...makeLane(areaOf(id), field) };
+  return { field, ...makeRoad("climb", areaOf(id), field) };
 }
 const lanes = Object.fromEntries(await Promise.all(["terraces", "village", "west-flank", "mountain", "summit"].map(async (id) => [id, await laneOf(id)])));
 
@@ -130,4 +133,67 @@ test("the ground's picture shows the lane where the lane runs", () => {
   const at = (x, z) => map.subarray((Math.floor((z - area.z + HALF) / px) * 1024 + Math.floor((x - area.x + HALF) / px)) * 4);
   for (const p of points.filter((q) => Math.abs(q.z - area.z) < 630 && Math.abs(q.x - area.x) < 630)) assert.ok(at(p.x, p.z)[2] > 200, `${p.s}`);
   assert.equal(at(area.x - 600, area.z + 600)[2], 0);
+});
+
+// ---------- the way over the bridge into the bay ----------
+const village = areaOf("village"), crossing = makeRoad("crossing", village, lanes.village.field);
+const bayField = await (async () => { const field = await fieldOf("bay"); return cutLane(field, laneCut(field)); })();
+const inBay = makeRoad("crossing", areaOf("bay"), bayField);
+
+/** Height of the asphalt over a place, null where there is none. */
+function asphaltAt(pieces, x, z) {
+  let best = null;
+  for (const { levels: [{ position: p, lane, index }] } of pieces) for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = index.subarray(t, t + 3), [ax, az, bx, bz, cx, cz] = [a, b, c].flatMap((i) => [p[i * 3], p[i * 3 + 2]]);
+    if (Math.abs(ax - x) > 5 || Math.abs(az - z) > 5) continue;
+    const n = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / n, v = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / n;
+    if (u < 0 || v < 0 || u + v > 1) continue;
+    const mix = (list, k) => list[a * 3 + k] * (1 - u - v) + list[b * 3 + k] * u + list[c * 3 + k] * v;
+    if (mix(lane, 2) > 0 && (best === null || mix(p, 1) > best)) best = mix(p, 1);
+  }
+  return best;
+}
+
+test("at the fork the asphalt of both roads is one, and the climb's lies on top", () => {
+  const near = ({ levels: [{ position: p }] }) => Math.hypot(p[0] - points[220].x, p[2] - points[220].z) < 90;
+  const [climb, other] = [lanes.village.pieces.filter(near), crossing.pieces.filter(near)];
+  for (let s = 1; s < 60; s += 1.5) for (const u of [-1.8, -0.9, 0, 0.9, 1.8]) {
+    const p = crossingAt(s, {}), [x, z] = [p.x - p.dz * u, p.z + p.dx * u], [a, b] = [asphaltAt(climb, x, z), asphaltAt(other, x, z)];
+    assert.ok(a !== null || b !== null, `a hole at ${s}, ${u}`);
+    if (a !== null && b !== null) assert.ok(a > b, `${b - a} at ${s}, ${u}`);
+  }
+});
+
+test("on the bridge the asphalt lies on the deck, from one end to the other", () => {
+  const own = crossing.pieces.filter(({ from }) => from >= CROSSING.bridge.from).sort((a, b) => a.from - b.from);
+  assert.equal(own[0].from, CROSSING.bridge.from);
+  assert.equal(own.at(-1).to, CROSSING.bridge.to);
+  own.forEach((piece, i) => i && assert.equal(piece.from, own[i - 1].to));
+  for (const { levels } of own) for (const { position, lane } of levels) for (let i = 0; i < position.length; i += 3) assert.ok(Math.abs(position[i + 1] - crossingAt(lane[i + 1], {}).y - 0.024) < 1e-3);
+});
+
+test("no stone and no wall of one road stands on the other", () => {
+  for (const [things, other] of [[lanes.village, "crossing"], [crossing, "climb"]]) for (const { x, z } of [...things.stones, ...things.walls]) assert.ok(!(nearRoad(x, z, 9, other)?.d < ROAD_HALF + 0.3), `${x}, ${z}`);
+  assert.equal(makeLane(village, lanes.village.field).walls.length, lanes.village.walls.length + crossing.walls.length);
+  for (const { x, z } of inBay.walls) assert.ok(nearRoad(x, z, 5).d > LANE_HALF + 0.3);
+});
+
+test("beyond the bridge the way is unpaved, with walls where it was cut into the slope", () => {
+  assert.equal(inBay.pieces.length + inBay.stones.length, 0);
+  assert.ok(inBay.walls.length > 40 && inBay.colliders.length === inBay.walls.length, `${inBay.walls.length}`);
+  const map = laneMap(village.x, village.z, 2 * HALF, 1024), px = (2 * HALF) / 1024;
+  for (const p of CROSSING.points.filter(({ x, s }) => crossingKind(s) === "lane" && x < -642)) {
+    const [red, , blue] = map.subarray((Math.floor((p.z - village.z + HALF) / px) * 1024 + Math.floor((p.x - village.x + HALF) / px)) * 4);
+    assert.ok(red > 200 && blue === 0, `${p.s}: ${red}, ${blue}`);
+  }
+});
+
+test("on foot one gets off the lane every few metres", () => {
+  const walls = crossingWalls().filter(({ from }) => from > CROSSING.bridge.to);
+  for (let s = CROSSING.bridge.to + 25; s < CROSSING.length; s += 10) assert.ok([-1, 1].some((side) => Array.from({ length: 25 }, (_, i) => s - 12 + i).some((q) => !walls.some((w) => w.side === side && w.from < q && w.to > q))), `${s}`);
+  assert.ok(ROAD_HALF > LANE_HALF);
+});
+
+test("no wall stands between the lane and its benches or its shrine", () => {
+  for (const { x, z } of [STRAIT, SHRINE]) for (const wall of [...crossing.walls, ...inBay.walls]) assert.ok(Math.hypot(wall.x - x, wall.z - z) > 3);
 });
