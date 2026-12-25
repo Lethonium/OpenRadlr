@@ -58,7 +58,7 @@ export class World {
     const names = Object.keys(def.modules), loaded = await Promise.all(names.map((n) => def.modules[n]()));
     const mods = (this.mods = Object.fromEntries(names.map((n, i) => [n, loaded[i]]))); this.stay();
     const { detail, veg } = getQuality(this.o.quality, null), fields = await openGround((this.loader = new AreaLoader({ detail, veg })), { detail, veg }); this.stay();
-    const ctx = (this.ctx = createContext(this.canvas, this.o.quality, def, fields));
+    const ctx = (this.ctx = createContext(this.canvas, this.o.quality, def, fields)); ctx.rim = fields.rim;
     this.scene = ctx.scene; this.camera = ctx.camera; this.pipe = ctx.pipeline; this.hf = ctx.ground;
     this.audio = mods.audio.createAudio(); this.audio.muted = !!this.o.muted;
     for (let i = 0; i < def.steps.length; i++) { await stage(i + 1); for (const part of def.steps[i]) await this.addPart(part); }

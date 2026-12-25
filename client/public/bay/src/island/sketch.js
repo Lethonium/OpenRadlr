@@ -47,7 +47,7 @@ export function plainHeight(x, z) {
   const d = waterline(x, z); if (d < 0) return Math.max(SEA_BED, d * 0.3);
   const rough = N.fbm(x * 0.0026, z * 0.0026, 2) + 0.2 * N.fbm(x * 0.012, z * 0.012, 3), island = islandAt(x, z); let h;
   if (island === 'mountain') h = mountain(x, z, d);
-  else if (island === 'bay') h = 3 + 14 * smoothstep(0, 25, d) + 62 * smoothstep(10, 210, d) + 34 * rough * smoothstep(20, 170, d);
+  else if (island === 'bay') h = 3 + 14 * smoothstep(0, 25, d) + 43 * smoothstep(10, 210, d) + 34 * rough * smoothstep(20, 170, d);
   else if (island === 'forest') h = 3 + 10 * smoothstep(0, 30, d) + 78 * smoothstep(15, 300, d) + 36 * rough * smoothstep(20, 220, d);
   else if (island === 'beach') h = 2 + 2.5 * smoothstep(8, 40, d) + 34 * smoothstep(55, 260, d) + 18 * rough * smoothstep(50, 220, d);
   else h = 2 + 20 * smoothstep(0, 55, d) + 12 * N.fbm(x * 0.02, z * 0.02, 3) * smoothstep(5, 30, d);

@@ -4,8 +4,9 @@ import { test } from "node:test";
 
 import { AREA_M, areaAt, GRID, HALF } from "../../public/bay/src/island/grid.js";
 import { CLIMB, nearRoad } from "../../public/bay/src/island/roads.js";
-import { islandShape, wildShape } from "../../public/bay/src/island/shape.js";
+import { firstShape, islandShape, outOfBay, wildShape } from "../../public/bay/src/island/shape.js";
 import { SUMMIT } from "../../public/bay/src/island/massif.js";
+import { CAVE, HOUSES, PATHS, PEAK, ROCK, TOWER } from "../../public/bay/src/worlds/bay/layout.js";
 
 const before = JSON.parse(readFileSync(new URL("./bayHeights.json", import.meta.url), "utf8"));
 
@@ -15,8 +16,33 @@ function* survey(step) {
 }
 
 test("the bay keeps its heights", () => {
-  // Before the lane is cut in; how little that changes is in crossing.test.js.
-  for (const [x, z, height] of before) assert.ok(Math.abs(wildShape(x, z) - height) < 1e-3, `${x}, ${z}`);
+  // As it came, everywhere; and before the lane is cut in, wherever people ride and walk. How little the lane changes is in crossing.test.js.
+  let kept = 0;
+  for (const [x, z, height] of before) {
+    assert.ok(Math.abs(firstShape(x, z) - height) < 1e-3, `${x}, ${z}`);
+    if (outOfBay(x, z) > -8) continue; // the rim is read from a grid of 8 m
+    kept++;
+    assert.ok(Math.abs(wildShape(x, z) - height) < 1e-3, `${x}, ${z}`);
+  }
+  assert.ok(kept > before.length / 4, `${kept} of ${before.length}`);
+});
+
+test("everything built and every path in the bay lies on kept ground", () => {
+  for (const { p } of PATHS) for (const [x, z] of p) assert.ok(outOfBay(x, z) < -20, `path at ${x}, ${z}`);
+  for (const { id, x, z } of [...HOUSES, { id: "tower", ...TOWER }, { id: "cave", ...CAVE }, { id: "rock", ...ROCK }, { id: "peak", ...PEAK }]) assert.ok(outOfBay(x, z) < -20, id);
+});
+
+test("the Bay Island's coast is nowhere drawn with a ruler", () => {
+  // Along any line of the bay's old square, or beside it, land and water must not lie on two sides for long.
+  for (const at of [-640, -632, -600, 600, 632, 640, 420, 424, 428, 432, 436])
+    for (const upright of [true, false]) {
+      let run = 0;
+      for (let s = -700; s <= 700; s += 4) {
+        const [a, b] = [-9, 9].map((d) => (upright ? islandShape(at + d, s) : islandShape(s, at + d)) > 0);
+        run = a !== b ? run + 4 : 0;
+        assert.ok(run < 90, `${upright ? "x" : "z"} = ${at}, up to ${s}`);
+      }
+    }
 });
 
 test("the ground runs on over the bay's edge without a step", () => {

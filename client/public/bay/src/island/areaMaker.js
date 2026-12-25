@@ -11,13 +11,14 @@ import { areaAt, areaOf, HALF, RES } from './grid.js';
 import { crownsAt, decodeCrowns } from './crowns.js';
 import { FAR } from './ground.js';
 import { LAYOUTS } from './layouts.js';
-import { cutLane, laneCut } from './laneCut.js';
+import { newLand } from './bayLand.js';
 import { COLLIDER, pack, ROCK, SHRUB, TREE } from './packed.js';
 import { nearRoad } from './roads.js';
 import { plainGrass, seaPictures } from './seaMap.js';
 import { makeSites } from './sites.js';
 import { islandAt, shoreDist } from './coast.js';
 import { sowArea } from './sow.js';
+import { sowRim } from '../worlds/bay/rim.js';
 const N = makeNoise(612), MASK = 320, TROD = 1024, SOLID_ROCKS = 900;
 
 const nothingGone = () => false;
@@ -72,15 +73,19 @@ function cut(field, detail, form) {
   return tiles.map(({ levels, ...tile }) => ({ ...tile, levels: levels.map((g) => ({ position: g.attributes.position.array, normal: g.attributes.normal.array, index: g.index.array })) }));
 }
 
+// The bay is built in its own way (worlds/bay/); it only needs its ground, and what the island put around it.
+function ownBay(area, first, options) { const field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res: first.res, data: newLand(first) }), { trees, shrubs, rocks } = sowRim(field, options); return { heights: field.data, first: first.data, water: seaPictures(field), lane: makeLane(area, field), trees: pack(trees, TREE), shrubs: pack(shrubs, SHRUB), rocks: pack(rocks, ROCK) }; }
+
 /**
  * @param {string} id an area, or 'island' for the far form of all of them
  * @param {{readFile?: (id: string) => Promise<Uint8Array>, detail?: number, veg?: number, res?: number}} options detail and veg: the level's (core/quality.js)
- * @returns {Promise<{heights: Float32Array, coarse?: Float32Array, mask?: Uint8Array, trod?: Uint8Array | null, tiles?: object[], lane?: object | null, water: {bed: Uint16Array, sea: Uint16Array} | null}>} trod: what the roads do to the ground's picture, lane: worlds/road/make.js, water: seaMap.js. A finished area also has its trees, shrubs, rocks and colliders (packed.js), its sites (sites.js), seats and lamps; the bay only its heights, its water and what the lane changes (cut: laneCut.js) and the walls beside it, it is built in its own way (worlds/bay/)
+ * @returns {Promise<{heights: Float32Array, coarse?: Float32Array, mask?: Uint8Array, trod?: Uint8Array | null, tiles?: object[], lane?: object | null, water: {bed: Uint16Array, sea: Uint16Array} | null}>} trod: what the roads do to the ground's picture, lane: worlds/road/make.js, water: seaMap.js. A finished area also has its trees, shrubs, rocks and colliders (packed.js), its sites (sites.js), seats and lamps; the bay its heights, those it came with (first: bayLand.js), its water, the walls beside its lane, and what grows around it
  */
 export async function makeArea(id, { readFile, detail = 1, veg = 1, res = RES }) {
   if (id === 'island') { const heights = await areaHeights(id, { readFile }), field = Heightfield.from({ ...FAR, data: heights }), trod = laneMap(FAR.x, FAR.z, 2 * FAR.half, TROD); return { heights, coarse: heights.slice(), mask: farMask(field, trod), trod, crowns: await farCrowns(readFile, veg), tiles: cut(field, detail, DISTANT), water: seaPictures(field) }; }
-  const area = areaOf(id), heights = await areaHeights(id, { readFile, res }), field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights }), water = seaPictures(field), layout = LAYOUTS[id]; if (area.finished && !layout) { const cut = laneCut(field), after = cutLane(Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights.slice() }), cut); return { heights, water, cut, lane: makeLane(area, after) }; }
+  const area = areaOf(id), heights = await areaHeights(id, { readFile, res }), field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights }), layout = LAYOUTS[id]; if (area.finished && !layout) return ownBay(area, field, { detail, veg });
+  const water = seaPictures(field);
   return { ...(layout ? ownThings(field, layout, detail, veg) : null), heights, coarse: thin(field), mask: layout ? ownMask(field, layout) : plainMask(field), trod: tread(laneMap(area.x, area.z, 2 * HALF, TROD), layout ?? {}, area.x, area.z, 2 * HALF, TROD), tiles: cut(field, detail, { ...NEAR, lanes: laneLines(area) }), lane: makeLane(area, field), water };
 }
 /** The buffers to hand over with a message. */
-export const parcels = ({ heights, coarse, mask, trod, water, lane, tiles = [], trees, shrubs, rocks, colliders, sites = [], crowns = {}, cut }) => [...new Set([cut?.index, cut?.height, ...Object.values(crowns).map(({ data }) => data), heights, coarse, mask, trod, water?.bed, water?.sea, ...[trees, shrubs, rocks, colliders].map((list) => list?.data), ...[...tiles, ...(lane?.pieces ?? [])].flatMap(({ levels }) => levels.flatMap(Object.values)), ...sites.flatMap(({ levels }) => levels.filter(Boolean).flatMap((g) => Object.values(g).map(({ array }) => array)))])].filter(Boolean).map((array) => array.buffer);
+export const parcels = ({ heights, coarse, mask, trod, water, lane, tiles = [], trees, shrubs, rocks, colliders, sites = [], crowns = {}, first }) => [...new Set([first, ...Object.values(crowns).map(({ data }) => data), heights, coarse, mask, trod, water?.bed, water?.sea, ...[trees, shrubs, rocks, colliders].map((list) => list?.data), ...[...tiles, ...(lane?.pieces ?? [])].flatMap(({ levels }) => levels.flatMap(Object.values)), ...sites.flatMap(({ levels }) => levels.filter(Boolean).flatMap((g) => Object.values(g).map(({ array }) => array)))])].filter(Boolean).map((array) => array.buffer);

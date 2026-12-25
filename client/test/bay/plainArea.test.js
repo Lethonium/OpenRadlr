@@ -63,8 +63,8 @@ test("the whole island is cut into tiles that each belong to one area", async ()
   assert.equal(farthest, 3200);
 });
 
-test("the bay brings its heights, its sea, what the lane changes and what stands beside it", async () => {
+test("the bay brings its heights, the ground it came with, its sea, and what stands around it", async () => {
   const bay = await makeArea("bay", { readFile: () => Promise.reject(new Error("none")), res: 9 });
-  assert.deepEqual(Object.keys(bay), ["heights", "water", "cut", "lane"]);
-  assert.ok(parcels(bay).includes(bay.water.sea.buffer) && parcels(bay).includes(bay.water.bed.buffer) && parcels(bay).includes(bay.cut.height.buffer));
+  assert.deepEqual(Object.keys(bay), ["heights", "first", "water", "lane", "trees", "shrubs", "rocks"]);
+  assert.ok(parcels(bay).includes(bay.water.sea.buffer) && parcels(bay).includes(bay.water.bed.buffer) && parcels(bay).includes(bay.first.buffer));
 });

@@ -6,11 +6,10 @@ import { Heightfield } from "../../public/bay/src/core/heightfield.js";
 import { areaHeights } from "../../public/bay/src/island/areaHeights.js";
 import { areaOf, HALF, RES } from "../../public/bay/src/island/grid.js";
 import { CLIMB, CROSSING, crossingKind, LANE_HALF, nearRoad, ROAD_HALF, TURNS } from "../../public/bay/src/island/roads.js";
-import { cutLane, laneCut } from "../../public/bay/src/island/laneCut.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
 import { crossingAt, crossingWalls, laneMap, makeLane, makeRoad, walledStretches } from "../../public/bay/src/worlds/road/make.js";
 import { SHRINE, STRAIT } from "../../public/bay/src/worlds/crossing/wayside.js";
-import { fieldOf } from "./land.js";
+import { asNow, fieldOf } from "./land.js";
 
 const fromDisk = (id) => readFile(new URL(`../../public/bay/ground/${id}.bin`, import.meta.url));
 const { points } = CLIMB;
@@ -137,7 +136,7 @@ test("the ground's picture shows the lane where the lane runs", () => {
 
 // ---------- the way over the bridge into the bay ----------
 const village = areaOf("village"), crossing = makeRoad("crossing", village, lanes.village.field);
-const bayField = await (async () => { const field = await fieldOf("bay"); return cutLane(field, laneCut(field)); })();
+const bayField = asNow(await fieldOf("bay"));
 const inBay = makeRoad("crossing", areaOf("bay"), bayField);
 
 /** Height of the asphalt over a place, null where there is none. */

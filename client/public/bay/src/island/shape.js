@@ -2,7 +2,7 @@
 import { clamp, lerp, makeNoise, smoothstep } from '../core/noise.js';
 import { BAY_GROUND } from '../worlds/bay/ground.js';
 import { melt, shoreDist } from './coast.js';
-import { areaOf, outside } from './grid.js';
+import { areaOf, HALF, outside } from './grid.js';
 import { massifHeight, SUMMIT } from './massif.js';
 import { CROSSING, crossingKind, nearRoad, TURNS } from './roads.js';
 import { levelled } from './pads.js';
@@ -35,12 +35,37 @@ function roadLand(x, z) {
   return road.y + clamp(h - road.y, -off, off);
 }
 
-/** The land before the crossing was cut into it: what its line is looked for on, and what the bay's trees and rocks were drawn by lot on. */
-export function wildShape(x, z) {
+/** The bay as it came, with its hills running on over its square's edge: what its trees and rocks were drawn by lot on. Of this land only the part around the water, the paths and the lane is left. */
+export function firstShape(x, z) {
   const beyond = outside(BAY, x, z); if (beyond === 0) return BAY_GROUND.shape(x, z);
   const own = beyond >= SEAM_M ? 1 : smoothstep(0, seam(x, z), beyond);
   return own === 1 ? roadLand(x, z) : BAY_GROUND.shape(x, z) * (1 - own) + roadLand(x, z) * own;
 }
+
+// What is kept of it: lines of [x, z, metres to each side]. Beyond them the hills go over into the island's own form within RUN_OUT metres, so that nothing shows where the bay's square ended.
+const KEPT = [[[-140, 225, 95], [-255, 40, 105], [-205, -130, 105], [-50, -245, 110], [110, -330, 125], [350, -300, 100], [470, -130, 130], [560, 90, 80]], [[-140, 225, 95], [0, 245, 95], [170, 300, 110], [330, 300, 85], [425, 290, 48]], [[-100, 30, 180], [420, 30, 180]]], LANE_KEPT = 45, RUN_OUT = 150;
+/** Metres to what is kept of the bay, 0 or less in it. */
+export function outOfBay(x, z) {
+  if (x < -1000 || x > 900 || z < -800 || z > 900) return 1e3; let far = 1e3;
+  for (const line of KEPT) for (let i = 1; i < line.length; i++) { const [ax, az, ar] = line[i - 1], [bx, bz, br] = line[i], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); far = Math.min(far, Math.hypot(x - ax - dx * t, z - az - dz * t) - lerp(ar, br, t)); }
+  const lane = nearRoad(x, z, LANE_KEPT + RUN_OUT + 40, 'crossing'); if (lane && lane.s > CROSSING.bridge.to - 60) far = Math.min(far, lane.d - LANE_KEPT); return far;
+}
+/** 0 where the bay is as it came, 1 where the island's own form has taken its place. */
+const rimExact = (x, z) => { const far = outOfBay(x, z); return far <= 0 ? 0 : smoothstep(0, RUN_OUT, far + 45 * N.fbm(x * 0.006, z * 0.006, 3) * smoothstep(0, 50, far)); };
+// In the bay's square both are read from grids whose places are worked out when they are first asked for: the page's worker needs a million of them.
+const EDGE = HALF, SOFT = 10, grids = (cell, make) => {
+  const n = 2 * Math.ceil((EDGE + 3 * cell) / cell) + 1, from = -((n - 1) / 2) * cell, kept = new Float32Array(n * n).fill(NaN), at = (i, j) => { const k = j * n + i; if (kept[k] !== kept[k]) kept[k] = make(from + i * cell, from + j * cell); return kept[k]; };
+  return { linear(x, z) { const u = (x - from) / cell, v = (z - from) / cell, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j; return lerp(lerp(at(i, j), at(i + 1, j), f), lerp(at(i, j + 1), at(i + 1, j + 1), f), g); },
+    round(x, z) { const u = (x - from) / cell, v = (z - from) / cell, i = Math.round(u), j = Math.round(v), f = u - i, g = v - j, a = (0.5 - f) ** 2 / 2, c = (0.5 + f) ** 2 / 2, d = (0.5 - g) ** 2 / 2, e = (0.5 + g) ** 2 / 2, row = (q) => a * at(i - 1, q) + (1 - a - c) * at(i, q) + c * at(i + 1, q); return d * row(j - 1) + (1 - d - e) * row(j) + e * row(j + 1); } };
+};
+const rimGrid = grids(8, rimExact), landGrid = grids(4, roadLand), within = (x, z) => EDGE - Math.max(Math.abs(x), Math.abs(z));
+const either = (exact, quick) => (x, z) => { const k = smoothstep(0, SOFT, within(x, z)); return k === 0 ? exact(x, z) : k === 1 ? quick(x, z) : lerp(exact(x, z), quick(x, z), k); }; // exact at the square's edge, as its neighbours have it
+const ownLand = either(roadLand, landGrid.round);
+export const rimAt = either(rimExact, rimGrid.linear);
+/** The land with the island's own form beyond the bay. first: its height as the bay came, or a function that says it. */
+export function reshaped(x, z, first) { const own = rimAt(x, z), h = () => (typeof first === 'function' ? first(x, z) : first); return own === 0 ? h() : own === 1 ? ownLand(x, z) : lerp(h(), ownLand(x, z), own); }
+/** The land before the crossing was cut into it: what its line is looked for on. */
+export const wildShape = (x, z) => reshaped(x, z, firstShape);
 
 /** The lane into the bay changes the ground only so far from its middle (m). */
 export const LANE_REACH = 8;

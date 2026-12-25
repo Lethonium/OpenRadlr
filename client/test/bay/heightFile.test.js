@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { AREAS, areaOf, GRID, RES, sampleAt } from "../../public/bay/src/island/grid.js";
 import { decodeHeights, encodeHeights, FAR_M, FAR_RES, finenessOf, roundHeight, sampleArea } from "../../public/bay/src/island/heightFile.js";
-import { islandShape, wildShape } from "../../public/bay/src/island/shape.js";
+import { firstShape, islandShape } from "../../public/bay/src/island/shape.js";
 
 const file = (name) => new URL(`../../public/bay/ground/${name}.bin`, import.meta.url);
 const STALE = "run make bay-ground and commit the files";
@@ -72,7 +72,7 @@ for (const id of ["bay", ...ON_THE_CLIMB, ...AROUND])
     const { res, heights } = await decodeHeights(readFileSync(file(id)));
     const { x, z } = areaOf(id);
     assert.equal(res, RES);
-    for (const [i, j] of spread(3000, RES)) assert.equal(heights[j * RES + i], roundHeight((id === "bay" ? wildShape : islandShape)(x + sampleAt(i), z + sampleAt(j)), finenessOf(id)), STALE);
+    for (const [i, j] of spread(3000, RES)) assert.equal(heights[j * RES + i], roundHeight((id === "bay" ? firstShape : islandShape)(x + sampleAt(i), z + sampleAt(j)), finenessOf(id)), STALE);
   });
 
 test("the island's committed file matches the code", async () => {

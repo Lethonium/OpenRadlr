@@ -7,6 +7,7 @@ import { areaOf } from "../../public/bay/src/island/grid.js";
 import { FAR, IslandGround } from "../../public/bay/src/island/ground.js";
 import { encodeHeights, sampleArea } from "../../public/bay/src/island/heightFile.js";
 import { SEA_BED } from "../../public/bay/src/island/shape.js";
+import { asNow } from "./land.js";
 
 const RES = 33;
 const far = () => Heightfield.from({ ...FAR, res: 4, data: new Float32Array(16).fill(5) });
@@ -29,7 +30,7 @@ test("a held area answers with its own heights, the rest from the far grid", () 
 });
 
 test("on the border between two held areas both sides give the same height, but for their rounding", () => {
-  const [bay, village] = [area("bay"), area("village")];
+  const [bay, village] = [asNow(area("bay")), area("village")];
   for (let z = -640; z <= 640; z += 25) assert.ok(Math.abs(bay.heightAt(-640, z) - village.heightAt(-640, z)) < 0.0025, `${z}`);
 });
 

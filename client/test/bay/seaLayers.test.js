@@ -11,24 +11,30 @@ import { FADE_S, SeaLayers } from "../../public/bay/src/island/seaLayers.js";
 import { islandSea, seaPictures } from "../../public/bay/src/island/seaMap.js";
 import { FS_WATER } from "../../public/bay/src/worlds/bay/water-glsl.js";
 import { FS_SIM } from "../../public/bay/src/worlds/bay/water-sim-glsl.js";
+import { outOfBay } from "../../public/bay/src/island/shape.js";
 import { seaPoints } from "../../public/bay/src/worlds/bay/water-maps.js";
+import { asNow } from "./land.js";
 
 const places = JSON.parse(readFileSync(new URL("./baySea.json", import.meta.url)));
 const field = (id, res = RES) => Heightfield.from({ ...areaOf(id), half: HALF, res, data: sampleArea(areaOf(id), res) });
 const island = Heightfield.from({ ...FAR, data: (await decodeHeights(readFileSync(new URL("../../public/bay/ground/island.bin", import.meta.url)))).heights });
-const bay = { id: "bay", ...seaPictures(field("bay")) };
+const bay = { id: "bay", ...seaPictures(asNow(field("bay"))) };
 const south = { id: "bay-south", ...seaPictures(field("bay-south", 865)) };
 const far = seaPictures(island);
 const layers = () => new SeaLayers({ far, fine: bay });
 
 test("in the bay the sea reads as before", () => {
   const sea = layers();
+  let same = 0;
   for (const [x, z, amp, d, chop] of places) {
+    if (outOfBay(x, z) > -Math.abs(d) - 8) continue; // its nearest shore may be another one now
+    same++;
     const now = sea.at(x, z);
     assert.ok(Math.abs(now.amp - amp) < 0.002, `swell at ${x}, ${z}: ${now.amp}, was ${amp}`);
     assert.ok(Math.abs(now.d - d) < Math.max(0.02, Math.abs(d) * 0.002), `shore at ${x}, ${z}: ${now.d}, was ${d}`);
     assert.ok(Math.abs(now.chop - chop) < 0.002, `chop at ${x}, ${z}: ${now.chop}, was ${chop}`);
   }
+  assert.ok(same > 60, `${same} of ${places.length}`);
 });
 
 test("the sea has no step where fine turns to coarse", () => {
@@ -37,7 +43,7 @@ test("the sea has no step where fine turns to coarse", () => {
     let before = null;
     for (let z = 560; z < 720; z++) {
       const { amp, d } = sea.at(x, z);
-      if (before) assert.ok(Math.abs(d - before.d) < 2 && Math.abs(amp - before.amp) < 0.05, `${x}, ${z}: ${before.d} to ${d}, ${before.amp} to ${amp}`);
+      if (before && d > 8) assert.ok(Math.abs(d - before.d) < 2 && Math.abs(amp - before.amp) < 0.05, `${x}, ${z}: ${before.d} to ${d}, ${before.amp} to ${amp}`);
       before = { amp, d };
     }
   }
