@@ -651,18 +651,20 @@ export class View3D {
     this.lemons = lemons ?? [];
   }
 
-  /** Back to riding after the menu: chase camera, ride lens, nothing highlighted. */
   /** Follows my rider onto another route or road (#15); the world stays as built. */
   setRoute(route) {
     this.route = route;
     if (this.camera instanceof ChaseCamera) this.camera.route = route;
   }
 
+  /** Back to riding after the menu: chase camera, ride lens, all of the level's pixels, nothing highlighted. */
   rideMode() {
     this.sideView = null;
     this.camera = new ChaseCamera(this.route, undefined, { reducedMotion: this.reducedMotion });
     this.lens = RIDE_LENS;
     this.viewOffset = [0, 0];
+    // The menu draws its island with fewer pixels (MENU_PIXEL_SHARE); the ride that takes the island over draws all.
+    this.pixelShare = 1;
     this.setHighlights([]);
   }
 
