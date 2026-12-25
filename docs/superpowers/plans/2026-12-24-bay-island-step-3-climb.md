@@ -332,11 +332,11 @@ After the owner's yes to Task 6b2. Rock faces, scree and gullies of the high mou
 **Interfaces:**
 - Produces: `HOLM_OAK = 12`, `ALMOND = 13`, `PLANE = 14` (appended, so every present number stays); `bougainvillea(K, wall, { w, h, tint })` leaves and bracts on a wall as building geometry, no new tree picture
 
-- [ ] **Step 1: Write the failing tests:** each new tree has its four levels, each with fewer triangles than the one before; the finest no heavier than the bay's round pine; the picture sheet stays within 4,608 × 3,552 px; the first twelve kinds are unchanged (geometry hash)
-- [ ] **Step 2: Run** `NODETEST test/bay/trees.test.js` — FAIL
-- [ ] **Step 3: Implement**, then run again — PASS
-- [ ] **Step 4: Look at each one** alone at 4 m, 20 m and as its far picture, beside the bay's olive and pine
-- [ ] **Step 5: Commit** `feat: Grow holm oaks, almonds, plane trees and bougainvillea`
+- [x] **Step 1: Write the failing tests:** each new tree has its four levels, each with fewer triangles than the one before; the finest no heavier than the bay's round pine; the picture sheet stays within 4,608 × 3,552 px; the first twelve kinds are unchanged (geometry hash)
+- [x] **Step 2: Run** `NODETEST test/bay/trees.test.js` — FAIL
+- [x] **Step 3: Implement**, then run again — PASS
+- [x] **Step 4: Look at each one** alone at 4 m, 20 m and as its far picture, beside the bay's olive and pine
+- [x] **Step 5: Commit** `feat: Grow holm oaks, almonds, plane trees and bougainvillea`
 
 ### Task 8: The village
 
@@ -353,7 +353,7 @@ After the owner's yes to Task 6b2. Rock faces, scree and gullies of the high mou
 
 Layout: the houses climb the slope around the square at (−1390, 410) on three levels linked by stepped lanes 1.6–2.4 m wide. The square lies at `CLIMB.square`, 26 × 20 m, paved, crossed by the lane. No two houses are alike: footprint 6–11 × 5–8 m, one to three floors, plaster or bare stone, six shutter colours, and from a list balcony, outside stair, vine, arch, bench, pots, wood pile. Composed places: **the square** (fountain, café with tables under three plane trees), **the church** (bell gable, open door, one room with benches and light through coloured glass), **the washing place** (roofed basin at the lower hairpin), **the stairs of flowers** (bougainvillea on both sides, a cat), **the last house** (terrace over the hairpins below). Two bicycles stand at the fountain.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test("25 houses stand level on the ground, apart from each other and off the road", () => { /* ground under each corner within 1.6 m of y; outlines disjoint; 2.6 m from the centre line */ });
@@ -364,11 +364,11 @@ test("no two houses are alike");
 test("the island never has more than five lamp lights", () => { /* add and remove owners: same light objects, nearest lamps win */ });
 ```
 
-- [ ] **Step 2: Run** `NODETEST test/bay/village.test.js` — FAIL
-- [ ] **Step 3: Implement** in this order, looking at pictures after each: square and church, houses along the road, houses above and below, stairs and walls, small things, life (washing in the wind, three cats, swallows by day)
-- [ ] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
-- [ ] **Step 5: Look at it** by day, at dusk and at night, riding through and on foot. Bar: the bay's harbour houses, side by side
-- [ ] **Step 6: Commit** `feat: Build the village on the slope`, and put pictures on PR #300
+- [x] **Step 2: Run** `NODETEST test/bay/village.test.js` — FAIL
+- [x] **Step 3: Implement** in this order, looking at pictures after each: square and church, houses along the road, houses above and below, stairs and walls, small things, life (washing in the wind, three cats, swallows by day)
+- [x] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
+- [x] **Step 5: Look at it** by day, at dusk and at night, riding through and on foot. Bar: the bay's harbour houses, side by side
+- [x] **Step 6: Commit** `feat: Build the village on the slope`, and put pictures on PR #300
 
 ### Task 9: The island from the summit
 

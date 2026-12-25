@@ -39,12 +39,18 @@ function ownMask(field, layout) {
   for (let j = 0, k = 0; j < MASK; j++) for (let i = 0; i < MASK; i++, k += 4) { const x = field.x + at(i), z = field.z + at(j), y = field.heightAt(x, z); out[k] = 255 * layout.stony(x, z, y); out[k + 1] = 255 * layout.wood(x, z, y); out[k + 2] = 255 * plainGrass(x, z, y) * layout.green(x, z, y); }
   return out;
 }
+// What feet have done to the ground around its houses, drawn into the lane's picture.
+function tread(map, layout, x0, z0, size, n) {
+  const { trod } = layout; if (!trod) return map; const out = map ?? new Uint8Array(n * n * 4), px = size / n, a = (v, from) => Math.max(0, Math.floor((v - from + size / 2) / px)), b = (v, from) => Math.min(n, Math.ceil((v - from + size / 2) / px));
+  for (let j = a(trod.z - trod.r, z0); j < b(trod.z + trod.r, z0); j++) for (let i = a(trod.x - trod.r, x0); i < b(trod.x + trod.r, x0); i++) { const k = (j * n + i) * 4; out[k] = Math.max(out[k], 255 * 0.85 * trod.at(x0 - size / 2 + (i + 0.5) * px, z0 - size / 2 + (j + 0.5) * px)); }
+  return out;
+}
 // Its plants, rocks and buildings, packed for the way to the page.
 function ownThings(field, layout, detail, veg) {
-  const { trees, shrubs, rocks } = sowArea(layout, field, { veg, detail }), { sites, colliders, seats } = makeSites(layout, field, detail);
+  const { trees, shrubs, rocks } = sowArea(layout, field, { veg, detail }), { sites, colliders, seats, lamps } = makeSites(layout, field, detail);
   // of the rocks only so many can be bumped into: the big ones, and those beside the road first
   const worth = (c) => (c.hx + c.hz) / (1 + (nearRoad(c.x, c.z, 200)?.d ?? 200) / 40), solid = rockColliders(rocks, { at: (x, z) => field.heightAt(x, z) }, Infinity).sort((a, b) => worth(b) - worth(a)).slice(0, SOLID_ROCKS);
-  return { trees: pack(trees, TREE), shrubs: pack(shrubs, SHRUB), rocks: pack(rocks, ROCK), colliders: pack([...trunks(trees), ...solid, ...colliders], COLLIDER), sites, seats };
+  return { trees: pack(trees, TREE), shrubs: pack(shrubs, SHRUB), rocks: pack(rocks, ROCK), colliders: pack([...trunks(trees), ...solid, ...colliders], COLLIDER), sites, seats, lamps };
 }
 // The heights on fewer lines: enough for pictures, and a quarter of what has to go to the graphics card.
 function thin(field) { const n = (field.res >> 1) + 1, step = (2 * field.half) / (n - 1), out = new Float32Array(n * n); for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++) out[k++] = field.heightAt(field.x - field.half + i * step, field.z - field.half + j * step); return out; }
@@ -57,12 +63,12 @@ function cut(field, detail, form) {
 /**
  * @param {string} id an area, or 'island' for the far form of all of them
  * @param {{readFile?: (id: string) => Promise<Uint8Array>, detail?: number, veg?: number, res?: number}} options detail and veg: the level's (core/quality.js)
- * @returns {Promise<{heights: Float32Array, coarse?: Float32Array, mask?: Uint8Array, trod?: Uint8Array | null, tiles?: object[], lane?: object | null, water: {bed: Uint16Array, sea: Uint16Array} | null}>} trod: what the climb's lane does to the ground's picture, lane: worlds/road/make.js, water: seaMap.js. A finished area also has its trees, shrubs, rocks and colliders (packed.js), its sites (sites.js) and seats; the bay only its heights and water, it is built in its own way (worlds/bay/)
+ * @returns {Promise<{heights: Float32Array, coarse?: Float32Array, mask?: Uint8Array, trod?: Uint8Array | null, tiles?: object[], lane?: object | null, water: {bed: Uint16Array, sea: Uint16Array} | null}>} trod: what the climb's lane does to the ground's picture, lane: worlds/road/make.js, water: seaMap.js. A finished area also has its trees, shrubs, rocks and colliders (packed.js), its sites (sites.js), seats and lamps; the bay only its heights and water, it is built in its own way (worlds/bay/)
  */
 export async function makeArea(id, { readFile, detail = 1, veg = 1, res = RES }) {
   if (id === 'island') { const heights = await areaHeights(id, { readFile }), field = Heightfield.from({ ...FAR, data: heights }); return { heights, coarse: heights.slice(), mask: plainMask(field), trod: laneMap(FAR.x, FAR.z, 2 * FAR.half, TROD), tiles: cut(field, detail, DISTANT), water: seaPictures(field) }; }
   const area = areaOf(id), heights = await areaHeights(id, { readFile, res }), field = Heightfield.from({ x: area.x, z: area.z, half: HALF, res, data: heights }), water = seaPictures(field), layout = LAYOUTS[id]; if (area.finished && !layout) return { heights, water };
-  return { ...(layout ? ownThings(field, layout, detail, veg) : null), heights, coarse: thin(field), mask: layout ? ownMask(field, layout) : plainMask(field), trod: laneMap(area.x, area.z, 2 * HALF, TROD), tiles: cut(field, detail, { ...NEAR, lanes: laneLines(area) }), lane: makeLane(area, field), water };
+  return { ...(layout ? ownThings(field, layout, detail, veg) : null), heights, coarse: thin(field), mask: layout ? ownMask(field, layout) : plainMask(field), trod: tread(laneMap(area.x, area.z, 2 * HALF, TROD), layout ?? {}, area.x, area.z, 2 * HALF, TROD), tiles: cut(field, detail, { ...NEAR, lanes: laneLines(area) }), lane: makeLane(area, field), water };
 }
 /** The buffers to hand over with a message. */
 export const parcels = ({ heights, coarse, mask, trod, water, lane, tiles = [], trees, shrubs, rocks, colliders, sites = [] }) => [...new Set([heights, coarse, mask, trod, water?.bed, water?.sea, ...[trees, shrubs, rocks, colliders].map((list) => list?.data), ...[...tiles, ...(lane?.pieces ?? [])].flatMap(({ levels }) => levels.flatMap(Object.values)), ...sites.flatMap(({ levels }) => levels.filter(Boolean).flatMap((g) => Object.values(g).map(({ array }) => array)))])].filter(Boolean).map((array) => array.buffer);

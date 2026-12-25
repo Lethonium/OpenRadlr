@@ -8,13 +8,13 @@ const arrays = (g) => ({ ...Object.fromEntries(Object.entries(g.attributes).map(
  * @param {import('./areaLayout.js').AreaLayout} layout
  * @param {import('../core/heightfield.js').Heightfield} heightfield the area's
  * @param {number} detail the level's (core/quality.js)
- * @returns {{sites: {name: string, levels: object[], sphere: number[]}[], colliders: object[], seats: object[]}} levels: fine to coarse, the same object where two are the same
+ * @returns {{sites: {name: string, levels: object[], sphere: number[], door?: {x: number, z: number}}[], colliders: object[], seats: object[], lamps: object[]}} levels: fine to coarse, the same object where two are the same; door: the ground before a house's
  */
 export function makeSites(layout, heightfield, detail) {
-  const ctx = { layout, heightfield, quality: { detail } }, out = { sites: [], colliders: [], seats: [] };
+  const ctx = { layout, heightfield, quality: { detail } }, out = { sites: [], colliders: [], seats: [], lamps: [] };
   for (const [name, seed, build, ...args] of layout.sites) {
-    const K = site(ctx, name, seed); build(K, ctx, ...args); const levels = siteLevels(K); out.colliders.push(...K.s.cols); out.seats.push(...K.s.seats); if (!levels) continue;
-    const made = new Map(levels.map((g) => [g, arrays(g)])), { center, radius } = levels[0].boundingSphere; out.sites.push({ name, levels: levels.map((g) => made.get(g)), sphere: [center.x, center.y, center.z, radius] });
+    const K = site(ctx, name, seed); build(K, ctx, ...args); const levels = siteLevels(K); out.colliders.push(...K.s.cols); out.seats.push(...K.s.seats); out.lamps.push(...K.s.lamps); if (!levels) continue;
+    const made = new Map(levels.map((g) => [g, arrays(g)])), { center, radius } = levels[0].boundingSphere; out.sites.push({ name, levels: levels.map((g) => made.get(g)), sphere: [center.x, center.y, center.z, radius], door: K.door });
   }
   return out;
 }

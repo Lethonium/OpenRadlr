@@ -13,11 +13,13 @@ import { AreaHost } from './island/areaHost.js';
 import { AreaLoader } from './island/areaLoader.js';
 import { buildFinished } from './island/buildArea.js';
 import { airAt } from './island/air.js';
+import { LAYOUTS } from './island/layouts.js';
 import { Fade } from './island/fade.js';
 import { FarForm } from './island/farForm.js';
 import { areaAt, areaOf } from './island/grid.js';
 import { openGround } from './island/openGround.js';
 import { Slices } from './island/slices.js';
+import { BIKES } from './worlds/village/plan.js';
 import { buildPlain, plainSurface } from './worlds/plain/index.js';
 import { rng } from './core/noise.js';
 import BAY from './worlds/bay/index.js';
@@ -63,10 +65,10 @@ export class World {
     this.water = this.parts.water; this.col = new Colliders(Object.values(this.parts).flatMap((p) => p.colliders || []));
     this.areas = new AreaHost({
       loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, keep: [def.id], build: (id, made) => (areaOf(id).finished ? buildFinished : buildPlain)(ctx, areaOf(id), made, this.parts),
-      show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
+      show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); for (const b of this.bikes) if (!b.rider && areaAt(b.pos.x, b.pos.z)?.id === id) b.settle(); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
     });
     this.shown = new Map(); const own = fields.water; this.waterOf = (id) => (id === def.id ? own : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.shown.get(id)?.setNear(near); } });
-    this.moorBoats(); this.bikes = def.bikes.map((b) => new Bicycle(this, b)); this.initDrops();
+    this.moorBoats(); this.bikes = [...def.bikes, ...BIKES].map((b) => new Bicycle(this, b)); this.initDrops();
     const rig = await this.makePerson(this.o.figure);
     this.player = new Player(this, rig); this.player.cam = this.camera; this.players = [this.player]; this.hearBody(this.player); this.toSpawn();
     ctx.sky.refreshShadows(); this.lights = new Lights(this); this.movers();
@@ -171,7 +173,7 @@ export class World {
   waterAt(x, z) { return this.water?.heightAt?.(x, z) || 0; }
   /** Every place to sit that is there now. */
   * seats() { yield* this.parts.buildings?.seats ?? []; for (const part of this.shown?.values() ?? []) yield* part.seats ?? []; }
-  surfaceAt(x, z) { return areaAt(x, z)?.id === this.def.id ? this.parts.terrain?.surfaceAt?.(x, z) || 'gravel' : plainSurface(this.hf, x, z); }
+  surfaceAt(x, z) { return areaAt(x, z)?.id === this.def.id ? this.parts.terrain?.surfaceAt?.(x, z) || 'gravel' : LAYOUTS[areaAt(x, z)?.id]?.paved?.(x, z) ? 'path' : plainSurface(this.hf, x, z); }
   sound(name, opts) { this.audio?.trigger(name, opts); }
   notice(id) { this.o.onNotice?.(id); }
   /** Browsers allow sound only after a click or a key press: call this from one. */

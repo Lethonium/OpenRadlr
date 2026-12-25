@@ -61,10 +61,50 @@ export const HOUSES = [
 /** The church on the square's upper side, its door open to it. */
 export const CHURCH = Object.freeze({ ...within(0, 18.3, 'down'), w: 8.4, l: 15 });
 
+/** The washing place on the lower alley, open to it. */
+export const WASHING = Object.freeze({ ...within(5.6, -26.6, 'up', 32.05), w: 5.6, l: 3.8 });
+const LAST = HOUSES.find(({ id }) => id === 'last');
+/** The terrace behind the last house, level with its floor, from its back wall out towards the sea; a high wall carries it.
+ * way: the way to it beside the house, from x = way.x to the terrace's edge, up to z = way.z in front of the house. */
+export const TERRACE = Object.freeze({ x: LAST.x + Math.sin(LAST.yaw) * (LAST.l / 2 + 2.6), z: LAST.z + Math.cos(LAST.yaw) * (LAST.l / 2 + 2.6), y: LAST.y, yaw: LAST.yaw, w: LAST.w + 3, l: 5.2, way: Object.freeze({ x: LAST.w / 2, z: -2.6 - LAST.l - 0.9 }) });
+
+/** The ways on foot: { line: [u, v][] seen from the square (see from()), w: width }. */
+export const ALLEYS = [
+  { id: 'flowers', w: 1.9, line: [[15.9, 3.4], [15.9, 11], [15.9, 18.6]] },
+  { id: 'upper', w: 1.6, line: [[15.9, 18.6], [19, 19.2], [24, 18.9], [36, 19.1], [50, 18.4], [55.6, 14.5], [56.4, 8], [56.4, 3.4]] },
+  { id: 'teacher', w: 1.6, line: [[-16.4, 3.4], [-17, 17], [-23, 19.6]] },
+  { id: 'down', w: 1.7, line: [[15.3, -3.4], [15.3, -20.6]] },
+  { id: 'lower', w: 1.7, line: [[-6, -22.6], [15, -21.6], [31, -21.6], [34.6, -20], [34.6, -3.4]] },
+];
+const WAYS = ALLEYS.flatMap(({ line, w }) => line.slice(1).map((b, i) => { const [x0, z0] = from(...line[i]), [x1, z1] = from(...b), l = Math.hypot(x1 - x0, z1 - z0); return { x0, z0, dx: (x1 - x0) / l, dz: (z1 - z0) / l, l, w }; }));
+/** Metres from the edge of the nearest alley, below 0 on it. */
+export function alleyDist(x, z) { let d = 1e9; for (const q of WAYS) { const a = x - q.x0, b = z - q.z0, t = Math.max(0, Math.min(q.l, a * q.dx + b * q.dz)); d = Math.min(d, Math.hypot(a - q.dx * t, b - q.dz * t) - q.w / 2); } return d; }
+/** Whether a place lies on the square's flags. */
+export const onSquare = (x, z) => { const a = x - M.x, b = z - M.z; return Math.abs(a * M.dx + b * M.dz) < 13.4 && Math.abs(a * M.dz - b * M.dx) < 10.5; };
+
+const INSIDE = 1.1, patch = ({ x, z, y, yaw }, u, v, long, deep, down = 2.4) => { const c = Math.cos(yaw), s = Math.sin(yaw); return { x: x + c * u + s * v, z: z - s * u + c * v, dx: c, dz: -s, long, deep, y, rise: 0, down }; };
 /** The level places for all this: { x, z, dx, dz (along it), long, deep, y, rise, down }. */
 export const VILLAGE_PADS = [
-  { x: SQUARE.x, z: SQUARE.z, dx: SQUARE.dx, dz: SQUARE.dz, long: SQUARE.long, deep: SQUARE.deep, y: SQUARE.y, rise: SQUARE.rise, down: 1.6 },
-  ...[...HOUSES, CHURCH].map(({ x, z, y, yaw, w, l }) => { const dx = Math.cos(yaw), dz = -Math.sin(yaw), step = 1.5, to = (step - 0.3) / 2; return { x: x - Math.sin(yaw) * to, z: z - Math.cos(yaw) * to, dx, dz, long: w - 0.6, deep: l + step - 0.3, y, rise: 0, down: 2.4 }; }), // from inside its back wall to a step before its door
+  { x: SQUARE.x, z: SQUARE.z, dx: SQUARE.dx, dz: SQUARE.dz, long: SQUARE.long, deep: SQUARE.deep, y: SQUARE.y, rise: SQUARE.rise, down: 4 },
+  // before every house a step's depth is level, and under its arches; behind it the slope runs on under its walls. The church is level inside too.
+  ...HOUSES.map((h) => { const under = h.extras.includes('arches') ? 2.1 : 0, to = h.l / 2 + 0.45 - under / 2; return patch(h, 0, -to, h.w, 1.5 + under); }),
+  { x: CHURCH.x - Math.sin(CHURCH.yaw) * 0.6, z: CHURCH.z - Math.cos(CHURCH.yaw) * 0.6, dx: Math.cos(CHURCH.yaw), dz: -Math.sin(CHURCH.yaw), long: CHURCH.w - 0.6, deep: CHURCH.l + 1.2, y: CHURCH.y, rise: 0, down: 2.4 },
+  patch(WASHING, 0, 0, WASHING.w, WASHING.l),
+  // the terrace's fill ends inside its walls, and falls off there
+  patch(TERRACE, 0, -INSIDE / 2, TERRACE.w - 2 * INSIDE, TERRACE.l - INSIDE, 7), patch(TERRACE, (TERRACE.way.x + TERRACE.w / 2 - INSIDE) / 2, (TERRACE.way.z - TERRACE.l / 2) / 2, TERRACE.w / 2 - INSIDE - TERRACE.way.x, -TERRACE.way.z - TERRACE.l / 2, 7),
 ];
 /** Whoever is further away than this from the square is out of the village (m). */
 export const VILLAGE_R = 115;
+
+/** The bicycles beside the fountain. */
+export const BIKES = [[3.1, 5.0, 0.2, '#7a2f35'], [2.7, 6.2, 0.32, '#3f6f8a']].map(([u, v, turn, color]) => { const [x, z] = from(u, v); return { x, z, yaw: LOOKS.on + turn, color }; });
+
+// ---------- washing lines ----------
+const end = (u, v, y) => { const [x, z] = from(u, v); return { x, y, z }; }, front = (id) => { const h = HOUSES.find((one) => one.id === id); return { x: h.x - Math.sin(h.yaw) * h.l / 2, z: h.z - Math.cos(h.yaw) * h.l / 2, y: h.y }; };
+const over = (a, b, y) => { const p = front(a), q = front(b); return { a: { ...p, y: p.y + y }, b: { ...q, y: q.y + y }, sag: 0.25, posts: false }; };
+/** From a to b, hanging through by sag in the middle; posts: whether it has its own, else it is fixed to the houses. */
+export const LINES = [
+  { a: end(9.6, -24.6, 34.3), b: end(12.6, -24.8, 34.3), sag: 0.08, posts: true },
+  { a: end(42, 23, 44.35), b: end(47.2, 23.4, 44.55), sag: 0.12, posts: true },
+  over('narrow', 'rose', 5.4),
+];

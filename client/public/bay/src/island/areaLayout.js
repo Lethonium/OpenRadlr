@@ -14,6 +14,9 @@ import { ROAD_HALF, nearRoad } from './roads.js';
  * @property {Place[]} places
  * @property {object[]} rocks set by hand: like those of sow.js, their height read from the ground
  * @property {object[]} trees set by hand: { v, x, z, s, yaw }
+ * @property {(ctx: object, ground: object) => {object: object, update: (dt: number) => void, dispose: () => void}} [life] what moves there, made on the page
+ * @property {(x: number, z: number) => boolean} [paved] whether one walks on stone there
+ * @property {{x: number, z: number, r: number, at: (x: number, z: number) => number}} [trod] 0...1 how bare people's feet have made the ground, within r of a place
  * @property {{x: number, y: number, z: number, w: number, l: number, h: number, yaw: number}[]} blocks its houses as seen from another area
  */
 const AHEAD = 40;

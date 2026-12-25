@@ -1,0 +1,65 @@
+// The church on the square: bare stone under clay tiles, a gable that carries the bell, and an open door to one cool, dim room.
+// In its frame the front looks to -z, the altar stands at the far end.
+import { arc, C, clayRoof, FE, LIN, tileLine } from '../bay/buildings-kit.js';
+import { paving, voussoirs } from '../bay/buildings-parts.js';
+import { TILES, WALL } from './houses.js';
+import { CHURCH } from './plan.js';
+
+const F = .30, T = .62, EAVE = 6.2, PITCH = .42, HEWN = [.62, .54, .42], IRON = { ch: 'misc', color: C.iron, aux: FE }, UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const GLASS = [[.62, .16, .10], [.16, .28, .62], [.78, .56, .14], [.14, .42, .26], [.70, .66, .58]];
+const DIM = .8; // how much of the sky's light comes in
+
+export function church(K, ctx) {
+  const { w, l } = CHURCH, g = K.s, r = g.r, X = w / 2, Z = l / 2, top = (u) => EAVE + PITCH * (X - Math.abs(u - X)), portal = { a0: -.95, a1: .95, y0: F, y1: 3.35, arch: .95 }, lights = [-3.9, .1, 4.1].map((c) => ({ a0: c - .42, a1: c + .42, y0: 3.0, y1: 5.0, arch: .42 }));
+  K.tiles = TILES; K.frame(CHURCH.x, CHURCH.y, CHURCH.z, CHURCH.yaw, 0);
+  // walls outside and in
+  const walls = { f: { O: [X, 0, -Z], U: [-1, 0, 0], L: w, u: (a) => X - a, ops: [portal], gable: true }, b: { O: [-X, 0, Z], U: [1, 0, 0], L: w, u: (a) => a + X, ops: [], gable: true }, r: { O: [X, 0, Z], U: [0, 0, -1], L: l, u: (a) => Z - a, ops: lights }, l: { O: [-X, 0, -Z], U: [0, 0, 1], L: l, u: (a) => a + Z, ops: lights } };
+  for (const S of Object.values(walls)) {
+    const ops = S.ops.map((o) => { const p = S.u(o.a0), q = S.u(o.a1); return { ...o, u0: Math.min(p, q), u1: Math.max(p, q) }; }), n = [-S.U[2], S.U[0]], I = [S.O[0] + S.U[0] * (S.L - T) - n[0] * T, 0, S.O[2] + S.U[2] * (S.L - T) - n[1] * T], V = S.U.map((v) => -v), rise = PITCH * X;
+    K.occ(1); g.wall('stone', S.O, S.U, S.L, -3.1, S.gable ? EAVE + rise : EAVE, WALL.stone, { ops, top: S.gable ? top : null, bend: S.gable ? [X] : [] });
+    for (const o of ops) { g.reveal('stone', S.O, S.U, o, T, HEWN, { sill: o.y0 > 1 }); voussoirs(g, [S.O[0] + n[0] * .015, 0, S.O[2] + n[1] * .015], S.U, o, { w: o === ops[0] && S === walls.f ? .36 : .2, h: .05, color: C.sand }); if (o.y0 > 1) window(g, S, o, n); }
+    K.occ(DIM); g.wall('plaster', I, V, S.L - 2 * T, F, S.gable ? EAVE + rise : EAVE, [.74, .69, .60], { ops: ops.map((o) => ({ ...o, u0: S.L - T - o.u1, u1: S.L - T - o.u0 })), top: S.gable ? (u) => top(u + T) - .02 : null, bend: S.gable ? [X - T] : [], step: 1 });
+  }
+  K.occ(1);
+  for (const [x, z] of [[-X, -Z], [X, -Z], [-X, Z], [X, Z]]) for (let y = -.7, i = 0; y < EAVE - .1; i++) { const h = .3 + .1 * r(), a = i & 1 ? [.72, .4] : [.4, .72], sx = Math.sign(x), sz = Math.sign(z); g.stone(x - sx * (a[0] / 2 - .035), y + h / 2, z - sz * (a[1] / 2 - .035), a[0], h - .012, a[1], 0, { color: C.sand, jit: .03, round: .08, vary: .14 }); y += h; }
+  for (const e of [-1, 1]) for (const z of [2.1, 6]) { for (let y = -1.2, i = 0; y < 4.6; i++) { const h = .42 + .1 * r(), d = .62 - .36 * Math.max(0, (y + h) / 5); g.stone(e * (X + d / 2 - .04), y + h / 2, z, d, h - .012, .62, 0, { color: HEWN, jit: .03, round: .08, vary: .16 }); y += h; } g.box(e * (X + .24), 1.5, z, .26, 3, .32); }
+  // the roof
+  K.occ(.55); { const q = Math.hypot(1, PITCH), over = .4, len = (X + over) * q, y = EAVE - over * PITCH + .13; for (const e of [-1, 1]) clayRoof(K, [e * (X + over), y, -Z + .1], [0, 0, 1], [-e / q, PITCH / q, 0], l + .1, len); K.occ(1); tileLine(K, [0, EAVE + PITCH * X + .2, -Z + .1], [0, EAVE + PITCH * X + .2, Z + .2]); }
+  // the gable's edge, and above it the wall with the bell
+  for (const e of [-1, 1]) for (let i = 0; i < 9; i++) { const u = X * (i + .5) / 9, y = EAVE + PITCH * (X - u) + .2; g.stone(e * u, y, -Z + .16, X / 9 + .02, .24, .62, 0, { color: C.sand, jit: .03, round: .08 }); }
+  { const y0 = EAVE + 1.2, y1 = y0 + 3.5, W = 1.35, d = .66, bell = { u0: W - .5, u1: W + .5, y0: y0 + 1.15, y1: y1 - .55, arch: .5 }, cap = (u) => y1 + .55 * (1 - Math.abs(u - W) / W);
+    for (const [O, U] of [[[W, 0, -Z], [-1, 0, 0]], [[-W, 0, -Z + d], [1, 0, 0]]]) { g.wall('stone', O, U, 2 * W, y0, y1 + .6, HEWN, { ops: [bell], top: cap, bend: [W] }); voussoirs(g, [O[0], 0, O[2] + (U[0] < 0 ? -.012 : .012)], U, bell, { w: .2, h: .04 }); }
+    g.reveal('stone', [W, 0, -Z], [-1, 0, 0], bell, d, HEWN); g.wall('stone', [W, 0, -Z + d], [0, 0, -1], d, y0, y1, HEWN); g.wall('stone', [-W, 0, -Z], [0, 0, 1], d, y0, y1, HEWN);
+    for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const u = W * (i + .5) / 3; g.stone(e * u, y1 + .55 * (1 - u / W) + .1, -Z + d / 2, W / 3 + .03, .2, d + .16, 0, { color: C.sand, jit: .03, round: .1 }); } g.stone(0, y1 + .82, -Z + d / 2, .26, .3, .26, 0, { color: C.sand }); g.beam([0, y1 + .9, -Z + d / 2], [0, y1 + 1.75, -Z + d / 2], .05, .05, IRON); g.beam([-.26, y1 + 1.45, -Z + d / 2], [.26, y1 + 1.45, -Z + d / 2], .05, .05, IRON);
+    const b = bell.y1 - .48, z = -Z + d / 2; g.beam([-.52, b + .12, z], [.52, b + .12, z], .14, .14, { color: C.oak }); g.lathe(0, b - .62, z, [[.33, 0], [.34, .03], [.27, .14], [.21, .36], [.17, .52], [.08, .60], [0, .62]], [.33, .235, .10], { seg: 16, aux: [.42, .7, 0, 0] }); g.lathe(0, b - .62, z, [[0, .5], [.2, .34], [.3, .02], [.33, 0]], [.08, .06, .035], { seg: 14, aux: [.6, .5, 0, 0] }); g.log([0, b - .2, z], [0, b - .7, z], .015, .035, 6, IRON); }
+  // a round window above the portal
+  { const y = 5.55, R = .62, z = -Z - .012; g.poly('misc', Array.from({ length: 16 }, (_, i) => { const a = -i / 16 * 6.2832; return [Math.cos(a) * R, y + Math.sin(a) * R, z]; }), Array.from({ length: 16 }, (_, i) => [Math.cos(i * .3927), Math.sin(i * .3927)]), [.10, .13, .17], [.12, 0, .5, 0]); const M = (u, v, k) => [-u, y + v, z - k]; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832 + .012, b = (i + 1) / 14 * 6.2832 - .012, o = R + .26; g.cell([[Math.cos(a) * R, Math.sin(a) * R], [Math.cos(a) * o, Math.sin(a) * o], [Math.cos(b) * o, Math.sin(b) * o], [Math.cos(b) * R, Math.sin(b) * R]], M, { h: .07, bev: .02, color: g.tone(C.sand, .12), chop: .06, flat: 1 }); } for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; g.beam([Math.cos(a) * R, y + Math.sin(a) * R, z - .02], [-Math.cos(a) * R, y - Math.sin(a) * R, z - .02], .05, .05, { ch: 'stone', color: C.sand, up: [0, 0, 1], caps: false }); } }
+  // the door stands open; two broad steps before it
+  const { ox, oy, oz, yaw } = g; for (const e of [-1, 1]) { const p = g.world(e * .93, F, -Z + .34); g.frame(p[0], p[1], p[2], yaw + (e < 0 ? -1.42 : 1.42), -F); for (let i = 0; i < 5; i++) { const u = .93 * (i + .5) / 5, out = 1 - u / .95; g.beam([-e * u, .02, 0], [-e * u, 2.1 + .95 * Math.sqrt(1 - out * out), 0], .178, .06, { color: [.17, .10, .055], vary: .14, up: [0, 0, 1], chamfer: .008 }); } for (const y of [.35, 1.2, 2]) for (const k of [-.04, .04]) g.beam([-e * .04, y, k], [-e * .86, y, k], .012, .07, { ...IRON, caps: false }); } g.frame(ox, oy, oz, yaw, 0);
+  for (const [d, h, x] of [[1.5, .15, 2.1], [.85, F, 1.6]]) { const n = 5; for (let i = 0; i < n; i++) g.stone(-x + (i + .5) * 2 * x / n, h - .15, -Z - d / 2 + .05, 2 * x / n - .012, .3, d, 0, { color: g.tone(HEWN, .1), jit: .02, flat: true, round: .07 }); g.box(0, h - .4, -Z - d / 2 + .05, x, .4, d / 2); }
+  inside(K, X, Z);
+  // what one cannot walk through
+  const solid = (x, y, z, hx, hy, hz) => g.box(x, y, z, hx, hy, hz); for (const e of [-1, 1]) { solid(e * (X + .95) / 2, 2.5, -Z + T / 2, (X - .95) / 2, 6, T / 2); solid(e * (X - T / 2), 2, 0, T / 2, 5.5, Z); } solid(0, 2, Z - T / 2, X, 5.5, T / 2); solid(0, F - .6, 0, X - .1, .6, Z - .05); solid(0, 7, 0, X, .5, Z); solid(0, 5, -Z + T / 2, X, 1.6, T / 2);
+  { const [x, , z] = g.world(0, 0, -Z - 1.9); K.door = { x, z }; } K.frame(0, 0, 0, 0, 0);
+}
+/** Coloured panes in lead, seen from both sides. */
+function window(g, S, o, n) {
+  const at = (u, y, k) => [S.O[0] + S.U[0] * u - n[0] * k, y, S.O[2] + S.U[2] * u - n[1] * k], c = (o.u0 + o.u1) / 2, w = o.u1 - o.u0, rows = 6, A = arc(o, 10), edge = (y) => { if (y < o.y1 - o.arch) return w / 2; const t = Math.min(1, (y - o.y1 + o.arch) / o.arch); return w / 2 * Math.sqrt(Math.max(0, 1 - t * t)); };
+  for (let j = 0; j < rows; j++) for (const e of [-1, 1]) { const a = o.y0 + (o.y1 - o.y0) * j / rows, b = o.y0 + (o.y1 - o.y0) * (j + 1) / rows, col = GLASS[Math.floor(g.r() * GLASS.length)], q = [[c, a], [c + e * edge(a), a], [c + e * edge(b), b], [c, b]]; if (e < 0) q.reverse(); const out = q.map(([u, y]) => at(u, y, T * .5)), inn = q.map(([u, y]) => at(u, y, T * .5 + .01)).reverse(), keep = g.occ; g.poly('misc', out, UV, col.map((v) => v * .28), [.12, 0, 0, 0]); g.occ = 1; g.poly('misc', inn, UV, col.map((v) => Math.min(1, v * 1.7)), LIN); g.occ = keep; }
+  for (let j = 1; j < rows; j++) { const y = o.y0 + (o.y1 - o.y0) * j / rows; g.beam(at(c - edge(y), y, T * .5), at(c + edge(y), y, T * .5), .02, .05, { ...IRON, caps: false }); } g.beam(at(c, o.y0, T * .5), at(c, A[5][1], T * .5), .025, .05, { ...IRON, caps: false });
+}
+function inside(K, X, Z) {
+  const g = K.s, a = X - T, b = Z - T, tint = (c, x, z, s) => g.quad('misc', [x - s, F + .058, z + s * 1.5], [x + s, F + .058, z + s * 1.5], [x + s, F + .058, z - s * 1.5], [x - s, F + .058, z - s * 1.5], c);
+  K.occ(DIM); paving(g, -a, a, -Z + .02, b, F + .05, { size: .85, row: .85, color: [.50, .43, .33], ch: 'grit' });
+  for (const [x, z, c] of [[1.4, -3.6, [.62, .34, .22]], [1.75, -3.3, [.30, .36, .56]], [1.5, .5, [.62, .52, .24]], [1.8, .15, [.26, .42, .32]], [1.4, 4.2, [.58, .28, .2]]]) tint(c, x, z, .16); // the windows' light on the floor
+  for (let i = 0; i < 6; i++) { const z = -b + .9 + i * (2 * b - 1.8) / 5; g.beam([-a, EAVE - .1, z], [a, EAVE - .1, z], .2, .24, { color: C.oak, caps: false }); g.beam([0, EAVE, z], [0, EAVE + PITCH * X - .2, z], .16, .16, { color: C.oak, caps: false }); for (const e of [-1, 1]) g.beam([e * a, EAVE + .1, z], [0, EAVE + PITCH * X - .15, z], .15, .17, { color: C.oak, caps: false }); }
+  // benches on both sides of the way to the altar
+  for (let i = 0; i < 6; i++) for (const e of [-1, 1]) { const z = -4.3 + i * 1.25, x = e * 2.05, w = 2.3, o = { color: [.22, .125, .065], vary: .1 }; g.beam([x - w / 2, F + .5, z], [x + w / 2, F + .5, z], .36, .045, o); g.beam([x - w / 2, F + .88, z - .24], [x + w / 2, F + .88, z - .24], .03, .22, o); for (const q of [-1, 1]) g.beam([x + q * (w / 2 - .06), F + .05, z - .06], [x + q * (w / 2 - .06), F + .95, z - .06], .05, .44, { ...o, up: [0, 0, 1] }); g.box(x, F + .28, z, w / 2, .27, .18); g.box(x, F + .5, z - .24, w / 2, .5, .03); for (const u of [-.7, 0, .7]) g.seat(x + u, F + .52, z, Math.PI, 'bench'); }
+  // the altar on two steps, a cloth, candles, flowers; behind it a painted niche with a cross
+  for (const [d, h] of [[3.1, .17], [2.5, .34]]) { g.slab(0, F + .05 + h, b - d / 2, 5.4 - (h > .2 ? .7 : 0), d, .17, 0, { color: HEWN, jit: .01 }); g.box(0, F + h / 2, b - d / 2, 2.7 - (h > .2 ? .35 : 0), h / 2 + .05, d / 2); }
+  const y = F + .39, z = b - 1.25; g.stone(0, y + .46, z, 1.9, .92, .72, 0, { color: C.lime, jit: .01, flat: true, round: .04 }); g.box(0, y + .46, z, .95, .46, .36); g.slab(0, y + 1.0, z, 2.15, .9, .08, 0, { color: C.sand, jit: .01 });
+  for (const f of [0, 1]) { const q = [[-.8, y + 1.012, z - .47], [-.8, y + 1.012, z + .47], [.8, y + 1.012, z + .47], [.8, y + 1.012, z - .47]], p = [[-.8, y + .62, z - .48], [-.8, y + 1.012, z - .47], [.8, y + 1.012, z - .47], [.8, y + .62, z - .48]]; g.poly('misc', f ? p : q, UV, [.86, .84, .78], LIN); }
+  for (const e of [-1, 1]) { g.lathe(e * .62, y + 1.01, z, [[.07, 0], [.05, .02], [.018, .05], [.018, .2], [.045, .22]], C.brass, { seg: 9, aux: [.3, .8, 0, 0] }); g.log([e * .62, y + 1.22, z], [e * .62, y + 1.52, z], .02, .02, 7, { ch: 'misc', color: [.86, .82, .70], aux: LIN, irr: 0 }); g.lathe(e * .62, y + 1.53, z, [[.004, 0], [.014, .025], [0, .07]], C.lamp, { seg: 6, aux: [.4, 0, 6, 0] }); g.lamp(e * .62, y + 1.62, z, .9, { real: false }); }
+  { const R = 1.35, w = b - .03, base = y + 1.2, P = Array.from({ length: 15 }, (_, i) => { const t = Math.PI * i / 14; return [-Math.cos(t) * R, base + 1.7 + Math.sin(t) * R, w]; }); g.poly('plaster', [[R, base, w], [-R, base, w], ...P], [[R, base], [-R, base], ...P.map((p) => [p[0], p[1]])], [.12, .22, .36]); const M = (u, v, k) => [-u, v, w - k]; for (let i = 0; i < 13; i++) { const p = Math.PI * i / 13 + .01, q = Math.PI * (i + 1) / 13 - .01, o = R + .24; g.cell([[Math.cos(p) * R, base + 1.7 + Math.sin(p) * R], [Math.cos(p) * o, base + 1.7 + Math.sin(p) * o], [Math.cos(q) * o, base + 1.7 + Math.sin(q) * o], [Math.cos(q) * R, base + 1.7 + Math.sin(q) * R]], M, { h: .05, bev: .015, color: C.sand, chop: .05, flat: 1 }); } g.beam([0, base + .35, w - .06], [0, base + 2.35, w - .06], .11, .07, { color: C.oak, up: [0, 0, 1] }); g.beam([-.55, base + 1.75, w - .06], [.55, base + 1.75, w - .06], .11, .07, { color: C.oak, up: [0, 0, 1] }); }
+  K.occ(1); for (const zz of [-3, 2]) { g.log([0, EAVE - .2, zz], [0, 3.75, zz], .008, .008, 4, { ...IRON, irr: 0, caps: false }); g.lantern(0, 3.6, zz, 1.3, 2.2, { real: false }); }
+}

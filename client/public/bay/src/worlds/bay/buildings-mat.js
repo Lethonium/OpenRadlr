@@ -35,7 +35,7 @@ const SRC = [
 ];
 const ROUGH = [.78, .92, .92, .86, .9, .9, .97, .8];
 // Everything with lettering or a drawing on it. name -> [u0, v0, u1, v1] (v up)
-export const SIGNS = ['The Jetty', 'Beach', 'Chapel', 'Summit', 'Watch Tower', "Captain's House", 'Villa', 'Pebble Cove', 'Stone Bridge', 'Windmill', 'Harbour'];
+export const SIGNS = ['The Jetty', 'Beach', 'Chapel', 'Summit', 'Watch Tower', "Captain's House", 'Villa', 'Pebble Cove', 'Stone Bridge', 'Windmill', 'Harbour', 'Café'];
 export const ATLAS = { ...Object.fromEntries(SIGNS.map((s, i) => [s, [i % 3 / 3, 1 - ((i / 3 | 0) + 1) / 16, (i % 3 + 1) / 3, 1 - (i / 3 | 0) / 16]])), menu: [0, .43, .30, .74], notice: [.31, .43, .81, .74], chart: [0, 0, .58, .42], map: [.60, 0, 1, .28], photo: [.82, .58, 1, .74], page: [.82, .43, 1, .57], life: [.60, .29, 1, .42] };
 function paint() {
   const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const q = c.getContext('2d'), box = (k) => { const [a, b, d, e] = ATLAS[k]; return [a * N, (1 - e) * N, (d - a) * N, (e - b) * N]; }, hand = '"Bradley Hand","Segoe Print","Comic Sans MS","Chalkboard SE",cursive'; let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, line = (P, close) => { q.beginPath(); P.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y))); if (close) q.closePath(); q.stroke(); };
