@@ -11,6 +11,7 @@ import { islandShape } from "../../public/bay/src/island/shape.js";
 import { crossingAt, crossingWalls, cutStretches, laneMap, makeLane, makeRoad, walledStretches } from "../../public/bay/src/worlds/road/make.js";
 import { SHRINE, STRAIT } from "../../public/bay/src/worlds/crossing/wayside.js";
 import { asNow, fieldOf } from "./land.js";
+import { wayBack } from "./wayBack.js";
 
 const fromDisk = (id) => readFile(new URL(`../../public/bay/ground/${id}.bin`, import.meta.url));
 const { points } = CLIMB;
@@ -199,6 +200,15 @@ test("on foot one gets off the lane every few metres", () => {
   const walls = crossingWalls().filter(({ from }) => from > CROSSING.bridge.to);
   for (let s = CROSSING.bridge.to + 25; s < CROSSING.length; s += 10) assert.ok([-1, 1].some((side) => Array.from({ length: 25 }, (_, i) => s - 12 + i).some((q) => !walls.some((w) => w.side === side && w.from < q && w.to > q))), `${s}`);
   assert.ok(ROAD_HALF > LANE_HALF);
+});
+
+test("whoever steps off the lane is soon back on it", async () => {
+  const back = await wayBack(), far = [];
+  for (let s = CROSSING.bridge.to + 10; s < CROSSING.length - 6; s += 2) for (const off of [-5, -4, -3, 3, 4, 5]) {
+    const p = crossingAt(s, {}), way = back(p.x - p.dz * off, p.z + p.dx * off);
+    if (way !== null && way > 35) far.push(`${way.toFixed(0)} m from ${Math.abs(off)} m ${off < 0 ? "left" : "right"} of ${s.toFixed(0)} m`);
+  }
+  assert.deepEqual(far, []);
 });
 
 test("no wall stands between the lane and its benches or its shrine", () => {

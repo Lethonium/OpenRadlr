@@ -78,8 +78,10 @@ const [HEAD_A, HEAD_B] = [CROSSING.bridge.from, CROSSING.bridge.to].map((s) => C
 function underDeck(x, z, h) { const u = (x - HEAD_A.x) * AX + (z - HEAD_A.z) * AZ, w = (z - HEAD_A.z) * AX - (x - HEAD_A.x) * AZ; return u < 0.8 || u > SPAN - 0.8 || Math.abs(w) > 4 ? h : Math.min(h, lerp(HEAD_A.y, HEAD_B.y, u / SPAN) - 0.7); }
 /** Behind the bridge the lane is open to the strait: between these metres the land on that side does not rise above it. */
 const OPEN = [HEAD_B.s + 5, HEAD_B.s + 13, HEAD_B.s + 62, HEAD_B.s + 74];
+const LEDGE = { from: HEAD_B.s + 6, to: HEAD_B.s + 84, wide: 5, fall: 0.5 };
+function toRight(x, z, s) { const i = CROSSING.points.findIndex((p) => p.s >= s), a = CROSSING.points[i - 1], b = CROSSING.points[i]; return (z - a.z) * (b.x - a.x) - (x - a.x) * (b.z - a.z) >= 0; }
 function toStrait(x, z, h, { s, y, d }) {
-  if (s < OPEN[0] || s > OPEN[3]) return h; const i = CROSSING.points.findIndex((p) => p.s >= s), a = CROSSING.points[i - 1], b = CROSSING.points[i]; if ((z - a.z) * (b.x - a.x) - (x - a.x) * (b.z - a.z) < 0) return h; // left of the way
+  if (s < OPEN[0] || s > OPEN[3] || !toRight(x, z, s)) return h;
   return lerp(h, -melt(-h, -(y + 0.1), 0.8), smoothstep(OPEN[0], OPEN[1], s) * smoothstep(OPEN[3], OPEN[2], s) * smoothstep(40, 28, d));
 }
 /**
@@ -90,7 +92,9 @@ export const crossed = (x, z, h) => underDeck(x, z, banked(x, z, h));
 function banked(x, z, h) {
   const road = nearRoad(x, z, 48, 'crossing'); if (!road) return h; const { d, y, s } = road;
   if (crossingKind(s) !== 'lane') { const off = Math.max(0, d - BANK), own = y + clamp(h - y, -off, off), climb = nearRoad(x, z, 6, 'climb')?.d ?? 6; return climb < 6 ? lerp(h, own, smoothstep(FLAT, 6, climb)) : own; } // at the fork the climb goes on as it is
-  h = toStrait(x, z, h, road); if (d >= LANE_REACH) return h; const off = 1.5 * Math.max(0, d - 1.7); return lerp(y + clamp(h - y, -off, off), h, smoothstep(6, LANE_REACH, d));
+  h = toStrait(x, z, h, road); if (d >= LANE_REACH) return h; const off = 1.5 * Math.max(0, d - 1.7), own = lerp(y + clamp(h - y, -off, off), h, smoothstep(6, LANE_REACH, d));
+  // Above the strait the lane has a shoulder before the cliff begins: whoever steps off gets back on.
+  const ledge = y - LEDGE.fall * Math.max(0, d - 1.5), k = own < ledge && toRight(x, z, s) ? smoothstep(LEDGE.from, LEDGE.from + 6, s) * smoothstep(LEDGE.to, LEDGE.to - 6, s) : 0; return k ? lerp(own, ledge, k * smoothstep(LANE_REACH, LEDGE.wide, d)) : own;
 }
 
 export const islandShape = (x, z) => crossed(x, z, wildShape(x, z));
