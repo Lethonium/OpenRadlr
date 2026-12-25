@@ -46,3 +46,15 @@ test("a sample writes the GPU's estimate and the 2D canvases when known", () => 
   log.sample(500, { fps: 60, worstMs: 17, level: null, scale: null, calls: null, triangles: null, heapMb: 80, glMb: 150.4, canvasMb: 41.6 });
   assert.ok(log.text().includes("2D  heap 80 MB  gpu 150 MB  2d 42 MB"));
 });
+
+test("a view that draws a share of its level's pixels says so after the resolution", () => {
+  const log = new PerfLog({ startMs: 0, header: {} });
+  log.sample(500, { fps: 60, worstMs: 17, level: "high", scale: 1, share: 0.6, calls: 612, triangles: null });
+  assert.ok(log.text().includes("0.5 s  60 fps  max 17 ms  high  100%  share 60%  612 calls"));
+});
+
+test("a view with all of its level's pixels writes no share", () => {
+  const log = new PerfLog({ startMs: 0, header: {} });
+  log.sample(500, { fps: 60, worstMs: 17, level: "high", scale: 1, share: 1, calls: null, triangles: null });
+  assert.ok(!log.text().includes("share"));
+});
