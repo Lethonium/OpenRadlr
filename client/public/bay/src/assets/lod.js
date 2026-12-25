@@ -135,6 +135,7 @@ export function rangeHooks(ctx, mesh, dist) {
 // items: [{ levels: [geometry | null, ...], matrix? }] -> BatchedMesh with .levels. Geometry in the lists is freed.
 export function batch(ctx, items, material, opts) {
   const all = new Set(items.flatMap((it) => it.levels).filter((g) => g?.index.count)), at = new Map(); let nv = 0, ni = 0; for (const g of all) { nv += g.attributes.position.count; ni += g.index.count; } /* a shape that many items share is stored once */ const M = new THREE.BatchedMesh(items.length, nv, ni, material), ids = items.map((it) => { return it.levels.map((g) => { if (!g || !g.index.count) return -1; if (!at.has(g)) { if (!g.boundingSphere) g.computeBoundingSphere(); at.set(g, M.addGeometry(g)); } return at.get(g); }); });
+  for (const g of all) for (const k in g.attributes) if (g.attributes[k].isFloat16BufferAttribute) M.geometry.attributes[k].isFloat16BufferAttribute = true; // three.js makes the batch's own arrays without this mark
   ids.forEach((l, i) => { M.addInstance(l.find((k) => k >= 0)); M.setMatrixAt(i, items[i].matrix || _m.identity()); }); M.castShadow = M.receiveShadow = true; for (const g of all) g.dispose(); if (opts.name) M.name = opts.name; new Levels(ctx, M, ids, opts); return M;
 }
 /** The highest point (m) of each ground tile. For a batch's `cull`, which lives as long as the batch and must not hold the tiles themselves: their raw shapes would stay in memory. */

@@ -1,8 +1,11 @@
 // What people have built in an area, as plain arrays: made in the worker, the page only hands them to the graphics card.
+import { DataUtils } from '../../lib/three.module.min.js';
 import { siteLevels } from '../worlds/bay/buildings-levels.js';
 import { site } from '../worlds/bay/buildings-parts.js';
 
-const arrays = (g) => ({ ...Object.fromEntries(Object.entries(g.attributes).map(([name, { array, itemSize, normalized }]) => [name, { array, itemSize, normalized }])), index: { array: g.index.array } });
+// What a corner's material and light are (buildings-kit.js) is as good in half floats: a building is a third lighter then, on the way to the page and on the graphics card.
+const HALVES = new Set(['glow', 'aux']), halves = (array) => { const out = new Uint16Array(array.length); for (let i = 0; i < out.length; i++) if (array[i]) out[i] = DataUtils.toHalfFloat(array[i]); return out; };
+const arrays = (g) => ({ ...Object.fromEntries(Object.entries(g.attributes).map(([name, { array, itemSize, normalized }]) => [name, HALVES.has(name) ? { array: halves(array), itemSize, normalized, half: true } : { array, itemSize, normalized }])), index: { array: g.index.array } });
 
 /**
  * @param {import('./areaLayout.js').AreaLayout} layout
