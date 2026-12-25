@@ -48,13 +48,16 @@ test("a limit holds its frame rate on any screen that is at least as fast", () =
   }
 });
 
-/** Runs `fps` on a `hz` screen for `seconds`; returns the gaps between drawn frames, in refreshes. */
-const gapsOn = (hz, fps, seconds) => {
+/**
+ * Runs `fps` on a `hz` screen for `seconds`; returns the gaps between drawn frames, in refreshes. `clock` turns a
+ * refresh's exact time (ms) into the one the browser gives.
+ */
+const gapsOn = (hz, fps, seconds, clock = (ms) => ms) => {
   const cap = new FrameCap(fps);
   const gaps = new Set();
   let last = null;
   for (let i = 0; i < hz * seconds; i += 1) {
-    if (!cap.due((i * 1000) / hz)) continue;
+    if (!cap.due(clock((i * 1000) / hz))) continue;
     if (last !== null) gaps.add(i - last);
     last = i;
   }
@@ -69,6 +72,12 @@ test("on a screen a little slower than 60 Hz the gaps stay even", () => {
 test("on a screen a little faster than 60 Hz the gaps stay even", () => {
   assert.deepEqual(gapsOn(60.05, 30, 120), [2]);
   assert.deepEqual(gapsOn(60.05, 60, 120), [1]);
+});
+
+test("with times in whole milliseconds (Safari) the gaps near 60 and 120 Hz stay even", () => {
+  assert.deepEqual(gapsOn(59.94, 30, 120, Math.floor), [2]);
+  assert.deepEqual(gapsOn(60.05, 30, 120, Math.floor), [2]);
+  assert.deepEqual(gapsOn(119.88, 60, 120, Math.floor), [2]);
 });
 
 test("timestamps that jitter on a fast screen don't draw a frame a refresh early", () => {

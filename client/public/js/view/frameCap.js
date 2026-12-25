@@ -25,7 +25,7 @@ export function frameLimit(choice, cinematic = false) {
 /** How near a whole number of refreshes a frame's interval must be for the schedule to follow the refreshes. */
 const MULTIPLE_TOLERANCE = 0.01;
 /** How many of the last gaps between refreshes the refresh interval is measured from. */
-const REFRESH_SAMPLES = 15;
+const REFRESH_SAMPLES = 60;
 
 export class FrameCap {
   /** When the last frame was due on the schedule (not when it was drawn), so late refreshes don't shift the pace. */
@@ -59,7 +59,7 @@ export class FrameCap {
     return true;
   }
 
-  /** The refresh interval: the median of the last gaps, so a skipped refresh or a long frame doesn't move it. */
+  /** The refresh interval: the average of the last gaps near their median, so a skipped refresh or a long frame doesn't move it. */
   #measure(timeMs) {
     const gap = this.#lastCall === null ? null : timeMs - this.#lastCall;
     this.#lastCall = timeMs;
@@ -67,7 +67,11 @@ export class FrameCap {
     this.#gaps.push(gap);
     if (this.#gaps.length > REFRESH_SAMPLES) this.#gaps.shift();
     const sorted = [...this.#gaps].sort((a, b) => a - b);
-    this.#refresh = sorted[Math.floor(sorted.length / 2)];
+    const median = sorted[Math.floor(sorted.length / 2)];
+    // Some browsers round the times to whole milliseconds (Safari): the average of the gaps near the median evens that
+    // out, while the median keeps a skipped refresh or a long frame out of it.
+    const near = sorted.filter((gap) => Math.abs(gap - median) < 1.5);
+    this.#refresh = near.reduce((sum, gap) => sum + gap, 0) / near.length;
   }
 
   /** Whether a frame's interval is (within 1 %) a whole number of refreshes. */
