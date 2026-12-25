@@ -145,6 +145,11 @@ test("under a frame rate limit, frames slower than it still step down", () => {
   assert.deepEqual([0, 0.06, 0.12].map((time) => probe.frame(time, "high", 30)), [null, null, "medium"]);
 });
 
+test("under a 30 fps limit, a device that reaches only 20 fps still steps down", () => {
+  const probe = new QualityProbe({ frames: 2 });
+  assert.deepEqual([0, 0.05, 0.1].map((time) => probe.frame(time, "high", 30)), [null, null, "medium"]);
+});
+
 test("a limit of 60 fps leaves the probe's threshold as it is", () => {
   const probe = new QualityProbe({ frames: 2 });
   assert.deepEqual([0, 0.045, 0.09].map((time) => probe.frame(time, "high", 60)), [null, null, "medium"]);

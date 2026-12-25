@@ -10,9 +10,10 @@ const SLOW_MS = 40;
 const UNUSABLE_MS = 70;
 /**
  * Under a frame rate limit, a gap this many times the limit's interval is still the limit's own: where it doesn't
- * divide the refresh rate (30 on 48 or 74.97 Hz), the gaps alternate up to a refresh longer than the interval.
+ * divide the refresh rate (30 on 48 or 74.97 Hz), the gaps alternate up to a refresh longer than the interval
+ * (41.7 ms at most). Below 1.5: at 30 fps that would be 50 ms, the gap of a device that reaches only 20 fps.
  */
-const LIMIT_SLACK = 1.5;
+const LIMIT_SLACK = 1.4;
 const LEVELS = Object.freeze(["low", "medium", "high", "ultra"]);
 
 /**
