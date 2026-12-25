@@ -1,18 +1,19 @@
 // Trees, bushes and rocks of a finished area. Every cell of 16 m draws its lots from its own seed and only looks at the cells beside it, so a place
 // keeps its plants whatever is changed elsewhere, and what a weaker device leaves out leaves the rest where it is.
-import { clamp, lerp, rng, smoothstep } from '../core/noise.js';
+import { clamp, lerp, makeNoise, rng, smoothstep } from '../core/noise.js';
 import { HOLM_OAK, skeleton } from '../worlds/bay/vegetation-pines.js';
 import { areaOf, HALF } from './grid.js';
 import { beltAt } from './massif.js';
 import { nearRoad, ROAD_HALF } from './roads.js';
 
 export const CELL = 16;
-const SPOTS = 3, PITCH = CELL / SPOTS, BUSHES = 8, STONES = 4;
+const SPOTS = 3, PITCH = CELL / SPOTS, BUSHES = 8, STONES = 4, FACES = 6, BANKS = 14;
 const TRUNK = 3, EDGE_OF_ROCK = ROAD_HALF + 0.65, HEAD = 3.2; // metres from the lane's middle; leaves higher than HEAD may hang over it
 /** The wind that has shaped the trees of the open slopes, as in the bay. */
 const LEAN = -Math.atan2(0.35, 0.8);
 /** Height and reach of a rock of size 1 (worlds/bay/terrain-rocks.js). */
 const HIGH = { slab: 0.72, block: 0.82, ledge: 0.44, crag: 1 }, WIDE = { slab: 1.35, block: 1.1, ledge: 1.5, crag: 1.45 }, SHAPES = { slab: 4, block: 4, ledge: 3, crag: 4 };
+const RUN = makeNoise(815); // where the lane is cut into rock rather than earth
 const seedOf = (i, j, layer) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(layer, 83492791)) >>> 0;
 
 const lowest = new Map(); // of every kind of tree the height of its lowest leaf
@@ -36,14 +37,16 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
   // Plants are spent where riders see them: all of them beside the road, fewer further away.
   const worth = (i, j, far, from, to) => lerp(1, far, smoothstep(from, to, nearRoad((i + 0.5) * CELL, (j + 0.5) * CELL, to)?.d ?? to));
   const byHand = (list) => { const cells = new Map(); for (const one of list) { const k = Math.floor(one.x / CELL) * 4096 + Math.floor(one.z / CELL); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(one); } return (i, j) => cells.get(i * 4096 + j) ?? []; };
+  // a rock of the bank lies along the lane, so only its own outline counts
+  const offLane = ({ kind, x, z, s, yaw }) => { const n = Math.sin(yaw), c = Math.cos(yaw); for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, u = Math.cos(a) * WIDE[kind] * 1.2 * s, v = Math.sin(a) * 1.2 * s; if (nearRoad(x + u * c + v * n, z - u * n + v * c, EDGE_OF_ROCK)) return false; } return true; };
   const handRocks = byHand(layout.rocks), handTrees = byHand(layout.trees);
 
   // ---- rocks ----
   const rockDraft = kept((i, j) => {
-    const r = rng(seedOf(i, j, 1)), out = [], near = worth(i, j, 0.16, 35, 130);
-    const put = (kind, x, z, s, { sink, yaw = r() * 6.2832, high = r.range(0.85, 1.15), rank = r() }) => {
+    const drawn = rng(seedOf(i, j, 1)), out = [], near = worth(i, j, 0.16, 35, 130);
+    let r = drawn; const put = (kind, x, z, s, { sink, yaw = r() * 6.2832, high = r.range(0.85, 1.15), rank = r(), bank = false }) => {
       const t = kind === 'slab' ? 0.1 : 0.22, y = field.heightAt(x, z) + s * HIGH[kind] * (1 - sink);
-      out.push({ kind, x, z, s, y, yaw, tx: r.range(-t, t), tz: r.range(-t, t), sx: r.range(0.85, 1.2), sy: high, sz: r.range(0.85, 1.2), shape: Math.floor(r() * SHAPES[kind]), rank });
+      out.push({ kind, x, z, s, y, yaw, tx: r.range(-t, t), tz: r.range(-t, t), sx: r.range(0.85, 1.2), sy: high, sz: r.range(0.85, 1.2), shape: Math.floor(r() * SHAPES[kind]), rank, bank });
     };
     for (const own of handRocks(i, j)) put(own.kind, own.x, own.z, own.s, { sink: own.sink ?? 0.3, yaw: own.yaw, high: own.high, rank: -1 });
     for (let k = 0; k < STONES; k++) {
@@ -56,7 +59,19 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
       if (above > 3.6 && g < 0.95) { put(kindOf < 0.7 || beltAt(h) > 200 ? 'block' : 'slab', x, z, Math.min(1.5, 0.24 / (size + 0.05) ** 0.6), { sink: lerp(0.3, 0.6, sink) }); continue; } // what has fallen off it
       if (kindOf > bare * 0.5) continue; const flat = turn < 0.45; put(flat ? 'ledge' : 'block', x, z, Math.min(beltAt(h) > 240 ? 2.4 : 1.6, 0.36 / (size + 0.03) ** 0.5) * (flat ? 1.35 : 1), { sink: lerp(0.55, 0.85, sink) });
     }
-    return out.filter((o) => { const reach = o.s * WIDE[o.kind] * 1.2; return o.rank < 0 || (layout.isClear(o.x, o.z, 0) && !nearRoad(o.x, o.z, EDGE_OF_ROCK + reach) && layout.free.every((f) => Math.hypot(o.x - f.x, o.z - f.z) > f.r + reach) && !(o.s > 0.8 && layout.inView(o.x, o.z, reach * 0.5))); });
+    // the faces that the land has (sketch.js), dressed with crags; they are what one sees of the mountain from far off
+    r = rng(seedOf(i, j, 6)); const seen = worth(i, j, 0.55, 60, 400);
+    for (let k = 0; k < FACES; k++) {
+      const x = (i + r()) * CELL, z = (j + r()) * CELL, lot = r(), size = r(), turn = r(), sink = r(), h = field.heightAt(x, z); if (h < 40 || lot > seen * stones) continue; const { a, b, g } = grade(x, z, 2.2); if (g < 0.95) continue;
+      const s = lerp(1.7, 4.3, size), l = Math.hypot(a, b); put('crag', x + (a / l) * 0.42 * s, z + (b / l) * 0.42 * s, s, { yaw: Math.atan2(-a, -b) + lerp(-0.2, 0.2, turn), sink: lerp(0.8, 1.15, sink), high: r.range(0.9, 1.5) });
+    }
+    // and rock in the bank where the lane is cut into the slope
+    r = rng(seedOf(i, j, 7)); if (nearRoad((i + 0.5) * CELL, (j + 0.5) * CELL, 22)) for (let k = 0; k < BANKS; k++) {
+      const x = (i + r()) * CELL, z = (j + r()) * CELL, lot = r(), size = r(), turn = r(), sink = r(), road = nearRoad(x, z, 15), h = field.heightAt(x, z); if (!road || road.d < 3.2 || h - road.y < 0.6) continue;
+      const { a, b, g } = grade(x, z, 1.2); if (g < 0.5 || lot > Math.max(0.8, stones) * lerp(0.6 * smoothstep(60, 140, h), 1, smoothstep(-0.1, 0.25, RUN.n2(road.s * 0.021, 3.3) + 0.25 * smoothstep(90, 200, h)))) continue; const l = Math.hypot(a, b), s = lerp(0.5, 1.6, size * size) * lerp(0.75, 1.5, smoothstep(3, 13, road.d));
+      put(size < 0.25 ? 'block' : 'crag', x, z, s, { yaw: Math.atan2(-a, -b) + lerp(-0.3, 0.3, turn), sink: lerp(0.45, 0.75, sink), high: r.range(0.7, 1.15), bank: true });
+    }
+    return out.filter((o) => { const reach = o.s * WIDE[o.kind] * 1.2; return o.rank < 0 || (layout.isClear(o.x, o.z, 0) && (o.bank ? offLane(o) : !nearRoad(o.x, o.z, EDGE_OF_ROCK + reach)) && layout.free.every((f) => Math.hypot(o.x - f.x, o.z - f.z) > f.r + reach) && !(o.s > 0.8 && layout.inView(o.x, o.z, reach * 0.5))); });
   });
   const rocks = kept((i, j) => rockDraft(i, j).filter((o) => !around(rockDraft, i, j, (p) => p !== o && p.rank < o.rank && Math.hypot(p.x - o.x, p.z - o.z) < (p.s + o.s) * (p.kind === 'crag' && o.kind === 'crag' ? 0.5 : 0.7))));
   const stone = (i, j, x, z, margin) => around(rocks, i, j, (o) => Math.hypot(o.x - x, o.z - z) < o.s * 0.85 + margin);
@@ -65,7 +80,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
   const colour = (r, x, z) => { const g = clamp(0.5 + 0.4 * Math.sin(x * 0.031 + z * 0.017) + r.range(-0.5, 0.5)), k = r.range(0.84, 1.12); return [lerp(0.7, 1.14, g) * k, lerp(0.82, 1.1, g) * k, lerp(0.84, 0.8, g) * k]; };
   const tree = (r, { v, x, z, s, yaw, rank }) => ({ kind: 'pine', v, x, z, y: field.heightAt(x, z) - 0.05, s, yaw, col: colour(r, x, z), w: skeleton(v).wide * s, rank });
   const treeDraft = kept((i, j) => {
-    const r = rng(seedOf(i, j, 2)), out = handTrees(i, j).map((own) => tree(rng(seedOf(Math.round(own.x * 10), Math.round(own.z * 10), 5)), { ...own, rank: -1 })), near = worth(i, j, 0.14, 22, 110), far = lerp(1.3, 1, near); // the few of the distance are the tall ones
+    const r = rng(seedOf(i, j, 2)), out = handTrees(i, j).map((own) => tree(rng(seedOf(Math.round(own.x * 10), Math.round(own.z * 10), 5)), { ...own, rank: -1 })), near = worth(i, j, 0.27, 30, 170), far = lerp(1.3, 1, near); // the few of the distance are the tall ones
     for (let k = 0; k < SPOTS * SPOTS; k++) {
       const x = i * CELL + ((k % SPOTS) + r.range(0.1, 0.9)) * PITCH, z = j * CELL + (Math.floor(k / SPOTS) + r.range(0.1, 0.9)) * PITCH, rank = r(), kindOf = r(), size = r(), turn = r(), lean = r(), h = field.heightAt(x, z), own = rng(seedOf(i, j, 100 + k));
       if (h < 2 || rank > layout.wood(x, z, h) * near * share * lerp(0.48, 1, smoothstep(190, 260, beltAt(h))) || grade(x, z, 1.4).g > 1.5) continue; // the wood thins out by rank, so the last to come are the first to go
@@ -94,7 +109,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
   return { cell: (i, j) => ({ trees: trees(i, j), shrubs: shrubs(i, j), rocks: rocks(i, j) }) };
 }
 
-/** Everything that grows in an area, and its rocks. At veg 1 never more than 4,000 trees, 8,000 bushes and 3,200 rocks. */
+/** Everything that grows in an area, and its rocks. At veg 1 never more than 5,000 trees, 8,000 bushes and 3,600 rocks. */
 export function sowArea(layout, field, options) {
   const { x, z } = areaOf(layout.id), { cell } = sower(layout, field, options), n = (2 * HALF) / CELL, out = { trees: [], shrubs: [], rocks: [] };
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const own = cell((x - HALF) / CELL + i, (z - HALF) / CELL + j); for (const kind in out) out[kind].push(...own[kind]); }

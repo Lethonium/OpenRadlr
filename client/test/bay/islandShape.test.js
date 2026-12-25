@@ -135,7 +135,7 @@ test("the hairpins are seen from the square", () => {
   assert.ok(seen.length > 0.2 * above.length, `${seen.length} of ${above.length}`);
 });
 
-test("the mountain is no wall: a walker gets up nearly everywhere, and it is not steep beside the lane", () => {
+test("the mountain is no wall: only its rock faces are too steep to walk, and it is not steep beside the lane", () => {
   const slopes = [];
   let steep = 0;
   for (let x = -2700; x < -1100; x += 8)
@@ -148,6 +148,6 @@ test("the mountain is no wall: a walker gets up nearly everywhere, and it is not
       assert.equal(nearRoad(x, z, 10), null, `${slope} at ${x}, ${z}`);
     }
   slopes.sort((a, b) => a - b);
-  assert.ok(steep < 0.02 * slopes.length, `${steep} of ${slopes.length}`);
+  assert.ok(steep < 0.03 * slopes.length, `${steep} of ${slopes.length}`);
   assert.ok(slopes[slopes.length >> 1] < 0.5, `half of it is steeper than ${slopes[slopes.length >> 1]}`);
 });

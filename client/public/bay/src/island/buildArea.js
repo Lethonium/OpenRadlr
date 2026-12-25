@@ -15,7 +15,7 @@ const PAINTED = 0.6; // the ground's picture still shows some of the bushes: the
  * @returns {Iterator} its Part (areaHost.js), like buildPlain's
  */
 export function* buildFinished(ctx, area, made, parts) {
-  const ground = yield* buildPlain(ctx, area, made, { wild: PAINTED }), trees = yield* unpack(made.trees, TREE), shrubs = yield* unpack(made.shrubs, SHRUB), rocks = yield* unpack(made.rocks, ROCK), colliders = yield* unpack(made.colliders, COLLIDER); yield;
+  const ground = yield* buildPlain(ctx, area, made, { wild: PAINTED, own: 1 }), trees = yield* unpack(made.trees, TREE), shrubs = yield* unpack(made.shrubs, SHRUB), rocks = yield* unpack(made.rocks, ROCK), colliders = yield* unpack(made.colliders, COLLIDER); yield;
   const plants = yield* parts.vegetation.grow(area.id, LAYOUTS[area.id], ground.field, { trees, shrubs }); yield;
   const stones = yield* parts.terrain.stones(rocks); yield; const sites = yield* areaSites(ctx, made.sites);
   const things = new THREE.Group(); things.name = 'area-things'; things.visible = false; things.add(plants.object, stones, sites.object); ground.object.add(things);

@@ -25,6 +25,18 @@ function mountain(x, z, d) {
   return rock + wild * (10 * (0.55 - 2.6 * Math.abs(N.fbm(x * 0.0062 + 3, z * 0.0062, 4))) + 4 * N.fbm(x * 0.02, z * 0.02, 3));
 }
 
+// Where the mountain is steep its limestone comes out in beds: a face, a sloping ledge above it, the next face. Each bed shows only here and there,
+// so that there is always a way up between them.
+const BED_M = 13, FACE = 0.13; // from bed to bed (m of height), and the half of it that a face takes up
+/** The mountain's height h with its rock faces; near: metres to the road. */
+export function faces(x, z, h, near) {
+  const high = smoothstep(62, 105, h) * smoothstep(16, 38, near); if (!high) return h;
+  const steep = Math.hypot(massifHeight(x + 8, z) - massifHeight(x - 8, z), massifHeight(x, z + 8) - massifHeight(x, z - 8)) / 16, from = lerp(0.3, 0.2, smoothstep(120, 200, h)), most = high * smoothstep(from, from + 0.18, steep); if (!most) return h;
+  const dip = 9 * N.fbm(x * 0.0035 + 31, z * 0.0035, 2) + 1.6 * N.fbm(x * 0.03, z * 0.03 + 8, 2), t = (h + dip) / BED_M, bed = Math.floor(t), f = t - bed;
+  const shown = most * smoothstep(0, 0.16, N.fbm(x * 0.0085 + bed * 5.7, z * 0.0085 - bed * 3.1, 3)); if (!shown) return h;
+  return (bed + lerp(f, lerp(f, smoothstep(0.5 - FACE, 0.5 + FACE, f), 0.85), shown)) * BED_M - dip;
+}
+
 /** Metres to the waterline of the finished ground, above 0 on land: the coast with its small coves. */
 const waterline = (x, z) => shoreDist(x, z) + 17 * N.fbm(x * 0.013, z * 0.013, 4);
 /** How high the mountain may be so close to the sea (m): a bank, no wall, or whoever swims could not walk ashore. */

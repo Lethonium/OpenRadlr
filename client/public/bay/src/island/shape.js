@@ -5,7 +5,8 @@ import { melt, shoreDist } from './coast.js';
 import { areaOf, outside } from './grid.js';
 import { massifHeight, SUMMIT } from './massif.js';
 import { nearRoad, TURNS } from './roads.js';
-import { mountainBank, plainHeight, roadAsks } from './sketch.js';
+import { levelled } from './pads.js';
+import { faces, mountainBank, plainHeight, roadAsks } from './sketch.js';
 export { SEA_BED } from './sketch.js';
 const N = makeNoise(370);
 
@@ -26,9 +27,9 @@ function summitRise(x, z, h) { const r = Math.hypot(x - TOP.x, z - TOP.z); if (r
 
 /** The land from the road's point of view: its flank close by, the sketched land further away, and the lane itself flat across. */
 function roadLand(x, z) {
-  const { lift, near } = roadAsks(x, z), land = near < FLANK[1] ? 1 - smoothstep(...FLANK, near) : 0; if (!land) return plainHeight(x, z);
+  const { lift, near } = roadAsks(x, z), land = near < FLANK[1] ? 1 - smoothstep(...FLANK, near) : 0; if (!land) return faces(x, z, plainHeight(x, z), near);
   const y = massifHeight(x, z) + lift, rough = smoothstep(6, 60, near), flank = y + rough * (3 * N.fbm(x * 0.009, z * 0.009, 3) + 1.1 * N.fbm(x * 0.05, z * 0.05, 2));
-  const h = summitRise(x, z, land === 1 ? flank : lerp(plainHeight(x, z), near < 60 ? flank : Math.min(flank, mountainBank(x, z) + 60 * smoothstep(100, 60, near)), land)); if (near > 60) return h;
+  const own = land === 1 ? flank : lerp(plainHeight(x, z), near < 60 ? flank : Math.min(flank, mountainBank(x, z) + 60 * smoothstep(100, 60, near)), land), h = levelled(x, z, summitRise(x, z, faces(x, z, own, near))); if (near > 60) return h;
   const road = nearRoad(x, z, 48); if (!road) return h;
   const { d } = road, off = d < FLAT ? 0 : Math.max(0, d - BANK) + 0.05 * Math.max(0, d - 11) ** 2;
   return road.y + clamp(h - road.y, -off, off);

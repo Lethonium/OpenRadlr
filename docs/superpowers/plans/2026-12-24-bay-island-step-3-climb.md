@@ -316,7 +316,7 @@ test("the steps of building an area are small", () => { /* longest synchronous s
 - [x] **Step 2:** the form is grown: the land rises while streams cut into it and steep slopes slide; towards the sea it runs out gently
 - [x] **Step 3:** the road is found: the cheapest way at a gentle grade past a few given places, without coming too close to itself
 - [x] **Step 4: Look at it** at High and with `TOUCH=1`; memory near the top is 1.2 times the bay's on a touch device and on a computer
-- [ ] **Step 5: Commit, push, test address,** and ask the owner to ride it
+- [x] **Step 5: Commit, push, test address,** and ask the owner to ride it
 
 ### Task 6c: The mountain in detail
 

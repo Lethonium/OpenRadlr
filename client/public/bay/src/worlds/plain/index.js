@@ -14,9 +14,9 @@ const data = (array, size, format, type) => { const t = new THREE.DataTexture(ar
 export const plainMaps = ({ coarse, mask, trod }) => ({ height: data(coarse, Math.sqrt(coarse.length), THREE.RedFormat, THREE.FloatType), mask: data(mask, Math.sqrt(mask.length / 4), THREE.RGBAFormat, THREE.UnsignedByteType), path: data(trod ?? new Uint8Array(4), trod ? Math.sqrt(trod.length / 4) : 1, THREE.RGBAFormat, THREE.UnsignedByteType) });
 export const geometries = (levels) => levels.map(({ position, normal, index }) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g; });
 
-/** Builds a plain area in small steps. wild: how much its picture shows of plants that are not there. @returns {Iterator} its Part (island/areaHost.js), with `object` and `update(dt)` */
-export function* buildPlain(ctx, area, made, { wild = 1 } = {}) {
-  const lines = Math.sqrt(made.coarse.length), world = yield* squarePictures(ctx, plainMaps(made), { x: area.x, z: area.z, size: 2 * HALF, lines }, { weights: 512, color: 1024, strips: 4, wild });
+/** Builds a plain area in small steps. wild: how much its picture shows of plants that are not there; own: 1 for an area with a layout. @returns {Iterator} its Part (island/areaHost.js), with `object` and `update(dt)` */
+export function* buildPlain(ctx, area, made, { wild = 1, own = 0 } = {}) {
+  const lines = Math.sqrt(made.coarse.length), world = yield* squarePictures(ctx, plainMaps(made), { x: area.x, z: area.z, size: 2 * HALF, lines }, { weights: 512, color: 1024, strips: 4, wild, own });
   const object = new THREE.Group(), material = terrainMaterial(ctx, 'ground', { world }), share = { value: 0 }, fading = terrainMaterial(ctx, 'ground', { world, share }), depth = DEPTH(), sets = [], ground = []; object.name = `area-${area.id}`;
   const part = (tile) => Math.min(GROUPS - 1, Math.floor((tile.x - area.x + HALF) / (2 * HALF) * GROUPS)) + GROUPS * Math.min(GROUPS - 1, Math.floor((tile.z - area.z + HALF) / (2 * HALF) * GROUPS));
   for (let k = 0; k < GROUPS * GROUPS; k++) {

@@ -1,0 +1,27 @@
+// Level places, cut into the slope for what is built there: beside the climb, given by the metres along it, and in the village (its plan.js).
+import { clamp } from '../core/noise.js';
+import { VILLAGE_PADS, VILLAGE_R, SQUARE } from '../worlds/village/plan.js';
+import { CLIMB } from './roads.js';
+
+/** Metres along the climb, from the lane's middle to the place's (right of the way up is above 0), its length along the lane and its depth. */
+const GIVEN = { spring: { s: 3668, off: -4.75, long: 11.5, deep: 4.5 } };
+/** Rise per metre of the bank behind and beside a place, and of the one that carries it where the place does not say. */
+const UP = 4, DOWN = 1;
+
+function placed({ s, off, long, deep }) {
+  const { points } = CLIMB, i = Math.round((s / CLIMB.length) * (points.length - 1)), p = points[i], a = points[i - 4], b = points[i + 4], l = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
+  return Object.freeze({ s: p.s, x: p.x - dz * off, z: p.z + dx * off, y: p.y, dx, dz, side: Math.sign(off), long, deep }); // dx, dz: the lane's direction
+}
+/** @type {Record<string, {s: number, x: number, z: number, y: number, dx: number, dz: number, side: number, long: number, deep: number}>} */
+export const PADS = Object.freeze(Object.fromEntries(Object.entries(GIVEN).map(([id, given]) => [id, placed(given)])));
+const BESIDE = Object.values(PADS);
+
+function level(pads, x, z, h) {
+  for (const p of pads) {
+    const a = x - p.x, b = z - p.z; if (a * a + b * b > 900) continue;
+    const along = a * p.dx + b * p.dz, y = p.y + (p.rise ?? 0) * clamp(along, -p.long / 2, p.long / 2), d = Math.hypot(Math.max(0, Math.abs(along) - p.long / 2), Math.max(0, Math.abs(a * p.dz - b * p.dx) - p.deep / 2)); h = y + clamp(h - y, -(p.down ?? DOWN) * d, UP * d);
+  }
+  return h;
+}
+/** The land's height h at a place, with the level places cut into it. */
+export const levelled = (x, z, h) => level(BESIDE, x, z, Math.hypot(x - SQUARE.x, z - SQUARE.z) < VILLAGE_R ? level(VILLAGE_PADS, x, z, h) : h);
