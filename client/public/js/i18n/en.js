@@ -1118,6 +1118,7 @@ export default {
   "viewPopover.fps": "Frame rate",
   "viewPopover.maxFps": "Max frame rate",
   "viewPopover.maxFpsScreen": "Screen",
+  "viewPopover.maxFps120": "120 fps",
   "viewPopover.maxFps60": "60 fps",
   "viewPopover.maxFps30": "30 fps",
   "viewPopover.maxFpsHint": "A lower rate saves power and keeps your device cooler.",

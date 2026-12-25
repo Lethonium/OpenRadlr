@@ -41,7 +41,7 @@ test("every ride offers the frame rate readout off and on, and saving the perfor
 });
 
 test("every ride offers the frame rate limits, the screen's own rate first", () => {
-  for (const studio of [false, true]) assert.deepEqual(ids(viewControls({ studio }).maxFps), ["screen", "60", "30"]);
+  for (const studio of [false, true]) assert.deepEqual(ids(viewControls({ studio }).maxFps), ["screen", "120", "60", "30"]);
 });
 
 test("every ride offers the graphics levels to pick directly, automatic first, and Cinematic on the road", () => {

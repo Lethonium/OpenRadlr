@@ -1118,6 +1118,7 @@ export default {
   "viewPopover.fps": "Bildrate",
   "viewPopover.maxFps": "Max. Bildrate",
   "viewPopover.maxFpsScreen": "Bildschirm",
+  "viewPopover.maxFps120": "120 fps",
   "viewPopover.maxFps60": "60 fps",
   "viewPopover.maxFps30": "30 fps",
   "viewPopover.maxFpsHint": "Eine niedrigere Rate spart Strom und hält dein Gerät kühler.",

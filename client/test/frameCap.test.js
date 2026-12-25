@@ -23,6 +23,32 @@ test("at 60 on a 180 Hz display every third frame is drawn", () => {
   assert.deepEqual(drawn, [true, false, false, true, false, false, true]);
 });
 
+test("at 120 on a 180 Hz display two of every three frames are drawn", () => {
+  const cap = new FrameCap(120);
+  const drawn = [0, 5.56, 11.11, 16.67, 22.22, 27.78, 33.33].map((t) => cap.due(t));
+  assert.deepEqual(drawn, [true, false, true, true, false, true, true]);
+});
+
+test("after a long gap (a hidden tab) the pace starts again from the late frame", () => {
+  const cap = new FrameCap(60);
+  cap.due(0);
+  assert.equal(cap.due(1000), true);
+  assert.equal(cap.due(1005), false, "no burst of frames to catch up");
+  assert.equal(cap.due(1016.7), true);
+});
+
+test("a limit holds its frame rate on any screen that is at least as fast", () => {
+  for (const hz of [60, 75, 90, 120, 144, 165, 180, 240]) {
+    for (const fps of [30, 60, 120]) {
+      const cap = new FrameCap(fps);
+      let drawn = 0;
+      for (let i = 0; i < hz * 10; i += 1) if (cap.due((i * 1000) / hz)) drawn += 1;
+      const expected = Math.min(fps, hz) * 10;
+      assert.ok(Math.abs(drawn - expected) <= expected * 0.01, `${fps} fps on ${hz} Hz drew ${drawn} frames in 10 s, not ${expected}`);
+    }
+  }
+});
+
 test("without a limit every frame is drawn", () => {
   const cap = new FrameCap(null);
   assert.deepEqual([0, 5.6, 11.1].map((t) => cap.due(t)), [true, true, true]);
@@ -37,6 +63,7 @@ test("a new limit holds from the next frame", () => {
 });
 
 test("the rider's limit is the loop's frame rate", () => {
+  assert.equal(frameLimit("120"), 120);
   assert.equal(frameLimit("60"), 60);
   assert.equal(frameLimit("30"), 30);
 });
@@ -48,6 +75,7 @@ test("the screen's own rate sets no limit", () => {
 
 test("live Cinematic holds 30, or less if the rider asks for less", () => {
   assert.equal(frameLimit("screen", true), 30);
+  assert.equal(frameLimit("120", true), 30);
   assert.equal(frameLimit("60", true), 30);
   assert.equal(frameLimit("30", true), 30);
 });

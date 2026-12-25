@@ -19,7 +19,7 @@ const TIME_KEYS = { auto: "viewPopover.timeAuto", day: "drawer.timeDay", golden:
 const GRAPHICS_KEYS = { auto: "viewPopover.timeAuto", low: "graphics.low", medium: "graphics.medium", high: "graphics.high", ultra: "graphics.ultra", cinematic: "graphics.cinematic" };
 
 const option = (id, label) => ({ id, label });
-const MAX_FPS_KEYS = { screen: "viewPopover.maxFpsScreen", 60: "viewPopover.maxFps60", 30: "viewPopover.maxFps30" };
+const MAX_FPS_KEYS = { screen: "viewPopover.maxFpsScreen", 120: "viewPopover.maxFps120", 60: "viewPopover.maxFps60", 30: "viewPopover.maxFps30" };
 
 /**
  * `{ cameras, layouts, modes, showTime, times, seasons, graphics, videoQuality, fps, maxFps }`. The spin studio

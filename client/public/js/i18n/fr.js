@@ -1118,6 +1118,7 @@ export default {
   "viewPopover.fps": "Fréquence d'images",
   "viewPopover.maxFps": "Fréquence d'images max.",
   "viewPopover.maxFpsScreen": "Écran",
+  "viewPopover.maxFps120": "120 fps",
   "viewPopover.maxFps60": "60 fps",
   "viewPopover.maxFps30": "30 fps",
   "viewPopover.maxFpsHint": "Une fréquence plus basse économise l'énergie et garde ton appareil plus frais.",
