@@ -50,7 +50,7 @@ const vec3 ASPHALT=vec3(.315,.288,.240); // what the lane (mode road) looks like
 const WORLD = /* glsl */`precision highp float;in vec2 vUv;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
 uniform highp sampler2DArray tLay;uniform highp sampler2D tH;uniform sampler2D tNoise,tM,tP;uniform vec3 uMean[${SCANS.length}];
 uniform vec4 uPlace; // middle x and z, size (m), lines - 1
-uniform float uOwn; // 1 for an area with a layout: its red mask says how much bare rock there is, not where sand lies
+uniform float uOwn; // 1 for an area with a layout: its red mask says how much bare rock there is, not where sand lies; 2: the lane's picture says in its fourth value where that is so
 uniform float uWild; // above 0 where nobody has planted anything: the picture shows the bushes that are missing
 ${COLORS}
 float hf(ivec2 i){return texelFetch(tH,clamp(i,ivec2(0),ivec2(uPlace.w)),0).r;}
@@ -59,11 +59,11 @@ float hAt(vec2 w){vec2 u=((w-uPlace.xy)/uPlace.z+.5)*uPlace.w,f=fract(u);ivec2 i
 #define TA(l,u) texture(tLay,vec3(u,l),-1.2)
 void main(){vec2 w=(vUv-.5)*uPlace.z+uPlace.xy;float y=hAt(w),e=max(.73,uPlace.z/uPlace.w*.98);vec3 n=normalize(vec3(hAt(w-vec2(e,0.))-hAt(w+vec2(e,0.)),2.*e,hAt(w-vec2(0.,e))-hAt(w+vec2(0.,e))));
  vec4 M=texture(tM,vUv),P=texture(tP,vUv),n0=NZ(.0031,.2),n1=NZ(.0113,.1),n2=NZ(.043,.6),n3=NZ(.171,.3);
- float bare=M.r*uOwn,sandy=M.r*(1.-uOwn),wood=M.g,grass=M.b,strata=M.a*smoothstep(30.,16.,y+(n1.r-.5)*12.),peb=P.g,soft=max(sandy,peb),path=smoothstep(.30,.72,P.r+(n3.r-.5)*.4);
+ float own=uOwn>1.5?P.a:uOwn,bare=M.r*own,sandy=M.r*(1.-own),wood=M.g,grass=M.b,strata=M.a*smoothstep(30.,16.,y+(n1.r-.5)*12.),peb=P.g,soft=max(sandy,peb),path=smoothstep(.30,.72,P.r+(n3.r-.5)*.4);
  float steep=smoothstep(.86,.68,n.y+(n2.r-.5)*.22+(n3.r-.5)*.16);
  float edge=(1.-soft)*smoothstep(5.8,2.2,y+(n2.g-.5)*6.)*smoothstep(-1.2,.2,y);
  float crop=smoothstep(.505,.585,n2.b*.42+n3.b*.30+n1.r*.28+.05*(1.-M.a)-.05*wood)*smoothstep(1.,3.,y);
- float high=smoothstep(26.,62.,y+(n1.g-.5)*34.),stone=n3.r*.42+n3.b*.28+n2.r*.30,stony=mix(high*smoothstep(.42,.52,stone),smoothstep(-.03,.05,mix(.33,.60,bare)-stone),uOwn);crop*=mix(1.,.45+.55*bare,uOwn);
+ float high=smoothstep(26.,62.,y+(n1.g-.5)*34.),stone=n3.r*.42+n3.b*.28+n2.r*.30,stony=mix(high*smoothstep(.42,.52,stone),smoothstep(-.03,.05,mix(.33,.60,bare)-stone),own);crop*=mix(1.,.45+.55*bare,own);
  float bedrock=smoothstep(.56,.66,n2.r*.5+n1.b*.5+.10*smoothstep(-5.,-1.,y))*(1.-sandy)*step(y,.2);
  float rock=max(max(steep,edge),max(crop*(1.-.35*wood),max(stony,bedrock)))*(1.-soft*.9)*(1.-path);
  float land=smoothstep(-.1,.3,y),litter=land*(1.-soft)*smoothstep(.22,.62,wood*.85+(n2.a-.5)*.7+(n3.g-.5)*.4)*(1.-rock*.75)*(1.-.75*path);
@@ -77,11 +77,11 @@ void main(){vec2 w=(vUv-.5)*uPlace.z+uPlace.xy;float y=hAt(w),e=max(.73,uPlace.z
  vec3 rc=L>.5?strataC(a.zw,b.zw,n2.r):karstC(a.zw,b.zw,n2.r);float st=smoothstep(.52,.66,n2.g*.5+n1.b*.3+n3.g*.2)*smoothstep(.66,.34,b.z)*(L>.5?.35:.8);rc=mix(rc,stainC(a.w),st);
  vec3 c=mix(uMean[0],vec3(.25,.195,.125),.45+.5*n1.a)*(.72+.56*n2.b)*(.8+.4*n3.a);c=mix(c,mix(uMean[2],uMean[2]*vec3(.72,.80,.62),smoothstep(.45,.6,n1.g)),straw);
  // low grey-green scrub, too small and too far away to be planted
- vec3 scrub=mix(vec3(.095,.115,.036),vec3(.215,.215,.088),n3.a);float sc=(.35+.65*high)*land*(1.-soft)*(1.-path)*smoothstep(.45,.55,n3.g*.45+n3.a*.2+n2.a*.35+uOwn*.07*(1.-bare));c=mix(c,scrub,sc*.85);
- if(uWild>0.){float th=smoothstep(.40,.56,n2.a*.38+n1.b*.36+n3.a*.26)*smoothstep(170.,40.,y+(n1.g-.5)*90.)*.55+.40*smoothstep(.42,.60,n3.g*.5+n2.r*.5);th=mix(th,th*.4,uOwn);c=mix(c,mix(vec3(.052,.074,.022),vec3(.135,.150,.052),n3.a),uWild*clamp(th,0.,1.)*land*(1.-soft));}
- c=mix(c,rc,smoothstep(.3,.7,rock+(a.z-.5)*.5*(1.-abs(2.*rock-1.))));c=mix(c,scrub,sc*mix(.35,.62,uOwn)*stony);
+ vec3 scrub=mix(vec3(.095,.115,.036),vec3(.215,.215,.088),n3.a);float sc=(.35+.65*high)*land*(1.-soft)*(1.-path)*smoothstep(.45,.55,n3.g*.45+n3.a*.2+n2.a*.35+own*.07*(1.-bare));c=mix(c,scrub,sc*.85);
+ if(uWild>0.){float th=smoothstep(.40,.56,n2.a*.38+n1.b*.36+n3.a*.26)*smoothstep(170.,40.,y+(n1.g-.5)*90.)*.55+.40*smoothstep(.42,.60,n3.g*.5+n2.r*.5);th=mix(th,th*.4,own);c=mix(c,mix(vec3(.052,.074,.022),vec3(.135,.150,.052),n3.a),uWild*clamp(th,0.,1.)*land*(1.-soft));}
+ c=mix(c,rc,smoothstep(.3,.7,rock+(a.z-.5)*.5*(1.-abs(2.*rock-1.))));c=mix(c,scrub,sc*mix(.35,.62,own)*stony);
  // in a wood whose trees are fewer far from the road: the crowns that are missing
- if(uOwn*uWild>0.){float k=smoothstep(.12,.62,wood+(n2.g-.5)*.7+(n3.b-.5)*.5)*land*(1.-path)*(1.-.85*steep);c=mix(c,mix(vec3(.034,.050,.016),vec3(.125,.150,.050),smoothstep(.30,.70,n3.a*.6+n3.g*.4)),k*.88);}
+ if(own*uWild>0.){float k=smoothstep(.12,.62,wood+(n2.g-.5)*.7+(n3.b-.5)*.5)*land*(1.-path)*(1.-.85*steep);c=mix(c,mix(vec3(.034,.050,.016),vec3(.125,.150,.050),smoothstep(.30,.70,n3.a*.6+n3.g*.4)),k*.88);}
  c=mix(c,uMean[1]*(.8+.4*n3.b),litter*.9);c=mix(c,uMean[3]*(.88+.24*n3.r),path);c=mix(c,uMean[4]*(.94+.12*n2.r),sand*land);c=mix(c,uMean[6]*(.90+.2*n2.g),sand*(1.-land));c=mix(c,uMean[5],peb*smoothstep(3.2,1.8,y));
  c=mix(c,rc*vec3(.42,.42,.27)+vec3(.010,.012,.004),rock*(1.-land)*.8);c=mix(c,vec3(.085,.098,.036)*(.7+.6*n3.r),grass*(1.-rock)*smoothstep(-.9,-2.,y)*.86);
  c=mix(c,ASPHALT*(.86+.28*n2.r),P.b); // the lane: only pictures of areas that it runs through have any blue here

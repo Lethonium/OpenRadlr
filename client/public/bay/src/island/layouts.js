@@ -6,4 +6,4 @@ import { areaLayout } from './areaLayout.js';
 
 /** The mountain's other flanks have their plants and rocks, but nothing built on them. */
 const flank = (id) => areaLayout({ id, ...slopes });
-export const LAYOUTS = Object.fromEntries([summit, village, ...['mountain', 'west-flank', 'terraces'].map(flank)].map((layout) => [layout.id, layout]));
+export const LAYOUTS = Object.fromEntries([summit, village, ...['mountain', 'west-flank', 'terraces', 'south-cape'].map(flank)].map((layout) => [layout.id, layout]));

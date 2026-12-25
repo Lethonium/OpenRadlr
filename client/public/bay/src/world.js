@@ -16,6 +16,7 @@ import { airAt } from './island/air.js';
 import { LAYOUTS } from './island/layouts.js';
 import { Fade } from './island/fade.js';
 import { FarForm } from './island/farForm.js';
+import { FarThings, openCrowns } from './island/farThings.js';
 import { areaAt, areaOf } from './island/grid.js';
 import { openGround } from './island/openGround.js';
 import { Slices } from './island/slices.js';
@@ -60,14 +61,14 @@ export class World {
     this.scene = ctx.scene; this.camera = ctx.camera; this.pipe = ctx.pipeline; this.hf = ctx.ground;
     this.audio = mods.audio.createAudio(); this.audio.muted = !!this.o.muted;
     for (let i = 0; i < def.steps.length; i++) { await stage(i + 1); for (const part of def.steps[i]) await this.addPart(part); }
-    this.far = new FarForm(ctx, fields.distant); this.far.setNear(def.id, 1); this.scene.add(this.far.object); await this.rest();
+    this.far = new FarForm(ctx, fields.distant); this.far.setNear(def.id, 1); this.scene.add(this.far.object); await this.rest(); this.farThings = new FarThings(ctx, openCrowns(fields.distant.crowns), LAYOUTS, this.parts.vegetation); this.scene.add(this.farThings.object); await this.rest();
     await stage(def.steps.length + 1);
     this.water = this.parts.water; this.col = new Colliders(Object.values(this.parts).flatMap((p) => p.colliders || []));
     this.areas = new AreaHost({
       loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, keep: [def.id], build: (id, made) => (areaOf(id).finished ? buildFinished : buildPlain)(ctx, areaOf(id), made, this.parts),
       show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); for (const b of this.bikes) if (!b.rider && areaAt(b.pos.x, b.pos.z)?.id === id) b.settle(); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
     });
-    this.shown = new Map(); const own = fields.water; this.waterOf = (id) => (id === def.id ? own : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.shown.get(id)?.setNear(near); } });
+    this.shown = new Map(); const own = fields.water; this.waterOf = (id) => (id === def.id ? own : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.farThings.setNear(id, near); this.shown.get(id)?.setNear(near); } });
     this.moorBoats(); this.bikes = [...def.bikes, ...BIKES].map((b) => new Bicycle(this, b)); this.initDrops();
     const rig = await this.makePerson(this.o.figure);
     this.player = new Player(this, rig); this.player.cam = this.camera; this.players = [this.player]; this.hearBody(this.player); this.toSpawn();
@@ -203,7 +204,7 @@ export class World {
   }
   // Areas come and go around the person. Not before everything is ready: the start waits for the bay alone.
   tendAreas(dt) {
-    this.far.update(dt); if (!this.built) return; const P = this.player, at = this.free ? this.camera.position : P.pos;
+    this.far.update(dt); this.farThings.update(dt); if (!this.built) return; const P = this.player, at = this.free ? this.camera.position : P.pos;
     if ((this.areaIn = (this.areaIn ?? 0) - dt) <= 0) { this.areaIn = 0.25; this.areas.update(at.x, at.z, -P.yaw); }
     this.areas.run(); this.fade.step(dt); for (const part of this.shown.values()) part.update(dt); this.ctx.sea.update(dt, at.x, at.z, this.waterOf);
   }
@@ -241,6 +242,6 @@ export class World {
   /** Gives everything back; a world that is still loading stops at its next step first. */
   async quit() {
     this.left = true; if (!this.built) await this.ready?.catch(() => {}); this.pause(); (this.areas ?? this.loader)?.dispose(); for (const b of this.bikes) b.sound?.dispose(); this.audio?.dispose?.(); this.pipe?.dispose();
-    if (!this.ctx) return; for (const p of Object.values(this.parts)) p.dispose?.(); this.far?.dispose(); this.ctx.sea.dispose(); this.ctx.sky.dispose(); release(); this.ctx.renderer.dispose(); this.ctx.renderer.forceContextLoss();
+    if (!this.ctx) return; for (const p of Object.values(this.parts)) p.dispose?.(); this.far?.dispose(); this.farThings?.dispose(); this.ctx.sea.dispose(); this.ctx.sky.dispose(); release(); this.ctx.renderer.dispose(); this.ctx.renderer.forceContextLoss();
   }
 }

@@ -3,7 +3,7 @@ import * as THREE from '../../../lib/three.module.min.js';
 import { rng, clamp } from '../../core/noise.js';
 import { SPECS, NEAR_LEVELS, buildPine, pineMaterials, trunks } from './vegetation-pines.js';
 import { place, nearWood, moreWood, SHRUB_NEAR, Hash } from './vegetation-forest.js';
-import { takePictures, farMaterials, farWood } from './vegetation-far.js';
+import { takePictures, farMaterials, farWood, distantWood } from './vegetation-far.js';
 import { CELL, FINE, GroundCover, coverMaterials } from './vegetation-cover.js';
 import { makeSow, sowLand, subjects } from './vegetation-sow.js';
 import { plantCacti } from './vegetation-cactus.js';
@@ -36,5 +36,5 @@ export async function createWorld(ctx, { parts } = {}) {
     const change = (on) => { if (on) lands.set(id, land); else lands.delete(id); for (const c of covers) c?.forget(areaOf(id), HALF); };
     return { object: group, setOn(on) { if ((lands.get(id) === land) !== on) change(on); }, update(dt) { near2.levels.update(dt); far2.levels.update(dt); }, dispose() { if (lands.get(id) === land) change(false); near2.dispose(); far2.dispose(); } };
   }
-  return { object, grow, colliders: trunks(trees), update, trees, shrubs: plan.shrubs, treesNear, subjects: S, dispose() { near.dispose(); far.dispose(); cacti.dispose(); for (const c of covers) c.dispose(); air.dispose(); } };
+  return { object, grow, distant: (list) => distantWood(ctx, list, pictures), colliders: trunks(trees), update, trees, shrubs: plan.shrubs, treesNear, subjects: S, dispose() { near.dispose(); far.dispose(); cacti.dispose(); for (const c of covers) c.dispose(); air.dispose(); } };
 }

@@ -384,7 +384,7 @@ test("the island never has more than five lamp lights", () => { /* add and remov
   - `class FarThings { constructor(ctx, crowns, blocks); setNear(id, near); dispose() }`: one instanced mesh of soft crowns and one of block houses with roof colours per area
   - `restsAt(outsideM, resting): boolean`: the bay rests from 500 m beyond its edge and wakes at 380 m. Resting = its ground, plants, buildings and life are not drawn and its far form fades in; the sea, colliders and heights stay
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test("the far crowns stand where the wood stands", () => { /* each within 6 m of a tree of its area */ });
@@ -393,11 +393,11 @@ test("the bay rests and wakes without flapping", () => { /* walking to and fro b
 test("the bay is awake before its edge comes into the near forms' reach");
 ```
 
-- [ ] **Step 2: Run** `NODETEST test/bay/farThings.test.js` — FAIL
-- [ ] **Step 3: Implement.** The baked far pictures of the finished areas take their real masks (paths, wood, rock) instead of the plain ones
-- [ ] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
-- [ ] **Step 5: Look at it** from the summit to all four sides at noon, 17:24 and dusk; ten pictures in a row while the bay changes over. If it looks like a model, first more haze, then finer crowns, then the wall and crags turned so that the view goes to the south and east
-- [ ] **Step 6: Commit** `feat: See the whole island from the summit`
+- [x] **Step 2: Run** `NODETEST test/bay/farThings.test.js` — FAIL
+- [x] **Step 3: Implement.** The baked far pictures of the finished areas take their real masks (paths, wood, rock) instead of the plain ones
+- [x] **Step 4: Run** `NODETEST test/bay/*.test.js` — PASS
+- [x] **Step 5: Look at it** from the summit to all four sides at noon, 17:24 and dusk; ten pictures in a row while the bay changes over. If it looks like a model, first more haze, then finer crowns, then the wall and crags turned so that the view goes to the south and east
+- [x] **Step 6: Commit** `feat: See the whole island from the summit`
 
 ### Task 10: Mend what the whole ride shows
 

@@ -4,7 +4,7 @@ import { smoothstep } from '../../core/noise.js';
 import { BALCONY, balcony, SNOW_PIT, snowPit } from '../mountain/buildings.js';
 import { slopes } from '../mountain/slopes.js';
 import { church } from './church.js';
-import { houseSites } from './houses.js';
+import { houseSites, WALL } from './houses.js';
 import { villageLife } from './life.js';
 import { laneSites } from './lanes.js';
 import { alleyDist, ALLEYS, CHURCH, from, HOUSES, onSquare, SQUARE, TERRACE, WASHING } from './plan.js';
@@ -31,5 +31,5 @@ export default areaLayout({
   life: villageLife,
   paved: (x, z) => Math.hypot(x - SQUARE.x, z - SQUARE.z) < 75 && (onSquare(x, z) || alleyDist(x, z) < 0),
   trod: { x: SQUARE.x, z: SQUARE.z, r: 75, at: (x, z) => Math.max(smoothstep(0.9, -0.2, alleyDist(x, z)), onSquare(x, z) ? 1 : 0, ...yards.map((y) => y(x, z))) },
-  blocks: [...HOUSES.map((h) => ({ ...h, h: 0.2 + h.floors * 2.75 })), { ...CHURCH, h: 6 }],
+  blocks: [...HOUSES.map((h) => ({ ...h, h: 0.2 + h.floors * 2.75, color: WALL[h.wall] })), { ...CHURCH, h: 6 }],
 });

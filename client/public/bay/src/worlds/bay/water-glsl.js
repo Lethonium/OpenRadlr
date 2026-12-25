@@ -42,11 +42,13 @@ float chopH(vec2 p,float c,float t){ return c*textureLod(tA,p/uTile.x,1.+log2(1.
 float ripH(vec2 p){ vec2 u=ripUv(p); float f=ripFade(u); return f>0.?textureLod(tR,u,0.).z*f:0.; }
 float hgt(vec2 p){ vec4 m=seaAt(p); return m.r*swellH(p)+chopH(p,uHA*uWindK*m.a,0.)+lap(p,m.g,m.r,-bedAt(p)).x+ripH(p); }
 float gust(vec2 p){ vec2 q=p-uWdir*uT*2.2; q=vec2(dot(q,uWdir),dot(q,vec2(-uWdir.y,uWdir.x))); return .62*textureLod(tN,q*vec2(.0052,.0094),1.).b+.38*textureLod(tN,q*vec2(.021,.034)+.37,1.).a; }
+// From high up one would see the noise tile repeat all over the sea: far out the gusts come from noise without a tile.
+float gustFar(vec2 p){ vec2 q=p-uWdir*uT*2.2; q=vec2(dot(q,uWdir),dot(q,vec2(-uWdir.y,uWdir.x))*1.8); return .30+.38*(.5*vnoise(q/430.)+.3*vnoise(R1*q/170.+7.)+.2*vnoise(R2*q/64.+3.)); }
 // Texture mips fade detail with distance, and what they lose comes back as slope variance.
 float layer(sampler2D t,vec2 p,mat2 m,float k,float w,vec2 gx,vec2 gy,inout vec2 s,inout float v){
   vec4 a=textureGrad(t,m*p*k,m*gx*k,m*gy*k); s+=w*(a.xy*m); v+=w*w*max(a.z-dot(a.xy,a.xy),0.); return a.a; }
 void surf(vec2 p,vec2 gx,vec2 gy,float dist,vec4 m,float slick,out vec2 s,out float v,out float ha,out float wk){
-  float g=smoothstep(.30,.68,gust(p)); wk=uWindK*m.a*mix(.50,1.40,g)*(1.-.72*slick); s=vec2(0.); v=3e-5+.0022*wk*wk;
+  float g=gust(p),hi=smoothstep(300.,1200.,dist)*smoothstep(45.,140.,uCam.y); if(hi>0.) g=mix(g,gustFar(p),hi); g=smoothstep(.30,.68,g); wk=uWindK*m.a*mix(.50,1.40,g)*(1.-.72*slick); s=vec2(0.); v=3e-5+.0022*wk*wk;
   for(int i=0;i<${N_SWELL};i++) s+=uSw[i].xy*(m.r*uSw[i].z*cos(dot(uSw[i].xy,p)-uSw[i].w));
   gx*=.75; gy*=.75; float ka=min(wk,1.35),kb=.07+.80*min(wk,1.3);
   ha=layer(tA,p,mat2(1.),1./uTile.x,(WQ>0?.92:1.14)*ka,gx,gy,s,v); if(WQ>0) layer(tA,p+5.3,R1,.617/uTile.x,.68*ka,gx,gy,s,v);
@@ -168,7 +170,7 @@ vec4 above(vec3 D,float len,float zd,vec2 gx,vec2 gy,vec3 N){
     col=mix(col,lit*vec3(.80,.83,.84)*(.80+.20*n.y+.35*clamp(dot(s,uL.xz),-.4,.4)),f*.92); if(bk>.002) col+=CYAN*bk*f*.20; }
   float a=cov*mix(.30,1.,smoothstep(0.,.014,dr));
   // Haze: towards the fog colour, and at the horizon into the very sky that stands behind it, so the two always meet.
-  float hz=1.-exp(-uFogD*uFogD*t*t); vec3 fogC=zd>uNF.y*.93?mix(uFog,textureLod(tColor,vUv,0.).rgb,smoothstep(500.,1500.,t)):uFog; hz=max(hz,smoothstep(1800.,3800.,${seaFar('t', 'uFogD')})); return vec4(mix(col,fogC,hz),a); }
+  float hz=1.-exp(-uFogD*uFogD*t*t); vec3 fogC=zd>uNF.y*.995?mix(uFog,textureLod(tColor,vUv,0.).rgb,smoothstep(500.,1500.,t)):uFog; hz=max(hz,smoothstep(1800.,3800.,${seaFar('t', 'uFogD')})); return vec4(mix(col,fogC,hz),a); }
 
 vec3 bedMirror(vec3 P,vec3 R,vec3 S){ float t=.4,b=0.; for(int i=0;i<6;i++){ vec3 q=P+R*t; b=q.y-bedAt(q.xz); if(b<.05) break; t+=max(b*.9,.3); } vec3 q=P+R*t; float d=max(-q.y,0.);
   vec3 alb=mix(vec3(.46,.42,.33),vec3(.05,.07,.04),smoothstep(.3,.7,seaAt(q.xz).b)); vec3 c=alb*(uLCol*max(uL.y,0.)*.3+ambient())*1.2*exp(-absU()*d*1.1); c*=mix(1.,caustic(q,d),.6*exp(-d*.16)); vec3 k=exp(-exU()*t); return c*k+S*(1.-k); }

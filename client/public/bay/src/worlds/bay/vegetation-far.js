@@ -10,7 +10,7 @@ import { enclose } from './vegetation-needles.js';
 import { CUT, GROUND_ATLAS } from './vegetation-textures.js';
 
 export const CARD = [0.8, 0.92]; // a card appears between these shares of the distance at which the mesh ends
-const SIDES = 24, FEW = 16, HIGH = 0.72, LOW = 0.09, KIND = ['lentisk', 'olive', 'rosemary', 'heather', 'spurge', 'dead', 'palm'], TILE = 64; // SIDES views of a pine (FEW of the island's other trees) at the heights LOW and HIGH (radians)
+const SIDES = 24, FEW = 16, HIGH = 0.72, LOW = 0.09, KIND = ['lentisk', 'olive', 'rosemary', 'heather', 'spurge', 'dead', 'palm'], TILE = 64, WIDE = 256; // SIDES views of a pine (FEW of the island's other trees) at the heights LOW and HIGH (radians)
 // The sheet with all pictures: tiles for the pines, one row for the shrubs, half tiles for the other trees, three to a row.
 export function pictureSheet(veg) { const tile = veg >= 1 ? 192 : veg > 0.5 ? 144 : 112, rows = Math.ceil((SPECS.length - PINES) / 3); return { tile, width: SIDES * tile, height: (PINES * 2 + 1 + rows / 2) * tile }; }
 const cellOf = (kind, group) => KIND.indexOf(kind) + (group && kind !== 'dead' && kind !== 'palm' ? 7 : 0); // shrubs stand alone or in groups of six
@@ -80,6 +80,12 @@ export function tileGeometry(trees, shrubs, near, bushNear, F) {
     for (const p of S) { const i = cellOf(p.kind, p.n), f = F[SPECS.length + i], d = lerp(1, 0.72, p.wd), w = i > 6 ? p.s * 0.5 + p.sp * 0.62 : p.s, h = p.s * p.sy; put(p.x, p.y + 0.25 * h - 0.04, p.z, f, f.far, w, h, [p.col[0] * d, p.col[1] * d, p.col[2] * d], p.yaw, (i % 6) * 4, PINES * 4 + (i / 6 | 0), 4, bushNear); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aQ', new THREE.BufferAttribute(Q, 4, true)); g.setAttribute('aT', new THREE.BufferAttribute(T, 4)); g.setAttribute('aK', new THREE.BufferAttribute(K, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = box.isEmpty() ? new THREE.Sphere() : box.getBoundingSphere(new THREE.Sphere()); return g; };
   return [build(0), build(1)];
+}
+/** The trees of another area, seen from far off: only their pictures, in large tiles. */
+export function distantWood(ctx, trees, far) {
+  const tiles = new Map(); for (const t of trees) { const k = Math.floor(t.x / WIDE) * 4096 + Math.floor(t.z / WIDE); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(t); }
+  const items = [...tiles.values()].map((list) => tileGeometry(list, [], 1, 1, far.pics.frames)[1]), M = new THREE.BatchedMesh(items.length, items.reduce((n, g) => n + g.attributes.position.count, 0), items.reduce((n, g) => n + g.index.count, 0), far.mat), one = new THREE.Matrix4();
+  const ids = items.map((g) => { const id = M.addGeometry(g); M.setMatrixAt(M.addInstance(id), one); g.dispose(); return [id]; }); M.name = 'wood-distant'; M.castShadow = false; M.receiveShadow = false; new Levels(ctx, M, ids, { dist: [1e9], shift: { near: [1, 9, -1], far: [1, 9, -1], mirror: [1, 0, 1e9] } }); return M;
 }
 /** Trees and shrubs from afar, in small steps. */
 export function* farWood(ctx, trees, shrubs, far, near, bushNear) {

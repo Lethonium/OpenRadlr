@@ -64,6 +64,7 @@ test("an area is sampled from corner to corner", () => {
 });
 
 const ON_THE_CLIMB = ["terraces", "village", "west-flank", "mountain", "summit"];
+const BESIDE_IT = ["south-cape"]; // the same island, without the road
 const AROUND = ["north-islets", "inner-sea", "bay-south"]; // seen from the bay, not yet planted
 
 for (const id of ["bay", ...ON_THE_CLIMB, ...AROUND])
@@ -84,6 +85,6 @@ test("the bay's download stays small", () => assert.ok(statSync(file("bay")).siz
 
 for (const id of [...ON_THE_CLIMB, ...AROUND]) test(`the download of ${id} stays small`, () => assert.ok(statSync(file(id)).size < 2_000_000, `${statSync(file(id)).size}`));
 
-test("every area knows whether it has a file", () => assert.deepEqual(new Set(AREAS.filter((area) => area.file).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...AROUND])));
+test("every area knows whether it has a file", () => assert.deepEqual(new Set(AREAS.filter((area) => area.file).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...BESIDE_IT, ...AROUND])));
 
-test("the bay and all areas on the climb are finished", () => assert.deepEqual(new Set(AREAS.filter((area) => area.finished).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB])));
+test("the bay and all of Mountain Island are finished", () => assert.deepEqual(new Set(AREAS.filter((area) => area.finished).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...BESIDE_IT])));

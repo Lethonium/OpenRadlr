@@ -14,6 +14,11 @@ const LEAN = -Math.atan2(0.35, 0.8);
 /** Height and reach of a rock of size 1 (worlds/bay/terrain-rocks.js). */
 const HIGH = { slab: 0.72, block: 0.82, ledge: 0.44, crag: 1 }, WIDE = { slab: 1.35, block: 1.1, ledge: 1.5, crag: 1.45 }, SHAPES = { slab: 4, block: 4, ledge: 3, crag: 4 };
 const RUN = makeNoise(815); // where the lane is cut into rock rather than earth
+/** Of the trees that could stand somewhere, the share that does with so many plants (veg). */
+export const shareAt = (veg) => 0.5 + 0.5 * Math.min(1, veg);
+/** A tree's colour from how yellow (g, 0...1) and how bright (k) it is, and back. */
+export const tintOf = (g, k) => [lerp(0.7, 1.14, g) * k, lerp(0.82, 1.1, g) * k, lerp(0.84, 0.8, g) * k];
+export const tint = ([red, , blue]) => { const g = clamp(((0.84 * red) / blue - 0.7) / (0.44 + (0.04 * red) / blue)); return { g, k: blue / lerp(0.84, 0.8, g) }; };
 const seedOf = (i, j, layer) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(layer, 83492791)) >>> 0;
 
 const lowest = new Map(); // of every kind of tree the height of its lowest leaf
@@ -29,7 +34,7 @@ const berth = (v, s, w) => (leafAt(v) * s < HEAD ? Math.max(TRUNK, w + 1) : TRUN
  * @returns {{cell: (i: number, j: number) => {trees: object[], shrubs: object[], rocks: object[]}}} what grows in cell (i, j), counted from the island's middle
  */
 export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
-  const area = areaOf(layout.id), share = 0.5 + 0.5 * Math.min(1, veg), bushy = Math.min(1.2, Math.max(0.3, veg)), stones = clamp(detail, 0.5, 1);
+  const area = areaOf(layout.id), share = shareAt(veg), bushy = Math.min(1.2, Math.max(0.3, veg)), stones = clamp(detail, 0.5, 1);
   const ours = (i, j) => { const x = (i + 0.5) * CELL - area.x, z = (j + 0.5) * CELL - area.z; return Math.abs(x) < HALF && Math.abs(z) < HALF; };
   const kept = (make) => { const all = new Map(); return (i, j) => { if (!ours(i, j)) return []; const k = i * 4096 + j; let list = all.get(k); if (!list) all.set(k, (list = make(i, j))); return list; }; };
   const around = (of, i, j, hit) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const one of of(i + a, j + b)) if (hit(one)) return true; return false; };
@@ -77,17 +82,17 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
   const stone = (i, j, x, z, margin) => around(rocks, i, j, (o) => Math.hypot(o.x - x, o.z - z) < o.s * 0.85 + margin);
 
   // ---- trees ----
-  const colour = (r, x, z) => { const g = clamp(0.5 + 0.4 * Math.sin(x * 0.031 + z * 0.017) + r.range(-0.5, 0.5)), k = r.range(0.84, 1.12); return [lerp(0.7, 1.14, g) * k, lerp(0.82, 1.1, g) * k, lerp(0.84, 0.8, g) * k]; };
-  const tree = (r, { v, x, z, s, yaw, rank }) => ({ kind: 'pine', v, x, z, y: field.heightAt(x, z) - 0.05, s, yaw, col: colour(r, x, z), w: skeleton(v).wide * s, rank });
+  const colour = (r, x, z) => { const g = clamp(0.5 + 0.4 * Math.sin(x * 0.031 + z * 0.017) + r.range(-0.5, 0.5)), k = r.range(0.84, 1.12); return tintOf(g, k); };
+  const tree = (r, { v, x, z, s, yaw, rank, lot = 0 }) => ({ kind: 'pine', v, x, z, y: field.heightAt(x, z) - 0.05, s, yaw, col: colour(r, x, z), w: skeleton(v).wide * s, rank, lot }); // lot: the share (shareAt) from which on it stands there
   const treeDraft = kept((i, j) => {
     const r = rng(seedOf(i, j, 2)), out = handTrees(i, j).map((own) => tree(rng(seedOf(Math.round(own.x * 10), Math.round(own.z * 10), 5)), { ...own, rank: -1 })), near = worth(i, j, 0.27, 30, 170), far = lerp(1.3, 1, near); // the few of the distance are the tall ones
     for (let k = 0; k < SPOTS * SPOTS; k++) {
       const x = i * CELL + ((k % SPOTS) + r.range(0.1, 0.9)) * PITCH, z = j * CELL + (Math.floor(k / SPOTS) + r.range(0.1, 0.9)) * PITCH, rank = r(), kindOf = r(), size = r(), turn = r(), lean = r(), h = field.heightAt(x, z), own = rng(seedOf(i, j, 100 + k));
-      if (h < 2 || rank > layout.wood(x, z, h) * near * share * lerp(0.48, 1, smoothstep(190, 260, beltAt(h))) || grade(x, z, 1.4).g > 1.5) continue; // the wood thins out by rank, so the last to come are the first to go
+      const full = layout.wood(x, z, h) * near * lerp(0.48, 1, smoothstep(190, 260, beltAt(h))); if (h < 2 || rank > full * share || grade(x, z, 1.4).g > 1.5) continue; // the wood thins out by rank, so the last to come are the first to go
       const open = smoothstep(205, 262, beltAt(h)), oak = kindOf < lerp(0.42, 0.25, open), v = oak ? HOLM_OAK : turn < open * 0.8 ? (lean < 0.6 ? 6 : 7) : kindOf < 0.48 ? 0 : kindOf < 0.52 ? 1 : kindOf < 0.62 ? 2 : kindOf < 0.7 ? 3 : kindOf < 0.86 ? 4 : 5;
       const s = lerp(0.78, 1.2, size) * far * lerp(1, 0.68, smoothstep(170, 300, beltAt(h))), w = skeleton(v).wide * s, yaw = v === 6 || v === 7 ? LEAN + lerp(-0.6, 0.6, lean) : turn * 6.283;
       if (nearRoad(x, z, berth(v, s, w)) || !layout.free.every((f) => Math.hypot(x - f.x, z - f.z) > f.r + w * 0.6) || layout.inView(x, z, w)) continue;
-      out.push(tree(own, { v, x, z, s, yaw, rank }));
+      out.push(tree(own, { v, x, z, s, yaw, rank, lot: rank / full }));
     }
     return out;
   });
