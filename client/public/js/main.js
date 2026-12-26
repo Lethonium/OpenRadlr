@@ -53,7 +53,7 @@ import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
 import { hiddenInMode, mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
-import { FrameCap } from "./view/frameCap.js";
+import { FrameCap, MAX_FPS_CHOICES, frameLimit } from "./view/frameCap.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
@@ -285,6 +285,8 @@ const BIOME_KEY = "openride.biome";
 const SEASON_KEY = "openride.season";
 /** View > Frame rate: "on" shows the frame rate readout. */
 const FPS_KEY = "openradlr.fps";
+/** Settings > Max frame rate: "screen" (the display's own rate), "120", "60" or "30" (view/frameCap.js). */
+const MAX_FPS_KEY = "openradlr.maxFps";
 /** The Video view's quality: "auto", "720", "1080" or "2160" (#174). */
 const VIDEO_QUALITY_KEY = "openradlr.videoQuality";
 /** `?off=ssao,bloom,shadows`: effects turned off to find what costs this device the most (see quality.js). */
@@ -390,6 +392,7 @@ function initViewSettings() {
   fill("start-camera", controls.cameras, CAMERA_MODES[readSetting(CAMERA_KEY)] ? readSetting(CAMERA_KEY) : "chase");
   fill("start-time", controls.times, TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   $("start-fps").checked = showFps();
+  $("start-max-fps").value = maxFps();
   const wire = (id, kind) => {
     const element = $(id);
     if (element.viewListening) return;
@@ -401,6 +404,7 @@ function initViewSettings() {
   wire("start-camera", "camera");
   wire("start-time", "time");
   wire("start-fps", "fps");
+  wire("start-max-fps", "maxFps");
   showStartViewFields();
   showCinematicHint();
 }
@@ -426,6 +430,7 @@ function applyMenuViewSetting(kind, value) {
   } else if (kind === "camera") writeSetting(CAMERA_KEY, value);
   else if (kind === "time") writeSetting(TIME_KEY, value);
   else if (kind === "fps") setShowFps(Boolean(value));
+  else if (kind === "maxFps") setMaxFps(value);
   if (kind === "view") showStartViewFields();
   if (kind === "graphics") showCinematicHint();
   if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
@@ -697,7 +702,7 @@ async function rebuildRideWorld(mode = null) {
         fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
         buildScene,
-        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() }),
+        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), frameLimit: activeFrameLimit }),
         warmUp: (view) => warmUpView(view, { device: deviceKind(app.trainer), startM: me?.distance ?? 0, signal: controller.signal, live: true }),
         onStep: (step) => current() && overlay.step(step),
         onEvent: logWorldEvent,
@@ -1428,6 +1433,7 @@ function initSetup() {
   upgradeOnce($("start-weather"), { kind: "seg" });
   upgradeOnce($("start-view"), { kind: "cards", art: (id) => viewArt("mode", id) });
   upgradeOnce($("start-graphics"), { kind: "seg" });
+  upgradeOnce($("start-max-fps"), { kind: "seg" });
   upgradeOnce($("start-camera"), { kind: "cards", art: (id) => viewArt("camera", id) });
   initBuddyChoice();
   upgradeOnce($("start-time"), { kind: "cards", art: (id) => viewArt("time", id) });
@@ -1755,7 +1761,8 @@ function probeRideQuality(time) {
   // Compiling shaders or rebuilding layers (after a step, too) is slow by itself: those frames and the next moments do not count.
   if (app.view3d.busy) return probe.settle(time, QUALITY_PROBE_SETTLE_S);
   const view = app.view3d;
-  const next = probe.frame(time, view.quality);
+  // Gaps the rider's Max frame rate makes are no slow frames.
+  const next = probe.frame(time, view.quality, activeFrameLimit());
   if (next === null) return;
   // Slow: fewer pixels first (live, no rebuild); at the floor the map for this ride and a lower level for the next.
   const action = slowFrameAction({ level: view.quality, share: view.pixelShare });
@@ -1823,6 +1830,7 @@ function initMenuStage() {
   resized.observe($("menu-profile"));
   resized.observe($("menu-map"));
   app.menu = new MenuStage({
+    frameDue: frameGate(),
     fetchRouteFile,
     fetchNetwork: fetchNetworkFile,
     // Always given: the menu's settings can turn the island on later (`set3d`). Never live Cinematic.
@@ -1834,7 +1842,7 @@ function initMenuStage() {
       // is smoothed as that level wants it.
       const quality = menuQuality(rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()));
       const antialias = canvasAntialias({ level: quality, coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
-      const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), progressive: true });
+      const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), progressive: true, frameLimit: activeFrameLimit });
       view.lens = droneLens(scene.overview);
       view.pixelShare = MENU_PIXEL_SHARE;
       paintBoardPosters(view, route.id ?? null, []);
@@ -1973,7 +1981,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
         fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
         buildScene,
-        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() }),
+        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), frameLimit: activeFrameLimit }),
         warmUp: (view) => warmUpView(view, { device, startM, signal }),
         create2d: (scene) => make2d(scene),
         warmUp2d: (view2d) => warmUp2d(view2d, { rideNow: standInRide(device, startM), signal }),
@@ -4084,12 +4092,12 @@ async function startRide(suggested = null) {
   const hitches = new HitchLog();
   app.perfHeader = perfHeader();
   app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
-  // Live Cinematic holds an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
-  const cap = new FrameCap(30);
+  // Held at the rider's Max frame rate; live Cinematic at an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
+  const due = frameGate(() => liveCinematicOn);
   const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
-    if (liveCinematicOn && !cap.due(time)) return;
+    if (!due(time)) return;
     draw();
     renderAfkPrompt();
     renderFpsReadout(fpsMeter, hitches, time);
@@ -4100,6 +4108,29 @@ async function startRide(suggested = null) {
 /** View > Frame rate, read once (not from storage every frame). */
 let fpsShown = null;
 const showFps = () => (fpsShown ??= LIVE_CINEMATIC || readSetting(FPS_KEY) === "on");
+
+let maxFpsChosen = null;
+const maxFps = () => (maxFpsChosen ??= MAX_FPS_CHOICES.includes(readSetting(MAX_FPS_KEY)) ? readSetting(MAX_FPS_KEY) : "screen");
+
+function setMaxFps(choice) {
+  if (app.ride && choice !== maxFps()) app.perfLog?.event(performance.now(), `max frame rate ${maxFps()} -> ${choice}`); // i18n-ok: a performance log line
+  maxFpsChosen = choice;
+  writeSetting(MAX_FPS_KEY, choice);
+}
+
+/** The frame rate the render loops are held at now: the rider's Max frame rate, at most 30 in live Cinematic. */
+function activeFrameLimit() {
+  return frameLimit(maxFps(), liveCinematicOn);
+}
+
+/** A frame check for one render loop: true for the frames the rider's Max frame rate (and live Cinematic) let through. */
+function frameGate(cinematic = () => false) {
+  const cap = new FrameCap(null);
+  return (ms) => {
+    cap.limitTo(frameLimit(maxFps(), cinematic()));
+    return cap.due(ms);
+  };
+}
 
 function setShowFps(on) {
   fpsShown = on;
@@ -4122,7 +4153,7 @@ function renderFpsReadout(meter, hitches, time) {
   const level = view?.quality ?? null;
   const scale = view?.drawScale ?? null;
   const memory = memoryNow();
-  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
+  app.perfLog?.sample(time, { ...reading, level, scale, share: view?.pixelShare ?? null, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
   if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "") + (liveCinematicOn ? " · cinematic" : "");
 }
 
@@ -4149,6 +4180,8 @@ function perfHeader() {
     cores: navigator.hardwareConcurrency ?? null,
     graphics: `${readSetting(QUALITY_KEY) ?? "?"}${readSetting(QUALITY_AUTO_KEY) === "1" ? " (auto)" : ""}`,
     off: QUALITY_OFF,
+    // A held frame rate looks like a slow device in the samples.
+    maxFps: maxFps(),
     impostorNear: IMPOSTOR_NEAR === 1 ? null : IMPOSTOR_NEAR,
     route: app.route?.name ?? null,
   };
@@ -4457,9 +4490,11 @@ function startWorkout() {
   initViews();
   // One loop per workout: it ends with the ride.
   const ride = app.ride;
-  const loop = () => {
+  const due = frameGate();
+  const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
+    if (!due(time)) return;
     workoutFrame();
   };
   requestAnimationFrame(loop);
@@ -4601,7 +4636,7 @@ function buildStudioWorld() {
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: rideLevel(), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: rideLevel(), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), frameLimit: activeFrameLimit });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
@@ -7378,6 +7413,7 @@ function viewSelected() {
     time: $("time-mode").value,
     season: app.seasonMode,
     fps: showFps() ? "on" : "off",
+    maxFps: maxFps(),
     graphics: graphicsChoice(),
     has3d: Boolean(app.view3d) || canLoadWorld(),
     hasSide: Boolean(app.view2d) || canLoadWorld(),
@@ -7397,6 +7433,7 @@ function pickView(kind, id) {
   else if (kind === "videoQuality") setVideoQuality(id);
   else if (kind === "fps" && id === "save") downloadPerfLog();
   else if (kind === "fps") setShowFps(id === "on");
+  else if (kind === "maxFps") setMaxFps(id);
 }
 
 /** After a key or the ride changed the view: the sheet and the page show it. */
