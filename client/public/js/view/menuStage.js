@@ -89,6 +89,7 @@ export class MenuStage {
    * @param {() => void} [deps.onCafes] café names became known
    * @param {(ready: boolean) => void} [deps.onWorld] the island is (no longer) on screen
    * @param {(view: object, dt: number, timeS: number) => void} [deps.render] draws one frame
+   * @param {(ms: number) => boolean} [deps.frameDue] whether the frame at `ms` is drawn (the rider's frame rate limit)
    * @param {number} [deps.rebuildDelayMs] waits for the pick to settle before rebuilding
    * @param {number} [deps.landingCheckMs] then how often it looks whether the camera has landed
    */
@@ -98,6 +99,7 @@ export class MenuStage {
       landingCheckMs: 250,
       requestFrame: (callback) => globalThis.requestAnimationFrame(callback),
       cancelFrame: (handle) => globalThis.cancelAnimationFrame(handle),
+      frameDue: () => true,
       setTimer: (callback, ms) => setTimeout(callback, ms),
       clearTimer: (handle) => clearTimeout(handle),
       onWorld: () => {},
@@ -502,6 +504,10 @@ export class MenuStage {
     const tick = (ms) => {
       this.#frame = null;
       if (this.#stopped || this.#paused || !this.#view) return;
+      if (!this.deps.frameDue(ms)) {
+        this.#frame = this.deps.requestFrame(tick);
+        return;
+      }
       const timeS = ms / 1000;
       const dt = this.#lastTime === null ? 0 : timeS - this.#lastTime;
       this.#lastTime = timeS;

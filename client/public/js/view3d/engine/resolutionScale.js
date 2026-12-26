@@ -17,6 +17,8 @@ export class ResolutionGovernor {
   scale = 1;
   #floor;
   #budgetMs;
+  /** The budget without a frame rate limit (`limitTo`). */
+  #baseBudgetMs;
   #step;
   #downAfterS;
   #baseUpAfterS;
@@ -37,6 +39,7 @@ export class ResolutionGovernor {
   constructor({ floor = 1, budgetMs = 1000 / 60, step = 0.1, downAfterS = 0.75, upAfterS = 3 } = {}) {
     this.#floor = clampFloor(floor);
     this.#budgetMs = budgetMs;
+    this.#baseBudgetMs = budgetMs;
     this.#step = step;
     this.#downAfterS = downAfterS;
     this.#baseUpAfterS = upAfterS;
@@ -48,6 +51,18 @@ export class ResolutionGovernor {
     this.#floor = clampFloor(floor);
     if (this.scale < this.#floor) this.scale = this.#floor;
     if (this.#floor >= 1) this.scale = 1;
+    this.#restart();
+  }
+
+  /**
+   * The frame rate the loop is held at (Max frame rate, live Cinematic), null for none: the gaps a limit below the
+   * budget's own rate makes are no slow frames, so the budget grows to the limit's interval.
+   * @param {number | null} fps
+   */
+  limitTo(fps) {
+    const budgetMs = fps ? Math.max(this.#baseBudgetMs, 1000 / fps) : this.#baseBudgetMs;
+    if (budgetMs === this.#budgetMs) return;
+    this.#budgetMs = budgetMs;
     this.#restart();
   }
 

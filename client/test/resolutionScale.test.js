@@ -86,3 +86,29 @@ test("the drawn scale goes below one device pixel per CSS pixel, to 0.7 at most"
   assert.equal(drawnScale(0.9, 1), 0.9, "above the limit the governor's own");
   assert.equal(drawnScale(0.6, 0.6), 1, "already below the limit: drawn as it is");
 });
+
+test("a frame rate limit's own gaps keep the full resolution", () => {
+  const governor = new ResolutionGovernor({ floor: 0.65 });
+  governor.limitTo(30);
+  assert.equal(run(governor, 33.3, 30), 1);
+});
+
+test("under a frame rate limit, frames slower than it still lower the resolution", () => {
+  const governor = new ResolutionGovernor({ floor: 0.65 });
+  governor.limitTo(30);
+  assert.ok(run(governor, 50, 2) < 1);
+});
+
+test("a limit above 60 fps still aims for 60", () => {
+  const governor = new ResolutionGovernor({ floor: 0.65 });
+  governor.limitTo(120);
+  assert.equal(run(governor, 16.7, 10), 1);
+  assert.ok(run(governor, 40, 2) < 1);
+});
+
+test("lifting the limit aims for 60 fps again", () => {
+  const governor = new ResolutionGovernor({ floor: 0.65 });
+  governor.limitTo(30);
+  governor.limitTo(null);
+  assert.ok(run(governor, 33.3, 2) < 1);
+});
