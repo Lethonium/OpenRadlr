@@ -327,6 +327,28 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 /* Start menu: what you do (tabs), where (route cards), who (the rider panel); the island stays live behind */
 .m-start .m-tabs { margin: 0 0 var(--m-s4); }
 .m-start .m-tabs button { display: inline-flex; align-items: center; gap: var(--m-s2); }
+/* The world, and how one goes there: a small picture beside its words, so both choices fit above the routes */
+.place-choice { margin-bottom: var(--m-s4); }
+.place-choice h2, .start-places h2 { margin: 0; text-transform: none; letter-spacing: normal; }
+.place-choice .m-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.place-choice .m-card { grid-template-columns: 96px minmax(0, 1fr); align-items: center; justify-items: start; column-gap: var(--m-s3); padding: var(--m-s2); text-align: start; font-size: var(--m-t-md); background: var(--m-glass); }
+.place-choice .m-card[aria-pressed="true"] { background: linear-gradient(var(--m-accent-soft), var(--m-accent-soft)), var(--m-glass); }
+.place-choice small { display: block; color: var(--m-ink-2); }
+.start-places { margin-block: var(--m-s4); }
+.start-places .m-cards { --m-card-min: 100px; }
+/* Exploring needs no trainer, no figures and no route: only a name and a place to start from */
+.exploring .menu-stage,
+.exploring .menu-profile,
+.exploring .pace-partners,
+.exploring .route-list,
+.exploring .route-directions,
+.exploring #training-suggestion,
+.exploring #devices,
+.exploring #buddy-field,
+.exploring #board-start,
+.exploring #invite-start,
+.exploring .ride-only,
+.exploring .field-row { display: none; }
 .m-start .pace-partners { align-items: center; margin-top: var(--m-s3); padding: var(--m-s2) var(--m-s3); border-radius: var(--m-r-md); }
 .m-start .pace-partners button { min-width: var(--m-tap); padding-inline: var(--m-s2); }
 .m-start .route-directions button { display: grid; justify-items: center; line-height: 1.2; padding-block: var(--m-s1); }

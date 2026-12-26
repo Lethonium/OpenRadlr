@@ -57,7 +57,7 @@ resuming withdraws the rider from their previous event and race.
 | `type` | Fields | When |
 | --- | --- | --- |
 | `hello` | `protocol_version`, `client_version` | first message |
-| `join` | `name` (1–24 chars), `weight_kg` (30–200), `route_id`?, `ftp_w`?, `level_w`?, `device`?, `vehicle_code`?, `invite_code`?, `public_key`?, `signature`?, `features`?, `share_effort`? | after `welcome`; `ftp_w` sets the studio's targets (default 2.5 W/kg); `level_w` is the riding level the event bots are matched to; `device` is `trainer` (default), `sim`, `paddle` (phone paddles) or `workout` (no bike: a parked bodyweight workout at the route start; the studio refuses it with `unknown_route`, and `vehicle_code` and `resume` are ignored); `vehicle_code` boards that vehicle on joining (the server picks the world from it, `route_id` is ignored); `resume_token` and `resume` (`route_id`, `distance_m`) come back after a dropped connection, see [Reconnecting](#reconnecting); `features` is a list of optional extras, and `"studio_riders"` adds the spin studio's riders to `riders[]` on a world with the studio building (unknown entries are ignored); `screen_key`? (the tablet's second-screen key, 32 lowercase hex characters: the connection becomes the host of that screen, see [Second screens](#second-screens)) |
+| `join` | `name` (1–24 chars), `weight_kg` (30–200), `route_id`?, `ftp_w`?, `level_w`?, `device`?, `vehicle_code`?, `invite_code`?, `public_key`?, `signature`?, `features`?, `share_effort`? | after `welcome`; `ftp_w` sets the studio's targets (default 2.5 W/kg); `level_w` is the riding level the event bots are matched to; `device` is `trainer` (default), `sim`, `paddle` (phone paddles) or `workout` (no bike: a parked bodyweight workout at the route start; the studio refuses it with `unknown_route`, and `vehicle_code` and `resume` are ignored); `vehicle_code` boards that vehicle on joining (the server picks the world from it, `route_id` is ignored); `resume_token` and `resume` (`route_id`, `distance_m`) come back after a dropped connection, see [Reconnecting](#reconnecting); `features` is a list of optional extras, and `"studio_riders"` adds the spin studio's riders to `riders[]` on a world with the studio building (unknown entries are ignored), `"walkers"` sends the rider the world's [people on foot](#people-on-foot); `screen_key`? (the tablet's second-screen key, 32 lowercase hex characters: the connection becomes the host of that screen, see [Second screens](#second-screens)) |
 | `telemetry` | `power`, `cadence`? | about 4 Hz |
 | `input` | `action`: `lane_left` \| `lane_right` | on key or button press |
 | `start_race` | `laps` (1–`OPENRADLR_MAX_RACE_LAPS`) | a rider on a route when no race is running there, except with estimated power |
@@ -77,6 +77,8 @@ resuming withdraws the rider from their previous event and race.
 | `report` | `rider_id`, `reason`: `chat` \| `name` \| `other` | reports another human rider to the operator; no reply. 3 in a row, then one every 20 s (`report_rate_limited`). See [Moderation](#moderation) |
 | `leave` | – | leaving on purpose: the rider is removed at once and the server closes the connection |
 | `stay` | – | answer to an `afk_warning` that has `can_stay`; ignored when no warning is open or it is the final one. Leave now in that warning sends `leave` |
+| `roam_join` | `name`, `route_id`, `look`? | instead of `join`: enters the world of `route_id` on foot, see [People on foot](#people-on-foot) |
+| `roam` | `x`, `y`, `z`, `yaw`, `mode`, `speed` | where a walker is, at most 15 per second; no reply |
 | `look` | `look`: 1–48 characters of `0-9a-z` | the rider's look (#25), a code the clients define (`client/public/js/profile/riderLook.js`); the server keeps it and passes it on unread as `riders[].look`. Send it after `joined` and again on a change; a malformed code gets `invalid_look` |
 | `pair_offer` | `key` (32 lowercase hex characters), `name` | a tablet offers a pairing code for its screen key; no `join` needed, after `hello`. See [Second screens](#second-screens) |
 | `pair_claim` | `code` | a phone claims a pairing code; no `join` needed, after `hello` |
@@ -101,6 +103,8 @@ omitted from state. Clients derive a bot’s tan from its `style`.
 | `studio_state` | spin studio only, for the rider's room: `tick`, `room` (0-based), `rooms`, `class` (`id`, `name`, `starts_at_s` Unix time, `elapsed_s` — negative in the lobby), `riders[]`, `road_riders[]`? (what the room's windows show, in the shape of `state`'s `riders[]`: the riders on the road outside the studio building and the riders of the other rooms, the latter with `studio`; left out when empty and on servers without the valley map) — about 4 Hz |
 | `resistance` | `grade_percent` — when the grade under the rider changes |
 | `event` | `event` with a `kind` (see below) |
+| `roaming` | `walker_id`: the answer to `roam_join` |
+| `walkers` | `walkers[]` (`id`, `name`, `look`?, `x`, `y`, `z`, `yaw`, `mode`, `speed`): the people on foot in your world, without yourself, the nearest first, at most 100 — about 8 Hz while there are any, and one empty list after the last has gone. To walkers, and to riders who asked for it with the `walkers` feature |
 | `afk_warning` | `leave_in_s` (the answer window), `can_stay` (false on the final warning) — see the paragraph on timeouts above |
 | `chat` | `rider_id`, `name`, `text` |
 | `cheer` | `rider_id`, `name`: this rider cheers for you; sent to you alone. The client shows nothing from blocked riders, or at all when the rider turned cheers off |
@@ -257,6 +261,21 @@ belongs to another world; `message` is `route:<id>` to rejoin with), `not_captai
 `in_workout` (a riding message from a workout rider), `not_in_workout` (`workout` from a rider who did not join as one), `unknown_exercise`, `unknown_side`, `invalid_look`,
 `afk_timeout` (no answer to an `afk_warning`; connection closed, rider removed without grace), `rate_limited` (connection closed), `handshake_timeout`, `idle_timeout`.
 Second screens: `bad_screen_key` (a `screen_key`, `key` or pairing key that is not 32 lowercase hex characters), `pair_code_invalid` (unknown or expired code), `pair_code_expired` (an offering connection's code ran out; connection closed), `too_many_screens` (a fifth watcher; connection closed).
+
+### People on foot
+
+A walker explores a world without a trainer. `roam_join` takes the place of `join`; the answer is
+`roaming`, or an `error` (`unknown_route`, `server_full` at 50 walkers per world, `invalid_look`). Names are
+cleaned and masked as in `join`. A walker takes no rider's seat, is in no race and never in `riders[]`; from
+then on it gets `state` (with the world's riders, `event` and `vehicle` left out) and `walkers`.
+
+Walkers place themselves: the server checks a `roam` message and passes it on, and simulates nothing. `x`, `y`
+and `z` are metres in the client's world (at most 20,000 from its middle), `yaw` radians, `mode` 1–16 characters
+of `a-z_`, `speed` metres per second, cut to 0–30. A message outside these limits is dropped without a reply.
+Our client sends one when something changed, at most ten a second, and one a second as a sign of life; its modes
+are `stand`, `walk`, `run`, `jump`, `swim`, `tread`, `sit`, `ride` (one of the bay's bicycles), `paddle` (the kayak;
+`speed` 1 while paddling) and `sail` (the catamaran; `speed` is how much sail stands, 0–1). Clients show an unknown
+mode as standing. `leave` or a closed connection takes the walker out at once.
 
 ### Pace partners
 
@@ -428,6 +447,7 @@ AFK warnings added `afk_warning`, `stay` and `afk_timeout` within version 2.
 Reconnecting (#73) added `leave`, `resume_token` and `resume` in `join`,
 `resume_token` in `joined` and `grace_s` in `welcome` within version 2. An
 older client that never sends `leave` is kept for `grace_s` after it leaves.
+People on foot added `roam_join`, `roam`, `roaming`, `walkers` and the `walkers` feature of `join` within version 2.
 The spin studio's road view (`join.features` with `studio_riders`, `riders[].studio`, `studio_state.road_riders` and `studio.rooms` in `/api/info`) was added within version 2.
 Scheduled events (#46) added `join_event`, `leave_event`, `state.event`, the
 `event_*` game events, `level_w` in `join` and `now_s` and `events` in

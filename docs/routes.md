@@ -172,6 +172,24 @@ For this to look right, routes on one map must agree where they meet:
 - Roads that don't meet stay a few hundred metres apart, so terrain can slope
   between them.
 
+## Drafts
+
+`routes/drafts/` holds routes that are not finished: the server reads only
+`*.json` directly in `routes/`. To try one, copy it into the folder that your
+server reads (`OPENRADLR_ROUTES_DIR`). Five routes on the bay's islands wait
+there:
+
+- *The Climb*: 14.3 km a lap, 280 m up, from the fishing port to the summit and back.
+- *Over the Bridge*: 5.7 km, from the port over the high bridge into the bay and back.
+- *Forest Round*: 4.3 km, 76 m up, once round Forest Island.
+- *Beach Round*: 7.1 km, 68 m up, once round Beach Island from its harbour.
+- *Island Hopping*: 20.8 km, 365 m up, from the port over the high bridge, the
+  timber bridge and the two stone bridges, round Beach Island and home.
+
+They and *The Bay* share the map `bay-island`. The files and the map
+come from `make bay-routes`; the island itself has its own engine
+(`client/public/bay/`) and draws nothing from the map's `terrain`.
+
 ## Road networks
 
 A map can have a road network (ADR 0010, #26): `routes/maps/<map id>.json`,

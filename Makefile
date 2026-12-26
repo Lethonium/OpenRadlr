@@ -217,6 +217,42 @@ check: lint test ## Everything CI runs
 routes: ## Regenerate the bundled map's road network and routes (tools/valley-map.mjs)
 	$(NODE) tools/valley-map.mjs
 
+.PHONY: bay-mountain
+bay-mountain: ## Grow the mountain of the bay's islands (tools/bay-mountain.mjs)
+	$(NODE) tools/bay-mountain.mjs
+
+.PHONY: bay-climb
+bay-climb: ## Trace the climb of the bay's islands on the bare mountain (tools/bay-climb.mjs)
+	$(NODE) tools/bay-climb.mjs
+
+.PHONY: bay-crossing
+bay-crossing: ## Trace the crossing of the bay's islands: road, high bridge and lane (tools/bay-crossing.mjs)
+	$(NODE) tools/bay-crossing.mjs
+
+.PHONY: bay-forest
+bay-forest: ## Trace the ways of Forest Island and the lane to its bridge (tools/bay-forest.mjs)
+	$(NODE) tools/bay-forest.mjs
+
+.PHONY: bay-beach
+bay-beach: ## Trace the ways of Beach Island and the lane over Bridge Island (tools/bay-beach.mjs)
+	$(NODE) tools/bay-beach.mjs
+
+.PHONY: bay-terraces
+bay-terraces: ## Lay out the olive terraces of the bay's island (tools/bay-terraces.mjs)
+	$(NODE) tools/bay-terraces.mjs
+
+.PHONY: bay-lane
+bay-lane: ## Look up what the crossing of the bay's islands needs to know of the land (tools/bay-lane.mjs)
+	$(NODE) tools/bay-lane.mjs
+
+.PHONY: bay-ground
+bay-ground: ## Compute the ground files of the bay's island (tools/bay-ground.mjs)
+	$(NODE) tools/bay-ground.mjs
+
+.PHONY: bay-routes
+bay-routes: ## Write the road map of the bay's island and its routes (tools/bay-routes.mjs)
+	$(NODE) tools/bay-routes.mjs
+
 .PHONY: person
 person: client/node_modules ## Rebuild the rider's body from MakeHuman's CC0 mesh (tools/person/build.mjs; needs Node and the network once)
 	$(NODE) tools/person/build.mjs

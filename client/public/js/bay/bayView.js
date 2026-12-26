@@ -1,0 +1,234 @@
+/**
+ * The bay as the 3D view of a ride: stands in for View3D (view3d/view3d.js) on the routes of the bay's island. The ride, its HUD, the
+ * trainer and the chat stay OpenRadlr's; only the picture and the sound of the place come from the bay.
+ */
+import { World, LEFT } from "../../bay/src/world.js";
+import { bayHour, bayQuality } from "./bayRoute.js";
+import { figureOf } from "./figure.js";
+import { GuidedBike } from "./guidedBike.js";
+import { People } from "./people.js";
+import { startSteps } from "./startSteps.js";
+import { wayAlong, wayOf } from "./ways.js";
+
+/** The ride's cameras: distance (metres), pitch and turn from straight behind (radians). */
+const CAMERAS = Object.freeze({
+  chase: { dist: 4.4, pitch: -0.12, side: 0 },
+  close: { dist: 2.9, pitch: -0.12, side: 0 },
+  drone: { dist: 13, pitch: -0.55, side: 0 },
+  side: { dist: 5, pitch: -0.12, side: 1.45 },
+  pov: { dist: 4.4, pitch: -0.12, side: 0, firstPerson: true },
+});
+
+/** Frames per second no screen reaches: the pacer then leaves no refresh out. */
+const EVERY_REFRESH = 1000;
+
+export class BayView {
+  #wrap;
+  #canvas;
+  #ours;
+  #options;
+  #world = null;
+  #people = null;
+  #bike = null;
+  #walkers = [];
+  #look = null;
+  #size = "";
+  #drawn = false;
+  #disposed = false;
+  /** The way of the road I ride between two routes, while I turn from one onto the other. */
+  #between = null;
+  timeMode = "day";
+  camera = { mode: "chase" };
+  /** What a View3D carries for the ride: the bay has none of it. */
+  routes = [];
+  network = null;
+  gyms = [];
+  boards = [];
+
+  /**
+   * @param {HTMLElement} wrap the box to fill, with our own canvas (`#world3d`) and labels in it
+   * @param {{scene: object | null, route: object, routes?: {id: string, length_m: number}[], quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean}} options
+   *   startM: where on the route the ride begins; steady: draws every refresh at the level's own resolution, for the performance bench
+   */
+  constructor(wrap, options) {
+    this.#wrap = wrap;
+    this.#options = options;
+    this.#look = options.look ?? null;
+    this.world = options.scene;
+    this.route = options.route;
+    this.quality = options.quality;
+    this.#ours = wrap.querySelector("#world3d");
+    this.#canvas = Object.assign(document.createElement("canvas"), { className: "canvas-world" });
+    this.#ours.hidden = true;
+    this.#ours.before(this.#canvas);
+    /** Settles when the bay is built; the ride waits for it on its loading screen. */
+    this.loading = this.#load();
+  }
+
+  async #load() {
+    const { quality, touch, onStep, volume } = this.#options;
+    const steps = startSteps(onStep, this.#way.solid);
+    const world = new World({ canvas: this.#canvas, size: () => [this.#wrap.clientWidth, this.#wrap.clientHeight], quality: bayQuality(quality, touch), figure: this.#figure, muted: volume().muted, onStep: steps.build });
+    this.#world = world;
+    try {
+      await world.build();
+    } catch (error) {
+      if (this.#disposed || error.message === LEFT) return;
+      throw error;
+    }
+    if (this.#disposed) return;
+    await this.#startLand(steps.land);
+    if (this.#disposed) return;
+    if (this.#options.steady) {
+      world.pacer.adapt = false;
+      world.pacer.setRate(EVERY_REFRESH);
+    }
+    this.#people = new People(world, { labels: this.#wrap.querySelector("#labels3d"), routes: this.#options.routes });
+    world.onFrame = (dt) => this.#people.step(dt);
+    this.#people.setWalkers(this.#walkers);
+    this.#bike = new GuidedBike(world, this.#figure.frame, this.#way);
+    this.#bike.mount(world.player);
+    this.setTimeMode(this.timeMode);
+    this.setCameraMode(this.camera.mode);
+    world.wake();
+  }
+
+  /** Outside the bay the land around the start is made first: nobody sets off on the coarse far form. */
+  async #startLand(onShare) {
+    const way = this.#way;
+    if (!way.solid) return;
+    try {
+      await this.#world.goTo(way.placeAt(((this.#options.startM ?? 0) * way.length) / this.route.length), onShare);
+    } catch (error) {
+      if (error.message !== LEFT) throw error;
+    }
+  }
+
+  get #way() {
+    return this.#between ?? wayOf(this.route.id);
+  }
+
+  get #figure() {
+    return figureOf({ look: this.#look });
+  }
+
+  // --- what a ride asks of its view ------------------------------------------------
+
+  get ready() {
+    return this.#drawn;
+  }
+
+  get busy() {
+    return !this.#drawn;
+  }
+
+  /** Whether land around the rider is still to be made. */
+  get landComing() {
+    const { areas, player } = this.#world ?? {};
+    return areas ? !areas.complete(player.pos.x, player.pos.z) : false;
+  }
+
+  /** Takes an area of the island away and makes it anew, for the bench. Settles when it is there again. */
+  reloadArea(id) {
+    return this.#world.areas.reload(id);
+  }
+
+  get engine() {
+    return { renderer: this.#world?.ctx?.renderer };
+  }
+
+  get drawScale() {
+    return this.#world?.pipe?.scale ?? null;
+  }
+
+  get frameStats() {
+    const stats = this.#world?.pipe?.stats;
+    return stats ? { calls: stats.calls, triangles: stats.tris } : null;
+  }
+
+  /** The picture's size before it is enlarged to the screen's, in device pixels. */
+  get drawnSize() {
+    const { iW: width, iH: height } = this.#world.pipe;
+    return { width, height };
+  }
+
+  /** What the engine draws, by layer (the bench names shaders by it). */
+  get worldScene() {
+    return { scene: this.#world.scene };
+  }
+
+  frameWork() {
+    const info = this.#world?.ctx?.renderer?.info;
+    return { shaders: info?.programs?.length ?? 0, geometries: info?.memory?.geometries ?? 0, textures: info?.memory?.textures ?? 0, resizes: 0, rebuild: false };
+  }
+
+  setRoute(route) {
+    this.route = route;
+    // Between two routes one rides a road of its own (main.js, followMyRoad).
+    this.#between = wayOf(route.id) ? null : wayAlong(route);
+    this.#bike?.rail.follow(this.#way);
+  }
+
+  setTimeMode(mode) {
+    this.timeMode = mode;
+    if (this.#bike) this.#world.setHour(bayHour(mode));
+  }
+
+  setCameraMode(mode) {
+    this.camera.mode = mode;
+    if (!this.#bike) return;
+    const { dist, pitch, side, firstPerson = false } = CAMERAS[mode] ?? CAMERAS.chase;
+    const person = this.#world.player;
+    Object.assign(person, { dist, camPitch: pitch, fp: firstPerson });
+    this.#bike.side = side;
+    this.#bike.faceRoad(person);
+  }
+
+  setMyLook(look) {
+    this.#look = look;
+    if (this.#bike) this.#world.player.rig.setColors({ jacket: this.#figure.jacket });
+  }
+
+  /** People on foot, from the server's `walkers`. */
+  setWalkers(walkers) {
+    this.#walkers = walkers;
+    this.#people?.setWalkers(walkers);
+  }
+
+  render({ riders, myId }) {
+    const world = this.#world;
+    if (!this.#bike || this.#disposed) return;
+    const { clientWidth, clientHeight } = this.#wrap;
+    if (!clientWidth || !clientHeight) return;
+    const size = `${clientWidth}x${clientHeight}`;
+    if (size !== this.#size) {
+      this.#size = size;
+      world.resize();
+    }
+    const { id, length } = this.route;
+    const { rail } = this.#bike;
+    const me = riders.find((rider) => rider.id === myId);
+    if (me) rail.tell({ s: (me.distance * rail.way.length) / length, lane: me.lane, speed: me.speed, power: me.power });
+    this.#people.setRiders(riders, { myId, lengths: { [id]: length }, between: this.#between && { [id]: this.#between } });
+    world.setVolume(this.#options.volume());
+    const dt = world.pacer.step(performance.now());
+    if (!dt) return;
+    world.frame(dt);
+    this.#drawn = true;
+  }
+
+  dispose() {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    this.#people?.dispose();
+    this.#canvas.remove();
+    this.#ours.hidden = false;
+    this.#world?.quit();
+  }
+}
+
+/** What a View3D can also do has no counterpart in the bay: no seasons, boards, lemons or studio there. */
+const WITHOUT_EFFECT = ["setQuality", "setPlan", "setSeason", "setWeather", "setHighlights", "setBoardPosters", "setGoalPosters", "setGoalBoards", "setGoalPlan", "setGoalRide", "setStatues", "setStudioRooms", "setStatueGlow", "setLemons", "rideMode", "workoutMode", "preloadQuality", "settleQuality"];
+for (const name of WITHOUT_EFFECT) BayView.prototype[name] = () => {};
+BayView.prototype.statueTargets = () => [];
+BayView.prototype.preparedFor = () => true;

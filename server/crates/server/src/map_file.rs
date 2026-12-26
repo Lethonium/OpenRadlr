@@ -185,4 +185,34 @@ mod tests {
         assert!(maps.get("valley").is_some());
         assert!(maps.network("valley").unwrap().edge_index("valley-east").is_some());
     }
+
+    #[test]
+    fn the_bay_island_map_loads_with_all_its_routes() {
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        let (maps, warnings) = load_maps(&routes.join("maps"));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let network = maps.network("bay-island").expect("routes/maps/bay-island.json");
+        for name in [
+            "bay.json",
+            "drafts/the-climb.json",
+            "drafts/over-the-bridge.json",
+            "drafts/forest-round.json",
+            "drafts/beach-round.json",
+            "drafts/island-hopping.json",
+        ] {
+            let file = crate::route_file::RouteFile::load(&routes.join(name)).unwrap();
+            assert_eq!(file.map.as_ref().unwrap().id, "bay-island");
+            assert!(!file.walk.is_empty(), "{name}");
+            for step in &file.walk {
+                let index = network.edge_index(&step.edge).expect("a road of the map");
+                assert!(
+                    (network.edge(index).length() - step.length).abs() < 1.0,
+                    "{name}: {}",
+                    step.edge
+                );
+            }
+            let route = file.to_route().unwrap();
+            assert!(route.edge_at(route.length() - 1.0).is_some(), "{name}");
+        }
+    }
 }

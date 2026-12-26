@@ -164,6 +164,11 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                     if device == DeviceKind::Hr && world.send(Command::SetDevice { rider_id: joined.rider_id, device }).await.is_err() {
                                         break;
                                     }
+                                    if features.iter().any(|f| f == "walkers")
+                                        && world.send(Command::SetWalkerView { rider_id: joined.rider_id }).await.is_err()
+                                    {
+                                        break;
+                                    }
                                     session.joined(joined.rider_id, device, now());
                                     if let Some(key) = &screen_key {
                                         *lock_host(&host) = Some(state.screens.host(key, joined.rider_id, name.clone()));
@@ -224,6 +229,11 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                 {
                                     break;
                                 }
+                                if features.iter().any(|f| f == "walkers")
+                                    && world.send(Command::SetWalkerView { rider_id }).await.is_err()
+                                {
+                                    break;
+                                }
                                 if let Some(hint) = buddy {
                                     if world.send(Command::SetBuddy { rider_id, hint }).await.is_err() {
                                         break;
@@ -241,6 +251,33 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                 let _ = outbox.send(join_error(error)).await;
                             }
                             Err(_) => break,
+                        }
+                    }
+                    Action::RoamJoin { name, route_id, look } => {
+                        let target = state.worlds.game(Some(&route_id));
+                        let Some((game_handle, _)) = target else {
+                            let _ = outbox
+                                .send(ServerMessage::error("unknown_route", "this server has no such route"))
+                                .await;
+                            continue;
+                        };
+                        let sink = Box::new(ChannelSink(outbox.clone()));
+                        match game_handle.roam_join(name, route_id, look, sink).await {
+                            Ok(Ok(walker_id)) => {
+                                session.roaming(walker_id);
+                                game = Some(game_handle.clone());
+                            }
+                            Ok(Err(error)) => {
+                                let _ = outbox.send(join_error(error)).await;
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                    Action::Roam(roam) => {
+                        if let (Phase::Roaming(walker_id), Some(game)) = (session.phase(), &game) {
+                            if game.send(Command::Roam { walker_id, roam }).await.is_err() {
+                                break;
+                            }
                         }
                     }
                     Action::PairOffer { key, name } => {
@@ -336,6 +373,9 @@ pub async fn serve(socket: WebSocket, state: AppState) {
             Command::Detach { rider_id, epoch }
         };
         let _ = game.send(command).await;
+    }
+    if let (Phase::Roaming(walker_id), Some(game)) = (session.phase(), &game) {
+        let _ = game.send(Command::RoamLeave { walker_id }).await;
     }
     // Let queued messages (e.g. a final error) flush, then stop the writer.
     drop(outbox);

@@ -7,8 +7,10 @@
     <link rel="stylesheet" href="bench.css" />
   </head>
   <body>
-    <canvas id="world3d" class="bench-canvas"></canvas>
-    <div id="labels3d" class="bench-labels" aria-hidden="true"></div>
+    <div id="world" class="bench-world">
+      <canvas id="world3d" class="bench-canvas"></canvas>
+      <div id="labels3d" class="bench-labels" aria-hidden="true"></div>
+    </div>
     <div id="status" class="bench-status" role="status" hidden></div>
     <main id="panel" class="bench-panel">
       <h1>Performance bench</h1>
@@ -31,6 +33,13 @@
       <p class="bench-hint">
         Effects: the level once with each effect off and once with half its pixels (about 8 minutes). Scenery: the
         level once without each kind of scenery (about 13 minutes). Both say what each one costs on this device.
+      </p>
+      <div class="bench-actions">
+        <button id="run-bay" type="button">The Bay</button>
+      </div>
+      <p class="bench-hint">
+        Rides the bay past its four heaviest places at each of its levels: a computer from low to ultra, a phone or
+        tablet the drawing made for it, then low and medium. About two minutes a level, most of it loading.
       </p>
       <section id="result" hidden>
         <h2 id="result-title">Last report</h2>

@@ -6,7 +6,7 @@ two builds, before and after a change) can be compared. Design: [spec](superpowe
 ## Running it
 
 Open `https://<server>/bench.html` in the device's browser (Chrome on Android, Safari or Chrome on a Mac) and
-start one of three runs:
+start one of four runs:
 
 - **Levels** (about a minute per level): the levels *from* one *up to* another (Medium to High by default). A level
   whose median frame misses 60 fps, or that crashes or never gets ready, skips the levels above it.
@@ -17,6 +17,18 @@ start one of three runs:
   roadside plants, orchards and vines, field edges and scrub, towns, farms, landmarks and islets, animals and props,
   clouds). The world scene builds a left-out layer as an empty stand-in, so neither its drawing nor its per-frame
   work is paid for.
+- **The Bay** (about two minutes per level, most of it loading): the bay's own engine past its four heaviest places,
+  at the bay's own levels: a computer from low to ultra, a phone or tablet the drawing made for it ("mobile"), then low
+  and medium. The levels above one that is out of reach are skipped.
+  At the end of each level the rider passes the pine climb once more while the land north of the bay is taken away and
+  made anew. That is what crossing into another part of the island costs. It has its own line in the report, `loading`,
+  with the time the land took, the longest frame and the stutters, and does not count towards the level's numbers.
+  With `?route=the-climb` the same run measures the mountain island: the village square, the road around the mountain, the
+  hairpins, the summit and the way down. It ends with the village taken away and made anew while the rider comes down to it.
+  With `?route=over-the-bridge` it measures the olive terraces, the high bridge, the ridge, the coast path and the way down
+  to the port, which is taken away and made anew at the end.
+  With `?route=forest-round` it measures the north coast, the eastern headland, the quarry, the pebble cove and the neck of
+  Forest Island, with `?route=island-hopping` the high bridge, the bay, the timber bridge and the gorge in one ride.
 
 Medium is the floor of the look (Low does not look like the game), so the effects and scenery runs measure at
 Medium: what Medium has to give up, and what it can keep, on each device.
@@ -56,7 +68,7 @@ The dev machine can start runs on a device and get the reports back, with nobody
    curl -s "$R/result?id=<id>"                          # waits up to 25 s; ask again until it answers
    ```
 
-   `mode` is `levels` (with `from`, `upTo`), `effects` or `scenery` (with `ref`); `query` is put on the page's URL
+   `mode` is `levels` (with `from`, `upTo`), `effects` or `scenery` (with `ref`), or `bay`; `query` is put on the page's URL
    (`only=…`, `route=…`, `lens=drone` to measure the start menu's drone view instead of the ride). The page reloads into that URL, runs, posts the report with its console's errors and
    warnings, and waits for the next. Reports are also kept in `~/.cache/openradlr/bench/<device>-<id>.txt` (and the
    frames as `.json`).

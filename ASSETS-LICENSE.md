@@ -31,6 +31,12 @@ The licence covers the copyright in the files, not the **OpenRadlr name or
 the lemon logo as a brand**. See [TRADEMARKS.md](TRADEMARKS.md): a fork can
 reuse the art, but must not present itself as OpenRadlr.
 
+## The bay's people
+
+The figures in `client/public/bay/src/avatars/` come from Microsoft Rocketbox and
+stay under its MIT licence, not CC BY-SA; see
+[`client/public/bay/CREDITS.txt`](client/public/bay/CREDITS.txt).
+
 ## Third-party brand assets
 
 `landing/public/brands/google-play.svg` is the unmodified Google Play download

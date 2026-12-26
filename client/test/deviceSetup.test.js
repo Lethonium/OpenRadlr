@@ -244,3 +244,14 @@ test("picking the trainer as the power meter is explained in its own words", () 
   const error = Object.assign(new Error("That is the trainer."), { code: "SAME_DEVICE" });
   assert.equal(connectErrorText(error), "That is the trainer.");
 });
+
+test("on the bay's islands one rides with a trainer or a strap: whoever has neither explores", () => {
+  const picked = { id: "forest-round" };
+  assert.deepEqual(ids(rideModes({ info: {}, picked, bluetooth: true })), ["trainer", "hr"]);
+  assert.deepEqual(ids(rideModes({ info: {}, picked })), ["trainer"]);
+});
+
+test("the simulator can be asked for there, to try a route out", () => {
+  assert.deepEqual(ids(rideModes({ info: {}, picked: { id: "bay" }, simulator: true })), ["trainer", "sim"]);
+  assert.deepEqual(ids(rideModes({ info: { simulated_trainer: false }, picked: { id: "bay" }, simulator: true })), ["trainer"]);
+});

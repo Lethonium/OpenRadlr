@@ -85,7 +85,8 @@ export function viewSections(controls, { full, selected }) {
       items = items.filter((item) => item.id === "auto" || current.videoQualities.includes(Number(item.id)));
     }
     // The studio has no views to pick (no modes), so its camera stays.
-    const hidden = (controls.modes.length > 0 && hiddenInMode(row.kind, current.mode)) || (row.kind === "camera" && !offered);
+    // A world can lack a choice altogether (`without`).
+    const hidden = Boolean(current.without?.includes(row.kind)) || (controls.modes.length > 0 && hiddenInMode(row.kind, current.mode)) || (row.kind === "camera" && !offered);
     sections.push({
       kind: row.kind,
       title: t(row.heading),

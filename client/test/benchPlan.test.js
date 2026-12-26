@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SCENERY_GROUPS, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
+import { BAY_LOADING, BAY_SPOTS, BEACH_LOADING, BEACH_SPOTS, CLIMB_LOADING, CLIMB_SPOTS, CROSSING_LOADING, CROSSING_SPOTS, FOREST_LOADING, FOREST_SPOTS, HOPPING_LOADING, HOPPING_SPOTS, SCENERY_GROUPS, bayStretches, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
+import { areaAt, wantedAreas } from "../public/bay/src/island/grid.js";
+import { CLIMB_LOOP, climbPlaceAt } from "../public/js/bay/climbLoop.js";
+import { CROSSING_LOOP, crossingPlaceAt } from "../public/js/bay/crossingLoop.js";
+import { FOREST_LOOP, forestPlaceAt } from "../public/js/bay/forestLoop.js";
+import { BEACH_LOOP, beachPlaceAt } from "../public/js/bay/beachLoop.js";
+import { HOPPING_LOOP, hoppingPlaceAt } from "../public/js/bay/hoppingLoop.js";
+import { placeAt } from "../public/js/bay/pathLoop.js";
 
 const plain = (level) => ({ level, off: [], hide: [], pixels: 1, label: null });
 
@@ -129,4 +136,82 @@ test("a run keeps the reference level its variants are measured at, also for an 
 
 test("named spots replace the shares, clamped to the route", () => {
   assert.deepEqual(benchSpots(10_000, 120, [38, 6138, 9990]), [38, 6138, 9880]);
+});
+
+test("a bay run on a computer measures the bay's own levels", () => {
+  assert.deepEqual(benchVariants({ mode: "bay" }).map((v) => v.level), ["low", "medium", "high", "ultra"]);
+});
+
+test("a bay run on a touch device begins with the drawing made for it, then tries the fuller ones", () => {
+  assert.deepEqual(benchVariants({ mode: "bay", touch: true }).map((v) => v.level), ["mobile", "low", "medium"]);
+});
+
+test("a bay level out of reach skips the ones above it", () => {
+  const run = recordVariant(startRun({ mode: "bay", touch: true, route: "bay", startedAt: "" }), { level: "mobile", crashed: true });
+  assert.ok(run.results.slice(1).every((r) => r.skipped));
+  assert.equal(finished(run), true);
+});
+
+test("the bay's stretches fit on its loop", () => {
+  assert.deepEqual(benchSpots(3567, 121, BAY_SPOTS), [...BAY_SPOTS]);
+});
+
+test("a bay run rides past its four spots, then once more while the land north of it is taken away and built again", () => {
+  assert.deepEqual(bayStretches(3567, 121), [...BAY_SPOTS.map((at) => ({ at, reload: null })), { at: 640, reload: "north-islets" }]);
+});
+
+test("a bay run asked for its own places measures those alone", () => {
+  assert.deepEqual(bayStretches(3567, 121, [100]), [{ at: 100, reload: null }]);
+});
+
+test("where the bay's loading is measured, the area it loads is near enough to be wanted", () => {
+  for (let at = BAY_LOADING.at; at < BAY_LOADING.at + 200; at += 10) {
+    const { x, z } = placeAt(at);
+    assert.ok(wantedAreas(x, z, 0, new Set()).includes(BAY_LOADING.reload), `${x}, ${z}`);
+  }
+});
+
+test("a run on the climb has its own spots and its own loading stretch", () => {
+  assert.deepEqual(bayStretches(CLIMB_LOOP.length, 121, null, "the-climb"), [...CLIMB_SPOTS.map((at) => ({ at, reload: null })), { ...CLIMB_LOADING }]);
+});
+
+test("the climb's spots are on different parts of the road, the summit among them", () => {
+  const areas = CLIMB_SPOTS.map((at) => climbPlaceAt(at)).map(({ x, z }) => areaAt(x, z).id);
+  assert.deepEqual([...new Set(areas)], ["village", "summit", "west-flank"]);
+});
+
+test("where the climb's loading is measured, the area it loads is wanted but not under the wheels", () => {
+  for (let at = CLIMB_LOADING.at; at < CLIMB_LOADING.at + 200; at += 10) {
+    const { x, z } = climbPlaceAt(at);
+    assert.ok(wantedAreas(x, z, 0, new Set()).includes(CLIMB_LOADING.reload), `${x}, ${z}`);
+    assert.notEqual(areaAt(x, z).id, CLIMB_LOADING.reload);
+  }
+});
+
+test("a run over the bridge has its own spots: the terraces, the bridge, the ridge, the coast and the way down to the port", () => {
+  assert.deepEqual(bayStretches(CROSSING_LOOP.length, 121, null, "over-the-bridge"), [...CROSSING_SPOTS.map((at) => ({ at, reload: null })), { ...CROSSING_LOADING }]);
+  const kinds = CROSSING_SPOTS.map((at) => crossingPlaceAt(at)).map(({ x, z }) => areaAt(x, z).id);
+  assert.deepEqual([...new Set(kinds)], ["terraces", "village", "bay"]);
+});
+
+test("where the loading over the bridge is measured, the port's area is wanted but not under the wheels", () => {
+  for (let at = CROSSING_LOADING.at; at < CROSSING_LOADING.at + 200; at += 10) {
+    const { x, z } = crossingPlaceAt(at);
+    assert.ok(wantedAreas(x, z, 0, new Set()).includes(CROSSING_LOADING.reload), `${x}, ${z}`);
+    assert.notEqual(areaAt(x, z).id, CROSSING_LOADING.reload);
+  }
+});
+
+for (const [id, spots, loading, placeAt, length, seen] of [
+  ["forest-round", FOREST_SPOTS, FOREST_LOADING, forestPlaceAt, FOREST_LOOP.length, ["bay-south", "forest"]],
+  ["island-hopping", HOPPING_SPOTS, HOPPING_LOADING, hoppingPlaceAt, HOPPING_LOOP.length, ["village", "bay-south", "harbour", "bay"]],
+  ["beach-round", BEACH_SPOTS, BEACH_LOADING, beachPlaceAt, BEACH_LOOP.length, ["harbour", "inner-sea", "beach-north", "beach"]],
+]) test(`a run on ${id} has its own spots, and the area it loads is wanted but not under the wheels`, () => {
+  assert.deepEqual(bayStretches(length, 121, null, id), [...spots.map((at) => ({ at, reload: null })), { ...loading }]);
+  assert.deepEqual([...new Set(spots.map((at) => areaAt(placeAt(at).x, placeAt(at).z).id))], seen);
+  for (let at = loading.at; at < loading.at + 200; at += 10) {
+    const { x, z } = placeAt(at);
+    assert.ok(wantedAreas(x, z, 0, new Set()).includes(loading.reload), `${at}`);
+    assert.notEqual(areaAt(x, z).id, loading.reload, `${at}`);
+  }
 });

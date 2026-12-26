@@ -78,6 +78,8 @@ import { joinAtMetres } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
+import { BAY_ROUTE_ID, isBayRoute, loadBayRide, loadBayWalk } from "./bay/bayRoute.js";
+import { startPlace, walkStart, walkStartId } from "./bay/startPlace.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
@@ -154,9 +156,11 @@ import { FtpTestSession } from "./ride/ftpTestSession.js";
 import { suggestFtp } from "./ride/ftpEstimate.js";
 import { drawRaceTimeline } from "./view/raceTimelineView.js";
 import { drawMapPreview } from "./view/mapPreview.js";
+import { drawBayPreview, pictureOf } from "./view/bayPreview.js";
 import { MenuStage } from "./view/menuStage.js";
 import { BUILD } from "./build.js";
 import { buildLabel, communityDistance, pickRoute, renderRoutes, routesOf, serverStatus, stageHeadline, stageLede, stageStats, workoutRoute, devicesVisible, serverName, joinAction, stravaLine, activityOf, activityTabs, pickForActivity, renderActivityTabs, routesFor, shownActivity, showsCards, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, renderDirections, pacerChoices, renderPacers } from "./view/startMenu.js";
+import { goCards, goOf, inWorld, pickForWorld, renderPictureCards, startCards, worldCards, worldOf, worldsOf } from "./view/worldChoice.js";
 import { PRESETS } from "./workout/presets.js";
 import { renderWorkoutCards } from "./view/workoutCards.js";
 import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
@@ -317,6 +321,11 @@ const LAYOUT_KEY = "openride.layout";
 const ROUTE_KEY = "openride.route";
 const OPENED_INVITE = readInvite(location.search);
 const RIDE_MODE_KEY = "openride.rideMode";
+/** With a trainer or without on the bay's islands, and where a walk there starts. */
+const GO_KEY = "openradlr.go";
+const WALK_START_KEY = "openradlr.walkStart";
+/** `?simulator`: the simulated trainer on the bay's islands too, to try a route out. */
+const BAY_SIMULATOR = new URLSearchParams(location.search).has("simulator");
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
 /** "off" when the rider wants no cheers from others (#260). */
@@ -640,6 +649,87 @@ function drawVideoOverlay() {
   app.videoOverlay.draw({ frame, shown, riders, myId: app.riderId, myCadence: app.session?.freshReading().cadence ?? 0, lemons, timeS: scene.timeS, colors: scene.colors, colourCode: scene.colourCode });
 }
 
+/** The bay's ride view, once loaded: its files come only with the first ride there. */
+let bayRide = null;
+const appVolume = () => ({ muted: audio.settings.muted, level: audio.settings.master / 100 });
+
+/** The bay from above for the start menu's map; null until it is loaded, then the map is drawn again. */
+const bayImages = new Map();
+function bayPicture({ src }) {
+  if (!bayImages.has(src)) {
+    const image = new Image();
+    image.addEventListener("load", () => app.redrawStage?.());
+    image.src = src;
+    bayImages.set(src, image);
+  }
+  const image = bayImages.get(src);
+  return image.complete && image.naturalWidth ? image : null;
+}
+
+/** The bay names its own building steps on a loading screen. */
+const bayStep = (screen) => (id, share) => {
+  screen.querySelector('[data-loading="bar"]').value = share;
+  screen.querySelector('[data-loading="step"]').textContent = t(`bay.step.${id}`);
+};
+
+/** The ride's world plan; none for the bay, whose engine builds its own. */
+const buildRideScene = async (file, ...rest) => (isBayRoute(file.id) ? null : buildScene(file, ...rest));
+
+/** The other route files on the ride's map: its world is drawn from them, and riders turn onto them at a junction. */
+const fetchRideNeighbours = (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile);
+
+/** The ride's 3D view: the island's, or the bay's on its routes. `startM`: where on the route the ride begins. */
+function createRideView(scene, level, signal, screen, startM = 0) {
+  if (isBayRoute(app.route.id)) {
+    const view = new bayRide.BayView($("world-wrap"), { scene, route: app.route, routes: routesOf(app.info), startM, quality: level, touch: touchScreen(), look: myLookCode() ?? encodeLook(currentLook()), volume: appVolume, onStep: bayStep(screen) });
+    signal.addEventListener("abort", () => view.dispose());
+    return view;
+  }
+  return new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
+}
+
+/** Exploring the bay on foot, without a trainer. Leaving it loads the start menu again. */
+async function walkInBay() {
+  const route = routesOf(app.info).find((entry) => entry.id === BAY_ROUTE_ID);
+  if (!route) return;
+  $("walk-bay").disabled = true;
+  const screen = new LoadingScreen($("loading"), { motion: !prefersReducedMotion(), keyboard: !touchScreen() });
+  $("loading").classList.add("bay-stage");
+  $("loading").querySelector(".loading-title").textContent = t("walk.loading");
+  screen.show(t(`explore.start.${app.walkStart}`));
+  screen.onCancel(() => location.reload());
+  closeMenuStage(route.id);
+  app.menuView?.dispose();
+  app.menuView = null;
+  $("setup").hidden = true;
+  $("walk").hidden = false;
+  try {
+    const { Walk } = await loadBayWalk();
+    const timeMode = TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day";
+    const walk = new Walk($("walk"), {
+      url: defaultServerUrl(),
+      walker: { name: $("name").value.trim() || app.profile.name, routeId: route.id, look: myLookCode() ?? encodeLook(currentLook()) },
+      routes: routesOf(app.info),
+      level: rideLevel(),
+      touch: touchScreen(),
+      timeMode,
+      sound: () => audio.settings,
+      isBlocked: (name) => app.blocklist.has(name),
+      at: startPlace(location.search) ?? walkStart(app.walkStart),
+      onTimeMode: (mode) => writeSetting(TIME_KEY, mode),
+      onSound: (change) => changeAudio(change),
+      onLeave: () => location.reload(),
+      onStep: bayStep($("loading")),
+    });
+    await walk.start();
+    app.wakeLock.acquire();
+    screen.hide();
+  } catch (error) {
+    console.error(error);
+    $("loading").querySelector('[data-loading="step"]').textContent = t("walk.failed", { reason: error.message });
+  }
+}
+
 function canLoadWorld() {
   return Boolean(app.ride && app.routeFile && !app.studio && !app.workout && isWebGl2Available());
 }
@@ -693,10 +783,10 @@ async function rebuildRideWorld(mode = null) {
     result = await loadRideWorld(
       {
         fetchRoute: async () => app.routeFile,
-        fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
+        fetchNeighbours: fetchRideNeighbours,
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
-        buildScene,
-        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() }),
+        buildScene: buildRideScene,
+        createView: (file, scene) => createRideView(scene, level, controller.signal, $("world-loading"), me?.distance ?? 0),
         warmUp: (view) => warmUpView(view, { device: deviceKind(app.trainer), startM: me?.distance ?? 0, signal: controller.signal, live: true }),
         onStep: (step) => current() && overlay.step(step),
         onEvent: logWorldEvent,
@@ -757,7 +847,7 @@ async function rebuildRide2d() {
     result = await loadRideWorld(
       {
         fetchRoute: async () => app.routeFile,
-        fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
+        fetchNeighbours: fetchRideNeighbours,
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
         buildScene,
         createView: () => null,
@@ -783,6 +873,8 @@ async function rebuildRide2d() {
   adopt2d(result.view2d);
   setViewMode(mode, { remember: false });
 }
+
+$("walk-bay").addEventListener("click", walkInBay);
 
 /** localStorage, or undefined where even touching it throws. */
 const rawStorage = (() => {
@@ -1061,6 +1153,11 @@ const app = {
   rideRouteId: readSetting(ROUTE_KEY),
   /** The preferred power source (null: what this browser does best). */
   rideMode: readSetting(RIDE_MODE_KEY),
+  /** The bay's islands: "trainer", "free" or nothing chosen yet, and the place a walk starts from. */
+  go: readSetting(GO_KEY),
+  walkStart: walkStartId(readSetting(WALK_START_KEY)),
+  /** The route last picked in each world. */
+  worldRoutes: {},
   infoTimer: null,
   strava: new StravaClient(),
   intervals: new IntervalsUploads({ client: new IntervalsClient(), storage: ownStorage }),
@@ -1514,7 +1611,8 @@ function initSetup() {
   };
   $("profile-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    submit();
+    if ($("join").hidden) walkInBay();
+    else submit();
   });
   showSuggestion = bindSuggestion({
     summary: $("suggestion-summary"), start: $("suggestion-start"), other: $("suggestion-other"), onStart: submit,
@@ -1807,7 +1905,8 @@ function initMenuStage() {
     $("menu-profile").hidden = !route;
     // Docked in the corner, the map points at the picked route; with none (Workout, Studio) it is an empty box.
     $("menu-map").hidden = !route && $("setup").classList.contains("map-docked");
-    drawMapPreview($("menu-map"), { routes, selectedId: route?.id ?? null, network: shown.network ?? null, biome: app.biome, timeMode: app.timeMode });
+    if (isBayRoute(route?.id)) drawBayPreview($("menu-map"), { route, picture: bayPicture(pictureOf(route.id)) });
+    else drawMapPreview($("menu-map"), { routes, selectedId: route?.id ?? null, network: shown.network ?? null, biome: app.biome, timeMode: app.timeMode });
     if (route) drawProfile($("menu-profile"), { route, riders: [], myId: null, colors: themeColors() });
   };
   app.redrawStage = drawStage;
@@ -1960,19 +2059,20 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   $("setup").hidden = true;
   $("ride").hidden = false;
   // A ride in 2D builds the world's plan and its 2D views, never a 3D view (a small device has no memory for both).
-  const wants3d = isWebGl2Available() && (workout || viewModeOf(readSetting(VIEW_KEY)) === "3d");
+  const wants3d = isWebGl2Available() && (workout || isBayRoute(app.route.id) || viewModeOf(readSetting(VIEW_KEY)) === "3d");
   $("world-wrap").hidden = !wants3d;
   $("ride-map").hidden = wants3d;
   const level = rideLevel();
   let result;
   try {
+    if (isBayRoute(app.route.id)) bayRide ??= await loadBayRide();
     result = await loadRideWorld(
       {
         fetchRoute: async () => app.routeFile,
-        fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
+        fetchNeighbours: fetchRideNeighbours,
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
-        buildScene,
-        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() }),
+        buildScene: buildRideScene,
+        createView: (file, scene) => createRideView(scene, level, signal, $("loading"), startM),
         warmUp: (view) => warmUpView(view, { device, startM, signal }),
         create2d: (scene) => make2d(scene),
         warmUp2d: (view2d) => warmUp2d(view2d, { rideNow: standInRide(device, startM), signal }),
@@ -1984,7 +2084,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
         wants3d,
         wants2d: isWebGl2Available() && !wants3d,
         menuView,
-        takeOver: canTakeOverMenuWorld({ viewLevel: menuView?.quality, rideLevel: level, deviceMemory: globalThis.navigator?.deviceMemory }),
+        takeOver: !isBayRoute(app.route.id) && canTakeOverMenuWorld({ viewLevel: menuView?.quality, rideLevel: level, deviceMemory: globalThis.navigator?.deviceMemory }),
         sceneOptions: { biome: app.biome, season: app.season, detail: level },
         signal,
       },
@@ -2023,6 +2123,9 @@ const WARM_UP_2D_CAP_MS = 6000;
  * first switch to the map or the side view has nothing left to make.
  */
 async function warmUpView(view, { device, startM, signal, live = false }) {
+  // The bay builds itself after its view was made.
+  if (view.loading) await view.loading;
+  if (signal?.aborted) return;
   view.rideMode();
   if (view.route !== app.route) view.setRoute(app.route);
   const camera = readSetting(CAMERA_KEY);
@@ -2042,7 +2145,7 @@ async function warmUpView(view, { device, startM, signal, live = false }) {
     ...clock,
   });
   logWorldEvent(`warm-up ${result.frames} frames, ${Math.round(result.ms)} ms${result.steady ? "" : " (cap)"}`); // i18n-ok: a performance log line
-  if (result.aborted) return;
+  if (result.aborted || !view.world) return;
   const view2d = make2d(view.world);
   if (!view2d) return;
   own2d(view, view2d);
@@ -2290,6 +2393,10 @@ function applyRoster(roster) {
   app.pacerWkg = null;
   app.routeId = readSetting(ROUTE_KEY);
   app.rideRouteId = app.routeId;
+  // How this rider goes to the Bay Islands, and where their walk starts.
+  app.worldRoutes = {};
+  app.go = readSetting(GO_KEY);
+  app.walkStart = walkStartId(readSetting(WALK_START_KEY));
   if (app.trainer instanceof HeartRateTrainer) dropTrainer();
   app.rideMode = readSetting(RIDE_MODE_KEY);
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
@@ -2531,11 +2638,17 @@ function renderStartMenu() {
   $("community-distance").textContent = community ?? "";
   // Tabs split the cards by what you do there; the last route ridden is kept for the Ride tab.
   if (activityOf(selected) === "ride" && selected) app.rideRouteId = selected.id;
+  const world = worldOf(selected);
+  if (world) app.worldRoutes[world] = selected.id;
   const events = menuEventRows();
   const tabs = activityTabs(routes, events);
   const activity = shownActivity(tabs, app.activity, selected);
   $("setup").dataset.activity = activity;
-  $("gpx-picker").hidden = activity !== "ride";
+  const riding = activity === "ride";
+  const go = riding ? goOf({ picked: selected, routes, saved: app.go, bluetooth: isBluetoothAvailable() }) : null;
+  const exploring = go === "free";
+  $("setup").classList.toggle("exploring", exploring);
+  $("gpx-picker").hidden = !riding || world === "bay";
   gpxPicker.show(selected);
   $("buddy-field").hidden = activity !== "ride" || !selected || selected.shared === true;
   $("activity-tabs").hidden = tabs.length < 2;
@@ -2549,21 +2662,33 @@ function renderStartMenu() {
     }
     renderStartMenu();
   });
-  $("stage-stats").textContent = activity === "events" ? "" : stageStats(selected);
+  $("stage-stats").textContent = activity === "events" || exploring ? "" : stageStats(selected);
   renderSharing(selected);
-  const cards = rideCards(routesFor(activity, routes));
+  const cards = rideCards(riding && world ? inWorld(world, routes) : routesFor(activity, routes));
   $("route-list").hidden = !showsCards(activity, cards);
   const pick = (id) => {
     app.routeId = id;
     writeSetting(ROUTE_KEY, id);
     renderStartMenu();
   };
+  renderPictureCards($("world-cards"), worldCards(riding ? worldsOf(routes) : []), world, (id) => pick(pickForWorld(routes, id, app.worldRoutes[id]).id));
+  renderPictureCards($("go-cards"), go ? goCards() : [], go, (id) => {
+    app.go = id;
+    writeSetting(GO_KEY, id);
+    renderStartMenu();
+  });
+  renderPictureCards($("walk-start-cards"), exploring ? startCards() : [], app.walkStart, (id) => {
+    app.walkStart = id;
+    writeSetting(WALK_START_KEY, id);
+    renderStartMenu();
+  });
   renderRoutes($("route-list"), cards, cardIdOf(selected, routes), (id) => pick(cardPick(id, selected, routes)));
   // A track ridden both ways round: which way, under its name.
   const directions = activity === "events" ? [] : directionsOf(selected, routes);
   $("route-directions").hidden = directions.length === 0;
   renderDirections($("route-directions"), directions, pick);
-  const pacers = pacerChoices(routes, activity, selected, app.pacerWkg);
+  // A wheel picks its loop, so only one in this world is offered.
+  const pacers = pacerChoices(world ? inWorld(world, routes) : routes, activity, selected, app.pacerWkg);
   app.pacerWkg = pacers.find((choice) => choice.picked)?.pace ?? null;
   $("pace-partners").hidden = pacers.length === 0;
   renderPacers($("pacer-options"), pacers, ({ pace, routeId }) => {
@@ -2578,13 +2703,20 @@ function renderStartMenu() {
   const workout = selected?.kind === "workout";
   $("profile-form").classList.toggle("workout", workout);
   $("workout-setup").hidden = !workout;
-  $("routes-title").textContent = stageHeadline(selected, activity);
-  $("routes-lede").textContent = stageLede(selected, activity);
+  $("routes-title").textContent = exploring ? t("walk.start") : stageHeadline(selected, activity);
+  $("routes-lede").textContent = exploring ? t("explore.lede") : stageLede(selected, activity);
   $("devices").hidden = !devicesVisible(selected, isBluetoothAvailable());
   renderRideModes();
   // Vehicles are on the roads: no boarding from the workout card.
   $("board-start").hidden = workout || Boolean(selected?.local);
   $("invite-start").hidden = !selected || app.invite?.routeId !== selected.id;
+  const bay = isBayRoute(selected?.id);
+  $("walk-bay").hidden = !exploring;
+  $("join").hidden = exploring;
+  $("setup").classList.toggle("bay-stage", bay);
+  $("loading").classList.toggle("bay-stage", bay);
+  // A picture of the bay behind the menu: the drone flies over the island only.
+  if (bay) app.menu?.set3d(false);
   const join = $("join");
   const needsStrava = Boolean(app.info?.strava?.required) && !app.stravaAccount;
   if (!join.dataset.busy) {
@@ -2971,7 +3103,7 @@ function startRideTips() {
 function renderRideModes() {
   const picked = pickRoute(rideChoices(), app.routeId);
   const bluetooth = isBluetoothAvailable();
-  const modes = rideModes({ info: app.info, picked, bluetooth });
+  const modes = rideModes({ info: app.info, picked, bluetooth, simulator: BAY_SIMULATOR });
   const mode = chooseRideMode(app.rideMode, modes, bluetooth);
   for (const card of document.querySelectorAll(".mode-card")) {
     const entry = modes.find((m) => m.id === card.dataset.mode);
@@ -2981,6 +3113,7 @@ function renderRideModes() {
     card.title = entry?.reason ?? "";
   }
   const reason = modes.find((m) => m.id === app.rideMode && !m.available)?.reason ?? "";
+  $("bluetooth-help").textContent = t(worldOf(picked) === "bay" ? "start.useChromeBay" : "start.useChrome");
   $("ride-mode-reason").hidden = !reason;
   $("ride-mode-reason").textContent = reason;
   for (const panel of document.querySelectorAll(".mode-panel")) panel.hidden = panel.dataset.for !== mode;
@@ -3847,6 +3980,8 @@ function wireConnection(connection) {
   // Finish after this telemetry tick, so releasing the trainer is its last command.
   on("finish", () => queueMicrotask(() => { if (connection === app.connection) finishRide(); }));
   on("invite", onInviteCode);
+  // People on foot in the bay.
+  on("walkers", (message) => app.view3d?.setWalkers?.(message.walkers));
   on("rejoined", (message) => {
     app.riderId = message.rider_id;
     segments.reset();
@@ -7379,6 +7514,8 @@ function viewSelected() {
     has3d: Boolean(app.view3d) || canLoadWorld(),
     hasSide: Boolean(app.view2d) || canLoadWorld(),
     hasVideo: routeHasVideo(),
+    // The bay is always seen in 3D and in its own summer.
+    without: isBayRoute(app.route?.id) ? ["mode", "season"] : [],
     videoQuality: readSetting(VIDEO_QUALITY_KEY) ?? "auto",
     videoQualities: routeVideoQualities(),
   };
@@ -8210,7 +8347,8 @@ function show3d(scene, view, mode = null) {
   // Its first seconds compile shaders and settle: not a measure of the device.
   qualityProbe().settle(now(), QUALITY_PROBE_WARMUP_S);
   app.view3d.setLemons(app.lemonHunt?.lemons);
-  show2d(app.view3d.world, view);
+  // The bay has no plan to draw our 2D views from.
+  if (scene) show2d(app.view3d.world, view);
   applyMyLook();
   if (app.view3d.route !== app.route) app.view3d.setRoute(app.route);
   $("view-note").textContent = "";
@@ -8432,6 +8570,11 @@ function dispose2d() {
 }
 
 function setViewMode(mode, { remember = true } = {}) {
+  // Our map and side view know nothing of the bay's ground.
+  if (app.view3d && isBayRoute(app.route?.id)) {
+    mode = "3d";
+    remember = false;
+  }
   // The 3D view asked for on the map with no 3D world loaded (the ride started in 2D), or the side view without its
   // 2D views: load it.
   if ((mode === "3d" || (mode === "side" && !app.view2d)) && !app.view3d && !rideWorldBuilding && app.ride && !app.studio && !app.workout && app.routeFile && isWebGl2Available()) {
@@ -8564,6 +8707,7 @@ function renderJunction(race, me) {
   const junction = canTurn ? junctionAhead(app.network, app.myRoad, {
     routeId: app.lastOnRoute?.routeId ?? app.route.id,
     listed: app.info?.routes,
+    routesOnly: isBayRoute(app.route.id),
   }) : null;
   app.junction = junction;
   box.hidden = !junction;
