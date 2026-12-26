@@ -32,6 +32,11 @@ export async function createWorld(ctx, { parts = {} } = {}) {
     // Places for gulls. Buoys and masts move, so the bird follows the node that the boats module gives them.
     seats() { const B = parts.boats?.object, N = B ? B.children.filter((o) => o.name) : []; found = B ? 2 : 1; for (const q of flock.perches) { if (q.ground) q.y = ctx.heightfield.heightAt(q.x, q.z); else if (q.mast) { const o = N.find((k) => k.name === 'sloop' && Math.hypot(k.position.x - q.x, k.position.z - q.z) < 3); if (o) { q.node = o; q.y = q.top = 12.23; q.back = -0.55; } } else if (!q.buoy) q.y = q.base; else { const o = N.find((k) => /buoy/.test(k.name) && Math.hypot(k.position.x - q.x, k.position.z - q.z) < 1.5); if (o) { q.node = o; q.top = { yellow: 0.72, bell: 2.655 }[q.buoy] || 0.385; q.y = q.top; } else q.y = null; } } },
     addPerch(x, y, z) { flock.perches.push({ x, y, z, by: -1 }); },
+    /** Gulls that live elsewhere: { gulls: how many, seated: how many of them sit at first, haunts: [x, height, z, radius][], perches: [x, z][] }, on the ground there. */
+    colony(ground, birds) {
+      const herd = new Herd(ctx, AIR, airShapes().slice(0, 2), birds.gulls + 52, herdMaterial(ctx, AIR, airSkin), { name: 'colony', shadow: ctx.quality.shadow > 0 }), own = new Flock({ ...ctx, ground }, herd, { colony: birds }); let time = 0;
+      return { object: herd.mesh, flock: own, update(dt) { const e = ctx.camera.position; time += dt; own.P[0] = e.x; own.P[1] = e.y - 0.9; own.P[2] = e.z; own.np = 1; own.step(Math.min(dt, 0.1), time); aim(ctx); herd.begin(); own.show(ctx.camera, e.y < -1.2); herd.end(true); }, dispose() { herd.mesh.removeFromParent(); herd.mesh.dispose(); herd.mesh.geometry.dispose(); herd.mesh.material.dispose(); } };
+    },
     setGlow: (k) => glow.set(k), startle(x, y, z, r = 4) { shoal.startle(x, y, z, r); flock.startle(x, y, z, r); },
     guideFish: { start: (points) => shoal.start(points), stop: () => shoal.stop(), get active() { return shoal.route.active; }, get waiting() { return !!shoal.route.waiting; }, get done() { return !!shoal.route.done; }, get position() { return shoal.guide; }, get progress() { const R = shoal.route; return R.total ? R.s / R.total : 0; } },
     update(dt, time, env) {

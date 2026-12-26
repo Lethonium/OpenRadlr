@@ -4,6 +4,7 @@ import { PORT, PORT_PADS } from '../worlds/port/plan.js';
 import { HARBOUR, HARBOUR_PADS } from '../worlds/harbour/plan.js';
 import { BEACH_PADS } from '../worlds/beach/places.js';
 import { FOREST_CORNERS, FOREST_PADS } from '../worlds/forest/plan.js';
+import { BIRD_PADS, NORTH_PADS } from '../worlds/islets/plan.js';
 import { VILLAGE_PADS, VILLAGE_R, SQUARE } from '../worlds/village/plan.js';
 import { CLIMB } from './roads.js';
 
@@ -30,6 +31,6 @@ function level(pads, x, z, h) {
 const near = (x, z, at, r) => Math.hypot(x - at.x, z - at.z) < r;
 /** The land's height h at a place, with the level places cut into it. */
 export const levelled = (x, z, h) => level(BESIDE, x, z, near(x, z, SQUARE, VILLAGE_R) ? level(VILLAGE_PADS, x, z, h) : near(x, z, PORT, PORT.r) ? level(PORT_PADS, x, z, h) : h);
-const FOREST_LEVEL = [...FOREST_PADS, ...FOREST_CORNERS];
-/** The same for the places on Forest Island, on Beach Island and on the islet between them, east of 900 m. */
-export const levelledForest = (x, z, h) => (near(x, z, HARBOUR, HARBOUR.r) ? level(HARBOUR_PADS, x, z, h) : level(x > 900 ? BEACH_PADS : FOREST_LEVEL, x, z, h));
+const WEST_LEVEL = [...FOREST_PADS, ...FOREST_CORNERS, ...NORTH_PADS], EAST_LEVEL = [...BEACH_PADS, ...BIRD_PADS];
+/** The same for the places on Forest Island and in the north, and east of 900 m for those on Beach Island, on the islet with the bridges and on Bird Island. */
+export const levelledForest = (x, z, h) => (near(x, z, HARBOUR, HARBOUR.r) ? level(HARBOUR_PADS, x, z, h) : level(x > 900 ? EAST_LEVEL : WEST_LEVEL, x, z, h));

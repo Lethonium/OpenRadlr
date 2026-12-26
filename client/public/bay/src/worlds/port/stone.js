@@ -8,6 +8,15 @@ const PALE = [[.58, .51, .41], [.52, .46, .37], [.61, .55, .45], [.49, .44, .36]
 /** The frame of a stretch from a to b at height y; returns its length. */
 function stretch(K, [x0, z0], [x1, z1], y = 0) { K.frame(x0, y, z0, Math.atan2(z0 - z1, x1 - x0), -99); return Math.hypot(x1 - x0, z1 - z0); }
 export const leave = (K) => K.frame(0, 0, 0, 0, 0);
+/** A small white tower with a green band, a gallery and a light, h metres high. */
+export function beacon(K, { x, y, z, h: H, yaw }) {
+  const g = K.s; K.frame(x, y, z, yaw, -99); const W = [.78, .76, .70], G = [.07, .24, .14];
+  for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 6.2832; g.stone(Math.cos(a) * .72, .16, Math.sin(a) * .72, .66, .36, .42, Math.PI / 2 - a, { color: C.sand, jit: .02, flat: true, round: .1 }); }
+  g.lathe(0, .3, 0, [[.62, 0], [.6, .1], [.5, .3], [.46, 1.2], [.445, 1.21], [.42, 2.0], [.415, 2.01], [.385, H - 1.55], [.5, H - 1.45], [.62, H - 1.38], [.62, H - 1.28], [0, H - 1.28]], W, { seg: 18, aux: [.75, 0, 0, 0], vary: .05, band: (i, j, c) => (j === 5 || j === 6 ? G : c) });
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832, P = [Math.cos(a) * .57, H - .98, Math.sin(a) * .57]; g.log(P, [P[0], H - .5, P[2]], .011, .011, 5, { ch: 'misc', color: C.iron, aux: FE, irr: 0 }); } g.ring(0, H - .5, 0, .57, .014, 'y', C.iron, { n: 20, m: 5, aux: FE });
+  g.lathe(0, H - .98, 0, [[.24, 0], [.24, .12], [.2, .14], [0, .14]], G, { seg: 12, aux: [.5, 0, 0, 0] }); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; g.log([Math.cos(a) * .2, H - .85, Math.sin(a) * .2], [Math.cos(a) * .2, H - .28, Math.sin(a) * .2], .013, .013, 5, { ch: 'misc', color: G, aux: FE, irr: 0 }); } g.lathe(0, H - .3, 0, [[.27, 0], [.27, .04], [.14, .2], [.05, .26], [.04, .36], [0, .38]], G, { seg: 12, aux: [.5, 0, 0, 0] });
+  g.lantern(0, H - .74, 0, 1.15, 2); g.beam([-.2, .45, -.545], [-.2, 1.5, -.5], .02, .05, { color: G }); g.beam([0, .42, -.56], [0, 1.62, -.475], .46, .05, { color: G, up: [0, 0, 1], chamfer: .01 }); g.post(0, 0, .62, 0, H); leave(K);
+}
 
 /**
  * @param {object} plan EDGE: the quay's edge, the water on its left; MOLE: { half, line }; LIGHT, SLIP, SHEDS; Y: how high quay and mole are; REACH: how
@@ -53,15 +62,8 @@ function moleStretch(K, ctx, i) {
   for (let q = from + 4; q < L - 3; q += 6.5) bollard(g, q, -W + .5); if (i === 1) { ladder(g, L * .5, -W); lampPost(g, 3, Y, W - 1.05, 1.4); lampPost(g, L - 4, Y, W - 1.05, 1.4); } if (!i) lampPost(g, 13, Y, W - 1.05, 1.4);
   leave(K);
 }
-/** The harbour light: a small white tower with a green band and a gallery. */
-function light(K) {
-  const g = K.s, H = LIGHT.h; K.frame(LIGHT.x, Y, LIGHT.z, .6, -99); const W = [.78, .76, .70], G = [.07, .24, .14];
-  for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 6.2832; g.stone(Math.cos(a) * .72, .16, Math.sin(a) * .72, .66, .36, .42, Math.PI / 2 - a, { color: C.sand, jit: .02, flat: true, round: .1 }); }
-  g.lathe(0, .3, 0, [[.62, 0], [.6, .1], [.5, .3], [.46, 1.2], [.445, 1.21], [.42, 2.0], [.415, 2.01], [.385, H - 1.55], [.5, H - 1.45], [.62, H - 1.38], [.62, H - 1.28], [0, H - 1.28]], W, { seg: 18, aux: [.75, 0, 0, 0], vary: .05, band: (i, j, c) => (j === 5 || j === 6 ? G : c) });
-  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832, P = [Math.cos(a) * .57, H - .98, Math.sin(a) * .57]; g.log(P, [P[0], H - .5, P[2]], .011, .011, 5, { ch: 'misc', color: C.iron, aux: FE, irr: 0 }); } g.ring(0, H - .5, 0, .57, .014, 'y', C.iron, { n: 20, m: 5, aux: FE });
-  g.lathe(0, H - .98, 0, [[.24, 0], [.24, .12], [.2, .14], [0, .14]], G, { seg: 12, aux: [.5, 0, 0, 0] }); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; g.log([Math.cos(a) * .2, H - .85, Math.sin(a) * .2], [Math.cos(a) * .2, H - .28, Math.sin(a) * .2], .013, .013, 5, { ch: 'misc', color: G, aux: FE, irr: 0 }); } g.lathe(0, H - .3, 0, [[.27, 0], [.27, .04], [.14, .2], [.05, .26], [.04, .36], [0, .38]], G, { seg: 12, aux: [.5, 0, 0, 0] });
-  g.lantern(0, H - .74, 0, 1.15, 2); g.beam([-.2, .45, -.545], [-.2, 1.5, -.5], .02, .05, { color: G }); g.beam([0, .42, -.56], [0, 1.62, -.475], .46, .05, { color: G, up: [0, 0, 1], chamfer: .01 }); g.post(0, 0, .62, 0, H); leave(K);
-}
+/** The harbour light. */
+const light = (K) => beacon(K, { ...LIGHT, y: Y, yaw: .6 });
 
 /** Cobbles down into the water, with greased logs across for the keels, and the winch at the head. */
 function slip(K, { heightfield: hf }) {

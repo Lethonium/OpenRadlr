@@ -23,6 +23,7 @@ import { Slices } from './island/slices.js';
 import { BIKES } from './worlds/village/plan.js';
 import { COVE_KAYAK, LANDING_BIKES } from './worlds/forest/plan.js';
 import { HARBOUR_BIKES, HARBOUR_KAYAK } from './worlds/harbour/plan.js';
+import { BIRD_KAYAK } from './worlds/islets/plan.js';
 import { KAYAK, PORT_BIKES } from './worlds/port/plan.js';
 import { buildPlain, plainSurface } from './worlds/plain/index.js';
 import { buildLane } from './worlds/road/index.js';
@@ -95,11 +96,11 @@ export class World {
     await this.rest();
   }
 
-  // The kayaks at the jetty, in the fishing port and at the pebble cove, and the catamaran, ready to go.
+  // The kayaks at the jetty, in the fishing port, at the pebble cove, in the harbour and on Bird Island, and the catamaran, ready to go.
   moorBoats() {
     const { createCanoe, createCatamaran } = this.mods.boats, { kayak, catamaran } = this.def.boats; this.wind = new Wind();
     const paddled = ({ color, x, z, yaw }) => Object.assign(new Boat(createCanoe(this.ctx, { color }), x, z, yaw), { board: 'takeKayak', leave: 'leaveKayak' });
-    this.boats = [paddled(kayak), new Catamaran(createCatamaran(this.ctx), catamaran.x, catamaran.z, catamaran.yaw, this.wind), paddled(KAYAK), paddled(COVE_KAYAK), paddled(HARBOUR_KAYAK)];
+    this.boats = [paddled(kayak), new Catamaran(createCatamaran(this.ctx), catamaran.x, catamaran.z, catamaran.yaw, this.wind), paddled(KAYAK), paddled(COVE_KAYAK), paddled(HARBOUR_KAYAK), paddled(BIRD_KAYAK)];
     for (const b of this.boats) this.scene.add(b.object);
     this.water.setBoats?.(this.boats.map((b) => ({ object: b.object, halfLength: b.halfLength, halfWidth: b.halfWidth, hulls: b.rig?.hulls, hullHalfWidth: b.rig?.hullHalfWidth })));
   }
