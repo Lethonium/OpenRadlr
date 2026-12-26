@@ -31,7 +31,7 @@ would neither load in time nor fit into a phone.
   (`island/shape.js`), and level places for houses are cut in (`island/pads.js`).
 - **Finished areas are made by the worker too.** It sows the plants (`island/sow.js`: every cell of 16 m draws its own lots) and
   builds the houses as plain arrays (`island/sites.js`); the page hands them to the graphics card step by step.
-- **Woods and houses from afar.** `ground/crowns.bin` (192 kB) keeps 21,000 trees of the finished areas. From another area
+- **Woods and houses from afar.** `ground/crowns.bin` (264 kB) keeps 30,000 trees of the finished areas. From another area
   each is the picture it is from 170 m on anyway, and a house is a block with its roof, so nothing jumps when an area comes in.
 - **The bay's rim is the island's.** The bay's height file stays as it came, because its lots hang on it, and its plants are
   still drawn on it. When the area is made, the land beyond its water, paths and houses is replaced by the island's own form
@@ -59,6 +59,9 @@ would neither load in time nor fit into a phone.
 - **One sea in two layers.** The water shader already uses all 16 textures a device must offer. So its two maps became
   texture arrays with a coarse layer for the island and a fine one for the area the person is in; `seaLayers.js` is the
   only reader, for the shaders and for the boats.
+- **Sounds ask the land.** The bay's sound read everything from the bay's layout. Now `island/hearing.js` answers for any place
+  how far the water is, what its edge is made of and how close the trees stand: the layout inside the bay, the ground itself
+  elsewhere. `island/soundPlaces.js` lists what makes a sound of its own (masts, roofs, springs, the wind pump, the gulls).
 
 ## Consequences
 
