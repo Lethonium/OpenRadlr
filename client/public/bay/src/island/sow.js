@@ -90,7 +90,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
   const colour = (r, x, z) => { const g = clamp(0.5 + 0.4 * Math.sin(x * 0.031 + z * 0.017) + r.range(-0.5, 0.5)), k = r.range(0.84, 1.12); return tintOf(g, k); };
   const tree = (r, { v, x, z, s, yaw, rank, lot = 0 }) => ({ kind: 'pine', v, x, z, y: field.heightAt(x, z) - 0.05, s, yaw, col: colour(r, x, z), w: skeleton(v).wide * s, rank, lot }); // lot: the share (shareAt) from which on it stands there
   const treeDraft = kept((i, j) => {
-    const r = rng(seedOf(i, j, 2)), out = handTrees(i, j).map((own) => tree(rng(seedOf(Math.round(own.x * 10), Math.round(own.z * 10), 5)), { ...own, rank: -1 })), near = worth(i, j, 0.27, 30, 170), far = lerp(1.3, 1, near); // the few of the distance are the tall ones
+    const r = rng(seedOf(i, j, 2)), out = handTrees(i, j).map((own) => tree(rng(seedOf(Math.round(own.x * 10), Math.round(own.z * 10), 5)), { ...own, rank: -1 })), near = worth(i, j, 0.27, ...(layout.seen?.((i + 0.5) * CELL, (j + 0.5) * CELL) ?? [30, 170])), far = lerp(1.3, 1, near); // the few of the distance are the tall ones
     // where the layout wants the wood closed beside its ways, a second round of trees with high crowns fills the gaps
     const beside = layout.closed && nearRoad((i + 0.5) * CELL, (j + 0.5) * CELL, CLOSED);
     for (let k = 0; k < SPOTS * SPOTS * (beside ? 2 : 1); k++) {
@@ -121,7 +121,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
   return { cell: (i, j) => ({ trees: trees(i, j), shrubs: shrubs(i, j), rocks: rocks(i, j) }) };
 }
 
-/** Everything that grows in an area, and its rocks. At veg 1 never more than 5,000 trees, 8,000 bushes and 3,600 rocks. */
+/** Everything that grows in an area, and its rocks. At veg 1 never more than 7,000 trees, 8,000 bushes and 4,000 rocks. */
 export function sowArea(layout, field, options) {
   const { x, z } = areaOf(layout.id), { cell } = sower(layout, field, options), n = (2 * HALF) / CELL, out = { trees: [], shrubs: [], rocks: [] };
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const own = cell((x - HALF) / CELL + i, (z - HALF) / CELL + j); for (const kind in out) out[kind].push(...own[kind]); }

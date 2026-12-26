@@ -3,7 +3,7 @@
 import { clamp, lerp, makeNoise, rng, smoothstep } from '../../core/noise.js';
 import { areaAt } from '../../island/grid.js';
 import { inGorge } from '../../island/gorge.js';
-import { CLIMB, CROSSING, FOREST_LANE, FOREST_ROUND, LANE_HALF, LANES, nearRoad, ROAD_HALF, trodden, TURNS } from '../../island/roads.js';
+import { CLIMB, CROSSING, FOREST_EAST, FOREST_LANE, FOREST_ROUND, LANE_HALF, LANES, nearRoad, ROAD_HALF, trodden, TURNS } from '../../island/roads.js';
 import { FOREST_WALLS, LANE_WALLS } from '../../island/laneLines.js';
 import { islandShape } from '../../island/shape.js';
 
@@ -62,8 +62,8 @@ const UP = roadway(CLIMB, INTO_TURN, CLIMB.length - INTO_TURN), { bridge: BRIDGE
 export const { laneAt } = UP;
 /** The crossing's. */
 export const crossingAt = OVER.laneAt;
-const FOREST = { 'forest-lane': roadway(FOREST_LANE, 0, FOREST_LANE.length), 'forest-round': roadway(FOREST_ROUND, 0, FOREST_ROUND.length) };
-/** The same for the ways to and on Forest Island: 'forest-lane' or 'forest-round'. */
+const FOREST = { 'forest-lane': roadway(FOREST_LANE, 0, FOREST_LANE.length), 'forest-round': roadway(FOREST_ROUND, 0, FOREST_ROUND.length), 'forest-east-way': roadway(FOREST_EAST, 0, FOREST_EAST.length) };
+/** The same for the ways to and on Forest Island: 'forest-lane', 'forest-round' or 'forest-east-way'. */
 export const wayAt = (road, s) => FOREST[road].laneAt(s, {});
 
 // ---------- the asphalt ----------
@@ -137,13 +137,13 @@ export function cutStretches() {
  */
 export function forestStretches() {
   const cm = (v) => +v.toFixed(2), all = {};
-  for (const [road, { points, length, bridge }] of Object.entries({ 'forest-lane': FOREST_LANE, 'forest-round': FOREST_ROUND })) {
-    const out = (all[road] = []), meets = [...(bridge ? [bridge.from, bridge.to] : []), 0, length];
+  for (const [road, { points, length, bridge }] of Object.entries({ 'forest-lane': FOREST_LANE, 'forest-round': FOREST_ROUND, 'forest-east-way': FOREST_EAST })) {
+    const out = (all[road] = []), meets = [...(bridge ? [bridge.from, bridge.to] : []), 0, length, ...(road === 'forest-round' ? [FOREST_EAST.leaves, FOREST_EAST.joins] : [])];
     for (const side of [-1, 1]) {
       let from = -1, to = -1; const end = () => { if (from >= 0 && to - from > 7) out.push([side, cm(from - 1.5), cm(to + 1.5)]); from = -1; };
       for (const { s, x, z, y } of points) {
-        if (meets.some((m) => Math.abs(m - s) < 16) || (bridge && s > bridge.from && s < bridge.to)) continue; const at = inGorge(x, z); if (at && at.d < at.wide + 6 && at.s < 540) continue;
-        const bank = y - islandShape(...FOREST[road].beside(s, side * (LANE_HALF + 4))), gap = runs.n2(s / 30, (road === 'forest-lane' ? 60 : 80) + side * 9.7); if (bank > 0 ? bank < 1.4 || gap < -0.3 : bank > -1.6 || gap < 0.15) continue;
+        if (meets.some((m) => Math.abs(m - s) < 16) || (bridge && s > bridge.from && s < bridge.to)) continue; const at = inGorge(x, z); if (at && at.d < at.wide + 6 && at.s < 840) continue;
+        const bank = y - islandShape(...FOREST[road].beside(s, side * (LANE_HALF + 4))), gap = runs.n2(s / 30, { 'forest-lane': 60, 'forest-round': 80, 'forest-east-way': 100 }[road] + side * 9.7); if (bank > 0 ? bank < 1.4 || gap < -0.3 : bank > -1.6 || gap < 0.15) continue;
         if (from >= 0 && s - to > 5) end(); if (from < 0) from = s; to = s;
       }
       end();
@@ -154,8 +154,8 @@ export function forestStretches() {
 let across; const FOREST_WAYS = Object.fromEntries(Object.entries(FOREST_WALLS).map(([road, list]) => [road, list.map(([side, from, to]) => ({ from, to, side, off: LANE_WALL }))])), CLIMB_WALLS = () => walled().map((w) => ({ ...w, off: WALL.off })), CROSSING_WALLS = () => (across ??= crossingWalls());
 
 const off = (off, side) => (typeof off === 'number' ? side * off : (s) => side * off(s));
-// What stands beside one road must leave the other free.
-const free = (w, other, half) => !(nearRoad(w.x, w.z, 20, other)?.d < half);
+// What stands beside one road must leave the others free.
+const free = (w, others, half) => [others].flat().every((other) => !(nearRoad(w.x, w.z, 20, other)?.d < half));
 function wallsOf(way, stretches, id, field, other) {
   const walls = [], colliders = []; for (const { from, to, side, off: beside } of stretches) {
     const r = rng(9100 + Math.round(from)); way.chain(from, to, off(beside, side), WALL.piece).forEach((q) => { const shape = Math.floor(r() * WALL_SHAPES), high = q.last ? 0.62 : r.range(0.92, 1.12), turned = r() < 0.5, w = placed(q, field); if (areaAt(w.x, w.z).id !== id || !free(w, other, WALL.off + 1)) return;
@@ -171,10 +171,10 @@ function stonesOf(way, stretches, id, field, other, seed) {
 }
 const asphalt = (way, stretches, id, height, lift, other) => stretches.filter((q) => q.area === id).map(({ from, to }) => ({ from, to, levels: STEPS.map((step) => mesh(way, way.along(from, to, step), height, lift, other)) }));
 
-/** One road inside a square: 'climb', 'crossing', 'forest-lane' or 'forest-round'. The same as makeLane, with empty lists where it does not run. */
+/** One road inside a square: 'climb', 'crossing', 'forest-lane', 'forest-round' or 'forest-east-way'. The same as makeLane, with empty lists where it does not run. */
 export function makeRoad(road, area, field) {
   const { id } = area, ground = (x, z) => field.heightAt(x, z);
-  if (FOREST[road]) return { pieces: [], stones: [], ...wallsOf(FOREST[road], FOREST_WAYS[road], id, field, road === 'forest-lane' ? 'forest-round' : 'forest-lane') }; // all earth and stone: the ground's picture shows them
+  if (FOREST[road]) return { pieces: [], stones: [], ...wallsOf(FOREST[road], FOREST_WAYS[road], id, field, Object.keys(FOREST).filter((name) => name !== road)) }; // all earth and stone: the ground's picture shows them
   if (road === 'climb') {
     const pieces = asphalt(UP, UP.STRETCHES, id, ground, LIFT, 'crossing'); for (const t of TURNS) if (areaAt(t.x, t.z).id === id) { const whole = disc(t, field); pieces.push({ from: t.s, to: t.s, levels: [whole, whole, whole] }); }
     return { pieces, stones: stonesOf(UP, UP.STRETCHES, id, field, 'crossing', 4000), ...wallsOf(UP, CLIMB_WALLS(), id, field, 'crossing') };
@@ -206,6 +206,6 @@ export function laneMap(x0, z0, size, n) {
   const stamp = (cx, cz, r) => { const a = Math.floor((cx - r - x0 + H) / px), b = Math.floor((cz - r - z0 + H) / px), m = Math.ceil((2 * r) / px);
     for (let j = Math.max(0, b); j <= Math.min(n - 1, b + m); j++) for (let i = Math.max(0, a); i <= Math.min(n - 1, a + m); i++) { const o = j * n + i; if (seen[o]) continue; seen[o] = 1; const road = nearRoad(x0 - H + (i + 0.5) * px, z0 - H + (j + 0.5) * px, 9); if (!road) continue; any = true;
       const lane = road.half < ROAD_HALF; out[o * 4] = 255 * (lane ? bare(road, x0 - H + (i + 0.5) * px, z0 - H + (j + 0.5) * px) : 0.8 * smoothstep(5, 2.2, road.d)); if (!lane) out[o * 4 + 2] = 255 * clamp((ROAD_HALF - road.d) / px + 0.5); } };
-  for (const { points } of [CLIMB, CROSSING, FOREST_LANE, FOREST_ROUND]) for (let i = 0; i < points.length; i += 2) if (Math.abs(points[i].x - x0) < H + 8 && Math.abs(points[i].z - z0) < H + 8) stamp(points[i].x, points[i].z, 7); for (const t of TURNS) if (Math.abs(t.x - x0) < H + 16 && Math.abs(t.z - z0) < H + 16) stamp(t.x, t.z, t.r + 5);
+  for (const { points } of [CLIMB, CROSSING, FOREST_LANE, FOREST_ROUND, FOREST_EAST]) for (let i = 0; i < points.length; i += 2) if (Math.abs(points[i].x - x0) < H + 8 && Math.abs(points[i].z - z0) < H + 8) stamp(points[i].x, points[i].z, 7); for (const t of TURNS) if (Math.abs(t.x - x0) < H + 16 && Math.abs(t.z - z0) < H + 16) stamp(t.x, t.z, t.r + 5);
   return any ? out : null;
 }

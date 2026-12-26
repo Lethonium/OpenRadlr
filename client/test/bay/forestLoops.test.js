@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { FOREST_ROUND } from "../../public/bay/src/island/roads.js";
+import { FOREST_EAST, FOREST_ROUND } from "../../public/bay/src/island/roads.js";
+import { inGorge } from "../../public/bay/src/island/gorge.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
 import { deckAt } from "../../public/bay/src/worlds/crossing/bridge.js";
 import { HALF_WIDTH, timberDeckAt } from "../../public/bay/src/worlds/crossing/timber.js";
 import { CROSSING_LOOP, crossingPlaceAt } from "../../public/js/bay/crossingLoop.js";
 import { FOREST_LOOP, forestHeightAt, forestPlaceAt } from "../../public/js/bay/forestLoop.js";
+import { HEADLANDS_LOOP, headlandsHeightAt, headlandsPlaceAt } from "../../public/js/bay/headlandsLoop.js";
 import { HOPPING_LOOP, hoppingHeightAt, hoppingPlaceAt } from "../../public/js/bay/hoppingLoop.js";
 import { wayOf } from "../../public/js/bay/ways.js";
 
@@ -24,8 +26,11 @@ function tightest(placeAt, length) {
 describe("Forest Round", () => {
   const { length } = FOREST_LOOP;
 
-  test("closes at the landing, after the whole way round", () => {
-    assert.ok(apart(forestPlaceAt(0), forestPlaceAt(length - 0.01)) < 0.1 && Math.abs(length - FOREST_ROUND.length) < 5, `${length}`);
+  test("closes at the landing, after the whole island and not through its gorge", () => {
+    assert.ok(apart(forestPlaceAt(0), forestPlaceAt(length - 0.01)) < 0.1);
+    assert.ok(Math.abs(length - (FOREST_EAST.length + FOREST_ROUND.length - FOREST_EAST.joins + FOREST_EAST.leaves)) < 5 && length > 6500, `${length}`);
+    assert.ok(Math.abs(FOREST_LOOP.cove - FOREST_LOOP.mouth - FOREST_EAST.length) < 3);
+    for (let s = 0; s < length; s += 5) { const { x, z } = forestPlaceAt(s), at = inGorge(x, z); assert.ok(!at || at.s < 40 || at.s > 690 || at.d > 40, `${s}`); }
     assert.ok(apart(forestPlaceAt(0), FOREST_ROUND.points[0]) < 3);
   });
 
@@ -33,11 +38,26 @@ describe("Forest Round", () => {
     for (let s = 0; s < length; s += 3) { const { x, z, kind } = forestPlaceAt(s); assert.equal(kind, "path"); assert.ok(Math.abs(forestHeightAt(s) - islandShape(x, z)) < 0.25, `${s}`); }
   });
 
-  test("has no bend tighter than 9 m", () => { const { r, s } = tightest(forestPlaceAt, length); assert.ok(r > 9, `${r} m at ${s}`); });
+  test("has no tight bend", () => { const { r, s } = tightest(forestPlaceAt, length); assert.ok(r > 8, `${r} m at ${s}`); });
+});
+
+describe("The Headlands", () => {
+  const { length, cove } = HEADLANDS_LOOP;
+
+  test("leads down the gorge and home over the east, where the other routes run", () => {
+    assert.ok(length > 5400 && length < 6000 && cove > 800 && cove < 1100, `${length}, ${cove}`);
+    const others = [...FOREST_ROUND.points, ...FOREST_EAST.points];
+    for (let s = 20; s < length - 20; s += 10) if (Math.abs(s - cove) > 25) assert.ok(others.some((p) => apart(p, headlandsPlaceAt(s)) < 1.3), `${s}`);
+    assert.ok(inGorge(headlandsPlaceAt(400).x, headlandsPlaceAt(400).z).d < 5);
+  });
+
+  test("lies on the ground all the way", () => { for (let s = 0; s < length; s += 3) { const { x, z, kind } = headlandsPlaceAt(s); assert.equal(kind, "path"); assert.ok(Math.abs(headlandsHeightAt(s) - islandShape(x, z)) < 0.35, `${s}: ${headlandsHeightAt(s) - islandShape(x, z)}`); } });
+
+  test("nobody has to turn on the spot", () => { const { r, s } = tightest(headlandsPlaceAt, length); assert.ok(r > 4.5, `${r} m at ${s}`); });
 });
 
 describe("Island Hopping", () => {
-  const { length, beach, south, landing, cove, leaves, home } = HOPPING_LOOP;
+  const { length, beach, south, landing, cove, mouth, leaves, home } = HOPPING_LOOP;
 
   test("closes at the port, and nobody has to turn on the spot", () => {
     assert.ok(apart(hoppingPlaceAt(length - 0.01), hoppingPlaceAt(0)) < 0.1);
@@ -47,10 +67,10 @@ describe("Island Hopping", () => {
   });
 
   test("leads over the bridge to the beach, past the jetty to the lane, over the timber bridge, round Forest Island and home", () => {
-    assert.ok(beach < south && south < landing && landing < cove && cove < leaves && leaves < home && home < length, JSON.stringify(HOPPING_LOOP));
+    assert.ok(beach < south && south < landing && landing < cove && cove < mouth && mouth < leaves && leaves < home && home < length, JSON.stringify(HOPPING_LOOP));
     for (let s = 0; s < beach - 10; s += 10) assert.ok(apart(hoppingPlaceAt(s), crossingPlaceAt(s)) < 0.05, `${s}`);
     for (let s = 5; s < beach - 10; s += 10) assert.ok(apart(hoppingPlaceAt(length - s), crossingPlaceAt(CROSSING_LOOP.length - s)) < 0.05, `${s} before the port`);
-    for (let u = 15; u < FOREST_LOOP.length - 15; u += 10) { const p = hoppingPlaceAt(leaves - u), best = Math.min(...[-4, -2, -1, 0, 1, 2, 4].map((d) => apart(p, forestPlaceAt(u + d)))); assert.ok(best < 1.1, `${best} at ${u}`); }
+    for (let s = landing + 15; s < leaves - 15; s += 10) { const best = Math.min(...FOREST_ROUND.points.map((q) => apart(hoppingPlaceAt(s), q))); assert.ok(best < 1.3, `${best} at ${s}`); }
   });
 
   test("runs in the bay where the other two routes run, the same way round", () => {

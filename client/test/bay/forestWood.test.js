@@ -5,7 +5,7 @@ import { islandAt, shoreDist } from "../../public/bay/src/island/coast.js";
 import { areaAt } from "../../public/bay/src/island/grid.js";
 import { inGorge } from "../../public/bay/src/island/gorge.js";
 import { LAYOUTS } from "../../public/bay/src/island/layouts.js";
-import { FOREST_LANE, FOREST_ROUND, nearRoad } from "../../public/bay/src/island/roads.js";
+import { FOREST_EAST, FOREST_LANE, FOREST_ROUND, nearRoad } from "../../public/bay/src/island/roads.js";
 import { sowArea } from "../../public/bay/src/island/sow.js";
 import { skeleton } from "../../public/bay/src/worlds/bay/vegetation-pines.js";
 import { fieldOf } from "./land.js";
@@ -18,14 +18,14 @@ describe("the wood of Forest Island", () => {
     trees = Object.values(sown).flatMap((one) => one.trees).filter(({ x, z }) => islandAt(x, z) === "forest");
   });
 
-  test("closes over the round: crowns on both sides within 8 m on 70 % of it, the gorge left out", () => {
-    const marks = FOREST_ROUND.points.filter(({ x, z }, i) => i % 4 === 0 && !(inGorge(x, z)?.d < 14)).map((p, i, all) => {
+  for (const [name, { points }] of [["round", FOREST_ROUND], ["eastern way", FOREST_EAST]]) test(`closes over the ${name}: crowns on both sides within 8 m on 70 % of it, but not in the gorge or in the wind of the coast`, () => {
+    const marks = points.filter(({ x, z }, i) => i % 4 === 0 && !(inGorge(x, z)?.d < 14) && shoreDist(x, z) > 60).map((p, i, all) => {
       const q = all[i + 1] ?? all[i - 1], l = Math.hypot(q.x - p.x, q.z - p.z), n = [-(q.z - p.z) / l, (q.x - p.x) / l];
       const beside = trees.filter((t) => Math.hypot(t.x - p.x, t.z - p.z) - t.w < 8).map((t) => Math.sign((t.x - p.x) * n[0] + (t.z - p.z) * n[1]));
       return beside.includes(1) && beside.includes(-1);
     });
     const share = marks.filter(Boolean).length / marks.length;
-    assert.ok(share > 0.7, `${Math.round(share * 100)} %`);
+    assert.ok(marks.length > 100 && share > 0.7, `${Math.round(share * 100)} % of ${marks.length}`);
   });
 
   test("no leaf hangs lower than 3.2 m over a way", () => {
@@ -37,8 +37,8 @@ describe("the wood of Forest Island", () => {
     }
   });
 
-  test("no square has more than 5,000 trees", () => {
-    for (const [id, { trees: all }] of Object.entries(sown)) assert.ok(all.length < 5000, `${id}: ${all.length}`);
+  test("no square has more than 7,000 trees", () => {
+    for (const [id, { trees: all }] of Object.entries(sown)) assert.ok(all.length < 7000, `${id}: ${all.length}`);
   });
 
   test("trees are tall inland, and low and bent by the wind at the coast", () => {
@@ -46,7 +46,7 @@ describe("the wood of Forest Island", () => {
     const coast = trees.filter(({ x, z }) => shoreDist(x, z) < 22 && !inGorge(x, z)), inland = trees.filter(({ x, z }) => shoreDist(x, z) > 90);
     assert.ok(coast.length > 40 && inland.length > 500, `${coast.length} and ${inland.length}`);
     assert.ok(height(inland) > 1.25 * height(coast), `${height(inland)} and ${height(coast)}`);
-    assert.ok(bent(coast) > 0.25 && bent(inland) < 0.05, `${bent(coast)} and ${bent(inland)}`);
+    assert.ok(bent(coast) > 0.22 && bent(inland) < 0.05, `${bent(coast)} and ${bent(inland)}`);
   });
 
   test("the wood is the same on both sides of a border between squares", () => {

@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BAY_LOADING, BAY_SPOTS, CLIMB_LOADING, CLIMB_SPOTS, CROSSING_LOADING, CROSSING_SPOTS, FOREST_LOADING, FOREST_SPOTS, HOPPING_LOADING, HOPPING_SPOTS, SCENERY_GROUPS, bayStretches, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
+import { BAY_LOADING, BAY_SPOTS, CLIMB_LOADING, CLIMB_SPOTS, CROSSING_LOADING, CROSSING_SPOTS, FOREST_LOADING, FOREST_SPOTS, HEADLANDS_LOADING, HEADLANDS_SPOTS, HOPPING_LOADING, HOPPING_SPOTS, SCENERY_GROUPS, bayStretches, beginVariant, benchSpots, benchVariants, currentVariant, finished, isBaseline, recordVariant, resumeRun, startRun } from "../public/js/bench/benchPlan.js";
 import { areaAt, wantedAreas } from "../public/bay/src/island/grid.js";
 import { CLIMB_LOOP, climbPlaceAt } from "../public/js/bay/climbLoop.js";
 import { CROSSING_LOOP, crossingPlaceAt } from "../public/js/bay/crossingLoop.js";
 import { FOREST_LOOP, forestPlaceAt } from "../public/js/bay/forestLoop.js";
+import { HEADLANDS_LOOP, headlandsPlaceAt } from "../public/js/bay/headlandsLoop.js";
 import { HOPPING_LOOP, hoppingPlaceAt } from "../public/js/bay/hoppingLoop.js";
 import { placeAt } from "../public/js/bay/pathLoop.js";
 
@@ -203,6 +204,7 @@ test("where the loading over the bridge is measured, the port's area is wanted b
 
 for (const [id, spots, loading, placeAt, length, seen] of [
   ["forest-round", FOREST_SPOTS, FOREST_LOADING, forestPlaceAt, FOREST_LOOP.length, ["bay-south", "forest"]],
+  ["the-headlands", HEADLANDS_SPOTS, HEADLANDS_LOADING, headlandsPlaceAt, HEADLANDS_LOOP.length, ["bay-south", "forest"]],
   ["island-hopping", HOPPING_SPOTS, HOPPING_LOADING, hoppingPlaceAt, HOPPING_LOOP.length, ["village", "bay", "bay-south"]],
 ]) test(`a run on ${id} has its own spots, and the area it loads is wanted but not under the wheels`, () => {
   assert.deepEqual(bayStretches(length, 121, null, id), [...spots.map((at) => ({ at, reload: null })), { ...loading }]);

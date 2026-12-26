@@ -4,6 +4,7 @@ import { TIMBER_FREE, TIMBER_SITES, timberForm } from '../crossing/timber.js';
 import { PATH_FREE, pathTrod } from './arch.js';
 import { BURNER_FREE, burnt, clearingSites } from './burners.js';
 import { deadwoodFree, deadwoodSites, youngTrees } from './deadwood.js';
+import { EAST_FREE, eastSites } from './east.js';
 import { GORGE_FREE, GORGE_ROCKS, gorgeSites } from './gorge.js';
 import { forestLife } from './life.js';
 import { CLEARING, GREAT_PINE, OAK } from './plan.js';
@@ -13,7 +14,7 @@ import { withForest } from './wood.js';
 const ID = 'bay-south';
 export default areaLayout({
   id: ID, ...withForest(), life: forestLife,
-  free: [...TIMBER_FREE, ...GORGE_FREE, ...PATH_FREE.filter(({ z }) => z < 1925), ...BURNER_FREE.filter(({ z }) => z < 1920), ...LANDING_FREE, ...OAK_FREE, ...deadwoodFree(ID)],
-  sites: [...TIMBER_SITES, ...gorgeSites(true), ...clearingSites, ...LANDING_SITES, ...OAK_SITES, ...deadwoodSites(ID)], rocks: GORGE_ROCKS, trees: [...LANDING_TREES, ...OAK_TREES, ...youngTrees(ID)], afar: [timberForm],
+  free: [...TIMBER_FREE, ...GORGE_FREE, ...PATH_FREE.filter(({ z }) => z < 1925), ...BURNER_FREE.filter(({ z }) => z < 1920), ...LANDING_FREE, ...OAK_FREE, ...EAST_FREE.filter(({ z }) => z < 1920), ...deadwoodFree(ID)],
+  sites: [...TIMBER_SITES, ...gorgeSites(true), ...clearingSites, ...LANDING_SITES, ...OAK_SITES, ...eastSites(true), ...deadwoodSites(ID)], rocks: GORGE_ROCKS, trees: [...LANDING_TREES, ...OAK_TREES, ...youngTrees(ID)], afar: [timberForm],
   trod: [pathTrod, { x: CLEARING.x, z: CLEARING.z, r: 14, at: burnt }, { x: GREAT_PINE.x, z: GREAT_PINE.z, r: 5, at: landingTrod }, { x: OAK.x, z: OAK.z, r: 14, at: oakTrod }],
 });

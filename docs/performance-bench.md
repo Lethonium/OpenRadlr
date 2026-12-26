@@ -27,8 +27,9 @@ start one of four runs:
   hairpins, the summit and the way down. It ends with the village taken away and made anew while the rider comes down to it.
   With `?route=over-the-bridge` it measures the olive terraces, the high bridge, the ridge, the coast path and the way down
   to the port, which is taken away and made anew at the end.
-  With `?route=forest-round` it measures the coast path, the gorge, the pebble cove and the charcoal burners' clearing on
-  Forest Island, with `?route=island-hopping` the high bridge, the bay, the timber bridge and the gorge in one ride.
+  With `?route=forest-round` it measures the north coast, the climb through the wood, the ridge, the quarry and the neck of
+  Forest Island, with `?route=the-headlands` its gorge, the pebble cove and the ridge the other
+  way round, with `?route=island-hopping` the high bridge, the bay, the timber bridge and the gorge in one ride.
 
 Medium is the floor of the look (Low does not look like the game), so the effects and scenery runs measure at
 Medium: what Medium has to give up, and what it can keep, on each device.

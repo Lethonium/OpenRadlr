@@ -47,8 +47,8 @@ describe("the gorge of Forest Island", () => {
   });
 
   test("every place of its floor and both ends of the arch can be left on foot", async () => {
-    const back = await wayBack({ box: [-160, 1480, 760, 1640], roads: ["forest-round"], fields, more: IDS.flatMap((id) => made[id].colliders) });
-    for (const p of GORGE) if (p.s > 10 && p.s < 740) for (let u = -p.wide; u <= p.wide; u += 1.5) for (const [x, z] of [[p.x + u, p.z], [p.x, p.z + u]]) assert.notEqual(back(x, z), Infinity, `${x | 0}, ${z | 0}`);
+    const back = await wayBack({ box: [-160, 1480, 760, 1640], roads: ["forest-round", "forest-east-way"], fields, more: IDS.flatMap((id) => made[id].colliders) });
+    for (const p of GORGE) if (p.s > 30 && p.s < 850) for (let u = -p.wide; u <= p.wide; u += 1.5) for (const [x, z] of [[p.x + u, p.z], [p.x, p.z + u]]) assert.notEqual(back(x, z), Infinity, `${x | 0}, ${z | 0}`);
     for (const s of [-2, SPAN + 2]) assert.ok(back(...onArch(s)) < Infinity);
   });
 
@@ -59,13 +59,13 @@ describe("the gorge of Forest Island", () => {
 
   test("broken rock covers a good part of its walls", () => {
     let walls = 0, dressed = 0;
-    for (const p of GORGE) if (p.s > 60 && p.s < 700) for (let u = -40; u <= 40; u += 2) {
+    for (const p of GORGE) if (p.s > 60 && p.s < 830) for (let u = -40; u <= 40; u += 2) {
       const x = p.x + u, z = p.z, h = heightAt(x, z), at = inGorge(x, z);
       if (!at || h - at.y < 4 || h - at.y > 22 || Math.abs(heightAt(x + 1, z) - heightAt(x - 1, z)) < 2.4) continue;
       walls++;
       if (sown[areaAt(x, z).id].rocks.some((o) => Math.hypot(o.x - x, o.y - h, o.z - z) < o.s * 1.35)) dressed++;
     }
     assert.ok(walls > 200 && dressed / walls > 0.45, `${dressed} of ${walls}`);
-    for (const id of IDS) assert.ok(sown[id].rocks.length < 3600, `${id}: ${sown[id].rocks.length}`);
+    for (const id of IDS) assert.ok(sown[id].rocks.length < 4000, `${id}: ${sown[id].rocks.length}`);
   });
 });

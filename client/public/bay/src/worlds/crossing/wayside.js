@@ -1,5 +1,5 @@
 // What stands beside the ways between the islands: signposts at their ends, a bench above the strait, and a wayside shrine where the bay comes into view.
-import { CROSSING, FOREST_LANE, FOREST_ROUND, LANE_HALF, TURNS } from '../../island/roads.js';
+import { CROSSING, FOREST_EAST, FOREST_LANE, FOREST_ROUND, LANE_HALF, TURNS } from '../../island/roads.js';
 import { SQUARE_AT } from '../../island/climbLine.js';
 import { crossingAt, wayAt } from '../road/make.js';
 import { C, WALLS } from '../bay/buildings-kit.js';
@@ -15,7 +15,7 @@ export const STRAIT = { ...beside(690, LANE_HALF + 1.6), yaw: 1.95 }, SHRINE = b
 const BRIDGE = crossingAt((CROSSING.bridge.from + CROSSING.bridge.to) / 2, {});
 const mid = ({ points }, s) => { const { x, z } = points.find((p) => p.s >= s); return [x, z]; };
 /** The arms of the signposts: what is written on them and where they point. */
-export const SIGN_TO = { summit: ['Summit', SUMMIT.x, SUMMIT.z], bridge: ['High Bridge', BRIDGE.x, BRIDGE.z], village: ['Village', ...SQUARE_AT], port: ['Fishing Port', PORT.x, PORT.z], bay: ['The Bay', -90, 200], jetty: ['The Jetty', -105, 190], beach: ['Beach', -226, 30], timber: ['Timber Bridge', ...mid(FOREST_LANE, (FOREST_LANE.bridge.from + FOREST_LANE.bridge.to) / 2)], forest: ['Forest Island', ...mid(FOREST_LANE, FOREST_LANE.length)], gorge: ['The Gorge', ...mid(FOREST_ROUND, 380)], cove: ['Pebble Cove', ...mid(FOREST_ROUND, 1060)], neck: ['The Neck', ...mid(FOREST_ROUND, 2160)] };
+export const SIGN_TO = { summit: ['Summit', SUMMIT.x, SUMMIT.z], bridge: ['High Bridge', BRIDGE.x, BRIDGE.z], village: ['Village', ...SQUARE_AT], port: ['Fishing Port', PORT.x, PORT.z], bay: ['The Bay', -90, 200], jetty: ['The Jetty', -105, 190], beach: ['Beach', -226, 30], timber: ['Timber Bridge', ...mid(FOREST_LANE, (FOREST_LANE.bridge.from + FOREST_LANE.bridge.to) / 2)], forest: ['Forest Island', ...mid(FOREST_LANE, FOREST_LANE.length)], gorge: ['The Gorge', ...mid(FOREST_ROUND, 640)], cove: ['Pebble Cove', ...mid(FOREST_ROUND, 1190)], neck: ['The Neck', ...mid(FOREST_ROUND, 2280)], headlands: ['The Headlands', ...mid(FOREST_EAST, 2600)] };
 function forkPost(K, { heightfield }) { signpost(K, heightfield, FORK_POST.x, FORK_POST.z, [SIGN_TO.bridge, SIGN_TO.bay, SIGN_TO.village, SIGN_TO.port]); }
 function coastPost(K, { heightfield }) { signpost(K, heightfield, COAST_POST.x, COAST_POST.z, [SIGN_TO.jetty, SIGN_TO.beach, SIGN_TO.bridge, SIGN_TO.village]); }
 /** Where the lane to Forest Island leaves The Bay's south path. */

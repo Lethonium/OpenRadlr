@@ -6,7 +6,7 @@ import { SIGN_TO } from '../crossing/wayside.js';
 import { beside, BOATHOUSE } from './plan.js';
 import { trunk } from './plants.js';
 
-const RUBBLE = [.58, .5, .39], COVE_POST = beside(1003, -2.7), HEARTH = [97.6, 2246.4], RACK = [106.6, 2243.4];
+const RUBBLE = [.58, .5, .39], COVE_POST = beside(1184, 2.9), HEARTH = [97.6, 2246.4], RACK = [106.6, 2243.4];
 function boathouse(K) {
   const { x, z, y, yaw, w, l } = BOATHOUSE, { s: g, a } = K, hw = w / 2, hl = l / 2; K.frame(x, y, z, yaw, 0);
   block(K, { x0: -hw, x1: hw, z0: -hl, z1: hl, eave: 2.65, pitch: .5, ridge: 'z', color: RUBBLE, ops: { f: [{ a0: -1.4, a1: 1.4, y0: 0, y1: 2.5, arch: .8 }], r: [{ a0: -.35, a1: .35, y0: 1.25, y1: 1.95 }], b: [{ a0: -.3, a1: .3, y0: 2.55, y1: 3.1 }] }, inner: { id: 0, ch: 'stone', color: [.5, .43, .34], occ: .42, open: true, step: 1.4 } });
@@ -35,6 +35,6 @@ function hearth(K, { heightfield: hf }) {
   for (const [t, l] of [[.5, 1.1], [2.5, 1.3], [4.6, 1.2]]) { const c = Math.cos(t), s = Math.sin(t), at = (u) => { const X = c * 1.75 - s * u, Z = s * 1.75 + c * u; return [X, hf.heightAt(x + X, z + Z) - y + .2, Z]; }, m = at(0); trunk(g, [at(-l), m, at(l)], .22, .17, { stubs: 2 }); g.box(m[0], m[1] - .1, m[2], .2, .28, l, -t); for (const u of [-.45, .45]) { const p = at(u); g.seat(p[0], p[1] + .19, p[2], Math.atan2(c, s), 'bench'); } }
   K.frame(0, 0, 0, 0, 0);
 }
-function covePost(K, { heightfield }) { signpost(K, heightfield, COVE_POST.x, COVE_POST.z, [SIGN_TO.cove, SIGN_TO.gorge, SIGN_TO.neck]); }
+function covePost(K, { heightfield }) { signpost(K, heightfield, COVE_POST.x, COVE_POST.z, [SIGN_TO.gorge, SIGN_TO.headlands, SIGN_TO.neck]); }
 export const COVE_SITES = [['forest-boathouse', 5601, boathouse], ['forest-nets', 5611, nets], ['forest-hearth', 5621, hearth], ['forest-cove-post', 5631, covePost]];
 export const COVE_FREE = [...[-2.4, 0, 2.4].map((v) => ({ x: BOATHOUSE.x, z: BOATHOUSE.z + v, r: 3.6 })), { x: RACK[0], z: RACK[1], r: 4 }, { x: HEARTH[0], z: HEARTH[1], r: 2.8 }, { x: 104, z: 2256, r: 4 }, { x: 98.6, z: 2253.4, r: 2.6 }, { x: 116.8, z: 2253.2, r: 3 }, { x: COVE_POST.x, z: COVE_POST.z, r: 1.1 }];

@@ -1,21 +1,21 @@
-// What a wood is made of besides its trees: every hundred and fifty metres beside the round something has fallen, been sawn off or come up anew.
+// What a wood is made of besides its trees: every hundred and fifty metres beside the ways something has fallen, been sawn off or come up anew.
 import { rng } from '../../core/noise.js';
-import { FOREST_ROUND, LANE_HALF, nearRoad } from '../../island/roads.js';
+import { FOREST_EAST, FOREST_ROUND, LANE_HALF, nearRoad } from '../../island/roads.js';
 import { inGorge } from '../../island/gorge.js';
 import { islandShape } from '../../island/shape.js';
 import { areaAt } from '../../island/grid.js';
 import { FOOTPATH } from './arch.js';
-import { beside, COVE_PATH, FOREST_PADS, LOOKOUT_PATH } from './plan.js';
+import { beside, besideEast, COVE_PATH, FOREST_PADS, LOOKOUT_PATH } from './plan.js';
 import { fern, stump, trunk } from './plants.js';
 
 const EVERY = 146;
-const off = (x, z, r) => [FOOTPATH, COVE_PATH, LOOKOUT_PATH].every((path) => path.every(([a, b]) => Math.hypot(a - x, b - z) > r)); // beside the footpaths
+const clear = (x, z, r) => [FOOTPATH, COVE_PATH, LOOKOUT_PATH].every((path) => path.every(([a, b]) => Math.hypot(a - x, b - z) > r)); // beside the footpaths
 /** Each with a free place beside the way: where, and which way a trunk lies there. */
 const SPOTS = (() => {
-  const out = []; for (let k = 0; k < Math.floor(FOREST_ROUND.length / EVERY); k++) {
+  const out = [], all = Math.floor(FOREST_ROUND.length / EVERY); for (let k = 0; k < all + Math.floor(FOREST_EAST.length / EVERY); k++) {
     const r = rng(900 + k); for (let tries = 0; tries < 30; tries++) {
-      const s = 30 + k * EVERY + r.range(-45, 45), p = beside((s + FOREST_ROUND.length) % FOREST_ROUND.length, (r() < .5 ? -1 : 1) * r.range(6.5, 11)), h = islandShape(p.x, p.z), at = inGorge(p.x, p.z);
-      const uneven = Math.max(...[[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].map(([a, b]) => Math.abs(islandShape(p.x + a, p.z + b) - h))); if (uneven > 1.3 || h < 4 || (at && at.d < at.wide + 6 && at.s < 560) || nearRoad(p.x, p.z, LANE_HALF + 3.6) || FOREST_PADS.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 16) || !off(p.x, p.z, 7) || out.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 60)) continue;
+      const s = 30 + (k < all ? k : k - all) * EVERY + r.range(-45, 45), off = (r() < .5 ? -1 : 1) * r.range(6.5, 11), p = k < all ? beside((s + FOREST_ROUND.length) % FOREST_ROUND.length, off) : besideEast(Math.max(0, s), off), h = islandShape(p.x, p.z), at = inGorge(p.x, p.z);
+      const uneven = Math.max(...[[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].map(([a, b]) => Math.abs(islandShape(p.x + a, p.z + b) - h))); if (uneven > 1.3 || h < 4 || (at && at.d < at.wide + 6 && at.s < 850) || nearRoad(p.x, p.z, LANE_HALF + 3.6) || FOREST_PADS.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 16) || !clear(p.x, p.z, 7) || out.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 60)) continue;
       out.push(Object.freeze({ x: p.x, z: p.z, turn: Math.atan2(p.dx, p.dz) + r.range(-.5, .5), k, area: areaAt(p.x, p.z).id })); break; } }
   return Object.freeze(out);
 })();
@@ -31,4 +31,4 @@ const mine = (area) => SPOTS.filter((p) => p.area === area);
 export const deadwoodSites = (area) => mine(area).map((p) => [`forest-dead-${p.k}`, 5801 + p.k * 7, spot, p]);
 export const deadwoodFree = (area) => mine(area).map(({ x, z }) => ({ x, z, r: 2.4, grass: true }));
 /** Young pines beside them, where light falls in. */
-export const youngTrees = (area) => mine(area).flatMap(({ x, z, k }) => { const r = rng(300 + k); return Array.from({ length: 4 }, () => { const t = r() * 6.283, d = r.range(3.2, 5); return { v: 0, x: x + Math.cos(t) * d, z: z + Math.sin(t) * d, s: r.range(.32, .72), yaw: r() * 6.283 }; }); }).filter(({ x, z }) => !nearRoad(x, z, LANE_HALF + 2.2) && areaAt(x, z).id === area && off(x, z, 5));
+export const youngTrees = (area) => mine(area).flatMap(({ x, z, k }) => { const r = rng(300 + k); return Array.from({ length: 4 }, () => { const t = r() * 6.283, d = r.range(3.2, 5); return { v: 0, x: x + Math.cos(t) * d, z: z + Math.sin(t) * d, s: r.range(.32, .72), yaw: r() * 6.283 }; }); }).filter(({ x, z }) => !nearRoad(x, z, LANE_HALF + 2.2) && areaAt(x, z).id === area && clear(x, z, 5));

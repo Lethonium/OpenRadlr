@@ -5,7 +5,7 @@ import { melt } from './coast.js';
 const N = makeNoise(911);
 
 // From the north coast to the pebble cove: x, z, height of the floor, half its width.
-const GIVEN = [[74, 1536, 9, 12], [62, 1580, 14.5, 8], [36, 1622, 21, 5.5], [12, 1666, 26.5, 4], [4, 1708, 31, 3.6], [17, 1748, 33.5, 5.5], [14, 1790, 33.5, 9], [30, 1828, 31, 5], [66, 1858, 27.5, 3.5], [92, 1894, 23.5, 4], [90, 1938, 19.5, 7], [100, 1986, 15.5, 4.2], [128, 2034, 12, 5], [142, 2084, 9, 9], [132, 2136, 6.6, 7], [114, 2184, 4.6, 11], [106, 2226, 2.9, 17], [102, 2262, 0.6, 23], [98, 2310, -5, 28]];
+const GIVEN = [[74, 1536, 13.6, 12], [67, 1576, 15.4, 9], [42, 1603, 17.6, 7], [8, 1615, 19.4, 6], [-17, 1643, 21.6, 6.5], [-9, 1679, 24, 5], [21, 1702, 26.4, 6], [29, 1738, 27.5, 7.5], [14, 1766, 28.3, 9], [14, 1792, 28.4, 9.5], [32, 1828, 28.2, 6], [66, 1858, 27, 3.8], [92, 1894, 25.4, 4.2], [82, 1930, 23.4, 7.5], [98, 1963, 21.5, 8], [134, 1977, 19.6, 6], [146, 2010, 17.7, 8], [121, 2036, 15.9, 6.5], [107, 2066, 14.3, 5], [124, 2091, 12.8, 8], [143, 2108, 11.4, 9], [149, 2128, 10, 9], [136, 2148, 8.6, 9], [112, 2166, 7, 11], [103, 2192, 5.2, 14], [106, 2226, 2.9, 17], [102, 2262, 0.6, 23], [98, 2310, -5, 28]];
 const PIECES = 8;
 /** The middle of its floor: {x, z, y: the floor's height, wide: half its width, s: metres from the north}. */
 export const GORGE = Object.freeze((() => {
@@ -30,7 +30,7 @@ export function inGorge(x, z) {
 }
 
 /** A pool in the wide chamber, where water drips from the eastern wall: its middle, its radius, the ground around it and the water's height. */
-export const POOL = Object.freeze({ x: 26.6, z: 1784, r: 3.4, y: 32, water: 31.78 });
+export const POOL = Object.freeze({ x: 26.6, z: 1784, r: 3.4, y: 28.5, water: 28.28 });
 const BED = 7.5; // from ledge to ledge (m of height)
 /** The walls as the limestone breaks: steep faces with ledges between them, not at the same height everywhere. */
 function beds(x, z, rise) { const dip = 2.4 * N.fbm(x * 0.012 + 5, z * 0.012, 2) + 0.7 * N.n2(x * 0.09, z * 0.09), t = (rise + dip) / BED, bed = Math.floor(t), f = t - bed, stepped = lerp(f, smoothstep(0.16, 0.84, f), 0.85); return Math.max(0, lerp(rise, (bed + stepped) * BED - dip, smoothstep(2, 7, rise))); }

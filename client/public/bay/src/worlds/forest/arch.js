@@ -1,5 +1,5 @@
 // The old stone arch over the gorge of Forest Island, and the footpath that leads from the south coast over the island's ridge to it. Beyond it lies
-// the wood in the east, which nobody reaches in another way. Measures along it (s) begin at its western end, across it (w) right of the way east is above 0.
+// the wood in the east. Measures along it (s) begin at its western end, across it (w) right of the way east is above 0.
 import { clamp, lerp, smoothstep } from '../../core/noise.js';
 
 const A = [70.9, 1883.2], Z = [90.4, 1868.3];
@@ -13,9 +13,9 @@ export function archDeckAt(x, z) { const s = (x - A[0]) * UX + (z - A[1]) * UZ, 
 const SPRINGS = deck(MID) - CROWN - R, soffit = (s) => (Math.abs(s - MID) < R ? SPRINGS + Math.sqrt(R * R - (s - MID) ** 2) : null);
 
 /** The footpath: from the round to the arch, the way feet find it. */
-export const FOOTPATH = Object.freeze([[-69.5, 2079.5], [-63, 2077], [-60, 2073], [-54, 2069.5], [-49, 2066.5], [-48.8, 2060], [-44.5, 2058], [-38.5, 2057], [-33.5, 2053.5], [-29.5, 2049], [-25.5, 2041], [-23, 2034], [-17.5, 2029.5], [-12.5, 2030], [-9.5, 2025.5], [-8.5, 2019], [-3, 2015], [4, 2010.5], [10, 2005], [13, 1996], [16, 1982], [18.5, 1970], [21.5, 1958], [21.5, 1948], [17, 1940.5], [14, 1933], [13.5, 1926], [16.5, 1919], [22, 1912.5], [30, 1908], [37, 1901], [42.5, 1893.5], [48, 1885.5], [55, 1883], [61, 1882.6], [66, 1881.6], [69.7, 1882.6]]);
+export const FOOTPATH = Object.freeze([[-114, 2051], [-107, 2054], [-99, 2058], [-91, 2062], [-83, 2066], [-74, 2069], [-66, 2069.5], [-58, 2069.3], [-49, 2066.5], [-48.8, 2060], [-44.5, 2058], [-38.5, 2057], [-33.5, 2053.5], [-29.5, 2049], [-25.5, 2041], [-23, 2034], [-17.5, 2029.5], [-12.5, 2030], [-9.5, 2025.5], [-8.5, 2019], [-3, 2015], [4, 2010.5], [10, 2005], [13, 1996], [16, 1982], [18.5, 1970], [21.5, 1958], [21.5, 1948], [17, 1940.5], [14, 1933], [13.5, 1926], [16.5, 1919], [22, 1912.5], [30, 1908], [37, 1901], [42.5, 1893.5], [48, 1885.5], [55, 1883], [61, 1882.6], [66, 1881.6], [69.7, 1882.6]]);
 const near = (x, z) => { let d = 99; for (let i = 1; i < FOOTPATH.length; i++) { const [a, b] = [FOOTPATH[i - 1], FOOTPATH[i]], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return d; };
-export const pathTrod = { x: 0, z: 1980, r: 125, at: (x, z) => smoothstep(1.15, .25, near(x, z)) };
+export const pathTrod = { x: 0, z: 1980, r: 140, at: (x, z) => smoothstep(1.15, .25, near(x, z)) };
 /** Nothing grows on it. */
 export const PATH_FREE = FOOTPATH.flatMap((b, i) => { if (!i) return []; const a = FOOTPATH[i - 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.4)); return Array.from({ length: n }, (_, k) => ({ x: lerp(a[0], b[0], (k + 1) / n), z: lerp(a[1], b[1], (k + 1) / n), r: 1.35 })); });
 export const ARCH_FREE = [0, 3, 6, 9, 12, 15, 18, 21, 24.5].map((s) => { const [x, z] = onArch(s); return { x, z, r: s > 3 && s < 21 ? 2.6 : 2, grass: true }; });

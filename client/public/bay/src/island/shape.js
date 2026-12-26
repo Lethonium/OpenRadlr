@@ -4,7 +4,7 @@ import { BAY_GROUND } from '../worlds/bay/ground.js';
 import { melt, shoreDist } from './coast.js';
 import { areaOf, HALF, outside } from './grid.js';
 import { massifHeight, SUMMIT } from './massif.js';
-import { gorgeCut } from './gorge.js';
+import { gorgeCut, inGorge } from './gorge.js';
 import { CROSSING, crossingKind, FOREST_LANE, nearRoad, TURNS } from './roads.js';
 import { levelled, levelledForest } from './pads.js';
 import { faces, mountainBank, plainHeight, roadAsks } from './sketch.js';
@@ -102,10 +102,13 @@ function banked(x, z, h) {
 }
 
 const SHOULDER = 5.8; // metres from the way's middle: so wide that one can still get back up from its edge
-/** Beside the ways of Forest Island: a bank where the ground rises, a shoulder where it falls away, and everything over within LANE_REACH. */
+/** Beside the ways of Forest Island, how steeply the ground rises where it was cut: in the gorge and beside the lane that leads there as rock does, elsewhere as an old hollow way's sides, worn and gentle; and how far from the middle all is over. */
+const SIDES = { gorge: 1.5, wood: 0.8, over: 20 };
+/** Beside the ways of Forest Island: a bank where the ground rises, a shoulder where it falls away. */
 function trail(x, z, h) {
-  const road = nearRoad(x, z, LANE_REACH, 'forest'); if (!road) return h; const { d, y } = road, own = y + clamp(h - y, -LEDGE.fall * Math.max(0, d - 1.5), 1.5 * Math.max(0, d - 1.7));
-  return h > y ? lerp(own, h, smoothstep(6, LANE_REACH, d)) : lerp(h, own, smoothstep(LANE_REACH, SHOULDER, d));
+  const road = nearRoad(x, z, SIDES.over, 'forest'); if (!road) return h; const { d, y } = road, at = h > y && inGorge(x, z), rock = road.road === 'forest-lane' ? 1 : at ? smoothstep(at.wide + 26, at.wide + 14, at.d) : 0;
+  if (h <= y) return d < LANE_REACH ? lerp(h, y + Math.max(h - y, -LEDGE.fall * Math.max(0, d - 1.5)), smoothstep(LANE_REACH, SHOULDER, d)) : h;
+  const over = lerp(SIDES.over, LANE_REACH, rock); return lerp(Math.min(h, y + lerp(SIDES.wood, SIDES.gorge, rock) * Math.max(0, d - 1.7)), h, smoothstep(6, over, d));
 }
 
 export const islandShape = (x, z) => crossed(x, z, wildShape(x, z));

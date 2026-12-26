@@ -40,8 +40,12 @@ would neither load in time nor fit into a phone.
   terraces (`make bay-terraces`) are found by a tool and kept as lists of points. The terraces follow the slope that the road
   asks for, so road and strips agree, and the land takes its steps from the same function.
 - **Forest Island the same way.** `make bay-forest` finds the lane from the bay over the southern ridge, the line of the
-  timber bridge and the round of the island, and keeps them as points (`island/forestLines.js`). The gorge is cut into the
-  land before the ways are laid (`island/gorge.js`), and its walls get a sowing of rocks of their own.
+  timber bridge, the way round the west and through the gorge, and the one through the east, and keeps them as points
+  (`island/forestLines.js`). The eastern way passes a few places given by hand; between them the tool looks for the way that
+  climbs and digs least, then rounds it and moves it to where the slope carries it. The gorge is cut into the land before the
+  ways are laid (`island/gorge.js`), and its walls get a sowing of rocks of their own.
+- **Every direction of a road needs a route.** Riders in the bay follow lines (`js/bay/ways.js`), so one can only turn onto a
+  road that some route rides in that direction. The Headlands is there for that as well: down the gorge and home through the east.
 - **Coasts from a few arms and coves** (`island/coast.js`), bent by noise, worked out place by place when first asked for, as
   the page needs only a few of them.
 - **One sea in two layers.** The water shader already uses all 16 textures a device must offer. So its two maps became

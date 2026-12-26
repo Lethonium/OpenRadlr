@@ -16,6 +16,7 @@
 import { CLIMB_LOOP, climbHeightAt, climbPlaceAt } from "./climbLoop.js";
 import { CROSSING_LOOP, crossingHeightAt, crossingPlaceAt } from "./crossingLoop.js";
 import { FOREST_LOOP, forestHeightAt, forestPlaceAt } from "./forestLoop.js";
+import { HEADLANDS_LOOP, headlandsHeightAt, headlandsPlaceAt } from "./headlandsLoop.js";
 import { HOPPING_LOOP, hoppingHeightAt, hoppingPlaceAt } from "./hoppingLoop.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "./pathLoop.js";
 
@@ -46,6 +47,7 @@ const WAYS = new Map([
   ["the-climb", way({ length: CLIMB_LOOP.length, placeAt: climbPlaceAt, heightAt: climbHeightAt, aside: onRoad, solid: true })],
   ["over-the-bridge", way({ length: CROSSING_LOOP.length, placeAt: crossingPlaceAt, heightAt: crossingHeightAt, aside: narrowing(crossingPlaceAt), solid: true })],
   ["forest-round", way({ length: FOREST_LOOP.length, placeAt: forestPlaceAt, heightAt: forestHeightAt, aside: onPath, solid: true })],
+  ["the-headlands", way({ length: HEADLANDS_LOOP.length, placeAt: headlandsPlaceAt, heightAt: headlandsHeightAt, aside: onPath, solid: true })],
   ["island-hopping", way({ length: HOPPING_LOOP.length, placeAt: hoppingPlaceAt, heightAt: hoppingHeightAt, aside: narrowing(hoppingPlaceAt), solid: true })],
 ]);
 

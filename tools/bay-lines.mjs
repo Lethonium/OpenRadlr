@@ -29,9 +29,11 @@ export function gridOf({ x0, z0, w, h }, shape) {
  * @param {(x: number, z: number, h: number) => number} [options.extra] what a metre costs there besides
  * @param {number} options.most the steepest it may be (rise per metre)
  * @param {number} options.dig how far it may lie above or below the ground (m), and digAtStart within 50 m of its start
+ * @param {number} [options.low] the lowest ground it may cross (m)
+ * @param {number} [options.bend] what a bend costs: more makes wider ones
  * @returns {number[][]} places [x, z] on the grid
  */
-export function cheapest({ x0, z0, w, h, ground }, { start, heading: first = 0, goal, clear = () => true, extra = () => 0, most, dig, digAtStart = dig, low = 1.5 }) {
+export function cheapest({ x0, z0, w, h, ground }, { start, heading: first = 0, goal, clear = () => true, extra = () => 0, most, dig, digAtStart = dig, low = 1.5, bend = 9 }) {
   const size = w * h * 16;
   const best = new Float64Array(size).fill(Infinity);
   const from = new Int32Array(size).fill(-1);
@@ -60,7 +62,7 @@ export function cheapest({ x0, z0, w, h, ground }, { start, heading: first = 0, 
       if (ground[to] < low || off > (Math.hypot(x - start.x, z - start.z) < 50 ? digAtStart : dig) || !clear(x, z)) continue;
       const slope = Math.hypot(ground[to + 1] - ground[to - 1], ground[to + w] - ground[to - w]) / (2 * CELL);
       const grade = Math.abs(next - y) / metres;
-      yield { state: to * 16 + heading, y: next, cost: metres * (1 + 0.12 * off * off + 1.2 * Math.max(0, slope - 0.4) + 50 * Math.max(0, grade - 0.065) + extra(x, z, ground[to])) + (9 * turn * turn * CELL) / metres };
+      yield { state: to * 16 + heading, y: next, cost: metres * (1 + 0.12 * off * off + 1.2 * Math.max(0, slope - 0.4) + 50 * Math.max(0, grade - 0.065) + extra(x, z, ground[to])) + (bend * turn * turn * CELL) / metres };
     }
   }
   for (let b = 0; b < buckets.length; b++) {

@@ -192,7 +192,7 @@ mod tests {
         let (maps, warnings) = load_maps(&routes.join("maps"));
         assert!(warnings.is_empty(), "{warnings:?}");
         let network = maps.network("bay-island").expect("routes/maps/bay-island.json");
-        for name in ["bay.json", "drafts/the-climb.json", "drafts/over-the-bridge.json", "drafts/forest-round.json", "drafts/island-hopping.json"] {
+        for name in ["bay.json", "drafts/the-climb.json", "drafts/over-the-bridge.json", "drafts/forest-round.json", "drafts/the-headlands.json", "drafts/island-hopping.json"] {
             let file = crate::route_file::RouteFile::load(&routes.join(name)).unwrap();
             assert_eq!(file.map.as_ref().unwrap().id, "bay-island");
             assert!(!file.walk.is_empty(), "{name}");

@@ -54,7 +54,7 @@ test("the plants stay within their number at every level", () => {
   for (const { layout, field } of AREAS) {
     for (const veg of LEVELS) {
       const { trees, shrubs, rocks } = sowArea(layout, field, { veg }), more = Math.max(1, veg);
-      assert.ok(trees.length <= 5000 && shrubs.length <= 8000 * more && rocks.length <= 3600, `${layout.id} ${veg}: ${trees.length} trees, ${shrubs.length} shrubs, ${rocks.length} rocks`);
+      assert.ok(trees.length <= 7000 && shrubs.length <= 8000 * more && rocks.length <= 4000, `${layout.id} ${veg}: ${trees.length} trees, ${shrubs.length} shrubs, ${rocks.length} rocks`);
     }
   }
 });

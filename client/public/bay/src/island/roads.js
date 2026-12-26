@@ -3,7 +3,7 @@
 import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { CLIMB_LINE, SQUARE_AT } from './climbLine.js';
 import { BRIDGE_AT, CROSSING_LINE } from './crossingLine.js';
-import { FOREST_LANE_LINE, FOREST_ROUND_LINE, TIMBER_AT } from './forestLines.js';
+import { FOREST_EAST_LINE, FOREST_LANE_LINE, FOREST_ROUND_LINE, TIMBER_AT } from './forestLines.js';
 import { massifHeight } from './massif.js';
 
 /** Half the width (m) of the asphalt lane, and of the unpaved one into the bay. */
@@ -50,16 +50,24 @@ export const CROSSING = withBridge(CROSSING_LINE, BRIDGE_AT);
 export const FOREST_LANE = withBridge(FOREST_LANE_LINE, TIMBER_AT);
 /** Once round Forest Island, from the landing along the north coast, through the gorge and home over the western neck; its last place is its first. */
 export const FOREST_ROUND = (() => { const points = read(FOREST_ROUND_LINE); return Object.freeze({ points, length: points.at(-1).s }); })();
+/**
+ * Through the east of the island: from the round at the gorge's north mouth out over the headlands and the ridge, and back to it at the pebble cove.
+ * leaves, joins: metres along the round to its two ends, between which that runs through the gorge.
+ */
+export const FOREST_EAST = (() => {
+  const points = read(FOREST_EAST_LINE), at = ({ x, z }) => FOREST_ROUND.points.reduce((best, p) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(best.x - x, best.z - z) ? p : best)).s;
+  return Object.freeze({ points, length: points.at(-1).s, leaves: at(points[0]), joins: at(points.at(-1)) });
+})();
 /** What one rides on there, s metres from the fork. */
 export const crossingKind = (s) => (s < CROSSING.bridge.from ? 'asphalt' : s <= CROSSING.bridge.to ? 'bridge' : 'lane');
 /**
  * The unpaved ways, stretch by stretch, without their bridges: which road each belongs to, and its places there.
- * @type {readonly {road: 'crossing' | 'forest-lane' | 'forest-round', points: {x: number, z: number, y: number, s: number}[]}[]}
+ * @type {readonly {road: 'crossing' | 'forest-lane' | 'forest-round' | 'forest-east-way', points: {x: number, z: number, y: number, s: number}[]}[]}
  */
 export const LANES = Object.freeze([
   { road: 'crossing', points: CROSSING.points.filter(({ s }) => crossingKind(s) === 'lane') },
   { road: 'forest-lane', points: FOREST_LANE.points.filter(({ s }) => s <= FOREST_LANE.bridge.from) }, { road: 'forest-lane', points: FOREST_LANE.points.filter(({ s }) => s >= FOREST_LANE.bridge.to) },
-  { road: 'forest-round', points: FOREST_ROUND.points },
+  { road: 'forest-round', points: FOREST_ROUND.points }, { road: 'forest-east-way', points: FOREST_EAST.points },
 ].map(Object.freeze));
 /** 0...1 how bare the unpaved lane has made the ground, d metres from its middle. */
 export const trodden = (d) => 1 - smoothstep(LANE_HALF * 0.75, LANE_HALF + 1.1, d);
@@ -74,7 +82,7 @@ function lay(road, { points }, kindAt) {
   }
 }
 const { from: TIMBER, to: BEHIND } = FOREST_LANE.bridge;
-lay('climb', CLIMB, () => 'asphalt'); lay('crossing', CROSSING, crossingKind); lay('forest-lane', FOREST_LANE, (s) => (s >= TIMBER && s <= BEHIND ? 'bridge' : 'lane')); lay('forest-round', FOREST_ROUND, () => 'lane');
+lay('climb', CLIMB, () => 'asphalt'); lay('crossing', CROSSING, crossingKind); lay('forest-lane', FOREST_LANE, (s) => (s >= TIMBER && s <= BEHIND ? 'bridge' : 'lane')); for (const [road, way] of [['forest-round', FOREST_ROUND], ['forest-east-way', FOREST_EAST]]) lay(road, way, () => 'lane');
 
 const found = { d: 0, s: 0, y: 0, half: ROAD_HALF, road: 'climb' }; // handed out again and again
 function measure({ a, b, road, half }, x, z) {
@@ -83,8 +91,8 @@ function measure({ a, b, road, half }, x, z) {
 }
 /**
  * The road nearest to a place, or null when there is none within reach. The answer is one object that the next call fills anew.
- * @param {'climb' | 'crossing' | 'forest-lane' | 'forest-round' | 'forest' | 'lanes'} [only] only this road, or only the unpaved ones, or those of Forest Island
- * @returns {{d: number, s: number, y: number, half: number, road: 'climb' | 'crossing' | 'forest-lane' | 'forest-round'} | null} metres to its middle (in a turning place 0, or to 2 m inside its rim), along it, its height and half its width
+ * @param {'climb' | 'crossing' | 'forest-lane' | 'forest-round' | 'forest-east-way' | 'forest' | 'lanes'} [only] only this road, or only the unpaved ones, or those of Forest Island
+ * @returns {{d: number, s: number, y: number, half: number, road: 'climb' | 'crossing' | 'forest-lane' | 'forest-round' | 'forest-east-way'} | null} metres to its middle (in a turning place 0, or to 2 m inside its rim), along it, its height and half its width
  */
 export function nearRoad(x, z, reach = 260, only = null) {
   found.d = reach; const i = Math.floor(x / CELL), j = Math.floor(z / CELL), n = Math.ceil(reach / CELL) + 1;

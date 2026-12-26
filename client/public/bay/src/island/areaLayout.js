@@ -13,6 +13,7 @@ import { besideRoad } from './roads.js';
  * @property {(x: number, z: number, h: number) => number} [tall] how tall they are, 1 = as on the mountain
  * @property {(x: number, z: number) => number} [apart] how far they keep from each other, 1 = their crowns just touch
  * @property {(x: number, z: number) => number} [closed] 0...1 how much more trees there are beside its ways, so that the crowns meet above them
+ * @property {(x: number, z: number) => number[]} [seen] between how many metres from a way its trees get as few as they are where nobody comes
  * @property {(x: number, z: number, h: number) => number} [wind] 0...1 how many the wind has bent
  * @property {(x: number, z: number, h: number) => number} [clad] 0...1 how much of a steep wall broken rock covers
  * @property {(x: number, z: number, h: number) => number} [green] 0...1 how much of the usual grass there is
