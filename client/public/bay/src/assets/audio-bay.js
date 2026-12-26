@@ -1,8 +1,8 @@
 // Sound of the bay, on the shared engine (audio-engine.js). Recipes: audio-bay-bank.js and audio-bay-tones.js, events: audio-bay-cues.js, music: audio-bay-music.js.
-// Where a sound comes from is read from the layout (coast, beach, woods, houses, jetty, buoys, cave) at the place of the listener; the game only adds what the layout cannot know:
-//   state.sail { speed, fill, luff, heel }, surf, cave, piece, and if it likes bees [{ pos }] (flowering bushes) and boats [{ pos }] (masts); without them they are guessed.
+// Where a sound comes from is asked of the land (coast, beach, woods: island/hearing.js) and of its places (masts, roofs, springs: island/soundPlaces.js), which the
+// world hands over as opts.land and opts.places; the game only adds what they cannot know:
+//   state.sail { speed, fill, luff, heel }, surf, cave, piece, and if it likes bees [{ pos }] (flowering bushes); without them they are guessed.
 import { makeNoise, clamp, lerp, smoothstep } from '../core/noise.js';
-import * as W from '../worlds/bay/layout.js';
 import { BAY_FEET, BAY_ZONES } from './audio-bay-tones.js';
 import { BAY_CUES, BAY_CUE_SHOTS, BELLS } from './audio-bay-cues.js';
 import { BAY_PIECES, BAY_PIECE_NAMES, BAY_MUSIC_LIST, PIECE_ALIAS, drive } from './audio-bay-music.js';
@@ -15,7 +15,7 @@ const SHOTS = [['step:sand', 'Sand'], ['step:limestone', 'Limestone'], ['step:pi
   ['jump', 'Jump'], ['land', 'Land'], ['splashIn', 'Splash in'], ['splashOut', 'Climb out'], ['stroke', 'Swim stroke'], ['paddle', 'Paddle stroke'], ['drip', 'Paddle drip'], ['bump:rock', 'Boat on rock'], ['bump:dock', 'Boat on jetty'], ['enter', 'Enter boat'], ['leave', 'Leave boat'], ['tick', 'Interface tick'], ...BAY_CUE_SHOTS];
 const ALIAS = { wood: 'timber', deck: 'timber', dock: 'timber', planks: 'timber', boat: 'timber', shallow: 'water', needles: 'pine', wall: 'rock', stone: 'rock', tiles: 'rock', concrete: 'rock', rock: 'limestone', karst: 'limestone', cliff: 'limestone', scree: 'gravel', pebbles: 'gravel', pebble: 'gravel', shingle: 'gravel', soil: 'path', dirt: 'path', earth: 'path', scrub: 'grass', heath: 'grass', herbs: 'grass', iron: 'metal', ladder: 'metal', grate: 'metal' };
 const KIT = { world: 'bay', loops: LOOPS, shots: SHOTS, surfaces: [...BAY_FEET, 'gravel', 'path', 'grass', 'rock', 'timber', 'water'], alias: ALIAS, ground: 'limestone', stepWet: { timber: 0.08, rock: 0.1, limestone: 0.09, metal: 0.12, sand: 0.02, pine: 0.03 }, cues: BAY_CUES, zones: BAY_ZONES, pieces: BAY_PIECES, rooms: ['impulseOpen', 'impulseCave'], roomGain: [0.8, 1.15] };
-const N = makeNoise(83), MASTS = [...W.MOORED.filter((b) => b.kind === 'sloop').map((b) => [b.x, 9, b.z]), [W.CAT_SPAWN.x, 8, W.CAT_SPAWN.z]], CAT = MASTS.length - 1, BUOYS = W.BUOYS.filter((b) => b[2] === 'bell').map(([x, z]) => [x, 1.6, z]), SHIP = [W.SHIP_SPAWN.x, 0.8, W.SHIP_SPAWN.z];
+const N = makeNoise(83);
 const hash = (i, j) => { let n = (Math.imul(i, 374761393) + Math.imul(j, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const HOLD = { cave: 1.5, dive: 4, sail: 5, morning: 5, evening: 8 }; // seconds a situation has to last before the music follows
 
@@ -26,8 +26,12 @@ class Wide {
 }
 
 export class BayAudio extends AudioEngine {
-  constructor(opts) { super(KIT, opts); }
-  _init() { this.bench = { wind: 0.55, speed: 5.8, underwater: false }; this.geo = { at: -9, x: 1e9, z: 1e9, c: 30, sx: 0, sz: 0, sand: 0, pebble: 0, wood: 0, grass: 0 }; this.mood = ''; this.masts = MASTS.map((m) => [...m]); this.fill = 0; this.inCave = false; }
+  /** @param {{land?: ReturnType<typeof import('../island/hearing.js').hearing>, places?: readonly import('../island/soundPlaces.js').SoundPlace[]}} opts without them only list() and preview() work */
+  constructor({ land = null, places = [], ...opts } = {}) {
+    super(KIT, opts); this.land = land; this.cat = { ...(places.find((p) => p.id === 'catamaran') ?? { x: 1e9, y: 8, z: 1e9 }) }; this.places = places.map((p) => (p.id === 'catamaran' ? this.cat : p));
+    const count = {}; this.order = new Map(this.places.map((p) => [p, (count[p.kind] = (count[p.kind] ?? -1) + 1)])); // its number among those of its kind
+  }
+  _init() { this.bench = { wind: 0.55, speed: 5.8, underwater: false }; this.geo = { at: -9, x: 1e9, z: 1e9, c: 30, sx: 0, sz: 0, sand: 0, pebble: 0, wood: 0, grass: 0 }; this.mood = ''; this.about = { x: 1e9, z: 1e9, by: {} }; this.fill = 0; this.inCave = false; }
 
   _layers(G, F) {
     const amb = this.amb, L = (k, to, o) => new Layer(this, k, to, o), wide = (k, to) => new Wide(this, k, to);
@@ -43,12 +47,17 @@ export class BayAudio extends AudioEngine {
 
   // Where the listener stands: distance to the water (land > 0), the nearest piece of shore and what it is made of. Looked up again after 1.5 m.
   _look(t) {
-    const g = this.geo, [x, y, z] = this.pos; if ((x - g.x) ** 2 + (z - g.z) ** 2 < 2.25 || t - g.at < 0.15) return g; g.at = t; g.x = x; g.z = z; g.c = W.coast(x, z);
-    const e = 4, c = W.coastRaw(x, z), dx = W.coastRaw(x + e, z) - W.coastRaw(x - e, z), dz = W.coastRaw(x, z + e) - W.coastRaw(x, z - e), n = Math.hypot(dx, dz) || 1; g.nx = dx / n; g.nz = dz / n; g.sx = x - g.nx * c; g.sz = z - g.nz * c;
-    g.sand = W.sandy(g.sx, g.sz); g.pebble = W.pebbly(g.sx, g.sz); g.wood = c > 4 ? W.wood(x, z, y - 2) : 0; g.grass = c < 0 ? Math.max(W.seagrass(x, z), 1 - W.sandy(x, z)) : 0; return g;
+    const g = this.geo, [x, , z] = this.pos; if ((x - g.x) ** 2 + (z - g.z) ** 2 < 2.25 || t - g.at < 0.15) return g; g.at = t; g.x = x; g.z = z; return this.land.look(x, z, g);
+  }
+  // The places of a kind that reach the listener, the nearest first. Looked up again after 4 m.
+  _near(kind) {
+    const A = this.about, [x, , z] = this.pos;
+    if ((x - A.x) ** 2 + (z - A.z) ** 2 > 16) { A.x = x; A.z = z; A.by = {}; const far = (p) => Math.hypot(p.x - x, p.z - z); for (const p of this.places.filter((q) => far(q) < q.reach).sort((a, b) => far(a) - far(b))) (A.by[p.kind] ??= []).push(p); }
+    return A.by[kind] ?? NONE;
   }
   // A point of the waterline, some metres left or right of the nearest one. Without a game: anywhere around.
   _edge(spread) { const r = this.r, g = this.geo, [x, y, z] = this.pos; if (!this.state) { const a = r() * 6.283, d = 2.5 + 4 * r(); return [x + Math.sin(a) * d, y - 1.6, z + Math.cos(a) * d]; } const o = (r() + r() - 1) * spread; return [g.sx - g.nz * o, 0, g.sz + g.nx * o]; }
+  _off(p) { return Math.hypot(p.x - this.pos[0], p.y - this.pos[1], p.z - this.pos[2]); }
   _far(p) { return Math.hypot(p[0] - this.pos[0], p[1] - this.pos[1], p[2] - this.pos[2]); }
   _around(d0, d1, y0, y1) { const r = this.r, a = r() * 6.283, d = lerp(d0, d1, r()); return [this.pos[0] + Math.sin(a) * d, this.pos[1] + lerp(y0, y1, r()), this.pos[2] + Math.cos(a) * d]; }
 
@@ -87,7 +96,7 @@ export class BayAudio extends AudioEngine {
 
   // Animals. Each has its hours and its places.
   _life(t, s, { day, night, warm, eve, out, trees, wind, g }) {
-    const r = this.r, on = this.on, amb = this.amb, P = this.pos, L = this.L, land = s ? smoothstep(-130, -10, g.c) : 1;
+    const r = this.r, amb = this.amb, L = this.L, land = s ? smoothstep(-130, -10, g.c) : 1;
     // cicadas: a far choir, and single ones in the nearest pines that stop when somebody comes
     const hot = this._has('cicadas', warm * out * land), wood = s ? Math.max(trees, g.wood) : 1; L.choir.set(hot * (0.04 + 0.17 * wood) * (1 - 0.25 * Math.min(1, wind)), t, 1.2);
     if (!(this._cic > t)) { this._cic = t + 0.5; this._seek(hot > 0.03, s); } for (const q of this.singers) this._sing(q, hot, t);
@@ -97,11 +106,11 @@ export class BayAudio extends AudioEngine {
       this.play('scops', { t: this._at, gain: (i ? 0.2 : 0.28) * dark, rate: i ? 1.075 : 0.985, jitter: 0.003, pos: o.pos, ref: 26, rolloff: 0.7, lp: 3200, wet: 0.35, bus: amb });
     }
     // swifts race past, gulls talk to each other, sparrows quarrel under the roof
-    const race = this._has('swifts', eve * out * land); if (race > 0.1 && this._due('swift', t, 4, 15, 5)) this.play('swift', { t: this._at, gain: 0.2 * race * (0.35 + 0.65 * r()), jitter: 0.08, lp: 5500 + 4500 * r(), wet: 0.12, bus: amb });
+    const [tower] = this._near('swifts'), race = this._has('swifts', Math.max(eve * land, tower ? 0.75 * day * smoothstep(tower.reach, 40, this._off(tower)) : 0) * out); if (race > 0.1 && this._due('swift', t, 4, 15, 5)) this.play('swift', { t: this._at, gain: 0.2 * race * (0.35 + 0.65 * r()), jitter: 0.08, lp: 5500 + 4500 * r(), wet: 0.12, bus: amb });
     const gull = this._has('gulls', (0.1 + 0.9 * day) * out / (1 + (Math.max(0, g.c) / 140) ** 2)); if (gull > 0.05 && this._due('gull', t, s ? 7 : 3, s ? 34 : 8, 8)) {
       const p = this._around(35, 130, 8, 40), n = r() < 0.3 ? 2 : 1, d = this._far(p); for (let i = 0, at = this._at; i < n; i++) { const u = r(), k = u < 0.4 ? 'gullMew' : u < 0.67 ? 'gullSoft' : u < 0.92 ? 'gullKek' : 'gullLong'; this.play(k, { t: at, gain: (k === 'gullSoft' ? 0.34 : 0.28) * gull, rate: 0.96 + 0.08 * i, jitter: 0.07, pos: i ? this._around(35, 130, 8, 40) : p, ref: 28, rolloff: 0.8, lp: clamp(11000 * Math.exp(-d / 150), 2200, 9000), wet: 0.3, bus: amb }); at += 1.1 + 1.6 * r(); }
     }
-    let home = null, hd = 55; if (s) for (const h of W.HOUSES) { const d = Math.hypot(h.x - P[0], h.z - P[2]); if (d < hd) { hd = d; home = h; } } const chat = this._has('sparrows', home ? day * out : 0); if (chat > 0.1 && this._due('sparrow', t, 0.9, 5.5, 3)) this.play('sparrow', { t: this._at, gain: 0.32 * chat * (0.4 + 0.6 * r()), jitter: 0.09, pos: home ? [home.x + (r() - 0.5) * home.w, home.y + 4 + 2 * r(), home.z + (r() - 0.5) * home.l] : this._around(5, 14, 2, 5), ref: 9, rolloff: 0.9, lp: 11000, wet: 0.08, bus: amb });
+    const [home] = this._near('roof'), chat = this._has('sparrows', home ? day * out : 0); if (chat > 0.1 && this._due('sparrow', t, 0.9, 5.5, 3)) this.play('sparrow', { t: this._at, gain: 0.32 * chat * (0.4 + 0.6 * r()), jitter: 0.09, pos: home ? [home.x + (r() - 0.5) * home.w, home.y + 2 * r(), home.z + (r() - 0.5) * home.l] : this._around(5, 14, 2, 5), ref: 9, rolloff: 0.9, lp: 11000, wet: 0.08, bus: amb });
     // bees at the nearest flowering bush
     const q = this.bee, busy = this._has('bees', smoothstep(8, 9.5, hourOf(s)) * (1 - smoothstep(17.8, 19, hourOf(s))) * out); if (!(this._beeT > t)) { this._beeT = t + 0.4; this._flowers(q, busy > 0.05, s, t); } q.bed.set(q.id ? busy * 0.34 : 0, t, 0.5, 0.97 + 0.05 * N.n2(t * 0.2, 4));
   }
@@ -109,7 +118,7 @@ export class BayAudio extends AudioEngine {
   _seek(active, s) {
     const S = this.singers, C = 15; if (!active) { for (const q of S) q.id = ''; return; } if (!s) { S.forEach((q, i) => { if (!q.id) { q.id = 'bench' + i; q.x = [-9, 12, 3][i]; q.y = 6; q.z = [-7, -4, 13][i]; q.spot.move([q.x, q.y, q.z]); } }); return; }
     const [x, y, z] = this.pos, ci = Math.floor(x / C), cj = Math.floor(z / C), F = (this._cand ??= Array.from({ length: 6 }, () => ({ id: '', d: 0, x: 0, z: 0 }))); let n = 0;
-    for (let i = ci - 2; i <= ci + 2; i++) for (let j = cj - 2; j <= cj + 2; j++) { const h = hash(i, j); if (h > 0.34) continue; const px = (i + 0.2 + 1.76 * h) * C, pz = (j + 0.2 + 0.6 * hash(j, i + 99)) * C, d = Math.hypot(px - x, pz - z); if (d > 36 || W.coastRaw(px, pz) < 7 || W.wood(px, pz, 12) < 0.4) continue; if (n < F.length) { const f = F[n++]; f.id = i + ':' + j; f.d = d; f.x = px; f.z = pz; } }
+    for (let i = ci - 2; i <= ci + 2; i++) for (let j = cj - 2; j <= cj + 2; j++) { const h = hash(i, j); if (h > 0.34) continue; const px = (i + 0.2 + 1.76 * h) * C, pz = (j + 0.2 + 0.6 * hash(j, i + 99)) * C, d = Math.hypot(px - x, pz - z); if (d > 36 || this.land.shore(px, pz) < 7 || this.land.wood(px, pz) < 0.4) continue; if (n < F.length) { const f = F[n++]; f.id = i + ':' + j; f.d = d; f.x = px; f.z = pz; } }
     for (const q of S) { if (!q.id) continue; let keep = false; for (let i = 0; i < n; i++) if (F[i].id === q.id) { keep = true; F[i].d = 1e9; } if (!keep) q.id = ''; }
     for (const q of S) { if (q.id || q.free > this.now()) continue; let b = -1; for (let i = 0; i < n; i++) if (F[i].d < 1e9 && (b < 0 || F[i].d < F[b].d)) b = i; if (b < 0) break; q.id = F[b].id; q.x = F[b].x; q.z = F[b].z; q.y = y + 4; q.spot.move([q.x, q.y, q.z]); F[b].d = 1e9; q.on = false; q.turn = this.now() + 3 * this.r(); q.rate = 0.95 + 0.1 * this.r(); }
   }
@@ -119,18 +128,18 @@ export class BayAudio extends AudioEngine {
   }
   _flowers(q, active, s, t) {
     if (!active) { if (q.id) q.free = t + 3; q.id = ''; return; } if (!s) { if (!q.id) { q.id = 'bench'; q.spot.move([1.2, 0.8, -1.4]); } return; } const [x, y, z] = this.pos; let b = 11, bx = 0, by = y - 1, bz = 0, id = '';
-    if (s.bees) { for (const o of s.bees) { const d = Math.hypot(o.pos.x - x, o.pos.z - z); if (d < b) { b = d; bx = o.pos.x; by = o.pos.y + 0.6; bz = o.pos.z; id = bx.toFixed(1) + bz.toFixed(1); } } } else { const C = 10, ci = Math.floor(x / C), cj = Math.floor(z / C); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const h = hash(i + 700, j - 300); if (h > 0.2) continue; const px = (i + 0.1 + 4 * h) * C, pz = (j + 0.1 + 0.8 * hash(j, i)) * C, d = Math.hypot(px - x, pz - z); if (d < b && W.coastRaw(px, pz) > 6 && W.sandy(px, pz) < 0.2) { b = d; bx = px; bz = pz; id = i + ',' + j; } } }
+    if (s.bees) { for (const o of s.bees) { const d = Math.hypot(o.pos.x - x, o.pos.z - z); if (d < b) { b = d; bx = o.pos.x; by = o.pos.y + 0.6; bz = o.pos.z; id = bx.toFixed(1) + bz.toFixed(1); } } } else { const C = 10, ci = Math.floor(x / C), cj = Math.floor(z / C); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const h = hash(i + 700, j - 300); if (h > 0.2) continue; const px = (i + 0.1 + 4 * h) * C, pz = (j + 0.1 + 0.8 * hash(j, i)) * C, d = Math.hypot(px - x, pz - z); if (d < b && this.land.shore(px, pz) > 6 && this.land.sandy(px, pz) < 0.2) { b = d; bx = px; bz = pz; id = i + ',' + j; } } }
     if (id === q.id) return; if (q.id) { q.id = ''; q.free = t + 3; return; } if (id && !(q.free > t)) { q.id = id; q.spot.move([bx, by, bz]); }
   }
-  _wood(d0, d1) { let p = null; for (let i = 0; i < 8; i++) { p = this._around(d0, d1, 4, 9); if (W.coastRaw(p[0], p[2]) > 8 && W.wood(p[0], p[2], 12) > 0.3) break; } return p; } // a pine somewhere on land
+  _wood(d0, d1) { let p = null; for (let i = 0; i < 8; i++) { p = this._around(d0, d1, 4, 9); if (this.land.shore(p[0], p[2]) > 8 && this.land.wood(p[0], p[2]) > 0.3) break; } return p; } // a pine somewhere on land
 
   // Masts, the old ship at the jetty, bell buoys.
   _harbour(t, s, wind, surf, out) {
-    const r = this.r, amb = this.amb, M = this.masts; if (s?.sail && s.inBoat) { M[CAT][0] = this.pos[0]; M[CAT][2] = this.pos[2]; } // the catamaran stays where one leaves her
-    const ring = this._has('masts', out); if (ring > 0.1 && this._due('mast', t, 0.12, 2.3 - 1.3 * Math.min(1, wind), 1)) { const own = s?.boats, n = own ? own.length : M.length, i = r() * n | 0, p = s ? (own ? [own[i].pos.x, own[i].pos.y + 7, own[i].pos.z] : M[i]) : this._around(8, 22, 5, 9), d = s && n ? this._far(p) : 10; if (n && d < 95 && !(s?.inBoat && s.sail && i === CAT && !own)) this.play('halyard', { t: this._at, gain: 0.62 * ring * (0.25 + 0.75 * Math.min(1, wind)) * (0.3 + 0.7 * r()), rate: 0.9 + 0.11 * i, jitter: 0.04, pos: p, ref: 9, rolloff: 0.9, lp: clamp(12000 * Math.exp(-d / 70), 2500, 10000), wet: 0.06, bus: amb }); }
-    const ship = this._has('ship', s && this._far(SHIP) < 45 ? out : 0); if (ship > 0.1) { const at = (dx) => (s ? [SHIP[0] + dx * (r() - 0.5), SHIP[1], SHIP[2] + dx * (r() - 0.5)] : this._around(3, 7, -1, 0)), o = { ref: 4, rolloff: 0.9, bus: amb, wet: 0.05 };
+    const r = this.r, amb = this.amb, M = this._near('mast'); if (s?.sail && s.inBoat) { this.cat.x = this.pos[0]; this.cat.z = this.pos[2]; } // the catamaran stays where one leaves her
+    const ring = this._has('masts', out); if (ring > 0.1 && this._due('mast', t, 0.12, 2.3 - 1.3 * Math.min(1, wind), 1)) { const mast = s ? M[r() * Math.max(3, M.length) | 0] : null, i = mast ? this.order.get(mast) % 4 : r() * 3 | 0, p = mast ? [mast.x, mast.y, mast.z] : this._around(8, 22, 5, 9), d = mast ? this._far(p) : 10; if ((mast || !s) && !(s?.inBoat && s.sail && mast === this.cat)) this.play('halyard', { t: this._at, gain: 0.62 * ring * (0.25 + 0.75 * Math.min(1, wind)) * (0.3 + 0.7 * r()), rate: 0.9 + 0.11 * i, jitter: 0.04, pos: p, ref: 9, rolloff: 0.9, lp: clamp(12000 * Math.exp(-d / 70), 2500, 10000), wet: 0.06, bus: amb }); }
+    const [moored] = this._near('ship'), ship = this._has('ship', moored ? out : 0); if (ship > 0.1) { const at = (dx) => (s && moored ? [moored.x + dx * (r() - 0.5), moored.y, moored.z + dx * (r() - 0.5)] : this._around(3, 7, -1, 0)), o = { ref: 4, rolloff: 0.9, bus: amb, wet: 0.05 };
       if (this._due('creak', t, 2.4, 8.5, 3)) this.play('shipCreak', { ...o, t: this._at, gain: 0.34 * ship * (0.4 + 0.6 * r()), jitter: 0.2, pos: at(7) }); if (this._due('fender', t, 3.5, 10, 4)) this.play('fender', { ...o, t: this._at, gain: 0.3 * ship * (0.4 + 0.6 * r()), jitter: 0.2, pos: at(5) }); if (this._due('plank', t, 1.6, 5.5, 2)) this.play('slap', { ...o, t: this._at, gain: 0.22 * ship, rate: 0.9, jitter: 0.2, pos: at(8) }); }
-    const toll = this._has('buoys', out); if (toll > 0.1) for (let i = 0; i < BUOYS.length; i++) { const f = 1 / (0.45 + 0.4 * wind + 0.6 * surf); if (!this._due(BUOY_KEYS[i], t, 4 * f, 15 * f, 12 * f)) continue; const p = s ? BUOYS[i] : this._around(15, 40, -1, 0), d = this._far(p); if (d > 330) continue; let at = this._at; for (let k = 0, n = 1 + r() * 2.4 | 0; k < n; k++) { const v = at, a = (0.2 + 0.3 * r()) * toll * (1 - 0.3 * k); this.at(v, () => this.tone('buoy', BELLS[i], { t: v, gain: a, lp: clamp(7000 * Math.exp(-d / 120), 900, 6000), wet: 0.25, bus: amb, pos: p, ref: 13, rolloff: 0.85, hrtf: false })); at += 0.7 + 0.9 * r(); } }
+    const toll = this._has('buoys', out); if (toll > 0.1) for (const buoy of s ? this._near('buoy') : BENCH_BUOYS) { const i = this.order.get(buoy) ?? 0, f = 1 / (0.45 + 0.4 * wind + 0.6 * surf); if (!this._due(buoy.id, t, 4 * f, 15 * f, 12 * f)) continue; const p = s ? [buoy.x, buoy.y, buoy.z] : this._around(15, 40, -1, 0), d = this._far(p); let at = this._at; for (let k = 0, n = 1 + r() * 2.4 | 0; k < n; k++) { const v = at, a = (0.2 + 0.3 * r()) * toll * (1 - 0.3 * k); this.at(v, () => this.tone('buoy', BELLS[i], { t: v, gain: a, lp: clamp(7000 * Math.exp(-d / 120), 900, 6000), wet: 0.25, bus: amb, pos: p, ref: 13, rolloff: 0.85, hrtf: false })); at += 0.7 + 0.9 * r(); } }
   }
 
   // The boat one sits in. With state.sail it is the catamaran, else the kayak, which sounds like the canoe of the crater.
@@ -161,4 +170,4 @@ export class BayAudio extends AudioEngine {
     this._k ??= { drive: 0, menu: false }; this._k.drive = s?.sail ? drive(sp) : 0.8; this._k.menu = !s || s.piece === 'menu' || s.piece === 'home' || force === 'morning'; M.tick(t, want, this._k);
   }
 }
-const BUOY_KEYS = BUOYS.map((_, i) => 'buoy' + i), BENCH_SAIL = { speed: 5.8, fill: 0.9, luff: 0, heel: 0.05 }, hourOf = (s) => s?.hour ?? 13;
+const NONE = [], BENCH_BUOYS = [{ id: 'bell' }], BENCH_SAIL = { speed: 5.8, fill: 0.9, luff: 0, heel: 0.05 }, hourOf = (s) => s?.hour ?? 13;

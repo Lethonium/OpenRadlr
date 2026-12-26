@@ -18,8 +18,10 @@ import { Fade } from './island/fade.js';
 import { FarForm } from './island/farForm.js';
 import { FarThings, openCrowns } from './island/farThings.js';
 import { areaAt, areaOf } from './island/grid.js';
+import { hearing } from './island/hearing.js';
 import { openGround } from './island/openGround.js';
 import { Slices } from './island/slices.js';
+import { PLACES } from './island/soundPlaces.js';
 import { BIKES } from './worlds/village/plan.js';
 import { COVE_KAYAK, LANDING_BIKES } from './worlds/forest/plan.js';
 import { HARBOUR_BIKES, HARBOUR_KAYAK } from './worlds/harbour/plan.js';
@@ -64,7 +66,7 @@ export class World {
     const { detail, veg } = getQuality(this.o.quality, null), fields = await openGround((this.loader = new AreaLoader({ detail, veg })), { detail, veg }); this.stay();
     const ctx = (this.ctx = createContext(this.canvas, this.o.quality, def, fields)); ctx.rim = fields.rim;
     this.scene = ctx.scene; this.camera = ctx.camera; this.pipe = ctx.pipeline; this.hf = ctx.ground;
-    this.audio = mods.audio.createAudio(); this.audio.muted = !!this.o.muted;
+    this.audio = mods.audio.createAudio({ land: hearing(ctx.ground), places: PLACES }); this.audio.muted = !!this.o.muted;
     for (let i = 0; i < def.steps.length; i++) { await stage(i + 1); for (const part of def.steps[i]) await this.addPart(part); }
     await this.addLane(fields.lane);
     this.far = new FarForm(ctx, fields.distant); this.far.setNear(def.id, 1); this.scene.add(this.far.object); await this.rest(); this.farThings = new FarThings(ctx, openCrowns(fields.distant.crowns), LAYOUTS, this.parts.vegetation); this.scene.add(this.farThings.object); await this.rest();
@@ -233,7 +235,7 @@ export class World {
   }
   hear(dt) {
     if (!this.audio || !this.heard) return; const P = this.player, cam = this.camera, { x, z } = cam.position; cam.getWorldDirection(_dir);
-    this.audio.update(dt, { listener: { pos: cam.position, forward: _dir, up: cam.up }, mode: P.mode, speed: Math.abs(P.speed || 0), underwater: P.under, shoreDist: this.def.shore(x, z), pillarDist: 999, trees: this.parts.vegetation?.treesNear?.(x, z, 25) ?? 0.3, wind: this.ctx.uniforms.uGust.value, hour: this.ctx.sky.time, inBoat: !!P.boat, piece: '' });
+    this.audio.update(dt, { listener: { pos: cam.position, forward: _dir, up: cam.up }, mode: P.mode, speed: Math.abs(P.speed || 0), underwater: P.under, trees: this.parts.vegetation?.treesNear?.(x, z, 25) ?? 0.3, wind: this.ctx.uniforms.uGust.value, hour: this.ctx.sky.time, inBoat: !!P.boat, piece: '' });
   }
   setHour(h) { this.ctx.sky.setTime(h); this.pipe.reset = true; }
 
