@@ -5,6 +5,33 @@ Conventional Commit titles of the pull requests merged since the last one
 (see [docs/releases.md](docs/releases.md)). Don't edit it by hand; a clear PR
 title is the release note.
 
+## [0.6.0](https://github.com/Lethonium/OpenRadlr/compare/v0.5.0...v0.6.0) (2026-12-26)
+
+
+### Features
+
+* Cheer another rider with one tap ([#274](https://github.com/Lethonium/OpenRadlr/issues/274)) ([e35eb60](https://github.com/Lethonium/OpenRadlr/commit/e35eb60710aa1eea2da29ac84d096ea24fc7ec6e))
+* **client:** Hold a target heart rate by letting the trainer adjust the power ([#277](https://github.com/Lethonium/OpenRadlr/issues/277)) ([263ed0a](https://github.com/Lethonium/OpenRadlr/commit/263ed0acf0b5e43fc9331e5e5f60d203e1ac1c42))
+* **client:** Import .erg and .mrc workouts ([#271](https://github.com/Lethonium/OpenRadlr/issues/271)) ([b01643e](https://github.com/Lethonium/OpenRadlr/commit/b01643ede209d61051b7e4cbe522285bdb53c778))
+* **client:** Keep café stamps and finished plan sessions from all your devices when they sync ([#267](https://github.com/Lethonium/OpenRadlr/issues/267)) ([026b2bd](https://github.com/Lethonium/OpenRadlr/commit/026b2bd87fb09f1fef0404c47c154a17b2ad0468))
+* **client:** Open the workout builder from the start menu ([#273](https://github.com/Lethonium/OpenRadlr/issues/273)) ([2b1ae15](https://github.com/Lethonium/OpenRadlr/commit/2b1ae152c0a08944031299a5f4a978edc14f470d))
+* **client:** Plan training towards an event date ([#279](https://github.com/Lethonium/OpenRadlr/issues/279)) ([7691432](https://github.com/Lethonium/OpenRadlr/commit/7691432ee820e9c116787d140a2d03be31b698f3))
+* **client:** See your fitness and fatigue over the weeks in the profile ([#270](https://github.com/Lethonium/OpenRadlr/issues/270)) ([b65de6d](https://github.com/Lethonium/OpenRadlr/commit/b65de6d68214460def5f9a25c878fbf0f5c73fe0))
+* **client:** See your riding per week and your best power in the profile ([#282](https://github.com/Lethonium/OpenRadlr/issues/282)) ([1881348](https://github.com/Lethonium/OpenRadlr/commit/188134875338349ef4b968da45ee9a773be2a928)), closes [#180](https://github.com/Lethonium/OpenRadlr/issues/180)
+* **client:** Set a reminder for a later event in your calendar ([#285](https://github.com/Lethonium/OpenRadlr/issues/285)) ([ab1ed4a](https://github.com/Lethonium/OpenRadlr/commit/ab1ed4a4edefd9262a5d76e7a15159c1f5b9b6b3))
+* **client:** Show the time in each power zone after a ride ([#272](https://github.com/Lethonium/OpenRadlr/issues/272)) ([556e70d](https://github.com/Lethonium/OpenRadlr/commit/556e70dbe7fffad6abb0213352066eb9247a9d57))
+* **client:** Welcome new riders with a short guide and tips on the first ride ([#281](https://github.com/Lethonium/OpenRadlr/issues/281)) ([50d2e29](https://github.com/Lethonium/OpenRadlr/commit/50d2e29da83b7de10a8845ea3dffdf3b4c61e8e6))
+* Invite a friend with a link and start beside them ([#275](https://github.com/Lethonium/OpenRadlr/issues/275)) ([d8612be](https://github.com/Lethonium/OpenRadlr/commit/d8612be1c03ecadab3537b631ebee3a5a2ea4a24))
+* Ride by your power meter's watts while the trainer sets the resistance ([#276](https://github.com/Lethonium/OpenRadlr/issues/276)) ([cc3965c](https://github.com/Lethonium/OpenRadlr/commit/cc3965c1efc1f95a22996f3b666dac5efa6429ee))
+* Send rides to Intervals.icu with your own API key ([#278](https://github.com/Lethonium/OpenRadlr/issues/278)) ([566d330](https://github.com/Lethonium/OpenRadlr/commit/566d3305b497bfd0876755415557faa323a92168))
+
+
+### Bug Fixes
+
+* **client:** Close the start menu's dialogs with Esc ([#287](https://github.com/Lethonium/OpenRadlr/issues/287)) ([0031dbe](https://github.com/Lethonium/OpenRadlr/commit/0031dbe78ef099b973b5e862079a6f170ea34cd5))
+* **client:** Let the View menu scroll to its last setting ([#269](https://github.com/Lethonium/OpenRadlr/issues/269)) ([df306a2](https://github.com/Lethonium/OpenRadlr/commit/df306a21c661cf000d084e9cbd3e8c48c098e666))
+* **client:** Rate a workout's difficulty by the same planned load the builder shows ([#268](https://github.com/Lethonium/OpenRadlr/issues/268)) ([49de944](https://github.com/Lethonium/OpenRadlr/commit/49de944a7f158ac683bdcfe2c176a779fa7bd869))
+
 ## [0.5.0](https://github.com/Lethonium/OpenRadlr/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 
