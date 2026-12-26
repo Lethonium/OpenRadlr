@@ -36,8 +36,8 @@ function plainMask(field) {
   }
   return out;
 }
-const put = (out, k, layout, x, z, y) => { out[k] = 255 * layout.stony(x, z, y); out[k + 1] = 255 * layout.wood(x, z, y); out[k + 2] = 255 * plainGrass(x, z, y) * layout.green(x, z, y); out[k + 3] = 0; };
-// The same for a finished area: how stony it is instead of the sand, its own wood and grass, and grey rock instead of the shore's tan beds.
+const put = (out, k, layout, x, z, y) => { out[k] = 255 * layout.stony(x, z, y); out[k + 1] = 255 * layout.wood(x, z, y); out[k + 2] = 255 * plainGrass(x, z, y) * layout.green(x, z, y); out[k + 3] = 255 * layout.sandy(x, z, y); };
+// The same for a finished area: how stony it is, its own wood and grass, and where sand lies; its rock is grey, without the shore's tan beds.
 function ownMask(field, layout) {
   const out = new Uint8Array(MASK * MASK * 4), cell = (2 * field.half) / MASK, at = (i) => (i + 0.5) * cell - field.half;
   for (let j = 0, k = 0; j < MASK; j++) for (let i = 0; i < MASK; i++, k += 4) { const x = field.x + at(i), z = field.z + at(j); put(out, k, layout, x, z, field.heightAt(x, z)); }

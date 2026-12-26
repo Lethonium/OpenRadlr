@@ -31,12 +31,16 @@ export const FOREST_LOADING = Object.freeze({ at: 5180, reload: "bay-south" });
 export const HEADLANDS_SPOTS = Object.freeze([300, 800, 1560, 3400, 5300]);
 /** On the north coast, while the southern half of the island is taken away and made anew. */
 export const HEADLANDS_LOADING = Object.freeze({ at: 4000, reload: "forest" });
-/** The same for Island Hopping: the high bridge, the shore, the timber bridge, the gorge upwards, and the way home over the ridge. */
-export const HOPPING_SPOTS = Object.freeze([800, 2300, 3700, 6300, 8000]);
+/** The same for Beach Round: the boards through the dunes, the lighthouse cape, the salt pans, the ridge, and home along the south coast. */
+export const BEACH_SPOTS = Object.freeze([350, 1850, 3250, 5200, 6450]);
+/** Behind the cove in the south-east, while the harbour's area is taken away and made anew. */
+export const BEACH_LOADING = Object.freeze({ at: 4260, reload: "harbour" });
+/** The same for Island Hopping: the high bridge, the timber bridge, the gorge upwards, the dunes of Beach Island, and the way home over the ridge. */
+export const HOPPING_SPOTS = Object.freeze([800, 3700, 6300, 14_200, 18_900]);
 /** Coming over the ridge towards the timber bridge, whose area is taken away and made anew. */
 export const HOPPING_LOADING = Object.freeze({ at: 2560, reload: "bay-south" });
 /** @type {Record<string, [readonly number[], {at: number, reload: string}]>} */
-const ISLAND_RUNS = { "the-climb": [CLIMB_SPOTS, CLIMB_LOADING], "over-the-bridge": [CROSSING_SPOTS, CROSSING_LOADING], "forest-round": [FOREST_SPOTS, FOREST_LOADING], "the-headlands": [HEADLANDS_SPOTS, HEADLANDS_LOADING], "island-hopping": [HOPPING_SPOTS, HOPPING_LOADING] };
+const ISLAND_RUNS = { "the-climb": [CLIMB_SPOTS, CLIMB_LOADING], "over-the-bridge": [CROSSING_SPOTS, CROSSING_LOADING], "forest-round": [FOREST_SPOTS, FOREST_LOADING], "the-headlands": [HEADLANDS_SPOTS, HEADLANDS_LOADING], "beach-round": [BEACH_SPOTS, BEACH_LOADING], "island-hopping": [HOPPING_SPOTS, HOPPING_LOADING] };
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 

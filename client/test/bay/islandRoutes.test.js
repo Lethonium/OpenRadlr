@@ -7,7 +7,7 @@ import { RoadNetwork } from "../../public/js/route/network.js";
 import { files } from "../../../tools/bay-routes.mjs";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../../../routes/${name}`, import.meta.url), "utf8"));
-const [climb, bay, bridge, round, headlands, hopping, map] = ["drafts/the-climb.json", "bay.json", "drafts/over-the-bridge.json", "drafts/forest-round.json", "drafts/the-headlands.json", "drafts/island-hopping.json", "maps/bay-island.json"].map(read);
+const [climb, bay, bridge, round, headlands, beach, hopping, map] = ["drafts/the-climb.json", "bay.json", "drafts/over-the-bridge.json", "drafts/forest-round.json", "drafts/the-headlands.json", "drafts/beach-round.json", "drafts/island-hopping.json", "maps/bay-island.json"].map(read);
 
 /** [metres so far, rise, length] of each piece of a route, the closing one included. */
 function pieces({ points }) {
@@ -52,7 +52,7 @@ test("the bay's lap is 3.6 km long, more or less, and never turns back on the sp
   });
 });
 
-for (const route of [climb, bay, bridge, round, headlands, hopping])
+for (const route of [climb, bay, bridge, round, headlands, beach, hopping])
   test(`the walk of ${route.id} covers its route from 0 to its end without a gap`, () => {
     assert.equal(route.map.id, map.id);
     let at = 0;
@@ -64,7 +64,7 @@ for (const route of [climb, bay, bridge, round, headlands, hopping])
     assert.ok(Math.abs(at - lengthOf(route)) < 1);
   });
 
-for (const route of [climb, bay, bridge, round, headlands, hopping])
+for (const route of [climb, bay, bridge, round, headlands, beach, hopping])
   test(`on its walk ${route.id} is where its roads are`, () => {
     const network = new RoadNetwork(map);
     const all = pieces(route);
@@ -88,19 +88,25 @@ test("the round of Forest Island is nearly 7 km long, with some 130 m to climb",
   assert.ok(up > 110 && up < 160, `${up}`);
 });
 
-test("Island Hopping is 11 km long, more or less, over both bridges and round Forest Island", () => {
-  assert.ok(lengthOf(hopping) > 10_500 && lengthOf(hopping) < 11_300, `${lengthOf(hopping)}`);
-  assert.deepEqual(hopping.walk.map(({ edge, dir }) => `${edge} ${dir}`), ["climb-port 1", "high-bridge 1", "bay-shore -1", "bay-south 1", "timber-bridge 1", "forest-west -1", "forest-gorge -1", "forest-north -1", "timber-bridge -1", "bay-south -1", "bay-shore 1", "high-bridge -1", "climb-port -1"]);
+test("Beach Round is just over 7 km long, with some 70 m to climb", () => {
+  assert.ok(lengthOf(beach) > 7000 && lengthOf(beach) < 7300, `${lengthOf(beach)}`);
+  const up = pieces(beach).reduce((sum, { rise }) => sum + Math.max(0, rise), 0);
+  assert.ok(up > 55 && up < 95, `${up}`);
 });
 
-test("one can turn at the fork, the beach, the lane to Forest Island and the landing and both ends of the gorge there, and nowhere else", () => {
+test("Island Hopping is 21 km long, more or less, over all the bridges and round two islands", () => {
+  assert.ok(lengthOf(hopping) > 20_000 && lengthOf(hopping) < 21_500, `${lengthOf(hopping)}`);
+  assert.deepEqual(hopping.walk.map(({ edge, dir }) => `${edge} ${dir}`), ["climb-port 1", "high-bridge 1", "bay-shore -1", "bay-south 1", "timber-bridge 1", "forest-west -1", "forest-gorge -1", "forest-head 1", "stone-bridges 1", "beach-shore -1", "beach-west -1", "stone-bridges -1", "forest-head -1", "forest-north -1", "timber-bridge -1", "bay-south -1", "bay-shore 1", "high-bridge -1", "climb-port -1"]);
+});
+
+test("one can turn at the fork, the beach, the lane to Forest Island and the landing, both ends of the gorge and the lane to Beach Island there, and at its end, and nowhere else", () => {
   const network = new RoadNetwork(map);
   const choices = new Map();
   for (const { id, from, to } of map.edges) for (const dir of [1, -1]) {
     const next = onwardRoads(network, id, dir);
     if (next.length > 1) choices.set(dir > 0 ? to : from, next.length);
   }
-  assert.deepEqual(Object.fromEntries(choices), { fork: 2, "bay-beach": 2, "bay-lane": 2, "forest-landing": 2, "forest-mouth": 2, "forest-cove": 2 });
+  assert.deepEqual(Object.fromEntries(choices), { fork: 2, "bay-beach": 2, "bay-lane": 2, "forest-landing": 2, "forest-mouth": 2, "forest-cove": 2, "forest-tail": 2, "beach-lane": 2 });
 });
 
 test("whoever turns at a junction rides on along a route in every direction", () => {

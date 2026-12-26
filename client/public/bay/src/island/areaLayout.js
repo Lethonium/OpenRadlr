@@ -17,6 +17,8 @@ import { besideRoad } from './roads.js';
  * @property {(x: number, z: number, h: number) => number} [wind] 0...1 how many the wind has bent
  * @property {(x: number, z: number, h: number) => number} [clad] 0...1 how much of a steep wall broken rock covers
  * @property {(x: number, z: number, h: number) => number} [green] 0...1 how much of the usual grass there is
+ * @property {(x: number, z: number, h: number) => number} [sandy] 0...1 how much the ground is sand
+ * @property {(x: number, z: number, h: number) => number} [dune] 0...1 how close the dune grass stands
  * @property {{x: number, z: number, r: number, grass?: boolean}[]} free circles in which nothing is sown; grass: except grass and herbs
  * @property {[name: string, seed: number, build: Function, ...args: any[]][]} sites what is built (island/sites.js)
  * @property {Place[]} places
@@ -30,10 +32,10 @@ import { besideRoad } from './roads.js';
  */
 const AHEAD = 40;
 /** @returns {AreaLayout & {isClear: (x: number, z: number, margin: number) => boolean, isGreen: (x: number, z: number, margin: number) => boolean, inView: (x: number, z: number, r: number) => boolean}} */
-export function areaLayout({ free = [], sites = [], places = [], rocks = [], trees = [], blocks = [], afar = [], ...own }) {
+export function areaLayout({ free = [], sites = [], places = [], rocks = [], trees = [], blocks = [], afar = [], sandy = () => 0, dune = () => 0, ...own }) {
   const views = places.map(({ x, z, yaw }) => ({ x, z, dx: -Math.sin(yaw), dz: -Math.cos(yaw) }));
   return Object.freeze({
-    free, sites, places, rocks, trees, blocks, afar, ...own,
+    free, sites, places, rocks, trees, blocks, afar, sandy, dune, ...own,
     isClear: (x, z, margin = 0) => free.every((f) => Math.hypot(x - f.x, z - f.z) > f.r + margin) && besideRoad(x, z, 0.31 + margin) > 0.3 + margin,
     /** Whether grass may stand there. */
     isGreen: (x, z, margin = 0) => free.every((f) => f.grass || Math.hypot(x - f.x, z - f.z) > f.r + margin) && blocks.every((b) => { const a = x - b.x, c = z - b.z, n = Math.cos(b.yaw), s = Math.sin(b.yaw); return Math.abs(a * n - c * s) > b.w / 2 + margin || Math.abs(a * s + c * n) > b.l / 2 + margin; }),

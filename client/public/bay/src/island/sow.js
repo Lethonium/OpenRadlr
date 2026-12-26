@@ -81,7 +81,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
       const { a, b, g } = grade(x, z, 1.2); if (g < 0.5 || lot > Math.max(0.8, stones) * lerp(0.6 * smoothstep(60, 140, h), 1, smoothstep(-0.1, 0.25, RUN.n2(road.s * 0.021, 3.3) + 0.25 * smoothstep(90, 200, h)))) continue; const l = Math.hypot(a, b), s = lerp(0.5, 1.6, size * size) * lerp(0.75, 1.5, smoothstep(3, 13, road.d));
       put(size < 0.25 ? 'block' : 'crag', x, z, s, { yaw: Math.atan2(-a, -b) + lerp(-0.3, 0.3, turn), sink: lerp(0.45, 0.75, sink), high: r.range(0.7, 1.15), bank: true });
     }
-    return out.filter((o) => { const reach = o.s * WIDE[o.kind] * 1.2; return o.rank < 0 || (layout.isClear(o.x, o.z, 0) && (o.bank ? offLane(o) : !nearRoad(o.x, o.z, EDGE_OF_ROCK + reach)) && layout.free.every((f) => Math.hypot(o.x - f.x, o.z - f.z) > f.r + reach) && !(o.s > 0.8 && layout.inView(o.x, o.z, reach * 0.5))); });
+    return out.filter((o) => { const reach = o.s * WIDE[o.kind] * 1.2; return o.rank < 0 || (layout.sandy(o.x, o.z, field.heightAt(o.x, o.z)) < 0.3 && layout.isClear(o.x, o.z, 0) && (o.bank ? offLane(o) : !nearRoad(o.x, o.z, EDGE_OF_ROCK + reach)) && layout.free.every((f) => Math.hypot(o.x - f.x, o.z - f.z) > f.r + reach) && !(o.s > 0.8 && layout.inView(o.x, o.z, reach * 0.5))); });
   });
   const rocks = kept((i, j) => rockDraft(i, j).filter((o) => !around(rockDraft, i, j, (p) => p !== o && p.rank < o.rank && Math.hypot(p.x - o.x, p.z - o.z, p.clad && o.clad ? p.y - o.y : 0) < (p.s + o.s) * (p.kind === 'crag' && o.kind === 'crag' ? 0.5 : 0.7))));
   const stone = (i, j, x, z, margin) => around(rocks, i, j, (o) => Math.hypot(o.x - x, o.z - z) < o.s * 0.85 + margin);

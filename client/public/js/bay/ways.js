@@ -13,6 +13,7 @@
  * @property {boolean} solid it leads through land that is made only when somebody comes near: where a place has no `kind`, the
  *   wheels stand at the way's own height, because far from the rider and before an area is there the ground is coarser than that
  */
+import { BEACH_LOOP, beachHeightAt, beachPlaceAt } from "./beachLoop.js";
 import { CLIMB_LOOP, climbHeightAt, climbPlaceAt } from "./climbLoop.js";
 import { CROSSING_LOOP, crossingHeightAt, crossingPlaceAt } from "./crossingLoop.js";
 import { FOREST_LOOP, forestHeightAt, forestPlaceAt } from "./forestLoop.js";
@@ -48,6 +49,7 @@ const WAYS = new Map([
   ["over-the-bridge", way({ length: CROSSING_LOOP.length, placeAt: crossingPlaceAt, heightAt: crossingHeightAt, aside: narrowing(crossingPlaceAt), solid: true })],
   ["forest-round", way({ length: FOREST_LOOP.length, placeAt: forestPlaceAt, heightAt: forestHeightAt, aside: onPath, solid: true })],
   ["the-headlands", way({ length: HEADLANDS_LOOP.length, placeAt: headlandsPlaceAt, heightAt: headlandsHeightAt, aside: onPath, solid: true })],
+  ["beach-round", way({ length: BEACH_LOOP.length, placeAt: beachPlaceAt, heightAt: beachHeightAt, aside: onPath, solid: true })],
   ["island-hopping", way({ length: HOPPING_LOOP.length, placeAt: hoppingPlaceAt, heightAt: hoppingHeightAt, aside: narrowing(hoppingPlaceAt), solid: true })],
 ]);
 

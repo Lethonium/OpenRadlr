@@ -4,11 +4,11 @@ import { before, describe, test } from "node:test";
 
 import { inGorge } from "../../public/bay/src/island/gorge.js";
 import { areaAt, areaOf, HALF } from "../../public/bay/src/island/grid.js";
-import { FOREST_WALLS } from "../../public/bay/src/island/laneLines.js";
+import { WAY_WALLS } from "../../public/bay/src/island/laneLines.js";
 import { LAYOUTS } from "../../public/bay/src/island/layouts.js";
 import { FOREST_EAST, FOREST_LANE, FOREST_ROUND, LANE_HALF, nearRoad } from "../../public/bay/src/island/roads.js";
 import { sowArea } from "../../public/bay/src/island/sow.js";
-import { forestStretches, laneMap, makeRoad, wayAt } from "../../public/bay/src/worlds/road/make.js";
+import { wayStretches, laneMap, makeRoad, wayAt } from "../../public/bay/src/worlds/road/make.js";
 import { asNow, fieldOf } from "./land.js";
 import { wayBack } from "./wayBack.js";
 
@@ -35,7 +35,7 @@ describe("the ways of Forest Island", () => {
     assert.equal(h.update(JSON.stringify(sorted)).digest("hex").slice(0, 16), "4d56db015e607be7");
   });
 
-  test("the file of their walls is up to date", () => assert.deepEqual(FOREST_WALLS, forestStretches()));
+  test("the file of their walls is up to date", () => assert.deepEqual(WAY_WALLS, wayStretches()));
 
   test("low walls stand where the ground falls away beside them, and never on them", () => {
     for (const road of WAYS) {

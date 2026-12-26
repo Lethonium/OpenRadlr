@@ -18,7 +18,8 @@
   "zones": [],
   "walk": [
     {"edge":"forest-gorge","dir":1,"from":0,"to":860.13,"length":907.59},
-    {"edge":"forest-east","dir":-1,"from":860.13,"to":5564.63,"length":4744.16}
+    {"edge":"forest-east","dir":-1,"from":860.13,"to":5026.92,"length":4205.62},
+    {"edge":"forest-head","dir":-1,"from":5026.92,"to":5564.63,"length":537.75}
   ],
   "points": [
     [70.56,-1570.05,17.82],

@@ -183,7 +183,7 @@ export class World {
   waterAt(x, z) { return this.water?.heightAt?.(x, z) || 0; }
   /** Every place to sit that is there now. */
   * seats() { yield* this.parts.buildings?.seats ?? []; for (const part of this.shown?.values() ?? []) yield* part.seats ?? []; }
-  surfaceAt(x, z) { return areaAt(x, z)?.id === this.def.id ? this.parts.terrain?.surfaceAt?.(x, z) || 'gravel' : LAYOUTS[areaAt(x, z)?.id]?.paved?.(x, z) ? 'path' : plainSurface(this.hf, x, z); }
+  surfaceAt(x, z) { return areaAt(x, z)?.id === this.def.id ? this.parts.terrain?.surfaceAt?.(x, z) || 'gravel' : LAYOUTS[areaAt(x, z)?.id]?.paved?.(x, z) ? 'path' : LAYOUTS[areaAt(x, z)?.id]?.sandy(x, z, this.hf.heightAt(x, z)) > 0.5 ? 'sand' : plainSurface(this.hf, x, z); }
   sound(name, opts) { this.audio?.trigger(name, opts); }
   notice(id) { this.o.onNotice?.(id); }
   /** Browsers allow sound only after a click or a key press: call this from one. */
