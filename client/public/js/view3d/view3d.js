@@ -316,6 +316,8 @@ export class View3D {
   #weatherCache = null;
   /** The share of the resolution drawn, lowered while frames are slow (see resolutionScale.js). */
   #resolution;
+  /** The frame rate the loop is held at (see the constructor): its gaps are no slow frames for `#resolution`. */
+  #frameLimit;
   /** Whether a frame of the world has been drawn (`ready`). */
   #drawn = false;
   /** The level being built ahead (`preloadQuality`): `{quality, plan, detail}`, null when none. */
@@ -340,13 +342,14 @@ export class View3D {
    * @param {HTMLElement} labelLayer absolutely positioned element over the canvas
    * @param {import("../route/geometry.js").RouteGeometry} route
    * @param {object} [world] the scene from `buildScene` (built here if missing)
-   * @param {{engine?: object, weather?: object, quality?: string, antialias?: boolean, onEvent?: (text: string) => void}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
+   * @param {{engine?: object, weather?: object, quality?: string, antialias?: boolean, onEvent?: (text: string) => void, frameLimit?: () => number | null}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
    *   the weather follows the season, the map and its UTC day; none means clear) and `override` (a fixed weather, `?weather=`), `quality` the graphics level the
    *   scene is built at (building at one level and switching costs the scene twice), `antialias` the canvas's own MSAA
    *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
-   *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames
+   *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames,
+   *   `frameLimit` the frame rate its loop is held at now (Max frame rate, live Cinematic), null for none
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false, frameLimit = () => null } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     /** A touch screen draws its level's share of the pixels, a desktop all of them (`renderPixelRatio`). */
@@ -363,6 +366,7 @@ export class View3D {
     this.engine = engine ?? engineFor(canvas, { settings: qualitySettings(this.quality), antialias });
     this.engine.setQuality(qualitySettings(this.quality));
     this.#resolution = new ResolutionGovernor({ floor: qualitySettings(this.quality).resolutionFloor });
+    this.#frameLimit = frameLimit;
     this.#uploads.setReach(qualitySettings(this.quality).preloadReach);
     /** The season's look of the sky and light (the ground's colours were baked into the world). */
     this.season = SEASONS.includes(world.season) ? world.season : "summer";
@@ -775,6 +779,7 @@ export class View3D {
     const height = Math.max(1, Math.round(this.canvas.clientHeight));
     // While the shaders compile nothing is drawn, so those frames say nothing about the resolution this GPU affords.
     const pixelRatio = (this.fixedPixelRatio ?? renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings, { touch: this.touch })) * Math.sqrt(this.pixelShare);
+    this.#resolution.limitTo(this.#frameLimit());
     const scale = drawnScale(this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000), pixelRatio);
     this.drawScale = scale;
     // Device pixels of the scene as drawn (the inset's box is measured in them).
