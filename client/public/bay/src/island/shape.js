@@ -7,6 +7,7 @@ import { massifHeight, SUMMIT } from './massif.js';
 import { gorgeCut, inGorge } from './gorge.js';
 import { BEACH_LANE, CROSSING, crossingKind, FOREST_LANE, nearRoad, TURNS } from './roads.js';
 import { levelled, levelledForest } from './pads.js';
+import { underWall } from '../worlds/harbour/plan.js';
 import { faces, mountainBank, plainHeight, roadAsks } from './sketch.js';
 import { terraced } from './terraces.js';
 export { SEA_BED } from './sketch.js';
@@ -109,7 +110,7 @@ function cutBack(h, y, d, rock = 0) { return lerp(Math.min(h, y + lerp(SIDES.woo
 /** Beside the ways of Forest Island and Beach Island: a bank where the ground rises, a shoulder where it falls away. */
 function trail(x, z, h) {
   const road = nearRoad(x, z, BANK_REACH, 'isles'); if (!road) return h; const { d, y } = road;
-  if (h <= y) return d < LANE_REACH ? lerp(h, y + Math.max(h - y, -LEDGE.fall * Math.max(0, d - 1.5)), smoothstep(LANE_REACH, SHOULDER, d)) : h;
+  if (h <= y) return d < LANE_REACH && !underWall(x, z) ? lerp(h, y + Math.max(h - y, -LEDGE.fall * Math.max(0, d - 1.5)), smoothstep(LANE_REACH, SHOULDER, d)) : h;
   const at = inGorge(x, z); return cutBack(h, y, d, at ? smoothstep(at.wide + 26, at.wide + 14, at.d) : 0);
 }
 

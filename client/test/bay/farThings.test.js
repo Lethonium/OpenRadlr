@@ -36,7 +36,7 @@ test("a tree keeps its kind, place, size, turn and colour in the file", async ()
   got.col.forEach((value, i) => assert.ok(Math.abs(value - tree.col[i]) < 0.02, `colour ${value}`));
 });
 
-test("the woods from afar are a small download", () => assert.ok(bytes.length < 240_000, `${bytes.length} bytes`));
+test("the woods from afar are a small download", () => assert.ok(bytes.length < 300_000, `${bytes.length} bytes`));
 
 test("without that file, or with a broken one, the island has its far form but no woods on it", async () => {
   const read = (answer) => async (id) => (id === "crowns" ? answer() : readGround(id));

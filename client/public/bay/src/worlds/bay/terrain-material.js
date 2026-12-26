@@ -38,7 +38,8 @@ void rockSurf(vec3 p,vec3 n,float kind,float k,float fine,float nz,out vec3 c,ou
  float s=smoothstep(.50,.66,nz)*smoothstep(.70,.36,b.x)*(st?.45:.9);if(s>0.)c=mix(c,stainC(clamp(a.x*.7+a.y*.3,0.,1.))*mix(.5,1.05,smoothstep(.2,.55,a.x)),s);
  if(LEAN_K(fine)>0.){vec3 e;vec2 t;tri(l,q,x,y,1.31,e,t);g+=e*.8*fine;c*=mix(1.,(.66+.62*t.y)*mix(.50,1.10,smoothstep(.25,.6,t.x)),fine);h=mix(h,h*.75+t.x*.25,fine);}
  if(st)g=g*BEDS;}
-float swellAt(vec2 w){float s=clamp(.12+.88*smoothstep(120.,460.,w.x)+.5*smoothstep(300.,330.,w.y)*smoothstep(120.,260.,w.x),0.,1.);
+float swellAt(vec2 w){if(w.x>900.)return .62*mix(.3,1.,smoothstep(80.,190.,distance(w,vec2(1450.,1092.))))*mix(.3,1.,smoothstep(55.,115.,distance(w,vec2(2136.,463.)))); // Beach Island: calm in its harbour and at the salt pans
+ float s=clamp(.12+.88*smoothstep(120.,460.,w.x)+.5*smoothstep(300.,330.,w.y)*smoothstep(120.,260.,w.x),0.,1.);
  if(w.x>390.){vec2 a=(w-vec2(${L.ISLE.x.toFixed(1)},${L.ISLE.z.toFixed(1)}))/vec2(72.,96.);if(dot(a,a)<1.)s*=mix(.4,.85,smoothstep(445.,492.,w.x));else if(distance(w,vec2(${L.ROCK.x.toFixed(1)},${L.ROCK.z.toFixed(1)}))<46.)s*=.5;}return s;} // a narrower dark band where the islands are calm
 // What the sea does to rock: dark algae in the wash, a white crust of salt and barnacles above it, brown turf below. k = how much of the pixel is rock.
 void washed(vec3 p,float h,float n,float k,inout vec3 c,inout float r){float y=p.y;if(y>7.||k<=0.||uShore<.5)return;float sw=swellAt(p.xz),top=.24+2.1*sw*sw+(n-.5)*(.35+1.5*sw)+(h-.5)*.3;

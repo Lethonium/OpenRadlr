@@ -22,6 +22,7 @@ import { openGround } from './island/openGround.js';
 import { Slices } from './island/slices.js';
 import { BIKES } from './worlds/village/plan.js';
 import { COVE_KAYAK, LANDING_BIKES } from './worlds/forest/plan.js';
+import { HARBOUR_BIKES, HARBOUR_KAYAK } from './worlds/harbour/plan.js';
 import { KAYAK, PORT_BIKES } from './worlds/port/plan.js';
 import { buildPlain, plainSurface } from './worlds/plain/index.js';
 import { buildLane } from './worlds/road/index.js';
@@ -73,7 +74,7 @@ export class World {
       show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); for (const b of this.bikes) if (!b.rider && areaAt(b.pos.x, b.pos.z)?.id === id) b.settle(); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
     });
     this.shown = new Map(); const own = fields.water; this.waterOf = (id) => (id === def.id ? own : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.farThings.setNear(id, near); this.shown.get(id)?.setNear(near); } });
-    this.moorBoats(); this.bikes = [...def.bikes, ...BIKES, ...PORT_BIKES, ...LANDING_BIKES].map((b) => new Bicycle(this, b)); this.initDrops();
+    this.moorBoats(); this.bikes = [...def.bikes, ...BIKES, ...PORT_BIKES, ...LANDING_BIKES, ...HARBOUR_BIKES].map((b) => new Bicycle(this, b)); this.initDrops();
     const rig = await this.makePerson(this.o.figure);
     this.player = new Player(this, rig); this.player.cam = this.camera; this.players = [this.player]; this.hearBody(this.player); this.toSpawn();
     ctx.sky.refreshShadows(); this.lights = new Lights(this); this.movers();
@@ -98,7 +99,7 @@ export class World {
   moorBoats() {
     const { createCanoe, createCatamaran } = this.mods.boats, { kayak, catamaran } = this.def.boats; this.wind = new Wind();
     const paddled = ({ color, x, z, yaw }) => Object.assign(new Boat(createCanoe(this.ctx, { color }), x, z, yaw), { board: 'takeKayak', leave: 'leaveKayak' });
-    this.boats = [paddled(kayak), new Catamaran(createCatamaran(this.ctx), catamaran.x, catamaran.z, catamaran.yaw, this.wind), paddled(KAYAK), paddled(COVE_KAYAK)];
+    this.boats = [paddled(kayak), new Catamaran(createCatamaran(this.ctx), catamaran.x, catamaran.z, catamaran.yaw, this.wind), paddled(KAYAK), paddled(COVE_KAYAK), paddled(HARBOUR_KAYAK)];
     for (const b of this.boats) this.scene.add(b.object);
     this.water.setBoats?.(this.boats.map((b) => ({ object: b.object, halfLength: b.halfLength, halfWidth: b.halfWidth, hulls: b.rig?.hulls, hullHalfWidth: b.rig?.hullHalfWidth })));
   }

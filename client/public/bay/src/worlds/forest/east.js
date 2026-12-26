@@ -10,7 +10,7 @@ import { skin } from './plants.js';
 
 const GREY = [WALLS[0], WALLS[1], WALLS[6], WALLS[7], WALLS[5]], DARK = [.1, .08, .06], SQUARE = [[0, 0], [1, 0], [1, 1], [0, 1]];
 /** Laid stones along a line, with the dark of their joints behind them and one plain face for afar. at(u, y, k): k metres out of the wall. */
-function faced({ a, b, c }, long, low, top, at, { plain = [.5, .44, .36], step = 1, ...stones }) {
+export function faced({ a, b, c }, long, low, top, at, { plain = [.5, .44, .36], step = 1, ...stones }) {
   laidStones(a, b, long, low, top, at, stones); const n = Math.ceil(long / step);
   for (let i = 0; i < n; i++) { const u0 = (i / n) * long, u1 = ((i + 1) / n) * long, Q = (k) => [at(u0, low(u0), k), at(u1, low(u1), k), at(u1, top(u1), k), at(u0, top(u0), k)]; for (const k of [a, b]) k.poly('misc', Q(-.03), SQUARE, DARK, LIN); c.poly('stone', Q(.03), [[u0, low(u0)], [u1, low(u1)], [u1, top(u1)], [u0, top(u0)]], plain, [0]); }
 }

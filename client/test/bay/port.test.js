@@ -5,54 +5,12 @@ import { LAYOUTS } from "../../public/bay/src/island/layouts.js";
 import { CLIMB, nearRoad, TURNS } from "../../public/bay/src/island/roads.js";
 import { makeSites } from "../../public/bay/src/island/sites.js";
 import { sowArea } from "../../public/bay/src/island/sow.js";
-import { Colliders } from "../../public/bay/src/player.js";
+import { apart, corners, hull, spot, townWalk } from "./townWalk.js";
 import { AFLOAT, ASHORE, BAR, EDGE, KAYAK, LIGHT, MOLE, onQuay, PORT, PORT_BIKES, PORT_HOUSES, QUAY_Y, SHEDS, SLIP } from "../../public/bay/src/worlds/port/plan.js";
 
-const STEP = 0.45, BODY = 0.24, TALL = 1.7, CELL = 0.4;
 const field = await fieldOf("terraces");
 const built = makeSites(LAYOUTS.terraces, field, 1);
-const solid = new Colliders(built.colliders);
-
-/** A thing's own place (u along its front, v behind the front's plane) on the island. */
-const spot = ({ x, z, yaw, l }, u, v) => {
-  const c = Math.cos(yaw), s = Math.sin(yaw), b = v - l / 2;
-  return [x + c * u + s * b, z - s * u + c * b];
-};
-const corners = (h, more = 0) => [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([a, b]) => spot(h, a * (h.w / 2 + more), b ? h.l + more : -more));
-/** How far apart two outlines are; below 0 they overlap. */
-function apart(P, Q) {
-  let gap = -Infinity;
-  for (const A of [P, Q]) for (let i = 0; i < 4; i++) {
-    const a = A[i], b = A[(i + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l];
-    const [p, q] = [P, Q].map((outline) => outline.map((c) => c[0] * n[0] + c[1] * n[1]));
-    gap = Math.max(gap, Math.min(...q) - Math.max(...p), Math.min(...p) - Math.max(...q));
-  }
-  return gap;
-}
-
-/** Where a person can stand and how high, for every cell that is reached from the circle by steps. */
-const ground = (x, z, y) => Math.max(field.heightAt(x, z), solid.topAt(x, z, y + STEP).y);
-const free = (x, z, y) => { const p = { x, y, z }; return !solid.push(p, BODY, y + STEP, y + TALL); };
-const key = (i, j) => (i + 512) * 1024 + j + 512;
-const startX = TURNS[0].x + 4, startZ = TURNS[0].z;
-function walk(i0, j0, y0, drop = 1.2) {
-  const seen = new Map([[key(i0, j0), y0]]), todo = [[i0, j0, y0]];
-  while (todo.length) {
-    const [i, j, y] = todo.pop();
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const k = key(i + a, j + b), x = startX + (i + a) * CELL, z = startZ + (j + b) * CELL;
-      if (seen.has(k) || Math.hypot(x - PORT.x, z - PORT.z) > PORT.r) continue;
-      const h = ground(x, z, y);
-      if (h < -1.25) { seen.swims = true; continue; } // and a swimmer gets out elsewhere
-      if (h - y > STEP || y - h > drop || !free(x, z, h)) continue;
-      seen.set(k, h);
-      todo.push([i + a, j + b, h]);
-    }
-  }
-  return seen;
-}
-const reached = walk(0, 0, ground(startX, startZ, 5));
-const isReached = (x, z) => { const i = Math.round((x - startX) / CELL), j = Math.round((z - startZ) / CELL); return [0, 1, -1].some((a) => [0, 1, -1].some((b) => reached.has(key(i + a, j + b)))); };
+const { solid, ground, isReached, stuck } = townWalk(field, built.colliders, { start: [TURNS[0].x + 4, TURNS[0].z, 5], inside: (x, z) => Math.hypot(x - PORT.x, z - PORT.z) <= PORT.r });
 
 test("eight houses, the bar and the sheds stand level on the ground, apart from each other and off the road", () => {
   assert.equal(PORT_HOUSES.length, 8);
@@ -90,7 +48,6 @@ test("there is water enough under every boat", () => {
 });
 
 test("no boat touches the quay, the mole or another boat", () => {
-  const half = { sloop: [1.3, 4.7], motor: [1.15, 3.3] }, hull = ({ kind, x, z, yaw }) => { const [w, l] = half[kind] ?? [1.2, 3.45]; return corners({ x, z, yaw, w: 2 * w, l: 2 * l }); };
   for (const [i, one] of AFLOAT.entries()) {
     for (const [x, z] of hull(one)) assert.equal(solid.push({ x, y: 0, z }, 0.05, -0.2, 0.5), false, `${one.kind} at ${one.z}`);
     for (const other of AFLOAT.slice(i + 1)) assert.ok(apart(hull(one), hull(other)) > 0.5, `${one.z} and ${other.z}`);
@@ -109,14 +66,7 @@ test("every door, the bar, the sheds, the slip and the light can be reached on f
 });
 
 test("whoever gets anywhere in the port, also by falling, can get out again", () => {
-  const stuck = [], out = new Set(reached.keys());
-  for (const [k, y] of walk(0, 0, ground(startX, startZ, 5), 50)) {
-    if (out.has(k)) continue;
-    const i = Math.floor(k / 1024) - 512, j = (k % 1024) - 512, own = walk(i, j, y);
-    if (own.swims || [...own.keys()].some((one) => out.has(one))) for (const one of own.keys()) out.add(one);
-    else stuck.push([startX + i * CELL, startZ + j * CELL, own.size]);
-  }
-  assert.deepEqual(stuck, []);
+  assert.deepEqual(stuck(), []);
 });
 
 test("a swimmer gets out anywhere along the quay", () => {

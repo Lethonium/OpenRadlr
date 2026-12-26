@@ -1,4 +1,5 @@
 // Boats on their moorings (sloop, motor boat, llaut), buoys and bell buoys. All of them are items of one batch, moved by their node every frame.
+import { ROWBOAT_KINDS } from '../harbour/rowboat.js';
 import { clamp, lerp, smoothstep } from '../../core/noise.js';
 import { Geo, Hull, K, bend, curve, sag, v3, box } from './boats-kit.js';
 const metal = '#d2d5d7', rope = '#d5cfbd';
@@ -51,7 +52,7 @@ function llaut(q, d, hull = '#e9e4d6', strake = '#1f6b56') { // double-ended wor
   return G.build();
 }
 const painted = (hull, strake) => ({ make: (q, d) => llaut(q, d, hull, strake), box: [box(0, 0.2, 0, 1.1, 0.55, 2.4), box(0, 0.3, 0, 0.45, 0.6, 3.3)], half: 3.45 });
-export const BOATS = { sloop: { make: (q, d) => sloop(q, d), box: [box(0, 0.35, 0, 1.25, 0.7, 3.6), box(0, 0.35, -4.0, 0.45, 0.7, 0.6)], half: 4.7 }, sloop2: { make: (q, d) => sloop(q, d, '#e8e5dc', '#7d2a22'), box: [box(0, 0.35, 0, 1.25, 0.7, 3.6), box(0, 0.35, -4.0, 0.45, 0.7, 0.6)], half: 4.7 }, motor: { make: motor, box: [box(0, 0.25, 0.4, 1.1, 0.55, 2.5), box(0, 0.35, -2.5, 0.5, 0.55, 0.6)], half: 3.3 }, llaut: painted(), 'llaut-blue': painted('#2c6487', '#e9e4d6'), 'llaut-red': painted('#e9e4d6', '#9c3022') };
+export const BOATS = { sloop: { make: (q, d) => sloop(q, d), box: [box(0, 0.35, 0, 1.25, 0.7, 3.6), box(0, 0.35, -4.0, 0.45, 0.7, 0.6)], half: 4.7 }, sloop2: { make: (q, d) => sloop(q, d, '#e8e5dc', '#7d2a22'), box: [box(0, 0.35, 0, 1.25, 0.7, 3.6), box(0, 0.35, -4.0, 0.45, 0.7, 0.6)], half: 4.7 }, motor: { make: motor, box: [box(0, 0.25, 0.4, 1.1, 0.55, 2.5), box(0, 0.35, -2.5, 0.5, 0.55, 0.6)], half: 3.3 }, llaut: painted(), 'llaut-blue': painted('#2c6487', '#e9e4d6'), 'llaut-red': painted('#e9e4d6', '#9c3022'), ...ROWBOAT_KINDS };
 // ---------- buoys ----------
 export const TINT = { yellow: '#e8a90c', white: '#e6e4dc', red: '#c01f16' };
 export function buoy(kind, q, d) {

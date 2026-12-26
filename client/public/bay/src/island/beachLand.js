@@ -73,10 +73,13 @@ export function beachHeight(x, z, d, bed) {
   return own ? lerp(h, s, own) : h;
 }
 
+/** Sand that covers the ground elsewhere: x, z, how far and how much. Before the beach bar, where the long beach ends in rocks, and as pale mud round the salt pans. */
+const BLOWN = [[1664, 347, 26, 1], [2128, 466, 47, 0.8]];
 /** 0...1 how much the ground is sand: the beaches and the sea bed before them, and their dunes up to where the land begins to rise. */
 export function sandy(x, z, h) {
-  const sand = nearSand(x, z); if (!sand) return 0; const { d, own, beach: { wide, dunes } } = sand;
-  return smoothstep(0.12, 0.45, own) * smoothstep(wide + dunes + 18, wide + dunes * 0.7, d + 14 * N.fbm(x * 0.03, z * 0.03, 2)) * smoothstep(13, 9, h);
+  let blown = 0; for (const [px, pz, r, much] of BLOWN) { const q = Math.hypot(x - px, z - pz); if (q < r * 1.4) blown = Math.max(blown, much * smoothstep(r * 1.15, r * 0.8, q + 6 * N.n2(x * 0.05, z * 0.05))); }
+  const sand = nearSand(x, z); if (!sand) return blown; const { d, own, beach: { wide, dunes } } = sand;
+  return Math.max(blown, smoothstep(0.12, 0.45, own) * smoothstep(wide + dunes + 18, wide + dunes * 0.7, d + 14 * N.fbm(x * 0.03, z * 0.03, 2)) * smoothstep(13, 9, h));
 }
 
 /** Where the two stone bridges stand, a rocky sill joins the islands under the water: old people waded over at the lowest tides. */
