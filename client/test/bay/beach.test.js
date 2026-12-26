@@ -23,7 +23,7 @@ const hash = (value) => createHash("sha256").update(value).digest("hex").slice(0
 
 test("the ways of Forest Island are not changed by those of the beach", () => {
   const line = [FOREST_LANE, FOREST_ROUND, FOREST_EAST].flatMap(({ points }) => points.map(({ x, z, y }) => [x, z, y].map((v) => v.toFixed(4)).join())).join(";");
-  assert.equal(hash(line), "3043de03069db3a9");
+  assert.equal(hash(line), "0d38b592a301f2cb");
 });
 
 test("the lane leaves Forest Island's eastern way and ends on the round", () => {

@@ -76,7 +76,7 @@ The owner approved A with the outline.
 
 ## The islands
 
-![Map of the four islands: land and ways as built, the dashed way and its bridges planned](https://raw.githubusercontent.com/Lethonium/OpenRadlr/pr-screenshots/the-bay/islands-map-7.jpg)
+![Map of the four islands: land, ways and bridges as built, only the rowing courses planned](https://raw.githubusercontent.com/Lethonium/OpenRadlr/pr-screenshots/the-bay/islands-map-8.jpg)
 
 The islands are what is left of a crater's rim: an open ring around an inner sea, where the water is calmer than outside.
 x is east, z is south, metres; the bay's middle is the origin and the middle of the map.
@@ -128,10 +128,9 @@ are measured.
 | **The Bay** | its footpaths, with boardwalks where they were too steep and as a loop at either end (owner, 2026-12-25) | 3.6 km | 87 m |
 | **The Climb** | Fishing port, terraces, village square, once around the mountain, hairpins on its southern shoulder to the chapel; the same road back down | 14.3 km a lap: 7.1 km up, 7.1 km down | 280 m |
 | **Over the Bridge** | Fishing port, terraces, the high bridge, the lane over the ridge to the bay's beach, past the jetty and round the outer point, and back (built with step 4) | 5.7 km | about 140 m |
-| **Island Hopping** | Over all four islands and their bridges: from the port to the bay, Forest Island, once round Beach Island, back through the gorge and home (step 6; longer than first planned, because the owner wants more to ride) | 20.8 km | 356 m |
+| **Island Hopping** | Over all four islands and their bridges: from the port to the bay, Forest Island, once round Beach Island, back through the gorge and home (step 6; longer than first planned, because the owner wants more to ride) | 20.8 km | 365 m |
 | **Beach Round** | Once round Beach Island: long beach and dunes, lighthouse, salt pans, farm, cove, ridge, harbour (added with step 6) | 7.1 km | 68 m |
-| **Forest Round** | Around the whole of Forest Island: north coast, the wood and the ridge in the east, the quarry, pebble cove, charcoal burners (built with step 5; longer than the 2.3 km first planned, because the owner wanted the whole island and more to ride, 2026-12-25) | 6.9 km | 127 m |
-| **The Headlands** | Down the gorge to the pebble cove and home over the eastern ridge; the other way round than Forest Round, so one can turn into the gorge at both ends (added with step 5) | 5.6 km | 107 m |
+| **Forest Round** | Once round Forest Island: north coast, eastern headland, quarry, southern tip, pebble cove, charcoal burners (built with step 5; a first version of 6.9 km with switchbacks over the eastern ridge felt needlessly long, so the owner chose this one, 2026-12-26) | 4.3 km | 76 m |
 
 Rowing courses, built with issue #302: **Regatta**, 2 km straight on the inner sea; **Around the Bay**, 7.6 km; **Grand
 Tour**, 21 km around the islands.
@@ -140,7 +139,7 @@ Tour**, 21 km around the islands.
   from the sea to the summit, so climb banner and best times work. It is a loop with a turning place at the top, because
   one-way routes cannot share a road network yet (ADR 0055 in PR #298).
 - **Roads:** the climb and Island Hopping use an old, pale, patched asphalt lane 4 m wide with stone edges, low walls on the
-  outside of bends and along part of the steep flights, no markings. Forest Round and The Headlands use gravel, packed earth and stone paving, 2.5 to 3 m wide. The bay
+  outside of bends and along part of the steep flights, no markings. Forest Round uses gravel, packed earth and stone paving, 2.5 to 3 m wide. The bay
   keeps its footpaths.
 - **Into the bay:** two lanes, 2.5 m wide and unpaved, join its paths where the bridges to Mountain Island and Forest Island
   arrive. Island Hopping rides the bay's coast path past the jetty and the beach, together with the riders of The Bay. See
@@ -224,7 +223,7 @@ Each step ends with something the owner can open on the test address, and a yes 
    and the village. **Here we decide whether the plan holds**: is it as good as the bay, and does it run? If not, the map ends
    here: Bay Island and Mountain Island.
 4. **The high bridge** between Mountain and Bay Island, port and terraces, and the lane into the bay.
-5. **Forest Island** with its bridge, Forest Round and The Headlands.
+5. **Forest Island** with its bridge and Forest Round.
 6. **Beach Island** with harbour, Bridge Island and its bridges, which closes Island Hopping.
 7. **Finish:** map, start menu, small islands, sounds of the new places, docs, languages.
 

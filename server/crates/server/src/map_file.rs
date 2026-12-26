@@ -197,7 +197,7 @@ mod tests {
             "drafts/the-climb.json",
             "drafts/over-the-bridge.json",
             "drafts/forest-round.json",
-            "drafts/the-headlands.json",
+            "drafts/beach-round.json",
             "drafts/island-hopping.json",
         ] {
             let file = crate::route_file::RouteFile::load(&routes.join(name)).unwrap();

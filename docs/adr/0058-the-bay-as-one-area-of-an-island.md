@@ -42,14 +42,15 @@ would neither load in time nor fit into a phone.
 - **Forest Island the same way.** `make bay-forest` finds the lane from the bay over the southern ridge, the line of the
   timber bridge, the way round the west and through the gorge, and the one through the east, and keeps them as points
   (`island/forestLines.js`). The eastern way passes a few places given by hand; between them the tool looks for the way that
-  climbs and digs least, then rounds it and moves it to where the slope carries it. The gorge is cut into the land before the
+  climbs and digs least, once along the coast and never back beside itself, then rounds it and moves it to where the slope carries it. The gorge is cut into the land before the
   ways are laid (`island/gorge.js`), and its walls get a sowing of rocks of their own.
 - **Beach Island as well.** `make bay-beach` finds the lane over Bridge Island and the way round the beach, and keeps them in
   `island/beachLines.js`; the beaches, dunes and level grounds are functions of the place (`island/beachLand.js`). Where the
   way runs through the dunes it lies on boards (`worlds/beach/plan.js`). The harbour uses the same builders for quay, mole and
   sheds as the fishing port (`worlds/port/stone.js`), both bridges the same as the high bridge (`worlds/crossing/viaduct.js`).
-- **Every direction of a road needs a route.** Riders in the bay follow lines (`js/bay/ways.js`), so one can only turn onto a
-  road that some route rides in that direction. The Headlands is there for that as well: down the gorge and home through the east.
+- **Only roads that a route rides are offered.** Riders in the bay follow lines (`js/bay/ways.js`), so one can only turn onto a
+  road that some route rides in that direction. A junction therefore leaves out the others (`routesOnly` in
+  `js/ride/junction.js`): nobody is offered the way down the gorge, which only Island Hopping rides, upwards.
 - **Coasts from a few arms and coves** (`island/coast.js`), bent by noise, worked out place by place when first asked for, as
   the page needs only a few of them.
 - **One sea in two layers.** The water shader already uses all 16 textures a device must offer. So its two maps became

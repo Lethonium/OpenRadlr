@@ -6,6 +6,7 @@ import { sandy } from "../../public/bay/src/island/beachLand.js";
 import { areaAt, areaOf, HALF } from "../../public/bay/src/island/grid.js";
 import { WAY_WALLS } from "../../public/bay/src/island/laneLines.js";
 import { BEACH_LANE, BEACH_ROUND, LANE_HALF, nearRoad } from "../../public/bay/src/island/roads.js";
+import { islandShape } from "../../public/bay/src/island/shape.js";
 import { BOARDS, boardLift } from "../../public/bay/src/worlds/beach/plan.js";
 import { laneMap, makeRoad, wayAt } from "../../public/bay/src/worlds/road/make.js";
 import { fieldOf } from "./land.js";
@@ -20,7 +21,19 @@ const onBridge = (road, s, room = 0) => (WAYS[road].bridges ?? []).some(({ from,
 describe("the ways to and on Beach Island", () => {
   test("Forest Island's ways have the walls they had", () => {
     const old = Object.fromEntries(["forest-lane", "forest-round", "forest-east-way"].map((road) => [road, WAY_WALLS[road]]));
-    assert.equal(createHash("sha256").update(JSON.stringify(old)).digest("hex").slice(0, 16), "d97f3bc96055de02");
+    assert.equal(createHash("sha256").update(JSON.stringify(old)).digest("hex").slice(0, 16), "03ff5858e52fbd6c");
+  });
+
+  test("where the lane leaves the eastern way the ground between them is filled, not a ditch", () => {
+    for (let s = 352; s <= 376; s += 4) {
+      const p = wayAt("forest-east-way", s), low = BEACH_LANE.points.reduce((best, q) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(best.x - p.x, best.z - p.z) ? q : best));
+      for (let t = 0.1; t < 1; t += 0.1) {
+        const under = low.y - islandShape(p.x + (low.x - p.x) * t, p.z + (low.z - p.z) * t);
+        assert.ok(under < 0.4, `${s} m, ${t.toFixed(1)} of the way across: ${under.toFixed(2)} m below the lower one`);
+      }
+      const uphill = p.y - islandShape(p.x - p.dz * 5, p.z + p.dx * 5);
+      assert.ok(uphill < 0.5, `${s} m: ${uphill.toFixed(2)} m down beside the way on the hill's side`);
+    }
   });
 
   test("low walls stand beside both, but none on a way, in the sand or at a bridge's end", () => {

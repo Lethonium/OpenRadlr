@@ -5,7 +5,7 @@ import { melt, shoreDist } from './coast.js';
 import { areaOf, HALF, outside } from './grid.js';
 import { massifHeight, SUMMIT } from './massif.js';
 import { gorgeCut, inGorge } from './gorge.js';
-import { BEACH_LANE, CROSSING, crossingKind, FOREST_LANE, nearRoad, TURNS } from './roads.js';
+import { BEACH_LANE, CROSSING, crossingKind, FOREST_EAST, FOREST_LANE, nearRoad, TURNS } from './roads.js';
 import { levelled, levelledForest } from './pads.js';
 import { underWall } from '../worlds/harbour/plan.js';
 import { faces, mountainBank, plainHeight, roadAsks } from './sketch.js';
@@ -93,13 +93,23 @@ function toStrait(x, z, h, { s, y, d }) {
  * The crossing and the ways of Forest Island and Beach Island cut into the land h. Beside the asphalt a bank as along the climb; beside the lane the sides of an old hollow
  * way, and a shoulder where the land falls away.
  */
-export const crossed = (x, z, h) => underWest(x, z, underEast(x, z, underTimber(x, z, trail(x, z, levelledForest(x, z, underHigh(x, z, banked(x, z, h)))))));
+export const crossed = (x, z, h) => underWest(x, z, underEast(x, z, underTimber(x, z, trail(x, z, forkFilled(x, z, levelledForest(x, z, underHigh(x, z, banked(x, z, h))))))));
 function banked(x, z, h) {
   const road = nearRoad(x, z, 48, 'crossing'); if (!road) return h; const { d, y, s } = road;
   if (crossingKind(s) !== 'lane') { const off = Math.max(0, d - BANK), own = y + clamp(h - y, -off, off), climb = nearRoad(x, z, 6, 'climb')?.d ?? 6; return climb < 6 ? lerp(h, own, smoothstep(FLAT, 6, climb)) : own; } // at the fork the climb goes on as it is
   h = toStrait(x, z, h, road); if (h > y) return cutBack(h, y, d); if (d >= LANE_REACH) return h; const own = lerp(Math.max(h, y - 1.5 * Math.max(0, d - 1.7)), h, smoothstep(6, LANE_REACH, d));
   // Above the strait the lane has a shoulder before the cliff begins: whoever steps off gets back on.
   const ledge = y - LEDGE.fall * Math.max(0, d - 1.5), k = own < ledge && toRight(x, z, s) ? smoothstep(LEDGE.from, LEDGE.from + 6, s) * smoothstep(LEDGE.to, LEDGE.to - 6, s) : 0; return k ? lerp(own, ledge, k * smoothstep(LANE_REACH, LEDGE.wide, d)) : own;
+}
+
+/** Where the lane to Beach Island leaves the eastern way both cross a small hollow: it is filled between them and on the hill's side, so neither stands on a dam. */
+const FORK = { ...FOREST_EAST.points.find((p) => p.s >= 362), r: 24 };
+function forkFilled(x, z, h) {
+  const fade = smoothstep(FORK.r, FORK.r * 0.55, Math.hypot(x - FORK.x, z - FORK.z)); if (!fade) return h;
+  const east = nearRoad(x, z, 18, 'forest-east-way'); if (!east) return h; const e = 1 / (0.3 + east.d ** 2), ye = east.y, near = east.d;
+  const lane = nearRoad(x, z, 18, 'beach-lane'); if (!lane) return Math.max(h, lerp(h, ye - 0.25, fade * smoothstep(13, 6, near)));
+  const i = Math.max(1, BEACH_LANE.points.findIndex((p) => p.s >= lane.s)), a = BEACH_LANE.points[i - 1], b = BEACH_LANE.points[i]; if ((z - a.z) * (b.x - a.x) - (x - a.x) * (b.z - a.z) < 0) return h; // the sea's side stays as it is
+  const l = 1 / (0.3 + lane.d ** 2), fill = (ye * e + lane.y * l) / (e + l) - 0.25; return Math.max(h, lerp(h, fill, fade * smoothstep(13, 6, Math.min(near, lane.d))));
 }
 
 const SHOULDER = 5.8; // metres from the way's middle: so wide that one can still get back up from its edge

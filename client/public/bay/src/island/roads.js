@@ -52,7 +52,7 @@ export const FOREST_LANE = withBridge(FOREST_LANE_LINE, TIMBER_AT);
 /** Once round Forest Island, from the landing along the north coast, through the gorge and home over the western neck; its last place is its first. */
 export const FOREST_ROUND = (() => { const points = read(FOREST_ROUND_LINE); return Object.freeze({ points, length: points.at(-1).s }); })();
 /**
- * Through the east of the island: from the round at the gorge's north mouth out over the headlands and the ridge, and back to it at the pebble cove.
+ * Through the east of the island: from the round at the gorge's north mouth along the north coast, over the eastern headland and round the southern tip, and back to it at the pebble cove.
  * leaves, joins: metres along the round to its two ends, between which that runs through the gorge.
  */
 export const FOREST_EAST = (() => {

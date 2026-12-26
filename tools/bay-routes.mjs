@@ -4,7 +4,6 @@
  *   routes/drafts/the-climb.json   The Climb; drafts are not read by the server
  *   routes/drafts/over-the-bridge.json   Over the Bridge, from the port into the bay
  *   routes/drafts/forest-round.json   Forest Round, once round all of Forest Island
- *   routes/drafts/the-headlands.json   The Headlands, down its gorge and home through its east
  *   routes/drafts/beach-round.json   Beach Round, once round Beach Island
  *   routes/drafts/island-hopping.json   Island Hopping, over all bridges
  *   routes/bay.json                The Bay: its points, the map and the walk over its roads; name, lanes and the like stay as they are
@@ -18,7 +17,6 @@ import { BEACH_LOOP, beachHeightAt, beachPlaceAt } from "../client/public/js/bay
 import { CLIMB_LOOP, climbHeightAt, climbPlaceAt } from "../client/public/js/bay/climbLoop.js";
 import { BEACH_HOME, BEACH_OUT, CROSSING_LOOP, crossingHeightAt, crossingPlaceAt, FORK_AT } from "../client/public/js/bay/crossingLoop.js";
 import { FOREST_LOOP, forestHeightAt, forestPlaceAt, MEETS, PARTS, RING } from "../client/public/js/bay/forestLoop.js";
-import { HEADLANDS_LOOP, headlandsHeightAt, headlandsPlaceAt } from "../client/public/js/bay/headlandsLoop.js";
 import { HOPPING_LOOP, hoppingHeightAt, hoppingPlaceAt, SOUTH_HOME, SOUTH_OUT } from "../client/public/js/bay/hoppingLoop.js";
 import { deckOf } from "../client/public/bay/src/worlds/bay/decks.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "../client/public/js/bay/pathLoop.js";
@@ -191,7 +189,7 @@ function forestRound() {
   return {
     id: "forest-round",
     name: "Forest Round",
-    description: "Once round the whole of Forest Island on its old ways: from the landing along the north coast, out to the headlands and up onto the ridge, down to the pebble cove, and home under pines and holm oaks.",
+    description: "Once round the whole of Forest Island on its old ways: from the landing along the north coast, over the eastern headland and round the southern tip to the pebble cove, and home under pines and holm oaks.",
     loop: true,
     lanes: 2,
     seed: 733,
@@ -199,24 +197,6 @@ function forestRound() {
     markers: [{ type: "start_finish", distance: 0 }],
     zones: [],
     walk: walkOf(lap, [["forest-north", 1, mouth / length], ["forest-head", 1, TAIL_AT / length], ["forest-east", 1, cove / length], ["forest-west", 1, 1]]),
-    points,
-  };
-}
-
-function headlands() {
-  const { length, cove } = HEADLANDS_LOOP, { mouth } = FOREST_LOOP;
-  const points = sampled(0, length, along(headlandsPlaceAt, headlandsHeightAt)).slice(0, -1), lap = lapOf(points);
-  return {
-    id: "the-headlands",
-    name: "The Headlands",
-    description: "Down through the gorge of Forest Island to the pebble cove, then home the long way: along the rocks at the water, over the south-eastern headland and the ridge, and back on the north coast.",
-    loop: true,
-    lanes: 2,
-    seed: 811,
-    map: MAP,
-    markers: [{ type: "start_finish", distance: 0 }],
-    zones: [],
-    walk: walkOf(lap, [["forest-gorge", 1, cove / length], ["forest-east", -1, 1 - (TAIL_AT - mouth) / length], ["forest-head", -1, 1]]),
     points,
   };
 }
@@ -281,14 +261,14 @@ const text = (file) =>
 
 /** The files as they belong into routes/: name to content. */
 export function files() {
-  const routes = [bay(), climb(), overTheBridge(), forestRound(), headlands(), beachRound(), islandHopping()];
+  const routes = [bay(), climb(), overTheBridge(), forestRound(), beachRound(), islandHopping()];
   // Nothing is drawn from this map, the island has its own engine; the smallest land there is lets every reader of maps read it.
   const terrain = { x0: -3200, y0: -3200, cell: 6400, columns: 2, rows: 2, scale: 0.1, heights: Buffer.alloc(8).toString("base64") };
   const map = {
     ...{ id: MAP.id, name: "Bay Island", seed: MAP.seed, version: 1, terrain, nodes: NODES, edges: EDGES },
     routes: routes.map(({ id, name, description, seed, walk }) => ({ id, name, description, seed, walk: walk.map((step) => [step.edge, step.dir]) })),
   };
-  return { "bay.json": text(routes[0]), "drafts/the-climb.json": text(routes[1]), "drafts/over-the-bridge.json": text(routes[2]), "drafts/forest-round.json": text(routes[3]), "drafts/the-headlands.json": text(routes[4]), "drafts/beach-round.json": text(routes[5]), "drafts/island-hopping.json": text(routes[6]), "maps/bay-island.json": text(map) };
+  return { "bay.json": text(routes[0]), "drafts/the-climb.json": text(routes[1]), "drafts/over-the-bridge.json": text(routes[2]), "drafts/forest-round.json": text(routes[3]), "drafts/beach-round.json": text(routes[4]), "drafts/island-hopping.json": text(routes[5]), "maps/bay-island.json": text(map) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

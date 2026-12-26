@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { onwardRoads, routesOn } from "../../public/js/ride/junction.js";
+import { junctionAhead, onwardRoads, routesOn } from "../../public/js/ride/junction.js";
 import { RoadNetwork } from "../../public/js/route/network.js";
 import { files } from "../../../tools/bay-routes.mjs";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../../../routes/${name}`, import.meta.url), "utf8"));
-const [climb, bay, bridge, round, headlands, beach, hopping, map] = ["drafts/the-climb.json", "bay.json", "drafts/over-the-bridge.json", "drafts/forest-round.json", "drafts/the-headlands.json", "drafts/beach-round.json", "drafts/island-hopping.json", "maps/bay-island.json"].map(read);
+const [climb, bay, bridge, round, beach, hopping, map] = ["drafts/the-climb.json", "bay.json", "drafts/over-the-bridge.json", "drafts/forest-round.json", "drafts/beach-round.json", "drafts/island-hopping.json", "maps/bay-island.json"].map(read);
 
 /** [metres so far, rise, length] of each piece of a route, the closing one included. */
 function pieces({ points }) {
@@ -52,7 +52,7 @@ test("the bay's lap is 3.6 km long, more or less, and never turns back on the sp
   });
 });
 
-for (const route of [climb, bay, bridge, round, headlands, beach, hopping])
+for (const route of [climb, bay, bridge, round, beach, hopping])
   test(`the walk of ${route.id} covers its route from 0 to its end without a gap`, () => {
     assert.equal(route.map.id, map.id);
     let at = 0;
@@ -64,7 +64,7 @@ for (const route of [climb, bay, bridge, round, headlands, beach, hopping])
     assert.ok(Math.abs(at - lengthOf(route)) < 1);
   });
 
-for (const route of [climb, bay, bridge, round, headlands, beach, hopping])
+for (const route of [climb, bay, bridge, round, beach, hopping])
   test(`on its walk ${route.id} is where its roads are`, () => {
     const network = new RoadNetwork(map);
     const all = pieces(route);
@@ -72,7 +72,7 @@ for (const route of [climb, bay, bridge, round, headlands, beach, hopping])
       const step = route.walk.find(({ to }) => all[i].from < to) ?? route.walk.at(-1);
       const t = (all[i].from - step.from) / (step.to - step.from);
       const road = network.edges.get(step.edge).positionAt((step.dir > 0 ? t : 1 - t) * step.length);
-      assert.ok(Math.hypot(road.x - x, road.y - y) < (route === headlands ? 34 : 25), `${Math.hypot(road.x - x, road.y - y)} m off at ${all[i].from}`);
+      assert.ok(Math.hypot(road.x - x, road.y - y) < 25, `${Math.hypot(road.x - x, road.y - y)} m off at ${all[i].from}`);
     });
   });
 
@@ -82,10 +82,10 @@ test("the way over the bridge is 5.7 km long, more or less, with 90 m to climb",
   assert.ok(up > 80 && up < 160, `${up}`);
 });
 
-test("the round of Forest Island is nearly 7 km long, with some 130 m to climb", () => {
-  assert.ok(lengthOf(round) > 6700 && lengthOf(round) < 7100, `${lengthOf(round)}`);
+test("the round of Forest Island is a little over 4 km long, with some 70 m to climb", () => {
+  assert.ok(lengthOf(round) > 4100 && lengthOf(round) < 4500, `${lengthOf(round)}`);
   const up = pieces(round).reduce((sum, { rise }) => sum + Math.max(0, rise), 0);
-  assert.ok(up > 110 && up < 160, `${up}`);
+  assert.ok(up > 50 && up < 90, `${up}`);
 });
 
 test("Beach Round is just over 7 km long, with some 70 m to climb", () => {
@@ -109,9 +109,14 @@ test("one can turn at the fork, the beach, the lane to Forest Island and the lan
   assert.deepEqual(Object.fromEntries(choices), { fork: 2, "bay-beach": 2, "bay-lane": 2, "forest-landing": 2, "forest-mouth": 2, "forest-cove": 2, "forest-tail": 2, "beach-lane": 2 });
 });
 
-test("whoever turns at a junction rides on along a route in every direction", () => {
-  const network = new RoadNetwork(map);
-  for (const { id } of map.edges) for (const dir of [1, -1]) assert.ok(routesOn(network, id, dir).length > 0, `${id} ${dir}`);
+test("riders are offered only roads that some route rides that way: up the gorge, but not down", () => {
+  const network = new RoadNetwork(map), roads = [];
+  for (const { id, length } of map.edges) for (const dir of [1, -1]) {
+    if (routesOn(network, id, dir).length === 0) continue;
+    const junction = junctionAhead(network, { edge: id, dir, offset: length - 1 }, { listed: map.routes, routesOnly: true });
+    for (const { edge, dir: way, route } of junction?.options ?? []) { assert.ok(route, `${edge} ${way}`); roads.push(`${edge} ${way}`); }
+  }
+  assert.ok(roads.includes("forest-gorge -1") && !roads.includes("forest-gorge 1"));
 });
 
 test("the committed files match the tool: run make bay-routes", () => {

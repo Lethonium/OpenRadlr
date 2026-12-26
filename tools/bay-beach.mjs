@@ -39,7 +39,9 @@ function round() {
  * The lane: where it may leave Forest Island's eastern way, in metres along that; both bridges, straight between their ends, x, z, height, and how
  * much their middles are raised (m); and its way from the second bridge towards the round.
  */
-const LEAVE = { from: 505, to: 560 }, WEST = [[868, 1536, 6.8], [990, 1452, 7.6]], EASTERN = [[1124, 1414, 5.4], [1212, 1408, 3.2]], CAMBER = [1.4, 1.3];
+const LEAVE = { from: 290, to: 350 }, WEST = [[868, 1536, 6.8], [990, 1452, 7.6]], EASTERN = [[1124, 1414, 5.4], [1212, 1408, 3.2]], CAMBER = [1.4, 1.3];
+/** So near (m) to the eastern way the lane is still on it. */
+const SHARED = 3.4;
 const SPIT = [[1212, 1408], [1226, 1407], [1240, 1402], [1252, 1391]];
 
 /** A bridge's places, its middle raised. */
@@ -54,12 +56,15 @@ function overIsle() {
 }
 
 function lane(ring) {
-  const ground = gridOf({ x0: 500, z0: 1420, w: 56, h: 50 }, wildShape), [[x, z, y]] = WEST;
+  const ground = gridOf({ x0: 300, z0: 1420, w: 81, h: 50 }, wildShape), [[x, z, y]] = WEST;
   const goals = FOREST_EAST.points.filter((p) => p.s > LEAVE.from && p.s < LEAVE.to);
   const way = cheapest(ground, { start: { x, z, y }, heading: 7, most: 0.08, dig: 5, digAtStart: 7, goal: (u, v, high) => { const g = goals.find((p) => Math.hypot(p.x - u, p.z - v) < 8 && Math.abs(p.y - high) < 1.5); return g ? [g.x, g.z] : null; } });
   const l = Math.hypot(WEST[1][0] - x, WEST[1][1] - z), back = [x - ((WEST[1][0] - x) / l) * 10, z - ((WEST[1][1] - z) / l) * 10];
   const track = evened(smooth(evened([[x, z], back, ...way.slice(3)]), 60, (i, n) => i < 4 || i === n - 1)), goal = goals.reduce((best, p) => (Math.hypot(p.x - track.at(-1)[0], p.z - track.at(-1)[1]) < Math.hypot(best.x - track.at(-1)[0], best.z - track.at(-1)[1]) ? p : best));
-  const down = graded(track, { shape: wildShape, first: y, last: goal.y }).reverse(), isle = graded(overIsle(), { shape: wildShape, first: WEST[1][2], last: EASTERN[0][2] });
+  // Where the two ways still run into one another the lane is as high as the other one.
+  const beside = ([u, v]) => FOREST_EAST.points.reduce((best, p) => { const d = Math.hypot(p.x - u, p.z - v); return d < best.d ? { d, y: p.y } : best; }, { d: Infinity });
+  const one = track.findIndex((p) => beside(p).d < SHARED), shared = track.slice(one).map((p) => [...p, beside(p).y]);
+  const down = [...graded(track.slice(0, one + 1), { shape: wildShape, first: y, last: shared[0][2] }), ...shared.slice(1)].reverse(), isle = graded(overIsle(), { shape: wildShape, first: WEST[1][2], last: EASTERN[0][2] });
   const meet = ring.reduce((best, p) => (Math.hypot(p[0] - SPIT.at(-1)[0], p[1] - SPIT.at(-1)[1]) < Math.hypot(best[0] - SPIT.at(-1)[0], best[1] - SPIT.at(-1)[1]) ? p : best));
   const spit = graded(evened(through([...SPIT, meet.slice(0, 2)])), { shape: footing, first: EASTERN[1][2], last: meet[2] }), line = [], ends = [];
   for (const part of [down, over(WEST, CAMBER[0]), isle, over(EASTERN, CAMBER[1]), spit]) { line.push(...part.slice(line.length ? 1 : 0)); ends.push(line.length - 1); }

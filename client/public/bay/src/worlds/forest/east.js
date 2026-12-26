@@ -1,12 +1,13 @@
-// What stands beside the way through the east of Forest Island: the signpost at the gorge's north mouth, a sheepfold with its hut, an old
-// watchtower on the end of the ridge, and a quarry of yellow sandstone.
+// What stands beside the way through the east of Forest Island: the signpost at the gorge's north mouth, a sheepfold with its hut, a quarry of
+// yellow sandstone, and high above it an old watchtower on the end of the ridge, with a footpath and a signpost of its own.
 import { lerp, makeNoise, smoothstep } from '../../core/noise.js';
 import { stoneSeat } from '../bay/buildings-hill.js';
 import { C, fieldWall, laidStones, LIN, WALLS } from '../bay/buildings-kit.js';
 import { signpost, voussoirs } from '../bay/buildings-parts.js';
 import { SIGN_TO } from '../crossing/wayside.js';
-import { beside, FOLD, QUARRY, WATCHTOWER } from './plan.js';
+import { beside, besideEast, FOLD, QUARRY, TOWER_PATH, WATCHTOWER } from './plan.js';
 import { skin } from './plants.js';
+import { freeAlong } from './rests.js';
 
 const GREY = [WALLS[0], WALLS[1], WALLS[6], WALLS[7], WALLS[5]], DARK = [.1, .08, .06], SQUARE = [[0, 0], [1, 0], [1, 1], [0, 1]];
 /** Laid stones along a line, with the dark of their joints behind them and one plain face for afar. at(u, y, k): k metres out of the wall. */
@@ -20,6 +21,9 @@ const round = (x, z, rad) => (half, R) => (u, y, k) => { const t = Math.PI + (u 
 // ---------- the signpost where the ways part ----------
 const POST = beside(303, 2.9);
 function mouthPost(K, { heightfield }) { signpost(K, heightfield, POST.x, POST.z, [SIGN_TO.gorge, SIGN_TO.headlands, SIGN_TO.bay]); }
+/** Where the footpath to the watchtower begins. */
+const TOWER_POST = besideEast(850, 2.9);
+function towerPost(K, { heightfield }) { signpost(K, heightfield, TOWER_POST.x, TOWER_POST.z, [SIGN_TO.tower, SIGN_TO.cove, SIGN_TO.headlands]); }
 
 // ---------- the sheepfold ----------
 const PEN = { u: -1.6, v: .3, a: 6.2, b: 4.9 }, GATE = .24, HUT = { u: 6.2, v: 1.2, r: 1.75 };
@@ -101,8 +105,8 @@ function quarry(K, { heightfield: hf }) {
   g.frame(...(() => { const [x, z] = P.at(8, -3.6); return [x, hf.heightAt(x, z), z, P.yaw + .4]; })(), 0); stoneSeat(g); K.frame(0, 0, 0, 0, 0);
 }
 
-const north = [['forest-mouth-post', 5641, mouthPost], ['forest-fold', 5651, fold]], south = [['forest-watchtower', 5661, watchtower], ['forest-quarry', 5671, quarry]];
+const north = [['forest-mouth-post', 5641, mouthPost], ['forest-fold', 5651, fold], ['forest-tower-post', 5681, towerPost]], south = [['forest-watchtower', 5661, watchtower], ['forest-quarry', 5671, quarry]];
 /** North and south of the squares' border. */
 export const eastSites = (isNorth) => (isNorth ? north : south);
 const PLACES = [[FOLD, [[-1.6, .3, 6.6], [-4.4, .3, 5], [6.2, 1.2, 3.2], [3.4, -4.6, 1.6]]], [WATCHTOWER, [[0, 0, 5.2], [0, -4.6, 2.6]]], [QUARRY, [[0, 0, 7], [-6.5, 0, 6.5], [6.5, 0, 6.5], [-6, 6, 5], [0, 7, 5], [6, 6, 5]]]];
-export const EAST_FREE = [{ x: POST.x, z: POST.z, r: 1.2 }, ...PLACES.flatMap(([P, list]) => list.map(([u, v, r]) => { const [x, z] = P.at(u, v); return { x, z, r, grass: P !== QUARRY }; }))];
+export const EAST_FREE = [{ x: POST.x, z: POST.z, r: 1.2 }, { x: TOWER_POST.x, z: TOWER_POST.z, r: 1.2 }, ...freeAlong(TOWER_PATH, 1.4), ...PLACES.flatMap(([P, list]) => list.map(([u, v, r]) => { const [x, z] = P.at(u, v); return { x, z, r, grass: P !== QUARRY }; }))];

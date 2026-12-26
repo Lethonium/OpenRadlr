@@ -12,8 +12,8 @@ const railOf = (all, i) => [...all.places][i].rail;
 
 test("riders of all routes stand on their own road", () => {
   const all = people();
-  all.setRiders([rider(1, "bay", 900), rider(2, "the-climb", 900), rider(3, "over-the-bridge", 900), rider(4, "forest-round", 900), rider(5, "the-headlands", 900), rider(6, "island-hopping", 900)], { myId: 7 });
-  ["bay", "the-climb", "over-the-bridge", "forest-round", "the-headlands", "island-hopping"].forEach((route, i) => {
+  all.setRiders([rider(1, "bay", 900), rider(2, "the-climb", 900), rider(3, "over-the-bridge", 900), rider(4, "forest-round", 900), rider(5, "beach-round", 900), rider(6, "island-hopping", 900)], { myId: 7 });
+  ["bay", "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"].forEach((route, i) => {
     const place = wayOf(route).placeAt(900);
     assert.ok(Math.hypot(railOf(all, i).x - place.x, railOf(all, i).z - place.z) < 3, route);
   });

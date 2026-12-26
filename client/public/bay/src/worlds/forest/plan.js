@@ -30,12 +30,14 @@ export const COVE_KAYAK = Object.freeze({ x: 99, z: 2279, yaw: 2.6, color: '#3f8
 export const GREAT_PINE = Object.freeze({ x: -211.5, z: 1433.6, s: 1.5, yaw: 2.1 });
 /** The bicycles at the landing. */
 export const LANDING_BIKES = [[-230.4, 1438.4, 2.2, '#c9a227'], [-231.4, 1437.2, 2.32, '#3a6ea5']].map(([x, z, yaw, color]) => ({ x, z, yaw, color }));
-/** A sheepfold of dry stone with the herder's hut, on the head in the north-east. */
-export const FOLD = Object.freeze({ ...besideEast(345, 13.6), y: 18.1, long: 17, deep: 12.5 });
-/** The old watchtower on the end of the ridge: the way goes round its foot. */
-export const WATCHTOWER = Object.freeze({ ...besideEast(2340, -19), y: 85, long: 9, deep: 8 });
+/** A sheepfold of dry stone with the herder's hut, between the way and the north coast. */
+export const FOLD = Object.freeze({ ...besideEast(305, -13.6), y: 18.2, long: 17, deep: 12.5 });
+/** The old watchtower on the end of the ridge, high above the way. at(u, v): as beside a way. */
+export const WATCHTOWER = Object.freeze({ x: 349, z: 2200.7, y: 85, dx: 0.8542, dz: 0.52, yaw: 2.5948, long: 9, deep: 8, at: (u, v) => [349 - 0.8542 * u + 0.52 * v, 2200.7 - 0.52 * u - 0.8542 * v] });
+/** From the way over the eastern headland up onto the ridge and along it to the tower: half a kilometre for walkers. */
+export const TOWER_PATH = Object.freeze([[523.5, 1820], [516, 1828], [510, 1838], [508, 1855], [501, 1876], [485, 1888], [468, 1904], [450, 1907], [426, 1909], [399, 1916], [378, 1925], [363, 1935], [340, 1953], [336, 1968], [328, 1988], [324, 2006], [331, 2019], [340, 2032], [349, 2044], [350, 2056], [346, 2065], [353, 2080], [355, 2092], [360, 2104], [357, 2120], [356, 2137], [358, 2152], [361, 2164], [359, 2178], [357, 2191], [353.5, 2197]]);
 /** A small quarry of yellow sandstone in the slope above the south-east head: people sawed blocks out of it, step below step. */
-export const QUARRY = Object.freeze({ ...besideEast(4005, 10.4), y: 28.45, long: 20, deep: 15 });
+export const QUARRY = Object.freeze({ ...besideEast(1392, 10.4), y: 28.45, long: 20, deep: 15 });
 export const FOREST_PADS = [CLEARING, KILN, OAK, LOOKOUT, BOATHOUSE, FOLD, WATCHTOWER, QUARRY];
 /** Where riders cut the corner between two ways, on the beach and at the gorge's north mouth: earth between them as high as they are. */
 export const FOREST_CORNERS = [{ x: 95, z: 2255.5, y: 2.3, long: 8, deep: 13 }, { x: 71, z: 1568.5, y: 17.65, long: 12, deep: 8 }].map((p) => Object.freeze({ ...p, dx: 1, dz: 0 }));

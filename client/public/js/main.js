@@ -8671,6 +8671,7 @@ function renderJunction(race, me) {
   const junction = canTurn ? junctionAhead(app.network, app.myRoad, {
     routeId: app.lastOnRoute?.routeId ?? app.route.id,
     listed: app.info?.routes,
+    routesOnly: isBayRoute(app.route.id),
   }) : null;
   app.junction = junction;
   box.hidden = !junction;

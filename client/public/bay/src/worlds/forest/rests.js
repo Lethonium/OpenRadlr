@@ -6,7 +6,7 @@ import { C, fieldWall, FE, foliage, LIN, WALLS } from '../bay/buildings-kit.js';
 import { paving, signpost } from '../bay/buildings-parts.js';
 import { HOLM_OAK } from '../bay/vegetation-pines.js';
 import { SIGN_TO } from '../crossing/wayside.js';
-import { beside, GREAT_PINE, LANDING_BIKES, LOOKOUT, LOOKOUT_PATH, OAK } from './plan.js';
+import { beside, GREAT_PINE, LANDING_BIKES, LOOKOUT, LOOKOUT_PATH, OAK, TOWER_PATH } from './plan.js';
 import { fern, skin } from './plants.js';
 
 // ---------- the landing ----------
@@ -56,7 +56,9 @@ function lookout(K, { heightfield: hf }) {
 export const LOOKOUT_SITES = [['forest-lookout', 5731, lookout]];
 const segment = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 /** 0...1 how trodden a footpath is at a place. */
-export const onPath = (path, x, z, w = 1.1) => { let d = 9; for (let i = 1; i < path.length; i++) d = Math.min(d, segment(x, z, path[i - 1], path[i])); return smoothstep(w, w * .25, d); };
+export const onPath = (path, x, z, w = 1.1, bare = w * .25) => { let d = 9; for (let i = 1; i < path.length; i++) d = Math.min(d, segment(x, z, path[i - 1], path[i])); return smoothstep(w, bare, d); };
+/** The footpath to the watchtower, in both squares that it leads through. The ground's picture has cells of a metre: a narrower one gets lost. */
+export const towerTrod = { x: 425, z: 2010, r: 230, at: (x, z) => onPath(TOWER_PATH, x, z, 1.7, .7) };
 export const lookoutTrod = { x: -686, z: 1728, r: 24, at: (x, z) => Math.max(onPath(LOOKOUT_PATH, x, z), .8 * smoothstep(3.4, 2, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z))) };
 /** Along a footpath, so nothing grows on it. */
 export const freeAlong = (path, r) => path.slice(1).flatMap(([x1, z1], i) => { const [x0, z0] = path[i], n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / (r * 1.8))); return Array.from({ length: n }, (_, k) => ({ x: x0 + ((x1 - x0) * (k + .5)) / n, z: z0 + ((z1 - z0) * (k + .5)) / n, r })); });

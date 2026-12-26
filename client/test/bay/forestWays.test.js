@@ -14,7 +14,7 @@ import { wayBack } from "./wayBack.js";
 
 const ROUND = FOREST_ROUND.length, WAYS = ["forest-lane", "forest-round", "forest-east-way"];
 const fields = {};
-before(async () => { for (const id of ["terraces", "village", "bay-south", "forest"]) fields[id] = await fieldOf(id); fields.bay = asNow(await fieldOf("bay")); });
+before(async () => { for (const id of ["terraces", "village", "bay-south", "forest", "harbour"]) fields[id] = await fieldOf(id); fields.bay = asNow(await fieldOf("bay")); });
 const beside = (road, s, off) => { const p = wayAt(road, s); return [p.x - p.dz * off, p.z + p.dx * off]; };
 
 describe("the ways of Forest Island", () => {
@@ -22,8 +22,13 @@ describe("the ways of Forest Island", () => {
     const { points, leaves, joins } = FOREST_EAST;
     for (const [end, s] of [[points[0], leaves], [points.at(-1), joins]]) { const p = wayAt("forest-round", s); assert.ok(Math.hypot(end.x - p.x, end.z - p.z) < 0.05 && Math.abs(end.y - p.y) < 0.05); }
     assert.ok(inGorge(points[0].x, points[0].z).s < 60 && points.at(-1).z > 2280);
-    assert.ok(FOREST_EAST.length > 4000 && Math.max(...points.map(({ y }) => y)) > 80);
+    assert.ok(FOREST_EAST.length > 2000 && FOREST_EAST.length < 2300, `${FOREST_EAST.length}`);
     assert.ok(points.every(({ x }) => x < 638), "it stays on finished ground");
+  });
+
+  test("the eastern way never comes back beside itself", () => {
+    const { points } = FOREST_EAST;
+    for (const p of points) for (const q of points) if (q.s - p.s > 250) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 100, `${p.s | 0} m and ${q.s | 0} m`);
   });
 
   test("climb and crossing have the walls and stones they had", () => {
@@ -70,7 +75,7 @@ describe("the ways of Forest Island", () => {
 
   test("whoever steps off a way is back on it within 35 m", async () => {
     const far = [];
-    for (const [road, box, ids] of [["forest-round", [-720, 1350, 1800, 1980], ["terraces", "bay-south", "forest"]], ["forest-lane", [-560, 215, 1200, 1700], ["bay", "bay-south"]], ["forest-east-way", [30, 1460, 1220, 2040], ["bay-south", "forest"]]]) {
+    for (const [road, box, ids] of [["forest-round", [-720, 1350, 1800, 1980], ["terraces", "bay-south", "forest"]], ["forest-lane", [-560, 215, 1200, 1700], ["bay", "bay-south"]], ["forest-east-way", [30, 1460, 1260, 2040], ["bay-south", "forest", "harbour"]]]) {
       const back = await wayBack({ box, roads: [road], fields: Object.fromEntries(ids.map((id) => [id, fields[id]])) });
       const { length, bridge } = { "forest-lane": FOREST_LANE, "forest-round": FOREST_ROUND, "forest-east-way": FOREST_EAST }[road];
       for (let s = 10; s < length - 6; s += 2) for (const off of [-5, -4, -3, 3, 4, 5]) {

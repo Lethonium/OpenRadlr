@@ -23,14 +23,10 @@ export const CLIMB_LOADING = Object.freeze({ at: 12_300, reload: "village" });
 export const CROSSING_SPOTS = Object.freeze([160, 800, 1350, 2150, 5250]);
 /** Coming back over the bridge towards the port, whose area is taken away and made anew. */
 export const CROSSING_LOADING = Object.freeze({ at: 4900, reload: "terraces" });
-/** The same for Forest Round: the north coast, the climb through the wood, the ridge, the quarry above the south-east head, and home over the neck. */
-export const FOREST_SPOTS = Object.freeze([180, 1560, 2300, 4260, 5900]);
-/** Riding away from the neck, while the northern half of the island around the landing is taken away and made anew. */
-export const FOREST_LOADING = Object.freeze({ at: 5180, reload: "bay-south" });
-/** The same for The Headlands: down the gorge, the pebble cove, over the south-east head, the ridge, and home on the north coast. */
-export const HEADLANDS_SPOTS = Object.freeze([300, 800, 1560, 3400, 5300]);
-/** On the north coast, while the southern half of the island is taken away and made anew. */
-export const HEADLANDS_LOADING = Object.freeze({ at: 4000, reload: "forest" });
+/** The same for Forest Round: the north coast, the eastern headland, the quarry, the pebble cove, and home over the neck. */
+export const FOREST_SPOTS = Object.freeze([180, 950, 1660, 2400, 3300]);
+/** Along the south-west coast, while the northern half of the island around the landing is taken away and made anew. */
+export const FOREST_LOADING = Object.freeze({ at: 2650, reload: "bay-south" });
 /** The same for Beach Round: the boards through the dunes, the lighthouse cape, the salt pans, the ridge, and home along the south coast. */
 export const BEACH_SPOTS = Object.freeze([350, 1850, 3250, 5200, 6450]);
 /** Behind the cove in the south-east, while the harbour's area is taken away and made anew. */
@@ -40,7 +36,7 @@ export const HOPPING_SPOTS = Object.freeze([800, 3700, 6300, 14_200, 18_900]);
 /** Coming over the ridge towards the timber bridge, whose area is taken away and made anew. */
 export const HOPPING_LOADING = Object.freeze({ at: 2560, reload: "bay-south" });
 /** @type {Record<string, [readonly number[], {at: number, reload: string}]>} */
-const ISLAND_RUNS = { "the-climb": [CLIMB_SPOTS, CLIMB_LOADING], "over-the-bridge": [CROSSING_SPOTS, CROSSING_LOADING], "forest-round": [FOREST_SPOTS, FOREST_LOADING], "the-headlands": [HEADLANDS_SPOTS, HEADLANDS_LOADING], "beach-round": [BEACH_SPOTS, BEACH_LOADING], "island-hopping": [HOPPING_SPOTS, HOPPING_LOADING] };
+const ISLAND_RUNS = { "the-climb": [CLIMB_SPOTS, CLIMB_LOADING], "over-the-bridge": [CROSSING_SPOTS, CROSSING_LOADING], "forest-round": [FOREST_SPOTS, FOREST_LOADING], "beach-round": [BEACH_SPOTS, BEACH_LOADING], "island-hopping": [HOPPING_SPOTS, HOPPING_LOADING] };
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */
 const FEWER_PIXELS = 0.5;
 

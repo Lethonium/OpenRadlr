@@ -11,7 +11,6 @@ import { LANE_AT, SHORE } from "./beachLoop.js";
 import { FROM_PORT, TO_PORT } from "./climbLoop.js";
 import { BEACH_CORNER, BEACH_HOME, BEACH_OUT, bayPart, MEET, passing, TO_BEACH } from "./crossingLoop.js";
 import { COVE, EAST, PARTS, RING } from "./forestLoop.js";
-import { AT_MOUTH, MOUTH_TURN } from "./headlandsLoop.js";
 import { corner, measuredLap } from "./lap.js";
 import { LOOP_LENGTH } from "./pathLoop.js";
 
@@ -30,11 +29,19 @@ const shore = bayPart(BEACH_HOME + BEACH_CORNER, SOUTH_OUT - CORNER), back = bay
 
 /** So many places (every other metre) of a road are left out on each side of a corner. */
 const CUT = 4;
+/** At the gorge's north mouth the eastern way runs on from the round; here riders cut across from the one to the other. So many places of both are left out. */
+const AT_MOUTH = { ring: 14, east: 17 };
 /** Forest Island: round its west and up through the gorge, and later home along its north coast. */
 const west = RING.slice(PARTS + AT_MOUTH.ring, -3).reverse(), north = RING.slice(3, PARTS).reverse();
 /** Its eastern way from the gorge's mouth to where the lane to the stone bridges leaves it. */
 const TAIL = BEACH_LANE.points[0], tailAt = EAST.reduce((best, p, i) => (Math.hypot(p.x - TAIL.x, p.z - TAIL.z) < Math.hypot(EAST[best].x - TAIL.x, EAST[best].z - TAIL.z) ? i : best), 0);
 const east = EAST.slice(AT_MOUTH.east, tailAt - CUT + 1), eastHome = EAST.slice(0, tailAt - CUT + 1).reverse().map((p) => ({ ...p }));
+/** Where two straight lines meet: on through a and its next place, and back through b and the one after it. */
+function crossing([a0, a], [b, b1]) {
+  const [ux, uz, vx, vz] = [a.x - a0.x, a.z - a0.z, b1.x - b.x, b1.z - b.z], t = ((b.x - a.x) * vz - (b.z - a.z) * vx) / (ux * vz - uz * vx);
+  return { x: a.x + ux * t, z: a.z + uz * t, y: (a.y + b.y) / 2 };
+}
+const MOUTH_TURN = corner(west.at(-1), crossing(west.slice(-2), east.slice(0, 2)), east[0]);
 /** Once round Beach Island, against the clock. */
 const isle = [...SHORE.slice(LANE_AT + CUT), ...SHORE.slice(0, LANE_AT - CUT + 1)].reverse(), JOIN = SHORE[LANE_AT];
 const stoneHome = [...STONE].reverse().map((p) => ({ ...p }));

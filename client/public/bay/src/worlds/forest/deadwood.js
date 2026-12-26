@@ -5,11 +5,11 @@ import { inGorge } from '../../island/gorge.js';
 import { islandShape } from '../../island/shape.js';
 import { areaAt } from '../../island/grid.js';
 import { FOOTPATH } from './arch.js';
-import { beside, besideEast, COVE_PATH, FOREST_PADS, LOOKOUT_PATH } from './plan.js';
+import { beside, besideEast, COVE_PATH, FOREST_PADS, LOOKOUT_PATH, TOWER_PATH } from './plan.js';
 import { fern, stump, trunk } from './plants.js';
 
 const EVERY = 146;
-const clear = (x, z, r) => [FOOTPATH, COVE_PATH, LOOKOUT_PATH].every((path) => path.every(([a, b]) => Math.hypot(a - x, b - z) > r)); // beside the footpaths
+const clear = (x, z, r) => [FOOTPATH, COVE_PATH, LOOKOUT_PATH, TOWER_PATH].every((path) => path.every(([a, b]) => Math.hypot(a - x, b - z) > r)); // beside the footpaths
 /** Each with a free place beside the way: where, and which way a trunk lies there. */
 const SPOTS = (() => {
   const out = [], all = Math.floor(FOREST_ROUND.length / EVERY); for (let k = 0; k < all + Math.floor(FOREST_EAST.length / EVERY); k++) {

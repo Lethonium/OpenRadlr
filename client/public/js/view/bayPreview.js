@@ -11,7 +11,7 @@ const CROSSING = Object.freeze({ src: "bay/crossing.jpg", x: -560, z: 280, size:
 const FOREST = Object.freeze({ src: "bay/forest.jpg", x: -45, z: 1920, size: 1760 });
 const HOPPING = Object.freeze({ src: "bay/hopping.jpg", x: 330, z: 620, size: 4700 });
 const BEACH = Object.freeze({ src: "bay/beach.jpg", x: 1840, z: 520, size: 2160 });
-const PICTURES = { bay: BAY, "over-the-bridge": CROSSING, "forest-round": FOREST, "the-headlands": FOREST, "beach-round": BEACH, "island-hopping": HOPPING };
+const PICTURES = { bay: BAY, "over-the-bridge": CROSSING, "forest-round": FOREST, "beach-round": BEACH, "island-hopping": HOPPING };
 export const pictureOf = (routeId) => PICTURES[routeId] ?? ISLAND;
 const STEP_M = 8;
 const MARGIN_PX = 20;

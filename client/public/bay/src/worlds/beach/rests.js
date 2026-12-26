@@ -15,7 +15,7 @@ const beside = (road, s, off) => { const p = wayAt(road, s); return { x: p.x - p
 
 // ---------- the signposts ----------
 /** Where the lane to Beach Island leaves the way round Forest Island (in the bay's southern square), and where it ends (in the harbour's). */
-const FORK_POST = beside('beach-lane', 8, 2.9), LANE_POST = beside('beach-lane', BEACH_LANE.length - 8, -2.9);
+const FORK_POST = beside('beach-lane', 8, -2.9), LANE_POST = beside('beach-lane', BEACH_LANE.length - 8, -2.9);
 const post = ({ x, z }, names) => (K, { heightfield }) => signpost(K, heightfield, x, z, names.map((n) => SIGN_TO[n]));
 export const LANE_FORK_SITES = [['forest-lane-fork-post', 5661, post(FORK_POST, ['island', 'stones', 'headlands', 'gorge'])]], LANE_FORK_FREE = [{ ...FORK_POST, r: 1.2 }];
 

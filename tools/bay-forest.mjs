@@ -1,7 +1,7 @@
 /**
  * Finds the ways of Forest Island and writes them to client/public/bay/src/island/forestLines.js: the lane from The Bay's south path over the ridge to
  * the timber bridge and across it; the round: along the north coast, through the gorge to the pebble cove, along the south coast and over the western
- * neck home; and the eastern way from the gorge's north mouth out to the headlands, twice over the ridge and to the cove. Bridge and gorge are given, the rest is looked for on the real ground (tools/bay-lines.mjs). Run it with `make bay-forest` after changing
+ * neck home; and the eastern way from the gorge's north mouth along the north coast, over the eastern headland, round the southern tip and to the cove. Bridge and gorge are given, the rest is looked for on the real ground (tools/bay-lines.mjs). Run it with `make bay-forest` after changing
  * the land there or the numbers here, then `make bay-ground` and `make bay-routes`. With DRY=file it writes the lines as JSON and leaves the module alone.
  */
 import { writeFileSync } from "node:fs";
@@ -33,7 +33,7 @@ const FLOOR = { from: 30, to: 860 };
 
 /** The eastern way: where it leaves the round and where it is back on it; its first and last places, drawn by hand; and the places that it passes between them, x, z, how near (m) and which way (sixteenths, 0 = east, 4 = south; 3 more or less). */
 const EAST = { from: [55, 1554], to: [74, 2281], first: [[73, 1565], [87, 1563], [101, 1558], [116, 1554]],
-  via: [[370, 1500, 14], [570, 1580, 30], [400, 1600, 20], [190, 1650, 18, 8], [200, 1692, 14, 3], [410, 1790, 16, 8], [340, 1842, 18, 8], [280, 1842, 18, 8], [180, 1850, 16, 3], [250, 1990, 20, 5], [297, 2185, 14, 4], [403, 2215, 16, 13], [395, 2090, 25, 12], [610, 1840, 24, 5], [570, 1935, 40], [528, 2064, 25, 5], [460, 2150, 25, 5], [480, 2250, 25, 3], [596, 2300, 24, 3], [600, 2390, 24, 5], [545, 2436, 20, 8], [430, 2412, 20, 9], [320, 2336, 12, 10], [266, 2300, 10, 9]],
+  via: [[300, 1525, 25], [600, 1700, 40], [560, 1935, 40], [528, 2064, 25, 5], [460, 2150, 25, 5], [480, 2250, 25, 3], [596, 2300, 24, 3], [600, 2390, 24, 5], [545, 2436, 20, 8], [430, 2412, 20, 9], [320, 2336, 12, 10], [266, 2300, 10, 9]],
   last: [[252, 2281], [239, 2265], [216, 2264], [198, 2272], [182, 2279], [166, 2285], [152, 2288], [139, 2293], [130, 2290], [122, 2284], [115, 2276], [107.5, 2269], [99, 2265], [90, 2264.5], [82.5, 2268.5]] };
 /** The lowest that the ways of the island run beside the sea (m). */
 const SHORE = 2.8;
