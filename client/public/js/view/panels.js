@@ -1,3 +1,4 @@
+import { projectNews } from "../ride/worldProjects.js";
 import { formatCountdown } from "./events.js";
 import { formatDuration, formatGap } from "../util/format.js";
 import { t, tn } from "../i18n/i18n.js";
@@ -157,6 +158,8 @@ export function describeEvent(event, myId, myVehicleId = null) {
     case "captain_changed":
       if (myVehicleId === null || event.vehicle_id !== myVehicleId) return null;
       return event.rider_id === myId ? t("panels.captain.you") : t("panels.captain.named", { name: event.name });
+    case "project_finished":
+      return projectNews(event.project);
     default:
       return null;
   }

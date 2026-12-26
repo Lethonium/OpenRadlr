@@ -1,7 +1,7 @@
 //! End-to-end tests: a real server on a random port, a real WebSocket client.
 
 use futures_util::{SinkExt, StreamExt};
-use openradlr_server::config::Config;
+use openradlr_server::config::{Config, ProjectsSetting};
 use openradlr_server::{app, healthcheck};
 use serde_json::Value;
 use std::net::SocketAddr;
@@ -1050,6 +1050,7 @@ async fn info_reports_distance_ridden_by_trainers_and_paddlers_across_restarts()
 
     let addr = start_server_with(Config {
         stats_file: Some(path),
+        projects: ProjectsSetting::Default,
         ..test_config(3)
     })
     .await;
@@ -1057,6 +1058,10 @@ async fn info_reports_distance_ridden_by_trainers_and_paddlers_across_restarts()
     let info: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(info["distance_m"]["trainer"], 12_345_678.0);
     assert_eq!(info["distance_m"]["paddle"], 678_000.0);
+    assert_eq!(
+        info["projects"]["finished"],
+        serde_json::json!(["windmills", "lighthouse", "balloons"])
+    );
 
     // A paddler pedals: only the paddle total grows, the bots add nothing.
     let mut socket = connect(addr).await;

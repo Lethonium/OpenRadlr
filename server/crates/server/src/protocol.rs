@@ -5,6 +5,7 @@
 
 use crate::moderation::ReportReason;
 use crate::obn::remote::RemoteRider;
+use crate::projects::{ProjectId, ProjectStatus};
 use crate::screens::WatchView;
 use crate::studio_mirror::StudioSeat;
 use openradlr_sim::events::{EventInfo, EventKind, EventLength, EventNotice, EventResult, EventView, TeamStanding};
@@ -890,6 +891,11 @@ pub enum GameEvent {
         vehicle_id: VehicleId,
         rider_id: RiderId,
         name: String,
+    },
+    /// The riders of this server finished a world project together (#91).
+    ProjectFinished {
+        project: ProjectId,
+        status: ProjectStatus,
     },
 }
 

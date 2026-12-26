@@ -64,6 +64,25 @@ test("a windmill's sails turn and the lighthouse lamp glows by night", () => {
   layer.dispose();
 });
 
+test("landmarks wait for their world project: sails still, lamp dark, no balloons", () => {
+  const layer = createLandmarkLayer(plan, options());
+  const mill = of("windmills").members[0];
+  const light = layer.landmarks.find((l) => l.kind === "lighthouse");
+  layer.setEnvironment(night);
+  const look = (asleep) => {
+    layer.update({ ...frameAt(mill.x + 40, mill.z, 5), asleep });
+    const still = layer.turners[0].mesh.quaternion.clone();
+    layer.update({ ...frameAt(mill.x + 40, mill.z, 6), asleep });
+    const turned = still.angleTo(layer.turners[0].mesh.quaternion) > 0.01;
+    layer.update({ ...frameAt(light.x + 30, light.z, 6), asleep });
+    return { turned, lamp: light.glow.visible, beam: light.beam.visible, balloons: layer.balloons.every((b) => b.mesh.visible) };
+  };
+  assert.deepEqual(look(["windmills", "lighthouse", "balloons"]), { turned: false, lamp: false, beam: false, balloons: false });
+  assert.deepEqual(look(["balloons"]), { turned: true, lamp: true, beam: true, balloons: false });
+  assert.deepEqual(look([]), { turned: true, lamp: true, beam: true, balloons: true });
+  layer.dispose();
+});
+
 test("the scene has towns, farms, landmarks and islands on the valley", () => {
   const scene = createWorldScene({ ground, plan, season: "summer" }, { settings: qualitySettings("high"), track: createTracker().track });
   for (const name of ["settlements", "farms", "landmarks", "islands"]) assert.ok(scene.scene.getObjectByName(name), name);

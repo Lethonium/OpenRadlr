@@ -38,6 +38,17 @@ pub enum EventsSetting {
     File(PathBuf),
 }
 
+/// Which world projects the community rides for (`OPENRADLR_PROJECTS`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProjectsSetting {
+    /// None: the whole island is awake.
+    Off,
+    /// The built-in chain.
+    Default,
+    /// A JSON projects file.
+    File(PathBuf),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub bind_addr: SocketAddr,
@@ -101,6 +112,8 @@ pub struct Config {
     pub studio: bool,
     /// Scheduled events: built-in, off, or from a file.
     pub events: EventsSetting,
+    /// World projects (#91): off, built-in, or from a file.
+    pub projects: ProjectsSetting,
     /// Seconds before an event's start that its lobby opens (default for entries).
     pub event_lobby_s: f64,
     /// Plausible-style page analytics for the browser client; `None` (default) = none.
@@ -415,6 +428,11 @@ impl Config {
             Some("off") => EventsSetting::Off,
             Some(path) => EventsSetting::File(PathBuf::from(path)),
         };
+        let projects = match reader.raw("OPENRADLR_PROJECTS").as_deref() {
+            None | Some("" | "off") => ProjectsSetting::Off,
+            Some("default") => ProjectsSetting::Default,
+            Some(path) => ProjectsSetting::File(PathBuf::from(path)),
+        };
         let event_lobby_s: f64 = reader.parse("OPENRADLR_EVENT_LOBBY_S", 600.0)?;
         reader.check(
             "OPENRADLR_EVENT_LOBBY_S",
@@ -510,6 +528,7 @@ impl Config {
             data_dir,
             secret_key,
             stats_file,
+            projects,
             require_strava,
             allow_simulated_trainer: reader.flag("OPENRADLR_ALLOW_SIMULATED_TRAINER", true)?,
             allow_paddle_mode: reader.flag("OPENRADLR_ALLOW_PADDLE_MODE", true)?,
@@ -1025,6 +1044,21 @@ mod tests {
         assert_eq!(
             key(&[("OPENRADLR_PUBLIC_URL", "ride.example.com")]),
             "OPENRADLR_PUBLIC_URL"
+        );
+    }
+
+    #[test]
+    fn world_projects_are_off_unless_asked_for() {
+        assert_eq!(config(&[]).unwrap().projects, ProjectsSetting::Off);
+        assert_eq!(
+            config(&[("OPENRADLR_PROJECTS", "default")]).unwrap().projects,
+            ProjectsSetting::Default
+        );
+        assert_eq!(
+            config(&[("OPENRADLR_PROJECTS", "/etc/projects.json")])
+                .unwrap()
+                .projects,
+            ProjectsSetting::File(PathBuf::from("/etc/projects.json"))
         );
     }
 

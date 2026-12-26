@@ -11,9 +11,11 @@ use crate::moderation::{mask_offensive, RecentChat, Report, ReportReason};
 use crate::obn::outbox::LocalRider;
 use crate::obn::remote::{RemoteEvent, RemoteRider, Remotes};
 use crate::obn::SharedRoute;
+use crate::projects::{ProjectId, Projects};
 use crate::protocol::{
     event_info, event_message, event_notice_message, event_state, nearest_riders, state_message, DeviceKind,
-    EventInfoWire, EventState, Exercise, InputAction, PhysicsWire, RiderState, RiderTags, ServerMessage, Side,
+    EventInfoWire, EventState, Exercise, GameEvent, InputAction, PhysicsWire, RiderState, RiderTags, ServerMessage,
+    Side,
 };
 use crate::resume::{Attachments, JoinedRider, ResumeTokens};
 use crate::runtime::{Game, RideStart};
@@ -211,6 +213,9 @@ pub struct GameCore {
     events: Option<(Events, fn() -> f64)>,
     /// Community totals (#65): what humans ride here, by device.
     stats: DistanceStats,
+    /// World projects (#91), and those finished already (`None` until the first tick: nothing to announce then).
+    projects: Projects,
+    projects_finished: Option<Vec<ProjectId>>,
     /// Boarding codes of all worlds (private and empty unless shared).
     codes: VehicleCodes,
     /// What this world is called in `codes` (a route id the client can rejoin with).
@@ -305,6 +310,8 @@ impl GameCore {
             tick: 0,
             events: None,
             stats: DistanceStats::default(),
+            projects: Projects::default(),
+            projects_finished: None,
             codes: VehicleCodes::new(),
             attachments: Attachments::new(settings.grace_s, ResumeTokens::new(), world_id.clone()),
             world_id,
@@ -354,6 +361,30 @@ impl GameCore {
     pub fn with_stats(mut self, stats: DistanceStats) -> Self {
         self.stats = stats;
         self
+    }
+
+    /// The world projects the shared kilometres finish; everyone here hears of each.
+    pub fn with_projects(mut self, projects: Projects) -> Self {
+        self.projects = projects;
+        self
+    }
+
+    fn announce_projects(&mut self) {
+        // Once a second is soon enough.
+        if self.projects.is_empty() || !self.tick.is_multiple_of(u64::from(self.settings.tick_hz)) {
+            return;
+        }
+        let status = self.projects.status(self.stats.snapshot());
+        let before = self.projects_finished.replace(status.finished.clone());
+        let Some(before) = before else { return };
+        for &project in status.finished.iter().filter(|id| !before.contains(id)) {
+            self.broadcast(&ServerMessage::Event {
+                event: GameEvent::ProjectFinished {
+                    project,
+                    status: status.clone(),
+                },
+            });
+        }
     }
 
     /// Runs scheduled `events` on `wall_clock` (Unix seconds).
@@ -1149,6 +1180,7 @@ impl GameCore {
                 client.counted_m = rider.odometer;
             }
         }
+        self.announce_projects();
         if let Some((events, clock)) = &mut self.events {
             events.sync(&mut self.world, clock(), dt);
         }
@@ -1591,6 +1623,44 @@ mod tests {
             }
             game.tick();
         }
+    }
+
+    #[test]
+    fn everyone_hears_once_when_the_riders_finish_a_world_project() {
+        use crate::projects::{Project, ProjectId, Projects};
+        let stats = DistanceStats::default();
+        stats.add(DeviceKind::Trainer, 1000.0);
+        let chain = Projects::new(vec![
+            Project {
+                id: ProjectId::Windmills,
+                km: 1.0,
+            },
+            Project {
+                id: ProjectId::Balloons,
+                km: 0.05,
+            },
+            Project {
+                id: ProjectId::Lighthouse,
+                km: 9.0,
+            },
+        ]);
+        let mut game = game(0, 10).with_stats(stats).with_projects(chain);
+        let (anna, _) = join(&mut game, "Anna");
+        let (_, watcher) = join(&mut game, "Ben");
+        ride(&mut game, &[anna], 200.0, 20);
+
+        let finished: Vec<ProjectId> = watcher
+            .take()
+            .into_iter()
+            .filter_map(|message| match message {
+                ServerMessage::Event {
+                    event: GameEvent::ProjectFinished { project, .. },
+                } => Some(project),
+                _ => None,
+            })
+            .collect();
+        // The windmills were finished before the server started: no news.
+        assert_eq!(finished, [ProjectId::Balloons]);
     }
 
     #[test]

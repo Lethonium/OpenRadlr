@@ -10,6 +10,7 @@ use crate::http::{router, AppState, Protection};
 use crate::map_file::load_maps;
 use crate::obn::link::spawn_link;
 use crate::obn::SharedRoute;
+use crate::projects::Projects;
 use crate::resume::ResumeTokens;
 use crate::route_file::{load_routes, RouteFile};
 use crate::runtime::spawn_game;
@@ -148,6 +149,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         .iter()
         .map(|(_, group)| group.iter().map(|f| f.id.clone()).collect())
         .collect();
+    let projects = Projects::load(&config.projects)?;
     let event_entries = load_entries(&config.events, &route_list, &world_routes, config.event_lobby_s)?;
     // One registry for all route games: a code typed into the wrong world can point to the right one.
     let vehicle_codes = VehicleCodes::new();
@@ -187,6 +189,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         let mut core = GameCore::new(world, settings)
             .with_events(Events::new(defs), unix_now_s)
             .with_stats(stats.clone())
+            .with_projects(projects.clone())
             // The map's first route stands for the world: a route id clients can rejoin with.
             .with_vehicle_codes(vehicle_codes.clone(), route_ids[0].clone())
             .with_resume_tokens(resume_tokens.clone());
@@ -362,6 +365,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         allow_simulated_trainer: config.allow_simulated_trainer,
         allow_paddle_mode: config.allow_paddle_mode,
         stats: stats.clone(),
+        projects,
         afk: AfkStats::default(),
         pair_codes: crate::pair_codes::PairCodes::new(),
         screens: crate::screens::Screens::new(),
