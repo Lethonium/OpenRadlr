@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { FrameCap } from "../public/js/view/frameCap.js";
 import { QualityProbe, adjustQuality, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, canTakeOverMenuWorld, crashStepDown, nextPixelShare, slowFrameAction } from "../public/js/view3d/qualityPick.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
@@ -121,6 +122,37 @@ test("after a step the probe waits out a cooldown, then may step down again", ()
   // Slow frames while the new level settles in do not count.
   assert.deepEqual(feed(probe, [0.3, 0.4, 0.5, 9], "medium"), [null, null, null, null]);
   assert.deepEqual(feed(probe, [10.3, 10.4, 10.5], "medium"), [null, null, "low"]);
+});
+
+/** The times (s) of the first `count` frames a 30 fps limit draws on a `hz` screen. */
+const limitedFrames = (hz, count) => {
+  const cap = new FrameCap(30);
+  const times = [];
+  for (let i = 0; times.length < count; i += 1) if (cap.due((i * 1000) / hz)) times.push(i / hz);
+  return times;
+};
+
+test("the gaps a 30 fps limit makes are no slow frames, on a screen it doesn't divide", () => {
+  for (const hz of [48, 74.97]) {
+    const probe = new QualityProbe({ frames: 30 });
+    const asked = limitedFrames(hz, 300).map((time) => probe.frame(time, "high", 30));
+    assert.deepEqual(asked.filter(Boolean), [], `${hz} Hz`);
+  }
+});
+
+test("under a frame rate limit, frames slower than it still step down", () => {
+  const probe = new QualityProbe({ frames: 2 });
+  assert.deepEqual([0, 0.06, 0.12].map((time) => probe.frame(time, "high", 30)), [null, null, "medium"]);
+});
+
+test("under a 30 fps limit, a device that reaches only 20 fps still steps down", () => {
+  const probe = new QualityProbe({ frames: 2 });
+  assert.deepEqual([0, 0.05, 0.1].map((time) => probe.frame(time, "high", 30)), [null, null, "medium"]);
+});
+
+test("a limit of 60 fps leaves the probe's threshold as it is", () => {
+  const probe = new QualityProbe({ frames: 2 });
+  assert.deepEqual([0, 0.045, 0.09].map((time) => probe.frame(time, "high", 60)), [null, null, "medium"]);
 });
 
 test("a reset drops the partial window and the frame baseline", () => {

@@ -641,6 +641,15 @@
                       <span class="m-field-label" data-i18n="viewPopover.fps">Frame rate</span>
                       <input id="start-fps" class="m-switch" type="checkbox" role="switch" />
                     </label>
+                    <div class="m-field">
+                      <span id="start-max-fps-label" class="m-field-label" data-i18n="viewPopover.maxFps">Max frame rate</span>
+                      <select id="start-max-fps" aria-labelledby="start-max-fps-label">
+                        <option value="screen" data-i18n="viewPopover.maxFpsScreen">Screen</option>
+                        <option value="120" data-i18n="viewPopover.maxFps120">120 fps</option>
+                        <option value="60" data-i18n="viewPopover.maxFps60">60 fps</option>
+                        <option value="30" data-i18n="viewPopover.maxFps30">30 fps</option>
+                      </select>
+                    </div>
                   </section>
                 </div>
                 <div class="menu-page" data-menu-page="ride" role="region" aria-labelledby="settings-nav-ride" hidden>
