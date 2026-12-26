@@ -43,7 +43,8 @@ test("the heights for its pictures reach from corner to corner", () => {
   assert.ok(Math.abs(coarse.at(-1) - roundHeight(islandShape(harbour.x + 640, harbour.z + 640))) < 0.01);
 });
 
-test("no wood is marked where nothing grows yet", () => {
+test("no wood is marked where nothing grows yet", async () => {
+  const { mask } = await makeArea("bird-island", { res: RES, detail: 1 });
   for (let i = 1; i < mask.length; i += 4) assert.equal(mask[i], 0);
 });
 

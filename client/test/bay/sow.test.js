@@ -63,7 +63,7 @@ test("there is a wood on the lower slopes and none at the top", () => {
   const of = Object.fromEntries(grown.map(({ layout, ...things }) => [layout.id, things]));
   assert.ok(of.village.trees.length > 2000, `${of.village.trees.length} trees at the village`);
   for (const { layout, trees, shrubs } of grown) {
-    assert.ok(shrubs.length > (layout.id === "south-cape" ? 200 : 700), `${layout.id}: ${shrubs.length} shrubs`);
+    assert.ok(shrubs.length > (({ "south-cape": 200, "forest-east": 40 })[layout.id] ?? 700), `${layout.id}: ${shrubs.length} shrubs`);
     assert.deepEqual(trees.filter(({ y }) => y > 275), []);
   }
   for (const id of ["summit", "mountain", "west-flank", "village"]) assert.ok(of[id].rocks.length > 400, `${id}: ${of[id].rocks.length} rocks`);

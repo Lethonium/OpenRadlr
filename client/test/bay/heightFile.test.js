@@ -65,7 +65,7 @@ test("an area is sampled from corner to corner", () => {
 
 const ON_THE_CLIMB = ["terraces", "village", "west-flank", "mountain", "summit"];
 const BESIDE_IT = ["south-cape"]; // the same island, without the road
-const AROUND = ["north-islets", "inner-sea", "bay-south", "forest"], IN_THE_EAST = ["harbour", "beach", "beach-north", "forest-east"]; // seen from the bay, not yet planted
+const AROUND = ["north-islets", "inner-sea", "bay-south", "forest"], IN_THE_EAST = ["harbour", "beach", "beach-north", "forest-east"];
 
 for (const id of ["bay", ...ON_THE_CLIMB, ...AROUND, ...IN_THE_EAST])
   test(`the committed file of ${id} matches the code`, async () => {
@@ -87,4 +87,4 @@ for (const id of [...ON_THE_CLIMB, ...AROUND, ...IN_THE_EAST]) test(`the downloa
 
 test("every area knows whether it has a file", () => assert.deepEqual(new Set(AREAS.filter((area) => area.file).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...BESIDE_IT, ...AROUND, ...IN_THE_EAST])));
 
-test("the bay, all of Mountain Island and Forest Island are finished", () => assert.deepEqual(new Set(AREAS.filter((area) => area.finished).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...BESIDE_IT, "bay-south", "forest"])));
+test("all four islands are finished, the islets are not yet", () => assert.deepEqual(new Set(AREAS.filter((area) => area.finished).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...BESIDE_IT, "inner-sea", "bay-south", "forest", ...IN_THE_EAST])));

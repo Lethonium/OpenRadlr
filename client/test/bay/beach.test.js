@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { nearSand, SANDS, sandy } from "../../public/bay/src/island/beachLand.js";
 import { BEACH_LANE, BEACH_ROUND, besideRoad, FOREST_EAST, FOREST_LANE, FOREST_ROUND, LANE_HALF, LANES, nearRoad } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
+import { underWall } from "../../public/bay/src/worlds/harbour/plan.js";
 
 const { points: LANE, bridges } = BEACH_LANE;
 const { points: ROUND } = BEACH_ROUND;
@@ -57,10 +58,10 @@ test("the ground carries them, flat across", () => {
   });
 });
 
-test("whoever stands beside them stands on a shoulder, not on the edge of a cliff", () => {
+test("whoever stands beside them stands on a shoulder, not on the edge of a cliff, but for the wall above the quay", () => {
   for (const way of WAYS) way.points.forEach((p, i) => {
     if (way.name === "lane" && onBridge(p.s, 8)) return;
-    for (const off of [-3.5, 3.5]) assert.ok(p.y - islandShape(...beside(way, i, off)) < 1.6, `${way.name} ${p.s} m, ${off}`);
+    for (const off of [-3.5, 3.5]) assert.ok(underWall(...beside(way, i, off)) || p.y - islandShape(...beside(way, i, off)) < 1.6, `${way.name} ${p.s} m, ${off}`);
   });
 });
 
