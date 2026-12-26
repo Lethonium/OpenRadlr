@@ -38,4 +38,4 @@ export const BIRD_PLACES = [{ id: 'bird-hide', ...out(-4.5), yaw: HIDE.yaw }];
 export const birdTrod = (x, z) => Math.max(.9 * smoothstep(1.6, .35, lineDist(BIRD_PATH, x, z)), .75 * smoothstep(3.2, 1.6, Math.hypot(x - out(-1.5).x, z - out(-1.5).z)));
 export const BIRD_BLOCKS = [{ x: HIDE.x, z: HIDE.z, y: HIDE.y, yaw: HIDE.yaw, w: HIDE.w, l: HIDE.l, h: 2.2, color: [.42, .34, .25] }];
 /** The gulls: some sit on the slope, the others are in the air, and now and then they change places. */
-export const birdLife = (ctx, ground, parts) => parts.life?.colony(ground, { gulls: 54, seated: 32, haunts: HAUNTS, perches: PERCHES });
+export const birdLife = (ctx, ground, parts) => parts.life?.colony(ground, { gulls: 90, seated: 32, haunts: HAUNTS, perches: PERCHES });
