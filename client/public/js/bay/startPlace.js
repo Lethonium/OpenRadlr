@@ -8,7 +8,7 @@ export const WALK_STARTS = Object.freeze([
   { id: "port", at: { x: -1622.5, z: 773.5, yaw: 3.44 } },
   { id: "village", at: { x: -1390, z: 411, yaw: 1.5 } },
   { id: "forest", at: { x: -226, z: 1443, yaw: 0.3 } },
-  { id: "harbour", at: { x: 1483, z: 1133, yaw: 0.1 } },
+  { id: "harbour", at: { x: 1482.6, z: 1129, yaw: 0.1 } },
 ]);
 
 /** Where the walk from one of them begins; null: at the jetty. */
