@@ -32,7 +32,7 @@ describe("the ways of Forest Island", () => {
       const { walls, stones } = makeRoad(road, areaOf(id), fields[id]);
       sorted.push([...walls, ...stones].map(({ x, y, z, yaw, shape }) => [x, y, z, yaw, shape].map((v) => v.toFixed(2)).join()));
     }
-    assert.equal(h.update(JSON.stringify(sorted)).digest("hex").slice(0, 16), "d6d1c1f2573144f9");
+    assert.equal(h.update(JSON.stringify(sorted)).digest("hex").slice(0, 16), "4d56db015e607be7");
   });
 
   test("the file of their walls is up to date", () => assert.deepEqual(FOREST_WALLS, forestStretches()));

@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { GORGE, gorgeCut } from "../../public/bay/src/island/gorge.js";
 import { besideRoad, CROSSING, FOREST_LANE, FOREST_ROUND, LANE_HALF, nearRoad } from "../../public/bay/src/island/roads.js";
-import { islandShape, LANE_REACH, wildShape } from "../../public/bay/src/island/shape.js";
+import { BANK_REACH, islandShape, wildShape } from "../../public/bay/src/island/shape.js";
 import { heightAt, placeAt } from "../../public/js/bay/pathLoop.js";
 
 const { points: LANE, bridge } = FOREST_LANE;
@@ -72,7 +72,7 @@ test("whoever stands beside them stands on a shoulder, not on the edge of a clif
 });
 
 test("the bay's own ground changes only close to a lane", () => {
-  for (let x = -640; x <= 640; x += 7) for (let z = -640; z <= 640; z += 7) if (!nearRoad(x, z, LANE_REACH, "lanes")) assert.equal(islandShape(x, z), wildShape(x, z), `${x}, ${z}`);
+  for (let x = -640; x <= 640; x += 7) for (let z = -640; z <= 640; z += 7) if (!nearRoad(x, z, BANK_REACH, "lanes")) assert.equal(islandShape(x, z), wildShape(x, z), `${x}, ${z}`);
 });
 
 test("the timber bridge is straight and stands over the sea", () => {

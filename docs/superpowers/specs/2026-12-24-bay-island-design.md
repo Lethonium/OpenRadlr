@@ -168,7 +168,7 @@ Its paths, plants, buildings, light, water and route stay as they are. Three thi
 - the two lanes above are cut through scrub and wood where nobody walks today. Without them the bay stays an island on the
   island, and its riders never meet the others. The owner said yes to them.
 
-In the part that is kept its heights stay as they are, but for 8 m to either side of the two lanes: a test compares them.
+In the part that is kept its heights stay as they are, but for the banks of the two lanes: 8 m to either side where the land falls away, up to 20 m where the lane was cut, so that its sides are gentle. A test compares them.
 What is kept follows the paths (`KEPT` in `island/shape.js`), so its edge is nowhere straight.
 
 ## How it works

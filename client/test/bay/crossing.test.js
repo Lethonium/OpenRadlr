@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 
-import { besideRoad, CLIMB, CROSSING, crossingKind, LANE_HALF, nearRoad, ROAD_HALF } from "../../public/bay/src/island/roads.js";
-import { islandShape, LANE_REACH, wildShape } from "../../public/bay/src/island/shape.js";
+import { besideRoad, CLIMB, CROSSING, crossingKind, LANE_HALF, LANES, nearRoad, ROAD_HALF } from "../../public/bay/src/island/roads.js";
+import { BANK_REACH, islandShape, wildShape } from "../../public/bay/src/island/shape.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "../../public/js/bay/pathLoop.js";
 
 const { points: P, bridge, length } = CROSSING;
@@ -69,13 +69,25 @@ test("the ground carries road and lane, flat across", () => {
   });
 });
 
+test("where a lane over Bay Island was cut into the land, its sides are worn and gentle", () => {
+  for (const { road, points } of LANES.filter((lane) => ["crossing", "forest-lane"].includes(lane.road)))
+    points.forEach((p, i) => {
+      if (i < 6 || i > points.length - 7) return;
+      const [a, b] = [points[i - 1], points[i + 1]], l = Math.hypot(b.x - a.x, b.z - a.z);
+      for (const off of [-6, -4, 4, 6]) {
+        const x = p.x - ((b.z - a.z) / l) * off, z = p.z + ((b.x - a.x) / l) * off, { d, y } = nearRoad(x, z, 8, "lanes"), over = islandShape(x, z) - y;
+        assert.ok(over < 0.85 * d - 1, `${road} ${p.s.toFixed(0)} m, ${off}: ${over.toFixed(1)} m`);
+      }
+    });
+});
+
 test("the bay's own ground changes only close to a lane", () => {
   let changed = 0;
   for (let x = -640; x <= 640; x += 7)
     for (let z = -640; z <= 640; z += 7) {
       const same = islandShape(x, z) === wildShape(x, z);
       if (!same) changed++;
-      if ((nearRoad(x, z, 60, "lanes")?.d ?? 60) >= LANE_REACH) assert.ok(same, `${x}, ${z}`);
+      if ((nearRoad(x, z, 60, "lanes")?.d ?? 60) >= BANK_REACH) assert.ok(same, `${x}, ${z}`);
     }
   assert.ok(changed > 50, `${changed}`);
 });

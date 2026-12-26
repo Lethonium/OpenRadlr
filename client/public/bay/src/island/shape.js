@@ -72,8 +72,8 @@ export function reshaped(x, z, first) { const own = rimAt(x, z), h = () => (type
 /** The land before the crossing and the ways of Forest Island were cut into it: what their lines are looked for on. */
 export const wildShape = (x, z) => gorgeCut(x, z, reshaped(x, z, firstShape));
 
-/** The lane into the bay changes the ground only so far from its middle (m). */
-export const LANE_REACH = 8;
+/** The unpaved ways change the ground only so far from their middle (m): where it falls away or is the gorge's rock, and where it was cut. */
+export const LANE_REACH = 8, BANK_REACH = 20;
 /** Under a bridge the ground keeps below its deck. */
 const underDeck = ({ points, bridge }, free) => {
   const [a, b] = [bridge.from, bridge.to].map((s) => points.find((p) => p.s >= s)), span = Math.hypot(b.x - a.x, b.z - a.z), ax = (b.x - a.x) / span, az = (b.z - a.z) / span;
@@ -89,26 +89,28 @@ function toStrait(x, z, h, { s, y, d }) {
   return lerp(h, -melt(-h, -(y + 0.1), 0.8), smoothstep(OPEN[0], OPEN[1], s) * smoothstep(OPEN[3], OPEN[2], s) * smoothstep(40, 28, d));
 }
 /**
- * The crossing and the ways of Forest Island cut into the land h. Beside the asphalt a bank as along the climb; beside the lane a steeper one, so that everything is over
- * within LANE_REACH.
+ * The crossing and the ways of Forest Island cut into the land h. Beside the asphalt a bank as along the climb; beside the lane the sides of an old hollow
+ * way, and a shoulder where the land falls away.
  */
 export const crossed = (x, z, h) => underTimber(x, z, trail(x, z, levelledForest(x, z, underHigh(x, z, banked(x, z, h)))));
 function banked(x, z, h) {
   const road = nearRoad(x, z, 48, 'crossing'); if (!road) return h; const { d, y, s } = road;
   if (crossingKind(s) !== 'lane') { const off = Math.max(0, d - BANK), own = y + clamp(h - y, -off, off), climb = nearRoad(x, z, 6, 'climb')?.d ?? 6; return climb < 6 ? lerp(h, own, smoothstep(FLAT, 6, climb)) : own; } // at the fork the climb goes on as it is
-  h = toStrait(x, z, h, road); if (d >= LANE_REACH) return h; const off = 1.5 * Math.max(0, d - 1.7), own = lerp(y + clamp(h - y, -off, off), h, smoothstep(6, LANE_REACH, d));
+  h = toStrait(x, z, h, road); if (h > y) return cutBack(h, y, d); if (d >= LANE_REACH) return h; const own = lerp(Math.max(h, y - 1.5 * Math.max(0, d - 1.7)), h, smoothstep(6, LANE_REACH, d));
   // Above the strait the lane has a shoulder before the cliff begins: whoever steps off gets back on.
   const ledge = y - LEDGE.fall * Math.max(0, d - 1.5), k = own < ledge && toRight(x, z, s) ? smoothstep(LEDGE.from, LEDGE.from + 6, s) * smoothstep(LEDGE.to, LEDGE.to - 6, s) : 0; return k ? lerp(own, ledge, k * smoothstep(LANE_REACH, LEDGE.wide, d)) : own;
 }
 
 const SHOULDER = 5.8; // metres from the way's middle: so wide that one can still get back up from its edge
-/** Beside the ways of Forest Island, how steeply the ground rises where it was cut: in the gorge and beside the lane that leads there as rock does, elsewhere as an old hollow way's sides, worn and gentle; and how far from the middle all is over. */
-const SIDES = { gorge: 1.5, wood: 0.8, over: 20 };
+/** How steeply the ground rises beside an unpaved way where it was cut: in the gorge as rock does, elsewhere as an old hollow way's sides, worn and gentle. */
+const SIDES = { gorge: 1.5, wood: 0.8 };
+/** The land h beside such a way at height y, d metres from its middle, where it lies above that. rock: 0...1 how much it is the gorge's wall. */
+function cutBack(h, y, d, rock = 0) { return lerp(Math.min(h, y + lerp(SIDES.wood, SIDES.gorge, rock) * Math.max(0, d - 1.7)), h, smoothstep(6, lerp(BANK_REACH, LANE_REACH, rock), d)); }
 /** Beside the ways of Forest Island: a bank where the ground rises, a shoulder where it falls away. */
 function trail(x, z, h) {
-  const road = nearRoad(x, z, SIDES.over, 'forest'); if (!road) return h; const { d, y } = road, at = h > y && inGorge(x, z), rock = road.road === 'forest-lane' ? 1 : at ? smoothstep(at.wide + 26, at.wide + 14, at.d) : 0;
+  const road = nearRoad(x, z, BANK_REACH, 'forest'); if (!road) return h; const { d, y } = road;
   if (h <= y) return d < LANE_REACH ? lerp(h, y + Math.max(h - y, -LEDGE.fall * Math.max(0, d - 1.5)), smoothstep(LANE_REACH, SHOULDER, d)) : h;
-  const over = lerp(SIDES.over, LANE_REACH, rock); return lerp(Math.min(h, y + lerp(SIDES.wood, SIDES.gorge, rock) * Math.max(0, d - 1.7)), h, smoothstep(6, over, d));
+  const at = inGorge(x, z); return cutBack(h, y, d, at ? smoothstep(at.wide + 26, at.wide + 14, at.d) : 0);
 }
 
 export const islandShape = (x, z) => crossed(x, z, wildShape(x, z));

@@ -4,11 +4,11 @@
 import { groundData } from '../worlds/bay/terrain-maps.js';
 import { LANE_FREE } from '../worlds/crossing/wayside.js';
 import { LANE_HALF, LANES, nearRoad } from './roads.js';
-import { crossed, LANE_REACH, reshaped, rimAt } from './shape.js';
+import { BANK_REACH, crossed, reshaped, rimAt } from './shape.js';
 
 /** @returns {Float32Array} the heights as they are now, for the field (the bay's) that it came with */
 export function newLand({ x: X, z: Z, half, res, cell, data }) {
-  const out = data.slice(), x0 = X - half, z0 = Z - half, n = Math.ceil(LANE_REACH / cell) + 2, seen = new Set();
+  const out = data.slice(), x0 = X - half, z0 = Z - half, n = Math.ceil(BANK_REACH / cell) + 2, seen = new Set();
   for (let j = 0, k = 0; j < res; j++) for (let i = 0; i < res; i++, k++) out[k] = reshaped(x0 + i * cell, z0 + j * cell, data[k]);
   for (const { points } of LANES) for (const p of points) {
     const a = Math.round((p.x - x0) / cell), b = Math.round((p.z - z0) / cell); if (a < -n || b < -n || a > res + n || b > res + n) continue;
@@ -36,7 +36,7 @@ export function settled(ctx, things, room) {
   if (!ctx.heightfield.first) return things; const { at } = groundData(ctx);
   return things.filter((o) => {
     const own = rimAt(o.x, o.z); if (own >= RIM || LANE_FREE.some((f) => Math.hypot(o.x - f.x, o.z - f.z) < f.r + room(o) - 0.35)) return false;
-    const road = nearRoad(o.x, o.z, LANE_REACH + 6, 'lanes'); if (!road && !own) return true; if (road && road.d < LANE_HALF + room(o)) return false;
+    const road = nearRoad(o.x, o.z, BANK_REACH + 6, 'lanes'); if (!road && !own) return true; if (road && road.d < LANE_HALF + room(o)) return false;
     const h = at(o.x, o.z), y = crossed(o.x, o.z, reshaped(o.x, o.z, h)); if (h > 0 && y < 1) return false; o.y += y - h; return true;
   });
 }
