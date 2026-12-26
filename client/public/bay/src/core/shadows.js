@@ -53,7 +53,7 @@ export class Shadows {
       if (q.state === 0) { if (d > 0.03) { q.state = 1; q.calm = 0; q.m.set(e); } else if (round) q.m.set(e); } else { q.calm = d > 0.004 ? 0 : q.calm + 1; q.m.set(e); }
       if (q.state) M.push(o);
     }
-    if (V.tick % 600 === 0) for (const [o, q] of V.info) if (V.tick - q.seen > 300) V.info.delete(o);
+    if (round) for (const [o, q] of V.info) if (q.seen !== V.tick && !this.within(o)) V.info.delete(o); // left the world, an area that was given back: its shapes must not wait here. What is only hidden stays known
   }
   // Puts a light where the window w is.
   aim(l, w) { l.position.copy(w.pos); l.target.position.copy(w.aim); l.updateMatrixWorld(); l.target.updateMatrixWorld(); }
@@ -75,15 +75,16 @@ export class Shadows {
     // the picture that is used: cached depth, then what moves
     this.aim(S, V.f); const r = this.r, rt = r.getRenderTarget(), ac = r.autoClear; r.setRenderTarget(S.shadow.map); r.clear(false, true, false); r.autoClear = false; this.copyQ.material.uniforms.t.value = V.front.depthTexture; this.copyQ.render(r); r.autoClear = ac; this.draw(S, M, camera, false); r.setRenderTarget(rt); this.stat.moving = M.length;
   }
+  within(o) { while (o.parent) o = o.parent; return o === this.sky.scene; }
   shown(o) { if (!o.castShadow) return false; for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === this.sky.scene) return true; } return false; }
   // The world-wide map. Whole when asked for, otherwise in slices whenever the sun has moved a little, and swapped in when complete.
   far(all, camera) {
     const { sky } = this, F = sky.far, B = this.farB; const still = (L) => L.filter((o) => !o.isSkinnedMesh);
-    if (this.wantAll) { this.wantAll = false; this.wantFar = false; this.slice = -1; sky._shDir.copy(sky.lightDir); sky.aim(F); this.draw(F, still(all), camera, true); return; }
+    if (this.wantAll) { this.wantAll = false; this.wantFar = false; this.slice = -1; this.groups = []; sky._shDir.copy(sky.lightDir); sky.aim(F); this.draw(F, still(all), camera, true); return; }
     if (this.farAt === sky.tick) return; this.farAt = sky.tick; // two views share it
     if (this.slice < 0) { if (!this.wantFar) return; this.wantFar = false; sky._shDir.copy(sky.lightDir); sky.aim(B); this.slice = 0; const L = still(all).map((o) => [tris(o), o]).sort((p, q) => q[0] - p[0]), sum = new Float64Array(this.slices); this.groups = Array.from(sum, () => []); for (const [n, o] of L) { let k = 0; for (let i = 1; i < sum.length; i++) if (sum[i] < sum[k]) k = i; sum[k] += n + 3000; this.groups[k].push(o); } }
     const g = this.groups[this.slice].filter((o) => this.shown(o)); if (g.length || !this.slice) this.draw(B, g, camera, this.slice === 0);
-    if (++this.slice >= this.slices) { const f = F.shadow, m = f.map; f.map = B.shadow.map; B.shadow.map = m; f.matrix.copy(B.shadow.matrix); this.slice = -1; }
+    if (++this.slice >= this.slices) { const f = F.shadow, m = f.map; f.map = B.shadow.map; B.shadow.map = m; f.matrix.copy(B.shadow.matrix); this.slice = -1; this.groups = []; }
   }
   dispose() { this.dot?.dispose(); this.drop(); this.copyQ.material.dispose(); this.copyQ.dispose(); }
 }
