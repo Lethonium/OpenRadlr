@@ -176,12 +176,18 @@ For this to look right, routes on one map must agree where they meet:
 
 `routes/drafts/` holds routes that are not finished: the server reads only
 `*.json` directly in `routes/`. To try one, copy it into the folder that your
-server reads (`OPENRADLR_ROUTES_DIR`). Two routes on the bay's islands wait
-there: *The Climb* (14.3 km a lap, 280 m up, from the fishing port to the summit
-and back) and *Over the Bridge* (5.7 km, from the port over the high bridge into
-the bay and back).
+server reads (`OPENRADLR_ROUTES_DIR`). Five routes on the bay's islands wait
+there:
 
-*The Bay*, *The Climb* and *Over the Bridge* share the map `bay-island`. The files and the map
+- *The Climb*: 14.3 km a lap, 280 m up, from the fishing port to the summit and back.
+- *Over the Bridge*: 5.7 km, from the port over the high bridge into the bay and back.
+- *Forest Round*: 6.9 km, 127 m up, once round Forest Island.
+- *The Headlands*: 5.6 km, 107 m up, down Forest Island's gorge to the pebble cove
+  and home over the east of the island.
+- *Island Hopping*: 11.0 km, 256 m up, from the port over the high bridge and the
+  timber bridge, up the gorge and back.
+
+They and *The Bay* share the map `bay-island`. The files and the map
 come from `make bay-routes`; the island itself has its own engine
 (`client/public/bay/`) and draws nothing from the map's `terrain`.
 
