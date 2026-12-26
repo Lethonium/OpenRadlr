@@ -5,7 +5,7 @@ import * as THREE from '../../../lib/three.module.min.js';
 import { rng, lerp, clamp, smoothstep } from '../../core/noise.js';
 import { CUT } from './vegetation-textures.js';
 import { TREE_ATLAS, treeAtlas, barkTexture } from './vegetation-needles.js';
-import { FADE_VS, FADE_FS } from '../../assets/lod.js';
+import { FADE_VS, FADE_FS, FADE_SOFT_FS } from '../../assets/lod.js';
 
 // stems: control points; r0, r1 = radius at foot and top. tiers: crown shells {c centre, R radius, E half height, n puffs, pr puff radius, f flatness}.
 // sp = distance between tufts, cb = height of the first limb, bark: 0 grey below and orange above, 1 pale and weathered, 2 grey, 3 pale with patches where it has flaked off.
@@ -134,17 +134,17 @@ if(diffuseColor.a<=0.)discard;
 `;
 export function pineMaterials(ctx) {
   const map = treeAtlas(ctx.quality.aniso), bark = barkTexture(ctx.quality.aniso), U = ctx.uniforms, uFr = { value: 0 }, uFine = { value: (ctx.quality.taa ? Math.log2(ctx.quality.scale) - 0.9 : -0.5) }, uSoft = { value: 0.75 }, opt = { map, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, alphaTest: CUT, alphaToCoverage: ctx.quality.samples > 0 };
-  const bind = (s) => Object.assign(s.uniforms, { uFr, uFine, uSoft, uTime: U.uTime, uGust: U.uGust, uWind: U.uWind, uBark: { value: bark } });
+  const still = !ctx.quality.taa && ctx.quality.samples > 0, bind = (s) => Object.assign(s.uniforms, { uFr, uFine, uSoft, uTime: U.uTime, uGust: U.uGust, uWind: U.uWind, uBark: { value: bark } });
   const vs = (src) => src.replace('#include <common>', `#include <common>\nattribute vec4 aV;varying vec4 vV;${WIND}\n#ifdef USE_BATCHING\n#define TREE_M (modelMatrix*batchingMatrix)\n#else\n#define TREE_M modelMatrix\n#endif`).replace('#include <begin_vertex>', 'vV=aV;mat4 tM=TREE_M;vec3 transformed=position+transpose(mat3(tM))*swing(position,max(position.y,0.)*length(tM[1].xyz),tM[3].xz,aV,step(.85,aV.x))/dot(tM[1].xyz,tM[1].xyz);');
   const mat = new THREE.MeshStandardMaterial(opt); mat.name = 'pine';
   mat.onBeforeCompile = (s) => { bind(s); s.vertexShader = FADE_VS(vs(s.vertexShader));
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vV;varying float vFd;uniform float uFr,uFine,uSoft;uniform sampler2D uBark;\n${PLANE_BARK}\n#define EDGE_BIAS uFine\n#define EDGE_SOFT uSoft`)
-      .replace('#include <map_fragment>', /* glsl */`${FADE_FS}float leaf=step(.5,vV.x),green=step(.85,vV.x),vTrans=green*mix(.85,.32,smoothstep(6.,45.,length(vViewPosition)));vec4 bk=vec4(.5);if(leaf>.5){vec4 lf=texture2D(map,vMapUv,uFine);vec3 tint=mix(vec3(.84,.98,.98),vec3(1.12,1.10,.84),vV.w);
+      .replace('#include <map_fragment>', /* glsl */`${still ? '' : FADE_FS}float leaf=step(.5,vV.x),green=step(.85,vV.x),vTrans=green*mix(.85,.32,smoothstep(6.,45.,length(vViewPosition)));vec4 bk=vec4(.5);if(leaf>.5){vec4 lf=texture2D(map,vMapUv,uFine);vec3 tint=mix(vec3(.84,.98,.98),vec3(1.12,1.10,.84),vV.w);
         #ifdef USE_COLOR
         tint*=vColor;
         #endif
         diffuseColor=vec4(lf.rgb*mix(vec3(.72),tint,green),lf.a);}else{bk=texture2D(uBark,vMapUv);vec3 warm=mix(vec3(.80,.79,.80),mix(vec3(1.0,.72,.58),vec3(1.22,.84,.62),bk.a),vV.w);diffuseColor=vec4(bk.rgb*mix(warm,vec3(1.16,1.14,1.11),step(.1,vV.x)),1.);if(vV.x>.22&&vV.x<.26){diffuseColor.rgb=planeBark(uBark,vMapUv);bk.a=.7;}if(vV.x>.26)diffuseColor.rgb=mix(vec3(.20),mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.7),.55)*vec3(1.02,1.0,.92);}`)
-      .replace('#include <color_fragment>', '').replace('#include <alphatest_fragment>', EDGE)
+      .replace('#include <color_fragment>', '').replace('#include <alphatest_fragment>', still ? EDGE + FADE_SOFT_FS : EDGE)
       .replace('#include <normal_fragment_begin>', /* glsl */`#include <normal_fragment_begin>
         normal=normalize(vNormal);if(leaf<.5){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec2 dh=vec2(dFdx(bk.a),dFdy(bk.a))*.02;normal=normalize(abs(dt)*normal-sign(dt)*(dh.x*r1+dh.y*r2));}`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>\n${TRANSMIT}`)

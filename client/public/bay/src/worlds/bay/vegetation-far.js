@@ -51,7 +51,13 @@ export async function takePictures(ctx, pine, geo, cover) {
 }
 
 const DITHER = 'fract(52.9829189*fract(dot(gl_FragCoord.xy+uFr*5.588238,vec2(.06711056,.00583715))))';
+// Where frames are not smoothed together (phones, headsets), dots would stand still on the screen while the trees move behind them, and the crowns
+// flicker. There the neighbouring pictures are mixed by their shares, and the samples of a pixel soften the outline. Most trees need only one or two.
+const MIX = /* glsl */`vec2 tu=uUnit*vC.z,tv0=vC.xy*uUnit+clamp(vQ,.012,.988)*tu,gx=dFdx(vQ)*tu,gy=dFdy(vQ)*tu;vec4 pA=vec4(0.),pB=vec4(0.);
+for(int k=0;k<4;k++){float k0=float(k&1),k1=float(k>>1),w=(k0>.5?vW.z:1.-vW.z)*(k1>.5?vW.w:1.-vW.w);if(w<.004)continue;vec2 tq=tv0+vec2(k0>.5?vW.y:vW.x,k1)*tu;pA+=w*textureGrad(tA,tq,gx,gy);pB+=w*textureGrad(tB,tq,gx,gy);}
+vec2 tz=vec2(textureSize(tA,0));float tl=smoothstep(.3,3.5,.5*log2(max(dot(gx*tz,gx*tz),dot(gy*tz,gy*tz))+1e-6)),cutA=mix(.5,.2,tl),cover=clamp((pA.a-cutA)/max(fwidth(pA.a),max(tl*.35,1e-3))+.5,0.,1.)*vF;if(cover<=0.||pA.a<.02)discard;pB/=pA.a;`;
 export function farMaterials(ctx, pine, pics) {
+  const still = !ctx.quality.taa && ctx.quality.samples > 0;
   const U = ctx.uniforms, uOpen = { value: 0 }, tA = { value: pics.colour.texture }, tB = { value: pics.shape.texture }, uUnit = { value: pics.unit }, bind = (s, open) => Object.assign(s.uniforms, { tA, tB, uUnit, uOpen: open || uOpen, uFr: pine.uFr, uTime: U.uTime, uGust: U.uGust, uWind: U.uWind });
   // aQ = corner of the card in units of 32 m and in the frame, aT = tint and turn, aK = first tile (x, y), sides, distance at which the mesh takes over
   const HEAD = /* glsl */`attribute vec4 aQ,aT,aK;flat varying vec4 vC,vW;flat varying vec4 vTi;varying vec2 vQ;varying float vF;uniform float uOpen;${WIND}`, BODY = (sun) => /* glsl */`
@@ -62,9 +68,9 @@ export function farMaterials(ctx, pine, pics) {
    vC=vec4(aK.xy,tree?2.:1.,turn);vQ=aQ.zw;vTi=vec4(aT.rgb/127.,ph);vec3 farP=bC+rt*co.x+up*co.y;if(tree)farP+=swing(bC,max(0.,co.y+5.),position.xz,vec4(1.,1.,.05,ph),0.);if(vF<=0.)farP=vec3(0.,-900.,0.);`;
   // Which of the neighbouring views a pixel shows is left to chance; over a few frames this mixes them.
   const PICK = /* glsl */`float nA=${DITHER},nB=fract(nA*5.17+.37),nC=fract(nA*9.31+.73);vec2 tq=vec2(nB<vW.z?vW.y:vW.x,nC<vW.w?1.:0.),tu=uUnit*vC.z,tv0=(vC.xy+(tq+clamp(vQ,.012,.988))*vC.z)*uUnit,gx=dFdx(vQ)*tu,gy=dFdy(vQ)*tu;vec4 pA=textureGrad(tA,tv0,gx,gy);vec2 tz=vec2(textureSize(tA,0));float tl=.5*log2(max(dot(gx*tz,gx*tz),dot(gy*tz,gy*tz))+1e-6),cutA=mix(.5,.2,smoothstep(.3,3.5,tl));`, FHEAD = '#include <common>\nflat varying vec4 vC,vW;flat varying vec4 vTi;varying vec2 vQ;varying float vF;uniform float uFr;uniform vec2 uUnit;uniform sampler2D tA,tB;';
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.85 }); mat.name = 'bay-far'; mat.onBeforeCompile = (s) => { bind(s);
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, alphaToCoverage: still }); mat.name = 'bay-far'; mat.onBeforeCompile = (s) => { bind(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <beginnormal_vertex>', `${BODY(false)}vec3 objectNormal=tv;`).replace('#include <begin_vertex>', 'vec3 transformed=farP;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', FHEAD).replace('#include <map_fragment>', `${PICK}if((vF<1.&&vF<=nA)||pA.a<cutA*(1.+step(.5,uFr)*(1.3*fract(nA*3.71+.11)-.65)))discard;vec4 pB=textureGrad(tB,tv0,gx,gy)/pA.a;float ao0=clamp(pB.a,0.,1.),vTrans=.32;vec3 pc=pA.rgb/pA.a;pc*=pc;vTrans*=smoothstep(-.01,.03,pc.g-pc.r*.96);diffuseColor=vec4(pc*vTi.rgb,1.);`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', FHEAD).replace('#include <map_fragment>', `${still ? MIX : `${PICK}if((vF<1.&&vF<=nA)||pA.a<cutA*(1.+step(.5,uFr)*(1.3*fract(nA*3.71+.11)-.65)))discard;vec4 pB=textureGrad(tB,tv0,gx,gy)/pA.a;`}float ao0=clamp(pB.a,0.,1.),vTrans=.32;vec3 pc=pA.rgb/pA.a;pc*=pc;vTrans*=smoothstep(-.01,.03,pc.g-pc.r*.96);diffuseColor=vec4(pc*vTi.rgb,${still ? 'cover' : '1.'});`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{vec3 o=clamp(pB.xyz*2.-1.,-1.,1.);float c=cos(vC.w),k=sin(vC.w);normal=normalize((viewMatrix*vec4(o.x*c+o.z*k,o.y,-o.x*k+o.z*c,0.)).xyz+vec3(0.,0.,1e-4));}').replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>\n${TRANSMIT}`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=ao0;reflectedLight.indirectSpecular*=ao0*.2;reflectedLight.directSpecular*=.1*ao0;reflectedLight.directDiffuse*=mix(.4,1.,smoothstep(.1,.75,ao0));'); }; mat.customProgramCacheKey = () => 'bay-far';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); depth.onBeforeCompile = (s) => { bind(s, { value: 1 }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <begin_vertex>', `${BODY(true)}vec3 transformed=farP;`); s.fragmentShader = s.fragmentShader.replace('#include <common>', FHEAD).replace('#include <map_fragment>', `${PICK}if(pA.a<cutA*.9)discard;`); }; depth.customProgramCacheKey = () => 'bay-far-depth';
@@ -81,16 +87,19 @@ export function tileGeometry(trees, shrubs, near, bushNear, F) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aQ', new THREE.BufferAttribute(Q, 4, true)); g.setAttribute('aT', new THREE.BufferAttribute(T, 4)); g.setAttribute('aK', new THREE.BufferAttribute(K, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = box.isEmpty() ? new THREE.Sphere() : box.getBoundingSphere(new THREE.Sphere()); return g; };
   return [build(0), build(1)];
 }
+// The mirror shows cards at any distance, the picture itself only where the mesh ends. Every wood has to say so: they share one material, and only what
+// the first of them sets before it is drawn reaches the graphics card.
+function opening(ctx, M, far) { const draw = M.onBeforeRender; M.onBeforeRender = (r, sc, cam, ...a) => { far.uOpen.value = ctx.mirror?.camera === cam ? 1 : 0; draw(r, sc, cam, ...a); }; return M; }
 /** The trees of another area, seen from far off: only their pictures, in large tiles. */
 export function distantWood(ctx, trees, far) {
   const tiles = new Map(); for (const t of trees) { const k = Math.floor(t.x / WIDE) * 4096 + Math.floor(t.z / WIDE); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(t); }
   const items = [...tiles.values()].map((list) => tileGeometry(list, [], 1, 1, far.pics.frames)[1]), M = new THREE.BatchedMesh(items.length, items.reduce((n, g) => n + g.attributes.position.count, 0), items.reduce((n, g) => n + g.index.count, 0), far.mat), one = new THREE.Matrix4();
-  const ids = items.map((g) => { const id = M.addGeometry(g); M.setMatrixAt(M.addInstance(id), one); g.dispose(); return [id]; }); M.name = 'wood-distant'; M.castShadow = false; M.receiveShadow = false; new Levels(ctx, M, ids, { dist: [1e9], shift: { near: [1, 9, -1], far: [1, 9, -1], mirror: [1, 0, 1e9] } }); return M;
+  const ids = items.map((g) => { const id = M.addGeometry(g); M.setMatrixAt(M.addInstance(id), one); g.dispose(); return [id]; }); M.name = 'wood-distant'; M.castShadow = false; M.receiveShadow = false; new Levels(ctx, M, ids, { dist: [1e9], shift: { near: [1, 9, -1], far: [1, 9, -1], mirror: [1, 0, 1e9] } }); return opening(ctx, M, far);
 }
 /** Trees and shrubs from afar, in small steps. */
 export function* farWood(ctx, trees, shrubs, far, near, bushNear) {
   const T = new Map(), of = (o) => { const k = Math.floor(o.x / TILE) * 4096 + Math.floor(o.z / TILE); let t = T.get(k); if (!t) T.set(k, (t = { t: [], s: [] })); return t; }; for (const t of trees) of(t).t.push(t); for (const s of shrubs) of(s).s.push(s); const items = []; let nv = 0, ni = 0; yield;
   for (const q of T.values()) { const g = tileGeometry(q.t, q.s, near, bushNear, far.pics.frames); for (const a of g) { nv += a.attributes.position.count; ni += a.index.count; } items.push(g); yield; }
   const M = new THREE.BatchedMesh(items.length, nv, ni, far.mat), one = new THREE.Matrix4(), ids = []; yield; for (const g of items) { ids.push(g.map((a) => (a.index.count ? M.addGeometry(a) : -1))); if (ids.length % 32 === 0) yield; } ids.forEach((l, i) => { M.addInstance(l[0]); M.setMatrixAt(i, one); }); for (const g of items) for (const a of g) a.dispose(); M.name = 'pines-far'; M.castShadow = M.receiveShadow = true; M.customDepthMaterial = far.depth;
-  new Levels(ctx, M, ids, { dist: [170, 1e9], sort: true, shift: { near: [1, 0, -1], far: [1, 9, 1e9], mirror: [1, 1, 1e9] } }); const draw = M.onBeforeRender; M.onBeforeRender = (r, sc, cam, ...a) => { far.uOpen.value = ctx.mirror?.camera === cam ? 1 : 0; draw(r, sc, cam, ...a); }; return M; // the mirror shows cards at any distance
+  new Levels(ctx, M, ids, { dist: [170, 1e9], sort: true, shift: { near: [1, 0, -1], far: [1, 9, 1e9], mirror: [1, 1, 1e9] } }); return opening(ctx, M, far);
 }

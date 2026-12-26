@@ -87,6 +87,9 @@ export class Levels {
 }
 // Dithered change of level. The CPU packs the progress into the upper bits of the per-draw instance number.
 export const FADE_VS = (src) => src.replace('#include <batching_pars_vertex>', () => `varying float vFd;\n${THREE.ShaderChunk.batching_pars_vertex.replace('return float( texelFetch( batchingIdTexture, ivec2( x, y ), 0 ).r );', 'uint q = texelFetch( batchingIdTexture, ivec2( x, y ), 0 ).r;vFd = float( ( q >> 16u ) & 255u ) / 255. + ( ( q >> 24u ) > 0u ? 2. : 0. );return float( q & 65535u );')}`).replace('void main() {', 'void main() {\nvFd=0.;');
+// The same where frames are not smoothed together, for a material whose alpha is coverage: put it behind everything that sets the alpha. The new shape is
+// whole before the old one goes, so nothing shows through.
+export const FADE_SOFT_FS = 'if(vFd>0.){diffuseColor.a*=clamp(2.*(vFd<1.5?1.-vFd:vFd-2.),0.,1.);if(diffuseColor.a<=0.)discard;}';
 export const FADE_FS = 'if(vFd>0.){float fq=fract(52.9829189*fract(dot(gl_FragCoord.xy+uFr*5.588238,vec2(.06711056,.00583715))));if(vFd<1.5?fq<vFd:fq>=vFd-2.)discard;}';
 
 // ---------- meshes ----------
