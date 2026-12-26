@@ -4119,7 +4119,7 @@ function renderFpsReadout(meter, hitches, time) {
   const level = view?.quality ?? null;
   const scale = view?.drawScale ?? null;
   const memory = memoryNow();
-  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
+  app.perfLog?.sample(time, { ...reading, level, scale, share: view?.pixelShare ?? null, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
   if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "") + (liveCinematicOn ? " · cinematic" : "");
 }
 
