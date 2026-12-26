@@ -40,7 +40,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
   const around = (of, i, j, hit) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const one of of(i + a, j + b)) if (hit(one)) return true; return false; };
   const grade = (x, z, e) => { const a = field.heightAt(x + e, z) - field.heightAt(x - e, z), b = field.heightAt(x, z + e) - field.heightAt(x, z - e); return { a, b, g: Math.hypot(a, b) / (2 * e) }; };
   // Plants are spent where riders see them: all of them beside the road, fewer further away.
-  const worth = (i, j, far, from, to) => lerp(1, far, smoothstep(from, to, nearRoad((i + 0.5) * CELL, (j + 0.5) * CELL, to)?.d ?? to));
+  const worth = (i, j, far, from, to) => Math.max(layout.rich?.((i + 0.5) * CELL, (j + 0.5) * CELL) ?? 0, lerp(1, far, smoothstep(from, to, nearRoad((i + 0.5) * CELL, (j + 0.5) * CELL, to)?.d ?? to)));
   const byHand = (list) => { const cells = new Map(); for (const one of list) { const k = Math.floor(one.x / CELL) * 4096 + Math.floor(one.z / CELL); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(one); } return (i, j) => cells.get(i * 4096 + j) ?? []; };
   // a rock of the bank lies along the lane, so only its own outline counts
   const offLane = ({ kind, x, z, s, yaw }) => { const n = Math.sin(yaw), c = Math.cos(yaw); for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, u = Math.cos(a) * WIDE[kind] * 1.2 * s, v = Math.sin(a) * 1.2 * s; if (nearRoad(x + u * c + v * n, z - u * n + v * c, EDGE_OF_ROCK)) return false; } return true; };

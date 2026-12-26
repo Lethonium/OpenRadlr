@@ -19,6 +19,7 @@ import { besideRoad } from './roads.js';
  * @property {(x: number, z: number, h: number) => number} [green] 0...1 how much of the usual grass there is
  * @property {(x: number, z: number, h: number) => number} [sandy] 0...1 how much the ground is sand
  * @property {(x: number, z: number, h: number) => number} [dune] 0...1 how close the dune grass stands
+ * @property {(x: number, z: number) => number} [rich] 0...1 how much of its plants and rocks a place keeps where no road is near
  * @property {{x: number, z: number, r: number, grass?: boolean}[]} free circles in which nothing is sown; grass: except grass and herbs
  * @property {[name: string, seed: number, build: Function, ...args: any[]][]} sites what is built (island/sites.js)
  * @property {Place[]} places

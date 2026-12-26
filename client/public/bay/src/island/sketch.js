@@ -3,6 +3,7 @@ import { clamp, lerp, makeNoise, smoothstep } from '../core/noise.js';
 import { beachHeight, sill } from './beachLand.js';
 import { islandAt, shoreDist } from './coast.js';
 import { GRID } from './grid.js';
+import { besideIslet, isletHeight, isSmall } from './islets.js';
 import { massifHeight, SUMMIT } from './massif.js';
 import { roadPull } from './roads.js';
 const N = makeNoise(5);
@@ -39,7 +40,7 @@ export function faces(x, z, h, near) {
 }
 
 /** Metres to the waterline of the finished ground, above 0 on land: the coast with its small coves. */
-const waterline = (x, z) => shoreDist(x, z) + 17 * N.fbm(x * 0.013, z * 0.013, 4);
+const waterline = (x, z) => { const smooth = besideIslet(x, z), rough = 17 * N.fbm(x * 0.013, z * 0.013, 4); return shoreDist(x, z) + (smooth ? lerp(rough, 11 * N.fbm(x * 0.013, z * 0.013, 2), smooth) : rough); }; // at an islet without the smallest coves: its cliffs hang on this distance
 /** How high the mountain may be so close to the sea (m): a bank, no wall, or whoever swims could not walk ashore. */
 export const mountainBank = (x, z) => { const d = waterline(x, z); return d < 0 ? 0 : d * 0.62 + 0.45 * Math.max(0, d - 14); };
 
@@ -50,6 +51,7 @@ export function plainHeight(x, z) {
   if (island === 'mountain') h = mountain(x, z, d);
   else if (island === 'bay') h = 3 + 14 * smoothstep(0, 25, d) + 43 * smoothstep(10, 210, d) + 34 * rough * smoothstep(20, 170, d);
   else if (island === 'forest') h = 3 + 10 * smoothstep(0, 30, d) + 78 * smoothstep(15, 300, d) + 36 * rough * smoothstep(20, 220, d);
+  else if (isSmall(x, z)) return isletHeight(x, z, d);
   else h = 2 + 20 * smoothstep(0, 55, d) + 12 * N.fbm(x * 0.02, z * 0.02, 3) * smoothstep(5, 30, d);
   return Math.min(island === 'mountain' ? mountainBank(x, z) : d * 0.48 + 1.9 * Math.max(0, d - 45), Math.max(h, 1.5 + clamp(d * 0.12, 0, 12)));
 }
