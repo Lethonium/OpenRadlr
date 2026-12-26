@@ -710,6 +710,23 @@ test("the studio keeps the island circling, without a highlight or profile", asy
   assert.equal(log.views[0].camera.view, "island");
 });
 
+test("the island behind the menu draws only the frames its frame rate limit lets through", async () => {
+  const { stage, log } = fakeStage();
+  let frame = null;
+  stage.deps.requestFrame = (callback) => {
+    frame = callback;
+    return 1;
+  };
+  stage.deps.frameDue = (ms) => ms % 2 === 0;
+  await stage.select(listed, "rolling-hills");
+  log.builds[0].resolve();
+  await settle();
+  frame(16);
+  frame(17);
+  frame(18);
+  assert.equal(log.frames, 2);
+});
+
 test("the stage uses the gym's lens while the camera circles the gym", async () => {
   const { stage, log } = fakeStage();
   const withWorkout = [...listed, { id: "workout", name: "Workout", kind: "workout" }];
