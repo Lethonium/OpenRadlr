@@ -1,6 +1,6 @@
 // What stands beside the way through the east of Forest Island: the signpost at the gorge's north mouth, a sheepfold with its hut, an old
 // watchtower on the end of the ridge, and a quarry of yellow sandstone.
-import { makeNoise, smoothstep } from '../../core/noise.js';
+import { lerp, makeNoise, smoothstep } from '../../core/noise.js';
 import { stoneSeat } from '../bay/buildings-hill.js';
 import { C, fieldWall, laidStones, LIN, WALLS } from '../bay/buildings-kit.js';
 import { signpost, voussoirs } from '../bay/buildings-parts.js';
@@ -76,7 +76,7 @@ function sawn({ a, b, c }, long, low, top, at) {
   }
   for (let i = 0; i < n; i++) { const y = top((i + .5) * w); if (y > low + .1) c.poly('stone', [[i * w, low], [(i + 1) * w, low], [(i + 1) * w, y], [i * w, y]].map(([u, v]) => at(u, v, .02)), [[i, low], [i + 1, low], [i + 1, y], [i, y]], [.7, .56, .37], [0]); }
 }
-const N = makeNoise(577), DUST = [.62, .5, .33];
+const N = makeNoise(577), DUST = [.62, .5, .33], SOIL = [.235, .15, .088];
 const YELLOW = [[.74, .6, .39], [.7, .55, .35], [.77, .65, .45], [.72, .58, .4]], STEPS = [[0, 4.4], [1.5, 7.8], [2.6, 10.6]];
 function quarry(K, { heightfield: hf }) {
   const { s: g } = K, P = QUARRY, hw = P.long / 2 - .3, hd = P.deep / 2 - .3, front = 3 - hd; K.frame(P.x, P.y, P.z, P.yaw, 0);
@@ -88,10 +88,10 @@ function quarry(K, { heightfield: hf }) {
     const at = (u, y, k) => { const [x, z, nx, nz] = corner(Math.max(0, Math.min(long - .001, u))); return [x + nx * k, y, z + nz * k]; };
     for (const [u0, u1] of [[0, side], [side, side + 2 * w], [side + 2 * w, long]]) sawn(K, u1 - u0, low, (u) => top(u0 + u), (u, y, k) => at(u0 + .001 + u * ((u1 - u0 - .002) / (u1 - u0)), y, k));
     // what one could stand on above it, and what keeps walkers out of the rock
-    for (let u = LONG / 2; u < long; u += LONG) { const [x, z, nx, nz] = corner(u), y = top(u), back = j < 2 ? STEPS[j + 1][0] - out : 1.2, tx = nz, tz = -nx; if (y <= low + .05) continue; g.poly('stone', [[x + tx * .47, y, z + tz * .47], [x - tx * .47, y, z - tz * .47], [x - tx * .47 - nx * back, y, z - tz * .47 - nz * back], [x + tx * .47 - nx * back, y, z + tz * .47 - nz * back]], [[u, 0], [u + .92, 0], [u + .92, back], [u, back]], [.72, .58, .38], [0]); if (!j) g.box(x - nx * .3, y / 2, z - nz * .3, .3 + .17 * Math.abs(nz), y / 2 + .2, .3 + .17 * Math.abs(nx)); }
+    for (let u = LONG / 2; u < long; u += LONG) { const [x, z, nx, nz] = corner(u), y = top(u), back = j < 2 ? STEPS[j + 1][0] - out : 1.2, tx = nz, tz = -nx; if (y <= low + .05) continue; g.poly('stone', [[x + tx * .47, y, z + tz * .47], [x - tx * .47, y, z - tz * .47], [x - tx * .47 - nx * back, y, z - tz * .47 - nz * back], [x + tx * .47 - nx * back, y, z + tz * .47 - nz * back]], [[u, 0], [u + .92, 0], [u + .92, back], [u, back]], [.6, .53, .41], [0]); if (!j) g.box(x - nx * .3, y / 2, z - nz * .3, .3 + .17 * Math.abs(nz), y / 2 + .2, .3 + .17 * Math.abs(nx)); }
   });
   // its floor: stone trodden to dust, that runs out towards the way
-  { const U = 2 * hw + 1, V = P.deep - 1.2, dust = (u, v) => smoothstep(0, 2.2, Math.min(v + hd - .2, hw + .5 - Math.abs(u) + Math.max(0, v - front) * 2) + 1.6 * N.fbm(u * .4, v * .4, 3)); for (const [k, step] of [[K.a, .4], [K.b, .8], [K.c, 1.6]]) { const n = Math.round(U / step), m = Math.round(V / step), at = (i, j) => [-U / 2 + (i * U) / n, -hd + (j * V) / m]; skin(k, 'earth', n, m, (i, j) => { const [u, v] = at(i, j), t = dust(u, v), [x, z] = P.at(u, v); return [u, hf.heightAt(x, z) - P.y - .05 + .07 * smoothstep(0, .3, t), v]; }, (i, j) => { const [u, v] = at(i, j), w = 1 + .35 * N.fbm(u * 1.7, v * 1.7, 3); return DUST.map((c) => c * w); }, (i, j) => dust(...at(i + .5, j + .5)) > .04); } }
+  { const U = 2 * hw + 1, V = P.deep - 1.2, dust = (u, v) => smoothstep(0, 2.2, Math.min(v + hd - .2, hw + .5 - Math.abs(u) + Math.max(0, v - front) * 2) + 1.6 * N.fbm(u * .4, v * .4, 3)); for (const [k, step] of [[K.a, .4], [K.b, .8], [K.c, 1.6]]) { const n = Math.round(U / step), m = Math.round(V / step), at = (i, j) => [-U / 2 + (i * U) / n, -hd + (j * V) / m]; skin(k, 'earth', n, m, (i, j) => { const [u, v] = at(i, j), t = dust(u, v), [x, z] = P.at(u, v); return [u, hf.heightAt(x, z) - P.y - .05 + .07 * smoothstep(0, .3, t), v]; }, (i, j) => { const [u, v] = at(i, j), w = 1 + .35 * N.fbm(u * 1.7, v * 1.7, 3); const t = smoothstep(0, .75, dust(u, v)); return DUST.map((c, e) => lerp(SOIL[e], c, t) * w); }, (i, j) => dust(...at(i + .5, j + .5)) > .04); } }
   // blocks as they came out of it: a stack, some that lie about, and one that is sawn half free
   const saw = (u, y, v, yaw = 0, k = 1) => g.stone(u, y, v, .9 * k, .4, .42, yaw, { color: YELLOW[(g.r() * 4) | 0], jit: .015, flat: true, round: .02, vary: .12 });
   for (let j = 0; j < 4; j++) for (let i = 0; i < 5 - j; i++) for (const e of [0, 1]) if (!(j === 3 && e)) saw(-6.6 + i * .95 + j * .47, .2 + j * .41, 1.9 + e * .46, g.r.range(-.02, .02)); g.box(-4.7, .8, 2.1, 2.4, .85, .5);
