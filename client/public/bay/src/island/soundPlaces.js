@@ -6,7 +6,7 @@ import { HUB } from '../worlds/beach/farm.js';
 import { SMOKE } from '../worlds/forest/burners.js';
 import { OAK } from '../worlds/forest/plan.js';
 import { AFLOAT as HARBOUR_BOATS, HARBOUR_HOUSES, SQUARE as HARBOUR_SQUARE } from '../worlds/harbour/plan.js';
-import { HAUNTS } from '../worlds/islets/plan.js';
+import { HAUNTS, PERCHES } from '../worlds/islets/plan.js';
 import { SPRING } from '../worlds/mountain/spring.js';
 import { AFLOAT as PORT_BOATS, PORT_HOUSES } from '../worlds/port/plan.js';
 import { CHURCH, from as onSquare, HOUSES, SQUARE as VILLAGE_SQUARE } from '../worlds/village/plan.js';
@@ -16,8 +16,8 @@ import { PADS } from './pads.js';
 
 /**
  * @typedef {'mast' | 'ship' | 'buoy' | 'roof' | 'swifts' | 'water' | 'windpump' | 'burner' | 'colony' | 'kestrel'} Kind
- * roof: sparrows, w and l are the house's measures; water: running, much 0...1 how much of it
- * @typedef {{id: string, kind: Kind, x: number, y: number, z: number, reach: number, w?: number, l?: number, much?: number}} SoundPlace reach: beyond it nobody hears it (m)
+ * roof: sparrows, w and l are the house's measures; water: running, much 0...1 how much of it; spots: [x, z] where the gulls sit
+ * @typedef {{id: string, kind: Kind, x: number, y: number, z: number, reach: number, w?: number, l?: number, much?: number, spots?: readonly number[][]}} SoundPlace reach: beyond it nobody hears it (m)
  */
 const masts = (where, boats) => boats.filter((b) => b.kind === 'sloop').map(({ x, z }, i) => ({ id: `${where}-mast-${i}`, kind: 'mast', x, y: 9, z, reach: 95 }));
 const roofs = (where, houses) => houses.map((h, i) => ({ id: `${where}-roof-${h.id ?? i}`, kind: 'roof', x: h.x, y: h.y + 4, z: h.z, w: h.w, l: h.l, reach: 55 }));
@@ -35,6 +35,6 @@ export const PLACES = Object.freeze([
   { id: 'fountain', kind: 'water', x: fx, y: VILLAGE_SQUARE.y + 1, z: fz, reach: 45, much: 1 }, { id: 'spring', kind: 'water', x: SPRING.x, y: PADS.spring.y + 0.7, z: SPRING.z, reach: 34, much: 0.7 }, { id: 'oak-spring', kind: 'water', x: ox, y: OAK.y + 0.5, z: oz, reach: 28, much: 0.5 },
   { id: 'farm-pump', kind: 'windpump', x: HUB.x, y: HUB.y, z: HUB.z, reach: 90 },
   { id: 'charcoal', kind: 'burner', x: SMOKE.x, y: SMOKE.y - 1, z: SMOKE.z, reach: 30 },
-  { id: 'gulls', kind: 'colony', x: gx, y: gy, z: gz, reach: 260 },
+  { id: 'gulls', kind: 'colony', x: gx, y: gy, z: gz, reach: 260, spots: PERCHES },
   { id: 'kestrel', kind: 'kestrel', x: SUMMIT.x + 40, y: SUMMIT.y + 12, z: SUMMIT.z - 30, reach: 260 },
 ]);

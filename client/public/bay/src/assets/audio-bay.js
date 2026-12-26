@@ -9,7 +9,7 @@ import { BAY_PIECES, BAY_PIECE_NAMES, BAY_MUSIC_LIST, PIECE_ALIAS, drive } from 
 import { Knob, stereo } from './audio-space.js';
 import { AudioEngine, Layer } from './audio-engine.js';
 
-const LOOPS = [['sand', 'Small waves on sand'], ['rocks', 'Water between rocks'], ['surf', 'Surf in the inlet'], ['sea', 'The sea far off'], ['pines', 'Wind in the pines'], ['cicadas', 'Cicadas'], ['night', 'Night: crickets and scops owl'], ['swifts', 'Swifts'], ['gulls', 'Gulls'], ['sparrows', 'Sparrows'], ['bees', 'Bees'], ['masts', 'Halyards on masts'], ['ship', 'Wooden ship at the jetty'], ['buoys', 'Bell buoys'],
+const LOOPS = [['sand', 'Small waves on sand'], ['rocks', 'Water between rocks'], ['surf', 'Surf in the inlet'], ['sea', 'The sea far off'], ['pines', 'Wind in the pines'], ['cicadas', 'Cicadas'], ['night', 'Night: crickets and scops owl'], ['swifts', 'Swifts'], ['gulls', 'Gulls'], ['sparrows', 'Sparrows'], ['bees', 'Bees'], ['masts', 'Halyards on masts'], ['ship', 'Wooden ship at the jetty'], ['buoys', 'Bell buoys'], ['birds', 'Birds in the wood'], ['trickle', 'Fountain and springs'], ['kestrel', 'Kestrel over the summit'], ['height', 'Wind on the heights'], ['pump', 'Wind pump'], ['ember', 'Charcoal stack'], ['colony', 'Gull colony'],
   ['hull', 'Water along the kayak'], ['sailing', 'Under sail'], ['luff', 'Sail in the wind'], ['hum', 'Hull hum'], ['under', 'Under water'], ['cave', 'The sea cave'], ...BAY_MUSIC_LIST];
 const SHOTS = [['step:sand', 'Sand'], ['step:limestone', 'Limestone'], ['step:pine', 'Pine needles'], ['step:gravel', 'Gravel'], ['step:path', 'Path'], ['step:grass', 'Scrub'], ['step:stone', 'Stone'], ['step:timber', 'Wood'], ['step:metal', 'Metal'], ['step:water', 'Shallow water'],
   ['jump', 'Jump'], ['land', 'Land'], ['splashIn', 'Splash in'], ['splashOut', 'Climb out'], ['stroke', 'Swim stroke'], ['paddle', 'Paddle stroke'], ['drip', 'Paddle drip'], ['bump:rock', 'Boat on rock'], ['bump:dock', 'Boat on jetty'], ['enter', 'Enter boat'], ['leave', 'Leave boat'], ['tick', 'Interface tick'], ...BAY_CUE_SHOTS];
@@ -37,9 +37,10 @@ export class BayAudio extends AudioEngine {
     const amb = this.amb, L = (k, to, o) => new Layer(this, k, to, o), wide = (k, to) => new Wide(this, k, to);
     // wind in the pines: three groups of crowns around the listener, each hears the same gust a little later
     this.trees = [[-0.9, 0.5, -0.6], [0.95, 0.45, -0.2], [-0.1, 0.6, 1]].map((d, i) => { const p = this._spot(amb, { pos: d, rolloff: 0, rel: true }), sum = G(1, p.in); sum.connect(G(0.06, this.wet)); const bp = F('bandpass', 420, 0.5, sum), hs = F('highshelf', 5200, 0.4, sum); return { f: new Knob(bp.frequency), hs: new Knob(hs.gain, 0.15, true), low: L('sough0', bp, { offset: i * 0.31 }), high: L('pine' + (i & 1), hs, { offset: i * 0.43 }) }; });
-    this.hullLp = F('lowpass', 2500, 0.5, this.fx); this.rushLp = F('lowpass', 2500, 0.4, this.fx); this.windBp = F('bandpass', 420, 0.7, this.fx); stereo(this.hullLp, this.rushLp); this.hullF = new Knob(this.hullLp.frequency); this.rushF = new Knob(this.rushLp.frequency); this.windF = new Knob(this.windBp.frequency);
+    this.hullLp = F('lowpass', 2500, 0.5, this.fx); this.rushLp = F('lowpass', 2500, 0.4, this.fx); this.windBp = F('bandpass', 420, 0.7, this.fx); this.heightBp = F('bandpass', 380, 1.1, amb); stereo(this.hullLp, this.rushLp, this.heightBp); this.heightF = new Knob(this.heightBp.frequency); this.hullF = new Knob(this.hullLp.frequency); this.rushF = new Knob(this.rushLp.frequency); this.windF = new Knob(this.windBp.frequency);
     const luff = this._spot(this.fx, { pos: [0.35, 0.8, -0.6], rolloff: 0, rel: true });
-    this.L = { lap: L('lapBed', amb), sea: wide('seaBed', amb), surf: wide('surfBed', amb), choir: wide('cicadaBed', amb), night: wide('nightBed', amb), under: L('under', this.below), shrimp: wide('shrimpBed', this.below), cave: wide('caveBed', amb), hull: L('hull', this.hullLp), rush: wide('rush', this.rushLp), sail: L('sough0', this.windBp), luff: L('luffBed', luff.in), hum: L('humBed', this.fx) };
+    this.L = { lap: L('lapBed', amb), sea: wide('seaBed', amb), surf: wide('surfBed', amb), choir: wide('cicadaBed', amb), night: wide('nightBed', amb), under: L('under', this.below), shrimp: wide('shrimpBed', this.below), cave: wide('caveBed', amb), hull: L('hull', this.hullLp), rush: wide('rush', this.rushLp), sail: L('sough0', this.windBp), luff: L('luffBed', luff.in), hum: L('humBed', this.fx), height: wide('sough0', this.heightBp) };
+    const brook = this._spot(amb, { ref: 2.2, rolloff: 1.2, hrtf: true }); this.brook = { id: '', spot: brook }; this.L.trickle = L('trickle', brook.in);
     this.singers = ['cicada0', 'cicada1', 'cicada0'].map((k, i) => { const s = this._spot(amb, { ref: 5, rolloff: 1.1 }); return { id: '', spot: s, x: 0, y: 0, z: 0, bed: L(k, s.in, { offset: i * 0.37 }), quiet: 0, turn: 0, on: false, rate: 1, v: 0 }; });
     const bee = this._spot(amb, { ref: 1.2, rolloff: 1.5, hrtf: true }); this.bee = { id: '', spot: bee, bed: L('beeBed', bee.in), x: 0, y: 0, z: 0, free: 0 };
     this.caveAmb = G(0.4); this.caveFx = G(0.5); amb.connect(this.caveAmb); this.fx.connect(this.caveFx); stereo(this.caveAmb, this.caveFx); // in the cave everything answers; connected to the room only there
@@ -85,6 +86,7 @@ export class BayAudio extends AudioEngine {
     }
     this._life(t, s, { day, night, warm, eve, out, trees, wind, g });
     this._harbour(t, s, wind, surf, out);
+    this._places(t, s, { day, eve, out, wind, g });
     this._boat(t, s, wind, surf);
     // under water
     const deep = this._has('under', U ? 1 : 0); L.under.set(deep * 0.3, t, U ? 0.12 : 0.18); L.shrimp.set(deep * (s ? 0.18 + 0.82 * g.grass : 1) * 0.95, t, U ? 0.3 : 0.12);
@@ -113,6 +115,22 @@ export class BayAudio extends AudioEngine {
     const [home] = this._near('roof'), chat = this._has('sparrows', home ? day * out : 0); if (chat > 0.1 && this._due('sparrow', t, 0.9, 5.5, 3)) this.play('sparrow', { t: this._at, gain: 0.32 * chat * (0.4 + 0.6 * r()), jitter: 0.09, pos: home ? [home.x + (r() - 0.5) * home.w, home.y + 2 * r(), home.z + (r() - 0.5) * home.l] : this._around(5, 14, 2, 5), ref: 9, rolloff: 0.9, lp: 11000, wet: 0.08, bus: amb });
     // bees at the nearest flowering bush
     const q = this.bee, busy = this._has('bees', smoothstep(8, 9.5, hourOf(s)) * (1 - smoothstep(17.8, 19, hourOf(s))) * out); if (!(this._beeT > t)) { this._beeT = t + 0.4; this._flowers(q, busy > 0.05, s, t); } q.bed.set(q.id ? busy * 0.34 : 0, t, 0.5, 0.97 + 0.05 * N.n2(t * 0.2, 4));
+  }
+  // The places of the other islands: birds in the wood, running water, the summit, the farm's pump, the charcoal stack, the gulls' rocks.
+  _places(t, s, { day, eve, out, wind, g }) {
+    const r = this.r, amb = this.amb, L = this.L, spot = (p, spread = 0) => [p.x + (r() - 0.5) * spread, p.y, p.z + (r() - 0.5) * spread], dull = (d, far) => clamp(12000 * Math.exp(-d / far), 1800, 11000);
+    const song = this._has('birds', smoothstep(0.15, 0.6, g.birds ?? 0) * Math.max(day * (1 - 0.35 * smoothstep(11, 14, s?.hour ?? 9)), 0.8 * eve) * out);
+    if (song > 0.1 && this._due('bird', t, 1.6 / song, 8 / song, 3)) { const u = r(), key = u < 0.36 ? 'chaffinch' : u < 0.66 ? 'tit' : u < 0.92 ? 'blackbird' : 'woodpecker', p = s ? this._wood(12, 60) : this._around(8, 25, 4, 9), d = this._far(p); this.play(key, { t: this._at, gain: 0.34 * song * (0.5 + 0.5 * r()), jitter: 0.04, pos: p, ref: 13, rolloff: 0.9, lp: dull(d, 60), wet: 0.18, bus: amb }); }
+    const [well] = this._near('water'), run = this._has('trickle', well ? out * well.much : 0), B = this.brook; if (well && B.id !== well.id) { B.id = well.id; B.spot.move([well.x, well.y, well.z]); } else if (!s && run && B.id !== 'bench') { B.id = 'bench'; B.spot.move([2, 0.6, -2]); }
+    L.trickle.set(run * 0.4, t, 0.6, 0.82 + 0.3 * (1 - (well?.much ?? 1)));
+    const high = this._has('height', smoothstep(130, 270, this.pos[1]) * out), gust = clamp(0.5 + 0.8 * N.fbm(t * 0.07, 9.7, 2)); L.height.set(high * (0.08 + 0.42 * wind * gust), t, 1); if (high) this.heightF.to(260 + 420 * wind * gust, t, 0.9);
+    const [hover] = this._near('kestrel'), hunt = this._has('kestrel', hover ? Math.max(day, 0.5 * eve) * out : 0); if (hunt > 0.1 && this._due('kestrel', t, 9, 34, 10)) { const p = s ? spot(hover, 90) : this._around(20, 50, 15, 30); this.play('kestrel', { t: this._at, gain: 0.3 * hunt * (0.6 + 0.4 * r()), jitter: 0.03, pos: p, ref: 26, rolloff: 0.8, lp: dull(this._far(p), 170), wet: 0.3, bus: amb }); }
+    const [mill] = this._near('windpump'), work = this._has('pump', mill ? out : 0), turn = 6.28 / (0.55 + 1.1 * wind); // one stroke for each turn of the wheel (worlds/beach/farmLife.js)
+    if (work > 0.1 && this._due('pump', t, turn * 0.97, turn * 1.03, turn)) { const p = s ? [mill.x, mill.y - 3, mill.z] : this._around(5, 9, 1, 3); this.play('pump', { t: this._at, gain: 0.4 * work, jitter: 0.05, pos: p, ref: 6, rolloff: 1, lp: dull(this._far(p), 60), wet: 0.06, bus: amb }); }
+    const [stack] = this._near('burner'), glow = this._has('ember', stack ? out : 0); if (glow > 0.1 && this._due('ember', t, 0.8, 4.6, 2)) this.play('ember', { t: this._at, gain: 0.34 * glow * (0.35 + 0.65 * r()), jitter: 0.16, pos: s ? spot(stack, 3) : this._around(2, 4, -1, 0), ref: 3, rolloff: 1.1, wet: 0.03, bus: amb });
+    const [rocks] = this._near('colony'), crowd = this._has('colony', rocks ? (0.12 + 0.88 * Math.max(day, eve)) * out : 0); if (crowd > 0.05 && this._due('seated', t, 0.25 / crowd, 1.5 / crowd, 1)) {
+      const at = rocks?.spots[r() * rocks.spots.length | 0], p = s ? [at[0], rocks.y - 2, at[1]] : this._around(18, 45, -4, 6), d = this._far(p), u = r(); this.play(u < 0.34 ? 'gullKek' : u < 0.72 ? 'gullSoft' : u < 0.95 ? 'gullMew' : 'gullLong', { t: this._at, gain: 0.3 * (0.35 + 0.65 * r()), jitter: 0.1, pos: p, ref: 16, rolloff: 1, lp: dull(d, 110), wet: 0.14, bus: amb });
+    }
   }
   // Pines stand in cells of 15 m; a hash says in which of them a cicada lives. The three nearest get a voice.
   _seek(active, s) {
