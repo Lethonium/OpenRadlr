@@ -86,13 +86,13 @@ x is east, z is south, metres; the bay's middle is the origin and the middle of 
 | **Mountain Island**, west | about 2 bays | Grey limestone up to 300 m, with ridges and valleys as water leaves them, wooded slopes that run out gently to the sea. Fishing port and olive terraces in the south, the village on the slope at about 35 m, a chapel ruin on the summit |
 | **Bay Island**, middle | about 1 bay | The bay as it is, inside an island with a coast of its own |
 | **Forest Island**, south | 0.6 | Closed pine and holm oak wood, a gorge, an old charcoal clearing |
-| **Beach Island**, east | 0.7 | 900 m of pale sand, dunes, a beach bar, the harbour with a mole and a slipway |
+| **Beach Island**, east | 0.7 | 750 m of pale sand, dunes with boardwalks, a beach bar, a lighthouse, salt pans, a farm, a cove with boat huts, a wooded ridge, the harbour with a mole and a boatyard |
 
 About twenty small islands lie between and around them. Only **Windmill Island** (at the bay, as today) and **Bridge
 Island** (between the forest and the beach) carry a bridge; the others are reached by boat or by swimming.
 
-**Bridges:** Mountain–Bay, a high one of 541 m, built; Bay–Forest, about 410 m; Forest–Bridge Island–Beach, about 320 and
-140 m. Until the others stand, only boats lead to those islands.
+**Bridges:** Mountain–Bay, a high one of 541 m, built; Bay–Forest, about 410 m, built with step 5; Forest–Bridge Island–Beach,
+two old ones of stone, 148 and 88 m, built with step 6 (shorter than first planned: the coasts were reshaped).
 
 **Coasts** are natural: headlands, coves and beaches; no channel with parallel sides, no straight edge.
 
@@ -128,7 +128,8 @@ are measured.
 | **The Bay** | its footpaths, with boardwalks where they were too steep and as a loop at either end (owner, 2026-12-25) | 3.6 km | 87 m |
 | **The Climb** | Fishing port, terraces, village square, once around the mountain, hairpins on its southern shoulder to the chapel; the same road back down | 14.3 km a lap: 7.1 km up, 7.1 km down | 280 m |
 | **Over the Bridge** | Fishing port, terraces, the high bridge, the lane over the ridge to the bay's beach, past the jetty and round the outer point, and back (built with step 4) | 5.7 km | about 140 m |
-| **Island Hopping** | Over all four islands and their bridges; since step 5 over three, from the port to Forest Island, around its west and back (11.0 km, 256 m) | 10.8 km | about 200 m |
+| **Island Hopping** | Over all four islands and their bridges: from the port to the bay, Forest Island, once round Beach Island, back through the gorge and home (step 6; longer than first planned, because the owner wants more to ride) | 20.8 km | 356 m |
+| **Beach Round** | Once round Beach Island: long beach and dunes, lighthouse, salt pans, farm, cove, ridge, harbour (added with step 6) | 7.1 km | 68 m |
 | **Forest Round** | Around the whole of Forest Island: north coast, the wood and the ridge in the east, the quarry, pebble cove, charcoal burners (built with step 5; longer than the 2.3 km first planned, because the owner wanted the whole island and more to ride, 2026-12-25) | 6.9 km | 127 m |
 | **The Headlands** | Down the gorge to the pebble cove and home over the eastern ridge; the other way round than Forest Round, so one can turn into the gorge at both ends (added with step 5) | 5.6 km | 107 m |
 

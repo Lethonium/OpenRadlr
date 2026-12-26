@@ -4,9 +4,11 @@ import assert from "node:assert/strict";
 import { BufferAttribute, BufferGeometry, DataUtils, MeshBasicMaterial } from "../../public/bay/lib/three.module.min.js";
 import { batch } from "../../public/bay/src/assets/lod.js";
 import { siteGeometry } from "../../public/bay/src/island/areaSites.js";
+import { LAYOUTS } from "../../public/bay/src/island/layouts.js";
 import { makeSites } from "../../public/bay/src/island/sites.js";
 import { siteLevels } from "../../public/bay/src/worlds/bay/buildings-levels.js";
 import { site } from "../../public/bay/src/worlds/bay/buildings-parts.js";
+import { fieldOf } from "./land.js";
 
 const heightfield = { heightAt: () => 0 };
 /** A block of stone and a lit pane, whose numbers cover all that a site has. */
@@ -39,4 +41,8 @@ test("the graphics card is told which numbers are halves", () => {
   assert.deepEqual(marked.sort(), ["aux", "glow"]);
   const whole = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(9), 3)).setIndex([0, 1, 2]);
   assert.ok(!batch(ctx, [{ levels: [whole] }], new MeshBasicMaterial(), { dist: [1e9] }).geometry.attributes.position.isFloat16BufferAttribute);
+});
+
+test("every corner of every building has real numbers: one that is none spreads over the whole picture as a glare", async () => {
+  for (const id of Object.keys(LAYOUTS)) for (const { name, levels } of makeSites(LAYOUTS[id], await fieldOf(id), 1).sites) for (const level of levels) for (const kind of ["position", "uv"]) assert.ok(level[kind].array.every(Number.isFinite), `${name}: ${kind}`);
 });

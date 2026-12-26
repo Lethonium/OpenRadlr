@@ -44,6 +44,10 @@ would neither load in time nor fit into a phone.
   (`island/forestLines.js`). The eastern way passes a few places given by hand; between them the tool looks for the way that
   climbs and digs least, then rounds it and moves it to where the slope carries it. The gorge is cut into the land before the
   ways are laid (`island/gorge.js`), and its walls get a sowing of rocks of their own.
+- **Beach Island as well.** `make bay-beach` finds the lane over Bridge Island and the way round the beach, and keeps them in
+  `island/beachLines.js`; the beaches, dunes and level grounds are functions of the place (`island/beachLand.js`). Where the
+  way runs through the dunes it lies on boards (`worlds/beach/plan.js`). The harbour uses the same builders for quay, mole and
+  sheds as the fishing port (`worlds/port/stone.js`), both bridges the same as the high bridge (`worlds/crossing/viaduct.js`).
 - **Every direction of a road needs a route.** Riders in the bay follow lines (`js/bay/ways.js`), so one can only turn onto a
   road that some route rides in that direction. The Headlands is there for that as well: down the gorge and home through the east.
 - **Coasts from a few arms and coves** (`island/coast.js`), bent by noise, worked out place by place when first asked for, as
@@ -56,7 +60,7 @@ would neither load in time nor fit into a phone.
 
 - An area can be finished on its own and replaces its plain form without touching the others.
 - The first visit downloads 5 MB of heights. Each further finished area adds up to that, but only when somebody goes there.
-- Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-crossing bay-terraces bay-forest bay-lane bay-ground bay-routes`.
+- Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-crossing bay-terraces bay-forest bay-beach bay-lane bay-ground bay-routes`.
 - Changing the bay's shape by a hair moves its trees. `client/test/bay/heightFile.test.js` fails until the files are
   made again.
 - Lots drawn from one long sequence are fragile. New areas draw theirs per place.

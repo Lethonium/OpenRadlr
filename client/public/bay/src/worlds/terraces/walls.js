@@ -63,7 +63,7 @@ function flight(K, ctx, [x, z, dx, dz, k]) {
 function hut(K, ctx) {
   const hf = ctx.heightfield, { x, z, yaw } = HUT, y = hf.heightAt(x, z), g = K.s; K.frame(x, y, z, yaw, 0);
   block(K, { x0: -2.1, x1: 2.1, z0: -1.6, z1: 1.6, y0: -1, eave: 2.15, ridge: 'x', pitch: .36, color: BED, over: .22, verge: .1, ops: { f: [{ a0: .2, a1: 1.15, y0: 0, y1: 1.85 }], r: [{ a0: -.25, a1: .25, y0: 1.05, y1: 1.5 }] } });
-  g.box(0, .8, .15, 2, 1.6, 1.4); g.stone(.68, 1.93, -1.62, 1.35, .2, .3, 0, { color: C.sand, jit: .04 }); g.quad('misc', [1.1, 0, -1.3], [.25, 0, -1.3], [.25, 1.83, -1.3], [1.1, 1.83, -1.3], [.05, .04, .03], LIN);
+  g.box(0, .8, .15, 2, 1.6, 1.4); g.stone(.68, 1.93, -1.62, 1.35, .2, .3, 0, { color: C.sand, jit: .04 }); g.quad('misc', [1.1, 0, -1.3], [.25, 0, -1.3], [.25, 1.83, -1.3], [1.1, 1.83, -1.3], [.05, .04, .03]);
   g.stone(.68, -.06, -1.95, 1.2, .24, .6, .03, { color: WALLS[1], flat: true });
   // the harvest: crates, a basket, a ladder against the wall and a rolled-up net
   crate(g, -.75, 0, -2, .55, .3, .4, .1); crate(g, -1.4, 0, -1.95, .55, .3, .4, -.15); crate(g, -1.08, .31, -1.97, .55, .3, .4, .3); basket(g, -.1, 0, -2.05);
