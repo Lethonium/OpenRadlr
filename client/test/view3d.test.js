@@ -1196,6 +1196,15 @@ test("slow frames draw the view at a lower resolution, down to the level's floor
   assert.equal(scale, resolutionFloor, "the scene is drawn at the floor");
 });
 
+test("a ride on the menu's world draws all of its level's pixels again", () => {
+  const { view, engine } = gymView([]);
+  view.pixelShare = 0.6;
+  view.rideMode();
+  view.render({ riders: [], myId: null, timeS: 1, colors });
+  const [, , ratio] = engine.resizes.at(-1);
+  assert.equal(ratio, renderPixelRatio(320, 200, globalThis.devicePixelRatio || 1, qualitySettings(view.quality)));
+});
+
 test("frames held at a frame rate limit keep the full resolution", (t) => {
   const before = globalThis.devicePixelRatio;
   globalThis.devicePixelRatio = 2;
