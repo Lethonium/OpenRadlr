@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 
 import { onMap } from "../../public/js/bay/bayMap.js";
-import { WALK_STARTS, startPlace, walkStart } from "../../public/js/bay/startPlace.js";
+import { WALK_STARTS, startPlace, walkStart, walkStartId } from "../../public/js/bay/startPlace.js";
 import { areaAt } from "../../public/bay/src/island/grid.js";
 import { BIKES } from "../../public/bay/src/worlds/village/plan.js";
 import { LANDING_BIKES } from "../../public/bay/src/worlds/forest/plan.js";
@@ -34,6 +34,11 @@ describe("the places a walk can start from", () => {
     assert.equal(walkStart("bay"), null);
     assert.equal(walkStart("no-such-place"), null);
     assert.equal(walkStart("port"), places.find(({ id }) => id === "port").at);
+  });
+
+  test("a remembered start counts only while there is such a place", () => {
+    assert.equal(walkStartId("village"), "village");
+    for (const saved of [null, "", "no-such-place"]) assert.equal(walkStartId(saved), "bay");
   });
 
   test("every other one is dry, level ground a few steps from a bicycle", () => {

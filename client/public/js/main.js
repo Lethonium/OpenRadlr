@@ -79,7 +79,7 @@ import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/invite
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { BAY_ROUTE_ID, isBayRoute, loadBayRide, loadBayWalk } from "./bay/bayRoute.js";
-import { startPlace, walkStart, WALK_STARTS } from "./bay/startPlace.js";
+import { startPlace, walkStart, walkStartId } from "./bay/startPlace.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
@@ -1155,7 +1155,7 @@ const app = {
   rideMode: readSetting(RIDE_MODE_KEY),
   /** The bay's islands: "trainer", "free" or nothing chosen yet, and the place a walk starts from. */
   go: readSetting(GO_KEY),
-  walkStart: WALK_STARTS.find(({ id }) => id === readSetting(WALK_START_KEY))?.id ?? WALK_STARTS[0].id,
+  walkStart: walkStartId(readSetting(WALK_START_KEY)),
   /** The route last picked in each world. */
   worldRoutes: {},
   infoTimer: null,
@@ -2393,6 +2393,10 @@ function applyRoster(roster) {
   app.pacerWkg = null;
   app.routeId = readSetting(ROUTE_KEY);
   app.rideRouteId = app.routeId;
+  // How this rider goes to the Bay Islands, and where their walk starts.
+  app.worldRoutes = {};
+  app.go = readSetting(GO_KEY);
+  app.walkStart = walkStartId(readSetting(WALK_START_KEY));
   if (app.trainer instanceof HeartRateTrainer) dropTrainer();
   app.rideMode = readSetting(RIDE_MODE_KEY);
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";

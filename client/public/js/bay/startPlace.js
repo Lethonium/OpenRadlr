@@ -14,6 +14,9 @@ export const WALK_STARTS = Object.freeze([
 /** Where the walk from one of them begins; null: at the jetty. */
 export const walkStart = (id) => WALK_STARTS.find((start) => start.id === id)?.at ?? null;
 
+/** The remembered one's id, or the first one's when nothing (or a place that no longer exists) was remembered. */
+export const walkStartId = (saved) => WALK_STARTS.find(({ id }) => id === saved)?.id ?? WALK_STARTS[0].id;
+
 /** Where a walk starts when the address names a place on the island, `?at=x,z` in the world's metres. For looking at one part of it. */
 import { GRID } from "../../bay/src/island/grid.js";
 

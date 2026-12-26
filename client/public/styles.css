@@ -491,6 +491,8 @@ kbd {
   }
 
   .start .place-choice .m-art img {
+    height: auto;
+    aspect-ratio: 5 / 2;
     object-position: 50% 90%;
   }
 
