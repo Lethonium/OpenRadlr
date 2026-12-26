@@ -5,6 +5,7 @@ import { areaAt } from '../../island/grid.js';
 import { sandy } from '../../island/beachLand.js';
 import { inGorge } from '../../island/gorge.js';
 import { BEACH_LANE, BEACH_ROUND, CLIMB, CROSSING, FOREST_EAST, FOREST_LANE, FOREST_ROUND, LANE_HALF, LANES, nearRoad, ROAD_HALF, trodden, TURNS } from '../../island/roads.js';
+import { WALLS as HARBOUR_WALLS } from '../harbour/plan.js';
 import { LANE_WALLS, WAY_WALLS } from '../../island/laneLines.js';
 import { islandShape } from '../../island/shape.js';
 import { boardLift } from '../beach/plan.js';
@@ -134,9 +135,10 @@ export function cutStretches() {
   }
   return out;
 }
+const inHarbour = (s) => s > HARBOUR_WALLS[0][0] && s < HARBOUR_WALLS.at(-1)[1];
 /**
  * The same for the ways to and on Forest Island and Beach Island: beside the drops, and here and there against the bank that they were cut into. None in the
- * gorge and in the sand, and none where two ways meet.
+ * gorge and in the sand, none where two ways meet, and none in the harbour, which has its own.
  */
 export function wayStretches() {
   const cm = (v) => +v.toFixed(2), all = {}, SEED = { 'forest-lane': 60, 'forest-round': 80, 'forest-east-way': 100, 'beach-lane': 120, 'beach-round': 140 }, MEETS = { 'forest-round': [FOREST_EAST.leaves, FOREST_EAST.joins] };
@@ -145,7 +147,7 @@ export function wayStretches() {
     for (const side of [-1, 1]) {
       let from = -1, to = -1; const end = () => { if (from >= 0 && to - from > 7) out.push([side, cm(from - 1.5), cm(to + 1.5)]); from = -1; };
       for (const { s, x, z, y } of points) {
-        if (meets.some((m) => Math.abs(m - s) < 16) || bridges.some((b) => s > b.from && s < b.to)) continue; const at = inGorge(x, z); if ((at && at.d < at.wide + 6 && at.s < 840) || sandy(x, z, y) > 0.1) continue;
+        if (meets.some((m) => Math.abs(m - s) < 16) || bridges.some((b) => s > b.from && s < b.to)) continue; const at = inGorge(x, z); if ((at && at.d < at.wide + 6 && at.s < 840) || sandy(x, z, y) > 0.1 || (road === 'beach-round' && inHarbour(s > length / 2 ? s - length : s))) continue;
         const bank = y - islandShape(...EARTH[road].beside(s, side * (LANE_HALF + 4))), gap = runs.n2(s / 30, SEED[road] + side * 9.7); if (bank > 0 ? bank < 1.4 || gap < -0.3 : bank > -1.6 || gap < 0.15) continue;
         if (from >= 0 && s - to > 5) end(); if (from < 0) from = s; to = s;
       }

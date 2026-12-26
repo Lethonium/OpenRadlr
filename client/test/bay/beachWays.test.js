@@ -33,6 +33,7 @@ describe("the ways to and on Beach Island", () => {
       }
       for (const [, from, to] of WAY_WALLS[road]) assert.ok(!onBridge(road, from, 10) && !onBridge(road, to, 10));
     }
+    for (const [, from, to] of WAY_WALLS["beach-round"]) assert.ok(from > 95 && to < BEACH_ROUND.length - 92, `the harbour has walls of its own: ${from}`);
   });
 
   test("the ground's picture shows them, except where they run on boards", () => {
