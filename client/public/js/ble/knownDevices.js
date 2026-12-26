@@ -114,3 +114,29 @@ export function whenInRange(device, { timeoutMs = 120000, setTimeout = globalThi
       .catch(() => done(resolve));
   });
 }
+
+/**
+ * Opens a remembered device once it is in range. Gives up quietly (`AbortError`) when the rider
+ * connected one by hand meanwhile: that one stays, and neither a device that never showed up nor
+ * one that is busy because it is the connected one is an error then (#178).
+ * @template T
+ * @param {object} device
+ * @param {{open: (device: object) => Promise<T & {disconnect: () => void}>, taken: () => boolean, inRange?: typeof whenInRange}} options
+ * @returns {Promise<T>}
+ */
+export async function openInRange(device, { open, taken, inRange = whenInRange }) {
+  const giveUp = () => Object.assign(new Error("already connected"), { name: "AbortError" }); // i18n-ok (log)
+  let opened;
+  try {
+    await inRange(device);
+    if (taken()) throw giveUp();
+    opened = await open(device);
+  } catch (error) {
+    throw taken() ? giveUp() : error;
+  }
+  if (taken()) {
+    opened.disconnect();
+    throw giveUp();
+  }
+  return opened;
+}
