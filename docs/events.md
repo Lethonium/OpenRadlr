@@ -25,6 +25,12 @@ group ride can also be joined while it runs (you start behind the last
 rider). Races and team trials close at the start. Turns are locked while you are in an
 event.
 
+**Remind me** on an event whose lobby is still closed marks it on this device
+and downloads a calendar file (`.ics`): open it and your calendar reminds you
+when the lobby opens. OpenRadlr asks for no notification permission, and the
+server doesn't know who set a reminder. Pressing the button again removes the
+mark, not the entry in your calendar.
+
 Events you finish appear in the ride name (`OpenRadlr group ride · <route>`)
 and the summary shows the results: place and time for a race, distance and
 average W/kg for a group ride, plus the energy you gave and received.

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { ftpSeries, hasFtpChart, periodTotals, weekStart } from "../public/js/profile/stats.js";
+import { bestPowers, ftpSeries, hasFtpChart, periodTotals, usualWeek, weeklyVolume, weekStart } from "../public/js/profile/stats.js";
 
 // Local dates; run with TZ=Europe/Zurich so the DST case is meaningful.
 const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -78,4 +78,58 @@ test("periodTotals: workouts don't count as rides", () => {
   const r = periodTotals([ride(at(2026, 11, 10)), workout], at(2026, 11, 13));
   assert.equal(r.week.rides, 1);
   assert.equal(r.week.durationS, 3600);
+});
+
+test("weeklyVolume: one bar a week, oldest first, ending with this week", () => {
+  const now = at(2026, 11, 13);
+  const weeks = weeklyVolume([ride(at(2026, 11, 10)), ride(at(2026, 11, 11)), ride(at(2026, 10, 28))], now, 4);
+  assert.deepEqual(weeks.map(({ t }) => t), [at(2026, 10, 19, 0), at(2026, 10, 26, 0), at(2026, 11, 2, 0), at(2026, 11, 9, 0)]);
+  assert.deepEqual(weeks.map(({ rides }) => rides), [0, 1, 0, 2]);
+  assert.equal(weeks.at(-1).durationS, 7200);
+  assert.equal(weeks.at(-1).distanceM, 40000);
+});
+
+test("weeklyVolume: weeks run across the end of a year", () => {
+  const weeks = weeklyVolume([ride(at(2026, 12, 31)), ride(at(2027, 1, 2)), ride(at(2027, 1, 4))], at(2027, 1, 5), 2);
+  assert.deepEqual(weeks.map(({ t, rides }) => [t, rides]), [[at(2026, 12, 28, 0), 2], [at(2027, 1, 4, 0), 1]]);
+});
+
+test("weeklyVolume: workouts and rides dated after now are left out", () => {
+  const now = at(2026, 11, 13);
+  const weeks = weeklyVolume([ride(at(2026, 11, 10), { kind: "workout" }), ride(at(2026, 11, 14))], now, 2);
+  assert.deepEqual(weeks.map(({ rides }) => rides), [0, 0]);
+});
+
+test("usualWeek: the average of the weeks before this one, from the first ride on", () => {
+  const now = at(2026, 11, 13);
+  const weeks = weeklyVolume([ride(at(2026, 11, 10)), ride(at(2026, 11, 3)), ride(at(2026, 10, 20)), ride(at(2026, 10, 21))], now, 8);
+  // Three weeks since the first ride: 2 rides, none, 1 ride.
+  assert.deepEqual(usualWeek(weeks), { durationS: 3600, distanceM: 20000 });
+});
+
+test("usualWeek: nothing to compare with in the first week", () => {
+  const now = at(2026, 11, 13);
+  assert.equal(usualWeek(weeklyVolume([ride(at(2026, 11, 10))], now)), null);
+});
+
+test("bestPowers: the best of each duration over the rides, and the day it was ridden", () => {
+  const now = at(2026, 11, 13);
+  const older = ride(at(2026, 11, 1), { curve: { 5: 700, 60: 350, 300: null } });
+  const newer = ride(at(2026, 11, 10), { curve: { 5: 600, 60: 380, 300: 260 } });
+  assert.deepEqual(bestPowers([newer, older], now), {
+    curve: { 5: 700, 60: 380, 300: 260 },
+    days: { 5: older.startedAt, 60: newer.startedAt, 300: newer.startedAt },
+  });
+});
+
+test("bestPowers: only measured watts of the last 90 days count", () => {
+  const now = at(2026, 11, 13);
+  const curve = { 5: 700, 60: 350 };
+  for (const extra of [{ device: "sim" }, { device: "hr" }, { device: "paddle" }, { kind: "workout" }, { startedAt: at(2026, 8, 10) }, { startedAt: at(2026, 11, 14) }]) {
+    assert.equal(bestPowers([ride(at(2026, 11, 10), { curve, ...extra })], now), null, JSON.stringify(extra));
+  }
+});
+
+test("bestPowers: null for rides without a curve", () => {
+  assert.equal(bestPowers([ride(at(2026, 11, 10))], at(2026, 11, 13)), null);
 });
