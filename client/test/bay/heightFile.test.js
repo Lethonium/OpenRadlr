@@ -65,9 +65,9 @@ test("an area is sampled from corner to corner", () => {
 
 const ON_THE_CLIMB = ["terraces", "village", "west-flank", "mountain", "summit"];
 const BESIDE_IT = ["south-cape"]; // the same island, without the road
-const AROUND = ["north-islets", "inner-sea", "bay-south", "forest"]; // seen from the bay, not yet planted
+const AROUND = ["north-islets", "inner-sea", "bay-south", "forest"], IN_THE_EAST = ["harbour", "beach", "beach-north", "forest-east"]; // seen from the bay, not yet planted
 
-for (const id of ["bay", ...ON_THE_CLIMB, ...AROUND])
+for (const id of ["bay", ...ON_THE_CLIMB, ...AROUND, ...IN_THE_EAST])
   test(`the committed file of ${id} matches the code`, async () => {
     const { res, heights } = await decodeHeights(readFileSync(file(id)));
     const { x, z } = areaOf(id);
@@ -83,8 +83,8 @@ test("the island's committed file matches the code", async () => {
 
 test("the bay's download stays small", () => assert.ok(statSync(file("bay")).size < 5_000_000));
 
-for (const id of [...ON_THE_CLIMB, ...AROUND]) test(`the download of ${id} stays small`, () => assert.ok(statSync(file(id)).size < 2_000_000, `${statSync(file(id)).size}`));
+for (const id of [...ON_THE_CLIMB, ...AROUND, ...IN_THE_EAST]) test(`the download of ${id} stays small`, () => assert.ok(statSync(file(id)).size < 2_000_000, `${statSync(file(id)).size}`));
 
-test("every area knows whether it has a file", () => assert.deepEqual(new Set(AREAS.filter((area) => area.file).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...BESIDE_IT, ...AROUND])));
+test("every area knows whether it has a file", () => assert.deepEqual(new Set(AREAS.filter((area) => area.file).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...BESIDE_IT, ...AROUND, ...IN_THE_EAST])));
 
 test("the bay, all of Mountain Island and Forest Island are finished", () => assert.deepEqual(new Set(AREAS.filter((area) => area.finished).map((area) => area.id)), new Set(["bay", ...ON_THE_CLIMB, ...BESIDE_IT, "bay-south", "forest"])));

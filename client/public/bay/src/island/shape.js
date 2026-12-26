@@ -5,7 +5,7 @@ import { melt, shoreDist } from './coast.js';
 import { areaOf, HALF, outside } from './grid.js';
 import { massifHeight, SUMMIT } from './massif.js';
 import { gorgeCut, inGorge } from './gorge.js';
-import { CROSSING, crossingKind, FOREST_LANE, nearRoad, TURNS } from './roads.js';
+import { BEACH_LANE, CROSSING, crossingKind, FOREST_LANE, nearRoad, TURNS } from './roads.js';
 import { levelled, levelledForest } from './pads.js';
 import { faces, mountainBank, plainHeight, roadAsks } from './sketch.js';
 import { terraced } from './terraces.js';
@@ -69,17 +69,17 @@ const ownLand = either(roadLand, landGrid.round);
 export const rimAt = either(rimExact, rimGrid.linear);
 /** The land with the island's own form beyond the bay. first: its height as the bay came, or a function that says it. */
 export function reshaped(x, z, first) { const own = rimAt(x, z), h = () => (typeof first === 'function' ? first(x, z) : first); return own === 0 ? h() : own === 1 ? ownLand(x, z) : lerp(h(), ownLand(x, z), own); }
-/** The land before the crossing and the ways of Forest Island were cut into it: what their lines are looked for on. */
+/** The land before the crossing and the ways of Forest Island and Beach Island were cut into it: what their lines are looked for on. */
 export const wildShape = (x, z) => gorgeCut(x, z, reshaped(x, z, firstShape));
 
 /** The unpaved ways change the ground only so far from their middle (m): where it falls away or is the gorge's rock, and where it was cut. */
 export const LANE_REACH = 8, BANK_REACH = 20;
 /** Under a bridge the ground keeps below its deck. */
-const underDeck = ({ points, bridge }, free) => {
+const underDeck = ({ points }, bridge, free) => {
   const [a, b] = [bridge.from, bridge.to].map((s) => points.find((p) => p.s >= s)), span = Math.hypot(b.x - a.x, b.z - a.z), ax = (b.x - a.x) / span, az = (b.z - a.z) / span;
   return (x, z, h) => { const u = (x - a.x) * ax + (z - a.z) * az, w = (z - a.z) * ax - (x - a.x) * az; return u < 0.8 || u > span - 0.8 || Math.abs(w) > 4 ? h : Math.min(h, lerp(a.y, b.y, u / span) - free); };
 };
-const underHigh = underDeck(CROSSING, 0.7), underTimber = underDeck(FOREST_LANE, 1.1), HEAD_B = CROSSING.points.find((p) => p.s >= CROSSING.bridge.to);
+const underHigh = underDeck(CROSSING, CROSSING.bridge, 0.7), underTimber = underDeck(FOREST_LANE, FOREST_LANE.bridge, 1.1), [underWest, underEast] = BEACH_LANE.bridges.map((bridge) => underDeck(BEACH_LANE, bridge, 1.3)), HEAD_B = CROSSING.points.find((p) => p.s >= CROSSING.bridge.to);
 /** Behind the bridge the lane is open to the strait: between these metres the land on that side does not rise above it. */
 const OPEN = [HEAD_B.s + 5, HEAD_B.s + 13, HEAD_B.s + 62, HEAD_B.s + 74];
 const LEDGE = { from: HEAD_B.s + 6, to: HEAD_B.s + 84, wide: 5, fall: 0.5 };
@@ -89,10 +89,10 @@ function toStrait(x, z, h, { s, y, d }) {
   return lerp(h, -melt(-h, -(y + 0.1), 0.8), smoothstep(OPEN[0], OPEN[1], s) * smoothstep(OPEN[3], OPEN[2], s) * smoothstep(40, 28, d));
 }
 /**
- * The crossing and the ways of Forest Island cut into the land h. Beside the asphalt a bank as along the climb; beside the lane the sides of an old hollow
+ * The crossing and the ways of Forest Island and Beach Island cut into the land h. Beside the asphalt a bank as along the climb; beside the lane the sides of an old hollow
  * way, and a shoulder where the land falls away.
  */
-export const crossed = (x, z, h) => underTimber(x, z, trail(x, z, levelledForest(x, z, underHigh(x, z, banked(x, z, h)))));
+export const crossed = (x, z, h) => underWest(x, z, underEast(x, z, underTimber(x, z, trail(x, z, levelledForest(x, z, underHigh(x, z, banked(x, z, h)))))));
 function banked(x, z, h) {
   const road = nearRoad(x, z, 48, 'crossing'); if (!road) return h; const { d, y, s } = road;
   if (crossingKind(s) !== 'lane') { const off = Math.max(0, d - BANK), own = y + clamp(h - y, -off, off), climb = nearRoad(x, z, 6, 'climb')?.d ?? 6; return climb < 6 ? lerp(h, own, smoothstep(FLAT, 6, climb)) : own; } // at the fork the climb goes on as it is
@@ -106,9 +106,9 @@ const SHOULDER = 5.8; // metres from the way's middle: so wide that one can stil
 const SIDES = { gorge: 1.5, wood: 0.8 };
 /** The land h beside such a way at height y, d metres from its middle, where it lies above that. rock: 0...1 how much it is the gorge's wall. */
 function cutBack(h, y, d, rock = 0) { return lerp(Math.min(h, y + lerp(SIDES.wood, SIDES.gorge, rock) * Math.max(0, d - 1.7)), h, smoothstep(6, lerp(BANK_REACH, LANE_REACH, rock), d)); }
-/** Beside the ways of Forest Island: a bank where the ground rises, a shoulder where it falls away. */
+/** Beside the ways of Forest Island and Beach Island: a bank where the ground rises, a shoulder where it falls away. */
 function trail(x, z, h) {
-  const road = nearRoad(x, z, BANK_REACH, 'forest'); if (!road) return h; const { d, y } = road;
+  const road = nearRoad(x, z, BANK_REACH, 'isles'); if (!road) return h; const { d, y } = road;
   if (h <= y) return d < LANE_REACH ? lerp(h, y + Math.max(h - y, -LEDGE.fall * Math.max(0, d - 1.5)), smoothstep(LANE_REACH, SHOULDER, d)) : h;
   const at = inGorge(x, z); return cutBack(h, y, d, at ? smoothstep(at.wide + 26, at.wide + 14, at.d) : 0);
 }

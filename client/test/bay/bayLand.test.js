@@ -11,7 +11,7 @@ import { place } from "../../public/bay/src/worlds/bay/vegetation-forest.js";
 import { asNow, fieldOf } from "./land.js";
 
 /** Both lanes, as far as they are in the bay's square. */
-const lane = LANES.flatMap(({ points }) => points).filter(({ x, z }) => x > -636 && z < 636);
+const lane = LANES.flatMap(({ points }) => points).filter(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) < 636);
 const context = (heightfield) => ({ layout, heightfield, quality: { veg: 1, detail: 1 }, uniforms: { uWind: { value: { x: 1, z: 0.3 } } } });
 const fromLane = (o) => nearRoad(o.x, o.z, 30, "lanes")?.d ?? 30;
 const where = (o) => `${o.v ?? o.kind} ${o.x} ${o.z} ${o.s} ${o.yaw}`;

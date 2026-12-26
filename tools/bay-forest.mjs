@@ -11,7 +11,7 @@ import { GORGE } from "../client/public/bay/src/island/gorge.js";
 import { wildShape } from "../client/public/bay/src/island/shape.js";
 import { isClear } from "../client/public/bay/src/worlds/bay/layout.js";
 import { heightAt, placeAt } from "../client/public/js/bay/pathLoop.js";
-import { CELL, cheapest, evened, graded, gridOf, lengthOf, radiusAt, STEP, written } from "./bay-lines.mjs";
+import { CELL, cheapest, evened, graded, gridOf, headingOf, report, rounded, settled, smooth, STEP, through, wander, widened, written } from "./bay-lines.mjs";
 
 const OUT = new URL("../client/public/bay/src/island/forestLines.js", import.meta.url);
 
@@ -42,26 +42,6 @@ const footing = (x, z) => (x > COVE.x0 && x < COVE.x1 && z > COVE.z0 ? COVE.y : 
 
 /** The headings that the round comes home with. */
 const HOME = [14, 15, 0, 1];
-/** The heading (sixteenths, 0 = east, 4 = south) from one place to another. */
-const headingOf = ([ax, az], [bx, bz]) => (Math.round((Math.atan2(bz - az, bx - ax) / Math.PI) * 8) + 16) & 15;
-const smooth = (line, times, still) => {
-  for (let n = 0; n < times; n++) line = line.map((p, i) => (still(i, line.length) ? p : p.map((v, j) => (line[i - 1][j] + 2 * v + line[i + 1][j]) / 4)));
-  return line;
-};
-
-/** Smoothed without pulling hairpins together: a step in, and a little more out again. */
-const rounded = (line, times, still) => {
-  const step = (l, much) => l.map((p, i) => (still(i, l.length) ? p : p.map((v, j) => v + much * ((l[i - 1][j] + l[i + 1][j]) / 2 - v))));
-  for (let n = 0; n < times; n++) line = step(step(line, 0.5), -0.512);
-  return line;
-};
-
-/** A smooth line through some places. */
-const through = (points) => points.slice(0, -1).flatMap((p, i) => {
-  const at = (k) => points[clamp(k, 0, points.length - 1)], [a, , c, d] = [at(i - 1), p, at(i + 1), at(i + 2)];
-  return Array.from({ length: 12 }, (_, k) => { const t = k / 12; return p.map((v, j) => 0.5 * (2 * v + (c[j] - a[j]) * t + (2 * a[j] - 5 * v + 4 * c[j] - d[j]) * t * t + (3 * v - a[j] - 3 * c[j] + d[j]) * t ** 3)); });
-}).concat([points.at(-1)]);
-
 function lane() {
   const [south] = BRIDGE;
   const ground = gridOf({ x0: -480, z0: 180, w: 80, h: 120 }, wildShape);
@@ -104,62 +84,12 @@ function round() {
   // Along the south coast it moves up from the water to where the rocks carry it.
   line = evened(line);
   const at = ([x, z]) => line.reduce((best, p, i) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(line[best][0] - x, line[best][1] - z) ? i : best), 0), heights = { shape: footing, closed: true };
-  for (let n = 0; n < 5; n++) line = settled(line, [at(SHORE_FROM), line.length - at(SHORE_TO)], heights);
+  for (let n = 0; n < 5; n++) line = settled(line, [at(SHORE_FROM), line.length - at(SHORE_TO)], { land: wildShape, ...heights });
   return graded(line, heights);
 }
 
-/** The cheapest way from the end of `begun` past all the places of `via`, never close beside itself. */
-function wander(begun, via) {
-  const ground = gridOf({ x0: 0, z0: 1440, w: 85, h: 130 }, footing);
-  const way = [...begun];
-  let y = footing(...way.at(-1));
-  for (const [toX, toZ, near, towards] of via) {
-    const [x0, z0] = way.at(-1), old = way.slice(0, -6);
-    way.push(...cheapest(ground, {
-      start: { x: x0, z: z0, y }, heading: headingOf(way.at(-3), way.at(-1)), most: 0.08, dig: 4, digAtStart: 6,
-      clear: (x, z) => (x > 125 || z < 1580 || z > 2240) && !old.some(([a, b]) => Math.hypot(a - x, b - z) < 25),
-      goal: (x, z, high, own) => (Math.hypot(x - toX, z - toZ) <= near && (towards === undefined || ((own - towards + 19) & 15) <= 6) ? ((y = high), [x, z]) : null),
-    }).slice(1));
-  }
-  // Beyond 640 m lies a square without plants or rocks yet: the way's easternmost loop is drawn in a little.
-  return way.slice(begun.length).map(([x, z]) => [x > 600 ? lerp(600, x, 0.5) : x, z]);
-}
-
-/** Tight bends pushed out from their middle until a rider gets round them, `least` metres wide. */
-function widened(line, least, still) {
-  for (let n = 0; n < 25; n++) {
-    const push = line.map(() => [0, 0]);
-    line.forEach((p, i) => {
-      if (still(i, line.length) || radiusAt(line, i) > least) return;
-      const near = line.slice(Math.max(0, i - 12), i + 13), c = [0, 1].map((j) => near.reduce((sum, q) => sum + q[j], 0) / near.length);
-      near.forEach((q, k) => { const at = Math.max(0, i - 12) + k, d = Math.hypot(q[0] - c[0], q[1] - c[1]) || 1; if (!still(at, line.length) && d < least) push[at] = [0, 1].map((j) => ((q[j] - c[j]) / d) * Math.min(0.6, least - d)); });
-    });
-    for (let i = 0; i < line.length; i++)
-      for (let k = i + 45; k < line.length; k++) {
-        const [u, v] = [line[k][0] - line[i][0], line[k][1] - line[i][1]], d = Math.hypot(u, v);
-        if (d > 20) { k += Math.floor((d - 20) / STEP); continue; }
-        for (const [at, way] of [[i, -1], [k, 1]]) if (!still(at, line.length)) push[at] = [push[at][0] + ((way * u) / d) * 0.12, push[at][1] + ((way * v) / d) * 0.12];
-      }
-    line = evened(rounded(line.map((p, i) => p.map((v, j) => v + push[i][j])), 6, still));
-  }
-  return line;
-}
-
-/** The line moved sideways on the slope to where there is less to dig: whole stretches together, so that it keeps its bends, and hairpins stay as wide as they are. held: so many places at either end stay. */
-function settled(line, held, heights) {
-  for (let n = 0; n < 5; n++) {
-    const y = graded(line, heights), still = (i, m) => i < held[0] || i > m - 1 - held[1];
-    const aside = line.map((p, i) => {
-      if (still(i, line.length)) return [0, 0];
-      const [a, b] = [line[i - 1], line[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = -(b[1] - a[1]) / l, v = (b[0] - a[0]) / l, side = (m) => wildShape(p[0] + u * m, p[1] + v * m);
-      const slope = (side(6) - side(-6)) / 12, step = clamp(((y[i][2] - side(0)) * slope) / (slope * slope + 0.05), -3, 3) * 0.3 * clamp((radiusAt(line, i) - 12) / 20, 0, 1);
-      return [u * step, v * step];
-    });
-    const moves = smooth(aside, 60, still);
-    line = evened(smooth(line.map((p, i) => p.map((v, j) => v + moves[i][j])), 8, still));
-  }
-  return line;
-}
+/** The eastern way between its first and its last places. Its easternmost loop is drawn in a little. */
+const wandered = (first) => wander(gridOf({ x0: 0, z0: 1440, w: 85, h: 130 }, footing), first, EAST.via, { shape: footing, clear: (x, z) => x > 125 || z < 1580 || z > 2240 }).map(([x, z]) => [x > 600 ? lerp(600, x, 0.5) : x, z]);
 
 function east(ring) {
   const near = ([x, z]) => ring.reduce((best, p, i) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(ring[best][0] - x, ring[best][1] - z) ? i : best), 0);
@@ -168,8 +98,8 @@ function east(ring) {
   const lead = (i, way) => { const [p, q] = [ring[i], ring[i - 4 * way]], l = Math.hypot(p[0] - q[0], p[1] - q[1]); return (m) => [p[0] + ((p[0] - q[0]) / l) * m, p[1] + ((p[1] - q[1]) / l) * m]; };
   const [out, home] = [lead(a, 1), lead(b, -1)], first = [out(0), out(4), out(8), ...EAST.first], last = [...EAST.last, home(8), home(4), home(0)];
   const held = [30, 34], fixed = (i, n) => i < held[0] || i > n - 1 - held[1];
-  let line = evened(rounded(smooth(evened([...through(first), ...wander(evened(through(first), 8), EAST.via), ...through(last)]), 24, fixed), 220, (i, n) => i < 4 || i > n - 5));
-  for (let n = 0; n < 4; n++) line = widened(settled(line, held, heights), 12, fixed);
+  let line = evened(rounded(smooth(evened([...through(first), ...wandered(evened(through(first), 8)), ...through(last)]), 24, fixed), 220, (i, n) => i < 4 || i > n - 5));
+  for (let n = 0; n < 4; n++) line = widened(settled(line, held, { land: wildShape, ...heights }), 12, fixed);
   return graded(line, heights);
 }
 
@@ -183,20 +113,10 @@ const landing = evened(Array.from({ length: 21 }, (_, i) => { const t = i / 20; 
 const over = evened(BRIDGE).map(([x, z, y], i, { length }) => [x, z, y + CAMBER * (1 - ((2 * i) / (length - 1) - 1) ** 2)]);
 const line = [...down, ...over.slice(1), ...graded(landing, { shape: wildShape, first: north[2], last: meet[2] }).slice(1)];
 
-function report(name, points, skip = () => false) {
-  const closed = Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]) < 0.01;
-  const grade = points.slice(1).map((p, i) => Math.abs(p[2] - points[i][2]) / Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
-  const digs = points.map(([x, z, y], i) => (skip(i) ? 0 : y - wildShape(x, z)));
-  const bends = points.map((_, i) => radiusAt(points, i, closed));
-  let up = 0;
-  for (let i = 1; i < points.length; i++) up += Math.max(0, points[i][2] - points[i - 1][2]);
-  const worst = bends.indexOf(Math.min(...bends));
-  console.log(`${name}: ${lengthOf(points).toFixed(0)} m, climbing ${up.toFixed(0)} m, ${Math.min(...points.map((p) => p[2])).toFixed(1)} to ${Math.max(...points.map((p) => p[2])).toFixed(1)} m high, steepest ${(100 * Math.max(...grade)).toFixed(1)} %, tightest ${bends[worst].toFixed(1)} m at ${points[worst].slice(0, 2).map(Math.round)}, cut ${Math.min(...digs).toFixed(1)}, fill ${Math.max(...digs).toFixed(1)}`);
-}
 const bridgeAt = [down.length - 1, down.length + over.length - 2];
-report("lane", line, (i) => i > bridgeAt[0] && i < bridgeAt[1]);
-report("round", ring);
-report("east", far);
+report("lane", line, wildShape, (i) => i > bridgeAt[0] && i < bridgeAt[1]);
+report("round", ring, wildShape);
+report("east", far, wildShape);
 if (process.env.DRY) writeFileSync(process.env.DRY, JSON.stringify({ line, bridgeAt, ring, far }));
 else
   writeFileSync(
