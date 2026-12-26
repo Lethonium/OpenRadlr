@@ -51,6 +51,9 @@ would neither load in time nor fit into a phone.
 - **Only roads that a route rides are offered.** Riders in the bay follow lines (`js/bay/ways.js`), so one can only turn onto a
   road that some route rides in that direction. A junction therefore leaves out the others (`routesOnly` in
   `js/ride/junction.js`): nobody is offered the way down the gorge, which only Island Hopping rides, upwards.
+- **Two worlds in the start menu.** The Ride tab lets one choose the main island or the bay's islands and lists only that
+  world's routes. On the bay's islands whoever has no trainer explores: one button, no phone paddles, no simulator
+  (`js/view/worldChoice.js`; `?simulator` brings the latter back for trying a route out).
 - **Coasts from a few arms and coves** (`island/coast.js`), bent by noise, worked out place by place when first asked for, as
   the page needs only a few of them.
 - **One sea in two layers.** The water shader already uses all 16 textures a device must offer. So its two maps became

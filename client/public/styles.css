@@ -480,6 +480,19 @@ kbd {
 }
 
 @media (max-width: 520px) {
+  /* The world and how one goes there: the picture above its words, two still fit side by side. */
+  .start .place-choice .m-card {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .start .place-choice .m-art {
+    aspect-ratio: 5 / 2;
+  }
+
+  .start .place-choice .m-art img {
+    object-position: 50% 90%;
+  }
 
   /* Phones: the tabs share the row (no clipped last tab to scroll to), a touch smaller. */
 
@@ -1370,10 +1383,8 @@ button.small {
     width: auto;
   }
 
-  /* Under Ride and the friend's code, on a row of its own. */
   #walk-bay {
     grid-column: 1 / -1;
-    order: 1;
   }
 
   .dock-actions .board-line label {

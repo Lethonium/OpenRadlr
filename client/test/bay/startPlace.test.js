@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { before, describe, test } from "node:test";
 
 import { onMap } from "../../public/js/bay/bayMap.js";
-import { startPlace } from "../../public/js/bay/startPlace.js";
+import { WALK_STARTS, startPlace, walkStart } from "../../public/js/bay/startPlace.js";
+import { areaAt } from "../../public/bay/src/island/grid.js";
+import { BIKES } from "../../public/bay/src/worlds/village/plan.js";
+import { LANDING_BIKES } from "../../public/bay/src/worlds/forest/plan.js";
+import { HARBOUR_BIKES } from "../../public/bay/src/worlds/harbour/plan.js";
+import { BAR, PORT_BIKES } from "../../public/bay/src/worlds/port/plan.js";
+import { fieldOf } from "./land.js";
 
 test("a walk can start at a place on the island", () => {
   assert.deepEqual(startPlace("?at=-2640,1180"), { x: -2640, z: 1180 });
@@ -17,4 +23,32 @@ test("the map keeps people beyond its picture at its edge", () => {
   assert.equal(onMap(0, 200), 100);
   assert.ok(onMap(-2700, 200) >= 0 && onMap(-2700, 200) < 8);
   assert.ok(onMap(5000, 200) <= 200 && onMap(5000, 200) > 192);
+});
+
+describe("the places a walk can start from", () => {
+  const places = WALK_STARTS.filter(({ at }) => at), fields = {};
+  before(async () => { for (const { at } of places) { const { id } = areaAt(at.x, at.z); fields[id] ??= await fieldOf(id); } });
+
+  test("the bay comes first and is where a walk begins as ever", () => {
+    assert.equal(WALK_STARTS[0].id, "bay");
+    assert.equal(walkStart("bay"), null);
+    assert.equal(walkStart("no-such-place"), null);
+    assert.equal(walkStart("port"), places.find(({ id }) => id === "port").at);
+  });
+
+  test("every other one is dry, level ground a few steps from a bicycle", () => {
+    const bikes = [...BIKES, ...PORT_BIKES, ...LANDING_BIKES, ...HARBOUR_BIKES];
+    assert.deepEqual(places.map(({ id }) => id), ["port", "village", "forest", "harbour"]);
+    for (const { id, at: { x, z } } of places) {
+      const height = (u, v) => fields[areaAt(x, z).id].heightAt(x + u, z + v), y = height(0, 0), away = Math.min(...bikes.map((b) => Math.hypot(b.x - x, b.z - z)));
+      assert.ok(y > 0.8, `${id}: ${y} m above the sea`);
+      for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) assert.ok(Math.abs(height(u, v) - y) < 0.4, `${id}: ${height(u, v) - y} m`);
+      assert.ok(away > 1.5 && away < 9, `${id}: ${away} m to a bicycle`);
+    }
+  });
+
+  test("the port is first seen from outside the quay bar: neither the person nor the camera behind them is under its roof", () => {
+    const { x, z, yaw } = walkStart("port"), roof = Math.hypot(BAR.w, BAR.l) / 2;
+    for (const back of [0, 4.5]) assert.ok(Math.hypot(x + Math.sin(yaw) * back - BAR.x, z + Math.cos(yaw) * back - BAR.z) > roof + 0.5, `${back} m behind`);
+  });
 });

@@ -1,3 +1,19 @@
+/**
+ * The places a walk can start from, each beside bicycles to take. yaw: where one looks, 0 = north, turning left.
+ * at: null is the jetty in the bay, where a walk starts otherwise.
+ * @type {readonly {id: string, at: {x: number, z: number, yaw: number} | null}[]}
+ */
+export const WALK_STARTS = Object.freeze([
+  { id: "bay", at: null },
+  { id: "port", at: { x: -1622.5, z: 773.5, yaw: 3.44 } },
+  { id: "village", at: { x: -1390, z: 411, yaw: 1.5 } },
+  { id: "forest", at: { x: -226, z: 1443, yaw: 0.3 } },
+  { id: "harbour", at: { x: 1483, z: 1133, yaw: 0.1 } },
+]);
+
+/** Where the walk from one of them begins; null: at the jetty. */
+export const walkStart = (id) => WALK_STARTS.find((start) => start.id === id)?.at ?? null;
+
 /** Where a walk starts when the address names a place on the island, `?at=x,z` in the world's metres. For looking at one part of it. */
 import { GRID } from "../../bay/src/island/grid.js";
 

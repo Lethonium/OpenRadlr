@@ -176,6 +176,7 @@
     <link rel="modulepreload" href="js/view/selectChoices.js" />
     <link rel="modulepreload" href="js/view/splitsView.js" />
     <link rel="modulepreload" href="js/view/startMenu.js" />
+    <link rel="modulepreload" href="js/view/worldChoice.js" />
     <link rel="modulepreload" href="js/view/stravaUploadView.js" />
     <link rel="modulepreload" href="js/view/studioWorld.js" />
     <link rel="modulepreload" href="js/view/suggestionCard.js" />
@@ -336,6 +337,15 @@
             <!-- The December advent calendar: today's door and all 24 (adventView.js); drawn from the kept rides. -->
             <section id="advent" class="advent" aria-label="Advent calendar" hidden data-i18n-attr="aria-label:advent.title"></section>
             <div id="activity-panel" class="activity-panel" role="tabpanel">
+              <!-- Which world, and on the bay's islands how one goes there (worldChoice.js) -->
+              <section class="m-field place-choice" hidden>
+                <h2 id="world-label" class="m-field-label" data-i18n="world.title">World</h2>
+                <div id="world-cards" class="m-cards" role="group" aria-labelledby="world-label"></div>
+              </section>
+              <section class="m-field place-choice" hidden>
+                <h2 id="go-label" class="m-field-label" data-i18n="go.title">How do you want to go?</h2>
+                <div id="go-cards" class="m-cards" role="group" aria-labelledby="go-label"></div>
+              </section>
               <header class="stage-head">
                 <h1 id="routes-title" class="m-display" data-i18n="menu.routes.title">Where do you want to ride?</h1>
                 <p id="stage-stats" class="stage-stats"></p>
@@ -353,6 +363,10 @@
                   <div id="pacer-options" class="m-seg" role="group" aria-labelledby="pacer-label"></div>
                 </div>
               </header>
+              <section class="m-field start-places" hidden>
+                <h2 id="walk-start-label" class="m-field-label" data-i18n="explore.where">Where do you start?</h2>
+                <div id="walk-start-cards" class="m-cards" role="group" aria-labelledby="walk-start-label"></div>
+              </section>
               <section id="training-suggestion" class="m-row" aria-labelledby="suggestion-title" hidden>
                 <div>
                   <h2 id="suggestion-title" data-i18n="suggestion.title">Suggested today</h2>
@@ -475,7 +489,7 @@
               <div id="trainer-panel" class="mode-panel trainer-only" data-for="trainer">
                 <p id="bluetooth-warning" class="bluetooth-note" hidden>
                   <strong data-i18n="start.thisBrowserCanT">This browser can't reach Bluetooth trainers.</strong>
-                  <span data-i18n="start.useChrome">Use Chrome or Edge on Android, Windows, macOS or ChromeOS. iPhone, iPad, Safari and Firefox can't, but phone paddles work everywhere.</span>
+                  <span id="bluetooth-help" data-i18n="start.useChrome">Use Chrome or Edge on Android, Windows, macOS or ChromeOS. iPhone, iPad, Safari and Firefox can't, but phone paddles work everywhere.</span>
                   <a id="android-app-help" hidden target="_blank" rel="noopener noreferrer" data-i18n="start.androidApp">On Android? Get the app on Google Play.</a>
                 </p>
                 <!-- Every device line: state dot, name over what it's doing, actions on the right (deviceLine() in view/deviceSetup.js) -->
@@ -565,7 +579,7 @@
               <p id="invite-start" class="field-hint" data-i18n="invite.start" hidden>A friend invited you: you start beside them.</p>
               <p id="setup-error" class="error" role="alert"></p>
               <button type="submit" id="join" class="m-btn m-primary" data-i18n="menu.join">Ride</button>
-              <button type="button" id="walk-bay" class="m-btn" data-i18n="walk.start" hidden>Explore on foot, no trainer needed</button>
+              <button type="button" id="walk-bay" class="m-btn m-primary" data-i18n="walk.start" hidden>Explore the islands</button>
               <!-- A friend's tandem or beer bike: a valid code turns Ride into Board -->
               <div id="board-start" class="board-line">
                 <label for="board-code" data-i18n="start.joiningAFriendS">Joining a friend's tandem or beer bike?</label>
@@ -1115,7 +1129,7 @@
         <div class="hud">
           <div class="walk-info glass">
             <span class="hud-brand">Open<span>Radlr</span></span>
-            <span class="hud-route" data-i18n="route.bay.name">The Bay</span>
+            <span class="hud-route" data-i18n="world.bay">Bay Islands</span>
             <span class="walk-people" data-walk="people"></span>
             <span class="walk-people" data-walk="status" role="status" hidden></span>
           </div>
@@ -1172,7 +1186,7 @@
           <div class="m-confirm-scrim" data-walk-do="close"></div>
           <div class="walk-map m-glass">
             <div class="walk-map-head">
-              <h2 id="walk-map-title" class="m-display" data-i18n="route.bay.name">The Bay</h2>
+              <h2 id="walk-map-title" class="m-display" data-i18n="world.bay">Bay Islands</h2>
               <button type="button" class="m-btn m-icon-btn" data-walk-do="close" data-first aria-label="Close" data-i18n-attr="aria-label:walk.close">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>
@@ -1190,7 +1204,7 @@
         <div class="walk-over m-host" data-walk="menu" role="dialog" aria-labelledby="walk-menu-title" hidden>
           <div class="m-confirm-scrim" data-walk-do="close"></div>
           <div class="m-confirm m-glass walk-menu">
-            <p class="m-eyebrow" data-i18n="route.bay.name">The Bay</p>
+            <p class="m-eyebrow" data-i18n="world.bay">Bay Islands</p>
             <h2 id="walk-menu-title" class="m-display" data-i18n="walk.menu.title">Take a break</h2>
             <div class="m-field">
               <span class="m-field-label" id="walk-time-label" data-i18n="drawer.timeOfDay">Time of day</span>

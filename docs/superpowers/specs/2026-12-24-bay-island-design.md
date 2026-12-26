@@ -229,6 +229,20 @@ Each step ends with something the owner can open on the test address, and a yes 
 
 Rowing follows with issue #302, on water that is there from step 3 on.
 
+### In the start menu
+
+Decided with the owner on 2026-12-26 (`client/public/js/view/worldChoice.js`):
+
+- The Ride tab asks for the **world** first: two cards with a picture, Main Island and Bay Islands (working names). Below
+  them are only that world's routes. The menu opens in the world last used. Not a tab of its own: the tabs say what one
+  does, not where, and workouts or events may come to the islands too.
+- On Bay Islands a second choice follows: **With a trainer** (the routes, as ever) or **Without a trainer**. The latter
+  leaves only a name, a place to start from (bay, fishing port, mountain village, Forest Island, beach harbour, each beside
+  bicycles) and one button, *Explore the islands*. A browser that cannot reach a trainer starts there.
+- Phone paddles and the simulator are not offered on Bay Islands. Tapping needs both thumbs, so one could not steer. Later,
+  perhaps: take a bicycle and follow a route by tapping, the bicycle keeping to it. `?simulator` in the address brings the
+  simulated trainer back, to try a route out.
+
 The old island stays the default in the start menu until the owner decides otherwise. The new routes stay off the public
 server until step 7.
 

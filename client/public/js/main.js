@@ -79,7 +79,7 @@ import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/invite
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
 import { BAY_ROUTE_ID, isBayRoute, loadBayRide, loadBayWalk } from "./bay/bayRoute.js";
-import { startPlace } from "./bay/startPlace.js";
+import { startPlace, walkStart, WALK_STARTS } from "./bay/startPlace.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
 import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
@@ -160,6 +160,7 @@ import { drawBayPreview, pictureOf } from "./view/bayPreview.js";
 import { MenuStage } from "./view/menuStage.js";
 import { BUILD } from "./build.js";
 import { buildLabel, communityDistance, pickRoute, renderRoutes, routesOf, serverStatus, stageHeadline, stageLede, stageStats, workoutRoute, devicesVisible, serverName, joinAction, stravaLine, activityOf, activityTabs, pickForActivity, renderActivityTabs, routesFor, shownActivity, showsCards, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, renderDirections, pacerChoices, renderPacers } from "./view/startMenu.js";
+import { goCards, goOf, inWorld, pickForWorld, renderPictureCards, startCards, worldCards, worldOf, worldsOf } from "./view/worldChoice.js";
 import { PRESETS } from "./workout/presets.js";
 import { renderWorkoutCards } from "./view/workoutCards.js";
 import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
@@ -320,6 +321,11 @@ const LAYOUT_KEY = "openride.layout";
 const ROUTE_KEY = "openride.route";
 const OPENED_INVITE = readInvite(location.search);
 const RIDE_MODE_KEY = "openride.rideMode";
+/** With a trainer or without on the bay's islands, and where a walk there starts. */
+const GO_KEY = "openradlr.go";
+const WALK_START_KEY = "openradlr.walkStart";
+/** `?simulator`: the simulated trainer on the bay's islands too, to try a route out. */
+const BAY_SIMULATOR = new URLSearchParams(location.search).has("simulator");
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
 /** "off" when the rider wants no cheers from others (#260). */
@@ -690,7 +696,7 @@ async function walkInBay() {
   const screen = new LoadingScreen($("loading"), { motion: !prefersReducedMotion(), keyboard: !touchScreen() });
   $("loading").classList.add("bay-stage");
   $("loading").querySelector(".loading-title").textContent = t("walk.loading");
-  screen.show(route.name);
+  screen.show(t(`explore.start.${app.walkStart}`));
   screen.onCancel(() => location.reload());
   closeMenuStage(route.id);
   app.menuView?.dispose();
@@ -709,7 +715,7 @@ async function walkInBay() {
       timeMode,
       sound: () => audio.settings,
       isBlocked: (name) => app.blocklist.has(name),
-      at: startPlace(location.search),
+      at: startPlace(location.search) ?? walkStart(app.walkStart),
       onTimeMode: (mode) => writeSetting(TIME_KEY, mode),
       onSound: (change) => changeAudio(change),
       onLeave: () => location.reload(),
@@ -1147,6 +1153,11 @@ const app = {
   rideRouteId: readSetting(ROUTE_KEY),
   /** The preferred power source (null: what this browser does best). */
   rideMode: readSetting(RIDE_MODE_KEY),
+  /** The bay's islands: "trainer", "free" or nothing chosen yet, and the place a walk starts from. */
+  go: readSetting(GO_KEY),
+  walkStart: WALK_STARTS.find(({ id }) => id === readSetting(WALK_START_KEY))?.id ?? WALK_STARTS[0].id,
+  /** The route last picked in each world. */
+  worldRoutes: {},
   infoTimer: null,
   strava: new StravaClient(),
   intervals: new IntervalsUploads({ client: new IntervalsClient(), storage: ownStorage }),
@@ -1600,7 +1611,8 @@ function initSetup() {
   };
   $("profile-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    submit();
+    if ($("join").hidden) walkInBay();
+    else submit();
   });
   showSuggestion = bindSuggestion({
     summary: $("suggestion-summary"), start: $("suggestion-start"), other: $("suggestion-other"), onStart: submit,
@@ -2622,11 +2634,17 @@ function renderStartMenu() {
   $("community-distance").textContent = community ?? "";
   // Tabs split the cards by what you do there; the last route ridden is kept for the Ride tab.
   if (activityOf(selected) === "ride" && selected) app.rideRouteId = selected.id;
+  const world = worldOf(selected);
+  if (world) app.worldRoutes[world] = selected.id;
   const events = menuEventRows();
   const tabs = activityTabs(routes, events);
   const activity = shownActivity(tabs, app.activity, selected);
   $("setup").dataset.activity = activity;
-  $("gpx-picker").hidden = activity !== "ride";
+  const riding = activity === "ride";
+  const go = riding ? goOf({ picked: selected, routes, saved: app.go, bluetooth: isBluetoothAvailable() }) : null;
+  const exploring = go === "free";
+  $("setup").classList.toggle("exploring", exploring);
+  $("gpx-picker").hidden = !riding || world === "bay";
   gpxPicker.show(selected);
   $("buddy-field").hidden = activity !== "ride" || !selected || selected.shared === true;
   $("activity-tabs").hidden = tabs.length < 2;
@@ -2640,21 +2658,33 @@ function renderStartMenu() {
     }
     renderStartMenu();
   });
-  $("stage-stats").textContent = activity === "events" ? "" : stageStats(selected);
+  $("stage-stats").textContent = activity === "events" || exploring ? "" : stageStats(selected);
   renderSharing(selected);
-  const cards = rideCards(routesFor(activity, routes));
+  const cards = rideCards(riding && world ? inWorld(world, routes) : routesFor(activity, routes));
   $("route-list").hidden = !showsCards(activity, cards);
   const pick = (id) => {
     app.routeId = id;
     writeSetting(ROUTE_KEY, id);
     renderStartMenu();
   };
+  renderPictureCards($("world-cards"), worldCards(riding ? worldsOf(routes) : []), world, (id) => pick(pickForWorld(routes, id, app.worldRoutes[id]).id));
+  renderPictureCards($("go-cards"), go ? goCards() : [], go, (id) => {
+    app.go = id;
+    writeSetting(GO_KEY, id);
+    renderStartMenu();
+  });
+  renderPictureCards($("walk-start-cards"), exploring ? startCards() : [], app.walkStart, (id) => {
+    app.walkStart = id;
+    writeSetting(WALK_START_KEY, id);
+    renderStartMenu();
+  });
   renderRoutes($("route-list"), cards, cardIdOf(selected, routes), (id) => pick(cardPick(id, selected, routes)));
   // A track ridden both ways round: which way, under its name.
   const directions = activity === "events" ? [] : directionsOf(selected, routes);
   $("route-directions").hidden = directions.length === 0;
   renderDirections($("route-directions"), directions, pick);
-  const pacers = pacerChoices(routes, activity, selected, app.pacerWkg);
+  // A wheel picks its loop, so only one in this world is offered.
+  const pacers = pacerChoices(world ? inWorld(world, routes) : routes, activity, selected, app.pacerWkg);
   app.pacerWkg = pacers.find((choice) => choice.picked)?.pace ?? null;
   $("pace-partners").hidden = pacers.length === 0;
   renderPacers($("pacer-options"), pacers, ({ pace, routeId }) => {
@@ -2669,15 +2699,16 @@ function renderStartMenu() {
   const workout = selected?.kind === "workout";
   $("profile-form").classList.toggle("workout", workout);
   $("workout-setup").hidden = !workout;
-  $("routes-title").textContent = stageHeadline(selected, activity);
-  $("routes-lede").textContent = stageLede(selected, activity);
+  $("routes-title").textContent = exploring ? t("walk.start") : stageHeadline(selected, activity);
+  $("routes-lede").textContent = exploring ? t("explore.lede") : stageLede(selected, activity);
   $("devices").hidden = !devicesVisible(selected, isBluetoothAvailable());
   renderRideModes();
   // Vehicles are on the roads: no boarding from the workout card.
   $("board-start").hidden = workout || Boolean(selected?.local);
   $("invite-start").hidden = !selected || app.invite?.routeId !== selected.id;
   const bay = isBayRoute(selected?.id);
-  $("walk-bay").hidden = !bay;
+  $("walk-bay").hidden = !exploring;
+  $("join").hidden = exploring;
   $("setup").classList.toggle("bay-stage", bay);
   $("loading").classList.toggle("bay-stage", bay);
   // A picture of the bay behind the menu: the drone flies over the island only.
@@ -3068,7 +3099,7 @@ function startRideTips() {
 function renderRideModes() {
   const picked = pickRoute(rideChoices(), app.routeId);
   const bluetooth = isBluetoothAvailable();
-  const modes = rideModes({ info: app.info, picked, bluetooth });
+  const modes = rideModes({ info: app.info, picked, bluetooth, simulator: BAY_SIMULATOR });
   const mode = chooseRideMode(app.rideMode, modes, bluetooth);
   for (const card of document.querySelectorAll(".mode-card")) {
     const entry = modes.find((m) => m.id === card.dataset.mode);
@@ -3078,6 +3109,7 @@ function renderRideModes() {
     card.title = entry?.reason ?? "";
   }
   const reason = modes.find((m) => m.id === app.rideMode && !m.available)?.reason ?? "";
+  $("bluetooth-help").textContent = t(worldOf(picked) === "bay" ? "start.useChromeBay" : "start.useChrome");
   $("ride-mode-reason").hidden = !reason;
   $("ride-mode-reason").textContent = reason;
   for (const panel of document.querySelectorAll(".mode-panel")) panel.hidden = panel.dataset.for !== mode;
