@@ -39,7 +39,7 @@ export function* buildLane(ctx, made) {
   const add = (items, material, { cast, order, ...options }) => { if (!items.length) return; const mesh = batch(ctx, items, material, options); Object.assign(mesh, { castShadow: cast, receiveShadow: true, renderOrder: order, customDepthMaterial: depth }); object.add(mesh); meshes.push(mesh); };
   add(made.pieces.map(({ levels }) => { const own = new Map(levels.map((l) => [l, geometry(l)])); return { levels: levels.map((l) => own.get(l)) }; }), asphalt, { name: 'lane-asphalt', cast: false, order: 1.9, dist: [40, 100, 200], shift: { near: [1, 0, -1], far: [1, 0, -1], mirror: [1, 0, -1] } }); yield;
   const { walls, edges } = yield* stoneShapes(ctx);
-  add(made.walls.map((w) => ({ levels: walls[w.shape], matrix: matrix(w, WALL.piece) })), stone, { name: 'lane-walls', cast: true, order: 0, dist: [17, 52, 150, 600], shift: { near: [2.2, 0, 1e9], far: [1, 9, 1e9], mirror: [2, 2, -1] } }); yield;
+  add(made.walls.map((w) => ({ levels: walls[w.shape], matrix: matrix(w, WALL.piece) })), stone, { name: 'lane-walls', cast: true, order: 0, dist: [17, 52, 150, 600], steady: made.walls.map(() => true), shift: { near: [2.2, 0, 1e9], far: [1, 9, 1e9], mirror: [2, 2, -1] } }); yield;
   add(made.stones.map((w) => ({ levels: edges[w.shape], matrix: matrix(w, EDGE.piece) })), stone, { name: 'lane-edges', cast: true, order: 0, dist: [14, 90], shift: { near: [1.5, 1, 40], far: [1, 0, -1], mirror: [1, 0, -1] } });
   object.updateMatrixWorld(true);
   return { object, update(dt) { for (const mesh of meshes) mesh.levels.update(dt); }, dispose() { object.removeFromParent(); for (const mesh of meshes) mesh.dispose(); asphalt.dispose(); depth.dispose(); } };

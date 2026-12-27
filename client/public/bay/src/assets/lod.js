@@ -27,10 +27,11 @@ const BUCKETS = 128, head = new Int32Array(BUCKETS + 1);
 // or in units of scale[i] when given) up to which level l is used; behind the last entry an item is not drawn.
 // shift = { near, far, mirror }: [factor on the distance, lowest level, farthest distance]. fade = seconds a level change is dithered
 // (the shader has to include FADE_VS and FADE_FS). cull(i, d, pass) -> true skips an item. centre: measure to the centre instead of the surface.
+// steady[i]: on lower detail settings only the finest version of item i is for closer by, the others keep their distances (a wall's stones must not appear late).
 // until: nothing nearer than this disappears early on lower detail settings. hide: a level that the main view never shows (it only casts shadows); the one before it fades out.
 export class Levels {
-  constructor(ctx, mesh, ids, { dist, shift = {}, fade = 0, sort = false, cull = null, scale = null, centre = false, until = dist[dist.length - 1], hide = -1 }) {
-    const n = ids.length, cap = fade ? n * 2 : n; Object.assign(this, { ctx, mesh, ids, dist, fade, cull, scale, n, sort, centre, until, hide, force: -1, first: true, ready: false }); mesh.levels = this;
+  constructor(ctx, mesh, ids, { dist, shift = {}, fade = 0, sort = false, cull = null, scale = null, centre = false, until = dist[dist.length - 1], hide = -1, steady = null }) {
+    const n = ids.length, cap = fade ? n * 2 : n; Object.assign(this, { ctx, mesh, ids, dist, fade, cull, scale, n, sort, centre, until, hide, steady, force: -1, first: true, ready: false }); mesh.levels = this;
     this.shift = [[1, 0, 1e9], shift.near || [1, 0, 1e9], shift.far || [1, 9, 1e9], shift.mirror || [2.5, 1, 1e9]];
     this.start = Int32Array.from(mesh._geometryInfo, (g) => g.start); this.count = Int32Array.from(mesh._geometryInfo, (g) => g.count); this.bytes = mesh.geometry.index.array.BYTES_PER_ELEMENT;
     this.c = new Float32Array(n * 4); for (let i = 0; i < n; i++) this.place(i); this.d = new Float32Array(n).fill(1e9); this.lod = new Int8Array(n); this.old = new Int8Array(n); this.t = new Float32Array(n).fill(1);
@@ -45,7 +46,7 @@ export class Levels {
   update(dt = 0) {
     const cam = this.ctx.camera, p = cam.position, { c, d, lod, old, t, dist: D, scale, n } = this, max = D.length, k0 = 1 / (this.ctx.quality.lod || 1), end = this.until; const snap = this.first || this.eye.distanceToSquared(p) > 100; this.first = false; this.eye.copy(p);
     for (let i = 0, o = 0; i < n; i++, o += 4) {
-      let q = Math.hypot(c[o] - p.x, c[o + 1] - p.y, c[o + 2] - p.z); if (!this.centre) q = Math.max(0, q - c[o + 3]); if (scale) q /= scale[i]; if (k0 !== 1 && q < end) q = Math.min(q * k0, end * 0.95); /* lower detail settings look at everything from further away, but nothing disappears earlier */ d[i] = q; const k = lod[i]; let l = this.level(q); if (this.force >= 0) l = this.force;
+      let q = Math.hypot(c[o] - p.x, c[o + 1] - p.y, c[o + 2] - p.z); if (!this.centre) q = Math.max(0, q - c[o + 3]); if (scale) q /= scale[i]; if (k0 !== 1 && q < end) q = k0 > 1 && this.steady?.[i] && q * k0 > D[0] ? Math.max(q, D[0] + (q * k0 - D[0]) * (D[1] - D[0]) / (D[1] * k0 - D[0])) : Math.min(q * k0, end * 0.95); /* lower detail settings look at everything from further away, but nothing disappears earlier */ d[i] = q; const k = lod[i]; let l = this.level(q); if (this.force >= 0) l = this.force;
       else if (!snap && l !== k) { if (l > k && q < D[k] * 1.05) l = k; else if (l < k && q > D[l] * 0.96) l = k; }
       if (l !== k) { if (snap || !this.fade || l === max || k === max) t[i] = 1; else if (t[i] >= 1) { old[i] = k; t[i] = 0; } lod[i] = l; } else if (t[i] < 1) t[i] = Math.min(1, t[i] + dt / this.fade);
       if (snap) t[i] = 1;

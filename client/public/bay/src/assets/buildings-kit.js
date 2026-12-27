@@ -165,7 +165,8 @@ export class Kit {
     h.uv.push(u, v); h.c.push(c[0], c[1], c[2]); h.a.push(n === 'glass' ? this.pane : a0, a1, a2 ?? p[1] - this.ground, a3 ?? this.occ); h.g.push(0, this.ins, 0, 0); return h.p.length / 3 - 1;
   }
   tone(c, k = .22) { const f = 1 + (this.r() - .5) * 2 * k, w = (this.r() - .5) * k * .35; return [c[0] * f * (1 + w), c[1] * f, c[2] * f * (1 - w)]; }
-  poly(n, pts, uvs, c, a = []) { const nr = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))), h = this.chan(n), keep = this.ins; if (this.autoIn && !keep) { const q = [0, 1, 2].map((e) => pts.reduce((s, p) => s + p[e], 0) / pts.length + nr[e] * .03); this.ins = this.autoIn(q, nr); } const k = pts.map((p, i) => this.v(n, p, nr, uvs[i][0], uvs[i][1], c, ...a)); this.ins = keep; for (let i = 2; i < k.length; i++) h.i.push(k[0], k[i - 1], k[i]); }
+  // round: how far the light at the rim turns outwards, so that one flat face is lit like a rounded stone.
+  poly(n, pts, uvs, c, a = [], round = 0) { const nr = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))), h = this.chan(n), keep = this.ins; if (this.autoIn && !keep) { const q = [0, 1, 2].map((e) => pts.reduce((s, p) => s + p[e], 0) / pts.length + nr[e] * .03); this.ins = this.autoIn(q, nr); } const mid = round && [0, 1, 2].map((e) => pts.reduce((s, p) => s + p[e], 0) / pts.length), k = pts.map((p, i) => this.v(n, p, round ? norm(mad([0, 0, 0], nr, 1 - round, norm(sub(p, mid)), round)) : nr, uvs[i][0], uvs[i][1], c, ...a)); this.ins = keep; for (let i = 2; i < k.length; i++) h.i.push(k[0], k[i - 1], k[i]); }
   // Prism between two points: w across, h along `up`; the grain follows the member.
   beam(p0, p1, w, h, o = {}) {
     const n = o.ch || 'wood', r = this.r, d = sub(p1, p0), L = Math.hypot(...d), t = norm(d); let up = o.up || [0, 1, 0]; if (Math.abs(t[0] * up[0] + t[1] * up[1] + t[2] * up[2]) > .985) up = [0, 0, 1];

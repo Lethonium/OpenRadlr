@@ -4,11 +4,11 @@ import { clamp, makeNoise, smoothstep } from '../../core/noise.js';
 import { nearRoad } from '../../island/roads.js';
 import { HUT, STEPS_AT, WALL_LINES } from '../../island/terraceLines.js';
 import { FLIGHT, wallAt, wildness } from '../../island/terraces.js';
-import { C, laidStones, LIN, WALLS } from '../bay/buildings-kit.js';
+import { C, capStone, laidStones, LIN, WALLS } from '../bay/buildings-kit.js';
 import { block, crate, basket, treads } from '../bay/buildings-parts.js';
 const N = makeNoise(913);
 
-const COLORS = [WALLS[1], WALLS[5], WALLS[0], WALLS[7], [.55, .50, .42]], EARTH = [.34, .27, .19], BED = [.50, .445, .365];
+const COLORS = [WALLS[1], WALLS[5], WALLS[0], WALLS[7], [.55, .50, .42]], EARTH = [.34, .27, .19], BED = [.50, .445, .365], EDGE = [.60, .53, .43];
 const THICK = 0.52, FILL = 1.7, LAID = 15, STEP_W = 1.6; // metres: the coping, the rubble behind it, how far from the road single stones are laid, the steps
 
 /** A line as pt(u) -> [x, z, nx, nz]; n looks down the slope. */
@@ -22,16 +22,17 @@ function along(line) {
  * fallen(u): how much of its height it has lost, there it has no coping.
  */
 function holding(K, line, top, foot, { laid = true, back = FILL, ends = [1, 1], w = .56, h = .34, fallen = null } = {}) {
-  const { a, b, c, s } = K, r = a.r, { L, pt } = along(line), M = (u, v, k) => { const [x, z, nx, nz] = pt(u), t = k - .05 - .09 * clamp((v - foot(u)) / 1.5); return [x + nx * t, v, z + nz * t]; }; // leaning a little against the slope
+  if (laid) K.walled = true; const { a, b, c, s } = K, r = a.r, { L, pt } = along(line), M = (u, v, k) => { const [x, z, nx, nz] = pt(u), t = k - .05 - .09 * clamp((v - foot(u)) / 1.5); return [x + nx * t, v, z + nz * t]; }; // leaning a little against the slope
   const n = Math.max(1, Math.round(L / (fallen ? .5 : 2.4))), each = (f) => { for (let i = 0; i < n; i++) f(L * i / n, L * (i + 1) / n); }, T = (u) => top(u) - .06;
-  if (laid) { laidStones(a, b, L, foot, T, M, { w, h, colors: COLORS, bulge: .075, joint: .016, bev: .07, chop: 0 }); each((u, v) => { for (const k of [a, b]) k.poly('misc', [M(u, foot(u), -.02), M(v, foot(v), -.02), M(v, T(v), -.02), M(u, T(u), -.02)], [[0, 0], [1, 0], [1, 1], [0, 1]], [.11, .085, .06], LIN); }); }
+  if (laid) { laidStones(a, b, L, foot, T, M, { w, h, colors: COLORS, bulge: .075, joint: .016, bev: .07, chop: 0 }); each((u, v) => { for (const [k, deep] of [[a, -.02], [b, .02]]) k.poly('misc', [M(u, foot(u), deep), M(v, foot(v), deep), M(v, T(v), deep), M(u, T(u), deep)], [[0, 0], [1, 0], [1, 1], [0, 1]], [.11, .085, .06], LIN); }); }
   each((u, v) => { for (const k of laid ? [c] : [a, b, c]) k.poly('stone', [M(u, foot(u), .03), M(v, foot(v), .03), M(v, T(v), .03), M(u, T(u), .03)], [[u, foot(u)], [v, foot(v)], [v, T(v)], [u, T(u)]], BED, [0]); });
   const lid = (k, ch, from, to, y, color) => each((u, v) => { const P = [[u, from], [v, from], [v, to], [u, to]].map(([q, t]) => { const [x, z, nx, nz] = pt(q); return [x - nx * t, top(q) + y, z - nz * t]; }); k.poly(ch, P, P.map((p) => [p[0], p[2]]), color, ch === 'grit' ? [1] : []); });
-  for (const k of [b, c]) lid(k, 'grit', -.02, THICK, 0, [.52, .46, .37]); if (back > THICK) for (const k of [a, b, c]) lid(k, 'earth', THICK - .12, back, -.09, EARTH);
+  for (const [k, y] of [[b, laid ? -.05 : 0], [c, 0]]) lid(k, 'grit', -.02, THICK, y, [.52, .46, .37]); if (back > THICK) for (const k of [a, b, c]) lid(k, 'earth', THICK - .12, back, -.09, EARTH);
+  for (const k of laid ? [c] : [b, c]) each((u, v) => { if (!(fallen?.((u + v) / 2) > .05)) k.poly('grit', [M(u, top(u) - .12, .06), M(v, top(v) - .12, .06), M(v, top(v), .06), M(u, top(u), .06)], [[u, 0], [v, 0], [v, .12], [u, .12]], EDGE, [1]); }); // from further away the coping is a pale edge
   for (let u = 0; u < L - .05;) { // the coping
     const l = Math.min(laid || fallen ? .34 + .4 * r() : .65 + .6 * r(), L - u); if (fallen?.(u + l / 2) > .05) { u += l; continue; }
     const [x, z, nx, nz] = pt(u + l / 2), e = l / 2 - .008, q = THICK / 2 + .05 * r(), y = top(u + l / 2) - .12, o = THICK / 2 - .03, P = laid ? [[-e, -q * .85], [-e * .3, -q], [e, -q * .8], [e, q * .8], [e * .3, q], [-e, q * .85]] : [[-e, -q * .8], [e, -q], [e, q * .8], [-e, q]];
-    a.cell(P, (m, d, k) => [x + nz * m - nx * (o + d), y + k, z - nx * m - nz * (o + d)], { h: .12 + .06 * r(), bev: .05, color: a.tone(COLORS[(r() * COLORS.length) | 0], .2), chop: 0, tilt: .1 }); u += l;
+    const at = (m, d, k) => [x + nz * m - nx * (o + d), y + k, z - nx * m - nz * (o + d)], h = .12 + .06 * r(), color = a.tone(COLORS[(r() * COLORS.length) | 0], .2); a.cell(P, at, { h, bev: .05, color, chop: 0, tilt: .1 }); if (laid) capStone(b, at, e, q * .92, h * .93, color); u += l;
   }
   for (const [e, u] of [[0, .16], [1, L - .16]]) if (ends[e]) { const [x, z, nx, nz] = pt(u), yaw = Math.atan2(nx, nz); for (let y = foot(u); y < top(u) - .1; y += .38) a.stone(x - nx * .2, y + .19, z - nz * .2, .42 + .12 * r(), .37, .6, yaw, { color: COLORS[(r() * 5) | 0], jit: .05, round: .1 }); }
   // What one stands on and runs into: the wall itself, and the rubble behind it down to where the ground of the strip begins. Fallen parts in short pieces, as high as they still are.

@@ -87,6 +87,21 @@ describe("the olive terraces", () => {
     }
   });
 
+  test("from far away a wall still shows its coping as a pale line, not one wall behind the other as a single face", () => {
+    for (const [name, seed, make, own] of terraceSites(() => true).filter(([name]) => name.startsWith("terrace-wall-"))) {
+      if (own.line.some(([x, z]) => wildness(x, z) > 0)) continue; // it has come down in places
+      const K = site({ quality: { detail: 0 }, heightfield: { heightAt } }, name, seed), length = own.line.slice(1).reduce((sum, [x, z], i) => sum + Math.hypot(x - own.line[i][0], z - own.line[i][1]), 0);
+      make(K, { quality: { detail: 0 }, heightfield: { heightAt } }, own);
+      const { attributes: { position: at, normal }, index } = K.c.geometry();
+      let edge = 0; // metres of upright strips of 12 cm: from, to, to above, from above
+      for (let t = 0; t < index.count; t += 6) {
+        const q = Math.min(...Array.from({ length: 6 }, (_, e) => index.getX(t + e)));
+        if (Math.abs(normal.getY(q)) < 0.3 && Math.abs(at.getY(q + 3) - at.getY(q) - 0.12) < 0.001) edge += Math.hypot(at.getX(q + 1) - at.getX(q), at.getZ(q + 1) - at.getZ(q));
+      }
+      assert.ok(edge > length * 0.95, `${name}: ${edge.toFixed(1)} of ${length.toFixed(1)} m`);
+    }
+  });
+
   describe("on foot behind the walls", () => {
     /** Whatever carries or stops a walker there: the walls as they are built. */
     const solid = new Colliders(

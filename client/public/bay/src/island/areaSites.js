@@ -14,10 +14,10 @@ export function siteGeometry({ index, ...attributes }, [x, y, z, r]) {
 /** @returns {Iterator} { object, update(dt), dispose() } */
 export function* areaSites(ctx, sites) {
   const object = new THREE.Group(), depth = DEPTH(), all = []; let some = [], size = 0;
-  const finish = () => { const mesh = batch(ctx, some, materials(ctx).batch, { name: 'area-solid', dist: [17, 52, 150, 1e9], shift: { near: [2.2, 0, 1e9], far: [1, 9, 1e9], mirror: [2, 2, 420] } }); mesh.customDepthMaterial = depth; object.add(mesh); all.push(mesh); some = []; size = 0; };
-  for (const { levels, sphere } of sites) {
+  const finish = () => { const mesh = batch(ctx, some, materials(ctx).batch, { name: 'area-solid', dist: [17, 52, 150, 1e9], steady: some.map((site) => site.walled), shift: { near: [2.2, 0, 1e9], far: [1, 9, 1e9], mirror: [2, 2, 420] } }); mesh.customDepthMaterial = depth; object.add(mesh); all.push(mesh); some = []; size = 0; };
+  for (const { levels, sphere, walled } of sites) {
     const made = new Map([...new Set(levels)].filter(Boolean).map((arrays) => [arrays, siteGeometry(arrays, sphere)])); for (const g of made.values()) size += g.attributes.position.count;
-    some.push({ levels: levels.map((arrays) => made.get(arrays) ?? null) }); if (size > TOGETHER) finish(); yield;
+    some.push({ walled, levels: levels.map((arrays) => made.get(arrays) ?? null) }); if (size > TOGETHER) finish(); yield;
   }
   if (some.length) finish(); yield;
   return { object, update(dt) { for (const mesh of all) mesh.levels.update(dt); }, dispose() { for (const mesh of all) mesh.dispose(); depth.dispose(); } };
