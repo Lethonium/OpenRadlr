@@ -57,6 +57,11 @@ fn to_command(rider_id: RiderId, command: PlayerCommand) -> Command {
             rider_id: reported,
             reason,
         },
+        PlayerCommand::ReportWalker { walker_id, reason } => Command::ReportWalker {
+            reporter_id: rider_id,
+            walker_id,
+            reason,
+        },
         PlayerCommand::CreateVehicle { kind, seats, bots } => Command::CreateVehicle {
             rider_id,
             kind,
@@ -276,6 +281,13 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                     Action::Roam(roam) => {
                         if let (Phase::Roaming(walker_id), Some(game)) = (session.phase(), &game) {
                             if game.send(Command::Roam { walker_id, roam }).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
+                    Action::WalkerCheer { rider_id: cheered_id } => {
+                        if let (Phase::Roaming(walker_id), Some(game)) = (session.phase(), &game) {
+                            if game.send(Command::WalkerCheer { walker_id, cheered_id }).await.is_err() {
                                 break;
                             }
                         }

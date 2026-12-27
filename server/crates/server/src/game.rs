@@ -7,7 +7,7 @@
 //! plugs in a channel to the WebSocket writer (see [`crate::runtime`]).
 
 use crate::invites::Invites;
-use crate::moderation::{mask_offensive, RecentChat, Report, ReportReason};
+use crate::moderation::{mask_offensive, RecentChat, Report, ReportReason, KEEP_AFTER_LEAVING_S};
 use crate::obn::outbox::LocalRider;
 use crate::obn::remote::{RemoteEvent, RemoteRider, Remotes};
 use crate::obn::SharedRoute;
@@ -280,6 +280,8 @@ pub struct GameCore {
     invites: Invites,
     /// The walkers of this world and the id the next one gets.
     walkers: HashMap<u64, Walker>,
+    /// Walkers who left a short while ago: name, and when. They can still be reported.
+    walkers_gone: HashMap<u64, (String, f64)>,
     next_walker_id: u64,
 }
 
@@ -369,6 +371,7 @@ impl GameCore {
             recent_chat: RecentChat::default(),
             invites: Invites::default(),
             walkers: HashMap::new(),
+            walkers_gone: HashMap::new(),
             next_walker_id: 1,
         }
     }
@@ -1164,7 +1167,20 @@ impl GameCore {
             return;
         };
         let _ = cheered.sink.deliver(ServerMessage::Cheer {
-            rider_id,
+            rider_id: Some(rider_id),
+            walker_id: None,
+            name: from.name.clone(),
+        });
+    }
+
+    /// A cheer from somebody on foot to a joined rider.
+    pub fn walker_cheer(&mut self, walker_id: u64, cheered_id: RiderId) {
+        let (Some(from), Some(cheered)) = (self.walkers.get(&walker_id), self.clients.get(&cheered_id)) else {
+            return;
+        };
+        let _ = cheered.sink.deliver(ServerMessage::Cheer {
+            rider_id: None,
+            walker_id: Some(walker_id),
             name: from.name.clone(),
         });
     }
@@ -1189,10 +1205,30 @@ impl GameCore {
         Some(Report {
             reporter_id,
             reporter_name,
-            rider_id,
+            rider_id: rider_id.into(),
             rider_name,
+            on_foot: false,
             reason,
             recent_chat: self.recent_chat.of(rider_id),
+        })
+    }
+
+    /// A joined rider's report about somebody on foot, who has a name but no chat; `None` for one this
+    /// world doesn't know. One who left can still be reported for as long as a rider.
+    pub fn report_walker(&self, reporter_id: RiderId, walker_id: u64, reason: ReportReason) -> Option<Report> {
+        if !self.clients.contains_key(&reporter_id) {
+            return None;
+        }
+        let walker = self.walkers.get(&walker_id).map(|w| &w.name);
+        let name = walker.or_else(|| self.walkers_gone.get(&walker_id).map(|(name, _)| name))?;
+        Some(Report {
+            reporter_id,
+            reporter_name: self.world.rider(reporter_id)?.name.clone(),
+            rider_id: walker_id,
+            rider_name: name.clone(),
+            on_foot: true,
+            reason,
+            recent_chat: Vec::new(),
         })
     }
 
@@ -1224,7 +1260,10 @@ impl GameCore {
             }
         }
         self.departed.clear();
-        self.recent_chat.prune(self.clock_s());
+        let now = self.clock_s();
+        self.recent_chat.prune(now);
+        self.walkers_gone
+            .retain(|_, (_, left)| now - *left < KEEP_AFTER_LEAVING_S);
         let notices = self.events.as_mut().map(|(events, _)| events.drain_notices());
         for notice in notices.into_iter().flatten() {
             if let Some((route, message)) = event_notice_message(notice) {
@@ -1286,7 +1325,7 @@ impl GameCore {
                 }
             }
             for id in gone {
-                self.walkers.remove(&id);
+                self.roam_leave(id);
             }
         }
         if self
@@ -1375,8 +1414,11 @@ impl GameCore {
         }
     }
 
+    /// Takes a walker out of the world; the name is kept for a while, for a report.
     pub fn roam_leave(&mut self, walker_id: u64) {
-        self.walkers.remove(&walker_id);
+        if let Some(walker) = self.walkers.remove(&walker_id) {
+            self.walkers_gone.insert(walker_id, (walker.name, self.clock_s()));
+        }
     }
 
     pub fn set_walker_view(&mut self, rider_id: RiderId) {
@@ -1411,7 +1453,7 @@ impl GameCore {
             }
         }
         for id in gone {
-            self.walkers.remove(&id);
+            self.roam_leave(id);
         }
         let everyone: Vec<WalkerWire> = placed
             .into_iter()
@@ -1644,6 +1686,14 @@ impl Game for GameCore {
 
     fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report> {
         GameCore::report(self, reporter_id, rider_id, reason)
+    }
+
+    fn walker_cheer(&mut self, walker_id: u64, cheered_id: RiderId) {
+        GameCore::walker_cheer(self, walker_id, cheered_id);
+    }
+
+    fn report_walker(&mut self, reporter_id: RiderId, walker_id: u64, reason: ReportReason) -> Option<Report> {
+        GameCore::report_walker(self, reporter_id, walker_id, reason)
     }
 
     fn tick(&mut self) {
@@ -2024,6 +2074,41 @@ mod tests {
         );
     }
 
+    /// Puts somebody on foot into the test world.
+    fn stroll(game: &mut GameCore, name: &str) -> u64 {
+        let route_id = Game::route_ids(game)[0].clone();
+        let sink = Box::new(RecordingSink::default());
+        game.roam_join(name, &route_id, None, sink).expect("a walker")
+    }
+
+    #[test]
+    fn a_walker_can_be_reported_by_a_rider_and_for_a_while_after_leaving() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let wim = stroll(&mut game, "Wim");
+        let about = |game: &GameCore| {
+            game.report_walker(anna, wim, ReportReason::Name)
+                .map(|r| (r.on_foot, r.rider_id, r.rider_name))
+        };
+        assert_eq!(about(&game), Some((true, wim, "Wim".to_owned())));
+        game.roam_leave(wim);
+        game.tick();
+        assert!(about(&game).is_some());
+        for _ in 0..=(crate::moderation::KEEP_AFTER_LEAVING_S * f64::from(game.settings.tick_hz)) as u32 {
+            game.tick();
+        }
+        assert_eq!(about(&game), None);
+    }
+
+    #[test]
+    fn only_a_joined_rider_reports_a_walker_and_only_one_who_was_here() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let wim = stroll(&mut game, "Wim");
+        assert!(game.report_walker(9999, wim, ReportReason::Name).is_none());
+        assert!(game.report_walker(anna, 9999, ReportReason::Name).is_none());
+    }
+
     #[test]
     fn a_report_message_ends_up_in_the_log() {
         use std::sync::{Arc, Mutex};
@@ -2073,7 +2158,8 @@ mod tests {
         let (_, cleo_sink) = join(&mut game, "Cleo");
         game.cheer(anna, ben);
         let cheer = ServerMessage::Cheer {
-            rider_id: anna,
+            rider_id: Some(anna),
+            walker_id: None,
             name: "Anna".into(),
         };
         assert_eq!(count(&ben_sink.take(), |m| *m == cheer), 1);

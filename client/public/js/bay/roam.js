@@ -10,11 +10,11 @@ export const SIGN_OF_LIFE_MS = 1000;
 /** The modes others can see; anything else (climbing out, boarding) looks like standing. */
 const SEEN = new Set(["stand", "walk", "run", "jump", "swim", "tread", "sit", "ride"]);
 
-/** How a person of the bay looks to the others: swimming, in the kayak, under sail, on a bicycle, on foot. */
+/** How a person of the bay looks to the others: swimming, in the kayak, under sail, on a bicycle, on foot, waving (emotes.js). */
 function modeOf(person) {
   if (person.trans) return "stand";
   if (person.boat) return person.boat.sits === "helm" ? "sail" : "paddle";
-  return SEEN.has(person.mode) ? person.mode : "stand";
+  return person.gesture ?? (SEEN.has(person.mode) ? person.mode : "stand");
 }
 
 /**

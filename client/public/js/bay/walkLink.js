@@ -73,6 +73,11 @@ export class WalkLink {
     if (this.joined) this.#send(ClientMessages.roam(place));
   }
 
+  /** Cheers a rider on; only they hear of it. */
+  cheer(riderId) {
+    if (this.joined) this.#send(ClientMessages.cheer(riderId));
+  }
+
   #send(message) {
     if (this.#socket?.readyState === 1) this.#socket.send(JSON.stringify(message));
   }

@@ -2,6 +2,7 @@
 // The names of actions are ids (takeKayak, climbOut …); js/bay/ has the words for them.
 import * as THREE from '../lib/three.module.min.js';
 import { clamp, lerp, smoothstep } from './core/noise.js';
+import { EMOTES } from './emotes.js';
 const STEP = 0.48, RAD = 0.3, SWIM_DEPTH = 1.25;
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
@@ -131,9 +132,20 @@ export class Player {
   }
   step(dt, k) {
     const f = clamp((k.fwd ? 1 : 0) - (k.back ? 1 : 0) + (k.ay || 0), -1, 1), s = clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + (k.ax || 0), -1, 1);
-    if (this.trans) return this.stepTrans(dt);
+    this.stepGesture(dt); if (this.trans) return this.stepTrans(dt);
     if (this.sitting) { if (f || s || k.jump) this.standUp(); this.speed = 0; this.anchor.copy(this.pos); return; } this.anchorOn = false;
     if (this.bike) this.bike.control(this, dt, k, f, s); else if (this.boat) this.stepBoat(dt, k, f, s); else if (this.swim) this.stepSwim(dt, k, f, s); else this.stepWalk(dt, k, f, s);
+  }
+  /** Waves, claps or cheers (emotes.js), on foot only; whoever is walking does it as soon as they stand. @param {{x: number, z: number} | null} to whom the body turns to, also while they move. @returns {boolean} whether this is a place for it */
+  express(kind, to = null) {
+    if (this.trans || this.boat || this.bike || this.swim || !this.grounded) return false; if (this.sitting) this.standUp(); this.asked = { kind, to, left: EMOTES[kind].s, wait: 1.5, on: false }; return true;
+  }
+  /** The gesture that can be seen right now, or null. */
+  get gesture() { return this.asked?.on ? this.asked.kind : null; }
+  stepGesture(dt) {
+    const A = this.asked; if (!A) return; const still = this.mode === 'stand' && !this.swim && !this.boat && !this.bike && !this.trans && !this.sitting;
+    if (still) { A.on = true; A.left -= dt; if (A.to && !this.fp) this.yaw += angDiff(Math.atan2(this.pos.x - A.to.x, this.pos.z - A.to.z), this.yaw) * (1 - Math.exp(-5 * dt)); } else A.wait -= A.on ? Infinity : dt;
+    if (A.left <= 0 || A.wait <= 0) this.asked = null;
   }
   wish(f, s, out) { const c = Math.cos(this.camYaw), n = Math.sin(this.camYaw); out.set(-n * f + c * s, 0, -c * f - n * s); if (out.lengthSq() > 1) out.normalize(); return out; }
   // On foot: a stick that is pushed a little walks slowly; the body sets off and stops with weight, walks a curve instead of snapping round, and takes hills more slowly.
@@ -187,7 +199,7 @@ export class Player {
     if (this.wasFp) this.rig.setView?.({ pitch: this.camPitch + (this.rig.viewPitch || 0), yaw: angDiff(this.camYaw, this.yaw) });
     if (T?.kind === 'climb') this.rig.setState({ mode: 'climb', t: T.t, drop: T.c.drop, back: T.c.back, speed: 0, turn: 0 });
     else if (T) this.rig.setState({ mode: 'board', t: T.k ?? 0, from: { x: T.local.x, y: T.local.y, z: T.local.z }, wet: T.wet, speed: 0, turn: 0 });
-    else this.rig.setState({ mode: this.mode, speed: this.mode === 'paddle' ? (this.active ? 1 : 0) * (this.back ? -1 : 1) : this.speed, turn: this.turn || 0, side: this.boat?.sits ? 1 : this.side ?? 1, lean: this.lean || 0, ride: this.bike?.state });
+    else this.rig.setState({ mode: this.gesture ? EMOTES[this.gesture].move : this.mode, speed: this.mode === 'paddle' ? (this.active ? 1 : 0) * (this.back ? -1 : 1) : this.speed, turn: this.turn || 0, side: this.boat?.sits ? 1 : this.side ?? 1, lean: this.lean || 0, ride: this.bike?.state });
     this.rig.update?.(dt, this.W.time);
   }
   camera(cam, dt) {

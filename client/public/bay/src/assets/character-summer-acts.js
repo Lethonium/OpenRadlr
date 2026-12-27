@@ -1,16 +1,18 @@
-// Movements of the bay: helm, crew, sketch, point, dig, lift, and for people who live there sitbench, greet, talk. Taught to one Motion at a
+// Movements of the bay: helm, crew, sketch, point, dig, lift, for people who live there sitbench, greet, talk, and clap for those who watch the riders. Taught to one Motion at a
 // time, so the crater's hiker never knows about them. State fields are listed in STATE.
 import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { wristAt, handOf as H, bump } from './character-acts.js';
 import { Pose, V, Q, rx, ry, rz, mul, cyc, B, sideBone, Motion, ACTS } from './character-rig.js';
 const S = smoothstep, PI = Math.PI, ANK = 0.095, fr = (x) => x - Math.floor(x), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-export const MODES = ['helm', 'crew', 'sketch', 'point', 'dig', 'lift', 'sitbench', 'greet', 'talk'], STATE = ['t', 'lean', 'look', 'lookAt', 'line', 'grip', 'floor', 'seated'];
+export const MODES = ['helm', 'crew', 'sketch', 'point', 'dig', 'lift', 'sitbench', 'greet', 'talk', 'clap'], STATE = ['t', 'lean', 'look', 'lookAt', 'line', 'grip', 'floor', 'seated'];
 const DIGS = 5, PULLS = 6, STROKE = 0.40, D0 = 0.16, D1 = 0.84, L0 = 0.08, L1 = 0.92;
 //            u    tip x, y, z          blade: down, roll
 const DIG = [[0, 0.02, 0.10, 0.02, -0.80, 0], [0.26, 0, -0.075, -0.035, -0.92, 0], [0.42, 0, -0.065, 0.015, -0.62, 0.05], [0.60, 0.03, 0.055, 0.05, -0.12, 0.10], [0.76, 0.17, 0.10, 0.03, -0.22, 0.95], [0.88, 0.12, 0.13, 0.03, -0.55, 0.35]];
 //            u    needle hand x, y, z
 const MEND = [[0, 0.055, 0.285, -0.365], [0.20, 0.000, 0.262, -0.385], [0.36, 0.045, 0.300, -0.350], [0.62, 0.250, 0.420, -0.280], [0.74, 0.255, 0.425, -0.275], [0.90, 0.120, 0.330, -0.340]];
-const HEAD = V(0, 1.575, 0);
+const HEAD = V(0, 1.575, 0), CLAPS = 3.4; // a second
+// How far the hands are apart (0-1): together at every whole u, quick to meet and slower to part.
+const apart = (u) => { const x = fr(u); return x < 0.62 ? S(0, 0.62, x) : 1 - S(0.62, 1, x) ** 1.6; };
 const Acts = {
   // Seated on a bench or edge, feet `floor` metres below the seat.
   bench(P, o = {}) {
@@ -81,6 +83,10 @@ const Acts = {
     const T = this.given ? (this.a.greet.t ?? 0) * 2.7 : this.mt.greet % 7, up = bump(0, 0.45, 1.9, 2.6, T), wv = Math.sin((T - 0.4) * 9.5) * bump(0.35, 0.6, 1.6, 2.0, T), [hy, hp] = this.aim(P, 0, 0), T0 = this.t; P.act = {}; this.base(P, { yaw: hy * 0.3 - 0.06 * up, look: hp + 0.03 - 0.10 * bump(0.2, 0.45, 0.5, 0.9, T), head: hy, x: 0.012 * Math.sin(T0 * 0.4), tilt: 0.06 * up, roll: -0.02 * up, sitPitch: -0.04 }); this.rest(P, 1); this.rest(P, -1);
     const y = hy * 0.6, s = P.P[sideBone(1, B.upper)], w = s.clone().add(V(0.135 + 0.022 * wv, 0.095, -0.215).applyQuaternion(ry(y))), q = mul(ry(y), rz(-0.26 * wv - 0.05), H(1, [0.02, 0.97, -0.20], [-0.12, -0.18, -0.97])); this.reach(P, 1, up, w, q, 0.14 + 0.06 * wv, V(0.55, -0.85, 0.10), 0.10); P.act[-1] = { e: 0 }; P.act[1].e = up;
   },
+  clap(P) { // hands up in front of the chest, the right one onto the left one
+    const T = this.mt.clap, b = apart(T * CLAPS), up = S(0, 0.4, T), [hy, hp] = this.aim(P, 0, 0); P.act = {}; this.base(P, { yaw: hy * 0.3, look: hp + 0.02 + 0.02 * b, head: hy, x: 0.014 * Math.sin(T * 2.1), roll: 0.012 * Math.sin(T * 2.1), tilt: 0.05 * Math.sin(T * 1.3), sitPitch: -0.04 }); const y = this.s.seated ? 0.33 : 1.13;
+    for (const sd of [1, -1]) { this.rest(P, sd); const w = V(sd * (0.032 + (sd > 0 ? 0.105 : 0.06) * b), y + (sd > 0 ? 0.03 : -0.012) * b, -0.335); this.reach(P, sd, up, w, H(sd, [lerp(-0.10, 0.02, b), 0.74, -0.66], [-1, -0.04, lerp(0.04, -0.12, b)]), 0.08, V(sd * 0.75, -0.80, 0.25), 0.05); P.act[sd].e = up; }
+  },
   talk(P) { // two hands that underline what is said, never in step
     const T = this.mt.talk, sit = this.s.seated ? 0.80 : 0, [hy, hp] = this.aim(P, 0.12 * Math.sin(T * 0.5), 0), nod = 0.035 * Math.sin(T * 2.7) * S(0, 0.7, Math.sin(T * 0.8)), n = (a, b, c) => Math.sin(T * a + b) * 0.6 + Math.sin(T * a * 1.73 + c) * 0.4; P.act = {};
     this.base(P, { yaw: hy * 0.3 + 0.05 * n(0.6, 0, 1), look: hp + nod, head: hy + 0.05 * n(0.9, 2, 0), x: 0.016 * n(0.4, 1, 2), roll: 0.018 * n(0.5, 0, 3), tilt: 0.05 * n(0.7, 1, 0), sitPitch: -0.06 + 0.03 * n(0.5, 2, 1) });
@@ -89,7 +95,7 @@ const Acts = {
 };
 const MARKS = { dig: () => Array.from({ length: DIGS }, (_, i) => [D0 + (D1 - D0) * (i + 0.26) / DIGS, 'dig']), greet: () => [[0.17, 'greet']] };
 export function teach(M) {
-  M.acts = [...ACTS, ...MODES]; M.ground = [...M.ground, 'sketch', 'point', 'dig', 'lift', 'greet', 'talk']; for (const k of MODES) { M.w[k] = 0; M.poses[k] = new Pose(); M.fr[k] = { p: V(), q: Q() }; M.a[k] = {}; M.mt[k] = 0; }
+  M.acts = [...ACTS, ...MODES]; M.ground = [...M.ground, 'sketch', 'point', 'dig', 'lift', 'greet', 'talk', 'clap']; for (const k of MODES) { M.w[k] = 0; M.poses[k] = new Pose(); M.fr[k] = { p: V(), q: Q() }; M.a[k] = {}; M.mt[k] = 0; }
   const marks = M.marks, shows = M.shows, P0 = Motion.prototype; Object.assign(M, Acts, { ln: 0, lk: 0, rd: 0.6, rp: 0, gz: { y: 0, p: 0, k: 0 }, at: null, mend: 0, haul: 0, pulled: 0, rope: null, given: false, tiller: V(), page: { p: V(), q: Q() }, pageSize: V(0.15, 0.105, 0), netPull: null, idx: 0,
     marks(k, a) { return MARKS[k] && this.given ? MARKS[k](a) : marks.call(this, k, a); }, shows(m) { return MODES.includes(m) ? m === 'point' || m === 'greet' || m === 'talk' : shows.call(this, m); },
     set(s) { if (s.mode) { for (const k of STATE) if (k !== 't') this.s[k] = s[k]; if (MODES.includes(s.mode)) this.given = s.t !== undefined; if (s.mode === 'helm' && this.s.mode === 'helm' && s.side && Math.sign(s.side) !== this.s.side) this.freeze(); if (s.mode !== this.s.mode && s.mode === 'lift') { this.haul = 0; this.pulled = 0; } } P0.set.call(this, s); },
@@ -97,13 +103,14 @@ export function teach(M) {
       const s = this.s, k = this.key(s.mode); this.ln = ease(this.ln, clamp(s.lean ?? 0), 3.5, dt); this.lk = ease(this.lk, clamp(s.look ?? 0), 4.5, dt); this.rp = clamp(this.rp + (s.line ? dt : -dt) * 2.5); this.rope = null; this.rd = ease(this.rd, s.look ?? (fr(this.t / 7.5) < 0.64 ? 1 : 0), 5, dt); this.mend += dt * (1 - 0.93 * this.lk) * (this.w.sitbench > 0 ? 1 : 0);
       const A = this.at, h = this.poses[k].P[B.head].y ? this.poses[k].P[B.head] : HEAD, g = this.gz; if (A) { const x = A.x - h.x, z = A.z - h.z, y = A.y - h.y - 0.08, by = this.key(s.mode) === 'helm' ? 1.5 : 1.25; const yw = Math.atan2(-x, -z), back = Math.abs(yw) > 2.5 ? S(3.1, 2.5, Math.abs(yw)) : 1; g.y = ease(g.y, clamp(yw, -by, by), 5, dt); g.p = ease(g.p, clamp(Math.atan2(y, Math.hypot(x, z)), -0.7, 0.6), 5, dt); g.k = ease(g.k, back, 5, dt); } else g.k = ease(g.k, 0, 4, dt);
       if (k === 'lift') { const p0 = this.haul; this.haul = this.given ? clamp(((s.t ?? 0) - L0) / (L1 - L0)) * PULLS * 0.9999 : p0 + dt * 0.95; if (Math.floor(this.haul) > Math.floor(p0) || (p0 === 0 && this.haul > 0)) this.emit('pull', { side: Math.floor(this.haul) % 2 ? 'left' : 'right', t: s.t }); this.pulled = STROKE * (Math.floor(this.haul) + S(0.02, 0.96, fr(this.haul))); }
+      if (k === 'clap') { const a = this.mt.clap * CLAPS; if (Math.floor(a + dt * CLAPS) > Math.floor(a)) this.emit('clap', { side: 'both' }); }
       if (k === 'dig' && !this.given) { const a = this.mt.dig * 0.92 - 0.26, b = a + dt * 0.92; if (Math.floor(b) > Math.floor(a)) this.emit('dig', { side: 'right' }); } this.idx = clamp(this.w.point) + 0.45 * clamp(this.w.sitbench); return P0.update.call(this, dt); } });
 }
 // Camera-side arms for the same movements: hands stay where the body has them; the page is held in front of the lens.
 export const VIEWS = {
   helm(P) { this.work_(P, 'helm', 'sit'); }, crew(P) { this.work_(P, 'crew', 'sit'); }, dig(P) { this.work_(P, 'dig'); }, lift(P) { this.work_(P, 'lift'); }, sitbench(P) { this.work_(P, 'sitbench', 'sit'); },
   point(P) { this.move(P); const M = this.M, T = this.pose('_g'); T.fist = null; const y = clamp(M.gz.y * M.gz.k - this.yaw, -0.45, 0.45), p = clamp(M.gz.p * M.gz.k - this.pitch, -0.25, 0.30); this.put(T, 1, V(0.150 - 0.35 * y, -0.115 + 0.35 * p, -0.56), V(-0.13 - Math.sin(y), 0.06 + Math.sin(p), -1), V(-0.80, -0.60, 0), 1.25, V(0.7, -0.75, 0.1)); this.mix1(P, T, 1, 1); },
-  greet(P) { this.move(P); const M = this.M, u = M.poses.greet.act?.[1]?.e ?? 0, w = Math.sin(M.mt.greet * 9.5), T = this.pose('_g'); this.put(T, 1, V(0.23 + 0.02 * w, -0.06, -0.45), V(-0.05 - 0.2 * w, 0.97, -0.2), V(-0.12, -0.18, -0.97), 0.15); this.mix1(P, T, u, 1); }, talk(P) { this.work_(P, 'talk'); },
+  greet(P) { this.move(P); const M = this.M, u = M.poses.greet.act?.[1]?.e ?? 0, w = Math.sin(M.mt.greet * 9.5), T = this.pose('_g'); this.put(T, 1, V(0.23 + 0.02 * w, -0.06, -0.45), V(-0.05 - 0.2 * w, 0.97, -0.2), V(-0.12, -0.18, -0.97), 0.15); this.mix1(P, T, u, 1); }, clap(P) { this.move(P); const M = this.M, b = apart(M.mt.clap * CLAPS), u = S(0, 0.4, M.mt.clap), T = this.pose('_g'); for (const sd of [1, -1]) { this.put(T, sd, V(sd * (0.034 + (sd > 0 ? 0.09 : 0.05) * b), -0.20 + (sd > 0 ? 0.025 : -0.01) * b, -0.43), V(-sd * 0.08, 0.80, -0.60), V(-sd, 0, 0.02), 0.08); this.mix1(P, T, u, sd); } }, talk(P) { this.work_(P, 'talk'); },
   // The page sits in the lower half of the picture, square to the eye; look 1 lifts it to the middle.
   sketch(P) {
     const M = this.M, sz = M.pageSize, u = M.s.look == null ? 0 : M.rd, near = Math.max(0.37, sz.y * 2.15, sz.x * 1.45), D = lerp(near, near * 0.94, u), b = 0.004 * Math.sin(M.t * 1.4), c = V(0, lerp(-D * 0.335, -D * 0.06, u) + b, -D), q = rx(-lerp(0.30, 0.05, u)); (this.pageAt ??= { p: V(), q: Q() }).p.copy(c).applyQuaternion(this.cam).add(this.eye); this.pageAt.q.copy(this.cam).multiply(q);

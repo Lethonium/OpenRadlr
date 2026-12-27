@@ -4,6 +4,7 @@
  */
 import { World } from "../../bay/src/world.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
+import { Cheers } from "./cheers.js";
 import { drawPlaces, loadPicture, walkPicture } from "./bayMap.js";
 import { figureOf } from "./figure.js";
 import { keepSound } from "./keepSound.js";
@@ -30,6 +31,7 @@ export class Walk {
   #people = null;
   #link = null;
   #hints = new HintTimer();
+  #cheers = new Cheers();
   #told = { at: 0, place: null };
   #beat = null;
   #hudIn = 0;
@@ -143,6 +145,9 @@ export class Walk {
       act: () => world.interact(),
       view: () => world.toggleView(),
       lamp: () => world.lights.toggle(world.player),
+      wave: () => this.#express("wave"),
+      clap: () => this.#express("clap"),
+      cheer: () => this.#express("cheer"),
       map: () => this.#show(this.#open === "map" ? null : "map"),
       menu: () => this.#show(this.#open ? null : "menu"),
       close: () => this.#show(null),
@@ -153,6 +158,15 @@ export class Walk {
       leave: () => this.#options.onLeave(),
     };
     commands[name]?.();
+  }
+
+  /** A gesture for the nearest rider, who also reads that somebody cheers them on. @param {"wave" | "clap" | "cheer"} kind */
+  #express(kind) {
+    const person = this.#world.player;
+    const rider = this.#people.riderNear(person.pos);
+    if (!person.express(kind, rider) || !this.#link.joined || !this.#cheers.due(rider)) return;
+    this.#link.cheer(rider.id);
+    this.#hud.notice("cheered", { name: rider.name });
   }
 
   #applySound() {

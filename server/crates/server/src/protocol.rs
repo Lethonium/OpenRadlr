@@ -151,6 +151,11 @@ pub enum ClientMessage {
         rider_id: RiderId,
         reason: ReportReason,
     },
+    /// Reports somebody on foot, as `report` does a rider; their ids are counted apart from the riders'.
+    ReportWalker {
+        walker_id: u64,
+        reason: ReportReason,
+    },
     /// Start a shared vehicle with the sender as captain. A tandem ignores
     /// `seats`; a beer bike takes 5, 7 or 9.
     CreateVehicle {
@@ -448,9 +453,12 @@ pub enum ServerMessage {
         name: String,
         text: String,
     },
-    /// Another rider cheers for the receiver (#260).
+    /// Another rider (#260) or somebody on foot cheers for the receiver; one of the two ids says who.
     Cheer {
-        rider_id: RiderId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        rider_id: Option<RiderId>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        walker_id: Option<u64>,
         name: String,
     },
     Error {

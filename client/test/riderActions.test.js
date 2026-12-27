@@ -20,12 +20,12 @@ function fakeEl(dataset = {}) {
 
 function setup() {
   const reasons = ["chat", "name", "other"].map((reason) => fakeEl({ reason }));
-  const els = { root: fakeEl(), title: fakeEl(), report: fakeEl(), block: fakeEl(), cancel: fakeEl(), cheer: fakeEl(), reasons };
+  const els = { root: fakeEl(), title: fakeEl(), report: fakeEl(), block: fakeEl(), cancel: fakeEl(), cheer: fakeEl(), text: fakeEl(), reasons };
   const stack = createPanelStack();
   const blocklist = new Blocklist({ storage: null });
   const sent = [];
   const done = [];
-  const actions = createRiderActions({ els, stack, blocklist, report: (id, reason) => sent.push([id, reason]), cheer: (id) => sent.push([id, "cheer"]), onDone: (kind, name) => done.push([kind, name]) });
+  const actions = createRiderActions({ els, stack, blocklist, report: (id, reason, onFoot) => sent.push([id, reason, ...(onFoot ? ["on foot"] : [])]), cheer: (id) => sent.push([id, "cheer"]), onDone: (kind, name) => done.push([kind, name]) });
   return { els, stack, blocklist, sent, done, actions };
 }
 
@@ -81,6 +81,21 @@ test("a blocked rider can't be cheered", () => {
   assert.equal(els.cheer.hidden, false);
 });
 
+test("somebody on foot is reported as such, and for their name unless another reason is picked", () => {
+  const { els, sent, actions } = setup();
+  actions.open({ id: 7, name: "Wim", on_foot: true });
+  els.report.fire("click");
+  assert.deepEqual(sent, [[7, "name", "on foot"]]);
+});
+
+test("somebody on foot has no messages to report and isn't cheered on", () => {
+  const { els, actions } = setup();
+  actions.open({ id: 7, name: "Wim", on_foot: true });
+  assert.deepEqual([els.reasons[0].hidden, els.cheer.hidden, els.text.textContent], [true, true, t("moderation.textOnFoot")]);
+  actions.open({ id: 7, name: "Tom" });
+  assert.deepEqual([els.reasons[0].hidden, els.cheer.hidden, els.text.textContent], [false, false, t("moderation.text")]);
+});
+
 test("for a blocked rider the button unblocks", () => {
   const { els, blocklist, done, actions } = setup();
   blocklist.block("Tom");
@@ -109,6 +124,14 @@ test("a tap on a row picks its rider", () => {
   tap.down(press(row(7, "Tom"), 100, 200));
   tap.up(press(null, 103, 202));
   assert.deepEqual(picked, [{ id: 7, name: "Tom" }]);
+});
+
+test("a tap on somebody on foot says they are on foot", () => {
+  const picked = [];
+  const tap = createTapPicker({ onPick: (rider) => picked.push(rider) });
+  tap.down(press({ dataset: { riderId: "7", riderName: "Wim", onFoot: "true" } }, 100, 200));
+  tap.up(press(null, 100, 200));
+  assert.deepEqual(picked, [{ id: 7, name: "Wim", on_foot: true }]);
 });
 
 test("a scroll that starts on a row picks nobody", () => {

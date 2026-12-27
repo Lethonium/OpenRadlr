@@ -137,6 +137,12 @@ pub trait Game: Send + 'static {
     fn roam(&mut self, _walker_id: u64, _roam: Roam) {}
     /// A walker is gone.
     fn roam_leave(&mut self, _walker_id: u64) {}
+    /// A walker's cheer for a rider, told to that rider only.
+    fn walker_cheer(&mut self, _walker_id: u64, _cheered_id: RiderId) {}
+    /// A rider's report about a walker, for the operator's log.
+    fn report_walker(&mut self, _reporter_id: RiderId, _walker_id: u64, _reason: ReportReason) -> Option<Report> {
+        None
+    }
     /// Sends this rider the walkers of the world.
     fn set_walker_view(&mut self, _rider_id: RiderId) {}
     fn chat(&mut self, rider_id: RiderId, text: &str);
@@ -235,6 +241,11 @@ pub enum Command {
         rider_id: RiderId,
         reason: ReportReason,
     },
+    ReportWalker {
+        reporter_id: RiderId,
+        walker_id: u64,
+        reason: ReportReason,
+    },
     CreateVehicle {
         rider_id: RiderId,
         kind: String,
@@ -282,6 +293,10 @@ pub enum Command {
     Roam {
         walker_id: u64,
         roam: Roam,
+    },
+    WalkerCheer {
+        walker_id: u64,
+        cheered_id: RiderId,
     },
     RoamLeave {
         walker_id: u64,
@@ -581,6 +596,15 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
                 report.log();
             }
         }
+        Command::ReportWalker {
+            reporter_id,
+            walker_id,
+            reason,
+        } => {
+            if let Some(report) = core.report_walker(reporter_id, walker_id, reason) {
+                report.log();
+            }
+        }
         Command::CreateVehicle {
             rider_id,
             kind,
@@ -613,6 +637,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             let _ = reply.send(result);
         }
         Command::Roam { walker_id, roam } => core.roam(walker_id, roam),
+        Command::WalkerCheer { walker_id, cheered_id } => core.walker_cheer(walker_id, cheered_id),
         Command::RoamLeave { walker_id } => {
             core.roam_leave(walker_id);
             tracing::info!(walker_id, "walker left");

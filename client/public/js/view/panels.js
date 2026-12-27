@@ -192,6 +192,16 @@ export function botBadgeText(rider) {
   return Object.hasOwn(BOT_STYLES, rider.style) ? t(BOT_STYLES[rider.style]) : t("panels.bot");
 }
 
+/** A tap, Enter or Space on this row is about this rider or walker (riderOfRow in riderActions.js reads it). */
+function makePickable(item, rider) {
+  item.dataset.riderId = String(rider.id);
+  item.dataset.riderName = rider.name;
+  if (rider.on_foot) item.dataset.onFoot = "true";
+  item.tabIndex = 0;
+  item.setAttribute("role", "button");
+  item.setAttribute("aria-haspopup", "dialog");
+}
+
 /**
  * @param {{isBlocked?: (name: string) => boolean}} [moderation] with it, other people's rows
  *   carry `data-rider-id` (a tap opens report and block) and blocked riders are marked
@@ -203,11 +213,7 @@ export function renderRiderList(list, entries, myId, moderation) {
       const item = element("li", rider.id === myId ? "rider me" : "rider");
       const pickable = moderation && rider.id !== myId && !rider.is_bot && !isRemote(rider);
       if (pickable) {
-        item.dataset.riderId = String(rider.id);
-        item.dataset.riderName = rider.name;
-        item.tabIndex = 0;
-        item.setAttribute("role", "button");
-        item.setAttribute("aria-haspopup", "dialog");
+        makePickable(item, rider);
       }
       // The name gives way to the badges: a bot is always marked, however long its name.
       const name = element("span", "rider-name split");
@@ -219,6 +225,21 @@ export function renderRiderList(list, entries, myId, moderation) {
       if (rider.device === "hr") name.append(element("span", "badge", t("hrPower.badge")));
       if (pickable && moderation.isBlocked?.(rider.name)) name.append(element("span", "badge", t("moderation.blockedBadge")));
       item.append(name, element("span", "rider-power", `${Math.round(rider.power)} W`), element("span", "rider-gap", rider.id === myId ? "" : gap === null ? routeName : formatGap(gap)));
+      return item;
+    }),
+  );
+}
+
+/** The people on foot around here: only their names; a tap reports or blocks. @param {{id: number, name: string}[]} walkers */
+export function renderWalkerList(list, walkers, { isBlocked }) {
+  list.replaceChildren(
+    ...walkers.map(({ id, name }) => {
+      const item = element("li", "rider");
+      makePickable(item, { id, name, on_foot: true });
+      const label = element("span", "rider-name split");
+      label.append(element("span", "rider-name-text", name));
+      if (isBlocked(name)) label.append(element("span", "badge", t("moderation.blockedBadge")));
+      item.append(label);
       return item;
     }),
   );
@@ -238,15 +259,11 @@ export function renderResults(list, results, myId, riderOf = () => undefined) {
   );
 }
 
-/** @param {{id: number, name: string}} [rider] who wrote a chat line: a tap on it opens report and block */
+/** @param {{id: number, name: string, on_foot?: boolean}} [rider] who a line is from: a tap on it opens report and block */
 export function appendFeed(feed, text, kind = "event", maxItems = 50, rider) {
   const item = element("li", `feed-${kind}`, text);
   if (rider) {
-    item.dataset.riderId = String(rider.id);
-    item.dataset.riderName = rider.name;
-    item.tabIndex = 0;
-    item.setAttribute("role", "button");
-    item.setAttribute("aria-haspopup", "dialog");
+    makePickable(item, rider);
   }
   feed.append(item);
   while (feed.children.length > maxItems) feed.firstElementChild.remove();

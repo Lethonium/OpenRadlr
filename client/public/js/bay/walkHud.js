@@ -29,7 +29,10 @@ export class WalkHud {
     this.#timers = timers;
     root.addEventListener("click", (event) => {
       const button = event.target.closest?.("[data-walk-do]");
-      if (button) onCommand(button.dataset.walkDo);
+      if (!button) return;
+      const what = button.dataset.walkDo;
+      this.#tray(what === "emotes" && this.part("emote-tray").hidden);
+      if (what !== "emotes") onCommand(what);
     });
     for (const button of root.querySelectorAll("[data-walk-hold]")) {
       const set = (on) => (event) => {
@@ -112,8 +115,14 @@ export class WalkHud {
     if (sail) this.part("wind").style.transform = `rotate(${sail.wind.toFixed(2)}rad)`;
   }
 
-  /** @param {{jump: string | null, dive: boolean, lamp: boolean}} buttons */
-  buttons({ jump, dive, lamp }) {
+  /** Wave, clap and cheer, over the button with the hand. */
+  #tray(open) {
+    this.part("emote-tray").hidden = !open;
+    this.part("emotes").setAttribute("aria-expanded", String(open));
+  }
+
+  /** @param {{jump: string | null, dive: boolean, lamp: boolean, emotes: boolean}} buttons */
+  buttons({ jump, dive, lamp, emotes }) {
     this.#when("jump", jump, (el) => {
       el.hidden = !jump;
       if (jump) el.setAttribute("aria-label", this.#t(`walk.keys.${jump}`));
@@ -121,6 +130,10 @@ export class WalkHud {
     });
     this.#when("dive", dive, (el) => (el.hidden = !dive));
     this.#when("lamp", lamp, (el) => (el.hidden = !lamp));
+    this.#when("emotes", emotes, (el) => {
+      el.hidden = !emotes;
+      this.#tray(false);
+    });
   }
 
   /** @param {{x: number, y: number, dx: number, dy: number, run: boolean} | null} stick */
@@ -134,10 +147,10 @@ export class WalkHud {
     this.part("knob").style.transform = stick ? `translate(${(stick.dx * k).toFixed(1)}px, ${(stick.dy * k).toFixed(1)}px)` : "";
   }
 
-  /** Something worth knowing for a moment. @param {string} id `walk.notice.*` */
-  notice(id) {
+  /** Something worth knowing for a moment. @param {string} id `walk.notice.*` @param {Record<string, string>} [values] for its text */
+  notice(id, values) {
     const el = this.part("notice");
-    el.textContent = this.#t(`walk.notice.${id}`);
+    el.textContent = this.#t(`walk.notice.${id}`, values);
     el.hidden = false;
     if (this.#noticeTimer !== null) this.#timers.clearTimeout(this.#noticeTimer);
     this.#noticeTimer = this.#timers.setTimeout(() => {

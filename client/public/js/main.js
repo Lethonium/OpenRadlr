@@ -18,7 +18,7 @@ import { createMenuDialog } from "./view/menuDialog.js";
 import { FTP_ROW, focusWorkoutRow, IMPORT_ROW, NEW_ROW, ownRows, pickerDetail, resolvePick, pickerRows, renderWorkoutRows, startLabel } from "./view/workoutPicker.js";
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
-import { createRiderActions, createTapPicker } from "./view/riderActions.js";
+import { createRiderActions, createTapPicker, riderOfRow } from "./view/riderActions.js";
 import { EventReminders, eventCalendar } from "./ride/eventReminders.js";
 import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
@@ -144,7 +144,7 @@ import {
   splitLabel,
   splitLine,
 } from "./view/hud.js";
-import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, riderName, riderSections, showsRaceStatus, wearsColourCode } from "./view/panels.js";
+import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, renderWalkerList, riderName, riderSections, showsRaceStatus, wearsColourCode } from "./view/panels.js";
 import { PhotoAlbum, canShareFiles, canvasToPng, composePhoto, composeSummary, downloadBlob, grabScene, photoActions, photoFileName, photoStats } from "./view/photos.js";
 import { nextViewMode, viewModeOf } from "./view2d/viewMode.js";
 import { renderSplits } from "./view/splitsView.js";
@@ -1054,6 +1054,7 @@ const app = {
   pausedFrom: null,
   /** Per rider id: when it was first seen parked, for the animation system to come (#89). */
   parkedSince: new Map(),
+  walkers: [],
   /** Per workout rider id: the exercise last seen and since when (the `now()` clock), for its clip (#77). */
   exerciseSince: new Map(),
   /** Splits (#83): the resolved mode and unit of this ride, the live result, how many closed splits were shown. */
@@ -3944,6 +3945,7 @@ function endRide() {
     pause: null,
     pausedFrom: null,
     parkedSince: new Map(),
+    walkers: [],
     exerciseSince: new Map(),
     rideDistance: 0,
     capture: null,
@@ -4038,7 +4040,10 @@ function wireConnection(connection) {
   on("finish", () => queueMicrotask(() => { if (connection === app.connection) finishRide(); }));
   on("invite", onInviteCode);
   // People on foot in the bay.
-  on("walkers", (message) => app.view3d?.setWalkers?.(message.walkers.filter((walker) => !app.blocklist.has(walker.name))));
+  on("walkers", ({ walkers }) => {
+    app.walkers = walkers;
+    app.view3d?.setWalkers?.(walkers.filter((walker) => !app.blocklist.has(walker.name)));
+  });
   on("rejoined", (message) => {
     app.riderId = message.rider_id;
     segments.reset();
@@ -4100,11 +4105,11 @@ function wireConnection(connection) {
     if (app.blocklist.has(name)) return;
     notify(`${name}: ${text}`, "chat", id === app.riderId ? undefined : { id, name });
   });
-  on("cheer", ({ rider_id: id, name }) => {
+  on("cheer", ({ rider_id: riderId, walker_id: walkerId, name }) => {
     if (readSetting(CHEERS_KEY) === "off" || app.blocklist.has(name)) return;
-    // Like a chat line: a tap opens the sheet, to cheer back or to block.
+    // Like a chat line: a tap opens the sheet, to cheer back (a rider) or to block.
     const text = t("cheer.received", { name });
-    notify(text, "chat", { id, name });
+    notify(text, "chat", walkerId === undefined ? { id: riderId, name } : { id: walkerId, name, on_foot: true });
     // Phones hide the ticker: there the banner says it, unless a milestone is up.
     if (!$("hud-ticker").getClientRects().length && $("milestone-banner").hidden) showMilestone(text);
   });
@@ -8859,10 +8864,10 @@ function initModeration() {
   if (app.riderActions) return;
   const sheet = $("rider-actions");
   app.riderActions = createRiderActions({
-    els: { root: sheet, title: $("rider-actions-title"), report: $("rider-actions-report"), block: $("rider-actions-block"), cancel: $("rider-actions-cancel"), cheer: $("rider-actions-cheer"), reasons: [...sheet.querySelectorAll("[data-reason]")] },
+    els: { root: sheet, title: $("rider-actions-title"), report: $("rider-actions-report"), block: $("rider-actions-block"), cancel: $("rider-actions-cancel"), cheer: $("rider-actions-cheer"), text: $("rider-actions-text"), reasons: [...sheet.querySelectorAll("[data-reason]")] },
     stack: panels,
     blocklist: app.blocklist,
-    report: (riderId, reason) => app.connection?.report(riderId, reason),
+    report: (id, reason, onFoot) => (onFoot ? app.connection?.reportWalker(id, reason) : app.connection?.report(id, reason)),
     cheer: (riderId) => app.connection?.cheer(riderId),
     onDone: (kind, name) => {
       notify(t(DONE_TEXT[kind], { name }));
@@ -8876,7 +8881,7 @@ function initModeration() {
     const row = event.target.closest?.("[data-rider-id]");
     if (!row) return;
     event.preventDefault();
-    open({ id: Number(row.dataset.riderId), name: row.dataset.riderName });
+    open(riderOfRow(row));
   };
   const pickByKey = (event) => {
     if (event.key === "Enter" || event.key === " ") pick(event); // i18n-ok (key names)
@@ -8885,9 +8890,8 @@ function initModeration() {
   // from the press and release instead, and a scroll that starts on a row opens nothing.
   const tap = createTapPicker({ onPick: open });
   app.riderListTap = tap;
-  const list = $("rider-list");
   // Taps on chat lines go the same way: iOS doesn't send a click for a tap on plain text.
-  for (const element of [list, $("feed")]) {
+  for (const element of [$("rider-list"), $("walker-list"), $("feed")]) {
     element.addEventListener("pointerdown", (event) => tap.down(event));
     element.addEventListener("pointerup", (event) => tap.up(event));
     element.addEventListener("pointercancel", () => tap.cancel());
@@ -8895,12 +8899,15 @@ function initModeration() {
   }
 }
 
-/** The Riders drawer's lists: humans (here and on other routes) and the bots nearby. */
+/** The Riders drawer's lists: humans (here and on other routes), the people on foot and the bots nearby. */
 function renderRiderLists(me) {
   const routes = routesOf(app.info);
   const elsewhere = (app.state.elsewhere ?? []).map((rider) => ({ rider, routeName: elsewhereName(rider, routes) }));
   const sections = riderSections(me, app.state.riders, app.route, elsewhere);
-  renderRiderList($("rider-list"), sections.humans, app.riderId, { isBlocked: (name) => app.blocklist.has(name) });
+  const isBlocked = (name) => app.blocklist.has(name);
+  renderRiderList($("rider-list"), sections.humans, app.riderId, { isBlocked });
+  renderWalkerList($("walker-list"), app.walkers, { isBlocked });
+  $("walker-heading").hidden = $("walker-list").hidden = app.walkers.length === 0;
   renderRiderList($("bot-list"), sections.bots, app.riderId);
   $("bot-heading").hidden = $("bot-list").hidden = sections.bots.length === 0;
 }

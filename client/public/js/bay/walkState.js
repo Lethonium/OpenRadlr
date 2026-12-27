@@ -9,7 +9,7 @@ export function situationOf(person) {
 
 /** The keys that matter in each situation: [keys (longer names are ids: `walk.key.*`), what they do (`walk.keys.*`)]. */
 export const KEY_HINTS = Object.freeze({
-  foot: [["W A S D", "walk"], ["shift", "run"], ["space", "jump"], ["V", "view"], ["N", "map"]],
+  foot: [["W A S D", "walk"], ["shift", "run"], ["space", "jump"], ["1 2 3", "emotes"], ["V", "view"], ["N", "map"]],
   swim: [["W A S D", "swim"], ["shift", "fast"], ["C", "dive"], ["space", "rise"]],
   kayak: [["W S", "paddle"], ["A D", "steer"], ["shift", "fast"], ["E", "leave"]],
   sail: [["W S", "sail"], ["A D", "steer"], ["E", "leave"]],
@@ -39,7 +39,7 @@ export class HintTimer {
   }
 }
 
-/** Which touch buttons make sense: jump (or rise, or the bell), dive, the lamp. */
+/** Which touch buttons make sense: jump (or rise, or the bell), dive, the lamp, the gestures. */
 export function touchButtons(person, { dark = false } = {}) {
   const situation = situationOf(person);
   const free = !person.trans && !person.sitting;
@@ -47,6 +47,7 @@ export function touchButtons(person, { dark = false } = {}) {
     jump: free && !person.boat ? { foot: "jump", swim: "rise", bike: "bell" }[situation] : null,
     dive: free && situation === "swim",
     lamp: dark || Boolean(person.lampOn) || Boolean(person.under),
+    emotes: situation === "foot" && !person.trans,
   };
 }
 

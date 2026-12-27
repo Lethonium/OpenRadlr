@@ -1,4 +1,4 @@
-// Recordings of the other islands' places: running water, a kestrel, the farm's wind pump, the charcoal stack. Same rules as audio-bank.js: every recipe is a
+// Recordings of the other islands' places: running water, a kestrel, the farm's wind pump, the charcoal stack, and hands that clap. Same rules as audio-bank.js: every recipe is a
 // generator that yields often and returns one Track. The birds of the wood are borrowed from the crater, the gulls of the colony from the bay.
 import { rng } from '../core/noise.js';
 import { R, Track, bubble, bump, grains, hiss, level, lift, periodicMod, spectral, strike, whistle } from './audio-dsp.js';
@@ -33,8 +33,13 @@ function ember(T, r) {
   hiss(T, 0.05, 1.1, r, { f0: R(r, 900, 1300), f1: 700, q: 0.6, a: 0.3, decay: 0.2, amp: 0.1, rough: 0.7, rate: 22 }); grains(T, 0.1, 0.8, 14, r, { fLo: 700, fHi: 2600, tLo: 0.0008, tHi: 0.0026, amp: 0.1, when: (u) => u });
 }
 
+/** Two palms: the crack of the air between them, a duller body, and a last bit of skin. */
+function clap(T, r) {
+  const f = R(r, 950, 1500); hiss(T, 0, 0.05, r, { f0: f, q: 1.1, a: 0.0006, decay: 0.009, amp: 1 }); hiss(T, 0, 0.04, r, { f0: f * R(r, 2.1, 2.7), q: 0.8, a: 0.0004, decay: 0.004, amp: 0.55 }); hiss(T, 0.001, 0.1, r, { f0: f * 0.45, q: 0.8, a: 0.001, decay: 0.016, amp: 0.4 }); hiss(T, R(r, 0.004, 0.009), 0.06, r, { f0: f * 1.4, q: 0.7, a: 0.0008, decay: 0.007, amp: 0.4 });
+}
+
 /** [variants, recipe] */
-export const PLACE_SHOTS = { kestrel: [4, rec(1.7, 0.15, kestrel, { sr: MID })], pump: [5, rec(1.8, 0.13, pump, { sr: DIM })], ember: [6, rec(1.3, 0.12, ember, { sr: DIM })] };
+export const PLACE_SHOTS = { kestrel: [4, rec(1.7, 0.15, kestrel, { sr: MID })], pump: [5, rec(1.8, 0.13, pump, { sr: DIM })], ember: [6, rec(1.3, 0.12, ember, { sr: DIM })], clap: [6, rec(0.16, 0.12, clap, { sr: MID })] };
 export const PLACE_BEDS = { trickle };
 /** Which birds sing in the wood, and how many recordings of each are taken over from the crater. */
 export const WOOD_BIRDS = new Map([['chaffinch', 3], ['tit', 3], ['blackbird', 3], ['woodpecker', 2]]);

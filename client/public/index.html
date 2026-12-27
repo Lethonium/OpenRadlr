@@ -698,7 +698,7 @@
                       <input id="auto-pause" class="m-switch" type="checkbox" role="switch" />
                     </label>
                     <label class="m-switch-row">
-                      <span class="m-field-label" data-i18n="cheer.setting">Show cheers from other riders</span>
+                      <span class="m-field-label" data-i18n="cheer.setting">Show cheers from others</span>
                       <input id="show-cheers" class="m-switch" type="checkbox" role="switch" checked />
                     </label>
                     <div class="m-field ride-only" id="difficulty-row">
@@ -1183,6 +1183,25 @@
 
           <div class="walk-stick" data-walk="stick" aria-hidden="true"><span data-walk="knob"></span></div>
           <div class="walk-touch">
+            <div class="walk-emotes">
+              <div id="walk-emote-tray" class="walk-emote-tray glass" data-walk="emote-tray" hidden>
+                <button type="button" class="walk-emote" data-walk-do="wave">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 13V6.5a1.5 1.5 0 0 1 3 0V11M10 11V4.5a1.5 1.5 0 0 1 3 0V11M13 11V5.5a1.5 1.5 0 0 1 3 0V12M16 12V8.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1c-2 0-3.5-.8-4.6-2.4L4 14.2a1.6 1.6 0 0 1 2.5-2L7 13" /></svg>
+                  <span data-i18n="walk.emote.wave">Wave</span>
+                </button>
+                <button type="button" class="walk-emote" data-walk-do="clap">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20.5H9a4 4 0 0 1-4-4V12l5-5a1.3 1.3 0 0 1 1 1.2zM13 20.5h2a4 4 0 0 0 4-4V12l-5-5a1.3 1.3 0 0 0-1 1.2zM12 1.5V4M7.2 2.6l1 2M16.8 2.6l-1 2" /></svg>
+                  <span data-i18n="walk.emote.clap">Clap</span>
+                </button>
+                <button type="button" class="walk-emote" data-walk-do="cheer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="2.4" /><path d="M4.5 3.5 9 11h6l4.5-7.5M9 11v10M15 11v10M9 16h6" /></svg>
+                  <span data-i18n="walk.emote.cheer">Cheer</span>
+                </button>
+              </div>
+              <button type="button" class="walk-round glass" data-walk="emotes" data-walk-do="emotes" aria-expanded="false" aria-controls="walk-emote-tray" aria-label="Wave, clap or cheer" data-i18n-attr="aria-label:walk.emotes" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 13V6.5a1.5 1.5 0 0 1 3 0V11M10 11V4.5a1.5 1.5 0 0 1 3 0V11M13 11V5.5a1.5 1.5 0 0 1 3 0V12M16 12V8.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1c-2 0-3.5-.8-4.6-2.4L4 14.2a1.6 1.6 0 0 1 2.5-2L7 13" /></svg>
+              </button>
+            </div>
             <button type="button" class="walk-round glass" data-walk="dive" data-walk-hold="dive" aria-label="dive" data-i18n-attr="aria-label:walk.keys.dive" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v13M6 12l6 6 6-6" /></svg>
             </button>
@@ -1607,7 +1626,9 @@
             <input id="invite-link" readonly hidden aria-label="Invite link" data-i18n-attr="aria-label:invite.link">
           </div>
           <ol id="rider-list" class="rider-list"></ol>
-          <p class="field-hint" data-i18n="moderation.listHint">Tap a rider or a message to cheer, report or block them.</p>
+          <p class="field-hint" data-i18n="moderation.listHint">Tap somebody or a message to cheer, report or block them.</p>
+          <h3 id="walker-heading" class="rider-subhead" hidden data-i18n="drawer.onFoot">On foot</h3>
+          <ol id="walker-list" class="rider-list" hidden></ol>
           <h3 id="bot-heading" class="rider-subhead" hidden data-i18n="drawer.botsNearby">Bots nearby</h3>
           <ol id="bot-list" class="rider-list bots" hidden></ol>
           <h2 data-i18n="drawer.feed">Feed</h2>

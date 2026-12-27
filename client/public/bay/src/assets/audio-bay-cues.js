@@ -17,6 +17,7 @@ export const BAY_CUES = {
   uiOpen({ P, e }) { P('page', { ...drawn(e), gain: 0.3, rate: 1.05, jitter: 0.08, wet: 0.02 }); P('cloth', { ...drawn(e), gain: 0.07, rate: 1.2, jitter: 0.05, lp: 2200, wet: 0.02 }); },
   uiClose({ P, e }) { P('page', { ...drawn(e), gain: 0.26, rate: 0.86, jitter: 0.08, wet: 0.02 }); P('stick', { ...drawn(e), gain: 0.09, at: 0.13, rate: 0.85, jitter: 0.03, lp: 1700, wet: 0.02 }); },
   // ---------- hands ----------
+  clap({ P, r }) { P('clap', { gain: R(r, 0.3, 0.4), jitter: 0.07, wet: 0.08 }); },
   dig({ P, r }) { P('dig', { gain: 0.62, jitter: 0.12 }); if (r() < 0.35) P('clink', { gain: 0.05, at: R(r, 0.3, 0.5), rate: 1.5, jitter: 0.2 }); },
   chestOpen({ P, tone, r }) { P('lock', { gain: 0.6, jitter: 0.05, wet: 0.14 }); P('chestLid', { gain: 0.4, at: 1.05, jitter: 0.06, wet: 0.14 }); [67, 74, 79].forEach((m, i) => tone('harp', m, { at: 1.35 + 0.13 * i + 0.03 * r(), gain: 0.2 - 0.02 * i, wet: 0.45 })); },
   lampLight({ P, tone, r }) { P('match', { gain: 0.42, jitter: 0.06 }); P('flame', { gain: 0.55, at: R(r, 0.95, 1.15), jitter: 0.06, wet: 0.14 }); [55, 62, 67, 71].forEach((m, i) => tone('glass', m, { at: 1.7 + 0.22 * i, dur: 2.4, a: 1.1, rel: 2.4, gain: 0.12 - 0.015 * i, lp: 2600, wet: 0.5, ref: 9 })); tone('dawn', 59, { at: 1.75, gain: 0.16, wet: 0.5, ref: 9 }); },
@@ -44,5 +45,5 @@ export const BAY_CUES = {
 };
 BAY_CUES.dive = BAY_CUES.bubbles;
 
-export const BAY_CUE_SHOTS = [['pageRustle', 'Page rustles'], ['pageFound', 'Page found'], ['pageMatch', 'Drawing fits'], ['dig', 'Dig in the sand'], ['chestOpen', 'Open the chest'], ['bell:0', 'Bell, the near buoy'], ['bell:1', 'Bell, under the mountain'], ['bell:2', 'Bell, far out'], ['lampLight', 'Light the lamp'], ['doorOpen', 'Open a door'], ['millCreak', 'Mill, push the pole'], ['millBrake', 'Mill, brake'], ['millTurn', 'Mill, sails go round'], ['millStone', 'Mill, the stone hangs'], ['whistle', 'Whistle'],
+export const BAY_CUE_SHOTS = [['pageRustle', 'Page rustles'], ['pageFound', 'Page found'], ['pageMatch', 'Drawing fits'], ['dig', 'Dig in the sand'], ['clap', 'Clap'], ['chestOpen', 'Open the chest'], ['bell:0', 'Bell, the near buoy'], ['bell:1', 'Bell, under the mountain'], ['bell:2', 'Bell, far out'], ['lampLight', 'Light the lamp'], ['doorOpen', 'Open a door'], ['millCreak', 'Mill, push the pole'], ['millBrake', 'Mill, brake'], ['millTurn', 'Mill, sails go round'], ['millStone', 'Mill, the stone hangs'], ['whistle', 'Whistle'],
   ['sailUp', 'Hoist the sail'], ['sailDown', 'Lower the sail'], ['tack', 'Tack'], ['anchor', 'Drop anchor'], ['gullOff', 'Gull takes off'], ['owl', 'Scops owl'], ['bubbles', 'Breath under water'], ['glow', 'The water lights up'], ['goal', 'Goal reached'], ['uiOpen', 'Open the logbook'], ['uiClose', 'Close the logbook']];

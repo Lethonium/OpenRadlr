@@ -1,6 +1,6 @@
 /**
  * Keyboard, mouse, fingers and controllers on the walk, together. Movement goes into the bay's held keys, the view
- * turns directly, everything else is a named command: act, view, lamp, map, menu.
+ * turns directly, everything else is a named command: act, view, lamp, map, menu, wave, clap, cheer.
  */
 import { clamp } from "../../bay/src/core/noise.js";
 import { PadReader } from "./gamepad.js";
@@ -8,7 +8,7 @@ import { TouchStick, shapeStick } from "./touchStick.js";
 import { situationOf } from "./walkState.js";
 
 const HELD = Object.freeze({ KeyW: "fwd", ArrowUp: "fwd", KeyS: "back", ArrowDown: "back", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", ShiftLeft: "run", ShiftRight: "run", Space: "jump", KeyC: "dive" });
-const COMMANDS = Object.freeze({ KeyE: "act", KeyV: "view", KeyL: "lamp", KeyN: "map", KeyM: "menu", Escape: "menu" });
+const COMMANDS = Object.freeze({ KeyE: "act", KeyV: "view", KeyL: "lamp", KeyN: "map", KeyM: "menu", Escape: "menu", Digit1: "wave", Digit2: "clap", Digit3: "cheer" });
 /** The camera's distance from the walker (metres); closer than the near end it looks through their eyes. */
 const NEAR_M = 1;
 const FAR_M = 14;

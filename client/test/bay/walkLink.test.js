@@ -71,6 +71,13 @@ test("no place is told before the server took the walker in", () => {
   assert.deepEqual(sockets[0].sent.at(-1), { type: "roam", ...PLACE });
 });
 
+test("a cheer names its rider", () => {
+  const { link, sockets, join } = setup();
+  join();
+  link.cheer(7);
+  assert.deepEqual(sockets[0].sent.at(-1), { type: "cheer", rider_id: 7 });
+});
+
 test("riders and other walkers are passed on", () => {
   const { sockets, heard, join } = setup();
   join();

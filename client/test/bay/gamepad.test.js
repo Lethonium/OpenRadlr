@@ -20,6 +20,10 @@ test("a held button is one press", () => {
   assert.deepEqual(reader.read([pad({ down: [2] })]).pressed, []);
 });
 
+test("the pad's other directions wave, clap and cheer", () => {
+  assert.deepEqual([13, 14, 15].map((button) => new PadReader().read([pad({ down: [button] })]).pressed), [["cheer"], ["wave"], ["clap"]]);
+});
+
 test("shifters and other small devices are no controller", () => {
   assert.equal(new PadReader().read([{ index: 1, connected: true, axes: [1, 1], buttons: [{ pressed: true }] }, null]), null);
 });

@@ -13,7 +13,7 @@ export const TILT = {
 const Q0 = { 1: Q(), [-1]: Q() }; // our hand at rest (it hangs 40 degrees outwards), seen from the grip
 export function fitHands(o = {}) { Object.assign(TILT, o); for (const s of [1, -1]) Q0[s].setFromAxisAngle(V(1, 0, 0), TILT.up * PI / 180).multiply(Q().setFromAxisAngle(V(0, 1, 0), s * TILT.roll * PI / 180)).multiply(Q().setFromAxisAngle(V(0, 0, 1), s * (TILT.turn - 40) * PI / 180)); }
 fitHands();
-const FEET = new Set(['move', 'jump', 'gather', 'work', 'stoke', 'warm', 'drink', 'cheer', 'greet', 'talk', 'point', 'dig', 'lift', 'sketch']), SEAT = new Set(['paddle', 'sit', 'helm', 'crew', 'ride', 'sitbench']), PALM = [0.082, 0.028], TRUNK = [0, 1, 2, 3, 4, side(1, 0), side(-1, 0)], LEGS = [1, -1].flatMap((s) => [19, 20, 21, 22].map((k) => side(s, k))), PARTS = [...TRUNK, ...LEGS];
+const FEET = new Set(['move', 'jump', 'gather', 'work', 'stoke', 'warm', 'drink', 'cheer', 'greet', 'talk', 'clap', 'point', 'dig', 'lift', 'sketch']), SEAT = new Set(['paddle', 'sit', 'helm', 'crew', 'ride', 'sitbench']), PALM = [0.082, 0.028], TRUNK = [0, 1, 2, 3, 4, side(1, 0), side(-1, 0)], LEGS = [1, -1].flatMap((s) => [19, 20, 21, 22].map((k) => side(s, k))), PARTS = [...TRUNK, ...LEGS];
 const a = V(), b = V(), c = V(), d = V(), e = V(), f = V(), g = V(), h = V(), q = Q(), r = Q(), t = Q(), u = Q(), m4 = new THREE.Matrix4();
 // rotation with x along d and z along n (as frame() in character-rig.js, without new objects)
 const turn = (o, x, n) => { a.copy(x).normalize(); b.copy(n).addScaledVector(a, -n.dot(a)).normalize(); c.crossVectors(b, a); return o.setFromRotationMatrix(m4.makeBasis(a, c, b)); };

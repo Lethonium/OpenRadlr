@@ -258,6 +258,20 @@ async fn a_walker_who_leaves_or_drops_disappears_from_the_lists() {
 }
 
 #[tokio::test]
+async fn a_walker_s_cheer_reaches_the_rider_with_the_walker_s_name() {
+    let addr = start_server(0).await;
+    let (mut anna, anna_id) = walk(addr, "Anna").await;
+    let (mut rider, rider_id) = ride(addr, "Rita", "[]").await;
+    send(&mut anna, &format!(r#"{{"type":"cheer","rider_id":{rider_id}}}"#)).await;
+    let cheer = expect_type(&mut rider, "cheer").await;
+    assert_eq!(
+        (cheer["name"].as_str(), cheer["walker_id"].as_u64()),
+        (Some("Anna"), Some(anna_id))
+    );
+    assert!(cheer.get("rider_id").is_none(), "no rider sent it");
+}
+
+#[tokio::test]
 async fn joining_on_foot_checks_route_name_and_look() {
     let addr = start_server(0).await;
     let error = |json: &'static str| async move {

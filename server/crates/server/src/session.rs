@@ -90,6 +90,10 @@ pub enum Action {
     },
     /// A walker's checked position.
     Roam(Roam),
+    /// A walker cheers for a rider.
+    WalkerCheer {
+        rider_id: RiderId,
+    },
     /// Offer a pairing code for the screen `key`.
     PairOffer {
         key: String,
@@ -157,6 +161,10 @@ pub enum PlayerCommand {
     },
     Report {
         rider_id: RiderId,
+        reason: ReportReason,
+    },
+    ReportWalker {
+        walker_id: u64,
         reason: ReportReason,
     },
     CreateVehicle {
@@ -475,6 +483,9 @@ impl Session {
                 }
             }
             (Phase::Roaming(_), ClientMessage::Leave) => Action::Leave,
+            (Phase::Roaming(_), ClientMessage::Cheer { rider_id }) => {
+                self.cheer_or_wait(now_s, Action::WalkerCheer { rider_id })
+            }
             (
                 Phase::Roaming(_) | Phase::Joined(_),
                 ClientMessage::Hello { .. } | ClientMessage::Join { .. } | ClientMessage::RoamJoin { .. },
@@ -560,18 +571,13 @@ impl Session {
             }
             (Phase::Joined(_), ClientMessage::Leave) => Action::Leave,
             (Phase::Joined(_), ClientMessage::Cheer { rider_id }) => {
-                if self.cheers.allow(now_s) {
-                    Action::Forward(PlayerCommand::Cheer { rider_id })
-                } else {
-                    Action::Reply(ServerMessage::error("cheer_rate_limited", "a few cheers at a time"))
-                }
+                self.cheer_or_wait(now_s, Action::Forward(PlayerCommand::Cheer { rider_id }))
             }
             (Phase::Joined(_), ClientMessage::Report { rider_id, reason }) => {
-                if self.reports.allow(now_s) {
-                    Action::Forward(PlayerCommand::Report { rider_id, reason })
-                } else {
-                    Action::Reply(ServerMessage::error("report_rate_limited", "one report at a time"))
-                }
+                self.report_or_wait(now_s, PlayerCommand::Report { rider_id, reason })
+            }
+            (Phase::Joined(_), ClientMessage::ReportWalker { walker_id, reason }) => {
+                self.report_or_wait(now_s, PlayerCommand::ReportWalker { walker_id, reason })
             }
             (Phase::Joined(_), ClientMessage::Chat { text }) => {
                 if self.chat.allow(now_s) {
@@ -580,6 +586,22 @@ impl Session {
                     Action::Reply(ServerMessage::error("chat_rate_limited", "slow down a little"))
                 }
             }
+        }
+    }
+
+    fn cheer_or_wait(&mut self, now_s: f64, cheer: Action) -> Action {
+        if self.cheers.allow(now_s) {
+            cheer
+        } else {
+            Action::Reply(ServerMessage::error("cheer_rate_limited", "a few cheers at a time"))
+        }
+    }
+
+    fn report_or_wait(&mut self, now_s: f64, report: PlayerCommand) -> Action {
+        if self.reports.allow(now_s) {
+            Action::Forward(report)
+        } else {
+            Action::Reply(ServerMessage::error("report_rate_limited", "one report at a time"))
         }
     }
 }
@@ -987,6 +1009,32 @@ mod tests {
             .filter(|_| matches!(s.on_text(text, 1.0), Action::Roam(_)))
             .count();
         assert_eq!(passed, 4);
+    }
+
+    #[test]
+    fn a_walker_cheers_up_to_the_same_limit_as_a_rider() {
+        let mut s = on_foot();
+        let cheer = r#"{"type":"cheer","rider_id":7}"#;
+        for _ in 0..CHEER_BURST as usize {
+            assert_eq!(s.on_text(cheer, 1.0), Action::WalkerCheer { rider_id: 7 });
+        }
+        assert!(is_error(&s.on_text(cheer, 1.0), "cheer_rate_limited"));
+    }
+
+    #[test]
+    fn reports_about_riders_and_walkers_share_one_limit() {
+        let mut s = joined_session();
+        let about_walker = r#"{"type":"report_walker","walker_id":4,"reason":"name"}"#;
+        assert_eq!(
+            s.on_text(about_walker, 1.0),
+            Action::Forward(PlayerCommand::ReportWalker {
+                walker_id: 4,
+                reason: ReportReason::Name
+            })
+        );
+        s.on_text(r#"{"type":"report","rider_id":7,"reason":"name"}"#, 1.0);
+        s.on_text(about_walker, 1.0);
+        assert!(is_error(&s.on_text(about_walker, 1.0), "report_rate_limited"));
     }
 
     #[test]

@@ -85,6 +85,8 @@ export const ClientMessages = Object.freeze({
   cheer: (riderId) => ({ type: "cheer", rider_id: riderId }),
   /** Reports another rider to the server's operator; `reason` is "chat", "name" or "other". */
   report: (riderId, reason) => ({ type: "report", rider_id: riderId, reason }),
+  /** The same about somebody on foot, whose ids are counted apart. */
+  reportWalker: (walkerId, reason) => ({ type: "report_walker", walker_id: walkerId, reason }),
   /** Leaving on purpose: the server removes the rider at once. */
   leave: () => ({ type: "leave" }),
   /** Joins a world on foot instead of `join`: no trainer, no physics, only a place the others see. */

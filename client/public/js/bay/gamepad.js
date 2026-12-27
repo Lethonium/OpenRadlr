@@ -1,5 +1,5 @@
 /** Controllers on the walk (standard layout). `read` takes what the browser lists and says what is held and what was just pressed. Pure. */
-const PRESSED = Object.freeze({ act: 2, view: 3, map: 8, menu: 9, lamp: 12 });
+const PRESSED = Object.freeze({ act: 2, view: 3, map: 8, menu: 9, lamp: 12, cheer: 13, wave: 14, clap: 15 });
 const HELD = Object.freeze({ jump: [0], dive: [1], run: [7, 10] });
 const DEAD = 0.16;
 

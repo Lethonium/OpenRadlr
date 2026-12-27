@@ -155,7 +155,8 @@ export class World {
   // Steps and strokes reported by the person's body.
   hearBody(P) {
     P.rig.onEvent = (e, d = {}) => {
-      if (e === 'step') this.sound('step', { pos: P.pos, surface: P.surface, run: P.mode === 'run', side: d.side });
+      if (e === 'clap') this.sound('clap', { pos: P.pos });
+      else if (e === 'step') this.sound('step', { pos: P.pos, surface: P.surface, run: P.mode === 'run', side: d.side });
       else if (e === 'stroke') { if (!P.under) { this.sound('stroke', { pos: P.pos }); this.ripple(P.pos.x - Math.sin(P.yaw) * 0.7, P.pos.z - Math.cos(P.yaw) * 0.7, 0.5, 0.35); } }
       else if (e === 'paddle' && P.boat) this.paddleFx(P.boat, d.side ?? P.side);
     };

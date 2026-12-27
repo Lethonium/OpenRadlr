@@ -15,12 +15,18 @@ test("where a walker is decides their situation", () => {
 });
 
 test("a swimmer on a touch screen can rise and dive", () => {
-  assert.deepEqual(touchButtons({ swim: true }), { jump: "rise", dive: true, lamp: false });
+  assert.deepEqual(touchButtons({ swim: true }), { jump: "rise", dive: true, lamp: false, emotes: false });
 });
 
 test("on foot the button jumps, on the bicycle it rings", () => {
   assert.equal(touchButtons({}).jump, "jump");
   assert.equal(touchButtons({ bike: {} }).jump, "bell");
+});
+
+test("gestures are for people on foot, on a bench too", () => {
+  assert.equal(touchButtons({}).emotes, true);
+  assert.equal(touchButtons({ sitting: {} }).emotes, true);
+  for (const busy of [{ swim: true }, KAYAK, { bike: {} }, { trans: {} }]) assert.equal(touchButtons(busy).emotes, false);
 });
 
 test("no jumping out of a boat, off a bench or while climbing", () => {

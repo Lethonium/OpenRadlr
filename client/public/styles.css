@@ -8589,6 +8589,36 @@ body.working-out #paddles {
   top: calc(var(--gap) + 56px);
 }
 
+.walk-emotes {
+  position: relative;
+}
+
+.walk-emote-tray {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+}
+
+.walk-emote-tray[hidden] {
+  display: none;
+}
+
+.walk-emote {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 18px 0 12px;
+  border-radius: 12px;
+  color: var(--hud-text);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .walk-round {
   width: 68px;
   height: 68px;
@@ -8603,6 +8633,7 @@ body.working-out #paddles {
   display: none;
 }
 
+.walk-emote svg,
 .walk-round svg {
   width: 28px;
   height: 28px;

@@ -73,8 +73,9 @@ resuming withdraws the rider from their previous event and race.
 | `resume` | – | ride on after a pause |
 | `workout` | `exercise`: `squats` \| `situps` \| `pushups` \| `jumping_jacks` \| `plank` \| `burpees` \| `sun_salutation` \| `forward_fold` \| `downward_dog` \| `cobra` \| `child_pose` \| `low_lunge` \| `pigeon` \| `null`, `side`?: `right` \| `left` | the exercise being done now, or `null` for rest; `side` applies to the sided poses `low_lunge` and `pigeon` only (default `right`; dropped for any other exercise or rest; an unknown one gets `unknown_side`); only for a `workout` rider (others get `not_in_workout`, an unknown id `unknown_exercise`). A workout rider gets `in_workout` for `input`, `start_race`, `join_race`, `join_event`, `turn`, `create_vehicle`, `board_vehicle`, `pause` and `resume`; `telemetry` is ignored |
 | `chat` | `text` (≤ 200 chars) | at most 5 in a row, then one every 2 s. Offensive words are masked with `*` (as in rider names), see [Moderation](#moderation) |
-| `cheer` | `rider_id` | a friendly "nice ride" for one other human rider on the same map, or in the same studio room (#260); no reply. 5 in a row, then one every 10 s (`cheer_rate_limited`). Cheers for oneself, bots, riders of other apps and unknown riders are dropped |
+| `cheer` | `rider_id` | a friendly "nice ride" for one other human rider on the same map, or in the same studio room (#260); no reply. 5 in a row, then one every 10 s (`cheer_rate_limited`). Cheers for oneself, bots, riders of other apps and unknown riders are dropped. People on foot send it too, with the same limit |
 | `report` | `rider_id`, `reason`: `chat` \| `name` \| `other` | reports another human rider to the operator; no reply. 3 in a row, then one every 20 s (`report_rate_limited`). See [Moderation](#moderation) |
+| `report_walker` | `walker_id`, `reason` as in `report` | reports somebody on foot (`walkers[].id`, counted apart from the riders' ids); only from a rider, no reply, and it shares the limit of `report` |
 | `leave` | – | leaving on purpose: the rider is removed at once and the server closes the connection |
 | `stay` | – | answer to an `afk_warning` that has `can_stay`; ignored when no warning is open or it is the final one. Leave now in that warning sends `leave` |
 | `roam_join` | `name`, `route_id`, `look`? | instead of `join`: enters the world of `route_id` on foot, see [People on foot](#people-on-foot) |
@@ -107,7 +108,7 @@ omitted from state. Clients derive a bot’s tan from its `style`.
 | `walkers` | `walkers[]` (`id`, `name`, `look`?, `x`, `y`, `z`, `yaw`, `mode`, `speed`): the people on foot in your world, without yourself, at most 100 (to walkers the nearest first) — about 10 times a second while there are any, and one empty list after the last has gone. To walkers, and to riders who asked for it with the `walkers` feature |
 | `afk_warning` | `leave_in_s` (the answer window), `can_stay` (false on the final warning) — see the paragraph on timeouts above |
 | `chat` | `rider_id`, `name`, `text` |
-| `cheer` | `rider_id`, `name`: this rider cheers for you; sent to you alone. The client shows nothing from blocked riders, or at all when the rider turned cheers off |
+| `cheer` | `rider_id` or `walker_id` (one of the two), `name`: this rider, or somebody on foot, cheers for you; sent to you alone. The client shows nothing from blocked riders, or at all when the rider turned cheers off |
 | `error` | `code`, `message` |
 | `pair_code` | `code` (6 characters), `expires_in_s` (300): the code for the screen the connection offered; a new `pair_offer` replaces it |
 | `paired` | `key`, `name` (the name the tablet offered): the screen the phone is now paired with |
@@ -274,8 +275,8 @@ and `z` are metres in the client's world (at most 20,000 from its middle), `yaw`
 of `a-z_`, `speed` metres per second, cut to 0–30. A message outside these limits is dropped without a reply.
 Our client sends one when something changed, at most ten a second, and one a second as a sign of life; its modes
 are `stand`, `walk`, `run`, `jump`, `swim`, `tread`, `sit`, `ride` (one of the bay's bicycles), `paddle` (the kayak;
-`speed` 1 while paddling) and `sail` (the catamaran; `speed` is how much sail stands, 0–1). Clients show an unknown
-mode as standing. `leave` or a closed connection takes the walker out at once.
+`speed` 1 while paddling), `sail` (the catamaran; `speed` is how much sail stands, 0–1), and the gestures `wave`, `clap` and `cheer`,
+made standing. Clients show an unknown mode as standing. A gesture near a rider also sends that rider a `cheer`. `leave` or a closed connection takes the walker out at once.
 
 ### Pace partners
 
@@ -447,7 +448,7 @@ AFK warnings added `afk_warning`, `stay` and `afk_timeout` within version 2.
 Reconnecting (#73) added `leave`, `resume_token` and `resume` in `join`,
 `resume_token` in `joined` and `grace_s` in `welcome` within version 2. An
 older client that never sends `leave` is kept for `grace_s` after it leaves.
-People on foot added `roam_join`, `roam`, `roaming`, `walkers` and the `walkers` feature of `join` within version 2.
+People on foot added `roam_join`, `roam`, `roaming`, `walkers`, `report_walker`, `cheer.walker_id` and the `walkers` feature of `join` within version 2.
 The spin studio's road view (`join.features` with `studio_riders`, `riders[].studio`, `studio_state.road_riders` and `studio.rooms` in `/api/info`) was added within version 2.
 Scheduled events (#46) added `join_event`, `leave_event`, `state.event`, the
 `event_*` game events, `level_w` in `join` and `now_s` and `events` in
@@ -483,6 +484,7 @@ What App Store guideline 1.2 asks of an app with chat: a filter, a way to report
 - **Report**: `report` names another human rider and a reason. The server writes it to its log with both riders'
   names and the reported rider's last 5 chat lines as the server saw them (not text from the reporter), at `WARN`
   level under the target `openradlr::report`. A rider who left can still be reported for 5 minutes, with what they
-  said. Reports about oneself, bots and unknown riders are dropped. See [Deployment](deploy.md#reports).
+  said. Reports about oneself, bots and unknown riders are dropped.
+  `report_walker` does the same for somebody on foot, who has a name but no chat; the line then says `on_foot=true`. See [Deployment](deploy.md#reports).
 - **Block**: on the device. The client keeps blocked names (`openradlr.blocked`) and hides their chat and cheers; nothing goes
   to the server.

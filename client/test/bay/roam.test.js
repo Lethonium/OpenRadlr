@@ -15,6 +15,7 @@ for (const [what, more, mode, speed] of [
   ["resting in the kayak", { boat: { sits: "stern" }, mode: "paddle", active: false }, "paddle", 0],
   ["sailing with half the sail up", { boat: { sits: "helm", sail: 0.5 }, mode: "helm" }, "sail", 0.5],
   ["climbing aboard", { boat: { sits: "helm", sail: 0 }, trans: {}, mode: "board", speed: 0 }, "stand", 0],
+  ["waving", { mode: "stand", speed: 0, gesture: "wave" }, "wave", 0],
   ["cycling", { mode: "ride", speed: 5 }, "ride", 5],
   ["something the others have no picture of", { mode: "climb", speed: 0 }, "stand", 0],
 ]) {

@@ -54,3 +54,16 @@ test("who turns from one route onto the other stands on the new one", () => {
   assert.equal([...all.places].length, 1);
   assert.ok(Math.hypot(railOf(all, 0).x - place.x, railOf(all, 0).z - place.z) < 3);
 });
+
+/** Riders on the bay's route, `metres` along it, and somebody standing at 900 m. */
+const passing = (...riders) => {
+  const all = people();
+  all.setRiders(riders.map(([metres, more], i) => ({ ...rider(i + 1, "bay", metres), ...more })));
+  return all.riderNear(wayOf("bay").placeAt(900));
+};
+
+test("the rider next to a walker is the nearest one", () => assert.equal(passing([930], [905], [880]).id, 2));
+
+test("a rider far down the road is not next to a walker", () => assert.equal(passing([1200]), null));
+
+test("a human rider comes before a nearer bot", () => assert.deepEqual([passing([902, { is_bot: true }], [915]).id, passing([902, { is_bot: true }]).id], [2, 1]));

@@ -24,7 +24,7 @@ function setup() {
   const hud = new WalkHud(root, {
     onCommand: (name) => said.push(name),
     onHold: () => {},
-    t: (key) => key,
+    t: (key, values) => (values ? `${key} ${Object.values(values)}` : key),
     tn: (key, n) => `${n} ${key}`,
     timers: { setTimeout: (run) => timers.push(run), clearTimeout: (id) => (timers[id - 1] = null) },
   });
@@ -32,7 +32,7 @@ function setup() {
 }
 
 test("the page has every part the walk writes to", () => {
-  for (const name of ["view", "labels", "people", "status", "prompt", "prompt-text", "keys", "sail", "sail-course", "sail-amount", "wind", "jump", "dive", "lamp", "stick", "knob", "notice", "map", "map-canvas", "menu"]) {
+  for (const name of ["view", "labels", "people", "status", "prompt", "prompt-text", "keys", "sail", "sail-course", "sail-amount", "wind", "jump", "dive", "lamp", "emotes", "emote-tray", "stick", "knob", "notice", "map", "map-canvas", "menu"]) {
     assert.ok(section.includes(`data-walk="${name}"`), name);
   }
 });
@@ -80,4 +80,31 @@ test("a notice goes by itself, and a second one stays its full time", () => {
   assert.equal(part("notice").textContent, "walk.notice.openSea");
   timers[1]();
   assert.equal(part("notice").hidden, true);
+});
+
+test("a notice can name somebody", () => {
+  const { hud, part } = setup();
+  hud.notice("cheered", { name: "Anna" });
+  assert.equal(part("notice").textContent, "walk.notice.cheered Anna");
+});
+
+const FOOT = { jump: "jump", dive: false, lamp: false, emotes: true };
+
+test("the hand opens the gestures, and choosing one closes them", () => {
+  const { hud, part, root, said } = setup();
+  const press = (what) => root.fire("click", { target: { closest: () => ({ dataset: { walkDo: what } }) } });
+  hud.buttons(FOOT);
+  assert.equal(part("emote-tray").hidden, true);
+  press("emotes");
+  assert.deepEqual([part("emote-tray").hidden, part("emotes").getAttribute("aria-expanded")], [false, "true"]);
+  press("clap");
+  assert.deepEqual([part("emote-tray").hidden, said], [true, ["clap"]]);
+});
+
+test("in the water the hand and its gestures go", () => {
+  const { hud, part, root } = setup();
+  hud.buttons(FOOT);
+  root.fire("click", { target: { closest: () => ({ dataset: { walkDo: "emotes" } }) } });
+  hud.buttons({ ...FOOT, emotes: false });
+  assert.deepEqual([part("emotes").hidden, part("emote-tray").hidden], [true, true]);
 });

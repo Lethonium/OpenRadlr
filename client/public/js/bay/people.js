@@ -4,6 +4,7 @@
  */
 import * as THREE from "../../bay/lib/three.module.min.js";
 import { createBike } from "../../bay/src/bike-model.js";
+import { EMOTES } from "../../bay/src/emotes.js";
 import { figureOf } from "./figure.js";
 import { Rail, groundOf } from "./rail.js";
 import { Trail } from "./roam.js";
@@ -16,6 +17,8 @@ const NAME_M = 70;
 const CALM_M = 40;
 /** Walkers are shown this much late, between two of their messages (seconds). */
 const LATE_S = 0.22;
+/** Riders this near see what a walker does for them (metres). */
+const MEET_M = 40;
 const WHEEL_M = 0.345;
 const KAYAK = "#2a6fb0";
 const HEAD_M = { swim: 0.7, tread: 0.7, paddle: 1.5, sail: 2.3 };
@@ -70,10 +73,28 @@ export class People {
       const way = on(rider);
       const other = this.#other(`r${rider.id}`, "ride", rider, seen);
       if (other.rail?.way !== way) other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
+      // Nobody reads a bot's cheers, and those for a rider of another app don't arrive.
+      Object.assign(other, { id: rider.id, bot: Boolean(rider.is_bot || rider.app) });
       other.rail.tell({ s: (rider.distance * way.length) / (lengths[rider.route] ?? this.#lengths[rider.route] ?? way.length), lane: rider.lane, speed: rider.speed, power: rider.power });
     }
     this.#forget("ride", seen);
     this.counts.riding = here.length;
+  }
+
+  /**
+   * The rider a walker at `at` waves to: the nearest one, people before bots. Their place goes on moving with them.
+   * @returns {{id: number, name: string, bot: boolean, x: number, z: number} | null}
+   */
+  riderNear(at) {
+    let best = null;
+    let bestM = Infinity;
+    for (const other of this.#others.values()) {
+      if (!other.rail) continue;
+      const away = Math.hypot(other.rail.x - at.x, other.rail.z - at.z);
+      const rank = away + (other.bot ? MEET_M : 0);
+      if (away < MEET_M && rank < bestM) [best, bestM] = [other, rank];
+    }
+    return best;
   }
 
   /** The other walkers, as the server lists them. */
@@ -140,6 +161,7 @@ export class People {
       (rig) => {
         other.coming = false;
         const body = { rig, avatar };
+        rig.onEvent = (event) => event === "clap" && this.#world.sound("clap", { pos: rig.object.position });
         if (this.#others.get(other.key) === other && !other.body && other.figure.avatar === avatar) other.body = body;
         else this.#park(body);
       },
@@ -224,7 +246,7 @@ export class People {
     else {
       body.rig.object.position.set(other.x, other.y, other.z);
       body.rig.object.rotation.set(0, other.yaw, 0, "YXZ");
-      state = { mode, speed: other.speed, turn: 0 };
+      state = { mode: EMOTES[mode]?.move ?? mode, speed: other.speed, turn: 0 };
     }
     if (!moves) return;
     body.rig.setState({ ground: null, gaze: null, ...state });
