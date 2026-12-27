@@ -1,6 +1,9 @@
 # Protocol (version 2)
 
 JSON text frames over a WebSocket at `/ws`. Every message has a `type`.
+On a server that requires Strava, `/ws?rider=<id>` names which rider of a shared
+browser joins; without it, it is the first one
+([ADR 53](adr/0053-strava-session-per-rider.md)).
 Distances are metres, speeds m/s, power watts, times seconds, grades percent.
 
 ## Handshake
