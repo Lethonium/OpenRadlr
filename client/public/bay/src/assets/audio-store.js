@@ -71,4 +71,6 @@ export function openStore(user, sliceMs, world = 'bay') {
   for (const s of [...stores.values()]) if (s.world !== world && !s.users.size) s.drop();
   let s = stores.get(world); if (!s) stores.set(world, (s = new Store(sliceMs, world))); s.users.add(user); return s;
 }
+/** Drops every bank that nobody uses. */
+export function forgetSounds() { for (const s of [...stores.values()]) if (!s.users.size) s.drop(); }
 export const storeWorlds = () => [...stores.keys()]; // for tests: which banks are in memory

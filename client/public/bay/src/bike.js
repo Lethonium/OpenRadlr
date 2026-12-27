@@ -8,6 +8,8 @@ export class Bicycle {
   ground(x, z, y) { return Math.max(this.W.hf.heightAt(x, z), this.W.col.topAt(x, z, y + STEP + 0.06).y); }
   wheels(yaw = this.yaw) { const f = [-Math.sin(yaw), -Math.cos(yaw)], P = this.pos; return [[P.x - f[0] * BIKE.zf, P.z - f[1] * BIKE.zf], [P.x - f[0] * BIKE.zr, P.z - f[1] * BIKE.zr]]; }
   settle(from = 40) { const y = Math.max(this.W.hf.heightAt(this.pos.x, this.pos.z), this.W.col.topAt(this.pos.x, this.pos.z, from).y); this.pos.y = y; const [a, b] = this.wheels(), ya = this.ground(...a, y), yb = this.ground(...b, y); this.pos.y = (ya + yb) / 2; this.pitch = Math.atan2(ya - yb, BIKE.zr - BIKE.zf); this.show(0); }
+  // Its land has been built anew: where nobody has moved it on whatever stands there now, else at the height it was left at, on a bridge or below.
+  settleAgain() { const { pos, home } = this; this.settle(pos.x === home.x && pos.z === home.z ? 40 : pos.y + 1.5); }
   put(x, z, yaw, y) { this.pos.set(x, 0, z); this.yaw = yaw; this.v = 0; this.settle(y == null ? 40 : y + 0.6); }
   near(P) { const d = Math.hypot(P.pos.x - this.pos.x, P.pos.z - this.pos.z); return Math.abs(P.pos.y - this.pos.y) < 1.3 ? d : 99; }
   mount(P) { this.rider = P; P.bike = this; P.vel.set(0, 0, 0); this.k = 0; this.dir = 1; this.v = 0; P.swim = false; this.W.sound('step', { pos: this.pos, surface: 'gravel' }); P.idleLook = 9; }

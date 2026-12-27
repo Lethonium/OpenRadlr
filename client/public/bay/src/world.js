@@ -74,7 +74,7 @@ export class World {
     this.water = this.parts.water; this.col = new Colliders(Object.values(this.parts).flatMap((p) => p.colliders || []));
     this.areas = new AreaHost({
       loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, sort: Colliders.sorted, keep: [def.id], build: (id, made) => (areaOf(id).finished ? buildFinished : buildPlain)(ctx, areaOf(id), made, this.parts),
-      show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); for (const b of this.bikes) if (!b.rider && areaAt(b.pos.x, b.pos.z)?.id === id) b.settle(); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
+      show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); for (const b of this.bikes) if (!b.rider && areaAt(b.pos.x, b.pos.z)?.id === id) b.settleAgain(); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
     });
     this.shown = new Map(); const own = fields.water; this.waterOf = (id) => (id === def.id ? own : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.farThings.setNear(id, near); this.shown.get(id)?.setNear(near); } });
     this.moorBoats(); this.bikes = [...def.bikes, ...BIKES, ...PORT_BIKES, ...LANDING_BIKES, ...HARBOUR_BIKES].map((b) => new Bicycle(this, b)); this.initDrops();
@@ -191,6 +191,9 @@ export class World {
   sound(name, opts) { this.audio?.trigger(name, opts); }
   notice(id) { this.o.onNotice?.(id); }
   /** Browsers allow sound only after a click or a key press: call this from one. */
+  /** Whether the browser lets the sound through. */
+  get audible() { return this.audio?.ctx?.state === 'running'; }
+  hush() { this.audio?.suspend(); }
   wake() { this.heard = true; Promise.resolve(this.audio?.resume()).catch(() => {}); }
   /** @param {{muted: boolean, level: number}} volume level: 0-1 */
   setVolume({ muted, level }) { const A = this.audio; if (!A || (A.muted === muted && this.level === level)) return; A.muted = muted; this.level = level; A.setVolume(level); }
@@ -248,9 +251,9 @@ export class World {
   // --- running by itself (a walk; a ride draws the frames it wants) --------------------
   run() {
     if (this.running) return; this.running = true; this.pacer.reset(); if (this.heard) this.audio?.resume();
-    const loop = (t) => { if (!this.running) return; requestAnimationFrame(loop); if (this.o.due && !this.o.due(t)) return; this.pacer.limitTo(this.o.limit?.() ?? null); const dt = this.pacer.step(t); if (dt) this.frame(dt); }; requestAnimationFrame(loop);
+    const loop = (t) => { if (!this.running) return; this.next = requestAnimationFrame(loop); if (this.o.due && !this.o.due(t)) return; this.pacer.limitTo(this.o.limit?.() ?? null); const dt = this.pacer.step(t); if (dt) this.frame(dt); }; this.next = requestAnimationFrame(loop);
   }
-  pause() { this.running = false; this.audio?.suspend(); }
+  pause() { this.running = false; if (this.next) cancelAnimationFrame(this.next); this.next = 0; this.hush(); }
 
   /** Gives everything back; a world that is still loading stops at its next step first. */
   async quit() {

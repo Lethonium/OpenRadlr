@@ -161,10 +161,12 @@ export class Player {
     this.mode = !this.grounded && this.air > 0.08 ? 'jump' : v < 0.13 || this.blocked > 0.35 ? 'stand' : v < 2.6 ? 'walk' : 'run'; this.speed = this.mode === 'stand' && (!moving || this.blocked > 0.35) ? 0 : v;
     if (g < -0.05 && !this.onDeck && v > 0.4 && (this.wadeT = (this.wadeT || 0) - dt) <= 0) { this.wadeT = 0.22; W.ripple(this.pos.x, this.pos.z, 0.25, 0.35); }
   }
+  // Nobody swims out to sea without end; said once each time.
+  keepIn() { const W = this.W, x = this.pos.x, z = this.pos.z; W.def.bound(this.pos); const out = x !== this.pos.x || z !== this.pos.z; if (out && !this.told) W.notice('farOut'); this.told = out || (this.told && Math.hypot(x - this.toldX, z - this.toldZ) < 60); if (out) { this.toldX = x; this.toldZ = z; } }
   stepSwim(dt, k, f, s) {
     const W = this.W; this.dive ??= 0; if (k.jump && this.dive > -0.12 && (this.reach = (this.reach || 0) + dt) > 0.25) { this.reach = 0; const c = this.findClimb(); if (c) { this.climb(c); return; } } const under = this.dive < -0.5, w = this.wish(f, s, _w), pitchMove = under || this.camPitch < -0.55 ? f * Math.sin(this.camPitch) : 0; const flat = under ? Math.cos(this.camPitch) : 1, sp = k.run ? 1.9 : 1.15;
     this.vel.x = damp(this.vel.x, w.x * sp * flat, 2.4, dt); this.vel.z = damp(this.vel.z, w.z * sp * flat, 2.4, dt); let vy = (k.jump ? 1.1 : 0) - (k.dive ? 1.2 : 0) + pitchMove * sp; if (!vy) vy = this.dive < -0.02 ? 0.12 : 0; this.vel.y = damp(this.vel.y, vy, 3, dt);
-    const was = this.dive; this.dive += this.vel.y * dt; this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; W.col.push(this.pos, 0.38, this.dive - 0.5, this.dive + 0.35); const g = W.hf.heightAt(this.pos.x, this.pos.z); this.dive = clamp(this.dive, Math.min(-0.0001, g + 0.45), 0); if (this.dive === 0 && this.vel.y > 0) this.vel.y = 0;
+    const was = this.dive; this.dive += this.vel.y * dt; this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; W.col.push(this.pos, 0.38, this.dive - 0.5, this.dive + 0.35); this.keepIn(); const g = W.hf.heightAt(this.pos.x, this.pos.z); this.dive = clamp(this.dive, Math.min(-0.0001, g + 0.45), 0); if (this.dive === 0 && this.vel.y > 0) this.vel.y = 0;
     if ((was < -0.35) !== (this.dive < -0.35)) { W.ripple(this.pos.x, this.pos.z, 0.8, 0.7); W.sound(this.dive < was ? 'splashIn' : 'splashOut', { pos: this.pos, strength: 0.5 }); }
     this.pos.y = this.dive + (this.dive > -0.2 ? W.waterAt(this.pos.x, this.pos.z) : 0); const v = Math.hypot(this.vel.x, this.vel.z); this.speed = Math.hypot(v, this.vel.y * 0.7);
     if (g > -SWIM_DEPTH + 0.12 && this.dive > -0.9) { this.swim = false; this.pos.y = g; this.grounded = true; this.vel.y = 0; W.sound('splashOut', { pos: this.pos, strength: 0.6 }); }

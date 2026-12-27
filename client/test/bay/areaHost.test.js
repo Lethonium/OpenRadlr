@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AreaHost } from "../../public/bay/src/island/areaHost.js";
+import { AreaHost, RETRY_S } from "../../public/bay/src/island/areaHost.js";
 import { Slices } from "../../public/bay/src/island/slices.js";
 
 const settle = () => new Promise((done) => setImmediate(done));
 const AT = { bay: [0, 0], west: [-300, 0], village: [-1280, 0] }; // in the bay's middle; 340 m before the village; in its middle
 
-/** A host whose loads are answered by hand (`answer`, `refuse`) and whose doings are written down in `log`. */
+/** A host with a clock of its own (`clock.s`) whose loads are answered by hand (`answer`, `refuse`) and whose doings are written down in `log`. */
 function setup() {
+  const clock = { s: 0 };
   const log = [];
   const waiting = new Map();
   const loader = {
@@ -22,6 +23,7 @@ function setup() {
   };
   const host = new AreaHost({
     loader,
+    now: () => clock.s,
     build,
     slices: new Slices({ now: () => 0 }),
     ground: { add: (id, field) => log.push(`ground ${field}`), remove: (id) => log.push(`no ground ${id}`) },
@@ -33,7 +35,7 @@ function setup() {
   const answer = async (id) => { waiting.get(id).resolve({ id }); await settle(); host.run(); await settle(); };
   const refuse = async (id) => { waiting.get(id).reject(new Error("no memory")); await settle(); };
   const go = (place) => host.update(...AT[place], 0);
-  return { host, log, answer, refuse, go };
+  return { host, log, answer, refuse, go, clock };
 }
 
 test("an area is loaded, built, solid and then shown", async () => {
@@ -107,7 +109,7 @@ test("an area made anew goes first and then comes back", async () => {
   assert.equal(there, true);
 });
 
-test("a load that fails is tried again only when the area is wanted anew", async () => {
+test("a load that fails is tried again when the area is wanted anew, not at once", async () => {
   const { log, refuse, go } = setup();
   go("west");
   await refuse("village");
@@ -116,6 +118,27 @@ test("a load that fails is tried again only when the area is wanted anew", async
   go("bay");
   go("west");
   assert.deepEqual(log, ["load village", "load village"]);
+});
+
+test("who stays near an area that failed gets it after a while, each time later", async () => {
+  const { host, log, answer, refuse, go, clock } = setup();
+  const loads = () => log.filter((line) => line === "load village").length;
+  go("west");
+  await refuse("village");
+  clock.s = RETRY_S - 0.1;
+  go("west");
+  assert.equal(loads(), 1);
+  clock.s = RETRY_S;
+  go("west");
+  assert.equal(loads(), 2);
+  await refuse("village");
+  clock.s = 2 * RETRY_S;
+  go("west");
+  assert.equal(loads(), 2);
+  clock.s = 3 * RETRY_S;
+  go("west");
+  await answer("village");
+  assert.deepEqual(host.held, ["bay", "village"]);
 });
 
 test("the land around a place is complete when all of it is there, also before anybody asked for it", async () => {

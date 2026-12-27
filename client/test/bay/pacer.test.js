@@ -25,7 +25,7 @@ function hold(fps, hz, { seconds = 30, late = () => false } = {}) {
 }
 const sum = (list) => list.reduce((total, value) => total + value, 0);
 
-for (const [fps, hz] of [[30, 60], [30, 120], [60, 120], [60, 144], [120, 144]]) {
+for (const [fps, hz] of [[30, 60], [30, 72], [30, 75], [30, 85], [30, 120], [60, 60], [60, 72], [60, 75], [60, 85], [60, 120], [60, 144], [120, 144]]) {
   test(`a frame rate held at ${fps} on a ${hz} Hz screen is no slow device: the picture stays sharp`, () => {
     assert.deepEqual(hold(fps, hz).P.scales.filter((scale) => scale < 0.72), []);
   });
@@ -36,10 +36,32 @@ for (const [fps, hz] of [[30, 60], [30, 120], [60, 120], [60, 144], [120, 144]])
   });
 }
 
-test("a device too slow for the rate it is held at still draws fewer pixels", () => {
-  const { P } = hold(30, 60, { late: (refresh) => refresh % 4 !== 0 });
-  assert.ok(P.scales.some((scale) => scale < 0.72));
-});
+for (const [fps, every] of [[30, 4], [60, 2]]) {
+  test(`a device too slow for the ${fps} it is held at still draws fewer pixels`, () => {
+    const { P } = hold(fps, 60, { late: (refresh) => refresh % every !== 0 });
+    assert.ok(P.scales.some((scale) => scale < 0.72));
+  });
+}
+
+for (const hz of [75, 144, 165]) {
+  test(`a limit of 30 set during a ride on a ${hz} Hz screen draws 30 at once`, () => {
+    const pacer = new Pacer(pipeline(), { scale: 0.72, minScale: 0.5 });
+    const cap = new FrameCap(null);
+    const run = (from, seconds, fps) => {
+      cap.limitTo(fps);
+      let drawn = 0;
+      for (let refresh = from * hz; refresh < (from + seconds) * hz; refresh++) {
+        const now = 1000 + (refresh * 1000) / hz;
+        if (!cap.due(now)) continue;
+        pacer.limitTo(fps);
+        if (pacer.step(now)) drawn++;
+      }
+      return drawn / seconds;
+    };
+    run(0, 20, null);
+    assert.ok(Math.abs(run(20, 4, 30) - 30) < 1.5);
+  });
+}
 
 test("without a limit the pacer goes back to its own rate", () => {
   const pacer = new Pacer(pipeline(), { scale: 0.72, minScale: 0.5 });

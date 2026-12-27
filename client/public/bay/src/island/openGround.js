@@ -7,6 +7,8 @@ import { FAR, IslandGround } from './ground.js';
 import { ROCK, SHRUB, TREE, unpack } from './packed.js';
 import { SeaLayers } from './seaLayers.js';
 const all = (list, form) => { const steps = unpack(list, form); let step; while (!(step = steps.next()).done); return step.value; };
+/** Lets go of the land kept for the next world on the islands: about 60 MB that no other world has a use for. */
+export const forgetGround = () => kept.clear();
 const kept = new Map(); // the same for every world, so a ride after a walk need not load them again
 
 /**
