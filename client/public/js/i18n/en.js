@@ -1987,7 +1987,7 @@ export default {
   "walk.sail.across": "Wind from the side",
   "walk.sail.behind": "Wind from behind",
   "walk.sail.downwind": "Straight before the wind",
-  "walk.notice.mast": "The mast is too high for the bridge.",
+  "walk.notice.mast": "The mast is too high to go under this.",
   "walk.notice.openSea": "Open sea ahead: the wind takes you back to the bay.",
   "walk.notice.farOut": "Open sea ahead: nobody swims any farther.",
   "bay.step.modules": "Opening the islands",

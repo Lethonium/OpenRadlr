@@ -91,6 +91,15 @@ const { from: TIMBER, to: BEHIND } = FOREST_LANE.bridge;
 lay('climb', CLIMB, () => 'asphalt'); lay('crossing', CROSSING, crossingKind); lay('forest-lane', FOREST_LANE, (s) => (s >= TIMBER && s <= BEHIND ? 'bridge' : 'lane')); lay('beach-lane', BEACH_LANE, (s) => (BEACH_LANE.bridges.some(({ from, to }) => s >= from && s <= to) ? 'bridge' : 'lane'));
 for (const [road, way] of [['forest-round', FOREST_ROUND], ['forest-east-way', FOREST_EAST], ['beach-round', BEACH_ROUND]]) lay(road, way, () => 'lane');
 
+/** Where Island Hopping (js/bay/hoppingLoop.js) turns from one way onto another its riders cut the corner; there the ground is the way's too. road, s: whose corner it is; [x, z, y][] along the cut. */
+const CORNERS = [
+  { road: 'forest-lane', s: FOREST_LANE.length, places: [[-223.24, 1436.64, 17.59], [-223.38, 1438.63, 17.66], [-224.08, 1440.49, 17.74], [-225.47, 1441.9, 17.81], [-227.29, 1442.7, 17.87]] },
+  { road: 'forest-east-way', s: 0, places: [[63.16, 1576.56, 17.74], [64.31, 1574.93, 17.76], [65.69, 1573.49, 17.78], [67.23, 1572.21, 17.8], [68.87, 1571.07, 17.82], [70.58, 1570.03, 17.84], [72.33, 1569.07, 17.85], [74.12, 1568.18, 17.86], [75.94, 1567.35, 17.87], [77.78, 1566.55, 17.89], [79.63, 1565.79, 17.9]] },
+  { road: 'beach-lane', s: BEACH_LANE.length, places: [[1263.4, 1383.67, 3.85], [1265.27, 1382.96, 3.87], [1267.24, 1382.68, 3.89], [1269.21, 1382.95, 3.89], [1271.01, 1383.79, 3.9]] },
+  { road: 'beach-lane', s: BEACH_LANE.length, places: [[1266.05, 1375.04, 3.93], [1266.54, 1376.97, 3.92], [1266.5, 1378.96, 3.91], [1265.84, 1380.83, 3.89], [1264.65, 1382.43, 3.87]] },
+];
+for (const { road, s, places } of CORNERS) lay(road, { points: places.map(([x, z, y]) => ({ x, z, y, s })) }, () => 'lane');
+
 const found = { d: 0, s: 0, y: 0, half: ROAD_HALF, road: 'climb' }; // handed out again and again
 function measure({ a, b, road, half }, x, z) {
   const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)), u = x - a.x - dx * t, v = z - a.z - dz * t, d = Math.sqrt(u * u + v * v); // asked so often that Math.hypot is too slow

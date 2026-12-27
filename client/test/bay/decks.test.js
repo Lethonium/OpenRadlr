@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DECKS, deckOf, inTheWay, nearDeck } from "../../public/bay/src/worlds/bay/decks.js";
 import { openShape } from "../../public/bay/src/worlds/bay/ground.js";
 import { BRIDGE } from "../../public/bay/src/worlds/bay/layout.js";
+import { airUnder } from "../../public/bay/src/worlds/crossing/bridges.js";
 import { LOOP_LENGTH, heightAt, placeAt } from "../../public/js/bay/pathLoop.js";
 
 for (const deck of DECKS) {
@@ -63,4 +64,13 @@ test("riders go over the boardwalks at the height of their planks", () => {
     assert.ok(Math.abs(heightAt(s) - under) < 0.1, `${(heightAt(s) - under).toFixed(2)} m over the planks at ${s} m`);
   }
   assert.ok(metres > 200, `${metres} m`);
+});
+
+test("a sailor learns how much room is under a boardwalk's planks and ropes, and that beside it there is all of it", () => {
+  const { points, half } = deckOf("cove");
+  const { x, z, y, dx, dz } = points[80];
+  const at = (aside) => airUnder(x - dz * aside, z + dx * aside);
+  assert.ok(at(0) > 0 && at(0) < y);
+  assert.ok(at(half + 0.2) < y);
+  assert.equal(at(half + 1.5), Infinity);
 });

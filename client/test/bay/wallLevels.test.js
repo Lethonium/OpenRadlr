@@ -76,3 +76,10 @@ test("on a phone a wall keeps its stones as far as on a computer, only the fines
 test("other things keep to the phone's shorter distances", () => {
   assert.deepEqual([5, 10, 30].map((m) => levelAt(m, {})), [0, 1, 2]);
 });
+
+test("behind the last stones at a wall's end is stone, not the dark of its joints", () => {
+  const { position, color } = middle.attributes;
+  const dark = Array.from({ length: position.count }, (_, i) => i).filter((i) => color.getX(i) < 0.4);
+  assert.ok(dark.length > 0);
+  for (const i of dark) assert.ok(position.getX(i) > 0.06 && position.getX(i) < LONG - 0.06, `x ${position.getX(i)}`);
+});

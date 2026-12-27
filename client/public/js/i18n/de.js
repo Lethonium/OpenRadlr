@@ -1987,7 +1987,7 @@ export default {
   "walk.sail.across": "Wind von der Seite",
   "walk.sail.behind": "Wind schräg von hinten",
   "walk.sail.downwind": "Genau vor dem Wind",
-  "walk.notice.mast": "Der Mast ist zu hoch für die Brücke.",
+  "walk.notice.mast": "Der Mast ist zu hoch, um hier durchzufahren.",
   "walk.notice.openSea": "Hier beginnt das offene Meer: Der Wind bringt dich zurück in die Bucht.",
   "walk.notice.farOut": "Hier beginnt das offene Meer: Weiter hinaus schwimmt niemand.",
   "bay.step.modules": "Die Inseln werden geladen",

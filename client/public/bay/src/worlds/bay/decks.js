@@ -28,7 +28,7 @@ export const DECKS = Object.freeze([
   deck('slip', 1.4, bends([-161.6, 171.4], -151, [[9.7, 124]]), [[0, 1.8], [0.1, 1.98], [0.84, 3.76], [1, 3.76]]),
   deck('bridge', 1.45, [...bends([361.2, -242.64], 155.9, [[24.1, 48], [0, 47], [18, 45], [-18, 45], [0, 5]]).reverse(), ...bends([361.2, -242.64], -24.1, [[-65.8, 20.26], [142.6, 7]]).slice(1)], [[0, 16.55], [0.068, 16.52], [0.475, 9.25], [0.567, 7.42], [0.624, 6.6], [0.68, 6.3], [0.745, 6.3], [0.865, 8.85], [0.968, 9.62], [1, 9.06]]),
   deck('quay', 1.4, bends([434.6, -129], 88.8, [[0, 19], [13, 40]]), [[0, 2.98], [0.36, 3.02], [0.77, 4.62], [1, 4.74]]),
-  deck('cove', 1.4, bends([431.6, -90], 70, [[50, 11], [0, 14], [-270, 13]]), [[0, 4.72], [0.1, 4.85], [0.8, 4.8], [1, 3.6]]),
+  deck('cove', 1.4, bends([431.6, -90], 70, [[50, 11], [0, 14], [-270, 13]]), [[0, 4.72], [0.045, 4.62], [0.115, 4.6], [0.2, 4.85], [0.8, 4.8], [1, 3.6]]),
   deck('point', 1.4, bends([378, 285], -12, [[57.4, 14], [-294.8, 12], [57.4, 14]]), [[0, 12.05], [0.03, 12.3], [0.13, 13.15], [0.87, 13.15], [0.97, 12.3], [1, 12.05]]),
 ]);
 export const deckOf = (id) => DECKS.find((d) => d.id === id);
@@ -43,3 +43,5 @@ export function nearDeck(x, z) {
 }
 /** True for a thing that stands in a boardwalk: `reach` metres around x, z, its top at the height `top`. What lies below the planks may stay. */
 export const inTheWay = (x, z, reach, top) => { const { d, under } = nearDeck(x, z); return d < reach && top > under - 0.12; };
+/** Free height (m) over the sea under a boardwalk and its ropes, Infinity beside it. */
+export const deckAir = (x, z) => { const { d, under } = nearDeck(x, z); return d < 0.4 ? under - 0.4 : Infinity; };

@@ -1987,7 +1987,7 @@ export default {
   "walk.sail.across": "Vent de travers",
   "walk.sail.behind": "Vent arrière de biais",
   "walk.sail.downwind": "Plein vent arrière",
-  "walk.notice.mast": "Le mât est trop haut pour le pont.",
+  "walk.notice.mast": "Le mât est trop haut pour passer dessous.",
   "walk.notice.openSea": "Au-delà, c'est le large : le vent te ramène dans la baie.",
   "walk.notice.farOut": "Au-delà, c'est le large : personne ne nage plus loin.",
   "bay.step.modules": "Chargement des îles",
