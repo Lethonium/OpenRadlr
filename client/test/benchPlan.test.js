@@ -139,15 +139,15 @@ test("named spots replace the shares, clamped to the route", () => {
 });
 
 test("a bay run on a computer measures the bay's own levels", () => {
-  assert.deepEqual(benchVariants({ mode: "bay" }).map((v) => v.level), ["low", "medium", "high", "ultra"]);
+  assert.deepEqual(benchVariants({ mode: "bay" }).map((v) => v.level), ["medium", "high", "ultra"]);
 });
 
-test("a bay run on a touch device begins with the drawing made for it, then tries the fuller ones", () => {
-  assert.deepEqual(benchVariants({ mode: "bay", touch: true }).map((v) => v.level), ["mobile", "low", "medium"]);
+test("a bay run on a touch device measures the one drawing a ride there gets", () => {
+  assert.deepEqual(benchVariants({ mode: "bay", touch: true }).map((v) => v.level), ["mobile"]);
 });
 
 test("a bay level out of reach skips the ones above it", () => {
-  const run = recordVariant(startRun({ mode: "bay", touch: true, route: "bay", startedAt: "" }), { level: "mobile", crashed: true });
+  const run = recordVariant(startRun({ mode: "bay", route: "bay", startedAt: "" }), { level: "medium", crashed: true });
   assert.ok(run.results.slice(1).every((r) => r.skipped));
   assert.equal(finished(run), true);
 });

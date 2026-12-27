@@ -78,7 +78,7 @@ import { joinAtMetres } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
-import { BAY_ROUTE_ID, isBayRoute, loadBayRide, loadBayWalk } from "./bay/bayRoute.js";
+import { BAY_ROUTE_ID, bayCrash, isBayRoute, loadBayRide, loadBayWalk, slowBayAction, withoutLow } from "./bay/bayRoute.js";
 import { startPlace, walkStart, walkStartId } from "./bay/startPlace.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
@@ -422,6 +422,11 @@ function showCinematicHint() {
   $("start-graphics-hint").hidden = !isCinematicChoice($("start-graphics").value);
 }
 
+/** Below the worlds: the islands round the bay have no Low graphics, for whoever is on it. */
+function showWorldNote() {
+  $("world-note").hidden = !withoutLow(worldOf(pickRoute(routesOf(app.info), app.routeId)), rideLevel());
+}
+
 /** The start settings hide what the picked view doesn't use (`hiddenInMode`), like the ride's View page. */
 function showStartViewFields() {
   const mode = $("start-view").value;
@@ -440,7 +445,10 @@ function applyMenuViewSetting(kind, value) {
   else if (kind === "fps") setShowFps(Boolean(value));
   else if (kind === "maxFps") setMaxFps(value);
   if (kind === "view") showStartViewFields();
-  if (kind === "graphics") showCinematicHint();
+  if (kind === "graphics") {
+    showCinematicHint();
+    showWorldNote();
+  }
   if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
 }
 
@@ -1810,6 +1818,10 @@ function stepDownAfterCrash() {
   const stored = readSetting(QUALITY_KEY);
   if (!stored) return;
   const level = crashStepDown({ marker, level: qualityLevel(stored), auto: readSetting(QUALITY_AUTO_KEY) === "1", view: readSetting(VIEW_KEY) });
+  if (bayCrash(level, readSetting(ROUTE_KEY))) {
+    app.crashNotice = t("quality.crashBay");
+    return;
+  }
   if (level === "2d") {
     // Low crashed too: the map, which builds no 3D world, until the rider switches back.
     writeSetting(QUALITY_AUTO_KEY, "0");
@@ -1863,6 +1875,7 @@ function probeRideQuality(time) {
   // Gaps the rider's Max frame rate makes are no slow frames.
   const next = probe.frame(time, view.quality, activeFrameLimit());
   if (next === null) return;
+  if (isBayRoute(app.route?.id)) return slowOnBay(view);
   // Slow: fewer pixels first (live, no rebuild); at the floor the map for this ride and a lower level for the next.
   const action = slowFrameAction({ level: view.quality, share: view.pixelShare });
   if (action.share) {
@@ -1880,6 +1893,17 @@ function probeRideQuality(time) {
     setViewMode("map", { remember: false });
     notify(t("quality.nextRide", { level: t(GRAPHICS_LABELS[action.nextLevel]) }));
   }
+}
+
+/** Frames are slow on the islands round the bay: said once a ride, with a lower level for the next one where that helps. */
+function slowOnBay(view) {
+  if (app.slowBayRide === app.ride) return;
+  app.slowBayRide = app.ride;
+  const nextLevel = slowBayAction(view.quality, touchScreen());
+  if (!nextLevel) return notify(t("quality.bayTooSlow"));
+  writeSetting(QUALITY_KEY, nextLevel);
+  app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${nextLevel} from the next ride`); // i18n-ok: a performance log line
+  notify(t("quality.bayNext", { level: t(GRAPHICS_LABELS[nextLevel]) }));
 }
 
 /**
@@ -2682,6 +2706,7 @@ function renderStartMenu() {
     renderStartMenu();
   };
   renderPictureCards($("world-cards"), worldCards(riding ? worldsOf(routes) : []), world, (id) => pick(pickForWorld(routes, id, app.worldRoutes[id]).id));
+  showWorldNote();
   renderPictureCards($("go-cards"), go ? goCards() : [], go, (id) => {
     app.go = id;
     writeSetting(GO_KEY, id);
@@ -8479,6 +8504,7 @@ function setGraphics(choice) {
   writeSetting(QUALITY_AUTO_KEY, automatic ? "1" : "0");
   const level = automatic ? deviceQuality() : graphicsValue(choice);
   if (isCinematicChoice(level) && !cinematicRide()) notify(t("graphics.cinematicNote"));
+  if (isBayRoute(app.route?.id) && withoutLow("bay", level)) notify(t("world.bayNoLow"));
   // A new preference can leave the current world unchanged (studio or forced Cinematic).
   setQuality(level);
 }

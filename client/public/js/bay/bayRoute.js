@@ -11,12 +11,31 @@ const ISLAND_ROUTES = new Set([BAY_ROUTE_ID, "the-climb", "over-the-bridge", "fo
 
 export const isBayRoute = (routeId) => ISLAND_ROUTES.has(routeId);
 
-/** The bay's level for one of ours; a touch device gets the drawing made for phones and tablets ("mobile"). */
+/**
+ * The bay's level for one of ours; a touch device gets the drawing made for phones and tablets ("mobile"). There is no
+ * Low: these islands show more than the main one, so Medium is the least they are drawn with.
+ */
 export function bayQuality(level, touch) {
   if (touch) return "mobile";
   if (level === "cinematic") return "ultra";
-  return ["mobile", "low", "medium", "high", "ultra"].includes(level) ? level : "high";
+  if (level === "low") return "medium";
+  return ["mobile", "medium", "high", "ultra"].includes(level) ? level : "high";
 }
+
+/** Whether to say that this world has no Low: the rider is on it (picked, or a phone's automatic choice). */
+export const withoutLow = (world, level) => world === "bay" && level === "low";
+
+/**
+ * The level for the next ride after a slow one on the islands, or null where none would help: at Medium, and on a
+ * touch screen, whose drawing is the same at every level. There is no map to go to, and the engine lowers its own sharpness.
+ */
+export function slowBayAction(level, touch) {
+  if (touch) return null;
+  return { ultra: "high", high: "medium" }[level] ?? null;
+}
+
+/** Whether a crash's step down to the map (`crashStepDown`) came from the islands, which have no map to ride on. */
+export const bayCrash = (nextLevel, routeId) => nextLevel === "2d" && isBayRoute(routeId);
 
 /** The hour of the bay's sky for a time-of-day setting; "live" follows the clock. */
 export function bayHour(timeMode, now = new Date()) {

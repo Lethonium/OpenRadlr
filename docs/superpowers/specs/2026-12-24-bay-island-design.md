@@ -243,8 +243,12 @@ Decided with the owner on 2026-12-26 (`client/public/js/view/worldChoice.js`):
   perhaps: take a bicycle and follow a route by tapping, the bicycle keeping to it. `?simulator` in the address brings the
   simulated trainer back, to try a route out.
 
-The old island stays the default in the start menu until the owner decides otherwise. The new routes stay off the public
-server until step 7.
+- The islands have **no Low graphics** (owner, 2026-12-27): they keep their look instead of a plainer one for old devices. A
+  computer on Low draws them at Medium, and whoever is on Low reads so below the worlds, with the Main Island as the way
+  out. A ride there that stays slow says it once.
+
+The old island stays the default in the start menu until the owner decides otherwise. The new routes left
+`routes/drafts/` with step 7, on 2026-12-27.
 
 ## Tests
 
