@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 
 import { onMap, walkPicture } from "../../public/js/bay/bayMap.js";
-import { WALK_STARTS, startPlace, walkStart, walkStartId } from "../../public/js/bay/startPlace.js";
+import { WALK_STARTS, startPlace, walkStart, walkStartId, travel } from "../../public/js/bay/startPlace.js";
 import { areaAt } from "../../public/bay/src/island/grid.js";
 import { BIKES } from "../../public/bay/src/worlds/village/plan.js";
 import { LANDING_BIKES } from "../../public/bay/src/worlds/forest/plan.js";
@@ -70,4 +70,17 @@ describe("the places a walk can start from", () => {
     const { x, z, yaw } = walkStart("port"), roof = Math.hypot(BAR.w, BAR.l) / 2;
     for (const back of [0, 4.5]) assert.ok(Math.hypot(x + Math.sin(yaw) * back - BAR.x, z + Math.cos(yaw) * back - BAR.z) > roof + 0.5, `${back} m behind`);
   });
+});
+
+describe("going to another place", () => {
+  const spawn = { x: 1, z: 2, yaw: 3, y: 4 };
+  const visit = async (id) => {
+    const said = [];
+    await travel({ def: { spawn }, goTo: async (at, onShare) => (onShare(1), said.push(at)), backToJetty: () => said.push("jetty") }, id, (share) => said.push(share));
+    return said;
+  };
+
+  test("the land there is built and told", async () => assert.deepEqual(await visit("village"), [1, walkStart("village")]));
+
+  test("the bay also puts the kayak back at its jetty", async () => assert.deepEqual(await visit("bay"), [1, spawn, "jetty"]));
 });

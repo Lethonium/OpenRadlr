@@ -1951,7 +1951,7 @@ export default {
   "walk.legend.things": "Bateaux et vélos",
   "walk.menu.title": "Petite pause",
   "walk.menu.timeAuto": "Auto",
-  "walk.menu.jetty": "Retour au ponton",
+  "walk.menu.places": "Aller ailleurs",
   "walk.menu.leave": "Retour au menu principal",
   "walk.menu.goOn": "Continuer",
   "walk.action.standUp": "Se lever",

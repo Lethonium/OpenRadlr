@@ -3,7 +3,9 @@
  * bicycles. Puts the world, the controls, the line to the server and the walking screen (`#walk`) together.
  */
 import { World } from "../../bay/src/world.js";
+import { renderPictureCards, startCards } from "../view/worldChoice.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
+import { ownBikesLoaded } from "./bikes.js";
 import { Cheers } from "./cheers.js";
 import { drawPlaces, loadPicture, walkPicture } from "./bayMap.js";
 import { figureOf } from "./figure.js";
@@ -11,6 +13,7 @@ import { keepSound } from "./keepSound.js";
 import { keyNames } from "./keyNames.js";
 import { People } from "./people.js";
 import { SIGN_OF_LIFE_MS, roamOf, sameRoam } from "./roam.js";
+import { travel } from "./startPlace.js";
 import { startSteps } from "./startSteps.js";
 import { WalkControls } from "./walkControls.js";
 import { WalkHud } from "./walkHud.js";
@@ -40,12 +43,13 @@ export class Walk {
   #stopSound = null;
   #observer = null;
   #open = null;
+  #travelling = false;
 
   /**
    * @param {HTMLElement} root `#walk`
    * @param {{url: string, walker: {name: string, routeId: string, look: string | null}, routes: {id: string, length_m: number}[], level: string, touch: boolean, timeMode: string,
    *   sound: () => {muted: boolean, master: number}, isBlocked?: (name: string) => boolean, at?: {x: number, z: number} | null, onTimeMode: (mode: string) => void, onSound: (change: object) => void,
-   *   onLeave: () => void, onStep?: (id: string, share: number) => void, frameDue?: (ms: number) => boolean, frameLimit?: () => number | null}} options sound: the app's settings, master 0-100; at: where to start instead of the jetty;
+   *   onLeave: () => void, onTravel: (id: string) => () => void, onStep?: (id: string, share: number) => void, frameDue?: (ms: number) => boolean, frameLimit?: () => number | null}} options sound: the app's settings, master 0-100; onTravel: the walker goes to another start place, and what it returns is called once they are there; at: where to start instead of the jetty;
    *   frameDue, frameLimit: which refreshes to draw, and the frame rate that holds them at (Max frame rate)
    */
   constructor(root, options) {
@@ -77,6 +81,8 @@ export class Walk {
     world.setHour(bayHour(timeMode));
     this.#applySound();
     this.#menu();
+    // For the riders one meets: each is given their own bicycle once these are here.
+    ownBikesLoaded();
     this.#people = new People(world, { labels: this.#hud.part("labels"), routes });
     this.#controls = new WalkControls({ world, canvas: world.canvas, touch, onCommand: (name) => this.command(name), onDevice: (device) => (this.#hud.device = device) });
     this.#hud.device = this.#controls.device;
@@ -108,6 +114,7 @@ export class Walk {
   }
 
   #onVisibility = () => {
+    if (this.#travelling) return;
     if (document.hidden) this.#world.pause();
     else this.#world.run();
   };
@@ -151,13 +158,26 @@ export class Walk {
       map: () => this.#show(this.#open === "map" ? null : "map"),
       menu: () => this.#show(this.#open ? null : "menu"),
       close: () => this.#show(null),
-      jetty: () => {
-        world.backToJetty();
-        this.#show(null);
-      },
       leave: () => this.#options.onLeave(),
     };
     commands[name]?.();
+  }
+
+  /** To another place on the islands. The walk stands still while the land there is built. */
+  async #travel(id) {
+    this.#show(null);
+    this.#travelling = true;
+    this.#controls.enabled = false;
+    this.#world.pause();
+    const arrived = this.#options.onTravel(id);
+    try {
+      await travel(this.#world, id, (share) => this.#options.onStep?.("land", share));
+    } finally {
+      this.#travelling = false;
+      this.#controls.enabled = true;
+      arrived();
+      this.#onVisibility();
+    }
   }
 
   /** A gesture for the nearest rider, who also reads that somebody cheers them on. @param {"wave" | "clap" | "cheer"} kind */
@@ -188,6 +208,7 @@ export class Walk {
     });
     const { muted, master } = sound();
     menu.show({ timeMode, muted, master });
+    renderPictureCards(this.#hud.part("places"), startCards(), null, (id) => this.#travel(id));
   }
 
   /** The map or the menu over the walk, or neither. The bay goes on behind them. */

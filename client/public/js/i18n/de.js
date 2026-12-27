@@ -1951,7 +1951,7 @@ export default {
   "walk.legend.things": "Boote und Räder",
   "walk.menu.title": "Kurze Pause",
   "walk.menu.timeAuto": "Auto",
-  "walk.menu.jetty": "Zurück zum Steg",
+  "walk.menu.places": "Woanders hin",
   "walk.menu.leave": "Zurück zum Startmenü",
   "walk.menu.goOn": "Weitergehen",
   "walk.action.standUp": "Aufstehen",

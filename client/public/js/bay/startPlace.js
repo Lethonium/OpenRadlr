@@ -14,6 +14,17 @@ export const WALK_STARTS = Object.freeze([
 /** Where the walk from one of them begins; null: at the jetty. */
 export const walkStart = (id) => WALK_STARTS.find((start) => start.id === id)?.at ?? null;
 
+/**
+ * Takes a walker to one of them; the land there is built first. The bay is also the way out for somebody who is stuck,
+ * so its kayak goes back to the jetty.
+ * @param {(share: number) => void} [onShare] how much of the land is there, 0 ... 1
+ */
+export async function travel(world, id, onShare) {
+  const at = walkStart(id);
+  await world.goTo(at ?? world.def.spawn, onShare);
+  if (!at) world.backToJetty();
+}
+
 /** The remembered one's id, or the first one's when nothing (or a place that no longer exists) was remembered. */
 export const walkStartId = (saved) => WALK_STARTS.find(({ id }) => id === saved)?.id ?? WALK_STARTS[0].id;
 

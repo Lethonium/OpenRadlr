@@ -1250,11 +1250,14 @@
               <label class="m-field-label" for="walk-volume"><span data-i18n="audio.master">Master volume</span> <output data-walk-sound="level-text"></output></label>
               <input type="range" id="walk-volume" data-walk-sound="level" />
             </div>
-            <div class="m-row m-row-start">
-              <button type="button" class="m-btn" data-walk-do="jetty" data-i18n="walk.menu.jetty">Back to the jetty</button>
-              <button type="button" class="m-btn" data-walk-do="leave" data-i18n="walk.menu.leave">Back to the start menu</button>
+            <div class="m-field">
+              <span class="m-field-label" id="walk-places-label" data-i18n="walk.menu.places">Go somewhere else</span>
+              <div class="m-cards" data-walk="places" role="group" aria-labelledby="walk-places-label"></div>
             </div>
-            <button type="button" class="m-btn m-primary" data-walk-do="close" data-first data-i18n="walk.menu.goOn">Walk on</button>
+            <div class="m-row">
+              <button type="button" class="m-btn" data-walk-do="leave" data-i18n="walk.menu.leave">Back to the start menu</button>
+              <button type="button" class="m-btn m-primary" data-walk-do="close" data-first data-i18n="walk.menu.goOn">Walk on</button>
+            </div>
           </div>
         </div>
       </section>

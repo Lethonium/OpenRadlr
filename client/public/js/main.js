@@ -750,6 +750,10 @@ async function walkInBay() {
       onSound: (change) => changeAudio(change),
       onLeave: () => location.reload(),
       onStep: bayStep($("loading")),
+      onTravel: (id) => {
+        screen.show(t(`explore.start.${id}`));
+        return () => screen.hide();
+      },
     });
     await walk.start();
     app.wakeLock.acquire();
@@ -7606,6 +7610,7 @@ function viewSelected() {
     hasVideo: routeHasVideo(),
     // The bay is always seen in 3D and in its own summer.
     without: inBay() ? ["mode", "season"] : [],
+    place: inBay() ? "bay" : undefined,
     videoQuality: readSetting(VIDEO_QUALITY_KEY) ?? "auto",
     videoQualities: routeVideoQualities(),
   };
