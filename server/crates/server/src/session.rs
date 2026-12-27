@@ -465,7 +465,8 @@ impl Session {
                         x,
                         y,
                         z,
-                        yaw,
+                        // Whole turns are taken off: a huge angle would not survive the way to the others.
+                        yaw: yaw % std::f64::consts::TAU,
                         mode,
                         speed: speed.clamp(0.0, ROAM_MAX_SPEED),
                     })
@@ -946,6 +947,46 @@ mod tests {
             let action = s.on_text(r#"{"type":"telemetry","power":200}"#, 1.0 + f64::from(i) * 0.1);
             assert!(matches!(action, Action::Forward(_)), "message {i} was limited");
         }
+    }
+
+    /// A session that has joined on foot, as walker 3.
+    fn on_foot() -> Session {
+        let mut s = session();
+        s.roaming(3);
+        s
+    }
+
+    fn yaw_after(yaw: &str) -> f64 {
+        let text = format!(r#"{{"type":"roam","x":1,"y":2,"z":3,"yaw":{yaw},"mode":"walk","speed":1}}"#);
+        match on_foot().on_text(&text, 1.0) {
+            Action::Roam(roam) => roam.yaw,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_walker_s_direction_is_passed_on_within_one_turn() {
+        assert_eq!(yaw_after("-0.5"), -0.5);
+        assert!((yaw_after("7") - (7.0 - std::f64::consts::TAU)).abs() < 1e-9);
+        assert!(yaw_after("1e307").abs() < std::f64::consts::TAU);
+    }
+
+    #[test]
+    fn a_silent_walker_is_closed_like_a_silent_rider() {
+        let limits = ConnectionLimits::default();
+        let s = on_foot();
+        assert!(s.expired(limits.idle_timeout_s - 1.0).is_none());
+        assert!(s.expired(limits.idle_timeout_s + 10.0).is_some());
+    }
+
+    #[test]
+    fn surplus_positions_of_a_walker_are_dropped() {
+        let mut s = on_foot();
+        let text = r#"{"type":"roam","x":1,"y":2,"z":3,"yaw":0,"mode":"walk","speed":1}"#;
+        let passed = (0..10)
+            .filter(|_| matches!(s.on_text(text, 1.0), Action::Roam(_)))
+            .count();
+        assert_eq!(passed, 4);
     }
 
     #[test]

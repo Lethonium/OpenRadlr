@@ -104,7 +104,7 @@ omitted from state. Clients derive a bot’s tan from its `style`.
 | `resistance` | `grade_percent` — when the grade under the rider changes |
 | `event` | `event` with a `kind` (see below) |
 | `roaming` | `walker_id`: the answer to `roam_join` |
-| `walkers` | `walkers[]` (`id`, `name`, `look`?, `x`, `y`, `z`, `yaw`, `mode`, `speed`): the people on foot in your world, without yourself, the nearest first, at most 100 — about 8 Hz while there are any, and one empty list after the last has gone. To walkers, and to riders who asked for it with the `walkers` feature |
+| `walkers` | `walkers[]` (`id`, `name`, `look`?, `x`, `y`, `z`, `yaw`, `mode`, `speed`): the people on foot in your world, without yourself, at most 100 (to walkers the nearest first) — about 10 times a second while there are any, and one empty list after the last has gone. To walkers, and to riders who asked for it with the `walkers` feature |
 | `afk_warning` | `leave_in_s` (the answer window), `can_stay` (false on the final warning) — see the paragraph on timeouts above |
 | `chat` | `rider_id`, `name`, `text` |
 | `cheer` | `rider_id`, `name`: this rider cheers for you; sent to you alone. The client shows nothing from blocked riders, or at all when the rider turned cheers off |
@@ -265,12 +265,12 @@ Second screens: `bad_screen_key` (a `screen_key`, `key` or pairing key that is n
 ### People on foot
 
 A walker explores a world without a trainer. `roam_join` takes the place of `join`; the answer is
-`roaming`, or an `error` (`unknown_route`, `server_full` at 50 walkers per world, `invalid_look`). Names are
+`roaming`, or an `error` (`unknown_route`, `server_full` at 50 walkers per world, `invalid_name`, `invalid_look`). Names are
 cleaned and masked as in `join`. A walker takes no rider's seat, is in no race and never in `riders[]`; from
 then on it gets `state` (with the world's riders, `event` and `vehicle` left out) and `walkers`.
 
 Walkers place themselves: the server checks a `roam` message and passes it on, and simulates nothing. `x`, `y`
-and `z` are metres in the client's world (at most 20,000 from its middle), `yaw` radians, `mode` 1–16 characters
+and `z` are metres in the client's world (at most 20,000 from its middle), `yaw` radians (passed on without its whole turns), `mode` 1–16 characters
 of `a-z_`, `speed` metres per second, cut to 0–30. A message outside these limits is dropped without a reply.
 Our client sends one when something changed, at most ten a second, and one a second as a sign of life; its modes
 are `stand`, `walk`, `run`, `jump`, `swim`, `tread`, `sit`, `ride` (one of the bay's bicycles), `paddle` (the kayak;
