@@ -60,3 +60,15 @@ export function bindKeyboard(target, handlers) {
   target.addEventListener("keydown", listener);
   return () => target.removeEventListener("keydown", listener);
 }
+
+/**
+ * Esc closes the top panel where no ride has the keyboard, also from a form field in it.
+ * @param {EventTarget} target usually `window`
+ * @param {() => boolean} closeTop false when nothing was open
+ */
+export function bindEscape(target, closeTop) {
+  target.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" /* i18n-ok */ || event.repeat || event.isComposing || event.defaultPrevented) return;
+    if (closeTop()) event.preventDefault();
+  });
+}

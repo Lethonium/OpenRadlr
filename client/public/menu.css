@@ -429,6 +429,11 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 .m-confirm .m-display { font-size: var(--m-t-xl); }
 .m-confirm .pin-input { text-align: center; font-size: var(--m-t-xl); letter-spacing: .4em; }
 .m-confirm p { margin: 0; color: var(--m-ink-2); }
+/* The welcome on a first visit: a step's fields under its question */
+.welcome-head { display: flex; align-items: center; justify-content: space-between; gap: var(--m-s3); }
+.welcome-page { display: grid; gap: var(--m-s4); }
+.welcome-page[hidden] { display: none; }
+.welcome-page .m-cards { --m-card-min: 96px; }
 .m-confirm .m-row .m-btn { flex: 1 1 140px; }
 
 

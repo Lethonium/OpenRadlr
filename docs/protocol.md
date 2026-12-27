@@ -62,7 +62,7 @@ resuming withdraws the rider from their previous event and race.
 | `input` | `action`: `lane_left` \| `lane_right` | on key or button press |
 | `start_race` | `laps` (1–`OPENRADLR_MAX_RACE_LAPS`) | a rider on a route when no race is running there, except with estimated power |
 | `join_race` / `leave_race` | – | enter or leave the race whose countdown runs |
-| `join_event` | `event_id`, `team`? | enter an event whose lobby is open (a running group ride too). A team code is required for `ttt` |
+| `join_event` | `event_id`, `team`?, `category`? | enter an event whose lobby is open (a running group ride too). A team code is required for `ttt`. `category` (`A` to `D`) races up in a stronger category than your level's; a weaker or unknown one is ignored |
 | `leave_event` | – | withdraw from the event |
 | `turn` | `edge` (a road leaving the junction ahead) or `null` | before a junction: the road to take there; `null` stays on the route (straight on off it) |
 | `invite` | `blocked`? (names, default none) | asks for the code of my [invite link](#invite-links), answered with `invite`; `blocked` replaces the names that can't use it. Refused with `in_workout` during a workout; the spin studio ignores it |
@@ -198,6 +198,14 @@ Game events (`event` message): `event_lobby` (`event_id`, `name`,
 because `kind` names the event type.
 
 #### Team time trials (#216)
+
+A scheduled `race` starts in waves by riding level (see [events.md](events.md#race-categories)).
+`state.event` then carries `waves` (strongest first: `category`, `riders` — humans in it — and
+`starts_in_s`, negative once it rides) and `category`, the viewer's wave, or their level's category
+before they enter. In the lobby these are the waves as they would start now. While the race runs,
+`riders[].category` is set for its riders, and `category` in `rider_finished`, `race.results[]` and
+the `event_finished` results says in which wave `position`, `place` and `time_s` count. All of these
+are left out for other races and events.
 
 For `ttt`, `events[]` in `/api/info` and `state.event` carry `nth` (2–6).
 Join during the lobby with a shared code, for example
@@ -429,6 +437,9 @@ Reconnecting (#73) added `leave`, `resume_token` and `resume` in `join`,
 `resume_token` in `joined` and `grace_s` in `welcome` within version 2. An
 older client that never sends `leave` is kept for `grace_s` after it leaves.
 The spin studio's road view (`join.features` with `studio_riders`, `riders[].studio`, `studio_state.road_riders` and `studio.rooms` in `/api/info`) was added within version 2.
+Race waves (#205) added `category` to `join_event`, riders, results and `rider_finished`, and
+`waves` and `category` to `state.event`; older clients ignore them.
+
 Scheduled events (#46) added `join_event`, `leave_event`, `state.event`, the
 `event_*` game events, `level_w` in `join` and `now_s` and `events` in
 `/api/info` within version 2. Turning (#15) added the `turn` message, `road.next` and `route: null`

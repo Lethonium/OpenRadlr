@@ -30,9 +30,11 @@ function dayStart(ms, days = 0) {
 
 const loadOf = (record) => record.load ?? rideLoad(record);
 
-/** Rides whose power says something about training: not estimated from heart rate, paddled or simulated. */
-const counts = (record, nowMs) =>
-  record.kind !== "workout" && record.device !== "sim" && countsForProgress(record.device) && record.startedAt <= nowMs && Number.isFinite(loadOf(record));
+/** A ride whose power says something about training: not estimated from heart rate, paddled or simulated. */
+export const trainsRider = (record, nowMs) =>
+  record.kind !== "workout" && record.device !== "sim" && countsForProgress(record.device) && record.startedAt <= nowMs;
+
+const counts = (record, nowMs) => trainsRider(record, nowMs) && Number.isFinite(loadOf(record));
 
 /** A running average over about `span` days; from the first day on it is the average of the days so far, not one that climbs from zero. */
 function runningAverage(span) {
