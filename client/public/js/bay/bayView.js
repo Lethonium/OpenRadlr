@@ -47,8 +47,9 @@ export class BayView {
 
   /**
    * @param {HTMLElement} wrap the box to fill, with our own canvas (`#world3d`) and labels in it
-   * @param {{scene: object | null, route: object, routes?: {id: string, length_m: number}[], quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean}} options
-   *   startM: where on the route the ride begins; steady: draws every refresh at the level's own resolution, for the performance bench
+   * @param {{scene: object | null, route: object, routes?: {id: string, length_m: number}[], quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean, frameLimit?: () => number | null}} options
+   *   startM: where on the route the ride begins; steady: draws every refresh at the level's own resolution, for the performance bench;
+   *   frameLimit: the frame rate the ride's loop is held at now (Max frame rate), null for none
    */
   constructor(wrap, options) {
     this.#wrap = wrap;
@@ -211,6 +212,7 @@ export class BayView {
     if (me) rail.tell({ s: (me.distance * rail.way.length) / length, lane: me.lane, speed: me.speed, power: me.power });
     this.#people.setRiders(riders, { myId, lengths: { [id]: length }, between: this.#between && { [id]: this.#between } });
     world.setVolume(this.#options.volume());
+    world.pacer.limitTo(this.#options.frameLimit?.() ?? null);
     const dt = world.pacer.step(performance.now());
     if (!dt) return;
     world.frame(dt);

@@ -41,9 +41,9 @@ export const LEFT = 'left while loading';
 export class World {
   /**
    * @param {{canvas: HTMLCanvasElement, size: () => [number, number], quality: string, figure?: object, muted?: boolean,
-   *   onStep?: (id: string, share: number) => void, onNotice?: (id: string) => void}} options
+   *   onStep?: (id: string, share: number) => void, onNotice?: (id: string) => void, due?: (ms: number) => boolean, limit?: () => number | null}} options
    *   size: the picture's size in CSS pixels; figure: what the own person wears (see makePerson); onNotice: something the
-   *   person should be told ('mast', 'openSea')
+   *   person should be told ('mast', 'openSea'); due, limit: which refreshes run() draws, and the frame rate they are held at
    */
   constructor(options) {
     this.o = options; this.def = BAY; this.canvas = options.canvas;
@@ -248,7 +248,7 @@ export class World {
   // --- running by itself (a walk; a ride draws the frames it wants) --------------------
   run() {
     if (this.running) return; this.running = true; this.pacer.reset(); if (this.heard) this.audio?.resume();
-    const loop = (t) => { if (!this.running) return; requestAnimationFrame(loop); const dt = this.pacer.step(t); if (dt) this.frame(dt); }; requestAnimationFrame(loop);
+    const loop = (t) => { if (!this.running) return; requestAnimationFrame(loop); if (this.o.due && !this.o.due(t)) return; this.pacer.limitTo(this.o.limit?.() ?? null); const dt = this.pacer.step(t); if (dt) this.frame(dt); }; requestAnimationFrame(loop);
   }
   pause() { this.running = false; this.audio?.suspend(); }
 

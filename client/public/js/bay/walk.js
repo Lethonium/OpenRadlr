@@ -39,7 +39,8 @@ export class Walk {
    * @param {HTMLElement} root `#walk`
    * @param {{url: string, walker: {name: string, routeId: string, look: string | null}, routes: {id: string, length_m: number}[], level: string, touch: boolean, timeMode: string,
    *   sound: () => {muted: boolean, master: number}, isBlocked?: (name: string) => boolean, at?: {x: number, z: number} | null, onTimeMode: (mode: string) => void, onSound: (change: object) => void,
-   *   onLeave: () => void, onStep?: (id: string, share: number) => void}} options sound: the app's settings, master 0-100; at: where to start instead of the jetty
+   *   onLeave: () => void, onStep?: (id: string, share: number) => void, frameDue?: (ms: number) => boolean, frameLimit?: () => number | null}} options sound: the app's settings, master 0-100; at: where to start instead of the jetty;
+   *   frameDue, frameLimit: which refreshes to draw, and the frame rate that holds them at (Max frame rate)
    */
   constructor(root, options) {
     this.#root = root;
@@ -52,6 +53,8 @@ export class Walk {
       quality: bayQuality(options.level, options.touch),
       figure: figureOf({ look: options.walker.look }),
       muted: options.sound().muted,
+      due: options.frameDue,
+      limit: options.frameLimit,
       onStep: this.#steps.build,
       onNotice: (id) => this.#hud.notice(id),
     });

@@ -6,10 +6,13 @@ const RATES = [60, 75, 90, 100, 120, 144, 165, 240], snap = (hz) => RATES.reduce
 // Such a timer is `loose`: it neither forbids nor demands anything, and the resolution is raised by careful trial instead.
 export class Pacer {
   constructor(pipeline, quality, { fps = 0, adapt = true } = {}) {
-    Object.assign(this, { P: pipeline, q: quality, want: fps, adapt, hz: 60, div: 1, count: 0, last: 0, raws: [], drawn: 0, missed: 0, acc: 0, fps: 0, hold: 0, ups: 0, warm: 90, t: 0, calm: 0, hot: 0, fails: 0, loose: !!pipeline.loose }); this.limits();
+    Object.assign(this, { P: pipeline, q: quality, want: fps, adapt, hz: 60, div: 1, count: 0, last: 0, raws: [], drawn: 0, missed: 0, acc: 0, fps: 0, hold: 0, ups: 0, warm: 90, t: 0, calm: 0, hot: 0, fails: 0, limit: null, loose: !!pipeline.loose }); this.limits();
   }
   limits() { const q = this.q; this.max = Math.max(q.scale, Math.min(0.85, q.scale + 0.12)); this.ease = 0; }
   setRate(fps) { this.want = fps; this.divide(); }
+  // The rider's own limit (30, 60, 120 or null for none), which their loop keeps: the frames it leaves out are not missed ones, and as their gaps
+  // need not be whole refreshes (60 on 144 Hz) the steps are the measured ones.
+  limitTo(fps) { if (fps === this.limit) return; this.limit = fps; this.setRate(fps && fps < 60 ? fps : 0); }
   divide() { const hz = this.hz, goal = this.want || 60; this.div = Math.max(1, Math.round(hz / goal)); if (!this.want && hz / this.div < 57) this.div = Math.max(1, this.div - 1); this.period = this.div / hz; }
   reset() { this.last = 0; this.count = 0; this.acc = this.drawn = this.missed = 0; this.warm = 90; }
   // Called every display refresh. Returns the time step to draw with, or 0 to sit this refresh out.
@@ -17,8 +20,8 @@ export class Pacer {
     const raw = (now - this.last) / 1000; if (!this.last) { this.last = this.prev = now; this.divide(); return 0; } this.last = now;
     if (raw > 0.002 && raw < 0.1) { this.raws.push(raw); if (this.raws.length >= 60) { const s = this.raws.sort((a, b) => a - b), hz = snap(1 / s[12]); if (hz !== this.hz) { this.seen = this.cand === hz ? this.seen + 1 : 1; this.cand = hz; if (this.seen >= (hz > this.hz ? 2 : 8)) { this.hz = hz; this.divide(); } } else this.seen = 0; this.raws = []; } }
     if (now - this.prev < (this.period - 0.5 / this.hz) * 1000) return 0;
-    const d = (now - this.prev) / 1000, n = Math.max(1, Math.round(d * this.hz)), dt = d < 0.25 ? n / this.hz : 0.1; this.prev = now; this.t += dt;
-    if (d < 0.5) { this.acc += d; this.drawn++; if (n > this.div) this.missed++; } this.P.timed = this.adapt && this.drawn % 5 === 0; if (this.acc > 2) this.judge(); return Math.min(dt, 0.1);
+    const d = (now - this.prev) / 1000, n = Math.max(1, Math.round(d * this.hz)), dt = d >= 0.25 ? 0.1 : this.limit ? d : n / this.hz, late = this.limit ? d > 1.4 * Math.max(this.period, 1 / 60) : n > this.div; this.prev = now; this.t += dt;
+    if (d < 0.5) { this.acc += d; this.drawn++; if (late) this.missed++; } this.P.timed = this.adapt && this.drawn % 5 === 0; if (this.acc > 2) this.judge(); return Math.min(dt, 0.1);
   }
   judge() {
     this.fps = this.drawn / this.acc; const miss = this.missed / this.drawn, B = this.period * 1000; let ms = this.P.gpuMs || 0; this.miss = miss; this.acc = this.drawn = this.missed = 0; if (this.warm > 0) { this.warm -= 60; return; }
