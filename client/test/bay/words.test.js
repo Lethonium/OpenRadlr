@@ -15,7 +15,9 @@ test("every action has words", () => {
 });
 
 test("every notice has words", () => {
-  assert.deepEqual(ids(/notice\('(\w+)'\)/g), words("walk.notice."));
+  const page = readFileSync(new URL("../../public/js/bay/walk.js", import.meta.url), "utf8"); // it has notices of its own
+  const own = [...page.matchAll(/\.notice\("(\w+)"/g)].map((match) => match[1]);
+  assert.deepEqual([...ids(/notice\('(\w+)'\)/g), ...own].sort(), words("walk.notice."));
 });
 
 test("every course has words", () => {
