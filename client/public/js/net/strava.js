@@ -1,11 +1,18 @@
 /**
  * Talks to the server's Strava routes (the server holds the tokens; the
- * browser only has an HttpOnly session cookie). `fetch` is injected for tests.
+ * browser only has an HttpOnly session cookie per rider of this device, #113).
+ * `fetch` is injected for tests.
  */
 
 import { t } from "../i18n/i18n.js";
+import { MAIN_RIDER } from "../profile/riders.js";
 
 export const activityUrl = (id) => `https://www.strava.com/activities/${id}`;
+
+/** `url` asked as rider `id` of this device. The first rider keeps the plain URL, and with it the login from before. */
+export function asRider(url, id) {
+  return id === MAIN_RIDER ? url : `${url}${url.includes("?") ? "&" : "?"}rider=${encodeURIComponent(id)}`;
+}
 
 /** Text for `?strava=…` after coming back from Strava, or null. */
 export function stravaMessage(param) {
@@ -16,6 +23,8 @@ export function stravaMessage(param) {
       return t("strava.msg.expired");
     case "failed":
       return t("strava.msg.failed");
+    case "too_many":
+      return t("strava.msg.tooMany");
     default:
       return null;
   }
@@ -34,12 +43,19 @@ export function appLoginResult(url) {
   }
 }
 
+/** One rider's connection: a client stays with its rider when the device switches to another one. */
 export class StravaClient {
-  /** @param {{fetch?: typeof fetch, sleep?: (ms: number) => Promise<void>, timeoutSignal?: (ms: number) => AbortSignal}} [deps] */
-  constructor({ fetch: fetchFn = (...args) => globalThis.fetch(...args), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), timeoutSignal = (ms) => AbortSignal.timeout(ms) } = {}) {
-    this.fetch = fetchFn;
+  /** @param {{rider?: string, fetch?: typeof fetch, sleep?: (ms: number) => Promise<void>, timeoutSignal?: (ms: number) => AbortSignal}} [deps] */
+  constructor({ rider = MAIN_RIDER, fetch: fetchFn = (...args) => globalThis.fetch(...args), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), timeoutSignal = (ms) => AbortSignal.timeout(ms) } = {}) {
+    this.rider = rider;
+    this.fetch = (url, options) => fetchFn(asRider(url, rider), options);
     this.sleep = sleep;
     this.timeoutSignal = timeoutSignal;
+  }
+
+  /** Where a browser starts the login. */
+  get loginUrl() {
+    return asRider("/auth/strava", this.rider);
   }
 
   /** The connected account, or null. */

@@ -60,7 +60,8 @@ export const ClientMessages = Object.freeze({
   startRace: (laps) => ({ type: "start_race", laps }),
   joinRace: () => ({ type: "join_race" }),
   leaveRace: () => ({ type: "leave_race" }),
-  joinEvent: (id, team) => ({ type: "join_event", event_id: id, ...(team ? { team } : {}) }),
+  /** `category` only to race up, in a stronger one than my level's. */
+  joinEvent: (id, team, category) => ({ type: "join_event", event_id: id, ...(team ? { team } : {}), ...(category ? { category } : {}) }),
   leaveEvent: () => ({ type: "leave_event" }),
   /** The road to take at the next junction (#15); null for the default. */
   turn: (edge) => ({ type: "turn", edge: edge ?? null }),

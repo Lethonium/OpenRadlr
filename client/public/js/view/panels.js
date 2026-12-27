@@ -134,7 +134,7 @@ export function describeEvent(event, myId, myVehicleId = null) {
     case "race_started":
       return t("panels.race.started");
     case "rider_finished":
-      return t("panels.riderFinished", { position: event.position, who: who(event.rider_id, event.name, event.is_bot), time: formatDuration(event.time_s) });
+      return t("panels.riderFinished", { position: event.category ? `${event.position} (${event.category})` : event.position, who: who(event.rider_id, event.name, event.is_bot), time: formatDuration(event.time_s) });
     case "race_finished":
       return t("panels.race.finished");
     case "event_lobby":
@@ -228,8 +228,10 @@ export function renderRiderList(list, entries, myId, moderation) {
 export function renderResults(list, results, myId, riderOf = () => undefined) {
   list.replaceChildren(
     ...results.map((result, index) => {
+      // Places count within the wave: whoever finished before it in the same one.
+      const place = results.slice(0, index).filter((other) => other.category === result.category).length + 1;
       const item = element("li", result.rider_id === myId ? "result me" : "result");
-      const name = element("span", "rider-name", `${index + 1}. ${result.name}`);
+      const name = element("span", "rider-name", `${result.category ? `${result.category} · ` : ""}${place}. ${result.name}`);
       if (result.is_bot) name.append(element("span", "badge", t("panels.bot")));
       if (isPaddler(riderOf(result.rider_id))) name.append(paddleBadge());
       item.append(name, element("span", "result-time", formatDuration(result.time_s)));

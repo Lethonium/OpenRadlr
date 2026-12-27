@@ -93,7 +93,7 @@ pub trait Game: Send + 'static {
     fn start_race(&mut self, _rider_id: RiderId, _laps: u32) {}
     fn join_race(&mut self, _rider_id: RiderId) {}
     fn leave_race(&mut self, _rider_id: RiderId) {}
-    fn join_event(&mut self, _rider_id: RiderId, _event_id: &str, _team: Option<&str>) {}
+    fn join_event(&mut self, _rider_id: RiderId, _event_id: &str, _team: Option<&str>, _category: Option<&str>) {}
     fn leave_event(&mut self, _rider_id: RiderId) {}
     /// The scheduled events of this game, for `/api/info`.
     fn event_infos(&self) -> Vec<EventInfoWire> {
@@ -199,6 +199,7 @@ pub enum Command {
         rider_id: RiderId,
         event_id: String,
         team: Option<String>,
+        category: Option<String>,
     },
     LeaveEvent {
         rider_id: RiderId,
@@ -519,7 +520,8 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             rider_id,
             event_id,
             team,
-        } => core.join_event(rider_id, &event_id, team.as_deref()),
+            category,
+        } => core.join_event(rider_id, &event_id, team.as_deref(), category.as_deref()),
         Command::LeaveEvent { rider_id } => core.leave_event(rider_id),
         Command::HostedEvent { event, cancel } => core.hosted_event(&event, cancel),
         Command::Turn { rider_id, edge } => core.turn(rider_id, edge.as_deref()),
