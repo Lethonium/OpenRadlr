@@ -1874,6 +1874,7 @@ export default {
   "look.option.bike.city": "Stadtrad",
   "look.option.bike.gravel": "Gravel",
   "look.option.bike.sleigh": "Schlitten",
+  "look.option.bike.touring": "Tourenrad",
 
   "cafe.title": "Café-Stempelkarten",
   "cafe.hint": "Fahre mindestens {distance}, bevor du ein Café passierst. Pro Café und Tag (UTC) gibt es einen Stempel. Fünf Stempel schalten die Belohnung frei.",

@@ -1874,6 +1874,7 @@ export default {
   "look.option.bike.city": "Ville",
   "look.option.bike.gravel": "Gravel",
   "look.option.bike.sleigh": "Traîneau",
+  "look.option.bike.touring": "Randonnée",
 
   "cafe.title": "Cartes des cafés",
   "cafe.hint": "Roule au moins {distance} avant de passer devant un café. Gagne un tampon par café et par jour (UTC). Cinq tampons débloquent la récompense.",

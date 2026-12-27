@@ -1874,6 +1874,7 @@ export default {
   "look.option.bike.city": "City",
   "look.option.bike.gravel": "Gravel",
   "look.option.bike.sleigh": "Sleigh",
+  "look.option.bike.touring": "Touring",
 
   "cafe.title": "Café stamp cards",
   "cafe.hint": "Ride at least {distance} before passing a café. Collect one stamp per café per day (UTC). Five stamps unlock its reward.",

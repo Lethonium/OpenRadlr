@@ -7,6 +7,7 @@ import { forgetGround } from "../../bay/src/island/openGround.js";
 import { World, LEFT } from "../../bay/src/world.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
 import { figureOf } from "./figure.js";
+import { ownBikesLoaded } from "./bikes.js";
 import { GuidedBike } from "./guidedBike.js";
 import { keepSound } from "./keepSound.js";
 import { People } from "./people.js";
@@ -86,7 +87,7 @@ export class BayView {
     const world = new World({ canvas: this.#canvas, start, size: () => [this.#wrap.clientWidth, this.#wrap.clientHeight], quality: bayQuality(quality, touch), figure: this.#figure, muted: volume().muted, onStep: steps.build });
     this.#world = world;
     try {
-      await world.build();
+      await Promise.all([world.build(), ownBikesLoaded()]);
     } catch (error) {
       if (this.#disposed || error.message === LEFT) return;
       throw error;
@@ -101,7 +102,7 @@ export class BayView {
     this.#people = new People(world, { labels: this.#wrap.querySelector("#labels3d"), routes: this.#options.routes });
     world.onFrame = (dt) => this.#people.step(dt);
     this.#people.setWalkers(this.#walkers);
-    this.#bike = new GuidedBike(world, this.#figure.frame, this.#way);
+    this.#bike = new GuidedBike(world, this.#figure, this.#way);
     this.#bike.mount(world.player);
     this.setTimeMode(this.timeMode);
     this.setCameraMode(this.camera.mode);
@@ -212,7 +213,9 @@ export class BayView {
 
   setMyLook(look) {
     this.#look = look;
-    if (this.#bike) this.#world.player.rig.setColors({ jacket: this.#figure.jacket });
+    if (!this.#bike) return;
+    this.#world.player.rig.setColors({ jacket: this.#figure.jacket });
+    this.#bike.ride(this.#figure);
   }
 
   /** People on foot, from the server's `walkers`. */

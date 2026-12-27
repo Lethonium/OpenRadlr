@@ -27,7 +27,7 @@ const BUILD_BMI = Object.freeze({ slim: 20, average: 23, strong: 26, heavy: 30 }
 
 /**
  * The slots in code order, each with its options; an option with `unlock` needs that achievement.
- * `colour` slots show swatches, the rest chips.
+ * `colour` slots show swatches, the rest chips. Added later and not `rolled`: riders who never picked keep their look.
  */
 export const LOOK_SLOTS = Object.freeze({
   style: { group: "body", options: [...free("modern"), earned("classic", "classicRider")] },
@@ -62,7 +62,7 @@ export const LOOK_SLOTS = Object.freeze({
   helmetStyle: { group: "head", options: [...free("road"), earned("aero", "weeks12"), earned("cap", "classicRider"), earned("lemon", "lemons10"), earned("santa", "advent6"), earned("antlers", "advent20")] },
   helmet: { group: "head", colour: true, options: free(...PALETTE) },
   glasses: { group: "head", options: free("off", "on") },
-  bike: { group: "bike", options: [...free("road", "city"), earned("gravel", "tourist"), earned("sleigh", "advent")] },
+  bike: { group: "bike", options: [...free("road", "city"), earned("gravel", "tourist"), earned("sleigh", "advent"), { id: "touring", rolled: false }] },
   frame: { group: "bike", colour: true, options: [...free(...PALETTE), earned(GOLD, "km1000")] },
   frameAccent: { group: "bike", colour: true, options: free(...PALETTE) },
   trailer: { group: "bike", options: [...free("none"), earned("sleigh", "sleighRide")] },
@@ -91,9 +91,9 @@ const ROLLED_GLASSES = 0.9;
  * A choice of only unlocked pieces, drawn from `rng`; height around 1.76 m.
  * @param {Record<string, number>} earnedIds
  * @param {() => number} rng
- * @param {{glasses?: number}} [odds] how likely sunglasses are (even by default)
+ * @param {{glasses?: number, rolled?: boolean}} [odds] how likely sunglasses are (even by default); rolled: for a rider who never picked
  */
-export function randomChoice(earnedIds, rng, { glasses = 0.5 } = {}) {
+export function randomChoice(earnedIds, rng, { glasses = 0.5, rolled = false } = {}) {
   const choice = {};
   for (const [slot, { options, range }] of Object.entries(LOOK_SLOTS)) {
     if (range) {
@@ -104,14 +104,14 @@ export function randomChoice(earnedIds, rng, { glasses = 0.5 } = {}) {
       choice[slot] = rng() < 1 - glasses ? "off" : "on";
       continue;
     }
-    const open = options.filter((option) => isUnlocked(option, earnedIds));
+    const open = options.filter((option) => isUnlocked(option, earnedIds) && !(rolled && option.rolled === false));
     choice[slot] = open[Math.min(open.length - 1, Math.floor(rng() * open.length))].id;
   }
   return choice;
 }
 
 /** The look a rider gets before they pick one: free pieces only, the same for the same seed. */
-export const rolledChoice = (seed) => randomChoice({}, seededRandom(Math.imul(seed | 0, 2654435761) >>> 0), { glasses: ROLLED_GLASSES });
+export const rolledChoice = (seed) => randomChoice({}, seededRandom(Math.imul(seed | 0, 2654435761) >>> 0), { glasses: ROLLED_GLASSES, rolled: true });
 
 /**
  * `choice` with every slot filled (from the seed's rolled look) and every locked piece swapped for the slot's first

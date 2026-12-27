@@ -3,8 +3,8 @@
  * nearest few get a body, and a body that is no longer needed is used again for the next person.
  */
 import * as THREE from "../../bay/lib/three.module.min.js";
-import { createBike } from "../../bay/src/bike-model.js";
 import { EMOTES } from "../../bay/src/emotes.js";
+import { bikeKey, makeBike } from "./bikes.js";
 import { figureOf } from "./figure.js";
 import { Rail, groundOf } from "./rail.js";
 import { Trail } from "./roam.js";
@@ -143,7 +143,9 @@ export class People {
 
   #take(other) {
     const { avatar, jacket } = other.figure;
-    const index = this.#spare.findIndex((body) => body.avatar === avatar);
+    const fits = this.#spare.filter((body) => body.avatar === avatar);
+    // Rather one that has the right bicycle already.
+    const index = this.#spare.indexOf(fits.find((body) => body.bikeKey === bikeKey(other.figure)) ?? fits[0]);
     if (index >= 0) {
       const [body] = this.#spare.splice(index, 1);
       body.rig.setColors({ jacket });
@@ -256,14 +258,22 @@ export class People {
 
   #onBike(other, dt) {
     const { body } = other;
-    body.bike ??= this.#add(createBike(this.#world.ctx, other.figure.frame));
+    // What a walker takes is one of the bay's bicycles.
+    const figure = other.rail ? other.figure : { ...other.figure, bike: "touring" };
+    const key = bikeKey(figure);
+    if (body.bikeKey !== key) {
+      body.bike?.object.removeFromParent();
+      body.bike?.dispose();
+      body.bike = this.#add(makeBike(this.#world.ctx, figure));
+      body.bikeKey = key;
+    }
     body.bike.object.visible = true;
     body.bike.lod(other.d);
     if (other.rail) {
       other.rail.place(body.bike, body.rig.object);
-      return { mode: "ride", speed: other.rail.speed, turn: 0, ride: other.rail.state };
+      return { mode: "ride", speed: other.rail.speed, turn: 0, ride: { ...other.rail.state, fit: body.bike.fit } };
     }
-    // A walker on one of the bay's bicycles: only their place and speed are known.
+    // Only their place and speed are known.
     const wheel = (other.wheel ??= { roll: 0, crank: 0 });
     const rolls = other.speed > 0.4;
     wheel.roll += (other.speed / WHEEL_M) * dt;

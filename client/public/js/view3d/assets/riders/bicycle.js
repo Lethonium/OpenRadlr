@@ -1,5 +1,5 @@
 /**
- * Bicycles: road, gravel, city, mountain and time-trial bikes built from real frame geometry (stack, reach, head and
+ * Bicycles: road, gravel, city, touring, mountain and time-trial bikes built from real frame geometry (stack, reach, head and
  * seat angles, chainstay, bottom-bracket drop, rake). Forward is +x, up +y, the drive side (the rider's right) is +z and
  * the tyres touch the ground at y = 0. `bikeGeometry` gives the contact points a rider needs without building a mesh;
  * `createBike` builds the bike with its moving parts: rear wheel, steering assembly (fork, front wheel, bars),
@@ -19,7 +19,8 @@ const painted = (geometry, value) => paint(geometry, colour(value));
 
 /**
  * The bike types. `R` wheel radius with tyre, `tyre` tyre width, `sta`/`hta` seat and head angle in degrees, `st` seat
- * tube, `bar` handlebar style, `grip` the hand position a rider takes by default.
+ * tube, `bar` handlebar style, `grip` the hand position a rider takes by default,
+ * `leather` the colour of saddle and grips where they are not black.
  */
 export const BIKE_TYPES = Object.freeze({
   road: { R: 0.336, tyre: 0.027, cs: 0.41, bbDrop: 0.07, sta: 73.5, hta: 73, stack: 0.565, reach: 0.385, ht: 0.15, st: 0.52, rake: 0.045, bar: "drop", barW: 0.42, stem: 0.1, stemA: -0.1, spacer: 0.03, disc: true, rim: 0.045, spokes: 24, pedal: "clip", rings: [50, 34], saddle: "race", bottles: 2, tubes: [0.016, 0.021, 0.015, 0.02, 0.01, 0.008], grip: "hoods" },
@@ -27,6 +28,7 @@ export const BIKE_TYPES = Object.freeze({
   city: { R: 0.35, tyre: 0.04, cs: 0.46, bbDrop: 0.07, sta: 70, hta: 69, stack: 0.66, reach: 0.34, ht: 0.22, st: 0.5, step: true, rake: 0.055, bar: "swept", barW: 0.6, stem: 0.07, stemA: 0.6, spacer: 0.09, disc: false, rim: 0.02, spokes: 32, pedal: "flat", rings: [38], fenders: true, rack: true, guard: true, basket: true, lights: true, saddle: "comfort", kickstand: true, tubes: [0.017, 0.022, 0.017, 0.02, 0.011, 0.009], grip: "flat" },
   mtb: { R: 0.372, tyre: 0.058, cs: 0.435, bbDrop: 0.05, sta: 75, hta: 66, stack: 0.625, reach: 0.45, ht: 0.11, st: 0.44, rake: 0.044, bar: "flat", barW: 0.76, stem: 0.05, stemA: 0.05, spacer: 0.02, disc: true, rim: 0.025, spokes: 28, pedal: "flat", rings: [32], knobs: 2, susp: true, saddle: "race", bottles: 1, tubes: [0.019, 0.025, 0.017, 0.023, 0.012, 0.01], grip: "flat" },
   tt: { R: 0.336, tyre: 0.024, cs: 0.405, bbDrop: 0.07, sta: 78, hta: 73, stack: 0.51, reach: 0.42, ht: 0.11, st: 0.52, rake: 0.045, bar: "aero", barW: 0.4, stem: 0.1, stemA: -0.17, spacer: 0.0, disc: true, rim: 0.08, rearDisc: true, spokes: 18, pedal: "clip", rings: [54, 42], saddle: "race", bottles: 0, tubes: [0.017, 0.026, 0.02, 0.022, 0.011, 0.009], grip: "aero" },
+  touring: { R: 0.345, tyre: 0.036, cs: 0.44, bbDrop: 0.06, sta: 72, hta: 70, stack: 0.65, reach: 0.38, ht: 0.22, st: 0.5, step: true, rake: 0.055, bar: "swept", barW: 0.62, stem: 0.06, stemA: 0.6, spacer: 0.09, disc: false, rim: 0.018, spokes: 32, pedal: "flat", rings: [38], fenders: true, rack: true, guard: true, basket: true, lights: true, tan: true, leather: "#7a4524", saddle: "comfort", kickstand: true, tubes: [0.015, 0.018, 0.015, 0.019, 0.01, 0.008], grip: "flat" },
   sleigh: { R: 0.336, tyre: 0.027, cs: 0.41, bbDrop: 0.07, sta: 73.5, hta: 73, stack: 0.565, reach: 0.385, ht: 0.15, st: 0.52, rake: 0.045, bar: "drop", barW: 0.42, stem: 0.1, stemA: -0.1, spacer: 0.03, disc: true, rim: 0.045, spokes: 24, pedal: "clip", rings: [50, 34], saddle: "race", bottles: 2, tubes: [0.016, 0.021, 0.015, 0.02, 0.01, 0.008], grip: "hoods", rack: true, runners: true, bells: true, sack: true },
 });
 
@@ -383,11 +385,11 @@ export function buildCrankset(fit, kit, parent) {
  * @param {string} [options.type] a `BIKE_TYPES` key
  * @param {string} [options.frame] frame colour
  * @param {string} [options.accent] trim colour
- * @param {string} [options.tape] bar tape colour
+ * @param {string} [options.tape] bar tape or grips; the type's own when null
  * @param {string | null} [options.tyreWall] `black` or `tan`; the type's own when null
  * @param {string} [options.rimColor]
  * @param {string} [options.bottle]
- * @param {string} [options.saddleColor]
+ * @param {string} [options.saddleColor] the type's own when null
  * @param {number} [options.scale] frame scale
  * @param {number | null} [options.saddleHeight] along the seat tube
  * @param {boolean | null} [options.basket]
@@ -397,8 +399,8 @@ export function buildCrankset(fit, kit, parent) {
  * @returns {Bike}
  */
 export function createBike({
-  type = "road", frame = "#c8382e", accent = "#f2efe8", tape = "#1d1f24", tyreWall = null, rimColor = "#1d1f24", bottle = "#f2efe8",
-  saddleColor = "#1d1f24", scale = 1, saddleHeight = null, basket = null, bags = null, own = (resource) => resource, uniforms = createSharedUniforms(),
+  type = "road", frame = "#c8382e", accent = "#f2efe8", tape = null, tyreWall = null, rimColor = "#1d1f24", bottle = "#f2efe8",
+  saddleColor = null, scale = 1, saddleHeight = null, basket = null, bags = null, own = (resource) => resource, uniforms = createSharedUniforms(),
 } = {}) {
   const fit = bikeGeometry(type, { scale, saddleHeight });
   const T = fit.T;
@@ -413,6 +415,7 @@ export function createBike({
   const s = fit.scale;
   const [topTube, downTube, seatTube, headTube, chainStay, seatStay] = T.tubes.map((radius) => radius * TUBE_SCALE);
   const { bb, sd, headTop, headBot, ax, up, fwd, front, rear, seatTop, saddle } = fit;
+  const leather = T.leather ?? "#1d1f24";
   const wall = tyreWall ?? (T.tan ? "tan" : "black");
 
   // ---- frame
@@ -438,7 +441,7 @@ export function createBike({
   const postTop = saddle.clone().addScaledVector(sd, -0.04);
   rodTo(parts, "metal", seatTop.clone().addScaledVector(sd, -0.05), postTop, T.susp ? 0.02 : 0.0175, T.susp ? dark : black, 10);
   if (T.susp) rodTo(parts, "metal", postTop.clone().addScaledVector(sd, -0.1), postTop, 0.0145, "#c9a44a", 10);
-  for (const geometry of saddleGeometries(T.saddle, saddleColor)) parts.rubber.push(geometry.translate(saddle.x + (T.saddle === "race" ? -0.005 : -0.03), saddle.y, 0));
+  for (const geometry of saddleGeometries(T.saddle, saddleColor ?? leather)) parts.rubber.push(geometry.translate(saddle.x + (T.saddle === "race" ? -0.005 : -0.03), saddle.y, 0));
 
   // ---- bottles, bags, rack, fenders, guard, stand
   const bottleAt = (a, b, along, offset) => {
@@ -528,7 +531,7 @@ export function createBike({
   if (T.disc) steerParts.metal.push(box(0.05, 0.03, 0.02, dark, front.x - 0.06, front.y + 0.06, -0.065));
   else for (const z of [-0.045, 0.045]) steerParts.metal.push(box(0.012, 0.05, 0.01, dark, front.x - 0.02, front.y + T.R - 0.02, z));
   const cp = fit.clamp;
-  const tapeColour = colour(tape);
+  const tapeColour = colour(tape ?? leather);
   const alloy = "#c9cdd2";
   if (T.bar === "drop" || T.bar === "flare") {
     const half = T.barW / 2;
@@ -554,7 +557,7 @@ export function createBike({
     for (const sign of [-1, 1]) {
       const P = (x, y, z) => cp.clone().add(vec(x, y, sign * z));
       tubeTo(steerParts, "metal", [P(0, 0, 0), P(0.03, 0.02, 0.1), P(-0.02, 0.05, half * 0.75), P(-0.13, 0.05, half - 0.02), P(-0.2, 0.05, half)], 0.015, alloy, 24, 8);
-      rodTo(steerParts, "rubber", P(-0.1, 0.05, half - 0.03), P(-0.22, 0.05, half - 0.01), 0.017, tapeColour, 10);
+      rodTo(steerParts, "rubber", P(-0.1, 0.05, half - 0.03), P(-0.22, 0.05, half - 0.01), 0.0195, tapeColour, 10);
       tubeTo(steerParts, "metal", [P(-0.06, 0.06, half - 0.04), P(-0.02, 0.04, half - 0.01), P(0, 0.03, half - 0.12)], 0.004, dark, 8, 4);
     }
     steerParts.metal.push(cylinder(0.018, 0.018, 0.012, 12, colour(alloy)).translate(cp.x - 0.04, cp.y + 0.065, cp.z - 0.17));

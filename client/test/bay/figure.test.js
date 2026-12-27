@@ -27,3 +27,13 @@ test("a rider's own look decides the figure and the colours", () => {
 test("a team's bot wears the team's colour", () => {
   assert.equal(figureOf({ id: 3, is_bot: true, team: "petrol" }).jacket, "#1f7f7a");
 });
+
+test("a rider rides the bike they picked, in its colours", () => {
+  const { bike, frame, trim } = figureOf({ id: 2, look: encodeLook({ height: 180, bike: "gravel", frame: "#0b3d91", frameAccent: "#f2c200" }) });
+  assert.deepEqual([bike, frame, trim], ["gravel", "#0b3d91", "#f2c200"]);
+});
+
+test("riders without a look come on different bikes, none of them earned ones", () => {
+  const bikes = new Set(Array.from({ length: 40 }, (_, id) => figureOf({ id }).bike));
+  assert.deepEqual([...bikes].sort(), ["city", "road", "touring"]);
+});

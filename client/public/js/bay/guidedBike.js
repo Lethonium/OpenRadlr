@@ -2,8 +2,8 @@
  * My own bicycle in a ride through the bay. To the bay's person (player.js) it is a bicycle like the ones they can
  * take, but the server moves it: the rail follows my rider's distance, and the camera turns along with the road.
  */
-import { createBike } from "../../bay/src/bike-model.js";
 import { clamp } from "../../bay/src/core/noise.js";
+import { bikeKey, makeBike } from "./bikes.js";
 import { Rail, groundOf } from "./rail.js";
 
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -14,18 +14,29 @@ export class GuidedBike {
   #world;
   #lastYaw = null;
   #still = 0;
+  #key = null;
   /** Fully mounted, always. */
   k = 1;
   /** Where the camera looks from, turned from straight behind (radians): the side view. */
   side = 0;
 
-  /** @param {object} world @param {string} colour @param {import("./ways.js").Way} way */
-  constructor(world, colour, way) {
+  /** @param {object} world @param {ReturnType<import("./figure.js").figureOf>} figure @param {import("./ways.js").Way} way */
+  constructor(world, figure, way) {
     this.#world = world;
     this.rail = new Rail({ way, ground: groundOf(world) });
-    this.model = createBike(world.ctx, colour);
+    this.ride(figure);
+  }
+
+  /** Gives me the bicycle of this figure, unless it is the one I have. */
+  ride(figure) {
+    const key = bikeKey(figure);
+    if (key === this.#key) return;
+    this.#key = key;
+    this.model?.object.removeFromParent();
+    this.model?.dispose();
+    this.model = makeBike(this.#world.ctx, figure);
     this.object = this.model.object;
-    world.scene.add(this.object);
+    this.#world.scene.add(this.object);
   }
 
   get v() {
@@ -41,7 +52,7 @@ export class GuidedBike {
   }
 
   get state() {
-    return this.rail.state;
+    return { ...this.rail.state, fit: this.model.fit };
   }
 
   mount(person) {

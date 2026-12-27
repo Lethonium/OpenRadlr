@@ -1874,6 +1874,7 @@ export default {
   "look.option.bike.city": "Ciudad",
   "look.option.bike.gravel": "Gravel",
   "look.option.bike.sleigh": "Trineo",
+  "look.option.bike.touring": "Cicloturismo",
 
   "cafe.title": "Tarjetas de los cafés",
   "cafe.hint": "Recorre al menos {distance} antes de pasar por un café. Consigue un sello por café y día (UTC). Cinco sellos desbloquean la recompensa.",

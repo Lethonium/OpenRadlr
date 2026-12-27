@@ -1,20 +1,22 @@
 // Riding a bicycle: feet on the pedals, hands on the grips, one foot down when it stands, and the leg over the saddle when getting on or off.
-// Taught to every Motion, whatever the person wears. State: ride = { crank, steer, on, stop, rush, pedal, tilt } from src/bike.js. Origin = ground between the wheels.
+// Taught to every Motion, whatever the person wears. State: ride = { crank, steer, on, stop, rush, pedal, tilt } from src/bike.js,
+// fit = where another bicycle than ours has its saddle, bars and pedals, and how far one leans forward on it (js/bay/ownBikes.js). Origin = ground between the wheels.
 import * as THREE from '../../lib/three.module.min.js';
 import { clamp, lerp, smoothstep as S } from '../core/noise.js';
 import { wristAt, handOf as H } from './character-acts.js';
 import { Pose, V, Q, rx, ry, rz, mul, B, sideBone, Motion } from './character-rig.js';
 import { BIKE, AXIS } from '../bike-model.js';
-const ANK = 0.095, HEADSET = new THREE.Vector3().fromArray(BIKE.h0), sq = Q(), PI = Math.PI;
+const TOURING = { ...BIKE, axis: AXIS, lean: 0.30, hold: { f: [-0.10, -0.32, -0.94], n: [0, -0.94, 0.32], up: 0.012 } };
+const ANK = 0.095, HEADSET = new THREE.Vector3(), sq = Q(), PI = Math.PI;
 const Ride = {
   ride(P) {
-    const s = this.s.ride || { crank: 1.57, steer: 0, on: 1, stop: 1, rush: 0, pedal: 0, tilt: 0 }, on = clamp(s.on), seat = S(0.42, 0.92, on), T = this.t, br = 0.010 * Math.sin(T * (1.5 + 2.5 * s.rush)), c = s.crank, work = s.pedal, look = this.turn, r = s.rush * work; P.act = {};
+    const s = this.s.ride || { crank: 1.57, steer: 0, on: 1, stop: 1, rush: 0, pedal: 0, tilt: 0 }, BIKE = s.fit ?? TOURING, on = clamp(s.on), seat = S(0.42, 0.92, on), T = this.t, br = 0.010 * Math.sin(T * (1.5 + 2.5 * s.rush)), c = s.crank, work = s.pedal, look = this.turn, r = s.rush * work; P.act = {};
     // on foot beside it, then over the saddle; pressing hard the hips rock a little and the back goes down
     const side = 1 - S(0.15, 0.80, on), hop = Math.sin(PI * S(0.2, 0.9, on)) * 0.05, hip = V(-0.40 * side + 0.012 * r * Math.sin(c) - 0.03 * s.stop * seat, lerp(0.945, BIKE.saddle[1] + 0.098, seat) + hop - 0.03 * s.stop * seat, lerp(-0.02, BIKE.saddle[2] - 0.015, seat) - 0.02 * r);
-    const pit = lerp(-0.05, -0.30 - 0.24 * s.rush + 0.07 * s.stop, S(0.1, 0.9, on)), sway = 0.035 * r * Math.sin(c), up = -s.tilt * 0.55 * seat, hd = lerp(-0.02, 0.05, on) + 0.10 * s.rush, yw = 0.10 * look;
+    const pit = lerp(-0.05, -BIKE.lean - 0.24 * s.rush * TOURING.lean / BIKE.lean + 0.07 * s.stop, S(0.1, 0.9, on)), sway = 0.035 * r * Math.sin(c), up = -s.tilt * 0.55 * seat, hd = lerp(-0.02, 0.05, on) + 0.10 * s.rush, yw = 0.10 * look;
     P.trunk(hip, mul(ry(-0.10 * side), rx(pit * 0.62), rz(sway)), mul(ry(-0.06 * side + yw * 0.3), rx(pit * 0.9), rz(up * 0.4)), mul(ry(yw * 0.6), rx(pit - br), rz(up * 0.7 - sway)), mul(ry(yw), rx(pit * 0.35), rz(up)), mul(ry(yw * 1.8), rx(hd), rz(up)), -0.03 + br + 0.03 * s.rush);
     // hands: the grips turn with the bars
-    sq.setFromAxisAngle(AXIS, s.steer); for (const q of [1, -1]) { const g = V(q * BIKE.grip[0], BIKE.grip[1] + 0.012, BIKE.grip[2]).sub(HEADSET).applyQuaternion(sq).add(HEADSET), hq = mul(sq.clone(), H(q, [-q * 0.10, -0.32, -0.94], [0, -0.94, 0.32])), w = wristAt(q, g, hq, 0.078, 0.028); P.arm(q, w, V(q * (0.75 + 0.2 * s.rush), -0.62, 0.35), hq, 1.12); P.act[q] = { e: 1, w: w.clone() }; }
+    sq.setFromAxisAngle(BIKE.axis, s.steer); HEADSET.fromArray(BIKE.h0); const { f, n, up: rise } = BIKE.hold; for (const q of [1, -1]) { const g = V(q * BIKE.grip[0], BIKE.grip[1] + rise, BIKE.grip[2]).sub(HEADSET).applyQuaternion(sq).add(HEADSET), hq = mul(sq.clone(), H(q, [q * f[0], f[1], f[2]], [q * n[0], n[1], n[2]])), w = wristAt(q, g, hq, 0.078, 0.028); P.arm(q, w, V(q * (0.75 + 0.2 * s.rush), -0.62, 0.35), hq, 1.12); P.act[q] = { e: 1, w: w.clone() }; }
     // feet: pedals, the ground, and the way over the carrier
     for (const q of [1, -1]) {
       const a = c + (q > 0 ? 0 : PI), py = BIKE.bb[1] + Math.cos(a) * BIKE.crank, pz = BIKE.bb[2] - Math.sin(a) * BIKE.crank, tip = -0.10 + 0.20 * Math.sin(a) * work - 0.16 * Math.cos(a) * work, fq = rx(-tip), pedal = V(q * (BIKE.pedal + 0.004), py + 0.012, pz - 0.015).add(V(0, ANK, 0.095).applyQuaternion(fq)); let A = pedal, R = fq, pole = V(q * 0.10, 0.5, -1);

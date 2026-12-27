@@ -239,6 +239,12 @@ Decided with the owner on 2026-12-26 (`client/public/js/view/worldChoice.js`):
 - On Bay Islands a second choice follows: **With a trainer** (the routes, as ever) or **Without a trainer**. The latter
   leaves only a name, a place to start from (bay, fishing port, mountain village, Forest Island, beach harbour, each beside
   bicycles) and one button, *Explore the islands*. A browser that cannot reach a trainer starts there.
+- **Bicycles.** Everybody rides the bicycle of their profile: road, gravel, city, sleigh, or the bay's own touring bicycle,
+  which the profile offers as one more choice in both worlds. The app's shapes are carried over into the bay's engine
+  (`js/bay/ownBikes.js`) with the figure's seat, reach and pedals for each; they load with the first ride or walk, not
+  before. What a walker borrows stays the touring bicycle. The low-poly classic rider is left out here.
+- **Going elsewhere on foot.** The walk's menu offers the same five places as the start menu; the land there is built
+  behind the loading screen. The bay among them is also the way out for somebody who is stuck.
 - Phone paddles and the simulator are not offered on Bay Islands. Tapping needs both thumbs, so one could not steer. Later,
   perhaps: take a bicycle and follow a route by tapping, the bicycle keeping to it. `?simulator` in the address brings the
   simulated trainer back, to try a route out.
