@@ -51,10 +51,15 @@ function torsoGeometry(D) {
   const o = new THREE.BufferGeometry(), vs = [...to.keys()]; for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) { const a = g.attributes[k], s = a.itemSize, A = new a.array.constructor(vs.length * s); vs.forEach((v, i) => { for (let j = 0; j < s; j++) A[i * s + j] = a.array[v * s + j]; }); o.setAttribute(k, new THREE.BufferAttribute(A, s, a.normalized)); }
   o.setIndex(new THREE.BufferAttribute(new Uint16Array(I), 1)); return (D.torso = o);
 }
+// The shirt takes the colour of `jacket`: his is white with dark stripes and lies in the middle of the body's picture with the sleeves beside it, hers is the only green there. Folds and stripes stay.
+// uShirt: 1 his, 2 hers, 0 as it is. uv: where the body lies in the picture (the small one has it in its left half).
+const SHIRT = 'uniform vec3 uJacket;uniform float uShirt;', dye = (uv) => /* glsl */`if(uShirt>.5){vec2 sq=${uv};vec3 q=diffuseColor.rgb;float lum=dot(q,vec3(.25,.6,.15)),on;
+  if(uShirt>1.5)on=step(abs(sq.x-.5),.23)*smoothstep(1.12,1.32,q.g/(max(q.r,q.b)+1e-3));else on=max(step(abs(sq.x-.5),.175)*step(sq.y,.87),step(.175,abs(sq.x-.5))*step(abs(sq.x-.5),.5)*step(abs(sq.y-.5275),.0975))*(1.-smoothstep(1.9,2.6,q.r/(q.b+1e-3)));
+  diffuseColor.rgb=mix(q,uJacket*min(lum/(uShirt>1.5?.36:.62),1.3),on);}`;
 // Lean: plain light, no relief, no soft skin, one shader for everything (with face shapes a second one).
 function leanMaterial(map, U) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.82, metalness: 0, alphaTest: 0.45, side: THREE.DoubleSide }); m.shadowSide = THREE.DoubleSide; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;uniform float uWet,uFP,uCut,uTop;uniform vec3 uHatC;uniform vec4 uArm;').replace('#include <map_fragment>', `#include <map_fragment>\n${CUT}if(uTop>.5&&uHatC.x>0.&&vB.y>uHatC.y+uHatC.z*vB.z)discard;diffuseColor.rgb*=1.-.4*uWet;`).replace('#include <alphatest_fragment>', 'if(diffuseColor.a<alphaTest)discard;diffuseColor.a=1.;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.35,uWet);'); }; m.customProgramCacheKey = () => 'larch-person-lean'; return m;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;uniform float uWet,uFP,uCut,uTop;uniform vec3 uHatC;uniform vec4 uArm;' + SHIRT).replace('#include <map_fragment>', `#include <map_fragment>\n${CUT}if(uTop>.5&&uHatC.x>0.&&vB.y>uHatC.y+uHatC.z*vB.z)discard;${dye('vMapUv*vec2(2.,1.)')}diffuseColor.rgb*=1.-.4*uWet;`).replace('#include <alphatest_fragment>', 'if(diffuseColor.a<alphaTest)discard;diffuseColor.a=1.;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.35,uWet);'); }; m.customProgramCacheKey = () => 'larch-person-lean'; return m;
 }
 // uFP 1: the own body in first person, open at the neck, never close to the eyes; 2: own arms, 3: own body with a headset. uArm: from where to where an arm is left out (left, right; metres from the middle in the rest pose).
 // ---- material: skin lets light round the edge of the shadow (red goes furthest), eyes are wet, hair is cut out and softened over time
@@ -62,7 +67,7 @@ const CUT = 'if(uFP>.5){float dst=length(vViewPosition);if(uFP>2.5?dst<.12:uFP>1
 const PARS = /* glsl */`uniform sampler2D tSurf;uniform float uWet,uFP,uFr,uTaa,uFlush;uniform vec3 uEye,uSkinT,uClothT;varying vec3 vB;vec3 gWrap=vec3(0.);float gSp=1.;`;
 const SKIN = { body: 0, head: 1, hair: 2, far: 3 };
 export function personMaterial(D, kind, U, ctx) {
-  if (D.lean) return leanMaterial(kind === 'far' ? D.tex.far : D.tex.part[kind], { ...U, uTop: { value: kind === 'body' ? 0 : 1 } });
+  if (D.lean) return leanMaterial(kind === 'far' ? D.tex.far : D.tex.part[kind], { ...U, uTop: { value: kind === 'body' ? 0 : 1 }, uShirt: { value: kind === 'body' || kind === 'far' ? U.uShirt.value : 0 } });
   const t = D.tex, near = kind !== 'far', m = new THREE.MeshStandardMaterial({ map: t[kind], roughness: 1, metalness: 0, envMapIntensity: 1 }), k = SKIN[kind]; if (near && kind !== 'hair') { m.normalMap = t[kind + '-n']; m.normalScale.set(1, 1); } if (kind === 'hair') { m.alphaMap = t['hair-a']; m.side = THREE.DoubleSide; m.alphaTest = 0.35; } if (!near) { m.alphaTest = 0.45; m.side = THREE.DoubleSide; }
   m.shadowSide = kind === 'far' ? THREE.DoubleSide : THREE.FrontSide; const surf = { value: near && kind !== 'hair' ? t[kind + '-s'] : t.far }; void ctx;
   m.onBeforeCompile = (s) => {
@@ -76,7 +81,7 @@ export function personMaterial(D, kind, U, ctx) {
           rgh=mix(rgh,clamp(rgh*.86,.36,.62),skin);rgh=mix(rgh,.07,eye);gWrap=mix(vec3(.03),vec3(.30,.12,.07),skin);gSp=mix(.75,.85,skin);${k === 1 ? 'if(eye<.5&&skin<.5){gSp=.34;rgh=max(rgh,.6);}' : ''}
           diffuseColor.rgb*=mix(1.,mix(.50,.88,skin),uWet*(1.-eye));rgh=mix(rgh,mix(rgh*.6,.30,skin),uWet*(1.-eye));`;
     const cut = near ? CUT : '';
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS + 'uniform vec3 uFace,uHatC;uniform float uCut;uniform vec4 uArm;').replace('#include <lights_physical_pars_fragment>', lights).replace('#include <map_fragment>', '#include <map_fragment>\n' + cut + (k ? 'if(uHatC.x>0.&&vB.y>uHatC.y+uHatC.z*vB.z)discard;' : '') + colour).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS + SHIRT + 'uniform vec3 uFace,uHatC;uniform float uCut;uniform vec4 uArm;').replace('#include <lights_physical_pars_fragment>', lights).replace('#include <map_fragment>', '#include <map_fragment>\n' + cut + (k ? 'if(uHatC.x>0.&&vB.y>uHatC.y+uHatC.z*vB.z)discard;' : '') + (k === 0 ? dye('vMapUv') : k === 3 ? dye('vMapUv*vec2(2.,1.)') : '') + colour).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular*=gSp;reflectedLight.directSpecular*=mix(.6,1.,gSp);')
       .replace('#include <alphamap_fragment>', k === 2 ? 'diffuseColor.a=ha;' : '').replace('#include <alphatest_fragment>', k === 2 ? 'float hn=fract(52.9829189*fract(dot(gl_FragCoord.xy+uFr*5.588238,vec2(.06711056,.00583715))));if(ha<mix(.36,.16+.55*hn,uTaa))discard;diffuseColor.a=1.;' : k === 3 ? 'if(diffuseColor.a<alphaTest)discard;diffuseColor.a=1.;' : '');
   };
@@ -89,7 +94,7 @@ const LOD = [7, 22], LEAN = [2.3, 13]; let pause = 0; const _w = new THREE.Vecto
 export class Person {
   constructor(ctx, D, { U: W, object, mine, isFp }) {
     Object.assign(this, { ctx, D, object, mine }); const { meta } = D; this.bip = new Bip(meta); const face = this.bip.rp[T.eyeR].clone().add(this.bip.rp[T.eyeL]).multiplyScalar(0.5).add(new THREE.Vector3(0, -0.045, -0.035)); this.isFp = isFp;
-    const U = (this.U = { uWet: W.uWet, uFP: { value: 0 }, uArm: { value: new THREE.Vector4() }, uFr: { value: 0 }, uTaa: { value: 0 }, uFlush: { value: 0 }, uEye: { value: new THREE.Vector3(...meta.eyes) }, uSkinT: { value: new THREE.Color(1, 1, 1) }, uClothT: { value: new THREE.Color(1, 1, 1) }, uFace: { value: face }, uHatC: { value: new THREE.Vector3() }, uCut: { value: this.bip.rp[T.neck].y - 0.10 } });
+    const U = (this.U = { uWet: W.uWet, uJacket: W.uJacket, uShirt: { value: { 'bay-m': 1, 'bay-f': 2 }[D.id] ?? 0 }, uFP: { value: 0 }, uArm: { value: new THREE.Vector4() }, uFr: { value: 0 }, uTaa: { value: 0 }, uFlush: { value: 0 }, uEye: { value: new THREE.Vector3(...meta.eyes) }, uSkinT: { value: new THREE.Color(1, 1, 1) }, uClothT: { value: new THREE.Color(1, 1, 1) }, uFace: { value: face }, uHatC: { value: new THREE.Vector3() }, uCut: { value: this.bip.rp[T.neck].y - 0.10 } });
     this.skeleton = this.makeSkeleton(); this.mats = {}; this.mesh = {}; const kinds = [...(!D.lean || D.geo.head ? ['body', 'head', ...(D.geo.hair ? ['hair'] : [])] : []), 'far']; for (const k of kinds) this.add(k, personMaterial(D, k, U, ctx)); this.morph = [this.mesh.head, this.mesh.hair].filter((m) => m?.morphTargetInfluences); this.shape = Object.fromEntries(meta.face.map((n, i) => [n, i])); this.want = new Float32Array(meta.face.length); this.now = new Float32Array(meta.face.length);
     this.t = 0; this.wink = 1 + (pause = (pause * 1.7 + 0.9) % 2.3); this.sac = 0; this.gx = this.gy = this.sx = this.sy = 0; this.talk = 0; this.vis = 0; this.mood = 0; this.view = null;
   }
