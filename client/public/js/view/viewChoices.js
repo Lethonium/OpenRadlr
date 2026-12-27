@@ -12,6 +12,7 @@ const ROWS = [
   { kind: "camera", heading: "viewPopover.camera", items: (c) => c.cameras, control: "cards", quick: true },
   { kind: "layout", heading: "viewPopover.layout", items: (c) => c.layouts ?? [], control: "cards" },
   { kind: "mode", heading: "viewPopover.mode", items: (c) => c.modes, control: "cards", quick: true },
+  { kind: "minimap", heading: "viewPopover.minimap", items: (c) => c.minimap ?? [], control: "switch", quick: true },
   { kind: "time", heading: "drawer.timeOfDay", items: (c) => (c.showTime ? c.times : []), control: "cards", quick: true },
   { kind: "season", heading: "drawer.biome", items: (c) => c.seasons ?? [], control: "cards", quick: true },
   { kind: "graphics", heading: "viewPopover.graphics", items: (c) => c.graphics ?? [], control: "seg" },
@@ -35,7 +36,7 @@ const CAMERA_ART = {
 /**
  * Whether the view `mode` hides the View setting `kind`: the camera and the graphics level change only the 3D view,
  * so the flat views (map, side, video) hide them. The recording (#174) is a summer's day, so Video also hides the time
- * of day, the season and the weather; its quality shows only there.
+ * of day, the season and the weather; its quality shows only there. The map needs no mini map.
  * @param {string} kind
  * @param {string} mode
  */
@@ -43,6 +44,7 @@ export function hiddenInMode(kind, mode) {
   const flat = mode === "map" || mode === "side" || mode === "video";
   if (kind === "camera" || kind === "graphics") return flat;
   if (kind === "time" || kind === "season" || kind === "weather") return mode === "video";
+  if (kind === "minimap") return mode === "map";
   if (kind === "videoQuality") return mode !== "video";
   return false;
 }
@@ -61,7 +63,7 @@ export function viewArt(kind, id) {
 /**
  * @param {ReturnType<typeof import("./viewControls.js").viewControls>} controls
  * @param {{ full: boolean, selected: () => Record<string, any> }} options
- * @returns {{ kind: string, title: string, control: "cards" | "seg", value: string, hidden: boolean,
+ * @returns {{ kind: string, title: string, control: "cards" | "seg" | "switch", value: string, hidden: boolean,
  *   options: {id: string, label: string, art?: string, locked?: boolean, hint?: string}[] }[]}
  */
 export function viewSections(controls, { full, selected }) {
@@ -102,6 +104,25 @@ export function viewSections(controls, { full, selected }) {
   return sections;
 }
 
+/** On or off: the name and its switch in one row, with the calls of a choice group. */
+function switchRow(doc, { title, value }, onPick) {
+  const row = doc.createElement("label");
+  row.className = "m-switch-row";
+  const name = doc.createElement("span");
+  name.className = "m-field-label";
+  name.textContent = title;
+  const input = doc.createElement("input");
+  input.type = "checkbox";
+  input.className = "m-switch";
+  input.setAttribute("role", "switch");
+  const set = (id) => { input.checked = id === "on"; };
+  const change = () => onPick(input.checked ? "on" : "off");
+  set(value);
+  input.addEventListener("change", change);
+  row.append(name, input);
+  return { row, set, dispose: () => input.removeEventListener("change", change) };
+}
+
 const sameOptions = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -118,6 +139,17 @@ export function mountViewSections(container, { controls, full, selected, onPick,
     for (const section of viewSections(controls, { full, selected })) {
       const node = doc.createElement("section");
       node.className = `m-field m-view-${section.kind}`;
+      if (section.control === "switch") {
+        const group = switchRow(doc, section, (id) => {
+          onPick(section.kind, id);
+          refresh();
+        });
+        node.append(group.row);
+        node.hidden = section.hidden;
+        parts.set(section.kind, { node, group, options: section.options });
+        nodes.push(node);
+        continue;
+      }
       const heading = doc.createElement("h3");
       heading.className = "m-field-label";
       heading.textContent = section.title;

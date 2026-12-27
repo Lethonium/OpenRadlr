@@ -2167,17 +2167,35 @@ body.riding {
   background: rgba(255, 122, 26, 0.18);
 }
 
+/* The mini map (View > Mini map) under the buttons at the top right; what else lives there moves below it. */
 .canvas-minimap {
+  --map-top: 80px;
   position: absolute;
   right: var(--gap);
-  top: 80px;
-  width: 210px;
-  height: 160px;
+  top: var(--map-top);
+  width: var(--map-width);
+  height: var(--map-height);
+}
+
+.ride {
+  --map-width: 210px;
+  --map-height: 160px;
+}
+
+/* The race's groups are on the right: the map goes to the other side. */
+.ride[data-layout="race"] .canvas-minimap {
+  --map-top: 190px;
+  right: auto;
+  left: var(--gap);
 }
 
 .ride[data-layout="broadcast"] .hud-gear {
   bottom: auto;
-  top: 256px;
+  top: 80px;
+}
+
+.ride[data-layout="broadcast"][data-minimap] .hud-gear {
+  top: calc(96px + var(--map-height));
 }
 
 .ride[data-layout="broadcast"] .hud-ticker,
@@ -3593,14 +3611,14 @@ body.riding {
 
 @media (max-width: 1100px) {
   .nearby,
-  .canvas-minimap,
   .groups,
   .upcoming {
     display: none;
   }
 
-  .ride[data-layout="broadcast"] .hud-gear {
-    top: 80px;
+  .ride {
+    --map-width: 176px;
+    --map-height: 132px;
   }
 
   .ride[data-layout="race"] .hud-gear {
@@ -4971,7 +4989,6 @@ body:not(.riding):not(:has(.start))::after {
   .upcoming,
   .hud-ticker,
   .nearby,
-  .canvas-minimap,
   .groups {
     display: none;
   }
@@ -6473,6 +6490,22 @@ body.working-out #paddles {
 @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
   .ride[data-layout] .hud-status {
     top: calc(var(--top-stack) + var(--hud-row-gap));
+  }
+
+  .ride {
+    --map-width: 112px;
+    --map-height: 84px;
+  }
+
+  .ride[data-layout] .canvas-minimap {
+    --map-top: calc(var(--top-stack) + var(--hud-row-gap));
+  }
+}
+
+/* Upright phones: below the row of status pills, which takes the whole width. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .ride[data-layout] .canvas-minimap {
+    --map-top: calc(var(--top-stack) + 2 * var(--hud-row-gap) + 32px);
   }
 }
 

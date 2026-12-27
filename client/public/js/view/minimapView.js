@@ -3,6 +3,16 @@ import { prepareCanvas, riderColor } from "./canvas.js";
 
 /** Top-down map of the route with all riders. */
 
+/**
+ * Whether the mini map lies over the view. Until the rider switches it on or off (View > Mini map) it belongs to the
+ * Broadcast layout on wide screens, which shows everything; over the map view it would say the same twice.
+ * @param {{ choice: string | null, layout: string, mode: string, wide?: boolean, studio?: boolean }} ride
+ */
+export function showsMinimap({ choice, layout, mode, wide = false, studio = false }) {
+  if (studio || mode === "map") return false;
+  return choice === "on" || (choice !== "off" && wide && layout === "broadcast");
+}
+
 export function minimapTransform(bounds, width, height, padding = 12) {
   const spanX = Math.max(1, bounds.maxX - bounds.minX);
   const spanY = Math.max(1, bounds.maxY - bounds.minY);

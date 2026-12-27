@@ -127,7 +127,7 @@ import { classWorkout } from "./studio/classClock.js";
 import { StudioSession } from "./studio/studioSession.js";
 import { displayToKg, distanceUnit, elevationUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation, formatGrade, formatLength, formatNumber, formatSpeed, formatWkg, kgToDisplay, setUnits, speedUnit, unitHeightMetres, unitMetres, weightUnit } from "./util/format.js";
 import { prepareCanvas, themeColors } from "./view/canvas.js";
-import { drawMinimap } from "./view/minimapView.js";
+import { drawMinimap, showsMinimap } from "./view/minimapView.js";
 import {
   LAYOUT_LABELS,
   MetricBinder,
@@ -320,6 +320,9 @@ const upgradedSelects = new WeakSet();
 const WEATHER_KEY = "openride.weather";
 const WEATHER_PICKERS = ["start-weather", "menu-weather"];
 const LAYOUT_KEY = "openride.layout";
+const MINIMAP_KEY = "openradlr.minimap";
+/** Seconds from one drawing of the mini map to the next: its dots hardly move. */
+const MINIMAP_EVERY_S = 0.2;
 const ROUTE_KEY = "openride.route";
 const OPENED_INVITE = readInvite(location.search);
 const RIDE_MODE_KEY = "openride.rideMode";
@@ -1050,6 +1053,8 @@ const app = {
   hud: null,
   layoutChoice: "auto",
   layout: "cockpit",
+  /** When the mini map was last drawn (seconds, now()). */
+  minimapAt: -Infinity,
   standing: null,
   workoutPower: { joules: 0, seconds: 0, lastT: null },
   info: null,
@@ -4125,6 +4130,30 @@ async function startRide(suggested = null) {
     renderFpsReadout(fpsMeter, hitches, time);
   };
   requestAnimationFrame(loop);
+}
+
+/** As wide as the Broadcast layout needs for all of its panels (styles.css). */
+const hudWide = matchMedia("(min-width: 1101px) and (min-height: 501px)");
+
+/** View > Mini map: the rider's choice, read once; null until they make one. */
+let minimapChosen;
+const minimapShown = () => showsMinimap({ choice: minimapChosen === undefined ? (minimapChosen = readSetting(MINIMAP_KEY)) : minimapChosen, layout: app.layout, mode: app.viewMode, wide: hudWide.matches, studio: Boolean(app.studio) });
+
+function setMinimap(choice) {
+  minimapChosen = choice;
+  writeSetting(MINIMAP_KEY, choice);
+  placeMinimap();
+}
+
+/** Shows or hides the mini map; the HUD's other pieces make room for it (styles.css). @returns {boolean} whether it shows */
+function placeMinimap() {
+  const shown = minimapShown();
+  if ($("minimap").hidden === shown) {
+    $("minimap").hidden = !shown;
+    $("ride").toggleAttribute("data-minimap", shown);
+    app.minimapAt = -Infinity;
+  }
+  return shown;
 }
 
 /** View > Frame rate, read once (not from storage every frame). */
@@ -7436,6 +7465,7 @@ function viewSelected() {
     camera: studioCameraMode() ?? app.view3d?.camera.mode,
     layout: app.layoutChoice,
     mode: app.viewMode,
+    minimap: minimapShown() ? "on" : "off",
     time: $("time-mode").value,
     season: app.seasonMode,
     fps: showFps() ? "on" : "off",
@@ -7453,6 +7483,7 @@ function pickView(kind, id) {
   if (kind === "camera") setCamera(id);
   else if (kind === "layout") setLayoutChoice(id);
   else if (kind === "mode") setViewMode(id);
+  else if (kind === "minimap") setMinimap(id);
   else if (kind === "time") setTimeMode(id);
   else if (kind === "season") setSeason(id);
   else if (kind === "graphics") setGraphics(id);
@@ -8911,11 +8942,14 @@ function frame() {
     for (const callback of app.sceneRequests.splice(0)) callback(scene);
   }
 
+  if (placeMinimap() && time - app.minimapAt >= MINIMAP_EVERY_S) {
+    app.minimapAt = time;
+    drawMinimap($("minimap"), { route: app.route, riders, myId: app.riderId, colors });
+  }
   // Only the canvases of the visible layout are drawn.
   const layout = app.layout;
   if (layout === "broadcast") {
     drawProfile($("profile"), { route: app.route, riders, myId: app.riderId, colors });
-    drawMinimap($("minimap"), { route: app.route, riders, myId: app.riderId, colors });
   } else if (layout === "cockpit" && me) {
     drawUpcoming($("upcoming"), { route: app.route, distance: me.distance, ahead: 2000, colors });
   } else if (layout === "race" && app.standing) {
