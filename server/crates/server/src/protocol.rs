@@ -234,6 +234,8 @@ pub enum DeviceKind {
     Hr,
     /// Power estimated from a treadmill's speed and incline (#45).
     Treadmill,
+    /// Power estimated from the wheel speed on a classic trainer (#253).
+    Speed,
     /// No bike: a bodyweight workout at the start café (#77).
     Workout,
 }
@@ -245,7 +247,7 @@ impl DeviceKind {
 
     /// Power that is estimated, not measured: such riders enter no races.
     pub fn is_estimate(&self) -> bool {
-        matches!(self, DeviceKind::Hr | DeviceKind::Treadmill)
+        matches!(self, DeviceKind::Hr | DeviceKind::Treadmill | DeviceKind::Speed)
     }
 }
 

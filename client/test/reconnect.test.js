@@ -101,7 +101,7 @@ test("a remembered trainer can be asked for by name and opened without the choos
   const fake = fakeTrainer({ name: "KICKR CORE", services: { [FTMS]: { [BIKE_DATA]: {} } } });
   await SmartTrainer.connect(fake.bluetooth, { names: ["KICKR CORE"] });
   assert.deepEqual(fake.bluetooth.requests[0].filters, [{ name: "KICKR CORE" }]);
-  assert.deepEqual(fake.bluetooth.requests[0].optionalServices, [FTMS, 0x1818], "services stay reachable with a name filter");
+  assert.deepEqual(fake.bluetooth.requests[0].optionalServices, [FTMS, 0x1818, 0x1816], "services stay reachable with a name filter");
 
   const known = fakeTrainer({ name: "KICKR CORE", services: { [FTMS]: { [BIKE_DATA]: {} } } });
   const opened = await SmartTrainer.open(known.device);

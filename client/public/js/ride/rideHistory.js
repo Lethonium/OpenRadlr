@@ -30,7 +30,7 @@ export function rideRecord({ recorder, splits, splitMode, routeId, measured, pro
     endedAt: last.t,
     routeId: routeId ?? null,
     measured: Boolean(measured),
-    // "trainer", "paddle", "hr", "treadmill" or "sim" (ble/devices.js deviceKind); missing on older records.
+    // "trainer", "paddle", "hr", "treadmill", "speed" or "sim" (ble/devices.js deviceKind); missing on older records.
     device,
     // The look code the ride was ridden in (profile/riderLook.js); null when the rider never chose one, missing on older records.
     look,
