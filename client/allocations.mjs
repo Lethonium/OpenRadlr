@@ -28,6 +28,7 @@ try {
   await context.addInitScript((mode) => {
     globalThis.localStorage.setItem("openride.view", mode);
     globalThis.localStorage.setItem("openride.quality", "low");
+    globalThis.localStorage.setItem("openradlr.guide", "done");
     globalThis.localStorage.setItem("openride.qualityAuto", "0");
   }, view);
   const page = await context.newPage();

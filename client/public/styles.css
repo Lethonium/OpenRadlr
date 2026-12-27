@@ -3349,6 +3349,8 @@ body.riding {
   font-weight: 400;
 }
 
+.label3d .badge.badge-category { margin: 0 6px 0 0; font-weight: 700; }
+
 .badge.badge-remote,
 .label3d .badge.badge-remote {
   color: var(--remote);
@@ -4199,6 +4201,26 @@ body.riding {
 
 .ride[data-layout="race"] .junction {
   top: 250px;
+}
+
+/* The first ride's tips: a card in the notices column. */
+.ride-tip {
+  display: grid;
+  gap: 6px;
+  width: min(340px, 100%);
+  padding: 12px 14px;
+  font-size: 15px;
+  pointer-events: auto;
+}
+
+.ride-tip[hidden] {
+  display: none;
+}
+
+.ride-tip-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* Race announcement: join during the countdown */
@@ -7596,6 +7618,15 @@ body.working-out #paddles {
 
 .chart-area-power {
   fill: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* The weeks before this one step back. */
+.chart-bar {
+  fill: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.chart-bar-current {
+  fill: var(--accent);
 }
 
 .chart-line-heart {

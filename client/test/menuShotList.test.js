@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeSeedValue, parseMenuShotList, shotFile, SHOT_SIZES } from "../menuShotList.mjs";
+import { decodeSeedValue, seedAt, parseMenuShotList, shotFile, SHOT_SIZES } from "../menuShotList.mjs";
 
 const list = (shots) => JSON.stringify(shots);
 
@@ -48,4 +48,17 @@ test("shotFile names sizes and German", () => {
   assert.equal(shotFile("ride-menu-view", "phone", "en"), "ride-menu-view-phone.png");
   assert.equal(shotFile("ride-menu-view", "desktop", "de"), "ride-menu-view-desktop-de.png");
   assert.deepEqual(SHOT_SIZES.phone, [390, 844]);
+});
+
+test("a seed with a date ages with the calendar: its rides move by whole weeks", () => {
+  const DAY = 86_400_000;
+  const seed = { takenAt: 100 * DAY, indexedDB: { "openradlr-history": { "ride:1": { id: "1", startedAt: 98 * DAY, endedAt: 98 * DAY + 60, durationS: 60 } } } };
+  const [ride] = Object.values(seedAt(seed, 117 * DAY).indexedDB["openradlr-history"]);
+  assert.deepEqual(ride, { id: "1", startedAt: 112 * DAY, endedAt: 112 * DAY + 60, durationS: 60 });
+  assert.equal(seed.indexedDB["openradlr-history"]["ride:1"].startedAt, 98 * DAY);
+});
+
+test("a seed without a date stays as it is", () => {
+  const seed = { indexedDB: {} };
+  assert.equal(seedAt(seed, 5), seed);
 });

@@ -8,7 +8,7 @@ import { renderAndroidAppLink, renderExternalLink } from "./view/externalLink.js
 import { loadAnalytics } from "./analytics.js";
 import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
 import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, PowerMeter, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
-import { KnownDevices, grantedDevices, whenInRange } from "./ble/knownDevices.js";
+import { KnownDevices, grantedDevices, openInRange } from "./ble/knownDevices.js";
 import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
 import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, remapForDown, rideModes } from "./view/deviceSetup.js";
 import { connectController, openController } from "./ble/controllers.js";
@@ -19,18 +19,22 @@ import { FTP_ROW, focusWorkoutRow, IMPORT_ROW, NEW_ROW, ownRows, pickerDetail, r
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker } from "./view/riderActions.js";
+import { EventReminders, eventCalendar } from "./ride/eventReminders.js";
 import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
-import { PROFILE_PAGES, RIDES_PAGE_SIZE, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows, routeName, trainingFormTexts } from "./view/profilePage.js";
+import { createRideTips } from "./view/rideTips.js";
+import { createWelcomeGuide } from "./view/welcomeGuide.js";
+import { PROFILE_PAGES, RIDES_PAGE_SIZE, bestPowerTexts, dataRows, rideExtras, ftpChartLabel, ftpChartModel, overviewLines, paintFtpChart, rideRows, routeName, trainingFormTexts, weeksTexts } from "./view/profilePage.js";
 import { adoptSnapshots } from "./profile/snapshotSync.js";
 import { backupSnapshot, deleteItem, deleteRiderFromRoster, exportData, exportFileName, inventory, needsReload } from "./profile/localData.js";
 import { createTrainingPlan } from "./profile/planSchedule.js";
 import { renderPlan } from "./view/planView.js";
-import { ftpSeries, hasFtpChart, periodTotals } from "./profile/stats.js";
+import { bestPowers, ftpSeries, hasFtpChart, periodTotals, usualWeek, weeklyVolume } from "./profile/stats.js";
+import { createChoiceGroup } from "./view/choiceGroup.js";
 import { trainingForm } from "./profile/trainingForm.js";
 import { bestEfforts, timeInZones } from "./ride/powerAnalysis.js";
 import { renderZoneTimes } from "./view/zoneTimes.js";
-import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawForm, drawTimeline, formModel, timelineModel } from "./view/rideCharts.js";
+import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawForm, drawTimeline, drawWeeks, formModel, timelineModel, weeksModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
 import { carriedClassic, encodeLook, loadLook, lookFromChoice, randomChoice, rolledChoice, sanitizeLook, saveLook } from "./profile/riderLook.js";
@@ -49,14 +53,15 @@ import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
 import { hiddenInMode, mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
-import { FrameCap } from "./view/frameCap.js";
+import { FrameCap, MAX_FPS_CHOICES, frameLimit } from "./view/frameCap.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
 import { pageStatus, pageTitle, visiblePages } from "./view/menuPages.js";
-import { bindKeyboard } from "./input/keyboard.js";
+import { bindEscape, bindKeyboard } from "./input/keyboard.js";
 import { createGpxPicker } from "./view/gpxPicker.js";
 import { SoloRide } from "./ride/soloRide.js";
+import { categoryOf, raceOfMyWave } from "./ride/raceCategory.js";
 import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
@@ -80,11 +85,12 @@ import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { bindConnection, canSend, mountSend } from "./view/intervalsView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines } from "./view/events.js";
+import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines, waitingWave } from "./view/events.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
 import { riderRows } from "./view/riderSwitcher.js";
+import { Guide } from "./profile/guide.js";
 import { deviceStorage, riderDbName, riderIdsInStorage, riderStorage } from "./profile/riderStorage.js";
 import { ProfileStore, keepValid, validateProfile } from "./profile/profileStore.js";
 import { RiderKey } from "./profile/riderKey.js";
@@ -282,6 +288,8 @@ const BIOME_KEY = "openride.biome";
 const SEASON_KEY = "openride.season";
 /** View > Frame rate: "on" shows the frame rate readout. */
 const FPS_KEY = "openradlr.fps";
+/** Settings > Max frame rate: "screen" (the display's own rate), "120", "60" or "30" (view/frameCap.js). */
+const MAX_FPS_KEY = "openradlr.maxFps";
 /** The Video view's quality: "auto", "720", "1080" or "2160" (#174). */
 const VIDEO_QUALITY_KEY = "openradlr.videoQuality";
 /** `?off=ssao,bloom,shadows`: effects turned off to find what costs this device the most (see quality.js). */
@@ -387,6 +395,7 @@ function initViewSettings() {
   fill("start-camera", controls.cameras, CAMERA_MODES[readSetting(CAMERA_KEY)] ? readSetting(CAMERA_KEY) : "chase");
   fill("start-time", controls.times, TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   $("start-fps").checked = showFps();
+  $("start-max-fps").value = maxFps();
   const wire = (id, kind) => {
     const element = $(id);
     if (element.viewListening) return;
@@ -398,6 +407,7 @@ function initViewSettings() {
   wire("start-camera", "camera");
   wire("start-time", "time");
   wire("start-fps", "fps");
+  wire("start-max-fps", "maxFps");
   showStartViewFields();
   showCinematicHint();
 }
@@ -423,6 +433,7 @@ function applyMenuViewSetting(kind, value) {
   } else if (kind === "camera") writeSetting(CAMERA_KEY, value);
   else if (kind === "time") writeSetting(TIME_KEY, value);
   else if (kind === "fps") setShowFps(Boolean(value));
+  else if (kind === "maxFps") setMaxFps(value);
   if (kind === "view") showStartViewFields();
   if (kind === "graphics") showCinematicHint();
   if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
@@ -694,7 +705,7 @@ async function rebuildRideWorld(mode = null) {
         fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
         buildScene,
-        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() }),
+        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), frameLimit: activeFrameLimit }),
         warmUp: (view) => warmUpView(view, { device: deviceKind(app.trainer), startM: me?.distance ?? 0, signal: controller.signal, live: true }),
         onStep: (step) => current() && overlay.step(step),
         onEvent: logWorldEvent,
@@ -790,6 +801,8 @@ const rawStorage = (() => {
     return undefined;
   }
 })();
+/** The welcome guide of a new device (#258): reads the storage before anything is kept there. */
+const guide = new Guide(rawStorage);
 /** The riders on this device and which one is active (#112). */
 /**
  * The roster: `{active, ids}`. Module-level rather than on `app`, because the `app` literal
@@ -1427,11 +1440,14 @@ function initSetup() {
   window.addEventListener("click", () => speech.unlock(), { capture: true, once: true });
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
+  // During a ride its own keys do this (bindKeyboard).
+  bindEscape(window, () => !app.ride && panels.closeTop());
   // The start settings: the same controls and pictures as the ride's View page.
   upgradeOnce($("start-biome"), { kind: "cards", art: (id) => viewArt("season", id) });
   upgradeOnce($("start-weather"), { kind: "seg" });
   upgradeOnce($("start-view"), { kind: "cards", art: (id) => viewArt("mode", id) });
   upgradeOnce($("start-graphics"), { kind: "seg" });
+  upgradeOnce($("start-max-fps"), { kind: "seg" });
   upgradeOnce($("start-camera"), { kind: "cards", art: (id) => viewArt("camera", id) });
   initBuddyChoice();
   upgradeOnce($("start-time"), { kind: "cards", art: (id) => viewArt("time", id) });
@@ -1466,13 +1482,7 @@ function initSetup() {
     renderSharing();
   });
   for (const card of document.querySelectorAll(".mode-card")) {
-    card.addEventListener("click", () => {
-      if (card.getAttribute("aria-disabled") === "true") return;
-      app.rideMode = card.dataset.mode;
-      writeSetting(RIDE_MODE_KEY, app.rideMode);
-      renderRideModes();
-      renderEvents();
-    });
+    card.addEventListener("click", () => card.getAttribute("aria-disabled") !== "true" && chooseMode(card.dataset.mode));
   }
   for (const anchor of ["rest", "threshold"]) {
     $(`hr-${anchor}`).addEventListener("click", () => {
@@ -1535,6 +1545,7 @@ function initSetup() {
   initRecovery();
   initProfile();
   initSettingsDialog();
+  initWelcome();
   bindAccount();
 }
 
@@ -1764,7 +1775,8 @@ function probeRideQuality(time) {
   // Compiling shaders or rebuilding layers (after a step, too) is slow by itself: those frames and the next moments do not count.
   if (app.view3d.busy) return probe.settle(time, QUALITY_PROBE_SETTLE_S);
   const view = app.view3d;
-  const next = probe.frame(time, view.quality);
+  // Gaps the rider's Max frame rate makes are no slow frames.
+  const next = probe.frame(time, view.quality, activeFrameLimit());
   if (next === null) return;
   // Slow: fewer pixels first (live, no rebuild); at the floor the map for this ride and a lower level for the next.
   const action = slowFrameAction({ level: view.quality, share: view.pixelShare });
@@ -1832,6 +1844,7 @@ function initMenuStage() {
   resized.observe($("menu-profile"));
   resized.observe($("menu-map"));
   app.menu = new MenuStage({
+    frameDue: frameGate(),
     fetchRouteFile,
     fetchNetwork: fetchNetworkFile,
     // Always given: the menu's settings can turn the island on later (`set3d`). Never live Cinematic.
@@ -1843,7 +1856,7 @@ function initMenuStage() {
       // is smoothed as that level wants it.
       const quality = menuQuality(rideStartLevel(readSetting(QUALITY_KEY), readSetting(VIEW_KEY), deviceSignals()));
       const antialias = canvasAntialias({ level: quality, coarsePointer: Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches) });
-      const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), progressive: true });
+      const view = new View3D(canvas, $("labels3d"), route, scene, { weather: weatherToday(), quality, antialias, touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), progressive: true, frameLimit: activeFrameLimit });
       view.lens = droneLens(scene.overview);
       view.pixelShare = MENU_PIXEL_SHARE;
       paintBoardPosters(view, route.id ?? null, []);
@@ -1982,7 +1995,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
         fetchNeighbours: (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile),
         fetchNetwork: (file) => fetchMapNetwork(file, fetchNetworkFile),
         buildScene,
-        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() }),
+        createView: (file, scene) => new View3D($("world3d"), $("labels3d"), app.route, scene, { weather: weatherToday(), quality: level, antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), frameLimit: activeFrameLimit }),
         warmUp: (view) => warmUpView(view, { device, startM, signal }),
         create2d: (scene) => make2d(scene),
         warmUp2d: (view2d) => warmUp2d(view2d, { rideNow: standInRide(device, startM), signal }),
@@ -2658,18 +2671,43 @@ function renderAdventMenu(routes = routesOf(app.info)) {
 /** The scheduled events from the last /api/info, with the server's clock carried forward. */
 function menuEventRows() {
   const info = app.info;
-  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer) }, enteredEventId()) : [];
+  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer), reminded: (event) => eventReminders().has(event), category: categoryOf(levelOf(app.profile), app.profile.weightKg), live: app.ride ? app.state?.event : null }, enteredEventId()) : [];
 }
 
 /** The scheduled events in the start menu's Events tab and the ride menu. */
 function renderEvents(rows = menuEventRows()) {
   const riding = Boolean(app.ride) && !$("ride").hidden;
   $("events").hidden = rows.length === 0 || riding || $("setup").dataset.activity !== "events";
-  if (!$("events").hidden) renderEventList($("event-list"), rows, joinEventFromMenu);
+  if (!$("events").hidden) renderEventList($("event-list"), rows, { onJoin: joinEventFromMenu, onRemind: toggleReminder });
   $("events-panel").hidden = rows.length === 0 || !riding;
   // Each second while riding: rebuilt only while the menu that shows it is open (opening it renders it).
-  if (!$("events-panel").hidden && app.menuDialog?.isOpen) renderEventList($("ride-event-list"), rows, joinEventFromRide, leaveEventFromRide);
+  if (!$("events-panel").hidden && app.menuDialog?.isOpen) renderEventList($("ride-event-list"), rows, { onJoin: joinEventFromRide, onLeave: leaveEventFromRide, onRemind: toggleReminder });
   app.menuDialog?.refreshPages(menuPages(rows));
+}
+
+/** The active rider's marks; read again after a switch of riders. */
+function eventReminders() {
+  if (app.eventReminders?.rider !== riders.active) app.eventReminders = { rider: riders.active, marks: new EventReminders({ storage: browserStorage() }) };
+  return app.eventReminders.marks;
+}
+
+/** "Remind me": marks the event and hands out its calendar file, or takes the mark back. */
+function toggleReminder(row) {
+  const marks = eventReminders();
+  if (row.reminded) marks.remove(row);
+  else {
+    marks.add(row);
+    // The page the rider uses the app at; in the apps that is the server, not the bundled page.
+    const url = new URL("/", defaultServerUrl().replace(/^ws/, "http")).href;
+    const text = eventCalendar(row, { url, description: row.routeName, nowMs: Date.now() });
+    saveFiles([{ blob: new Blob([text], { type: "text/calendar" }), name: `openradlr-${row.id}.ics` }]);
+  }
+  const hint = row.reminded ? t("events.remind.removed") : t("events.remind.added", { name: row.name });
+  for (const id of ["event-hint", "ride-event-hint"]) $(id).textContent = hint;
+  const list = document.activeElement?.closest?.(".event-list");
+  const index = [...(list?.children ?? [])].findIndex((item) => item.contains(document.activeElement));
+  renderEvents();
+  list?.children[index]?.querySelector(".event-remind")?.focus();
 }
 
 /** True while a scheduled event holds my route (lobby or running). */
@@ -2696,7 +2734,7 @@ function joinEventFromMenu(row) {
 function joinEventFromRide(row) {
   if (!app.connection) return;
   if (row.routeId === app.route?.id) {
-    app.connection.joinEvent(row.id, row.teamCode);
+    app.connection.joinEvent(row.id, row.teamCode, row.raceUp);
     if (row.teamCode) closeMenu();
     return;
   }
@@ -2869,6 +2907,89 @@ function renderDeviceLines() {
   }
 }
 
+/** The rider picked how they ride: a card on the start menu, or in the welcome guide. */
+function chooseMode(mode) {
+  app.rideMode = mode;
+  writeSetting(RIDE_MODE_KEY, mode);
+  renderRideModes();
+  renderEvents();
+}
+
+/** The welcome on a first visit (#258); the settings show it again. It fills in the start menu's own fields. */
+function initWelcome() {
+  const root = $("welcome");
+  const modes = () => rideModes({ info: app.info, picked: pickRoute(rideChoices(), app.routeId), bluetooth: isBluetoothAvailable() });
+  const icon = (id) => {
+    const svg = document.querySelector(`.mode-card[data-mode="${id}"] svg`).cloneNode(true);
+    for (const [name, value] of Object.entries({ fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(name, value);
+    return svg;
+  };
+  const noTrainer = () => (isBluetoothAvailable() ? "" : `${t("start.thisBrowserCanT")} ${t("start.useChrome")}`);
+  app.welcome = createWelcomeGuide({
+    els: {
+      root, step: $("welcome-step"), close: $("welcome-close"), skip: $("welcome-skip"), next: $("welcome-next"), pages: [...root.querySelectorAll("[data-welcome-page]")],
+      name: $("welcome-name"), weight: $("welcome-weight"), error: $("welcome-error"), modes: $("welcome-modes"), modeHint: $("welcome-mode-hint"),
+    },
+    stack: panels,
+    rider: {
+      read: () => ({ name: $("name").value, weight: $("weight").value }),
+      save: ({ name, weight }) => {
+        const errors = validateProfile({ ...app.profile, name, weightKg: displayToKg(weight) });
+        if (errors.length) return errors;
+        $("name").value = name;
+        $("weight").value = weight;
+        keepFormEdits();
+        return [];
+      },
+    },
+    modes: {
+      list: () => modes().filter((mode) => mode.available).map((mode) => ({ ...mode, icon: icon(mode.id), note: mode.id === "trainer" ? noTrainer() : "" })),
+      chosen: () => chooseRideMode(app.rideMode, modes(), isBluetoothAvailable()),
+      choose: chooseMode,
+    },
+    onOpen: () => {
+      guide.welcomed();
+      $("setup").inert = true;
+    },
+    onClose: () => {
+      $("setup").inert = false;
+      $("join").focus({ preventScroll: true });
+    },
+  });
+  $("guide-again").addEventListener("click", () => {
+    app.settingsDialog.close();
+    app.welcome.open();
+  });
+  // A page opened for a picture (`?shot`, `?at`) shows the menu or the road.
+  const params = new URLSearchParams(location.search);
+  if (guide.welcomeDue && !params.has("shot") && !params.has("at")) app.welcome.open();
+}
+
+/** The first ride's tips on the HUD; doing what a tip says ticks it off. */
+function startRideTips() {
+  if (!guide.takeRideTips()) return;
+  const steer = { text: t(touchScreen() ? "guide.tipSteerTouch" : "guide.tipSteer"), actions: ["laneLeft", "laneRight"] };
+  const tips = createRideTips({
+    els: { root: $("ride-tip"), count: $("ride-tip-count"), text: $("ride-tip-text"), next: $("ride-tip-next"), close: $("ride-tip-close") },
+    tips: [
+      // The paddles say how to steer themselves.
+      ...(app.trainer instanceof PaddleTrainer ? [] : [steer]),
+      { text: t("guide.tipView"), actions: ["toggleView", "cycleCamera"] },
+      { text: t("guide.tipMenu"), actions: ["toggleMenu"] },
+    ],
+  });
+  for (const name of ["laneLeft", "laneRight", "toggleView", "cycleCamera", "toggleMenu"]) {
+    const action = app.actions[name];
+    app.actions[name] = () => {
+      tips.did(name);
+      return action();
+    };
+  }
+  $("hud-view").addEventListener("click", () => tips.did("toggleView"));
+  $("open-menu").addEventListener("click", () => tips.did("toggleMenu"));
+  tips.start();
+}
+
 /** The ride-mode cards and the panel of the chosen one; outside a ride the trainer follows the choice. */
 function renderRideModes() {
   const picked = pickRoute(rideChoices(), app.routeId);
@@ -2953,16 +3074,7 @@ async function autoConnect(entry, device) {
   const taken = () => (entry.kind === "controller" ? spec.has(entry.id) : spec.has());
   if (taken()) return;
   await connectDevice(
-    async () => {
-      await whenInRange(device);
-      const opened = await spec.open(device);
-      // Picked by hand meanwhile: that one stays.
-      if (taken()) {
-        opened.disconnect();
-        throw Object.assign(new Error("already connected"), { name: "AbortError" }); // i18n-ok
-      }
-      return opened;
-    },
+    () => openInRange(device, { open: spec.open, taken }),
     (opened) => connected(entry.kind, opened),
     entry.kind,
     { deviceName: entry.name, pending: entry.kind === "controller" ? t("devices.pressButtonOn", { name: entry.name }) : t("devices.looking", { name: entry.name }) },
@@ -3121,6 +3233,7 @@ function lonelyHalfHint() {
 
 /** Whatever the rider navigates with a controller right now; null while riding. */
 function navigationRoot() {
+  if (app.welcome?.isOpen) return $("welcome");
   if (!$("finish").hidden) return $("finish");
   for (const id of ["menu", "social"]) if (!$(id).hidden) return $(id);
   if (!$("setup").hidden) return $("setup");
@@ -3452,7 +3565,7 @@ async function joinRide(restored = null, suggested = null) {
   if (app.ride !== ride) return connection.leave();
   if (route?.kind === "studio") closeMenuStage(null, null);
   if (!ride.solo && app.pendingEvent) {
-    connection.joinEvent(app.pendingEvent.id, app.pendingEvent.teamCode);
+    connection.joinEvent(app.pendingEvent.id, app.pendingEvent.teamCode, app.pendingEvent.raceUp);
     app.pendingEvent = null;
   }
   if (!ride.solo && boardCode) {
@@ -3803,6 +3916,8 @@ function wireConnection(connection) {
       if (lobby?.team && lobby.team.riders.length < lobby.nth) return notify(t("events.teamShort", { nth: lobby.nth }), "error");
     }
     if (event.kind === "event_finished") eventFinished(event);
+    // A later wave is still held on the line: its banner counts down, so no "go!" yet.
+    if (event.kind === "race_started" && waitingWave(app.state?.event)) return;
     const text = describeEvent(event, app.riderId, app.state?.vehicle?.id ?? null);
     if (text) notify(text);
   });
@@ -3936,6 +4051,7 @@ async function startRide(suggested = null) {
   if (app.studio) startStudio({ simulated, setSimPower });
   else {
     startRoad({ simulated, setSimPower });
+    startRideTips();
     if (suggested) app.training.startWorkout(suggested);
   }
   startGoals();
@@ -3983,12 +4099,12 @@ async function startRide(suggested = null) {
   const hitches = new HitchLog();
   app.perfHeader = perfHeader();
   app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
-  // Live Cinematic holds an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
-  const cap = new FrameCap(30);
+  // Held at the rider's Max frame rate; live Cinematic at an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
+  const due = frameGate(() => liveCinematicOn);
   const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
-    if (liveCinematicOn && !cap.due(time)) return;
+    if (!due(time)) return;
     draw();
     renderAfkPrompt();
     renderFpsReadout(fpsMeter, hitches, time);
@@ -3999,6 +4115,29 @@ async function startRide(suggested = null) {
 /** View > Frame rate, read once (not from storage every frame). */
 let fpsShown = null;
 const showFps = () => (fpsShown ??= LIVE_CINEMATIC || readSetting(FPS_KEY) === "on");
+
+let maxFpsChosen = null;
+const maxFps = () => (maxFpsChosen ??= MAX_FPS_CHOICES.includes(readSetting(MAX_FPS_KEY)) ? readSetting(MAX_FPS_KEY) : "screen");
+
+function setMaxFps(choice) {
+  if (app.ride && choice !== maxFps()) app.perfLog?.event(performance.now(), `max frame rate ${maxFps()} -> ${choice}`); // i18n-ok: a performance log line
+  maxFpsChosen = choice;
+  writeSetting(MAX_FPS_KEY, choice);
+}
+
+/** The frame rate the render loops are held at now: the rider's Max frame rate, at most 30 in live Cinematic. */
+function activeFrameLimit() {
+  return frameLimit(maxFps(), liveCinematicOn);
+}
+
+/** A frame check for one render loop: true for the frames the rider's Max frame rate (and live Cinematic) let through. */
+function frameGate(cinematic = () => false) {
+  const cap = new FrameCap(null);
+  return (ms) => {
+    cap.limitTo(frameLimit(maxFps(), cinematic()));
+    return cap.due(ms);
+  };
+}
 
 function setShowFps(on) {
   fpsShown = on;
@@ -4021,7 +4160,7 @@ function renderFpsReadout(meter, hitches, time) {
   const level = view?.quality ?? null;
   const scale = view?.drawScale ?? null;
   const memory = memoryNow();
-  app.perfLog?.sample(time, { ...reading, level, scale, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
+  app.perfLog?.sample(time, { ...reading, level, scale, share: view?.pixelShare ?? null, calls: view?.frameStats?.calls ?? null, triangles: view?.frameStats?.triangles ?? null, ...memory });
   if (on) readout.textContent = fpsLine({ ...reading, level, scale, hitch: view ? hitches.latest(time) : null, near: IMPOSTOR_NEAR, memory }) + (QUALITY_OFF.length ? ` · off ${QUALITY_OFF.join(",")}` : "") + (liveCinematicOn ? " · cinematic" : "");
 }
 
@@ -4048,6 +4187,8 @@ function perfHeader() {
     cores: navigator.hardwareConcurrency ?? null,
     graphics: `${readSetting(QUALITY_KEY) ?? "?"}${readSetting(QUALITY_AUTO_KEY) === "1" ? " (auto)" : ""}`,
     off: QUALITY_OFF,
+    // A held frame rate looks like a slow device in the samples.
+    maxFps: maxFps(),
     impostorNear: IMPOSTOR_NEAR === 1 ? null : IMPOSTOR_NEAR,
     route: app.route?.name ?? null,
   };
@@ -4356,9 +4497,11 @@ function startWorkout() {
   initViews();
   // One loop per workout: it ends with the ride.
   const ride = app.ride;
-  const loop = () => {
+  const due = frameGate();
+  const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
+    if (!due(time)) return;
     workoutFrame();
   };
   requestAnimationFrame(loop);
@@ -4500,7 +4643,7 @@ function buildStudioWorld() {
     .then((world) => {
       if (app.ride !== ride) return;
       if (!world) return studioRoomOnly();
-      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: rideLevel(), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion() });
+      const view = new View3D($("world3d"), $("labels3d"), world.route, world.scene, { weather: weatherToday(), quality: rideLevel(), antialias: worldAntialias(), touch: touchScreen(), onEvent: logWorldEvent, reducedMotion: prefersReducedMotion(), frameLimit: activeFrameLimit });
       view.routes = world.routes;
       view.network = world.network;
       view.camera = new StudioCamera(world.scene.studio, app.state?.room ?? 0, 3, cameraModeOf(readSetting(STUDIO_CAMERA_KEY)), { reducedMotion });
@@ -5054,6 +5197,8 @@ function initProfile() {
     onPage: (page) => {
       // A chart on a hidden page has no size: draw it when its page shows.
       if (page === "overview") {
+        renderWeeks();
+        renderBestPower();
         renderTrainingForm();
         renderProfileFtp();
       }
@@ -5398,6 +5543,8 @@ async function refreshProfileRides() {
   if (!records.some((record) => String(record.id) === String(app.profileOpenRide))) app.profileOpenRide = null;
   const focused = document.activeElement?.closest?.("#profile-rides [data-ride]")?.dataset.ride;
   renderProfileOverview();
+  renderWeeks();
+  renderBestPower();
   renderTrainingForm();
   renderProfileAchievements();
   renderProfileRides();
@@ -5412,6 +5559,8 @@ function renderProfile() {
   renderProfileBoards();
   renderProfileOverview();
   renderProfileAchievements();
+  renderWeeks();
+  renderBestPower();
   renderTrainingForm();
   renderProfileFtp();
   renderProfileRides();
@@ -5465,6 +5614,50 @@ function achievementBadge(id, options) {
   badge.className = "achievement-badge";
   badge.innerHTML = badgeSvg(id, options);
   return badge;
+}
+
+/** The last weeks as bars, by riding time or distance. */
+function renderWeeks() {
+  if (!app.profileData) return;
+  const { records } = app.profileData;
+  const weeks = weeklyVolume(records, Date.now());
+  $("weeks-panel").hidden = !records.some((record) => record.kind !== "workout");
+  if (app.weeksLocale !== getLocale()) {
+    const value = app.weeksMetric?.value ?? "time";
+    app.weeksMetric?.dispose();
+    app.weeksLocale = getLocale();
+    app.weeksMetric = createChoiceGroup({
+      root: $("weeks-metric"), kind: "seg", label: t("profilePage.weeks.by"), value,
+      options: [{ id: "time", label: t("profilePage.rides.stat.time") }, { id: "distance", label: t("profilePage.rides.stat.distance") }],
+      onPick: renderWeeks,
+    });
+  }
+  const metric = app.weeksMetric.value;
+  const texts = weeksTexts(weeks, usualWeek(weeks), metric, { locale: getLocale() });
+  const svg = $("weeks-chart");
+  const drawn = drawWhenSized(svg, (size) => weeksModel(weeks, size, texts), (chart, model, size) => drawWeeks(chart, model, size, texts.week));
+  svg.toggleAttribute("hidden", !drawn);
+  $("weeks-metric").hidden = !drawn;
+  svg.setAttribute("aria-label", texts.label);
+  $("weeks-summary").textContent = drawn ? texts.summary : t("profilePage.weeks.none");
+}
+
+/** The best power over the last 90 days, or a sentence while no ride has measured watts. */
+function renderBestPower() {
+  if (!app.profileData) return;
+  const { records } = app.profileData;
+  const best = bestPowers(records, Date.now());
+  const svg = $("best-power-chart");
+  const keyPoints = curveKeyPoints(best?.curve);
+  const texts = best && bestPowerTexts(best, keyPoints, { locale: getLocale() });
+  const drawn = Boolean(best) && drawWhenSized(svg, (size) => curveModel(best.curve, size), (chart, model, size) => drawCurve(chart, model, size, texts.point));
+  $("best-power-panel").hidden = $("weeks-panel").hidden;
+  svg.toggleAttribute("hidden", !drawn);
+  $("best-power-note").hidden = drawn;
+  $("best-power-keys").hidden = !drawn;
+  if (!drawn) return;
+  svg.setAttribute("aria-label", texts.label);
+  $("best-power-keys").replaceChildren(...keyFigures(keyPoints));
 }
 
 /** Fitness and fatigue over the weeks, or a sentence while there is too little to chart. */
@@ -5590,6 +5783,15 @@ function profileRideItem(row, record, backedUp = false) {
   return item;
 }
 
+/** A power curve's key figures: "5 min 280 W". */
+function keyFigures(keyPoints) {
+  return keyPoints.map(({ label, watts }) => {
+    const key = textElement("span", `${label} `);
+    key.append(textElement("strong", watts));
+    return key;
+  });
+}
+
 /** An opened ride: its other figures as tiles, best power as bars, the splits, and deleting. */
 function profileRideDetail(record) {
   const detail = document.createElement("div");
@@ -5625,11 +5827,7 @@ function profileRideDetail(record) {
   const showCurve = (points) => {
     const drawn = drawWhenSized(curve.svg, (size) => curveModel(points, size), drawCurve);
     curve.section.hidden = !drawn;
-    keys.replaceChildren(...curveKeyPoints(points).map(({ label, watts }) => {
-      const key = textElement("span", `${label} `);
-      key.append(textElement("strong", watts));
-      return key;
-    }));
+    keys.replaceChildren(...keyFigures(curveKeyPoints(points)));
   };
   if (curveModel(record.curve, { width: 600, height: 200 })) {
     detail.append(curve.section);
@@ -7225,6 +7423,7 @@ function viewSelected() {
     time: $("time-mode").value,
     season: app.seasonMode,
     fps: showFps() ? "on" : "off",
+    maxFps: maxFps(),
     graphics: graphicsChoice(),
     has3d: Boolean(app.view3d) || canLoadWorld(),
     hasSide: Boolean(app.view2d) || canLoadWorld(),
@@ -7244,6 +7443,7 @@ function pickView(kind, id) {
   else if (kind === "videoQuality") setVideoQuality(id);
   else if (kind === "fps" && id === "save") downloadPerfLog();
   else if (kind === "fps") setShowFps(id === "on");
+  else if (kind === "maxFps") setMaxFps(id);
 }
 
 /** After a key or the ride changed the view: the sheet and the page show it. */
@@ -8539,7 +8739,7 @@ function updatePanels() {
   renderOnline();
   renderGoalLine();
   if (app.layout === "broadcast") renderRiderList($("hud-nearby"), nearbyRiders(me, app.state.riders, app.route, 7), app.riderId);
-  const race = app.state.race;
+  const race = raceOfMyWave(app.state.race, app.state.event, me);
   // Event results stay until the next race is called.
   if (race.phase === "countdown") {
     app.eventResults = null;

@@ -469,35 +469,6 @@ fn metrics_body(
     )
 }
 
-#[cfg(test)]
-mod metrics_tests {
-    use super::metrics_body;
-    use crate::afk::AfkCounts;
-
-    #[test]
-    fn metrics_export_only_aggregate_operational_stats() {
-        let afk = AfkCounts {
-            warning: 3,
-            stayed: 2,
-            left: 1,
-            timeout: 0,
-        };
-        let output = metrics_body(4, 1, 50, 20, 12_500.0, 750.0, afk);
-
-        assert!(output.contains("openradlr_players 4\n"));
-        assert!(output.contains("openradlr_phone_players 1\n"));
-        assert!(output.contains("openradlr_distance_metres_total{device=\"trainer\"} 12500\n"));
-        assert!(output.contains("openradlr_distance_metres_total{device=\"paddle\"} 750\n"));
-        assert!(output.contains("# TYPE openradlr_afk_events_total counter\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"warning\"} 3\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"stayed\"} 2\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"left\"} 1\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"timeout\"} 0\n"));
-        assert!(!output.contains("name="));
-        assert!(!output.contains("token"));
-    }
-}
-
 async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
     let now_s = unix_now_s();
     let mut events: Vec<EventInfoWire> = state
@@ -628,4 +599,33 @@ async fn websocket(
             drop(ip_permit);
             drop(athlete_permit);
         })
+}
+
+#[cfg(test)]
+mod metrics_tests {
+    use super::metrics_body;
+    use crate::afk::AfkCounts;
+
+    #[test]
+    fn metrics_export_only_aggregate_operational_stats() {
+        let afk = AfkCounts {
+            warning: 3,
+            stayed: 2,
+            left: 1,
+            timeout: 0,
+        };
+        let output = metrics_body(4, 1, 50, 20, 12_500.0, 750.0, afk);
+
+        assert!(output.contains("openradlr_players 4\n"));
+        assert!(output.contains("openradlr_phone_players 1\n"));
+        assert!(output.contains("openradlr_distance_metres_total{device=\"trainer\"} 12500\n"));
+        assert!(output.contains("openradlr_distance_metres_total{device=\"paddle\"} 750\n"));
+        assert!(output.contains("# TYPE openradlr_afk_events_total counter\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"warning\"} 3\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"stayed\"} 2\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"left\"} 1\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"timeout\"} 0\n"));
+        assert!(!output.contains("name="));
+        assert!(!output.contains("token"));
+    }
 }
