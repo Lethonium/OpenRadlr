@@ -177,7 +177,7 @@ elevation map would see open sea there and drop the climbing, as it did for
 the TCX uploads before.
 With `OPENRADLR_REQUIRE_STRAVA=true` every rider needs a real Strava account,
 and one account can ride only once at a time — a simple hurdle against bots
-and scripts.
+and scripts. Riders who share a device each connect their own account.
 
 Strava logins are saved in a SQLite database on the `data` Docker volume
 (`/app/data`), so riders stay connected through `make update` and restarts.
