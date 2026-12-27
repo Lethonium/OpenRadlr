@@ -6,7 +6,7 @@ use crate::game::JoinError;
 use crate::guard::SlotPermit;
 use crate::http::AppState;
 use crate::pair_codes::PAIR_CODE_TTL_S;
-use crate::protocol::{DeviceKind, ServerMessage};
+use crate::protocol::ServerMessage;
 use crate::resume::JoinedRider;
 use crate::runtime::{ChannelSink, Command, GameHandle, JoinTarget};
 use crate::screens::{HostGuard, WatchGuard};
@@ -161,7 +161,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                             match world.reattach(token, share_effort, sink).await {
                                 Ok(Some(joined)) => {
                                     // A saved trainer ride can be continued with only a strap.
-                                    if device == DeviceKind::Hr && world.send(Command::SetDevice { rider_id: joined.rider_id, device }).await.is_err() {
+                                    if device.is_estimate() && world.send(Command::SetDevice { rider_id: joined.rider_id, device }).await.is_err() {
                                         break;
                                     }
                                     session.joined(joined.rider_id, device, now());

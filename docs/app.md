@@ -97,7 +97,8 @@ from running the service, but its notification is then subject to Android's
 notification-permission visibility rules. End/save keeps the recording locally,
 leaves the game and releases trainer resistance; it never uploads a ride.
 
-The service runs only for a real-trainer ride. It stops its timer and wake lock
+The service runs only for a real-trainer ride: it can't read sources with estimated power, so those
+rides are recorded only while the app is open and in front. It stops its timer and wake lock
 when the ride ends. The native journal is private to the app and excluded from
 Android backups; it is reconciled with the usual unfinished-ride recovery on the
 next launch. Snapshots carry a local `profileId`; recovery accepts only the active

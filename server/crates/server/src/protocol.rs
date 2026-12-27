@@ -232,6 +232,8 @@ pub enum DeviceKind {
     Paddle,
     /// Power estimated locally from a heart-rate strap.
     Hr,
+    /// Power estimated from a treadmill's speed and incline (#45).
+    Treadmill,
     /// No bike: a bodyweight workout at the start café (#77).
     Workout,
 }
@@ -239,6 +241,11 @@ pub enum DeviceKind {
 impl DeviceKind {
     pub fn is_trainer(&self) -> bool {
         *self == DeviceKind::Trainer
+    }
+
+    /// Power that is estimated, not measured: such riders enter no races.
+    pub fn is_estimate(&self) -> bool {
+        matches!(self, DeviceKind::Hr | DeviceKind::Treadmill)
     }
 }
 

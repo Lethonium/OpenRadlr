@@ -3,6 +3,7 @@
  * seats of the vehicle I'm on. Text goes in with textContent only, because
  * rider names come from the server.
  */
+import { estimateBadge } from "../ble/deviceKinds.js";
 import { isPaddler } from "./panels.js";
 import { t } from "../i18n/i18n.js";
 import { VEHICLE_KINDS, kindName, normaliseCode, vehicleLabel } from "../ride/vehicle.js";
@@ -81,7 +82,7 @@ export class VehicleView {
     const me = seat.rider_id === myId;
     if (me) li.classList.add("me");
     const rider = riders.find((r) => r.id === seat.rider_id);
-    const device = rider?.device === "hr" ? t("hrPower.badge") : isPaddler(rider) ? "paddle" : null;
+    const device = estimateBadge(rider?.device) ?? (isPaddler(rider) ? "paddle" : null);
     const marks = [me ? "you" : null, seat.is_bot ? "bot" : null, device].filter(Boolean).join(" · ");
     const bar = this.#el("span", "vehicle-share-bar");
     const fill = this.#el("span", "vehicle-share-fill");

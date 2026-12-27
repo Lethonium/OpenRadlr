@@ -2,13 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CadenceCalculator, parseCyclingPowerMeasurement } from "../public/js/ble/cyclingPower.js";
 import { DeviceLog } from "../public/js/ble/deviceLog.js";
-import { PaddleTrainer, SimulatedTrainer, SmartTrainer, couldControlResistance } from "../public/js/ble/devices.js";
+import { PaddleTrainer, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource } from "../public/js/ble/devices.js";
 import { ReadingMerger } from "../public/js/ble/readingMerger.js";
 import { dataView } from "./helpers.js";
 import { fakeTrainer } from "./fakeBluetooth.js";
 
 const FTMS = 0x1826;
 const BIKE_DATA = 0x2ad2;
+const TREADMILL_DATA = 0x2acd;
 const CONTROL = 0x2ad9;
 const CPS = 0x1818;
 const POWER = 0x2a63;
@@ -283,4 +284,48 @@ test("a blocked trainer could still follow the road once it has control: rides p
   assert.equal(couldControlResistance(new SimulatedTrainer(still)), true);
   assert.equal(couldControlResistance(new PaddleTrainer(still)), false);
   assert.equal(couldControlResistance(null), false);
+});
+
+// --- Treadmills (#45) --------------------------------------------------------
+
+const treadmill = () => connect({ services: { [FTMS]: { [TREADMILL_DATA]: {}, [CONTROL]: acknowledging }, [CPS]: { [POWER]: {} } } });
+/** Treadmill Data with speed and incline. */
+const belt = (kmh, incline) => [0x08, 0x00, (kmh * 100) & 0xff, (kmh * 100) >> 8, (incline * 10) & 0xff, (incline * 10) >> 8, 0x00, 0x00];
+
+test("a treadmill is never asked for control: the game can't change the belt", async () => {
+  const { trainer, characteristics } = await treadmill();
+  await trainer.setGrade(8);
+  await trainer.setTargetPower(200);
+  await trainer.retryControl();
+  assert.deepEqual(characteristics[CONTROL].writes, []);
+  assert.equal(couldControlResistance(trainer), false);
+});
+
+test("a treadmill's speed and incline become power for the rider's weight", async () => {
+  const { trainer, characteristics, readings } = await treadmill();
+  trainer.weightKg = 70;
+  characteristics[TREADMILL_DATA].notify(belt(10, 0));
+  const flat = readings.at(-1).power;
+  characteristics[TREADMILL_DATA].notify(belt(10, 5));
+  assert.equal(flat, 193);
+  assert.ok(readings.at(-1).power > flat);
+});
+
+test("a stopped belt is 0 W", async () => {
+  const { characteristics, readings } = await treadmill();
+  characteristics[TREADMILL_DATA].notify(belt(10, 0));
+  characteristics[TREADMILL_DATA].notify(belt(0, 0));
+  assert.equal(readings.at(-1).power, 0);
+});
+
+test("a treadmill packet without the speed keeps the last one", async () => {
+  const { characteristics, readings } = await treadmill();
+  characteristics[TREADMILL_DATA].notify(belt(10, 0));
+  characteristics[TREADMILL_DATA].notify([0x01, 0x00]);
+  assert.equal(readings.at(-1).power, readings.at(-2).power);
+});
+
+test("a treadmill ride counts as estimated: no Strava, no ride files", async () => {
+  const { trainer } = await treadmill();
+  assert.deepEqual([deviceKind(trainer), hasRealPowerSource(trainer), canExportRide(trainer)], ["treadmill", false, false]);
 });

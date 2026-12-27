@@ -4,6 +4,7 @@
  * paddles or estimated power, no GPX for the studio (it has no positions), the studio's FIT marked indoor.
  */
 
+import { isEstimate } from "../ble/deviceKinds.js";
 import { measuredPowerWork, mergedClosedPauses, pausedMsBetween } from "../ride/powerAnalysis.js";
 import { RideRecorder, rideFileName } from "../ride/rideRecorder.js";
 import { routeName } from "./profilePage.js";
@@ -39,7 +40,7 @@ function refreshSplits(splits, samples, pauses) {
 
 /** The formats a ride record offers, in the order the finish screen shows them. */
 export function rideFileFormats(record) {
-  if (record.kind === "workout" || record.device === "paddle" || record.device === "hr") return [];
+  if (record.kind === "workout" || record.device === "paddle" || isEstimate(record.device)) return [];
   return record.routeId === null || record.routeId === undefined ? ["fit", "tcx"] : ["fit", "tcx", "gpx"];
 }
 

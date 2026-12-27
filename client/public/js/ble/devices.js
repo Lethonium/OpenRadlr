@@ -20,18 +20,25 @@ import {
   CONTROL_POINT,
   FTMS_SERVICE,
   INDOOR_BIKE_DATA,
+  TREADMILL_DATA,
   encodeRequestControl,
   encodeSetTargetPower,
   encodeSimulationParameters,
   encodeStartOrResume,
   parseControlPointResponse,
   parseIndoorBikeData,
+  parseTreadmillData,
 } from "./ftms.js";
+import { isEstimate } from "./deviceKinds.js";
+import { treadmillPower } from "./treadmillPower.js";
 import { ReadingMerger } from "./readingMerger.js";
 import { Reconnector } from "./reconnector.js";
 import { HEART_RATE_MEASUREMENT, HEART_RATE_SERVICE, parseHeartRate } from "./heartRate.js";
 import { t } from "../i18n/i18n.js";
 import { FIRST_CONNECT_ATTEMPTS, connectGatt } from "./gattConnect.js";
+
+/** Until the rider's own weight is set at the start of the ride. */
+const DEFAULT_WEIGHT_KG = 75;
 
 /** How often a trainer that refused control is asked again (another app may have let go). */
 export const CONTROL_RETRY_MS = 10_000;
@@ -56,6 +63,7 @@ export function isBluetoothAvailable(nav = globalThis.navigator) {
  * trainer offers; both are merged (see ReadingMerger).
  * Control: FTMS control point (simulation mode). If control fails the trainer
  * still delivers data, it just does not change resistance.
+ * A treadmill that speaks FTMS connects here too, see `isTreadmill`.
  */
 export class SmartTrainer extends Emitter {
   #device;
@@ -72,6 +80,13 @@ export class SmartTrainer extends Emitter {
   #controlled = false;
   #controlRefused = false;
   #lastControlAttempt = -Infinity;
+  #belt = { speedKmh: 0, inclinePercent: 0 };
+  /**
+   * A treadmill: power is estimated from belt speed, incline and `weightKg`. Read only. It is never asked
+   * for control, so the game can't change the speed under a runner.
+   */
+  isTreadmill = false;
+  weightKg = DEFAULT_WEIGHT_KG;
   #timers;
   connected = false;
 
@@ -164,9 +179,10 @@ export class SmartTrainer extends Emitter {
     const cps = await optionalService(server, CYCLING_POWER_SERVICE, "Cycling Power", log); // i18n-ok
     const bikeData = ftms && (await optionalCharacteristic(ftms, INDOOR_BIKE_DATA, "Indoor Bike Data", log)); // i18n-ok
     const controlPoint = ftms && (await optionalCharacteristic(ftms, CONTROL_POINT, "FTMS Control Point", log)); // i18n-ok
-    const powerMeasurement = cps && (await optionalCharacteristic(cps, CYCLING_POWER_MEASUREMENT, "Cycling Power Measurement", log)); // i18n-ok
+    const treadmillData = ftms && !bikeData && (await optionalCharacteristic(ftms, TREADMILL_DATA, "Treadmill Data", log)); // i18n-ok
+    const powerMeasurement = !treadmillData && cps && (await optionalCharacteristic(cps, CYCLING_POWER_MEASUREMENT, "Cycling Power Measurement", log)); // i18n-ok
 
-    if (!bikeData && !powerMeasurement) {
+    if (!bikeData && !powerMeasurement && !treadmillData) {
       device.gatt.disconnect();
       throw new Error(t("devices.error.noData"));
     }
@@ -178,6 +194,10 @@ export class SmartTrainer extends Emitter {
       bikeData.addEventListener("characteristicvaluechanged", this.#onBikeData);
       if (await subscribe(bikeData, "Indoor Bike Data", log)) this.sources.push("ftms"); // i18n-ok
     }
+    if (treadmillData) {
+      treadmillData.addEventListener("characteristicvaluechanged", this.#onTreadmillData);
+      if (await subscribe(treadmillData, "Treadmill Data", log)) this.sources.push("treadmill"); // i18n-ok
+    }
     if (powerMeasurement) {
       this.#cadence = new CadenceCalculator();
       powerMeasurement.addEventListener("characteristicvaluechanged", this.#onPowerMeasurement);
@@ -188,8 +208,10 @@ export class SmartTrainer extends Emitter {
       throw new Error(t("devices.error.noSubscribe"));
     }
 
-    this.#controlPoint = controlPoint || null;
-    if (controlPoint) await this.#takeControl();
+    this.isTreadmill = Boolean(treadmillData);
+    this.#controlPoint = (!this.isTreadmill && controlPoint) || null;
+    if (this.isTreadmill) log?.info("A treadmill: read only, power is estimated");
+    else if (controlPoint) await this.#takeControl();
     else log?.info("No FTMS control point: resistance will not follow the road");
     this.connected = true;
   }
@@ -202,6 +224,14 @@ export class SmartTrainer extends Emitter {
     const parsed = parseIndoorBikeData(event.target.value);
     this.log?.packet("ftms", event.target.value, parsed);
     this.#emitMerged("ftms", parsed);
+  };
+
+  #onTreadmillData = (event) => {
+    const parsed = parseTreadmillData(event.target.value);
+    this.log?.packet("treadmill", event.target.value, parsed);
+    // A treadmill may split its fields over several packets: what is missing stays as it was.
+    this.#belt = { ...this.#belt, ...parsed };
+    this.emit("data", { power: treadmillPower({ ...this.#belt, weightKg: this.weightKg }) });
   };
 
   #onPowerMeasurement = (event) => {
@@ -617,6 +647,7 @@ export function deviceKind(trainer) {
   if (trainer instanceof HeartRateTrainer) return "hr";
   if (trainer instanceof PaddleTrainer) return "paddle";
   if (trainer instanceof SimulatedTrainer) return "sim";
+  if (trainer?.isTreadmill) return "treadmill";
   return "trainer";
 }
 
@@ -624,4 +655,6 @@ export function deviceKind(trainer) {
 export const hasRealPowerSource = (trainer) => Boolean(trainer) && deviceKind(trainer) === "trainer";
 
 /** Taps and estimates stay in the game, including manual file uploads. */
-export const canExportRide = (trainer) => !["paddle", "hr"].includes(deviceKind(trainer));
+export const canExportRide = (trainer) => deviceKind(trainer) !== "paddle" && !hasEstimatedPower(trainer);
+
+export const hasEstimatedPower = (trainer) => isEstimate(deviceKind(trainer));
