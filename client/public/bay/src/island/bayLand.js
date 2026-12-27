@@ -8,11 +8,11 @@ import { BANK_REACH, crossed, reshaped, rimAt } from './shape.js';
 
 /** @returns {Float32Array} the heights as they are now, for the field (the bay's) that it came with */
 export function newLand({ x: X, z: Z, half, res, cell, data }) {
-  const out = data.slice(), x0 = X - half, z0 = Z - half, n = Math.ceil(BANK_REACH / cell) + 2, seen = new Set();
+  const out = data.slice(), x0 = X - half, z0 = Z - half, n = Math.ceil(BANK_REACH / cell) + 2, seen = new Uint8Array(res * res);
   for (let j = 0, k = 0; j < res; j++) for (let i = 0; i < res; i++, k++) out[k] = reshaped(x0 + i * cell, z0 + j * cell, data[k]);
   for (const { points } of LANES) for (const p of points) {
     const a = Math.round((p.x - x0) / cell), b = Math.round((p.z - z0) / cell); if (a < -n || b < -n || a > res + n || b > res + n) continue;
-    for (let j = Math.max(0, b - n); j <= Math.min(res - 1, b + n); j++) for (let i = Math.max(0, a - n); i <= Math.min(res - 1, a + n); i++) { const k = j * res + i; if (!seen.has(k)) { seen.add(k); out[k] = crossed(x0 + i * cell, z0 + j * cell, out[k]); } }
+    for (let j = Math.max(0, b - n); j <= Math.min(res - 1, b + n); j++) for (let i = Math.max(0, a - n); i <= Math.min(res - 1, a + n); i++) { const k = j * res + i; if (!seen[k]) { seen[k] = 1; out[k] = crossed(x0 + i * cell, z0 + j * cell, out[k]); } }
   }
   return out;
 }

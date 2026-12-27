@@ -65,3 +65,57 @@ test("after dispose the worker is ended and nothing calls back", async () => {
   assert.equal(called, false);
   assert.equal(workers[0].ended, true);
 });
+
+/** The same with a second worker for the time of the loading screen. */
+const pair = () => {
+  const made = setup();
+  made.loader.helpers = 2;
+  return made;
+};
+const answer = (worker, id) => worker.onmessage({ data: { id, heights: [7] } });
+
+test("behind the loading screen two areas are made side by side", () => {
+  const { workers, loader } = pair();
+  for (const id of ["island", "bay", "village"]) loader.load(id);
+  assert.deepEqual(workers.map(({ asked }) => asked), [["island", "village"], ["bay"]]);
+});
+
+test("the next area goes to the worker with less to do", () => {
+  const { workers, loader } = pair();
+  for (const id of ["island", "bay"]) loader.load(id);
+  answer(workers[1], "bay");
+  loader.load("village");
+  assert.deepEqual(workers[1].asked, ["bay", "village"]);
+});
+
+test("on the way one worker is enough: the other ends when it has nothing left to make", () => {
+  const { workers, loader } = pair();
+  for (const id of ["island", "bay"]) loader.load(id);
+  loader.helpers = 1;
+  assert.equal(workers[1].ended, false);
+  answer(workers[1], "bay");
+  assert.deepEqual(workers.map(({ ended }) => ended), [false, true]);
+  loader.load("village");
+  assert.deepEqual(workers[0].asked, ["island", "village"]);
+});
+
+test("an area ordered ahead waits until it is asked for, and is then given away", async () => {
+  const { workers, loader } = setup();
+  loader.ahead("village");
+  answer(workers[0], "village");
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual((await loader.load("village")).heights, [7]);
+  assert.deepEqual(workers[0].asked, ["village"]);
+  loader.load("village");
+  assert.deepEqual(workers[0].asked, ["village", "village"]);
+});
+
+test("an area that failed ahead of time is tried again when it is asked for", async () => {
+  const { workers, loader } = setup();
+  loader.ahead("village");
+  workers[0].onmessage({ data: { id: "village", error: "no net" } });
+  await new Promise((done) => setImmediate(done));
+  const loading = loader.load("village");
+  answer(workers[0], "village");
+  assert.deepEqual((await loading).heights, [7]);
+});

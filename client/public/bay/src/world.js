@@ -17,10 +17,10 @@ import { LAYOUTS } from './island/layouts.js';
 import { Fade } from './island/fade.js';
 import { FarForm } from './island/farForm.js';
 import { FarThings, openCrowns } from './island/farThings.js';
-import { areaAt, areaOf } from './island/grid.js';
+import { areaAt, areaOf, wantedAreas } from './island/grid.js';
 import { hearing } from './island/hearing.js';
 import { openGround } from './island/openGround.js';
-import { Slices } from './island/slices.js';
+import { HURRY_MS, Slices } from './island/slices.js';
 import { PLACES } from './island/soundPlaces.js';
 import { BIKES } from './worlds/village/plan.js';
 import { COVE_KAYAK, LANDING_BIKES } from './worlds/forest/plan.js';
@@ -32,6 +32,8 @@ import { buildLane } from './worlds/road/index.js';
 import { rng } from './core/noise.js';
 import BAY from './worlds/bay/index.js';
 
+/** So many areas around the start are made while the bay is built. Each takes up to 150 MB until its turn; the others are made while these are put together. */
+const AHEAD = 2;
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const box = (x, y, z) => new THREE.Vector3(x, y, z);
 const _v = new THREE.Vector3(), _dir = new THREE.Vector3();
@@ -41,8 +43,8 @@ export const LEFT = 'left while loading';
 export class World {
   /**
    * @param {{canvas: HTMLCanvasElement, size: () => [number, number], quality: string, figure?: object, muted?: boolean,
-   *   onStep?: (id: string, share: number) => void, onNotice?: (id: string) => void, due?: (ms: number) => boolean, limit?: () => number | null}} options
-   *   size: the picture's size in CSS pixels; figure: what the own person wears (see makePerson); onNotice: something the
+   *   start?: {x: number, z: number} | null, onStep?: (id: string, share: number) => void, onNotice?: (id: string) => void, due?: (ms: number) => boolean, limit?: () => number | null}} options
+   *   size: the picture's size in CSS pixels; start: where goTo() will be asked to go first: the land there is made while the bay is built; figure: what the own person wears (see makePerson); onNotice: something the
    *   person should be told ('mast', 'openSea'); due, limit: which refreshes run() draws, and the frame rate they are held at
    */
   constructor(options) {
@@ -55,7 +57,7 @@ export class World {
   stay() { if (this.left) throw new Error(LEFT); }
   async rest(ms) { await tick(ms); this.stay(); }
 
-  build() { return (this.ready ??= this.make().then(() => { this.built = true; })); }
+  build() { return (this.ready ??= this.make().then(() => { this.built = true; if (!this.o.start) this.loader.calm(); })); }
 
   async make() {
     const def = this.def, stages = [['modules'], ...def.steps, ['people'], ['warm']];
@@ -63,7 +65,9 @@ export class World {
     await stage(0);
     const names = Object.keys(def.modules), loaded = await Promise.all(names.map((n) => def.modules[n]()));
     const mods = (this.mods = Object.fromEntries(names.map((n, i) => [n, loaded[i]]))); this.stay();
-    const { detail, veg } = getQuality(this.o.quality, null), fields = await openGround((this.loader = new AreaLoader({ detail, veg })), { detail, veg }); this.stay();
+    const { detail, veg } = getQuality(this.o.quality, null), loader = (this.loader = new AreaLoader({ detail, veg })), { start } = this.o; loader.helpers = 2;
+    const opened = openGround(loader, { detail, veg }); if (start) for (const id of wantedAreas(start.x, start.z, 0, new Set()).filter((id) => id !== def.id).slice(0, AHEAD)) loader.ahead(id); // after the ground, which everything waits for
+    const fields = await opened; loader.helpers = 1; this.stay();
     const ctx = (this.ctx = createContext(this.canvas, this.o.quality, def, fields)); ctx.rim = fields.rim;
     this.scene = ctx.scene; this.camera = ctx.camera; this.pipe = ctx.pipeline; this.hf = ctx.ground;
     this.audio = mods.audio.createAudio({ land: hearing(ctx.ground), places: PLACES }); this.audio.muted = !!this.o.muted;
@@ -73,7 +77,7 @@ export class World {
     await stage(def.steps.length + 1);
     this.water = this.parts.water; this.col = new Colliders(Object.values(this.parts).flatMap((p) => p.colliders || []));
     this.areas = new AreaHost({
-      loader: this.loader, slices: new Slices(), ground: ctx.ground, colliders: this.col, sort: Colliders.sorted, keep: [def.id], build: (id, made) => (areaOf(id).finished ? buildFinished : buildPlain)(ctx, areaOf(id), made, this.parts),
+      loader, slices: (this.slices = new Slices()), ground: ctx.ground, colliders: this.col, sort: Colliders.sorted, keep: [def.id], build: (id, made) => (areaOf(id).finished ? buildFinished : buildPlain)(ctx, areaOf(id), made, this.parts),
       show: (id, on, part) => { if (on) { this.shown.set(id, part); part.setNear(0); this.scene.add(part.object); for (const b of this.bikes) if (!b.rider && areaAt(b.pos.x, b.pos.z)?.id === id) b.settleAgain(); } return this.fade.show(id, on).then(() => { if (!on && this.shown.get(id) === part) this.shown.delete(id); }); },
     });
     this.shown = new Map(); const own = fields.water; this.waterOf = (id) => (id === def.id ? own : this.shown.get(id)?.water) ?? null; this.fade = new Fade({ onChange: (id, near) => { this.far.setNear(id, near); this.farThings.setNear(id, near); this.shown.get(id)?.setNear(near); } });
@@ -138,6 +142,9 @@ export class World {
   toSpawn() { const s = this.def.spawn; this.player.place(s.x, s.z, s.yaw, s.y); }
   /** Puts the person anywhere on the island. Settles when the land around that place is built. onShare hears how much of it is, 0 ... 1. */
   async goTo({ x, z, yaw = 0 }, onShare = () => {}) {
+    const { slices, loader } = this, { budgetMs } = slices; slices.budgetMs = HURRY_MS; try { await this.reach({ x, z, yaw }, onShare); } finally { slices.budgetMs = budgetMs; loader.calm(); }
+  }
+  async reach({ x, z, yaw }, onShare) {
     const put = () => this.player.place(x, z, yaw); let there = false; put(); this.areaIn = 0; this.tendAreas(0);
     this.areas.settled(areaAt(x, z).id).then(() => (there = true)); while (!(there && this.areas.complete(x, z))) { this.tendAreas(1); onShare(this.areas.share(x, z)); await this.rest(); } put(); // the second time on its near ground
   }

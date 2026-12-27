@@ -82,7 +82,8 @@ export class BayView {
     await BayView.#leaving;
     if (this.#disposed) return;
     const steps = startSteps(onStep, this.#way.solid);
-    const world = new World({ canvas: this.#canvas, size: () => [this.#wrap.clientWidth, this.#wrap.clientHeight], quality: bayQuality(quality, touch), figure: this.#figure, muted: volume().muted, onStep: steps.build });
+    const start = this.#way.solid ? this.#startPlace : null;
+    const world = new World({ canvas: this.#canvas, start, size: () => [this.#wrap.clientWidth, this.#wrap.clientHeight], quality: bayQuality(quality, touch), figure: this.#figure, muted: volume().muted, onStep: steps.build });
     this.#world = world;
     try {
       await world.build();
@@ -91,7 +92,7 @@ export class BayView {
       throw error;
     }
     if (this.#disposed) return;
-    await this.#startLand(steps.land);
+    if (start) await this.#startLand(start, steps.land);
     if (this.#disposed) return;
     if (this.#options.steady) {
       world.pacer.adapt = false;
@@ -111,14 +112,17 @@ export class BayView {
   }
 
   /** Outside the bay the land around the start is made first: nobody sets off on the coarse far form. */
-  async #startLand(onShare) {
-    const way = this.#way;
-    if (!way.solid) return;
+  async #startLand(start, onShare) {
     try {
-      await this.#world.goTo(way.placeAt(((this.#options.startM ?? 0) * way.length) / this.route.length), onShare);
+      await this.#world.goTo(start, onShare);
     } catch (error) {
       if (error.message !== LEFT) throw error;
     }
+  }
+
+  get #startPlace() {
+    const way = this.#way;
+    return way.placeAt(((this.#options.startM ?? 0) * way.length) / this.route.length);
   }
 
   get #way() {

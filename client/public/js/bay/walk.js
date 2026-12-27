@@ -59,6 +59,7 @@ export class Walk {
       muted: options.sound().muted,
       due: options.frameDue,
       limit: options.frameLimit,
+      start: options.at,
       onStep: this.#steps.build,
       onNotice: (id) => this.#hud.notice(id),
     });
