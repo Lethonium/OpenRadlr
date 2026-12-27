@@ -10,7 +10,7 @@ import { HUT, OLIVES, STEPS_AT, WALL_LINES } from "../../public/bay/src/island/t
 import { inTerraces, stripAt, wallAt, wildness } from "../../public/bay/src/island/terraces.js";
 import { Colliders } from "../../public/bay/src/player.js";
 import { site } from "../../public/bay/src/worlds/bay/buildings-parts.js";
-import { terraceSites } from "../../public/bay/src/worlds/terraces/walls.js";
+import { faceOf, terraceSites } from "../../public/bay/src/worlds/terraces/walls.js";
 import { fieldOf, readGround } from "./land.js";
 
 const FIELDS = { village: await fieldOf("village"), terraces: await fieldOf("terraces") };
@@ -71,6 +71,23 @@ describe("the olive terraces", () => {
       }
       assert.deepEqual(over.slice(0, 5), [], `level ${level}: ${over.length} places`);
     }
+  });
+
+  test("the ground steps down behind a wall's face, not in front of it", () => {
+    const out = [];
+    for (const { line } of WALL_LINES) {
+      const face = faceOf(line);
+      for (let i = 1; i < face.length; i++) {
+        const [a, b] = [face[i - 1], face[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+        for (let u = 0; u < l; u += 0.4) {
+          const x = a[0] + ((b[0] - a[0]) * u) / l, z = a[1] + ((b[1] - a[1]) * u) / l;
+          if (inTerraces(x, z) < 0.7 || STEPS_AT.some(([p, q]) => Math.hypot(x - p, z - q) < 3)) continue;
+          const over = heightAt(x - n[0] * 0.07, z - n[1] * 0.07) - heightAt(x + n[0] * 1.2, z + n[1] * 1.2); // where its stones lean back to
+          if (over > 0.35) out.push(`${over.toFixed(2)} m at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+        }
+      }
+    }
+    assert.deepEqual(out.slice(0, 5), [], `${out.length} places`);
   });
 
   test("on foot one gets from every strip to the next", () => {

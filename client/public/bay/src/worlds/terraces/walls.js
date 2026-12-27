@@ -9,12 +9,18 @@ import { block, crate, basket, treads } from '../bay/buildings-parts.js';
 const N = makeNoise(913);
 
 const COLORS = [WALLS[1], WALLS[5], WALLS[0], WALLS[7], [.55, .50, .42]], EARTH = [.34, .27, .19], BED = [.50, .445, .365], EDGE = [.60, .53, .43];
-const THICK = 0.52, FILL = 1.7, LAID = 15, STEP_W = 1.6; // metres: the coping, the rubble behind it, how far from the road single stones are laid, the steps
+const THICK = 0.52, FILL = 2, LAID = 15, STEP_W = 1.6; // metres: the coping, the rubble behind it, how far from the road single stones are laid, the steps
+const FORWARD = 0.3; // so far in front of its line a wall's face stands: the ground's cells are 0.74 m wide, and the slope with which they step down has to end behind it
+
+/** For each point of a line the way down the slope. */
+const normals = (line) => line.map((_, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
+/** Where the face of a wall on such a line stands (terraceLines.js). */
+export const faceOf = (line) => { const turn = normals(line); return line.map(([x, z], i) => [x + turn[i][0] * FORWARD, z + turn[i][1] * FORWARD]); };
 
 /** A line as pt(u) -> [x, z, nx, nz]; n looks down the slope. */
 function along(line) {
   const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
-  const turn = line.map((_, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
+  const turn = normals(line);
   return { L: at[at.length - 1], pt(u) { let i = 1; while (i < line.length - 1 && at[i] < u) i++; const t = clamp((u - at[i - 1]) / (at[i] - at[i - 1])), p = line[i - 1], q = line[i], n = turn[i - 1], m = turn[i]; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, n[0] + (m[0] - n[0]) * t, n[1] + (m[1] - n[1]) * t]; } };
 }
 /**
@@ -43,11 +49,11 @@ function holding(K, line, top, foot, { laid = true, back = FILL, ends = [1, 1], 
 }
 
 const DEEP = 0.45; // metres of wall in the ground
-function wall(K, ctx, { k, ends, line }) {
-  const { foot, top } = wallAt(k), { L, pt } = along(line), hf = ctx.heightfield, mid = line[line.length >> 1], laid = atRoad(line[0], mid, line[line.length - 1]);
+function wall(K, ctx, { k, ends, line: own }) {
+  const line = faceOf(own), { foot, top } = wallAt(k), { L, pt } = along(line), hf = ctx.heightfield, mid = line[line.length >> 1], laid = atRoad(line[0], mid, line[line.length - 1]);
   // Where the terraces end the wall follows the slope down; where it has fallen it lies in front of itself.
   const down = (u) => { const [x, z] = pt(u), wild = wildness(x, z); return wild * smoothstep(.12, .5, N.n2(x * .16, z * .16 + k)) * .85; };
-  const tops = (u) => { const [x, z, nx, nz] = pt(u), behind = hf.heightAt(x - nx * 1.5, z - nz * 1.5); return Math.min(top + .1, behind + .16) + .05 * N.n2(x * .5, z * .5) - down(u); };
+  const tops = (u) => { const [x, z, nx, nz] = pt(u), behind = hf.heightAt(x - nx * 1.8, z - nz * 1.8); return Math.min(top + .1, behind + .16) + .05 * N.n2(x * .5, z * .5) - down(u); };
   const feet = (u) => { const [x, z, nx, nz] = pt(u); return Math.min(foot, hf.heightAt(x + nx * .7, z + nz * .7), tops(u) - .1) - DEEP; };
   K.frame(0, 0, 0, 0, -99); const wild = Math.max(...line.map(([x, z]) => wildness(x, z))) > .05; holding(K, line, tops, feet, { laid, ends, fallen: wild ? down : null });
   const { s: g } = K; for (let u = .4; u < L; u += .55) { const own = down(u); if (own < .3) continue; const [x, z, nx, nz] = pt(u); for (let i = 0; i < 3; i++) { const off = .35 + 1.3 * g.r(), k2 = .2 + .24 * g.r(), X = x + nx * off, Z = z + nz * off; g.stone(X, hf.heightAt(X, Z) + k2 * .2 + (off < .8 ? .2 * own : 0), Z, k2 * 1.3, k2 * .8, k2, g.r() * 6.28, { color: COLORS[(g.r() * 5) | 0], jit: .15, round: .2 }); } }
@@ -57,8 +63,8 @@ const atRoad = (...places) => places.some(([x, z]) => nearRoad(x, z, LAID, 'clim
 /** Steps let into the strip above, between two low cheeks. */
 function flight(K, ctx, [x, z, dx, dz, k]) {
   const hf = ctx.heightfield, { foot, top } = wallAt(k), half = STEP_W / 2, at = (u, off) => [x + dx * u - dz * off, z + dz * u + dx * off];
-  treads(K, hf, [at(-.7, 0), at(FLIGHT.long + .5, 0)], STEP_W, { slope: .2, kerb: false }); K.frame(0, 0, 0, 0, -99);
-  for (const e of [-1, 1]) { const line = [at(e < 0 ? -.05 : FLIGHT.long, e * half), at(e < 0 ? FLIGHT.long : -.05, e * half)], up = (u) => (e < 0 ? u : FLIGHT.long - u); holding(K, line, () => top + .1, (u) => foot - DEEP + (top - foot) * clamp(up(u) / FLIGHT.long), { laid: atRoad([x, z]), back: .9, w: .42, h: .27 }); }
+  treads(K, hf, [at(-.7 - FORWARD, 0), at(FLIGHT.long + .5, 0)], STEP_W, { slope: .2, kerb: false }); K.frame(0, 0, 0, 0, -99);
+  for (const e of [-1, 1]) { const line = [at(e < 0 ? -.05 - FORWARD : FLIGHT.long, e * half), at(e < 0 ? FLIGHT.long : -.05 - FORWARD, e * half)], up = (u) => (e < 0 ? u - FORWARD : FLIGHT.long - u); holding(K, line, () => top + .1, (u) => foot - DEEP + (top - foot) * clamp(up(u) / FLIGHT.long), { laid: atRoad([x, z]), back: .9, w: .42, h: .27 }); }
 }
 /** A hut for tools, its door towards the sea. */
 function hut(K, ctx) {
