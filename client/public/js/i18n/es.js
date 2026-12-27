@@ -1989,6 +1989,7 @@ export default {
   "walk.sail.downwind": "Viento en popa",
   "walk.notice.mast": "El mástil es demasiado alto para el puente.",
   "walk.notice.openSea": "Más allá está el mar abierto: el viento te devuelve a la bahía.",
+  "walk.notice.farOut": "Más allá está el mar abierto: nadie nada más lejos.",
   "bay.step.modules": "Cargando las islas",
   "bay.step.terrain": "Dando forma a las colinas",
   "bay.step.water": "Llenando el mar",

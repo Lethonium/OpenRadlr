@@ -78,7 +78,7 @@ import { joinAtMetres } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
-import { BAY_ROUTE_ID, bayCrash, isBayRoute, loadBayRide, loadBayWalk, slowBayAction, withoutLow } from "./bay/bayRoute.js";
+import { BAY_ROUTE_ID, bayCrashAction, isBayRoute, loadBayRide, loadBayWalk, sameBayDrawing, slowBayAction, withoutLow } from "./bay/bayRoute.js";
 import { startPlace, walkStart, walkStartId } from "./bay/startPlace.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
 import { StravaClient, appLoginResult, stravaMessage } from "./net/strava.js";
@@ -93,7 +93,7 @@ import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js"
 import { riderRows } from "./view/riderSwitcher.js";
 import { Guide } from "./profile/guide.js";
 import { deviceStorage, riderDbName, riderIdsInStorage, riderStorage } from "./profile/riderStorage.js";
-import { ProfileStore, keepValid, validateProfile } from "./profile/profileStore.js";
+import { ProfileStore, keepValid, nameProblem, validateProfile } from "./profile/profileStore.js";
 import { RiderKey } from "./profile/riderKey.js";
 import { draftInfo } from "./ride/draft.js";
 import { applyDifficulty } from "./ride/difficulty.js";
@@ -458,7 +458,8 @@ function setMenu3d(on) {
   const canvas = $("world3d");
   if (on && canvas.parentElement !== $("menu-world")) $("menu-world").append(canvas);
   $("setup").classList.toggle("world-building", on && !$("setup").classList.contains("world-ready"));
-  app.menu.set3d(on);
+  // The bay shows its picture behind the menu instead.
+  app.menu.set3d(on && !$("setup").classList.contains("bay-stage"));
   app.menuUses3d = on;
   syncMenuVideo();
   if (!on) {
@@ -686,15 +687,24 @@ const bayStep = (screen) => (id, share) => {
 };
 
 /** The ride's world plan; none for the bay, whose engine builds its own. */
-const buildRideScene = async (file, ...rest) => (isBayRoute(file.id) ? null : buildScene(file, ...rest));
+async function buildRideScene(file, ...rest) {
+  if (!isBayRoute(file.id)) return buildScene(file, ...rest);
+  await syncLiveCinematic(false);
+  return null;
+}
+/** Whether this ride is on the islands round the bay. By the joined route: while turning at a junction `app.route` is a road of its own. */
+const inBay = () => isBayRoute(app.routeFile?.id);
 
 /** The other route files on the ride's map: its world is drawn from them, and riders turn onto them at a junction. */
 const fetchRideNeighbours = (file) => fetchMapNeighbours(file, routesOf(app.info), fetchRouteFile);
 
 /** The ride's 3D view: the island's, or the bay's on its routes. `startM`: where on the route the ride begins. */
 function createRideView(scene, level, signal, screen, startM = 0) {
-  if (isBayRoute(app.route.id)) {
-    const view = new bayRide.BayView($("world-wrap"), { scene, route: app.route, routes: routesOf(app.info), startM, quality: level, touch: touchScreen(), look: myLookCode() ?? encodeLook(currentLook()), volume: appVolume, onStep: bayStep(screen), frameLimit: activeFrameLimit });
+  if (inBay()) {
+    // Between two routes one rides a road of its own (followMyRoad): the view begins where I left the last route, and is told next.
+    const last = isBayRoute(app.route.id) ? null : app.routes.get(app.lastOnRoute?.routeId);
+    const route = last ?? app.route;
+    const view = new bayRide.BayView($("world-wrap"), { scene, route, routes: routesOf(app.info), startM: last ? app.lastOnRoute.distanceM : startM, quality: level, touch: touchScreen(), look: myLookCode() ?? encodeLook(currentLook()), volume: appVolume, onStep: bayStep(screen), onRestored: () => rebuildRideWorld(), frameLimit: activeFrameLimit });
     signal.addEventListener("abort", () => view.dispose());
     return view;
   }
@@ -705,6 +715,11 @@ function createRideView(scene, level, signal, screen, startM = 0) {
 async function walkInBay() {
   const route = routesOf(app.info).find((entry) => entry.id === BAY_ROUTE_ID);
   if (!route) return;
+  const nameError = nameProblem($("name").value);
+  if (nameError) return showSetupError(nameError);
+  $("setup-error").textContent = "";
+  // The menu is not refreshed behind the walk; leaving it loads the page again.
+  clearInterval(app.infoTimer);
   $("walk-bay").disabled = true;
   const screen = new LoadingScreen($("loading"), { motion: !prefersReducedMotion(), keyboard: !touchScreen() });
   $("loading").classList.add("bay-stage");
@@ -1169,7 +1184,8 @@ const app = {
   /** The preferred power source (null: what this browser does best). */
   rideMode: readSetting(RIDE_MODE_KEY),
   /** The bay's islands: "trainer", "free" or nothing chosen yet, and the place a walk starts from. */
-  go: readSetting(GO_KEY),
+  // An invite is to a ride: it opens on riding, whatever was picked last (not saved).
+  go: isBayRoute(OPENED_INVITE?.routeId) && isBluetoothAvailable() ? "trainer" : readSetting(GO_KEY),
   walkStart: walkStartId(readSetting(WALK_START_KEY)),
   /** The route last picked in each world. */
   worldRoutes: {},
@@ -1817,11 +1833,15 @@ function stepDownAfterCrash() {
   writeSetting(RIDE_RUNNING_KEY, "0");
   const stored = readSetting(QUALITY_KEY);
   if (!stored) return;
-  const level = crashStepDown({ marker, level: qualityLevel(stored), auto: readSetting(QUALITY_AUTO_KEY) === "1", view: readSetting(VIEW_KEY) });
-  if (bayCrash(level, readSetting(ROUTE_KEY))) {
-    app.crashNotice = t("quality.crashBay");
+  const auto = readSetting(QUALITY_AUTO_KEY) === "1";
+  // The islands round the bay are ridden in 3D whatever view is stored, and look the same at every level on a phone.
+  if (isBayRoute(readSetting(ROUTE_KEY))) {
+    const action = bayCrashAction({ crashed: marker, level: qualityLevel(stored), auto, touch: touchScreen() });
+    if (action?.level) writeSetting(QUALITY_KEY, action.level);
+    if (action) app.crashNotice = action.level ? t("quality.crashStepDown", { level: t(GRAPHICS_LABELS[action.level]) }) : t("quality.crashBay");
     return;
   }
+  const level = crashStepDown({ marker, level: qualityLevel(stored), auto, view: readSetting(VIEW_KEY) });
   if (level === "2d") {
     // Low crashed too: the map, which builds no 3D world, until the rider switches back.
     writeSetting(QUALITY_AUTO_KEY, "0");
@@ -1875,7 +1895,7 @@ function probeRideQuality(time) {
   // Gaps the rider's Max frame rate makes are no slow frames.
   const next = probe.frame(time, view.quality, activeFrameLimit());
   if (next === null) return;
-  if (isBayRoute(app.route?.id)) return slowOnBay(view);
+  if (inBay()) return slowOnBay(view);
   // Slow: fewer pixels first (live, no rebuild); at the floor the map for this ride and a lower level for the next.
   const action = slowFrameAction({ level: view.quality, share: view.pixelShare });
   if (action.share) {
@@ -2077,6 +2097,8 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   writeSetting(RIDE_RUNNING_KEY, "1");
   // A rebuild from the last ride may still be freeing its world: never two on the canvas.
   await rideWorldDone;
+  // About 60 MB of the islands that no other world has a use for.
+  if (!inBay()) bayRide?.forgetIslands();
   const screen = new LoadingScreen($("loading"), { motion: !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, keyboard: !touchScreen() });
   screen.show(app.route.name);
   const controller = new AbortController();
@@ -2751,7 +2773,7 @@ function renderStartMenu() {
   $("setup").classList.toggle("bay-stage", bay);
   $("loading").classList.toggle("bay-stage", bay);
   // A picture of the bay behind the menu: the drone flies over the island only.
-  if (bay) app.menu?.set3d(false);
+  if (app.menu) app.menu.set3d(app.menuUses3d && !bay);
   const join = $("join");
   const needsStrava = Boolean(app.info?.strava?.required) && !app.stravaAccount;
   if (!join.dataset.busy) {
@@ -4016,7 +4038,7 @@ function wireConnection(connection) {
   on("finish", () => queueMicrotask(() => { if (connection === app.connection) finishRide(); }));
   on("invite", onInviteCode);
   // People on foot in the bay.
-  on("walkers", (message) => app.view3d?.setWalkers?.(message.walkers));
+  on("walkers", (message) => app.view3d?.setWalkers?.(message.walkers.filter((walker) => !app.blocklist.has(walker.name))));
   on("rejoined", (message) => {
     app.riderId = message.rider_id;
     segments.reset();
@@ -4949,7 +4971,7 @@ function studioFrame() {
 /** The day's lemons on `route` (none off the routes); the all-time count carries over from the last route. */
 function startLemonHunt(route) {
   const total = app.lemonHunt?.total ?? (Number.parseInt(readSetting(LEMONS_KEY) ?? "", 10) || 0);
-  app.lemonHunt = !(app.trainer instanceof HeartRateTrainer) && route && route.id !== OFF_ROUTE_ID ? new LemonHunt({ route, lemons: lemonsFor(route, lemonDay(Date.now())), total }) : null;
+  app.lemonHunt = !(app.trainer instanceof HeartRateTrainer) && route && route.id !== OFF_ROUTE_ID && !inBay() ? new LemonHunt({ route, lemons: lemonsFor(route, lemonDay(Date.now())), total }) : null;
   if (!app.lemonHunt) app.lemonTotal = total;
   app.view3d?.setLemons(app.lemonHunt?.lemons);
 }
@@ -7578,7 +7600,7 @@ function viewSelected() {
     hasSide: Boolean(app.view2d) || canLoadWorld(),
     hasVideo: routeHasVideo(),
     // The bay is always seen in 3D and in its own summer.
-    without: isBayRoute(app.route?.id) ? ["mode", "season"] : [],
+    without: inBay() ? ["mode", "season"] : [],
     videoQuality: readSetting(VIDEO_QUALITY_KEY) ?? "auto",
     videoQualities: routeVideoQualities(),
   };
@@ -7713,7 +7735,7 @@ function initMenu() {
 
 /** The menu's pages for this ride. */
 function menuPages(rows = menuEventRows()) {
-  return visiblePages({ studio: Boolean(app.studio), solo: app.ride?.solo, hasEvents: rows.length > 0, hasGoals: liveGoals().length > 0 });
+  return visiblePages({ studio: Boolean(app.studio), bay: !app.studio && inBay(), solo: app.ride?.solo, hasEvents: rows.length > 0, hasGoals: liveGoals().length > 0 });
 }
 
 /** What the Overview page shows: the recording so far and the live figures of the HUD. */
@@ -8504,7 +8526,7 @@ function setGraphics(choice) {
   writeSetting(QUALITY_AUTO_KEY, automatic ? "1" : "0");
   const level = automatic ? deviceQuality() : graphicsValue(choice);
   if (isCinematicChoice(level) && !cinematicRide()) notify(t("graphics.cinematicNote"));
-  if (isBayRoute(app.route?.id) && withoutLow("bay", level)) notify(t("world.bayNoLow"));
+  if (inBay() && withoutLow("bay", level)) notify(t("world.bayNoLow"));
   // A new preference can leave the current world unchanged (studio or forced Cinematic).
   setQuality(level);
 }
@@ -8528,7 +8550,10 @@ function renderGraphicsChoice() {
 function setQuality(picked) {
   const view = app.view3d;
   // Live Cinematic rides Ultra (with `?quality=cinematic` whatever is picked: kept for the next ride without it).
-  const { stored, level: quality, rebuild: changed } = graphicsSwitch({ picked, viewQuality: view.quality, cinematicOn: liveCinematicOn, asked: LIVE_CINEMATIC });
+  const { stored, level: quality, rebuild } = graphicsSwitch({ picked, viewQuality: view.quality, cinematicOn: liveCinematicOn, asked: LIVE_CINEMATIC });
+  // The bay has no Cinematic of its own, and some of its levels look the same: no new world for those.
+  const changed = inBay() ? !sameBayDrawing(view.quality, quality, touchScreen()) : rebuild;
+  if (inBay() && !changed) view.quality = quality;
   writeSetting(QUALITY_KEY, stored);
   if (changed) app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${quality}`);
   $("ride").dataset.quality = quality;
@@ -8636,7 +8661,7 @@ function dispose2d() {
 
 function setViewMode(mode, { remember = true } = {}) {
   // Our map and side view know nothing of the bay's ground.
-  if (app.view3d && isBayRoute(app.route?.id)) {
+  if (app.view3d && inBay()) {
     mode = "3d";
     remember = false;
   }
@@ -8772,7 +8797,7 @@ function renderJunction(race, me) {
   const junction = canTurn ? junctionAhead(app.network, app.myRoad, {
     routeId: app.lastOnRoute?.routeId ?? app.route.id,
     listed: app.info?.routes,
-    routesOnly: isBayRoute(app.route.id),
+    routesOnly: inBay(),
   }) : null;
   app.junction = junction;
   box.hidden = !junction;
@@ -9041,8 +9066,9 @@ function frame() {
     draw2d();
   }
   // Read the canvas now: a WebGL buffer is cleared once the frame is shown.
-  if (app.sceneRequests.length) {
-    const scene = grabScene(app.viewMode === "3d" ? $("world3d") : $("ride-map"));
+  // The bay has a canvas of its own and leaves refreshes out: its photo waits for the next frame it draws.
+  if (app.sceneRequests.length && !(app.viewMode === "3d" && app.view3d?.drewNow === false)) {
+    const scene = grabScene(app.viewMode === "3d" ? (app.view3d?.canvas ?? $("world3d")) : $("ride-map"));
     for (const callback of app.sceneRequests.splice(0)) callback(scene);
   }
 

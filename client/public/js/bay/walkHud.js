@@ -41,6 +41,9 @@ export class WalkHud {
     }
   }
 
+  /** How this keyboard labels a letter key (keyNames.js). */
+  keyName = (key) => key;
+
   part(name) {
     return this.#root.querySelector(`[data-walk="${name}"]`);
   }
@@ -89,7 +92,7 @@ export class WalkHud {
       el.replaceChildren(
         ...KEY_HINTS[situation].map(([keys, what]) => {
           const row = doc.createElement("li");
-          const caps = keys.split(" ").map((key) => Object.assign(doc.createElement("kbd"), { textContent: key.length > 1 ? this.#t(`walk.key.${key}`) : key }));
+          const caps = keys.split(" ").map((key) => Object.assign(doc.createElement("kbd"), { textContent: key.length > 1 ? this.#t(`walk.key.${key}`) : this.keyName(key) }));
           const text = Object.assign(doc.createElement("span"), { textContent: this.#t(`walk.keys.${what}`) });
           row.append(...caps, text);
           return row;

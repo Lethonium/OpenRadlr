@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bayCrash, bayHour, bayQuality, isBayRoute, slowBayAction, withoutLow } from "../../public/js/bay/bayRoute.js";
+import { bayCrashAction, bayHour, bayQuality, isBayRoute, sameBayDrawing, slowBayAction, withoutLow } from "../../public/js/bay/bayRoute.js";
 import { ClientMessages } from "../../public/js/net/protocol.js";
 
 test("the bay's island has seven routes", () => {
@@ -44,11 +44,24 @@ test("on a touch screen no lower level helps: they all look the same there", () 
   assert.equal(slowBayAction("high", true), null);
 });
 
-test("a crash on the islands never sends the other worlds to the map", () => {
-  assert.equal(bayCrash("2d", "bay"), true);
-  assert.equal(bayCrash("medium", "bay"), false);
-  assert.equal(bayCrash("2d", "cape-loop"), false);
-  assert.equal(bayCrash(null, "bay"), false);
+test("after a crash on the islands the automatic level goes down where that helps, and never to the map", () => {
+  assert.deepEqual(bayCrashAction({ crashed: true, level: "high", auto: true, touch: false }), { level: "medium" });
+  assert.deepEqual(bayCrashAction({ crashed: true, level: "medium", auto: true, touch: false }), { level: null });
+});
+
+test("a crash with a level the rider picked, or on a touch screen, is only told", () => {
+  assert.deepEqual(bayCrashAction({ crashed: true, level: "high", auto: false, touch: false }), { level: null });
+  assert.deepEqual(bayCrashAction({ crashed: true, level: "high", auto: true, touch: true }), { level: null });
+});
+
+test("without a crash there is nothing to say", () => {
+  assert.equal(bayCrashAction({ crashed: false, level: "high", auto: true, touch: false }), null);
+});
+
+test("levels the islands draw alike need no new world", () => {
+  assert.equal(sameBayDrawing("low", "medium", false), true);
+  assert.equal(sameBayDrawing("low", "ultra", true), true);
+  assert.equal(sameBayDrawing("medium", "high", false), false);
 });
 
 test("auto follows the clock, the other times of day are fixed", () => {

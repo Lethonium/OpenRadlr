@@ -14,7 +14,8 @@ const NEAR_M = 1;
 const FAR_M = 14;
 const PAD_TURN = 1300;
 
-const isTyping = (target) => /^(INPUT|SELECT|TEXTAREA)$/.test(target?.tagName ?? "");
+/** Whether keys go into a field; a switch and a slider take none of ours. */
+export const isTyping = (target) => /^(INPUT|SELECT|TEXTAREA)$/.test(target?.tagName ?? "") && !["range", "checkbox"].includes(target.type);
 
 export class WalkControls {
   #world;
@@ -149,7 +150,7 @@ export class WalkControls {
   }
 
   #keyDown(event) {
-    if (isTyping(event.target) && event.target.type !== "range") return;
+    if (isTyping(event.target)) return;
     const command = COMMANDS[event.code];
     if (command && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
       if (!this.#enabled && command !== "menu" && command !== "map") return;

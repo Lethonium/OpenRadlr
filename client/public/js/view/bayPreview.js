@@ -12,6 +12,8 @@ const FOREST = Object.freeze({ src: "bay/forest.jpg", x: -45, z: 1920, size: 176
 const HOPPING = Object.freeze({ src: "bay/hopping.jpg", x: 330, z: 620, size: 4700 });
 const BEACH = Object.freeze({ src: "bay/beach.jpg", x: 1840, z: 520, size: 2160 });
 const PICTURES = { bay: BAY, "over-the-bridge": CROSSING, "forest-round": FOREST, "beach-round": BEACH, "island-hopping": HOPPING };
+/** The walk's maps, the closest first; the last one shows all the islands. */
+export const WALK_PICTURES = Object.freeze([BAY, FOREST, BEACH, ISLAND, HOPPING]);
 export const pictureOf = (routeId) => PICTURES[routeId] ?? ISLAND;
 const STEP_M = 8;
 const MARGIN_PX = 20;

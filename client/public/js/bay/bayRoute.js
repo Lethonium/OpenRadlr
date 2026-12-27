@@ -34,8 +34,18 @@ export function slowBayAction(level, touch) {
   return { ultra: "high", high: "medium" }[level] ?? null;
 }
 
-/** Whether a crash's step down to the map (`crashStepDown`) came from the islands, which have no map to ride on. */
-export const bayCrash = (nextLevel, routeId) => nextLevel === "2d" && isBayRoute(routeId);
+/** Whether two levels look the same there, so changing from one to the other needs no new world. */
+export const sameBayDrawing = (a, b, touch) => bayQuality(a, touch) === bayQuality(b, touch);
+
+/**
+ * What a crash during a ride there (most likely out of memory) leads to: a lower level where one is picked
+ * automatically and helps, else only a word about it. Never the map: that would change the main island's rides.
+ * @returns {{level: string | null} | null} null: no crash
+ */
+export function bayCrashAction({ crashed, level, auto, touch }) {
+  if (!crashed) return null;
+  return { level: auto ? slowBayAction(level, touch) : null };
+}
 
 /** The hour of the bay's sky for a time-of-day setting; "live" follows the clock. */
 export function bayHour(timeMode, now = new Date()) {

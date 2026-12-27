@@ -580,7 +580,7 @@
               <p id="invite-start" class="field-hint" data-i18n="invite.start" hidden>A friend invited you: you start beside them.</p>
               <p id="setup-error" class="error" role="alert"></p>
               <button type="submit" id="join" class="m-btn m-primary" data-i18n="menu.join">Ride</button>
-              <button type="button" id="walk-bay" class="m-btn m-primary" data-i18n="walk.start" hidden>Explore the islands</button>
+              <button type="button" id="walk-bay" class="m-btn m-primary" autocomplete="off" data-i18n="walk.start" hidden>Explore the islands</button>
               <!-- A friend's tandem or beer bike: a valid code turns Ride into Board -->
               <div id="board-start" class="board-line">
                 <label for="board-code" data-i18n="start.joiningAFriendS">Joining a friend's tandem or beer bike?</label>
@@ -1192,7 +1192,7 @@
           </div>
         </div>
 
-        <div class="walk-over m-host" data-walk="map" role="dialog" aria-labelledby="walk-map-title" hidden>
+        <div class="walk-over m-host" data-walk="map" role="dialog" aria-modal="true" aria-labelledby="walk-map-title" hidden>
           <div class="m-confirm-scrim" data-walk-do="close"></div>
           <div class="walk-map m-glass">
             <div class="walk-map-head">
@@ -1211,7 +1211,7 @@
           </div>
         </div>
 
-        <div class="walk-over m-host" data-walk="menu" role="dialog" aria-labelledby="walk-menu-title" hidden>
+        <div class="walk-over m-host" data-walk="menu" role="dialog" aria-modal="true" aria-labelledby="walk-menu-title" hidden>
           <div class="m-confirm-scrim" data-walk-do="close"></div>
           <div class="m-confirm m-glass walk-menu">
             <p class="m-eyebrow" data-i18n="world.bay">Bay Islands</p>

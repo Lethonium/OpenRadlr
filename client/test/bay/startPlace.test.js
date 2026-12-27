@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 
-import { onMap } from "../../public/js/bay/bayMap.js";
+import { onMap, walkPicture } from "../../public/js/bay/bayMap.js";
 import { WALK_STARTS, startPlace, walkStart, walkStartId } from "../../public/js/bay/startPlace.js";
 import { areaAt } from "../../public/bay/src/island/grid.js";
 import { BIKES } from "../../public/bay/src/worlds/village/plan.js";
@@ -20,9 +20,23 @@ test("a start place outside the island or not a number is ignored", () => {
 });
 
 test("the map keeps people beyond its picture at its edge", () => {
-  assert.equal(onMap(0, 200), 100);
-  assert.ok(onMap(-2700, 200) >= 0 && onMap(-2700, 200) < 8);
-  assert.ok(onMap(5000, 200) <= 200 && onMap(5000, 200) > 192);
+  const bay = walkPicture({ x: 0, z: 0 });
+  assert.deepEqual(onMap(bay, { x: 0, z: 0 }, 200), [100, 100]);
+  const [left, bottom] = onMap(bay, { x: -2700, z: 5000 }, 200);
+  assert.ok(left >= 0 && left < 8);
+  assert.ok(bottom <= 200 && bottom > 192);
+});
+
+test("the map shows the land around the walker, wherever a walk starts", () => {
+  for (const { id, at } of WALK_STARTS) {
+    const [x, y] = onMap(walkPicture(at ?? { x: 0, z: 0 }), at ?? { x: 0, z: 0 }, 100);
+    assert.ok(x > 8 && x < 92 && y > 8 && y < 92, `${id}: ${x}, ${y}`);
+  }
+});
+
+test("in the bay it is the bay's own map, far out at sea the one of all islands", () => {
+  assert.equal(walkPicture({ x: 100, z: -50 }).src, "bay/map.jpg");
+  assert.equal(walkPicture({ x: 9000, z: 9000 }).src, "bay/hopping.jpg");
 });
 
 describe("the places a walk can start from", () => {

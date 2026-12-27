@@ -1989,6 +1989,7 @@ export default {
   "walk.sail.downwind": "Genau vor dem Wind",
   "walk.notice.mast": "Der Mast ist zu hoch für die Brücke.",
   "walk.notice.openSea": "Hier beginnt das offene Meer: Der Wind bringt dich zurück in die Bucht.",
+  "walk.notice.farOut": "Hier beginnt das offene Meer: Weiter hinaus schwimmt niemand.",
   "bay.step.modules": "Die Inseln werden geladen",
   "bay.step.terrain": "Die Hügel entstehen",
   "bay.step.water": "Das Meer läuft voll",

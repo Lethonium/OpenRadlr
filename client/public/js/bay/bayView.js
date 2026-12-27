@@ -2,10 +2,13 @@
  * The bay as the 3D view of a ride: stands in for View3D (view3d/view3d.js) on the routes of the bay's island. The ride, its HUD, the
  * trainer and the chat stay OpenRadlr's; only the picture and the sound of the place come from the bay.
  */
+import { forgetSounds } from "../../bay/src/assets/audio-store.js";
+import { forgetGround } from "../../bay/src/island/openGround.js";
 import { World, LEFT } from "../../bay/src/world.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
 import { figureOf } from "./figure.js";
 import { GuidedBike } from "./guidedBike.js";
+import { keepSound } from "./keepSound.js";
 import { People } from "./people.js";
 import { startSteps } from "./startSteps.js";
 import { wayAlong, wayOf } from "./ways.js";
@@ -35,6 +38,7 @@ export class BayView {
   #size = "";
   #drawn = false;
   #disposed = false;
+  #stopSound = null;
   /** The way of the road I ride between two routes, while I turn from one onto the other. */
   #between = null;
   timeMode = "day";
@@ -47,8 +51,9 @@ export class BayView {
 
   /**
    * @param {HTMLElement} wrap the box to fill, with our own canvas (`#world3d`) and labels in it
-   * @param {{scene: object | null, route: object, routes?: {id: string, length_m: number}[], quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean, frameLimit?: () => number | null}} options
+   * @param {{scene: object | null, route: object, routes?: {id: string, length_m: number}[], quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean, onRestored?: () => void, frameLimit?: () => number | null}} options
    *   startM: where on the route the ride begins; steady: draws every refresh at the level's own resolution, for the performance bench;
+   *   onRestored: the graphics chip was away and came back empty, so the world has to be built again;
    *   frameLimit: the frame rate the ride's loop is held at now (Max frame rate), null for none
    */
   constructor(wrap, options) {
@@ -66,8 +71,16 @@ export class BayView {
     this.loading = this.#load();
   }
 
+  /** Whether the last `render` drew a frame: the pacer leaves refreshes out. */
+  drewNow = false;
+
+  /** Settles when the last bay is gone: two at once are too much memory, and leaving one takes its shapes from both. */
+  static #leaving = Promise.resolve();
+
   async #load() {
-    const { quality, touch, onStep, volume } = this.#options;
+    const { quality, touch, onStep, volume, onRestored } = this.#options;
+    await BayView.#leaving;
+    if (this.#disposed) return;
     const steps = startSteps(onStep, this.#way.solid);
     const world = new World({ canvas: this.#canvas, size: () => [this.#wrap.clientWidth, this.#wrap.clientHeight], quality: bayQuality(quality, touch), figure: this.#figure, muted: volume().muted, onStep: steps.build });
     this.#world = world;
@@ -91,7 +104,10 @@ export class BayView {
     this.#bike.mount(world.player);
     this.setTimeMode(this.timeMode);
     this.setCameraMode(this.camera.mode);
-    world.wake();
+    // A graphics chip taken away in the background comes back empty, and the shapes' own copies are gone.
+    this.#canvas.addEventListener("webglcontextrestored", () => this.#disposed || onRestored?.());
+    this.#stopSound = keepSound(world);
+    if (!document.hidden) world.wake();
   }
 
   /** Outside the bay the land around the start is made first: nobody sets off on the coarse far form. */
@@ -117,6 +133,11 @@ export class BayView {
 
   get ready() {
     return this.#drawn;
+  }
+
+  /** The canvas it draws on, for a ride photo: it holds a picture only in a frame that was drawn (`drewNow`). */
+  get canvas() {
+    return this.#canvas;
   }
 
   get busy() {
@@ -198,6 +219,7 @@ export class BayView {
 
   render({ riders, myId }) {
     const world = this.#world;
+    this.drewNow = false;
     if (!this.#bike || this.#disposed) return;
     const { clientWidth, clientHeight } = this.#wrap;
     if (!clientWidth || !clientHeight) return;
@@ -216,16 +238,19 @@ export class BayView {
     const dt = world.pacer.step(performance.now());
     if (!dt) return;
     world.frame(dt);
+    this.drewNow = true;
     this.#drawn = true;
   }
 
   dispose() {
     if (this.#disposed) return;
     this.#disposed = true;
+    this.#stopSound?.();
     this.#people?.dispose();
     this.#canvas.remove();
     this.#ours.hidden = false;
-    this.#world?.quit();
+    const gone = this.#world?.quit().catch((error) => console.warn(error));
+    if (gone) BayView.#leaving = gone;
   }
 }
 
@@ -234,3 +259,9 @@ const WITHOUT_EFFECT = ["setQuality", "setPlan", "setSeason", "setWeather", "set
 for (const name of WITHOUT_EFFECT) BayView.prototype[name] = () => {};
 BayView.prototype.statueTargets = () => [];
 BayView.prototype.preparedFor = () => true;
+
+/** Lets go of the land and the sounds that were kept for the next ride here. */
+export function forgetIslands() {
+  forgetGround();
+  forgetSounds();
+}

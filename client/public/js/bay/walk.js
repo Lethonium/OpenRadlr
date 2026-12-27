@@ -4,8 +4,10 @@
  */
 import { World } from "../../bay/src/world.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
-import { drawPlaces, loadBayMap } from "./bayMap.js";
+import { drawPlaces, loadPicture, walkPicture } from "./bayMap.js";
 import { figureOf } from "./figure.js";
+import { keepSound } from "./keepSound.js";
+import { keyNames } from "./keyNames.js";
 import { People } from "./people.js";
 import { SIGN_OF_LIFE_MS, roamOf, sameRoam } from "./roam.js";
 import { startSteps } from "./startSteps.js";
@@ -31,7 +33,9 @@ export class Walk {
   #told = { at: 0, place: null };
   #beat = null;
   #hudIn = 0;
+  /** @type {{picture: object, image: HTMLImageElement | null} | null} the one opened last */
   #map = null;
+  #stopSound = null;
   #observer = null;
   #open = null;
 
@@ -64,8 +68,7 @@ export class Walk {
   async start() {
     const world = this.#world;
     const { url, walker, routes, touch, timeMode, isBlocked = () => false, at = null } = this.#options;
-    // Without its picture the map stays blue; the walk goes on.
-    loadBayMap().then((picture) => (this.#map = picture), (error) => console.warn(error));
+    keyNames().then((name) => (this.#hud.keyName = name));
     await world.build();
     if (at) await world.goTo(at, this.#steps.land);
     world.setHour(bayHour(timeMode));
@@ -92,20 +95,14 @@ export class Walk {
     this.#observer = new ResizeObserver(() => world.resize());
     this.#observer.observe(this.#root);
     document.addEventListener("visibilitychange", this.#onVisibility);
-    this.#root.addEventListener("pointerdown", this.#onFirstTouch);
-    window.addEventListener("keydown", this.#onFirstTouch);
+    this.#stopSound = keepSound(world);
+    // A graphics chip taken away in the background comes back empty: to the start menu, where a new walk begins.
+    world.canvas.addEventListener("webglcontextrestored", () => this.#options.onLeave());
     world.wake();
     world.playing = true;
     this.#controls.enabled = true;
     world.run();
   }
-
-  /** Browsers start sound only from a click or key. */
-  #onFirstTouch = () => {
-    this.#world.wake();
-    this.#root.removeEventListener("pointerdown", this.#onFirstTouch);
-    window.removeEventListener("keydown", this.#onFirstTouch);
-  };
 
   #onVisibility = () => {
     if (document.hidden) this.#world.pause();
@@ -185,28 +182,40 @@ export class Walk {
     this.#hud.part("menu").hidden = what !== "menu";
     this.#controls.enabled = !what;
     if (what) this.#hud.part(what).querySelector("[data-first]")?.focus({ preventScroll: true });
-    if (what === "map") this.#drawMap();
+    if (what === "map") this.#openMap();
+  }
+
+  /** The map of where the walker is now. */
+  #openMap() {
+    const picture = walkPicture(this.#world.player.pos);
+    if (this.#map?.picture !== picture) {
+      this.#map = { picture, image: null };
+      const map = this.#map;
+      // Without its picture the map stays blue; the walk goes on.
+      loadPicture(picture).then((image) => (map.image = image), (error) => console.warn(error));
+    }
+    this.#drawMap();
   }
 
   /** Drawn with the HUD while it is open. */
   #drawMap() {
-    if (!this.#map) return;
+    const { picture, image } = this.#map;
+    if (!image) return;
     const canvas = this.#hud.part("map-canvas");
     const g = canvas.getContext("2d");
     const size = canvas.width;
-    g.drawImage(this.#map, 0, 0, size, size);
+    g.drawImage(image, 0, 0, size, size);
     const world = this.#world;
     const { pos, camYaw } = world.player;
     const free = (list, kind) => list.filter((thing) => !thing.rider).map((thing) => ({ x: thing.pos.x, z: thing.pos.z, kind: kind ?? (thing.sits === "helm" ? "sail" : "kayak") }));
-    drawPlaces(g, size, { me: { x: pos.x, z: pos.z, yaw: camYaw }, others: this.#people.places, things: [...free(world.boats), ...free(world.bikes, "bike")] });
+    drawPlaces(g, size, picture, { me: { x: pos.x, z: pos.z, yaw: camYaw }, others: this.#people.places, things: [...free(world.boats), ...free(world.bikes, "bike")] });
   }
 
   dispose() {
     clearInterval(this.#beat);
     this.#observer?.disconnect();
     document.removeEventListener("visibilitychange", this.#onVisibility);
-    this.#root.removeEventListener("pointerdown", this.#onFirstTouch);
-    window.removeEventListener("keydown", this.#onFirstTouch);
+    this.#stopSound?.();
     this.#link?.close();
     this.#controls?.dispose();
     this.#people?.dispose();

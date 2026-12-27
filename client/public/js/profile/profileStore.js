@@ -38,10 +38,16 @@ export const DEFAULT_PROFILE = Object.freeze({
   publicKey: null,
 });
 
+/** What is wrong with a rider's name, or null: also for a walk, which needs nothing else of the profile. */
+export function nameProblem(name) {
+  const { length } = (name ?? "").trim();
+  return length < 1 || length > 24 ? t("profile.error.name") : null;
+}
+
 export function validateProfile({ name, weightKg, units = "metric", ftp = 200, splitMode = "auto", autoPause = false, difficulty, virtualShifting = false, chainring = 34, cog = 14 }) {
   const errors = [];
-  const trimmed = (name ?? "").trim();
-  if (trimmed.length < 1 || trimmed.length > 24) errors.push(t("profile.error.name"));
+  const wrongName = nameProblem(name);
+  if (wrongName) errors.push(wrongName);
   if (!(weightKg >= 30 && weightKg <= 200)) errors.push(t(units === "imperial" ? "profile.error.weightImperial" : "profile.error.weightMetric"));
   if (!UNIT_SYSTEMS.includes(units)) errors.push(t("profile.error.units"));
   if (!(ftp >= 50 && ftp <= 600)) errors.push(t("profile.error.ftp"));

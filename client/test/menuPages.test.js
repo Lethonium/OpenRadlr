@@ -22,6 +22,10 @@ test("studio drops view vehicle race events and keeps training", () => {
     ["overview", "training", "settings"]);
 });
 
+test("no vehicles on the islands round the bay", () => {
+  assert.deepEqual(visiblePages({ bay: true, hasEvents: true }), ["overview", "view", "race", "events", "training", "settings"]);
+});
+
 test("goals only with goals, also in the studio", () => {
   assert.ok(!visiblePages({ studio: false, hasEvents: false, hasGoals: false }).includes("goals"));
   assert.ok(visiblePages({ studio: false, hasEvents: false, hasGoals: true }).includes("goals"));

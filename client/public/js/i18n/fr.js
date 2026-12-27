@@ -1989,6 +1989,7 @@ export default {
   "walk.sail.downwind": "Plein vent arrière",
   "walk.notice.mast": "Le mât est trop haut pour le pont.",
   "walk.notice.openSea": "Au-delà, c'est le large : le vent te ramène dans la baie.",
+  "walk.notice.farOut": "Au-delà, c'est le large : personne ne nage plus loin.",
   "bay.step.modules": "Chargement des îles",
   "bay.step.terrain": "Les collines prennent forme",
   "bay.step.water": "La mer se remplit",
