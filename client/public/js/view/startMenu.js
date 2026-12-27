@@ -351,6 +351,22 @@ export function renderRoutes(list, routes, selectedId, onSelect) {
       }),
     ),
   );
+  showPicked(list, selectedId);
+}
+
+/**
+ * On phones the cards are a strip to swipe through: the picked one comes to its middle. Once per pick, so that a strip
+ * under somebody's finger stays where it is when the riders on the routes change.
+ * @param {HTMLElement} list
+ * @param {string | null} selectedId
+ */
+export function showPicked(list, selectedId) {
+  if (!list.clientWidth || list.dataset.shown === String(selectedId)) return;
+  const card = list.querySelector('[aria-pressed="true"]');
+  if (!card) return;
+  list.dataset.shown = String(selectedId);
+  const [strip, picked] = [list.getBoundingClientRect(), card.getBoundingClientRect()];
+  list.scrollLeft += picked.left + picked.width / 2 - (strip.left + strip.width / 2);
 }
 
 /**

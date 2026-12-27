@@ -4801,13 +4801,18 @@ body:not(.riding):not(:has(.start))::after {
     font-size: 15px;
   }
 
-  /* Routes as a strip of cards to swipe through. */
+  /* Routes as a strip of cards to swipe through, above the one picked: so one sees that there are more. */
+  .place-choice {
+    order: -2;
+  }
+
   .route-list {
+    order: -1;
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
-    margin: 14px -16px 0;
+    margin: 0 -16px var(--m-s4);
     padding: 0 16px 6px;
     gap: 10px;
   }
