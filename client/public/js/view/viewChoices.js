@@ -47,9 +47,13 @@ export function hiddenInMode(kind, mode) {
   return false;
 }
 
-/** A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render. */
-export function viewArt(kind, id) {
+/**
+ * A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render.
+ * @param {"bay"} [place] a world with camera and time-of-day renders of its own
+ */
+export function viewArt(kind, id, place) {
   if ((kind === "time" || kind === "season") && id === "auto") return icon("rotate");
+  if (place && (kind === "time" || (kind === "camera" && RENDERED_CAMERAS.includes(id)))) return `${CHOICES}/${place}-${kind}-${id}.webp`;
   if (kind === "camera") return RENDERED_CAMERAS.includes(id) ? `${CHOICES}/camera-${id}.webp` : (CAMERA_ART[id] ?? icon("camera"));
   if (kind === "time") return id === "day" ? `${CHOICES}/season-summer.webp` : `${CHOICES}/time-${id}.webp`;
   if (kind === "season") return `${CHOICES}/season-${id}.webp`;
@@ -95,7 +99,7 @@ export function viewSections(controls, { full, selected }) {
       value: String(current[row.kind] ?? ""),
       hidden,
       options: items.map((item) => {
-        const art = row.control === "cards" ? viewArt(row.kind, item.id) : undefined;
+        const art = row.control === "cards" ? viewArt(row.kind, item.id, current.place) : undefined;
         return art ? { ...item, art } : { ...item };
       }),
     });
