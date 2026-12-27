@@ -22,6 +22,7 @@ import { besideRoad } from './roads.js';
  * @property {(x: number, z: number) => number} [rich] 0...1 how much of its plants and rocks a place keeps where no road is near
  * @property {{x: number, z: number, r: number, grass?: boolean}[]} free circles in which nothing is sown; grass: except grass and herbs
  * @property {[name: string, seed: number, build: Function, ...args: any[]][]} sites what is built (island/sites.js)
+ * @property {{p: number[][]}[]} [edges] lines [x, z] at which the ground steps down behind a wall: drawn exactly, so that no slope of earth shows in front
  * @property {Place[]} places
  * @property {object[]} rocks set by hand: like those of sow.js, their height read from the ground
  * @property {object[]} trees set by hand: { v, x, z, s, yaw }

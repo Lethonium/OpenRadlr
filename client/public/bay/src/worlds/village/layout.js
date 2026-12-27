@@ -31,7 +31,7 @@ export default areaLayout({
   free: [{ x: BALCONY.x, z: BALCONY.z, r: 6, grass: true }, { x: SNOW_PIT.x, z: SNOW_PIT.z, r: SNOW_PIT.r + 1, grass: true }, ...[-9, 0, 9].flatMap((u) => [-6, 0, 6].map((v) => circle(u, v, 7.2))), ...[...HOUSES, CHURCH, WASHING, TERRACE].flatMap(around), ...beside, ...BRIDGE_FREE, ...STRAIT_FREE, ...olives.free],
   sites: [['balcony', 1301, balcony], ['snow-pit', 1311, snowPit], ...squareSites, ['church', 1601, church], ...houseSites, ...laneSites, ...BRIDGE_SITES, ...STRAIT_SITES, ...olives.sites],
   places: [{ id: 'balcony', ...BALCONY }, { id: 'snow-pit', x: SNOW_PIT.x - Math.sin(SNOW_PIT.yaw) * 7, z: SNOW_PIT.z - Math.cos(SNOW_PIT.yaw) * 7, yaw: SNOW_PIT.yaw + Math.PI }, SQUARE_PLACE, { id: 'strait', ...STRAIT }, ...olives.places],
-  trees: [...squareTrees, ...olives.trees],
+  trees: [...squareTrees, ...olives.trees], edges: olives.edges,
   life: villageLife,
   paved: (x, z) => Math.hypot(x - SQUARE.x, z - SQUARE.z) < 75 && (onSquare(x, z) || alleyDist(x, z) < 0),
   trod: { x: SQUARE.x, z: SQUARE.z, r: 75, at: (x, z) => Math.max(smoothstep(0.9, -0.2, alleyDist(x, z)), onSquare(x, z) ? 1 : 0, ...yards.map((y) => y(x, z))) },

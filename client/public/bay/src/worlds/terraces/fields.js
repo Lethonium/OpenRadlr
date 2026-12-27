@@ -1,7 +1,7 @@
 // What the olive terraces give to the layouts of the two areas that share them: the village's square has their upper part, the port's the lower one.
 import { lerp } from '../../core/noise.js';
 import { areaOf, HALF } from '../../island/grid.js';
-import { HUT, OLIVES, STEPS_AT } from '../../island/terraceLines.js';
+import { HUT, OLIVES, STEPS_AT, WALL_LINES } from '../../island/terraceLines.js';
 import { FLIGHT, inTerraces, wildness } from '../../island/terraces.js';
 import { terraceSites } from './walls.js';
 
@@ -14,7 +14,7 @@ export function terracesOf(id) {
   const { z: middle } = areaOf(id), ours = (z) => z >= middle - HALF && z < middle + HALF;
   return {
     wood: (x, z) => left(x, z, 0.3), scrub: (x, z) => left(x, z, 1.25), stony: (x, z) => left(x, z, 0.5),
-    sites: terraceSites(ours),
+    sites: terraceSites(ours), edges: WALL_LINES.map(({ line }) => ({ p: line })),
     trees: OLIVES.filter((t) => ours(t[2])).map(([v, x, z, s, yaw]) => ({ v, x, z, s, yaw })),
     free: [...STEPS_AT.filter((f) => ours(f[1])).flatMap(([x, z, dx, dz]) => [0.2, FLIGHT.long].map((u) => ({ x: x + dx * u, z: z + dz * u, r: 1.6 }))), ...(ours(HUT.z) ? [{ x: HUT.x, z: HUT.z, r: 3.4 }] : [])],
     places: ours(HUT.z) ? [{ id: 'olive-hut', x: HUT.x - Math.sin(HUT.yaw) * 4.5 - Math.cos(HUT.yaw) * 3, z: HUT.z - Math.cos(HUT.yaw) * 4.5 + Math.sin(HUT.yaw) * 3, yaw: HUT.yaw }] : [],

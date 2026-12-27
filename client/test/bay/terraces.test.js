@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { makeArea } from "../../public/bay/src/island/areaMaker.js";
 import { LAYOUTS } from "../../public/bay/src/island/layouts.js";
 import { CLIMB, nearRoad } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
@@ -10,7 +11,7 @@ import { inTerraces, stripAt, wallAt, wildness } from "../../public/bay/src/isla
 import { Colliders } from "../../public/bay/src/player.js";
 import { site } from "../../public/bay/src/worlds/bay/buildings-parts.js";
 import { terraceSites } from "../../public/bay/src/worlds/terraces/walls.js";
-import { fieldOf } from "./land.js";
+import { fieldOf, readGround } from "./land.js";
 
 const FIELDS = { village: await fieldOf("village"), terraces: await fieldOf("terraces") };
 const heightAt = (x, z) => FIELDS[z < 640 ? "village" : "terraces"].heightAt(x, z);
@@ -42,6 +43,34 @@ describe("the olive terraces", () => {
   test("a strip has the same height on both sides of the border between the two areas", () => {
     for (let x = -1680; x < -1300; x += 3)
       assert.ok(Math.abs(FIELDS.village.heightAt(x, 640) - FIELDS.terraces.heightAt(x, 640)) < 0.01, `x ${x}`);
+  });
+
+  test("the ground as it is drawn, also from further away, does not climb over a wall's foot", async () => {
+    // Drawn with fewer triangles the step can become a slope that shows as a wedge of earth in front of the wall.
+    const { tiles } = await makeArea("terraces", { readFile: readGround, detail: 0.35, veg: 0.5 }), cell = 4, key = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`, spots = new Map();
+    for (const { line } of WALL_LINES) for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[0] + b[0]) / 2 - ((b[1] - a[1]) / l) * 1.2, z = (a[1] + b[1]) / 2 + ((b[0] - a[0]) / l) * 1.2;
+      if (z < 645 || inTerraces(x, z) < 0.99 || STEPS_AT.some(([u, v]) => Math.hypot(x - u, z - v) < 6)) continue;
+      spots.set(key(x, z), [...(spots.get(key(x, z)) ?? []), { x, z, y: heightAt(x, z) }]);
+    }
+    assert.ok(spots.size > 100);
+    for (const [level, most] of [[0, 0.35], [1, 0.35], [2, 0.45]]) {
+      const over = [];
+      for (const { levels } of tiles) {
+        const { position: p, index } = levels[level];
+        for (let t = 0; t < index.length; t += 3) {
+          const [a, b, c] = [0, 1, 2].map((e) => index[t + e] * 3), [ax, bx, cx, az, bz, cz] = [p[a], p[b], p[c], p[a + 2], p[b + 2], p[c + 2]], area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+          if (Math.abs(area) < 1e-6) continue; // a skirt
+          for (let u = Math.floor(Math.min(ax, bx, cx) / cell); u <= Math.max(ax, bx, cx) / cell; u++) for (let v = Math.floor(Math.min(az, bz, cz) / cell); v <= Math.max(az, bz, cz) / cell; v++) for (const { x, z, y } of spots.get(`${u},${v}`) ?? []) {
+            const f = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / area, g = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / area;
+            if (f < 0 || g < 0 || f + g > 1) continue;
+            const drawn = p[a + 1] + (p[b + 1] - p[a + 1]) * f + (p[c + 1] - p[a + 1]) * g;
+            if (drawn > y + most) over.push(`${(drawn - y).toFixed(2)} m at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+          }
+        }
+      }
+      assert.deepEqual(over.slice(0, 5), [], `level ${level}: ${over.length} places`);
+    }
   });
 
   test("on foot one gets from every strip to the next", () => {
