@@ -116,6 +116,7 @@ function make(ctx, look0 = {}, kit = null, D = null) { const { backpack = true, 
       if (cap) cap.carry(bones, o); else { bones[0].position.copy(o.hip); for (let i = 0; i < NB; i++) bones[i].quaternion.copy(o.L[i]); } gear?.after(dt); vr?.tick(dt);
       const p = M.pad; paddle.visible = p.w > 0.55; if (paddle.visible) { paddle.position.copy(p.grip); paddle.quaternion.copy(p.q); }
       if (fp) {
+        if (cap && !vr) { cap.body.riding = mode === 'ride'; cap.body.near.value = cap.body.riding ? 4 : 0; }
         if (!cap) o.fromLocal(); object.getWorldQuaternion(wq); eu.setFromQuaternion(wq, 'YXZ'); va.pitch = api._view.pitch; va.yaw = api._view.yaw; va.update(dt, o, eu.y, wq, mode === 'swim' || mode === 'dredge' ? 0.2 : 0.07);
         for (const s of [1, -1]) for (let k = 1; k < 7; k++) { const i = sideBone(s, k); vBones[i].position.copy(va.out.P[i]); vBones[i].quaternion.copy(va.out.R[i]); } cap?.arms(va);
         gear?.view(va, vBones); vPaddle.visible = paddle.visible; if (vPaddle.visible) { const k = mode === 'board' ? va.boardK : 1; vPaddle.position.copy(p.grip).lerp(va.pad.grip, k); vPaddle.quaternion.copy(p.q).slerp(va.pad.q, k); }

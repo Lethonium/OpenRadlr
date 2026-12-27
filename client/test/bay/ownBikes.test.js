@@ -4,7 +4,7 @@ import { describe, test } from "node:test";
 import * as THREE from "../../public/bay/lib/three.module.min.js";
 import { B, Motion, sideBone } from "../../public/bay/src/assets/character-rig.js";
 import { teachRide } from "../../public/bay/src/assets/character-ride.js";
-import { BIKE, createBike } from "../../public/bay/src/bike-model.js";
+import { BIKE, createBike, eyeBack } from "../../public/bay/src/bike-model.js";
 import { bikeKey, makeBike, ownBikesLoaded } from "../../public/js/bay/bikes.js";
 import { createOwnBike, OWN_BIKES } from "../../public/js/bay/ownBikes.js";
 import { LOOK_SLOTS } from "../../public/js/profile/riderLook.js";
@@ -120,4 +120,17 @@ test("until our bikes are there everybody rides the touring bike", async () => {
   assert.equal(makeBike(ctx, figure).kind, "road");
   assert.notEqual(bikeKey(figure), before);
   assert.equal(makeBike(ctx, { ...figure, bike: "touring" }).kind, "touring");
+});
+
+// Where the head of the man and of the woman is on each bicycle: how far ahead of the middle, and how high (metres).
+const HEADS = { road: [0.294, 1.532], gravel: [0.179, 1.561], city: [0.004, 1.676], sleigh: [0.205, 1.533], touring: [0.02, 1.691] };
+
+test("riding in first person, one sees the bars of every bicycle", () => {
+  for (const [kind, [ahead, up]] of Object.entries(HEADS)) {
+    const grip = kind === "touring" ? BIKE.grip : own(kind).fit.grip;
+    const back = eyeBack(grip, ahead, up);
+    const below = (Math.atan2(up - grip[1], -grip[2] - ahead + back) * 180) / Math.PI;
+    assert.ok(below < 54 && below > 45, `${kind}: ${below.toFixed(1)} degrees down`);
+    assert.ok(back >= 0.03 && back < 0.32, `${kind}: ${back.toFixed(2)} m behind the eyes`);
+  }
 });

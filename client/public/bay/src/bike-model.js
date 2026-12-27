@@ -2,6 +2,9 @@
 import * as THREE from '../lib/three.module.min.js';
 import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js';
 export const BIKE = { r: 0.345, zf: -0.61, zr: 0.5, bb: [0, 0.285, 0.06], crank: 0.165, pedal: 0.135, saddle: [0, 0.93, 0.27], grip: [0.275, 1.088, -0.285], h0: [0, 0.70, -0.44], h1: [0, 0.92, -0.36] };
+// In first person the bars lie this far down in the picture (the tangent of 53 degrees): how far behind the eyes one has to look from for it.
+const BARS_DOWN = 0.754;
+export const eyeBack = (grip, ahead, up) => Math.max(0.03, ahead + grip[2] + (up - grip[1]) * BARS_DOWN);
 export const AXIS = new THREE.Vector3().fromArray(BIKE.h1).sub(new THREE.Vector3().fromArray(BIKE.h0)).normalize();
 const V = (a) => new THREE.Vector3(...a), UP = new THREE.Vector3(0, 1, 0), RUBBER = ['#17171a', 0.9, 0], STEEL = ['#bdb6aa', 0.36, 0.72], DARK = ['#2a2b2e', 0.55, 0.6], LEATHER = ['#7a4524', 0.55, 0], CANE = ['#a87a45', 0.8, 0];
 // Painted parts carry no colour of their own (4th number: -1 = frame, -2 = trim): the material has it, so all bicycles of a kind share their shapes.
