@@ -1,7 +1,7 @@
 /**
  * The line riders follow on Forest Round: once round the whole of Forest Island from the landing, along the north coast,
  * over the eastern headland and round the southern tip to the pebble cove, and home over the western neck.
- * `routes/drafts/forest-round.json` is made from it (tools/bay-routes.mjs). x east, z south, metres.
+ * `routes/forest-round.json` is made from it (tools/bay-routes.mjs). x east, z south, metres.
  */
 import { FOREST_EAST, FOREST_ROUND } from "../../bay/src/island/roads.js";
 import { measuredLap } from "./lap.js";

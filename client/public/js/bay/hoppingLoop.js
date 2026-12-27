@@ -3,7 +3,7 @@
  * and over the ridge to the timber bridge, round the west of Forest Island and up through its gorge, over the two stone
  * bridges to Beach Island, once round that, and home along the north coast of Forest Island and through the bay. It goes
  * round both islands the other way than Forest Round and Beach Round, so whoever turns onto those ways finds a route in
- * both directions. `routes/drafts/island-hopping.json` is made from it (tools/bay-routes.mjs). x east, z south, metres.
+ * both directions. `routes/island-hopping.json` is made from it (tools/bay-routes.mjs). x east, z south, metres.
  * On every road that it shares with another route it is exactly on that one's line, so riders of all routes fit together.
  */
 import { BEACH_LANE, FOREST_LANE } from "../../bay/src/island/roads.js";

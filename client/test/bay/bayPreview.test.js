@@ -29,7 +29,7 @@ test("the picture's middle is the bay's middle", () => {
 
 for (const id of ["the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"]) {
   test(`the picture for ${id} shows all of the route`, () => {
-    const { points } = JSON.parse(readFileSync(new URL(`../../../routes/drafts/${id}.json`, import.meta.url)));
+    const { points } = JSON.parse(readFileSync(new URL(`../../../routes/${id}.json`, import.meta.url)));
     const { x, z, size } = pictureOf(id), out = points.filter(([px, py]) => !(Math.max(Math.abs(px - x), Math.abs(-py - z)) < size * 0.45));
     assert.ok(points.length > 50);
     assert.deepEqual(out, []);

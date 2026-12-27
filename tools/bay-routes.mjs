@@ -1,11 +1,11 @@
 /**
  * Writes the road map of the bay's island and the routes on it (docs/routes.md, "Road networks"):
  *   routes/maps/bay-island.json    the places and the roads between them
- *   routes/drafts/the-climb.json   The Climb; drafts are not read by the server
- *   routes/drafts/over-the-bridge.json   Over the Bridge, from the port into the bay
- *   routes/drafts/forest-round.json   Forest Round, once round all of Forest Island
- *   routes/drafts/beach-round.json   Beach Round, once round Beach Island
- *   routes/drafts/island-hopping.json   Island Hopping, over all bridges
+ *   routes/the-climb.json          The Climb, from the port to the summit and back
+ *   routes/over-the-bridge.json    Over the Bridge, from the port into the bay
+ *   routes/forest-round.json       Forest Round, once round all of Forest Island
+ *   routes/beach-round.json        Beach Round, once round Beach Island
+ *   routes/island-hopping.json     Island Hopping, over all bridges
  *   routes/bay.json                The Bay: its points, the map and the walk over its roads; name, lanes and the like stay as they are
  * Run it with `make bay-routes` after changing the climb's line (client/public/bay/src/island/roads.js) or the bay's
  * (client/public/js/bay/pathLoop.js), and commit the files; client/test/bay/islandRoutes.test.js fails while they are out of date.
@@ -268,11 +268,11 @@ export function files() {
     ...{ id: MAP.id, name: "Bay Island", seed: MAP.seed, version: 1, terrain, nodes: NODES, edges: EDGES },
     routes: routes.map(({ id, name, description, seed, walk }) => ({ id, name, description, seed, walk: walk.map((step) => [step.edge, step.dir]) })),
   };
-  return { "bay.json": text(routes[0]), "drafts/the-climb.json": text(routes[1]), "drafts/over-the-bridge.json": text(routes[2]), "drafts/forest-round.json": text(routes[3]), "drafts/beach-round.json": text(routes[4]), "drafts/island-hopping.json": text(routes[5]), "maps/bay-island.json": text(map) };
+  return { "bay.json": text(routes[0]), "the-climb.json": text(routes[1]), "over-the-bridge.json": text(routes[2]), "forest-round.json": text(routes[3]), "beach-round.json": text(routes[4]), "island-hopping.json": text(routes[5]), "maps/bay-island.json": text(map) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  for (const folder of ["drafts/", "maps/"]) mkdirSync(new URL(folder, ROUTES), { recursive: true });
+  mkdirSync(new URL("maps/", ROUTES), { recursive: true });
   for (const [name, content] of Object.entries(files())) {
     writeFileSync(new URL(name, ROUTES), content);
     console.log(`routes/${name}  ${(content.length / 1000).toFixed(0)} kB`);

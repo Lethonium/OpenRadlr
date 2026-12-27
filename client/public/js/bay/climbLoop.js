@@ -1,6 +1,6 @@
 /**
  * The line riders follow on The Climb: from the fishing port up the mountain's road, round the turning place at the summit,
- * down the same road and round at the port. `routes/drafts/the-climb.json` is made from this line
+ * down the same road and round at the port. `routes/the-climb.json` is made from this line
  * (tools/bay-routes.mjs). x east, z south, metres.
  */
 import { lerp } from "../../bay/src/core/noise.js";

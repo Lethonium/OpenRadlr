@@ -174,11 +174,15 @@ For this to look right, routes on one map must agree where they meet:
 
 ## Drafts
 
-`routes/drafts/` holds routes that are not finished: the server reads only
-`*.json` directly in `routes/`. To try one, copy it into the folder that your
-server reads (`OPENRADLR_ROUTES_DIR`). Five routes on the bay's islands wait
-there:
+`routes/drafts/` is the place for routes that are not finished: the server
+reads only `*.json` directly in `routes/`. To try one, copy it into the folder
+that your server reads (`OPENRADLR_ROUTES_DIR`).
 
+## The Bay Islands
+
+Six routes lie on the islands round the bay and share the map `bay-island`:
+
+- *The Bay*: 3.6 km, the footpaths round the bay itself.
 - *The Climb*: 14.3 km a lap, 280 m up, from the fishing port to the summit and back.
 - *Over the Bridge*: 5.7 km, from the port over the high bridge into the bay and back.
 - *Forest Round*: 4.3 km, 76 m up, once round Forest Island.
@@ -186,9 +190,10 @@ there:
 - *Island Hopping*: 20.8 km, 365 m up, from the port over the high bridge, the
   timber bridge and the two stone bridges, round Beach Island and home.
 
-They and *The Bay* share the map `bay-island`. The files and the map
-come from `make bay-routes`; the island itself has its own engine
-(`client/public/bay/`) and draws nothing from the map's `terrain`.
+The files and the map come from `make bay-routes`; the islands have their own
+engine (`client/public/bay/`), which draws nothing from the map's `terrain`.
+They have no Low graphics: a computer on Low draws them at Medium, and a touch
+screen always gets the drawing made for phones and tablets.
 
 ## Road networks
 

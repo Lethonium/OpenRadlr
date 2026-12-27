@@ -1,7 +1,7 @@
 /**
  * The line riders follow on Beach Round: once round Beach Island, clockwise from the harbour. Behind the long beach through
  * its dunes, partly on boards, round the lighthouse cape, over the salt pans to the cove in the south-east, and home over
- * the ridge and along the south coast. `routes/drafts/beach-round.json` is made from it (tools/bay-routes.mjs).
+ * the ridge and along the south coast. `routes/beach-round.json` is made from it (tools/bay-routes.mjs).
  * x east, z south, metres.
  */
 import { BEACH_LANE, BEACH_ROUND } from "../../bay/src/island/roads.js";

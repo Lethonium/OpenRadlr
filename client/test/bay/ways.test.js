@@ -11,7 +11,7 @@ import { Rail } from "../../public/js/bay/rail.js";
 import { wayOf } from "../../public/js/bay/ways.js";
 
 const climb = wayOf("the-climb");
-const file = JSON.parse(readFileSync(new URL("../../../routes/drafts/the-climb.json", import.meta.url), "utf8"));
+const file = JSON.parse(readFileSync(new URL("../../../routes/the-climb.json", import.meta.url), "utf8"));
 const ridden = file.points.reduce((sum, [x, y], i, all) => {
   const [nx, ny] = all[(i + 1) % all.length];
   return sum + Math.hypot(nx - x, ny - y);

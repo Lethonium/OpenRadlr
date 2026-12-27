@@ -1,7 +1,7 @@
 /**
  * The line riders follow on Over the Bridge: from the fishing port up to the fork below the village, over the high bridge
  * and the ridge into the bay, along its beach and past the jetty, round the outer point, and the same way home.
- * `routes/drafts/over-the-bridge.json` is made from this line (tools/bay-routes.mjs). x east, z south, metres.
+ * `routes/over-the-bridge.json` is made from this line (tools/bay-routes.mjs). x east, z south, metres.
  * Where it shares a road with The Climb or The Bay it is exactly on their lines, so riders of all routes fit together.
  */
 import { JOIN_Y, JOINED } from "../../bay/src/island/laneLines.js";

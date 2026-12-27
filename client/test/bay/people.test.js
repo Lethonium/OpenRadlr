@@ -27,7 +27,7 @@ test("a rider's distance is scaled from the route's length to the way's", () => 
 
 /** How long the server says a route is (GET /api/info). */
 const served = (id) => {
-  const { points } = JSON.parse(readFileSync(new URL(`../../../routes/drafts/${id}.json`, import.meta.url), "utf8"));
+  const { points } = JSON.parse(readFileSync(new URL(`../../../routes/${id}.json`, import.meta.url), "utf8"));
   return { id, length_m: Math.round(points.reduce((sum, [x, y], i) => sum + Math.hypot(points[(i + 1) % points.length][0] - x, points[(i + 1) % points.length][1] - y), 0)) };
 };
 

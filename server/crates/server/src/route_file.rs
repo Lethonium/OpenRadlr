@@ -567,11 +567,13 @@ mod tests {
 
     #[test]
     fn routes_in_drafts_are_not_served() {
-        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
-        assert!(routes.join("drafts/the-climb.json").exists());
-        let (files, warnings) = load_routes(&routes.join("rolling-hills.json"), Some(&routes)).unwrap();
+        let dir = temp_dir("drafts");
+        std::fs::create_dir_all(dir.join("drafts")).unwrap();
+        std::fs::write(dir.join("ready.json"), route_json("ready")).unwrap();
+        std::fs::write(dir.join("drafts/unfinished.json"), route_json("unfinished")).unwrap();
+        let (files, warnings) = load_routes(&dir.join("ready.json"), Some(&dir)).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
         assert!(warnings.is_empty(), "{warnings:?}");
-        assert!(files.iter().any(|file| file.id == "bay"));
-        assert!(files.iter().all(|file| file.id != "the-climb"));
+        assert_eq!(files.iter().map(|file| file.id.as_str()).collect::<Vec<_>>(), ["ready"]);
     }
 }

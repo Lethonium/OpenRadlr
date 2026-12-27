@@ -194,11 +194,11 @@ mod tests {
         let network = maps.network("bay-island").expect("routes/maps/bay-island.json");
         for name in [
             "bay.json",
-            "drafts/the-climb.json",
-            "drafts/over-the-bridge.json",
-            "drafts/forest-round.json",
-            "drafts/beach-round.json",
-            "drafts/island-hopping.json",
+            "the-climb.json",
+            "over-the-bridge.json",
+            "forest-round.json",
+            "beach-round.json",
+            "island-hopping.json",
         ] {
             let file = crate::route_file::RouteFile::load(&routes.join(name)).unwrap();
             assert_eq!(file.map.as_ref().unwrap().id, "bay-island");

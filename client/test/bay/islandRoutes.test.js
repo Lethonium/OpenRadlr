@@ -7,7 +7,7 @@ import { RoadNetwork } from "../../public/js/route/network.js";
 import { files } from "../../../tools/bay-routes.mjs";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../../../routes/${name}`, import.meta.url), "utf8"));
-const [climb, bay, bridge, round, beach, hopping, map] = ["drafts/the-climb.json", "bay.json", "drafts/over-the-bridge.json", "drafts/forest-round.json", "drafts/beach-round.json", "drafts/island-hopping.json", "maps/bay-island.json"].map(read);
+const [climb, bay, bridge, round, beach, hopping, map] = ["the-climb.json", "bay.json", "over-the-bridge.json", "forest-round.json", "beach-round.json", "island-hopping.json", "maps/bay-island.json"].map(read);
 
 /** [metres so far, rise, length] of each piece of a route, the closing one included. */
 function pieces({ points }) {
