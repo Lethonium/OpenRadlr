@@ -126,10 +126,3 @@ test("the screen's own rate sets no limit", () => {
   assert.equal(frameLimit("screen"), null);
   assert.equal(frameLimit(null), null, "nothing chosen yet");
 });
-
-test("live Cinematic holds 30, or less if the rider asks for less", () => {
-  assert.equal(frameLimit("screen", true), 30);
-  assert.equal(frameLimit("120", true), 30);
-  assert.equal(frameLimit("60", true), 30);
-  assert.equal(frameLimit("30", true), 30);
-});

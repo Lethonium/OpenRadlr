@@ -12,14 +12,12 @@ export const MAX_FPS_CHOICES = ["screen", "120", "60", "30"];
 const LIMITS = { 120: 120, 60: 60, 30: 30 };
 
 /**
- * The frame rate a loop is held at for the rider's choice; null leaves it at the display's own rate. Live Cinematic
- * holds at most 30.
+ * The frame rate a loop is held at for the rider's choice; null leaves it at the display's own rate. The same at every
+ * graphics level, live Cinematic included: who wants it held at 30 picks 30.
  * @param {string | null} choice one of MAX_FPS_CHOICES (anything else counts as "screen")
- * @param {boolean} [cinematic]
  */
-export function frameLimit(choice, cinematic = false) {
-  const fps = LIMITS[choice] ?? null;
-  return cinematic ? Math.min(fps ?? 30, 30) : fps;
+export function frameLimit(choice) {
+  return LIMITS[choice] ?? null;
 }
 
 /** How near a whole number of refreshes a frame's interval must be for the schedule to follow the refreshes. */

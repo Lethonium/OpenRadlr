@@ -4114,8 +4114,8 @@ async function startRide(suggested = null) {
   const hitches = new HitchLog();
   app.perfHeader = perfHeader();
   app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
-  // Held at the rider's Max frame rate; live Cinematic at an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
-  const due = frameGate(() => liveCinematicOn);
+  // Held at the rider's Max frame rate.
+  const due = frameGate();
   const loop = (time) => {
     if (app.ride !== ride) return;
     requestAnimationFrame(loop);
@@ -4140,16 +4140,16 @@ function setMaxFps(choice) {
   writeSetting(MAX_FPS_KEY, choice);
 }
 
-/** The frame rate the render loops are held at now: the rider's Max frame rate, at most 30 in live Cinematic. */
+/** The frame rate the render loops are held at now: the rider's Max frame rate. */
 function activeFrameLimit() {
-  return frameLimit(maxFps(), liveCinematicOn);
+  return frameLimit(maxFps());
 }
 
-/** A frame check for one render loop: true for the frames the rider's Max frame rate (and live Cinematic) let through. */
-function frameGate(cinematic = () => false) {
+/** A frame check for one render loop: true for the frames the rider's Max frame rate lets through. */
+function frameGate() {
   const cap = new FrameCap(null);
   return (ms) => {
-    cap.limitTo(frameLimit(maxFps(), cinematic()));
+    cap.limitTo(frameLimit(maxFps()));
     return cap.due(ms);
   };
 }
