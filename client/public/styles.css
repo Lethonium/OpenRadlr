@@ -2169,7 +2169,6 @@ body.riding {
 
 /* The mini map (View > Mini map) under the buttons at the top right; what else lives there moves below it. */
 .canvas-minimap {
-  --map-top: 80px;
   position: absolute;
   right: var(--gap);
   top: var(--map-top);
@@ -2180,11 +2179,20 @@ body.riding {
 .ride {
   --map-width: 210px;
   --map-height: 160px;
+  --map-top: 80px;
+}
+
+/* Below the workout's buttons. */
+.ride[data-layout="training"] {
+  --map-top: 136px;
 }
 
 /* The race's groups are on the right: the map goes to the other side. */
-.ride[data-layout="race"] .canvas-minimap {
+.ride[data-layout="race"] {
   --map-top: 190px;
+}
+
+.ride[data-layout="race"] .canvas-minimap {
   right: auto;
   left: var(--gap);
 }
@@ -2195,7 +2203,7 @@ body.riding {
 }
 
 .ride[data-layout="broadcast"][data-minimap] .hud-gear {
-  top: calc(96px + var(--map-height));
+  top: calc(var(--map-top) + var(--map-height) + 16px);
 }
 
 .ride[data-layout="broadcast"] .hud-ticker,
@@ -3619,6 +3627,11 @@ body.riding {
   .ride {
     --map-width: 176px;
     --map-height: 132px;
+  }
+
+  /* The bar with the numbers is a row of its own here. */
+  .ride[data-layout="broadcast"] {
+    --map-top: 230px;
   }
 
   .ride[data-layout="race"] .hud-gear {
@@ -6492,20 +6505,47 @@ body.working-out #paddles {
     top: calc(var(--top-stack) + var(--hud-row-gap));
   }
 
-  .ride {
+  .ride[data-layout] {
     --map-width: 112px;
     --map-height: 84px;
-  }
-
-  .ride[data-layout] .canvas-minimap {
     --map-top: calc(var(--top-stack) + var(--hud-row-gap));
   }
 }
 
-/* Upright phones: below the row of status pills, which takes the whole width. */
+/* Upright phones: below the row of status pills, which takes the whole width. The simulator's stepper is on the right. */
 @media (max-width: 760px) and (orientation: portrait) {
-  .ride[data-layout] .canvas-minimap {
+  .ride[data-layout] {
     --map-top: calc(var(--top-stack) + 2 * var(--hud-row-gap) + 32px);
+  }
+
+  .ride[data-layout="broadcast"] .canvas-minimap,
+  .ride[data-layout="training"] .canvas-minimap {
+    right: auto;
+    left: var(--gap);
+  }
+
+  /* The race fills the top: the corner beside the power is free, above the gears if there are any. */
+  .ride[data-layout="race"] .canvas-minimap {
+    top: auto;
+    right: var(--gap);
+    bottom: var(--gap);
+    left: auto;
+  }
+
+  .ride[data-layout="race"] .hud:has(.hud-gear:not([hidden])) .canvas-minimap {
+    bottom: calc(var(--gap) + 76px);
+  }
+}
+
+/* Phones held sideways: beside the lane buttons. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .ride[data-layout="broadcast"] .canvas-minimap,
+  .ride[data-layout="training"] .canvas-minimap {
+    right: calc(var(--gap) + 64px);
+  }
+
+  .ride[data-layout="race"] .canvas-minimap {
+    left: calc(var(--gap) + 64px);
   }
 }
 

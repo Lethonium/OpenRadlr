@@ -52,8 +52,9 @@ export function paintMinimap(ctx, width, height, { route, riders, myId, colors }
     if (index === 0) ctx.moveTo(p.x, p.y);
     else ctx.lineTo(p.x, p.y);
   });
-  ctx.strokeStyle = colors.road;
-  ctx.lineWidth = 6;
+  // Light on the dark glass, as the profile of the road ahead.
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+  ctx.lineWidth = 3;
   ctx.lineJoin = "round";
   ctx.stroke();
 
