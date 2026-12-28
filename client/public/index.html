@@ -151,6 +151,7 @@
     <link rel="modulepreload" href="js/view/loadingScreen.js" />
     <link rel="modulepreload" href="js/view/lookPage.js" />
     <link rel="modulepreload" href="js/view/mapPreview.js" />
+    <link rel="modulepreload" href="js/view/mapSpot.js" />
     <link rel="modulepreload" href="js/view/menuDialog.js" />
     <link rel="modulepreload" href="js/view/menuPages.js" />
     <link rel="modulepreload" href="js/view/menuStage.js" />
@@ -1288,6 +1289,7 @@
             <p id="split-toast" class="toast-split glass" role="status" hidden></p>
           </div>
 
+          <canvas id="minimap" class="canvas-minimap glass" aria-label="Map of the route" data-i18n-attr="aria-label:ride.mapOfTheRoute" hidden></canvas>
           <ul id="hud-ticker" class="hud-ticker" aria-live="polite"></ul>
 
           <!-- Touch screens: lanes (and roads at a junction) without a keyboard -->
@@ -1348,7 +1350,6 @@
               <ol id="hud-nearby" class="rider-list"></ol>
               <div id="hud-seats" class="vehicle-view compact" hidden></div>
             </div>
-            <canvas id="minimap" class="canvas-minimap glass" aria-label="Map of the route" data-i18n-attr="aria-label:ride.mapOfTheRoute"></canvas>
             <div class="strip glass">
               <canvas id="profile" class="canvas-profile" aria-label="Elevation profile of the lap with all riders" data-i18n-attr="aria-label:ride.elevationProfileOfThe"></canvas>
               <div class="strip-next"><span class="caption" data-i18n="ride.next">Next</span><strong data-m="next-marker">–</strong><span class="muted" data-m="lap-info" data-i18n="ride.freeRide">Free ride</span><span class="caption" data-i18n="ride.lastSplit">Last split</span><strong data-m="last-split">–</strong></div>

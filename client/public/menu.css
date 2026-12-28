@@ -130,7 +130,7 @@
 .m-panels { display: grid; gap: var(--m-s4); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .m-panel { padding: var(--m-s5); display: grid; gap: var(--m-s5); }
 .m-panel.m-wide { grid-column: 1 / -1; }
-.m-panel h3 { margin: 0; font-size: var(--m-t-lg); font-weight: 700; }
+.m-panel h3, .m-panel .m-view-sections .m-field-label { margin: 0; font-size: var(--m-t-lg); font-weight: 700; }
 .m-field { display: grid; gap: var(--m-s3); }
 .m-field-label { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--m-t-sm); font-weight: 600; color: var(--m-ink-2); }
 .m-field-label output { color: var(--m-ink); font-variant-numeric: tabular-nums; }
