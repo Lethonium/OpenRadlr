@@ -2,6 +2,7 @@
 import * as THREE from '../../../lib/three.module.min.js';
 import { batch, DEPTH, tops } from '../../assets/lod.js';
 import { Heightfield } from '../../core/heightfield.js';
+import { makeReady } from '../../core/ready.js';
 import { HALF, RES } from '../../island/grid.js';
 import { besideRoad } from '../../island/roads.js';
 import { terrainMaterial } from '../bay/terrain-material.js';
@@ -24,7 +25,7 @@ export function* buildPlain(ctx, area, made, { wild = 1, own = 0 } = {}) {
     const mesh = batch(ctx, own.map((tile) => ({ levels: geometries(tile.levels) })), fading, { name: 'plain-ground', dist: [26, 80, 210, 1e9], shift: { near: [2.2, 1, 1e9], far: [1, 9, 1e9], mirror: [2.5, 2, 1e9] }, cull: (i, d, p) => p > 0 && top[i] < (p === 3 ? 0 : -2.5) });
     mesh.renderOrder = 2; mesh.customDepthMaterial = depth; object.add(mesh); ground.push(mesh); sets.push(mesh.levels); yield;
   }
-  const lane = made.lane ? yield* buildLane(ctx, made.lane) : null; if (lane) object.add(lane.object);
+  const lane = made.lane ? yield* buildLane(ctx, made.lane) : null; if (lane) { object.add(lane.object); yield; makeReady(ctx, lane.object); }
   return {
     object, water: made.water, colliders: made.lane?.colliders ?? [], field: Heightfield.from({ x: area.x, z: area.z, half: HALF, res: RES, data: made.heights }),
     /** near: how much of it is shown while it takes the place of its far form, 0...1 */
