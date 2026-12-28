@@ -214,7 +214,7 @@ const MAX_WALKERS: usize = 50;
 /// The most walkers one `walkers` message lists.
 const MAX_WALKERS_LISTED: usize = 100;
 /// `walkers` messages per second.
-const WALKERS_HZ: u32 = 8;
+const WALKERS_HZ: u32 = 10;
 
 /// A person on foot in this world: no seat in the simulation, only a position
 /// the client reports and the server relays.
@@ -788,6 +788,8 @@ impl GameCore {
         client.sink = sink;
         // The new connection's trainer needs the grade again.
         client.last_grade = None;
+        // Walkers may have left meanwhile: the new connection gets a list even when it is empty.
+        client.walkers_sent = true;
         self.send_state(rider_id);
         Some(joined)
     }
@@ -2107,6 +2109,38 @@ mod tests {
             game.tick();
         }
         assert_eq!(about(&game), None);
+    }
+
+    #[test]
+    fn a_rider_who_comes_back_hears_that_the_walkers_have_left() {
+        let mut game = game_with_grace(60.0);
+        let (anna, sink) = join(&mut game, "Anna");
+        game.set_walker_view(anna);
+        let wim = stroll(&mut game, "Wim");
+        game.roam(
+            wim,
+            Roam {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+                yaw: 0.0,
+                mode: "walk".into(),
+                speed: 1.0,
+            },
+        );
+        ticks(&mut game, 1.0);
+        let token = token_of(&sink.take());
+        game.detach(anna);
+        game.roam_leave(wim);
+        ticks(&mut game, 1.0);
+        let fresh = RecordingSink::default();
+        game.reattach(&token, Box::new(fresh.clone())).expect("reattached");
+        ticks(&mut game, 1.0);
+        let lists = fresh.take().into_iter().filter_map(|m| match m {
+            ServerMessage::Walkers { walkers } => Some(walkers.len()),
+            _ => None,
+        });
+        assert_eq!(lists.collect::<Vec<_>>(), [0]);
     }
 
     #[test]
