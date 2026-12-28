@@ -53,7 +53,7 @@ import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
 import { hiddenInMode, mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
-import { FrameCap, MAX_FPS_CHOICES, frameLimit } from "./view/frameCap.js";
+import { FrameCap, frameLimit, maxFpsInEffect } from "./view/frameCap.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
@@ -129,7 +129,8 @@ import { classWorkout } from "./studio/classClock.js";
 import { StudioSession } from "./studio/studioSession.js";
 import { displayToKg, distanceUnit, elevationUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation, formatGrade, formatLength, formatNumber, formatSpeed, formatWkg, kgToDisplay, setUnits, speedUnit, unitHeightMetres, unitMetres, weightUnit } from "./util/format.js";
 import { prepareCanvas, themeColors } from "./view/canvas.js";
-import { drawMinimap } from "./view/minimapView.js";
+import { mapSizes, mapSpot } from "./view/mapSpot.js";
+import { drawMinimap, showsMinimap } from "./view/minimapView.js";
 import {
   LAYOUT_LABELS,
   MetricBinder,
@@ -324,6 +325,13 @@ const upgradedSelects = new WeakSet();
 const WEATHER_KEY = "openride.weather";
 const WEATHER_PICKERS = ["start-weather", "menu-weather"];
 const LAYOUT_KEY = "openride.layout";
+const MINIMAP_KEY = "openradlr.minimap";
+/** Seconds from one drawing of the mini map to the next: its dots hardly move. */
+const MINIMAP_EVERY_S = 0.2;
+/** Seconds between two looks at whether the mini map still has its spot to itself. */
+const MINIMAP_SPOT_EVERY_S = 1;
+/** What the mini map keeps clear of: the HUD's panels and everything a rider taps. */
+const MINIMAP_CLEAR_OF = [".hud-info", ".hud-actions > *", ".hud-gear", ".hud-status > *", ".hud-notices > *", ".hud-ticker", ".lane-button", ".sim-stepper", ".fps-readout", ".cluster", ".upcoming", ".bar", ".nearby", ".strip", ".workout-chip", ".training-actions > *", ".targets", ".band", ".race-top > *", ".groups", ".race-metrics > *"].map((part) => `#hud ${part}`).concat("#paddles .paddle", "#paddles .paddle-meter").join();
 const ROUTE_KEY = "openride.route";
 const OPENED_INVITE = readInvite(location.search);
 const RIDE_MODE_KEY = "openride.rideMode";
@@ -404,7 +412,7 @@ function initViewSettings() {
   fill("start-camera", controls.cameras, CAMERA_MODES[readSetting(CAMERA_KEY)] ? readSetting(CAMERA_KEY) : "chase");
   fill("start-time", controls.times, TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   $("start-fps").checked = showFps();
-  $("start-max-fps").value = maxFps();
+  showStartMaxFps();
   const wire = (id, kind) => {
     const element = $(id);
     if (element.viewListening) return;
@@ -431,6 +439,11 @@ function showWorldNote() {
   $("world-note").hidden = !withoutLow(worldOf(pickRoute(routesOf(app.info), app.routeId)), rideLevel());
 }
 
+/** The start settings show the Max frame rate the next ride is held at: 30 with Cinematic picked, until the rider picks one. */
+function showStartMaxFps() {
+  $("start-max-fps").value = maxFps(LIVE_CINEMATIC || isCinematicChoice($("start-graphics").value));
+}
+
 /** The start settings hide what the picked view doesn't use (`hiddenInMode`), like the ride's View page. */
 function showStartViewFields() {
   const mode = $("start-view").value;
@@ -452,6 +465,7 @@ function applyMenuViewSetting(kind, value) {
   if (kind === "graphics") {
     showCinematicHint();
     showWorldNote();
+    showStartMaxFps();
   }
   if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
 }
@@ -1172,6 +1186,12 @@ const app = {
   hud: null,
   layoutChoice: "auto",
   layout: "cockpit",
+  /** When the mini map was last drawn (seconds, now()). */
+  minimapAt: -Infinity,
+  /** Its spot (view/mapSpot.js), when that was last checked, and the screen and layout it is for. */
+  minimapSpot: null,
+  minimapSpotAt: -Infinity,
+  minimapScreen: "",
   standing: null,
   workoutPower: { joules: 0, seconds: 0, lastT: null },
   info: null,
@@ -2484,6 +2504,7 @@ function applyRoster(roster) {
   if (app.trainer instanceof HeartRateTrainer) dropTrainer();
   app.rideMode = readSetting(RIDE_MODE_KEY);
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
+  app.minimapChoice = undefined;
   const season = app.season;
   applySeason(seasonState());
   // The rider's own language wins over the browser's; the text is drawn again like after changeLanguage.
@@ -4307,7 +4328,7 @@ async function startRide(suggested = null) {
   const hitches = new HitchLog();
   app.perfHeader = perfHeader();
   app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
-  // Held at the rider's Max frame rate; live Cinematic at an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
+  // Held at the Max frame rate in effect; live Cinematic at an even 30 until the rider picks one.
   const due = frameGate(() => liveCinematicOn);
   const loop = (time) => {
     if (app.ride !== ride) return;
@@ -4320,29 +4341,77 @@ async function startRide(suggested = null) {
   requestAnimationFrame(loop);
 }
 
+/** As wide as the Broadcast layout needs for all of its panels (styles.css). */
+const hudWide = matchMedia("(min-width: 1101px) and (min-height: 501px)");
+
+/** View > Mini map: the rider's choice, read once per rider; null until they make one. */
+const minimapShown = () => showsMinimap({ choice: app.minimapChoice === undefined ? (app.minimapChoice = readSetting(MINIMAP_KEY)) : app.minimapChoice, layout: app.layout, mode: app.viewMode, wide: hudWide.matches, studio: Boolean(app.studio) });
+
+function setMinimap(choice) {
+  app.minimapChoice = choice;
+  writeSetting(MINIMAP_KEY, choice);
+  placeMinimap();
+}
+
+/** Where the mini map finds room now, null without any. */
+function findMinimapSpot() {
+  const hud = $("hud").getBoundingClientRect();
+  const screen = `${app.layout} ${hud.width} ${hud.height}`;
+  const obstacles = [...document.querySelectorAll(MINIMAP_CLEAR_OF)].map((part) => part.getBoundingClientRect()).filter((box) => box.width && box.height)
+    .map(({ left, top, right, bottom }) => ({ left: left - hud.left, top: top - hud.top, right: right - hud.left, bottom: bottom - hud.top }));
+  const gap = parseFloat(getComputedStyle($("hud")).getPropertyValue("--gap")) || 0;
+  const current = screen === app.minimapScreen ? app.minimapSpot : null;
+  app.minimapScreen = screen;
+  return mapSpot({ width: hud.width, height: hud.height, gap, sizes: mapSizes(hud.width, hud.height), obstacles, current });
+}
+
+/** Shows or hides the mini map and moves it where nothing else is. @returns {boolean} whether it shows */
+function placeMinimap(time = now()) {
+  const wanted = minimapShown();
+  $("ride").toggleAttribute("data-minimap", wanted);
+  if (!wanted) app.minimapSpotAt = -Infinity;
+  else if (time - app.minimapSpotAt >= MINIMAP_SPOT_EVERY_S) {
+    app.minimapSpotAt = time;
+    const spot = findMinimapSpot();
+    if (spot && spot !== app.minimapSpot) {
+      Object.assign($("minimap").style, Object.fromEntries(Object.entries(spot).map(([side, px]) => [side, `${px}px`])));
+      app.minimapAt = -Infinity;
+    }
+    app.minimapSpot = spot;
+  }
+  const shown = wanted && app.minimapSpot !== null;
+  $("minimap").hidden = !shown;
+  return shown;
+}
+
 /** View > Frame rate, read once (not from storage every frame). */
 let fpsShown = null;
 const showFps = () => (fpsShown ??= LIVE_CINEMATIC || readSetting(FPS_KEY) === "on");
 
-let maxFpsChosen = null;
-const maxFps = () => (maxFpsChosen ??= MAX_FPS_CHOICES.includes(readSetting(MAX_FPS_KEY)) ? readSetting(MAX_FPS_KEY) : "screen");
+/** The stored Max frame rate, read once (undefined: not read yet; null: the rider never picked one). */
+let maxFpsStored;
+/** The Max frame rate in effect: live Cinematic holds 30 until the rider picks one (`maxFpsInEffect`). */
+const maxFps = (cinematic = liveCinematicOn) => {
+  if (maxFpsStored === undefined) maxFpsStored = readSetting(MAX_FPS_KEY);
+  return maxFpsInEffect(maxFpsStored, cinematic);
+};
 
 function setMaxFps(choice) {
   if (app.ride && choice !== maxFps()) app.perfLog?.event(performance.now(), `max frame rate ${maxFps()} -> ${choice}`); // i18n-ok: a performance log line
-  maxFpsChosen = choice;
+  maxFpsStored = choice;
   writeSetting(MAX_FPS_KEY, choice);
 }
 
-/** The frame rate the render loops are held at now: the rider's Max frame rate, at most 30 in live Cinematic. */
+/** The frame rate the ride's render loop is held at now: the Max frame rate in effect. */
 function activeFrameLimit() {
-  return frameLimit(maxFps(), liveCinematicOn);
+  return frameLimit(maxFps());
 }
 
-/** A frame check for one render loop: true for the frames the rider's Max frame rate (and live Cinematic) let through. */
+/** A frame check for one render loop: true for the frames the Max frame rate in effect lets through (`cinematic` for the ride's). */
 function frameGate(cinematic = () => false) {
   const cap = new FrameCap(null);
   return (ms) => {
-    cap.limitTo(frameLimit(maxFps(), cinematic()));
+    cap.limitTo(frameLimit(maxFps(cinematic())));
     return cap.due(ms);
   };
 }
@@ -7629,6 +7698,7 @@ function viewSelected() {
     camera: studioCameraMode() ?? app.view3d?.camera.mode,
     layout: app.layoutChoice,
     mode: app.viewMode,
+    minimap: minimapShown() ? "on" : "off",
     time: $("time-mode").value,
     season: app.seasonMode,
     fps: showFps() ? "on" : "off",
@@ -7649,6 +7719,7 @@ function pickView(kind, id) {
   if (kind === "camera") setCamera(id);
   else if (kind === "layout") setLayoutChoice(id);
   else if (kind === "mode") setViewMode(id);
+  else if (kind === "minimap") setMinimap(id);
   else if (kind === "time") setTimeMode(id);
   else if (kind === "season") setSeason(id);
   else if (kind === "graphics") setGraphics(id);
@@ -9121,11 +9192,14 @@ function frame() {
     for (const callback of app.sceneRequests.splice(0)) callback(scene);
   }
 
+  if (placeMinimap(time) && time - app.minimapAt >= MINIMAP_EVERY_S) {
+    app.minimapAt = time;
+    drawMinimap($("minimap"), { route: app.route, riders, myId: app.riderId, colors });
+  }
   // Only the canvases of the visible layout are drawn.
   const layout = app.layout;
   if (layout === "broadcast") {
     drawProfile($("profile"), { route: app.route, riders, myId: app.riderId, colors });
-    drawMinimap($("minimap"), { route: app.route, riders, myId: app.riderId, colors });
   } else if (layout === "cockpit" && me) {
     drawUpcoming($("upcoming"), { route: app.route, distance: me.distance, ahead: 2000, colors });
   } else if (layout === "race" && app.standing) {

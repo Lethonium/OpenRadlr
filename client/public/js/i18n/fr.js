@@ -1143,6 +1143,7 @@ export default {
   "viewPopover.camera": "Caméra",
   "viewPopover.layout": "Disposition",
   "viewPopover.mode": "Affichage",
+  "viewPopover.minimap": "Mini-carte",
   "viewPopover.graphics": "Graphismes",
   "viewPopover.more": "Tous les réglages de vue ›",
   "viewPopover.fps": "Fréquence d'images",
