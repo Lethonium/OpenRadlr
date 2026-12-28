@@ -1126,7 +1126,7 @@
         </div>
         <div class="loading-panel">
           <video class="loading-mascot" data-loading="mascot" src="img/loading/mascot.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
-          <h1 class="loading-title m-display" data-i18n="loading.title">Getting your ride ready</h1>
+          <h1 class="loading-title m-display" data-loading="title" data-i18n="loading.title">Getting your ride ready</h1>
           <p class="loading-route" data-loading="route"></p>
           <progress class="loading-bar" data-loading="bar" max="1" value="0"></progress>
           <p class="loading-step" data-loading="step"></p>
@@ -1140,7 +1140,7 @@
         <canvas class="canvas-world" data-walk="view" tabindex="-1" aria-label="The bay around you" data-i18n-attr="aria-label:walk.view"></canvas>
         <div class="labels3d" data-walk="labels" aria-hidden="true"></div>
 
-        <div class="hud">
+        <div class="hud" data-walk="hud">
           <div class="walk-info glass">
             <span class="hud-brand">Open<span>Radlr</span></span>
             <span class="hud-route" data-i18n="world.bay">Bay Islands</span>
@@ -1237,26 +1237,28 @@
         <div class="walk-over m-host" data-walk="menu" role="dialog" aria-modal="true" aria-labelledby="walk-menu-title" hidden>
           <div class="m-confirm-scrim" data-walk-do="close"></div>
           <div class="m-confirm m-glass walk-menu">
-            <p class="m-eyebrow" data-i18n="world.bay">Bay Islands</p>
-            <h2 id="walk-menu-title" class="m-display" data-i18n="walk.menu.title">Take a break</h2>
-            <div class="m-field">
-              <span class="m-field-label" id="walk-time-label" data-i18n="drawer.timeOfDay">Time of day</span>
-              <div class="m-seg" role="group" aria-labelledby="walk-time-label">
-                <button type="button" data-walk-time="auto" aria-pressed="false" data-i18n="walk.menu.timeAuto">Auto</button>
-                <button type="button" data-walk-time="day" aria-pressed="false" data-i18n="drawer.timeDay">Day</button>
-                <button type="button" data-walk-time="golden" aria-pressed="false" data-i18n="drawer.timeGolden">Golden hour</button>
-                <button type="button" data-walk-time="dusk" aria-pressed="false" data-i18n="drawer.timeDusk">Dusk</button>
-                <button type="button" data-walk-time="night" aria-pressed="false" data-i18n="drawer.timeNight">Night</button>
+            <div class="walk-menu-body">
+              <p class="m-eyebrow" data-i18n="world.bay">Bay Islands</p>
+              <h2 id="walk-menu-title" class="m-display" data-i18n="walk.menu.title">Take a break</h2>
+              <div class="m-field">
+                <span class="m-field-label" id="walk-time-label" data-i18n="drawer.timeOfDay">Time of day</span>
+                <div class="m-seg" role="group" aria-labelledby="walk-time-label">
+                  <button type="button" data-walk-time="auto" aria-pressed="false" data-i18n="walk.menu.timeAuto">Auto</button>
+                  <button type="button" data-walk-time="day" aria-pressed="false" data-i18n="drawer.timeDay">Day</button>
+                  <button type="button" data-walk-time="golden" aria-pressed="false" data-i18n="drawer.timeGolden">Golden hour</button>
+                  <button type="button" data-walk-time="dusk" aria-pressed="false" data-i18n="drawer.timeDusk">Dusk</button>
+                  <button type="button" data-walk-time="night" aria-pressed="false" data-i18n="drawer.timeNight">Night</button>
+                </div>
               </div>
-            </div>
-            <label class="m-switch-row"><span class="m-field-label" data-i18n="audio.mute">Mute sound</span><input type="checkbox" class="m-switch" role="switch" data-walk-sound="mute" /></label>
-            <div class="m-field">
-              <label class="m-field-label" for="walk-volume"><span data-i18n="audio.master">Master volume</span> <output data-walk-sound="level-text"></output></label>
-              <input type="range" id="walk-volume" data-walk-sound="level" />
-            </div>
-            <div class="m-field">
-              <span class="m-field-label" id="walk-places-label" data-i18n="walk.menu.places">Go somewhere else</span>
-              <div class="m-cards" data-walk="places" role="group" aria-labelledby="walk-places-label"></div>
+              <label class="m-switch-row"><span class="m-field-label" data-i18n="audio.mute">Mute sound</span><input type="checkbox" class="m-switch" role="switch" data-walk-sound="mute" /></label>
+              <div class="m-field">
+                <label class="m-field-label" for="walk-volume"><span data-i18n="audio.master">Master volume</span> <output data-walk-sound="level-text"></output></label>
+                <input type="range" id="walk-volume" data-walk-sound="level" />
+              </div>
+              <div class="m-field">
+                <span class="m-field-label" id="walk-places-label" data-i18n="walk.menu.places">Go somewhere else</span>
+                <div class="m-cards" data-walk="places" role="group" aria-labelledby="walk-places-label"></div>
+              </div>
             </div>
             <div class="m-row">
               <button type="button" class="m-btn" data-walk-do="leave" data-i18n="walk.menu.leave">Back to the start menu</button>

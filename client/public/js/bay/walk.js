@@ -217,7 +217,9 @@ export class Walk {
     this.#hud.part("map").hidden = what !== "map";
     this.#hud.part("menu").hidden = what !== "menu";
     this.#controls.enabled = !what;
-    if (what) this.#hud.part(what).querySelector("[data-first]")?.focus({ preventScroll: true });
+    this.#hud.behind(Boolean(what));
+    // Back on the world, not on the button that opened it: Space jumps there.
+    (what ? this.#hud.part(what).querySelector("[data-first]") : this.#world.canvas).focus({ preventScroll: true });
     if (what === "map") this.#openMap();
   }
 

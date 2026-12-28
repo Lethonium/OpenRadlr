@@ -65,6 +65,10 @@ test("who has been in the water three times knows the keys", () => {
   assert.equal(hints.step("swim", 1), null);
 });
 
+test("every set of keys says how to get to the menu", () => {
+  for (const [situation, hints] of Object.entries(KEY_HINTS)) assert.ok(hints.some(([keys, what]) => keys === "M" && what === "menu"), situation);
+});
+
 test("every hint has words", () => {
   for (const [, what] of Object.values(KEY_HINTS).flat()) assert.ok(en[`walk.keys.${what}`], what);
 });

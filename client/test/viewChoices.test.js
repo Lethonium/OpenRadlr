@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
-import { hiddenInMode, viewSections } from "../public/js/view/viewChoices.js";
+import { hiddenInMode, ISLANDS_WITHOUT, viewSections } from "../public/js/view/viewChoices.js";
 import { viewControls } from "../public/js/view/viewControls.js";
 
 const SELECTED = { camera: "chase", layout: "auto", mode: "3d", time: "night", season: "summer", graphics: "auto", fps: "off", maxFps: "60", has3d: true, hasSide: true };
@@ -43,6 +43,10 @@ test("hiddenInMode: the flat views hide camera and graphics, Video also time, se
   assert.deepEqual(hidden("map"), ["camera", "graphics", "videoQuality", "minimap"]);
   assert.deepEqual(hidden("side"), ["camera", "graphics", "videoQuality"]);
   assert.deepEqual(hidden("video"), ["camera", "graphics", "time", "season", "weather"]);
+});
+
+test("the islands have one season, no weather and only the 3D view", () => {
+  assert.deepEqual(shown(sections(true, { ...SELECTED, without: ISLANDS_WITHOUT })), ["camera", "layout", "minimap", "time", "graphics", "fps", "maxFps"]);
 });
 
 test("the mini map is a switch, and the spin studio has none", () => {

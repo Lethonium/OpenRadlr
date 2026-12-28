@@ -8767,12 +8767,21 @@ body.working-out #paddles {
   background: var(--m-lemon);
 }
 
+/* What is chosen here scrolls; the buttons below stay in sight. */
 .walk-over .walk-menu {
+  grid-template-rows: minmax(0, 1fr) auto;
   max-height: calc(100dvh - 2 * var(--m-s2));
+}
+
+.walk-menu-body {
+  display: grid;
+  gap: var(--m-s4);
+  margin: calc(-1 * var(--m-s1));
+  padding: var(--m-s1);
   overflow-y: auto;
 }
 
-/* Three places in a row: the way back to the walk stays in sight. */
+/* Three places in a row. */
 .walk-menu .m-cards {
   --m-card-min: 96px;
 }
@@ -8804,17 +8813,21 @@ body.working-out #paddles {
   }
 
   .walk-over .walk-menu {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
     width: min(720px, calc(100% - 32px));
     padding: var(--m-s3) var(--m-s4);
+    gap: var(--m-s3);
+  }
+
+  .walk-menu-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
     gap: var(--m-s3) var(--m-s6);
   }
 
-  .walk-menu > .m-eyebrow {
+  .walk-menu-body > .m-eyebrow {
     display: none;
   }
 
-  .walk-menu > :not(.m-switch-row, .m-switch-row + .m-field) {
+  .walk-menu-body > :not(.m-switch-row, .m-switch-row + .m-field) {
     grid-column: 1 / -1;
   }
 

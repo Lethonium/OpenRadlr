@@ -49,6 +49,9 @@ export function hiddenInMode(kind, mode) {
   return false;
 }
 
+/** The View settings that change nothing on the Bay Islands: they are always seen in 3D, in their own summer and weather. */
+export const ISLANDS_WITHOUT = Object.freeze(["mode", "season", "weather"]);
+
 /**
  * A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render.
  * @param {"bay"} [place] a world with camera and time-of-day renders of its own

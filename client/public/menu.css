@@ -40,7 +40,7 @@
 .m-host button { font: inherit; color: inherit; }
 
 /* Keyboard and gamepad users see where they are; mouse and touch don't get rings. */
-.m-host :focus-visible, #training-suggestion :focus-visible { outline: 3px solid var(--m-lemon); outline-offset: 2px; }
+.m-host :focus-visible, .m-card:focus-visible, .route-card:focus-visible, #training-suggestion :focus-visible { outline: 3px solid var(--m-lemon); outline-offset: 2px; }
 .m-seg button:focus-visible, .m-tabs button:focus-visible { outline-offset: -3px; }
 
 /* ============================================================

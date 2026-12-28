@@ -3,7 +3,7 @@ import { t as translate } from "../i18n/i18n.js";
 /**
  * The loading screen before a ride (and its overlay while a ride rebuilds its world): the route's name, a bar, the
  * step under way, a tip that changes every few seconds and the mascot riding (a looping video). Its markup marks the
- * parts with `data-loading="route|bar|step|tip|mascot|cancel"`; the overlay has only the bar and the step.
+ * parts with `data-loading="title|route|bar|step|tip|mascot|cancel"`; the overlay has only the bar and the step.
  */
 
 /** The tips the loading screen shows, one at a time. */
@@ -24,8 +24,8 @@ export const LOADING_TIPS = Object.freeze([
   "loading.tip.advent",
 ]);
 
-/** Left out on the Bay Islands: no lemons, boards or doors there, and only the 3D view. */
-const NOT_ON_ISLANDS = new Set(["loading.tip.lemons", "loading.tip.boards", "loading.tip.view", "loading.tip.advent"]);
+/** Left out on the Bay Islands: no lemons, boards, vehicles or doors there, and only the 3D view. */
+const NOT_ON_ISLANDS = new Set(["loading.tip.lemons", "loading.tip.boards", "loading.tip.view", "loading.tip.tandem", "loading.tip.settings", "loading.tip.advent"]);
 
 /** For somebody who goes there on foot. */
 const WALK_TIPS = Object.freeze(["loading.tip.walkTake", "loading.tip.walkCheer", "loading.tip.walkSwim", "loading.tip.walkMap", "loading.tip.walkPlaces"]);
@@ -73,6 +73,9 @@ export function loadingProgress(step) {
   return { ...(PROGRESS[step] ?? { fraction: 0, key: "loading.title" }) };
 }
 
+/** The loader's steps in which the islands' engine is at work: it names its own (`build`). */
+const ENGINE_STEPS = new Set(["world", "scenery", "warm"]);
+
 export class LoadingScreen {
   #root;
   #t;
@@ -82,6 +85,7 @@ export class LoadingScreen {
   #tipTimer = null;
   #motion;
   #tips;
+  #place;
 
   /**
    * @param {{hidden: boolean, querySelector: (selector: string) => any}} root
@@ -95,6 +99,7 @@ export class LoadingScreen {
     this.#timers = timers;
     this.#random = random;
     this.#motion = motion;
+    this.#place = place;
     this.#tips = tipsFor(place).filter((key) => keyboard || !KEY_TIPS.has(key));
   }
 
@@ -104,6 +109,8 @@ export class LoadingScreen {
 
   /** Shows the screen for `routeName` with an empty bar. */
   show(routeName = "") {
+    const title = this.#part("title");
+    if (title && this.#place === "islandWalk") title.textContent = this.#t("walk.loading");
     const route = this.#part("route");
     if (route) route.textContent = routeName;
     const bar = this.#part("bar");
@@ -137,11 +144,31 @@ export class LoadingScreen {
 
   /** @param {string} name one of the loader's steps */
   step(name) {
+    if (this.#place === "islandRide" && ENGINE_STEPS.has(name)) return;
     const { fraction, key } = loadingProgress(name);
+    this.#show(fraction, this.#t(key));
+  }
+
+  /**
+   * What the islands' engine is building.
+   * @param {string} id one of its steps (`bay.step.*`)
+   * @param {number} share how much of its work is done, 0 to 1
+   */
+  build(id, share) {
+    this.#show(share * PROGRESS.join.fraction, this.#t(`bay.step.${id}`));
+  }
+
+  /** @param {string} reason why there is nothing to show; the screen stays, with its Cancel */
+  fail(reason) {
+    this.#part("step").textContent = reason;
+  }
+
+  /** The bar never goes back while the screen shows. */
+  #show(fraction, text) {
     const bar = this.#part("bar");
-    if (bar) bar.value = fraction;
+    if (bar) bar.value = Math.max(bar.value, fraction);
     const step = this.#part("step");
-    if (step) step.textContent = this.#t(key);
+    if (step) step.textContent = text;
   }
 
   /** @param {() => void} callback runs when the rider presses Cancel */

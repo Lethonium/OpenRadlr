@@ -147,6 +147,11 @@ export class WalkHud {
     this.part("knob").style.transform = stick ? `translate(${(stick.dx * k).toFixed(1)}px, ${(stick.dy * k).toFixed(1)}px)` : "";
   }
 
+  /** @param {boolean} on whether the map or the menu lies over the screen: then its buttons are out of reach, for the Tab key too */
+  behind(on) {
+    this.part("hud").inert = on;
+  }
+
   /** Something worth knowing for a moment. @param {string} id `walk.notice.*` @param {Record<string, string>} [values] for its text */
   notice(id, values) {
     const el = this.part("notice");
