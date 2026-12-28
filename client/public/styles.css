@@ -8773,6 +8773,11 @@ body.working-out #paddles {
   overflow-y: auto;
 }
 
+/* Three places in a row: the way back to the walk stays in sight. */
+.walk-menu .m-cards {
+  --m-card-min: 96px;
+}
+
 /* Low screens: the map takes the height with its title and legend beside it, and the menu goes wide. */
 @media (max-height: 500px) {
   .walk-map {

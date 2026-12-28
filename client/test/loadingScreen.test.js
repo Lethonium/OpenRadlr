@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { LOADING_TIPS, LoadingScreen, loadingProgress, nextTip } from "../public/js/view/loadingScreen.js";
+import { LOADING_TIPS, LoadingScreen, loadingProgress, nextTip, tipsFor } from "../public/js/view/loadingScreen.js";
 import { STEPS } from "../public/js/ride/rideLoader.js";
 import en from "../public/js/i18n/en.js";
 
@@ -98,6 +98,20 @@ test("every tip's text is in the dictionary", () => {
 test("the next tip is never the one shown", () => {
   for (const random of [0, 0.3, 0.999]) assert.notEqual(nextTip(2, random), 2);
   assert.ok(nextTip(LOADING_TIPS.length - 1, 0.999) < LOADING_TIPS.length);
+});
+
+test("the islands' tips are in the dictionary, and leave out what is not there", () => {
+  const ride = tipsFor("islandRide");
+  const walk = tipsFor("islandWalk");
+  for (const key of [...ride, ...walk]) assert.ok(en[key], key);
+  for (const missing of ["loading.tip.lemons", "loading.tip.boards", "loading.tip.view", "loading.tip.advent"]) assert.ok(!ride.includes(missing), missing);
+  assert.ok(walk.length > 2 && !walk.some((key) => LOADING_TIPS.includes(key)));
+});
+
+test("a screen for somebody on foot shows the tips for people on foot", () => {
+  const root = fakeRoot();
+  new LoadingScreen(root, { t, timers: fakeTimers(), random: () => 0, place: "islandWalk" }).show("x");
+  assert.ok(tipsFor("islandWalk").map(t).includes(root.parts.tip.textContent));
 });
 
 test("showing names a tip, and the tip changes on the timer", () => {

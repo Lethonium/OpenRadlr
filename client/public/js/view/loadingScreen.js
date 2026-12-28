@@ -24,8 +24,24 @@ export const LOADING_TIPS = Object.freeze([
   "loading.tip.advent",
 ]);
 
+/** Left out on the Bay Islands: no lemons, boards or doors there, and only the 3D view. */
+const NOT_ON_ISLANDS = new Set(["loading.tip.lemons", "loading.tip.boards", "loading.tip.view", "loading.tip.advent"]);
+
+/** For somebody who goes there on foot. */
+const WALK_TIPS = Object.freeze(["loading.tip.walkTake", "loading.tip.walkCheer", "loading.tip.walkSwim", "loading.tip.walkMap", "loading.tip.walkPlaces"]);
+
 /** The tips that name a key: left out without a keyboard. */
 const KEY_TIPS = new Set(["loading.tip.view", "loading.tip.photo", "loading.tip.race"]);
+
+/**
+ * The tips for where one is going.
+ * @param {"main" | "islandRide" | "islandWalk"} place
+ * @returns {readonly string[]} text keys
+ */
+export function tipsFor(place) {
+  if (place === "islandWalk") return WALK_TIPS;
+  return place === "islandRide" ? LOADING_TIPS.filter((key) => !NOT_ON_ISLANDS.has(key)) : LOADING_TIPS;
+}
 
 /** How long a tip stays (ms). */
 const TIP_MS = 7000;
@@ -69,16 +85,17 @@ export class LoadingScreen {
 
   /**
    * @param {{hidden: boolean, querySelector: (selector: string) => any}} root
-   * @param {{t?: typeof translate, timers?: {setInterval: Function, clearInterval: Function}, random?: () => number, motion?: boolean, keyboard?: boolean}} [options]
-   *   `motion` false (the rider asked for reduced motion): the mascot stands still; `keyboard` false (a touch screen): no tips about keys
+   * @param {{t?: typeof translate, timers?: {setInterval: Function, clearInterval: Function}, random?: () => number, motion?: boolean, keyboard?: boolean, place?: "main" | "islandRide" | "islandWalk"}} [options]
+   *   `motion` false (the rider asked for reduced motion): the mascot stands still; `keyboard` false (a touch screen): no tips about keys;
+   *   `place` where one is going: the tips fit it
    */
-  constructor(root, { t = translate, timers = globalThis, random = Math.random, motion = true, keyboard = true } = {}) {
+  constructor(root, { t = translate, timers = globalThis, random = Math.random, motion = true, keyboard = true, place = "main" } = {}) {
     this.#root = root;
     this.#t = t;
     this.#timers = timers;
     this.#random = random;
     this.#motion = motion;
-    this.#tips = keyboard ? LOADING_TIPS : LOADING_TIPS.filter((key) => !KEY_TIPS.has(key));
+    this.#tips = tipsFor(place).filter((key) => keyboard || !KEY_TIPS.has(key));
   }
 
   #part(name) {

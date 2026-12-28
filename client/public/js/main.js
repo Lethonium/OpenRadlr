@@ -725,7 +725,7 @@ async function walkInBay() {
   // The menu is not refreshed behind the walk; leaving it loads the page again.
   clearInterval(app.infoTimer);
   $("walk-bay").disabled = true;
-  const screen = new LoadingScreen($("loading"), { motion: !prefersReducedMotion(), keyboard: !touchScreen() });
+  const screen = new LoadingScreen($("loading"), { motion: !prefersReducedMotion(), keyboard: !touchScreen(), place: "islandWalk" });
   $("loading").classList.add("bay-stage");
   $("loading").querySelector(".loading-title").textContent = t("walk.loading");
   screen.show(t(`explore.start.${app.walkStart}`));
@@ -2122,7 +2122,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   await rideWorldDone;
   // About 60 MB of the islands that no other world has a use for.
   if (!inBay()) bayRide?.forgetIslands();
-  const screen = new LoadingScreen($("loading"), { motion: !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches, keyboard: !touchScreen() });
+  const screen = new LoadingScreen($("loading"), { motion: !prefersReducedMotion(), keyboard: !touchScreen(), place: isBayRoute(app.route.id) ? "islandRide" : "main" });
   screen.show(app.route.name);
   const controller = new AbortController();
   // Back to the menu at once; a build still under way is dropped when it lands (the loader disposes what it made).
