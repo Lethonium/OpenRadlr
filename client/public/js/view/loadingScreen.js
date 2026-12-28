@@ -24,8 +24,8 @@ export const LOADING_TIPS = Object.freeze([
   "loading.tip.advent",
 ]);
 
-/** Left out on the Bay Islands: no lemons, boards or doors there, and only the 3D view. */
-const NOT_ON_ISLANDS = new Set(["loading.tip.lemons", "loading.tip.boards", "loading.tip.view", "loading.tip.advent"]);
+/** Left out on the Bay Islands: no lemons, boards or doors there. */
+const NOT_ON_ISLANDS = new Set(["loading.tip.lemons", "loading.tip.boards", "loading.tip.advent"]);
 
 /** For somebody who goes there on foot. */
 const WALK_TIPS = Object.freeze(["loading.tip.walkTake", "loading.tip.walkCheer", "loading.tip.walkSwim", "loading.tip.walkMap", "loading.tip.walkPlaces"]);

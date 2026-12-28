@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
-import { hiddenInMode, viewSections } from "../public/js/view/viewChoices.js";
+import { hiddenInMode, viewArt, viewSections } from "../public/js/view/viewChoices.js";
 import { viewControls } from "../public/js/view/viewControls.js";
 
 const SELECTED = { camera: "chase", layout: "auto", mode: "3d", time: "night", season: "summer", graphics: "auto", fps: "off", maxFps: "60", has3d: true, hasSide: true };
@@ -121,4 +121,15 @@ test("only the qualities the route's recording comes in are offered, 4K by that 
 test("the Video card has a picture", () => {
   const list = sections(false, { ...SELECTED, hasVideo: true });
   assert.match(section(list, "mode").options.find((option) => option.id === "video").art, /^<svg/);
+});
+
+test("on the Bay Islands the 3D and Map cards show the islands", () => {
+  assert.equal(viewArt("mode", "3d", "bay"), "img/choices/bay-camera-chase.webp");
+  assert.equal(viewArt("mode", "map", "bay"), "img/choices/bay-mode-map.webp");
+  assert.match(viewArt("mode", "video", "bay"), /^<svg/);
+});
+
+test("every picture the islands' cards ask for is there", () => {
+  const ids = [["mode", "3d"], ["mode", "map"], ...["chase", "close", "drone", "side", "pov"].map((id) => ["camera", id]), ...["day", "golden", "dusk", "night"].map((id) => ["time", id])];
+  for (const [kind, id] of ids) assert.ok(existsSync(new URL(`../public/${viewArt(kind, id, "bay")}`, import.meta.url)), `${kind} ${id}`);
 });

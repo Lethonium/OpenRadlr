@@ -8,7 +8,8 @@ import { HALF_WIDTH } from "../../public/bay/src/worlds/crossing/bridge.js";
 import { CLIMB_LOOP } from "../../public/js/bay/climbLoop.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "../../public/js/bay/pathLoop.js";
 import { Rail } from "../../public/js/bay/rail.js";
-import { wayOf } from "../../public/js/bay/ways.js";
+import { placeOnMap, wayOf } from "../../public/js/bay/ways.js";
+import { RouteGeometry } from "../../public/js/route/geometry.js";
 
 const climb = wayOf("the-climb");
 const file = JSON.parse(readFileSync(new URL("../../../routes/the-climb.json", import.meta.url), "utf8"));
@@ -99,4 +100,28 @@ test("riders pass each other over the whole bridge, inside its parapets", () => 
 test("routes elsewhere have no way here", () => {
   assert.equal(wayOf("cape-loop"), null);
   assert.equal(wayOf(undefined), null);
+});
+
+/** The server's geometry of a route file, as the ride has it. */
+const geometry = (name) => new RouteGeometry(JSON.parse(readFileSync(new URL(`../../../routes/${name}.json`, import.meta.url), "utf8")));
+
+test("on the map a rider is where the 3D world has them, on every route", () => {
+  for (const id of ["bay", "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"]) {
+    const route = geometry(id);
+    const way = wayOf(id);
+    for (const share of [0.1, 0.45, 0.8]) {
+      const rail = standing(way, share * way.length, 1);
+      const place = placeOnMap(route, { distance: share * route.length, lane: 1 });
+      assert.ok(Math.hypot(place.x - rail.x, place.z - rail.z) < 0.2, `${id} at ${share}`);
+      assert.ok(Math.abs(Math.sin(place.heading + rail.yaw)) < 0.1, `${id} at ${share}: heading`);
+    }
+  }
+});
+
+test("on the map a heading of 0 is north and grows clockwise", () => {
+  const road = { id: "off-route", length: 100, wrap: (s) => s, positionAt: (s) => ({ x: s, y: 0 }), elevationAt: () => 0 };
+  const place = placeOnMap(road, { distance: 50, lane: 0 });
+  assert.ok(Math.abs(place.heading - Math.PI / 2) < 1e-6, "eastwards");
+  assert.ok(place.z > 0, "right of the line is south");
+  assert.ok(Math.abs(place.x - 50) < 1e-6);
 });

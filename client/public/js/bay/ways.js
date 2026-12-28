@@ -29,6 +29,9 @@ function way({ length, ...rest }) {
   return Object.freeze({ length, wrap, gap, ...rest });
 }
 
+/** Half the length the map's direction is evened out over (metres), so it does not jerk from one short segment to the next. */
+const TURN_M = 1.6;
+
 const onPath = (lane) => 0.35 + 0.4 * lane;
 const onRoad = (lane) => 0.7 + 0.5 * lane;
 /** Riders come closer together where the asphalt ends, and move apart again where it begins. */
@@ -68,3 +71,30 @@ export function wayAlong(road) {
 
 /** @returns {Way | null} null for a route elsewhere */
 export const wayOf = (routeId) => WAYS.get(routeId) ?? null;
+
+/** The ways of the roads ridden between two routes, one per road. */
+const between = new WeakMap();
+function wayFor(route) {
+  const known = wayOf(route.id) ?? between.get(route);
+  if (known) return known;
+  const way = wayAlong(route);
+  between.set(route, way);
+  return way;
+}
+
+/**
+ * Where a rider is on the 2D map: on the way as in 3D, not on the server's line beside it.
+ * @param {import("../route/geometry.js").RouteGeometry} route the route, or the road between two, they ride
+ * @param {{distance: number, lane: number}} rider
+ * @returns {{x: number, z: number, heading: number}} heading: radians, clockwise from north
+ */
+export function placeOnMap(route, { distance, lane }) {
+  const way = wayFor(route);
+  const s = (distance * way.length) / route.length;
+  const { x, z } = way.placeAt(s);
+  const [a, b] = [way.placeAt(s - TURN_M), way.placeAt(s + TURN_M)];
+  const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  const [dx, dz] = [(b.x - a.x) / length, (b.z - a.z) / length];
+  const aside = way.aside(lane, s);
+  return { x: x - dz * aside, z: z + dx * aside, heading: Math.atan2(dx, -dz) };
+}

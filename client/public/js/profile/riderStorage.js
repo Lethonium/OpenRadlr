@@ -26,6 +26,8 @@ export const DEVICE_KEYS = [
   "openradlr.videoQuality",
   // A ride that loads or runs: still set on the next visit, this device crashed (most likely out of memory).
   "openradlr.rideRunning",
+  // The Bay Islands in 3D were too much for this device: rides there start on the map.
+  "openradlr.islandsOnMap",
   // Riders blocked on this device (ride/blocklist.js): whoever rides here doesn't see their chat.
   "openradlr.blocked",
   // The welcome guide comes once per device (profile/guide.js).

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bayCrashAction, bayHour, bayQuality, isBayRoute, sameBayDrawing, slowBayAction, withoutLow } from "../../public/js/bay/bayRoute.js";
+import { bayCrashAction, bayHour, bayQuality, bayViewMode, isBayRoute, sameBayDrawing, slowBayAction, withoutLow } from "../../public/js/bay/bayRoute.js";
 import { ClientMessages } from "../../public/js/net/protocol.js";
 
 test("the bay's island has seven routes", () => {
@@ -33,30 +33,46 @@ test("whoever goes there on Low is told so, and nobody else", () => {
   assert.equal(withoutLow(null, "low"), false);
 });
 
-test("a slow ride there takes a lower level the next time, down to Medium", () => {
+test("a slow ride there takes a lower level the next time, down to Medium, then the map", () => {
   assert.equal(slowBayAction("ultra", false), "high");
   assert.equal(slowBayAction("high", false), "medium");
-  assert.equal(slowBayAction("medium", false), null);
-  assert.equal(slowBayAction("low", false), null);
+  assert.equal(slowBayAction("medium", false), "map");
+  assert.equal(slowBayAction("low", false), "map");
 });
 
-test("on a touch screen no lower level helps: they all look the same there", () => {
-  assert.equal(slowBayAction("high", true), null);
+test("on a touch screen no lower level helps, they all look the same there: the map", () => {
+  assert.equal(slowBayAction("high", true), "map");
 });
 
-test("after a crash on the islands the automatic level goes down where that helps, and never to the map", () => {
-  assert.deepEqual(bayCrashAction({ crashed: true, level: "high", auto: true, touch: false }), { level: "medium" });
-  assert.deepEqual(bayCrashAction({ crashed: true, level: "medium", auto: true, touch: false }), { level: null });
+const crash = (options) => bayCrashAction({ crashed: true, level: "high", auto: true, touch: false, flat: false, ...options });
+
+test("after a crash on the islands the automatic level goes down where that helps, else the map comes", () => {
+  assert.deepEqual(crash(), { level: "medium" });
+  assert.deepEqual(crash({ level: "medium" }), { map: true });
+  assert.deepEqual(crash({ touch: true }), { map: true });
 });
 
-test("a crash with a level the rider picked, or on a touch screen, is only told", () => {
-  assert.deepEqual(bayCrashAction({ crashed: true, level: "high", auto: false, touch: false }), { level: null });
-  assert.deepEqual(bayCrashAction({ crashed: true, level: "high", auto: true, touch: true }), { level: null });
+test("a crash with a level the rider picked is only told while a lower one is left", () => {
+  assert.deepEqual(crash({ auto: false }), {});
+  assert.deepEqual(crash({ auto: false, level: "medium" }), { map: true });
 });
 
-test("without a crash there is nothing to say", () => {
-  assert.equal(bayCrashAction({ crashed: false, level: "high", auto: true, touch: false }), null);
+test("without a crash, or after one on the map, there is nothing to do", () => {
+  assert.equal(crash({ crashed: false }), null);
+  assert.equal(crash({ flat: true }), null);
 });
+
+test("a ride on the islands starts in the stored view", () => {
+  assert.equal(bayViewMode("3d", { tooHeavy: false }), "3d");
+  assert.equal(bayViewMode("map", { tooHeavy: false }), "map");
+});
+
+test("the islands have no side view and no recording: those riders get the map", () => {
+  assert.equal(bayViewMode("side", { tooHeavy: false }), "map");
+  assert.equal(bayViewMode("video", { tooHeavy: false }), "map");
+});
+
+test("a device the islands were too heavy for starts on the map", () => assert.equal(bayViewMode("3d", { tooHeavy: true }), "map"));
 
 test("levels the islands draw alike need no new world", () => {
   assert.equal(sameBayDrawing("low", "medium", false), true);

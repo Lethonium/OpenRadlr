@@ -25,26 +25,33 @@ export function bayQuality(level, touch) {
 /** Whether to say that this world has no Low: the rider is on it (picked, or a phone's automatic choice). */
 export const withoutLow = (world, level) => world === "bay" && level === "low";
 
+/** The next lower level there, or null where none would help: at Medium, and on a touch screen, whose drawing is the same at every level. */
+const lowerLevel = (level, touch) => (touch ? null : ({ ultra: "high", high: "medium" }[level] ?? null));
+
+/** What a slow ride on the islands leads to: a lower level for the next one where that helps, else the map ("map"). */
+export const slowBayAction = (level, touch) => lowerLevel(level, touch) ?? "map";
+
 /**
- * The level for the next ride after a slow one on the islands, or null where none would help: at Medium, and on a
- * touch screen, whose drawing is the same at every level. There is no map to go to, and the engine lowers its own sharpness.
+ * The view a ride on the islands is in when `mode` is asked for: they have no side view and no recording.
+ * @param {string} mode a view (viewMode.js)
+ * @param {{tooHeavy: boolean}} options tooHeavy: their 3D world was too much for this device before
  */
-export function slowBayAction(level, touch) {
-  if (touch) return null;
-  return { ultra: "high", high: "medium" }[level] ?? null;
-}
+export const bayViewMode = (mode, { tooHeavy }) => (mode === "3d" && !tooHeavy ? "3d" : "map");
 
 /** Whether two levels look the same there, so changing from one to the other needs no new world. */
 export const sameBayDrawing = (a, b, touch) => bayQuality(a, touch) === bayQuality(b, touch);
 
 /**
- * What a crash during a ride there (most likely out of memory) leads to: a lower level where one is picked
- * automatically and helps, else only a word about it. Never the map: that would change the main island's rides.
- * @returns {{level: string | null} | null} null: no crash
+ * What a crash during a ride there (most likely out of memory) leads to: a lower level where one is picked automatically
+ * and helps, the map where none is left, else only a word about it.
+ * @param {{crashed: boolean, level: string, auto: boolean, touch: boolean, flat: boolean}} ride flat: it was on the map
+ * @returns {{level?: string, map?: true} | null} null: nothing to do
  */
-export function bayCrashAction({ crashed, level, auto, touch }) {
-  if (!crashed) return null;
-  return { level: auto ? slowBayAction(level, touch) : null };
+export function bayCrashAction({ crashed, level, auto, touch, flat }) {
+  if (!crashed || flat) return null;
+  const lower = lowerLevel(level, touch);
+  if (!lower) return { map: true };
+  return auto ? { level: lower } : {};
 }
 
 /** The hour of the bay's sky for a time-of-day setting; "live" follows the clock. */
@@ -54,4 +61,6 @@ export function bayHour(timeMode, now = new Date()) {
 }
 
 export const loadBayRide = () => import("./bayView.js");
+/** The islands as pictures, for the 2D map: none of the engine. */
+export const loadBayMap = () => import("./aboveTiles.js");
 export const loadBayWalk = () => import("./walk.js");

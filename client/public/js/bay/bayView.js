@@ -40,6 +40,8 @@ export class BayView {
   #drawn = false;
   #disposed = false;
   #stopSound = null;
+  /** Whether it is kept quiet because the ride shows its map. */
+  #silent = false;
   /** The way of the road I ride between two routes, while I turn from one onto the other. */
   #between = null;
   timeMode = "day";
@@ -247,6 +249,20 @@ export class BayView {
     world.frame(dt);
     this.drewNow = true;
     this.#drawn = true;
+  }
+
+  /** The ride shows its map instead (or this again): a world nobody sees is not heard either. */
+  setShown(shown) {
+    if (!this.#stopSound || shown !== this.#silent) return;
+    this.#silent = !shown;
+    this.#stopSound();
+    if (shown) {
+      this.#stopSound = keepSound(this.#world);
+      if (!document.hidden) this.#world.wake();
+    } else {
+      this.#stopSound = () => {};
+      this.#world.hush();
+    }
   }
 
   dispose() {
