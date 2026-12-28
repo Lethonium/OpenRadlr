@@ -23,6 +23,11 @@ updates:
       interval: weekly
     patterns: ["*"]
     multi-ecosystem-group: weekly-dependencies
+    # A three.js release needs `npm run vendor` and a check on real devices (ADR 0034),
+    # so a person bumps it; in the group it would fail every weekly update.
+    ignore:
+      - dependency-name: three
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: npm
     directory: /app
     schedule:
