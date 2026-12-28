@@ -1,7 +1,7 @@
-// Music of the bay. Seven pieces around G major that all grow from one melody, the captain's song (original, written for this game). The finale plays it whole;
+// Music of the bay. Seven pieces around G major that all grow from one melody (original, written for this world). The finale plays it whole;
 // before that one only meets its beginning: B D E | D A. The three bell buoys ring the same first three notes when they are rung in the right order.
-// The engine is the crater's (audio-music.js): time in bars, a piece changes on a bar line. Every piece plays a while and then rests, about as long as it played.
-//   morning   nylon guitar and a soft pad, hopeful; also the start screen
+// The engine is in audio-music.js: time in bars, a piece changes on a bar line. Every piece plays a while and then rests, about as long as it played.
+//   morning   nylon guitar and a soft pad, hopeful
 //   sail      light 6/8, plucks and breathy tones; k.drive (speed) decides how much of it plays
 //   dive      slow glass
 //   mystery   a question of three notes, much silence
@@ -88,7 +88,7 @@ export const BAY_PIECES = {
     if (lead === 0) M.hold(P, 'reed', near(59, pcs, 55, 62), at + 0.1, 2.7 * b, { a: 0.5, rel: 0.6, gain: 0.045, lp: 1300, wet: 0.35, pan: 0.2 });
     if (k === 7 && (sec === 3 || (sec > 0 && r() < 0.35))) { P.i = 0; rest(P, 17 + (r() * 13 | 0)); } return 3 * b * slow;
   } },
-  // ---------- the captain's song ----------
+  // ---------- the whole melody ----------
   finale: { bar: 1.86, level: 1.36, need: ['nylon', 'harp', 'flute', 'reed', 'felt', 'pad', 'bell', 'glass'], write(M, P, at) {
     const r = M.e.r; P.f ??= { s: 0, b: 0 }; if (quiet(P)) return 1.86; const F = P.f, [name, lead, full] = [['in', '', 0.15], ['A', 'nylon', 0.3], ['A2', 'flute', 0.5], ['B', 'reed', 0.7], ['A2', 'all', 1], ['out', '', 0.35]][F.s], S = SONG[name] || { ch: chords(name === 'in' ? 'G D/F# Em Cadd9' : 'Cadd9 G/B Am7 Dsus G G'), mel: [] }, bars = S.ch.length, end = F.b === bars - 1, e8 = 0.31 * (end ? 1.06 : 1), h = () => 0.012 * r();
     const [bass, pcs] = S.ch[F.b], T = [bass, fifth(bass, pcs), near(62, pcs, 57, 65), near(67, pcs, 66, 72)];
@@ -107,4 +107,4 @@ export const BAY_PIECE_NAMES = Object.keys(BAY_PIECES);
 // Names the game may use for a piece; the crater's names are here for the shared start screen.
 export const PIECE_ALIAS = { menu: 'morning', home: 'morning', autumn: 'morning', winter: 'evening', festival: 'finale' };
 export const drive = (speed) => clamp((speed - 0.6) / 5.4);
-export const BAY_MUSIC_LIST = [['music:morning', 'Music: morning, start screen'], ['music:sail', 'Music: under sail'], ['music:dive', 'Music: under water'], ['music:mystery', 'Music: looking for a page'], ['music:cave', 'Music: the sea cave'], ['music:evening', 'Music: evening'], ['music:finale', "Music: the captain's song"]];
+export const BAY_MUSIC_LIST = [['music:morning', 'Music: morning'], ['music:sail', 'Music: under sail'], ['music:dive', 'Music: under water'], ['music:mystery', 'Music: searching'], ['music:cave', 'Music: the sea cave'], ['music:evening', 'Music: evening'], ['music:finale', 'Music: the whole melody']];

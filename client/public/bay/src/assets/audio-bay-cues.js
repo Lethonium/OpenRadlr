@@ -2,10 +2,10 @@
 // a cue gets { P, tone, r, v, e, t, k, opts }: P(key, {at, gain, rate, ...}) plays a recording, tone(instrument, midi, {at, ...}) a note, both at the place of the event.
 const R = (r, a, b) => a + (b - a) * r(), G5 = [55, 57, 59, 62, 64, 67, 69, 71, 74, 76, 79, 81, 83, 86, 88, 91];
 // Bells of the three bell buoys, in the order of BUOYS in the layout: the near one, the one under the mountain, the far one. Rung as mountain, far, near they give the
-// first three notes of the captain's song (B D E).
+// first three notes of the melody of the bay's music (B D E).
 export const BELLS = [64, 59, 62];
 export const bellNote = (n) => (n >= 24 ? n : BELLS[n] ?? 59);
-const drawn = (e) => ({ bus: e.ui, pos: null }); // sounds that belong to the logbook in the hand, not to a place
+const drawn = (e) => ({ bus: e.ui, pos: null }); // sounds that belong to something in the hand, not to a place
 
 export const BAY_CUES = {
   // ---------- the logbook ----------

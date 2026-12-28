@@ -1,6 +1,6 @@
 // Recordings of the bay: waves, surf, pine wind, cicadas, gulls, boats, the sea cave. Same rules as audio-bank.js: every recipe is a generator that yields often
 // and returns one Track. Wide loops (sea, surf, shrimp, cicadas) are stored once in mono and played twice, far apart in the recording: half the memory, still wide.
-// audio-bay-tones.js holds steps, finds and instruments, audio-bay-jobs.js the order of building and what is borrowed from the crater.
+// audio-bay-tones.js holds steps, finds and instruments, audio-bay-jobs.js the order of building and what comes from the shared bank.
 import { rng } from '../core/noise.js';
 import { TAU, Track, write, spectral, periodicMod, bubble, strike, hiss, grains, whistle, level, lift, bump, R } from './audio-dsp.js';
 import { SR, spray } from './audio-bank.js';

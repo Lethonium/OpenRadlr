@@ -1,6 +1,6 @@
 // The sound engine that all worlds share: buses, limiter, reverb, the listener, loops that rest when silent, one-shots, notes and triggers.
 // A world adds a `kit` (names, recordings, cues, music) and extends the class: _init() before the bank is asked for, _layers() builds its own loops, tick() plays them.
-// audio.js is the crater, audio-bay.js the bay. Cost: update() runs every frame and only looks at the listener about 18 times a second; everything else
+// audio-bay.js is the kit of the bay. Cost: update() runs every frame and only looks at the listener about 18 times a second; everything else
 // happens in tick(), 11 times a second, and touches a value only when it changed.
 // kit = { world, loops, shots, surfaces, alias, ground, stepWet, cues, zones, pieces, rooms: [impulse, impulse], roomGain }
 import { rng, clamp, lerp } from '../core/noise.js';

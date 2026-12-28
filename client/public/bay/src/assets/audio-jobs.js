@@ -1,4 +1,4 @@
-// The complete build list of the crater's sound bank, in the order the player needs it, and the last step of every recording: rate and length.
+// The build list of the shared sound bank, in the order the player needs it, and the last step of every recording: rate and length.
 // Shared by audio-worker.js and by the fallback on the main thread (audio-store.js). The bay has its own list in audio-bay-jobs.js.
 import { bankJobs, SPECIES, SURFACES } from './audio-bank.js';
 import { gameJobs } from './audio-game.js';

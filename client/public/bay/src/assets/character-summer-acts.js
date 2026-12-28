@@ -1,5 +1,5 @@
 // Movements of the bay: helm, crew, sketch, point, dig, lift, for people who live there sitbench, greet, talk, and clap for those who watch the riders. Taught to one Motion at a
-// time, so the crater's hiker never knows about them. State fields are listed in STATE.
+// time, so the hiker's own movements never know about them. State fields are listed in STATE.
 import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { wristAt, handOf as H, bump } from './character-acts.js';
 import { Pose, V, Q, rx, ry, rz, mul, cyc, B, sideBone, Motion, ACTS } from './character-rig.js';

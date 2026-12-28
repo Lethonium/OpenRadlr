@@ -45,7 +45,7 @@ export const HOUSES = [
 export const BUOYS = [[-96, 92, 'yellow'], [-60, 40, 'yellow'], [-88, -30, 'yellow'], [-132, 24, 'white'], [-150, 74, 'red'], [-30, 120, 'red'], [15, -32, 'white'], [150, -60, 'yellow'], [240, 118, 'bell'], [64, -96, 'bell'], [372, 120, 'bell']];
 export const MOORED = [{ kind: 'sloop', x: -34, z: -58, yaw: 1.1 }, { kind: 'motor', x: 28, z: -104, yaw: 0.8 }, { kind: 'llaut', x: -86, z: 118, yaw: 2.2 }, { kind: 'sloop', x: 140, z: 122, yaw: 1.4 }];
 export const SLIP = { x: -150, z: 190, yaw: 0.5, from: 20, to: 36, width: 6 }; // slipway from the boathouse down into the water
-export const MARTA = { x: -117.5, z: 196, yaw: 0.35 }; // her bench above the jetty, facing the bay
+export const MARTA = { x: -117.5, z: 196, yaw: 0.35 }; // a bench above the jetty, facing the bay
 export const BEAM = { x: 388, z: 287 };               // where the tower lamp points: a flat rock on the outer plateau
 export const SPAWN = { x: -113, z: 190, yaw: 0.35 };
 const J = (d, side = 0) => ({ x: JETTY.x - Math.sin(JETTY.yaw) * d + Math.cos(JETTY.yaw) * side, z: JETTY.z - Math.cos(JETTY.yaw) * d - Math.sin(JETTY.yaw) * side });

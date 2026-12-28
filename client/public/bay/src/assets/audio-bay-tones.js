@@ -8,7 +8,7 @@ import { PAD_MIDI } from './audio-bank.js';
 
 const MID = 32000, LO = 24000, DIM = 16000;
 
-// ---------- steps: heel and toe apart, as in the crater ----------
+// ---------- steps: heel and toe apart ----------
 const FEET = {
   // dry sand gives way without a sound of its own; what one hears is the slide of the grains
   sand: { heel(T, r) { thud(T, 0, r, 150, 1.1, 0.03); hiss(T, 0, 0.24, r, { f0: 1500, f1: 900, q: 0.45, a: 0.03, decay: 0.045, amp: 0.42, rough: 0.5, rate: 190 }); hiss(T, 0.01, 0.24, r, { f0: 4600, f1: 3300, q: 0.5, a: 0.035, decay: 0.04, amp: 0.12, rough: 0.6, rate: 240 }); },

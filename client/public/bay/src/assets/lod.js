@@ -1,6 +1,6 @@
-// Detail levels and culling per render pass, shared by trees, village, dome, terrain and rocks.
+// Detail levels and culling per render pass, shared by trees, buildings, terrain and rocks.
 // Big static meshes are cut into tiles, every tile gets a few simplified versions, and one BatchedMesh per material draws them.
-// Levels picks a version per tile and pass (main view, near shadow, crater-wide shadow, water mirror) without allocating anything.
+// Levels picks a version per tile and pass (main view, near shadow, wide shadow, water mirror) without allocating anything.
 import * as THREE from '../../lib/three.module.min.js';
 export const MAIN = 0, NEAR = 1, FAR = 2, MIRROR = 3;
 // Which pass a camera belongs to. The water announces its mirror camera in ctx.mirror = { camera, crop, on }.

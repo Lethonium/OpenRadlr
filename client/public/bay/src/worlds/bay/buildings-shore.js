@@ -1,4 +1,4 @@
-// Everything at the water: stone jetty, timber pontoon, boathouse with its slip, beach hut, the watch chair and Marta's bench.
+// Everything at the water: stone jetty, timber pontoon, boathouse with its slip, beach hut, the watch chair and the bench above the jetty.
 import { C, WALLS, FE, LIN, bench, lampPost, pot } from './buildings-kit.js';
 import { block, voussoirs, paving, planks, crate, barrel, basket, net, lounger, parasol, treads } from './buildings-parts.js';
 

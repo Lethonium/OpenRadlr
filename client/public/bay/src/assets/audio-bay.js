@@ -160,7 +160,7 @@ export class BayAudio extends AudioEngine {
     const toll = this._has('buoys', out); if (toll > 0.1) for (const buoy of s ? this._near('buoy') : BENCH_BUOYS) { const i = this.order.get(buoy) ?? 0, f = 1 / (0.45 + 0.4 * wind + 0.6 * surf); if (!this._due(buoy.id, t, 4 * f, 15 * f, 12 * f)) continue; const p = s ? [buoy.x, buoy.y, buoy.z] : this._around(15, 40, -1, 0), d = this._far(p); let at = this._at; for (let k = 0, n = 1 + r() * 2.4 | 0; k < n; k++) { const v = at, a = (0.2 + 0.3 * r()) * toll * (1 - 0.3 * k); this.at(v, () => this.tone('buoy', BELLS[i], { t: v, gain: a, lp: clamp(7000 * Math.exp(-d / 120), 900, 6000), wet: 0.25, bus: amb, pos: p, ref: 13, rolloff: 0.85, hrtf: false })); at += 0.7 + 0.9 * r(); } }
   }
 
-  // The boat one sits in. With state.sail it is the catamaran, else the kayak, which sounds like the canoe of the crater.
+  // The boat one sits in. With state.sail it is the catamaran, else the kayak, which sounds like a canoe.
   _boat(t, s, wind, surf) {
     const r = this.r, L = this.L, on = this.on, fx = this.fx, show = on.has('sailing') && !s, S = s ? s.sail : show ? BENCH_SAIL : null, sail = !!S && (show || s.inBoat || Math.abs(S.speed) > 0.3), sp = Math.abs(sail ? S.speed ?? s?.speed ?? 0 : s ? s.speed || 0 : 1.6), boat = s ? !!s.inBoat && !sail : on.has('hull'), swim = s && !boat && !sail && /swim|tread/.test(s.mode || '');
     const hv = boat ? 0.05 + 0.95 * clamp(sp / 2.6) ** 0.9 : sail ? (0.1 + 0.55 * clamp(sp / 2)) * (1 - 0.7 * smoothstep(2.5, 5.5, sp)) : swim ? 0.04 + 0.2 * clamp(sp / 1.3) : 0; L.hull.set(hv * 0.42, t, 0.3, 0.86 + 0.2 * clamp(sp / 2.6)); this.hullF.to(900 + 5200 * clamp(sp / 2.6), t, 0.3);

@@ -127,7 +127,7 @@ export function getMaterials(ctx) {
     m.customProgramCacheKey = () => 'bld-' + name; return m;
   };
   M.rooms = roomTable(); M.wood = make('wood', T.wood, T.rock); M.stone = make('stone', T.stone, T.rock); M.shingle = make('shingle', T.shingle, T.rock); M.shingle.side = THREE.DoubleSide; M.shingle.shadowSide = THREE.BackSide; M.misc = make('misc', T.wood, T.rock);
-  // Glass adds its reflection to what lies behind it (premultiplied blending). The sky map has no crater in it, so a dark treeline is cut into the reflection.
+  // Glass adds its reflection to what lies behind it (premultiplied blending). The sky map has no land in it, so a dark treeline is cut into the reflection.
   M.glass = new THREE.MeshStandardMaterial({ name: 'bld-glass', color: 0x000000, roughness: 0.03, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   M.glass.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uNight: ctx.uniforms.uNight, tRooms: M.rooms.u, uHor: ctx.uniforms.uHor, uZen: ctx.uniforms.uZen, uSunCol: ctx.uniforms.uSunCol });

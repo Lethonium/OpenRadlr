@@ -1,4 +1,4 @@
-// The complete build list of the bay's sound bank, in the order the player needs it. Water, wood and a few instruments are borrowed from the crater, with fewer variants.
+// The complete build list of the bay's sound bank, in the order the player needs it. Water, wood and a few instruments come from the shared bank (audio-bank.js, audio-game.js), with fewer variants.
 // Shared by audio-bay-worker.js and by the fallback on the main thread (audio-store.js).
 import { rng } from '../core/noise.js';
 import { bankJobs } from './audio-bank.js';

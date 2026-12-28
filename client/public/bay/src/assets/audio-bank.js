@@ -55,7 +55,7 @@ function* under() {
 // Bubbles rising in a stream: large ones first, then a thinning tail.
 function* column(T, at, r, amp, pan) { const n = R(r, 6, 26) | 0; let t = at; for (let i = 0; i < n; i++) { const rad = 0.0085 * (0.25 + 0.75 * r()) * (1 - 0.5 * i / n); bubble(T, t, rad, amp * (rad / 0.0085) ** 0.7 * R(r, 0.4, 1) * (1 - 0.6 * i / n), { xi: R(r, 0.02, 0.12), ring: 1.7, pan: pan + 0.15 * (r() - 0.5) }); t += R(r, 0.012, 0.075) * (1 + i / n); } yield; }
 
-// ---------- air and dome ----------
+// ---------- air and rooms ----------
 // The beds of wind: two of each, made for different rates, so 2^18 samples last 10.9 and 11.9 s (sough), 5.5 and 5.9 s (needles) and never line up. rms is the mean level.
 function* bed(seed, sr, mag, lo, hi, count, depth, rms) { const r = rng(seed), [x] = yield* spectral(N2, sr, (f) => mag(f) * (sr < SR ? lift(f, sr) : 1), r), m = periodicMod(N2, sr, lo, hi, count, r); yield; for (let i = 0; i < N2; i++) { x[i] *= rms * Math.exp(depth * m(i) - depth * depth); if ((i & 16383) === 0) yield; } return Object.assign(new Track(sr, 0, { n: 1, wrap: true }), { n: N2, ch: [x] }); }
 const sough = (c) => bed(104 + 20 * c, [24000, 22050][c], (f) => (f < 70 ? 0 : f ** -0.55 / (1 + (f / 7000) ** 2)), 0.6, 9, 12, 0.16, 0.105);
@@ -86,7 +86,7 @@ function* pad() { const r = rng(108), f0 = midiHz(PAD_MIDI), H = Array.from({ le
 function* piano(midi, r) { const f = midiHz(midi), T = Object.assign(new Track(LO, 5.5, { stereo: true }), { q: [] }), B = 0.00025 * 2 ** ((midi - 50) / 14), base = 2.6 * 2 ** (-(midi - 50) / 22); for (let k = 1; k <= 14; k++) { const fk = k * f * Math.sqrt(1 + B * k * k), a = k ** -1.25 * Math.exp(-0.2 * k * 2 ** ((midi - 62) / 24)) * (0.25 + Math.abs(Math.sin(Math.PI * k / 7.6))), tau = base / (1 + 0.42 * (k - 1)); if (fk > 9000) break; for (const [c, s] of [[-0.45, 1], [0.5, -1]]) { const m = [fk * 2 ** (c / 1200)]; strike(T, 0.004, [[...m, tau * 0.22, a * 0.55], [...m, Math.min(1.1, tau), a * 0.45]], 0.3, { pan: s * 0.3, soft: 0.003 }); } yield; } hiss(T, 0, 0.09, r, { type: 'lp', f0: 520, f1: 200, a: 0.003, decay: 0.014, amp: 0.16 }); yield* T.flush(); return yield* level(T, 0.16); }
 
 // ---------- space ----------
-// Crater response: a short silence, returns from the walls that melt together, then a tail that loses its treble first.
+// Response of a wide valley: a short silence, returns from the walls that melt together, then a tail that loses its treble first.
 function* impulse() {
   const r = rng(109), n = SR * 5 | 0, T = new Track(SR, 5, { stereo: true }), walls = Array.from({ length: 9 }, () => [R(r, 0.12, 0.95), R(r, 0.03, 0.09), R(r, 0.1, 0.34), R(r, -0.8, 0.8)]);
   for (const c of [0, 1]) { let y1 = 0, y2 = 0, h = 0; const o = T.ch[c];

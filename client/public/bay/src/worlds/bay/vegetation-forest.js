@@ -21,7 +21,6 @@ function seen(hf) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = o + (i + 0.5) * c, z = o + (j + 0.5) * c, h = hf.heightAt(x, z); if (h < 0.5) continue; for (const e of E) { const dx = x - e[0], dz = z - e[2], L = Math.hypot(dx, dz), m = Math.ceil(L / 14); let ok = true; for (let k = 1; k < m; k++) { const t = k / m; if (hf.heightAt(e[0] + dx * t, e[2] + dz * t) > e[1] + (h + 7 - e[1]) * t + 0.5) { ok = false; break; } } if (ok) { S[j * n + i] = 1; break; } } }
   return (x, z) => { const i = clamp(Math.floor((x - o) / c), 0, n - 1), j = clamp(Math.floor((z - o) / c), 0, n - 1); return S[j * n + i]; };
 }
-// The drawings in the logbook are held up against the real view: no tree may stand in front of the place where the captain stood.
 // Fine views over the bay, kept free of trees: where one stands [x, z] and what one looks at [x, z].
 const VIEWS = [
   [[-188.5, 138.5], [128, -330]], [[-241, -14], [-126, 168]], [[119, -327], [60, 150]], [[306, 12], [262, -250]],

@@ -1,4 +1,4 @@
-// Recordings for the keeper game: gathering, crafting, stoves, dome faults, snow and ice, plus the felt piano, bowed tones and bells of the music.
+// Recordings of things at hand (paper, cloth, doors, matches), plus the felt piano, bowed tones and bells of the music.
 // Same rules as audio-bank.js: every recipe is a generator that yields often and returns one Track. audio-cues.js combines the pieces.
 import { rng } from '../core/noise.js';
 import { Track, spectral, periodicMod, bubble, strike, hiss, grains, whistle, level, bump, R, jit } from './audio-dsp.js';
