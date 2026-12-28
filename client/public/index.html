@@ -421,6 +421,7 @@
               <label><span data-i18n="rider.name">Name</span> <input id="name" name="name" maxlength="24" autocomplete="nickname" required /></label>
               <div class="field-row">
                 <label><span class="label-text"><span data-i18n="rider.weight">Weight</span> (<span data-unit="weight">kg</span>)</span> <input id="weight" name="weight" type="number" min="30" max="200" step="0.5" required /></label>
+                <label class="ride-only"><span data-i18n="rider.maxHeartRate">Max HR (bpm, optional)</span> <input id="max-heart-rate" type="number" min="1" max="254" step="1" autocomplete="off" /></label>
                 <label class="ride-only"><span data-i18n="rider.ftp">FTP (W)</span> <input id="ftp" name="ftp" type="number" min="50" max="600" step="1" required /></label>
               </div>
               <p id="ftp-source" class="field-hint ride-only"></p>
@@ -1742,6 +1743,10 @@
             <p id="finish-tan" class="finish-goals" data-i18n="look.tanSharper" hidden>Your tan lines got sharper.</p>
             <p id="finish-goals" class="finish-goals" hidden></p>
             <canvas id="finish-chart" class="power-chart" role="img" aria-label="Power chart" data-i18n-attr="aria-label:overview.chartLabel"></canvas>
+            <section id="finish-heart-zones" class="zone-times" hidden>
+              <h3 data-i18n="zones.heart">Time in heart rate zones</h3>
+              <ol id="finish-heart-zones-list"></ol>
+            </section>
             <section id="finish-zones" class="zone-times" hidden>
               <h3 data-i18n="zones.title">Time in power zones</h3>
               <ol id="finish-zones-list"></ol>

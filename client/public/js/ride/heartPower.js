@@ -1,5 +1,6 @@
 /** Local, per-rider anchors. FTP comes from the current profile, never from the saved calibration. */
 export const DEFAULT_ANCHORS = Object.freeze({ rest: 60, threshold: 160 });
+export const MAX_HEART_RATE_KEY = "openradlr.maxHeartRate";
 export const HEART_POWER_KEY = "openradlr.heartPower";
 export const MAX_GAP_MS = 5000;
 

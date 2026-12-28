@@ -90,6 +90,9 @@ Rider keys' private halves never leave the device.
 
 ## Heart rate
 
+The optional maximum heart rate for zone charts stays on the rider’s device. It
+is excluded from account backups even when ride heart rate backup is enabled.
+
 Heart rate is health data (Art. 9 GDPR), so it is backed up only with the
 rider's explicit consent: the tick *Back up my heart rate too* under Profile →
 Account, off by default and offered only for a saved rider.

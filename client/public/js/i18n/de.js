@@ -1144,6 +1144,8 @@ export default {
   "overview.ftpLine": "FTP {watts} W",
   "overview.chart": "Leistung, letzte 10 Minuten",
   "overview.chartLabel": "Leistungsdiagramm",
+  "rider.maxHeartRate": "Max. HF (bpm, optional)",
+  "zones.heart": "Zeit in Herzfrequenzzonen",
   "zones.title": "Zeit in Leistungszonen",
   "overview.strip": "Aktuelle Leistung, Geschwindigkeit und Steigung",
   "lemons.picked.one": "🍋 Goldene Zitrone! {n} auf dieser Fahrt",
