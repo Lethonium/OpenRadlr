@@ -127,6 +127,7 @@ import { classWorkout } from "./studio/classClock.js";
 import { StudioSession } from "./studio/studioSession.js";
 import { displayToKg, distanceUnit, elevationUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation, formatGrade, formatLength, formatNumber, formatSpeed, formatWkg, kgToDisplay, setUnits, speedUnit, unitHeightMetres, unitMetres, weightUnit } from "./util/format.js";
 import { prepareCanvas, themeColors } from "./view/canvas.js";
+import { mapSizes, mapSpot } from "./view/mapSpot.js";
 import { drawMinimap, showsMinimap } from "./view/minimapView.js";
 import {
   LAYOUT_LABELS,
@@ -323,6 +324,10 @@ const LAYOUT_KEY = "openride.layout";
 const MINIMAP_KEY = "openradlr.minimap";
 /** Seconds from one drawing of the mini map to the next: its dots hardly move. */
 const MINIMAP_EVERY_S = 0.2;
+/** Seconds between two looks at whether the mini map still has its spot to itself. */
+const MINIMAP_SPOT_EVERY_S = 1;
+/** What the mini map keeps clear of: the HUD's panels and everything a rider taps. */
+const MINIMAP_CLEAR_OF = [".hud-info", ".hud-actions > *", ".hud-gear", ".hud-status > *", ".hud-notices > *", ".hud-ticker", ".lane-button", ".sim-stepper", ".fps-readout", ".cluster", ".upcoming", ".bar", ".nearby", ".strip", ".workout-chip", ".training-actions > *", ".targets", ".band", ".race-top > *", ".groups", ".race-metrics > *"].map((part) => `#hud ${part}`).concat("#paddles .paddle", "#paddles .paddle-meter").join();
 const ROUTE_KEY = "openride.route";
 const OPENED_INVITE = readInvite(location.search);
 const RIDE_MODE_KEY = "openride.rideMode";
@@ -1055,6 +1060,10 @@ const app = {
   layout: "cockpit",
   /** When the mini map was last drawn (seconds, now()). */
   minimapAt: -Infinity,
+  /** Its spot (view/mapSpot.js), when that was last checked, and the screen and layout it is for. */
+  minimapSpot: null,
+  minimapSpotAt: -Infinity,
+  minimapScreen: "",
   standing: null,
   workoutPower: { joules: 0, seconds: 0, lastT: null },
   info: null,
@@ -4145,14 +4154,34 @@ function setMinimap(choice) {
   placeMinimap();
 }
 
-/** Shows or hides the mini map; the HUD's other pieces make room for it (styles.css). @returns {boolean} whether it shows */
-function placeMinimap() {
-  const shown = minimapShown();
-  if ($("minimap").hidden === shown) {
-    $("minimap").hidden = !shown;
-    $("ride").toggleAttribute("data-minimap", shown);
-    app.minimapAt = -Infinity;
+/** Where the mini map finds room now, null without any. */
+function findMinimapSpot() {
+  const hud = $("hud").getBoundingClientRect();
+  const screen = `${app.layout} ${hud.width} ${hud.height}`;
+  const obstacles = [...document.querySelectorAll(MINIMAP_CLEAR_OF)].map((part) => part.getBoundingClientRect()).filter((box) => box.width && box.height)
+    .map(({ left, top, right, bottom }) => ({ left: left - hud.left, top: top - hud.top, right: right - hud.left, bottom: bottom - hud.top }));
+  const gap = parseFloat(getComputedStyle($("hud")).getPropertyValue("--gap")) || 0;
+  const current = screen === app.minimapScreen ? app.minimapSpot : null;
+  app.minimapScreen = screen;
+  return mapSpot({ width: hud.width, height: hud.height, gap, sizes: mapSizes(hud.width, hud.height), obstacles, current });
+}
+
+/** Shows or hides the mini map and moves it where nothing else is. @returns {boolean} whether it shows */
+function placeMinimap(time = now()) {
+  const wanted = minimapShown();
+  $("ride").toggleAttribute("data-minimap", wanted);
+  if (!wanted) app.minimapSpotAt = -Infinity;
+  else if (time - app.minimapSpotAt >= MINIMAP_SPOT_EVERY_S) {
+    app.minimapSpotAt = time;
+    const spot = findMinimapSpot();
+    if (spot && spot !== app.minimapSpot) {
+      Object.assign($("minimap").style, Object.fromEntries(Object.entries(spot).map(([side, px]) => [side, `${px}px`])));
+      app.minimapAt = -Infinity;
+    }
+    app.minimapSpot = spot;
   }
+  const shown = wanted && app.minimapSpot !== null;
+  $("minimap").hidden = !shown;
   return shown;
 }
 
@@ -8942,7 +8971,7 @@ function frame() {
     for (const callback of app.sceneRequests.splice(0)) callback(scene);
   }
 
-  if (placeMinimap() && time - app.minimapAt >= MINIMAP_EVERY_S) {
+  if (placeMinimap(time) && time - app.minimapAt >= MINIMAP_EVERY_S) {
     app.minimapAt = time;
     drawMinimap($("minimap"), { route: app.route, riders, myId: app.riderId, colors });
   }

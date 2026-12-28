@@ -111,16 +111,17 @@ function switchRow(doc, { title, value }, onPick) {
   const name = doc.createElement("span");
   name.className = "m-field-label";
   name.textContent = title;
-  const input = doc.createElement("input");
-  input.type = "checkbox";
-  input.className = "m-switch";
-  input.setAttribute("role", "switch");
-  const set = (id) => { input.checked = id === "on"; };
-  const change = () => onPick(input.checked ? "on" : "off");
+  // A button, not a checkbox: the ride's keys (Escape, the arrows) don't work while an input has the focus.
+  const button = doc.createElement("button");
+  button.type = "button";
+  button.className = "m-switch";
+  button.setAttribute("role", "switch");
+  const set = (id) => button.setAttribute("aria-checked", String(id === "on"));
+  const change = () => onPick(button.getAttribute("aria-checked") === "true" ? "off" : "on");
   set(value);
-  input.addEventListener("change", change);
-  row.append(name, input);
-  return { row, set, dispose: () => input.removeEventListener("change", change) };
+  button.addEventListener("click", change);
+  row.append(name, button);
+  return { row, set, dispose: () => button.removeEventListener("click", change) };
 }
 
 const sameOptions = (a, b) => JSON.stringify(a) === JSON.stringify(b);

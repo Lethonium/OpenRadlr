@@ -36,14 +36,13 @@ test("the mini map's switch shows the setting and picks the other one", () => {
   let minimap = "off";
   const { popover, root, picks } = setup({ selected: () => ({ mode: "3d", minimap }) });
   popover.open();
-  const input = sectionOf(root, "minimap").all().find((el) => el.tagName === "INPUT");
-  const before = input.checked;
+  const button = sectionOf(root, "minimap").all().find((el) => el.tagName === "BUTTON");
+  const before = button.getAttribute("aria-checked");
   minimap = "on";
   popover.refresh();
-  const after = input.checked;
-  input.checked = false;
-  input.fire("change");
-  assert.deepEqual([before, after, picks], [false, true, [["minimap", "off"]]]);
+  const after = button.getAttribute("aria-checked");
+  button.fire("click");
+  assert.deepEqual([before, after, picks], ["false", "true", [["minimap", "off"]]]);
 });
 
 test("a tap outside and closing through the stack close it", () => {
