@@ -68,7 +68,7 @@ export class WalkHud {
     this.#when("people", [walking, riding], (el) => (el.textContent = `${this.#tn("walk.onFoot", walking)} · ${this.#tn("walk.riding", riding)}`));
   }
 
-  /** @param {"joined" | "lost" | "refused" | null} status shown instead of the people when I am alone here */
+  /** @param {"joined" | "lost" | "refused" | "away" | null} status shown instead of the people when I am alone here */
   status(status) {
     const text = { lost: "walk.status.lost", refused: "walk.status.refused", away: "walk.status.away" }[status];
     this.#when("status", text ?? null, (el) => {

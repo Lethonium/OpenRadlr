@@ -3,7 +3,7 @@
  * who else is there. A lost connection comes back by itself.
  */
 import { ClientMessages, parseServerMessage } from "../net/protocol.js";
-import { sameRoam } from "./roam.js";
+import { stoodStill } from "./roam.js";
 import { reconnectDelay } from "../net/reconnector.js";
 
 /** Why a server does not take a walker in; any other error (a slow start, too many messages) ends in a new try. */
@@ -82,7 +82,7 @@ export class WalkLink {
 
   /** @param {{x: number, y: number, z: number, yaw: number, mode: string, speed: number}} place from roamOf() */
   roam(place) {
-    if (this.#away && !sameRoam(place, this.#told)) {
+    if (this.#away && !stoodStill(place, this.#told)) {
       this.#away = false;
       this.open();
     }

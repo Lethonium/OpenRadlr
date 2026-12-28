@@ -230,6 +230,18 @@ pub struct Session {
     challenge: String,
 }
 
+/// How far (metres) and how much (radians) a walker may move and still stand: the sea rocks who treads water.
+const STAND_M: f64 = 1.0;
+const STAND_RAD: f64 = 0.1;
+
+/// Whether a walker at `there` has not gone anywhere since `here` (the same rule as `stoodStill` in the client's roam.js).
+fn stands_still(here: &Roam, there: &Roam) -> bool {
+    let turned = (there.yaw - here.yaw).rem_euclid(std::f64::consts::TAU);
+    here.mode == there.mode
+        && (there.x - here.x).hypot(there.z - here.z) < STAND_M
+        && turned.min(std::f64::consts::TAU - turned) < STAND_RAD
+}
+
 impl Session {
     /// `challenge` must be unguessable and fresh for each connection: it is what the rider signs.
     pub fn new(info: Arc<ServerInfo>, limits: ConnectionLimits, now_s: f64, challenge: String) -> Self {
@@ -495,7 +507,11 @@ impl Session {
                         mode,
                         speed: speed.clamp(0.0, ROAM_MAX_SPEED),
                     };
-                    if self.stands.as_ref().is_none_or(|(place, _)| *place != roam) {
+                    let still = self
+                        .stands
+                        .as_ref()
+                        .is_some_and(|(place, _)| stands_still(place, &roam));
+                    if !still {
                         self.stands = Some((roam.clone(), now_s));
                     }
                     Action::Roam(roam)
@@ -1031,7 +1047,7 @@ mod tests {
         assert!(s.expired(limits.idle_timeout_s + 10.0).is_some());
     }
 
-    /// A walker whose client reports `x` every ten seconds until `until_s`.
+    /// A walker whose client reports `x` every five seconds until `until_s`.
     fn standing(until_s: f64, x: impl Fn(f64) -> f64) -> Session {
         let mut s = afk_session();
         s.roaming(3, 0.0);
@@ -1051,6 +1067,12 @@ mod tests {
     fn a_walker_who_stands_still_too_long_is_sent_away() {
         assert!(standing(25.0, |_| 1.0).expired(25.0).is_none());
         let end = standing(35.0, |_| 1.0).expired(35.0);
+        assert!(matches!(end, Some(ServerMessage::Error { code, .. }) if code == "afk_timeout"));
+    }
+
+    #[test]
+    fn a_walker_who_only_bobs_in_the_water_stands_still() {
+        let end = standing(35.0, |now_s| 1.0 + 0.4 * now_s.sin()).expired(35.0);
         assert!(matches!(end, Some(ServerMessage::Error { code, .. }) if code == "afk_timeout"));
     }
 

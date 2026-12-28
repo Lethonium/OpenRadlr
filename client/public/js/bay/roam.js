@@ -40,6 +40,11 @@ export function sameRoam(a, b) {
   return Boolean(a && b) && a.mode === b.mode && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01 && Math.abs(wrapAngle(a.yaw - b.yaw)) < 0.01 && Math.abs(a.speed - b.speed) < 0.05;
 }
 
+/** Whether a walker has not gone anywhere between two messages: the sea rocks who treads water. The server's rule (`stands_still` in session.rs). */
+export function stoodStill(a, b) {
+  return a.mode === b.mode && Math.hypot(a.x - b.x, a.z - b.z) < 1 && Math.abs(wrapAngle(a.yaw - b.yaw)) < 0.1;
+}
+
 /** Farther than this between two messages is no walk but a new start (metres). */
 const JUMP_M = 12;
 

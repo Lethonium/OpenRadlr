@@ -143,6 +143,12 @@ test("who was sent away for standing still does not come back by themselves", ()
   assert.equal(heard.status.at(-1), "away");
 });
 
+test("bobbing in the water is no step", () => {
+  const { link, sockets } = sentAway();
+  link.roam({ ...PLACE, x: PLACE.x + 0.4, y: PLACE.y - 0.3, yaw: PLACE.yaw + 0.05 });
+  assert.equal(sockets.length, 1);
+});
+
 test("the next step brings them back", () => {
   const { link, sockets, heard, join } = sentAway();
   link.roam({ ...PLACE, x: 5 });
