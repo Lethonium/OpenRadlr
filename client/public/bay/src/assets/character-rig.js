@@ -95,7 +95,7 @@ export class Motion {
   // The object's origin moved by (p, q) as seen from its new place: poses of the old modes are kept where they were.
   rebase(p, q) { for (const m in this.w) { if (this.w[m] < 1e-3 || m === this.key(this.s.mode)) continue; const f = this.fr[m]; f.p.applyQuaternion(q).add(p); f.q.premultiply(q); } }
   snap() { const k = this.key(this.s.mode); for (const m in this.w) { this.w[m] = m === k ? 1 : 0; this.fr[m].p.set(0, 0, 0); this.fr[m].q.identity(); } }
-  key(m) { return m === 'stand' || m === 'walk' || m === 'run' ? 'move' : m === 'gather' && this.s.swim ? 'dredge' : m in this.w ? m : 'move'; }
+  key(m) { return m === 'stand' || m === 'walk' || m === 'run' ? 'move' : m === 'gather' && this.s.swim ? 'dredge' : Object.hasOwn(this.w, m) ? m : 'move'; }
   // A jump inside one mode (next item, scrubbing back) fades from the last picture instead of popping.
   freeze() { if (!this.sum) return; this.ghost.hip.copy(this.out.hip); this.out.L.forEach((q, i) => this.ghost.L[i].copy(q)); this.gk = 1; this.ghosts++; }
   act(k, s, fresh) {

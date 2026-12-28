@@ -2,6 +2,8 @@
  * What a walker tells the server: where they are, how they move and how fast, only when something changed (and once a
  * second as a sign of life). The other way round, the place of somebody else between two such messages.
  */
+import { EMOTES } from "../../bay/src/emotes.js";
+
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const mm = (v) => Math.round(v * 1000) / 1000;
 const MAX_SPEED = 30;
@@ -9,6 +11,12 @@ export const SIGN_OF_LIFE_MS = 1000;
 
 /** The modes others can see; anything else (climbing out, boarding) looks like standing. */
 const SEEN = new Set(["stand", "walk", "run", "jump", "swim", "tread", "sit", "ride"]);
+
+/** All modes a walker can be shown in, with those of the boats and the gestures. */
+const SHOWN = new Set([...SEEN, "paddle", "sail", ...Object.keys(EMOTES)]);
+
+/** Another walker's mode as the figure takes it: they send what they like, and what is not known here stands. */
+export const shownMode = (mode) => (SHOWN.has(mode) ? mode : "stand");
 
 /** How a person of the bay looks to the others: swimming, in the kayak, under sail, on a bicycle, on foot, waving (emotes.js). */
 function modeOf(person) {
