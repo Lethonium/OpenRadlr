@@ -13,6 +13,9 @@ export class Seabed {
   /** Whether the ground there is as fine as what stands on it needs it to be. */
   held(x, z) { const area = areaAt(x, z); return !!area && this.ground.has(area.id); }
   heightAt(x, z) { return this.ground.heightAt(x, z); }
+  normalAt(x, z, out, e) { return this.ground.normalAt(x, z, out, e); }
+  /** Whether the bay's own life, which was sown once for all, is there. */
+  own(x, z) { return (x > -250 && x < 460 && z > -335 && z < 405) || (x > 393 && x < 529 && z > -229 && z < -3) || (x > 503 && x < 617 && z > 35 && z < 151); }
   /** Metres from the shore, above 0 in the water. */
   off(x, z) { return -shoreDist(x, z); }
   /** 0...1 how much the bed is sand or pebbles. */
@@ -20,7 +23,7 @@ export class Seabed {
   /** 0...1 how close the seagrass stands. */
   grass(x, z) {
     const y = this.ground.heightAt(x, z); if (y > -1.7 || y < -15.5) return 0; const deep = smoothstep(-1.7, -2.6, y) * smoothstep(-15.5, -13, y);
-    if (!inBay(x, z)) return plainGrass(x, z, y) * (LAYOUTS[areaAt(x, z)?.id]?.green?.(x, z, y) ?? 1) * deep;
+    if (!inBay(x, z)) return smoothstep(0.12, 0.5, plainGrass(x, z, y)) * (LAYOUTS[areaAt(x, z)?.id]?.green?.(x, z, y) ?? 1) * deep;
     const { WRECK: w, CAVE: c } = this.bay, g = this.bay.seagrass(x, z); if (g < 0.05 || (x > 396 && this.ground.slopeAt(x, z, 1.2) > 0.65)) return 0;
     return g * deep * smoothstep(2.4, 4.5, Math.hypot(x - w.x, (z - w.z))) * smoothstep(c.r, c.r + 4, Math.hypot(x - c.x, z - c.z));
   }

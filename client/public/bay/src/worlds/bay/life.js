@@ -5,11 +5,13 @@ import { octopus, butterfly, dragonfly, lizard, crab } from './life-geo2.js';
 import { paint, SEA_SKIN, AIR_SKIN } from './life-paint.js';
 import { Herd, herdMaterial, aim, SEA, AIR } from './life-herd.js';
 import { Meadow, Bed } from './life-bed.js';
+import { Reef, reefShare } from './life-reef.js';
+import { Seabed } from './seabed.js';
 import { Shoal } from './life-fish.js';
 import { Flock } from './life-air.js';
 import { Glow } from './life-glow.js';
 const tick = () => new Promise((r) => setTimeout(r)), three = (f) => [0, 1, 2].map(f), skins = new Map();
-const seaShapes = () => [...['salema', 'bream', 'wrasse', 'chromis', 'grouper', 'garfish'].map((n) => three((l) => fish(n, l))), three(turtle), three(octopus)];
+const seaShapes = () => [...['salema', 'bream', 'wrasse', 'chromis', 'grouper', 'garfish'].map((n) => three((l) => fish(n, l))), three(turtle), three(octopus), three((l) => fish('anthias', l))];
 const airShapes = () => [three((l) => bird('gull', l)), three(gullSit), three(shag), three((l) => bird('swift', l)), three(butterfly), three(dragonfly), three(lizard), three(crab)];
 async function skin(ctx, names) { const k = names === SEA_SKIN ? 'sea' : 'air'; if (!skins.has(k)) skins.set(k, paint(names, Math.min(8, ctx.quality.aniso))); return skins.get(k); }
 // Warm walls for lizards, found by looking at the houses from outside; rocks beside the paths as a second choice.
@@ -22,13 +24,13 @@ function warmWalls(ctx, parts) {
 }
 export async function createWorld(ctx, { parts = {} } = {}) {
   const U = ctx.uniforms, group = new THREE.Group(); group.name = 'life'; const seaSkin = await skin(ctx, SEA_SKIN), airSkin = await skin(ctx, AIR_SKIN); await tick();
-  const bed = new Bed(ctx); await tick(); const meadow = new Meadow(ctx); await tick();
+  const share = reefShare(ctx.quality.veg), room = Math.round(2800 * share), bed = new Bed(ctx, { room }); await tick(); const meadow = new Meadow(ctx); await tick();
   const sea = new Herd(ctx, SEA, seaShapes(), 620, herdMaterial(ctx, SEA, seaSkin), { name: 'sea', shadow: ctx.quality.shadow > 0 }); await tick(); const air = new Herd(ctx, AIR, airShapes(), 80, herdMaterial(ctx, AIR, airSkin), { name: 'air', shadow: ctx.quality.shadow > 0 }); await tick();
-  const shoal = new Shoal(ctx, sea, bed), flock = new Flock(ctx, air, { shags: bed.shags }), glow = new Glow(ctx); group.add(bed.herd.mesh, sea.mesh, air.mesh, meadow.object); await tick();
+  const shoal = new Shoal(ctx, sea, bed), reef = new Reef({ land: new Seabed(ctx.ground, ctx.layout), herd: bed.herd, base: bed.base, room, fish: shoal, share }), flock = new Flock(ctx, air, { shags: bed.shags }), glow = new Glow(ctx); group.add(bed.herd.mesh, sea.mesh, air.mesh, meadow.object); await tick();
   const D = shoal.D, eye = new Float32Array(6), last = new THREE.Vector3(1e9, 0, 0), stat = { tris: 0, cpu: 0 }; let n = 0, m = 0; const put = (q) => { const P = flock.P; if (q.y < 0.4 && n < 4) { D[n * 3] = q.x; D[n * 3 + 1] = Math.min(q.y, -0.1); D[n * 3 + 2] = q.z; n++; } if (m < 3) { P[m * 3] = q.x; P[m * 3 + 1] = q.y; P[m * 3 + 2] = q.z; m++; } }; let ready = false, moved = true, found = 0;
   // Looks for what others have built once everything stands: heights of buoys and jetty, walls for lizards.
   const settle = () => { ready = true; const W = warmWalls(ctx, parts); flock.setWalls(W); flock.lizards.forEach((l, i) => (l.ground = !!W[i].ground)); api.seats(); };
-  const api = { object: group, overlay: glow.object, colliders: [], meadow, bed, shoal, flock, stat, gulls: flock.gulls,
+  const api = { object: group, overlay: glow.object, colliders: [], meadow, bed, reef, shoal, flock, stat, gulls: flock.gulls,
     // Places for gulls. Buoys and masts move, so the bird follows the node that the boats module gives them.
     seats() { const B = parts.boats?.object, N = B ? B.children.filter((o) => o.name) : []; found = B ? 2 : 1; for (const q of flock.perches) { if (q.ground) q.y = ctx.heightfield.heightAt(q.x, q.z); else if (q.mast) { const o = N.find((k) => k.name === 'sloop' && Math.hypot(k.position.x - q.x, k.position.z - q.z) < 3); if (o) { q.node = o; q.y = q.top = 12.23; q.back = -0.55; } } else if (!q.buoy) q.y = q.base; else { const o = N.find((k) => /buoy/.test(k.name) && Math.hypot(k.position.x - q.x, k.position.z - q.z) < 1.5); if (o) { q.node = o; q.top = { yellow: 0.72, bell: 2.655 }[q.buoy] || 0.385; q.y = q.top; } else q.y = null; } } },
     addPerch(x, y, z) { flock.perches.push({ x, y, z, by: -1 }); },
@@ -38,11 +40,10 @@ export async function createWorld(ctx, { parts = {} } = {}) {
       return { object: herd.mesh, flock: own, update(dt) { const e = ctx.camera.position; time += dt; own.P[0] = e.x; own.P[1] = e.y - 0.9; own.P[2] = e.z; own.np = 1; own.step(Math.min(dt, 0.1), time); aim(ctx); herd.begin(); own.show(ctx.camera, e.y < -1.2); herd.end(true); }, dispose() { herd.mesh.removeFromParent(); herd.mesh.dispose(); herd.mesh.geometry.dispose(); herd.mesh.material.dispose(); } };
     },
     setGlow: (k) => glow.set(k), startle(x, y, z, r = 4) { shoal.startle(x, y, z, r); flock.startle(x, y, z, r); },
-    guideFish: { start: (points) => shoal.start(points), stop: () => shoal.stop(), get active() { return shoal.route.active; }, get waiting() { return !!shoal.route.waiting; }, get done() { return !!shoal.route.done; }, get position() { return shoal.guide; }, get progress() { const R = shoal.route; return R.total ? R.s / R.total : 0; } },
     update(dt, time, env) {
       const t0 = performance.now(), cam = ctx.camera, e = cam.position, under = e.y < 0; if (!ready || (found < 2 && parts.boats)) ready ? api.seats() : settle(); const first = dt > 0 || !ctx.view;
       if (first) { n = m = 0; const P = flock.P, pl = env?.player?.pos; if (pl && Math.hypot(pl.x - e.x, pl.z - e.z) < 60) { put(pl); if (env.others) for (let i = 0; i < env.others.length; i++) put(env.others[i]); } shoal.np = n; const out = !pl || Math.hypot(pl.x - e.x, pl.y - e.y, pl.z - e.z) > 0.9; if ((under || !n) && n < 4 && out) { D[n * 3] = e.x; D[n * 3 + 1] = Math.min(e.y, -0.1); D[n * 3 + 2] = e.z; n++; if (!shoal.np) shoal.np = n; } if (!m) { P[0] = e.x; P[1] = e.y - 0.9; P[2] = e.z; m = 1; } shoal.nd = n; flock.np = m; flock.hour = ctx.sky?.time ?? 12; const k = Math.min(dt, 0.1); if (e.y < 30) shoal.step(k, time); flock.step(k, time, env, parts.water); flock.warm = true; moved = true; last.copy(e); }
-      aim(ctx); const sun = U.uSunDir.value.y > 0.1 || U.uNight.value > 0.6; sea.begin(); shoal.show(cam, !under, sun); sea.end(moved); air.begin(); flock.show(cam, e.y < -1.2); air.end(moved); moved = false; let nd = 0; for (let i = 0; i < shoal.nd && nd < 2; i++) { eye[nd * 3] = D[i * 3]; eye[nd * 3 + 1] = D[i * 3 + 1]; eye[nd * 3 + 2] = D[i * 3 + 2]; nd++; } meadow.update(cam, eye, under ? nd : 0, !under); bed.update(cam, !under); glow.update(cam);
+      aim(ctx); const sun = U.uSunDir.value.y > 0.1 || U.uNight.value > 0.6; sea.begin(); shoal.show(cam, !under, sun); sea.end(moved); air.begin(); flock.show(cam, e.y < -1.2); air.end(moved); moved = false; let nd = 0; for (let i = 0; i < shoal.nd && nd < 2; i++) { eye[nd * 3] = D[i * 3]; eye[nd * 3 + 1] = D[i * 3 + 1]; eye[nd * 3 + 2] = D[i * 3 + 2]; nd++; } meadow.update(cam, eye, under ? nd : 0, !under); reef.update(e, !under, env?.solid); bed.herd.begin(); bed.update(cam, !under); reef.show(cam, !under); bed.herd.end(false); glow.update(cam);
       stat.tris = Math.round(sea.main.tris + (sea.near?.tris || 0) + air.main.tris + (air.near?.tris || 0) + bed.herd.main.tris + meadow.tris); stat.cpu += (performance.now() - t0 - stat.cpu) * 0.05;
     },
     dispose() { for (const h of [sea, air, bed.herd]) { h.mesh.dispose(); h.mesh.geometry.dispose(); h.mesh.material.dispose(); } meadow.dispose(); } };

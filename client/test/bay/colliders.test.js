@@ -37,3 +37,12 @@ test("things of the bay and of an area beside each other are both solid", () => 
 test("a thing without a place is left out", () => {
   assert.equal(run(Colliders.sorted([post(NaN, 2), post(0, 2)])).count, 1);
 });
+
+test("an owner's things are exchanged at once", () => {
+  const colliders = new Colliders([post(0, 1)]);
+  colliders.replace("reef", [post(0, 2)]);
+  colliders.replace("reef", [post(9, 3)]);
+  assert.deepEqual([colliders.topAt(0, 0, 50).y, colliders.topAt(9, 0, 50).y], [1, 3]);
+  colliders.replace("reef", []);
+  assert.equal(colliders.count, 1);
+});

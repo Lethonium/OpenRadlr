@@ -4,7 +4,7 @@ import { ball } from './life-geo2.js';
 import { PART, Shape } from './life-geo.js';
 
 // Sea fans stand in one plane: every branch forks into two. Red ones are dense, some of their tips yellow; yellow ones are open, with long fingers.
-const FANS = [{ seed: 51, forks: [6, 5, 3], spread: 0.5, shrink: 0.8, long: 0.27, thick: 0.017, foot: [0.17, 0.008, 0.022], tip: [0.62, 0.03, 0.075], other: [0.66, 0.27, 0.03], share: 0.22 }, { seed: 67, forks: [5, 4, 3], spread: 0.4, shrink: 0.88, long: 0.26, thick: 0.02, foot: [0.3, 0.13, 0.012], tip: [0.78, 0.46, 0.06], other: [0.82, 0.56, 0.14], share: 0.3 }];
+const FANS = [{ seed: 51, forks: [6, 5, 3], spread: 0.5, shrink: 0.8, long: 0.27, thick: 0.025, foot: [0.42, 0.018, 0.09], tip: [1, 0.07, 0.27], other: [0.8, 0.33, 0.04], share: 0.22 }, { seed: 67, forks: [5, 4, 3], spread: 0.4, shrink: 0.88, long: 0.26, thick: 0.02, foot: [0.3, 0.13, 0.012], tip: [0.78, 0.46, 0.06], other: [0.82, 0.56, 0.14], share: 0.3 }];
 function fan(lod, v = 0) {
   const G = new Shape(), F = FANS[v], most = F.forks[lod], wide = [1, 1.5, 4][lod], steps = lod ? 1 : 2, on = 0.94 * (1 - F.shrink ** (F.forks[0] + 1 - most)) / (1 - F.shrink); // simpler ones are the same tree, its last branches longer
   const row = (x, y, a, w, color) => { G.col = color; const z = 0.16 * x * x - 0.05 * y, sway = 0.34 * y * y; return [-1, 1].map((s) => G.v(x + Math.cos(a) * w * s, Math.max(-0.03, y - Math.sin(a) * w * s), z, s, y * 6, PART.ARM, sway, 0.45 + 0.55 * clamp(y))); };

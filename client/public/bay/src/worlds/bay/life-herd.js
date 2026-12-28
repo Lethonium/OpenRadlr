@@ -29,6 +29,7 @@ void pose(inout vec3 p,inout vec3 n,vec4 A,vec4 I1,vec4 I2,vec4 I3){int k=int(A.
  else if(k==9){float a=.42*sin(ph*37.+p.z*20.)*A.y;p.y+=a*.35;}
  else if(k==10){float z=p.z+.36;p.x+=I2.y*z*z+I2.x*sin(ph-z*9.)*max(z,0.)*.9;}
 #else
+ if(k==5){float h=dot(I0w.xz,vec2(1.7,2.3)),c=sin(uTime*1.9+h-A.w*2.2),d=uTime*.21+h;p.xz*=1.-A.y*.17*c;p.y+=A.y*.07*c+.5*sin(d)-.03*c;p.xz+=.7*vec2(sin(d*.83),cos(d*.67));}
  if(k==4){float w=A.y;vec2 s=vec2(sin(uTime*1.25-dot(I0w.xz,vec2(.32,.11))),sin(uTime*.83+I0w.z*.7+p.x*3.));p.xz+=w*(uSwell*s.x+vec2(.05,.05)*s.y);p.y-=w*.12*s.x*s.x;}
 #endif
 }`;
@@ -39,7 +40,7 @@ attribute vec3 aC;varying vec3 vC,vOp;vec4 I0w;
 ${POSE}`;
 const FETCH = /* glsl */`mat4 D=getBatchingMatrix(getIndirectIndex(gl_DrawID)),batchingMatrix=mat4(1.);vec4 I0=D[0],I1=D[1],I2=D[2],I3=D[3];vec3 P=position,NN=normal;
 #if HERD==2
- I0w=I0;vC=aC;vOp=position*2.7+I0.xyz;
+ I0w=I0;vC=aC;vOp=position*2.7*max(1.,I0.w)+I0.xyz;
 #endif
  pose(P,NN,aA,I1,I2,I3);{mat3 R=turn(I1.xyz);P=R*(P*I0.w)+I0.xyz;NN=R*NN;}vUvL=vec3(uv,I2.z);vWp=P;vK=vec4(aA.z,I3.z,I3.w,I0.w);vTint=I2.w;`;
 // Light under water comes from above; the sides of fish are mirrors. What they mirror is worked out here: bright surface, blue haze, dim bed.
@@ -68,7 +69,7 @@ const COLOUR = /* glsl */`float mirror=0.,scale=1.;
 `;
 const NORM = /* glsl */`vec3 normal=normalize(vNormal);if(dot(normal,vViewPosition)<0.)normal=-normal;
 #if HERD==2
- if(wq<.2){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1),mh=nn*.6+hh*.25;normal=normalize(abs(dt)*normal-sign(dt)*.022*vK.w*(dFdx(mh)*r1+dFdy(mh)*r2)+1e-12*normal);}
+ if(wq<.2){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1),mh=nn*.6+hh*.25;normal=normalize(abs(dt)*normal-sign(dt)*.022*min(vK.w,1.)*(dFdx(mh)*r1+dFdy(mh)*r2)+1e-12*normal);}
 #elif HERD==0
  normal=normalize(normal+(scale-.5)*vec3(.07,.10,.0));
 #endif
@@ -102,7 +103,7 @@ export class Herd {
   constructor(ctx, kind, shapes, cap, material, { name, shadow = false, most = cap } = {}) {
     let nv = 0, ni = 0; for (const s of shapes) for (const g of s) { nv += g.attributes.position.count; ni += g.index.count; } const M = (this.mesh = new THREE.BatchedMesh(cap, nv, ni, material)); this.ctx = ctx; this.cap = cap; this.start = []; this.count = [];
     for (const s of shapes) for (let l = 0; l < 3; l++) { const id = M.addGeometry(s[Math.min(l, s.length - 1)]), i = M._geometryInfo[id]; this.start.push(i.start); this.count.push(i.count); } for (const s of shapes) for (const g of s) g.dispose(); this.bytes = M.geometry.index.array.BYTES_PER_ELEMENT;
-    this.tex = M._matricesTexture; this.d = this.tex.image.data; this.d.fill(0); this.main = list(most); this.near = shadow ? list(128) : null; M._indirectTexture.dispose(); M.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); M.name = 'life-' + name; M.frustumCulled = M.perObjectFrustumCulled = M.sortObjects = false; M.castShadow = shadow; M.receiveShadow = true; M.customDepthMaterial = material.userData.depth; M.layers.set(1); M.visible = false; this.use(this.main);
+    this.tex = M._matricesTexture; this.d = this.tex.image.data; this.d.fill(0); this.whole = true; this.touched = 0; this.main = list(most); this.near = shadow ? list(128) : null; M._indirectTexture.dispose(); M.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); M.name = 'life-' + name; M.frustumCulled = M.perObjectFrustumCulled = M.sortObjects = false; M.castShadow = shadow; M.receiveShadow = true; M.customDepthMaterial = material.userData.depth; M.layers.set(1); M.visible = false; this.use(this.main);
     M.onBeforeRender = () => { this.use(this.main); material.userData.own.uFr.value = ctx.pipeline?.taa ? ctx.pipeline.frameN % 32 : 0; }; M.onBeforeShadow = (r, o, c, cam) => { this.use(this.near); if (passOf(ctx, cam) !== NEAR) M._multiDrawCount = 0; }; M.onAfterShadow = () => this.use(this.main); const free = M.dispose; M.dispose = () => { this.main.tex.dispose(); this.near?.tex.dispose(); free.call(M); };
   }
   use(L) { const M = this.mesh; if (!L) return; M._multiDrawStarts = L.starts; M._multiDrawCounts = L.counts; M._multiDrawCount = L.n; M._indirectTexture = L.tex; }
@@ -110,6 +111,8 @@ export class Herd {
   put(L, shape, lod, i) { if (L.n >= L.starts.length) return; const g = shape * 3 + lod, k = L.n++; L.starts[k] = this.start[g] * this.bytes; L.counts[k] = this.count[g]; L.tris += this.count[g] / 3; if (L.tex.image.data[k] !== i) { L.tex.image.data[k] = i; L.dirty = true; } }
   push(shape, lod, i) { this.put(this.main, shape, lod, i); }
   shade(shape, lod, i) { if (this.near) this.put(this.near, shape, lod, i); }
-  // moved = the numbers of the animals have changed since the last upload
-  end(moved) { const R = this.ctx.renderer; this.mesh.visible = this.main.n > 0; if (!this.mesh.visible) { this.stale ||= moved; return; } if (moved || this.stale) { this.tex.needsUpdate = true; R.initTexture(this.tex); this.stale = false; } for (const L of [this.main, this.near]) if (L?.dirty) { L.dirty = false; L.tex.needsUpdate = true; R.initTexture(L.tex); } this.use(this.main); }
+  /** Only animal i has changed since the last upload. */
+  touch(i) { this.stale = true; if (!this.whole && ++this.touched < 400) this.tex.addUpdateRange(i * 16, 16); }
+  // moved = the numbers of all animals have changed since the last upload
+  end(moved) { const R = this.ctx.renderer; this.mesh.visible = this.main.n > 0; if (!this.mesh.visible) { if (moved) this.whole = true; return; } if (moved || this.whole || this.stale) { if (moved || this.whole || this.touched >= 400) this.tex.clearUpdateRanges(); this.tex.needsUpdate = true; R.initTexture(this.tex); this.tex.clearUpdateRanges(); this.whole = this.stale = false; this.touched = 0; } for (const L of [this.main, this.near]) if (L?.dirty) { L.dirty = false; L.tex.needsUpdate = true; R.initTexture(L.tex); } this.use(this.main); }
 }

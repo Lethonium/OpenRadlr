@@ -5,6 +5,7 @@ import * as THREE from '../../../lib/three.module.min.js';
 import { rng, clamp, lerp, smoothstep, makeNoise } from '../../core/noise.js';
 import { BED_GLSL } from '../../island/seaLayers.js';
 import { Herd, herdMaterial, seen, BED as KIND } from './life-herd.js';
+import { CORAL } from './life-coral.js';
 import { BED, DEN } from './life-geo2.js';
 import { ID, SHAPES, Sower } from './life-sow.js';
 import { GRASS_M, Seabed, SquareRing } from './seabed.js';
@@ -46,12 +47,18 @@ export class Meadow {
 }
 
 // ---------- fixed life ----------
-const REACH = SHAPES.map(([n]) => ({ stone: 60, den: 60, perch: 150, bush: 62, padina: 60, pen: 60, sponge: 75, anemone: 70 }[n] || 150)), DRY = SHAPES.map(([n]) => n === 'perch');
-export const bedShapes = () => SHAPES.map(([n, v]) => [0, 1, 2].map((l) => BED[n](l, v || 0)));
+const SHAPE = { ...BED, ...CORAL }, REACH = SHAPES.map(([n]) => ({ stone: 60, den: 60, perch: 150, bush: 62, padina: 60, pen: 60, sponge: 75, anemone: 70, fan: 70, cups: 75 }[n] || 150)), DRY = SHAPES.map(([n]) => n === 'perch');
+export const bedShapes = () => SHAPES.map(([n, v]) => [0, 1, 2].map((l) => SHAPE[n](l, v || 0)));
+/** Puts one thing of the bed on the list if it is near enough and in view. e: the eye; dry: above the water; all: also what only divers see; k: its place in the table. */
+export function offer(H, t, x, y, z, s, e, dry, all, k) {
+  if (dry && !DRY[t] && !all && e.y > 7) return; const dx = x - e.x, dy = y - e.y, dz = z - e.z, q = Math.sqrt(dx * dx + dy * dy + dz * dz), most = DRY[t] ? 160 : Math.min(dry && !all ? 15 : 42, Math.max(7, s * REACH[t]));
+  if (q <= most && seen(x, y + s * 0.4, z, s * 1.3)) H.push(t, q < s * 9 + 0.6 && !(dry && !DRY[t] && !all) ? 0 : q < s * 26 + 1 ? 1 : 2, k);
+}
 const _n = new THREE.Vector3(), CELL = 14, CN = 92;
 export class Bed extends Sower {
-  constructor(ctx, { bare = false } = {}) {
-    super(ctx.heightfield); this.ctx = ctx; this.stars = []; this.octo = []; this.shags = []; if (!bare) this.sow(); else this.items = bare; this.finish();
+  /** room: places in the table for the life around the other islands (life-reef.js), after the bay's own */
+  constructor(ctx, { bare = false, room = 0 } = {}) {
+    super(ctx.heightfield); this.ctx = ctx; this.stars = []; this.octo = []; this.shags = []; this.room = room; if (!bare) this.sow(); else this.items = bare; this.finish();
   }
   sow() {
     const { heightfield: hf, layout: L, quality } = this.ctx, isles = (x, z) => x > 396 && z > -228 && z < 160, r = rng(4411), q = lerp(0.45, 1, clamp(quality.veg)), flat = (...at) => this.flat(r, ...at);
@@ -73,7 +80,7 @@ export class Bed extends Sower {
     { const K = L.CAVE; for (let i = 0; i < 150 * q; i++) { const a = r() * 6.28, y = -r.range(0.25, 3.0); let R = K.r - 7; for (; R < K.r + 3 && hf.heightAt(K.x + Math.sin(a) * R, K.z + Math.cos(a) * R) < y; R += 0.12); if (R >= K.r + 3) continue; const x = K.x + Math.sin(a) * R, z = K.z + Math.cos(a) * R; hf.normalAt(x, z, _n, 0.5); const u = r(), nx = _n.x, ny = _n.y, nz = _n.z; this.add(u < 0.5 ? 'sponge0' : u < 0.8 ? 'sponge1' : u < 0.9 ? 'anemone' : 'urchin0', x, y, z, u < 0.8 ? r.range(0.12, 0.3) : u < 0.9 ? 0.2 : 0.06, r() * 6.28, nx, ny, nz, 1, r.range(0.85, 1.25)); } for (let i = 0; i < 16; i++) { const a = r() * 6.28, R = r() * (K.r - 5); this.reef(r, K.x + Math.sin(a) * R, K.z + Math.cos(a) * R, r.range(0.25, 0.6), 0.95); } }
     // growth around the wreck
     { const W = L.WRECK; for (let i = 0; i < 16; i++) { const a = r() * 6.28, R = r.range(3.2, 6.5); this.reef(r, W.x + Math.cos(a) * R, W.z + Math.sin(a) * R, r.range(0.2, 0.5), 0.7); } }
-    this.sowIsles(rng(8811), q);
+    this.sowIsles(rng(8811), q); this.sowCorals(rng(9907), q);
   }
   // The islands: reefs along their shores, and walls to dive along in the south of the big one and all round the small one.
   sowIsles(r, q) {
@@ -83,13 +90,18 @@ export class Bed extends Sower {
     const grow = (x, z, dx, dz) => { const y = -r.range(3.6, 14.5); let d = 0; for (; d < 40 && at(x + dx * d, z + dz * d) > y; d += 0.3); if (d < 1 || d >= 40) return; const X = x + dx * d, Z = z + dz * d; hf.normalAt(X, Z, _n, 0.7); if (_n.y > 0.72) return; const a = _n.x, b = _n.y, c = _n.z, u = r(), kind = u < 0.36 ? 'sponge0' : u < 0.6 ? 'sponge1' : u < 0.72 ? 'anemone' : u < 0.9 ? 'bush1' : 'star1'; this.add(kind, X, at(X, Z), Z, u < 0.6 ? r.range(0.26, 0.62) : u < 0.72 ? 0.3 : u < 0.9 ? r.range(0.3, 0.55) : 0.12, r() * 6.28, a, b, c, 1, r.range(0.85, 1.25)); };
     for (let i = 0; i < 640 * q; i++) grow(r.range(424, 504), -50, 0, 1); for (let i = 0; i < 520 * q; i++) { const a = r() * 6.283; grow(K.x + Math.cos(a) * (K.r + 2), K.z + Math.sin(a) * (K.r + 2), Math.cos(a), Math.sin(a)); }
   }
+  // Sea fans and cup corals on the same walls. They came last: with a row of chances of their own they leave everything else at its place.
+  sowCorals(r, q) {
+    const { heightfield: hf, layout: L } = this.ctx, K = L.ROCK;
+    const grow = (x, z, dx, dz) => { const y = -r.range(3, 16); let d = 0; for (; d < 40 && hf.heightAt(x + dx * d, z + dz * d) > y; d += 0.3); if (d < 1 || d >= 40) return; const X = x + dx * d, Z = z + dz * d; hf.normalAt(X, Z, _n, 0.7); if (_n.y > 0.72) return; const a = _n.x, b = _n.y, c = _n.z, u = r(), red = 0.15 + 0.6 * smoothstep(-6, -13, y); if (u < 0.55) this.add(u < 0.55 * red ? 'fan0' : 'fan1', X, hf.heightAt(X, Z), Z, r.range(0.45, 1.1), r() * 6.28, a, b, c, 0.8, r.range(0.85, 1.2)); else this.add('cups', X, hf.heightAt(X, Z), Z, r.range(0.22, 0.55), r() * 6.28, a, b, c, 1, r.range(0.85, 1.2)); };
+    for (let i = 0; i < 420 * q; i++) grow(r.range(424, 504), -50, 0, 1); for (let i = 0; i < 380 * q; i++) { const a = r() * 6.283; grow(K.x + Math.cos(a) * (K.r + 2), K.z + Math.sin(a) * (K.r + 2), Math.cos(a), Math.sin(a)); }
+  }
   finish() {
     const I = this.items, n = I.length, cell = (it) => clamp(Math.floor((it[3] + HALF) / CELL), 0, CN - 1) * CN + clamp(Math.floor((it[1] + HALF) / CELL), 0, CN - 1); I.sort((a, b) => cell(a) - cell(b)); this.at = new Int32Array(CN * CN + 1); for (const it of I) this.at[cell(it) + 1]++; for (let i = 0; i < CN * CN; i++) this.at[i + 1] += this.at[i];
-    this.shape = new Uint8Array(n); this.pos = new Float32Array(n * 4); const H = (this.herd = new Herd(this.ctx, KIND, bedShapes(), Math.max(1, n), herdMaterial(this.ctx, KIND), { name: 'bed', most: 1400 })), d = H.d; I.forEach((it, i) => { const [k, x, y, z, s, yaw, pitch, roll, tint] = it; this.shape[i] = k; this.pos.set([x, y, z, s], i * 4); d.set([x, y, z, s, yaw, pitch, roll, 0, 0, 0, 0, tint, 0, 0, 0, 0], i * 16); }); this.first = true;
+    this.shape = new Uint8Array(n); this.pos = new Float32Array(n * 4); const H = (this.herd = new Herd(this.ctx, KIND, bedShapes(), Math.max(1, n) + this.room, herdMaterial(this.ctx, KIND), { name: 'bed', most: 1400 + (this.room >> 2) })), d = H.d; I.forEach((it, i) => { const [k, x, y, z, s, yaw, pitch, roll, tint] = it; this.shape[i] = k; this.pos.set([x, y, z, s], i * 4); d.set([x, y, z, s, yaw, pitch, roll, 0, 0, 0, 0, tint, 0, 0, 0, 0], i * 16); }); this.base = Math.max(1, n); this.items = null; // tens of thousands of small lists
   }
   update(cam, dry, all = false) {
-    const e = cam.position, H = this.herd, P = this.pos, K = this.shape, R = dry ? 150 : 42, ci = Math.floor((e.x + HALF) / CELL), cj = Math.floor((e.z + HALF) / CELL), h = Math.ceil(R / CELL); H.begin();
-    for (let j = Math.max(0, cj - h); j <= Math.min(CN - 1, cj + h); j++) for (let i = Math.max(0, ci - h); i <= Math.min(CN - 1, ci + h); i++) { const c = j * CN + i, a = this.at[c], b = this.at[c + 1]; if (a === b) continue; for (let k = a; k < b; k++) { const o = k * 4, s = P[o + 3], t = K[k]; if (dry && !DRY[t] && !all && e.y > 7) continue; const dx = P[o] - e.x, dy = P[o + 1] - e.y, dz = P[o + 2] - e.z, q = Math.sqrt(dx * dx + dy * dy + dz * dz), most = DRY[t] ? 160 : Math.min(dry && !all ? 15 : 42, Math.max(7, s * REACH[t])); if (q > most || !seen(P[o], P[o + 1] + s * 0.4, P[o + 2], s * 1.3)) continue; H.push(t, q < s * 9 + 0.6 && !(dry && !DRY[t] && !all) ? 0 : q < s * 26 + 1 ? 1 : 2, k); } }
-    H.end(this.first); if (H.mesh.visible) this.first = false;
+    const e = cam.position, H = this.herd, P = this.pos, K = this.shape, R = dry ? 150 : 42, ci = Math.floor((e.x + HALF) / CELL), cj = Math.floor((e.z + HALF) / CELL), h = Math.ceil(R / CELL);
+    for (let j = Math.max(0, cj - h); j <= Math.min(CN - 1, cj + h); j++) for (let i = Math.max(0, ci - h); i <= Math.min(CN - 1, ci + h); i++) { const c = j * CN + i, a = this.at[c], b = this.at[c + 1]; if (a === b) continue; for (let k = a; k < b; k++) { const o = k * 4, s = P[o + 3], t = K[k]; offer(H, t, P[o], P[o + 1], P[o + 2], s, e, dry, all, k); } }
   }
 }
