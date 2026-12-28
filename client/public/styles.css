@@ -3641,6 +3641,14 @@ body.riding {
   }
 }
 
+/* Tablets held sideways: room for the simulator's buttons below the map. */
+@media (min-width: 761px) and (min-height: 501px) and (max-height: 900px) {
+  .ride[data-layout="training"] {
+    --map-width: 176px;
+    --map-height: 132px;
+  }
+}
+
 @media (max-width: 760px) {
   :root {
     --gap: 12px;
