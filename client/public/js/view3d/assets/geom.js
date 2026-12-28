@@ -58,6 +58,15 @@ export function rod(from, to, radius, color, segments = 5, open = false) {
   return geometry.applyMatrix4(matrix);
 }
 
+/** A cylinder between two points, `radius` at the first and `end` at the second. */
+export function taper(from, to, radius, end, color, segments = 5, open = true) {
+  const a = new THREE.Vector3(...from);
+  const b = new THREE.Vector3(...to);
+  const geometry = paint(new THREE.CylinderGeometry(end, radius, 1, segments, 1, open), color);
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return geometry.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), turn, new THREE.Vector3(1, a.distanceTo(b), 1)));
+}
+
 /** Darkens vertex colours towards the bottom: factor `low` at `minY`, `high` at `maxY`. */
 export function shadeY(geometry, low, high, minY, maxY) {
   const position = geometry.attributes.position;
@@ -95,20 +104,51 @@ export function lumpy(geometry, amount = 0.06) {
  * @param {import("../../three.js").BufferGeometry[]} list
  * @returns {import("../../three.js").BufferGeometry}
  */
+/** Attributes a part may lack when merged with parts that have them (see `merge`). */
+const FILLED = new Set(["uv", "facadeTile"]);
+
 export function merge(list) {
+  // Parts with and without UVs or a facade tile merge into one: those without get zeros (for the facade atlas: UVs at its
+  // plain white corner, tile 0, so they keep their vertex colour).
+  const sizes = new Map(list.flatMap((geometry) => Object.entries(geometry.attributes).filter(([name]) => FILLED.has(name)).map(([name, attribute]) => [name, attribute.itemSize])));
+  for (const geometry of list) {
+    for (const [name, size] of sizes) {
+      if (!geometry.attributes[name]) geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * size), size));
+    }
+  }
   const merged = mergeGeometries(list, false);
   for (const geometry of list) geometry.dispose();
   return merged;
 }
 
+/** Vertex normals shared by all vertices at one place, so texture seams and part borders don't show as creases. */
+export function computeWeldedNormals(geometry) {
+  const { position } = geometry.attributes;
+  const index = geometry.index?.array ?? Array.from({ length: position.count }, (_, i) => i);
+  const places = new Map();
+  const place = Uint32Array.from({ length: position.count }, (_, i) => {
+    const key = `${Math.round(position.getX(i) * 1e5)} ${Math.round(position.getY(i) * 1e5)} ${Math.round(position.getZ(i) * 1e5)}`;
+    if (!places.has(key)) places.set(key, places.size);
+    return places.get(key);
+  });
+  const sums = Array.from({ length: places.size }, () => new THREE.Vector3());
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < index.length; i += 3) {
+    a.fromBufferAttribute(position, index[i]);
+    b.fromBufferAttribute(position, index[i + 1]).sub(a);
+    c.fromBufferAttribute(position, index[i + 2]).sub(a);
+    b.cross(c);
+    for (let k = 0; k < 3; k += 1) sums[place[index[i + k]]].add(b);
+  }
+  for (const sum of sums) sum.normalize();
+  const normals = new Float32Array(position.count * 3);
+  place.forEach((at, i) => sums[at].toArray(normals, i * 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+}
+
 /** Triangles in a geometry, indexed or not. */
 export const triangleCount = (geometry) => (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
 
-/** `count` entries of `list`, evenly spread from first to last. */
-export function spread(list, count) {
-  if (list.length <= count) return list;
-  return Array.from({ length: count }, (_, i) => list[Math.round((i * (list.length - 1)) / (count - 1))]);
-}
 
 /** Freezes a table and everything in it. */
 export function deepFreeze(value) {

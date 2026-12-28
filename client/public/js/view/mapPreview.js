@@ -1,3 +1,4 @@
+import { routeOffset } from "../route/geometry.js";
 import { prepareCanvas } from "./canvas.js";
 import { MAP_COLORS, rideMapTheme } from "./rideMapTheme.js";
 import { islandShape } from "../world/island.js";
@@ -59,7 +60,7 @@ export function mapFrame(points, width, height, padding = 10) {
 function markerAt(route, distance) {
   for (const marker of route.markers ?? []) {
     if (marker.type !== "climb" && marker.type !== "sprint") continue;
-    const into = route.wrap(distance - marker.distance);
+    const into = routeOffset(route, marker.distance, distance);
     if (into >= 0 && into <= (marker.length ?? 200)) return marker.type;
   }
   return null;

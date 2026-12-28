@@ -106,11 +106,19 @@ const LEVEL_NAMES = { low: "Low", medium: "Medium", high: "High", ultra: "Ultra"
 
 /**
  * The readout's text.
- * @param {{fps: number, worstMs: number, level: string | null, scale: number | null, hitch?: {ms: number, tags: string[]} | null, near?: number}} reading
- *   `level` null for the 2D view, `hitch` the last one (`HitchLog.latest`), `near` the `?impostorNear=` factor (shown when not 1)
+ * @param {{fps: number, worstMs: number, level: string | null, scale: number | null, hitch?: {ms: number, tags: string[]} | null, near?: number, memory?: {heapMb: number|null, glMb: number|null, canvasMb: number|null} | null}} reading
+ *   `level` null for the 2D view, `hitch` the last one (`HitchLog.latest`), `near` the `?impostorNear=` factor (shown when not 1),
+ *   `memory` the JS heap (Chrome only), the GPU's estimate (util/glMemory.js) and the 2D views' canvases, in MB
  */
-export function fpsLine({ fps, worstMs, level, scale, hitch = null, near = 1 }) {
+export function fpsLine({ fps, worstMs, level, scale, hitch = null, near = 1, memory = null }) {
   const rate = `${Math.round(fps)} fps · max ${Math.round(worstMs)} ms`;
   const view = level ? `${LEVEL_NAMES[level] ?? level} · ${Math.round((scale ?? 1) * 100)}%${near !== 1 ? ` · near ×${near}` : ""}` : "2D";
-  return `${rate} · ${view}${hitch ? ` · hitch ${hitch.ms} ms: ${hitch.tags.join("+")}` : ""}`;
+  return `${rate} · ${view}${memoryText(memory)}${hitch ? ` · hitch ${hitch.ms} ms: ${hitch.tags.join("+")}` : ""}`;
+}
+
+/** " · mem JS 85 · GPU 120 · 2D 40 MB": the parts that are known and not zero, "" for none. */
+function memoryText(memory) {
+  if (!memory) return "";
+  const parts = [["JS", memory.heapMb], ["GPU", memory.glMb], ["2D", memory.canvasMb]].filter(([, mb]) => mb > 0).map(([name, mb]) => `${name} ${Math.round(mb)}`);
+  return parts.length ? ` · mem ${parts.join(" · ")} MB` : "";
 }

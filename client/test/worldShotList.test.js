@@ -92,6 +92,11 @@ test("a workbench shot opens workbench.html with its asset, season and time", ()
   assert.equal(urlFor({ name: "w", kind: "workbench", asset: "olive" }, "http://x"), "http://x/workbench.html?asset=olive");
 });
 
+test("a workbench shot may name a quality level, which goes into its address", () => {
+  const [one] = parseShotList(JSON.stringify([{ name: "w", kind: "workbench", asset: "birch", quality: "low" }]));
+  assert.equal(urlFor(one, "http://x"), "http://x/workbench.html?asset=birch&quality=low");
+});
+
 test("a ride shot with a weather previews it through the address", () => {
   const [shot] = parseShotList(JSON.stringify([{ name: "s", kind: "ride", at: 200, weather: "storm" }]));
   assert.equal(urlFor(shot, "http://x"), "http://x/?at=200&weather=storm");

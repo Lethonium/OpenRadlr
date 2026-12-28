@@ -1,3 +1,5 @@
+import { routeOffset } from "../route/geometry.js";
+
 /**
  * Personal milestones shown as a banner while riding: round distances in all
  * (in the rider's unit), every Everest climbed in all, and the first time over
@@ -93,8 +95,8 @@ export class MilestoneWatch {
       const crossed = route.signedGap(last.routeM, top) > 0 && route.signedGap(routeM, top) <= 0;
       const firstSeen = this.#onClimb.get(climb);
       // Where on the climb the rider is now (metres past its foot), or not on it.
-      const along = route.wrap(routeM - marker.distance);
-      if (along <= length && !crossed) {
+      const along = routeOffset(route, marker.distance, routeM);
+      if (along >= 0 && along <= length && !crossed) {
         if (firstSeen === undefined) this.#onClimb.set(climb, along);
       } else {
         this.#onClimb.delete(climb);

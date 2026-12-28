@@ -158,3 +158,9 @@ test("the workbench lists the classic cyclist", () => {
   asset.dispose();
   assert.equal(tracker.live(), 0);
 });
+
+test("the classic rider tans on the forearms and legs too", () => {
+  const look = lookOf(3);
+  const colours = (tan, name) => named(createClassicCyclist({ ...look, tan }).rider.object, name).geometry.attributes.color.array;
+  for (const mesh of ["upper", "thighR", "shinR"]) assert.notDeepEqual(colours(0, mesh), colours(4, mesh));
+});

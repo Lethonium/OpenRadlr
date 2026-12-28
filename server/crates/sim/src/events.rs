@@ -1,16 +1,17 @@
-//! Scheduled events on route worlds: a lobby, then a race or a group ride, then results.
+//! Scheduled events on route worlds: a lobby, then a race, team time trial or group ride, then results.
 //!
 //! [`Events`] sits next to a [`World`]: call [`Events::sync`] after every
 //! `world.tick(dt)`. It reserves the route for the lobby, fills the field with
 //! bots matched to the entrants at the start, shares power in group rides and
 //! decides when the event is over. Time comes in as `now_s` (Unix seconds).
 
-use crate::bot::{pack_levels, DEFAULT_LEVEL_WKG};
+use crate::bot::{pack_levels, BotProfile, DEFAULT_LEVEL_WKG};
+use crate::category::{assign_waves, wave_starts, Category};
 use crate::race::RacePhase;
 use crate::schedule::{Occurrence, Phase, Schedule};
 use crate::sharing::{Flow, Member, Sharing};
 use crate::world::{RiderId, RouteIndex, World};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Power sharing is recomputed once this many seconds have accumulated.
 const SHARE_INTERVAL_S: f64 = 1.0;
@@ -22,6 +23,7 @@ const LATE_JOIN_GAP_M: f64 = 5.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventKind {
     Race,
+    TeamTimeTrial { nth: usize },
     GroupRide,
 }
 
@@ -44,6 +46,8 @@ pub struct EventDef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventError {
     Unknown,
+    InvalidTeam,
+    TeamFull,
     NotOpen,
     Closed,
     NotOnRoute,
@@ -56,6 +60,8 @@ impl EventError {
     pub fn code(self) -> &'static str {
         match self {
             Self::Unknown => "unknown_event",
+            Self::InvalidTeam => "invalid_team",
+            Self::TeamFull => "team_full",
             Self::NotOpen => "event_not_open",
             Self::Closed => "event_closed",
             Self::NotOnRoute => "not_on_route",
@@ -68,6 +74,8 @@ impl std::fmt::Display for EventError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::Unknown => "no such event",
+            Self::InvalidTeam => "enter a team code of 2 to 8 letters or digits",
+            Self::TeamFull => "this team already has six riders",
             Self::NotOpen => "the event's lobby is not open yet",
             Self::Closed => "the event has started and takes no more entrants",
             Self::NotOnRoute => "the event is on another route",
@@ -107,6 +115,32 @@ pub struct EventView {
     pub entered: bool,
     /// The rider's power sharing (group rides).
     pub sharing: Option<Flow>,
+    pub team: Option<TeamStanding>,
+    /// The waves of a race, strongest first; in the lobby as they would start now.
+    pub waves: Vec<WaveView>,
+    /// The rider's wave in a race; before they enter, the category of their level.
+    pub category: Option<Category>,
+}
+
+/// One start of a race.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WaveView {
+    pub category: Category,
+    /// Humans in it.
+    pub riders: usize,
+    /// Seconds to its start; negative once it rides.
+    pub starts_in_s: f64,
+}
+
+/// The viewer's team in the lobby and on the road, or one row in the final standings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TeamStanding {
+    pub code: String,
+    pub riders: Vec<RiderId>,
+    pub pull: Option<RiderId>,
+    pub gap_m: Option<f64>,
+    pub time_s: Option<f64>,
+    pub place: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -114,7 +148,9 @@ pub struct EventResult {
     pub rider_id: RiderId,
     pub name: String,
     pub is_bot: bool,
-    /// Finishing place (races); `None` for a DNF and in group rides.
+    /// The wave of a race the rider started in.
+    pub category: Option<Category>,
+    /// Finishing place in the wave (races); `None` for a DNF and in group rides.
     pub place: Option<usize>,
     /// Race time, or the time a group ride member covered the length; `None` if not finished.
     pub time_s: Option<f64>,
@@ -143,6 +179,7 @@ pub enum EventNotice {
         id: String,
         kind: EventKind,
         results: Vec<EventResult>,
+        teams: Vec<TeamStanding>,
         /// Whether any human took part (bots-only events finish quietly).
         announce: bool,
     },
@@ -161,6 +198,9 @@ struct Entrant {
     name: String,
     is_bot: bool,
     mass_kg: f64,
+    team: Option<String>,
+    /// In a race: the category entered, from the start on the wave ridden in.
+    category: Option<Category>,
     start_odometer: f64,
     distance_m: f64,
     energy_j: f64,
@@ -204,6 +244,11 @@ pub struct Events {
     synced: bool,
 }
 
+/// A rider's riding level in W/kg.
+fn level_of(world: &World, id: RiderId) -> f64 {
+    world.rider(id).and_then(|r| r.level_wkg).unwrap_or(DEFAULT_LEVEL_WKG)
+}
+
 impl Entrant {
     fn of(world: &World, id: RiderId) -> Option<Self> {
         let rider = world.rider(id)?;
@@ -212,6 +257,8 @@ impl Entrant {
             name: rider.name.clone(),
             is_bot: rider.is_bot(),
             mass_kg: rider.mass_kg,
+            team: None,
+            category: None,
             start_odometer: rider.odometer,
             distance_m: 0.0,
             energy_j: 0.0,
@@ -237,6 +284,7 @@ impl Entrant {
             rider_id: self.id,
             name: self.name.clone(),
             is_bot: self.is_bot,
+            category: self.category,
             place,
             time_s,
             distance_m: self.distance_m,
@@ -262,8 +310,101 @@ impl Active {
         }
     }
 
+    // Joining keeps the trial field grouped by code, in join order within each team.
+    fn teams(&self) -> impl Iterator<Item = &[Entrant]> {
+        self.entrants.chunk_by(|a, b| a.team == b.team)
+    }
+
+    // Live gaps compare the Nth riders. Once a team has a time, its marker stays on the line.
+    // Final results omit the live pull and gap.
+    fn standings(&self, kind: EventKind, finish_m: Option<f64>) -> Vec<TeamStanding> {
+        let EventKind::TeamTimeTrial { nth } = kind else {
+            return Vec::new();
+        };
+        let live = self.stage == Stage::Running && finish_m.is_some();
+        let mut standings = Vec::new();
+        for team in self.teams() {
+            let mut times: Vec<_> = team.iter().filter_map(|e| e.covered_at_s).collect();
+            times.sort_by(f64::total_cmp);
+            let mut riding: Vec<_> = team.iter().filter(|e| !e.frozen && !e.gone).collect();
+            riding.sort_by(|a, b| b.distance_m.total_cmp(&a.distance_m));
+            let time_s = nth.checked_sub(1).and_then(|i| times.get(i)).copied();
+            let scoring = nth.checked_sub(times.len() + 1).and_then(|i| riding.get(i));
+            let progress = if time_s.is_some() {
+                finish_m
+            } else {
+                scoring.map(|e| e.distance_m)
+            };
+            let pulling = live && scoring.is_some();
+            standings.push((
+                progress,
+                TeamStanding {
+                    code: team[0].team.clone().unwrap_or_default(),
+                    riders: team.iter().map(|e| e.id).collect(),
+                    pull: riding.first().filter(|_| pulling).map(|e| e.id),
+                    gap_m: None,
+                    time_s,
+                    place: None,
+                },
+            ));
+        }
+        standings.sort_by(|a, b| {
+            a.1.time_s
+                .unwrap_or(f64::INFINITY)
+                .total_cmp(&b.1.time_s.unwrap_or(f64::INFINITY))
+        });
+        let leader = standings
+            .iter()
+            .filter_map(|(distance, _)| *distance)
+            .max_by(f64::total_cmp);
+        let mut last = None;
+        let mut place = 0;
+        standings
+            .into_iter()
+            .enumerate()
+            .map(|(i, (distance, mut team))| {
+                if team.time_s.is_some() {
+                    if team.time_s != last {
+                        place = i + 1;
+                        last = team.time_s;
+                    }
+                    team.place = Some(place);
+                } else if live {
+                    team.gap_m = leader.zip(distance).map(|(lead, d)| lead - d);
+                }
+                team
+            })
+            .collect()
+    }
+
     fn humans(&self) -> impl Iterator<Item = &Entrant> {
         self.entrants.iter().filter(|e| !e.is_bot && !e.gone)
+    }
+
+    /// The wave each human of a race starts in; once it runs, the one they started in.
+    fn waves(&self) -> BTreeMap<RiderId, Category> {
+        let entered: Vec<_> = self.humans().filter_map(|e| Some((e.id, e.category?))).collect();
+        match self.stage {
+            Stage::Lobby => assign_waves(&entered),
+            Stage::Running => entered.into_iter().collect(),
+        }
+    }
+
+    fn wave_views(&self, now_s: f64) -> Vec<WaveView> {
+        let waves = self.waves();
+        // Also a wave whose last human left still holds its place in the order of starts.
+        let mut started: BTreeSet<Category> = waves.values().copied().collect();
+        if self.stage == Stage::Running {
+            started.extend(self.entrants.iter().filter_map(|e| e.category));
+        }
+        wave_starts(&started)
+            .into_iter()
+            .map(|(category, after_s)| WaveView {
+                category,
+                riders: waves.values().filter(|&&c| c == category).count(),
+                starts_in_s: self.starts_at_s + after_s - now_s,
+            })
+            .collect()
     }
 
     fn has(&self, id: RiderId) -> bool {
@@ -308,16 +449,20 @@ impl Active {
             let Some(rider) = world.rider(e.id) else {
                 continue;
             };
+            // Pedalling on the line while the waves ahead start is not part of the race.
+            if rider.waits_for_wave(world.race(def.route).elapsed_s()) {
+                continue;
+            }
             e.distance_m = rider.odometer - e.start_odometer;
             e.energy_j += rider.power * dt;
             e.time_s += dt;
             match def.kind {
                 EventKind::Race => e.frozen = rider.race_finished,
-                EventKind::GroupRide if e.distance_m >= length_m => {
+                EventKind::GroupRide | EventKind::TeamTimeTrial { .. } if e.distance_m >= length_m => {
                     e.covered_at_s = Some(self.elapsed_s);
                     e.frozen = true;
                 }
-                EventKind::GroupRide => {}
+                EventKind::GroupRide | EventKind::TeamTimeTrial { .. } => {}
             }
         }
     }
@@ -384,6 +529,11 @@ impl Events {
             };
             if active.stage == Stage::Lobby && now_s >= active.starts_at_s {
                 self.start(i, world);
+                if matches!(self.defs[i].kind, EventKind::TeamTimeTrial { .. }) {
+                    // This tick moved the lobby riders before they lined up. Start the clock at zero.
+                    self.step(i, world, now_s, 0.0);
+                    continue;
+                }
             }
             if self.active[i].as_ref().is_some_and(|a| a.stage == Stage::Running) {
                 self.step(i, world, now_s, dt);
@@ -427,21 +577,46 @@ impl Events {
             return;
         };
         active.entrants.retain(|e| world.rider(e.id).is_some());
-        let levels: Vec<f64> = active
-            .humans()
-            .map(|e| world.rider(e.id).and_then(|r| r.level_wkg).unwrap_or(DEFAULT_LEVEL_WKG))
-            .collect();
-        let humans = levels.len();
-        let (count, levels) = if humans == 0 {
-            (world.config().max_event_bots / 2, Vec::new())
+        if let EventKind::TeamTimeTrial { nth } = self.defs[i].kind {
+            // Only complete teams line up. Never fill a team with bots.
+            for team in active.teams() {
+                for e in team {
+                    if team.len() < nth {
+                        world.lock_turns(e.id, false);
+                    } else {
+                        world.set_draft_team(e.id, Some(team[0].id));
+                    }
+                }
+            }
+            active
+                .entrants
+                .retain(|e| world.rider(e.id).is_some_and(|r| r.draft_team.is_some()));
         } else {
-            (
-                (world.config().bots_per_entrant * humans).min(world.config().max_event_bots),
-                pack_levels(&levels),
-            )
-        };
-        for id in world.spawn_event_bots(route, count, &levels) {
-            active.entrants.extend(Entrant::of(world, id));
+            // Each wave gets a field of its own; a group ride and a race without humans are one field.
+            let waves = active.waves();
+            for e in &mut active.entrants {
+                e.category = waves.get(&e.id).copied();
+            }
+            let mut fields: BTreeMap<Option<Category>, Vec<f64>> = BTreeMap::new();
+            for e in active.humans() {
+                fields.entry(e.category).or_default().push(level_of(world, e.id));
+            }
+            let most = world.config().max_event_bots;
+            if fields.is_empty() {
+                for id in world.spawn_event_bots(route, most / 2, &[], BotProfile::SPREAD_WKG) {
+                    active.entrants.extend(Entrant::of(world, id));
+                }
+            }
+            let most_each = most / fields.len().max(1);
+            for (category, levels) in fields {
+                let count = (world.config().bots_per_entrant * levels.len()).min(most_each);
+                let spread = category.map_or(BotProfile::SPREAD_WKG, Category::band);
+                for id in world.spawn_event_bots(route, count, &pack_levels(&levels), spread) {
+                    active
+                        .entrants
+                        .extend(Entrant::of(world, id).map(|e| Entrant { category, ..e }));
+                }
+            }
         }
 
         let ids: Vec<RiderId> = active.entrants.iter().map(|e| e.id).collect();
@@ -454,14 +629,21 @@ impl Events {
                     EventLength::Distance(m) => (m / world.route(route).length()).round() as u32,
                 };
                 let laps = laps.clamp(1, world.config().max_race_laps.max(1));
-                world.start_scheduled_race(route, laps, &ids).is_ok()
+                let waves = active
+                    .entrants
+                    .iter()
+                    .filter_map(|e| Some((e.id, e.category?)))
+                    .collect();
+                world.start_race_in_waves(route, laps, &ids, &waves).is_ok()
             }
-            EventKind::GroupRide => {
+            EventKind::GroupRide | EventKind::TeamTimeTrial { .. } => {
                 // A manual race still running on the route stops for the ride.
                 world.complete_race(route);
                 behind = world.line_up(route, &ids);
-                for &id in &ids {
-                    world.set_group_ride(id, true);
+                if self.defs[i].kind == EventKind::GroupRide {
+                    for &id in &ids {
+                        world.set_group_ride(id, true);
+                    }
                 }
                 true
             }
@@ -509,6 +691,14 @@ impl Events {
                     ended
                 }
             }
+            EventKind::TeamTimeTrial { nth } => {
+                // Done when every team has a time or can no longer get one.
+                now_s >= active.ends_at_s
+                    || active.teams().all(|team| {
+                        let finished = team.iter().filter(|e| e.frozen).count();
+                        finished >= nth || team.iter().filter(|e| !e.gone || e.frozen).count() < nth
+                    })
+            }
             EventKind::GroupRide => {
                 active.share(world, &tuning, dt);
                 let mut humans = active.humans().peekable();
@@ -535,37 +725,42 @@ impl Events {
                     .iter()
                     .filter(|e| !e.is_bot || world.rider(e.id).is_some())
                 {
-                    let position = finished.iter().position(|r| r.rider_id == e.id);
-                    results.push((
-                        position,
-                        e.result(position.map(|p| p + 1), position.map(|p| finished[p].time_s)),
-                    ));
+                    // Places count within the wave, whose finishers are in order here.
+                    let mut wave = finished.iter().filter(|r| r.category == e.category).zip(1..);
+                    let done = wave.find(|(r, _)| r.rider_id == e.id);
+                    results.push(e.result(done.map(|(_, place)| place), done.map(|(r, _)| r.time_s)));
                 }
-                results.sort_by(|a, b| match (a.0, b.0) {
-                    (Some(x), Some(y)) => x.cmp(&y),
-                    (Some(_), None) => std::cmp::Ordering::Less,
-                    (None, Some(_)) => std::cmp::Ordering::Greater,
-                    (None, None) => b.1.distance_m.total_cmp(&a.1.distance_m),
+                results.sort_by(|a, b| {
+                    let in_wave = match (a.place, b.place) {
+                        (Some(x), Some(y)) => x.cmp(&y),
+                        (Some(_), None) => std::cmp::Ordering::Less,
+                        (None, Some(_)) => std::cmp::Ordering::Greater,
+                        (None, None) => b.distance_m.total_cmp(&a.distance_m),
+                    };
+                    a.category.cmp(&b.category).then(in_wave)
                 });
             }
-            EventKind::GroupRide => {
+            EventKind::GroupRide | EventKind::TeamTimeTrial { .. } => {
                 for e in active
                     .entrants
                     .iter()
                     .filter(|e| !e.is_bot || world.rider(e.id).is_some())
                 {
-                    results.push((None, e.result(None, e.covered_at_s)));
+                    results.push(e.result(None, e.covered_at_s));
                 }
-                results.sort_by(|a, b| match (a.1.time_s, b.1.time_s) {
+                results.sort_by(|a, b| match (a.time_s, b.time_s) {
                     (Some(x), Some(y)) => x.total_cmp(&y),
                     (Some(_), None) => std::cmp::Ordering::Less,
                     (None, Some(_)) => std::cmp::Ordering::Greater,
-                    (None, None) => b.1.distance_m.total_cmp(&a.1.distance_m),
+                    (None, None) => b.distance_m.total_cmp(&a.distance_m),
                 });
             }
         }
         let announce = active.entrants.iter().any(|e| !e.is_bot);
         for e in &active.entrants {
+            if e.team.is_some() {
+                world.set_draft_team(e.id, None);
+            }
             world.set_group_ride(e.id, false);
             world.set_power_adjust(e.id, 0.0);
             world.lock_turns(e.id, false);
@@ -582,7 +777,8 @@ impl Events {
             route: def.route,
             id: def.id.clone(),
             kind: def.kind,
-            results: results.into_iter().map(|(_, r)| r).collect(),
+            results,
+            teams: active.standings(def.kind, None),
             announce,
         });
         self.done[i] = Some(active.index);
@@ -590,6 +786,37 @@ impl Events {
 
     /// Enters a rider in the event `id`: in its lobby, or late in a running group ride.
     pub fn join(&mut self, world: &mut World, rider: RiderId, id: &str, now_s: f64) -> Result<(), EventError> {
+        self.join_team(world, rider, id, now_s, None)
+    }
+
+    /// [`Events::join`] a race in a stronger category than the rider's own; a weaker one is ignored.
+    pub fn join_race_up(
+        &mut self,
+        world: &mut World,
+        rider: RiderId,
+        id: &str,
+        now_s: f64,
+        category: Category,
+    ) -> Result<(), EventError> {
+        self.join(world, rider, id, now_s)?;
+        for (def, active) in self.defs.iter().zip(&mut self.active) {
+            let entrants = active.iter_mut().filter(|a| def.id == id && a.stage == Stage::Lobby);
+            for e in entrants.flat_map(|a| &mut a.entrants).filter(|e| e.id == rider) {
+                e.category = e.category.map(|_| category.min(Category::of(level_of(world, rider))));
+            }
+        }
+        Ok(())
+    }
+
+    /// The optional team code is required only for a team time trial.
+    pub fn join_team(
+        &mut self,
+        world: &mut World,
+        rider: RiderId,
+        id: &str,
+        now_s: f64,
+        team: Option<&str>,
+    ) -> Result<(), EventError> {
         let i = self.defs.iter().position(|d| d.id == id).ok_or(EventError::Unknown)?;
         if world.is_seated(rider) {
             return Err(EventError::InVehicle);
@@ -623,8 +850,20 @@ impl Events {
             return Err(EventError::NotOnRoute);
         };
         match (active.stage, kind) {
-            (Stage::Lobby, _) => {}
-            (Stage::Running, EventKind::Race) => return Err(EventError::Closed),
+            (Stage::Lobby, EventKind::TeamTimeTrial { .. }) => {
+                let code = team.unwrap_or_default().trim();
+                if !(2..=8).contains(&code.len()) || !code.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                    return Err(EventError::InvalidTeam);
+                }
+                let code = code.to_ascii_uppercase();
+                if active.humans().filter(|e| e.team.as_ref() == Some(&code)).count() >= 6 {
+                    return Err(EventError::TeamFull);
+                }
+                entrant.team = Some(code);
+            }
+            (Stage::Lobby, EventKind::Race) => entrant.category = Some(Category::of(level_of(world, rider))),
+            (Stage::Lobby, EventKind::GroupRide) => {}
+            (Stage::Running, EventKind::Race | EventKind::TeamTimeTrial { .. }) => return Err(EventError::Closed),
             (Stage::Running, EventKind::GroupRide) => {
                 let last = active
                     .members(world)
@@ -643,29 +882,40 @@ impl Events {
         world.lock_turns(rider, true);
         active.entrants.retain(|e| e.id != rider);
         active.entrants.push(entrant);
+        if matches!(kind, EventKind::TeamTimeTrial { .. }) {
+            active.entrants.sort_by(|a, b| a.team.cmp(&b.team));
+        }
         if start_now {
             self.start(i, world);
         }
         Ok(())
     }
 
-    /// Withdraws a rider from the event they entered (no result).
+    /// Withdraws a rider. A trial keeps its starting roster and any completed crossings.
     pub fn leave(&mut self, world: &mut World, rider: RiderId) {
         for (i, slot) in self.active.iter_mut().enumerate() {
             let Some(active) = slot.as_mut().filter(|a| a.has(rider)) else {
                 continue;
             };
-            active.remove(rider);
             world.lock_turns(rider, false);
             if active.stage == Stage::Running {
                 match self.defs[i].kind {
                     EventKind::Race => world.leave_race(rider),
+                    EventKind::TeamTimeTrial { .. } => {
+                        // Preserve the roster and any crossing the team has already earned.
+                        world.set_draft_team(rider, None);
+                        if let Some(e) = active.entrants.iter_mut().find(|e| e.id == rider) {
+                            e.gone = true;
+                        }
+                        continue;
+                    }
                     EventKind::GroupRide => {
                         world.set_group_ride(rider, false);
                         active.reset_sharing(world);
                     }
                 }
             }
+            active.remove(rider);
         }
     }
 
@@ -689,11 +939,21 @@ impl Events {
     /// The event in its lobby or running on the rider's route.
     pub fn view_for(&self, world: &World, rider: RiderId, now_s: f64) -> Option<EventView> {
         let route = world.rider(rider)?.route;
-        let (def, active) = self
-            .defs
+        let (i, active) = self
+            .active
             .iter()
-            .zip(&self.active)
-            .find_map(|(def, active)| active.as_ref().filter(|_| def.route == route).map(|a| (def, a)))?;
+            .enumerate()
+            .find_map(|(i, active)| active.as_ref().filter(|_| self.defs[i].route == route).map(|a| (i, a)))?;
+        let def = &self.defs[i];
+        let entered = active.has(rider);
+        let team = if entered && matches!(def.kind, EventKind::TeamTimeTrial { .. }) {
+            active
+                .standings(def.kind, Some(self.length_m(i, world)))
+                .into_iter()
+                .find(|t| t.riders.contains(&rider))
+        } else {
+            None
+        };
         Some(EventView {
             id: def.id.clone(),
             name: def.name.clone(),
@@ -705,9 +965,21 @@ impl Events {
             starts_in_s: active.starts_at_s - now_s,
             length: def.length,
             entrants: active.humans().map(|e| (e.id, e.name.clone())).collect(),
-            entered: active.has(rider),
+            entered,
             sharing: active.flows.get(&rider).cloned(),
+            team,
+            waves: active.wave_views(now_s),
+            category: (def.kind == EventKind::Race).then(|| {
+                let wave = active.waves().get(&rider).copied();
+                wave.unwrap_or_else(|| Category::of(level_of(world, rider)))
+            }),
         })
+    }
+
+    pub fn is_group_ride(&self, id: &str) -> bool {
+        self.defs
+            .iter()
+            .any(|def| def.id == id && def.kind == EventKind::GroupRide)
     }
 
     /// The next occurrence of each event.
@@ -837,6 +1109,175 @@ mod tests {
         }
     }
 
+    fn trial(nth: usize) -> Rig {
+        let mut rig = Rig::new(vec![EventDef {
+            kind: EventKind::TeamTimeTrial { nth },
+            length: EventLength::Distance(100.0),
+            ..race_def()
+        }]);
+        rig.now = 199.0;
+        rig.tick(&[]);
+        rig
+    }
+
+    impl Rig {
+        fn enter_team(&mut self, code: &str) -> RiderId {
+            let id = self.human(code, 3.0);
+            self.events
+                .join_team(&mut self.world, id, "race", self.now, Some(code))
+                .unwrap();
+            id
+        }
+    }
+
+    #[test]
+    fn trial_lobby_requires_a_code_and_limits_each_team_to_six() {
+        let mut rig = trial(2);
+        let id = rig.human("Me", 3.0);
+        assert_eq!(
+            rig.events.join(&mut rig.world, id, "race", rig.now),
+            Err(EventError::InvalidTeam)
+        );
+        for code in ["", "!!", "LONGCODE1"] {
+            assert_eq!(
+                rig.events.join_team(&mut rig.world, id, "race", rig.now, Some(code)),
+                Err(EventError::InvalidTeam)
+            );
+        }
+        for _ in 0..6 {
+            rig.enter_team("blue");
+        }
+        assert_eq!(
+            rig.events.join_team(&mut rig.world, id, "race", rig.now, Some("BLUE")),
+            Err(EventError::TeamFull)
+        );
+        assert!(!rig.world.rider(id).unwrap().turns_locked);
+    }
+
+    #[test]
+    fn trial_starts_complete_teams_only_and_closes_entry() {
+        let mut rig = trial(2);
+        let a = rig.enter_team("AA");
+        let b = rig.enter_team("aa");
+        let solo = rig.enter_team("BB");
+        rig.now = 300.0;
+        rig.tick(&[]);
+        let team = rig.world.rider(a).unwrap().draft_team;
+        assert!(team.is_some());
+        assert_eq!(rig.world.rider(b).unwrap().draft_team, team);
+        assert!(!rig.world.rider(solo).unwrap().turns_locked);
+        assert!(bot_levels(&rig.world).is_empty());
+        assert_eq!(
+            rig.events.join_team(&mut rig.world, solo, "race", rig.now, Some("AA")),
+            Err(EventError::Closed)
+        );
+    }
+
+    #[test]
+    fn trial_scores_the_third_crossing_even_if_the_fourth_rider_stops() {
+        let mut rig = trial(3);
+        let fast = rig.enter_team("ONE");
+        let middle = rig.enter_team("ONE");
+        let third = rig.enter_team("ONE");
+        let slow = rig.enter_team("ONE");
+        let others = [rig.enter_team("TWO"), rig.enter_team("TWO"), rig.enter_team("TWO")];
+        rig.now = 300.0;
+        let power = [
+            (fast, 600.0),
+            (middle, 450.0),
+            (third, 300.0),
+            (others[0], 180.0),
+            (others[1], 180.0),
+            (others[2], 180.0),
+        ];
+        rig.run_to(307.0, &power);
+        let view = rig.events.view_for(&rig.world, others[0], rig.now).unwrap();
+        let team = view.team.unwrap();
+        assert!(team.gap_m.unwrap() > 0.0);
+        assert_eq!(
+            rig.events
+                .view_for(&rig.world, slow, rig.now)
+                .unwrap()
+                .team
+                .unwrap()
+                .pull,
+            Some(fast)
+        );
+        rig.run_to(350.0, &power);
+        let Some(EventNotice::Finished { results, teams, .. }) = rig.finished() else {
+            panic!("no finish")
+        };
+        let time = |id| results.iter().find(|r| r.rider_id == id).unwrap().time_s;
+        assert!(time(third).is_some() && time(third) > time(middle));
+        assert_eq!(time(slow), None);
+        assert_eq!(teams.len(), 2);
+        assert_eq!(teams[0].code, "ONE");
+        assert_eq!(teams[0].time_s, time(third));
+        assert_eq!(teams[0].place, Some(1));
+        assert_eq!(teams[1].place, Some(2));
+        assert!(rig.world.riders().all(|r| r.draft_team.is_none() && !r.turns_locked));
+    }
+
+    #[test]
+    fn the_trial_gap_stays_relative_to_the_winner_after_their_finish() {
+        let mut rig = trial(2);
+        let (a, b) = (rig.enter_team("AA"), rig.enter_team("AA"));
+        let (c, d) = (rig.enter_team("BB"), rig.enter_team("BB"));
+        rig.now = 300.0;
+        rig.run_to(320.0, &[(a, 500.0), (b, 500.0), (c, 100.0)]);
+        assert!(rig
+            .events
+            .view_for(&rig.world, a, rig.now)
+            .unwrap()
+            .team
+            .unwrap()
+            .time_s
+            .is_some());
+        let chasing = rig.events.view_for(&rig.world, d, rig.now).unwrap().team.unwrap();
+        assert!(chasing.gap_m.unwrap() >= 100.0);
+        rig.now = 600.0;
+        rig.tick(&[]);
+        let Some(EventNotice::Finished { teams, .. }) = rig.finished() else {
+            panic!("no finish")
+        };
+        assert_eq!(teams[1].code, "BB");
+        assert_eq!(teams[1].time_s, None);
+        assert_eq!(teams[1].pull, None);
+    }
+
+    #[test]
+    fn a_finisher_still_counts_if_they_disconnect_while_waiting_for_the_team() {
+        let mut rig = trial(2);
+        let (a, b) = (rig.enter_team("AA"), rig.enter_team("AA"));
+        rig.now = 300.0;
+        rig.run_to(320.0, &[(a, 500.0)]);
+        rig.events.rider_gone(&mut rig.world, a);
+        rig.world.leave(a);
+        rig.run_to(350.0, &[(b, 400.0)]);
+        let Some(EventNotice::Finished { teams, results, .. }) = rig.finished() else {
+            panic!("no finish")
+        };
+        assert_eq!(teams[0].place, Some(1));
+        assert_eq!(teams[0].time_s, results[1].time_s);
+    }
+
+    #[test]
+    fn a_trial_team_cannot_lower_the_threshold_by_withdrawing() {
+        let mut rig = trial(2);
+        let a = rig.enter_team("AA");
+        let b = rig.enter_team("AA");
+        rig.now = 300.0;
+        rig.tick(&[]);
+        rig.events.leave(&mut rig.world, a);
+        assert!(rig.world.rider(a).unwrap().draft_team.is_none());
+        rig.tick(&[(b, 250.0)]);
+        let Some(EventNotice::Finished { teams, .. }) = rig.finished() else {
+            panic!("no finish")
+        };
+        assert_eq!(teams[0].place, None);
+        assert_eq!(teams[0].time_s, None);
+    }
+
     fn bot_levels(world: &World) -> Vec<f64> {
         world
             .riders()
@@ -897,6 +1338,128 @@ mod tests {
         assert!(mine.distance_m >= LAP_M);
         assert!(results.iter().any(|r| r.is_bot));
         assert!(!rig.world.rider(me).unwrap().turns_locked);
+    }
+
+    /// A race about to start with riders of these levels in its lobby.
+    fn race_lobby(levels: &[f64]) -> (Rig, Vec<RiderId>) {
+        let mut rig = Rig::new(vec![race_def()]);
+        let ids: Vec<RiderId> = levels.iter().map(|&level| rig.human("Rider", level)).collect();
+        rig.run_to(200.0, &[]);
+        for &id in &ids {
+            rig.events.join(&mut rig.world, id, "race", rig.now).unwrap();
+        }
+        (rig, ids)
+    }
+
+    fn category_of(rig: &Rig, id: RiderId) -> Option<Category> {
+        rig.events.view_for(&rig.world, id, rig.now).unwrap().category
+    }
+
+    #[test]
+    fn the_lobby_shows_each_rider_their_wave_and_when_it_starts() {
+        let (mut rig, ids) = race_lobby(&[3.5, 3.6, 2.0, 2.1, 2.2]);
+        let onlooker = rig.human("Cara", 4.5);
+        let view = rig.events.view_for(&rig.world, ids[2], rig.now).unwrap();
+        let waves: Vec<_> = view
+            .waves
+            .iter()
+            .map(|w| (w.category, w.riders, (w.starts_in_s - view.starts_in_s).round()))
+            .collect();
+        assert_eq!(waves, [(Category::B, 2, 0.0), (Category::D, 3, 15.0)]);
+        assert_eq!(view.category, Some(Category::D));
+        assert_eq!(category_of(&rig, onlooker), Some(Category::A));
+    }
+
+    #[test]
+    fn a_rider_can_race_up_but_not_down() {
+        let (mut rig, ids) = race_lobby(&[2.8, 2.8, 3.5, 3.5]);
+        rig.events
+            .join_race_up(&mut rig.world, ids[0], "race", rig.now, Category::B)
+            .unwrap();
+        rig.events
+            .join_race_up(&mut rig.world, ids[2], "race", rig.now, Category::D)
+            .unwrap();
+        assert_eq!(
+            rig.events.active[0].as_ref().unwrap().entrants[0].category,
+            Some(Category::B)
+        );
+        assert_eq!(category_of(&rig, ids[2]), Some(Category::B));
+    }
+
+    #[test]
+    fn a_later_wave_is_held_on_the_line_until_its_start() {
+        let (mut rig, ids) = race_lobby(&[3.5, 3.5, 2.8, 2.8]);
+        let power: Vec<_> = ids.iter().map(|&id| (id, 200.0)).collect();
+        rig.run_to(310.0, &power);
+        assert!(rig.world.rider(ids[0]).unwrap().speed > 3.0);
+        assert_eq!(rig.world.rider(ids[2]).unwrap().speed, 0.0);
+        rig.run_to(320.0, &power);
+        assert!(rig.world.rider(ids[2]).unwrap().speed > 3.0);
+    }
+
+    #[test]
+    fn a_rider_who_leaves_before_their_wave_starts_rides_off() {
+        let (mut rig, ids) = race_lobby(&[3.5, 3.5, 2.8, 2.8]);
+        rig.run_to(302.0, &[]);
+        rig.events.leave(&mut rig.world, ids[2]);
+        rig.run_to(308.0, &[(ids[2], 200.0)]);
+        assert!(rig.world.rider(ids[2]).unwrap().speed > 1.0);
+    }
+
+    #[test]
+    fn each_wave_races_bots_of_its_own_level() {
+        let (mut rig, _) = race_lobby(&[4.5, 4.5, 2.0, 2.0]);
+        rig.run_to(301.0, &[]);
+        let bots = |category| {
+            let field = rig.events.active[0].as_ref().unwrap().entrants.iter();
+            let ids: Vec<RiderId> = field
+                .filter(|e| e.is_bot && e.category == Some(category))
+                .map(|e| e.id)
+                .collect();
+            ids.iter()
+                .map(|&id| match &rig.world.rider(id).unwrap().controller {
+                    Controller::Bot(brain) => brain.profile().ftp_wkg,
+                    Controller::Human { .. } => panic!("not a bot"),
+                })
+                .collect::<Vec<_>>()
+        };
+        let (strong, easy) = (bots(Category::A), bots(Category::D));
+        assert_eq!((strong.len(), easy.len()), (8, 8));
+        assert!(strong.iter().all(|&l| l >= 4.0), "{strong:?}");
+        assert!(easy.iter().all(|&l| l <= 2.5), "{easy:?}");
+    }
+
+    #[test]
+    fn results_count_places_and_time_within_the_wave() {
+        let (mut rig, ids) = race_lobby(&[3.5, 3.5, 2.0, 2.0]);
+        rig.run_to(301.0, &[]);
+        rig.remove_bots();
+        let power = [(ids[0], 250.0), (ids[1], 245.0), (ids[2], 250.0), (ids[3], 150.0)];
+        while rig.finished().is_none() && rig.now < 1500.0 {
+            rig.tick(&power);
+        }
+        let Some(EventNotice::Finished { results, .. }) = rig.finished() else {
+            panic!("no finish")
+        };
+        let humans: Vec<_> = results.iter().map(|r| (r.rider_id, r.category, r.place)).collect();
+        let (b, d) = (Some(Category::B), Some(Category::D));
+        assert_eq!(
+            humans,
+            [
+                (ids[0], b, Some(1)),
+                (ids[1], b, Some(2)),
+                (ids[2], d, Some(1)),
+                (ids[3], d, Some(2))
+            ]
+        );
+        // The same power, 15 seconds later: about the same time and the same average.
+        let time = |i: usize| results[i].time_s.unwrap();
+        assert!((time(0) - time(2)).abs() < 12.0, "{} {}", time(0), time(2));
+        assert!(
+            (results[2].avg_wkg - 250.0 / 70.0).abs() < 0.05,
+            "{}",
+            results[2].avg_wkg
+        );
     }
 
     #[test]

@@ -72,7 +72,6 @@ export const winter = Object.freeze({
       offset: Object.freeze([2.6, 0.16, 1.35]),
       puffRadius: Object.freeze([0.72, 0.5]),
       squash: Object.freeze([0.34, 0.9]),
-      segments: Object.freeze([5, 10]),
     }),
   }),
   rock: Object.freeze([0.45, 0.47, 0.5]),

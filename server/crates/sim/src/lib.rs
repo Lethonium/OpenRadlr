@@ -12,6 +12,7 @@
 
 pub mod bot;
 pub mod calibration;
+pub mod category;
 pub mod drafting;
 pub mod events;
 pub mod names;

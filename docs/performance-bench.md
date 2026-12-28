@@ -61,6 +61,26 @@ The dev machine can start runs on a device and get the reports back, with nobody
    warnings, and waits for the next. Reports are also kept in `~/.cache/openradlr/bench/<device>-<id>.txt` (and the
    frames as `.json`).
 
+## Remote shots
+
+The same relay lets a fast device render screenshots and clips of the 3D world for the landing page and promos
+(software GL on the dev machine needs minutes per frame; a laptop with a GPU renders Ultra in real time). On the device,
+open `https://dev.openradlr.com/?shot=mac` (any name) and leave it in front, awake and plugged in. Then queue a shot:
+
+```sh
+curl -s -X POST $R/command -d '{"device":"mac","mode":"shot","query":"at=4800",
+  "storage":{"openride.quality":"ultra","openride.qualityAuto":"0","openride.camera":"drone","openride.time":"golden",
+             "openradlr.look":{"kit":"road","bike":"road","primary":"#f2c200","secondary":"#15161a"}},
+  "steps":[{"click":"#use-simulated"},{"click":"#join"},{"waitFor":"#world-wrap"},{"power":288},{"wait":9000},
+           {"still":"hero"},{"record":"ride","seconds":5,"fps":30,"bitrate":16000000}]}'
+```
+
+The page writes `storage` (only those keys, put back afterwards), reloads into the query, runs the steps
+(`click`, `fill`, `waitFor`, `waitHidden`, `wait`, `key`, `power`, `view` [kind, id], `still` name, `record` name with
+`seconds`, `fps`, `bitrate`) and posts the files in its report: `~/.cache/openradlr/bench/<device>-<id>.json` holds
+them base64 encoded under `files`. Stills and clips are the 3D canvas only, without the HUD. A shot answers the app's
+questions with yes, so each join drops the unfinished ride the last shot left on the device.
+
 ## What it does
 
 Each variant runs on a fresh page (the run is kept in `sessionStorage` and the page reloads in between): it builds
@@ -75,7 +95,7 @@ off and nothing steps the level down, so the work per frame stays the level's ow
 ```
 level   fps   p50   p95   p99   max  stut   cpu   gpu  load  calls   tris  ready
 low     60   16.7  17.1  18.0    24     0   3.1   8.2   49%    180   210k   4.2s
-        drawn 1280x800 · 1.5 km p95 17.1 stut 0 · 5.0 km p95 17.2 stut 0 · 8.0 km p95 17.0 stut 0
+        drawn 1280x800 · mem JS 212 · GPU 389 MB · 1.5 km p95 17.1 stut 0 · 5.0 km p95 17.2 stut 0 · 8.0 km p95 17.0 stut 0
 ```
 
 - **fps**: `60` when p95 ≤ 20 ms, p99 ≤ 34 ms and not one stutter; `30` when p95 ≤ 36 ms and no stutter;
@@ -91,6 +111,11 @@ low     60   16.7  17.1  18.0    24     0   3.1   8.2   49%    180   210k   4.2s
 - **calls / tris**: draw calls and triangles per frame before the post chain; **ready**: seconds from the page's
   start until the world was ready.
 - **drawn**: the scene's resolution in device pixels.
+- **mem**: the most memory the level held. **JS** is the page's JavaScript heap where the browser tells it (Chrome;
+  rounded coarsely unless Chrome runs with `--enable-precise-memory-info`); **GPU** is an estimate, the WebGL
+  allocations counted as they happen (`util/glMemory.js`: buffers, textures with their mip levels, render buffers),
+  which drivers pad. Typed arrays (the world's plan) and canvases are in neither. In a ride, View > Frame rate shows
+  the same live, plus the 2D views' canvases (`2D`).
 - **stutters after**: what the frame before each stutter did, tallied: `upload` (geometry sent to the GPU),
   `texture`, `shaders` (compiled mid-ride), `resize`, `rebuild`, or `?` (nothing counted: the GPU itself, a garbage
   collection, the browser).
@@ -106,3 +131,36 @@ for the same window shape.
 On a Mac, GPU times are soft: Apple GPUs clock down when a frame has time to spare, so the measured time drifts
 towards the budget. For firm numbers quit Chrome and start it uncapped:
 `open -a "Google Chrome" --args --disable-frame-rate-limit --disable-gpu-vsync`.
+
+## Film recordings
+
+Video mode (#174) plays the world as a video recorded ahead of time on a fast device. The bench page records it frame
+by frame, so the device's frame rate does not matter: every frame waits until the world is fully built, then goes to
+a WebCodecs H.264 encoder (no B-frames; JPEG frames where the browser has no H.264 encoder). Riders, lemons,
+highlights, the crowd and weather are left out (drawn live over the video); the boards stand with blank faces (their
+posters are drawn over the video). A route has as many frames as one every 12.5 cm, spaced by the climb (denser
+uphill), at 60 fps and 1920×1080; the world's clock runs at a calm 25 km/h. Each part is one remote command, so a
+reload or a sleeping laptop loses at most one part. Keep the bench tab in front and the laptop plugged in.
+
+1. On the recording device open `/bench.html?remote=mac` (dev.openradlr.com: first `/video-mode` while the branch
+   isn't on the main dev server).
+2. On the dev machine, send the parts and collect them in `~/.cache/openradlr/film/<menu|route id>/`:
+
+       docker run --rm --network host -v "$PWD":/app -v $HOME/.cache/openradlr:/root/.cache/openradlr -w /app/client openradlr-film node filmSend.mjs menu --device mac
+       docker run ... node filmSend.mjs route --route rolling-hills --device mac
+
+   Run it again to record only the parts still missing (`--parts 3,4` for given ones).
+3. Join them into `~/.cache/openradlr/videos/` (the server's `OPENRADLR_VIDEO_DIR`):
+
+       docker run ... node filmJoin.mjs menu            # menu/island.mp4 + island.jpg (loop with a 1 s crossfade)
+       docker run ... node filmJoin.mjs rolling-hills   # routes/rolling-hills/video-1080.mp4, video-720.mp4 + track.json
+
+   For 4K, record with `--width 3840 --height 2160` (parts of 200 frames at 40 Mbit/s, each pixel drawn once); the
+   join then writes `video-2160.mp4` and makes 1080p and 720p from it.
+
+A route is offered in the Video view as soon as the server's `OPENRADLR_VIDEO_DIR` holds its `track.json` and at
+least one `video-<720|1080|2160>.mp4` (read on every `/api/info`, no restart, no release). A recording whose route
+length differs from the live route's by more than 1 m (the route changed since) is refused: record it again.
+
+`openradlr-film` is `node:22` with ffmpeg (`FROM node:22` + `apt-get install -y ffmpeg`). Videos never go into git
+(`.gitignore`); copy them to a server's video directory by hand.

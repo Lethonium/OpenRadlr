@@ -28,6 +28,12 @@ repeat it. Here is the operational knowledge on top of that.
 - New behaviour starts with a failing test (see CONTRIBUTING.md for the rules:
   one reason to fail per test, no sleeps, time/RNG/I/O injected).
 
+## Menu design
+- Menus (start, profile, ride menu, popovers, dialogs; not the HUD) follow one design
+  system: read `.claude/skills/openradlr-menu-ui/SKILL.md` before building or changing
+  one. Tokens and controls are in `client/public/menu.css`; the clickable reference is
+  `docs/superpowers/specs/2026-12-05-menu-style-preview.html`.
+
 ## UI verification (screenshots)
 - `playwright` is a client devDependency; `client/screenshot.mjs` drives the
   running server with headless chromium. Start the app first (`make dev`), then:
@@ -64,7 +70,7 @@ repeat it. Here is the operational knowledge on top of that.
 - **Protocol changes:** update `docs/protocol.md`, both sides, bump
   `PROTOCOL_VERSION` for breaking changes.
 - **Structural decisions:** add an ADR to `docs/adr/` (NNNN-short-name.md;
-  context, decision, consequences). There are 29 so far.
+  context, decision, consequences).
 - **Feature design:** significant features go through the superpowers workflow —
   a design spec and an implementation plan in `docs/superpowers/{specs,plans}/`
   (see the 2026-10-19 examples). Follow that pattern for new features.
@@ -74,7 +80,8 @@ repeat it. Here is the operational knowledge on top of that.
 
 ## Key layout
 - `client/public/` — browser app (`js/` modules, `index.html`, `styles.css`;
-  UI text lives in `js/i18n/en.js` + `de.js`, see ADR 0017);
+  UI text lives in `js/i18n/{en,de,fr,es}.js`, see ADR 0017; the landing page
+  has its own dictionaries in `landing/src/i18n/`, see `landing/README.md`);
   `client/test/` — node tests; one composition root per page (`main.js`, `workbench.js`, `cockpit/main.js`)
 - `server/crates/sim/` — pure simulation (no I/O, async or third-party deps);
   `server/crates/server/` — game core + WebSocket server; `tests/` — e2e

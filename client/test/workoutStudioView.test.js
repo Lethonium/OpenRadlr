@@ -321,3 +321,12 @@ test("without steps the guide card hides", () => {
   new WorkoutStudioView(hud).render({ steps: [], step: -1, hr: "" });
   assert.equal(hud.elements[".workout-guide"].hidden, true);
 });
+
+test("the beep can be routed through the cues volume control", () => {
+  const { context, gain } = audio();
+  const channel = {};
+  let output;
+  gain.connect = (node) => { output = node; };
+  createCue({ audioContext: context, destination: channel })();
+  assert.equal(output, channel);
+});

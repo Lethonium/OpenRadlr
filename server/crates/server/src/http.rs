@@ -9,11 +9,12 @@
 //! | `/api/studio`      | Spin studio classes and the upcoming timetable       |
 //! | `/ws`              | WebSocket game protocol                              |
 //! | `/auth/*`, `/api/me`, `/api/strava/*` | Strava account and uploads (see [`crate::auth`]) |
+//! | `/video/*`         | Recorded videos and camera tracks (if a video dir is set, #174) |
 //! | `/*`               | Browser client (only if a static dir is set)         |
 
 use crate::afk::{AfkCounts, AfkStats};
 use crate::app::unix_now_s;
-use crate::auth::{self, Strava};
+use crate::auth::{self, RiderQuery, Strava};
 use crate::client_requests::ClientRequests;
 use crate::connection;
 use crate::guard::{client_ip, origin_allowed, ConnectionLimits, Slots};
@@ -36,9 +37,10 @@ use axum::{Json, Router};
 use openradlr_sim::studio::{ClassPlan, Timetable, LOBBY_S, SEATS_PER_ROOM, SLOT_S};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, SocketAddr};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 use tower_http::compression::CompressionLayer;
 use tower_http::services::ServeDir;
 use tower_http::set_header::{SetResponseHeader, SetResponseHeaderLayer};
@@ -98,6 +100,8 @@ pub struct AppState {
     pub screens: crate::screens::Screens,
     /// The account service at `/id` (ADR 0032), if this server runs it.
     pub id: Option<Arc<openradlr_id::service::IdService>>,
+    /// Recorded videos (#174), if this server has any.
+    pub video_dir: Option<Arc<PathBuf>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -147,6 +151,8 @@ pub struct InfoResponse {
     pub distance_m: DistanceInfo,
     /// Whether this server pairs second screens (always true).
     pub screens: bool,
+    /// Recorded videos the client may play (#174).
+    pub videos: crate::videos::VideoSummary,
 }
 
 #[derive(Debug, Serialize)]
@@ -170,6 +176,9 @@ pub struct RouteSummary {
     pub description: Option<String>,
     pub length_m: f64,
     pub elevation_gain_m: f64,
+    /// The steady wheels available on this loop, in W/kg.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pacers_wkg: Vec<f64>,
     pub players: usize,
     /// Of those, the riders on phone paddles.
     pub phone_players: usize,
@@ -186,6 +195,7 @@ impl RouteSummary {
             description: entry.file.description.clone(),
             length_m: entry.length_m.round(),
             elevation_gain_m: entry.elevation_gain_m.round(),
+            pacers_wkg: entry.pacers_wkg.clone(),
             players: entry.game.players_on(&entry.file.id),
             phone_players: entry.game.phones_on(&entry.file.id),
             shared: entry.shared,
@@ -301,6 +311,7 @@ pub struct RouteQuery {
 
 /// `headers` (see [`crate::headers`]) go on every response that doesn't set them itself.
 pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::HeaderName, String)]) -> Router {
+    let state_video_dir = state.video_dir.clone();
     let client_requests = state.client_requests.clone();
     let accounts = state.id.clone().map(|id| {
         openradlr_id::http::router(id).layer(middleware::from_fn_with_state(
@@ -333,6 +344,18 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
     }
     .with_state(state);
 
+    // Recorded videos (#174): range requests (seeking, streaming) come with `ServeDir`.
+    let router = match state_video_dir {
+        Some(dir) => router.nest_service(
+            "/video",
+            SetResponseHeader::overriding(
+                ServeDir::new(dir.as_path()),
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("no-cache"),
+            ),
+        ),
+        None => router,
+    };
     let router = match static_dir {
         // Revalidate on every load (cheap: 304 when unchanged), so a deploy never
         // pairs new HTML with a stylesheet the browser cached heuristically.
@@ -350,7 +373,13 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
     // Brotli or gzip, whichever the browser accepts: the client and the route data shrink to
     // about a quarter. Not-modified answers and the WebSocket upgrade have no body to compress.
     router
-        .layer(CompressionLayer::new().br(true).gzip(true))
+        // Never a video: it is compressed already, and a compressed body can't answer range requests.
+        .layer(
+            CompressionLayer::new()
+                .br(true)
+                .gzip(true)
+                .compress_when(DefaultPredicate::new().and(NotForContentType::const_new("video/"))),
+        )
         .layer(TraceLayer::new_for_http())
         .layer(middleware::from_fn_with_state(client_requests, count_client_request))
 }
@@ -440,35 +469,6 @@ fn metrics_body(
     )
 }
 
-#[cfg(test)]
-mod metrics_tests {
-    use super::metrics_body;
-    use crate::afk::AfkCounts;
-
-    #[test]
-    fn metrics_export_only_aggregate_operational_stats() {
-        let afk = AfkCounts {
-            warning: 3,
-            stayed: 2,
-            left: 1,
-            timeout: 0,
-        };
-        let output = metrics_body(4, 1, 50, 20, 12_500.0, 750.0, afk);
-
-        assert!(output.contains("openradlr_players 4\n"));
-        assert!(output.contains("openradlr_phone_players 1\n"));
-        assert!(output.contains("openradlr_distance_metres_total{device=\"trainer\"} 12500\n"));
-        assert!(output.contains("openradlr_distance_metres_total{device=\"paddle\"} 750\n"));
-        assert!(output.contains("# TYPE openradlr_afk_events_total counter\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"warning\"} 3\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"stayed\"} 2\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"left\"} 1\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"timeout\"} 0\n"));
-        assert!(!output.contains("name="));
-        assert!(!output.contains("token"));
-    }
-}
-
 async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
     let now_s = unix_now_s();
     let mut events: Vec<EventInfoWire> = state
@@ -500,6 +500,10 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         studio: state.worlds.studio().map(|entry| StudioSummary::of(entry, now_s)),
         simulated_trainer: state.allow_simulated_trainer,
         paddle_mode: state.allow_paddle_mode,
+        videos: {
+            let ids: Vec<&str> = state.worlds.iter().map(|entry| entry.file.id.as_str()).collect();
+            crate::videos::video_summary(state.video_dir.as_deref().map(PathBuf::as_path), &ids)
+        },
         analytics: state.info.analytics.clone(),
         privacy_url: state.info.privacy_url.clone(),
         discord_url: state.info.discord_url.clone(),
@@ -550,6 +554,7 @@ async fn websocket(
     upgrade: WebSocketUpgrade,
     State(state): State<AppState>,
     headers: HeaderMap,
+    Query(who): Query<RiderQuery>,
     extensions: Extensions,
 ) -> Response {
     let protection = Arc::clone(&state.protection);
@@ -579,7 +584,7 @@ async fn websocket(
     // Strava as the account: one connection per athlete.
     let mut athlete_permit = None;
     if let Some(strava) = state.strava.as_deref().filter(|s| s.required) {
-        let Some((_, account)) = strava.account(&headers) else {
+        let Some((_, account)) = strava.account(&headers, &who) else {
             return (StatusCode::UNAUTHORIZED, "connect your Strava account first").into_response();
         };
         match strava.riders.try_acquire(account.athlete_id) {
@@ -595,4 +600,33 @@ async fn websocket(
             drop(ip_permit);
             drop(athlete_permit);
         })
+}
+
+#[cfg(test)]
+mod metrics_tests {
+    use super::metrics_body;
+    use crate::afk::AfkCounts;
+
+    #[test]
+    fn metrics_export_only_aggregate_operational_stats() {
+        let afk = AfkCounts {
+            warning: 3,
+            stayed: 2,
+            left: 1,
+            timeout: 0,
+        };
+        let output = metrics_body(4, 1, 50, 20, 12_500.0, 750.0, afk);
+
+        assert!(output.contains("openradlr_players 4\n"));
+        assert!(output.contains("openradlr_phone_players 1\n"));
+        assert!(output.contains("openradlr_distance_metres_total{device=\"trainer\"} 12500\n"));
+        assert!(output.contains("openradlr_distance_metres_total{device=\"paddle\"} 750\n"));
+        assert!(output.contains("# TYPE openradlr_afk_events_total counter\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"warning\"} 3\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"stayed\"} 2\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"left\"} 1\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"timeout\"} 0\n"));
+        assert!(!output.contains("name="));
+        assert!(!output.contains("token"));
+    }
 }

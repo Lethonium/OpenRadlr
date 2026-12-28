@@ -75,6 +75,16 @@ test("far outside the grid there is still a colour and a finite height", () => {
   assert.ok(Number.isFinite(s.height(1e6, -1e6)));
 });
 
+test("a colour can be written into an array the caller keeps, the same as a new one", () => {
+  const s = groundSampler(ground());
+  const sun = look2d({}).sun;
+  const out = [0, 0, 0];
+  for (const [x, z] of [[10, 20], [-40, 5], [1e6, -1e6]]) {
+    assert.equal(s.color(x, z, sun, undefined, out), out);
+    assert.deepEqual(out, s.color(x, z, sun));
+  }
+});
+
 test("below the water the colour is the sea, deeper is darker", () => {
   const g = ground();
   const n = g.near;

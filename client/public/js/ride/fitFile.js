@@ -178,7 +178,7 @@ export function encodeFitActivity(samples, summary = {}, { indoor = false, pause
 
   write("fileId", { type: 4, manufacturer: MANUFACTURER_DEVELOPMENT, product: 1, serial: (first.t / 1000) % 2 ** 32 || 1, created: start });
   write("event", { timestamp: start, event: 0, eventType: 0 }); // timer start
-  const inside = pauses.filter((pause) => pause.from >= first.t && pause.to <= last.t);
+  const inside = pauses.filter((pause) => Number.isFinite(pause.from) && Number.isFinite(pause.to) && pause.from >= first.t && pause.to <= last.t && pause.to > pause.from);
   const pausedMs = inside.reduce((sum, pause) => sum + (pause.to - pause.from), 0);
   let nextPause = 0;
   for (const s of samples) {
@@ -207,7 +207,7 @@ export function encodeFitActivity(samples, summary = {}, { indoor = false, pause
     timestamp: end,
     startTime: start,
     elapsed: elapsedMs,
-    timer: elapsedMs - pausedMs,
+    timer: Math.max(0, elapsedMs - pausedMs),
     distance: distanceM * 100,
     ascent: within(summary.elevationGainM, 0, 0xfffe),
     avgPower: within(summary.avgPower, 0, 0xfffe),
@@ -241,7 +241,7 @@ export function encodeFitActivity(samples, summary = {}, { indoor = false, pause
   });
   write("session", { ...totals, event: 8, eventType: 1, maxPower: within(summary.maxPower, 0, 0xfffe), firstLap: 0, laps: laps.length });
   const offset = -new Date(first.t).getTimezoneOffset() * 60;
-  write("activity", { timestamp: end, timer: elapsedMs - pausedMs, sessions: 1, type: 0, event: 26, eventType: 1, localTimestamp: end + offset });
+  write("activity", { timestamp: end, timer: Math.max(0, elapsedMs - pausedMs), sessions: 1, type: 0, event: 26, eventType: 1, localTimestamp: end + offset });
 
   const data = Uint8Array.from(out.bytes);
   const header = new Uint8Array(14);

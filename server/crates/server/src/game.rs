@@ -6,6 +6,8 @@
 //! [`MessageSink`], so tests can plug in an in-memory sink while production
 //! plugs in a channel to the WebSocket writer (see [`crate::runtime`]).
 
+use crate::invites::Invites;
+use crate::moderation::{mask_offensive, RecentChat, Report, ReportReason};
 use crate::obn::outbox::LocalRider;
 use crate::obn::remote::{RemoteEvent, RemoteRider, Remotes};
 use crate::obn::SharedRoute;
@@ -14,11 +16,12 @@ use crate::protocol::{
     EventInfoWire, EventState, Exercise, InputAction, PhysicsWire, RiderState, RiderTags, ServerMessage, Side,
 };
 use crate::resume::{Attachments, JoinedRider, ResumeTokens};
-use crate::runtime::Game;
+use crate::runtime::{Game, RideStart};
 use crate::stats::DistanceStats;
 use crate::studio_mirror::{StudioMirror, StudioSeat, SEAT_TTL_S};
 use crate::vehicle_codes::VehicleCodes;
 use openradlr_sim::bot::human_level_wkg;
+use openradlr_sim::category::Category;
 use openradlr_sim::events::Events;
 use openradlr_sim::vehicle::VehicleKind;
 use openradlr_sim::world::{VehicleChange, WorldError};
@@ -92,6 +95,7 @@ pub enum JoinError {
     InvalidName,
     InvalidWeight,
     UnknownRoute,
+    UnknownPacer,
     /// No vehicle has the code (never had, or it was dissolved meanwhile).
     UnknownVehicle,
     VehicleFull,
@@ -106,6 +110,7 @@ impl JoinError {
             JoinError::InvalidName => "invalid_name",
             JoinError::InvalidWeight => "invalid_weight",
             JoinError::UnknownRoute => "unknown_route",
+            JoinError::UnknownPacer => "unknown_pacer",
             JoinError::UnknownVehicle => "unknown_vehicle",
             JoinError::VehicleFull => "vehicle_full",
             JoinError::InvalidVehicle => "invalid_vehicle",
@@ -120,6 +125,7 @@ impl fmt::Display for JoinError {
             JoinError::InvalidName => write!(f, "names must be 1 to 24 printable characters"),
             JoinError::InvalidWeight => write!(f, "weight must be between 30 and 200 kg"),
             JoinError::UnknownRoute => write!(f, "this server has no such route"),
+            JoinError::UnknownPacer => write!(f, "no pacer at this pace on this route"),
             JoinError::UnknownVehicle => write!(f, "no vehicle has this code"),
             JoinError::VehicleFull => write!(f, "this vehicle has no free seat"),
             JoinError::InvalidVehicle => write!(f, "this vehicle cannot take you"),
@@ -153,7 +159,7 @@ pub(crate) fn sanitise_name(name: &str) -> Option<String> {
     let name: String = name.chars().filter(|c| !is_invisible(*c)).collect();
     let name = name.trim();
     let valid = !name.is_empty() && name.chars().count() <= MAX_NAME_CHARS && !name.chars().any(char::is_control);
-    valid.then(|| name.to_owned())
+    valid.then(|| mask_offensive(name))
 }
 
 /// Like [`sanitise_name`] for text from another app: instead of refusing a name
@@ -169,7 +175,7 @@ pub(crate) fn valid_weight(weight_kg: f64) -> bool {
     weight_kg.is_finite() && (30.0..=200.0).contains(&weight_kg)
 }
 
-/// Trims chat text and drops control characters; `None` if nothing is left.
+/// Trims chat text, drops control characters and masks offensive words; `None` if nothing is left.
 pub(crate) fn sanitise_chat(text: &str) -> Option<String> {
     let text: String = text
         .trim()
@@ -177,19 +183,22 @@ pub(crate) fn sanitise_chat(text: &str) -> Option<String> {
         .filter(|c| !c.is_control() && !is_invisible(*c))
         .take(MAX_CHAT_CHARS)
         .collect();
-    (!text.is_empty()).then_some(text)
+    (!text.is_empty()).then(|| mask_offensive(&text))
 }
 
 struct Client {
     sink: Box<dyn MessageSink>,
     last_grade: Option<f64>,
     device: DeviceKind,
+    /// Whether this rider shares power and cadence with OpenBikeNet.
+    share_effort: bool,
     /// What a workout rider does now (#77).
     exercise: Option<Exercise>,
     /// The side of a sided pose (#77).
     side: Option<Side>,
     /// The rider's look code (#25), passed on unread.
     look: Option<String>,
+    tan: Option<u8>,
     /// The part of the rider's odometer already added to the community totals.
     counted_m: f64,
 }
@@ -215,6 +224,9 @@ pub struct GameCore {
     obn: Option<Obn>,
     /// The link to the spin studio building, if this world has one.
     studio: Option<StudioLink>,
+    /// What each rider said last, for reports.
+    recent_chat: RecentChat,
+    invites: Invites,
 }
 
 /// What a world with the spin studio building needs: the shared registry, where
@@ -272,6 +284,7 @@ fn vehicle_error_code(error: &WorldError) -> &'static str {
         // Not vehicle errors; the vehicle calls can't really produce them.
         WorldError::UnknownRider(_)
         | WorldError::UnknownRoute(_)
+        | WorldError::UnknownPacer
         | WorldError::NotHuman(_)
         | WorldError::Race(_)
         | WorldError::NoSuchTurn
@@ -299,6 +312,8 @@ impl GameCore {
             departed: HashMap::new(),
             obn: None,
             studio: None,
+            recent_chat: RecentChat::default(),
+            invites: Invites::default(),
         }
     }
 
@@ -396,14 +411,15 @@ impl GameCore {
             .filter(|r| r.off_route.is_none() && !r.is_bot() && !r.workout)
             .filter_map(|r| {
                 let track = obn.tracks.iter().find(|t| t.route == r.route)?;
+                let share_effort = self.clients.get(&r.id)?.share_effort;
                 Some(LocalRider {
                     id: r.id,
                     route: track.remotes.route().id.clone(),
                     name: r.name.clone(),
                     position: r.position,
                     speed: r.speed,
-                    power: r.power,
-                    cadence: r.cadence,
+                    power: share_effort.then_some(r.power),
+                    cadence: if share_effort { r.cadence } else { None },
                 })
             })
             .collect();
@@ -570,9 +586,8 @@ impl GameCore {
             .map(|joined| joined.rider_id)
     }
 
-    /// [`GameCore::join`], starting `start_m` metres along the route (a ride
-    /// continued after the grace period, #73). A vehicle code ignores it: the
-    /// rider sits where the vehicle is.
+    /// [`GameCore::join`], starting at a resume point or on a pace partner's wheel.
+    /// With a vehicle code the rider sits where the vehicle is.
     #[allow(clippy::too_many_arguments)]
     pub fn join_at(
         &mut self,
@@ -582,7 +597,7 @@ impl GameCore {
         level_w: Option<f64>,
         route_id: Option<&str>,
         vehicle_code: Option<&str>,
-        start_m: Option<f64>,
+        start: Option<RideStart>,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError> {
         // Detached riders hold no place: their seat went with their connection.
@@ -598,10 +613,27 @@ impl GameCore {
             Some(id) => self.world.route_index(id).ok_or(JoinError::UnknownRoute)?,
         };
 
-        let rider_id = self
-            .world
-            .join_human_on(route, &name, weight_kg)
-            .map_err(|_| JoinError::UnknownRoute)?;
+        let start = start.filter(|_| vehicle_code.is_none());
+        let pace = match start {
+            Some(RideStart::Pacer(wkg)) => Some(wkg),
+            _ => None,
+        };
+        let host = match &start {
+            Some(RideStart::Invite(code)) => self.invites.host_for(code, &name),
+            _ => None,
+        };
+        let invited = host.and_then(|host| Some((host, self.world.join_human_beside(host, &name, weight_kg)?)));
+        let beside = invited.map(|(host, _)| host);
+        let rider_id = match invited {
+            Some((_, rider_id)) => rider_id,
+            None => self
+                .world
+                .join_human_at(route, &name, weight_kg, pace)
+                .map_err(|err| match err {
+                    WorldError::UnknownPacer => JoinError::UnknownPacer,
+                    _ => JoinError::UnknownRoute,
+                })?,
+        };
         let _ = self
             .world
             .set_level(rider_id, human_level_wkg(level_w, ftp_w, weight_kg));
@@ -610,7 +642,7 @@ impl GameCore {
                 self.world.leave(rider_id);
                 return Err(error);
             }
-        } else if let Some(start_m) = start_m {
+        } else if let Some(RideStart::Resume(start_m)) = start {
             let length = self.world.routes()[route].length();
             let start_m = if start_m.is_finite() {
                 start_m.clamp(0.0, length)
@@ -625,6 +657,7 @@ impl GameCore {
             rider_id,
             resume_token,
             physics: self.physics_of(rider_id),
+            beside,
         });
         let event = self.event_state_for(rider_id);
         if let Some(state) = state_message(
@@ -643,9 +676,11 @@ impl GameCore {
                 sink,
                 last_grade: None,
                 device: DeviceKind::Trainer,
+                share_effort: true,
                 exercise: None,
                 side: None,
                 look: None,
+                tan: None,
                 counted_m: self.world.rider(rider_id).map_or(0.0, |r| r.odometer),
             },
         );
@@ -686,6 +721,7 @@ impl GameCore {
             rider_id,
             resume_token: token.to_owned(),
             physics,
+            beside: None,
         });
         client.sink = sink;
         // The new connection's trainer needs the grade again.
@@ -727,6 +763,7 @@ impl GameCore {
                 exercise: client.exercise,
                 side: client.side,
                 look: client.look.clone(),
+                tan: client.tan,
             })
     }
 
@@ -740,6 +777,12 @@ impl GameCore {
     }
 
     pub fn set_device(&mut self, rider_id: RiderId, device: DeviceKind) {
+        // Switching to estimated power on resume gives up any race place.
+        // A strap reconnecting to the same ride keeps its group membership.
+        if device == DeviceKind::Hr && self.device_of(rider_id) != DeviceKind::Hr {
+            self.leave_race(rider_id);
+            self.leave_event(rider_id);
+        }
         if let Some(client) = self.clients.get_mut(&rider_id) {
             client.device = device;
             if device == DeviceKind::Workout {
@@ -791,6 +834,8 @@ impl GameCore {
                 studio.viewers.remove(&rider_id);
             }
             self.attachments.forget(rider_id);
+            self.recent_chat.left(rider_id, self.clock_s());
+            self.invites.close(rider_id);
             if let Some(rider) = self.world.rider(rider_id) {
                 self.departed.insert(rider_id, rider.name.clone());
             }
@@ -823,6 +868,18 @@ impl GameCore {
     fn reply_error(&self, rider_id: RiderId, code: &str, message: impl Into<String>) {
         if let Some(client) = self.clients.get(&rider_id) {
             let _ = client.sink.deliver(ServerMessage::error(code, message));
+        }
+    }
+
+    /// Answers with the code of the rider's invite link. It starts others beside them
+    /// while they ride, except the `blocked` names.
+    pub fn invite(&mut self, rider_id: RiderId, blocked: &[String]) {
+        if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
+            return;
+        }
+        let code = self.invites.open(rider_id, blocked);
+        if let Some(client) = self.clients.get(&rider_id) {
+            let _ = client.sink.deliver(ServerMessage::Invite { code });
         }
     }
 
@@ -919,8 +976,19 @@ impl GameCore {
         }
     }
 
+    fn refuse_estimated_race(&self, rider_id: RiderId) -> bool {
+        if self.device_of(rider_id) != DeviceKind::Hr {
+            return false;
+        }
+        self.reply_error(rider_id, "race_rejected", "estimated power cannot enter races");
+        true
+    }
+
     pub fn start_race(&mut self, rider_id: RiderId, laps: u32) {
-        if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
+        if !self.clients.contains_key(&rider_id)
+            || self.refuse_in_workout(rider_id)
+            || self.refuse_estimated_race(rider_id)
+        {
             return;
         }
         let Some(client) = self.clients.get(&rider_id) else {
@@ -935,7 +1003,10 @@ impl GameCore {
 
     /// Enters the rider in the race that is counting down.
     pub fn join_race(&mut self, rider_id: RiderId) {
-        if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
+        if !self.clients.contains_key(&rider_id)
+            || self.refuse_in_workout(rider_id)
+            || self.refuse_estimated_race(rider_id)
+        {
             return;
         }
         let Some(client) = self.clients.get(&rider_id) else {
@@ -956,14 +1027,34 @@ impl GameCore {
 
     /// Enters the rider in the scheduled event `event_id`.
     pub fn join_event(&mut self, rider_id: RiderId, event_id: &str) {
+        self.join_event_with_team(rider_id, event_id, None);
+    }
+
+    pub fn join_event_with_team(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>) {
+        self.enter_event(rider_id, event_id, team, None);
+    }
+
+    /// `category` races up; one weaker than the rider's own is ignored.
+    fn enter_event(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>, category: Option<Category>) {
         if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
+            return;
+        }
+        if !self
+            .events
+            .as_ref()
+            .is_some_and(|(events, _)| events.is_group_ride(event_id))
+            && self.refuse_estimated_race(rider_id)
+        {
             return;
         }
         let Some(client) = self.clients.get(&rider_id) else {
             return;
         };
         let result = match &mut self.events {
-            Some((events, clock)) => events.join(&mut self.world, rider_id, event_id, clock()),
+            Some((events, clock)) => match category {
+                Some(category) => events.join_race_up(&mut self.world, rider_id, event_id, clock(), category),
+                None => events.join_team(&mut self.world, rider_id, event_id, clock(), team),
+            },
             None => Err(openradlr_sim::events::EventError::Unknown),
         };
         if let Err(e) = result {
@@ -1009,7 +1100,50 @@ impl GameCore {
         let Some(text) = sanitise_chat(text) else {
             return;
         };
+        self.recent_chat.push(rider_id, &name, &text);
         self.broadcast(&ServerMessage::Chat { rider_id, name, text });
+    }
+
+    /// A cheer from one joined rider to another on this map; bots and riders of other apps have no
+    /// client to tell. A sink that has closed is noticed by the next broadcast.
+    pub fn cheer(&mut self, rider_id: RiderId, cheered_id: RiderId) {
+        if rider_id == cheered_id || !self.clients.contains_key(&rider_id) {
+            return;
+        }
+        let (Some(from), Some(cheered)) = (self.world.rider(rider_id), self.clients.get(&cheered_id)) else {
+            return;
+        };
+        let _ = cheered.sink.deliver(ServerMessage::Cheer {
+            rider_id,
+            name: from.name.clone(),
+        });
+    }
+
+    /// A joined rider's report about another human rider, with what that rider said
+    /// last; `None` for oneself, bots and riders this world doesn't know. A rider who
+    /// left can still be reported for a while ([`crate::moderation::KEEP_AFTER_LEAVING_S`]).
+    pub fn report(&self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report> {
+        if reporter_id == rider_id || !self.clients.contains_key(&reporter_id) {
+            return None;
+        }
+        let reporter_name = self.world.rider(reporter_id)?.name.clone();
+        let rider_name = match self.world.rider(rider_id) {
+            Some(rider) if rider.is_bot() => return None,
+            Some(rider) => rider.name.clone(),
+            None => self
+                .departed
+                .get(&rider_id)
+                .cloned()
+                .or_else(|| self.recent_chat.name_of(rider_id).map(str::to_owned))?,
+        };
+        Some(Report {
+            reporter_id,
+            reporter_name,
+            rider_id,
+            rider_name,
+            reason,
+            recent_chat: self.recent_chat.of(rider_id),
+        })
     }
 
     /// Advances the simulation by one tick and sends out events, state and
@@ -1040,6 +1174,7 @@ impl GameCore {
             }
         }
         self.departed.clear();
+        self.recent_chat.prune(self.clock_s());
         let notices = self.events.as_mut().map(|(events, _)| events.drain_notices());
         for notice in notices.into_iter().flatten() {
             if let Some((route, message)) = event_notice_message(notice) {
@@ -1188,7 +1323,7 @@ impl Game for GameCore {
         level_w: Option<f64>,
         route_id: Option<&str>,
         vehicle_code: Option<&str>,
-        start_m: Option<f64>,
+        start: Option<RideStart>,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError> {
         GameCore::join_at(
@@ -1199,7 +1334,7 @@ impl Game for GameCore {
             level_w,
             route_id,
             vehicle_code,
-            start_m,
+            start,
             sink,
         )
     }
@@ -1224,8 +1359,19 @@ impl Game for GameCore {
         GameCore::set_device(self, rider_id, device);
     }
 
+    fn set_share_effort(&mut self, rider_id: RiderId, share_effort: bool) {
+        if let Some(client) = self.clients.get_mut(&rider_id) {
+            client.share_effort = share_effort;
+        }
+    }
+
     fn set_studio_riders(&mut self, rider_id: RiderId) {
         GameCore::set_studio_riders(self, rider_id);
+    }
+
+    fn set_buddy(&mut self, rider_id: RiderId, hint: crate::protocol::BuddyHint) {
+        self.world
+            .spawn_buddy(rider_id, &hint.name, hint.days_away, hint.recent_load);
     }
 
     fn telemetry(&mut self, rider_id: RiderId, power: f64, cadence: Option<f64>) {
@@ -1234,6 +1380,12 @@ impl Game for GameCore {
 
     fn workout(&mut self, rider_id: RiderId, exercise: Option<Exercise>, side: Option<Side>) {
         GameCore::workout(self, rider_id, exercise, side);
+    }
+
+    fn set_tan(&mut self, rider_id: RiderId, tan: u8) {
+        if let Some(client) = self.clients.get_mut(&rider_id) {
+            client.tan = Some(tan);
+        }
     }
 
     fn set_look(&mut self, rider_id: RiderId, look: String) {
@@ -1256,8 +1408,8 @@ impl Game for GameCore {
         GameCore::leave_race(self, rider_id);
     }
 
-    fn join_event(&mut self, rider_id: RiderId, event_id: &str) {
-        GameCore::join_event(self, rider_id, event_id);
+    fn join_event(&mut self, rider_id: RiderId, event_id: &str, team: Option<&str>, category: Option<&str>) {
+        self.enter_event(rider_id, event_id, team, category.and_then(Category::parse));
     }
 
     fn leave_event(&mut self, rider_id: RiderId) {
@@ -1280,6 +1432,10 @@ impl Game for GameCore {
         GameCore::board_vehicle(self, rider_id, code);
     }
 
+    fn invite(&mut self, rider_id: RiderId, blocked: &[String]) {
+        GameCore::invite(self, rider_id, blocked);
+    }
+
     fn leave_vehicle(&mut self, rider_id: RiderId) {
         GameCore::leave_vehicle(self, rider_id);
     }
@@ -1290,6 +1446,14 @@ impl Game for GameCore {
 
     fn chat(&mut self, rider_id: RiderId, text: &str) {
         GameCore::chat(self, rider_id, text);
+    }
+
+    fn cheer(&mut self, rider_id: RiderId, cheered_id: RiderId) {
+        GameCore::cheer(self, rider_id, cheered_id);
+    }
+
+    fn report(&mut self, reporter_id: RiderId, rider_id: RiderId, reason: ReportReason) -> Option<Report> {
+        GameCore::report(self, reporter_id, rider_id, reason)
     }
 
     fn tick(&mut self) {
@@ -1598,6 +1762,178 @@ mod tests {
         assert!(anna_sink.take().contains(&expected));
         let ben = ben_sink.take();
         assert_eq!(count(&ben, |m| matches!(m, ServerMessage::Chat { .. })), 1);
+    }
+
+    #[test]
+    fn offensive_words_in_chat_are_masked() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (_, ben_sink) = join(&mut game, "Ben");
+        game.chat(anna, "what a shit climb");
+        assert!(ben_sink
+            .take()
+            .iter()
+            .any(|m| matches!(m, ServerMessage::Chat { text, .. } if text == "what a **** climb")));
+    }
+
+    #[test]
+    fn offensive_words_in_a_name_are_masked() {
+        assert_eq!(sanitise_name("Fucker Joe").as_deref(), Some("****** Joe"));
+    }
+
+    #[test]
+    fn a_report_names_both_riders_and_carries_what_the_rider_said() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.chat(ben, "get off my wheel");
+        let report = game.report(anna, ben, ReportReason::Chat).expect("a report");
+        assert_eq!(
+            (report.reporter_name.as_str(), report.rider_name.as_str(), report.reason),
+            ("Anna", "Ben", ReportReason::Chat)
+        );
+        assert_eq!(report.recent_chat, vec!["get off my wheel".to_owned()]);
+    }
+
+    #[test]
+    fn a_rider_who_left_can_still_be_reported_with_what_they_said() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.chat(ben, "losers");
+        game.leave(ben);
+        for _ in 0..20 {
+            game.tick();
+        }
+        let report = game.report(anna, ben, ReportReason::Chat).expect("a report");
+        assert_eq!(
+            (report.rider_name.as_str(), report.recent_chat),
+            ("Ben", vec!["losers".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_report_message_ends_up_in_the_log() {
+        use std::sync::{Arc, Mutex};
+        #[derive(Clone, Default)]
+        struct Captured(Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Captured {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let captured = Captured::default();
+        let writer = captured.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.chat(ben, "get lost");
+        tracing::subscriber::with_default(subscriber, || {
+            crate::runtime::apply(
+                &mut game,
+                crate::runtime::Command::Report {
+                    reporter_id: anna,
+                    rider_id: ben,
+                    reason: ReportReason::Chat,
+                },
+            );
+        });
+        let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+        assert!(
+            log.contains("openradlr::report") && log.contains("rider=Ben") && log.contains("get lost"),
+            "{log}"
+        );
+    }
+
+    #[test]
+    fn a_cheer_reaches_only_the_rider_it_is_for() {
+        let mut game = game(0, 10);
+        let (anna, anna_sink) = join(&mut game, "Anna");
+        let (ben, ben_sink) = join(&mut game, "Ben");
+        let (_, cleo_sink) = join(&mut game, "Cleo");
+        game.cheer(anna, ben);
+        let cheer = ServerMessage::Cheer {
+            rider_id: anna,
+            name: "Anna".into(),
+        };
+        assert_eq!(count(&ben_sink.take(), |m| *m == cheer), 1);
+        for sink in [&anna_sink, &cleo_sink] {
+            assert_eq!(count(&sink.take(), |m| matches!(m, ServerMessage::Cheer { .. })), 0);
+        }
+    }
+
+    #[test]
+    fn cheering_oneself_or_an_unknown_rider_does_nothing() {
+        let mut game = game(0, 10);
+        let (anna, anna_sink) = join(&mut game, "Anna");
+        game.cheer(anna, anna);
+        game.cheer(anna, 9999);
+        game.cheer(9999, anna);
+        assert_eq!(
+            count(&anna_sink.take(), |m| matches!(m, ServerMessage::Cheer { .. })),
+            0
+        );
+    }
+
+    #[test]
+    fn a_rider_cannot_report_themselves() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        assert!(game.report(anna, anna, ReportReason::Name).is_none());
+    }
+
+    #[test]
+    fn a_report_about_an_unknown_rider_is_dropped() {
+        let mut game = game(0, 10);
+        let (anna, _) = join(&mut game, "Anna");
+        assert!(game.report(anna, 9999, ReportReason::Other).is_none());
+    }
+
+    #[test]
+    fn heart_rate_power_cannot_start_or_enter_a_manual_race() {
+        let mut game = game(0, 10);
+        let (id, sink) = join(&mut game, "Anna");
+        let (other, _) = join(&mut game, "Ben");
+        game.set_device(id, serde_json::from_str(r#""hr""#).unwrap());
+        sink.take();
+        game.start_race(id, 1);
+        assert!(matches!(&sink.take()[..], [ServerMessage::Error { code, .. }] if code == "race_rejected"));
+        game.start_race(other, 1);
+        game.join_race(id);
+        assert!(matches!(&sink.take()[..], [ServerMessage::Error { code, .. }] if code == "race_rejected"));
+    }
+
+    #[test]
+    fn heart_rate_power_is_marked_in_group_rides_and_refused_in_scheduled_races() {
+        for (mut game, event, allowed) in [(race_game(), "race", false), (event_game(), "ride", true)] {
+            let (id, sink) = join(&mut game, "Anna");
+            let (_, peer) = join(&mut game, "Ben");
+            game.set_device(id, serde_json::from_str(r#""hr""#).unwrap());
+            set_clock(60.0);
+            tick_n(&mut game, 5);
+            sink.take();
+            game.join_event(id, event);
+            tick_n(&mut game, 5);
+            let messages = sink.take();
+            assert!(messages.iter().any(|m| matches!(
+                m, ServerMessage::State { event: Some(state), .. } if state.entered == allowed
+            )));
+            assert_eq!(
+                messages
+                    .iter()
+                    .any(|m| matches!(m, ServerMessage::Error { code, .. } if code == "race_rejected")),
+                !allowed
+            );
+            assert!(peer.take().iter().any(|m| m.to_json().contains(r#""device":"hr""#)));
+        }
     }
 
     #[test]
@@ -1950,6 +2286,46 @@ mod tests {
         )));
     }
 
+    #[test]
+    fn a_team_trial_sends_the_team_in_state_and_the_scoring_time_in_results() {
+        use openradlr_sim::events::{EventDef, EventKind, EventLength, Events};
+        use openradlr_sim::schedule::Schedule;
+        let def = EventDef {
+            id: "trial".into(),
+            name: "Trial".into(),
+            kind: EventKind::TeamTimeTrial { nth: 2 },
+            route: 0,
+            length: EventLength::Distance(10.0),
+            schedule: Schedule::Once {
+                starts_at_s: 100.0,
+                lobby_s: 50.0,
+                duration_s: 300.0,
+            },
+        };
+        let mut game = game(0, 10).with_events(Events::new(vec![def]), fake_clock);
+        let (a, sink) = join(&mut game, "A");
+        let (b, _) = join(&mut game, "B");
+        set_clock(60.0);
+        tick_n(&mut game, 5);
+        assert_eq!(game.event_infos()[0].nth, Some(2));
+        for id in [a, b] {
+            game.join_event_with_team(id, "trial", Some("RED"));
+        }
+        set_clock(100.0);
+        tick_n(&mut game, 5);
+        assert!(sink.take().iter().any(|m| matches!(m, ServerMessage::State { event: Some(event), riders, .. }
+            if event.kind == "ttt" && event.team.as_ref().is_some_and(|t| t.code == "RED") && riders.iter().all(|r| r.draft_team == Some(a)))));
+        for _ in 0..200 {
+            game.telemetry(a, 600.0, None);
+            game.telemetry(b, 200.0, None);
+            game.tick();
+        }
+        assert!(sink.take().iter().any(
+            |m| matches!(m, ServerMessage::Event { event: GameEvent::EventFinished { teams, results, .. }}
+            if teams.len() == 1 && teams[0].place == Some(1) && teams[0].time_s == results[1].time_s)
+        ));
+    }
+
     fn race_game() -> GameCore {
         use openradlr_sim::events::{EventDef, EventKind, EventLength, Events};
         use openradlr_sim::schedule::Schedule;
@@ -2027,6 +2403,30 @@ mod tests {
         assert!(mine.place.is_some() && mine.time_s.is_some());
         assert!(theirs.place.is_none() && theirs.time_s.is_none());
         assert!(results.iter().any(|r| r.is_bot));
+    }
+
+    #[test]
+    fn a_race_shows_the_waves_and_lets_a_rider_race_up() {
+        let mut game = race_game();
+        let (me, sink) = join(&mut game, "Anna");
+        set_clock(60.0);
+        tick_n(&mut game, 1);
+        let mut seen = |category: Option<&str>| {
+            Game::join_event(&mut game, me, "race", None, category);
+            tick_n(&mut game, 5);
+            let ServerMessage::State { event: Some(event), .. } = latest_state(&sink.take()).clone() else {
+                panic!("no event in the state");
+            };
+            (
+                event.category,
+                event.waves.iter().map(|w| w.category).collect::<Vec<_>>(),
+            )
+        };
+        // Nothing but a weight given: the assumed level of 2.8 W/kg.
+        assert_eq!(seen(None), (Some("C"), vec!["C"]));
+        assert_eq!(seen(Some("A")), (Some("A"), vec!["A"]));
+        assert_eq!(seen(Some("D")), (Some("C"), vec!["C"]));
+        assert_eq!(seen(Some("X")), (Some("C"), vec!["C"]));
     }
 
     #[test]
@@ -2553,7 +2953,7 @@ mod tests {
                     None,
                     None,
                     None,
-                    Some(start_m),
+                    Some(RideStart::Resume(start_m)),
                     Box::new(RecordingSink::default()),
                 )
                 .unwrap();
@@ -2583,11 +2983,67 @@ mod tests {
                 None,
                 None,
                 Some(&code),
-                Some(300.0),
+                Some(RideStart::Resume(300.0)),
                 Box::new(RecordingSink::default()),
             )
             .unwrap();
         assert!((game.world().rider(ben.rider_id).unwrap().position - anna_at).abs() < 1.0);
+    }
+
+    // ---------------------------------------------------- invite links (#259) ---
+
+    fn invite_code(game: &mut GameCore, rider_id: RiderId, sink: &RecordingSink, blocked: &[String]) -> String {
+        sink.take();
+        game.invite(rider_id, blocked);
+        match &sink.take()[..] {
+            [ServerMessage::Invite { code }] => code.clone(),
+            other => panic!("expected an invite code, got {other:?}"),
+        }
+    }
+
+    /// Joins with an invite code; the rider and whom `joined` says they are beside.
+    fn join_invited(game: &mut GameCore, name: &str, code: &str) -> (RiderId, Option<RiderId>) {
+        let sink = RecordingSink::default();
+        let start = Some(RideStart::Invite(code.to_owned()));
+        let joined = game
+            .join_at(name, 70.0, None, None, None, None, start, Box::new(sink.clone()))
+            .unwrap();
+        let beside = sink.take().iter().find_map(|m| match m {
+            ServerMessage::Joined { beside, .. } => Some(*beside),
+            _ => None,
+        });
+        (joined.rider_id, beside.expect("joined"))
+    }
+
+    #[test]
+    fn an_invited_friend_starts_beside_the_rider() {
+        let mut game = game(0, 10);
+        let (anna, sink) = join(&mut game, "Anna");
+        game.world.place_at(anna, 300.0);
+        let code = invite_code(&mut game, anna, &sink, &[]);
+        let (ben, beside) = join_invited(&mut game, "Ben", &code);
+        assert_eq!(beside, Some(anna));
+        assert!((game.world().rider(ben).unwrap().position - 300.0).abs() < 5.0);
+    }
+
+    #[test]
+    fn a_code_of_a_rider_who_left_joins_as_usual() {
+        let mut game = game(0, 10);
+        let (anna, sink) = join(&mut game, "Anna");
+        game.world.place_at(anna, 300.0);
+        let code = invite_code(&mut game, anna, &sink, &[]);
+        game.leave(anna);
+        let (ben, beside) = join_invited(&mut game, "Ben", &code);
+        assert_eq!(beside, None);
+        assert_eq!(game.world().rider(ben).unwrap().position, 0.0);
+    }
+
+    #[test]
+    fn a_blocked_rider_joins_as_if_the_code_were_unknown() {
+        let mut game = game(0, 10);
+        let (anna, sink) = join(&mut game, "Anna");
+        let code = invite_code(&mut game, anna, &sink, &["ben".into()]);
+        assert_eq!(join_invited(&mut game, "Ben", &code).1, None);
     }
 
     // ------------------------------------------------------- workouts (#77) ---
@@ -2762,6 +3218,7 @@ mod tests {
             room: 0,
             seat: id as usize % 16,
             look: None,
+            tan: None,
         }
     }
 
@@ -3082,6 +3539,35 @@ mod tests {
         assert_eq!(frame[0].id, anna);
         assert_eq!(frame[0].name, "Anna");
         assert!(frames.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_resumed_rider_can_hide_effort_without_changing_other_riders_or_the_simulation() {
+        let (mut game, mut frames) = obn_game(0, 1);
+        let (anna, sink) = join(&mut game, "Anna");
+        let (ben, _) = join(&mut game, "Ben");
+        game.detach(anna);
+        let (reply, _) = tokio::sync::oneshot::channel();
+        crate::runtime::apply(
+            &mut game,
+            crate::runtime::Command::Reattach {
+                token: token_of(&sink.take()),
+                share_effort: false,
+                sink: Box::new(RecordingSink::default()),
+                reply,
+            },
+        );
+        game.telemetry(anna, 200.0, Some(80.0));
+        game.telemetry(ben, 250.0, Some(90.0));
+        ticks(&mut game, 1.0);
+
+        let frame = frames.try_recv().unwrap();
+        let hidden = frame.iter().find(|r| r.id == anna).unwrap();
+        let shared = frame.iter().find(|r| r.id == ben).unwrap();
+        assert_eq!((hidden.power, hidden.cadence), (None, None));
+        assert_eq!((shared.power, shared.cadence), (Some(250.0), Some(90.0)));
+        let local = game.world().rider(anna).unwrap();
+        assert_eq!((local.power, local.cadence), (200.0, Some(80.0)));
     }
 
     #[test]

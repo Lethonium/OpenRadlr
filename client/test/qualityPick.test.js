@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { QualityProbe, adjustQuality, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel } from "../public/js/view3d/qualityPick.js";
+import { FrameCap } from "../public/js/view/frameCap.js";
+import { QualityProbe, adjustQuality, chooseQuality, firstRunQuality, menuUses3d, rideStartLevel, canTakeOverMenuWorld, crashStepDown, nextPixelShare, slowFrameAction } from "../public/js/view3d/qualityPick.js";
 import en from "../public/js/i18n/en.js";
 import de from "../public/js/i18n/de.js";
 
@@ -123,6 +124,37 @@ test("after a step the probe waits out a cooldown, then may step down again", ()
   assert.deepEqual(feed(probe, [10.3, 10.4, 10.5], "medium"), [null, null, "low"]);
 });
 
+/** The times (s) of the first `count` frames a 30 fps limit draws on a `hz` screen. */
+const limitedFrames = (hz, count) => {
+  const cap = new FrameCap(30);
+  const times = [];
+  for (let i = 0; times.length < count; i += 1) if (cap.due((i * 1000) / hz)) times.push(i / hz);
+  return times;
+};
+
+test("the gaps a 30 fps limit makes are no slow frames, on a screen it doesn't divide", () => {
+  for (const hz of [48, 74.97]) {
+    const probe = new QualityProbe({ frames: 30 });
+    const asked = limitedFrames(hz, 300).map((time) => probe.frame(time, "high", 30));
+    assert.deepEqual(asked.filter(Boolean), [], `${hz} Hz`);
+  }
+});
+
+test("under a frame rate limit, frames slower than it still step down", () => {
+  const probe = new QualityProbe({ frames: 2 });
+  assert.deepEqual([0, 0.06, 0.12].map((time) => probe.frame(time, "high", 30)), [null, null, "medium"]);
+});
+
+test("under a 30 fps limit, a device that reaches only 20 fps still steps down", () => {
+  const probe = new QualityProbe({ frames: 2 });
+  assert.deepEqual([0, 0.05, 0.1].map((time) => probe.frame(time, "high", 30)), [null, null, "medium"]);
+});
+
+test("a limit of 60 fps leaves the probe's threshold as it is", () => {
+  const probe = new QualityProbe({ frames: 2 });
+  assert.deepEqual([0, 0.045, 0.09].map((time) => probe.frame(time, "high", 60)), [null, null, "medium"]);
+});
+
 test("a reset drops the partial window and the frame baseline", () => {
   const probe = new QualityProbe({ frames: 2 });
   feed(probe, [0, 0.5]);
@@ -139,9 +171,9 @@ test("the start screen shows the 3D island by default, on any level above Low", 
   assert.equal(menuUses3d("ultra", strong), true);
 });
 
-test("a stored Low still shows the island: the menu draws it at Low anyway", () => {
-  assert.equal(menuUses3d("low", strong), true, "chosen, or stepped down to by the automatic level");
-  assert.equal(menuUses3d("low", { ...strong, coarsePointer: true }), true, "a phone that rides in 3D");
+test("a stored Low shows no island in the menu", () => {
+  assert.equal(menuUses3d("low", strong), false, "chosen, or stepped down to by the automatic level");
+  assert.equal(menuUses3d("low", { ...strong, coarsePointer: true }), false, "a phone that rides in 3D");
 });
 
 test("the start screen stays on the light map without WebGL 2, when saving data, in the 2D view, or on a phone's first visit", () => {
@@ -151,6 +183,11 @@ test("the start screen stays on the light map without WebGL 2, when saving data,
   assert.equal(menuUses3d("high", { ...strong, saveData: true }), false);
   assert.equal(menuUses3d("high", strong, "2d"), false, "the rider rides in 2D");
   assert.equal(menuUses3d("high", strong, "3d"), true);
+});
+
+test("the start screen draws no island for a rider on the 2D map or side view", () => {
+  assert.equal(menuUses3d("high", strong, "map"), false);
+  assert.equal(menuUses3d("high", strong, "side"), false);
 });
 
 test("frames right after the 3D view appears are not judged, while its world compiles and settles", () => {
@@ -167,4 +204,72 @@ test("the level a ride starts at: the stored one, else the device's first pick, 
   assert.equal(rideStartLevel(null, null, { ...strong, coarsePointer: true }), "low", "a first visit on a phone");
   assert.equal(rideStartLevel("high", "2d", strong), null, "riding in 2D");
   assert.equal(rideStartLevel(null, null, { ...strong, webgl2: false }), null, "no 3D at all");
+});
+
+test("a ride on the 2D map or side view builds no 3D world ahead", () => {
+  assert.equal(rideStartLevel("high", "map", strong), null);
+  assert.equal(rideStartLevel("high", "side", strong), null);
+});
+
+test("the menu's world is taken over at the same level on a device with more than 4 GB", () => {
+  assert.equal(canTakeOverMenuWorld({ viewLevel: "high", rideLevel: "high", deviceMemory: 8 }), true);
+});
+
+test("a 4 GB device never takes over the menu's world", () => {
+  assert.equal(canTakeOverMenuWorld({ viewLevel: "medium", rideLevel: "medium", deviceMemory: 4 }), false);
+});
+
+test("another level is never taken over", () => {
+  assert.equal(canTakeOverMenuWorld({ viewLevel: "high", rideLevel: "ultra", deviceMemory: 8 }), false);
+});
+
+test("unknown memory takes over High and Ultra only", () => {
+  assert.equal(canTakeOverMenuWorld({ viewLevel: "high", rideLevel: "high", deviceMemory: undefined }), true);
+  assert.equal(canTakeOverMenuWorld({ viewLevel: "medium", rideLevel: "medium", deviceMemory: undefined }), false);
+});
+
+test("a crash on the automatic level steps down once", () => {
+  assert.equal(crashStepDown({ marker: true, level: "medium", auto: true }), "low");
+});
+
+test("a crash at Low sends the next ride to the 2D map, picked or automatic: there is no lower level", () => {
+  assert.equal(crashStepDown({ marker: true, level: "low", auto: true }), "2d");
+  assert.equal(crashStepDown({ marker: true, level: "low", auto: false }), "2d");
+});
+
+test("a crash while riding in 2D leaves the 3D level alone", () => {
+  assert.equal(crashStepDown({ marker: true, level: "medium", auto: true, view: "map" }), null);
+  assert.equal(crashStepDown({ marker: true, level: "low", auto: true, view: "side" }), null);
+});
+
+test("a crash on a picked level keeps it", () => {
+  assert.equal(crashStepDown({ marker: true, level: "medium", auto: false }), null);
+});
+
+test("no crash marker, no step", () => {
+  assert.equal(crashStepDown({ marker: false, level: "high", auto: true }), null);
+});
+
+test("the pixel share drops in steps to its floor", () => {
+  assert.equal(nextPixelShare(1), 0.85);
+  assert.equal(nextPixelShare(0.6), 0.5);
+  assert.equal(nextPixelShare(0.5), null);
+});
+
+test("slow frames above the floor draw fewer pixels", () => {
+  assert.deepEqual(slowFrameAction({ level: "medium", share: 1 }), { share: 0.85 });
+});
+
+test("slow frames at the floor go to the map and the next ride one level lower", () => {
+  assert.deepEqual(slowFrameAction({ level: "medium", share: 0.5 }), { map: true, nextLevel: "low" });
+});
+
+test("slow frames at the floor on Low go to the map for good", () => {
+  assert.deepEqual(slowFrameAction({ level: "low", share: 0.5 }), { map: true, nextLevel: "2d" });
+});
+
+test("a stored Video view keeps the menu and the ride off the 3D world", () => {
+  const signals = { webgl2: true, deviceMemory: 8, saveData: false, coarsePointer: false };
+  assert.equal(menuUses3d("high", signals, "video"), false);
+  assert.equal(rideStartLevel("high", "video", signals), null);
 });

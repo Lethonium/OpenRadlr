@@ -1,5 +1,5 @@
 /**
- * Where the puffy clouds float: a seeded scatter of low-poly puff clusters high above the island, shaped by the
+ * Where the puffy clouds float: a seeded scatter of puff clusters high above the island, shaped by the
  * biome's sky (`sky.clouds`: how many, how wide they spread, how high, how puffy). Plain data for the worker to
  * hand over; the view builds the geometry from it.
  */
@@ -16,7 +16,6 @@ const SALT = 0xc10d;
  *
  * @typedef {object} CloudPlan
  * @property {number[]} color base colour, RGBA 0..1 (the view tints it by the time of day)
- * @property {number[]} segments rings and segments of each puff's sphere
  * @property {{puffs: Puff[]}[]} shapes
  */
 
@@ -45,5 +44,5 @@ export function planClouds({ seed, center, meanElevation, style, count, spread }
     }
     shapes.push({ puffs });
   }
-  return { color: [...style.color], segments: [...style.segments], shapes };
+  return { color: [...style.color], shapes };
 }

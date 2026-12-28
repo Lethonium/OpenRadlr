@@ -12,6 +12,7 @@ import { RIDERS } from "./view3d/assets/riders/index.js";
 import { vehicleAssets } from "./view3d/assets/riders/vehicles.js";
 import { vehicleLayout } from "./view3d/vehicleModel.js";
 import { SEASONS } from "./world/seasons.js";
+import { QUALITY_LEVELS } from "./view3d/quality.js";
 import { TIME_PRESETS } from "./world/daylight.js";
 
 /**
@@ -26,17 +27,20 @@ export const WORKBENCH_TIMES = Object.freeze(Object.keys(TIME_PRESETS));
 /**
  * @param {string} search the page's `location.search`
  * @param {readonly string[]} [ids] the assets on offer, the first is the fallback
- * @returns {{asset: string, season: string, time: string}} unknown values read as the first asset, summer and day
+ * @returns {{asset: string, season: string, time: string, quality: string}} unknown values read as the first asset, summer,
+ *   day and medium
  */
 export function workbenchState(search, ids = Object.keys(WORKBENCH_ASSETS)) {
   const params = new URLSearchParams(search);
   const asset = params.get("asset");
   const season = params.get("season");
   const time = params.get("time");
+  const quality = params.get("quality");
   return {
     asset: ids.includes(asset) ? asset : ids[0],
     season: SEASONS.includes(season) ? season : "summer",
     time: WORKBENCH_TIMES.includes(time) ? time : "day",
+    quality: QUALITY_LEVELS.includes(quality) ? quality : "medium",
   };
 }
 

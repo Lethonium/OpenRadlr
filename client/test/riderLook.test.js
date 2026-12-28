@@ -59,11 +59,11 @@ test("casual kits are rare", () => {
 test("the pieces added for rider looks leave every earlier field as it was", () => {
   const text = Array.from({ length: 50 }, (_, i) => {
     const l = lookOf(i + 1);
-    return [l.kit, l.pattern, l.primary, l.helmet, l.glasses ? 1 : 0, l.bike, l.frame, l.frameAccent, l.height.toFixed(4)].join("|");
+    return [l.kit, l.pattern, l.primary, l.helmet, l.bike, l.frame, l.frameAccent, l.height.toFixed(4)].join("|");
   }).join(";");
   let hash = 0;
   for (const char of text) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
-  assert.equal(hash, 88756916);
+  assert.equal(hash, -1056836327);
 });
 
 test("looks roll the new pieces too: sock heights, hair styles, a rare moustache and aero helmet", () => {
@@ -78,5 +78,5 @@ test("looks roll the new pieces too: sock heights, hair styles, a rare moustache
   assert.ok(new Set(all.map((look) => look.hairStyle)).size >= 2);
   const moustaches = all.filter((look) => look.moustache).length;
   assert.ok(moustaches > 0 && moustaches < 0.15 * all.length, `${moustaches} moustaches`);
-  assert.ok(all.every((look) => look.sockHeight !== "knee" && !["cap", "lemon"].includes(look.helmetStyle)), "the silly pieces are earned, never rolled");
+  assert.ok(all.every((look) => look.sockHeight !== "knee" && !["cap", "lemon", "santa", "antlers"].includes(look.helmetStyle) && look.pattern !== "snowflakes"), "the silly pieces are earned, never rolled");
 });

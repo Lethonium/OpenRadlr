@@ -14,6 +14,7 @@
 
 import { Emitter } from "../util/emitter.js";
 import { PaddleModel } from "../ride/paddleModel.js";
+import { heartPower, MAX_GAP_MS, validCalibration } from "../ride/heartPower.js";
 import { CYCLING_POWER_MEASUREMENT, CYCLING_POWER_SERVICE, CadenceCalculator, parseCyclingPowerMeasurement } from "./cyclingPower.js";
 import {
   CONTROL_POINT,
@@ -122,16 +123,18 @@ export class SmartTrainer extends Emitter {
 
   /**
    * Opens the browser's device picker and connects to the chosen trainer.
-   * `names` lists only trainers with these names (reconnecting a remembered one).
+   * `names` lists only trainers with these names (reconnecting a remembered one);
+   * a device that `isTaken` (the power meter) is refused.
    * @param {Bluetooth} [bluetooth]
-   * @param {{log?: import("./deviceLog.js").DeviceLog | null, merger?: ReadingMerger, now?: () => number, names?: string[], setTimeout?: Function, clearTimeout?: Function}} [options]
+   * @param {{log?: import("./deviceLog.js").DeviceLog | null, merger?: ReadingMerger, now?: () => number, names?: string[], isTaken?: (device: object) => boolean, setTimeout?: Function, clearTimeout?: Function}} [options]
    */
-  static async connect(bluetooth = globalThis.navigator.bluetooth, { names, ...options } = {}) {
+  static async connect(bluetooth = globalThis.navigator.bluetooth, { names, isTaken = () => false, ...options } = {}) {
     const device = await bluetooth.requestDevice({
       filters: names?.length ? names.map((name) => ({ name })) : [{ services: [FTMS_SERVICE] }, { services: [CYCLING_POWER_SERVICE] }],
       optionalServices: [FTMS_SERVICE, CYCLING_POWER_SERVICE],
     });
     options.log?.info(`Selected "${device.name ?? "unnamed"}"`);
+    if (isTaken(device)) throw Object.assign(new Error(t("setup.err.sameMeter")), { code: "SAME_DEVICE" });
     return SmartTrainer.open(device, options);
   }
 
@@ -338,29 +341,36 @@ async function subscribe(characteristic, name, log) {
   }
 }
 
-/** A heart rate strap. Emits `{ heartRate }`, "disconnected" and "reconnected". */
-export class HeartRateMonitor extends Emitter {
+/**
+ * A sensor with one notifying characteristic. Emits "data", "disconnected" and
+ * "reconnected". A subclass names the service and reads its packets.
+ */
+class Sensor extends Emitter {
   #device;
   #reconnector;
   #timers;
   connected = false;
 
-  /** @param {{device: object, log?: import("./deviceLog.js").DeviceLog | null, setTimeout?: Function, clearTimeout?: Function}} deps */
-  constructor({ device, log = null, setTimeout, clearTimeout }) {
+  /**
+   * @param {{device: object, log?: import("./deviceLog.js").DeviceLog | null, setTimeout?: Function, clearTimeout?: Function}} deps
+   * @param {{label: string, logName: string}} names the label of a device without a name, and what the log calls it
+   */
+  constructor({ device, log = null, setTimeout, clearTimeout }, { label, logName }) {
     super();
     this.#device = device;
     this.#timers = { ...(setTimeout && { setTimeout }), ...(clearTimeout && { clearTimeout }) };
-    this.label = device.name ?? t("devices.hrMonitor");
+    this.log = log;
+    this.label = device.name ?? label;
     this.id = device.id;
     this.#reconnector = new Reconnector({
       open: () => this.#open(),
       release: () => device.gatt.disconnect(),
       onLost: () => {
-        log?.error("Heart rate monitor disconnected; reconnecting");
+        log?.error(`${logName} disconnected; reconnecting`);
         this.emit("disconnected");
       },
       onBack: () => {
-        log?.info("Heart rate monitor reconnected");
+        log?.info(`${logName} reconnected`);
         this.emit("reconnected");
       },
       ...(setTimeout && { setTimeout }),
@@ -369,42 +379,90 @@ export class HeartRateMonitor extends Emitter {
   }
 
   /**
-   * Opens the browser's device picker. `names` lists only straps with these
-   * names (reconnecting a remembered one).
-   * @param {{log?: import("./deviceLog.js").DeviceLog | null, names?: string[], setTimeout?: Function, clearTimeout?: Function}} [options]
+   * Opens the browser's device picker. `names` lists only sensors with these
+   * names (reconnecting a remembered one); a device that `isTaken` is refused.
+   * @param {{log?: import("./deviceLog.js").DeviceLog | null, names?: string[], isTaken?: (device: object) => boolean, setTimeout?: Function, clearTimeout?: Function}} [options]
    */
-  static async connect(bluetooth = globalThis.navigator.bluetooth, { names, ...options } = {}) {
+  static async connect(bluetooth = globalThis.navigator.bluetooth, { names, isTaken = () => false, ...options } = {}) {
     const device = await bluetooth.requestDevice(
-      names?.length ? { filters: names.map((name) => ({ name })), optionalServices: [HEART_RATE_SERVICE] } : { filters: [{ services: [HEART_RATE_SERVICE] }] },
+      names?.length ? { filters: names.map((name) => ({ name })), optionalServices: [this.SERVICE] } : { filters: [{ services: [this.SERVICE] }] },
     );
-    return HeartRateMonitor.open(device, options);
+    if (isTaken(device)) throw Object.assign(new Error(t("setup.err.sameDevice")), { code: "SAME_DEVICE" });
+    return this.open(device, options);
   }
 
-  /** Connects to a strap the browser already granted (no chooser). */
+  /** Connects to a sensor the browser already granted (no chooser). */
   static async open(device, options = {}) {
-    const monitor = new HeartRateMonitor({ device, ...options });
-    await monitor.#open({ attempts: FIRST_CONNECT_ATTEMPTS });
+    const sensor = new this({ device, ...options });
+    await sensor.#open({ attempts: FIRST_CONNECT_ATTEMPTS });
     device.addEventListener("gattserverdisconnected", () => {
-      monitor.connected = false;
-      monitor.#reconnector.lost();
+      sensor.connected = false;
+      sensor.#reconnector.lost();
     });
-    return monitor;
+    return sensor;
   }
 
   async #open({ attempts = 1 } = {}) {
     const server = await connectGatt(this.#device, { attempts, ...this.#timers });
-    const service = await server.getPrimaryService(HEART_RATE_SERVICE);
-    const measurement = await service.getCharacteristic(HEART_RATE_MEASUREMENT);
+    const service = await server.getPrimaryService(this.constructor.SERVICE);
+    const measurement = await service.getCharacteristic(this.constructor.MEASUREMENT);
+    this.reset();
     measurement.addEventListener("characteristicvaluechanged", this.#onMeasurement);
     await measurement.startNotifications();
     this.connected = true;
   }
 
-  #onMeasurement = (event) => this.emit("data", { heartRate: parseHeartRate(event.target.value) });
+  #onMeasurement = (event) => this.emit("data", this.read(event.target.value));
+
+  /** Forgets what earlier packets said; on every (re)connect. */
+  reset() {}
 
   disconnect() {
     this.#reconnector.close();
     this.#device.gatt?.disconnect();
+  }
+}
+
+/** A heart rate strap. Emits `{ heartRate }`. */
+export class HeartRateMonitor extends Sensor {
+  static SERVICE = HEART_RATE_SERVICE;
+  static MEASUREMENT = HEART_RATE_MEASUREMENT;
+
+  constructor(deps) {
+    super(deps, { label: t("devices.hrMonitor"), logName: "Heart rate monitor" }); // i18n-ok (log)
+  }
+
+  read(view) {
+    return { heartRate: parseHeartRate(view) };
+  }
+}
+
+/**
+ * A power meter on the bike, next to the trainer. Emits `{ power, cadence? }`
+ * (no cadence from a meter that doesn't count crank turns).
+ */
+export class PowerMeter extends Sensor {
+  static SERVICE = CYCLING_POWER_SERVICE;
+  static MEASUREMENT = CYCLING_POWER_MEASUREMENT;
+  #cadence;
+  #now;
+
+  /** @param {{device: object, now?: () => number}} deps */
+  constructor({ now = () => Date.now(), ...deps }) {
+    super(deps, { label: t("devices.powerMeter"), logName: "Power meter" }); // i18n-ok (log)
+    this.#now = now;
+  }
+
+  reset() {
+    this.#cadence = new CadenceCalculator();
+  }
+
+  read(view) {
+    const parsed = parseCyclingPowerMeasurement(view);
+    this.log?.packet("meter", view, parsed);
+    if (parsed.crankRevolutions === undefined) return { power: parsed.power };
+    const cadence = this.#cadence.update({ revolutions: parsed.crankRevolutions, eventTime: parsed.crankEventTime }, this.#now());
+    return { power: parsed.power, ...(cadence !== null && { cadence }) };
   }
 }
 
@@ -505,8 +563,58 @@ export class PaddleTrainer extends Emitter {
   }
 }
 
-/** What a ride's power comes from: a real trainer, the simulated trainer or phone paddles. */
+/** Reuses the paired strap. RideSession expires silent power just like a real meter. */
+export class HeartRateTrainer extends Emitter {
+  label = t("hrPower.title");
+  canControlResistance = false;
+  #sample = null;
+  #off = [];
+
+  constructor({ rest, threshold, ftp, now = () => performance.now() }) {
+    super();
+    this.anchors = { rest, threshold };
+    this.ftp = ftp;
+    this.now = now;
+  }
+
+  pair(monitor) {
+    this.disconnect();
+    if (!monitor) return;
+    this.#off = [
+      monitor.on("data", ({ heartRate }) => {
+        this.#sample = heartPower({ ...this.anchors, ftp: this.ftp }, heartRate, this.now(), this.#sample);
+        this.emit("data", { power: this.#sample?.power ?? 0 });
+      }),
+      monitor.on("disconnected", () => {
+        this.#sample = null;
+        this.emit("data", { power: 0 });
+      }),
+    ];
+  }
+
+  currentBpm() {
+    return this.#sample && this.now() - this.#sample.at <= MAX_GAP_MS ? Math.round(this.#sample.bpm) : null;
+  }
+
+  calibrate(anchor) {
+    const next = { ...this.anchors, [anchor]: this.currentBpm() };
+    if (!validCalibration(next)) return false;
+    this.anchors = next;
+    return true;
+  }
+
+  async setGrade() {}
+
+  disconnect() {
+    for (const off of this.#off) off();
+    this.#off = [];
+    this.#sample = null;
+  }
+}
+
+/** The declared source of a ride's power. */
 export function deviceKind(trainer) {
+  if (trainer instanceof HeartRateTrainer) return "hr";
   if (trainer instanceof PaddleTrainer) return "paddle";
   if (trainer instanceof SimulatedTrainer) return "sim";
   return "trainer";
@@ -515,5 +623,5 @@ export function deviceKind(trainer) {
 /** Only rides measured by a real trainer go to Strava. */
 export const hasRealPowerSource = (trainer) => Boolean(trainer) && deviceKind(trainer) === "trainer";
 
-/** Phone paddle rides stay in the game: no ride files that could end up on Strava by hand. */
-export const canExportRide = (trainer) => deviceKind(trainer) !== "paddle";
+/** Taps and estimates stay in the game, including manual file uploads. */
+export const canExportRide = (trainer) => !["paddle", "hr"].includes(deviceKind(trainer));

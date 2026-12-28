@@ -10,7 +10,7 @@ import * as THREE from "../../../three.js";
 import { box, merge, paint, rod } from "../geom.js";
 import { addHook, cloudShadows, createSharedUniforms, heightFog } from "../materials.js";
 import { createOwner } from "../owner.js";
-import { RIDER_SKINS } from "./look.js";
+import { RIDER_SKINS, tannedSkin } from "./look.js";
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -162,7 +162,7 @@ const crankParts = () => [
 ];
 
 /** Pelvis, torso, arms and head in the riding pose, in the bike frame (the old riding pose never moved). */
-const upperParts = ({ skin, helmet, shorts }, jersey) => [
+const upperParts = ({ skin, limbs, helmet, shorts }, jersey) => [
   [box(0.32, 0.12, 0.2, shorts, 0, 1.02, 0.16)],
   [segment(hip, [0, 1.28, -0.16], 0.34, 0.22, jersey), true],
   [segment([0, 1.28, -0.16], [0, 1.36, -0.3], 0.38, 0.22, jersey), true],
@@ -172,18 +172,18 @@ const upperParts = ({ skin, helmet, shorts }, jersey) => [
   [box(0.18, 0.04, 0.03, VISOR, 0, 1.53, -0.5)],
   ...[-1, 1].flatMap((side) => [
     [segment([side * 0.18, 1.34, -0.28], [side * 0.18 * 1.08, 1.17, -0.38], 0.1, 0.1, jersey), true],
-    [segment([side * 0.18 * 1.08, 1.17, -0.38], [side * 0.18 * 1.1, 0.99, -0.46], 0.08, 0.08, skin)],
+    [segment([side * 0.18 * 1.08, 1.17, -0.38], [side * 0.18 * 1.1, 0.99, -0.46], 0.08, 0.08, limbs)],
   ]),
 ];
 
 /** Thigh hanging from the hip (origin): shorts, then bare skin above the knee. */
-const thighParts = ({ skin, shorts }) => [
+const thighParts = ({ limbs: skin, shorts }) => [
   [segment([0, 0.02, 0], [0, -thigh * 0.78, 0], 0.15, 0.16, shorts)],
   [segment([0, -thigh * 0.78, 0], [0, -thigh, 0], 0.12, 0.12, skin)],
 ];
 
 /** Shin hanging from the knee (origin): kneecap, calf and sock. */
-const shinParts = ({ skin }) => [
+const shinParts = ({ limbs: skin }) => [
   [ellipsoid([0, 0, 0], [0.065, 0.07, 0.07], skin, 3, 6)],
   [segment([0, 0, 0], [0, -shin * 0.45, 0], 0.11, 0.11, skin)],
   [segment([0, -shin * 0.45, 0], [0, -shin * 0.8, 0], 0.085, 0.085, skin)],
@@ -216,6 +216,7 @@ const footParts = () => [[box(0.09, 0.07, 0.26, SHOE, 0, -0.025, -0.07)], [box(0
 export function createClassicCyclist(look, { own = (resource) => resource, uniforms = createSharedUniforms() } = {}) {
   const colours = {
     skin: new THREE.Color(RIDER_SKINS[look.skin] ?? look.skin),
+    limbs: new THREE.Color(tannedSkin(look)),
     helmet: new THREE.Color(look.helmet),
     shorts: new THREE.Color(look.shorts),
   };

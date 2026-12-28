@@ -132,3 +132,30 @@ test("after a switch, My boards lists and deletes only the new rider's boards", 
   useRideStores(app, "anna", { idb });
   assert.deepEqual((await app.boards.list()).map((entry) => entry.text), ["Anna's poster"]);
 });
+
+test("a GPX file becomes a rideable card for one rider, survives a reload, and can be deleted", async () => {
+  const idb = fakeIdb();
+  const uploads = () => rideStores("anna", { idb }).gpx;
+  const file = {
+    name: "River path.GPX",
+    text: async () => '<gpx><trk><trkseg><trkpt lat="0" lon="0"><ele>50</ele></trkpt><trkpt lat="0" lon="0.01"><ele>80</ele></trkpt></trkseg></trk></gpx>',
+  };
+  const card = await uploads().add(file);
+  assert.equal(card.name, "River path");
+  assert.ok(card.length_m > 1100 && card.length_m < 1120 && card.elevation_gain_m > 25);
+  assert.deepEqual(await uploads().list(), [card]);
+  assert.equal((await uploads().file(card.id)).loop, false);
+  assert.deepEqual(await rideStores("ben", { idb }).gpx.list(), []);
+  assert.ok(riderDbNames("anna").includes("openradlr-gpx.anna"));
+  await uploads().remove(card.id);
+  assert.deepEqual(await uploads().list(), []);
+});
+
+test("bad GPX files explain what went wrong and leave the picker unchanged", async () => {
+  const gpx = rideStores("main", { idb: fakeIdb() }).gpx;
+  const add = (text, size) => gpx.add({ name: "track.gpx", size, text: async () => text });
+  await assert.rejects(add("garbage"), { code: "invalid" });
+  await assert.rejects(add('<gpx><trkpt lat="1" lon="1"/></gpx>'), { code: "elevation" });
+  await assert.rejects(add("", 20_000_000), { code: "size" });
+  assert.deepEqual(await gpx.list(), []);
+});

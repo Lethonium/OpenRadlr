@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import * as THREE from "../public/js/three.js";
+import { BODY, PARTS } from "../public/js/view3d/assets/riders/person/body.js";
 import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { lookOf } from "../public/js/view3d/assets/riders/look.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
@@ -33,7 +34,10 @@ function torsoPixel(cyclist) {
     if (child.material?.map?.isDataTexture) texture = child.material.map;
   });
   const { data, width } = texture.image;
-  const at = ((width / 4) * width + width / 4) * 4; // v 0 is row 0 after the flip; torso centre is u = v = 0.25
+  const { uv, part, bodies: { man } } = BODY;
+  // a point of the jersey between chest and shoulder, away from zip, hem and collar
+  const jersey = part.findIndex((one, i) => one === PARTS.indexOf("jersey") && Math.abs(man.position[i * 3 + 1] - 0.67) < 0.02 && Math.abs(man.position[i * 3 + 2]) > 0.02);
+  const at = (Math.floor(uv[jersey * 2 + 1] * width) * width + Math.floor(uv[jersey * 2] * width)) * 4;
   return [data[at], data[at + 1], data[at + 2]];
 }
 
@@ -103,6 +107,27 @@ test("a rider on a slope is pitched with the road", () => {
   cyclist.object.updateMatrixWorld(true);
   const direction = cyclist.bike.frontWheel.getWorldPosition(new THREE.Vector3()).sub(cyclist.bike.rearWheel.getWorldPosition(new THREE.Vector3())).normalize();
   assert.ok(direction.distanceTo(new THREE.Vector3(...forward)) < 0.01);
+});
+
+test("a leaning rider tips toward its lean, wheels still in line", () => {
+  const { layer } = make("high");
+  layer.update(frame([entry(1, 10, { forward: [1, 0, 0], lean: 0.3 })]));
+  const cyclist = layer.cyclistOf(1);
+  cyclist.object.updateMatrixWorld(true);
+  const direction = cyclist.bike.frontWheel.getWorldPosition(new THREE.Vector3()).sub(cyclist.bike.rearWheel.getWorldPosition(new THREE.Vector3())).normalize();
+  assert.ok(direction.distanceTo(new THREE.Vector3(1, 0, 0)) < 0.01, `${direction.toArray()}`);
+  // Heading +x, the rider's right is +z.
+  const up = new THREE.Vector3().setFromMatrixColumn(cyclist.object.matrixWorld, 1).normalize();
+  assert.ok(up.distanceTo(new THREE.Vector3(0, Math.cos(0.3), Math.sin(0.3))) < 0.01, `${up.toArray()}`);
+});
+
+test("riders without a lean stand upright", () => {
+  const { layer } = make("high");
+  layer.update(frame([entry(1, 10, { forward: [1, 0, 0] })]));
+  const cyclist = layer.cyclistOf(1);
+  cyclist.object.updateMatrixWorld(true);
+  const up = new THREE.Vector3().setFromMatrixColumn(cyclist.object.matrixWorld, 1).normalize();
+  assert.ok(up.distanceTo(new THREE.Vector3(0, 1, 0)) < 0.01);
 });
 
 test("a ghost is see-through", () => {
@@ -379,4 +404,57 @@ test("with a cached sun shadow map riders cast none (it would stay behind them) 
   layer.object.traverse((object) => object.isMesh && object.castShadow && casting.push(object.name));
   assert.deepEqual(casting, []);
   assert.ok(layer.object.getObjectByName("rider-blobs")?.count > 0, "a blob under the rider");
+});
+
+test("a full rider's effort rocks its bike; without power it holds still", () => {
+  const { layer } = make("high");
+  let most = { hard: 0, easy: 0 };
+  for (let i = 0; i < 200; i += 1) {
+    layer.update(frame([entry(1, 10, { forward: [1, 0, 0], power: 450 }), entry(2, 12, { forward: [1, 0, 0] })], 0.05));
+    most = {
+      hard: Math.max(most.hard, Math.abs(layer.cyclistOf(1).object.children[0].rotation.x)),
+      easy: Math.max(most.easy, Math.abs(layer.cyclistOf(2).object.children[0].rotation.x)),
+    };
+  }
+  assert.ok(most.hard > 0.02, `hard ${most.hard}`);
+  assert.equal(most.easy, 0);
+});
+
+// ---------- first person: only my hands
+
+const handsOf = (cyclist) => cyclist.rider.object.getObjectByName("hands");
+
+test("first person hides my body, keeps my bike and shows my hands", () => {
+  const { layer } = make();
+  layer.update(frame([entry(1, 3, { me: true, firstPerson: true })]));
+  const cyclist = layer.cyclistOf(1);
+  const hands = handsOf(cyclist);
+  assert.ok(hands && shown(hands), "the hands show");
+  assert.ok(riderMeshes(cyclist).filter((mesh) => mesh !== hands).every((mesh) => !shown(mesh)), "the body is hidden");
+  assert.ok(bikeMeshes(cyclist).every((mesh) => shown(mesh)), "the bike and its bar stay");
+});
+
+test("leaving first person shows the body again and hides the hands alone", () => {
+  const { layer } = make();
+  layer.update(frame([entry(1, 3, { me: true, firstPerson: true })]));
+  layer.update(frame([entry(1, 3, { me: true })]));
+  const cyclist = layer.cyclistOf(1);
+  const hands = handsOf(cyclist);
+  assert.ok(riderMeshes(cyclist).filter((mesh) => mesh !== hands).every((mesh) => shown(mesh)), "the body is back");
+  assert.ok(bikeMeshes(cyclist).every((mesh) => shown(mesh)), "the bike is back");
+  assert.ok(!shown(hands), "the hands alone are hidden again");
+});
+
+test("my head, elbows and wrists are given in my bike's frame, ahead and up", () => {
+  const { layer } = make();
+  assert.equal(layer.povRig(1), null, "nothing drawn yet");
+  layer.update(frame([entry(1, 3, { me: true, firstPerson: true, forward: [0, 0, -1] })]));
+  const { rider } = layer.cyclistOf(1);
+  const rig = layer.povRig(1);
+  const close = ([ahead, up], v) => Math.abs(ahead - v.x) < 1e-9 && Math.abs(up - v.y) < 1e-9;
+  const mid = (a, b) => rider.boneWorld(a).add(rider.boneWorld(b)).multiplyScalar(0.5);
+  assert.ok(close(rig.head, rider.headPos()), `head ${rig.head}`);
+  assert.ok(close(rig.elbow, mid("forearm_L", "forearm_R")), `elbow ${rig.elbow}`);
+  assert.ok(close(rig.wrist, mid("hand_L", "hand_R")), `wrist ${rig.wrist}`);
+  assert.ok(rig.head[1] > 1 && rig.head[1] < 2, "a head's height");
 });

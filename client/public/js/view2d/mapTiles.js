@@ -10,6 +10,9 @@ import { css, toSrgb } from "./look2d.js";
 import { drawSprite } from "./drawSprite.js";
 import { HOUSE_YAWS, BUILDING_SPRITES, spriteJobs } from "./sprites/catalog.js";
 
+/** A canvas's backing store: four bytes a pixel. */
+export const canvasBytes = (canvas) => (canvas ? canvas.width * canvas.height * 4 : 0);
+
 export const MAP_TILE_M = 64;
 export const MAP_TILE_PPM = 6;
 export const MAP_TILE_CACHE = 32;
@@ -33,17 +36,12 @@ const WALL = [0.7, 0.67, 0.6];
 const VINE = [0.34, 0.5, 0.2];
 const FLAMME = "#d8262b";
 /** Road quads, drawn in this order (first underneath). The gravel verge, bank and ruts are left to the ground's own paint. */
-const ROAD_ORDER = Object.freeze([ROAD_KIND.pavement, ROAD_KIND.asphalt, ROAD_KIND.edge, ROAD_KIND.marking]);
-/** Lane dividers are one dashed row per lane line; the map keeps the centre one. A road narrower than this keeps all. */
-const NARROW_ROAD_M = 3;
-const CENTRE_TOLERANCE_M = 0.5;
-const EDGE_SEARCH_M = 20;
-const EDGE_CELL_M = 8;
+const ROAD_ORDER = Object.freeze([ROAD_KIND.pavement, ROAD_KIND.gutter, ROAD_KIND.asphalt, ROAD_KIND.edge, ROAD_KIND.marking]);
 
 /** Triangles of a mesh by the tiles their box touches: `Map<"tx,tz", number[]>` of index offsets. */
-function bucketTriangles(positions, indices, only = null) {
+function bucketTriangles(positions, indices) {
   const buckets = new Map();
-  for (const k of only ?? Array.from({ length: indices.length / 3 }, (_, n) => n * 3)) {
+  for (let k = 0; k < indices.length; k += 3) {
     const xs = [positions[indices[k] * 3], positions[indices[k + 1] * 3], positions[indices[k + 2] * 3]];
     const zs = [positions[indices[k] * 3 + 2], positions[indices[k + 1] * 3 + 2], positions[indices[k + 2] * 3 + 2]];
     const [i0, i1] = [Math.floor(Math.min(...xs) / MAP_TILE_M), Math.floor(Math.max(...xs) / MAP_TILE_M)];
@@ -58,55 +56,6 @@ function bucketTriangles(positions, indices, only = null) {
     }
   }
   return buckets;
-}
-
-/**
- * The road mesh's triangles by tile, without the lane dividers away from the road's middle: a marking triangle is kept
- * when it lies about midway between the road's two edge lines (or the road is narrow).
- */
-export function roadTriangles(mesh) {
-  const { positions, indices, kinds } = mesh;
-  const centre = (k) => {
-    const [a, b, c] = [indices[k] * 3, indices[k + 1] * 3, indices[k + 2] * 3];
-    return [(positions[a] + positions[b] + positions[c]) / 3, (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3];
-  };
-  const edges = new Map();
-  for (let k = 0; k < indices.length; k += 3) {
-    if (kinds[indices[k]] !== ROAD_KIND.edge) continue;
-    const [x, z] = centre(k);
-    const key = `${Math.floor(x / EDGE_CELL_M)},${Math.floor(z / EDGE_CELL_M)}`;
-    const list = edges.get(key);
-    if (list) list.push([x, z]);
-    else edges.set(key, [[x, z]]);
-  }
-  const near = (x, z) => {
-    const found = [];
-    const reach = Math.ceil(EDGE_SEARCH_M / EDGE_CELL_M);
-    for (let i = -reach; i <= reach; i += 1) {
-      for (let j = -reach; j <= reach; j += 1) {
-        for (const e of edges.get(`${Math.floor(x / EDGE_CELL_M) + i},${Math.floor(z / EDGE_CELL_M) + j}`) ?? []) {
-          const d = Math.hypot(e[0] - x, e[1] - z);
-          if (d <= EDGE_SEARCH_M) found.push({ e, d });
-        }
-      }
-    }
-    return found.sort((p, q) => p.d - q.d);
-  };
-  const keep = [];
-  for (let k = 0; k < indices.length; k += 3) {
-    if (kinds[indices[k]] !== ROAD_KIND.marking) {
-      keep.push(k);
-      continue;
-    }
-    const [x, z] = centre(k);
-    const found = near(x, z);
-    if (found.length === 0) continue;
-    const first = found[0];
-    const opposite = found.find(({ e }) => (e[0] - x) * (first.e[0] - x) + (e[1] - z) * (first.e[1] - z) < 0);
-    if (!opposite) continue;
-    if (first.d + opposite.d < NARROW_ROAD_M || Math.abs(first.d - opposite.d) < CENTRE_TOLERANCE_M) keep.push(k);
-  }
-  return keep;
 }
 
 /** The turn (the world's rotation.y) the 3D layers give a building baked unturned; the map rotates by its negative. */
@@ -167,19 +116,30 @@ export function createMapTiles({ scene, index, sampler, store, createCanvas }) {
   let dirty = []; // tiles of this frame whose scenery has a new sprite: {tile, tx, tz, look, priority}
   const tiles = new Map(); // key -> {canvas, ground, used: Map<jobKey, sprite|null>, signature}
   const sprites = spriteIndex();
-  const roadBuckets = bucketTriangles(scene.roads.strips.positions, scene.roads.strips.indices, roadTriangles(scene.roads.strips));
+  const roadBuckets = bucketTriangles(scene.roads.strips.positions, scene.roads.strips.indices);
   const riverBuckets = bucketTriangles(scene.rivers.strips.positions, scene.rivers.strips.indices);
   const roadColors = roadPalette(scene.roads.style);
   const size = MAP_TILE_M * MAP_TILE_PPM;
 
+  /** One pixel buffer and one colour for every tile's ground: a tile is 384² pixels, painted as the rider moves on. */
+  let groundImage = null;
+  const rgb = [0, 0, 0];
+  const nightChannel = (v, grey) => Math.min(1, (v + (grey - v) * NIGHT_DESATURATE) * NIGHT_BRIGHTEN);
+
   function paintGround(ctx, tx, tz, sun, night) {
-    const image = ctx.createImageData(size, size);
+    groundImage ??= ctx.createImageData(size, size);
+    const image = groundImage;
     for (let py = 0; py < size; py += STEP) {
       for (let px = 0; px < size; px += STEP) {
-        let [r, g, b] = sampler.color(tx * MAP_TILE_M + px / MAP_TILE_PPM, tz * MAP_TILE_M + py / MAP_TILE_PPM, sun);
+        sampler.color(tx * MAP_TILE_M + px / MAP_TILE_PPM, tz * MAP_TILE_M + py / MAP_TILE_PPM, sun, undefined, rgb);
+        let r = rgb[0];
+        let g = rgb[1];
+        let b = rgb[2];
         if (night) {
           const grey = (r + g + b) / 3;
-          [r, g, b] = [r, g, b].map((v) => Math.min(1, (v + (grey - v) * NIGHT_DESATURATE) * NIGHT_BRIGHTEN));
+          r = nightChannel(r, grey);
+          g = nightChannel(g, grey);
+          b = nightChannel(b, grey);
         }
         for (let oy = 0; oy < STEP; oy += 1) {
           for (let ox = 0; ox < STEP; ox += 1) {
@@ -368,6 +328,12 @@ export function createMapTiles({ scene, index, sampler, store, createCanvas }) {
       }
       dirty = [];
     },
+    /** The bytes of the tiles' canvases (each a tile and its kept ground). */
+    bytes() {
+      let total = 0;
+      for (const tile of tiles.values()) total += canvasBytes(tile.canvas) + canvasBytes(tile.ground);
+      return total;
+    },
     clear() {
       tiles.clear();
       dirty = [];
@@ -387,5 +353,6 @@ function roadPalette(style) {
   set(ROAD_KIND.rut, style.rut?.color ?? style.surface);
   set(ROAD_KIND.edge, style.edge);
   set(ROAD_KIND.pavement, style.pavement ?? style.verge);
+  set(ROAD_KIND.gutter, style.pavement ?? style.verge);
   return colors;
 }

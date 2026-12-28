@@ -5,9 +5,11 @@
  */
 
 import { t, tn } from "../i18n/i18n.js";
-import { formatDistanceWithUnit, formatDuration, formatElevation, formatSpeed, speedUnit } from "../util/format.js";
+import { distanceUnit, formatDistanceWithUnit, formatDuration, formatElevation, formatNumber, formatSpeed, speedUnit, unitMetres } from "../util/format.js";
 import { levelLabel } from "../profile/level.js";
 import { ftpProvenance } from "./ftpProvenance.js";
+import { amount } from "./goalsView.js";
+import { durationLabel } from "./rideCharts.js";
 
 export const PROFILE_PAGES = ["goals", "overview", "achievements", "look", "boards", "rides", "account", "data"];
 export const RIDES_PAGE_SIZE = 20;
@@ -94,8 +96,8 @@ const STAT_LABELS = {
 const stat = (key, value) => ({ label: t(STAT_LABELS[key]), value });
 
 /**
- * One row per ride (records come newest first); `device` only marks phone
- * paddles and the simulator. Workouts (yoga, bodyweight) share the history:
+ * One row per ride (records come newest first); `device` marks phone paddles,
+ * heart-rate estimates and the simulator. Workouts (yoga, bodyweight) share the history:
  * they show their plan and time, no ride figures (those are null).
  */
 export function rideRows(records, routes, { locale } = {}) {
@@ -118,7 +120,7 @@ function rideRow(record, routes, locale) {
     time: formatDuration(Number.isFinite(record.durationS) ? record.durationS : 0),
     power: Number.isFinite(record.avgPower) ? `${Math.round(record.avgPower)} W` : "–",
     climbing: formatElevation(Number.isFinite(record.elevationGainM) ? record.elevationGainM : 0),
-    device: record.device === "paddle" || record.device === "sim" ? record.device : null,
+    device: ["paddle", "sim", "hr"].includes(record.device) ? record.device : null,
   };
 }
 
@@ -167,6 +169,7 @@ const DATA_NAMES = {
   profile: "profilePage.data.profile",
   rides: "profilePage.data.rides",
   bestLaps: "profilePage.data.bestLaps",
+  segmentBests: "profilePage.data.segmentBests",
   goals: "profilePage.data.goals",
   progress: "profilePage.data.progress",
   unfinished: "profilePage.data.unfinished",
@@ -179,6 +182,7 @@ const DATA_DETAILS = {
   profile: "profilePage.data.profile.detail",
   rides: "profilePage.data.rides.detail",
   bestLaps: "profilePage.data.bestLaps.detail",
+  segmentBests: "profilePage.data.segmentBests.detail",
   goals: "profilePage.data.goals.detail",
   progress: "profilePage.data.progress.detail",
   unfinished: "profilePage.data.unfinished.detail",
@@ -198,7 +202,7 @@ function dataCount({ id, count }) {
     case "goals":
       return tn("goals.count", count);
     case "progress":
-      return t("profilePage.data.progressCount", count);
+      return t("profilePage.data.progressCount", { ...count, stamps: formatNumber(count.stamps ?? 0, 0) });
     case "unfinished":
       return count ? t("profilePage.data.unfinishedOne") : t("profilePage.data.none");
     default:
@@ -206,7 +210,7 @@ function dataCount({ id, count }) {
   }
 }
 
-const hasAny = (count) => (typeof count === "object" && count !== null ? count.summits + count.lemons + (count.achievements ?? 0) > 0 : count > 0);
+const hasAny = (count) => (typeof count === "object" && count !== null ? count.summits + count.lemons + (count.achievements ?? 0) + (count.stamps ?? 0) > 0 : count > 0);
 
 /** The "Your data" rows from `inventory` (profile/localData.js). */
 export function dataRows(items) {
@@ -234,6 +238,62 @@ function chartDate(ms, locale) {
   } catch {
     return new Date(ms).toLocaleDateString(undefined, format);
   }
+}
+
+const VOLUME_KEYS = { time: "durationS", distance: "distanceM" };
+
+/**
+ * The week chart in `metric` ("time" or "distance"): how to read a week's value (in hours, km or mi),
+ * and the words around the bars.
+ * @param {ReturnType<import("../profile/stats.js").weeklyVolume>} weeks
+ * @param {ReturnType<import("../profile/stats.js").usualWeek>} usual
+ */
+export function weeksTexts(weeks, usual, metric, { locale } = {}) {
+  const key = VOLUME_KEYS[metric];
+  const [perUnit, unit] = metric === "time" ? [3600, "h"] : [unitMetres(), distanceUnit()];
+  const date = (ms) => chartDate(ms, locale);
+  const now = amount(metric, weeks.at(-1)[key]);
+  const summary = usual ? t("profilePage.weeks.usual", { now, usual: amount(metric, usual[key]) }) : t("profilePage.weeks.now", { now });
+  return {
+    valueOf: (week) => week[key] / perUnit,
+    valueLabel: (value) => `${formatNumber(value, Number.isInteger(value) ? 0 : 1)} ${unit}`,
+    dateLabel: date,
+    summary,
+    week: (week) => t("profilePage.weeks.week", { date: date(week.t), value: amount(metric, week[key]), rides: tn("profilePage.rideCount", week.rides) }),
+    label: t("profilePage.weeks.chart", { date: date(weeks[0].t), summary }),
+  };
+}
+
+/** The best power chart in words: a point's readout with the day it was ridden, and its key figures for screen readers. */
+export function bestPowerTexts({ days }, keyPoints, { locale } = {}) {
+  return {
+    point: ({ seconds, watts }) => t("profilePage.bestPower.point", { duration: durationLabel(seconds), watts, date: chartDate(days[seconds], locale) }),
+    label: t("profilePage.bestPower.chart", { list: keyPoints.map(({ label, watts }) => `${label} ${watts}`).join(", ") }),
+  };
+}
+
+const FORM_STATES = {
+  tired: ["profilePage.form.tired", "profilePage.form.tired.detail"],
+  steady: ["profilePage.form.steady", "profilePage.form.steady.detail"],
+  fresh: ["profilePage.form.fresh", "profilePage.form.fresh.detail"],
+  resting: ["profilePage.form.resting", "profilePage.form.resting.detail"],
+};
+
+/** The words around the fitness chart: today's state, the legend with today's numbers, a day's readout and the chart for screen readers. */
+export function trainingFormTexts({ days, state }, { locale } = {}) {
+  const numbers = ({ fitness, fatigue }) => ({ fitness: formatNumber(fitness, 0), fatigue: formatNumber(fatigue, 0) });
+  const today = numbers(days.at(-1));
+  const [name, detail] = FORM_STATES[state].map((key) => t(key));
+  const date = (ms) => chartDate(ms, locale);
+  return {
+    state: name,
+    detail,
+    fitness: t("profilePage.form.fitness", { load: today.fitness }),
+    fatigue: t("profilePage.form.fatigue", { load: today.fatigue }),
+    date,
+    day: (day) => t("profilePage.form.day", { date: date(day.t), ...numbers(day) }),
+    label: t("profilePage.form.chart", { ...today, date: date(days[0].t), before: numbers(days[0]).fitness, state: name }),
+  };
 }
 
 /**

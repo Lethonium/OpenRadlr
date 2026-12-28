@@ -1,16 +1,18 @@
 import { Emitter } from "../util/emitter.js";
 import { ClientMessages, parseServerMessage } from "./protocol.js";
 import { t } from "../i18n/i18n.js";
+import { validTan } from "../profile/riderTan.js";
 import { joinMessage } from "../profile/riderKey.js";
 
 /**
  * One connection to a game server.
  *
- * Emits: "state", "resistance", "event", "chat", "error", "close".
+ * Emits: "state", "resistance", "event", "chat", "cheer", "invite", "error", "close".
  * The WebSocket constructor is injected so tests can use a fake socket.
  */
 export class GameConnection extends Emitter {
   #socket = null;
+  #buddy = null;
   /** The look code set while riding (#25), sent again after a rejoin. */
   #look = null;
   riderId = null;
@@ -19,6 +21,8 @@ export class GameConnection extends Emitter {
   resumeToken = null;
   /** The server's physics for this rider (`joined.physics`, #22), `null` from an older server. */
   physics = null;
+  /** The friend an invite put me next to (`joined.beside`), `null` if it wasn't used. */
+  beside = null;
   /** How long the server keeps a dropped rider, in seconds (from `welcome`). */
   graceS = 0;
 
@@ -30,12 +34,14 @@ export class GameConnection extends Emitter {
   }
 
   /**
+   * The optional buddy hint travels only on a free ride.
    * Connects, performs the hello/join handshake and resolves with the rider id. With
    * `sign` (the rider key's), the join carries the welcome challenge signed with it. `look` (#25), when given, follows
    * every `joined`, a rejoin's too.
-   * @param {{name: string, weightKg: number, publicKey?: string, sign?: (message: string) => Promise<string | null>, look?: string | null}} profile
+   * @param {{name: string, weightKg: number, publicKey?: string, sign?: (message: string) => Promise<string | null>, look?: string | null, tan?: number}} profile
    */
-  join(profile) {
+  join(profile, buddy = null) {
+    this.#buddy = buddy;
     return new Promise((resolve, reject) => {
       const socket = this.createSocket(this.url);
       this.#socket = socket;
@@ -57,6 +63,7 @@ export class GameConnection extends Emitter {
             this.riderId = message.rider_id;
             this.resumeToken = message.resume_token ?? null;
             this.physics = message.physics ?? null;
+            if (!rejoined) this.beside = message.beside ?? null;
             if (this.#look ?? profile.look) this.#send(ClientMessages.look(this.#look ?? profile.look));
             resolve(message.rider_id);
             if (rejoined) this.emit("rejoined", message);
@@ -82,13 +89,15 @@ export class GameConnection extends Emitter {
 
   /** Sends `join`, signed when the server sent a challenge and the rider can sign. */
   #sendJoin({ sign, ...profile }, challenge) {
-    if (!challenge || !profile.publicKey || typeof sign !== "function") {
-      this.#send(ClientMessages.join(profile));
-      return;
-    }
+    const send = (fields) => {
+      const join = ClientMessages.join(fields);
+      if (validTan(profile.tan)) join.tan = profile.tan;
+      this.#send(join);
+    };
+    if (!challenge || !profile.publicKey || typeof sign !== "function") return send(profile);
     sign(joinMessage(challenge))
       .catch(() => null)
-      .then((signature) => this.#send(ClientMessages.join({ ...profile, signature })));
+      .then((signature) => send({ ...profile, signature }));
   }
 
   sendTelemetry(reading) {
@@ -103,6 +112,10 @@ export class GameConnection extends Emitter {
     this.#send(ClientMessages.laneRight());
   }
 
+  invite(blocked) {
+    this.#send(ClientMessages.invite(blocked));
+  }
+
   joinRace() {
     this.#send(ClientMessages.joinRace());
   }
@@ -111,8 +124,8 @@ export class GameConnection extends Emitter {
     this.#send(ClientMessages.leaveRace());
   }
 
-  joinEvent(id) {
-    this.#send(ClientMessages.joinEvent(id));
+  joinEvent(id, team, category) {
+    this.#send(ClientMessages.joinEvent(id, team, category));
   }
 
   leaveEvent() {
@@ -169,6 +182,16 @@ export class GameConnection extends Emitter {
     if (text.trim()) this.#send(ClientMessages.chat(text));
   }
 
+  /** Cheers for another rider; only that rider hears of it. */
+  cheer(riderId) {
+    this.#send(ClientMessages.cheer(riderId));
+  }
+
+  /** Reports another rider to the server's operator (no reply). */
+  report(riderId, reason) {
+    this.#send(ClientMessages.report(riderId, reason));
+  }
+
   /** Sends opaque display data for the paired second screens. */
   sendDisplay(data) {
     this.#send(ClientMessages.display(data));
@@ -186,6 +209,7 @@ export class GameConnection extends Emitter {
 
   #send(message) {
     const OPEN = 1;
+    if (message.type === "join" && this.#buddy) message.buddy = this.#buddy;
     if (this.#socket?.readyState === OPEN) this.#socket.send(JSON.stringify(message));
   }
 }

@@ -107,3 +107,56 @@ test("every river crossing has a bridge at least as high as the road", () => {
     assert.ok(top >= frame.center[1], `deck ${top} vs road ${frame.center[1]}`);
   }
 });
+
+test("winter tyre tracks stop at the open junction like lane markings", () => {
+  const apron = roadStrips(squareRoute(), { rut: { width: 0.36 }, bankAt: () => 0 });
+  assert.equal(quadsOf(apron, ROAD_KIND.rut).length, 0);
+});
+
+test("no gravel shoulder cuts across an open junction", () => {
+  const apron = roadStrips(squareRoute(), { bankAt: () => 0 });
+  assert.equal(quadsOf(apron, ROAD_KIND.verge).length, 0);
+});
+
+test("lane paint can resume before the snow banks", () => {
+  const strips = roadStrips(squareRoute(), { bankAt: () => 0, paintAt: () => true });
+  assert.ok(quadsOf(strips, ROAD_KIND.marking).length > 0);
+});
+
+test("an opening in the shoulder cuts only the edge paint facing that opening", () => {
+  const route = squareRoute();
+  const plain = quadsOf(roadStrips(route), ROAD_KIND.edge);
+  const { center, right } = roadFrame(route, 1.5);
+  const outsideBend = (x, z) => (x - center[0]) * right[0] + (z - center[2]) * right[2] < 0;
+  const edges = quadsOf(roadStrips(route, { outsideBend }), ROAD_KIND.edge);
+  assert.deepEqual(edges[0].corners, plain[0].corners);
+  assert.ok(edges.length < plain.length);
+});
+
+test("a road has one dashed centre line however wide it is, and a single lane has none", () => {
+  for (const lanes of [1, 2, 3, 4]) {
+    const route = squareRoute();
+    route.lanes = lanes;
+    const dashes = quadsOf(roadStrips(route), ROAD_KIND.marking);
+    if (lanes === 1) assert.equal(dashes.length, 0);
+    else assert.ok(dashes.length > 0);
+    for (const { corners } of dashes) {
+      const middle = [0, 2].map((k) => corners.reduce((sum, c) => sum + c[k], 0) / 4);
+      const off = Math.min(...Array.from({ length: Math.ceil(route.length) }, (_, d) => roadFrame(route, d).center).map((c) => Math.hypot(c[0] - middle[0], c[2] - middle[1])));
+      assert.ok(off < 0.6, `${lanes} lanes: a dash ${off.toFixed(2)} m off the middle`);
+    }
+  }
+});
+
+test("in a town the road has a paved gutter instead of a gravel verge, level with the asphalt, and none at a side street's mouth", () => {
+  const route = squareRoute();
+  const half = roadHalfWidth(route.lanes);
+  const all = roadStrips(route, { townEdge: () => "kerb" });
+  assert.equal(quadsOf(all, ROAD_KIND.verge).length, 0);
+  const gutters = quadsOf(all, ROAD_KIND.gutter);
+  assert.equal(gutters.length, quadsOf(roadStrips(route), ROAD_KIND.verge).length);
+  for (const { corners } of gutters.slice(0, 40)) for (const c of corners) assert.ok(Math.abs(c[1] - corners[0][1]) < 0.2 && half > 0);
+  const mouths = roadStrips(route, { townEdge: () => "mouth" });
+  assert.equal(quadsOf(mouths, ROAD_KIND.gutter).length + quadsOf(mouths, ROAD_KIND.verge).length, 0);
+  assert.equal(quadsOf(mouths, ROAD_KIND.asphalt).length, quadsOf(all, ROAD_KIND.asphalt).length + gutters.length);
+});

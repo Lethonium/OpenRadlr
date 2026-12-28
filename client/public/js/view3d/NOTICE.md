@@ -39,3 +39,5 @@ restyled to the project's lint and naming rules, not pasted as is.
 `assets/nature/olive.js`, `umbrellaPine.js`, `almond.js` and `lavender.js` are new in this renderer, in the reference's style.
 
 Three.js itself is MIT licensed (`client/public/vendor/three/`).
+
+The rider's body (`assets/riders/person/bodyData.js`, `client/public/assets/person/`) is made by `tools/person/build.mjs` from the base mesh, shapes and bone weights of [MakeHuman](https://github.com/makehumancommunity/makehuman) (MakeHuman team, Data Collection AB, Joel Palmius, Jonas Hauquier), released under CC0 1.0.

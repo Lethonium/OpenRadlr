@@ -6,7 +6,8 @@
  * and the weather.
  */
 import { soloRiders, vehicleMarkers } from "../ride/vehicle.js";
-import { drawDraft, drawLemons } from "../view/rideMapView.js";
+import { nameWithCategory } from "../ride/raceCategory.js";
+import { drawDraft, drawLemons } from "./roadMarks.js";
 import { MAP_TILES_PER_FRAME, MAP_TILE_M, createMapTiles } from "./mapTiles.js";
 import { drawBeams, drawGlows, drawTint, drawWeather } from "./overlays.js";
 import { drawSprite } from "./drawSprite.js";
@@ -238,7 +239,7 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
       drawBeams(ctx, look, beams);
       ctx.restore();
     }
-    const labels = [...solo.map((r) => ({ x: r.x, z: r.z, label: r.name, mine: r.mine })), ...vehicles.map((m) => ({ x: m.rider.x, z: m.rider.z, label: m.label, mine: m.mine }))];
+    const labels = [...solo.map((r) => ({ x: r.x, z: r.z, label: nameWithCategory(r), mine: r.mine })), ...vehicles.map((m) => ({ x: m.rider.x, z: m.rider.z, label: m.label, mine: m.mine }))];
     drawLabels(ctx, labels.filter((mark) => inView(mark, LABEL_MARGIN_M)), camera);
     drawWeather(ctx, look, { width, height, t });
   }
@@ -249,6 +250,8 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
     setRoute: (next) => (route = next),
     /** The canvas changed size or pixel ratio: the tiles are the world's, at a fixed scale, and stay. */
     resize() {},
+    /** The bytes of its tiles' canvases. */
+    bytes: () => tiles.bytes(),
     dispose: () => tiles.clear(),
   };
 }

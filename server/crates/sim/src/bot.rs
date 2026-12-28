@@ -143,6 +143,8 @@ impl Team {
 pub struct BotProfile {
     /// Sustainable power per kg (functional threshold power, used as critical power).
     pub ftp_wkg: f64,
+    /// A pace partner holds this power per kg instead of making tactical moves.
+    pub pacer_wkg: Option<f64>,
     pub weight_kg: f64,
     pub style: RidingStyle,
     pub team: Team,
@@ -157,12 +159,20 @@ impl BotProfile {
 
     /// Share of matched bots that ride near a human's level (the rest are field bots).
     const PACK_SHARE: f64 = 0.70;
+    /// The W/kg the field bots span at least.
+    pub const SPREAD_WKG: (f64, f64) = (2.0, 4.5);
 
     /// The profile of cast member `name` to ride with humans of the given
     /// levels: mostly pack bots at 0.95-1.10 x one human's level, the rest
     /// field bots spanning at least 2.0..4.5 W/kg, widened to the humans'
     /// extremes. Without levels this is [`BotProfile::character`].
     pub fn matched(name: &str, levels_wkg: &[f64], rng: &mut dyn RandomSource) -> Self {
+        Self::matched_within(name, levels_wkg, Self::SPREAD_WKG, rng)
+    }
+
+    /// [`BotProfile::matched`] with the bots beyond the pack spread over `spread` W/kg
+    /// (a race wave's band) instead of all amateur levels.
+    pub fn matched_within(name: &str, levels_wkg: &[f64], spread: (f64, f64), rng: &mut dyn RandomSource) -> Self {
         let mut profile = Self::character(name, rng);
         if levels_wkg.is_empty() {
             return profile;
@@ -172,7 +182,7 @@ impl BotProfile {
         } else {
             let slowest = levels_wkg.iter().copied().fold(f64::INFINITY, f64::min);
             let fastest = levels_wkg.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-            rng.range_f64(slowest.min(2.0), fastest.max(4.5))
+            rng.range_f64(slowest.min(spread.0), fastest.max(spread.1))
         };
         profile
     }
@@ -183,6 +193,7 @@ impl BotProfile {
         let style = RidingStyle::of_name(name);
         let (light, heavy) = style.weight_kg();
         Self {
+            pacer_wkg: None,
             ftp_wkg: rng.range_f64(2.0, 4.5),
             weight_kg: rng.range_f64(light, heavy),
             style,
@@ -542,6 +553,10 @@ impl BotBrain {
     /// Power in watts for the next `dt` seconds. The noise is a slowly
     /// drifting (AR(1)) process so bots do not ride like clockwork.
     pub fn power(&mut self, situation: &BotSituation, rng: &mut dyn RandomSource, dt: f64) -> f64 {
+        if let Some(wkg) = self.profile.pacer_wkg {
+            let effort = if situation.grade_percent >= 3.0 { 0.95 } else { 1.0 };
+            return wkg * self.profile.weight_kg * effort;
+        }
         self.decide(situation, rng, dt);
         let decay = (-dt / self.tuning.noise_time_constant_s).exp();
         self.noise = self.noise * decay + (1.0 - decay * decay).sqrt() * rng.standard_normal();
@@ -770,6 +785,7 @@ mod tests {
     fn profile(style: RidingStyle) -> BotProfile {
         BotProfile {
             ftp_wkg: 3.0,
+            pacer_wkg: None,
             weight_kg: 70.0,
             style,
             team: Team::Moos,

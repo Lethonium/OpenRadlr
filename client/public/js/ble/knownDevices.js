@@ -8,11 +8,11 @@
 import { t } from "../i18n/i18n.js";
 
 const STORAGE_KEY = "openradlr.devices";
-const KINDS = ["trainer", "hr", "controller"];
+const KINDS = ["trainer", "hr", "meter", "controller"];
 /** A Zwift Play is two devices; a third controller pushes out the oldest. */
 export const MAX_CONTROLLERS = 2;
 
-/** @typedef {{kind: "trainer" | "hr" | "controller", id: string, name: string}} KnownDevice */
+/** @typedef {{kind: "trainer" | "hr" | "meter" | "controller", id: string, name: string}} KnownDevice */
 
 export class KnownDevices {
   /** @param {Storage | null} [storage] */
@@ -36,7 +36,7 @@ export class KnownDevices {
   }
 
   /**
-   * Remembers a connected device. One trainer and one heart rate monitor (a
+   * Remembers a connected device. One trainer, heart rate monitor and power meter (a
    * new one replaces the old), up to MAX_CONTROLLERS controllers.
    * @param {KnownDevice["kind"]} kind
    * @param {{id?: string, label?: string, name?: string}} device
@@ -113,4 +113,30 @@ export function whenInRange(device, { timeoutMs = 120000, setTimeout = globalThi
       .then(() => device.watchAdvertisements({ signal: watch.signal }))
       .catch(() => done(resolve));
   });
+}
+
+/**
+ * Opens a remembered device once it is in range. Gives up quietly (`AbortError`) when the rider
+ * connected one by hand meanwhile: that one stays, and neither a device that never showed up nor
+ * one that is busy because it is the connected one is an error then (#178).
+ * @template T
+ * @param {object} device
+ * @param {{open: (device: object) => Promise<T & {disconnect: () => void}>, taken: () => boolean, inRange?: typeof whenInRange}} options
+ * @returns {Promise<T>}
+ */
+export async function openInRange(device, { open, taken, inRange = whenInRange }) {
+  const giveUp = () => Object.assign(new Error("already connected"), { name: "AbortError" }); // i18n-ok (log)
+  let opened;
+  try {
+    await inRange(device);
+    if (taken()) throw giveUp();
+    opened = await open(device);
+  } catch (error) {
+    throw taken() ? giveUp() : error;
+  }
+  if (taken()) {
+    opened.disconnect();
+    throw giveUp();
+  }
+  return opened;
 }

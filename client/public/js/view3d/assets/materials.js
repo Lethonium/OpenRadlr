@@ -21,6 +21,9 @@ import { CLOUD_GLSL, CLOUD_VERTEX, GRAIN_BUMP_GLSL, GRAIN_VERTEX, HEIGHT_FOG_FRA
  */
 export function addHook(material, hook) {
   const data = material.userData;
+  // Parts can share a material (a tree's fallen leaves or flowers use its crown's): a hook it has already is not
+  // added again, or the shader would declare its symbols twice and fail to compile.
+  if (hook.key !== undefined && data.hooks?.some((each) => each.key === hook.key)) return material;
   (data.hooks ??= []).push(hook);
   data.hookKey = `${data.hookKey ?? ""}|${hook.key ?? data.hooks.length}`;
   material.onBeforeCompile = (shader) => data.hooks.forEach((each) => each(shader));

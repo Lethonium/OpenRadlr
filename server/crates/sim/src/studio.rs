@@ -303,7 +303,7 @@ impl SeatedRider {
 
     /// Share of the class ridden on target, 0–1; `None` before any class time.
     pub fn on_target_share(&self) -> Option<f64> {
-        (self.class_seconds > 0.0).then(|| self.on_target_seconds / self.class_seconds)
+        (self.class_seconds > 0.0).then_some(self.on_target_seconds / self.class_seconds)
     }
 
     fn reset_class(&mut self) {

@@ -39,6 +39,12 @@ export function riderStatus(state, backedUpAt) {
   return { title: "account.rider.saved.title", detail: backedUpAt ? "account.rider.saved.detail" : "account.rider.saved.detailNew", tone: "ok", when: backedUpAt ?? null };
 }
 
+/** The "back up my heart rate too" tick: offered for a saved rider, ticked only with consent. */
+export function heartRateChoice(state) {
+  const shown = state?.phase === "signedIn" && Boolean(state.linked);
+  return { shown, checked: shown && Boolean(state.heartRate) };
+}
+
 const formatWhen = (ms, locale) => new Date(ms).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 const formatDate = (ms, locale) => new Date(ms).toLocaleDateString(locale, { dateStyle: "medium" });
 
@@ -79,6 +85,10 @@ export function renderAccount(els, state, { passkeys, riderName, backedUpAt, loc
   els.riderStatus.textContent = t(status.title, { name: riderName });
   els.riderDetail.hidden = !status.detail;
   els.riderDetail.textContent = status.detail ? t(status.detail, { when: status.when ? formatWhen(status.when, locale) : "" }) : "";
+  const heartRate = heartRateChoice(state);
+  els.heartRateRow.hidden = !heartRate.shown;
+  els.heartRate.checked = heartRate.checked;
+  els.heartRate.disabled = state.busy;
   els.saveRider.hidden = state.linked;
   els.backupButton.hidden = !state.linked || Boolean(state.backup?.running);
   els.passkeysSection.hidden = !passkeys;

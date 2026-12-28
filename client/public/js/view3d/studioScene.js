@@ -122,15 +122,15 @@ export class StudioView3D {
   }
 
   /** My own look code (#25); null for the rolled look. The coach always wears the lemon kit. */
-  setMyLook(code) {
-    this.#looks.setMine(code);
+  setMyLook(code, tan) {
+    this.#looks.setMine(code, tan);
   }
 
   /** The room's riders, rebuilt for a graphics level. */
   #makeRiders(settings) {
     this.riderLayer?.dispose();
     if (this.riderLayer) this.scene.remove(this.riderLayer.object);
-    this.riderLayer = createRiderLayer({ settings: { ...settings, riders: RIDER_SETTINGS }, uniforms: this.#uniforms, track: this.tracker.track });
+    this.riderLayer = createRiderLayer({ settings: { ...settings, riders: { ...RIDER_SETTINGS, kit: settings.riders.kit } }, uniforms: this.#uniforms, track: this.tracker.track });
     this.riderLayer.setEnvironment({ night: 0 });
     this.scene.add(this.riderLayer.object);
   }
@@ -193,7 +193,7 @@ export class StudioView3D {
       const mine = rider.id === myId;
       const tint = rider.coach ? tints.coach : mine ? tints.me : rider.is_bot ? tints.bot : tints.human;
       const own = rider.coach ? { classic: false } : this.#looks.of(rider, mine);
-      const dressed = { ...own, tint: linearOf(own.look ? hexToRgb(own.look.primary) : tint) };
+      const dressed = { ...own, tint: linearOf(own.chosen ? hexToRgb(own.look.primary) : tint) };
       return {
         id: rider.coach ? coachId(0) : rider.id,
         lookId: rider.coach ? INSTRUCTOR.id : undefined,

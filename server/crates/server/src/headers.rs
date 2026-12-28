@@ -1,7 +1,8 @@
 //! Security headers for every response, so a server is hardened without the
 //! bundled Caddy too: no MIME sniffing, no framing, no referrer, and a
 //! Content-Security-Policy that only allows the server's own scripts (plus
-//! the analytics script's origin when the operator enabled analytics).
+//! the analytics script's origin when the operator enabled analytics) and
+//! connections to the server and to Intervals.icu.
 
 use crate::config::Analytics;
 use axum::http::header::{self, HeaderName};
@@ -19,7 +20,8 @@ pub fn content_security_policy(analytics: Option<&Analytics>, public_url: Option
     let mut script = vec!["'self'"];
     // 'self' covers same-origin WebSockets in current browsers; the public
     // address's ws(s) origin is spelled out for older ones.
-    let mut connect = vec!["'self'".to_owned()];
+    // Riders send their own rides to Intervals.icu from the browser (docs/intervals.md).
+    let mut connect = vec!["'self'".to_owned(), "https://intervals.icu".to_owned()];
     if let Some(socket) = public_url.and_then(origin_of).and_then(|origin| {
         origin
             .strip_prefix("https://")
@@ -74,7 +76,10 @@ mod tests {
     fn only_own_scripts_without_analytics() {
         let csp = content_security_policy(None, None);
         assert_eq!(directive(&csp, "script-src"), "script-src 'self'");
-        assert_eq!(directive(&csp, "connect-src"), "connect-src 'self'");
+        assert_eq!(
+            directive(&csp, "connect-src"),
+            "connect-src 'self' https://intervals.icu"
+        );
         assert_eq!(directive(&csp, "frame-ancestors"), "frame-ancestors 'none'");
         assert_eq!(directive(&csp, "object-src"), "object-src 'none'");
     }
@@ -92,7 +97,7 @@ mod tests {
         );
         assert_eq!(
             directive(&csp, "connect-src"),
-            "connect-src 'self' https://stats.example.org:8443"
+            "connect-src 'self' https://intervals.icu https://stats.example.org:8443"
         );
     }
 
@@ -101,12 +106,12 @@ mod tests {
         let csp = content_security_policy(None, Some("https://ride.example.org"));
         assert_eq!(
             directive(&csp, "connect-src"),
-            "connect-src 'self' wss://ride.example.org"
+            "connect-src 'self' https://intervals.icu wss://ride.example.org"
         );
         let csp = content_security_policy(None, Some("http://192.168.1.5:8080"));
         assert_eq!(
             directive(&csp, "connect-src"),
-            "connect-src 'self' ws://192.168.1.5:8080"
+            "connect-src 'self' https://intervals.icu ws://192.168.1.5:8080"
         );
     }
 
