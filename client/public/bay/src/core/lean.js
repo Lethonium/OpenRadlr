@@ -43,6 +43,8 @@ void main(){leanInner();vec4 o=LEAN_OUT;
 #endif
 #ifndef LEAN_DRY
  c=leanSea(c,vLW);
+#else
+ if(cameraPosition.y<0.)c=leanSea(c,normalize(vLW)*1e5); // the sky as seen from inside the sea, in the gap where surface and bed end
 #endif
  if(cameraPosition.y>0.)c+=leanAir(vLW);
  c=leanGrade(c)+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;LEAN_OUT=vec4(c,o.a);
