@@ -284,6 +284,21 @@ the folder on every `/api/info`, so new videos need no restart; without the
 folder there are none. How they are recorded: [performance bench](performance-bench.md),
 "Film recordings".
 
+On hosts with SELinux enforcing (Fedora, RHEL), the server can only read the
+video folder once it carries a label for containers. Unlike the routes, it is
+not relabelled automatically (`:z`), because `OPENRADLR_VIDEO_DIR` may name a
+folder that other programs use too, and relabelling would take it away from
+them. Label it once yourself:
+
+```bash
+sudo semanage fcontext -a -t container_file_t "$PWD/videos(/.*)?"
+sudo restorecon -R videos
+```
+
+(`chcon -R -t container_file_t videos` works too, but a full relabel of the
+system resets it.) On an NFS or SMB mount, labels cannot be set per file;
+mount it with `context="system_u:object_r:container_file_t:s0"` instead.
+
 ## Without your own proxy
 
 For a server without a reverse proxy, the bundled Caddy can handle TLS:

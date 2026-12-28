@@ -70,8 +70,9 @@ services:
         aliases: [openradlr-server]
     volumes:
       # Routes are mounted so new routes need no rebuild.
-      - ./routes:/app/routes:ro
+      - ./routes:/app/routes:ro,z
       # Recorded videos (#174): copied in by hand, never in git; new ones need no restart.
+      # No :z here: the folder may be shared with other programs. On SELinux hosts label it by hand (docs/deploy.md, Videos).
       - ${OPENRADLR_VIDEO_DIR:-./videos}:/app/videos:ro
       # Strava logins (SQLite), so they survive `make update`. Back this volume up.
       - data:/app/data
@@ -146,7 +147,7 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro,z
       - caddy_data:/data
       - caddy_config:/config
     logging:

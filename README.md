@@ -38,6 +38,8 @@ The Android app connects your Bluetooth trainer natively. Riding is free.
 ## Quick start
 
 Requirements: Docker with Compose v2 and `make`. Rust and Node are optional.
+It also runs on hosts with SELinux enabled, such as Fedora (recorded videos
+need their folder labelled once, see [deploy](docs/deploy.md#videos)).
 
 ```bash
 make up

@@ -12,6 +12,8 @@ repeat it. Here is the operational knowledge on top of that.
 - `make dev-id` — like `make dev` with accounts (ADR 0032) on 127.0.0.1:8090; codes go
   out with the `OPENRADLR_SMTP_*` settings from `.env`, else to the log. See `docs/accounts.md`.
 - `make up` — Docker Compose stack (creates `.env` from `.env.example` via `make setup`).
+  The routes and Caddyfile mounts carry `:z` for SELinux hosts, the video folder
+  is labelled by hand (`docs/deploy.md`, Videos).
 - The client is plain ES modules — **no build step**. But the start menu fetches
   `/api/info` on load; served statically without a backend, it renders with an empty
   route list. A meaningful UI check requires the real server (or Docker).
