@@ -122,4 +122,3 @@ export function* gameJobs() {
   for (const [i, m] of FELT_MIDI.entries()) yield ['felt', () => felt(m, rng(400 + m)), i]; for (const [i, m] of BELL_MIDI.entries()) yield ['bell', () => bell(m, rng(500 + m)), i]; yield ['dawn', () => dawn(DAWN_MIDI[0])];
   yield* parts(late); yield ['impulseSnow', impulseSnow]; for (const [i, m] of BOW_MIDI.entries()) yield ['bow', () => bow(m, rng(600 + m)), i];
 }
-export const GAME_LOOPS = ['fireBed', 'leakBed', 'bow'];

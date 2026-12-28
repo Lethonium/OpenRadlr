@@ -7,7 +7,6 @@ const C = (r, g, b) => new THREE.Vector3(r, g, b);
 const MOON = [0.86, 0.47, -0.21]; // over the open sea, where the sun comes up
 // hour, cumulus, altocumulus, cirrus, how far the altocumulus is drawn out into bands. Midday heaps, a broken field in the early afternoon, bands and streaks for the evening.
 export const WEATHER = [[0, .24, 0, .12, 1], [4, .2, .08, .3, 1.4], [6.3, .4, .3, .5, 1.8], [8, .3, .1, .4, 1.6], [9.2, .2, 0, .2, 1], [10.5, .46, 0, .22, 1], [12.4, .72, .06, .12, 1], [14.4, .4, .64, 0, 1.1], [16, .55, .44, .3, 2.4], [17.6, .42, .36, .46, 2.6], [18.8, .38, .26, .4, 2], [21, .34, .05, .15, 1.2], [24, .24, 0, .12, 1]];
-export const MOODS = { clear: [.08, 0, .1, 1], cumulus: [.8, 0, .08, 1], broken: [.35, .68, 0, 1.1], bands: [.55, .48, .3, 2.6], cirrus: [.12, 0, .8, 1] };
 // Sunlight as the clouds see it: elevation, low clouds, high clouds (they keep it longer).
 const LIT = [[-12, C(.060, .074, .108), C(.034, .043, .064)], [-8, C(.004, .005, .008), C(.006, .006, .010)], [-6.5, C(0, 0, 0), C(.05, .018, .034)], [-4, C(.10, .036, .046), C(.46, .13, .16)], [-1.5, C(.60, .21, .17), C(.76, .25, .16)], [1.5, C(1.25, .54, .26), C(.92, .44, .23)], [5, C(1.7, 1.1, .64), C(.98, .66, .41)], [13, C(1.85, 1.56, 1.2), C(1.06, .92, .74)], [40, C(1.95, 1.88, 1.76), C(1.14, 1.12, 1.07)], [90, C(1.95, 1.88, 1.76), C(1.14, 1.12, 1.07)]];
 const _w = [0, 0, 0, 1];
@@ -34,7 +33,7 @@ export const SKY = {
     // Pale rock and sand throw warm light into the shade; without it every shadow is as blue as the sky.
     if (!sky.bounce) sky.scene.add((sky.bounce = new THREE.HemisphereLight('#ffe2bd', '#ffd3a0', 0))); sky.bounce.intensity = 0.62 * smoothstep(0, 24, e);
     const u = sky.cfg.uniforms; if (!sky.clouds) { const b = (sky.clouds = bakeSky(sky.renderer, sky.sun.shadow.mapSize.x >= 4096)); u.tNoise.value = b.noise; u.tPuffA.value = b.light; u.tPuffB.value = b.more; const end = sky.dispose; sky.dispose = function () { end.call(this); b.dispose(); }; }
-    const w = sky.weather || weatherAt(sky.time); u.uWx.value.set(w[0], w[1], w[2], Math.max(1, w[3] || 1));
+    const w = weatherAt(sky.time); u.uWx.value.set(w[0], w[1], w[2], Math.max(1, w[3] || 1));
     let i = 0; while (i < LIT.length - 2 && LIT[i + 1][0] < e) i++; const a = LIT[i], b = LIT[i + 1], t = clamp((e - a[0]) / (b[0] - a[0])); u.uCLow.value.lerpVectors(a[1], b[1], t); u.uCHigh.value.lerpVectors(a[2], b[2], t);
     if (e > -7.2) { u.uCDir.value.copy(sky.sunDir); if (u.uCDir.value.y < .03) { u.uCDir.value.y = .03; u.uCDir.value.normalize(); } } else u.uCDir.value.copy(u.uMoon.value);
     const dusk = smoothstep(-13, -3, e) * (1 - smoothstep(4, 16, e)); u.uDusk.value.set(dusk, .10 + 1.20 * dusk); const p = smoothstep(-7, -2, e) * (1 - smoothstep(2, 9, e)); u.uBelt.value.set(.20 * p, .085 * p, .115 * p);
@@ -42,6 +41,5 @@ export const SKY = {
   },
 };
 // Fixes the weather ('clear' | 'cumulus' | 'broken' | 'bands' | 'cirrus' | [cumulus, altocumulus, cirrus, bands]) or hands it back to the clock (null).
-export function setWeather(sky, mood) { sky.weather = mood == null ? null : Array.isArray(mood) ? mood : MOODS[mood] || null; SKY.after(sky, sky.elevation); }
 // Cloud shadows for lit materials: Object.assign(shader.uniforms, cloudShadow(ctx.sky).uniforms), put .glsl before main and multiply the direct sunlight by cloudLight(worldPos.xz).
 export const cloudShadow = (sky) => ({ glsl: CLOUD_SHADOW, uniforms: { tCloudSh: sky.cfg.uniforms.tNoise, uCloudSh: sky.cfg.uniforms.uCloudSh, uCloudTime: sky.uniforms.uTime } });

@@ -65,7 +65,7 @@ export class World {
     await stage(0);
     const names = Object.keys(def.modules), loaded = await Promise.all(names.map((n) => def.modules[n]()));
     const mods = (this.mods = Object.fromEntries(names.map((n, i) => [n, loaded[i]]))); this.stay();
-    const { detail, veg } = getQuality(this.o.quality, null), loader = (this.loader = new AreaLoader({ detail, veg })), { start } = this.o; loader.helpers = 2;
+    const { detail, veg } = getQuality(this.o.quality), loader = (this.loader = new AreaLoader({ detail, veg })), { start } = this.o; loader.helpers = 2;
     const opened = openGround(loader, { detail, veg }); if (start) for (const id of wantedAreas(start.x, start.z, 0, new Set()).filter((id) => id !== def.id).slice(0, AHEAD)) loader.ahead(id); // after the ground, which everything waits for
     const fields = await opened; loader.helpers = 1; this.stay();
     const ctx = (this.ctx = createContext(this.canvas, this.o.quality, def, fields)); ctx.rim = fields.rim;

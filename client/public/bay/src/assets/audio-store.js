@@ -73,4 +73,3 @@ export function openStore(user, sliceMs, world = 'bay') {
 }
 /** Drops every bank that nobody uses. */
 export function forgetSounds() { for (const s of [...stores.values()]) if (!s.users.size) s.drop(); }
-export const storeWorlds = () => [...stores.keys()]; // for tests: which banks are in memory

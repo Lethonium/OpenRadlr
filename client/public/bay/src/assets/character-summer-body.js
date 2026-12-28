@@ -26,7 +26,6 @@ const legX = (y) => lerp(0.1025, 0.0935, S(0.1, 0.9, y));
 // Where the shirt is cut open around the neck: back of the neck, over the shoulder, down to the first closed button. The camp collar runs along it.
 const NECK = [[0, 1.492, 0.086], [0.034, 1.490, 0.078], [0.060, 1.483, 0.050], [0.071, 1.476, 0.014], [0.067, 1.463, -0.026], [0.053, 1.438, -0.062], [0.034, 1.404, -0.090], [0.015, 1.368, -0.106], [0.002, 1.345, -0.112]], CREW = [[0, 1.500, 0.078], [0.032, 1.498, 0.070], [0.055, 1.491, 0.046], [0.064, 1.483, 0.014], [0.060, 1.472, -0.022], [0.046, 1.458, -0.050], [0.026, 1.449, -0.066], [0.010, 1.446, -0.072], [0, 1.445, -0.073]];
 const HATC = [0, 1.7155, 0.013], HATS = 0.155; // rim plane: centre, slope backwards
-export const EXTRA = 0.9;
 function makeBody(o) {
   const K = BUILDS[o.build] ?? BUILDS.m, T = K.T, F = K.face, tee = o.shirt === 'tee', wide = !!o.wide, LG = wide ? WIDE : K.slim ? SLIM : SHORTS, legHem = wide ? 0.165 : K.slim ? 0.572 : 0.545, sh = K.sh ?? 0, inw = (ax, y) => (sh ? ax + sh * S(0.25, 0, armT(ax, y)) : ax), slvEnd = o.sleeve ?? (tee ? 0.185 : 0.225), path = tee ? CREW : NECK, seed = o.build === 'f' ? 5 : o.build === 'marta' ? 9 : 0;
   const hemY = (x, z) => { const l = H(x / 0.19, z / 0.14) || 1, c = x / 0.19 / l; return K.hem + (tee ? 0 : 0.036 * c * c * c * c) + 0.004 * n2(x * 9 + seed, z * 9); };

@@ -68,7 +68,6 @@ float roomSun(int id,vec3 s){vec4 f=texelFetch(tRooms,ivec2(0,id),0);float c=cos
  for(int k=0;k<8;k++){vec4 r=texelFetch(tRooms,ivec2(1+k*2,id),0),q=texelFetch(tRooms,ivec2(2+k*2,id),0);if(q.z<.5)break;float o=q.x<.5?p.z:p.x,v=q.x<.5?l.z:l.x;float t=(q.y-o)/v;if(t<=0.)continue;vec3 h=p+l*t;float a=q.x<.5?h.x:h.z;if(a>r.x&&a<r.y&&h.y>r.z&&h.y<r.w)return 1.;}return 0.;}
 vec3 bend(vec3 N,vec3 p,vec2 uv,vec2 k){vec3 a=dFdx(p),b=dFdy(p);vec2 s=dFdx(uv),t=dFdy(uv);vec3 bp=cross(b,N),ap=cross(N,a);vec3 T=bp*s.x+ap*t.x,B=bp*s.y+ap*t.y;float d=max(dot(T,T),dot(B,B));float c=d==0.?0.:inversesqrt(d);return normalize(T*(k.x*c)+B*(k.y*c)+N);}`;
 const WARM = 'vec3(1.0,.60,.29)', FIRE = 'vec3(1.0,.40,.11)';
-export const ROOF_OCC = .625; // sky occlusion value that marks rafters and soffit: the roof always hides the sun from them
 const CODE = {
   // aux: seed, end grain, height above ground, sky occlusion
   wood: /* glsl */`vec2 tu=vT/vec2(.6,2.4);vec4 tx=texture2D(tA,tu),tn=texture2D(tN,tu);float dist=length(vViewPosition);vec3 base=diffuseColor.rgb;

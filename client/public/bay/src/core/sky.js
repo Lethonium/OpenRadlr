@@ -1,8 +1,8 @@
-// Martian sky, sun/moon light, image-based lighting. setTime(hours 0..24).
+// Sky, sun/moon light, image-based lighting. setTime(hours 0..24).
 import * as THREE from '../../lib/three.module.min.js';
 import { FullScreenQuad } from '../../lib/addons/postprocessing/Pass.js';
-import { clamp, lerp, smoothstep, GLSL_NOISE } from './noise.js'; import { Shadows } from './shadows.js';
-// Two shadow cascades on one sun: light 0 = sharp box around the player, light 1 = whole crater, refreshed only when the sun moves.
+import { clamp, lerp, smoothstep } from './noise.js'; import { Shadows } from './shadows.js';
+// Two shadow cascades on one sun: light 0 = sharp box around the player, light 1 = the whole of The Bay, refreshed only when the sun moves.
 // Only directional light 0 ever adds light; index 1 exists for its shadow map.
 {
   const K = 'lights_fragment_begin', src = THREE.ShaderChunk[K], a = src.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), b = src.indexOf('#pragma unroll_loop_end', a), e = src.indexOf('#endif', b) + 6;
@@ -21,38 +21,11 @@ import { clamp, lerp, smoothstep, GLSL_NOISE } from './noise.js'; import { Shado
 #endif` + src.slice(e);
 }
 const C = (r, g, b) => new THREE.Vector3(r, g, b);
-const KEYS = [ // sun elevation in degrees -> linear colours
-  { e: -14, zen: C(.011, .014, .032), hor: C(.034, .034, .06), glow: C(.01, .012, .03), sun: C(.30, .40, .66) },
-  { e: -5, zen: C(.024, .024, .055), hor: C(.10, .078, .10), glow: C(.10, .20, .42), sun: C(.09, .12, .22) },
-  { e: 1, zen: C(.085, .062, .085), hor: C(.36, .20, .15), glow: C(.42, .66, 1.05), sun: C(1.1, .75, .55) },
-  { e: 12, zen: C(.27, .23, .30), hor: C(.86, .57, .46), glow: C(.80, .74, .78), sun: C(4.1, 3.1, 2.3) },
-  { e: 40, zen: C(.42, .38, .48), hor: C(1.10, .82, .73), glow: C(.6, .54, .52), sun: C(5.4, 4.85, 4.2) },
-  { e: 90, zen: C(.46, .42, .52), hor: C(1.15, .87, .78), glow: C(.5, .47, .46), sun: C(5.7, 5.2, 4.6) },
-];
-const FRAG = /* glsl */`
-uniform vec3 uZen,uHor,uGlow,uSunDir,uSunCol,uGround;uniform float uNight,uTime,uEnv;varying vec3 vDir;${GLSL_NOISE}
-void main(){vec3 d=normalize(vDir);float up=max(d.y,0.);
- vec3 c=mix(uHor,uZen,pow(smoothstep(0.,.75,up),.55));
- float m=max(dot(d,uSunDir),0.);
- c+=uGlow*(.55*pow(m,6.)+.9*pow(m,48.)+2.5*pow(m,600.))*smoothstep(-.12,.05,d.y+.02);
- vec2 q=d.xz/(up+.22);float cl=fbm2(q*vec2(1.1,2.6)+uTime*.002);cl=smoothstep(.5,.85,cl)*smoothstep(.02,.3,up);
- c=mix(c,c*1.18+uSunCol*.02,cl*.6);
- if(uEnv<.5){c+=uSunCol*6.*smoothstep(.99994,.99998,m)*step(.02,1.-uNight);
-  if(uNight>.01&&d.y>0.){vec3 s=floor(d*190.);float h=hash13(s);vec3 f=fract(d*190.)-.5;c+=uNight*step(.9965,h)*smoothstep(.45,.0,length(f))*vec3(.8,.85,1.)*(.3+1.6*hash13(s+4.))*(.8+.2*sin(uTime*2.+h*900.));}}
- c=mix(c,uGround,smoothstep(.0,-.12,d.y)*uEnv);
- gl_FragColor=vec4(c,1.);}`;
-// What another world may change: keys (colours by sun elevation), frag (sky shader), uniforms (extra), sun(hour, out), farHalf (half size of the wide shadow),
-// fog (density), exposure(elevation), ground (colour factor), envGain(elevation), moon (direction of the light at night)
-export const MARS = {
-  keys: KEYS, frag: FRAG, farHalf: 245, fog: 0.00085, ground: [.30, .17, .12], moon: [0.35, 0.8, 0.45],
-  // Sunrise +X, noon tilted to +Z, sunset -X.
-  sun(h, d) { const w = (h - 12) / 24 * Math.PI * 2, y = Math.cos(w); return d.set(-Math.sin(w), y * 0.84, y * 0.40 + 0.16).normalize(); },
-  // The eye adapts: exposure rises as the sun goes down.
-  exposure: (e) => 1.1 + 0.35 * (1 - smoothstep(8, 28, e)) + 0.75 * (1 - smoothstep(-2, 10, e)) + 0.9 * (1 - smoothstep(-10, 0, e)), envGain: (e) => 1.15 + 0.55 * (1 - smoothstep(0, 22, e)),
-};
+// config: what a world says about its sky: keys (colours by sun elevation), frag (sky shader), uniforms (extra), sun(hour, out), farHalf (half size of the wide shadow)
+// and farAt (its middle), farRes, fog (density), exposure(elevation), ground (colour factor), envGain(elevation), moon (direction of the light at night), after(sky, elevation).
 export class Sky {
-  constructor(renderer, scene, quality, config = {}) {
-    const cfg = (this.cfg = { ...MARS, ...config });
+  constructor(renderer, scene, quality, config) {
+    const cfg = (this.cfg = config);
     this.renderer = renderer; this.scene = scene; this.lean = !!quality.lean;
     this.sunDir = new THREE.Vector3(); this.sunColor = new THREE.Color(); this.fogColor = new THREE.Color(); this.night = 0; this.time = 16;
     // Shared uniforms: assets bind these objects by reference in custom shaders.

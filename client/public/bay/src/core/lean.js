@@ -1,4 +1,4 @@
-// The lean way of drawing, for phones and headsets: the scene goes straight to the canvas (or the headset), once, with multisampling and without
+// The lean way of drawing, for phones and tablets: the scene goes straight to the canvas, once, with multisampling and without
 // any picture in between. What the big pipeline does afterwards with whole pictures happens here inside every material:
 //   grade: exposure, film curve and saturation at the end of each shader that draws to the canvas, also in shaders written by hand
 //   sky light: nine harmonics instead of a prefiltered picture
@@ -91,9 +91,9 @@ export class LeanPipeline {
   }
   set(i, x = 0, y = 0, z = 0, w) { const g = this.g; i *= 4; g[i] = x; g[i + 1] = y; g[i + 2] = z; if (w !== undefined) g[i + 3] = w; }
   setAir({ density = 1 } = {}) { this.air = density; } setMovers(l) { this.movers = l; }
-  setSize(w, h, dpr = 1) { this.at = [w, h, dpr]; const k = dpr * this.scale; this.W = this.iW = Math.max(2, Math.round(w * k)); this.H = this.iH = Math.max(2, Math.round(h * k)); if (this.r.xr.isPresenting) return; this.r.setPixelRatio(k); this.r.setSize(w, h, false); }
+  setSize(w, h, dpr = 1) { this.at = [w, h, dpr]; const k = dpr * this.scale; this.W = this.iW = Math.max(2, Math.round(w * k)); this.H = this.iH = Math.max(2, Math.round(h * k)); this.r.setPixelRatio(k); this.r.setSize(w, h, false); }
   setScale(s) { if (Math.abs(s - this.scale) < 0.01) return; this.scale = s; this.setSize(...this.at); }
-  // Phones and headsets have little memory: what the graphics card has got is not kept a second time. Left alone are small things, everything that
+  // Phones and tablets have little memory: what the graphics card has got is not kept a second time. Left alone are small things, everything that
   // changes, skinned bodies (their shapes are used again for the next person) and what is marked with geometry.userData.keep or texture.userData.keep.
   slim(o) {
     if (o.renderOrder >= 8900) return;
@@ -115,23 +115,13 @@ export class LeanPipeline {
   }
   // Everything that has to happen before the picture: waves, shadow maps, shared values.
   before({ scene, camera, overlay, water, sky, time = 0 }) {
-    const r = this.r, s = this.settings, gl = r.getContext(), xr = r.xr.enabled; r.xr.enabled = false; r.info.reset(); camera.layers.enable(1); camera.updateMatrixWorld(); this.adopt(scene, false); if (overlay) this.adopt(overlay, true); scene.updateMatrixWorld(); this.lights(scene, _v.setFromMatrixPosition(camera.matrixWorld).clone()); scene.updateMatrixWorld();
+    const r = this.r, s = this.settings, gl = r.getContext(); r.info.reset(); camera.layers.enable(1); camera.updateMatrixWorld(); this.adopt(scene, false); if (overlay) this.adopt(overlay, true); scene.updateMatrixWorld(); this.lights(scene, _v.setFromMatrixPosition(camera.matrixWorld).clone()); scene.updateMatrixWorld();
     const ac = r.autoClear; r.autoClear = true; this.sky = sky; if (sky) { sky.shadows.key = this; sky.shadows.ahead(scene, camera); } sky?.paint?.(this.reset);
     this.set(0, s.exposure * 1.25 * (sky?.exposure ?? 1) * (sky?.indoor ?? 1), s.saturation, water ? 1 : 0, time % 3600); if (sky) { sky.fillLean(this); { const f = scene.fog?.color; if (f) this.set(9, f.r, f.g, f.b, scene.fog.density || 0); } this.set(19, sky.lightDir.x, sky.lightDir.y, sky.lightDir.z, sky.night); const S = sky.sunColor; this.set(29, S.r, S.g, S.b, this.air ?? 1); } water?.fillLean?.(this, camera);
-    gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.g); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.ubo); if (water) water.prepare(r, scene, camera); r.autoClear = ac; r.xr.enabled = xr; this.frameN++;
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.g); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.ubo); if (water) water.prepare(r, scene, camera); r.autoClear = ac; this.frameN++;
   }
   draw({ scene, camera, overlay }) { const r = this.r, ac = r.autoClear; r.autoClear = true; scene.matrixWorldAutoUpdate = false; r.render(scene, camera); scene.matrixWorldAutoUpdate = true; this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles }; if (overlay?.children.length) { r.autoClear = false; r.render(overlay, camera); } r.autoClear = ac; }
   render(o) { this.before(o); this.r.setRenderTarget(null); this.draw(o); this.reset = false; }
-  // One picture for each eye, into the target of the headset. Called with renderer.xr off; the camera holds the pose of the head and a view that covers both eyes.
-  renderXR(o) { const r = this.r; this.before(o); r.setRenderTarget(o.target ?? null); this.eyes = true; r.xr.enabled = true; try { this.draw(o); } finally { r.xr.enabled = false; this.eyes = false; } this.reset = false; }
-  // The regulator of the headset, called every frame with the time since the last one. The resolution is fixed during a session, so other things give way
-  // when frames come late: distance of fine detail, how often shadows are renewed, and last the sharpness at the edge of the view.
-  xrPace(raw) {
-    const X = (this.pace ??= { t: 0, n: 0, late: 0, best: 1 / 72, calm: 0, level: 0, hold: 3, lod: this.q.lod, every: this.q.shadowEvery }); if (!(raw > 0) || raw > 0.25) return; X.best = Math.min(X.best * 1.0002, Math.max(raw, 1 / 125)); X.t += raw; X.n++; if (raw > X.best * 1.45) X.late++; if (X.t < 1.5) return;
-    const share = X.late / X.n; this.miss = share; this.fps = X.n / X.t; X.hold -= X.t; X.t = X.n = X.late = 0; X.calm = share < 0.01 ? X.calm + 1 : 0; let to = X.level; if (X.hold <= 0) { if (share > 0.06) to = Math.min(5, X.level + (share > 0.3 ? 2 : 1)); else if (X.calm > 14) to = Math.max(0, X.level - 1); } if (to === X.level) return;
-    X.hold = to > X.level ? 2 : 20; X.calm = 0; X.level = to; this.strain(to);
-  }
-  strain(k) { const X = this.pace, q = this.q; q.lod = X.lod * [1, 0.85, 0.7, 0.6, 0.5, 0.45][k]; q.shadowEvery = X.every * (k > 1 ? 2 : 1); this.sky && (this.sky.shadows.every = q.shadowEvery); this.r.xr.setFoveation(Math.max(q.foveation ?? 0.5, [0, 0, 0, 0.7, 0.9, 1][k])); }
   timer() { return null; }
   dispose() { this.r.getContext().deleteBuffer(this.ubo); this.A.depthTexture.dispose(); for (const l of [...(this.stand || []), this.spot].filter(Boolean)) { l.removeFromParent(); l.dispose(); } }
 }

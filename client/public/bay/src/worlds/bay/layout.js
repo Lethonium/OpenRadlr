@@ -3,7 +3,7 @@
 // Convention as everywhere: a directional object faces -Z at yaw 0, rotation.y = yaw, forward = (-sin yaw, -cos yaw).
 import { makeNoise, smoothstep, clamp, lerp } from '../../core/noise.js';
 const N = makeNoise(77);
-export const WATER_Y = 0, HALF = 640, RES = 1728; // the ground is sampled RES x RES times from -HALF to HALF (0.74 m); RES is a multiple of 64
+export const HALF = 640, RES = 1728; // the ground is sampled RES x RES times from -HALF to HALF (0.74 m); RES is a multiple of 64
 export const REACH = { x0: -505, x1: 612, z0: -505, z1: 505 }; // walkers and boats stay inside
 export const HOME = 560; // half size of the land around the bay as it was before the islands; what is sown there keeps its places
 // Coastline as closed polygons (land). Smoothed and roughened below.
@@ -28,7 +28,6 @@ export const PEAK = { x: 128, z: -330, top: 128 };           // the rocky summit
 export const SUMMIT = { x: 117, z: -331, y: 122.4, r: 6.5 };    // small level place at the top, with a survey pillar in the middle
 export const TOWER = { x: 352, z: -262, y: 34, yaw: 1.9 };    // old round watch tower on the eastern tip of the headland
 export const CAVE = { x: 214, z: 300, r: 17, floor: -3.4, roof: 9, mouth: [232, 330], shaft: [210, 296, 3.2] }; // sea cave north of the inlet: a pit in the ground, covered by a rock roof mesh; entered by water through the mouth, a light shaft in the roof
-export const INLET = { from: [440, 338], to: [140, 366], width: 40 };
 export const BEACH = { a: [-222, -40], b: [-206, 112], depth: 26 }; // white sand in the west
 export const WRECK = { x: 40, z: 44, y: -9.2, yaw: 0.7 };     // sunken boat in the seagrass
 export const JETTY = { x: -120, z: 182, yaw: 0.35, length: 34, width: 5.5, deckY: 1.15 }; // stone jetty, runs along its local -Z into the bay
@@ -79,7 +78,6 @@ const polyDist = (P, x, z) => { let d = 1e9; for (let i = 1; i < P.length; i++) 
 const boxes = PATHS.map((q) => { const xs = q.p.map((p) => p[0]), zs = q.p.map((p) => p[1]); return [Math.min(...xs) - 9, Math.max(...xs) + 9, Math.min(...zs) - 9, Math.max(...zs) + 9]; });
 export const near = { d: 9, path: 0, s: 0, all: PATHS.map(() => ({ d: 9, s: 0 })) }; // filled by pathDist: which path and how far along it
 export function pathDist(x, z, n = PATHS.length) { let d = 9; near.d = 9; for (let i = 0; i < n; i++) { const b = boxes[i]; if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) { near.all[i].d = 9; continue; } const X = x + 1.3 * N.n2(x * 0.06, z * 0.06), Z = z + 1.3 * N.n2(x * 0.06 + 40, z * 0.06), P = PATHS[i].p; const A = near.all[i]; A.d = 9; let s = 0; for (let k = 1; k < P.length; k++) { const [ax, az] = P[k - 1], [bx, bz] = P[k], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), t = clamp(((X - ax) * dx + (Z - az) * dz) / (l * l)), q = Math.hypot(X - ax - dx * t, Z - az - dz * t) - PATHS[i].w + 1; if (q < A.d) { A.d = q; A.s = s + l * t; } if (q < d) { d = q; near.path = i; near.s = s + l * t; } s += l; } } near.d = d; return Math.max(0, d); }
-export const pathMask = (x, z) => 1 - smoothstep(0.75, 1.7, pathDist(x, z));
 // --- signed distance to the coast: > 0 on land, < 0 in the water (metres) ---------------------
 const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if (zi > z !== zj > z && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 function coastExact(x, z) { let d = 1e9, land = false; for (const P of LAND) { d = Math.min(d, polyDist(P, x, z)); if (inside(P, x, z)) land = true; } const i = ISLET.r * (1 + 0.18 * N.n2(Math.atan2(x - ISLET.x, z - ISLET.z) * 1.3, 4)) - Math.hypot(x - ISLET.x, z - ISLET.z); const main = land ? d : -d; return Math.max(main, i, isleDist(x, z), rockDist(x, z)); }
