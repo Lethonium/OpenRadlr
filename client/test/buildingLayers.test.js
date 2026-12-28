@@ -73,6 +73,7 @@ test("every house door faces its street", () => {
   for (const entry of layer.settlements) for (const house of entry.houses) {
     const s = plan.settlements.find((each) => each.id === entry.id);
     const plot = s.plots[house.plot];
+    if (plot.doorSide) continue; // its door is on a side, with a path round to the street
     const door = [house.x + Math.sin(house.yaw) * house.door.z + Math.cos(house.yaw) * house.door.x, house.z + Math.cos(house.yaw) * house.door.z - Math.sin(house.yaw) * house.door.x];
     assert.ok(streetDistance(s, ...door, plot.street) < streetDistance(s, plot.x, plot.z, plot.street), `${entry.id} house ${house.plot}`);
   }
@@ -183,4 +184,13 @@ test("a turning part keeps its own copy of the geometry when the build's scratch
   assert.notEqual(mesh.geometry, sails);
   assert.equal(disposed, false, "the copy outlives the scratch");
   assert.deepEqual(kept, [mesh.geometry], "the layer owns the copy");
+});
+
+test("the villagers' bikes show with the near houses", () => {
+  const layer = createSettlementLayer(plan, options());
+  const entry = layer.settlements.find((s) => s.id === city.id);
+  const bikes = entry.near.children.find((child) => child.name === `settlement-${city.id}-bikes`);
+  assert.ok(bikes, "a city has bikes by its houses");
+  assert.ok(bikes.geometry.getAttribute("position").count > 0);
+  layer.dispose();
 });

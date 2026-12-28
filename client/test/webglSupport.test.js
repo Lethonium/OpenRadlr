@@ -24,3 +24,18 @@ test("no WebGL 2 context means no 3D", () => {
 test("a canvas that throws means no 3D", () => {
   assert.equal(isWebGl2Available({ createElement: () => { throw new Error("blocked"); } }), false);
 });
+
+test("the browser is asked once per page: each probe holds a WebGL context until it is collected", () => {
+  let canvases = 0;
+  const page = { createElement: () => (canvases++, { getContext: () => ({ getExtension: () => ({}) }) }) };
+  isWebGl2Available(page);
+  isWebGl2Available(page);
+  assert.equal(canvases, 1);
+});
+
+test("the probe's context is given back at once", () => {
+  let lost = 0;
+  const context = { getExtension: (name) => (name === "WEBGL_lose_context" ? { loseContext: () => lost++ } : {}) };
+  isWebGl2Available({ createElement: () => ({ getContext: () => context }) });
+  assert.equal(lost, 1);
+});

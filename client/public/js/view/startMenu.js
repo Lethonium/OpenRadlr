@@ -7,8 +7,9 @@
 import { webUrl } from "./externalLink.js";
 import { PRESETS } from "../workout/presets.js";
 import { planDuration } from "../workout/plan.js";
-import { distanceUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation } from "../util/format.js";
+import { distanceUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation, formatNumber } from "../util/format.js";
 import { t, tn } from "../i18n/i18n.js";
+import { drawWhenChanged, element } from "./dom.js";
 
 /** "3 riding now · 50 max" style status, or a hint when the server is unreachable. */
 export function serverStatus(info) {
@@ -185,35 +186,13 @@ export function routeCharacter(route) {
   return t("menu.route.hilly");
 }
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 /** "3 riders", or "3 riders · 1 📱" when some of them pedal with phone paddles. */
 export function routeRiders(route) {
+  if (route.local) return t("gpx.solo");
   const riders = route.players ?? 0;
   const phones = Math.min(route.phone_players ?? 0, riders);
   const text = tn("menu.riders", riders);
   return phones > 0 ? t("menu.riders.withPhones", { riders: text, phones }) : text;
-}
-
-/** The latest select handler per list: a list that isn't redrawn still calls the current one. */
-const handlers = new WeakMap();
-
-/**
- * Rewrites `list` only when what it shows changed. The menu refreshes every few
- * seconds; redrawing unchanged cards under the pointer drops their hover state and
- * focus, which reads as a flicker.
- * @param {(select: (id: string) => void) => void} draw
- */
-function drawWhenChanged(list, key, onSelect, draw) {
-  handlers.set(list, onSelect);
-  if (list.dataset.drawn === key) return;
-  list.dataset.drawn = key;
-  draw((id) => handlers.get(list)(id));
 }
 
 /**
@@ -221,14 +200,16 @@ function drawWhenChanged(list, key, onSelect, draw) {
  * don't know (names and everything else from the server stay as sent) keep the server's text.
  */
 export function routeDescription(route) {
+  if (route.local) return t("gpx.description");
   const key = `route.${route.id}.description`;
   const text = t(key);
   return text === key ? (route.description ?? "") : text;
 }
 
 /** What the start menu says about a route shared with other apps (OpenBikeNet); nothing for any other. */
-export function sharedNote(route) {
-  return route?.shared === true ? t("menu.shared.note") : "";
+export function sharedNote(route, shareEffort = true) {
+  if (route?.shared !== true) return "";
+  return t(shareEffort ? "menu.shared.note" : "menu.shared.noteWithoutEffort");
 }
 
 /** `herne-hill-clockwise` is `herne-hill` ridden the other way round (docs/routes.md). */
@@ -265,6 +246,31 @@ export function cardPick(cardId, selected, routes) {
   return selected && cardIdOf(selected, routes) === cardId ? selected.id : cardId;
 }
 
+/** Picking a wheel also picks its loop. Another loop or activity clears it. */
+export function pacerChoices(routes, activity, selected, pace) {
+  const loop = routes.find((route) => route.pacers_wkg?.length);
+  if (activity !== "ride" || !loop || !selected) return [];
+  const current = selected.id === loop.id && loop.pacers_wkg.includes(pace) ? pace : null;
+  return [
+    { label: t("menu.pacer.off"), routeId: selected.id, pace: null, picked: current === null },
+    ...loop.pacers_wkg.map((wkg) => ({ label: formatNumber(wkg, 1), routeId: loop.id, pace: wkg, picked: current === wkg })),
+  ];
+}
+
+export function renderPacers(list, choices, onSelect) {
+  drawWhenChanged(list, JSON.stringify(choices), onSelect, (select) =>
+    list.replaceChildren(
+      ...choices.map((choice) => {
+        const button = element("button", null, choice.label);
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(choice.picked));
+        button.addEventListener("click", () => select(choice));
+        return button;
+      }),
+    ),
+  );
+}
+
 /** The ways round the picked track, to choose from under its name; none for any other route. */
 export function directionsOf(route, routes) {
   const pair = waysRound(route, routes);
@@ -282,7 +288,7 @@ export function renderDirections(list, directions, onSelect) {
   drawWhenChanged(list, JSON.stringify(directions), onSelect, (select) =>
     list.replaceChildren(
       ...directions.map((direction) => {
-        const button = element("button", "figure-chip");
+        const button = element("button");
         button.type = "button";
         button.setAttribute("aria-pressed", String(direction.picked));
         button.append(element("strong", null, direction.label), element("span", "muted", direction.riders));
@@ -409,6 +415,7 @@ export function stravaLine(info, account) {
  * @returns {{kind: "full" | "strava" | "board" | "workout" | "ride", label: string, disabled: boolean}}
  */
 export function joinAction({ selected, full, needsStrava, boardCode }) {
+  if (selected?.local) return { kind: "ride", label: t("menu.join.route", { name: selected.name }), disabled: false };
   if (full) return { kind: "full", label: t("menu.join.full"), disabled: true };
   if (needsStrava) return { kind: "strava", label: t("menu.join.needsStrava"), disabled: false };
   if (boardCode && selected?.kind !== "workout") return { kind: "board", label: t("menu.join.board", { code: boardCode }), disabled: false };

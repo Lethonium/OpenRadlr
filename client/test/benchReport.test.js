@@ -95,6 +95,11 @@ test("a level's second line says what resolution was drawn and how each stretch 
   assert.match(text, /drawn 1280x800 · 1\.5 km p95 17\.1 stut 0 · 5\.0 km p95 40\.0 stut 2/);
 });
 
+test("a level's second line says the most memory it held: the JS heap and the GPU's estimate", () => {
+  const text = benchReport(header, [result("low", [], {}, { drawn: "1280x800", memory: { heapMb: 212.4, glMb: 388.6 } })]);
+  assert.match(text, /drawn 1280x800 · mem JS 212 · GPU 389 MB/);
+});
+
 test("an effect variant that crashed is listed under the effects", () => {
   const results = [result("medium", [], { gpu: 12 }), { level: "medium", off: ["ssao"], hide: [], pixels: 1, label: "ssao off", crashed: true }];
   const text = benchReport({ ...header, mode: "effects", ref: "medium" }, results);

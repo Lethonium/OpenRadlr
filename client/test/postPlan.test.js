@@ -25,12 +25,12 @@ test("depth of field only while riding", () => {
   const high = qualitySettings("high");
   assert.equal(atmosOptions(high, { ride: true }).depthOfField, true);
   assert.equal(atmosOptions(high, { ride: false }).depthOfField, false);
-  assert.equal(atmosOptions(qualitySettings("medium"), { ride: true }).depthOfField, false);
+  assert.equal(atmosOptions(qualitySettings("low"), { ride: true }).depthOfField, false);
 });
 
 test("the atmosphere options come from the level", () => {
   assert.deepEqual(atmosOptions(qualitySettings("ultra"), { ride: true }), { aoSamples: 16, aoFull: true, raySamples: 40, depthOfField: true });
-  assert.deepEqual(atmosOptions(qualitySettings("medium"), { ride: true }), { aoSamples: 10, aoFull: false, raySamples: 0, depthOfField: false });
+  assert.deepEqual(atmosOptions(qualitySettings("medium"), { ride: true }), { aoSamples: 10, aoFull: false, raySamples: 0, depthOfField: true });
 });
 
 test("a clear day keeps the warm grade", () => {

@@ -1,5 +1,5 @@
 /**
- * Crop fields: the arable parcels of the island's land use. Crops, stalks, farms and fauna take them as `Field`s.
+ * Crop fields: the arable parcels of the island's land use. Crops, farms and fauna take them as `Field`s.
  */
 
 /** Metres from a road within which an arable parcel is drawn as a 3D field: all of them. */

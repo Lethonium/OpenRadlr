@@ -26,7 +26,7 @@ const stage = el("stage");
 
 const tracker = createTracker();
 const engine = engineFor(canvas);
-const state = { ...workbenchState(location.search), options: {}, turn: true, quality: "medium", yaw: 0.8, pitch: 0.35, zoom: 1 };
+const state = { ...workbenchState(location.search), options: {}, turn: true, yaw: 0.8, pitch: 0.35, zoom: 1 };
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 6000);
 const world = createWorldScene({ season: state.season }, { settings: qualitySettings(state.quality), track: tracker.track });
 const ground = new THREE.Mesh(tracker.track(new THREE.CircleGeometry(1, 64)), tracker.track(new THREE.MeshStandardMaterial({ roughness: 1 })));
@@ -44,7 +44,8 @@ let readyFrames = 0;
 function build(refit) {
   asset?.dispose();
   if (asset) world.scene.remove(asset.object);
-  asset = WORKBENCH_ASSETS[state.asset].create({ ...state.options, season: state.season, track: tracker.track, uniforms: world.uniforms });
+  // Built at the level's detail, as the world builds it (Low: no window frames, trees without leaf cards).
+  asset = WORKBENCH_ASSETS[state.asset].create({ ...state.options, season: state.season, detail: qualitySettings(state.quality).detail, track: tracker.track, uniforms: world.uniforms });
   world.scene.add(asset.object);
   groundAsset(asset.object);
   if (refit) {
@@ -188,7 +189,7 @@ const api = {
     const settings = qualitySettings(level);
     engine.setQuality(settings);
     world.setQuality(settings);
-    readyFrames = 0;
+    build(false);
   },
 };
 globalThis.Workbench = api;

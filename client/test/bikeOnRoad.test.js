@@ -35,3 +35,14 @@ test("a longer strip step and another lift move the surface with them", () => {
   // The 8 m segment 96–104 m cuts the corner: at 100 m it is halfway between 0 and 0.4 m.
   assert.ok(Math.abs(roadSurfaceAt(route, 100, { step: 8, lift: 0 }) - 0.2) < 1e-9);
 });
+
+test("in a corner the bike rides the rounded line and carries its curvature", async () => {
+  const { ridingFrame } = await import("../public/js/world/ridingLine.js");
+  const { LANE_WIDTH } = await import("../public/js/world/roads.js");
+  const square = new RouteGeometry({ id: "sq", name: "sq", lanes: 2, seed: 1, points: [[0, 0, 0], [20, 0, 0], [20, 20, 0], [0, 20, 0]] });
+  const pose = bikeOnRoad(square, 20, 0);
+  const line = ridingFrame(square, 20);
+  assert.ok(Math.abs(pose.position[0] - (line.center[0] - line.right[0] * LANE_WIDTH / 2)) < 1e-6);
+  assert.ok(Math.abs(pose.position[2] - (line.center[2] - line.right[2] * LANE_WIDTH / 2)) < 1e-6);
+  assert.ok(pose.curvature > 0);
+});

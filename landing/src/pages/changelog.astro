@@ -1,15 +1,18 @@
 ---
-import { getEntry, render } from "astro:content";
+import { getEntry } from "astro:content";
+import { site } from "../site";
 import Base from "../layouts/Base.astro";
 
 const entry = await getEntry("changelog", "changelog");
-if (!entry) throw new Error("CHANGELOG.md not found");
-const { Content } = await render(entry);
+if (!entry?.rendered) throw new Error("CHANGELOG.md not found");
+// Astro renders the repository's CHANGELOG.md at build time. Its relative
+// docs links belong to the repository root, not the /changelog/ directory.
+const html = entry.rendered.html.replaceAll('<a href="docs/', `<a href="${site.githubUrl}/blob/main/docs/`);
 ---
 
-<Base title="Changelog" description="What changed in OpenRadlr, release by release.">
+<Base lang="en" page="changelog" title="Changelog" description="What changed in OpenRadlr, release by release.">
   <article class="wrap prose changelog">
-    <Content />
+    <Fragment set:html={html} />
   </article>
 </Base>
 

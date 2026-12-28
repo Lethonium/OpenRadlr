@@ -9,6 +9,10 @@ Thanks for helping build OpenRadlr! This guide covers how we work.
 3. Write a failing test, make it pass, refactor (see below).
 4. Run `make check` — it runs exactly what CI runs.
 5. Open a pull request with a short description of *why* the change is needed.
+   If it changes what riders see (a menu, the HUD, the world), add screenshots
+   to the description: the new state, and the old one next to it when something
+   changed. Dragging the images into GitHub's editor is enough; `make screenshot`
+   can take them from a running app (see `AGENTS.md`).
 
 Commit messages use Conventional Commits with an imperative description
 (`feat: Add sprint marker to route format`). Use `fix:` for bug fixes and `!`
@@ -111,6 +115,26 @@ Dependencies are passed in, never reached for globally:
 - **Language:** code, comments, docs and commit messages are in English.
 - **Protocol changes:** update `docs/protocol.md`, both sides, and bump
   `PROTOCOL_VERSION` for breaking changes.
+
+## Memory in hot paths
+
+JavaScript frees memory itself, but the garbage collector is lazy: a phone lets the heap grow by hundreds of MB
+before it cleans up, and a 3 GB device runs out at such a peak or stutters while collecting. So the code that runs
+every frame, for every rider or for every pixel should not make garbage. Everywhere else, write plain readable code.
+
+1. **Don't compute what isn't shown.** Narrow the list before the work (the 2D map places only riders within
+   300 m along the road). The biggest win, and it saves CPU too.
+2. **Make big buffers once.** Keep an `ImageData`, typed array or canvas and reuse it (`buffer ??= …`), and paint
+   deterministic data once per page (the facade atlas).
+3. **In a hot loop, write into a kept object** instead of returning a new one, as Three.js does
+   (`getWorldPosition(target)`, our `color(x, z, sun, grain, out)`). Only where the profile points, with a comment
+   saying why, so nobody turns it back.
+4. **Measure first:** `cd client && npm run allocations -- [url] [--view map|side|3d]` rides on the simulated
+   trainer and prints the heap each second and the functions that allocated most. No object pools or manual
+   lifetimes: they cost more to maintain than they save.
+
+GPU resources are the exception: Three.js geometries, textures, materials and render targets are not collected and
+need `dispose()`. View > Frame rate shows the memory in use (JS heap, the GPU estimate and the 2D views' canvases).
 
 ## User-facing text
 

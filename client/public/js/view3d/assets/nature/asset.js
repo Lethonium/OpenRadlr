@@ -19,6 +19,7 @@ import { createOwner } from "../owner.js";
  * @typedef {object} PlantOptions
  * @property {"spring"|"summer"|"autumn"|"winter"} [season]
  * @property {boolean} [detail] false trims cards (low graphics)
+ * @property {number} [wood] least thickness (radius, m) of bare branches: a small picture (bake/impostorBake.js) loses thinner ones
  * @property {ReturnType<typeof createSharedUniforms>} [uniforms] shared shader uniforms
  * @property {<T>(resource: T) => T} [own] registers every resource made
  */
@@ -28,8 +29,8 @@ import { createOwner } from "../owner.js";
  * @param {PlantOptions} [options]
  * @returns {Required<PlantOptions>}
  */
-export function plantOptions({ season = "summer", detail = true, uniforms = createSharedUniforms(), own = (resource) => resource } = {}) {
-  return { season, detail, uniforms, own };
+export function plantOptions({ season = "summer", detail = true, wood = 0, uniforms = createSharedUniforms(), own = (resource) => resource } = {}) {
+  return { season, detail, wood, uniforms, own };
 }
 
 /**

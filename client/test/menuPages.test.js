@@ -106,3 +106,7 @@ test("training status in the studio is its trainer mode", () => {
   assert.equal(pageStatus("training", { ...ctx, studio: true, studioErg: true, trainingMode: "erg", ergTarget: 220 }), "ERG");
   assert.equal(pageStatus("training", { ...ctx, studio: true, studioErg: false }), "Road (sim)");
 });
+
+test("solo GPX riders can change view and train without the multiplayer pages", () => {
+  assert.deepEqual(visiblePages({ solo: true, hasEvents: true }), ["overview", "view", "training", "settings"]);
+});

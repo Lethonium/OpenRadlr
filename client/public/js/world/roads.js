@@ -6,6 +6,7 @@
  */
 import { SEA_LEVEL, coastHeight, islandShape } from "./island.js";
 import { fbm } from "./noise.js";
+import { ridingFrame } from "./ridingLine.js";
 import { add, cellKey, normalize, scale } from "./vec.js";
 
 export const LANE_WIDTH = 1.4;
@@ -34,9 +35,12 @@ export function roadFrame(route, distance) {
   return { center, forward, right, grade: route.gradeAt(distance) };
 }
 
-/** World position of a rider: lane 0 is the leftmost lane in riding direction. */
+/**
+ * World position of a rider: lane 0 is the leftmost lane in riding direction.
+ * Riders follow the rounded riding line, not the route's straight pieces; `curvature` is its 1/m, positive turning left.
+ */
 export function riderPosition(route, distance, lane) {
-  const frame = roadFrame(route, distance);
+  const frame = { ...ridingFrame(route, distance), grade: route.gradeAt(distance) };
   const offset = (lane - (route.lanes - 1) / 2) * LANE_WIDTH;
   return { ...frame, position: add(frame.center, scale(frame.right, offset)) };
 }
@@ -315,8 +319,10 @@ export const JUNCTION_LIFT = -0.07;
  * How far from a junction the ploughed banks flatten out, and over what
  * distance they fade back in. Without this, each road's raised snow shoulder
  * runs straight across the other roads' asphalt where they meet.
+ * The tightest Valley turn runs 14 m from the node at its midpoint.
+ * Allow for the width of the road on the inside of that curve.
  */
-export const JUNCTION_BANK_CLEAR = 6.5;
+export const JUNCTION_BANK_CLEAR = 19;
 export const JUNCTION_BANK_FADE = 4;
 
 /**

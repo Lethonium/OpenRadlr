@@ -58,6 +58,19 @@ test("smoother blends small corrections and snaps big jumps", () => {
   assert.equal(smoother.sample(0.2)[0].distance, 600);
 });
 
+test("between server updates a rider is the same object, moved on: frames make no new riders", () => {
+  const smoother = new RiderSmoother(squareRoute(), { correctionRate: 1, maxExtrapolationS: 1 });
+  smoother.update([{ id: 1, name: "Ana", distance: 100, lane: 0, speed: 10 }], 0);
+  const [first] = smoother.sample(0);
+  const [second] = smoother.sample(0.5);
+  assert.equal(second, first);
+  assert.ok(second.distance > 100, `moved on to ${second.distance}`);
+  assert.equal(second.name, "Ana");
+  smoother.update([{ id: 1, name: "Ana", distance: 106, lane: 1, speed: 10 }], 0.6);
+  const [updated] = smoother.sample(0.6);
+  assert.notEqual(updated, first, "a new state from the server is a new rider");
+});
+
 test("smoother wraps riders of other routes at their own route's line (#14)", () => {
   const short = { length: 300, wrap: (d) => ((d % 300) + 300) % 300, signedGap: (a, b) => ((((b - a) % 300) + 450) % 300) - 150 };
   const smoother = new RiderSmoother(squareRoute(), { correctionRate: 1000, routeOf: (r) => (r.route === "short" ? short : undefined) });
@@ -96,15 +109,29 @@ test("smoother settles a lane change in its lane, without overshooting", () => {
   assert.ok(lanes.find((l) => l.lane > 1.98).t <= 1.95, "in lane 2 no later than before the glide");
 });
 
-test("my own rider's lane change is not drawn late: no delay, and ahead of before", () => {
-  // Old behaviour: an exponential blend (rate 6) to each new snapshot; it reached lane 2 at 1.95 s.
-  const mine = drawLaneChange({ laneDelayOf: (rider) => (rider.id === 1 ? 0 : 0.25) }).lanes;
-  const others = drawLaneChange().lanes;
-  const reached = (lanes) => lanes.find((l) => l.lane > 1.98).t;
-  assert.ok(reached(mine) <= 1.95 - 0.15, `in lane 2 at ${reached(mine).toFixed(2)} s, well before the old 1.95 s`);
-  assert.ok(reached(mine) < reached(others), "ahead of other riders, who glide a quarter second behind");
-  const lanes = mine;
-  assert.ok(Math.max(...lanes.map((l) => l.lane)) <= 2 + 1e-9, "never past lane 2");
+test("a rider without a lane delay override uses the configured delay", () => {
+  const smoother = new RiderSmoother(squareRoute(), { laneDelayS: 0.5, laneDelayOf: () => undefined });
+  smoother.update([{ id: 1, distance: 0, lane: 1, speed: 0 }], 0);
+  smoother.update([{ id: 1, distance: 0, lane: 2, speed: 0 }], 1);
+  // After a pause the lane snaps to the point half a second behind the latest snapshot.
+  assert.equal(smoother.sample(1)[0].lane, 1.5);
+});
+
+const ownLaneChange = () => drawLaneChange({ laneDelayOf: (rider) => (rider.id === 1 ? 0 : undefined) }).lanes;
+const reachedLaneTwo = (lanes) => lanes.find((l) => l.lane > 1.98).t;
+
+test("my own rider reaches lane 2 at least 0.15 s sooner than before the glide", () => {
+  // The old exponential blend (rate 6) reached lane 2 at 1.95 s.
+  const reached = reachedLaneTwo(ownLaneChange());
+  assert.ok(reached <= 1.95 - 0.15, `in lane 2 at ${reached.toFixed(2)} s`);
+});
+
+test("my own rider reaches lane 2 before riders with the default delay", () => {
+  assert.ok(reachedLaneTwo(ownLaneChange()) < reachedLaneTwo(drawLaneChange().lanes));
+});
+
+test("my own rider never overshoots lane 2", () => {
+  assert.ok(Math.max(...ownLaneChange().map((l) => l.lane)) <= 2 + 1e-9);
 });
 
 test("smoother forgets riders that left", () => {
@@ -264,4 +291,74 @@ test("a command without cw or crr sends no trainer options", async () => {
   session.connection.emit("resistance", { grade_percent: 2 });
   await Promise.resolve();
   assert.deepEqual(trainer.options.at(-1), {});
+});
+
+test("ride session notifies onReading for trainer and heart-rate data", () => {
+  const scheduler = fakeScheduler();
+  const trainer = new FakeTrainer();
+  const strap = new Emitter();
+  const seen = [];
+  const session = new RideSession({
+    connection: new FakeConnection(),
+    trainer,
+    heartRateMonitor: strap,
+    onReading: (latest) => seen.push({ ...latest }),
+    ...scheduler,
+  });
+  session.start();
+  trainer.emit("data", { power: 210, cadence: 88 });
+  strap.emit("data", { heartRate: 142 });
+  assert.deepEqual(seen, [
+    { power: 210, cadence: 88, heartRate: null },
+    { power: 210, cadence: 88, heartRate: 142 },
+  ]);
+  session.stop();
+});
+
+test("freshReading expires power, cadence and HR independently and clears on disconnect", () => {
+  const scheduler = fakeScheduler();
+  const trainer = new FakeTrainer();
+  const strap = new Emitter();
+  let t = 10_000;
+  const session = new RideSession({
+    connection: new FakeConnection(),
+    trainer,
+    heartRateMonitor: strap,
+    now: () => t,
+    staleMs: 5000,
+    ...scheduler,
+  });
+  session.start();
+  trainer.emit("data", { power: 200, cadence: 90 });
+  strap.emit("data", { heartRate: 140 });
+  assert.deepEqual(session.freshReading(), { power: 200, cadence: 90, heartRate: 140 });
+
+  t += 6000;
+  strap.emit("data", { heartRate: 145 });
+  assert.deepEqual(session.freshReading(), { power: 0, cadence: null, heartRate: 145 });
+
+  trainer.emit("data", { power: 190, cadence: 85 });
+  trainer.emit("disconnected");
+  assert.deepEqual(session.freshReading(), { power: 0, cadence: null, heartRate: 145 });
+  strap.emit("disconnected");
+  assert.deepEqual(session.freshReading(), { power: 0, cadence: null, heartRate: null });
+  session.stop();
+});
+
+test("telemetry stops sending stale trainer power and cadence after disconnect", () => {
+  const scheduler = fakeScheduler();
+  const trainer = new FakeTrainer();
+  const connection = new FakeConnection();
+  const t = 10_000;
+  const session = new RideSession({ connection, trainer, now: () => t, staleMs: 5000, ...scheduler });
+  session.start();
+
+  trainer.emit("data", { power: 180, cadence: 85 });
+  scheduler.fire();
+  assert.deepEqual(connection.telemetry.at(-1), { power: 180, cadence: 85 });
+
+  trainer.emit("disconnected");
+  scheduler.fire();
+  assert.deepEqual(connection.telemetry.at(-1), { power: 0, cadence: null });
+  session.stop();
 });

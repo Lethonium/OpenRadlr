@@ -148,7 +148,7 @@ test("grass squares are not drawn where no grass grows", () => {
   layer.dispose();
 });
 
-test("grass grows on meadow and the rim of fields, not on roads, field insides, beaches or cliffs", () => {
+test("grass grows on meadow, the rim of fields and the road's cells (the clearance keeps it off the asphalt), not on field insides, rivers, built ground, beaches or cliffs", () => {
   const weights = grassWeights(ground.near, plan.masks);
   const { near } = ground;
   let meadow = 0;
@@ -158,7 +158,7 @@ test("grass grows on meadow and the rim of fields, not on roads, field insides, 
     const z = near.z0 + Math.floor(k / near.columns) * near.cell;
     const mask = maskAt(plan.masks, x, z);
     const rim = mask === MASK.field && !insideField(plan.masks, x, z);
-    if (mask !== MASK.free && mask !== MASK.verge && mask !== MASK.meadow && !rim) assert.equal(weights[k], 0, `mask at ${x},${z}`);
+    if (mask !== MASK.free && mask !== MASK.verge && mask !== MASK.meadow && mask !== MASK.road && !rim) assert.equal(weights[k], 0, `mask at ${x},${z}`);
     if (mask === MASK.verge && weights[k] > 0) besideRoad += 1;
     if (near.heights[k] < near.water + 3) assert.equal(weights[k], 0, "beach");
     if (near.normals[k * 3 + 1] < 0.8) assert.equal(weights[k], 0, "cliff");

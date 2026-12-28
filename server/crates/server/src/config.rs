@@ -47,6 +47,8 @@ pub struct Config {
     pub routes_dir: Option<PathBuf>,
     /// Directory with the browser client. `None` disables static hosting.
     pub static_dir: Option<PathBuf>,
+    /// Directory with recorded videos, served at `/video/` (#174). `None`: no videos.
+    pub video_dir: Option<PathBuf>,
     pub server_name: String,
     /// Native releases allowed separate aggregate counters (platform/version/build).
     pub app_metric_releases: String,
@@ -479,6 +481,10 @@ impl Config {
                 .raw("OPENRADLR_STATIC_DIR")
                 .filter(|s| !s.is_empty())
                 .map(PathBuf::from),
+            video_dir: reader
+                .raw("OPENRADLR_VIDEO_DIR")
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from),
             server_name,
             app_metric_releases,
             tick_hz,
@@ -748,6 +754,7 @@ mod tests {
             ("OPENRADLR_TARGET_RIDERS", "5"),
             ("OPENRADLR_BOT_SEED", "42"),
             ("OPENRADLR_STATIC_DIR", "/srv/client"),
+            ("OPENRADLR_VIDEO_DIR", "/srv/videos"),
             ("OPENRADLR_SERVER_NAME", "  Club Server  "),
         ])
         .unwrap();
@@ -755,6 +762,7 @@ mod tests {
         assert_eq!(c.target_riders, 5);
         assert_eq!(c.bot_seed, Some(42));
         assert_eq!(c.static_dir, Some(PathBuf::from("/srv/client")));
+        assert_eq!(c.video_dir, Some(PathBuf::from("/srv/videos")));
         assert_eq!(c.server_name, "Club Server");
         assert_eq!(c.sim_config().target_riders, 5);
     }

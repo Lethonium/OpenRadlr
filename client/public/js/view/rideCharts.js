@@ -1,11 +1,12 @@
 /**
- * The charts of an opened ride, in the manner of a training platform's analysis:
+ * The charts of an opened ride and the profile's weeks, best powers and fitness, in the manner of a training platform's analysis:
  * the power curve (best power over a logarithmic time axis) and, for a ride with
  * its stream (ride/rideStream.js), the ride over time: power, its average, heart
- * rate and elevation. The models are pure (scales, paths, ticks); `drawCurve` and
- * `drawTimeline` turn them into SVG with the page's colours (styles.css).
+ * rate and elevation. The models are pure (scales, paths, ticks); `drawCurve`,
+ * `drawTimeline` and `drawForm` turn them into SVG with the page's colours (styles.css).
  */
 
+import { MAX_GAP_S, measuredPowerWork, mergedClosedPauses, pausedMsBetween } from "../ride/powerAnalysis.js";
 import { formatDuration } from "../util/format.js";
 
 /** Durations the power curve is drawn at, from a stream: dense where efforts are short. */
@@ -122,37 +123,109 @@ const mean = (values) => {
   return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
 };
 
+/** Riding seconds from the first sample for each sample, leaving out closed pauses. */
+function ridingSeconds(samples, pauses) {
+  const closed = mergedClosedPauses(pauses);
+  const times = [0];
+  for (let i = 1; i < samples.length; i += 1) {
+    const prevT = samples[i - 1].t;
+    const currT = samples[i].t;
+    const dtMs = Math.max(0, currT - prevT);
+    const rideDtS = Math.max(0, dtMs - pausedMsBetween(prevT, currT, closed)) / 1000;
+    times.push(times[i - 1] + rideDtS);
+  }
+  return times;
+}
+
+/** Inserts `null` breaks into `points` wherever riding time jumped by more than `MAX_GAP_S`. */
+function withGapBreaks(points, project) {
+  const out = [];
+  let prev = null;
+  for (const point of points) {
+    if (prev && point.firstRideS - prev.lastRideS > MAX_GAP_S) out.push(null);
+    out.push(project(point));
+    prev = point;
+  }
+  return out;
+}
+
+/** Closed area path for each contiguous non-null run of `{x, y}` points. */
+function areaPath(points, bottom) {
+  const parts = [];
+  let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    parts.push(`${linePath(run)} L${fixed(run.at(-1).x)} ${bottom} L${fixed(run[0].x)} ${bottom} Z`);
+    run = [];
+  };
+  for (const point of points) {
+    if (point === null) flush();
+    else run.push(point);
+  }
+  flush();
+  return parts.length ? parts.join(" ") : null;
+}
+
 /**
  * The ride over time, on riding time (a pause takes no room): power as a line with its
  * average, heart rate as a line on its own scale, elevation as an area underneath.
- * Samples are averaged into `buckets`, so a long ride stays light to draw.
- * @param {{samples: object[]}} recording a decoded stream
+ * Samples are placed by timestamp `t` (minus closed pauses) and averaged into `buckets`,
+ * breaking lines where samples are more than `MAX_GAP_S` apart.
+ * @param {{samples: object[], pauses?: {from: number, to: ?number}[]}} recording a decoded stream
  * @param {{width: number, height: number, buckets?: number}} size
  */
 export function timelineModel(recording, { width, height, buckets = Math.round(width / 3) }) {
   const samples = recording?.samples ?? [];
   if (samples.length < 2) return null;
+  const rideS = ridingSeconds(samples, recording?.pauses);
+  const span = rideS.at(-1);
+  if (!(span > 0)) return null;
+
   const hasHeartRate = samples.some((sample) => Number.isFinite(sample.heartRate));
   const plot = plotOf({ width, height }, { rightAxis: hasHeartRate });
-  const count = Math.min(buckets, samples.length);
-  const per = samples.length / count;
-  const points = Array.from({ length: count }, (_, k) => {
-    const from = Math.floor(k * per);
-    const part = samples.slice(from, Math.max(from + 1, Math.floor((k + 1) * per)));
-    return { seconds: from, power: mean(part.map((s) => s.power)), heartRate: mean(part.map((s) => s.heartRate)), elevation: mean(part.map((s) => s.elevation)) };
-  });
-  const span = Math.max(1, samples.length - 1);
+  const count = Math.min(buckets, Math.max(2, Math.ceil(span)));
+  const binS = span / count;
+  const bins = Array.from({ length: count }, () => []);
+  for (let i = 0; i < samples.length; i += 1) {
+    const k = Math.min(count - 1, Math.floor(rideS[i] / binS));
+    bins[k].push({ sample: samples[i], rideS: rideS[i] });
+  }
+
+  const points = [];
+  for (const bin of bins) {
+    if (!bin.length) continue;
+    // Split a bin if a gap longer than MAX_GAP_S falls inside it.
+    const runs = [[bin[0]]];
+    for (let i = 1; i < bin.length; i += 1) {
+      if (bin[i].rideS - bin[i - 1].rideS > MAX_GAP_S) runs.push([bin[i]]);
+      else runs.at(-1).push(bin[i]);
+    }
+    for (const run of runs) {
+      const tS = mean(run.map((e) => e.rideS));
+      points.push({
+        tS,
+        seconds: Math.round(tS),
+        firstRideS: run[0].rideS,
+        lastRideS: run.at(-1).rideS,
+        power: mean(run.map((e) => e.sample.power)),
+        heartRate: mean(run.map((e) => e.sample.heartRate)),
+        elevation: mean(run.map((e) => e.sample.elevation)),
+      });
+    }
+  }
+  if (points.length < 2) return null;
+
   const toX = (seconds) => plot.left + (seconds / span) * (plot.right - plot.left);
   const powerTop = niceMax(Math.max(...points.map((p) => p.power ?? 0)) * 1.05);
   const toPowerY = (watts) => plot.bottom - (watts / powerTop) * (plot.bottom - plot.top);
   for (const point of points) {
-    point.x = fixed(toX(point.seconds));
+    point.x = fixed(toX(point.tS));
     point.power = point.power === null ? null : Math.round(point.power);
     // The readout's dot sits on the power line.
     if (point.power !== null) point.y = fixed(toPowerY(point.power));
   }
-  const power = linePath(points.map((p) => (p.power === null ? null : { x: p.x, y: toPowerY(p.power) })));
-  const averagePower = Math.round(mean(samples.map((s) => s.power)) ?? 0);
+  const power = linePath(withGapBreaks(points, (p) => (p.power === null ? null : { x: p.x, y: toPowerY(p.power) })));
+  const { avgPower: averagePower } = measuredPowerWork(samples, recording?.pauses);
 
   const rates = points.map((p) => p.heartRate).filter((v) => v !== null);
   let heartRate = null;
@@ -162,7 +235,7 @@ export function timelineModel(recording, { width, height, buckets = Math.round(w
     const low = Math.floor((Math.min(...rates) - 5) / 10) * 10;
     const high = Math.ceil((Math.max(...rates) + 5) / 10) * 10;
     const toY = (bpm) => plot.bottom - ((bpm - low) / Math.max(1, high - low)) * (plot.bottom - plot.top);
-    heartRate = linePath(points.map((p) => (p.heartRate === null ? null : { x: p.x, y: toY(p.heartRate) })));
+    heartRate = linePath(withGapBreaks(points, (p) => (p.heartRate === null ? null : { x: p.x, y: toY(p.heartRate) })));
     points.forEach((p) => (p.heartRate = p.heartRate === null ? null : Math.round(p.heartRate)));
     const step = [10, 20, 30, 40, 50].find((s) => (high - low) / s <= 4) ?? 50;
     for (let bpm = Math.ceil(low / step) * step; bpm <= high; bpm += step) heartTicks.push({ y: fixed(toY(bpm)), label: `${bpm} bpm` });
@@ -175,16 +248,86 @@ export function timelineModel(recording, { width, height, buckets = Math.round(w
     const [low, high] = [Math.min(...heights), Math.max(...heights)];
     const band = (plot.bottom - plot.top) * 0.45;
     const toY = (metres) => plot.bottom - 4 - ((metres - low) / Math.max(1, high - low)) * band;
-    const top = points.filter((p) => p.elevation !== null).map((p) => ({ x: p.x, y: toY(p.elevation) }));
-    elevation = `${linePath(top)} L${top.at(-1).x} ${plot.bottom} L${top[0].x} ${plot.bottom} Z`;
+    elevation = areaPath(withGapBreaks(points, (p) => (p.elevation === null ? null : { x: p.x, y: toY(p.elevation) })), plot.bottom);
     points.forEach((p) => (p.elevation = p.elevation === null ? null : Math.round(p.elevation)));
   }
 
-  const step = TIMELINE_STEPS.find((s) => Math.ceil(samples.length / s) <= 5) ?? TIMELINE_STEPS.at(-1);
+  const step = TIMELINE_STEPS.find((s) => Math.ceil(span / s) <= 5) ?? TIMELINE_STEPS.at(-1);
   const xTicks = [];
-  for (let seconds = 0; seconds < samples.length; seconds += step) xTicks.push({ seconds, x: fixed(toX(seconds)), label: formatDuration(seconds) });
+  for (let seconds = 0; seconds <= span; seconds += step) xTicks.push({ seconds, x: fixed(toX(seconds)), label: formatDuration(seconds) });
 
   return { plot, points, power, averagePower, averageY: fixed(toPowerY(averagePower)), heartRate, heartTicks, elevation, xTicks, yTicks: wattTicks(powerTop, toPowerY) };
+}
+
+/** Weeks between two dates on an axis, and the room a date needs. */
+const FORM_WEEKS = [1, 2, 4];
+const MIN_DATE_GAP_PX = 64;
+
+const WEEK_STEPS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+const BAR_MAX_PX = 28;
+const BAR_RADIUS = 4;
+
+/** A bar with rounded top corners, standing on `bottom`. */
+function barPath(x, width, top, bottom) {
+  const r = Math.min(BAR_RADIUS, bottom - top, width / 2);
+  const [left, right] = [x - width / 2, x + width / 2];
+  return `M${fixed(left)} ${bottom} V${fixed(top + r)} Q${fixed(left)} ${fixed(top)} ${fixed(left + r)} ${fixed(top)} H${fixed(right - r)} Q${fixed(right)} ${fixed(top)} ${fixed(right)} ${fixed(top + r)} V${bottom} Z`;
+}
+
+/**
+ * One bar per week, this week (the last) marked `current`; null while no week has anything.
+ * @param {{t: number}[]} weeks from profile/stats.js, oldest first
+ * @param {{width: number, height: number}} size
+ * @param {{valueOf: (week: object) => number, valueLabel: (value: number) => string, dateLabel: (ms: number) => string}} what
+ */
+export function weeksModel(weeks, size, { valueOf, valueLabel, dateLabel }) {
+  const values = weeks.map(valueOf);
+  const highest = Math.max(0, ...values);
+  if (!(highest > 0)) return null;
+  const plot = plotOf(size);
+  const step = WEEK_STEPS.find((s) => highest / s <= 4 + 1e-9) ?? niceMax(highest / 4);
+  const steps = Math.ceil(highest / step - 1e-9);
+  const toY = (value) => plot.bottom - (value / (steps * step)) * (plot.bottom - plot.top);
+  const slot = (plot.right - plot.left) / weeks.length;
+  const width = fixed(Math.min(BAR_MAX_PX, slot * 0.7));
+  const toX = (index) => plot.left + (index + 0.5) * slot;
+  const bars = weeks.map((week, i) => ({
+    week, value: values[i], x: fixed(toX(i)), width, top: fixed(toY(values[i])), current: i === weeks.length - 1,
+    path: values[i] > 0 ? barPath(toX(i), width, toY(values[i]), plot.bottom) : null,
+  }));
+  const yTicks = Array.from({ length: steps + 1 }, (_, i) => ({ y: fixed(toY(i * step)), label: valueLabel(Math.round(i * step * 100) / 100) }));
+  // Dates count back from this week, the one the rider looks for.
+  const every = FORM_WEEKS.find((count) => count * slot >= MIN_DATE_GAP_PX) ?? FORM_WEEKS.at(-1);
+  const xTicks = bars.filter((_, i) => (weeks.length - 1 - i) % every === 0).map((bar) => ({ x: bar.x, label: dateLabel(bar.week.t) }));
+  return { plot, bars, xTicks, yTicks };
+}
+
+/**
+ * Fitness and fatigue per day on one axis, load points a day.
+ * @param {{t: number, fitness: number, fatigue: number}[]} days from profile/trainingForm.js
+ * @param {{width: number, height: number}} size
+ * @param {(ms: number) => string} dateLabel
+ */
+export function formModel(days, size, dateLabel) {
+  if (days.length < 2) return null;
+  const plot = plotOf(size);
+  const top = Math.max(5, niceMax(Math.max(...days.flatMap(({ fitness, fatigue }) => [fitness, fatigue]))));
+  const dayPx = (plot.right - plot.left) / (days.length - 1);
+  const toX = (index) => plot.left + index * dayPx;
+  const toY = (load) => plot.bottom - (load / top) * (plot.bottom - plot.top);
+  const points = days.map(({ t, fitness, fatigue }, i) => ({ t, fitness: Math.round(fitness), fatigue: Math.round(fatigue), x: fixed(toX(i)), y: fixed(toY(fitness)) }));
+  const step = [1, 2, 5, 10, 20, 25, 50, 100].find((s) => top / s <= 5) ?? 200;
+  const yTicks = [];
+  for (let load = 0; load <= top + 1e-9; load += step) yTicks.push({ y: fixed(toY(load)), label: String(load) });
+  // Dates count back from today, the day the rider looks for.
+  const every = 7 * (FORM_WEEKS.find((weeks) => weeks * 7 * dayPx >= MIN_DATE_GAP_PX) ?? FORM_WEEKS.at(-1));
+  const xTicks = [];
+  for (let i = days.length - 1; i >= 0; i -= every) xTicks.unshift({ x: fixed(toX(i)), label: dateLabel(days[i].t) });
+  return {
+    plot, points, xTicks, yTicks,
+    fitness: linePath(points),
+    fatigue: linePath(days.map(({ fatigue }, i) => ({ x: toX(i), y: toY(fatigue) }))),
+  };
 }
 
 // ---------------------------------------------------------------- drawing ---
@@ -258,12 +401,19 @@ function hide(drawing) {
   for (const el of [drawing.guide, drawing.dot, drawing.label]) el.setAttribute("visibility", "hidden");
 }
 
-/** Draws the power curve into `svg`. */
-export function drawCurve(svg, model, size) {
+/** Draws the weeks as bars into `svg`; `describe` gives a week's readout. */
+export function drawWeeks(svg, model, size, describe) {
+  frame(svg, model, size);
+  for (const bar of model.bars) if (bar.path) svg.append(node("path", { class: bar.current ? "chart-bar chart-bar-current" : "chart-bar", d: bar.path }));
+  follow(svg, model, model.bars, (bar) => describe(bar.week));
+}
+
+/** Draws the power curve into `svg`; `describe` gives a point's readout. */
+export function drawCurve(svg, model, size, describe = (p) => `${durationLabel(p.seconds)} · ${p.watts} W`) {
   frame(svg, model, size);
   svg.append(node("path", { class: "chart-area-power", d: model.area }));
   svg.append(node("path", { class: "chart-line-power", d: model.line }));
-  follow(svg, model, model.points, (p) => `${durationLabel(p.seconds)} · ${p.watts} W`);
+  follow(svg, model, model.points, describe);
 }
 
 /**
@@ -283,4 +433,12 @@ export function drawTimeline(svg, model, size, { elevationText = (m) => `${m} m`
       .filter(Boolean)
       .join(" · "),
   );
+}
+
+/** Draws fitness and fatigue into `svg`; `describe` gives a day's readout. */
+export function drawForm(svg, model, size, describe) {
+  frame(svg, model, size);
+  svg.append(node("path", { class: "chart-line-fatigue", d: model.fatigue }));
+  svg.append(node("path", { class: "chart-line-fitness", d: model.fitness }));
+  follow(svg, model, model.points, describe);
 }

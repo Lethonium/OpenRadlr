@@ -7,6 +7,7 @@
 import * as THREE from "../../three.js";
 import { NOISE_GLSL } from "./noiseGlsl.js";
 import { createOwner } from "./tracker.js";
+import { drawOrder } from "./drawOrder.js";
 
 /**
  * Plane size and subdivisions (a vertex every ~145 m, as a far lens stretches it anyway: the waves are a few tenths
@@ -26,6 +27,26 @@ const CELL = SEA.size / SEA.segments;
 export function seaScale(far) {
   return Math.max(1, Math.ceil((far * 1.05) / (SEA.size / 2)));
 }
+/**
+ * Metres a pixel may cover over which each ripple size fades out: the ~5.5 m ripples and the ~2 m ones. Smaller
+ * than a pixel, a ripple turns each pixel's normal at random: the far sea sparkles and its glints crawl, the more
+ * the fewer pixels a level draws.
+ */
+const RIPPLE_FADE = Object.freeze({ wide: [0.8, 2.5], fine: [0.3, 1] });
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * How much of each ripple size the sea keeps where a pixel covers `footprint` metres: [wide, fine], 1 kept, 0 gone.
+ * @param {number} footprint
+ * @returns {[number, number]}
+ */
+export function rippleShare(footprint) {
+  return [1 - smooth(...RIPPLE_FADE.wide, footprint), 1 - smooth(...RIPPLE_FADE.fine, footprint)];
+}
+
 const SHALLOW = "#4fe0cf";
 const DEEP = "#0d4f86";
 
@@ -96,7 +117,10 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uFar, uNight, uLight, uWinte
     vec2 q = p*0.18; vec2 o1 = vec2(t*0.35,t*0.22), o2 = vec2(-t*0.27,t*0.31);
     float a0=vnoise(q+o1), ax=vnoise(q+o1+vec2(.3,0.)), az=vnoise(q+o1+vec2(0.,.3));
     float b0=vnoise(q*2.7+o2), bx=vnoise(q*2.7+o2+vec2(.3,0.)), bz=vnoise(q*2.7+o2+vec2(0.,.3));
-    g += vec2(ax-a0, az-a0)*0.55 + vec2(bx-b0,bz-b0)*0.3;
+    // Each ripple size fades out where a pixel is wider than it (\`rippleShare\`).
+    float foot = length(fwidth(p));
+    g += vec2(ax-a0, az-a0)*0.55*(1.0 - smoothstep(${RIPPLE_FADE.wide[0].toFixed(2)}, ${RIPPLE_FADE.wide[1].toFixed(2)}, foot))
+       + vec2(bx-b0,bz-b0)*0.3*(1.0 - smoothstep(${RIPPLE_FADE.fine[0].toFixed(2)}, ${RIPPLE_FADE.fine[1].toFixed(2)}, foot));
     vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
     vec3 V = normalize(cameraPosition - vW);
     float depth = seaDepth(p);
@@ -130,9 +154,10 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uFar, uNight, uLight, uWinte
 /**
  * The sea layer at the grid's water level.
  * @param {{near: import("../../world/groundGrid.js").GroundGrid, far: import("../../world/groundGrid.js").GroundGrid}} ground
- * @param {{uniforms: {time: {value: number}}, track: import("./tracker.js").Tracker["track"]}} options
+ * @param {{uniforms: {time: {value: number}}, track: import("./tracker.js").Tracker["track"],
+ *   settings?: import("../quality.js").QualitySettings | null}} options
  */
-export function createSea(ground, { uniforms, track }) {
+export function createSea(ground, { uniforms, track, settings = null }) {
   const { own, disposeAll } = createOwner(track);
   const { near, far } = ground;
   const shader = {
@@ -166,8 +191,14 @@ export function createSea(ground, { uniforms, track }) {
   mesh.position.y = near.water;
   const eye = new THREE.Vector3();
 
+  const setQuality = (next) => {
+    mesh.renderOrder = drawOrder(next).sea;
+  };
+  setQuality(settings);
+
   return {
     object: mesh,
+    setQuality,
     /** Follows the camera in whole vertex steps, so the waves (a function of world position) never swim. */
     update({ camera }) {
       camera.getWorldPosition(eye);

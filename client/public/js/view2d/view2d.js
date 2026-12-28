@@ -42,6 +42,17 @@ const defaultCanvas = (w, h) => {
   return canvas;
 };
 
+/**
+ * How far along the road (m) a rider can be and still show on the map: its 95 m tall window, turned any way, is well
+ * inside it. Riders beyond are not placed at all (a busy server has a hundred, each placed every frame).
+ */
+const MAP_REACH_M = 300;
+
+/** The riders within `reachM` of `me` along `route` (either way, across a loop's start). */
+export function ridersInReach(route, riders, me, reachM) {
+  return riders.filter((rider) => Math.abs(route.signedGap(me.distance, rider.distance)) <= reachM);
+}
+
 export class View2D {
   /** False when WebGL2 is missing or the baker failed to start: render then draws nothing. */
   available = false;
@@ -62,6 +73,9 @@ export class View2D {
   #sampler = null;
   #index = null;
   #size = "";
+  /** Each canvas's backing size key: the screen's and the off-screen one `prepare` draws into. */
+  #canvasSizes = new WeakMap();
+  #scratch = null;
   #looks = new Map();
   #lookCache = null;
 
@@ -214,29 +228,53 @@ export class View2D {
    * @param {{riders: object[], myId: number, me?: object, myCadence?: number, draft?: object|null, lemons?: object[], ghost?: object|null, utcSeconds?: number, timeS?: number, colors: object}} frame
    *   `riders` are the ride's riders on my route, as the 3D view gets them.
    */
-  render({ riders, myId, me, myCadence = 0, draft = null, lemons = [], ghost = null, timeS = 0, utcSeconds = 0, colors }) {
+  render(frame) {
     if (!this.available || !this.#ensureStore()) return;
     const ratio = Math.min(globalThis.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     // The views draw in CSS pixels; the backing store has `ratio` device pixels to each, set as the context's transform.
     const width = Math.max(1, Math.round(this.#canvas.clientWidth));
     const height = Math.max(1, Math.round(this.#canvas.clientHeight));
+    this.#draw(this.#canvas, this.#mode, frame, { width, height, ratio });
+  }
+
+  /**
+   * Draws `mode` off screen at the size it will have (CSS pixels and pixel ratio) and bakes what it asked for, so the
+   * view has its sprites before it first shows (the ride's loading screen). The shown mode stays.
+   * @returns {number} the sprites still waiting to be baked
+   */
+  prepare(mode, frame, { width, height, ratio = Math.min(globalThis.devicePixelRatio || 1, MAX_PIXEL_RATIO) }) {
+    if (!this.available || !this.#ensureStore()) return 0;
+    this.#scratch ??= this.#createCanvas(1, 1);
+    this.#draw(this.#scratch, mode === "side" ? "side" : "map", frame, { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)), ratio });
+    return this.available ? this.#store.waiting() : 0;
+  }
+
+  /** Gives `canvas` the backing store of `width`×`height` CSS pixels at `ratio`; the views drop what they cached at another scale. */
+  #fit(canvas, width, height, ratio) {
     const size = `${width}x${height}x${ratio}`;
+    if (this.#canvasSizes.get(canvas) !== size) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      this.#canvasSizes.set(canvas, size);
+    }
     if (size !== this.#size) {
       this.#size = size;
-      this.#canvas.width = Math.round(width * ratio);
-      this.#canvas.height = Math.round(height * ratio);
       this.resize();
     }
-    const ctx = this.#canvas.getContext("2d");
+  }
+
+  #draw(canvas, mode, { riders, myId, me, myCadence = 0, draft = null, lemons = [], ghost = null, timeS = 0, utcSeconds = 0, colors }, { width, height, ratio }) {
+    this.#fit(canvas, width, height, ratio);
+    const ctx = canvas.getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, this.#canvas.width, this.#canvas.height);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const mine = me ?? riders.find((rider) => rider.id === myId);
     if (!mine) return;
     const look = this.#look(utcSeconds);
     this.#store.setNight(look.night);
     const everyone = ghost ? [...riders, ghost] : riders;
-    if (this.#mode === "side") {
+    if (mode === "side") {
       this.#view("side").draw(ctx, {
         width,
         height,
@@ -256,7 +294,7 @@ export class View2D {
         t: timeS,
         colors,
         me: { x: here.x, z: here.z, heading: here.heading, distance: mine.distance, lane: mine.lane, id: mine.id },
-        riders: everyone.map((rider) => this.#onMap(rider, myId, colors)),
+        riders: ridersInReach(this.#route, everyone, mine, MAP_REACH_M).map((rider) => this.#onMap(rider, myId, colors)),
         draft,
         lemons,
       });
@@ -271,10 +309,17 @@ export class View2D {
     }
   }
 
+  /** The bytes the 2D views hold in canvases (outside the JS heap): baked sprites, map tiles and side bands. */
+  canvasBytes() {
+    return (this.#store?.bytes() ?? 0) + (this.#views?.map?.bytes() ?? 0) + (this.#views?.side?.bytes() ?? 0);
+  }
+
   dispose() {
+    this.#store = null;
     this.#views?.map?.dispose();
     this.#views?.side?.dispose();
     this.#views = null;
+    this.#scratch = null;
     this.#baker?.dispose();
     this.#baker = null;
     this.available = false;

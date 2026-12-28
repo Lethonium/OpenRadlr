@@ -35,7 +35,9 @@ pub mod guard;
 pub mod headers;
 pub mod healthcheck;
 pub mod http;
+pub mod invites;
 pub mod map_file;
+pub mod moderation;
 pub mod obn;
 pub mod pair_codes;
 pub mod players;
@@ -53,6 +55,7 @@ pub mod strava_api;
 pub mod studio;
 pub mod studio_mirror;
 pub mod vehicle_codes;
+pub mod videos;
 pub mod worlds;
 
 /// Which build is running: set by the Docker build (`OPENRADLR_BUILD_SHA`, `OPENRADLR_BUILD_DATE`).

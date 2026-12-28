@@ -21,6 +21,18 @@ test("hooks stack on one material and all run", () => {
   assert.deepEqual(ran, ["one", "two"]);
 });
 
+test("a hook a material already has is not added twice (a material shared by several parts)", () => {
+  const material = new THREE.MeshStandardMaterial();
+  const ran = [];
+  const hook = () => Object.assign(() => ran.push("a"), { key: "a" });
+  addHook(material, hook());
+  const key = material.customProgramCacheKey();
+  addHook(material, hook());
+  material.onBeforeCompile(shader());
+  assert.deepEqual(ran, ["a"]);
+  assert.equal(material.customProgramCacheKey(), key);
+});
+
 test("stacked hooks give the program its own cache key", () => {
   const a = addHook(new THREE.MeshStandardMaterial(), Object.assign(() => {}, { key: "a" }));
   const ab = addHook(addHook(new THREE.MeshStandardMaterial(), Object.assign(() => {}, { key: "a" })), Object.assign(() => {}, { key: "b" }));

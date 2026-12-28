@@ -112,6 +112,7 @@ don't want a landing page leave this out; nothing changes for them.
    # OPENRADLR_DISCORD_URL=https://discord.gg/your-invite  # optional, community link in app + landing
    # OPENRADLR_PRIVACY_URL=https://...                # optional, privacy link (start menu + landing footer)
    # OPENRADLR_LANDING_IMPRINT_URL=https://...        # optional, imprint link in the footer
+   # OPENRADLR_LANDING_SMARTTRAINERAPPS_URL=           # footer link "Listed on Smart Trainer Apps"; unset = OpenRadlr's entry, empty = no link
    ```
 
 3. `make up`. The bundled Caddy serves the landing page on the bare domain,
@@ -176,7 +177,7 @@ elevation map would see open sea there and drop the climbing, as it did for
 the TCX uploads before.
 With `OPENRADLR_REQUIRE_STRAVA=true` every rider needs a real Strava account,
 and one account can ride only once at a time — a simple hurdle against bots
-and scripts.
+and scripts. Riders who share a device each connect their own account.
 
 Strava logins are saved in a SQLite database on the `data` Docker volume
 (`/app/data`), so riders stay connected through `make update` and restarts.
@@ -210,8 +211,9 @@ Things to know:
 
 Set `OPENRADLR_OBN_URL` (a `ws://` or `wss://` URL of an OpenBikeNet server) to share the
 tracks (routes with `openbikenet`, such as the velodrome) with riders of other apps. The server
-then sends the name, position, speed, power and cadence of the riders on those tracks, and shows
-the riders of other apps to everyone in the world (the tracks have no bots). One connection
+sends each rider's name, position and speed. It also sends power and cadence unless the rider
+turns off **Share power and cadence** in the start menu. The choice is saved in the rider's
+profile. Riders from other apps appear to everyone in the world (the tracks have no bots). One connection
 serves all tracks. Empty or unset = not connected; nothing is sent. If the connection
 drops, the other apps' riders vanish and the server reconnects with a growing pause (1 s up to
 a minute). `/api/info` marks the route with `"shared": true` while the link is configured.
@@ -244,11 +246,43 @@ closed after 120 s. Chat is limited to bursts of 5, then one message every
 is about keeping a small community server usable, not about stopping a
 determined cheater.
 
+## Reports
+
+Riders can report another rider from the app (a tap on them in the Riders drawer or on their chat line; see
+[Moderation](protocol.md#moderation)). Each report is one `WARN` line in the server log under the target
+`openradlr::report`, with both riders' names and ids, the reason and the reported rider's last chat lines:
+
+```bash
+docker compose logs server | grep openradlr::report
+```
+
+Keep `RUST_LOG` at `warn` or more detailed for them to appear (the default `info` does). Reports stay only in your
+logs; say how long you keep logs in your privacy policy. Answer them promptly: app stores expect an operator who
+acts on reports, and a support address riders can write to.
+
 ## Routes
 
 Every `*.json` file in `routes/` becomes a world riders can pick on the start
 screen; `OPENRADLR_ROUTE` is the default and listed first. Routes are mounted
 read-only, so a new file only needs `make restart`. See [routes](routes.md).
+
+## Videos
+
+Weak devices can ride a route as a recorded video (#174). The recordings are
+large and not in git: copy them by hand into `videos/` next to
+`docker-compose.yml` (or the folder `OPENRADLR_VIDEO_DIR` names in `.env`),
+which is mounted read-only into the server:
+
+```
+videos/menu/island.mp4, island.jpg
+videos/routes/<route id>/track.json
+videos/routes/<route id>/video-720.mp4, video-1080.mp4, video-2160.mp4
+```
+
+A route needs its `track.json` and at least one quality. The server looks at
+the folder on every `/api/info`, so new videos need no restart; without the
+folder there are none. How they are recorded: [performance bench](performance-bench.md),
+"Film recordings".
 
 ## Without your own proxy
 

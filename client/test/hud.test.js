@@ -218,3 +218,12 @@ test("split readout: lap, distance and free splits in both unit systems", () => 
 test("a partial distance split is labelled by its length", () => {
   assert.match(splitLabel({ kind: "distance", partial: true, distanceM: 300, toM: 3300 }, 1000), /^0\.3 km$/);
 });
+
+test("on an open ride a future climb is ahead and a past climb gives way to the finish", () => {
+  const route = new RouteGeometry({
+    loop: false, points: [[0, 0, 0], [1000, 0, 0]],
+    markers: [{ type: "climb", distance: 200, length: 300 }, { type: "start_finish", distance: 1000 }],
+  });
+  assert.deepEqual(nextMarker(route, 100), { type: "climb", label: "KOM", inM: 100, inside: false });
+  assert.deepEqual(nextMarker(route, 800), { type: "start_finish", label: "Finish line", inM: 200, inside: false });
+});

@@ -6,7 +6,8 @@
  * A shot names a `kind`:
  * - `menu`: the start menu over the island, optionally with a route picked.
  * - `ride`: a ride joined at `at` metres along the route, paused for the shot.
- * - `workbench`: one plant of the kit on the workbench page, in a season and at a time of day (`asset` is needed).
+ * - `workbench`: one plant of the kit on the workbench page, in a season, at a time of day and a quality level
+ *   (`asset` is needed).
  *
  * `eye` and `target` (world x,y,z) go together and pin the chase camera there,
  * for a landmark the ride's own cameras do not face.
@@ -40,7 +41,7 @@ export function parseShotList(json) {
     if (seen.has(shot.name)) throw new Error(`shot "${shot.name}" appears twice`);
     seen.add(shot.name);
     if (!SHOT_KINDS.includes(shot.kind)) throw new Error(`shot "${shot.name}" has an unknown kind: ${shot.kind}`);
-    for (const key of ["route", "camera", "season", "asset", "weather"]) {
+    for (const key of ["route", "camera", "season", "asset", "weather", "quality"]) {
       if (entry[key] === undefined) continue;
       if (typeof entry[key] !== "string" || entry[key] === "") throw new Error(`shot "${shot.name}" has an invalid ${key}`);
       shot[key] = entry[key];
@@ -84,7 +85,7 @@ export function parseShotList(json) {
 export function urlFor(shot, base) {
   if (shot.kind === "workbench") {
     const query = new URLSearchParams({ asset: shot.asset });
-    for (const key of ["season", "time"]) if (shot[key]) query.set(key, shot[key]);
+    for (const key of ["season", "time", "quality"]) if (shot[key]) query.set(key, shot[key]);
     return `${base}/workbench.html?${query}`;
   }
   const weather = shot.weather ? `&weather=${shot.weather}` : "";

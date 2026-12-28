@@ -36,6 +36,18 @@ test("spriteStore: pump bakes by priority, lowest first, until the budget is spe
   assert.equal(store.pump(), 0);
 });
 
+test("spriteStore: waiting counts the jobs asked for and not baked yet", () => {
+  const { store } = rig({ cost: 2, budgetMs: 4 });
+  store.want(dayJobs[0], 1);
+  store.want(dayJobs[1], 2);
+  store.want(dayJobs[2], 3);
+  assert.equal(store.waiting(), 3);
+  store.pump();
+  assert.equal(store.waiting(), 1);
+  store.pump();
+  assert.equal(store.waiting(), 0);
+});
+
 test("spriteStore: a job asked for twice is baked once; get is null until then", () => {
   const { store, baked } = rig();
   const job = dayJobs[0];

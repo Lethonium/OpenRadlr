@@ -71,6 +71,8 @@ export class MenuStage {
   #lastTime = null;
   #stopped = false;
   #paused = false;
+  /** Whether the island is wanted (see `set3d`); a stage without builders never draws one. */
+  #wants3d = true;
 
   /**
    * @param {object} deps
@@ -87,6 +89,7 @@ export class MenuStage {
    * @param {() => void} [deps.onCafes] café names became known
    * @param {(ready: boolean) => void} [deps.onWorld] the island is (no longer) on screen
    * @param {(view: object, dt: number, timeS: number) => void} [deps.render] draws one frame
+   * @param {(ms: number) => boolean} [deps.frameDue] whether the frame at `ms` is drawn (the rider's frame rate limit)
    * @param {number} [deps.rebuildDelayMs] waits for the pick to settle before rebuilding
    * @param {number} [deps.landingCheckMs] then how often it looks whether the camera has landed
    */
@@ -96,6 +99,7 @@ export class MenuStage {
       landingCheckMs: 250,
       requestFrame: (callback) => globalThis.requestAnimationFrame(callback),
       cancelFrame: (handle) => globalThis.cancelAnimationFrame(handle),
+      frameDue: () => true,
       setTimer: (callback, ms) => setTimeout(callback, ms),
       clearTimer: (handle) => clearTimeout(handle),
       onWorld: () => {},
@@ -105,7 +109,32 @@ export class MenuStage {
   }
 
   get uses3d() {
-    return Boolean(this.deps.buildScene && this.deps.createView);
+    return this.#wants3d && Boolean(this.deps.buildScene && this.deps.createView);
+  }
+
+  /**
+   * Turns the island behind the menu off (its world is freed, the map shows) or on again (the picked route's island
+   * is built), as the rider's view and graphics settings ask.
+   * @param {boolean} on
+   */
+  set3d(on) {
+    if (on === this.#wants3d) return Promise.resolve();
+    this.#wants3d = on;
+    if (on) return this.#stopped ? Promise.resolve() : this.select(this.#routes, this.#selectedId, { force: true });
+    this.#dropWorld();
+    return Promise.resolve();
+  }
+
+  #dropWorld() {
+    this.deps.clearTimer(this.#buildTimer);
+    if (this.#frame !== null) this.deps.cancelFrame(this.#frame);
+    this.#frame = null;
+    this.#view?.dispose();
+    this.#view = null;
+    this.#viewRouteId = null;
+    this.#viewBiome = null;
+    this.#buildingKey = null;
+    this.deps.onWorld(false);
   }
 
   /** The route the 3D view on screen was built for (null while building). */
@@ -149,6 +178,18 @@ export class MenuStage {
   async select(routes, selectedId, { force = false } = {}) {
     const listed = (routes ?? []).map((r) => r.id).join();
     if (this.#stopped || (!force && selectedId === this.#selectedId && listed === this.#routes.map((r) => r.id).join())) return;
+    // A delete or a rider switch must remove a private preview immediately,
+    // including while the next route file and world are loading.
+    for (const card of this.#routes) {
+      if (!card.local || routes?.some((r) => r.id === card.id)) continue;
+      this.#files.delete(card.id);
+      this.#geometries.delete(card.id);
+      if (this.#viewRouteId === card.id) {
+        this.#dropWorld();
+        this.#camera = null;
+      }
+      if (this.#selectedId === card.id) this.deps.onRoute({ route: null, routes: [] });
+    }
     this.#routes = routes ?? [];
     this.#selectedId = selectedId;
     const token = ++this.#token;
@@ -156,7 +197,8 @@ export class MenuStage {
 
     if (!picked || picked.kind !== undefined) {
       this.#view?.setHighlights([]);
-      this.deps.onRoute({ route: null, routes: [...this.#geometries.values()] });
+      const roads = this.#routes.filter((r) => !r.local && !r.kind).map((r) => this.#geometries.get(r.id)).filter(Boolean);
+      this.deps.onRoute({ route: null, routes: roads });
       // The island still shows behind the menu: build it for the first route.
       const first = this.#routes.find((r) => r.kind === undefined);
       if (picked?.kind === "workout" && first) {
@@ -331,7 +373,7 @@ export class MenuStage {
       scene = null;
     }
     if (this.#buildingKey === key) this.#buildingKey = null;
-    if (!scene || this.#stopped || this.#selectedOrFirst() !== id || this.#look() !== biome) return;
+    if (!scene || this.#stopped || !this.uses3d || this.#selectedOrFirst() !== id || this.#look() !== biome) return;
     const route = this.#geometry(file);
     let view;
     try {
@@ -363,29 +405,6 @@ export class MenuStage {
     this.#applyLens();
     this.deps.onWorld(true);
     this.#loop();
-    this.#prepareRide(view, scene, { file, others, network, biome });
-  }
-
-  /**
-   * Builds the ride's level ahead behind the island (the view builds it a few layers per frame once its own scenery
-   * is in), so that joining swaps it in instead of rebuilding the world on the main thread. On the island's own plan
-   * when it was made for that level, else on one planned for it in the worker. Nothing for a ride at the island's
-   * own level, in 2D, or while the level is not known.
-   */
-  async #prepareRide(view, scene, { file, others, network, biome }) {
-    const level = this.deps.rideLevel?.() ?? null;
-    if (!level || level === view.quality || typeof view.preloadQuality !== "function") return;
-    if (level === (scene.detail ?? "high")) return view.preloadQuality(level);
-    let planned;
-    try {
-      planned = await this.deps.buildScene(file, others, { network, biome: this.#biome(), season: this.deps.season?.(), detail: level });
-    } catch (error) {
-      console.warn("Ride level not planned ahead:", error);
-      return;
-    }
-    // Another island (a new pick or season) or the ride took over meanwhile: the plan is for nothing on screen.
-    if (this.#view !== view || this.#stopped || this.#look() !== biome || planned.season !== scene.season) return;
-    view.preloadQuality(level, planned.plan, level);
   }
 
   #selectedOrFirst() {
@@ -485,6 +504,10 @@ export class MenuStage {
     const tick = (ms) => {
       this.#frame = null;
       if (this.#stopped || this.#paused || !this.#view) return;
+      if (!this.deps.frameDue(ms)) {
+        this.#frame = this.deps.requestFrame(tick);
+        return;
+      }
       const timeS = ms / 1000;
       const dt = this.#lastTime === null ? 0 : timeS - this.#lastTime;
       this.#lastTime = timeS;

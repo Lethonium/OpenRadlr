@@ -5,6 +5,7 @@
  */
 import * as THREE from "../../../three.js";
 import { mergeGeometries } from "../../../../vendor/three/addons/utils/BufferGeometryUtils.js";
+import { computeWeldedNormals } from "../geom.js";
 import { createSharedUniforms } from "../materials.js";
 import { createOwner } from "../owner.js";
 import { dressAsPenguin } from "./penguinOutfit.js";
@@ -41,7 +42,7 @@ export function bakeStatue({ pose, material, figure = "rider", own = (resource) 
     let baked = new THREE.BufferGeometry();
     baked.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     if (source.index) baked.setIndex(source.index.clone());
-    if (mesh.isSkinnedMesh) baked.computeVertexNormals();
+    if (mesh.isSkinnedMesh) computeWeldedNormals(baked);
     else {
       const normals = new Float32Array(count * 3);
       const matrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
