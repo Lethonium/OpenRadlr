@@ -25,6 +25,7 @@ export const KEY_BINDINGS = Object.freeze({
   KeyL: "cycleLayout",
   KeyJ: "toggleRace",
   KeyM: "toggleMenu",
+  KeyU: "toggleMute",
   KeyP: "takePhoto",
   Space: "togglePause",
   Escape: "closePanels",
@@ -49,8 +50,8 @@ export function actionForKey(event) {
 export function bindKeyboard(target, handlers) {
   const listener = (event) => {
     const action = actionForKey(event);
-    // Holding Space must not flip the pause back and forth.
-    if (event.repeat && action === "togglePause") return;
+    // Holding a toggle key should act only once.
+    if (event.repeat && (action === "togglePause" || action === "toggleMute")) return;
     if (action && handlers[action]) {
       event.preventDefault();
       handlers[action]();
@@ -58,4 +59,16 @@ export function bindKeyboard(target, handlers) {
   };
   target.addEventListener("keydown", listener);
   return () => target.removeEventListener("keydown", listener);
+}
+
+/**
+ * Esc closes the top panel where no ride has the keyboard, also from a form field in it.
+ * @param {EventTarget} target usually `window`
+ * @param {() => boolean} closeTop false when nothing was open
+ */
+export function bindEscape(target, closeTop) {
+  target.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" /* i18n-ok */ || event.repeat || event.isComposing || event.defaultPrevented) return;
+    if (closeTop()) event.preventDefault();
+  });
 }

@@ -17,11 +17,11 @@ import * as THREE from "../../three.js";
 import { createCyclist } from "../assets/riders/cyclist.js";
 import { createClassicCyclist } from "../assets/riders/classicCyclist.js";
 import { bakeCheapRiders } from "../assets/riders/cheapRider.js";
-import { kitTexture } from "../assets/riders/kitPainter.js";
 import { lookOf } from "../assets/riders/look.js";
-import { createRider } from "../assets/riders/rider.js";
+import { createHandsMesh, createRider } from "../assets/riders/rider.js";
 import { createVehicle, seatFit } from "../assets/riders/vehicles.js";
 import { movingShadows } from "../quality.js";
+import { createWardrobe } from "./kitQueue.js";
 import { createOwner } from "./tracker.js";
 
 /** How many of the nearest cheap riders may have their cyclist made ahead. */
@@ -68,6 +68,7 @@ const hexOf = (tint) => `#${new THREE.Color().setRGB(tint[0], tint[1], tint[2], 
  * @property {import("../assets/riders/look.js").RiderLook} [look] the rider's own look (#25) instead of the one rolled from `lookId`
  * @property {string} [lookKey] names `look` (its code): a new key builds the cyclist anew
  * @property {boolean} [hideBody] the rider is not drawn, its bike is (my own point of view in the studio)
+ * @property {boolean} [firstPerson] my own point of view on the road: my bike and only my forearms and hands, no body
  */
 
 /**
@@ -92,7 +93,8 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "riders";
-  const { full: fullBudget, reach } = settings.riders;
+  const { full: fullBudget, reach, kit: kitSize = 256 } = settings.riders;
+  const wardrobe = createWardrobe({ track, size: kitSize });
   // What moves casts no sun shadow where the map is cached or there is none (`movingShadows`): blobs instead.
   const casts = movingShadows(settings);
   /** Takes the sun's shadow off `root`'s meshes where riders do not cast. */
@@ -120,6 +122,8 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const blobScale = new THREE.Vector3(BLOB_LENGTH, 1, BLOB_WIDTH);
   const position = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
+  const rigA = new THREE.Vector3();
+  const rigB = new THREE.Vector3();
 
   /**
    * Yaw so that +x lands on `forward` (rotation about y takes +x to (cos, 0, -sin)), pitch up with its slope, then
@@ -150,13 +154,16 @@ export function createRiderLayer({ settings, uniforms, track }) {
       return;
     }
     const previous = record.kit;
-    record.kit = createOwner(track);
-    const texture = kitTexture({ ...(record.look ?? lookOf(record.lookId)), primary: hexOf(tint) }, record.kit.own);
-    if (record.cyclist) record.cyclist.setKit(texture);
-    else record.rig?.setTexture(texture);
+    record.kit = wardrobe.dress({ ...(record.look ?? lookOf(record.lookId)), primary: hexOf(tint) }, {
+      wear(texture) {
+        if (record.cyclist) record.cyclist.setKit(texture);
+        else record.rig?.setTexture(texture);
+        record.texture = texture;
+      },
+      rank: () => record.away ?? Infinity,
+    });
     record.kitKey = key;
-    record.texture = texture;
-    previous?.disposeAll();
+    previous?.dispose();
   };
 
   const create = (rider) => {
@@ -176,7 +183,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const destroy = (record) => {
     record.cyclist?.object.removeFromParent();
     record.owner.disposeAll();
-    record.kit?.disposeAll();
+    record.kit?.dispose();
   };
 
   /** Sets or clears the see-through look of a cyclist. */
@@ -203,6 +210,17 @@ export function createRiderLayer({ settings, uniforms, track }) {
     for (const mesh of record.bodyMeshes) mesh.visible = shown;
   };
 
+  /**
+   * My own point of view on the road: the body goes, the bike with its bar and my hands alone stay (the hands are built
+   * the first time; the classic rider has no rig, so no hands).
+   */
+  const setFirstPerson = (record, on) => {
+    if (Boolean(record.firstPerson) === on) return;
+    record.firstPerson = on;
+    if (on && !record.hands && record.cyclist.rider?.mesh?.isSkinnedMesh) record.hands = createHandsMesh(record.cyclist.rider, record.owner.own);
+    if (record.hands) record.hands.visible = on;
+  };
+
   /** The cyclist for this entry: the one in the scene, one off the free list, or a new one. */
   const acquire = (rider) => {
     const key = poolKey(rider);
@@ -220,7 +238,8 @@ export function createRiderLayer({ settings, uniforms, track }) {
     }
     paint(record, rider.tint);
     setGhost(record, rider.ghost);
-    setBody(record, !rider.hideBody);
+    setBody(record, !rider.hideBody && !rider.firstPerson);
+    setFirstPerson(record, Boolean(rider.firstPerson));
     return record;
   };
 
@@ -240,6 +259,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   };
 
   const release = (record) => {
+    record.away = Infinity; // its kit can wait
     active.delete(record.key);
     if (keyById.get(record.id) === record.key) keyById.delete(record.id);
     object.remove(record.cyclist.object);
@@ -276,7 +296,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const disposeSeated = (record) => {
     record.rig.object.removeFromParent();
     record.owner.disposeAll();
-    record.kit?.disposeAll();
+    record.kit?.dispose();
   };
 
   const acquireSeated = (occupant) => {
@@ -303,6 +323,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   };
 
   const releaseSeated = (record) => {
+    record.away = Infinity; // its kit can wait
     seated.delete(record.id);
     record.rig.object.removeFromParent();
     record.fitKey = "";
@@ -388,6 +409,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
         return;
       }
       const rider = acquireSeated(occupant);
+      rider.away = occupant.me ? -1 : 0;
       const frameOfSeat = vehicle.seatFrame(i);
       const fitKey = `${record.key}|${i}`;
       if (rider.rig.object.parent !== frameOfSeat || rider.fitKey !== fitKey) {
@@ -439,6 +461,23 @@ export function createRiderLayer({ settings, uniforms, track }) {
       const record = active.get(keyById.get(id));
       return record?.drawn ? record.cyclist : null;
     },
+    /**
+     * The head, elbows and wrists (each pair's middle) of the full cyclist drawn for this rider id last frame, as
+     * [metres ahead, metres up] in its bike's frame: where the first-person eye goes and how far it looks down. Null
+     * when not drawn or without a rig (the classic rider).
+     */
+    povRig: (id) => {
+      const record = active.get(keyById.get(id));
+      const rider = record?.drawn ? record.cyclist.rider : null;
+      if (!rider?.boneWorld) return null;
+      const pair = (left, right) => {
+        rider.boneWorld(left, rigA);
+        rider.boneWorld(right, rigB);
+        return [(rigA.x + rigB.x) / 2, (rigA.y + rigB.y) / 2];
+      };
+      const head = rider.headPos(rigA);
+      return { head: [head.x, head.y], elbow: pair("forearm_L", "forearm_R"), wrist: pair("hand_L", "hand_R") };
+    },
     /** The vehicle asset drawn for this vehicle id last frame, or null. */
     vehicleOf: (id) => [...vehicles.values()].find((record) => record.drawn && record.key.startsWith(`${id}|`))?.vehicle ?? null,
     /** The rig of a seated rider drawn last frame, or null. */
@@ -461,8 +500,9 @@ export function createRiderLayer({ settings, uniforms, track }) {
 
       for (const record of active.values()) record.drawn = false;
       blobCount = 0;
-      for (const { rider } of [...full, ...ghosts]) {
+      for (const { rider, away } of [...full, ...ghosts]) {
         const record = acquire(rider);
+        record.away = rider.me ? -1 : away;
         const { cyclist } = record;
         record.drawn = true;
         record.seen = frame.t;
@@ -514,13 +554,14 @@ export function createRiderLayer({ settings, uniforms, track }) {
       counts.full = full.length;
       counts.cheap = far.length;
       counts.ghosts = ghosts.length;
+      wardrobe.step();
     },
     dispose() {
       for (const record of [...active.values(), ...free.values()]) destroy(record);
       for (const record of [...vehicles.values(), ...freeVehicles.values()]) destroyVehicle(record);
       for (const record of [...seated.values(), ...freeSeated.values()]) {
         record.owner.disposeAll();
-        record.kit?.disposeAll();
+        record.kit?.dispose();
       }
       active.clear();
       free.clear();

@@ -5,7 +5,8 @@
  */
 import { RIVER } from "../../rivers.js";
 import { RIVER_MARGIN } from "../masks.js";
-import { add2, distanceToLine, groundRange, length2, normalize2, perp2, scale2, sliceFrontage, sub2 } from "./lines.js";
+import { add2, distanceToLine, groundRange, hash, length2, normalize2, perp2, scale2, sliceFrontage, sub2 } from "./lines.js";
+import { seededRandom } from "../../noise.js";
 
 const RIVER_CLEAR = RIVER.halfWidth + RIVER_MARGIN + 12; // past the river mask's reach (sample step and cell)
 const CELL = 2; // metres of the local grid that keeps two frontages' footprints apart
@@ -35,11 +36,43 @@ function onRoad(surface, x, z, facing, width, depth) {
   return false;
 }
 
+/** Metres a house's plot may stand further back (or forward) than its street's garden: a village grows unevenly. */
+const SETBACK = Object.freeze({ close: [-2, -0.5], usual: [0, 2.5], far: [3.5, 6.5] });
+/** Of each street side's houses: the share standing close, and far. */
+const SETBACK_SHARE = Object.freeze({ close: 0.18, far: 0.18 });
+/** How much of the last house's setback the next one keeps: neighbours drift rather than jump. */
+const SETBACK_DRIFT = 0.4;
+/** A house's turn off its street, degrees: mostly within `usual`, a few up to `most`. */
+const TURN = Object.freeze({ usual: 5, most: 10, rare: 0.12 });
+/** The share of houses whose front door is on a side wall. */
+const SIDE_DOORS = 0.2;
+
+/**
+ * How each house along a street side differs from a planned row: its setback (metres further from the street), its
+ * turn (radians) and which wall its door is on (0 the front, -1 or 1 a side), from its own seeded stream so the
+ * plots themselves stay as they were.
+ */
+function growth(seed) {
+  const random = seededRandom(seed);
+  const within = ([a, b]) => a + random() * (b - a);
+  let last = 0;
+  return () => {
+    const r = random();
+    const drawn = r < SETBACK_SHARE.close ? within(SETBACK.close) : r > 1 - SETBACK_SHARE.far ? within(SETBACK.far) : within(SETBACK.usual);
+    last = SETBACK_DRIFT * last + (1 - SETBACK_DRIFT) * drawn;
+    const setback = Math.max(SETBACK.close[0], last);
+    const degrees = random() < TURN.rare ? (random() < 0.5 ? -1 : 1) * within([TURN.usual, TURN.most]) : (random() * 2 - 1) * TURN.usual;
+    const doorSide = random() < SIDE_DOORS ? (random() < 0.5 ? -1 : 1) : 0;
+    return { setback, turn: (degrees * Math.PI) / 180, doorSide };
+  };
+}
+
 /**
  * @param {import("./streets.js").Frame} ctx
  * @param {{streets: object[], square: object|null, surface: {x: number, z: number, clear: number}[]}} layout
  * @param {() => number} random
- * @returns {object[]} `{x, z, yaw, facing, width, depth, front, street, side}`
+ * @returns {object[]} `{x, z, yaw, facing, width, depth, front, street, side, turn, doorSide}`: `turn` the house's
+ *   turn off its street (radians), `doorSide` its door's wall (0 the front, -1 or 1 a side)
  */
 export function layoutPlots(ctx, { streets, square, surface }, random) {
   const { style, terrain, toLocal, clearings = [] } = ctx;
@@ -71,6 +104,7 @@ export function layoutPlots(ctx, { streets, square, surface }, random) {
     const points = street.points;
     if (points.length < 2) return;
     let carry = 0;
+    const grow = growth(hash(`${street.id}:${side}`));
     for (let i = 1; i < points.length; i += 1) {
       const a = points[i - 1];
       const segment = sub2(points[i], a);
@@ -85,7 +119,8 @@ export function layoutPlots(ctx, { streets, square, surface }, random) {
         const width = Math.min(slot, length - at);
         if (width < 5) break;
         const station = add2(a, scale2(dir, at + width / 2));
-        const front = street.width / 2 + style.pavement + style.garden;
+        const { setback, turn, doorSide } = grow();
+        const front = street.width / 2 + style.pavement + Math.max(0.5, style.garden + setback);
         const [x, z] = add2(station, scale2(normal, side * (front + depth / 2)));
         const facing = scale2(normal, -side);
         const ground = groundRange(terrain, x, z, Math.max(width, depth));
@@ -95,7 +130,7 @@ export function layoutPlots(ctx, { streets, square, surface }, random) {
           && (ground.slope < (style.maxSlope ?? 0.35) || !terrain);
         if (fits) {
           eachCell(box, (key) => { occupied.add(key); });
-          plots.push({ x, z, yaw: Math.atan2(-facing[0], -facing[1]), facing, width, depth, front, street: street.id, side });
+          plots.push({ x, z, yaw: Math.atan2(-facing[0], -facing[1]), facing, width, depth, front, street: street.id, side, turn, doorSide });
         }
         at += width + style.gap[0] + random() * (style.gap[1] - style.gap[0]);
       }

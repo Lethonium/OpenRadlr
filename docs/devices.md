@@ -9,6 +9,7 @@ for native builds and testing.
 | --- | --- | --- |
 | Smart trainers (e.g. Wahoo KICKR Core, Van Rysel D500) | Bluetooth FTMS `0x1826` and/or Cycling Power `0x1818` | Supported: power, cadence, simulation mode |
 | Heart rate straps | Bluetooth Heart Rate `0x180D` | Supported, shown locally only |
+| Power meters (pedals, crank, spider) next to a trainer | Bluetooth Cycling Power `0x1818` | Supported: power, and cadence if the meter counts crank turns. Tested with byte fixtures only |
 | Zwift Cog (single gear) | none — a passive sprocket | Supported via virtual shifting over FTMS |
 | Zwift Click v2 (two-piece), Ride, Play, Click v1 | proprietary Bluetooth protocol (unencrypted mode) | Supported: shifting, lanes, menus. Verified with a Click v2 on Android and macOS Chrome (its left half locks after ~1 min: see below); Play and Click v1 are untested |
 | OpenBikeControl controllers (and apps such as BikeControl that act as one) | [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) over Bluetooth | Supported: shifting, lanes, menus, power ±, camera, photo. Tested with byte fixtures only |
@@ -42,6 +43,23 @@ implement the standards differently:
    sends zeros; Cycling Power is preferred when both are active.
 5. Grade writes never overlap (one GATT operation at a time); only the latest
    pending grade is written.
+
+## Riding with a power meter
+
+A rider with a power meter on the bike adds it on the start screen, under the
+trainer. The ride, the recording and the server then use the meter's power and
+cadence (the trainer's cadence if the meter sends none). Resistance, ERG and
+virtual shifting stay with the trainer. It is offered with a smart trainer only;
+a meter without one can be connected as the trainer itself.
+
+`RideSession` picks the source: the meter counts while its last packet is at
+most 3 s old or until it disconnects, then the trainer steps in. The feed says
+so, and says when the meter is back. A meter that falls asleep while nobody
+pedals is no dropout. The Android app follows the same rule in the background
+(`RideEngine.java`).
+
+**ERG:** the trainer still holds the target by its own measurement, so a meter
+that reads differently shows a few watts more or less than the target.
 
 ## Diagnostics
 
@@ -225,13 +243,13 @@ Devices are paired once per page load. They stay connected for as long as the
 app is open, also between rides: *Back to menu* and *Reconnect* don't reload the
 page.
 
-**Drops.** When a trainer, heart rate strap or controller drops (switched off,
+**Drops.** When a trainer, heart rate strap, power meter or controller drops (switched off,
 out of range, a controller asleep), the app connects to the same device again in
 the background. It waits 1, 2, 5, 10 and then every 30 seconds, with no chooser.
 A trainer that comes back takes control again and gets the last grade or ERG
 target. The HUD feed says when a device drops and when it is back.
 
-**App start.** The app remembers the last trainer, heart rate strap and up to two
+**App start.** The app remembers the last trainer, heart rate strap, power meter and up to two
 controllers (`openradlr.devices` in local storage: kind, Bluetooth id, name). What
 happens on the next start depends on the browser:
 

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { RouteGeometry } from "../public/js/route/geometry.js";
 import { RoadNetwork } from "../public/js/route/network.js";
 import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, junctionAhead, offRouteRoad, onwardRoads, stepOption, turnSide } from "../public/js/ride/junction.js";
 import { RiderSmoother } from "../public/js/ride/smoothing.js";
@@ -17,7 +18,7 @@ test("the roads on from a junction leave it, without turning back", () => {
 
 test("a junction shows within reach, its roads from left to right", () => {
   assert.equal(junctionAhead(valley, eastFork(100)), null, "880 m out: not yet");
-  const junction = junctionAhead(valley, eastFork(979 - 200), { routeId: "col-de-la-forge" });
+  const junction = junctionAhead(valley, eastFork(979 - 200), { routeId: "col-de-la-forge", listed: valley.routes });
   assert.ok(junction.toGo <= JUNCTION_WINDOW_M);
   assert.equal(junction.place.id, "east-fork");
   const [left, right] = junction.options;
@@ -39,29 +40,29 @@ test("stepping through the options stops at either end", () => {
 
 test("a road no route rides that way is offered as off route", () => {
   // Down the orchard lane's climb towards the hill café, then the north road.
-  const junction = junctionAhead(valley, { edge: "hill-road", dir: 1, offset: 2300, next: null });
+  const junction = junctionAhead(valley, { edge: "hill-road", dir: 1, offset: 2300, next: null }, { listed: valley.routes });
   const north = junction.options.find((o) => o.edge === "hill-north");
   const orchard = junction.options.find((o) => o.edge === "orchard-lane");
   assert.equal(north.route.id, "col-de-la-forge");
   assert.equal(orchard.route.id, "rolling-hills");
-  const back = junctionAhead(valley, { edge: "orchard-lane", dir: -1, offset: 3500, next: null });
+  const back = junctionAhead(valley, { edge: "orchard-lane", dir: -1, offset: 3500, next: null }, { listed: valley.routes });
   assert.ok(back.options.some((o) => o.edge === "hill-north" && o.route?.id === "col-de-la-forge"));
-  const offRoute = junctionAhead(valley, { edge: "hill-north", dir: -1, offset: 690, next: null });
+  const offRoute = junctionAhead(valley, { edge: "hill-north", dir: -1, offset: 690, next: null }, { listed: valley.routes });
   assert.ok(offRoute.options.every((o) => o.route === null || o.route.walk), "options carry a route or none");
   assert.ok(offRoute.options.some((o) => o.route === null), "the hill road back down is no route's way");
 });
 
 test("my own road follows the roads, rounded where one turns onto the next", () => {
   const steps = [["hill-road", 1], ["orchard-lane", 1], ["river-east", -1]];
-  const { geometry, bases } = offRouteRoad(valley, steps);
+  const { geometry, distanceAt } = offRouteRoad(valley, steps);
   assert.equal(geometry.id, OFF_ROUTE_ID);
   assert.equal(geometry.loop, false);
-  assert.equal(bases[0], 0);
-  // Away from the corners a rider at `base + offset` is exactly on that road.
+  assert.equal(distanceAt(0, 0), 0);
+  // Away from the corners a rider is exactly on that road.
   for (const [i, [edge, dir]] of steps.entries()) {
     const road = valley.edges.get(edge);
     for (const offset of [60, road.length / 2, road.length - 60]) {
-      const mine = geometry.positionAt(bases[i] + offset);
+      const mine = geometry.positionAt(distanceAt(i, offset));
       const real = road.positionAt(dir > 0 ? offset : road.length - offset);
       assert.ok(Math.hypot(mine.x - real.x, mine.y - real.y) < 0.5, `${edge} at ${offset.toFixed(0)}: ${Math.hypot(mine.x - real.x, mine.y - real.y)}`);
     }
@@ -72,7 +73,8 @@ test("my own road follows the roads, rounded where one turns onto the next", () 
     const b = geometry.positionAt(d + 1);
     return Math.atan2(b.y - a.y, b.x - a.x);
   };
-  for (const base of bases.slice(1)) {
+  for (let i = 1; i < steps.length; i++) {
+    const base = distanceAt(i, 0);
     for (let d = base - 30; d < base + 30; d += 1) {
       const turn = heading(d + 1) - heading(d);
       assert.ok(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 0.35, `sharp at ${d}`);
@@ -95,4 +97,62 @@ test("smoother starts afresh on another route and moves riders off every route a
   const [rider] = off.sample(0.5);
   assert.ok(Math.abs(rider.distance - 995) < 1e-6, "no wrap at a loop's length");
   assert.ok(Math.abs(rider.road.offset - 45) < 1e-6);
+});
+
+test("turning from Rolling Hills onto the Forge climb keeps moving forward across Hilltop Café", () => {
+  const turn = [["hill-road", 1], ["hill-north", 1]];
+  const before = offRouteRoad(valley, turn);
+  const after = offRouteRoad(valley, [...turn, ["forge-east", 1]]);
+  const a = before.geometry.positionAt(before.distanceAt(0, valley.edges.get("hill-road").length - 1));
+  const b = after.geometry.positionAt(after.distanceAt(1, 1));
+  const gap = Math.hypot(b.x - a.x, b.y - a.y);
+  assert.ok(gap > 1 && gap <= 2.1, `moved ${gap} m across the corner`);
+});
+
+test("each rounded Valley junction maps both road endpoints to the same point on the curve", () => {
+  for (const [edge, road] of valley.edges) {
+    for (const dir of [-1, 1]) {
+      for (const next of onwardRoads(valley, edge, dir)) {
+        const path = offRouteRoad(valley, [[edge, dir], next]);
+        assert.ok(Math.abs(path.distanceAt(0, road.length) - path.distanceAt(1, 0)) < 1e-6, edge);
+      }
+    }
+  }
+});
+
+test("the turn meets the named Forge route where it takes over 80 m past the café", () => {
+  const file = JSON.parse(readFileSync(new URL("../../routes/col-de-la-forge.json", import.meta.url), "utf8"));
+  const route = new RouteGeometry(file);
+  const step = file.walk.find((s) => s.edge === "hill-north");
+  const distance = step.from + 80 / step.length * (step.to - step.from);
+  const path = offRouteRoad(valley, [["hill-road", 1], ["hill-north", 1], ["forge-east", 1]]);
+  const a = path.geometry.positionAt(path.distanceAt(1, 80, route, distance));
+  const b = route.positionAt(distance);
+  assert.ok(Math.hypot(b.x - a.x, b.y - a.y) < 0.5);
+});
+
+const hilltop = { edge: "hill-road", dir: 1, offset: 2300 };
+
+test("the turn label follows the server's route order when two routes share the exit", () => {
+  const listed = [{ id: "rolling-hills" }, { id: "balcony-road" }, { id: "col-de-la-forge" }];
+  const junction = junctionAhead(valley, hilltop, { routeId: "rolling-hills", listed });
+  assert.equal(junction.options.find((o) => o.edge === "hill-north").route.id, "balcony-road");
+});
+
+test("a road used only by routes missing on this server is labelled off route", () => {
+  const listed = [{ id: "rolling-hills" }];
+  const junction = junctionAhead(valley, hilltop, { routeId: "rolling-hills", listed });
+  assert.equal(junction.options.find((o) => o.edge === "hill-north").route, null);
+});
+
+test("missing server listings never advertise an unconfirmed exit", () => {
+  const { options } = junctionAhead(valley, hilltop, { routeId: "rolling-hills", listed: undefined });
+  assert.equal(options.find((o) => o.edge === "hill-north").route, null);
+});
+
+test("a 130 m road completes the correction at the 80 m handover", () => {
+  const nodes = [0, 130].map((x) => ({ x, y: 0, elevation: 0 }));
+  const edges = new Map([["short", { nodes, length: 130, edge: { markers: [] } }]]);
+  const path = offRouteRoad({ edges, seed: 1 }, [["short", 1]]);
+  assert.equal(path.distanceAt(0, 80, path.geometry, 84, true), 84);
 });

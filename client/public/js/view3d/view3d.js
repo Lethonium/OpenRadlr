@@ -11,6 +11,7 @@ import * as THREE from "../three.js";
 import { TIME_MODES, TIME_PRESETS, environmentAt, resolvePreset } from "../world/daylight.js";
 import { SEASONS } from "../world/seasons.js";
 import { precipitationAt, weatherFor } from "../world/weather.js";
+import { t } from "../i18n/i18n.js";
 import { lerp3, lookAt, multiply, normalize, perspective, placement, scale, sub, transformPoint } from "./math.js";
 import { cameraFromMatrices } from "./engine/camera.js";
 import { engineFor } from "./engine/engine.js";
@@ -32,10 +33,12 @@ import { sceneOf } from "./worldScene.js";
 import { GoalFrames } from "./goalFrames.js";
 import { resolveBiome } from "./biomes/index.js";
 import { LabelVisibility, labelLook } from "./labels.js";
+import { WHEEL_GAP, wheelGaps } from "./wheelGaps.js";
+import { formatWheelGap } from "../util/format.js";
 import { groundHeight, labelInSight, plotBoxes } from "./labelSight.js";
 import { isRemote } from "../view/remoteRiders.js";
 import { QUALITY_LEVELS, qualitySettings, renderPixelRatio } from "./quality.js";
-import { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens } from "./lenses.js";
+import { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, lensFor } from "./lenses.js";
 import { isWebGl2Available } from "./webgl.js";
 
 export { DRONE_LENS, GYM_LENS, RIDE_LENS, depthStep, droneLens, gymLens, isWebGl2Available };
@@ -45,6 +48,10 @@ import { createImpostorBake } from "./bake/impostorBake.js";
 import { createFarBackdrop } from "./engine/farBackdrop.js";
 
 export { CAMERA_MODES, TIME_MODES, TIME_PRESETS };
+
+const WORLD_UP = Object.freeze([0, 1, 0]);
+/** In first person only riders this close to my eye are hidden (metres): the wheel in front is a metre or two off. */
+const FIRST_PERSON_NEAR_HIDE = 0.3;
 
 const SCENE = Object.freeze({
   fovY: (58 * Math.PI) / 180,
@@ -102,7 +109,7 @@ export function visibleLabels(candidates, myId, { charWidth = 7, padding = 22, h
   const placed = [];
   const shown = [];
   for (const candidate of ordered) {
-    const badge = candidate.rider.is_bot ? 4 : isRemote(candidate.rider) ? candidate.rider.app.length + 1 : candidate.rider.device === "paddle" ? 3 : 0;
+    const badge = candidate.rider.is_bot ? 4 : isRemote(candidate.rider) ? candidate.rider.app.length + 1 : candidate.rider.device === "paddle" ? 3 : candidate.rider.device === "hr" ? t("hrPower.badge").length + 1 : 0;
     const width = (candidate.rider.name.length + badge) * charWidth + padding;
     const box = { left: candidate.screen.x - width / 2, right: candidate.screen.x + width / 2, top: candidate.screen.y - height, bottom: candidate.screen.y };
     const overlaps = placed.some((o) => box.left < o.right && o.left < box.right && box.top < o.bottom && o.top < box.bottom);
@@ -287,6 +294,11 @@ export class View3D {
   #backdrop = null;
   #backdropEye = new THREE.Vector3();
   #labels = new Map();
+  /** First person: the gap tags on the backs ahead by rider id, and the lists reused to find them each frame. */
+  #gapTags = new Map();
+  #gapRiders = [];
+  #gapPlaced = new Map();
+  #gaps = [];
   #labelVisibility = new LabelVisibility();
   /** Statue rows by gym: `{ tops, xs, model, row }` (the layer draws them; this answers `statueTargets`). */
   #statues = new Map();
@@ -304,6 +316,8 @@ export class View3D {
   #weatherCache = null;
   /** The share of the resolution drawn, lowered while frames are slow (see resolutionScale.js). */
   #resolution;
+  /** The frame rate the loop is held at (see the constructor): its gaps are no slow frames for `#resolution`. */
+  #frameLimit;
   /** Whether a frame of the world has been drawn (`ready`). */
   #drawn = false;
   /** The level being built ahead (`preloadQuality`): `{quality, plan, detail}`, null when none. */
@@ -328,13 +342,14 @@ export class View3D {
    * @param {HTMLElement} labelLayer absolutely positioned element over the canvas
    * @param {import("../route/geometry.js").RouteGeometry} route
    * @param {object} [world] the scene from `buildScene` (built here if missing)
-   * @param {{engine?: object, weather?: object, quality?: string, antialias?: boolean, onEvent?: (text: string) => void}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
+   * @param {{engine?: object, weather?: object, quality?: string, antialias?: boolean, onEvent?: (text: string) => void, frameLimit?: () => number | null}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
    *   the weather follows the season, the map and its UTC day; none means clear) and `override` (a fixed weather, `?weather=`), `quality` the graphics level the
    *   scene is built at (building at one level and switching costs the scene twice), `antialias` the canvas's own MSAA
    *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
-   *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames
+   *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames,
+   *   `frameLimit` the frame rate its loop is held at now (Max frame rate, live Cinematic), null for none
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false, frameLimit = () => null } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     /** A touch screen draws its level's share of the pixels, a desktop all of them (`renderPixelRatio`). */
@@ -351,6 +366,7 @@ export class View3D {
     this.engine = engine ?? engineFor(canvas, { settings: qualitySettings(this.quality), antialias });
     this.engine.setQuality(qualitySettings(this.quality));
     this.#resolution = new ResolutionGovernor({ floor: qualitySettings(this.quality).resolutionFloor });
+    this.#frameLimit = frameLimit;
     this.#uploads.setReach(qualitySettings(this.quality).preloadReach);
     /** The season's look of the sky and light (the ground's colours were baked into the world). */
     this.season = SEASONS.includes(world.season) ? world.season : "summer";
@@ -371,7 +387,9 @@ export class View3D {
     this.worldCamera = new THREE.PerspectiveCamera();
     this.#placeBackdrop(qualitySettings(this.quality));
     /** Anything with `eye` and `target`; the chase camera updates itself from my rider. */
-    this.camera = new ChaseCamera(route);
+    /** Whether the rider asked for less motion: the first-person camera then keeps the horizon level. */
+    this.reducedMotion = reducedMotion;
+    this.camera = new ChaseCamera(route, undefined, { reducedMotion });
     /** The world's scene, which the 2D views draw from too. */
     this.world = world;
     this.overview = world.overview ?? null;
@@ -391,8 +409,8 @@ export class View3D {
   }
 
   /** My own look code (#25), drawn at once without waiting for the server; null for the rolled look. */
-  setMyLook(code) {
-    this.#looks.setMine(code);
+  setMyLook(code, tan) {
+    this.#looks.setMine(code, tan);
   }
 
   /**
@@ -401,16 +419,17 @@ export class View3D {
    */
   #dressed(rider, mine, tint, colourCode, lookId) {
     const dressed = this.#looks.of(rider, mine, lookId);
-    const own = dressed.look && !colourCode && !rider.ghost;
+    const own = dressed.chosen && !colourCode && !rider.ghost;
     return { ...dressed, tint: linearOf(own ? hexToRgb(dressed.look.primary) : tint) };
   }
 
   /**
-   * Whether the view is still settling: compiling shaders ahead, baking its impostors or rebuilding layers for a new level or season. Its
+   * Whether the view is still settling: compiling shaders ahead, baking its impostors, rebuilding layers for a new level or season or building
+   * grown houses that came into reach. Its
    * frames then say nothing about what the device affords (the automatic level leaves them out).
    */
   get busy() {
-    return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.());
+    return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.()) || Boolean(this.worldScene.building?.());
   }
 
   /**
@@ -636,18 +655,20 @@ export class View3D {
     this.lemons = lemons ?? [];
   }
 
-  /** Back to riding after the menu: chase camera, ride lens, nothing highlighted. */
   /** Follows my rider onto another route or road (#15); the world stays as built. */
   setRoute(route) {
     this.route = route;
     if (this.camera instanceof ChaseCamera) this.camera.route = route;
   }
 
+  /** Back to riding after the menu: chase camera, ride lens, all of the level's pixels, nothing highlighted. */
   rideMode() {
     this.sideView = null;
-    this.camera = new ChaseCamera(this.route);
+    this.camera = new ChaseCamera(this.route, undefined, { reducedMotion: this.reducedMotion });
     this.lens = RIDE_LENS;
     this.viewOffset = [0, 0];
+    // The menu draws its island with fewer pixels (MENU_PIXEL_SHARE); the ride that takes the island over draws all.
+    this.pixelShare = 1;
     this.setHighlights([]);
   }
 
@@ -760,6 +781,7 @@ export class View3D {
     const height = Math.max(1, Math.round(this.canvas.clientHeight));
     // While the shaders compile nothing is drawn, so those frames say nothing about the resolution this GPU affords.
     const pixelRatio = (this.fixedPixelRatio ?? renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings, { touch: this.touch })) * Math.sqrt(this.pixelShare);
+    this.#resolution.limitTo(this.#frameLimit());
     const scale = drawnScale(this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000), pixelRatio);
     this.drawScale = scale;
     // Device pixels of the scene as drawn (the inset's box is measured in them).
@@ -778,6 +800,7 @@ export class View3D {
     });
     const me = placed.find((p) => p.rider.id === myId);
     const myVehicle = me?.rider.vehicle ? layoutOf(me.rider.vehicle.kind, me.rider.vehicle.seats) : null;
+    let myLean = null;
     if (me?.gym && this.camera instanceof GymCamera) this.camera.focusOn(me.gym.spot.position);
     if (this.camera instanceof StudioCamera) {
       // A class in the building: my rider sits in a room, not on the road.
@@ -785,18 +808,27 @@ export class View3D {
       if (seat) this.camera.place(seat.room, seat.seat);
       this.camera.cadence = myCadence ?? 0;
       this.camera.update(0, 0, dt);
-    } else if (me) this.camera.update(me.rider.distance, me.rider.lane, dt, myVehicle);
+    } else if (me) {
+      // My lean is eased here once a frame; the riders below reuse it.
+      myLean = me.gym ? 0 : this.#leans.update(myId, leanAngle(me.rider.speed ?? 0, me.curvature ?? 0), dt);
+      this.camera.update(me.rider.distance, me.rider.lane, dt, myVehicle, { position: me.position, forward: me.forward, lean: myLean, cadence: myCadence ?? 0, power: me.rider.power ?? 0, rig: this.worldScene.povRig?.(myId) ?? null });
+    }
     if (!this.camera.eye) return;
 
-    const lens = this.lens;
+    // My own head on the road; aboard a vehicle the camera looks as the close one.
+    const firstPerson = this.camera instanceof ChaseCamera && this.camera.mode === "pov" && Boolean(me) && !myVehicle;
+    const lens = lensFor(this.lens, firstPerson);
+    // In my own head, the riders right beside and in front of me stay drawn.
+    const nearHide = firstPerson ? FIRST_PERSON_NEAR_HIDE : SCENE.nearCameraHide;
+    const fovY = (firstPerson && this.camera.fovY) || SCENE.fovY;
     const preset = resolvePreset(this.timeMode);
     const [ox, oy] = this.viewOffset;
     // With the far landscape as a panorama (the ride lens only: it is baked from the road), the live scene ends at its split.
-    const backdrop = lens === RIDE_LENS && this.#backdrop ? this.#backdropFor(this.engine.size.height / (2 * Math.tan(SCENE.fovY / 2))) : null;
+    const backdrop = this.lens === RIDE_LENS && this.#backdrop ? this.#backdropFor(this.engine.size.height / (2 * Math.tan(fovY / 2))) : null;
     const far = backdrop ? backdrop.split : lens.far;
-    const lensProjection = perspective(SCENE.fovY, width / height, lens.near, far);
+    const lensProjection = perspective(fovY, width / height, lens.near, far);
     const projection = ox || oy ? multiply(placement([ox, oy, 0]), lensProjection) : lensProjection;
-    const view = lookAt(this.camera.eye, this.camera.target);
+    const view = lookAt(this.camera.eye, this.camera.target, this.camera.up ?? WORLD_UP);
     const viewProjection = multiply(projection, view);
 
     const tints = { me: hexToRgb(colors.me), human: hexToRgb(colors.human), bot: hexToRgb(colors.bot), remote: hexToRgb(colors.remote ?? colors.human) };
@@ -808,13 +840,13 @@ export class View3D {
     for (const { rider, position, forward, curvature, gym } of placed.filter((p) => !p.rider.vehicle)) {
       const fromCamera = Math.hypot(position[0] - this.camera.eye[0], position[2] - this.camera.eye[2]);
       // Far riders are invisible anyway; riders right at the camera would block the view.
-      if (fromCamera > 600 || (fromCamera < SCENE.nearCameraHide && rider.id !== myId)) continue;
+      if (fromCamera > 600 || (fromCamera < nearHide && rider.id !== myId)) continue;
       const cadence = rider.id === myId ? (myCadence ?? 0) : rider.power > 0 ? 85 : 0;
       const tint = rider.ghost ? SCENE.ghost.tint : rider.id === myId ? tints.me : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
       if (!gym) {
         const mine = rider.id === myId && !rider.ghost;
-        const lean = this.#leans.update(rider.id, leanAngle(rider.speed ?? 0, curvature ?? 0), dt);
-        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, lean, cadence, speed: rider.speed ?? 0, power: rider.power ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), ...this.#dressed(rider, mine, tint, colourCode) });
+        const lean = rider.id === myId && myLean !== null ? myLean : this.#leans.update(rider.id, leanAngle(rider.speed ?? 0, curvature ?? 0), dt);
+        roadRiders.push({ id: rider.id, me: rider.id === myId, position, forward, lean, cadence, speed: rider.speed ?? 0, power: rider.power ?? 0, grade: this.#gradeOf(rider), ghost: Boolean(rider.ghost), firstPerson: mine && firstPerson, ...this.#dressed(rider, mine, tint, colourCode) });
         continue;
       }
       athletes.push({
@@ -934,7 +966,10 @@ export class View3D {
       }
     }
 
-    const labels = () => this.#updateLabels(placed, myId, viewProjection, width, height, this.worldScene.seatHeads(), timeS);
+    const labels = () => {
+      this.#updateLabels(placed, myId, viewProjection, width, height, this.worldScene.seatHeads(), timeS);
+      this.#updateGaps(firstPerson ? me : null, placed, viewProjection, width, height);
+    };
     if (timings) timings.time("labels", labels);
     else labels();
     for (const id of this.#clips.keys()) if (!gymSpots.has(id)) this.#clips.delete(id);
@@ -1113,6 +1148,50 @@ export class View3D {
     }
   }
 
+  /**
+   * First person: the wheel gap on the back of each rider just ahead of `me` (my placed rider; null takes them all
+   * down). A tag goes where its rider is behind the camera or off the screen.
+   */
+  #updateGaps(me, placed, viewProjection, width, height) {
+    if (!me && this.#gapTags.size === 0) return;
+    const riders = this.#gapRiders;
+    const byId = this.#gapPlaced;
+    riders.length = 0;
+    byId.clear();
+    if (me) {
+      for (const p of placed) {
+        if (p.gym) continue;
+        riders.push(p.rider);
+        byId.set(p.rider.id, p);
+      }
+      wheelGaps(this.route, me.rider, riders, this.#gaps);
+    } else this.#gaps.length = 0;
+    const used = new Set();
+    for (const { rider, gapM } of this.#gaps) {
+      const { position, forward } = byId.get(rider.id);
+      const back = [position[0] - forward[0] * 0.35, position[1] + 1.05, position[2] - forward[2] * 0.35];
+      const screen = projectToScreen(viewProjection, back, width, height);
+      if (!screen) continue;
+      let tag = this.#gapTags.get(rider.id);
+      if (!tag) {
+        tag = document.createElement("div");
+        tag.className = "gap3d";
+        this.labelLayer.append(tag);
+        this.#gapTags.set(rider.id, tag);
+      }
+      const text = formatWheelGap(gapM);
+      if (tag.textContent !== text) tag.textContent = text;
+      const look = labelLook(Math.hypot(back[0] - this.camera.eye[0], back[1] - this.camera.eye[1], back[2] - this.camera.eye[2]), WHEEL_GAP.maxM + 5);
+      tag.style.transform = `translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px) translate(-50%, -50%) scale(${look.scale.toFixed(3)})`;
+      used.add(rider.id);
+    }
+    for (const [id, tag] of this.#gapTags) {
+      if (used.has(id)) continue;
+      tag.remove();
+      this.#gapTags.delete(id);
+    }
+  }
+
   #label(rider, myId) {
     let element = this.#labels.get(rider.id);
     if (!element) {
@@ -1120,7 +1199,24 @@ export class View3D {
       this.labelLayer.append(element);
       this.#labels.set(rider.id, element);
     }
-    // A paddler's device can arrive a snapshot after the rider.
+    // A rider's device can arrive a snapshot after the rider.
+    if (rider.device === "hr" && !element.querySelector(".badge-hr")) {
+      const badge = document.createElement("span");
+      badge.className = "badge badge-hr";
+      badge.textContent = t("hrPower.badge");
+      element.append(badge);
+    }
+    // The race category comes and goes with the race.
+    let category = element.querySelector(".badge-category");
+    if (rider.category && !category) {
+      category = document.createElement("span");
+      category.className = "badge badge-category";
+      element.prepend(category);
+    }
+    if (category) {
+      category.textContent = rider.category ?? "";
+      category.hidden = !rider.category;
+    }
     if (rider.device === "paddle" && !element.querySelector(".badge-paddle")) {
       const badge = document.createElement("span");
       badge.className = "badge badge-paddle";
@@ -1133,6 +1229,8 @@ export class View3D {
   dispose() {
     this.#labels.forEach((element) => element.remove());
     this.#labels.clear();
+    this.#gapTags.forEach((tag) => tag.remove());
+    this.#gapTags.clear();
     // The world scene is this view's; the engine stays for the next view on the canvas.
     this.#backdrop?.backdrop?.dispose();
     this.#backdrop = null;

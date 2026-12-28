@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RideRecorder, rideFileName } from "../public/js/ride/rideRecorder.js";
 import { rideFile, rideFileFormats } from "../public/js/view/rideFiles.js";
+import { fitMessages } from "./helpers.js";
 
 const T0 = Date.UTC(2026, 10, 25, 7, 0, 0);
 const routes = [{ id: "rolling-hills", name: "Rolling Hills" }];
@@ -57,4 +58,20 @@ test("TCX and GPX carry the ride's name and route", () => {
 
 test("a format the ride doesn't offer is refused", () => {
   assert.throws(() => rideFile("gpx", record({ routeId: null }), recording().toJSON(), routes), /gpx/);
+});
+
+test("re-exporting an older ride recalculates saved split stats from the stream", () => {
+  const ride = new RideRecorder();
+  ride.add({ t: T0, distance: 0, power: 100, speed: 8, lat: 39.6, lon: 2.9, elevation: 100 });
+  ride.add({ t: T0 + 1000, distance: 8, power: 100, speed: 8, lat: 39.6, lon: 2.9, elevation: 100 });
+  ride.add({ t: T0 + 301_000, distance: 2408, power: 200, speed: 8, lat: 39.6, lon: 2.9, elevation: 100 });
+  ride.add({ t: T0 + 302_000, distance: 2416, power: 200, speed: 8, lat: 39.6, lon: 2.9, elevation: 100 });
+  // Stale pre-PR split carrying the old gap-inflated 200 W average.
+  const staleSplits = [{ index: 0, kind: "free", startIndex: 0, endIndex: 3, startT: T0, endT: T0 + 302_000, durationS: 302, distanceM: 2416, avgSpeed: 8, avgPower: 200, maxPower: 200, avgHeartRate: null, elevationGainM: 0, partial: false }];
+  const file = rideFile("fit", record({ splits: staleSplits }), ride.toJSON(), routes);
+  const messages = fitMessages(file.bytes);
+  const lap = messages.find((m) => m.global === 19);
+  const session = messages.find((m) => m.global === 18);
+  assert.equal(session.values[20], 150, "session avgPower");
+  assert.equal(lap.values[19], 150, "lap avgPower recalculated to match session");
 });

@@ -204,7 +204,7 @@ test("camera modes: drone is high, side looks at the rider from the road side", 
   const midway = camera.eye[0];
   camera.update(100, 1.5, 1);
   assert.ok(Math.abs(camera.eye[0] - (100 - 3)) < 1e-3 && midway < camera.eye[0], "the switch blends in");
-  for (let i = 0; i < 4; i += 1) camera.cycle();
+  for (let i = 0; i < 5; i += 1) camera.cycle();
   assert.equal(camera.mode, "close", "cycling wraps around");
 });
 
@@ -217,7 +217,7 @@ function testGym() {
   for (const z of [-0.9, 0.9]) for (let k = 0; k < 4; k += 1) spots.push({ position: [center[0] + (k - 1.5) * 1.8, center[1], center[2] + z], yaw: 0 });
   return { center, yaw: 0, spots, position: [center[0], center[1] - 0.08, center[2]], base: center[1] - 0.08, drop: 0.4, signLift: 0 };
 }
-function gymView(gyms, biome = "temperate", studio = undefined, engine = fakeEngine()) {
+function gymView(gyms, biome = "temperate", studio = undefined, engine = fakeEngine(), options = {}) {
   const route = squareRoute();
   const world = {
     biome,
@@ -225,7 +225,7 @@ function gymView(gyms, biome = "temperate", studio = undefined, engine = fakeEng
     gyms,
     studio,
   };
-  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, route, world, { engine });
+  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, route, world, { engine, ...options });
   return { view, engine };
 }
 const workoutRider = { id: 7, name: "Ana", distance: 100, lane: 1, speed: 0, power: 0, device: "workout", exercise: null, exerciseSince: 10 };
@@ -1196,6 +1196,25 @@ test("slow frames draw the view at a lower resolution, down to the level's floor
   assert.equal(scale, resolutionFloor, "the scene is drawn at the floor");
 });
 
+test("a ride on the menu's world draws all of its level's pixels again", () => {
+  const { view, engine } = gymView([]);
+  view.pixelShare = 0.6;
+  view.rideMode();
+  view.render({ riders: [], myId: null, timeS: 1, colors });
+  const [, , ratio] = engine.resizes.at(-1);
+  assert.equal(ratio, renderPixelRatio(320, 200, globalThis.devicePixelRatio || 1, qualitySettings(view.quality)));
+});
+
+test("frames held at a frame rate limit keep the full resolution", (t) => {
+  const before = globalThis.devicePixelRatio;
+  globalThis.devicePixelRatio = 2;
+  t.after(() => { globalThis.devicePixelRatio = before; });
+  const { view, engine } = gymView([], "temperate", undefined, fakeEngine(), { frameLimit: () => 30 });
+  for (let i = 0; i < 400; i += 1) view.render({ riders: [], myId: null, timeS: 1 + i / 30, colors });
+  const [, , , scale] = engine.resizes.at(-1);
+  assert.equal(scale, 1);
+});
+
 test("a view with its own pixel share (the menu's) draws that share of its level's pixels", () => {
   const { view, engine } = gymView([]);
   view.pixelShare = 0.6;
@@ -1446,4 +1465,48 @@ test("a road ridden backwards turns the other way", async () => {
   const { backwards } = await import("../public/js/view3d/view3d.js");
   const at = { position: [1, 2, 3], forward: [1, 0, 0], curvature: 0.2 };
   assert.deepEqual(backwards(at), { position: [1, 2, 3], forward: [-1, -0, -0], curvature: -0.2 });
+});
+
+test("in my own view on the road only my rider is in first person, and the rider just ahead stays drawn", (t) => {
+  const route = new RouteGeometry({ ...squareRoute(), lanes: 2, points: [[0, 0, 100], [250, 0, 100], [250, 250, 110], [0, 250, 110]] });
+  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, route, { biome: "temperate", crowd: { people: [], figure: "person" } }, { engine: fakeEngine() });
+  view.labelLayer = labelDom(t).layer;
+  const frames = recordFrames(view);
+  const rider = (id, distance) => ({ id, name: "R", distance, lane: 1, speed: 10, power: 200 });
+  const entries = (mode) => {
+    view.setCameraMode(mode);
+    view.render({ riders: [rider(1, 120), rider(2, 122.5)], myId: 1, timeS: 1, colors });
+    return frames.at(-1).riders;
+  };
+  const pov = entries("pov");
+  assert.equal(pov.find((r) => r.id === 1).firstPerson, true);
+  assert.ok(pov.find((r) => r.id === 2), "the wheel in front is drawn");
+  assert.equal(pov.find((r) => r.id === 2).firstPerson ?? false, false);
+  assert.equal(entries("chase").find((r) => r.id === 1).firstPerson ?? false, false);
+});
+
+test("in my own view the rider just ahead carries the wheel gap, gone in the chase camera", (t) => {
+  const route = new RouteGeometry({ ...squareRoute(), lanes: 2, points: [[0, 0, 100], [250, 0, 100], [250, 250, 110], [0, 250, 110]] });
+  const view = new View3D({ clientWidth: 320, clientHeight: 200 }, null, route, { biome: "temperate", crowd: { people: [], figure: "person" } }, { engine: fakeEngine() });
+  const { layer, labels } = labelDom(t);
+  view.labelLayer = layer;
+  const rider = (id, distance) => ({ id, name: "R", distance, lane: 1, speed: 10, power: 200 });
+  const render = (mode) => {
+    view.setCameraMode(mode);
+    view.render({ riders: [rider(1, 120), rider(2, 124), rider(3, 140)], myId: 1, timeS: 1, colors });
+  };
+  render("pov");
+  const tags = labels.filter((el) => el.className === "gap3d");
+  assert.deepEqual(tags.map((tag) => tag.textContent), ["2.3 m"], "one tag, for the rider 4 m ahead");
+  let removed = false;
+  tags[0].remove = () => (removed = true);
+  render("chase");
+  assert.ok(removed, "the tag goes with the camera");
+});
+
+test("the studio's own point of view keeps the ride lens", () => {
+  const { view } = gymView([], "temperate", studioSite);
+  view.camera = new StudioCamera(studioSite, 0, 3, "pov");
+  view.render({ riders: [studioRider(9, 3)], myId: 9, myCadence: 80, timeS: 1, colors });
+  assert.ok(Math.abs(view.worldCamera.near - RIDE_LENS.near) < 1e-6, `near ${view.worldCamera.near}`);
 });

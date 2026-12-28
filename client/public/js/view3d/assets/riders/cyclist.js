@@ -76,9 +76,9 @@ const TUCK_SPEED = Object.freeze([10, 12.5]);
  *   texture?: import("../../../three.js").Texture}} [options] `seed` drives the standing and the glances; `texture` is a shared kit
  * @returns {Cyclist}
  */
-export function createCyclist(look, { own = (resource) => resource, uniforms = createSharedUniforms(), seed = 0, texture } = {}) {
+export function createCyclist(look, { own = (resource) => resource, uniforms = createSharedUniforms(), seed = 0, texture, kitSize } = {}) {
   const random = seededRandom(seed);
-  const rider = createRider(look, { own, uniforms, texture });
+  const rider = createRider(look, { own, uniforms, texture, kitSize });
   const scale = clamp(look.height / REFERENCE_HEIGHT, ...SCALE_RANGE);
   const saddleHeight = rider.saddleFor(bikeGeometry(look.bike, { scale }));
   const bike = createBike({ type: look.bike, frame: look.frame, accent: look.frameAccent, scale, saddleHeight, own, uniforms });
@@ -241,6 +241,8 @@ export const meta = Object.freeze({
 
 /** The cadence a rider of the workbench picks at `speed` m/s on `grade` percent. */
 const benchCadence = (speed, grade) => (speed < 0.4 ? 0 : clamp(58 + speed * 3.4 - Math.max(grade, 0) * 1.4, 48, 102));
+/** The look fields the workbench may set. */
+const LOOK_FIELDS = Object.freeze(["body", "height", "weight", "skin", "hair", "hairStyle", "moustache", "kit", "pattern", "primary", "secondary", "accent", "shorts", "socks", "sockHeight", "shoes", "gloves", "gloveColor", "helmet", "helmetStyle", "glasses"]);
 /** Grade the workbench rides at when asked to stand, percent. */
 const BENCH_CLIMB = 8;
 
@@ -252,10 +254,9 @@ const BENCH_CLIMB = 8;
  */
 export function create({ track, uniforms, bike, type = bike ?? "road", frame = "#2f5f9e", frameAccent, accent = frameAccent ?? "#f2efe8", speed = 24, standing = false, trailer = "none", ...options } = {}) {
   const owner = createOwner(track);
-  const { height, weight, kit, pattern, primary, skin, helmetStyle, sockHeight, hairStyle, moustache } = options;
-  const chosen = { height, weight, kit, pattern, primary, skin, helmetStyle, sockHeight, hairStyle, moustache };
+  const chosen = Object.fromEntries(LOOK_FIELDS.map((field) => [field, options[field]]));
   const look = { ...BENCH_LOOK, bike: type, trailer: trailer === "sleigh" ? "sleigh" : null, frame, frameAccent: accent, ...Object.fromEntries(Object.entries(chosen).filter(([, value]) => value !== undefined)) };
-  const cyclist = createCyclist(look, { own: owner.own, uniforms, seed: 1 });
+  const cyclist = createCyclist(look, { own: owner.own, uniforms, seed: 1, kitSize: options.kitSize });
   const grade = standing ? BENCH_CLIMB : 0;
   const metres = speed / 3.6;
   const update = (dt, t) => cyclist.ride(dt, { cadence: benchCadence(metres, grade), speed: metres, grade, t, standing: !!standing });

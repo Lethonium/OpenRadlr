@@ -105,7 +105,8 @@ node) takes part.
 
 Local profiles stay the default. A server can add "Connect with Strava":
 the server does the OAuth exchange, keeps tokens in memory and gives the
-browser only an HttpOnly session cookie. With `OPENRADLR_REQUIRE_STRAVA` the
+browser only an HttpOnly session cookie, one per rider of a shared device
+([ADR 0053](adr/0053-strava-session-per-rider.md)). With `OPENRADLR_REQUIRE_STRAVA` the
 WebSocket upgrade needs that cookie and one athlete can hold one connection —
 the account is the bot hurdle. Uploading a ride stays the rider's choice after
 each ride (the client builds a TCX file; the server forwards it). See
@@ -139,7 +140,7 @@ riders between 4 Hz server snapshots and blending out corrections.
 the grade (difficulty, virtual shifting), *ERG* sends a target power, set by hand
 or by a running workout. `ride/workout.js` holds the workout model (steady blocks,
 ramps, intervals as fractions of FTP), the player (pauses when the rider stops
-pedalling) and a parser for the `.zwo` format. Like gears, ERG is purely a client
+pedalling) and a parser for the `.zwo` format; `ride/ergFile.js` adds `.erg` and `.mrc`. Like gears, ERG is purely a client
 concern: power still drives the in-game speed, so riders in ERG ride together with
 everyone else.
 
@@ -162,7 +163,7 @@ dependencies (see [ADR 0005](adr/0005-own-webgl-renderer.md)):
 | `structures.js` | Low-poly models placed by `features.js` (houses, church, barn, silo, bales, lamps, signs, turbines, cows, sheep, spectators, flags) |
 | `crowd.js` | How much of the crowd is out for the riders online, and how each spectator cheers a rider coming by |
 | `chunks.js` | Splits the static world into 300 m tiles; only tiles in view are drawn and only tiles near the rider cast shadows |
-| `chaseCamera.js` | Road-anchored cameras: chase, close, drone and TV side, with blended switching |
+| `chaseCamera.js` | Road-anchored cameras: chase, close, drone, TV side and first person ("My view": eye over my rig's head, my bike and only my hands drawn, wheel gaps on the backs ahead from `wheelGaps.js`), with blended switching |
 | `renderer.js` | Shadow-map pass (depth from the sun), sky pass (gradient + sun glow), lit pass (PCF-filtered sun shadows, hemisphere light, rim light, distance and height fog, tone mapping), blended pass (water, contact shadows) |
 | `view3d.js` | Puts it together per frame; HTML name labels over the canvas |
 

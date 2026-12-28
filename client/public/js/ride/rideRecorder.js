@@ -6,6 +6,7 @@
  * track. Strava gets the FIT file: only FIT can say it was a virtual ride.
  */
 import { encodeFitActivity } from "./fitFile.js";
+import { measuredPowerWork, mergedClosedPauses, pausedMsBetween } from "./powerAnalysis.js";
 
 const xmlEscape = (text) =>
   String(text).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]);
@@ -76,13 +77,15 @@ export class RideRecorder {
     return segments;
   }
 
-  /** Milliseconds of closed pauses within the recorded samples. */
+  /** Milliseconds of closed pauses overlapping `[first.t, last.t]`. */
   #pausedMs() {
-    let paused = 0;
-    for (let i = 1; i < this.samples.length; i += 1) {
-      if (this.#spansPause(this.samples[i - 1], this.samples[i])) paused += this.samples[i].t - this.samples[i - 1].t;
-    }
-    return paused;
+    if (this.samples.length < 2) return 0;
+    return pausedMsBetween(this.samples[0].t, this.samples[this.samples.length - 1].t, mergedClosedPauses(this.pauses));
+  }
+
+  /** Whether `t` falls inside a pause (open or closed). */
+  #duringPause(t) {
+    return this.pauses.some((pause) => t > pause.from && (pause.to === null || t < pause.to));
   }
 
   /**
@@ -93,6 +96,7 @@ export class RideRecorder {
    * @returns {boolean} whether the sample was kept
    */
   add(sample) {
+    if (this.#duringPause(sample.t)) return false;
     const last = this.samples[this.samples.length - 1];
     if (last && sample.t - last.t < this.intervalMs) return false;
     const positioned = finite(sample.lat) && finite(sample.lon);
@@ -129,15 +133,15 @@ export class RideRecorder {
     const closed = this.#closedPauses.length;
     let run = this.#running;
     if (!run || run.samples !== s || run.closed !== closed || run.count > s.length) {
-      run = this.#running = { samples: s, closed, count: 0, pausedMs: 0, gain: 0 };
+      run = this.#running = { samples: s, closed, count: 0, gain: 0, pauses: mergedClosedPauses(this.pauses) };
     }
     for (let i = Math.max(1, run.count); i < s.length; i += 1) {
-      if (this.#spansPause(s[i - 1], s[i])) run.pausedMs += s[i].t - s[i - 1].t;
       if (s[i].elevation !== null && s[i - 1].elevation !== null) run.gain += Math.max(0, s[i].elevation - s[i - 1].elevation);
     }
     run.count = s.length;
     if (s.length === 0) return { distanceM: 0, durationS: 0, elevationGainM: 0 };
-    return { distanceM: s[s.length - 1].distance - s[0].distance, durationS: (s[s.length - 1].t - s[0].t - run.pausedMs) / 1000, elevationGainM: Math.round(run.gain) };
+    const pausedMs = s.length < 2 ? 0 : pausedMsBetween(s[0].t, s[s.length - 1].t, run.pauses);
+    return { distanceM: s[s.length - 1].distance - s[0].distance, durationS: Math.max(0, s[s.length - 1].t - s[0].t - pausedMs) / 1000, elevationGainM: Math.round(run.gain) };
   }
 
   /** Totals for the end-of-ride screen. */
@@ -145,19 +149,18 @@ export class RideRecorder {
     const s = this.samples;
     if (s.length === 0) return { durationS: 0, distanceM: 0, avgPower: 0, maxPower: 0, avgHeartRate: null, avgSpeed: 0, elevationGainM: 0, kilojoules: 0 };
     // A pause is neither riding time nor work.
-    const durationS = (s[s.length - 1].t - s[0].t - this.#pausedMs()) / 1000;
+    const durationS = Math.max(0, s[s.length - 1].t - s[0].t - this.#pausedMs()) / 1000;
     const distanceM = s[s.length - 1].distance - s[0].distance;
-    let joules = 0;
+    const { joules, avgPower } = measuredPowerWork(s, this.#closedPauses);
     let gain = 0;
     for (let i = 1; i < s.length; i += 1) {
-      if (!this.#spansPause(s[i - 1], s[i])) joules += s[i].power * ((s[i].t - s[i - 1].t) / 1000);
       if (s[i].elevation !== null && s[i - 1].elevation !== null) gain += Math.max(0, s[i].elevation - s[i - 1].elevation);
     }
     const heartRates = s.map((x) => x.heartRate).filter((x) => x !== null);
     return {
       durationS,
       distanceM,
-      avgPower: durationS > 0 ? Math.round(joules / durationS) : 0,
+      avgPower,
       maxPower: Math.round(Math.max(...s.map((x) => x.power))),
       avgHeartRate: heartRates.length ? Math.round(heartRates.reduce((a, b) => a + b, 0) / heartRates.length) : null,
       avgSpeed: durationS > 0 ? distanceM / durationS : 0,
@@ -206,7 +209,8 @@ export class RideRecorder {
     const laps = splits.length
       ? splits.map((split, i) => {
           const end = i === splits.length - 1 ? split.endIndex + 1 : split.endIndex;
-          return lapXml(iso(split.startT), split.durationS, split.distanceM, Math.round((split.avgPower * split.durationS) / 1000), split.kind === "distance" ? "Distance" : "Location", this.samples.slice(split.startIndex, end)); // i18n-ok
+          const { joules } = measuredPowerWork(this.samples.slice(split.startIndex, split.endIndex + 1), this.#closedPauses);
+          return lapXml(iso(split.startT), split.durationS, split.distanceM, Math.round(joules / 1000), split.kind === "distance" ? "Distance" : "Location", this.samples.slice(split.startIndex, end)); // i18n-ok
         })
       : [lapXml(start, summary.durationS, summary.distanceM, summary.kilojoules, "Manual", this.samples)]; // i18n-ok
     return `<?xml version="1.0" encoding="UTF-8"?>

@@ -86,7 +86,7 @@ function draw(section, strip, pick) {
   text.append(meta);
   head.append(badge, text);
   if (strip.action) {
-    const button = element("button", "advent-action", strip.action.label);
+    const button = element("button", "m-btn m-strong advent-action", strip.action.label);
     button.type = "button";
     button.addEventListener("click", () => pick(strip.action.routeId));
     head.append(button);

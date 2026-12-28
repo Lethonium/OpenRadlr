@@ -1,11 +1,25 @@
 package com.openradlr.app;
 
+import android.graphics.Color;
+import android.os.Bundle;
 import android.webkit.WebView;
+import androidx.activity.EdgeToEdge;
+import androidx.activity.SystemBarStyle;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // Draw under the system bars on every Android version, as Android 15 always does;
+        // the page keeps clear of them through the safe-area insets SystemBars hands it.
+        // The app is always dark, so both bars get light icons and no scrim.
+        // Only after super.onCreate: the decor must be built with the app theme, not the splash's.
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
+    }
+
     @Override
     protected void load() {
         // Set this before the bridge loads its first page, including that first request.

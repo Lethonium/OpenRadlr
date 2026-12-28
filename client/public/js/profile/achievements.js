@@ -5,6 +5,7 @@
  * Pure; storage and the clock come in.
  */
 
+import { countsForProgress } from "../ride/rideHistory.js";
 import { weekStart } from "./stats.js";
 import { PRESETS } from "../workout/presets.js";
 import { VENUES } from "../workout/venues.js";
@@ -42,7 +43,7 @@ function longestWeekRun(weeks) {
 /** Everything the checks need, worked out once. */
 export function achievementFacts({ records = [], summits = [], lemons = 0, routes = null }) {
   const sorted = [...records].filter((r) => Number.isFinite(r?.startedAt)).sort((a, b) => a.startedAt - b.startedAt);
-  const rides = sorted.filter((r) => r.kind !== "workout" && r.device !== "paddle");
+  const rides = sorted.filter((r) => r.kind !== "workout" && countsForProgress(r.device));
   const workouts = sorted.filter((r) => r.kind === "workout");
   const sum = (key) => rides.reduce((total, r) => total + num(r[key]), 0);
   const rideWeeks = new Set(rides.map((r) => weekStart(r.startedAt)));
@@ -221,6 +222,13 @@ export class AchievementWatch {
     const next = reconcile(this.#state, sources, this.#nowMs);
     if (next !== this.#state) saveAchievements(this.#storage, next);
     this.#state = next;
+  }
+
+  /** Reads the kept achievements again (another device's came in); they only ever add up. */
+  reload() {
+    const earned = { ...this.#state.earned };
+    for (const [id, at] of Object.entries(loadAchievements(this.#storage).earned)) if (!(earned[id] <= at)) earned[id] = at;
+    this.#state = { earned };
   }
 
   /** The ids `liveRecord` newly earns, latched with `nowMs`; `extra` replaces the history's summits or lemons. */

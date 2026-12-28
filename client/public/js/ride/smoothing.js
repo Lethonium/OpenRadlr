@@ -21,19 +21,24 @@ export class RiderSmoother {
 
   /**
    * @param {{length: number, signedGap: (a: number, b: number) => number, wrap: (d: number) => number}} route
-   * @param {{maxExtrapolationS?: number, correctionRate?: number, routeOf?: (rider: object) => object | undefined}} [options]
-   *   `routeOf` finds a rider's own route (riders of other routes on the map, #14); `route` without it
+   * @param {{
+   *   maxExtrapolationS?: number,
+   *   correctionRate?: number,
+   *   laneDelayS?: number,
+   *   laneDelayOf?: (rider: object) => number | undefined,
+   *   laneStiffness?: number,
+   *   routeOf?: (rider: object) => object | undefined,
+   * }} [options]
+   *   `routeOf` finds a rider's own route (riders of other routes on the map, #14); `route` without it.
+   *   `laneDelayOf(rider)` overrides the time in seconds a rider's lane is drawn behind its snapshots.
+   *   Return 0 for my own rider or `undefined` to use `laneDelayS`.
    */
-  /**
-   * `laneDelayOf(rider)` gives the seconds a rider's lane is drawn behind its
-   * snapshots (default `laneDelayS` for everyone); 0 for my own rider.
-   */
-  constructor(route, { maxExtrapolationS = 0.6, correctionRate = 6, laneDelayS = 0.25, laneDelayOf = () => laneDelayS, laneStiffness = 18, routeOf = () => undefined } = {}) {
+  constructor(route, { maxExtrapolationS = 0.6, correctionRate = 6, laneDelayS = 0.25, laneDelayOf, laneStiffness = 18, routeOf = () => undefined } = {}) {
     this.route = route;
     this.routeOf = routeOf;
     this.maxExtrapolationS = maxExtrapolationS;
     this.correctionRate = correctionRate;
-    this.laneDelayOf = laneDelayOf;
+    this.laneDelayOf = (rider) => laneDelayOf?.(rider) ?? laneDelayS;
     this.laneStiffness = laneStiffness;
   }
 

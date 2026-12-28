@@ -51,6 +51,7 @@ async function startWithSettings(page, shot, base) {
   await page.goto(urlFor(shot, base));
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.evaluate((settings) => {
+    localStorage.setItem("openradlr.guide", "done");
     for (const [key, value] of Object.entries(settings)) localStorage.setItem(key, value);
   }, settingsFor(shot));
   await page.reload();

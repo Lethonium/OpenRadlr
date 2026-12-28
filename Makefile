@@ -35,7 +35,13 @@ endif
 ifneq ($(shell command -v npm 2>/dev/null),)
   NPM := cd client && npm
 else
-  NPM := docker run --rm -t -v "$(CURDIR)/client":/app -w /app $(NODE_IMAGE) npm
+  NPM := docker run --rm -t -v "$(CURDIR)":/app -w /app/client $(NODE_IMAGE) npm
+endif
+
+ifneq ($(shell command -v npm 2>/dev/null),)
+  NPM_LANDING := cd landing && npm
+else
+  NPM_LANDING := docker run --rm -t -e PUBLIC_SITE_URL -v "$(CURDIR)":/app -w /app/landing $(NODE_IMAGE) npm
 endif
 
 .PHONY: help
@@ -130,7 +136,7 @@ dev-id: ## Like dev, with accounts on http://localhost:8090 (codes by mail with 
 	sh tools/dev-id.sh
 
 .PHONY: test
-test: test-server test-client ## Run all tests
+test: test-server test-client test-landing ## Run all tests
 
 .PHONY: test-server
 test-server: ## Run the Rust tests (simulation, server, end-to-end)
@@ -139,6 +145,13 @@ test-server: ## Run the Rust tests (simulation, server, end-to-end)
 .PHONY: test-client
 test-client: ## Run the browser client tests
 	$(NPM) test
+
+.PHONY: test-landing
+test-landing: ## Build the landing page and run its tests
+	$(NPM_LANDING) ci --no-audit --no-fund
+	@# The example origin makes dist.test.js check the self-hosted case (nothing hard-codes openradlr.com).
+	export PUBLIC_SITE_URL=https://rides.example.org; $(NPM_LANDING) run build
+	export PUBLIC_SITE_URL=https://rides.example.org; $(NPM_LANDING) test
 
 .PHONY: lint
 lint: lint-server lint-client ## Check formatting and lints
@@ -158,6 +171,10 @@ screenshot: client/node_modules ## Screenshot of the running client (start it fi
 .PHONY: world-shots
 world-shots: client/node_modules ## Shoot the world shot list against the running client (start it first, e.g. `make dev`; pass ARGS="--out dir")
 	$(NPM) run world-shots -- $(ARGS)
+
+.PHONY: menu-shots
+menu-shots: client/node_modules ## Shoot every menu state against the running client (start it first; pass ARGS="--out dir [--only a,b]")
+	$(NPM) run menu-shots -- $(ARGS)
 
 client/node_modules: client/package.json
 	$(NPM) install --no-audit --no-fund
@@ -199,6 +216,14 @@ check: lint test ## Everything CI runs
 .PHONY: routes
 routes: ## Regenerate the bundled map's road network and routes (tools/valley-map.mjs)
 	$(NODE) tools/valley-map.mjs
+
+.PHONY: person
+person: client/node_modules ## Rebuild the rider's body from MakeHuman's CC0 mesh (tools/person/build.mjs; needs Node and the network once)
+	$(NODE) tools/person/build.mjs
+
+.PHONY: trees
+trees: ## Measure Cinematic's grown trees again for the real-time ones (tools/trees/outlines.mjs)
+	$(NODE) tools/trees/outlines.mjs
 
 .PHONY: lock
 lock: ## Create or refresh server/Cargo.lock (commit it afterwards)

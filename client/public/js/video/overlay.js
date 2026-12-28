@@ -152,8 +152,8 @@ export function createOverlay(canvas, { route, track, maxHeight = track.height, 
     setGoalPosters(canvas) {
       goalBoards.setGoalPosters(canvas);
     },
-    setMyLook(code) {
-      looks.setMine(code);
+    setMyLook(code, tan) {
+      looks.setMine(code, tan);
     },
     /** The boards' posters: the atlas canvas and each of the track's boards' slot in it. */
     setPosters(atlas, slotOf) {
@@ -180,7 +180,7 @@ export function createOverlay(canvas, { route, track, maxHeight = track.height, 
         const mine = rider.id === myId;
         const tint = rider.ghost ? [0.85, 0.9, 1] : mine ? tints.me : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
         const dressed = looks.of(rider, mine && !rider.ghost);
-        const ownLook = dressed.look && !colourCode && !rider.ghost;
+        const ownLook = dressed.chosen && !colourCode && !rider.ghost;
         entries.push({
           id: rider.id,
           me: mine,

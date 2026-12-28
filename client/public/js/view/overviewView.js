@@ -5,13 +5,12 @@
 import { t } from "../i18n/i18n.js";
 import { liveStats, powerWindow } from "../ride/liveStats.js";
 import { prepareCanvas, themeColors } from "./canvas.js";
+import { ZONE_EDGES } from "../ride/workout.js";
 import { ZONE_COLORS } from "./workoutView.js";
 
 export const OVERVIEW_REFRESH_MS = 1000;
 /** The live chart's span, seconds. */
 const LIVE_WINDOW_S = 600;
-/** Upper edges of zones 1–5 as a fraction of FTP (see ride/workout.js zoneFor). */
-const ZONE_EDGES = [0.56, 0.76, 0.91, 1.06, 1.21];
 /** A gap longer than this (a pause) breaks the power line. */
 const GAP_S = 5;
 const EFFORT_KEYS = { 5: "overview.effort.5s", 60: "overview.effort.1min", 300: "overview.effort.5min", 1200: "overview.effort.20min" };

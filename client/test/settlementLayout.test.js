@@ -199,3 +199,78 @@ test("a road crossing the grid keeps its half width and pavement clear of plots"
   const before = new Set(without.plots.map(key));
   assert.ok(layout.plots.every((p) => before.has(key(p))), "the rest of the grid is unchanged");
 });
+
+/** A plot's distance from its street's middle line to its front edge, less the street's half width and pavement. */
+const gardens = (layout) => layout.plots.map((p) => {
+  const street = layout.streets.find((s) => s.id === p.street);
+  return distanceToLine(p.x, p.z, street.points) - p.depth / 2 - street.width / 2 - layout.pavement;
+});
+
+test("houses stand their own distance back from the street: some close, most a few metres, some far", () => {
+  const all = [city(), village()].flatMap(gardens);
+  assert.ok(all.length > 40);
+  assert.ok(all.some((g) => g < 2), `a close one: ${Math.min(...all)}`);
+  assert.ok(all.some((g) => g > 6), `a far one: ${Math.max(...all)}`);
+  const spread = Math.sqrt(all.reduce((sum, g) => sum + (g - all.reduce((a, b) => a + b, 0) / all.length) ** 2, 0) / all.length);
+  assert.ok(spread > 1, `spread ${spread}`);
+});
+
+test("houses turn a few degrees off their street, now and then more, never far", () => {
+  const turns = [city(), village()].flatMap((layout) => layout.plots.map((p) => (p.turn * 180) / Math.PI));
+  assert.ok(turns.every((t) => Math.abs(t) <= 10.01), `${Math.max(...turns.map(Math.abs))}`);
+  assert.ok(turns.filter((t) => Math.abs(t) >= 1).length > turns.length / 2, "most are turned");
+  assert.ok(turns.filter((t) => Math.abs(t) <= 5).length > turns.length * 0.7, "most only a little");
+});
+
+test("about one house in five has its door on a side", () => {
+  const plots = [city(), village()].flatMap((layout) => layout.plots);
+  const side = plots.filter((p) => p.doorSide !== 0).length / plots.length;
+  assert.ok(side > 0.1 && side < 0.3, `${side}`);
+  assert.ok(plots.every((p) => [-1, 0, 1].includes(p.doorSide)));
+});
+
+test("street lamp arms point back to their street from either pavement", () => {
+  const town = city({ roads: [] });
+  const streets = town.streets.filter((s) => !s.existing && s.draw !== false);
+  const lamps = town.lamps.slice(town.junctions.length);
+  assert.ok(lamps.length > 1);
+  for (const { x, z, yaw } of lamps) {
+    assert.ok(streets.some(({ points, width }) => {
+      const offset = (width + town.pavement) / 2;
+      return distanceToLine(x - offset * Math.cos(yaw), z + offset * Math.sin(yaw), points) < 1e-6;
+    }));
+  }
+});
+
+test("junction lamps face the crossing", () => {
+  const town = city({ roads: [] });
+  town.junctions.forEach((junction, i) => {
+    const { x, z, yaw } = town.lamps[i];
+    const distance = Math.hypot(junction.x - x, junction.z - z);
+    assert.ok(Math.hypot(x - distance * Math.cos(yaw) - junction.x, z + distance * Math.sin(yaw) - junction.z) < 1e-6);
+  });
+});
+
+test("lamp posts keep clear of side streets through intersections", () => {
+  const town = city();
+  for (const { x, z } of town.lamps) {
+    for (const street of town.streets.filter((s) => !s.existing && s.draw !== false)) {
+      assert.ok(distanceToLine(x, z, street.points) >= street.width / 2 + 0.22, street.id);
+    }
+  }
+});
+
+test("lamp posts keep clear of a network road crossing the town", () => {
+  const crossing = road("crossing", [[3, -1000], [3, 1000]], 4);
+  const town = city({ roads: [ROAD, crossing] });
+  for (const { x, z } of town.lamps) assert.ok(Math.min(Math.abs(x - 3), Math.abs(z)) >= roadHalfWidth(4) + 0.22);
+});
+
+test("the foot of a junction lamp stands behind the rounded kerb", () => {
+  const town = village({ roads: [] });
+  const radius = town.pavement + 0.55;
+  const extent = town.streetWidth / 2 + radius;
+  const { x, z } = town.junctions[1];
+  const lamp = town.lamps[1];
+  assert.ok(Math.hypot(lamp.x - x - extent, lamp.z - z - extent) + 0.22 <= radius);
+});

@@ -7,6 +7,7 @@
  */
 import * as THREE from "../../three.js";
 import { WORKBENCH_ASSETS, groundAsset } from "../../workbenchState.js";
+import { plantKit } from "../assets/nature/cinematic/kit.js";
 
 /** A bake could not start or go on: no render target, no WebGL2, the context lost. Callers fall back to what they drew before. */
 export class BakeUnavailable extends Error {
@@ -57,7 +58,7 @@ export function createBakeCore({ season, track, uniforms }) {
    * @returns {Staged}
    */
   function stage(id, options = {}, { yaw = 0 } = {}) {
-    const entry = WORKBENCH_ASSETS[id];
+    const entry = plantKit(WORKBENCH_ASSETS)[id];
     if (!entry) throw new Error(`no asset ${id}`);
     const asset = entry.create({ ...options, season, track, uniforms });
     const { object } = asset;

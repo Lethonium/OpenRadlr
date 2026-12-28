@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addonsShown, chooseRideMode, connectErrorText, controllerCheck, controllerLine, controllerSide, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, missingHalfHint, needsDownButton, remapForDown, DOWN_BUTTON, rideModes } from "../public/js/view/deviceSetup.js";
+import { addonsShown, chooseRideMode, connectErrorText, controllerCheck, controllerLine, controllerSide, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, remapForDown, DOWN_BUTTON, rideModes } from "../public/js/view/deviceSetup.js";
 
 const road = { id: "col" };
 const studio = { id: "spin-studio", kind: "studio" };
@@ -41,12 +41,12 @@ test("a remembered choice that isn't available here falls back like no choice", 
 });
 
 test("heart rate and controller are add-ons to Bluetooth riding: not with paddles, heart rate alone for the workout", () => {
-  assert.deepEqual(addonsShown("trainer", true, road), { hr: true, controller: true });
-  assert.deepEqual(addonsShown("sim", true, road), { hr: true, controller: true });
-  assert.deepEqual(addonsShown("paddles", true, road), { hr: false, controller: false });
-  assert.deepEqual(addonsShown("trainer", false, road), { hr: false, controller: false });
-  assert.deepEqual(addonsShown("paddles", true, { kind: "workout" }), { hr: true, controller: false });
-  assert.deepEqual(addonsShown("trainer", false, { kind: "workout" }), { hr: false, controller: false });
+  assert.deepEqual(addonsShown("trainer", true, road), { hr: true, controller: true, meter: true });
+  assert.deepEqual(addonsShown("sim", true, road), { hr: true, controller: true, meter: false });
+  assert.deepEqual(addonsShown("paddles", true, road), { hr: false, controller: false, meter: false });
+  assert.deepEqual(addonsShown("trainer", false, road), { hr: false, controller: false, meter: false });
+  assert.deepEqual(addonsShown("paddles", true, { kind: "workout" }), { hr: true, controller: false, meter: false });
+  assert.deepEqual(addonsShown("trainer", false, { kind: "workout" }), { hr: false, controller: false, meter: false });
 });
 
 test("connect errors in plain words: what to do, not what the browser said", () => {
@@ -230,4 +230,17 @@ test("missing Bluetooth hardware is not confused with a cancelled picker", async
   const help = connectionHelp({ code: "BLUETOOTH_UNAVAILABLE", name: "NotFoundError" }, { native: true });
   assert.match(help.text, /doesn't support|not available|isn't available/);
   assert.equal(help.settings, null);
+});
+
+test("a silent power meter says the trainer's power counts meanwhile", () => {
+  assert.match(meterCheck({ sinceDataMs: 8000 }).text, /8 s.*trainer's power counts/);
+});
+
+test("a power meter that reports shows its watts", () => {
+  assert.equal(meterCheck({ sinceDataMs: 200, power: 210, cadence: 88 }).text, "✓ 210 W · 88 rpm");
+});
+
+test("picking the trainer as the power meter is explained in its own words", () => {
+  const error = Object.assign(new Error("That is the trainer."), { code: "SAME_DEVICE" });
+  assert.equal(connectErrorText(error), "That is the trainer.");
 });

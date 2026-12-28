@@ -137,10 +137,10 @@ async function runStep(step, files, canvasSelector) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   } else if (step.view) {
     const [kind, id] = step.view;
-    $("#hud-view").click();
-    await until(() => $(`.view-option[data-kind="${kind}"][data-id="${id}"]`), `view ${kind} ${id}`);
-    $(`.view-option[data-kind="${kind}"][data-id="${id}"]`).click();
-    $("#hud-view").click();
+    // The menu's View page holds every view setting (the sheet only the quick ones), in the studio too.
+    const option = `#view-page-choices .m-view-${kind} [data-id="${id}"]`;
+    await until(() => $(option), `view ${kind} ${id}`);
+    $(option).click();
   } else if (step.still) files.push({ name: `${step.still}.png`, ...(await grabStill($(canvasSelector))) });
   else if (step.record) {
     const clip = await record($(canvasSelector), step);

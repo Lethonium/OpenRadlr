@@ -9,6 +9,7 @@
  * - training  — workout chart and targets
  * - race      — position, gaps and race timeline
  */
+import { routeOffset } from "../route/geometry.js";
 import { t } from "../i18n/i18n.js";
 import { zoneFor } from "../ride/workout.js";
 import { formatDistanceWithUnit, formatDuration, formatNumber, formatSpeed, speedUnit } from "../util/format.js";
@@ -64,26 +65,46 @@ const MARKER_LABELS = {
  * The next climb, sprint or start/finish line ahead of `distance` on the loop,
  * within `lookahead` metres. If I'm inside a climb or sprint, that one is
  * reported with `inside: true` and the metres left to its end.
- * @returns {{type: string, label: string, inM: number, inside: boolean} | null}
+ * @returns {{marker: {type: string, name?: string, distance: number}, inM: number, inside: boolean} | null}
  */
-export function nextMarker(route, distance, lookahead = Infinity) {
+export function markerAhead(route, distance, lookahead = Infinity) {
   let best = null;
   for (const marker of route.markers) {
-    const base = MARKER_LABELS[marker.type];
-    if (!base) continue;
-    const label = typeof marker.name === "string" && marker.name ? `${base} · ${marker.name}` : base;
-    const ahead = route.wrap(marker.distance - distance);
+    if (!MARKER_LABELS[marker.type]) continue;
+    const ahead = routeOffset(route, distance, marker.distance);
     const length = marker.length ?? 0;
     // Inside a segment: the start lies behind me but the end is still ahead.
-    const sinceStart = route.wrap(distance - marker.distance);
-    if (length > 0 && sinceStart < length) {
-      return { type: marker.type, label, inM: length - sinceStart, inside: true };
+    const sinceStart = routeOffset(route, marker.distance, distance);
+    if (length > 0 && sinceStart >= 0 && sinceStart < length) {
+      return { marker, inM: length - sinceStart, inside: true };
     }
-    if (ahead <= lookahead && (!best || ahead < best.inM)) {
-      best = { type: marker.type, label, inM: ahead, inside: false };
+    if (ahead >= 0 && ahead <= lookahead && (!best || ahead < best.inM)) {
+      best = { marker, inM: ahead, inside: false };
     }
   }
   return best;
+}
+
+/**
+ * markerAhead() with the marker's label for the screen.
+ * @returns {{type: string, label: string, inM: number, inside: boolean} | null}
+ */
+export function nextMarker(route, distance, lookahead) {
+  const next = markerAhead(route, distance, lookahead);
+  if (!next) return null;
+  const { type, name } = next.marker;
+  const base = MARKER_LABELS[type];
+  return { type, label: typeof name === "string" && name ? `${base} · ${name}` : base, inM: next.inM, inside: next.inside };
+}
+
+/** A completed effort in the ticker. Unnamed stretches are distinguished by their start distance. */
+export function segmentLine(segment, seconds, previousS) {
+  const name = segment.name || `${MARKER_LABELS[segment.type]} ${formatDistanceWithUnit(segment.startM)}`;
+  const time = seconds < 60 ? `${formatNumber(seconds, 1)} s` : formatDuration(Math.round(seconds));
+  if (previousS === undefined) return t("segment.unsaved", { name, time });
+  if (previousS === null || seconds < previousS) return t("segment.best", { name, time });
+  if (seconds === previousS) return t("segment.tie", { name, time });
+  return t("segment.behind", { name, time, gap: formatNumber(seconds - previousS, 1) });
 }
 
 /** Race progress in metres: completed laps plus the position on the current one. */
@@ -94,6 +115,7 @@ export function raceProgress(rider, routeLength) {
 /**
  * Everything the race layout shows, or null if I'm not racing.
  * Finished riders (in `race.results`) rank ahead of everyone still riding.
+ * In a race with waves only my own wave counts (its finishers: ride/raceCategory.js raceOfMyWave).
  * Groups: riders closer than `groupGapM` to the one in front ride together.
  * Time gaps divide the distance by my speed (at least `minSpeed` m/s).
  */
@@ -104,7 +126,7 @@ export function raceStanding(race, riders, myId, routeLength, { groupGapM = 15, 
 
   const finished = race.results?.length ?? 0;
   const racing = riders
-    .filter((rider) => rider.lap !== null && rider.lap !== undefined)
+    .filter((rider) => rider.lap !== null && rider.lap !== undefined && rider.category === me.category)
     .map((rider) => ({ rider, progress: raceProgress(rider, routeLength) }))
     .sort((a, b) => b.progress - a.progress);
   const myIndex = racing.findIndex((entry) => entry.rider.id === myId);

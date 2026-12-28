@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "astro dev --host",
     "build": "astro build",
-    "preview": "astro preview --host"
+    "preview": "astro preview --host",
+    "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.6",

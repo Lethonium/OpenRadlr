@@ -89,6 +89,7 @@ export class MenuStage {
    * @param {() => void} [deps.onCafes] café names became known
    * @param {(ready: boolean) => void} [deps.onWorld] the island is (no longer) on screen
    * @param {(view: object, dt: number, timeS: number) => void} [deps.render] draws one frame
+   * @param {(ms: number) => boolean} [deps.frameDue] whether the frame at `ms` is drawn (the rider's frame rate limit)
    * @param {number} [deps.rebuildDelayMs] waits for the pick to settle before rebuilding
    * @param {number} [deps.landingCheckMs] then how often it looks whether the camera has landed
    */
@@ -98,6 +99,7 @@ export class MenuStage {
       landingCheckMs: 250,
       requestFrame: (callback) => globalThis.requestAnimationFrame(callback),
       cancelFrame: (handle) => globalThis.cancelAnimationFrame(handle),
+      frameDue: () => true,
       setTimer: (callback, ms) => setTimeout(callback, ms),
       clearTimer: (handle) => clearTimeout(handle),
       onWorld: () => {},
@@ -119,6 +121,11 @@ export class MenuStage {
     if (on === this.#wants3d) return Promise.resolve();
     this.#wants3d = on;
     if (on) return this.#stopped ? Promise.resolve() : this.select(this.#routes, this.#selectedId, { force: true });
+    this.#dropWorld();
+    return Promise.resolve();
+  }
+
+  #dropWorld() {
     this.deps.clearTimer(this.#buildTimer);
     if (this.#frame !== null) this.deps.cancelFrame(this.#frame);
     this.#frame = null;
@@ -128,7 +135,6 @@ export class MenuStage {
     this.#viewBiome = null;
     this.#buildingKey = null;
     this.deps.onWorld(false);
-    return Promise.resolve();
   }
 
   /** The route the 3D view on screen was built for (null while building). */
@@ -172,6 +178,18 @@ export class MenuStage {
   async select(routes, selectedId, { force = false } = {}) {
     const listed = (routes ?? []).map((r) => r.id).join();
     if (this.#stopped || (!force && selectedId === this.#selectedId && listed === this.#routes.map((r) => r.id).join())) return;
+    // A delete or a rider switch must remove a private preview immediately,
+    // including while the next route file and world are loading.
+    for (const card of this.#routes) {
+      if (!card.local || routes?.some((r) => r.id === card.id)) continue;
+      this.#files.delete(card.id);
+      this.#geometries.delete(card.id);
+      if (this.#viewRouteId === card.id) {
+        this.#dropWorld();
+        this.#camera = null;
+      }
+      if (this.#selectedId === card.id) this.deps.onRoute({ route: null, routes: [] });
+    }
     this.#routes = routes ?? [];
     this.#selectedId = selectedId;
     const token = ++this.#token;
@@ -179,7 +197,8 @@ export class MenuStage {
 
     if (!picked || picked.kind !== undefined) {
       this.#view?.setHighlights([]);
-      this.deps.onRoute({ route: null, routes: [...this.#geometries.values()] });
+      const roads = this.#routes.filter((r) => !r.local && !r.kind).map((r) => this.#geometries.get(r.id)).filter(Boolean);
+      this.deps.onRoute({ route: null, routes: roads });
       // The island still shows behind the menu: build it for the first route.
       const first = this.#routes.find((r) => r.kind === undefined);
       if (picked?.kind === "workout" && first) {
@@ -485,6 +504,10 @@ export class MenuStage {
     const tick = (ms) => {
       this.#frame = null;
       if (this.#stopped || this.#paused || !this.#view) return;
+      if (!this.deps.frameDue(ms)) {
+        this.#frame = this.deps.requestFrame(tick);
+        return;
+      }
       const timeS = ms / 1000;
       const dt = this.#lastTime === null ? 0 : timeS - this.#lastTime;
       this.#lastTime = timeS;

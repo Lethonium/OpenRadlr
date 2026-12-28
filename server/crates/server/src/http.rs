@@ -14,7 +14,7 @@
 
 use crate::afk::{AfkCounts, AfkStats};
 use crate::app::unix_now_s;
-use crate::auth::{self, Strava};
+use crate::auth::{self, RiderQuery, Strava};
 use crate::client_requests::ClientRequests;
 use crate::connection;
 use crate::guard::{client_ip, origin_allowed, ConnectionLimits, Slots};
@@ -176,6 +176,9 @@ pub struct RouteSummary {
     pub description: Option<String>,
     pub length_m: f64,
     pub elevation_gain_m: f64,
+    /// The steady wheels available on this loop, in W/kg.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pacers_wkg: Vec<f64>,
     pub players: usize,
     /// Of those, the riders on phone paddles.
     pub phone_players: usize,
@@ -192,6 +195,7 @@ impl RouteSummary {
             description: entry.file.description.clone(),
             length_m: entry.length_m.round(),
             elevation_gain_m: entry.elevation_gain_m.round(),
+            pacers_wkg: entry.pacers_wkg.clone(),
             players: entry.game.players_on(&entry.file.id),
             phone_players: entry.game.phones_on(&entry.file.id),
             shared: entry.shared,
@@ -465,35 +469,6 @@ fn metrics_body(
     )
 }
 
-#[cfg(test)]
-mod metrics_tests {
-    use super::metrics_body;
-    use crate::afk::AfkCounts;
-
-    #[test]
-    fn metrics_export_only_aggregate_operational_stats() {
-        let afk = AfkCounts {
-            warning: 3,
-            stayed: 2,
-            left: 1,
-            timeout: 0,
-        };
-        let output = metrics_body(4, 1, 50, 20, 12_500.0, 750.0, afk);
-
-        assert!(output.contains("openradlr_players 4\n"));
-        assert!(output.contains("openradlr_phone_players 1\n"));
-        assert!(output.contains("openradlr_distance_metres_total{device=\"trainer\"} 12500\n"));
-        assert!(output.contains("openradlr_distance_metres_total{device=\"paddle\"} 750\n"));
-        assert!(output.contains("# TYPE openradlr_afk_events_total counter\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"warning\"} 3\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"stayed\"} 2\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"left\"} 1\n"));
-        assert!(output.contains("openradlr_afk_events_total{event=\"timeout\"} 0\n"));
-        assert!(!output.contains("name="));
-        assert!(!output.contains("token"));
-    }
-}
-
 async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
     let now_s = unix_now_s();
     let mut events: Vec<EventInfoWire> = state
@@ -579,6 +554,7 @@ async fn websocket(
     upgrade: WebSocketUpgrade,
     State(state): State<AppState>,
     headers: HeaderMap,
+    Query(who): Query<RiderQuery>,
     extensions: Extensions,
 ) -> Response {
     let protection = Arc::clone(&state.protection);
@@ -608,7 +584,7 @@ async fn websocket(
     // Strava as the account: one connection per athlete.
     let mut athlete_permit = None;
     if let Some(strava) = state.strava.as_deref().filter(|s| s.required) {
-        let Some((_, account)) = strava.account(&headers) else {
+        let Some((_, account)) = strava.account(&headers, &who) else {
             return (StatusCode::UNAUTHORIZED, "connect your Strava account first").into_response();
         };
         match strava.riders.try_acquire(account.athlete_id) {
@@ -624,4 +600,33 @@ async fn websocket(
             drop(ip_permit);
             drop(athlete_permit);
         })
+}
+
+#[cfg(test)]
+mod metrics_tests {
+    use super::metrics_body;
+    use crate::afk::AfkCounts;
+
+    #[test]
+    fn metrics_export_only_aggregate_operational_stats() {
+        let afk = AfkCounts {
+            warning: 3,
+            stayed: 2,
+            left: 1,
+            timeout: 0,
+        };
+        let output = metrics_body(4, 1, 50, 20, 12_500.0, 750.0, afk);
+
+        assert!(output.contains("openradlr_players 4\n"));
+        assert!(output.contains("openradlr_phone_players 1\n"));
+        assert!(output.contains("openradlr_distance_metres_total{device=\"trainer\"} 12500\n"));
+        assert!(output.contains("openradlr_distance_metres_total{device=\"paddle\"} 750\n"));
+        assert!(output.contains("# TYPE openradlr_afk_events_total counter\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"warning\"} 3\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"stayed\"} 2\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"left\"} 1\n"));
+        assert!(output.contains("openradlr_afk_events_total{event=\"timeout\"} 0\n"));
+        assert!(!output.contains("name="));
+        assert!(!output.contains("token"));
+    }
 }

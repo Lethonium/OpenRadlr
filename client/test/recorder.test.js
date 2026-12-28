@@ -184,7 +184,7 @@ test("totals match the summary's distance, time and climbing as the ride goes on
     recorder.add({ t: T0 + i * 1000, distance: i * 10, power: 200, speed: 10, elevation: 100 + (i % 3) });
     assert.deepEqual(recorder.totals(), totalsOf(recorder.summary()), `after sample ${i}`);
   }
-  assert.equal(recorder.totals().durationS, 40);
+  assert.equal(recorder.totals().durationS, 41);
 });
 
 test("totals of a restored ride match its summary, also once it goes on", () => {
@@ -196,4 +196,51 @@ test("totals of a restored ride match its summary, also once it goes on", () => 
 
 test("totals of an empty ride are zero", () => {
   assert.deepEqual(new RideRecorder().totals(), { distanceM: 0, durationS: 0, elevationGainM: 0 });
+});
+
+test("samples falling inside an open or closed pause are rejected", () => {
+  const recorder = new RideRecorder();
+  assert.equal(recorder.add({ t: T0, distance: 0, power: 200 }), true);
+  recorder.pause(T0 + 10_000);
+  assert.equal(recorder.add({ t: T0 + 9_000, distance: 90, power: 200 }), true, "late sample before pause.from is kept");
+  assert.equal(recorder.add({ t: T0 + 10_500, distance: 90, power: 0 }), false, "sample during open pause is dropped");
+  recorder.resume(T0 + 30_000);
+  assert.equal(recorder.add({ t: T0 + 20_000, distance: 90, power: 0 }), false, "sample inside closed pause is dropped");
+  assert.equal(recorder.add({ t: T0 + 30_000, distance: 90, power: 200 }), true, "sample at resume is kept");
+  assert.equal(recorder.segments().length, 2);
+});
+
+test("summary leaves unmeasured gaps (> 5 s) out of average power and work", () => {
+  const recorder = new RideRecorder();
+  recorder.add({ t: T0, distance: 0, power: 100, speed: 8 });
+  recorder.add({ t: T0 + 1000, distance: 8, power: 100, speed: 8 });
+  recorder.add({ t: T0 + 301_000, distance: 2408, power: 200, speed: 8 });
+  recorder.add({ t: T0 + 302_000, distance: 2416, power: 200, speed: 8 });
+  const summary = recorder.summary();
+  assert.equal(summary.avgPower, 150, "5-minute unmeasured gap is not credited at 200 W");
+  assert.equal(summary.kilojoules, 0, "only measured work (300 J) is counted");
+});
+
+test("short pause inside a larger recording gap subtracts only the pause overlap", () => {
+  const recorder = new RideRecorder();
+  recorder.add({ t: T0, distance: 0, power: 100, speed: 8 });
+  recorder.add({ t: T0 + 1000, distance: 8, power: 100, speed: 8 });
+  recorder.pause(T0 + 60_000);
+  recorder.resume(T0 + 70_000);
+  recorder.add({ t: T0 + 301_000, distance: 2408, power: 200, speed: 8 });
+  recorder.add({ t: T0 + 302_000, distance: 2416, power: 200, speed: 8 });
+  // 302 s elapsed minus 10 s pause = 292 s (4:52), not 2 s!
+  assert.equal(recorder.summary().durationS, 292);
+  assert.equal(recorder.totals().durationS, 292);
+});
+
+test("TCX with splits uses measured work for Calories, matching TCX without splits across a gap", () => {
+  const recorder = new RideRecorder();
+  for (let i = 0; i <= 10; i += 1) recorder.add({ t: T0 + i * 1000, distance: i * 8, power: 150, speed: 8 });
+  for (let i = 310; i <= 320; i += 1) recorder.add({ t: T0 + i * 1000, distance: i * 8, power: 150, speed: 8 });
+  const split = { kind: "free", startIndex: 0, endIndex: recorder.samples.length - 1, startT: T0, endT: T0 + 320_000, durationS: 320, distanceM: 2560, avgPower: 150 };
+  const withoutSplits = recorder.toTcx();
+  const withSplits = recorder.toTcx({ splits: [split] });
+  assert.match(withoutSplits, /<Calories>3<\/Calories>/);
+  assert.match(withSplits, /<Calories>3<\/Calories>/, "5-minute gap is not credited as 48 kJ");
 });
