@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bayCrashAction, bayHour, bayQuality, isBayRoute, sameBayDrawing, slowBayAction, withoutLow } from "../../public/js/bay/bayRoute.js";
+import { bayCrashAction, bayHour, bayLevel, bayQuality, isBayRoute, sameBayDrawing, slowBayAction, withoutLow } from "../../public/js/bay/bayRoute.js";
 import { ClientMessages } from "../../public/js/net/protocol.js";
 
 test("the bay's island has seven routes", () => {
@@ -77,4 +77,18 @@ test("a rider asks for the people on foot only on the bay's island", () => {
   assert.ok(features("bay").includes("walkers"));
   assert.ok(features("the-climb").includes("walkers"));
   assert.ok(!features("cape-loop").includes("walkers"));
+});
+
+test("a level taken down on the islands counts there while the level is automatic", () => {
+  assert.equal(bayLevel({ level: "ultra", auto: true, lowered: "high" }), "high");
+});
+
+test("a level the rider picked counts on the islands too", () => {
+  assert.equal(bayLevel({ level: "ultra", auto: false, lowered: "medium" }), "ultra");
+});
+
+test("the islands never raise the level, and an unknown one changes nothing", () => {
+  assert.equal(bayLevel({ level: "low", auto: true, lowered: "medium" }), "low");
+  assert.equal(bayLevel({ level: "high", auto: true, lowered: null }), "high");
+  assert.equal(bayLevel({ level: "high", auto: true, lowered: "x" }), "high");
 });

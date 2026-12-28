@@ -79,7 +79,7 @@ import { joinAtMetres } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
-import { BAY_ROUTE_ID, bayCrashAction, isBayRoute, loadBayRide, loadBayWalk, sameBayDrawing, slowBayAction, withoutLow } from "./bay/bayRoute.js";
+import { BAY_ROUTE_ID, bayCrashAction, bayLevel, isBayRoute, loadBayRide, loadBayWalk, sameBayDrawing, slowBayAction, withoutLow } from "./bay/bayRoute.js";
 import { startPlace, walkStart, walkStartId } from "./bay/startPlace.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
 import { StravaClient, appLoginResult, asRider, stravaMessage } from "./net/strava.js";
@@ -251,6 +251,8 @@ const QUALITY_PROBE_WARMUP_S = 6;
 /** Seconds after the 3D view stops compiling or rebuilding that the probe still leaves out. */
 const QUALITY_PROBE_SETTLE_S = 2;
 const QUALITY_AUTO_KEY = "openride.qualityAuto";
+/** The automatic level taken down on the Bay Islands, for the rides there only (`bayLevel`). */
+const BAY_LEVEL_KEY = "openradlr.bayLevel";
 
 /**
  * The 3D renderer (Three.js) and the world builder, loaded on first use: the
@@ -318,6 +320,8 @@ async function syncLiveCinematic(on) {
 }
 /** The level the ride's world is built at: the stored one (Cinematic rides Ultra), or Ultra while `?quality=cinematic`. */
 const rideLevel = () => (LIVE_CINEMATIC ? "ultra" : qualityLevel(readSetting(QUALITY_KEY)));
+/** The same for `routeId`, which may be on the Bay Islands. */
+const levelOn = (routeId, level = rideLevel()) => (isBayRoute(routeId) ? bayLevel({ level, auto: readSetting(QUALITY_AUTO_KEY) === "1", lowered: readSetting(BAY_LEVEL_KEY) }) : level);
 const SEASON_PICKERS = ["biome-mode", "start-biome", "menu-biome"];
 /** The selects already shown as kit controls: a second ride on this page must not add a second control. */
 const upgradedSelects = new WeakSet();
@@ -456,6 +460,7 @@ function applyMenuViewSetting(kind, value) {
   if (kind === "view") writeSetting(VIEW_KEY, value);
   else if (kind === "graphics") {
     writeSetting(QUALITY_AUTO_KEY, value === "auto" ? "1" : "0");
+    writeSetting(BAY_LEVEL_KEY, "");
     writeSetting(QUALITY_KEY, value === "auto" ? deviceQuality() : graphicsValue(value));
   } else if (kind === "camera") writeSetting(CAMERA_KEY, value);
   else if (kind === "time") writeSetting(TIME_KEY, value);
@@ -756,7 +761,7 @@ async function walkInBay() {
       url: defaultServerUrl(),
       walker: { name: $("name").value.trim() || app.profile.name, routeId: route.id, look: myLookCode() ?? encodeLook(currentLook()) },
       routes: routesOf(app.info),
-      level: rideLevel(),
+      level: levelOn(route.id),
       touch: touchScreen(),
       timeMode,
       sound: () => audio.settings,
@@ -827,7 +832,7 @@ async function rebuildRideWorld(mode = null) {
   // The 3D view's box stays on screen under the overlay: the warm-up draws at its real size.
   $("world-wrap").hidden = false;
   $("ride-map").hidden = true;
-  const level = rideLevel();
+  const level = levelOn(app.routeFile?.id);
   const current = () => app.ride === ride && build === rideWorldBuild;
   let result = null;
   try {
@@ -1879,8 +1884,8 @@ function stepDownAfterCrash() {
   const auto = readSetting(QUALITY_AUTO_KEY) === "1";
   // The islands round the bay are ridden in 3D whatever view is stored, and look the same at every level on a phone.
   if (isBayRoute(readSetting(ROUTE_KEY))) {
-    const action = bayCrashAction({ crashed: marker, level: qualityLevel(stored), auto, touch: touchScreen() });
-    if (action?.level) writeSetting(QUALITY_KEY, action.level);
+    const action = bayCrashAction({ crashed: marker, level: levelOn(readSetting(ROUTE_KEY)), auto, touch: touchScreen() });
+    if (action?.level) writeSetting(BAY_LEVEL_KEY, action.level);
     if (action) app.crashNotice = action.level ? t("quality.crashStepDown", { level: t(GRAPHICS_LABELS[action.level]) }) : t("quality.crashBay");
     return;
   }
@@ -1964,7 +1969,7 @@ function slowOnBay(view) {
   app.slowBayRide = app.ride;
   const nextLevel = slowBayAction(view.quality, touchScreen());
   if (!nextLevel) return notify(t("quality.bayTooSlow"));
-  writeSetting(QUALITY_KEY, nextLevel);
+  writeSetting(BAY_LEVEL_KEY, nextLevel);
   app.perfLog?.event(performance.now(), `graphics ${view.quality} -> ${nextLevel} from the next ride`); // i18n-ok: a performance log line
   notify(t("quality.bayNext", { level: t(GRAPHICS_LABELS[nextLevel]) }));
 }
@@ -2161,7 +2166,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   const wants3d = isWebGl2Available() && (workout || isBayRoute(app.route.id) || viewModeOf(readSetting(VIEW_KEY)) === "3d");
   $("world-wrap").hidden = !wants3d;
   $("ride-map").hidden = wants3d;
-  const level = rideLevel();
+  const level = levelOn(app.route.id);
   let result;
   try {
     if (isBayRoute(app.route.id)) bayRide ??= await loadBayRide();
@@ -8642,6 +8647,7 @@ function setGraphics(choice) {
   if (!app.view3d) return;
   const automatic = choice === "auto";
   writeSetting(QUALITY_AUTO_KEY, automatic ? "1" : "0");
+  writeSetting(BAY_LEVEL_KEY, "");
   const level = automatic ? deviceQuality() : graphicsValue(choice);
   if (isCinematicChoice(level) && !cinematicRide()) notify(t("graphics.cinematicNote"));
   if (inBay() && withoutLow("bay", level)) notify(t("world.bayNoLow"));
@@ -8668,7 +8674,8 @@ function renderGraphicsChoice() {
 function setQuality(picked) {
   const view = app.view3d;
   // Live Cinematic rides Ultra (with `?quality=cinematic` whatever is picked: kept for the next ride without it).
-  const { stored, level: quality, rebuild } = graphicsSwitch({ picked, viewQuality: view.quality, cinematicOn: liveCinematicOn, asked: LIVE_CINEMATIC });
+  const { stored, level, rebuild } = graphicsSwitch({ picked, viewQuality: view.quality, cinematicOn: liveCinematicOn, asked: LIVE_CINEMATIC });
+  const quality = levelOn(app.routeFile?.id, level);
   // The bay has no Cinematic of its own, and some of its levels look the same: no new world for those.
   const changed = inBay() ? !sameBayDrawing(view.quality, quality, touchScreen()) : rebuild;
   if (inBay() && !changed) view.quality = quality;
