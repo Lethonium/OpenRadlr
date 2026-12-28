@@ -13,7 +13,8 @@ missing everywhere, also in the bay.
 
 - **Along every coast** what the bay has: seagrass meadows that move with the swell, stones with seaweed, sponges, urchins and
   anemones, pen shells, starfish, shells, and the fish that belong to them.
-- **Coral gardens:** a group of large boulders about every 60 m of coast, 15 to 110 m out, at 6 to 20 m depth. On them grow
+- **Coral gardens:** a group of large boulders about every 60 m of coast, 12 to 115 m out, at 5.5 to 15 m depth (deeper down the
+  water swallows the red). On them grow
   red and yellow sea fans and orange cup corals, and a swarm of orange anthias stands above them.
 - **Piers, moles and quays:** cup corals, sponges and seaweed on their walls below the water, sea fans further down.
 - **The dive walls of the bay's two small islands** get sea fans and cup corals. What already grows there stays where it is.
@@ -40,14 +41,15 @@ Nothing to collect and no text: it is there to be looked at.
 
 ## How
 
-- `life-reef.js`: `planCell(i, j, land)` says what is in a cell; it is pure and tested on the real ground. `Reef` keeps the
-  cells around the camera, gives them places in the pool, tells the fish about stones and corals, and keeps the solid
+- `reef-cells.js`: `planCell(i, j, land)` says what is in a cell; it is pure and tested on the real ground.
+- `reef-walls.js`: the faces of piers, quays and moles in the water, for what grows on them.
+- `life-reef.js`: `Reef` keeps the cells around the camera, gives them places in the pool, tells the fish about stones and corals, and keeps the solid
   boulders so that swimmers do not pass through them.
 - `life-sow.js`: how a stone and what grows on it are put together, shared by the bay and the cells.
 - `life-coral.js`: the shapes of sea fans, cup corals and jellyfish.
 - The seagrass no longer keeps a map of the whole bay (0.8 MB). It asks for the squares in view and remembers those around the
   camera, so it works everywhere, and the memory pays for the corals' shapes.
-- Fish: their places come and go with the cells. The swarm of golden fish that showed the way in the original game is not used
+- Fish: their places come and go with the cells. Groups settle out of sight, except in the moment someone comes into the water. The swarm of golden fish that showed the way in the original game is not used
   in OpenRadlr; the anthias take its place, also in the skins' texture.
 
 ## Done when
