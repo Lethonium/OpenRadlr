@@ -22,6 +22,8 @@ pub const CODE_SECONDS: i64 = 10 * 60;
 pub const CODE_ATTEMPTS: u32 = 5;
 /// How long a sign-in lasts.
 pub const SESSION_SECONDS: i64 = 180 * 24 * 3600;
+/// The longest wording version a consent can name.
+const MAX_TERMS_BYTES: usize = 64;
 /// How long a passkey or link challenge can be answered.
 pub const CHALLENGE_SECONDS: i64 = 5 * 60;
 /// Open passkey sign-in challenges held at once; the oldest gives way beyond this.
@@ -339,7 +341,7 @@ impl IdService {
             .riders(&account.id)?
             .into_iter()
             .map(|r: RiderInfo| {
-                json!({"rider_id": r.rider_id, "name": r.name, "linked_s": r.linked_s, "rides": r.rides, "snapshot_s": r.snapshot_s})
+                json!({"rider_id": r.rider_id, "name": r.name, "linked_s": r.linked_s, "rides": r.rides, "snapshot_s": r.snapshot_s, "heart_rate": r.heart_rate})
             })
             .collect();
         Ok(json!({
@@ -560,6 +562,21 @@ impl IdService {
         }
     }
 
+    /// Records the rider's consent to backing up their heart rate, to the wording `terms` (a version the client shows).
+    pub fn allow_heart_rate(&self, account: &Account, rider_id: &str, terms: &str) -> Result<()> {
+        self.own_rider(account, rider_id)?;
+        if terms.is_empty() || terms.len() > MAX_TERMS_BYTES {
+            return Err(IdError::BadRequest("bad_terms"));
+        }
+        Ok(self.store.allow_heart_rate(rider_id, terms, self.now())?)
+    }
+
+    /// Withdraws the consent and deletes the heart rate already backed up.
+    pub fn withdraw_heart_rate(&self, account: &Account, rider_id: &str) -> Result<()> {
+        self.own_rider(account, rider_id)?;
+        Ok(self.store.withdraw_heart_rate(rider_id)?)
+    }
+
     pub fn put_snapshot(&self, account: &Account, rider_id: &str, body: &Value) -> Result<()> {
         self.own_rider(account, rider_id)?;
         if !body.is_object() {
@@ -585,6 +602,12 @@ impl IdService {
         Ok(self.store.ride_ids(rider_id)?)
     }
 
+    /// The ids of the rider's deleted rides: other devices delete them too (ADR 0041).
+    pub fn deleted_ride_ids(&self, account: &Account, rider_id: &str) -> Result<Vec<String>> {
+        self.own_rider(account, rider_id)?;
+        Ok(self.store.deleted_ride_ids(rider_id)?)
+    }
+
     pub fn put_ride(&self, account: &Account, rider_id: &str, ride_id: &str, body: &Value) -> Result<()> {
         self.own_rider(account, rider_id)?;
         if !valid_ride_id(ride_id) {
@@ -593,13 +616,18 @@ impl IdService {
         if !body.is_object() {
             return Err(IdError::BadRequest("not_an_object"));
         }
+        // A deleted ride stays deleted: a device that missed the delete (or an older client
+        // that only uploads) would otherwise bring it back to every device.
+        if self.store.ride_deleted(rider_id, ride_id)? {
+            return Ok(());
+        }
         if self.store.ride(rider_id, ride_id)?.is_none() && self.store.ride_count(rider_id)? >= MAX_RIDES {
             return Err(IdError::Full("too_many_rides"));
         }
         let quota = self.settings.quota_bytes;
         if !self
             .store
-            .put_ride_within(&account.id, rider_id, ride_id, &body.to_string(), self.now(), quota)?
+            .put_ride_within(&account.id, rider_id, ride_id, body.clone(), self.now(), quota)?
         {
             return Err(IdError::Full("quota_exceeded"));
         }
@@ -609,6 +637,16 @@ impl IdService {
     pub fn ride(&self, account: &Account, rider_id: &str, ride_id: &str) -> Result<String> {
         self.own_rider(account, rider_id)?;
         self.store.ride(rider_id, ride_id)?.ok_or(IdError::NotFound)
+    }
+
+    /// Deletes one ride (the rider deleted it on a device) and remembers it as deleted;
+    /// deleting it again is fine, so a client can retry a delete it is unsure went through.
+    pub fn delete_ride(&self, account: &Account, rider_id: &str, ride_id: &str) -> Result<()> {
+        self.own_rider(account, rider_id)?;
+        if !valid_ride_id(ride_id) {
+            return Err(IdError::BadRequest("bad_ride_id"));
+        }
+        Ok(self.store.delete_ride(rider_id, ride_id, self.now())?)
     }
 }
 
@@ -1153,6 +1191,94 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_ride_is_backed_up_without_its_heart_rate() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        let ride = json!({"avgPower": 180, "avgHeartRate": 142, "splits": [{"avgPower": 170, "avgHeartRate": 138}]});
+        f.service.put_ride(&anna, &rider, "1", &ride).unwrap();
+        let stored: Value = serde_json::from_str(&f.service.ride(&anna, &rider, "1").unwrap()).unwrap();
+        assert_eq!(stored, json!({"avgPower": 180, "splits": [{"avgPower": 170}]}));
+    }
+
+    const HR_RIDE: &str =
+        r#"{"avgPower": 180, "avgHeartRate": 142, "splits": [{"avgPower": 170, "avgHeartRate": 138}]}"#;
+
+    fn stored(f: &testing::Fixture, account: &Account, rider: &str) -> Value {
+        serde_json::from_str(&f.service.ride(account, rider, "1").unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_rider_who_allows_it_backs_up_their_heart_rate() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.allow_heart_rate(&anna, &rider, "hr-1").unwrap();
+        let ride: Value = serde_json::from_str(HR_RIDE).unwrap();
+        f.service.put_ride(&anna, &rider, "1", &ride).unwrap();
+        assert_eq!(stored(&f, &anna, &rider), ride);
+    }
+
+    #[tokio::test]
+    async fn me_tells_which_riders_back_up_their_heart_rate() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        assert_eq!(f.service.me(&anna).unwrap()["riders"][0]["heart_rate"], json!(false));
+        f.service.allow_heart_rate(&anna, &rider, "hr-1").unwrap();
+        assert_eq!(f.service.me(&anna).unwrap()["riders"][0]["heart_rate"], json!(true));
+    }
+
+    #[tokio::test]
+    async fn withdrawing_deletes_the_stored_heart_rate_and_keeps_it_out() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.allow_heart_rate(&anna, &rider, "hr-1").unwrap();
+        f.service
+            .put_ride(&anna, &rider, "1", &serde_json::from_str(HR_RIDE).unwrap())
+            .unwrap();
+        f.service.withdraw_heart_rate(&anna, &rider).unwrap();
+        let without = json!({"avgPower": 180, "splits": [{"avgPower": 170}]});
+        assert_eq!(stored(&f, &anna, &rider), without);
+        f.service
+            .put_ride(&anna, &rider, "1", &serde_json::from_str(HR_RIDE).unwrap())
+            .unwrap();
+        assert_eq!(stored(&f, &anna, &rider), without);
+    }
+
+    #[tokio::test]
+    async fn consent_needs_the_wording_it_was_given_for() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        assert!(matches!(
+            f.service.allow_heart_rate(&anna, &rider, ""),
+            Err(IdError::BadRequest(_))
+        ));
+        assert!(matches!(
+            f.service.allow_heart_rate(&anna, &rider, &"x".repeat(65)),
+            Err(IdError::BadRequest(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn another_accounts_rider_cant_be_allowed_heart_rate() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let bert = f.sign_in("bert@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        assert!(matches!(
+            f.service.allow_heart_rate(&bert, &rider, "hr-1"),
+            Err(IdError::NotFound)
+        ));
+        assert!(matches!(
+            f.service.withdraw_heart_rate(&bert, &rider),
+            Err(IdError::NotFound)
+        ));
+    }
+
+    #[tokio::test]
     async fn another_accounts_rider_is_not_found() {
         let f = fixture();
         let anna = f.sign_in("anna@example.org").await.account;
@@ -1195,6 +1321,43 @@ mod tests {
         f.service
             .put_ride(&anna, &rider, "1", &json!({"pad": "y".repeat(250)}))
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_deleted_ride_is_no_longer_held_and_deleting_it_again_is_fine() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.put_ride(&anna, &rider, "1", &json!({"km": 20})).unwrap();
+        f.service.delete_ride(&anna, &rider, "1").unwrap();
+        f.service.delete_ride(&anna, &rider, "1").unwrap();
+        assert!(f.service.ride_ids(&anna, &rider).unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_deleted_ride_is_listed_as_deleted_and_not_stored_again() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.put_ride(&anna, &rider, "1", &json!({"km": 20})).unwrap();
+        f.service.delete_ride(&anna, &rider, "1").unwrap();
+        f.service.put_ride(&anna, &rider, "1", &json!({"km": 20})).unwrap();
+        assert!(f.service.ride_ids(&anna, &rider).unwrap().is_empty());
+        assert_eq!(f.service.deleted_ride_ids(&anna, &rider).unwrap(), vec!["1".to_owned()]);
+    }
+
+    #[tokio::test]
+    async fn another_accounts_ride_cannot_be_deleted() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let bert = f.sign_in("bert@example.org").await.account;
+        let rider = link(&f, &anna, &rider_key_pair(9)).unwrap();
+        f.service.put_ride(&anna, &rider, "1", &json!({"km": 20})).unwrap();
+        assert_eq!(
+            f.service.delete_ride(&bert, &rider, "1").unwrap_err(),
+            IdError::NotFound
+        );
+        assert_eq!(f.service.ride_ids(&anna, &rider).unwrap(), vec!["1".to_owned()]);
     }
 
     #[tokio::test]

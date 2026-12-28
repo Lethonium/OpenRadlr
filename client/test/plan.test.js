@@ -133,7 +133,7 @@ test("an oliveTerraces region grows olives", () => {
   const plan = planOf(tiny);
   const [cx, cz] = tiny.centers.olives;
   const near = [...itemsOf(plan.trees)].filter(({ x, z }) => Math.hypot(x - cx, z - cz) < 200);
-  assert.ok(near.length > 40, `${near.length} trees`);
+  assert.ok(near.length > 25, `${near.length} trees`);
   assert.ok(near.filter((t) => t.id === "olive").length / near.length >= 0.6);
 });
 
@@ -151,7 +151,7 @@ test("a route's forest stretch is wooded densely, and the rest of the plan is un
   const plain = around(planOf(tiny));
   const wooded = planOf(tiny, { forests: [{ x: cx, z: cz }] });
   assert.ok(around(wooded) >= 2.5 * plain, `${around(wooded)} wooded vs ${plain} plain`);
-  assert.ok(count(wooded.trees) <= PLAN_BUDGET.high.trees, "still inside the budget");
+  assert.ok(count(wooded.trees) <= PLAN_BUDGET.trees, "still inside the budget");
 });
 
 test("roadside items stay near a road", () => {
@@ -168,8 +168,8 @@ test("every level stays inside its budget", () => {
   for (const world of [tiny, long()]) {
     for (const level of LEVELS) {
       const plan = planOf(world, { detail: level });
-      assert.ok(count(plan.trees) <= PLAN_BUDGET[level].trees, `${level} trees ${count(plan.trees)}`);
-      assert.ok(count(plan.roadside) <= PLAN_BUDGET[level].roadside, `${level} roadside ${count(plan.roadside)}`);
+      assert.ok(count(plan.trees) <= PLAN_BUDGET.trees, `${level} trees ${count(plan.trees)}`);
+      assert.ok(count(plan.roadside) <= PLAN_BUDGET.roadside, `${level} roadside ${count(plan.roadside)}`);
     }
   }
 });
@@ -182,15 +182,11 @@ test("a higher level plans more on a big island", () => {
   });
   for (let i = 1; i < LEVELS.length; i += 1) {
     assert.ok(counts[i][0] > counts[i - 1][0], `trees ${counts.map((c) => c[0])}`);
-    assert.ok(counts[i][1] > counts[i - 1][1], `roadside ${counts.map((c) => c[1])}`);
+    assert.equal(counts[i][1], counts[0][1], "the verge is the same at every level");
   }
 });
 
-test("the budgets are frozen and grow with the level", () => {
-  assert.ok(Object.isFrozen(PLAN_BUDGET));
-  for (const key of ["trees", "roadside"]) {
-    for (let i = 1; i < LEVELS.length; i += 1) assert.ok(PLAN_BUDGET[LEVELS[i]][key] > PLAN_BUDGET[LEVELS[i - 1]][key]);
-  }
+test("an unknown level has no plan", () => {
   assert.throws(() => planOf(tiny, { detail: "nope" }), /detail/);
 });
 

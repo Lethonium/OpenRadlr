@@ -39,7 +39,7 @@ export function installNativeApp({ plugins = nativePlugins(), navigator: nav = g
   if (canShare) {
     const share = (files, title) => shareFiles(plugins, files, title);
     define(nav, "canShare", (data) => Array.isArray(data?.files) && data.files.length > 0);
-    define(nav, "share", ({ files = [], title } = {}) => share(files.map((file) => ({ blob: file, name: file.name })), title));
+    define(nav, "share", ({ files = [], title, url } = {}) => url ? openShareSheet(plugins.Share, { url, ...(title && { title }) }) : share(files.map((file) => ({ blob: file, name: file.name })), title));
   }
   const canSignIn = Boolean(plugins.WebAuth || (plugins.Browser && plugins.App));
   return {
@@ -136,8 +136,12 @@ export async function shareFiles({ Filesystem, Share }, files, title) {
     const { uri } = await Filesystem.writeFile({ path: name, data: await base64Of(blob), directory: "CACHE" });
     uris.push(uri);
   }
+  await openShareSheet(Share, { files: uris, ...(title && { title }) });
+}
+
+async function openShareSheet(Share, options) {
   try {
-    await Share.share({ files: uris, ...(title && { title }) });
+    await Share.share(options);
   } catch (error) {
     if (/cancel/i.test(error?.message ?? "")) throw Object.assign(new Error("Share canceled."), { name: "AbortError" }); // i18n-ok (an AbortError, never shown)
     throw error;

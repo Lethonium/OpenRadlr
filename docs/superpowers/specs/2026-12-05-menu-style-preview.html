@@ -379,7 +379,7 @@ input[type="range"] { width: 100%; accent-color: var(--m-accent); height: 32px; 
   .m-quick::before { content: ""; justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--m-line-strong); margin: -8px 0 -8px; }
   .m-screen:has(.m-page-head) .m-screen-head .m-display { display: none; }
   .m-screen-head .m-eyebrow, kbd, .m-screen-foot .m-hint, .m-stage-actions .m-rotate { display: none; }
-  .m-confirm { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; }
+  .m-confirm { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; padding-bottom: calc(var(--m-s5) + env(safe-area-inset-bottom)); }
 }
 @keyframes sheet { from { transform: translateY(30%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

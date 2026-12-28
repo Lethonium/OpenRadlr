@@ -710,6 +710,23 @@ test("the studio keeps the island circling, without a highlight or profile", asy
   assert.equal(log.views[0].camera.view, "island");
 });
 
+test("the island behind the menu draws only the frames its frame rate limit lets through", async () => {
+  const { stage, log } = fakeStage();
+  let frame = null;
+  stage.deps.requestFrame = (callback) => {
+    frame = callback;
+    return 1;
+  };
+  stage.deps.frameDue = (ms) => ms % 2 === 0;
+  await stage.select(listed, "rolling-hills");
+  log.builds[0].resolve();
+  await settle();
+  frame(16);
+  frame(17);
+  frame(18);
+  assert.equal(log.frames, 2);
+});
+
 test("the stage uses the gym's lens while the camera circles the gym", async () => {
   const { stage, log } = fakeStage();
   const withWorkout = [...listed, { id: "workout", name: "Workout", kind: "workout" }];
@@ -1078,4 +1095,22 @@ test("an island still building when the menu turns 3D off is never shown", async
   await settle();
   assert.equal(log.views.length, 0);
   assert.equal(log.world.includes(true), false);
+});
+
+test("switching riders drops the local route from the preview and disposes its world", async () => {
+  const { stage, log } = fakeStage();
+  const local = { id: "rolling-hills", local: true };
+  await stage.select([local], local.id);
+  log.builds[0].resolve();
+  await Promise.resolve();
+  assert.equal(stage.viewRouteId, local.id);
+  await stage.select([], null);
+  assert.equal(log.views[0].disposed, true);
+  assert.deepEqual(log.routes.at(-1).routes, []);
+});
+
+test("a later climb leaves the flat first section of an open road uncoloured", () => {
+  const route = new RouteGeometry({ loop: false, points: [[0, 0, 0], [1000, 0, 0]], markers: [{ type: "climb", distance: 400, length: 200 }] });
+  assert.deepEqual(highlightColor(route, 300), HIGHLIGHT.route);
+  assert.deepEqual(highlightColor(route, 450), HIGHLIGHT.climb);
 });

@@ -101,6 +101,8 @@ services:
         PUBLIC_PRIVACY_URL: ${OPENRADLR_PRIVACY_URL:-}
         PUBLIC_IMPRINT_URL: ${OPENRADLR_LANDING_IMPRINT_URL:-}
         PUBLIC_PLAUSIBLE_DOMAIN: ${OPENRADLR_LANDING_PLAUSIBLE_DOMAIN:-}
+        # Footer link "Listed on Smart Trainer Apps". `-` (not `:-`): set it empty to remove the link.
+        PUBLIC_SMARTTRAINERAPPS_URL: ${OPENRADLR_LANDING_SMARTTRAINERAPPS_URL-https://smarttrainerapps.com/apps/openradlr/}
         # Same script as the app, so one setting covers both.
         PUBLIC_PLAUSIBLE_SCRIPT: ${OPENRADLR_ANALYTICS_SCRIPT:-}
     image: openradlr-landing:${OPENRADLR_IMAGE_TAG:-local}

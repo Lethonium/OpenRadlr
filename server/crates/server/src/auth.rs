@@ -10,13 +10,17 @@
 //! | `GET /api/me`                  | The connected account, or 401                 |
 //! | `POST /api/strava/upload`      | Upload a TCX ride (body), `?name=` optional   |
 //! | `GET /api/strava/upload/{id}`  | Whether Strava finished processing it         |
+//!
+//! All but the callback take `?rider=<id>`: which rider of a shared browser asks (#113). Each one has
+//! their own session cookie; without the id it is the first rider's (see [`session_cookie`]).
 
 use crate::guard::Slots;
 use crate::http::AppState;
 use crate::session_store::SessionStore;
 use crate::strava::{
-    authorize_url, cookie, cookie_value, login_result_url, scope_allows_upload, Account, Accounts, AppLogins,
-    StravaConfig, APP_ID_COOKIE, APP_LOGIN_COOKIE, SESSION_COOKIE, SESSION_SECONDS, STATE_COOKIE, STATE_SECONDS,
+    authorize_url, cookie, cookie_value, has_session_room, login_result_url, scope_allows_upload, session_cookie,
+    Account, Accounts, AppLogins, StravaConfig, APP_ID_COOKIE, APP_LOGIN_COOKIE, RIDER_COOKIE, SESSION_SECONDS,
+    STATE_COOKIE, STATE_SECONDS,
 };
 use crate::strava_api;
 use axum::extract::{Path, Query, State};
@@ -62,10 +66,9 @@ impl Strava {
         })
     }
 
-    /// The account behind the request's session cookie.
-    pub fn account(&self, headers: &HeaderMap) -> Option<(String, Account)> {
-        let cookies = headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok());
-        let session = cookie_value(cookies, SESSION_COOKIE)?.to_owned();
+    /// The account behind the session cookie of `who`.
+    pub fn account(&self, headers: &HeaderMap, who: &RiderQuery) -> Option<(String, Account)> {
+        let session = cookie_value(cookies(headers), &who.session_cookie()?)?.to_owned();
         let account = self.accounts.get(&session, now_s())?;
         Some((session, account))
     }
@@ -79,6 +82,24 @@ impl Strava {
         self.accounts.update_tokens(account.athlete_id, &token);
         Ok(token.access_token)
     }
+}
+
+/// Which rider of the browser asks; none is the first one.
+#[derive(Debug, Default, Deserialize)]
+pub struct RiderQuery {
+    pub rider: Option<String>,
+}
+
+impl RiderQuery {
+    /// The name of this rider's session cookie, None for an invalid id.
+    fn session_cookie(&self) -> Option<String> {
+        session_cookie(self.rider.as_deref())
+    }
+}
+
+/// All `Cookie` header values.
+fn cookies(headers: &HeaderMap) -> impl Iterator<Item = &str> {
+    headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok())
 }
 
 pub fn now_s() -> i64 {
@@ -99,16 +120,31 @@ fn not_configured() -> Response {
     )
 }
 
+fn bad_rider() -> Response {
+    error(StatusCode::BAD_REQUEST, "bad_rider", "invalid rider id")
+}
+
 #[derive(Debug, Deserialize)]
 pub struct LoginQuery {
     /// An app login's id: the login ends in the app (see [`AppLogins`]).
     pub app: Option<String>,
 }
 
-pub async fn login(State(state): State<AppState>, Query(query): Query<LoginQuery>) -> Response {
+pub async fn login(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<LoginQuery>,
+    Query(who): Query<RiderQuery>,
+) -> Response {
     let Some(strava) = state.strava.as_deref() else {
         return not_configured();
     };
+    let Some(session_name) = who.session_cookie() else {
+        return bad_rider();
+    };
+    if !has_session_room(cookies(&headers), &session_name) {
+        return Redirect::to(&login_result_url(false, "too_many", None)).into_response();
+    }
     let oauth_state = strava.accounts.new_state(now_s());
     let secure = strava.secure_cookies;
     let app_id = query.app.filter(|id| strava.app_logins.is_pending(id, now_s()));
@@ -124,6 +160,14 @@ pub async fn login(State(state): State<AppState>, Query(query): Query<LoginQuery
                 match &app_id {
                     Some(id) => cookie(APP_ID_COOKIE, id, "/auth/strava", STATE_SECONDS, secure),
                     None => cookie(APP_ID_COOKIE, "", "/auth/strava", 0, secure),
+                },
+            ),
+            // Always written too, so the first rider's login after another one's is the first rider's.
+            (
+                header::SET_COOKIE,
+                match &who.rider {
+                    Some(id) => cookie(RIDER_COOKIE, id, "/auth/strava", STATE_SECONDS, secure),
+                    None => cookie(RIDER_COOKIE, "", "/auth/strava", 0, secure),
                 },
             ),
         ]),
@@ -148,10 +192,7 @@ pub async fn callback(
     let Some(strava) = state.strava.as_deref() else {
         return not_configured();
     };
-    let cookie_of = |name| {
-        let cookies = headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok());
-        cookie_value(cookies, name).map(str::to_owned)
-    };
+    let cookie_of = |name| cookie_value(cookies(&headers), name).map(str::to_owned);
     let app_id = cookie_of(APP_ID_COOKIE).filter(|id| !id.is_empty());
     let back = |result: &str| Redirect::to(&login_result_url(app_id.is_some(), result, None)).into_response();
     // The rider pressed "Cancel" on Strava.
@@ -165,6 +206,10 @@ pub async fn callback(
     if !same_browser || !strava.accounts.take_state(&oauth_state, now_s()) {
         return back("expired");
     }
+    let rider = cookie_of(RIDER_COOKIE).filter(|id| !id.is_empty());
+    let Some(session_name) = session_cookie(rider.as_deref()) else {
+        return back("failed");
+    };
 
     let token = match strava_api::exchange_code(&strava.http, &strava.config, &code).await {
         Ok(token) => token,
@@ -198,14 +243,15 @@ pub async fn callback(
         )
             .into_response();
     }
-    // Two Set-Cookie headers: a plain header array would keep only the last one.
+    // Several Set-Cookie headers: a plain header array would keep only the last one.
     (
         AppendHeaders([
             (
                 header::SET_COOKIE,
-                cookie(SESSION_COOKIE, &session, "/", SESSION_SECONDS, secure),
+                cookie(&session_name, &session, "/", SESSION_SECONDS, secure),
             ),
             (header::SET_COOKIE, clear_state),
+            (header::SET_COOKIE, cookie(RIDER_COOKIE, "", "/auth/strava", 0, secure)),
         ]),
         back("connected"),
     )
@@ -219,10 +265,20 @@ pub struct AppLoginResponse {
 }
 
 /// The app starts a login: the secret stays in its web view, the id goes to the sign-in sheet.
-pub async fn app_login(State(state): State<AppState>) -> Response {
+pub async fn app_login(State(state): State<AppState>, headers: HeaderMap, Query(who): Query<RiderQuery>) -> Response {
     let Some(strava) = state.strava.as_deref() else {
         return not_configured();
     };
+    let Some(session_name) = who.session_cookie() else {
+        return bad_rider();
+    };
+    if !has_session_room(cookies(&headers), &session_name) {
+        return error(
+            StatusCode::CONFLICT,
+            "too_many_riders",
+            "too many riders on this device are connected to Strava",
+        );
+    }
     let (id, secret) = strava.app_logins.start(now_s());
     (
         [(
@@ -249,12 +305,19 @@ pub struct ClaimRequest {
 }
 
 /// Back in the app: the web view trades its secret and the ticket for the session cookie.
-pub async fn app_claim(State(state): State<AppState>, headers: HeaderMap, Json(claim): Json<ClaimRequest>) -> Response {
+pub async fn app_claim(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(who): Query<RiderQuery>,
+    Json(claim): Json<ClaimRequest>,
+) -> Response {
     let Some(strava) = state.strava.as_deref() else {
         return not_configured();
     };
-    let cookies = headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok());
-    let session = cookie_value(cookies, APP_LOGIN_COOKIE)
+    let Some(session_name) = who.session_cookie() else {
+        return bad_rider();
+    };
+    let session = cookie_value(cookies(&headers), APP_LOGIN_COOKIE)
         .and_then(|secret| strava.app_logins.claim(secret, &claim.ticket, now_s()));
     let Some(session) = session else {
         return error(StatusCode::NOT_FOUND, "no_login", "no finished Strava login to claim");
@@ -265,7 +328,7 @@ pub async fn app_claim(State(state): State<AppState>, headers: HeaderMap, Json(c
         AppendHeaders([
             (
                 header::SET_COOKIE,
-                cookie(SESSION_COOKIE, &session, "/", SESSION_SECONDS, secure),
+                cookie(&session_name, &session, "/", SESSION_SECONDS, secure),
             ),
             (
                 header::SET_COOKIE,
@@ -276,18 +339,21 @@ pub async fn app_claim(State(state): State<AppState>, headers: HeaderMap, Json(c
         .into_response()
 }
 
-pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Response {
+pub async fn logout(State(state): State<AppState>, headers: HeaderMap, Query(who): Query<RiderQuery>) -> Response {
     let Some(strava) = state.strava.as_deref() else {
         return not_configured();
     };
-    if let Some((session, _)) = strava.account(&headers) {
+    let Some(session_name) = who.session_cookie() else {
+        return bad_rider();
+    };
+    if let Some((session, _)) = strava.account(&headers, &who) {
         strava.accounts.remove(&session);
     }
     (
         StatusCode::NO_CONTENT,
         [(
             header::SET_COOKIE,
-            cookie(SESSION_COOKIE, "", "/", 0, strava.secure_cookies),
+            cookie(&session_name, "", "/", 0, strava.secure_cookies),
         )],
     )
         .into_response()
@@ -300,11 +366,11 @@ pub struct MeResponse {
     pub can_upload: bool,
 }
 
-pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> Response {
+pub async fn me(State(state): State<AppState>, headers: HeaderMap, Query(who): Query<RiderQuery>) -> Response {
     let Some(strava) = state.strava.as_deref() else {
         return not_configured();
     };
-    match strava.account(&headers) {
+    match strava.account(&headers, &who) {
         Some((_, account)) => Json(MeResponse {
             athlete_id: account.athlete_id,
             name: account.name,
@@ -328,12 +394,13 @@ pub async fn upload(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(query): Query<UploadQuery>,
+    Query(who): Query<RiderQuery>,
     body: axum::body::Bytes,
 ) -> Response {
     let Some(strava) = state.strava.as_deref() else {
         return not_configured();
     };
-    let Some((_, account)) = strava.account(&headers) else {
+    let Some((_, account)) = strava.account(&headers, &who) else {
         return error(
             StatusCode::UNAUTHORIZED,
             "not_connected",
@@ -395,11 +462,16 @@ pub async fn upload(
     }
 }
 
-pub async fn upload_status(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<u64>) -> Response {
+pub async fn upload_status(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<u64>,
+    Query(who): Query<RiderQuery>,
+) -> Response {
     let Some(strava) = state.strava.as_deref() else {
         return not_configured();
     };
-    let Some((_, account)) = strava.account(&headers) else {
+    let Some((_, account)) = strava.account(&headers, &who) else {
         return error(
             StatusCode::UNAUTHORIZED,
             "not_connected",

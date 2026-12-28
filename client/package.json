@@ -1,6 +1,6 @@
 {
   "name": "openradlr-client",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "OpenRadlr browser client (proof of concept): Web Bluetooth trainers and a 2D map view.",
   "license": "AGPL-3.0-or-later",
@@ -25,6 +25,7 @@
     "eslint": "^10.15.0",
     "fast-check": "^4.10.2",
     "globals": "^17.14.0",
+    "meshoptimizer": "1.3.0",
     "playwright": "^1.65.1"
   },
   "dependencies": {

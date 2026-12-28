@@ -293,8 +293,32 @@ test("sleighRide: a record without a look, with none kept, or with an unreadable
   no("sleighRide", [ride({ look: "zzz" })]);
 });
 
+test("estimated power earns no achievement live or from history", () => {
+  const estimated = { device: "hr", measured: false, distanceM: 100_000 };
+  assert.deepEqual(watchWith([]).update(live(estimated), NOW), []);
+  assert.deepEqual(earnedNow({ records: [ride(estimated)] }), []);
+});
+
 test("a paddle ride counts for no achievement but Thumb Warrior", () => {
   assert.deepEqual(earnedNow({ records: [ride({ device: "paddle", measured: false, distanceM: 100_000 })], summits: [], lemons: 0, routes: null }), ["thumbWarrior"]);
 });
 test("an older ride without a device still counts", () => yes("firstRide", [ride({ device: undefined })]));
 test("a live paddle ride shows no achievement but Thumb Warrior", () => assert.deepEqual(watchWith([]).update(live({ device: "paddle" }), NOW), ["thumbWarrior"]));
+
+test("an achievement another device earned, read in again, is not reported as new", () => {
+  const storage = memory();
+  const watch = watchWith([], storage);
+  saveAchievements(storage, { earned: { firstRide: BASE } });
+  watch.reload();
+  assert.deepEqual(watch.update(live(), NOW), []);
+  assert.equal(loadAchievements(storage).earned.firstRide, BASE);
+});
+
+test("reading in again keeps what was earned here", () => {
+  const storage = memory();
+  const watch = watchWith([], storage);
+  assert.deepEqual(watch.update(live(), NOW), ["firstRide"]);
+  saveAchievements(storage, { earned: {} });
+  watch.reload();
+  assert.deepEqual(watch.update(live(), NOW + 1), []);
+});

@@ -67,4 +67,24 @@ export const GRASS_VERTEX_BLADE = `
 export const GRASS_FRAGMENT_HEAD = "uniform float uGlow; uniform vec3 uSunDirV; uniform vec3 uSunCol; varying vec3 vGCol; varying float vGY;\n"; // i18n-ok
 
 export const GRASS_EMISSIVE = `#include <emissivemap_fragment>
-  totalEmissiveRadiance += vGCol*uGlow*vGY; { float bl = pow(max(dot(normalize(-vViewPosition), uSunDirV), 0.0), 3.0); totalEmissiveRadiance += vGCol*uSunCol*bl*vGY*1.2; }`;
+  totalEmissiveRadiance += vGCol*uGlow*vGY; { float bl = pow(max(dot(normalize(-vViewPosition), uSunDirV), 0.0), 3.0); totalEmissiveRadiance += vGCol*uSunCol*bl*vGY*uGlow*12.0; }`;
+
+/**
+ * The vertex shader for strips of blades: a strip stands in a direction of its own (turned towards the camera, the
+ * meadow would never be still), its foot follows the ground along its width, and it is lit as flat grass. Seen from high above (the drone, the start menu) upright
+ * strips would be thin lines: they shrink into the ground, which has the grass's own pattern.
+ */
+export const stripVertex = (vertexShader) =>
+  `varying vec2 vStrip; uniform float uBlades;\n${vertexShader
+    .replace("float ang = rnd*6.2831853;", "float ang = rnd*6.2831853; vStrip = vec2((position.x + 0.5)*uBlades + fract(rnd*97.0), position.y);") // i18n-ok (GLSL)
+    .replace("gPos = vec3(p.x, hS(p) - 0.03, p.y) + r;", "gPos = vec3(p.x, hS(p + xa.xz*lp.x) - 0.03, p.y) + r;") // i18n-ok (GLSL)
+    .replace("lp.y *= hgt;", "lp.y *= hgt*(1.0 - smoothstep(6.0, 14.0, uCam.y - hS(p)));") // i18n-ok (GLSL)
+    .replace("xa*position.x*1.2", "xa*(fract(rnd*9.7) - 0.5)*0.5")}`; // i18n-ok (GLSL)
+
+export const STRIP_FRAGMENT_HEAD = "varying vec2 vStrip; uniform sampler2D uBladeMap;\n"; // i18n-ok (GLSL)
+
+/** Cuts the blades out of a strip and shades them, by their picture (bladePicture.js). */
+export const STRIP_FRAGMENT = `
+  { vec4 blade = texture2D(uBladeMap, vStrip);
+    if (blade.a < 0.5) discard;
+    diffuseColor.rgb *= blade.r*vec3(0.92, 1.0, 0.95); }`;

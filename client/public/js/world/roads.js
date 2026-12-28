@@ -319,8 +319,10 @@ export const JUNCTION_LIFT = -0.07;
  * How far from a junction the ploughed banks flatten out, and over what
  * distance they fade back in. Without this, each road's raised snow shoulder
  * runs straight across the other roads' asphalt where they meet.
+ * The tightest Valley turn runs 14 m from the node at its midpoint.
+ * Allow for the width of the road on the inside of that curve.
  */
-export const JUNCTION_BANK_CLEAR = 6.5;
+export const JUNCTION_BANK_CLEAR = 19;
 export const JUNCTION_BANK_FADE = 4;
 
 /**

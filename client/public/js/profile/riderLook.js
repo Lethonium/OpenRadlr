@@ -66,6 +66,7 @@ export const LOOK_SLOTS = Object.freeze({
   frame: { group: "bike", colour: true, options: [...free(...PALETTE), earned(GOLD, "km1000")] },
   frameAccent: { group: "bike", colour: true, options: free(...PALETTE) },
   trailer: { group: "bike", options: [...free("none"), earned("sleigh", "sleighRide")] },
+  body: { group: "body", options: free("man", "woman") },
 });
 
 const SLOT_NAMES = Object.keys(LOOK_SLOTS);
@@ -81,12 +82,26 @@ export const isUnlocked = (option, earnedIds = {}) => !option.unlock || Boolean(
 
 const clampHeight = (cm) => Math.min(HEIGHT_CM[1], Math.max(HEIGHT_CM[0], Math.round(cm)));
 
-/** A choice of only unlocked pieces, drawn from `rng`; height around 1.76 m. */
-export function randomChoice(earnedIds, rng) {
+/** The body of a look or code from before there was a choice. */
+const BODY_BEFORE = "man";
+/** How likely a rider who never picked a look wears sunglasses. */
+const ROLLED_GLASSES = 0.9;
+
+/**
+ * A choice of only unlocked pieces, drawn from `rng`; height around 1.76 m.
+ * @param {Record<string, number>} earnedIds
+ * @param {() => number} rng
+ * @param {{glasses?: number}} [odds] how likely sunglasses are (even by default)
+ */
+export function randomChoice(earnedIds, rng, { glasses = 0.5 } = {}) {
   const choice = {};
   for (const [slot, { options, range }] of Object.entries(LOOK_SLOTS)) {
     if (range) {
       choice[slot] = clampHeight(162 + rng() * 28);
+      continue;
+    }
+    if (slot === "glasses") {
+      choice[slot] = rng() < 1 - glasses ? "off" : "on";
       continue;
     }
     const open = options.filter((option) => isUnlocked(option, earnedIds));
@@ -96,11 +111,14 @@ export function randomChoice(earnedIds, rng) {
 }
 
 /** The look a rider gets before they pick one: free pieces only, the same for the same seed. */
-export const rolledChoice = (seed) => randomChoice({}, seededRandom(Math.imul(seed | 0, 2654435761) >>> 0));
+export const rolledChoice = (seed) => randomChoice({}, seededRandom(Math.imul(seed | 0, 2654435761) >>> 0), { glasses: ROLLED_GLASSES });
 
-/** `choice` with every slot filled (from the seed's rolled look) and every locked piece swapped for the slot's first option. */
+/**
+ * `choice` with every slot filled (from the seed's rolled look) and every locked piece swapped for the slot's first
+ * option. A look kept from before there were bodies stays a man: it is not guessed.
+ */
 export function sanitizeLook(choice, earnedIds, seed = 1) {
-  const fallback = rolledChoice(seed);
+  const fallback = choice ? { ...rolledChoice(seed), body: BODY_BEFORE } : rolledChoice(seed);
   const clean = {};
   for (const [slot, { options, range }] of Object.entries(LOOK_SLOTS)) {
     const value = choice?.[slot];
@@ -154,6 +172,8 @@ export function decodeLook(code) {
  */
 export function lookFromChoice(choice, base) {
   const look = { ...base, classic: choice.style === "classic" };
+  // A choice without a body is from before there were any; no choice at all (only a tan) keeps the base's.
+  if (Object.keys(choice).length) look.body = choice.body ?? BODY_BEFORE;
   const copy = ["skin", "hair", "hairStyle", "kit", "pattern", "primary", "secondary", "accent", "shorts", "socks", "sockHeight", "shoes", "helmetStyle", "helmet", "bike", "frame", "frameAccent"];
   for (const key of copy) if (choice[key] !== undefined) look[key] = choice[key];
   look.trailer = choice.trailer === "sleigh" ? "sleigh" : null;

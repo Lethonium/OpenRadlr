@@ -7,6 +7,8 @@
  * seconds whatever the sample interval was.
  */
 
+import { ZONE_EDGES, zoneFor } from "./workout.js";
+
 /** Durations of the power curve, in seconds. */
 export const CURVE_DURATIONS = [5, 15, 60, 180, 300, 480, 720, 1200, 1800, 3600];
 /** Power spikes (a bad sensor reading) count as at most this many watts. */
@@ -63,6 +65,23 @@ export function measuredPowerWork(samples, pauses = []) {
     }
   }
   return { joules, measuredS, avgPower: measuredS > 0 ? Math.round(joules / measuredS) : 0 };
+}
+
+/**
+ * Seconds ridden in each power zone (1–6), leaving out pauses, gaps and samples without a power;
+ * null without an FTP or without any recorded time.
+ * @returns {?number[]}
+ */
+export function timeInZones(samples, pauses, ftp) {
+  if (!(ftp > 0)) return null;
+  const zones = Array(ZONE_EDGES.length + 1).fill(0);
+  for (let i = 1; i < samples.length; i += 1) {
+    const [from, to] = [samples[i - 1], samples[i]];
+    const dtS = (to.t - from.t) / 1000;
+    if (!Number.isFinite(from.power) || !(dtS > 0 && dtS <= MAX_GAP_S) || spansPause(from, to, pauses)) continue;
+    zones[zoneFor(from.power / ftp) - 1] += dtS;
+  }
+  return zones.some((seconds) => seconds > 0) ? zones : null;
 }
 
 /** The samples split at closed pauses and at gaps over MAX_GAP_S. */

@@ -1,7 +1,8 @@
 /**
  * The house facades as one texture: per house style a window bay, a bay with shutters per shutter colour, a plain
  * wall, a door and a roof, drawn by code (typed arrays, no canvas, deterministic, so node builds it too). Detail
- * without depth lives here instead of in triangles (asset pass, 2026-12-01).
+ * lives here instead of in triangles (asset pass, 2026-12-01): every painted part has a depth, and the shade that
+ * depth throws (a window set into its wall, a sill, shutters, beams) is baked into the colours.
  *
  * The alpha channel says how much of a texel takes the vertex colour (the house's plaster or roof colour): 255 for
  * plaster, stone and tiles, 0 for glass, frames, shutters, sills, beams and doors, which keep their painted colour.
@@ -56,6 +57,10 @@ export const SURFACES = (() => {
 
 /** Barn doors (boards tinted by the vertex colour, frame and cross brace painted): with light or dark trim. */
 export const BARN_DOORS = Object.freeze({ light: SURFACES.metal.tile + 1, dark: SURFACES.metal.tile + 2 });
+/** A door leaf tinted by the vertex colour, in a painted frame (`CROP`ped like a style's own door). */
+export const DOOR_LEAF = BARN_DOORS.dark + 1;
+/** A strip of corner stones, long and short in turn, over tinted plaster: its tile and the metres it covers. */
+export const QUOINS = Object.freeze({ tile: DOOR_LEAF + 1, width: 0.55, height: 2.56 });
 const BARN_TRIM = Object.freeze({ light: "#efe9df", dark: "#7a5a3c" });
 /** Metres a barn door tile covers. */
 const BARN_DOOR = [2.5, 4];
@@ -73,26 +78,59 @@ export function tileRect(index) {
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-/** A painter over the atlas data for one tile: `rect` and `set` take metres from the tile's bottom left. */
+/** How far each painted part stands out of its wall (metres, negative: set back), which `relief` bakes the shade from. */
+const LIFT = Object.freeze({ frame: -0.06, bar: -0.1, glass: -0.17, sill: 0.12, shutter: 0.06, beam: 0.035, quoin: 0.05, mortar: -0.03, architrave: 0.05, door: -0.12 });
+/** The baked shade: how steep the light falls (metres down a metre out), how dark its shadows and hollows get. */
+const SUNFALL = 0.9;
+const SHADOW = 0.42;
+const HOLLOW = 1.5;
+
+/** A painter over the atlas data for one tile: `rect` and `put` take metres and texels from the tile's bottom left. */
 function tilePainter(data, index, metres) {
   const { size, tile, grid } = ATLAS;
   const [x0, y0] = [(index % grid) * tile, Math.floor(index / grid) * tile];
   const [sx, sy] = [tile / metres[0], tile / metres[1]];
-  const put = (x, y, colour, alpha) => {
+  const lifts = new Float32Array(tile * tile);
+  const put = (x, y, colour, alpha, lift = 0) => {
     if (x < 0 || y < 0 || x >= tile || y >= tile) return;
     data.set([colour[0], colour[1], colour[2], alpha], ((y0 + y) * size + x0 + x) * 4);
+    lifts[y * tile + x] = lift;
+  };
+  const liftAt = (x, y) => lifts[Math.min(tile - 1, Math.max(0, y)) * tile + Math.min(tile - 1, Math.max(0, x))];
+  /** Light left on a texel: less in the shadow of what stands out above it, and in hollows beside higher parts. */
+  const lightAt = (x, y) => {
+    const own = liftAt(x, y);
+    let shadow = 0;
+    for (let d = 1; d <= 12; d += 1) shadow = Math.max(shadow, Math.min(1, (liftAt(x, y + d) - own - (d / sy) * SUNFALL) / 0.03));
+    let hollow = 0;
+    for (const reach of [2, 5]) {
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) hollow += Math.max(0, liftAt(x + i * reach, y + j * reach) - own) / 8;
+    }
+    // An upper edge catches the light.
+    const edge = own - liftAt(x, y + 1) > 0.02 ? 1.1 : 1;
+    return (1 - SHADOW * shadow) * Math.max(0.6, 1 - HOLLOW * hollow) * edge;
   };
   return {
     tile,
     put,
     /** Fills a rectangle centred at (cx, cy) metres, `w` x `h` metres, with `shade(x, y)` texels (0..1 inside it). */
-    rect(cx, cy, w, h, colour, alpha, shade = () => 1) {
+    rect(cx, cy, w, h, colour, alpha, shade = () => 1, lift = 0) {
       const [left, right] = [Math.round((cx - w / 2) * sx), Math.round((cx + w / 2) * sx)];
       const [bottom, top] = [Math.round((cy - h / 2) * sy), Math.round((cy + h / 2) * sy)];
       for (let y = bottom; y < top; y += 1) {
         for (let x = left; x < right; x += 1) {
           const k = shade((x - left) / Math.max(1, right - left - 1), (y - bottom) / Math.max(1, top - bottom - 1));
-          put(x, y, colour.map((c) => Math.max(0, Math.min(255, Math.round(c * k)))), alpha);
+          put(x, y, colour.map((c) => Math.max(0, Math.min(255, Math.round(c * k)))), alpha, lift);
+        }
+      }
+    },
+    /** Bakes the light and shade of the parts' depths into the tile's colours. */
+    relief() {
+      for (let y = 0; y < tile; y += 1) {
+        for (let x = 0; x < tile; x += 1) {
+          const light = lightAt(x, y);
+          const at = ((y0 + y) * size + x0 + x) * 4;
+          for (let c = at; c < at + 3; c += 1) data[c] = Math.min(255, Math.round(data[c] * light));
         }
       }
     },
@@ -113,7 +151,7 @@ function surface(paint, style, random, metres) {
         for (let y = bottom; y < top; y += 1) {
           for (let i = x; i < x + width; i += 1) {
             const mortar = y === bottom || i === x;
-            put(i, y, mortar ? [150, 145, 135] : [grey, grey, grey].map((g) => g + (random() - 0.5) * 10), 255);
+            put(i, y, mortar ? [150, 145, 135] : [grey, grey, grey].map((g) => g + (random() - 0.5) * 10), 255, mortar ? LIFT.mortar : 0);
           }
         }
         x += width;
@@ -131,8 +169,8 @@ function surface(paint, style, random, metres) {
   if (style.beams) {
     const beam = rgb(style.beams);
     const grain = (x, y) => 0.85 + 0.15 * Math.sin(y * 9 + x * 2);
-    for (const x of [0, metres[0]]) paint.rect(x, metres[1] / 2, 0.28, metres[1], beam, 0, grain);
-    paint.rect(metres[0] / 2, 0.12, metres[0], 0.24, beam, 0, grain);
+    for (const x of [0, metres[0]]) paint.rect(x, metres[1] / 2, 0.28, metres[1], beam, 0, grain, LIFT.beam);
+    paint.rect(metres[0] / 2, 0.12, metres[0], 0.24, beam, 0, grain, LIFT.beam);
   }
 }
 
@@ -140,27 +178,38 @@ function surface(paint, style, random, metres) {
 function windowIn(paint, style, shutter) {
   const { x, y, glass, frame, sill } = WINDOW;
   const frameColour = rgb(style.frame);
-  paint.rect(x, y, frame[0], frame[1], frameColour, 0);
-  paint.rect(x, y, glass[0], glass[1], GLASS, 0, (u, v) => 0.75 + 0.45 * v * v + (u + v > 1.1 && u + v < 1.3 ? 0.35 : 0));
+  paint.rect(x, y, frame[0], frame[1], frameColour, 0, undefined, LIFT.frame);
+  paint.rect(x, y, glass[0], glass[1], GLASS, 0, (u, v) => 0.75 + 0.45 * v * v + (u + v > 1.1 && u + v < 1.3 ? 0.35 : 0), LIFT.glass);
   if (style.cross) {
-    paint.rect(x, y, 0.07, glass[1], frameColour, 0);
-    paint.rect(x, y + 0.12, glass[0], 0.07, frameColour, 0);
+    paint.rect(x, y, 0.07, glass[1], frameColour, 0, undefined, LIFT.bar);
+    paint.rect(x, y + 0.12, glass[0], 0.07, frameColour, 0, undefined, LIFT.bar);
   }
-  paint.rect(x, y + sill[2], sill[0], sill[1], rgb(style.stone), 0, (u, v) => 0.8 + 0.2 * v);
+  paint.rect(x, y + sill[2], sill[0], sill[1], rgb(style.stone), 0, (u, v) => 0.8 + 0.2 * v, LIFT.sill);
   if (shutter) {
     const [width, height, away] = WINDOW.shutter;
     const slats = (u, v) => (Math.floor(v * 12) % 2 ? 0.88 : 1) * (u < 0.08 || u > 0.92 ? 0.8 : 1);
-    for (const side of [-1, 1]) paint.rect(x + side * away, y, width, height, rgb(shutter), 0, slats);
+    for (const side of [-1, 1]) paint.rect(x + side * away, y, width, height, rgb(shutter), 0, slats, LIFT.shutter);
   }
 }
 
 /** A door standing on the bay's floor: frame, the door with two panels, a step of shadow at its foot. */
-function doorIn(paint, style) {
+function doorIn(paint, style, tinted = false) {
   const { width, height, bottom } = DOOR;
   const cy = bottom + height / 2;
-  paint.rect(WINDOW.x, cy + 0.05, width + 0.2, height + 0.1, rgb(style.frame), 0);
-  const door = rgb(style.door);
-  paint.rect(WINDOW.x, cy, width, height, door, 0, (u, v) => (Math.abs(u - 0.5) > 0.3 || (v > 0.47 && v < 0.53) || v > 0.94 || v < 0.06 ? 1 : 0.85));
+  paint.rect(WINDOW.x, cy + 0.05, width + 0.2, height + 0.1, rgb(style.frame), 0, undefined, LIFT.architrave);
+  const door = tinted ? [255, 255, 255] : rgb(style.door);
+  paint.rect(WINDOW.x, cy, width, height, door, tinted ? 255 : 0, (u, v) => (Math.abs(u - 0.5) > 0.3 || (v > 0.47 && v < 0.53) || v > 0.94 || v < 0.06 ? 1 : 0.85), LIFT.door);
+}
+
+/** Corner stones from the strip's left edge (the wall's end), eight courses, each a little lighter or darker. */
+function quoinsIn(paint, random) {
+  const stone = rgb("#9a948a");
+  const course = QUOINS.height / 8;
+  for (let k = 0; k < 8; k += 1) {
+    const length = k % 2 ? 0.32 : QUOINS.width - 0.02;
+    const tone = 0.88 + random() * 0.24;
+    paint.rect(length / 2, (k + 0.5) * course, length, course - 0.035, stone, 0, () => tone * (0.96 + random() * 0.08), LIFT.quoin);
+  }
 }
 
 /** Roof cover over a whole tile: slate or flat tiles in staggered rows, or barrel tiles in columns. */
@@ -270,12 +319,25 @@ export function drawFacadeAtlas() {
       surface(paint, style, random, bay);
       return paint;
     };
-    windowIn(plain(tiles.bay), style, null);
-    tiles.shutters.forEach((index, k) => windowIn(plain(index), style, style.shutters[k]));
-    plain(tiles.wall);
-    doorIn(plain(tiles.door), style);
+    const finish = (index, draw = () => {}) => {
+      const paint = plain(index);
+      draw(paint);
+      paint.relief();
+    };
+    finish(tiles.bay, (paint) => windowIn(paint, style, null));
+    tiles.shutters.forEach((index, k) => finish(index, (paint) => windowIn(paint, style, style.shutters[k])));
+    finish(tiles.wall);
+    finish(tiles.door, (paint) => doorIn(paint, style));
     roofIn(tilePainter(data, tiles.roof, [ROOF_TILE, ROOF_TILE]), style, random);
   }
+  const leaf = tilePainter(data, DOOR_LEAF, bay);
+  surface(leaf, { surface: "plaster" }, random, bay);
+  doorIn(leaf, FACADE_STYLES.cottage, true);
+  leaf.relief();
+  const quoins = tilePainter(data, QUOINS.tile, [QUOINS.width, QUOINS.height]);
+  surface(quoins, { surface: "plaster" }, random, [QUOINS.width, QUOINS.height]);
+  quoinsIn(quoins, random);
+  quoins.relief();
   const square = (surface) => tilePainter(data, surface.tile, [surface.metres, surface.metres]);
   grainIn(square(SURFACES.grain));
   boardsIn(square(SURFACES.planks), random);
@@ -410,10 +472,11 @@ export function tileQuad(width, height, color, index, x, y, z, yaw = 0, share = 
 
 /**
  * A gabled roof on y = 0 (ridge along x, slopes toward ±z) whose slopes wear the roof tile `index`, cut into
- * cells of at most a tile so the cover keeps its size; the gable ends and underside are plain.
+ * cells of at most a tile so the cover keeps its size; the gable ends (in the colour `ends`: the wall's) and underside
+ * are plain.
  * @returns {import("../../../three.js").BufferGeometry} non-indexed, with uv, normal and colour
  */
-export function tiledGable(width, depth, rise, color, index) {
+export function tiledGable(width, depth, rise, color, index, ends = color) {
   const { u0, v0, u1, v1 } = tileRect(index);
   const slope = Math.hypot(depth / 2, rise);
   const across = Math.max(1, Math.ceil(width / ROOF_TILE));
@@ -438,15 +501,16 @@ export function tiledGable(width, depth, rise, color, index) {
     }
   }
   const [a, b] = [width / 2, depth / 2];
-  const ends = [[-a, 0, -b], [-a, 0, b], [-a, rise, 0], [a, 0, b], [a, 0, -b], [a, rise, 0], [-a, 0, b], [-a, 0, -b], [a, 0, -b], [-a, 0, b], [a, 0, -b], [a, 0, b]];
-  for (const p of ends) {
+  const slopes = position.length / 3;
+  const under = [[-a, 0, -b], [-a, 0, b], [-a, rise, 0], [a, 0, b], [a, 0, -b], [a, rise, 0], [-a, 0, b], [-a, 0, -b], [a, 0, -b], [-a, 0, b], [a, 0, -b], [a, 0, b]];
+  for (const p of under) {
     position.push(...p);
     uv.push(0, 0);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: position.length / 3 }, () => [color.r, color.g, color.b]).flat(), 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: position.length / 3 }, (_, i) => (i >= slopes && i < slopes + 6 ? [ends.r, ends.g, ends.b] : [color.r, color.g, color.b])).flat(), 3));
   geometry.computeVertexNormals();
   return geometry;
 }

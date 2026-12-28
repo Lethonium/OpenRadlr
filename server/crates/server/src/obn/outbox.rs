@@ -21,7 +21,7 @@ pub struct LocalRider {
     /// Metres along the route from its start line.
     pub position: f64,
     pub speed: f64,
-    pub power: f64,
+    pub power: Option<f64>,
     pub cadence: Option<f64>,
 }
 
@@ -135,7 +135,9 @@ fn state_of(lap: u32, rider: &LocalRider, route: &SharedRoute) -> RiderState {
         lap,
         distance: route.shared_distance(rider.position),
         speed: speed_m_s(rider.speed),
-        power: Some(finite_or_zero(rider.power).round().clamp(0.0, 3000.0) as u32),
+        power: rider
+            .power
+            .map(|power| finite_or_zero(power).round().clamp(0.0, 3000.0) as u32),
         cadence: rider
             .cadence
             .map(|cadence| finite_or_zero(cadence).round().clamp(0.0, 250.0) as u32),
@@ -174,7 +176,7 @@ mod tests {
             name: format!("rider {id}"),
             position,
             speed: 10.0,
-            power: 200.0,
+            power: Some(200.0),
             cadence: Some(90.0),
         }
     }
@@ -346,7 +348,7 @@ mod tests {
                 name: "Anna".into(),
                 position: 10.0,
                 speed,
-                power,
+                power: Some(power),
                 cadence,
             };
             state_of_only(&outbox.frame(&[local]))

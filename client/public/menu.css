@@ -40,7 +40,7 @@
 .m-host button { font: inherit; color: inherit; }
 
 /* Keyboard and gamepad users see where they are; mouse and touch don't get rings. */
-.m-host :focus-visible { outline: 3px solid var(--m-lemon); outline-offset: 2px; }
+.m-host :focus-visible, #training-suggestion :focus-visible { outline: 3px solid var(--m-lemon); outline-offset: 2px; }
 .m-seg button:focus-visible, .m-tabs button:focus-visible { outline-offset: -3px; }
 
 /* ============================================================
@@ -147,10 +147,13 @@
 
 /* Footer action bar */
 .m-screen-foot {
-  grid-area: foot; display: flex; align-items: center; gap: var(--m-s3);
+  grid-area: foot; display: flex; align-items: center; gap: var(--m-s3); min-width: 0;
   padding: var(--m-s4) var(--m-s6) var(--m-s5); border-top: 1px solid var(--m-line);
   background: linear-gradient(transparent, rgba(0,0,0,.25));
 }
+/* A long workout name ends in an ellipsis instead of pushing the primary past the edge. */
+.m-screen-foot .m-btn.m-primary { min-width: 0; }
+.m-screen-foot .m-btn.m-primary .m-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ============================================================
    4. CONTROLS — one control per kind of choice
@@ -170,7 +173,7 @@
 @media (hover: hover) { .m-btn:hover { border-color: rgba(255,255,255,.4); } }
 .m-btn:active { transform: scale(.97); }
 /* A label that works as a button (a file picker) takes no colour from the page's labels */
-label.m-btn { color: var(--m-ink); }
+label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 .m-btn svg { width: 20px; height: 20px; }
 .m-btn.m-primary { background: var(--m-accent); border-color: var(--m-accent); color: var(--m-accent-ink); font-weight: 800; font-style: italic; font-size: var(--m-t-lg); padding: 0 var(--m-s6); }
 .m-btn.m-primary kbd { color: var(--m-accent-ink); border-color: rgba(0,0,0,.35); font-style: normal; }
@@ -303,6 +306,9 @@ label.m-btn { color: var(--m-ink); }
 .m-stage-actions { position: absolute; left: var(--m-s4); right: var(--m-s4); bottom: var(--m-s4); display: flex; gap: var(--m-s2); align-items: center; z-index: 1; }
 .m-stage-actions .m-rotate { margin-left: auto; color: rgba(255,255,255,.8); font-size: var(--m-t-sm); display: flex; gap: var(--m-s2); align-items: center; }
 .m-stage-actions .m-rotate svg { width: 18px; height: 18px; }
+.m-stage-actions .m-seg { flex: none; }
+.m-stage-actions #look-surprise { min-width: 0; }
+.m-stage-actions #look-surprise span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-look-side { display: grid; grid-template-rows: auto 1fr; min-height: 0; overflow: hidden; }
 .m-look-side .m-tabs { margin: var(--m-s4) var(--m-s4) 0; }
 .m-look-options { overflow-y: auto; padding: var(--m-s5); display: grid; gap: var(--m-s5); align-content: start; scrollbar-width: thin; }
@@ -311,8 +317,9 @@ label.m-btn { color: var(--m-ink); }
 
 /* View settings: the ride's quick sheet and the menu's View page share these sections */
 .m-quick-sections, .m-view-sections { display: grid; gap: var(--m-s5); }
-/* The ride's View sheet: kit styles, but not a size container of its own (its width is not the app's) */
-.view-popover.m-host { container-type: normal; }
+/* The ride's View sheet: kit styles, but not a size container of its own (its width is not the app's). It scrolls
+   although it is a host, and takes the pointer although the HUD around it lets it through. */
+.view-popover.m-host { container-type: normal; overflow-y: auto; pointer-events: auto; }
 .m-view-sections .m-cards { --m-card-min: 120px; }
 .m-view-sections h3 { margin: 0; }
 .view-note:empty { display: none; }
@@ -320,7 +327,15 @@ label.m-btn { color: var(--m-ink); }
 /* Start menu: what you do (tabs), where (route cards), who (the rider panel); the island stays live behind */
 .m-start .m-tabs { margin: 0 0 var(--m-s4); }
 .m-start .m-tabs button { display: inline-flex; align-items: center; gap: var(--m-s2); }
+.m-start .pace-partners { align-items: center; margin-top: var(--m-s3); padding: var(--m-s2) var(--m-s3); border-radius: var(--m-r-md); }
+.m-start .pace-partners button { min-width: var(--m-tap); padding-inline: var(--m-s2); }
 .m-start .route-directions button { display: grid; justify-items: center; line-height: 1.2; padding-block: var(--m-s1); }
+#training-suggestion {
+  justify-content: space-between; align-items: center; padding: var(--m-s3); margin-bottom: var(--m-s4);
+  background: var(--m-glass); border: 1px solid var(--m-line); border-radius: var(--m-r-md);
+}
+#suggestion-title { margin: 0 0 var(--m-s1); font-size: var(--m-t-sm); color: var(--m-ink-2); text-transform: none; letter-spacing: normal; }
+#training-suggestion .m-btn { padding-inline: var(--m-s3); font-size: var(--m-t-sm); }
 .m-settings { display: grid; gap: var(--m-s5); }
 /* The rider panel holds the phone's fixed Ride dock: a backdrop-filter would make the panel the dock's frame, so it
    gets a denser glass without one. */
@@ -336,7 +351,7 @@ label.m-btn { color: var(--m-ink); }
 /* A summary card over the ride (finish, workout): centred glass, scrolls inside; full screen on phones (styles.css) */
 .m-modal {
   width: min(720px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
-  padding: var(--m-s6); display: grid; align-content: start; gap: var(--m-s4); color: var(--m-ink); background: rgba(16,20,26,.9);
+  padding: var(--m-s6); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--m-s4); color: var(--m-ink); background: rgba(16,20,26,.9);
 }
 .m-modal .m-display { font-size: var(--m-t-2xl); }
 .m-modal h3 { margin: 0; font-size: var(--m-t-lg); }
@@ -360,6 +375,26 @@ label.m-btn { color: var(--m-ink); }
 .profile-totals { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--m-s2) var(--m-s5); margin: 0; }
 .profile-totals dt { color: var(--m-ink-2); }
 .profile-totals dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+#profile-cafe-hint { text-wrap: pretty; }
+.cafe-cards { margin: 0; padding: 0; list-style: none; }
+.cafe-card {
+  display: grid; align-content: start; gap: var(--m-s2); padding: var(--m-s3);
+  border: 1px solid var(--m-line); border-radius: var(--m-r-md); background: var(--m-glass-2);
+}
+.cafe-card > * { display: flex; align-items: center; }
+.cafe-card strong { gap: var(--m-s2); }
+.cafe-card svg { flex: none; width: var(--m-s5); height: var(--m-s5); color: var(--m-accent); }
+.cafe-card[data-state="new"] strong svg { color: var(--m-ink-3); fill: currentColor; }
+.cafe-card small { gap: var(--m-s2); color: var(--m-lemon); font-size: var(--m-t-sm); text-wrap: balance; }
+.cafe-card small svg, .cafe-stamps svg { width: var(--m-s4); height: var(--m-s4); color: inherit; }
+.cafe-card[data-state="earned"] { border-color: var(--m-lemon); background: var(--m-accent-soft); }
+.cafe-stamps { gap: var(--m-s1); color: var(--m-ink-2); font-size: var(--m-t-sm); font-variant-numeric: tabular-nums; }
+.cafe-stamps span {
+  display: grid; place-items: center; width: var(--m-s5); height: var(--m-s5); box-sizing: border-box;
+  border: 1px dashed var(--m-line-strong); border-radius: var(--m-r-pill);
+}
+.cafe-stamps span:has(svg) { border: 2px solid currentColor; color: var(--m-accent); transform: rotate(-10deg); }
+.cafe-stamps span:nth-child(even):has(svg) { transform: rotate(10deg); }
 .achievement-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--m-s3); margin: 0; padding: 0; list-style: none; }
 .achievement-card {
   display: grid; justify-items: center; align-content: start; gap: var(--m-s1); padding: var(--m-s4) var(--m-s2);
@@ -394,8 +429,38 @@ label.m-btn { color: var(--m-ink); }
 .m-confirm .m-display { font-size: var(--m-t-xl); }
 .m-confirm .pin-input { text-align: center; font-size: var(--m-t-xl); letter-spacing: .4em; }
 .m-confirm p { margin: 0; color: var(--m-ink-2); }
+/* The welcome on a first visit: a step's fields under its question */
+.welcome-head { display: flex; align-items: center; justify-content: space-between; gap: var(--m-s3); }
+.welcome-page { display: grid; gap: var(--m-s4); }
+.welcome-page[hidden] { display: none; }
+.welcome-page .m-cards { --m-card-min: 96px; }
 .m-confirm .m-row .m-btn { flex: 1 1 140px; }
 
+
+/* Workout picker: a list of rows and a detail of the picked one (Training page) */
+.m-workouts { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1.4fr); gap: var(--m-s4); }
+.m-workouts:has(.m-wlist[hidden]) { grid-template-columns: 1fr; }
+.m-wlist { display: grid; gap: var(--m-s2); align-content: start; }
+/* Two lines (name, then minutes and difficulty) in the narrow list column; one line on a phone, where the list is full width. */
+.m-wrow {
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; width: 100%; min-height: var(--m-tap);
+  padding: var(--m-s2) var(--m-s3); border-radius: var(--m-r-sm); border: 2px solid var(--m-line); background: var(--m-glass-2);
+  color: var(--m-ink); font-size: var(--m-t-sm); font-weight: 600; text-align: left; cursor: pointer;
+  transition: border-color .15s, background .15s, transform .1s;
+}
+.m-wrow:active { transform: scale(.98); }
+.m-wrow[aria-pressed="true"] { border-color: var(--m-accent); background: var(--m-accent-soft); }
+.m-wrow .m-wmin { color: var(--m-ink-3); font-size: var(--m-t-xs); font-weight: 400; }
+@media (hover: hover) { .m-wrow:hover { border-color: var(--m-line-strong); } }
+.m-wlist[hidden] { display: none; }
+/* Beside the list, the detail stays in view while a long list scrolls (its own column: it covers nothing). */
+.m-wdetail { display: grid; gap: var(--m-s3); align-content: start; min-width: 0; position: sticky; top: var(--m-s4); align-self: start; }
+/* Ids: the old .menu-page h3 rule in styles.css is more specific than a class. */
+.m-wdetail :is(#workout-detail-name, #ftp-test-heading) { margin: 0; font-size: var(--m-t-lg); font-weight: 700; }
+.m-wdetail #workout-info, .m-wftp { display: grid; gap: var(--m-s2); }
+.m-wdetail .canvas-workout-preview { width: 100%; height: 120px; }
+.m-wback { display: none; justify-self: start; }
+.m-wdetail :is(#workout-info, #workout-own)[hidden], .m-wftp[hidden] { display: none; }
 
 /* ============================================================
    7. RESPONSIVE — by the app's own width, not the device
@@ -418,6 +483,14 @@ label.m-btn { color: var(--m-ink); }
 }
 /* Phone: bottom tab bar, stacked character screen, sheets from the bottom */
 @container app (max-width: 640px) {
+  .m-workouts { grid-template-columns: 1fr; }
+  .m-wdetail { position: static; }
+  .m-wrow { flex-direction: row; justify-content: space-between; align-items: center; gap: var(--m-s3); }
+  .m-wrow .m-wmin { font-size: var(--m-t-sm); white-space: nowrap; }
+  /* Drill-down: the list, or (after a row tap, or while a test runs) the detail in its place with a way back. */
+  .m-workouts:not([data-detail-open]):not(:has(.m-wlist[hidden])) .m-wdetail { display: none; }
+  .m-workouts[data-detail-open] .m-wlist { display: none; }
+  .m-workouts[data-detail-open]:not(:has(.m-wlist[hidden])) .m-wback { display: inline-flex; }
   .m-screen {
     grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto;
     grid-template-areas: "head" "main" "foot" "nav";
@@ -451,7 +524,7 @@ label.m-btn { color: var(--m-ink); }
   .m-quick::before { content: ""; justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--m-line-strong); margin: -8px 0 -8px; }
   .m-screen:has(.m-page-head) .m-screen-head .m-display { display: none; }
   .m-screen-head .m-eyebrow, .m-host kbd, .m-screen-foot .m-hint, .m-stage-actions .m-rotate { display: none; }
-  .m-confirm { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; }
+  .m-confirm { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; padding-bottom: calc(var(--m-s5) + env(safe-area-inset-bottom)); }
 }
 @keyframes sheet { from { transform: translateY(30%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .m-host, .m-host *, .m-host *::before, .m-host *::after { animation: none !important; transition: none !important; } }

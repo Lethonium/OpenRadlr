@@ -14,18 +14,14 @@ import { parcelEdges, planLandUse } from "./landUse.js";
 import { MASK, buildMasks, maskAt, stampDisc } from "./masks.js";
 import { planRoadside } from "./roadside.js";
 import { planSettlements } from "./settlements/plan.js";
+import { FAR_SHARE, thinWoods } from "./thin.js";
 import { planTurbines } from "./turbines.js";
 import { planLandRows } from "./rows.js";
 import { scrubPlants } from "./scrub.js";
 import { planWoods } from "./woods.js";
 
-/** Most trees and roadside items per detail level (the quality levels' names). */
-export const PLAN_BUDGET = Object.freeze({
-  low: Object.freeze({ trees: 6000, roadside: 4000 }),
-  medium: Object.freeze({ trees: 14000, roadside: 9000 }),
-  high: Object.freeze({ trees: 26000, roadside: 16000 }),
-  ultra: Object.freeze({ trees: 40000, roadside: 24000 }),
-});
+/** Most trees and roadside items the island is planned with, the same at every level (thin.js: what a level leaves out). */
+export const PLAN_BUDGET = Object.freeze({ trees: 40000, roadside: 24000 });
 
 /**
  * @typedef {object} WorldPlan
@@ -57,8 +53,8 @@ function builtUnder(masks, { x, z, corners }) {
  * @returns {WorldPlan}
  */
 export function planWorld({ terrain, roads, rivers, regions = [], forests = [], settlements = [], landmarks = [], clearings = [], routes = [], seed, season, detail = "high", bounds }) {
-  const budget = PLAN_BUDGET[detail];
-  if (!budget) throw new Error(`Unknown detail level "${detail}"`);
+  const share = FAR_SHARE[detail];
+  if (share === undefined) throw new Error(`Unknown detail level "${detail}"`);
   const water = waterLevel(roads);
   const masks = buildMasks({ roads, rivers, bounds });
   for (const { x, z, radius } of clearings) stampDisc(masks, x, z, radius, MASK.built, [MASK.verge]);
@@ -74,8 +70,9 @@ export function planWorld({ terrain, roads, rivers, regions = [], forests = [], 
   const fields = fieldsFromParcels(landUse.parcels, roads);
   const turbines = planTurbines({ terrain, roads, seed, masks, water, bounds });
   const islands = planFarIslands({ terrain, seed: terrain.seed ?? seed });
-  const trees = planWoods({ terrain, roads, regions, forests, seed, bounds, masks, water, budget: budget.trees });
-  const roadside = planRoadside({ terrain, roads, regions, seed, masks, water, budget: budget.roadside, clearings });
+  const woods = planWoods({ terrain, roads, regions, forests, seed, bounds, masks, water, budget: PLAN_BUDGET.trees });
+  const trees = thinWoods(woods, { roads, bounds, share });
+  const roadside = planRoadside({ terrain, roads, regions, seed, masks, water, budget: PLAN_BUDGET.roadside, clearings });
   const fauna = planFauna({ farms, fields, trees, terrain, roads, regions, seed, season, masks, water, detail });
   return { trees, fields, landUse, landRows, scrub, landEdges, roadside, settlements: villages, landmarks: places, farms, turbines, islands, fauna, masks };
 }

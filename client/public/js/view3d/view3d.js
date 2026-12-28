@@ -11,6 +11,7 @@ import * as THREE from "../three.js";
 import { TIME_MODES, TIME_PRESETS, environmentAt, resolvePreset } from "../world/daylight.js";
 import { SEASONS } from "../world/seasons.js";
 import { precipitationAt, weatherFor } from "../world/weather.js";
+import { t } from "../i18n/i18n.js";
 import { lerp3, lookAt, multiply, normalize, perspective, placement, scale, sub, transformPoint } from "./math.js";
 import { cameraFromMatrices } from "./engine/camera.js";
 import { engineFor } from "./engine/engine.js";
@@ -108,7 +109,7 @@ export function visibleLabels(candidates, myId, { charWidth = 7, padding = 22, h
   const placed = [];
   const shown = [];
   for (const candidate of ordered) {
-    const badge = candidate.rider.is_bot ? 4 : isRemote(candidate.rider) ? candidate.rider.app.length + 1 : candidate.rider.device === "paddle" ? 3 : 0;
+    const badge = candidate.rider.is_bot ? 4 : isRemote(candidate.rider) ? candidate.rider.app.length + 1 : candidate.rider.device === "paddle" ? 3 : candidate.rider.device === "hr" ? t("hrPower.badge").length + 1 : 0;
     const width = (candidate.rider.name.length + badge) * charWidth + padding;
     const box = { left: candidate.screen.x - width / 2, right: candidate.screen.x + width / 2, top: candidate.screen.y - height, bottom: candidate.screen.y };
     const overlaps = placed.some((o) => box.left < o.right && o.left < box.right && box.top < o.bottom && o.top < box.bottom);
@@ -315,6 +316,8 @@ export class View3D {
   #weatherCache = null;
   /** The share of the resolution drawn, lowered while frames are slow (see resolutionScale.js). */
   #resolution;
+  /** The frame rate the loop is held at (see the constructor): its gaps are no slow frames for `#resolution`. */
+  #frameLimit;
   /** Whether a frame of the world has been drawn (`ready`). */
   #drawn = false;
   /** The level being built ahead (`preloadQuality`): `{quality, plan, detail}`, null when none. */
@@ -339,13 +342,14 @@ export class View3D {
    * @param {HTMLElement} labelLayer absolutely positioned element over the canvas
    * @param {import("../route/geometry.js").RouteGeometry} route
    * @param {object} [world] the scene from `buildScene` (built here if missing)
-   * @param {{engine?: object, weather?: object, quality?: string, antialias?: boolean, onEvent?: (text: string) => void}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
+   * @param {{engine?: object, weather?: object, quality?: string, antialias?: boolean, onEvent?: (text: string) => void, frameLimit?: () => number | null}} [options] `engine` the canvas's engine (tests; the canvas's own is used otherwise), `weather` the day's sky: `date` (a Date,
    *   the weather follows the season, the map and its UTC day; none means clear) and `override` (a fixed weather, `?weather=`), `quality` the graphics level the
    *   scene is built at (building at one level and switching costs the scene twice), `antialias` the canvas's own MSAA
    *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
-   *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames
+   *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames,
+   *   `frameLimit` the frame rate its loop is held at now (Max frame rate, live Cinematic), null for none
    */
-  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false } = {}) {
+  constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false, frameLimit = () => null } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     /** A touch screen draws its level's share of the pixels, a desktop all of them (`renderPixelRatio`). */
@@ -362,6 +366,7 @@ export class View3D {
     this.engine = engine ?? engineFor(canvas, { settings: qualitySettings(this.quality), antialias });
     this.engine.setQuality(qualitySettings(this.quality));
     this.#resolution = new ResolutionGovernor({ floor: qualitySettings(this.quality).resolutionFloor });
+    this.#frameLimit = frameLimit;
     this.#uploads.setReach(qualitySettings(this.quality).preloadReach);
     /** The season's look of the sky and light (the ground's colours were baked into the world). */
     this.season = SEASONS.includes(world.season) ? world.season : "summer";
@@ -404,8 +409,8 @@ export class View3D {
   }
 
   /** My own look code (#25), drawn at once without waiting for the server; null for the rolled look. */
-  setMyLook(code) {
-    this.#looks.setMine(code);
+  setMyLook(code, tan) {
+    this.#looks.setMine(code, tan);
   }
 
   /**
@@ -414,16 +419,17 @@ export class View3D {
    */
   #dressed(rider, mine, tint, colourCode, lookId) {
     const dressed = this.#looks.of(rider, mine, lookId);
-    const own = dressed.look && !colourCode && !rider.ghost;
+    const own = dressed.chosen && !colourCode && !rider.ghost;
     return { ...dressed, tint: linearOf(own ? hexToRgb(dressed.look.primary) : tint) };
   }
 
   /**
-   * Whether the view is still settling: compiling shaders ahead, baking its impostors or rebuilding layers for a new level or season. Its
+   * Whether the view is still settling: compiling shaders ahead, baking its impostors, rebuilding layers for a new level or season or building
+   * grown houses that came into reach. Its
    * frames then say nothing about what the device affords (the automatic level leaves them out).
    */
   get busy() {
-    return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.());
+    return Boolean(this.#warming) || this.#needsWarm || Boolean(this.worldScene.rebuilding?.()) || Boolean(this.worldScene.baking?.()) || Boolean(this.worldScene.building?.());
   }
 
   /**
@@ -649,18 +655,20 @@ export class View3D {
     this.lemons = lemons ?? [];
   }
 
-  /** Back to riding after the menu: chase camera, ride lens, nothing highlighted. */
   /** Follows my rider onto another route or road (#15); the world stays as built. */
   setRoute(route) {
     this.route = route;
     if (this.camera instanceof ChaseCamera) this.camera.route = route;
   }
 
+  /** Back to riding after the menu: chase camera, ride lens, all of the level's pixels, nothing highlighted. */
   rideMode() {
     this.sideView = null;
     this.camera = new ChaseCamera(this.route, undefined, { reducedMotion: this.reducedMotion });
     this.lens = RIDE_LENS;
     this.viewOffset = [0, 0];
+    // The menu draws its island with fewer pixels (MENU_PIXEL_SHARE); the ride that takes the island over draws all.
+    this.pixelShare = 1;
     this.setHighlights([]);
   }
 
@@ -773,6 +781,7 @@ export class View3D {
     const height = Math.max(1, Math.round(this.canvas.clientHeight));
     // While the shaders compile nothing is drawn, so those frames say nothing about the resolution this GPU affords.
     const pixelRatio = (this.fixedPixelRatio ?? renderPixelRatio(width, height, globalThis.devicePixelRatio || 1, settings, { touch: this.touch })) * Math.sqrt(this.pixelShare);
+    this.#resolution.limitTo(this.#frameLimit());
     const scale = drawnScale(this.#warming ? this.#resolution.scale : this.#resolution.sample(elapsed * 1000), pixelRatio);
     this.drawScale = scale;
     // Device pixels of the scene as drawn (the inset's box is measured in them).
@@ -1190,7 +1199,24 @@ export class View3D {
       this.labelLayer.append(element);
       this.#labels.set(rider.id, element);
     }
-    // A paddler's device can arrive a snapshot after the rider.
+    // A rider's device can arrive a snapshot after the rider.
+    if (rider.device === "hr" && !element.querySelector(".badge-hr")) {
+      const badge = document.createElement("span");
+      badge.className = "badge badge-hr";
+      badge.textContent = t("hrPower.badge");
+      element.append(badge);
+    }
+    // The race category comes and goes with the race.
+    let category = element.querySelector(".badge-category");
+    if (rider.category && !category) {
+      category = document.createElement("span");
+      category.className = "badge badge-category";
+      element.prepend(category);
+    }
+    if (category) {
+      category.textContent = rider.category ?? "";
+      category.hidden = !rider.category;
+    }
     if (rider.device === "paddle" && !element.querySelector(".badge-paddle")) {
       const badge = document.createElement("span");
       badge.className = "badge badge-paddle";

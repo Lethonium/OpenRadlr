@@ -17,7 +17,7 @@ export function draftInfo(me, riders, route) {
     if (gap <= 0 || (best && gap >= best.gap)) continue;
     best = { gap, leader: other };
   }
-  if (!best || best.gap > DRAFT.maxGap) return null;
+  if (!best || best.gap > DRAFT.maxGap || me.draft_team !== best.leader.draft_team) return null;
   const t = (Math.max(best.gap, DRAFT.minGap) - DRAFT.minGap) / (DRAFT.maxGap - DRAFT.minGap);
   return { ...best, savingPercent: Math.round(DRAFT.maxReduction * (1 - t) * 100) };
 }

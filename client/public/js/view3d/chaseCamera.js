@@ -11,7 +11,7 @@ import { ridingFrame } from "../world/ridingLine.js";
 export const CAMERA_MODES = Object.freeze({
   chase: { label: "Chase", back: 5.5, up: 2.2, lookAhead: 9, lookUp: 1.1 }, // i18n-ok (English id label; the UI translates by mode)
   close: { label: "Close", back: 3.0, up: 1.55, lookAhead: 8, lookUp: 1.2 }, // i18n-ok (English id label; the UI translates by mode)
-  drone: { label: "Drone", back: 15, up: 7.5, lookAhead: 16, lookUp: 0.5 }, // i18n-ok (English id label; the UI translates by mode)
+  drone: { label: "Drone", back: 23, up: 15, lookAhead: 22, lookUp: 0.5 }, // i18n-ok (English id label; the UI translates by mode)
   side: { label: "TV side", side: true, ahead: 3, up: 1.7, lookUp: 1.0 }, // i18n-ok (English id label; the UI translates by mode)
   // In my own head: `head` (metres ahead, up) is a road rider's until my rig's is known; the eye sits `back` behind and
   // `rise` over it. It looks down so that my elbows sit just under the picture and my hands on the bar in it (`povPitch`),
@@ -107,6 +107,8 @@ export class ChaseCamera {
   /** The view's up: straight, but for the first-person roll. */
   up = [0, 1, 0];
   mode = "chase";
+  /** A test's changes to a mode's settings, by mode (a cinematic recording trying drone heights). */
+  override = null;
   /** The pedal stroke's phase (radians), for the first-person rock: integrated, so a new cadence goes on smoothly. */
   #phase = 0;
   /** The first-person tilt, eased toward `povPitch` (null until the first first-person frame). */
@@ -173,7 +175,7 @@ export class ChaseCamera {
 
   /** A mode's pose; first person without my rider placed, or aboard a vehicle, looks as the close camera. */
   #pose(mode, distance, vehicle, me) {
-    const settings = CAMERA_MODES[mode];
+    const settings = this.override?.[mode] ? { ...CAMERA_MODES[mode], ...this.override[mode] } : CAMERA_MODES[mode];
     if (settings.pov && me && !vehicle) {
       const still = this.reducedMotion;
       const effort = Math.min(1, Math.max(0, ((me.power ?? 0) - EFFORT_W[0]) / (EFFORT_W[1] - EFFORT_W[0])));

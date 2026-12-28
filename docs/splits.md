@@ -40,6 +40,16 @@ Forge laps are 12.9 km).
 - FIT: one `lap` message per split, session `laps` = number of splits. TCX:
   one `<Lap>` per split. GPX has no laps.
 
+## Time in power zones
+
+The finish screen and an opened ride under **Profile → Rides** show how long you
+rode in each power zone, as bars with the zone's watts
+(`client/public/js/view/zoneTimes.js`). The zones are shares of the FTP you rode
+with: up to 55 %, 75 %, 90 %, 105 %, 120 % and above. Coasting counts as zone 1;
+pauses and gaps in the recording count nowhere. Rides on phone paddles or with
+power estimated from heart rate have no zones, and past rides only show them on
+the device that recorded every second of the ride.
+
 ## Ride history
 
 When the finish screen opens, a summary of the ride is saved in the browser
@@ -57,3 +67,18 @@ see-through rider labelled *Best lap* rides it again, in the lanes you rode,
 and the HUD shows the gap: `+` behind, `−` ahead. A faster lap replaces it at
 once. The ghost is hidden while you are in a race or an event. Design:
 [the spec](superpowers/specs/2026-11-10-ghost-lap-design.md).
+
+## Climbs and sprints
+
+Ride from the start marker to the end of a climb or sprint to see your time
+in the ticker, even with splits off. With measured power, the ticker
+compares your time with your personal best. On the simulator or phone
+paddles, you see the time but it is never saved or synced.
+
+The ride clock excludes pauses. Joining partway through,
+changing routes or reconnecting during the effort leaves it incomplete.
+
+Your fastest time for each segment stays on this device. If you save the
+rider to an account, the fastest time across devices wins. **Profile →
+Your data → Segment bests** counts the records and lets you clear them
+locally. Another device can bring them back at the next sync.

@@ -80,7 +80,8 @@ repeat it. Here is the operational knowledge on top of that.
 
 ## Key layout
 - `client/public/` — browser app (`js/` modules, `index.html`, `styles.css`;
-  UI text lives in `js/i18n/en.js` + `de.js`, see ADR 0017);
+  UI text lives in `js/i18n/{en,de,fr,es}.js`, see ADR 0017; the landing page
+  has its own dictionaries in `landing/src/i18n/`, see `landing/README.md`);
   `client/test/` — node tests; one composition root per page (`main.js`, `workbench.js`, `cockpit/main.js`)
 - `server/crates/sim/` — pure simulation (no I/O, async or third-party deps);
   `server/crates/server/` — game core + WebSocket server; `tests/` — e2e

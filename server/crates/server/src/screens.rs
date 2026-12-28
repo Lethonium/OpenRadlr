@@ -168,7 +168,10 @@ impl HostGuard {
     pub fn publish(&self, message: &ServerMessage) {
         if matches!(
             message,
-            ServerMessage::Welcome { .. } | ServerMessage::Joined { .. } | ServerMessage::Error { .. }
+            ServerMessage::Welcome { .. }
+                | ServerMessage::Joined { .. }
+                | ServerMessage::Invite { .. }
+                | ServerMessage::Error { .. }
         ) {
             return;
         }
@@ -278,6 +281,7 @@ mod tests {
             distance: 0.0,
             road: None,
             lap: None,
+            category: None,
             lane: 0.0,
             speed: 0.0,
             power: 100.0,
@@ -288,11 +292,14 @@ mod tests {
             exercise: None,
             app: None,
             side: None,
+            draft_team: None,
             team: None,
             style: None,
+            is_buddy: false,
             bot_move: None,
             studio: None,
             look: None,
+            tan: None,
         }
     }
 
@@ -309,6 +316,7 @@ mod tests {
             on_target_pct: None,
             class_kj: 0.0,
             look: None,
+            tan: None,
         }
     }
 
@@ -418,6 +426,7 @@ mod tests {
                 crr: 0.005,
                 air_density: 1.2,
             },
+            beside: None,
         });
         host.publish(&ServerMessage::error("bad", "no"));
         assert!(rx.try_recv().is_err());

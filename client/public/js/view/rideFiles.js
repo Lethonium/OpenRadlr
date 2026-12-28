@@ -1,7 +1,7 @@
 /**
  * The files of a past ride, made again from its ride stream (ride/rideStream.js) with the
  * recorder's own exporters, under the rules of the finish screen: no files for phone
- * paddle rides, no GPX for the studio (it has no positions), the studio's FIT marked indoor.
+ * paddles or estimated power, no GPX for the studio (it has no positions), the studio's FIT marked indoor.
  */
 
 import { measuredPowerWork, mergedClosedPauses, pausedMsBetween } from "../ride/powerAnalysis.js";
@@ -39,7 +39,7 @@ function refreshSplits(splits, samples, pauses) {
 
 /** The formats a ride record offers, in the order the finish screen shows them. */
 export function rideFileFormats(record) {
-  if (record.kind === "workout" || record.device === "paddle") return [];
+  if (record.kind === "workout" || record.device === "paddle" || record.device === "hr") return [];
   return record.routeId === null || record.routeId === undefined ? ["fit", "tcx"] : ["fit", "tcx", "gpx"];
 }
 

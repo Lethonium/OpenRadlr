@@ -16,6 +16,9 @@ test("builds protocol messages", () => {
   assert.equal("device" in ClientMessages.join({ name: "Anna", weightKg: 70, device: "trainer" }), false);
   assert.equal(ClientMessages.join({ name: "A", weightKg: 70, vehicleCode: "ABC234" }).vehicle_code, "ABC234");
   assert.equal("vehicle_code" in ClientMessages.join({ name: "A", weightKg: 70 }), false);
+  assert.equal(ClientMessages.join({ name: "A", weightKg: 70, inviteCode: "ABC234" }).invite_code, "ABC234");
+  assert.equal("invite_code" in ClientMessages.join({ name: "A", weightKg: 70 }), false);
+  assert.deepEqual(ClientMessages.invite(["ben"]), { type: "invite", blocked: ["ben"] });
   assert.deepEqual(ClientMessages.createVehicle({ kind: "beer_bike", seats: 7, bots: true }), {
     type: "create_vehicle",
     kind: "beer_bike",
@@ -34,6 +37,12 @@ test("builds protocol messages", () => {
   assert.deepEqual(ClientMessages.telemetry({ power: 200, cadence: null }), { type: "telemetry", power: 200 });
   assert.deepEqual(ClientMessages.telemetry({ power: NaN, cadence: 90 }), { type: "telemetry", power: 0, cadence: 90 });
   assert.deepEqual(ClientMessages.laneLeft(), { type: "input", action: "lane_left" });
+});
+
+test("join sends the OpenBikeNet opt-out only when effort sharing is off", () => {
+  const rider = { name: "Anna", weightKg: 70 };
+  assert.equal(ClientMessages.join({ ...rider, shareEffort: false }).share_effort, false);
+  assert.equal("share_effort" in ClientMessages.join({ ...rider, shareEffort: true }), false);
 });
 
 test("parses the AFK warning from the server", () => {
@@ -186,6 +195,32 @@ test("forwards game messages and sends commands after joining", async () => {
   );
 });
 
+test("a report names the rider and the reason", async () => {
+  const { connection, socket } = connectionWithSocket();
+  const joined = connection.join({ name: "Anna", weightKg: 70 });
+  socket().open();
+  socket().receive({ type: "welcome" });
+  socket().receive({ type: "joined", rider_id: 1 });
+  await joined;
+  connection.report(7, "name");
+  assert.deepEqual(socket().sent.at(-1), { type: "report", rider_id: 7, reason: "name" });
+});
+
+test("a cheer names the rider it is for, and one from another rider comes in", async () => {
+  const { connection, socket } = connectionWithSocket();
+  const joined = connection.join({ name: "Anna", weightKg: 70 });
+  socket().open();
+  socket().receive({ type: "welcome" });
+  socket().receive({ type: "joined", rider_id: 1 });
+  await joined;
+  connection.cheer(7);
+  assert.deepEqual(socket().sent.at(-1), { type: "cheer", rider_id: 7 });
+  const cheers = [];
+  connection.on("cheer", ({ rider_id: id, name }) => cheers.push([id, name]));
+  socket().receive({ type: "cheer", rider_id: 7, name: "Ben" });
+  assert.deepEqual(cheers, [[7, "Ben"]]);
+});
+
 test("join sends resume fields and keeps the token", async () => {
   const { connection, socket } = connectionWithSocket();
   const joined = connection.join({ name: "Anna", weightKg: 70, resumeToken: "t", resume: { routeId: "r", distanceM: 12 } });
@@ -261,4 +296,28 @@ test("physics is null when the server sends none", async () => {
 
 test("join sends the studio_riders feature", () => {
   assert.deepEqual(ClientMessages.join({ name: "Anna", weightKg: 70 }).features, ["studio_riders"]);
+});
+
+test("a join carries only the rider's positive tan step", () => {
+  for (const tan of [3, 0, -1, 5, 1.5]) {
+    const { connection, socket } = connectionWithSocket();
+    connection.join({ name: "Anna", weightKg: 70, tan });
+    socket().open();
+    socket().receive({ type: "welcome" });
+    assert.equal(socket().sent[1].tan, tan === 3 ? 3 : undefined);
+  }
+});
+
+test("a signed rejoin sends the same tan alongside the signature", async () => {
+  const { connection, socket } = connectionWithSocket();
+  const joined = connection.join({ name: "Anna", weightKg: 70, tan: 4, publicKey: "pk", sign: async () => "proof", resumeToken: "back" });
+  socket().open();
+  socket().receive({ type: "welcome", challenge: "abc" });
+  await new Promise((resolve) => setImmediate(resolve));
+  const join = socket().sent[1];
+  assert.equal(join.tan, 4);
+  assert.equal(join.signature, "proof");
+  assert.equal(join.resume_token, "back");
+  socket().receive({ type: "joined", rider_id: 1 });
+  await joined;
 });

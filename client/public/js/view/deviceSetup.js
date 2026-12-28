@@ -1,5 +1,5 @@
 /**
- * Start menu: how the rider rides (smart trainer, phone paddles or the
+ * Start menu: how the rider rides (smart trainer, strap, phone paddles or the
  * simulator) and which Bluetooth add-ons go with it. Pure helpers only;
  * main.js connects the devices.
  */
@@ -8,6 +8,7 @@ import { t } from "../i18n/i18n.js";
 
 const modeText = () => ({
   trainer: { label: t("setup.mode.trainer"), hint: t("setup.mode.trainerHint") },
+  hr: { label: t("hrPower.title"), hint: t("hrPower.hint") },
   paddles: { label: t("setup.mode.paddles"), hint: t("setup.mode.paddlesHint") },
   sim: { label: t("setup.mode.sim"), hint: t("setup.mode.simHint") },
 });
@@ -17,8 +18,9 @@ const modeText = () => ({
  * the studio, unavailable with the reason, so the choice doesn't vanish from under the rider.
  * @returns {{id: string, label: string, hint: string, available: boolean, reason: string}[]}
  */
-export function rideModes({ info, picked }) {
+export function rideModes({ info, picked, bluetooth = false }) {
   const ids = ["trainer"];
+  if (bluetooth) ids.push("hr");
   if (info?.paddle_mode !== false) ids.push("paddles");
   if (info?.simulated_trainer !== false) ids.push("sim");
   return ids.map((id) => {
@@ -35,12 +37,15 @@ export function chooseRideMode(saved, modes, bluetooth) {
   return ["paddles", "sim"].find(usable) ?? "trainer";
 }
 
-/** Heart rate and controller go with Bluetooth riding; the workout keeps heart rate only. */
+/**
+ * Heart rate and controller go with Bluetooth riding; the workout keeps heart rate only.
+ * A power meter goes with a trainer: without one it is connected as the trainer.
+ */
 export function addonsShown(mode, bluetooth, picked) {
-  if (!bluetooth) return { hr: false, controller: false };
-  if (picked?.kind === "workout") return { hr: true, controller: false };
+  if (!bluetooth) return { hr: false, controller: false, meter: false };
+  if (mode === "hr" || picked?.kind === "workout") return { hr: true, controller: false, meter: false };
   const riding = mode !== "paddles";
-  return { hr: riding, controller: riding };
+  return { hr: riding, controller: riding, meter: mode === "trainer" };
 }
 
 /**
@@ -50,6 +55,7 @@ export function addonsShown(mode, bluetooth, picked) {
 export function connectErrorText(error, deviceName = null) {
   const name = error?.name;
   const message = error?.message ?? "";
+  if (error?.code === "SAME_DEVICE") return message;
   if (/adapter/i.test(message)) return t("setup.err.adapter");
   if (name === "NotFoundError") return t("devices.cancelled");
   if (/already connected/i.test(message)) return t("setup.err.halfConnected", { name: message.replace(/ is already connected\.?$/i, "") });
@@ -83,6 +89,13 @@ export function liveCheck({ sinceDataMs, power, cadence }) {
   return { state: "idle", text: t("setup.live.idle") };
 }
 
+/** The same check on the power meter's line. */
+export function meterCheck(reading) {
+  const live = liveCheck(reading);
+  if (live.state !== "silent") return live;
+  return { state: "silent", text: t("setup.live.noMeter", { s: Math.floor(reading.sinceDataMs / 1000) }) };
+}
+
 /** The heart rate check on its line: waiting for the first beat, the bpm, or beats that stopped. */
 export function heartRateCheck({ sinceDataMs, heartRate }) {
   if (sinceDataMs === null || sinceDataMs === undefined) return { state: "waiting", text: t("setup.live.waiting") };
@@ -90,15 +103,15 @@ export function heartRateCheck({ sinceDataMs, heartRate }) {
   return { state: "live", text: `♥ ${Math.round(heartRate)} bpm` };
 }
 
-const kindName = () => ({ trainer: t("devices.smartTrainer"), hr: t("ride.heartRate"), controller: t("start.controller") });
-const idleDetail = () => ({ trainer: t("setup.idle.trainer"), hr: t("setup.idle.hr"), controller: t("setup.idle.controller") });
+const kindName = () => ({ trainer: t("devices.smartTrainer"), hr: t("ride.heartRate"), meter: t("devices.powerMeter"), controller: t("start.controller") });
+const idleDetail = () => ({ trainer: t("setup.idle.trainer"), hr: t("setup.idle.hr"), meter: t("setup.idle.meter"), controller: t("setup.idle.controller") });
 
 /**
  * What a device line shows, worked out from the device's state alone, so no
  * step can leave a stale text behind: a connected device always keeps its
  * line (trying another one that fails or is cancelled changes nothing), a
  * dropped one is reconnecting, a pick in progress shows under the name.
- * @param {{kind: "trainer" | "hr" | "controller", device?: {label: string, connected: boolean} | null, remembered?: string[],
+ * @param {{kind: "trainer" | "hr" | "meter" | "controller", device?: {label: string, connected: boolean} | null, remembered?: string[],
  *   attempt?: {state: "pending" | "error", text: string} | null, live?: {state: string, text: string} | null}} line
  * @returns {{state: "idle" | "remembered" | "pending" | "connected" | "live" | "silent" | "reconnecting" | "error", title: string, detail: string}}
  */

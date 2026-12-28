@@ -111,3 +111,13 @@ export function encoderConfig({ width, height, bitrate, fps = MENU_FPS }) {
 export function isKeyFrame(frameInPart, fps = MENU_FPS) {
   return frameInPart % fps === 0;
 }
+
+/**
+ * A route recording's track metadata: the route, the camera it was filmed with, and the day and season its world
+ * was built in (the overlay lights its riders by them, video/overlay.js).
+ * @param {{route: {id: string, length: number}, scene: {season?: string, arches?: object[]}, fps: number,
+ *   lane: number, fovY: number, boards: object[], goalGround: object[]}} recording
+ */
+export function routeTrackMeta({ route, scene, fps, lane, fovY, boards, goalGround }) {
+  return { route: route.id, length: route.length, fps, lane, fovY, near: 1, far: 9000, timeMode: "day", season: scene.season ?? "summer", arches: scene.arches ?? [], boards, goalGround };
+}

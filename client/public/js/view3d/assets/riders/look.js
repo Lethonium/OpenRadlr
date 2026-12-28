@@ -7,9 +7,11 @@ import { seededRandom } from "../../../world/noise.js";
 
 /**
  * @typedef {object} RiderLook
+ * @property {"woman" | "man"} [body] The body's build (default `man`).
  * @property {number} height Standing height in metres.
  * @property {number} weight Body mass in kilograms.
  * @property {keyof typeof RIDER_SKINS} skin
+ * @property {number} [tan] Cycling tan on exposed arms and legs, 0–4.
  * @property {string} hair Hair colour, `#rrggbb`.
  * @property {typeof RIDER_KITS[number]} kit
  * @property {typeof RIDER_PATTERNS[number]} pattern
@@ -42,6 +44,16 @@ export const RIDER_SKINS = Object.freeze({
   brown: "#8d5a3c",
   dark: "#5e3b28",
 });
+
+/** Darken the rider's own sRGB tone, keeping a little more red for the sun-warmed skin. */
+export function tannedSkin({ skin, tan = 0 }) {
+  const base = RIDER_SKINS[skin] ?? skin;
+  if (!tan) return base;
+  return base.replace(/[0-9a-f]{2}/gi, (pair, offset) => {
+    const shade = offset === 1 ? 0.065 : 0.095;
+    return Math.round(Number.parseInt(pair, 16) * (1 - shade * tan)).toString(16).padStart(2, "0");
+  });
+}
 
 /** Jersey patterns; `solid` is the plain colour. `rainbow` (five bands) and `snowflakes` (a Christmas jumper) are earned, never rolled. */
 export const RIDER_PATTERNS = Object.freeze(["solid", "hoops", "band", "sash", "panels", "chevron", "dots", "fade", "rainbow", "snowflakes"]);
@@ -106,7 +118,7 @@ const FRAME_ACCENTS = Object.freeze(["#ffffff", "#f2c200", "#15161a", "#c8102e"]
 
 const PATTERN_CHANCE_SOLID = 0.3;
 const SHORTS_DARK_CHANCE = 0.8;
-const GLASSES_CHANCE = 0.25;
+const GLASSES_CHANCE = 0.9;
 const GLOVES_CHANCE = 0.6;
 const MIX_MULTIPLIER = 2654435761;
 const SOCK_WEIGHTS = Object.freeze([
@@ -165,8 +177,10 @@ export function lookOf(id) {
   // drawn after every earlier field, so those stay as they were before these pieces existed
   const sockHeight = pickWeighted(SOCK_WEIGHTS, rng());
   const hairStyle = pickWeighted(HAIR_WEIGHTS, rng());
-  const moustache = rng() < MOUSTACHE_CHANCE;
+  const moustached = rng() < MOUSTACHE_CHANCE;
   const helmetStyle = rng() < AERO_CHANCE ? "aero" : "road";
+  const body = rng() < 0.5 ? "woman" : "man";
+  const moustache = moustached && body === "man";
 
   return {
     height,
@@ -192,5 +206,6 @@ export function lookOf(id) {
     hairStyle,
     moustache,
     helmetStyle,
+    body,
   };
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { hiddenInMode, viewSections } from "../public/js/view/viewChoices.js";
 import { viewControls } from "../public/js/view/viewControls.js";
 
-const SELECTED = { camera: "chase", layout: "auto", mode: "3d", time: "night", season: "summer", graphics: "auto", fps: "off", has3d: true, hasSide: true };
+const SELECTED = { camera: "chase", layout: "auto", mode: "3d", time: "night", season: "summer", graphics: "auto", fps: "off", maxFps: "60", has3d: true, hasSide: true };
 const sections = (full, selected = SELECTED, studio = false) => viewSections(viewControls({ studio }), { full, selected: () => selected });
 const shown = (list) => list.filter((section) => !section.hidden).map((section) => section.kind);
 const section = (list, kind) => list.find((one) => one.kind === kind);
@@ -11,9 +11,13 @@ const section = (list, kind) => list.find((one) => one.kind === kind);
 test("the quick sheet has fewer sections than the page, same order", () => {
   const page = shown(sections(true));
   const sheet = shown(sections(false));
-  assert.deepEqual(page, ["camera", "layout", "mode", "time", "season", "graphics", "fps"]);
+  assert.deepEqual(page, ["camera", "layout", "mode", "time", "season", "graphics", "fps", "maxFps"]);
   assert.deepEqual(sheet, page.filter((kind) => sheet.includes(kind)));
   assert.deepEqual(sheet, ["camera", "mode", "time", "season"]);
+});
+
+test("the page marks the chosen frame rate limit", () => {
+  assert.equal(section(sections(true), "maxFps").value, "60");
 });
 
 test("both mark the same selected value", () => {
@@ -51,6 +55,7 @@ test("cards carry renders, day reuses summer", () => {
   const art = (kind, id) => section(list, kind).options.find((option) => option.id === id).art;
   assert.equal(section(list, "camera").control, "cards");
   assert.equal(art("camera", "drone"), "img/choices/camera-drone.webp");
+  assert.equal(art("camera", "pov"), "img/choices/camera-pov.webp");
   assert.equal(art("time", "day"), "img/choices/season-summer.webp");
   assert.equal(art("time", "night"), "img/choices/time-night.webp");
   assert.equal(art("season", "winter"), "img/choices/season-winter.webp");

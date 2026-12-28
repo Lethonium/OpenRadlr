@@ -105,7 +105,8 @@ node) takes part.
 
 Local profiles stay the default. A server can add "Connect with Strava":
 the server does the OAuth exchange, keeps tokens in memory and gives the
-browser only an HttpOnly session cookie. With `OPENRADLR_REQUIRE_STRAVA` the
+browser only an HttpOnly session cookie, one per rider of a shared device
+([ADR 0053](adr/0053-strava-session-per-rider.md)). With `OPENRADLR_REQUIRE_STRAVA` the
 WebSocket upgrade needs that cookie and one athlete can hold one connection —
 the account is the bot hurdle. Uploading a ride stays the rider's choice after
 each ride (the client builds a TCX file; the server forwards it). See
@@ -139,7 +140,7 @@ riders between 4 Hz server snapshots and blending out corrections.
 the grade (difficulty, virtual shifting), *ERG* sends a target power, set by hand
 or by a running workout. `ride/workout.js` holds the workout model (steady blocks,
 ramps, intervals as fractions of FTP), the player (pauses when the rider stops
-pedalling) and a parser for the `.zwo` format. Like gears, ERG is purely a client
+pedalling) and a parser for the `.zwo` format; `ride/ergFile.js` adds `.erg` and `.mrc`. Like gears, ERG is purely a client
 concern: power still drives the in-game speed, so riders in ERG ride together with
 everyone else.
 

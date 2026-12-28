@@ -11,6 +11,7 @@ import { grassFloor } from "./grassFloor.js";
 import { grassWeights } from "./grassField.js";
 import { groundShadeHook } from "./groundShade.js";
 import { createOwner } from "./tracker.js";
+import { drawOrder } from "./drawOrder.js";
 
 /** Cells per tile edge. */
 export const TILE_CELLS = 64;
@@ -198,6 +199,7 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
     outer.value = next?.grassRings?.at(-1)?.r ?? 0;
   };
   setQuality(settings);
+  const order = drawOrder(settings).ground;
 
   const paint = ground.paint;
   const paintTexture = paint ? own(paintTextureOf(paint)) : null;
@@ -226,6 +228,7 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
       if (!geometry) continue;
       const tile = new THREE.Mesh(own(geometry), nearMaterial);
       tile.name = "terrain-tile";
+      tile.renderOrder = order;
       tile.receiveShadow = true;
       group.add(tile);
       nearTiles.push(tile);
@@ -234,6 +237,7 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
   if (ground.far) {
     const far = new THREE.Mesh(own(farGeometry(ground.far, grassWeights(ground.far), near)), material(FAR_OFFSET));
     far.name = "terrain-far";
+    far.renderOrder = order;
     group.add(far);
   }
 
