@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { FrameCap, frameLimit } from "../public/js/view/frameCap.js";
+import { FrameCap, frameLimit, maxFpsInEffect } from "../public/js/view/frameCap.js";
 
 test("at 30 on a 60 Hz display every second frame is drawn", () => {
   const cap = new FrameCap(30);
@@ -125,4 +125,17 @@ test("the rider's limit is the loop's frame rate", () => {
 test("the screen's own rate sets no limit", () => {
   assert.equal(frameLimit("screen"), null);
   assert.equal(frameLimit(null), null, "nothing chosen yet");
+});
+
+test("live Cinematic holds 30 until the rider picks a rate", () => {
+  assert.equal(maxFpsInEffect(null, true), "30");
+  assert.equal(maxFpsInEffect("sometimes", true), "30", "an unknown stored value counts as none");
+  assert.equal(maxFpsInEffect(null, false), "screen", "other levels follow the screen");
+});
+
+test("live Cinematic follows any rate the rider picked, the screen's own included", () => {
+  assert.equal(maxFpsInEffect("screen", true), "screen");
+  assert.equal(maxFpsInEffect("120", true), "120");
+  assert.equal(maxFpsInEffect("60", true), "60");
+  assert.equal(maxFpsInEffect("30", true), "30");
 });
