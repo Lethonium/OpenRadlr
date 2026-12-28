@@ -29,6 +29,7 @@ const RIDER_KEYS = [
   "openride.weather",
   "openride.classicRider",
   "openride.layout",
+  "openradlr.minimap",
   "openride.route",
   "openride.rideMode",
   "openradlr.heartPower",
