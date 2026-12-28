@@ -36,7 +36,7 @@ export function crab(lod) {
 }
 // ---------- on the bed: colours sit in the vertices, detail comes from the shader ----------
 const col = (...c) => c;
-function ball(G, D, f, colour) { const g = new THREE.IcosahedronGeometry(1, D), P = g.attributes.position, at = new Map(); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`.replace(/-0\.000/g, '0.000'); if (!at.has(k)) { const q = f(x, y, z); G.col = colour(x, y, z); at.set(k, G.v(q[0], q[1], q[2], x, z, 0, 0, clamp(0.75 + 0.6 * y, 0.3, 1))); } G.i.push(at.get(k)); } g.dispose(); }
+export function ball(G, D, f, colour) { const g = new THREE.IcosahedronGeometry(1, D), P = g.attributes.position, at = new Map(); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`.replace(/-0\.000/g, '0.000'); if (!at.has(k)) { const q = f(x, y, z); G.col = colour(x, y, z); at.set(k, G.v(q[0], q[1], q[2], x, z, 0, 0, clamp(0.75 + 0.6 * y, 0.3, 1))); } G.i.push(at.get(k)); } g.dispose(); }
 // surface of a reef stone in the direction (x, y, z), so that things can be put on it
 export function stoneAt(v, x, y, z) { const o = v * 13.7, f = (k, q) => N.n2(x * k + y * k * 0.6 + o + q, z * k - y * k * 0.7 + q), r = 1 + 0.2 * f(0.9, 0) + 0.11 * f(1.9, 5) + 0.05 * f(3.1, 9) - 0.10 * Math.max(0, 1 - Math.abs(f(1.3, 21)) * 5); return [x * r * 1.05, Math.sign(y) * Math.pow(Math.abs(y), 0.85) * r * 0.66 + 0.18, z * r * 0.86]; }
 export const BED = {
