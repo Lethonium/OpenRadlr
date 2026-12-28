@@ -1,6 +1,6 @@
-# 57. The bay: a second world with its own engine, open to people on foot
+# 0057 — The bay: a second world with its own engine, open to people on foot
 
-2026-12-24 · Proposed
+Date: 2026-12-24 · Status: accepted · Grown into four islands and six routes by [0058](0058-the-bay-as-one-area-of-an-island.md)
 
 ## Context
 
@@ -17,8 +17,9 @@ Three.js version, and losing most of what makes it worth having on the way.
 The bay is a route like any other (`routes/bay.json`, 3.6 km on its footpaths), drawn by its own engine.
 
 - `client/public/bay/` holds that engine, cut down to the place itself: ground, water, plants, buildings, boats, people
-  and their movements, with its own copy of Three.js. Its story, characters and screens are gone. It is treated as
-  finished code: not linted, changed only where it must be.
+  and their movements, with its own copy of Three.js. Its story, screens, settings and headset support are gone. It is
+  treated as finished code: not linted, changed only where it must be. It knows nothing of the app, and only
+  `js/bay/` reaches into it (`client/layering.mjs`, with a test).
 - `client/public/js/bay/` is ours and connects it. `BayView` stands in for `View3D` on this route, so the ride, its HUD,
   trainer control, races and chat are the ones riders know. `Walk` is the walk without a trainer: on foot, swimming and
   diving, in a kayak, on a catamaran or on a borrowed bicycle, with a screen in our own design.
@@ -28,7 +29,8 @@ The bay is a route like any other (`routes/bay.json`, 3.6 km on its footpaths), 
 - Both load on demand; nobody who rides elsewhere downloads any of it.
 - Riders are simulated by the server as everywhere. Walkers place themselves: the client says where it is and the server
   checks the limits and passes it on (`roam_join`, `roam`, `walkers`; docs/protocol.md). Riders and walkers see each other.
-- The bay is always 3D: our map and side view draw the island's kind of ground, which the bay does not have.
+- The bay is always 3D: our map and side view draw the island's kind of ground, which the bay does not have. The service
+  worker leaves its files out of the offline cache: they are large, and nobody can go there without a server.
 
 ## Consequences
 

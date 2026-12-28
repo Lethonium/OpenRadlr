@@ -1,17 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { bayCrashAction, bayHour, bayLevel, bayQuality, isBayRoute, sameBayDrawing, slowBayAction, withoutLow } from "../../public/js/bay/bayRoute.js";
 import { ClientMessages } from "../../public/js/net/protocol.js";
 
-test("the bay's island has seven routes", () => {
-  assert.equal(isBayRoute("bay"), true);
-  assert.equal(isBayRoute("the-climb"), true);
-  assert.equal(isBayRoute("over-the-bridge"), true);
-  assert.equal(isBayRoute("forest-round"), true);
-  assert.equal(isBayRoute("beach-round"), true);
-  assert.equal(isBayRoute("beach-round"), true);
-  assert.equal(isBayRoute("island-hopping"), true);
-  assert.equal(isBayRoute("cape-loop"), false);
+test("the island's routes are the route files on its map, no other", () => {
+  const folder = new URL("../../../routes/", import.meta.url);
+  const files = readdirSync(folder).filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(new URL(name, folder), "utf8")));
+  assert.ok(files.some((file) => file.map?.id === "bay-island"));
+  for (const { id, map } of files) assert.equal(isBayRoute(id), map?.id === "bay-island", id);
   assert.equal(isBayRoute(undefined), false);
 });
 

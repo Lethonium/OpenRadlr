@@ -1,7 +1,8 @@
 /**
  * The layer rule of the new 3D world, checked by test/layering.test.js:
  * world (pure) -> view3d/assets -> view3d/scene -> view3d/engine -> View3D.
- * A module may import only layers to its left. Dev script, no runtime role.
+ * A module may import only layers to its left. Beside it stands the engine of the Bay Islands (bay/, ADR 0057): it knows
+ * nothing of the app, and only js/bay/ reaches into it. Dev script, no runtime role.
  */
 import { posix } from "node:path";
 
@@ -29,7 +30,13 @@ const RULES = Object.freeze([
     folder: "js/view2d/",
     allows: (target) => !target.startsWith("js/view3d/engine/") && !THREE(target),
   },
+  {
+    folder: "bay/",
+    allows: (target) => target.startsWith("bay/"),
+  },
 ]);
+
+const intoTheBay = (file, target) => target.startsWith("bay/") && !file.startsWith("bay/") && !file.startsWith("js/bay/");
 
 /**
  * Imports that run against the layer arrows.
@@ -41,10 +48,9 @@ export function layerViolations(files, read) {
   const violations = [];
   for (const file of files) {
     const rule = RULES.find((candidate) => file.startsWith(candidate.folder));
-    if (!rule) continue;
     for (const match of read(file).matchAll(IMPORT)) {
       const target = posix.normalize(posix.join(posix.dirname(file), match[1] ?? match[2]));
-      if (!rule.allows(target, file)) violations.push(`${file} imports ${target}`);
+      if (intoTheBay(file, target) || (rule && !rule.allows(target, file))) violations.push(`${file} imports ${target}`);
     }
   }
   return violations;

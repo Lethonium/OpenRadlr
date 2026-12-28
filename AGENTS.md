@@ -86,6 +86,8 @@ repeat it. Here is the operational knowledge on top of that.
   UI text lives in `js/i18n/{en,de,fr,es}.js`, see ADR 0017; the landing page
   has its own dictionaries in `landing/src/i18n/`, see `landing/README.md`);
   `client/test/` — node tests; one composition root per page (`main.js`, `workbench.js`, `cockpit/main.js`)
+- `client/public/bay/` — the engine of the Bay Islands (ADR 0057): not linted, own Three.js, never imports from `js/`;
+  `client/public/js/bay/` is the only code that reaches into it
 - `server/crates/sim/` — pure simulation (no I/O, async or third-party deps);
   `server/crates/server/` — game core + WebSocket server; `tests/` — e2e
 - `routes/` — bundled route JSON (regenerate with `make routes`)

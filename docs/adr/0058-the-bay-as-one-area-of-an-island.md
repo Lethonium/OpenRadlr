@@ -1,6 +1,6 @@
-# 58. The bay as one area of a map of islands that loads around you
+# 0058 — The bay as one area of a map of islands that loads around you
 
-2026-12-24 · Proposed
+Date: 2026-12-24 · Status: accepted · Builds on [0057](0057-the-bay.md)
 
 ## Context
 
