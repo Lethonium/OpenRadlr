@@ -4,6 +4,8 @@ A server is one Docker container. It serves the browser client, the routes and
 the WebSocket game on one port (8080 inside the container). TLS belongs to a
 reverse proxy in front of it: browsers only allow Bluetooth on `https://` pages.
 
+The commands below use Docker. Podman works too, see [Podman](#podman).
+
 ## Behind your own Caddy (recommended for production)
 
 ### 1. The OpenRadlr server
@@ -74,7 +76,10 @@ reads it automatically; it is not in git):
 services:
   server:
     ports: !reset []
-    networks: [default, proxy]
+    networks:
+      default:
+      proxy:
+        aliases: [openradlr-server]
 
 networks:
   proxy:
@@ -82,12 +87,13 @@ networks:
     name: caddy   # the network your Caddy container is on
 ```
 
-and point Caddy at the container name:
+and point Caddy at that alias (container names differ between Docker Compose
+and podman-compose, the alias is the same in both):
 
 ```caddyfile
 ride.example.org {
 	encode zstd gzip
-	reverse_proxy openradlr-server-1:8080
+	reverse_proxy openradlr-server:8080
 }
 ```
 
@@ -283,6 +289,41 @@ A route needs its `track.json` and at least one quality. The server looks at
 the folder on every `/api/info`, so new videos need no restart; without the
 folder there are none. How they are recorded: [performance bench](performance-bench.md),
 "Film recordings".
+
+On hosts with SELinux enforcing (Fedora, RHEL), the server can only read the
+video folder once it carries a label for containers. Unlike the routes, it is
+not relabelled automatically (`:z`), because `OPENRADLR_VIDEO_DIR` may name a
+folder that other programs use too, and relabelling would take it away from
+them. Label it once yourself:
+
+```bash
+sudo semanage fcontext -a -t container_file_t "$PWD/videos(/.*)?"
+sudo restorecon -R videos
+```
+
+(`chcon -R -t container_file_t videos` works too, but a full relabel of the
+system resets it.) On an NFS or SMB mount, labels cannot be set per file;
+mount it with `context="system_u:object_r:container_file_t:s0"` instead.
+
+## Podman
+
+Everything above works with Podman as well. `make` picks `podman` when `docker`
+is not installed (set `CONTAINER=podman` to pick it when both are), and the
+`docker ...` commands in this guide become `podman ...`; the volume names
+(`openradlr_data`) are the same. Differences to know:
+
+- `make` runs `podman compose`, which exists since Podman 4.7 and needs
+  [podman-compose](https://github.com/containers/podman-compose) (or
+  docker-compose) installed. With an older Podman, run
+  `make up COMPOSE=podman-compose`.
+- Rootless Podman may not bind ports below 1024, so the bundled Caddy
+  (`COMPOSE_PROFILES=tls`, ports 80 and 443) fails to start. Allow it once with
+  `sudo sysctl net.ipv4.ip_unprivileged_port_start=80` (and put that line in
+  `/etc/sysctl.d/` to keep it), or run your own proxy in front.
+- Containers come back after a reboot only if Podman's restart service runs:
+  `systemctl --user enable podman-restart.service`, plus
+  `loginctl enable-linger $USER` so it starts without a login.
+- On SELinux hosts the video folder needs a label, see [Videos](#videos).
 
 ## Without your own proxy
 
