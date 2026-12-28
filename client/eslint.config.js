@@ -39,6 +39,8 @@ export default [
       "filmJoin.mjs",
       "filmJoinPlan.mjs",
       "allocations.mjs",
+      "bayPhotoPlan.mjs",
+      "bayPhotos.mjs",
       "eslint.config.js",
     ],
     languageOptions: {

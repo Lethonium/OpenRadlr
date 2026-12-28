@@ -18,7 +18,8 @@
     "menu-shots": "node menuShots.mjs",
     "menu-shot-pairs": "node menuShotPairs.mjs",
     "vendor": "node vendor.mjs",
-    "preload": "node preload.mjs"
+    "preload": "node preload.mjs",
+    "bay-photos": "node bayPhotos.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
