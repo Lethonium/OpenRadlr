@@ -11,10 +11,12 @@ repeat it. Here is the operational knowledge on top of that.
   `.env.dev.example`): e.g. all routes, or Strava as in production.
 - `make dev-id` — like `make dev` with accounts (ADR 0032) on 127.0.0.1:8090; codes go
   out with the `OPENRADLR_SMTP_*` settings from `.env`, else to the log. See `docs/accounts.md`.
-- `make up` — Docker Compose stack (creates `.env` from `.env.example` via `make setup`).
+- `make up` — Compose stack, with Docker or Podman (creates `.env` from `.env.example`
+  via `make setup`). Without `docker` on the PATH the Makefile uses `podman`
+  (override with `CONTAINER=...`).
 - The client is plain ES modules — **no build step**. But the start menu fetches
   `/api/info` on load; served statically without a backend, it renders with an empty
-  route list. A meaningful UI check requires the real server (or Docker).
+  route list. A meaningful UI check requires the real server (or `make up`).
 
 ## Testing
 - `make check` = lint + all tests; it runs exactly what CI runs. Run it before

@@ -37,7 +37,10 @@ The Android app connects your Bluetooth trainer natively. Riding is free.
 
 ## Quick start
 
-Requirements: Docker with Compose v2 and `make`. Rust and Node are optional.
+Requirements: Docker with Compose v2, or Podman with
+[podman-compose](https://github.com/containers/podman-compose), and `make`.
+Rust and Node are optional. The Makefile uses `docker` if it is installed and
+`podman` otherwise; set `CONTAINER=podman` to pick Podman when both are there.
 
 ```bash
 make up
@@ -127,10 +130,11 @@ Run `make` to list everything. The most important ones:
 | `make lint` | rustfmt, clippy (`-D warnings`), ESLint |
 | `make check` | Everything CI runs |
 | `make hooks` | Install the `pre-commit` and `pre-push` git hooks |
-| `make dev` | Run the server with local cargo, no Docker |
+| `make dev` | Run the server with local cargo, no containers |
 | `make lock` | Create `server/Cargo.lock` — run once and commit it |
 
-If `cargo` or `npm` is not installed, the test and lint targets run them in Docker.
+If `cargo` or `npm` is not installed, the test and lint targets run them in
+containers (Docker or Podman).
 Run `make hooks` once per clone to install the [pre-commit](https://pre-commit.com)
 and pre-push hooks (see [CONTRIBUTING.md](CONTRIBUTING.md#git-hooks)).
 

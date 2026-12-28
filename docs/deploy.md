@@ -4,6 +4,12 @@ A server is one Docker container. It serves the browser client, the routes and
 the WebSocket game on one port (8080 inside the container). TLS belongs to a
 reverse proxy in front of it: browsers only allow Bluetooth on `https://` pages.
 
+The commands below use Docker. Podman works too: `make` picks `podman` when
+`docker` is not installed (or set `CONTAINER=podman`), and `podman compose` needs
+[podman-compose](https://github.com/containers/podman-compose) installed. For
+the `docker ...` commands in this guide, type `podman ...` instead; the volume
+names (`openradlr_data`) are the same.
+
 ## Behind your own Caddy (recommended for production)
 
 ### 1. The OpenRadlr server

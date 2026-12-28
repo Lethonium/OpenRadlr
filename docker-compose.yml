@@ -161,5 +161,7 @@ volumes:
   caddy_config:
 
 networks:
+  # Compose's implicit network, declared so podman-compose finds it too.
+  default: {}
   metrics:
     name: openradlr-metrics
