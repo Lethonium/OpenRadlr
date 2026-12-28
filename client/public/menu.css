@@ -543,6 +543,9 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
   .m-look-stage { min-height: 0; }
   .m-look-options { padding: var(--m-s4); }
   .m-look-options .m-cards { --m-card-min: 92px; }
+  /* Words only: two in a row, so that "Tourenrad" stays in one piece beside its badge. */
+  .m-look-options .m-cards:not(:has(.m-art)) { --m-card-min: 140px; }
+  .m-look-options .m-card:not(:has(.m-art)) .m-card-label { padding-inline: var(--m-s5); }
   .m-quick { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; padding-bottom: calc(var(--m-s5) + env(safe-area-inset-bottom)); transform-origin: bottom; animation: sheet .26s var(--m-ease); }
   .m-quick::before { content: ""; justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--m-line-strong); margin: -8px 0 -8px; }
   .m-screen:has(.m-page-head) .m-screen-head .m-display { display: none; }
