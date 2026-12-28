@@ -1985,6 +1985,7 @@ export default {
   "walk.riding.other": "{n} riding",
   "walk.status.lost": "No connection. Trying again…",
   "walk.status.refused": "You are alone here: the server can't take you in right now.",
+  "walk.status.away": "You stood still for a while, so the others no longer see you. Take a step to be back.",
   "walk.legend.you": "You",
   "walk.legend.walkers": "On foot",
   "walk.legend.riders": "Riding",

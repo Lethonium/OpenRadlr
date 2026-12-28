@@ -70,7 +70,7 @@ export class WalkHud {
 
   /** @param {"joined" | "lost" | "refused" | null} status shown instead of the people when I am alone here */
   status(status) {
-    const text = { lost: "walk.status.lost", refused: "walk.status.refused" }[status];
+    const text = { lost: "walk.status.lost", refused: "walk.status.refused", away: "walk.status.away" }[status];
     this.#when("status", text ?? null, (el) => {
       el.hidden = !text;
       el.textContent = text ? this.#t(text) : "";

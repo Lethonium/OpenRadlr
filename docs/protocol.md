@@ -288,6 +288,8 @@ Our client sends one when something changed, at most ten a second, and one a sec
 are `stand`, `walk`, `run`, `jump`, `swim`, `tread`, `sit`, `ride` (one of the bay's bicycles), `paddle` (the kayak;
 `speed` 1 while paddling), `sail` (the catamaran; `speed` is how much sail stands, 0–1), and the gestures `wave`, `clap` and `cheer`,
 made standing. Clients show an unknown mode as standing. A gesture near a rider also sends that rider a `cheer`. `leave` or a closed connection takes the walker out at once.
+Whoever sends the same place for as long as a rider may go without pedalling (`OPENRADLR_AFK_TIMEOUT_S`) gets the error `afk_timeout`, without a warning
+before it, and the connection is closed: an open page in the background would hold one of the 50 places otherwise. Our client joins again with the next step.
 
 ### Pace partners
 

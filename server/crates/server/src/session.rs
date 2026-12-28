@@ -224,6 +224,8 @@ pub struct Session {
     /// When this connection last offered a pairing code: it then waits for the claim.
     offered_s: Option<f64>,
     afk: AfkWatch,
+    /// Where a walker is, and since when they have been standing there.
+    stands: Option<(Roam, f64)>,
     /// What `join` signs (ADR 0032), sent in `welcome`; random per connection.
     challenge: String,
 }
@@ -247,6 +249,7 @@ impl Session {
             last_message_s: now_s,
             offered_s: None,
             afk: AfkWatch::inert(),
+            stands: None,
             challenge,
         }
     }
@@ -270,8 +273,18 @@ impl Session {
     }
 
     /// Marks the connection as a walker with the id the world gave it.
-    pub fn roaming(&mut self, walker_id: u64) {
+    pub fn roaming(&mut self, walker_id: u64, now_s: f64) {
         self.phase = Phase::Roaming(walker_id);
+        self.stands = None;
+        self.opened_s = now_s;
+    }
+
+    /// Whether a walker has stood still for as long as a rider may go without pedalling. Their
+    /// client reports in the background too, so the silence limit alone never frees their place.
+    fn stood_too_long(&self, now_s: f64) -> bool {
+        let limit_s = self.limits.afk_timeout_s;
+        let since_s = self.stands.as_ref().map_or(self.opened_s, |(_, since_s)| *since_s);
+        limit_s > 0.0 && matches!(self.phase, Phase::Roaming(_)) && now_s - since_s > limit_s
     }
 
     /// Advances the AFK watch: a warning to send, or the end of the ride.
@@ -288,6 +301,9 @@ impl Session {
         match self.phase {
             Phase::Joined(_) | Phase::Roaming(_) if now_s - self.last_message_s > self.limits.idle_timeout_s => {
                 Some(ServerMessage::error("idle_timeout", "no messages for too long"))
+            }
+            Phase::Roaming(_) if self.stood_too_long(now_s) => {
+                Some(ServerMessage::error("afk_timeout", "standing still for too long"))
             }
             Phase::AwaitingJoin if self.offered_s.is_some() => self
                 .offered_s
@@ -470,7 +486,7 @@ impl Session {
                 let inside = [x, y, z].iter().all(|v| v.abs() <= ROAM_LIMIT);
                 // Bad or surplus positions are dropped without an answer.
                 if finite && inside && valid_roam_mode(&mode) && self.roams.allow(now_s) {
-                    Action::Roam(Roam {
+                    let roam = Roam {
                         x,
                         y,
                         z,
@@ -478,7 +494,11 @@ impl Session {
                         yaw: yaw % std::f64::consts::TAU,
                         mode,
                         speed: speed.clamp(0.0, ROAM_MAX_SPEED),
-                    })
+                    };
+                    if self.stands.as_ref().is_none_or(|(place, _)| *place != roam) {
+                        self.stands = Some((roam.clone(), now_s));
+                    }
+                    Action::Roam(roam)
                 } else {
                     Action::Ignore
                 }
@@ -984,7 +1004,7 @@ mod tests {
     /// A session that has joined on foot, as walker 3.
     fn on_foot() -> Session {
         let mut s = session();
-        s.roaming(3);
+        s.roaming(3, 0.0);
         s
     }
 
@@ -1009,6 +1029,41 @@ mod tests {
         let s = on_foot();
         assert!(s.expired(limits.idle_timeout_s - 1.0).is_none());
         assert!(s.expired(limits.idle_timeout_s + 10.0).is_some());
+    }
+
+    /// A walker whose client reports `x` every ten seconds until `until_s`.
+    fn standing(until_s: f64, x: impl Fn(f64) -> f64) -> Session {
+        let mut s = afk_session();
+        s.roaming(3, 0.0);
+        let mut now_s = 0.0;
+        while now_s < until_s {
+            let x = x(now_s);
+            s.on_text(
+                &format!(r#"{{"type":"roam","x":{x},"y":2,"z":3,"yaw":0,"mode":"stand","speed":0}}"#),
+                now_s,
+            );
+            now_s += 5.0;
+        }
+        s
+    }
+
+    #[test]
+    fn a_walker_who_stands_still_too_long_is_sent_away() {
+        assert!(standing(25.0, |_| 1.0).expired(25.0).is_none());
+        let end = standing(35.0, |_| 1.0).expired(35.0);
+        assert!(matches!(end, Some(ServerMessage::Error { code, .. }) if code == "afk_timeout"));
+    }
+
+    #[test]
+    fn a_walker_who_moves_now_and_then_stays() {
+        assert!(standing(100.0, |now_s| (now_s / 20.0).floor()).expired(100.0).is_none());
+    }
+
+    #[test]
+    fn without_an_afk_limit_a_walker_may_stand_forever() {
+        let mut s = standing(35.0, |_| 1.0);
+        s.limits.afk_timeout_s = 0.0;
+        assert!(s.expired(35.0).is_none());
     }
 
     #[test]

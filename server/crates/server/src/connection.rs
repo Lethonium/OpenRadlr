@@ -274,7 +274,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         let sink = Box::new(ChannelSink(outbox.clone()));
                         match game_handle.roam_join(name, route_id, look, sink).await {
                             Ok(Ok(walker_id)) => {
-                                session.roaming(walker_id);
+                                session.roaming(walker_id, now());
                                 game = Some(game_handle.clone());
                             }
                             Ok(Err(error)) => {
