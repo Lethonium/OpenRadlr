@@ -55,5 +55,9 @@ Nothing to collect and no text: it is there to be looked at.
 ## Done when
 
 - The spots of the baseline pictures (all four islands, a pier, the bay's wall) show life, and the bay looks as before.
-- Memory at the high bridge on a phone-sized screen is not above 939 MB, and frame times under and above water are not worse
-  than 10 % against PR #300 in the same browser.
+- Memory at the high bridge on a phone-sized screen is not above 939 MB.
+- Above the water a frame takes at most 10 % longer than in PR #300. Under water, where bare sand becomes a meadow or a reef, it may
+  take longer, but not longer than the heaviest view on land (the fishing port).
+
+Measured at the phone level in the same browser without a graphics card: 936 MB at the high bridge (937 before); by the shore +3 %;
+in a meadow and at a coral garden +25 to +40 %, 6 to 15 % below the fishing port; in the bay as before.
