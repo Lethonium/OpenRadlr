@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 
+import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from "../../public/bay/lib/three.module.min.js";
 import { makeSites } from "../../public/bay/src/island/sites.js";
 import { BEACH_LANE } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
@@ -61,4 +62,16 @@ test("nothing blocks a swimmer in an arch", () => each((bridge, k, at) => {
 
 test("the piers in the water have an edge against the waves", () => each((bridge, k, at) => {
   for (const { m } of bridge.PIERS) if (bed(bridge, m) < -1) for (const side of [-1, 1]) assert.ok(hits(...at(m, side * (bridge.HALF_WIDTH + 0.6), 0.2)), `${m}, ${side}`);
+}));
+
+test("the walls around a refuge are closed at their ends: no light falls through a corner", () => each((bridge, k) => {
+  const solid = made[k].sites.map(({ levels: [{ position, index }] }) => new Mesh(new BufferGeometry().setAttribute("position", new BufferAttribute(position.array, 3)).setIndex(new BufferAttribute(index.array, 1))));
+  const meets = (s, from, to) => { // looking across the bridge, half a metre above the deck
+    const [[x, z], [tx, tz]] = [bridge.on(s, from), bridge.on(s, to)], y = bridge.deckAt(...bridge.on(s)) + 0.5;
+    return new Raycaster(new Vector3(x, y, z), new Vector3(tx - x, 0, tz - z).normalize(), 0, Math.abs(to - from)).intersectObjects(solid).length > 0;
+  };
+  for (const { from, to } of bridge.PIERS.filter(({ great }) => great)) for (const side of [-1, 1]) for (const [s, inwards] of [[from + 0.02, 1], [to - 0.02, -1]]) {
+    assert.ok(meets(s + inwards * 0.1, side * (bridge.HALF_WIDTH - 1.2), side * bridge.HALF_WIDTH), `from the road at ${s}, ${side}`);
+    assert.ok(meets(s - inwards * 0.1, side * (bridge.HALF_WIDTH + 3), side * (bridge.HALF_WIDTH + 0.7)), `from the sea at ${s}, ${side}`);
+  }
 }));
