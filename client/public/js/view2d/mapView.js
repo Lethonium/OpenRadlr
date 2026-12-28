@@ -8,7 +8,7 @@
 import { soloRiders, vehicleMarkers } from "../ride/vehicle.js";
 import { nameWithCategory } from "../ride/raceCategory.js";
 import { drawDraft, drawLemons } from "./roadMarks.js";
-import { MAP_TILES_PER_FRAME, MAP_TILE_M, createMapTiles } from "./mapTiles.js";
+import { MAP_TILES_PER_FRAME, createMapTiles } from "./mapTiles.js";
 import { drawBeams, drawGlows, drawTint, drawWeather } from "./overlays.js";
 import { drawSprite } from "./drawSprite.js";
 import { spriteJobs } from "./sprites/catalog.js";
@@ -33,6 +33,10 @@ const WINDOW_GLOW = Object.freeze({ r: 3.2, rgb: [1, 0.82, 0.51], a: 0.55 });
 const CAFE_GLOW = Object.freeze({ r: 14, rgb: [1, 0.75, 0.43], a: 0.5 });
 const HEADLIGHT = Object.freeze({ length: 18, spread: 0.35, rgb: [1, 0.97, 0.86], a: 0.3 });
 const TAILLIGHT = Object.freeze({ r: 1.6, rgb: [1, 0.16, 0.16], a: 0.35 });
+/** A person on foot: a dot of this radius (metres). */
+const WALKER_M = 0.8;
+const WALKER = "#ffffff";
+const WALKER_EDGE = "#26303a";
 const PRIORITY_PER_M = 1;
 /** Metres past the view's edges a rider still gets their sprite asked for (they are about to show); a label needs them on screen. */
 const PREFETCH_M = 15;
@@ -42,11 +46,12 @@ const LABEL_MARGIN_M = 2;
 const topJobs = new Map(spriteJobs({ view: "top" }).map((job) => [job.id, job]));
 
 /**
- * @param {{scene: object, route: object, index: {query: Function}, sampler: object, store: object, createCanvas: (w: number, h: number) => object, tileBudget?: number}} deps (`tileBudget`: how many tiles' ground a frame may paint)
+ * @param {{scene?: object, route: object, index: {query: Function}, sampler?: object, store: object, createCanvas?: (w: number, h: number) => object, tileBudget?: number, tiles?: object}} deps
+ *   tileBudget: how many tiles' ground a frame may paint; tiles: the ground's squares, painted from `scene` unless given (pictureTiles.js)
  * @returns {{draw: Function, setRoute: (route: object) => void, resize: () => void, dispose: () => void}}
  */
-export function createMapView({ scene, route, index, sampler, store, createCanvas, tileBudget = MAP_TILES_PER_FRAME }) {
-  const tiles = createMapTiles({ scene, index, sampler, store, createCanvas });
+export function createMapView({ scene, route, index, sampler, store, createCanvas, tileBudget = MAP_TILES_PER_FRAME, tiles = createMapTiles({ scene, index, sampler, store, createCanvas }) }) {
+  const { sizeM } = tiles;
 
   /** A top sprite for a catalog job, asked for at `priority` (metres from the rider). */
   function sprite(job, priority) {
@@ -69,15 +74,15 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
       return [Math.min(...spans), Math.max(...spans)];
     });
     const visible = [];
-    for (let tx = Math.floor((me.x + x0) / MAP_TILE_M); tx <= Math.floor((me.x + x1) / MAP_TILE_M); tx += 1) {
-      for (let tz = Math.floor((me.z + z0) / MAP_TILE_M); tz <= Math.floor((me.z + z1) / MAP_TILE_M); tz += 1) {
-        const square = [0, 1].flatMap((i) => [0, 1].map((j) => [(tx + i) * MAP_TILE_M - me.x, (tz + j) * MAP_TILE_M - me.z]));
+    for (let tx = Math.floor((me.x + x0) / sizeM); tx <= Math.floor((me.x + x1) / sizeM); tx += 1) {
+      for (let tz = Math.floor((me.z + z0) / sizeM); tz <= Math.floor((me.z + z1) / sizeM); tz += 1) {
+        const square = [0, 1].flatMap((i) => [0, 1].map((j) => [(tx + i) * sizeM - me.x, (tz + j) * sizeM - me.z]));
         const apart = axes.some(([ax, az], k) => {
           const spans = square.map(([cx, cz]) => cx * ax + cz * az);
           return Math.max(...spans) <= view[k][0] || Math.min(...spans) >= view[k][1];
         });
         if (apart) continue;
-        visible.push({ tx, tz, distance: Math.hypot((tx + 0.5) * MAP_TILE_M - me.x, (tz + 0.5) * MAP_TILE_M - me.z) });
+        visible.push({ tx, tz, distance: Math.hypot((tx + 0.5) * sizeM - me.x, (tz + 0.5) * sizeM - me.z) });
       }
     }
     // The nearest tiles get the frame's painting budget first; a tile still without ground is left out (the sea shows).
@@ -86,7 +91,7 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
     // New ground first (a tile without it shows the sea), then the tiles whose scenery gained a sprite.
     tiles.finishFrame();
     for (const { tx, tz, canvas } of visible) {
-      if (canvas) ctx.drawImage(canvas, tx * MAP_TILE_M - 0.04, tz * MAP_TILE_M - 0.04, MAP_TILE_M + 0.08, MAP_TILE_M + 0.08);
+      if (canvas) ctx.drawImage(canvas, tx * sizeM - 0.04, tz * sizeM - 0.04, sizeM + 0.08, sizeM + 0.08);
     }
     return Math.max(...corners.map(([cx, cz]) => Math.hypot(cx, cz)));
   }
@@ -139,6 +144,16 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
     }
   }
 
+  function drawWalkerMark(ctx, walker) {
+    ctx.fillStyle = WALKER;
+    ctx.strokeStyle = WALKER_EDGE;
+    ctx.lineWidth = 0.25;
+    ctx.beginPath();
+    ctx.arc(walker.x, walker.z, WALKER_M, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
   /** Labels are in screen pixels, upright: (x, z) through the camera. */
   function drawLabels(ctx, marks, camera) {
     ctx.save();
@@ -175,7 +190,7 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
     return { glows, beams };
   }
 
-  function draw(ctx, { width, height, me, riders = [], draft = null, lemons = [], look, t = 0, colors = DEFAULT_COLORS }) {
+  function draw(ctx, { width, height, me, riders = [], walkers = [], draft = null, lemons = [], look, t = 0, colors = DEFAULT_COLORS }) {
     const scale = height / MAP_SPAN_M;
     const [anchorX, anchorY] = [width / 2, height * MAP_RIDER_Y];
     // The route's own coordinates (x, y = -z) through the same camera, for the lemons and the draft band.
@@ -219,6 +234,8 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
     // Riders out of view (a solo ride's route can hold them kilometres away) ask for no sprite, label or light.
     const solo = soloRiders(riders).filter((rider) => rider.mine || inView(rider, PREFETCH_M));
     const vehicles = vehicleMarkers(riders, me.id).filter((marker) => marker.mine || inView(marker.rider, PREFETCH_M));
+    const onFoot = walkers.filter((walker) => inView(walker, LABEL_MARGIN_M));
+    for (const walker of onFoot) drawWalkerMark(ctx, walker);
     for (const rider of solo) drawRiderMark(ctx, rider, me, Math.hypot(rider.x - me.x, rider.z - me.z));
     for (const marker of vehicles) {
       const s = sprite(topJobs.get(VEHICLE_JOBS[marker.kind]), 0);
@@ -239,7 +256,7 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
       drawBeams(ctx, look, beams);
       ctx.restore();
     }
-    const labels = [...solo.map((r) => ({ x: r.x, z: r.z, label: nameWithCategory(r), mine: r.mine })), ...vehicles.map((m) => ({ x: m.rider.x, z: m.rider.z, label: m.label, mine: m.mine }))];
+    const labels = [...solo.map((r) => ({ x: r.x, z: r.z, label: nameWithCategory(r), mine: r.mine })), ...vehicles.map((m) => ({ x: m.rider.x, z: m.rider.z, label: m.label, mine: m.mine })), ...onFoot.map(({ x, z, name }) => ({ x, z, label: name }))];
     drawLabels(ctx, labels.filter((mark) => inView(mark, LABEL_MARGIN_M)), camera);
     drawWeather(ctx, look, { width, height, t });
   }
@@ -252,6 +269,8 @@ export function createMapView({ scene, route, index, sampler, store, createCanva
     resize() {},
     /** The bytes of its tiles' canvases. */
     bytes: () => tiles.bytes(),
+    /** Ground of the last frame still to come. */
+    waiting: () => tiles.waiting?.() ?? 0,
     dispose: () => tiles.clear(),
   };
 }

@@ -190,6 +190,11 @@ sprites rendered on the device from the real 3D assets
 | `sideCamera.js`, `sideBands.js`, `sideView.js`, `profileStrip.js` | **Side**: a low camera 110 m to the right of the road, grades exaggerated 1.6×, a far band and middle terrain bands cached, scenery at its depth, pedalling riders tilted with the grade, the whole route's profile at the bottom |
 | `view2d.js`, `viewMode.js` | `View2D`, the controller `main.js` talks to next to `View3D`; the view choice `3d` / `map` / `side` (a stored `2d` reads as `map`) |
 
+On the Bay Islands the map is made of pictures ([ADR 0059](adr/0059-bay-map-from-pictures.md)): `pictureTiles.js`
+loads squares of the islands photographed from above (`bay/aboveTiles.js`, taken with `make bay-photos`) in place of
+`mapTiles.js`, and `View2D` gets them as `pictures` instead of a scene. There is no side view there, and the map needs
+no WebGL 2: without it the riders are dots.
+
 `sprite-probe.html` times the bake on a device; `view2d.html` shows either view
 for a season, time and weather without a server ride.
 

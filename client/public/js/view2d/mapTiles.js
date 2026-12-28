@@ -289,6 +289,7 @@ export function createMapTiles({ scene, index, sampler, store, createCanvas }) {
   });
 
   return {
+    sizeM: MAP_TILE_M,
     /** A new frame: at most `paints` tiles may be painted before the next call; ask for the nearest tiles first. */
     beginFrame(paints = Infinity) {
       budget = paints;

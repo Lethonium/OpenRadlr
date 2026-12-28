@@ -476,3 +476,35 @@ test("a rider on the map faces the way they ride: up the screen along my heading
     assert.ok(Math.abs(east[0] - 1) < 1e-9 && Math.abs(east[1]) < 1e-9, `heading ${heading}: a rider a quarter right of me faces right, not ${east}`);
   }
 });
+
+/** A view over ready-made pictures instead of painted tiles, as on the Bay Islands. */
+function overPictures({ store = fakeStore() } = {}) {
+  const asked = [];
+  const tiles = { sizeM: 128, beginFrame() {}, tile: (tx, tz) => (asked.push([tx, tz]), { picture: `${tx},${tz}` }), finishFrame() {}, waiting: () => 3, bytes: () => 7, clear() {} };
+  return { asked, view: createMapView({ route, index: { query: () => [] }, store, tiles }) };
+}
+
+test("a view over pictures needs no scene and draws each square at its size", () => {
+  const { view, asked } = overPictures();
+  const screen = frame(view);
+  const pictures = screen.images.filter(({ image }) => image.picture);
+  assert.equal(pictures.length, asked.length);
+  const [tx, tz] = asked[0];
+  const { args } = pictures.find(({ image }) => image.picture === `${tx},${tz}`);
+  assert.deepEqual(args.map((v) => Math.round(v)), [tx * 128, tz * 128, 128, 128]);
+  assert.ok(tx * 128 <= me.x + 200 && (tx + 1) * 128 >= me.x - 200);
+});
+
+test("a view over pictures passes on what they hold and what is still to come", () => {
+  const { view } = overPictures();
+  assert.equal(view.bytes(), 7);
+  assert.equal(view.waiting(), 3);
+});
+
+test("people on foot are marks of their own, with their names", () => {
+  const { view } = overPictures();
+  const before = frame(view);
+  const after = frame(view, { walkers: [{ id: 9, x: me.x + 5, z: me.z - 5, name: "Mia" }, { id: 10, x: me.x + 5000, z: me.z, name: "far" }] });
+  assert.equal(after.calls.arc - before.calls.arc, 1, "the one in view");
+  assert.equal(after.calls.fillText - before.calls.fillText, 1);
+});
