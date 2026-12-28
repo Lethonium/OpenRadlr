@@ -53,7 +53,7 @@ import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
 import { hiddenInMode, mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
-import { FrameCap, MAX_FPS_CHOICES, frameLimit } from "./view/frameCap.js";
+import { FrameCap, frameLimit, maxFpsInEffect } from "./view/frameCap.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
 import { PerfLog } from "./view/perfLog.js";
 import { createOverviewView, drawPowerChart, liveReading, overviewMode } from "./view/overviewView.js";
@@ -403,7 +403,7 @@ function initViewSettings() {
   fill("start-camera", controls.cameras, CAMERA_MODES[readSetting(CAMERA_KEY)] ? readSetting(CAMERA_KEY) : "chase");
   fill("start-time", controls.times, TIME_MODES.includes(readSetting(TIME_KEY)) ? readSetting(TIME_KEY) : "day");
   $("start-fps").checked = showFps();
-  $("start-max-fps").value = maxFps();
+  showStartMaxFps();
   const wire = (id, kind) => {
     const element = $(id);
     if (element.viewListening) return;
@@ -425,6 +425,11 @@ function showCinematicHint() {
   $("start-graphics-hint").hidden = !isCinematicChoice($("start-graphics").value);
 }
 
+/** The start settings show the Max frame rate the next ride is held at: 30 with Cinematic picked, until the rider picks one. */
+function showStartMaxFps() {
+  $("start-max-fps").value = maxFps(LIVE_CINEMATIC || isCinematicChoice($("start-graphics").value));
+}
+
 /** The start settings hide what the picked view doesn't use (`hiddenInMode`), like the ride's View page. */
 function showStartViewFields() {
   const mode = $("start-view").value;
@@ -443,7 +448,10 @@ function applyMenuViewSetting(kind, value) {
   else if (kind === "fps") setShowFps(Boolean(value));
   else if (kind === "maxFps") setMaxFps(value);
   if (kind === "view") showStartViewFields();
-  if (kind === "graphics") showCinematicHint();
+  if (kind === "graphics") {
+    showCinematicHint();
+    showStartMaxFps();
+  }
   if (kind === "view" || kind === "graphics") setMenu3d(menuUses3d(readSetting(QUALITY_KEY), deviceSignals(), readSetting(VIEW_KEY)));
 }
 
@@ -4129,7 +4137,7 @@ async function startRide(suggested = null) {
   const hitches = new HitchLog();
   app.perfHeader = perfHeader();
   app.perfLog = new PerfLog({ startMs: performance.now(), header: app.perfHeader });
-  // Held at the rider's Max frame rate; live Cinematic at an even 30 fps (the Mac's 60 Hz screen draws every second vsync).
+  // Held at the Max frame rate in effect; live Cinematic at an even 30 until the rider picks one.
   const due = frameGate(() => liveCinematicOn);
   const loop = (time) => {
     if (app.ride !== ride) return;
@@ -4189,25 +4197,30 @@ function placeMinimap(time = now()) {
 let fpsShown = null;
 const showFps = () => (fpsShown ??= LIVE_CINEMATIC || readSetting(FPS_KEY) === "on");
 
-let maxFpsChosen = null;
-const maxFps = () => (maxFpsChosen ??= MAX_FPS_CHOICES.includes(readSetting(MAX_FPS_KEY)) ? readSetting(MAX_FPS_KEY) : "screen");
+/** The stored Max frame rate, read once (undefined: not read yet; null: the rider never picked one). */
+let maxFpsStored;
+/** The Max frame rate in effect: live Cinematic holds 30 until the rider picks one (`maxFpsInEffect`). */
+const maxFps = (cinematic = liveCinematicOn) => {
+  if (maxFpsStored === undefined) maxFpsStored = readSetting(MAX_FPS_KEY);
+  return maxFpsInEffect(maxFpsStored, cinematic);
+};
 
 function setMaxFps(choice) {
   if (app.ride && choice !== maxFps()) app.perfLog?.event(performance.now(), `max frame rate ${maxFps()} -> ${choice}`); // i18n-ok: a performance log line
-  maxFpsChosen = choice;
+  maxFpsStored = choice;
   writeSetting(MAX_FPS_KEY, choice);
 }
 
-/** The frame rate the render loops are held at now: the rider's Max frame rate, at most 30 in live Cinematic. */
+/** The frame rate the ride's render loop is held at now: the Max frame rate in effect. */
 function activeFrameLimit() {
-  return frameLimit(maxFps(), liveCinematicOn);
+  return frameLimit(maxFps());
 }
 
-/** A frame check for one render loop: true for the frames the rider's Max frame rate (and live Cinematic) let through. */
+/** A frame check for one render loop: true for the frames the Max frame rate in effect lets through (`cinematic` for the ride's). */
 function frameGate(cinematic = () => false) {
   const cap = new FrameCap(null);
   return (ms) => {
-    cap.limitTo(frameLimit(maxFps(), cinematic()));
+    cap.limitTo(frameLimit(maxFps(cinematic())));
     return cap.due(ms);
   };
 }

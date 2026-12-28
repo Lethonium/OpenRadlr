@@ -55,7 +55,7 @@ export class ResolutionGovernor {
   }
 
   /**
-   * The frame rate the loop is held at (Max frame rate, live Cinematic), null for none: the gaps a limit below the
+   * The frame rate the loop is held at (Max frame rate), null for none: the gaps a limit below the
    * budget's own rate makes are no slow frames, so the budget grows to the limit's interval.
    * @param {number | null} fps
    */
