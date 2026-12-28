@@ -218,7 +218,9 @@ groups split at 15 m gaps, time gaps from my speed), `nextMarker` and the
 gauge maths. Each layout has its own copy of a metric; elements are marked
 `data-m="power"` and `MetricBinder` writes all copies, skipping unchanged
 values. Only the canvases of the visible layout are drawn each frame.
-Controls that aren't needed while riding live off the HUD.
+Controls that aren't needed while riding live off the HUD. The mini map belongs
+to no layout: View > Mini map switches it on for all of them (until somebody
+chooses, only `broadcast` on a wide screen has it), never over the map view.
 
 The season goals show as one line in the info card (`.hud-goal`): this week's
 open goals one at a time, the most relevant first (`view/goalsView.js`
