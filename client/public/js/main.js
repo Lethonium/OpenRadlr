@@ -2329,6 +2329,7 @@ function applyRoster(roster) {
   if (app.trainer instanceof HeartRateTrainer) dropTrainer();
   app.rideMode = readSetting(RIDE_MODE_KEY);
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
+  app.minimapChoice = undefined;
   const season = app.season;
   applySeason(seasonState());
   // The rider's own language wins over the browser's; the text is drawn again like after changeLanguage.
@@ -4135,12 +4136,11 @@ async function startRide(suggested = null) {
 /** As wide as the Broadcast layout needs for all of its panels (styles.css). */
 const hudWide = matchMedia("(min-width: 1101px) and (min-height: 501px)");
 
-/** View > Mini map: the rider's choice, read once; null until they make one. */
-let minimapChosen;
-const minimapShown = () => showsMinimap({ choice: minimapChosen === undefined ? (minimapChosen = readSetting(MINIMAP_KEY)) : minimapChosen, layout: app.layout, mode: app.viewMode, wide: hudWide.matches, studio: Boolean(app.studio) });
+/** View > Mini map: the rider's choice, read once per rider; null until they make one. */
+const minimapShown = () => showsMinimap({ choice: app.minimapChoice === undefined ? (app.minimapChoice = readSetting(MINIMAP_KEY)) : app.minimapChoice, layout: app.layout, mode: app.viewMode, wide: hudWide.matches, studio: Boolean(app.studio) });
 
 function setMinimap(choice) {
-  minimapChosen = choice;
+  app.minimapChoice = choice;
   writeSetting(MINIMAP_KEY, choice);
   placeMinimap();
 }
