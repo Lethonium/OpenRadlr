@@ -4,13 +4,15 @@
 # the targets run the tools in throwaway Docker containers instead.
 # Podman works too: without `docker` on the PATH, `podman` is used (override
 # with CONTAINER=...); `podman compose` needs podman-compose or docker-compose.
+# The tool containers run without SELinux labels, so they can read the repo
+# without relabelling it (Docker and hosts without SELinux ignore this).
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 CONTAINER ?= $(if $(shell command -v docker 2>/dev/null),docker,$(if $(shell command -v podman 2>/dev/null),podman,docker))
 COMPOSE ?= $(CONTAINER) compose
-RUN_TOOL := $(CONTAINER) run --rm -t
+RUN_TOOL := $(CONTAINER) run --rm -t --security-opt label=disable
 RUST_IMAGE ?= rust:1-bookworm
 NODE_IMAGE ?= node:22-alpine
 HEALTH_TIMEOUT ?= 90

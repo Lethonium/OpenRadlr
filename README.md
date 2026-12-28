@@ -41,6 +41,8 @@ Requirements: Docker with Compose v2, or Podman with
 [podman-compose](https://github.com/containers/podman-compose), and `make`.
 Rust and Node are optional. The Makefile uses `docker` if it is installed and
 `podman` otherwise; set `CONTAINER=podman` to pick Podman when both are there.
+It also runs on hosts with SELinux enabled, such as Fedora (recorded videos
+need their folder labelled once, see [deploy](docs/deploy.md#videos)).
 
 ```bash
 make up
