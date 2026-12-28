@@ -1,5 +1,6 @@
 import { formatDistanceWithUnit, formatDuration, formatGap, formatNumber } from "../util/format.js";
 import { getLocale, t, tn } from "../i18n/i18n.js";
+import { categoriesFrom } from "../ride/raceCategory.js";
 
 /** Pure helpers for scheduled events: the menu list, lobby banner, power sharing and results. */
 
@@ -13,10 +14,11 @@ export const formatCountdown = (seconds) => formatDuration(seconds);
  * the difference between the server clock and ours so server time counts.
  * @param {object} info
  * @param {number} nowMs
- * @param {{locale?: string, timeZone?: string, canRace?: boolean, reminded?: (event: {id: string, startsAtS: number}) => boolean}} format
+ * @param {{locale?: string, timeZone?: string, canRace?: boolean, reminded?: (event: {id: string, startsAtS: number}) => boolean, category?: string, live?: object}} format `category` is
+ *   my level's, for races; `live` the event of my route as the server last sent it, with the real waves
  * @param {string | null} enteredId the event I'm entered in, if any
  */
-export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), timeZone, canRace = true, reminded = () => false } = {}, enteredId = null) {
+export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), timeZone, canRace = true, reminded = () => false, category, live } = {}, enteredId = null) {
   const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23", timeZone });
   const skewMs = info.now_s * 1000 - nowMs;
   const label = (seconds) => clock.format(new Date(seconds * 1000 - skewMs));
@@ -41,19 +43,31 @@ export function eventRows(info, nowMs = Date.now(), { locale = getLocale(), time
       remindable: event.phase === "upcoming" && event.id !== enteredId,
       reminded: reminded({ id: event.id, startsAtS: event.starts_at_s }),
       joinable: (canRace || event.kind === "group_ride") && event.id !== enteredId && (event.phase === "lobby" || (event.phase === "running" && event.kind === "group_ride")),
+      category: event.kind !== "race" ? undefined : event.id === enteredId && live?.category ? live.category : category,
+      waves: event.id === live?.id ? (live.waves ?? []).map((wave) => `${wave.category}: ${wave.riders}`).join(" · ") : "",
       note: event.phase === "upcoming" ? t("events.lobbyOpens", { time: label(event.lobby_opens_at_s) }) : "",
     }));
 }
 
-/** The lobby line shown while an event waits to start, or null. */
+/** My wave of a race with categories, while it still waits for its start after the first wave's; else undefined. */
+export function waitingWave(event) {
+  const wave = event?.entered ? event.waves?.find((candidate) => candidate.category === event.category) : undefined;
+  return wave && wave.starts_in_s > Math.max(0, event.starts_in_s) + 1 ? wave : undefined;
+}
+
 /**
- * The lobby banner's text; null outside the lobby.
+ * The lobby banner's text, and the countdown of a later wave held on the line; null otherwise.
  * @param {object | undefined} event
  * @param {{keyboard?: boolean}} [options] `keyboard` false on a touch screen: no "J to join", the button joins
  */
 export function eventBanner(event, { keyboard = true } = {}) {
+  if (event?.phase === "running" && event.entered) {
+    const wave = event.waves?.find((candidate) => candidate.category === event.category);
+    if (!(wave?.starts_in_s > 0)) return null;
+    return t("events.banner", { kind: t("events.category", { category: wave.category }), time: formatCountdown(Math.ceil(wave.starts_in_s)), action: t("events.youreIn") });
+  }
   if (!event || event.phase !== "lobby") return null;
-  const kind = { race: t("events.kind.race"), group_ride: t("events.kind.groupRide"), ttt: t("events.kind.trial") }[event.kind] ?? t("events.kind.event");
+  const kind = event.category ? t("events.kind.raceCategory", { category: event.category }) : { race: t("events.kind.race"), group_ride: t("events.kind.groupRide"), ttt: t("events.kind.trial") }[event.kind] ?? t("events.kind.event");
   const time = formatCountdown(event.starts_in_s);
   if (event.team) {
     const action = `${event.team.code} · ${event.team.riders.length}/${event.nth}`;
@@ -111,10 +125,23 @@ export function eventRideName(kind, routeName) {
   return `OpenRadlr ${kind === "race" ? "race" : "group ride"} · ${routeName}`; // i18n-ok (ride name in exported files)
 }
 
+/** Race results by wave, mine first, each under its category's name; a race without waves as it is. */
+function raceWaves(results, myId) {
+  const mine = results.find((result) => result.rider_id === myId)?.category;
+  const categories = [...new Set(results.map((result) => result.category))].sort((a, b) => (b === mine) - (a === mine));
+  return categories.map((category) => ({ category, results: results.filter((result) => result.category === category) }));
+}
+
 /** One text line per result. */
 export function eventResultRows(results, kind, myId, teams = []) {
   if (kind === "ttt") {
     return teams.map((team) => !Number.isInteger(team.place) ? t("events.dnf", { name: team.code }) : `#${team.place} ${team.code} · ${teamTime(team.time_s)}`);
+  }
+  if (kind === "race" && results.some((result) => result.category)) {
+    return raceWaves(results, myId).flatMap((wave) => [
+      ...(wave.category ? [t("events.category", { category: wave.category })] : []),
+      ...eventResultRows(wave.results.map((result) => ({ ...result, category: undefined })), kind, myId),
+    ]);
   }
   return results.map((result) => {
     const name = result.rider_id === myId ? t("panels.you") : `${result.name}${result.is_bot ? ` ${t("panels.botSuffix")}` : ""}`;
@@ -131,7 +158,9 @@ export function eventResultRows(results, kind, myId, teams = []) {
 function eventDetail(row) {
   const riders = tn("events.entered", row.entrants);
   const rule = row.nth ? t("events.teamRule", { nth: row.nth }) : "";
-  return [row.routeName, `${row.startLabel} (${row.countdown})`, riders, rule, row.note].filter(Boolean).join(" · ");
+  const category = row.category ? t("events.yourCategory", { category: row.category }) : "";
+  const waves = row.waves ? t("events.waves", { waves: row.waves }) : "";
+  return [row.routeName, `${row.startLabel} (${row.countdown})`, riders, rule, category, waves, row.note].filter(Boolean).join(" · ");
 }
 
 /** The button that marks an event for a reminder, or takes the mark back. */
@@ -153,7 +182,7 @@ function remindButton(row, onRemind) {
  */
 export function renderEventList(list, rows, { onJoin, onLeave, onRemind }) {
   // Same events as before: only refresh the texts, so focus and clicks survive.
-  const key = rows.map((row) => [row.id, row.startsAtS, row.name, row.routeId, row.nth, row.joinable, row.entered, row.remindable, row.reminded, getLocale()].join("|")).join("\n");
+  const key = rows.map((row) => [row.id, row.startsAtS, row.name, row.routeId, row.nth, row.joinable, row.entered, row.remindable, row.reminded, row.entered || row.category, getLocale()].join("|")).join("\n");
   if (list.dataset.key === key) {
     rows.forEach((row, i) => (list.children[i].querySelector(".muted").textContent = eventDetail(row)));
     return;
@@ -204,6 +233,18 @@ export function renderEventList(list, rows, { onJoin, onLeave, onRemind }) {
           button.addEventListener("click", () => {
             if (input.reportValidity()) onJoin({ ...row, teamCode: input.value.toUpperCase() });
           });
+        } else if (categoriesFrom(row.category).length > 1) {
+          const field = document.createElement("label");
+          field.className = "m-field";
+          const label = document.createElement("span");
+          label.className = "m-field-label";
+          label.textContent = t("events.raceIn");
+          const select = document.createElement("select");
+          select.className = "m-input";
+          select.append(...categoriesFrom(row.category).map((category) => new Option(category === row.category ? t("events.ownCategory", { category }) : t("events.category", { category }), category)));
+          field.append(label, select);
+          text.append(field);
+          button.addEventListener("click", () => onJoin({ ...row, raceUp: select.value === row.category ? undefined : select.value }));
         } else {
           button.addEventListener("click", () => onJoin(row));
         }

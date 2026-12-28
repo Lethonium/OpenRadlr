@@ -37,10 +37,15 @@ fn to_command(rider_id: RiderId, command: PlayerCommand) -> Command {
         },
         PlayerCommand::Look { look } => Command::Look { rider_id, look },
         PlayerCommand::LeaveRace => Command::LeaveRace { rider_id },
-        PlayerCommand::JoinEvent { event_id, team } => Command::JoinEvent {
+        PlayerCommand::JoinEvent {
+            event_id,
+            team,
+            category,
+        } => Command::JoinEvent {
             rider_id,
             event_id,
             team,
+            category,
         },
         PlayerCommand::LeaveEvent => Command::LeaveEvent { rider_id },
         PlayerCommand::Turn { edge } => Command::Turn { rider_id, edge },
