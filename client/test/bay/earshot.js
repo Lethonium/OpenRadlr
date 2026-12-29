@@ -13,7 +13,7 @@ export function standAt([x, y, z], { land, places, seconds = 60, hour = 12, wind
   const audio = new BayAudio({ land, places, context: silentContext(), bank: {} }), played = [], loops = {};
   audio.play = (key, { pos = null, gain = 1 } = {}) => { played.push({ key, pos, gain }); return null; }; audio.tone = (key, midi, { pos = null, gain = 1 } = {}) => { played.push({ key, pos, gain }); return null; };
   for (const [name, layer] of Object.entries(audio.L)) { const set = layer.set.bind(layer); layer.set = (v, ...rest) => { loops[name] = Math.max(loops[name] ?? 0, v); return set(v, ...rest); }; }
-  const state = { listener: { pos: { x, y, z }, forward: { x: 0, y: 0, z: -1 }, up: { x: 0, y: 1, z: 0 } }, mode: "walk", speed: 0, underwater: false, trees: 0, wind, hour, inBoat: false, piece: "", ...more };
+  const state = { listener: { pos: { x, y, z }, forward: { x: 0, y: 0, z: -1 }, up: { x: 0, y: 1, z: 0 } }, mode: "walk", speed: 0, underwater: false, trees: 0, wind, hour, inBoat: false, ...more };
   for (let t = 0; t < seconds; t += 0.09) { audio.clock = t; audio.update(0.09, state); audio.tick(t); }
   return { played, loops, heard: new Set(played.map((p) => p.key)) };
 }

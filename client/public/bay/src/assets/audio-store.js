@@ -1,5 +1,5 @@
 // Gets the sound bank into AudioBuffers without disturbing the picture. A worker computes the samples; here they are only copied, at most 1 MB per frame.
-// If no worker can be made, the same recipes run on this thread, one short slice per frame. A finished bank is kept: world and workbench share it.
+// If no worker can be made, the same recipes run on this thread, one short slice per frame. A finished bank is kept.
 // Every world has its own bank. Asking for another world's bank drops every one that nobody uses any more, so only one stays in memory.
 const COPY = 262144; // samples per frame, 1 MB
 const frame = () => new Promise((r) => (typeof document === 'undefined' || document.hidden ? setTimeout(r, 16) : requestAnimationFrame(r)));

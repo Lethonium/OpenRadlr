@@ -1,5 +1,5 @@
 // Offline DSP building blocks for the sound bank. Everything here is a plain function on Float32Arrays, or a generator that yields often:
-// audio-worker.js runs the generators through, the fallback in audio-store.js spreads them over short main-thread slices. No Web Audio in this file.
+// the worker (audio-worker-run.js) runs the generators through, the fallback in audio-store.js spreads them over short main-thread slices. No Web Audio in this file.
 export const TAU = Math.PI * 2;
 export const db = (x) => 10 ** (x / 20);
 export const bump = (f, c, oct) => Math.exp(-0.5 * (Math.log2(f / c) / oct) ** 2);

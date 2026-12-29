@@ -1,12 +1,12 @@
-// The bay up close: steps on its grounds, the things one finds, and the instruments of its music (nylon guitar, harp, flute, glass, reed, bells).
+// The bay up close: steps on its grounds and the instruments of its music (nylon guitar, harp, flute, glass, reed, bells).
 // Same rules as audio-bank.js: every recipe is a generator that yields often and returns one Track.
 import { rng } from '../core/noise.js';
 import { TAU, Track, spectral, periodicMod, strike, hiss, grains, level, bump, R } from './audio-dsp.js';
 
-import { rec, wood, iron, thud, swish, midiHz, FELT_MIDI, BELL_MIDI, DAWN_MIDI } from './audio-game.js';
+import { rec, wood, iron, thud, swish, midiHz, BELL_MIDI, DAWN_MIDI } from './audio-game.js';
 import { PAD_MIDI } from './audio-bank.js';
 
-const MID = 32000, LO = 24000, DIM = 16000;
+const MID = 32000, LO = 24000;
 
 // ---------- steps: heel and toe apart ----------
 const FEET = {
@@ -24,18 +24,9 @@ const FEET = {
 };
 const FOOT = { sand: 0.12, limestone: 0.15, pine: 0.115, metal: 0.16 };
 
-// ---------- finds ----------
-const FINDS = {
-  paper: [5, rec(1.25, 0.1, (T, r) => { let t = 0.01; for (let i = 0, n = 3 + r() * 2 | 0; i < n; i++) { const d = R(r, 0.16, 0.3); swish(T, t, d, r, R(r, 1300, 2000), R(r, 2600, 3900), R(r, 0.25, 0.5), 0.8, 110, 0.5); hiss(T, t + d * 0.4, 0.1, r, { f0: R(r, 3600, 5400), q: 0.6, a: 0.002, decay: 0.012, amp: 0.3 }); grains(T, t, d, 26, r, { fLo: 1800, fHi: 8000, tLo: 0.0003, tHi: 0.0014, amp: 0.22, when: (u) => u }); t += d * R(r, 0.8, 1.2); } }, { sr: MID })],
-  dig: [6, rec(0.95, 0.14, (T, r) => { hiss(T, 0, 0.5, r, { f0: 700, f1: 1500, q: 0.5, a: 0.14, decay: 0.07, amp: 0.6, rough: 0.6, rate: 150 }); hiss(T, 0.03, 0.5, r, { f0: 3000, f1: 4300, q: 0.5, a: 0.14, decay: 0.06, amp: 0.14, rough: 0.6, rate: 220 }); thud(T, R(r, 0.06, 0.12), r, 170, 0.9, 0.035); const c = R(r, 0.45, 0.55); thud(T, c, r, 210, 0.7, 0.03); hiss(T, c, 0.35, r, { f0: 2100, f1: 1300, q: 0.45, a: 0.02, decay: 0.06, amp: 0.3, rough: 0.6, rate: 190 }); grains(T, c, 0.3, 40, r, { fLo: 1400, fHi: 5500, tLo: 0.0003, tHi: 0.0012, amp: 0.09 }); }, { sr: LO })],
-  lock: [2, rec(1.5, 0.15, (T, r) => { iron(T, 0, r, R(r, 1100, 1400), 0.02, 0.5); iron(T, R(r, 0.12, 0.16), r, R(r, 420, 520), 0.05, 0.9, { bright: 0.75 }); thud(T, 0.14, r, 260, 0.7, 0.016); const b = R(r, 260, 330); for (let t = 0.42, i = 0; t < 1.25; i++) { const u = (t - 0.42) / 0.83; strike(T, t, [[b * (1 + 0.1 * u), 0.016, 0.7], [b * 2.1, 0.009, 0.5], [b * 3.6, 0.005, 0.3]], 0.14 * Math.sin(Math.PI * u ** 0.7) * R(r, 0.5, 1)); t += R(r, 0.02, 0.034); } }, { sr: DIM })],
-  wings: [3, rec(1.5, 0.12, (T, r) => { let t = 0.01, g = 0.15; for (let i = 0; i < 7; i++) { const a = (1 - 0.11 * i) * R(r, 0.8, 1); hiss(T, t, 0.16, r, { f0: 420, f1: 900, q: 0.6, a: 0.035, decay: 0.022, amp: 0.8 * a }); hiss(T, t + 0.02, 0.12, r, { f0: 2600, f1: 1800, q: 0.5, a: 0.03, decay: 0.018, amp: 0.2 * a, rough: 0.6, rate: 160 }); t += g; g *= 1.05; } }, { sr: DIM })],
-  flame: [2, rec(2.2, 0.1, (T, r) => { iron(T, 0, r, R(r, 900, 1200), 0.02, 0.4); hiss(T, 0.25, 1.8, r, { type: 'lp', f0: 170, f1: 380, a: 0.3, decay: 0.42, amp: 1.1, rough: 0.4, rate: 13 }); hiss(T, 0.3, 1.6, r, { f0: 900, f1: 1500, q: 0.5, a: 0.3, decay: 0.36, amp: 0.16, rough: 0.5, rate: 18 }); iron(T, 1.15, r, 1900, 0.05, 0.12); }, { sr: DIM })], // a wick catches, the glass is set back
-};
-
 // ---------- instruments ----------
 export const NYLON_MIDI = [41, 48, 55, 62, 69, 76], HARP_MIDI = [55, 67, 79, 89], FLUTE_MIDI = [62, 74], GLASS_MIDI = [62, 76], REED_MIDI = [55, 66, 76], BUOY_MIDI = [61];
-export const BAY_ZONES = { nylon: NYLON_MIDI, harp: HARP_MIDI, flute: FLUTE_MIDI, glass: GLASS_MIDI, reed: REED_MIDI, buoy: BUOY_MIDI, felt: FELT_MIDI, bell: BELL_MIDI, dawn: DAWN_MIDI, pad: [PAD_MIDI] };
+export const BAY_ZONES = { nylon: NYLON_MIDI, harp: HARP_MIDI, flute: FLUTE_MIDI, glass: GLASS_MIDI, reed: REED_MIDI, buoy: BUOY_MIDI, bell: BELL_MIDI, dawn: DAWN_MIDI, pad: [PAD_MIDI] };
 // A plucked string: overtones by where the finger stands (`at`, share of the length), each dies on its own; two directions of swing that beat very slowly.
 function* string(midi, r, { sr = LO, sec, base, at, soft, damp, body, finger, slope = 26 }) {
   const f = midiHz(midi), T = Object.assign(new Track(sr, sec), { q: [] }), t0 = base * 2 ** (-(midi - 52) / slope), B = 0.00006 * 2 ** ((midi - 50) / 14);
@@ -64,7 +55,6 @@ function* buoy(midi, r) { // a bronze bell that swings over the sea
 export function* toneJobs() {
   let seed = 9000; const next = () => rng(++seed * 7919);
   for (const s in FEET) for (const [part, sec, g] of [['heel', 0.3, 1], ['toe', 0.4, 0.55]]) { const make = rec(sec, FOOT[s] * g, FEET[s][part], { sr: MID }); for (let i = 0; i < 6; i++) { const q = next(); yield [`${s}.${part}`, () => make(q), i]; } }
-  for (const k in FINDS) for (let i = 0; i < FINDS[k][0]; i++) { const q = next(); yield [k, () => FINDS[k][1](q), i]; }
   for (const [key, zones, make] of [['nylon', NYLON_MIDI, nylon], ['harp', HARP_MIDI, harp], ['flute', FLUTE_MIDI, flute], ['glass', GLASS_MIDI, glass], ['reed', REED_MIDI, reed], ['buoy', BUOY_MIDI, buoy]]) for (const [i, m] of zones.entries()) { const q = next(); yield [key, () => make(m, q), i]; }
 }
 export const BAY_FEET = Object.keys(FEET);

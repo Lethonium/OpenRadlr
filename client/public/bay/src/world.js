@@ -249,7 +249,7 @@ export class World {
   }
   hear(dt) {
     if (!this.audio || !this.heard) return; const P = this.player, cam = this.camera, { x, z } = cam.position; cam.getWorldDirection(_dir);
-    this.audio.update(dt, { listener: { pos: cam.position, forward: _dir, up: cam.up }, mode: P.mode, speed: Math.abs(P.speed || 0), underwater: P.under, trees: this.parts.vegetation?.treesNear?.(x, z, 25) ?? 0.3, wind: this.ctx.uniforms.uGust.value, hour: this.ctx.sky.time, inBoat: !!P.boat, piece: '' });
+    this.audio.update(dt, { listener: { pos: cam.position, forward: _dir, up: cam.up }, mode: P.mode, speed: Math.abs(P.speed || 0), underwater: P.under, trees: this.parts.vegetation?.treesNear?.(x, z, 25) ?? 0.3, wind: this.ctx.uniforms.uGust.value, hour: this.ctx.sky.time, inBoat: !!P.boat });
   }
   setHour(h) { this.ctx.sky.setTime(h); this.pipe.reset = true; }
 

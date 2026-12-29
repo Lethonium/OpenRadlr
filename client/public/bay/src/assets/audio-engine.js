@@ -2,7 +2,7 @@
 // A world adds a `kit` (names, recordings, cues, music) and extends the class: _init() before the bank is asked for, _layers() builds its own loops, tick() plays them.
 // audio-bay.js is the kit of the bay. Cost: update() runs every frame and only looks at the listener about 18 times a second; everything else
 // happens in tick(), 11 times a second, and touches a value only when it changed.
-// kit = { world, loops, shots, surfaces, alias, ground, stepWet, cues, zones, pieces, rooms: [impulse, impulse], roomGain }
+// kit = { world, surfaces, alias, ground, stepWet, cues, zones, pieces, rooms: [impulse, impulse], roomGain }
 import { rng, clamp, lerp } from '../core/noise.js';
 import { SR } from './audio-bank.js';
 import { Music } from './audio-music.js';
@@ -27,7 +27,7 @@ export class Layer {
 export class AudioEngine {
   constructor(kit, { context = null, music = 1, volume = 0.85, sliceMs = 2, bank = null } = {}) {
     this.kit = kit;
-    this.r = rng(4242); this.last = {}; this.on = new Set(); this.vol = { master: volume, music, ambience: 1, effects: 1 }; this.muted = false; this.voices = 0; this.near = 0; this.due = []; this.spots = [];
+    this.r = rng(4242); this.last = {}; this.vol = { master: volume, music, ambience: 1, effects: 1 }; this.muted = false; this.voices = 0; this.near = 0; this.due = []; this.spots = [];
     this.state = null; this.bench = { wind: 0.55, speed: 1.6, underwater: false }; this.next = {}; this.under = false; this.clock = null; this.dead = false; this.running = false; this._heard = -1; this._found = [];
     this._init();
     this.store = bank ? null : openStore(this, sliceMs, kit.world); this.bank = bank || this.store.bank; this.ready = bank ? Promise.resolve() : this.store.ready; // `bank` shares another instance's recordings
@@ -93,8 +93,6 @@ export class AudioEngine {
   async suspend() { if (!this.ctx || !this.running) return; this.running = false; const token = (this.token = (this.token || 0) + 1); this.out.gain.setTargetAtTime(0, this.now(), 0.015); clearInterval(this.timer); this.timer = null; await new Promise((r) => setTimeout(r, 90)); if (token === this.token && !this.dead) await this.ctx.suspend().catch(() => {}); }
   setVolume(v, channel = 'master') { this.vol[channel] = clamp(v); if (this.running || channel !== 'master') this._volumes(); }
   setMuted(b) { this.muted = !!b; if (this.running) this._volumes(); }
-  list() { return [...this.kit.loops.map(([name, label]) => ({ name, kind: 'loop', label })), ...this.kit.shots.map(([name, label]) => ({ name, kind: 'shot', label }))]; }
-  preview(name, on = true) { if (this.kit.loops.some((l) => l[0] === name)) { on ? this.on.add(name) : this.on.delete(name); if (this.running) this.tick(this.now()); } else if (on) this.trigger(name); }
   dispose() { this.dead = true; this.running = false; clearInterval(this.timer); this.timer = null; clearTimeout(this._sp); this.due.length = 0; this.store?.leave(this); if (this.ctx?.close && this.ctx.state !== 'closed') this.ctx.close().catch(() => {}); }
 
   update(dt, state) {
@@ -162,5 +160,5 @@ export class AudioEngine {
 
   // ---- loops and sparse events. Runs about 11 times a second; every event is placed at an exact context time. ----
   _due(key, t, lo, hi, first = hi * 0.4) { const n = this.next; if (n[key] === undefined || n[key] < t - 1) { n[key] = t + 0.05 + first * this.r(); return false; } if (n[key] > t + 0.1) return false; this._at = Math.max(t, n[key]); n[key] = this._at + lerp(lo, hi, this.r()); return true; }
-  _has(n, auto) { return Math.max(this.on.has(n) ? 1 : 0, this.state ? auto : 0); }
+  _has(v) { return this.state ? v : 0; } // nothing is heard before the first update
 }
