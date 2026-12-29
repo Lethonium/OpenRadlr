@@ -2,11 +2,17 @@
 #
 # Rust and Node are optional on the host: if `cargo` or `npm` is missing,
 # the targets run the tools in throwaway Docker containers instead.
+# Podman works too: without `docker` on the PATH, `podman` is used (override
+# with CONTAINER=...); `podman compose` needs podman-compose or docker-compose.
+# The tool containers run without SELinux labels, so they can read the repo
+# without relabelling it (Docker and hosts without SELinux ignore this).
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-COMPOSE ?= docker compose
+CONTAINER ?= $(if $(shell command -v docker 2>/dev/null),docker,$(if $(shell command -v podman 2>/dev/null),podman,docker))
+COMPOSE ?= $(CONTAINER) compose
+RUN_TOOL := $(CONTAINER) run --rm -t --security-opt label=disable
 RUST_IMAGE ?= rust:1-bookworm
 NODE_IMAGE ?= node:22-alpine
 HEALTH_TIMEOUT ?= 90
@@ -23,25 +29,25 @@ endif
 ifneq ($(shell command -v cargo 2>/dev/null),)
   CARGO := cd server && cargo
 else
-  CARGO := docker run --rm -t -v "$(CURDIR)":/src -w /src/server -v openradlr-cargo-registry:/usr/local/cargo/registry -v openradlr-cargo-target:/src/server/target $(RUST_IMAGE) sh -c 'rustup component add clippy rustfmt >/dev/null 2>&1; cargo "$$@"' cargo
+  CARGO := $(RUN_TOOL) -v "$(CURDIR)":/src -w /src/server -v openradlr-cargo-registry:/usr/local/cargo/registry -v openradlr-cargo-target:/src/server/target $(RUST_IMAGE) sh -c 'rustup component add clippy rustfmt >/dev/null 2>&1; cargo "$$@"' cargo
 endif
 
 ifneq ($(shell command -v node 2>/dev/null),)
   NODE := node
 else
-  NODE := docker run --rm -t -v "$(CURDIR)":/src -w /src $(NODE_IMAGE) node
+  NODE := $(RUN_TOOL) -v "$(CURDIR)":/src -w /src $(NODE_IMAGE) node
 endif
 
 ifneq ($(shell command -v npm 2>/dev/null),)
   NPM := cd client && npm
 else
-  NPM := docker run --rm -t -v "$(CURDIR)":/app -w /app/client $(NODE_IMAGE) npm
+  NPM := $(RUN_TOOL) -v "$(CURDIR)":/app -w /app/client $(NODE_IMAGE) npm
 endif
 
 ifneq ($(shell command -v npm 2>/dev/null),)
   NPM_LANDING := cd landing && npm
 else
-  NPM_LANDING := docker run --rm -t -e PUBLIC_SITE_URL -v "$(CURDIR)":/app -w /app/landing $(NODE_IMAGE) npm
+  NPM_LANDING := $(RUN_TOOL) -e PUBLIC_SITE_URL -v "$(CURDIR)":/app -w /app/landing $(NODE_IMAGE) npm
 endif
 
 .PHONY: help
@@ -114,7 +120,7 @@ update: setup guard ## Pull, rebuild and restart (asks first if riders are on; F
 	$(PULLED_BUILD) $(COMPOSE) build --pull
 	$(COMPOSE) up -d --remove-orphans
 	@$(MAKE) --no-print-directory health
-	docker image prune -f >/dev/null
+	$(CONTAINER) image prune -f >/dev/null
 	@echo "Updated to $$(git rev-parse --short HEAD)."
 
 .PHONY: build
@@ -216,6 +222,42 @@ check: lint test ## Everything CI runs
 .PHONY: routes
 routes: ## Regenerate the bundled map's road network and routes (tools/valley-map.mjs)
 	$(NODE) tools/valley-map.mjs
+
+.PHONY: bay-mountain
+bay-mountain: ## Grow the mountain of the bay's islands (tools/bay-mountain.mjs)
+	$(NODE) tools/bay-mountain.mjs
+
+.PHONY: bay-climb
+bay-climb: ## Trace the climb of the bay's islands on the bare mountain (tools/bay-climb.mjs)
+	$(NODE) tools/bay-climb.mjs
+
+.PHONY: bay-crossing
+bay-crossing: ## Trace the crossing of the bay's islands: road, high bridge and lane (tools/bay-crossing.mjs)
+	$(NODE) tools/bay-crossing.mjs
+
+.PHONY: bay-forest
+bay-forest: ## Trace the ways of Forest Island and the lane to its bridge (tools/bay-forest.mjs)
+	$(NODE) tools/bay-forest.mjs
+
+.PHONY: bay-beach
+bay-beach: ## Trace the ways of Beach Island and the lane over Bridge Island (tools/bay-beach.mjs)
+	$(NODE) tools/bay-beach.mjs
+
+.PHONY: bay-terraces
+bay-terraces: ## Lay out the olive terraces of the bay's island (tools/bay-terraces.mjs)
+	$(NODE) tools/bay-terraces.mjs
+
+.PHONY: bay-lane
+bay-lane: ## Look up what the crossing of the bay's islands needs to know of the land (tools/bay-lane.mjs)
+	$(NODE) tools/bay-lane.mjs
+
+.PHONY: bay-ground
+bay-ground: ## Compute the ground files of the bay's island (tools/bay-ground.mjs)
+	$(NODE) tools/bay-ground.mjs
+
+.PHONY: bay-routes
+bay-routes: ## Write the road map of the bay's island and its routes (tools/bay-routes.mjs)
+	$(NODE) tools/bay-routes.mjs
 
 .PHONY: person
 person: client/node_modules ## Rebuild the rider's body from MakeHuman's CC0 mesh (tools/person/build.mjs; needs Node and the network once)

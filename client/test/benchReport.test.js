@@ -179,3 +179,15 @@ test("a run in the menu's drone view says so in its title", () => {
 test("a run with the resolution governor on says so in its title", () => {
   assert.match(benchReport({ ...header, dynres: true }, []).split("\n")[0], /· resolution governor on ·/);
 });
+
+test("the bay's loading has a line of its own: its longest frame, its stutters and how long the area took", () => {
+  const loading = { area: "village", readyMs: 6400, summary: summary({ p95: 18.2, max: 43.6, stutters: 1 }) };
+  const text = benchReport(header, [result("mobile", [], {}, { loading })]);
+  const line = text.split("\n").find((l) => l.trim().startsWith("loading"));
+  assert.equal(line.trim(), "loading village 6.4 s · longest 44 ms · p95 18.2 · stut 1");
+});
+
+test("an area that did not come while it was measured is said to be missing", () => {
+  const loading = { area: "village", readyMs: null, summary: summary({}) };
+  assert.match(benchReport(header, [result("mobile", [], {}, { loading })]), /loading village not there in time/);
+});

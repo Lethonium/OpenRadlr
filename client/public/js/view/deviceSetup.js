@@ -4,6 +4,7 @@
  * main.js connects the devices.
  */
 
+import { isBayRoute } from "../bay/bayRoute.js";
 import { t } from "../i18n/i18n.js";
 
 const modeText = () => ({
@@ -16,13 +17,16 @@ const modeText = () => ({
 /**
  * The ways to ride this server allows for the picked card. Paddles stay listed in
  * the studio, unavailable with the reason, so the choice doesn't vanish from under the rider.
+ * On the bay's islands whoever has no trainer explores instead (worldChoice.js): no paddles there, and the
+ * simulator only when asked for (`simulator`).
  * @returns {{id: string, label: string, hint: string, available: boolean, reason: string}[]}
  */
-export function rideModes({ info, picked, bluetooth = false }) {
+export function rideModes({ info, picked, bluetooth = false, simulator = false }) {
+  const bay = isBayRoute(picked?.id);
   const ids = ["trainer"];
   if (bluetooth) ids.push("hr");
-  if (info?.paddle_mode !== false) ids.push("paddles");
-  if (info?.simulated_trainer !== false) ids.push("sim");
+  if (info?.paddle_mode !== false && !bay) ids.push("paddles");
+  if (info?.simulated_trainer !== false && (!bay || simulator)) ids.push("sim");
   return ids.map((id) => {
     const unavailable = id === "paddles" && picked?.kind === "studio";
     return { id, ...modeText()[id], available: !unavailable, reason: unavailable ? t("setup.studioNeedsTrainer") : "" };

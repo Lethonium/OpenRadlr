@@ -185,13 +185,15 @@ impl ReportReason {
     }
 }
 
-/// A rider's report about another rider, for the operator.
+/// A rider's report about another rider or somebody on foot, for the operator.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Report {
     pub reporter_id: RiderId,
     pub reporter_name: String,
-    pub rider_id: RiderId,
+    /// The rider's id, or the walker's when `on_foot`.
+    pub rider_id: u64,
     pub rider_name: String,
+    pub on_foot: bool,
     pub reason: ReportReason,
     /// What the reported rider said last, as the server saw it (newest last).
     pub recent_chat: Vec<String>,
@@ -206,6 +208,7 @@ impl Report {
             reporter = %self.reporter_name,
             rider_id = self.rider_id,
             rider = %self.rider_name,
+            on_foot = self.on_foot,
             reason = self.reason.as_str(),
             recent_chat = ?self.recent_chat,
             "rider reported"

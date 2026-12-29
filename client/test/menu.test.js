@@ -1078,6 +1078,18 @@ test("set3d(true) builds the picked route's island", async () => {
   assert.equal(log.builds[0].id, "rolling-hills");
 });
 
+test("the island comes back after it was turned off while the camera flew to a route", async () => {
+  const { stage, log } = fakeStage();
+  await stage.select(listed, "rolling-hills");
+  log.builds[0].resolve();
+  await settle();
+  assert.ok(log.views[0].camera.flying);
+  stage.set3d(false);
+  await stage.set3d(true);
+  await settle();
+  assert.equal(log.builds.length, 2);
+});
+
 test("a stage turned off builds nothing on a new pick", async () => {
   const { stage, log } = fakeStage();
   stage.set3d(false);

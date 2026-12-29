@@ -9,6 +9,7 @@ import { PRESETS } from "../workout/presets.js";
 import { planDuration } from "../workout/plan.js";
 import { distanceUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation, formatNumber } from "../util/format.js";
 import { t, tn } from "../i18n/i18n.js";
+import { isBayRoute } from "../bay/bayRoute.js";
 import { drawWhenChanged, element } from "./dom.js";
 
 /** "3 riding now · 50 max" style status, or a hint when the server is unreachable. */
@@ -352,6 +353,22 @@ export function renderRoutes(list, routes, selectedId, onSelect) {
       }),
     ),
   );
+  showPicked(list, selectedId);
+}
+
+/**
+ * On phones the cards are a strip to swipe through: the picked one comes to its middle. Once per pick, so that a strip
+ * under somebody's finger stays where it is when the riders on the routes change.
+ * @param {HTMLElement} list
+ * @param {string | null} selectedId
+ */
+export function showPicked(list, selectedId) {
+  if (!list.clientWidth || list.dataset.shown === String(selectedId)) return;
+  const card = list.querySelector('[aria-pressed="true"]');
+  if (!card) return;
+  list.dataset.shown = String(selectedId);
+  const [strip, picked] = [list.getBoundingClientRect(), card.getBoundingClientRect()];
+  list.scrollLeft += picked.left + picked.width / 2 - (strip.left + strip.width / 2);
 }
 
 /**
@@ -412,14 +429,14 @@ export function stravaLine(info, account) {
 
 /**
  * What the main button does: one action at a time. A typed vehicle code turns
- * Ride into Board; a server that needs Strava sends the rider there first.
+ * Ride into Board (the Bay Islands have no vehicles); a server that needs Strava sends the rider there first.
  * @returns {{kind: "full" | "strava" | "board" | "workout" | "ride", label: string, disabled: boolean}}
  */
 export function joinAction({ selected, full, needsStrava, boardCode }) {
   if (selected?.local) return { kind: "ride", label: t("menu.join.route", { name: selected.name }), disabled: false };
   if (full) return { kind: "full", label: t("menu.join.full"), disabled: true };
   if (needsStrava) return { kind: "strava", label: t("menu.join.needsStrava"), disabled: false };
-  if (boardCode && selected?.kind !== "workout") return { kind: "board", label: t("menu.join.board", { code: boardCode }), disabled: false };
+  if (boardCode && selected?.kind !== "workout" && !isBayRoute(selected?.id)) return { kind: "board", label: t("menu.join.board", { code: boardCode }), disabled: false };
   if (selected?.kind === "workout") return { kind: "workout", label: t("menu.join.workout"), disabled: false };
   return { kind: "ride", label: selected ? t("menu.join.route", { name: selected.name }) : t("menu.join"), disabled: false };
 }

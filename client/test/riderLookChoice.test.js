@@ -49,12 +49,12 @@ test("every slot has a free option first, and the fun pieces are earned", () => 
   assert.equal(unlockOf("sockHeight", "crew"), undefined);
 });
 
-test("the sleigh bike and the trailer sit at the end, behind the advent and sleighRide achievements", () => {
+test("the sleigh bike and the trailer sit behind the advent and sleighRide achievements, and new pieces come at the end", () => {
   const unlockOf = (slot, id) => LOOK_SLOTS[slot].options.find((o) => o.id === id).unlock;
   assert.equal(unlockOf("bike", "sleigh"), "advent");
   assert.equal(unlockOf("trailer", "sleigh"), "sleighRide");
   assert.deepEqual(Object.keys(LOOK_SLOTS).slice(-2), ["trailer", "body"], "slots are only ever added at the end");
-  assert.equal(LOOK_SLOTS.bike.options.at(-1).id, "sleigh");
+  assert.deepEqual(LOOK_SLOTS.bike.options.map((o) => o.id), ["road", "city", "gravel", "sleigh", "touring"], "and so are bikes");
 });
 
 test("the sleigh bike and trailer survive the code", () => {
@@ -72,12 +72,12 @@ test("a code from a client without the trailer slot has no trailer, and draws no
 test("a catalogue without the sleigh bike leaves the bike out of a code that names it", () => {
   const code = encodeLook({ ...rolledChoice(2), bike: "sleigh" });
   const options = LOOK_SLOTS.bike.options;
-  const sleigh = options.pop();
+  const later = options.splice(options.findIndex((o) => o.id === "sleigh"));
   try {
-    assert.equal(sleigh.id, "sleigh");
+    assert.equal(later[0].id, "sleigh");
     assert.equal("bike" in decodeLook(code), false);
   } finally {
-    options.push(sleigh);
+    options.push(...later);
   }
 });
 

@@ -354,7 +354,8 @@ export class MenuStage {
     // has landed: swapping worlds stalls the main thread, which mid-glide shows as a hitch.
     this.deps.clearTimer(this.#buildTimer);
     const build = () => {
-      if (this.#camera?.flying) this.#buildTimer = this.deps.setTimer(build, this.deps.landingCheckMs);
+      // Without a world on screen nobody moves the camera: it would never land.
+      if (this.#view && this.#camera?.flying) this.#buildTimer = this.deps.setTimer(build, this.deps.landingCheckMs);
       else this.#build(id, biome, file, others, network);
     };
     if (this.#view || this.#buildingKey) this.#buildTimer = this.deps.setTimer(build, this.deps.rebuildDelayMs);
