@@ -211,8 +211,6 @@ struct Client {
 
 /// Walkers one world takes.
 const MAX_WALKERS: usize = 50;
-/// The most walkers one `walkers` message lists.
-const MAX_WALKERS_LISTED: usize = 100;
 /// `walkers` messages per second.
 const WALKERS_HZ: u32 = 10;
 
@@ -1439,7 +1437,7 @@ impl GameCore {
     }
 
     /// Sends the walkers' lists: each walker the others nearest first, each rider who asked
-    /// the first ones. Nothing to a recipient whose list is empty and was empty before.
+    /// all of them. Nothing to a recipient whose list is empty and was empty before.
     fn send_walkers(&mut self) {
         let mut placed: Vec<(u64, WalkerWire)> = self
             .walkers
@@ -1453,7 +1451,6 @@ impl GameCore {
             let (x, z) = (walker.x, walker.z);
             let mut others: Vec<&(u64, WalkerWire)> = placed.iter().filter(|(other, _)| *other != id).collect();
             others.sort_by(|a, b| (a.1.x - x).hypot(a.1.z - z).total_cmp(&(b.1.x - x).hypot(b.1.z - z)));
-            others.truncate(MAX_WALKERS_LISTED);
             if others.is_empty() && !walker.walkers_sent {
                 continue;
             }
@@ -1466,11 +1463,7 @@ impl GameCore {
         for id in gone {
             self.roam_leave(id);
         }
-        let everyone: Vec<WalkerWire> = placed
-            .into_iter()
-            .take(MAX_WALKERS_LISTED)
-            .map(|(_, wire)| wire)
-            .collect();
+        let everyone: Vec<WalkerWire> = placed.into_iter().map(|(_, wire)| wire).collect();
         let mut closed = Vec::new();
         for (&rider_id, client) in &mut self.clients {
             if !client.sees_walkers || (everyone.is_empty() && !client.walkers_sent) {
