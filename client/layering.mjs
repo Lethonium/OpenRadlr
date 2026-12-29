@@ -9,6 +9,13 @@ import { posix } from "node:path";
 // Same static-import pattern as preload.mjs.
 const IMPORT = /^(?:import|export)\b[^;]*?\bfrom\s*["'](\.{1,2}\/[^"']+)["']|^import\s*["'](\.{1,2}\/[^"']+)["']/gm;
 
+// The same later on: `import("./x.js")`. Types in comments are cut out first.
+const LATER = /\bimport\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
+const COMMENT = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+
+/** What a source imports, at once or later. */
+const importsOf = (source) => [...source.matchAll(IMPORT), ...source.replace(COMMENT, "").matchAll(LATER)].map((match) => match[1] ?? match[2]);
+
 const THREE = (target) => target === "js/three.js" || target.startsWith("vendor/three/");
 
 /** Per layer folder: what a module in it may import. */
@@ -48,8 +55,8 @@ export function layerViolations(files, read) {
   const violations = [];
   for (const file of files) {
     const rule = RULES.find((candidate) => file.startsWith(candidate.folder));
-    for (const match of read(file).matchAll(IMPORT)) {
-      const target = posix.normalize(posix.join(posix.dirname(file), match[1] ?? match[2]));
+    for (const path of importsOf(read(file))) {
+      const target = posix.normalize(posix.join(posix.dirname(file), path));
       if (intoTheBay(file, target) || (rule && !rule.allows(target, file))) violations.push(`${file} imports ${target}`);
     }
   }

@@ -46,6 +46,13 @@ test("layering: only js/bay/ reaches into the bay's engine", () => {
   assert.deepEqual(layerViolations(["js/bay/a.js"], source), []);
 });
 
+test("layering: a module loaded later counts like one loaded at once, a type in a comment does not", () => {
+  const later = () => 'const { World } = await import("../../bay/src/world.js");\n';
+  assert.deepEqual(layerViolations(["js/view/a.js"], later), ["js/view/a.js imports bay/src/world.js"]);
+  const types = () => '/** @param {import("../../bay/src/world.js").World} w */\n// import("../../bay/src/world.js")\n';
+  assert.deepEqual(layerViolations(["js/view/a.js"], types), []);
+});
+
 test("layering: an import against the arrows is reported with both file names", () => {
   const sources = { "js/world/a.js": 'import { b } from "../view3d/scene/b.js";\n' };
   const violations = layerViolations(["js/world/a.js"], (path) => sources[path]);
