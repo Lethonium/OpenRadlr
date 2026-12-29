@@ -305,6 +305,11 @@ sudo restorecon -R videos
 system resets it.) On an NFS or SMB mount, labels cannot be set per file;
 mount it with `context="system_u:object_r:container_file_t:s0"` instead.
 
+Videos copied or downloaded into the folder later take its label. Files moved
+in with `mv` keep the label they had, and the server cannot read them: run
+`sudo restorecon -R videos` again after moving videos in (or, if you labelled
+the folder with `chcon`, that `chcon` command, since `restorecon` would undo it).
+
 ## Podman
 
 Everything above works with Podman as well. `make` picks `podman` when `docker`
