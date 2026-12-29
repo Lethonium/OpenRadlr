@@ -152,6 +152,15 @@ public class RideEngineTest {
         e.routeLengths.put("r", 1000.0);
         return e;
     }
+    private double gradeInGear(double road, double gearDifficulty) {
+        RideEngine e = new RideEngine(sample -> {});
+        e.packet("trainer", "2ad2", "44001c0cb000d700", 0);
+        e.state("r", 100, 5, 0); e.resistance(road);
+        e.control.ratio = 1; e.control.referenceRatio = 1; e.control.gearDifficulty = gearDifficulty;
+        return e.command(1000).grade();
+    }
+    @Test public void climbFeelForVirtualGearsScalesClimbs() { assertEquals(gradeInGear(4, 1), gradeInGear(8, .5), 0); }
+    @Test public void climbFeelForVirtualGearsLeavesDescentsWhole() { assertEquals(gradeInGear(-1, 1), gradeInGear(-1, 0), 0); }
     @Test public void draftingMatchesTheSharedWebClientFixtures() throws Exception {
         org.json.JSONObject fixture;
         try (var input = getClass().getResourceAsStream("/native-drafting.json")) {

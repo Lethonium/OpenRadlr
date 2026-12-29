@@ -1443,7 +1443,7 @@ function fillSetupFields() {
   $("show-cheers").checked = readSetting(CHEERS_KEY) !== "off";
   renderSharing();
   showLevel();
-  setDifficultyInputs(app.profile.difficulty);
+  showClimbFeel();
   $("virtual-shifting").checked = app.profile.virtualShifting;
   $("chainring").value = app.profile.chainring;
   $("cog").value = app.profile.cog;
@@ -1626,7 +1626,7 @@ function initSetup() {
   }
   initKnownDevices();
 
-  $("difficulty").addEventListener("input", (e) => setDifficultyInputs(e.target.value / 100));
+  for (const [key, { start }] of Object.entries(CLIMB_FEEL_INPUTS)) $(start).addEventListener("input", (e) => setClimbFeel(key, e.target.value / 100));
   // The gears show with a trainer that can change resistance (useTrainer), not before.
   $("gear-settings").hidden = true;
   $("virtual-shifting").addEventListener("change", showShiftingSettings);
@@ -1752,16 +1752,23 @@ function pickWorkoutFigure(id, index) {
   app.menu?.showWorkout?.(pickedWorkout(), index);
 }
 
-function setDifficultyInputs(difficulty) {
-  const percent = Math.round(difficulty * 100);
-  for (const [input, output] of [
-    ["difficulty", "difficulty-value"],
-    ["ride-difficulty", "ride-difficulty-value"],
-  ]) {
+/** The sliders of each climb feel, in Settings and in the ride menu: for real gears and for virtual ones (#317). */
+const CLIMB_FEEL_INPUTS = {
+  difficulty: { start: "difficulty", ride: "ride-difficulty" },
+  gearDifficulty: { start: "gear-difficulty", ride: "ride-gear-difficulty" },
+};
+
+function setClimbFeel(key, share) {
+  const percent = Math.round(share * 100);
+  for (const input of Object.values(CLIMB_FEEL_INPUTS[key])) {
     $(input).value = percent;
-    $(output).textContent = `${percent} %`;
+    $(`${input}-value`).textContent = `${percent}\u00a0%`;
   }
-  app.profile.difficulty = difficulty;
+  app.profile[key] = share;
+}
+
+function showClimbFeel() {
+  for (const key of Object.keys(CLIMB_FEEL_INPUTS)) setClimbFeel(key, app.profile[key]);
 }
 
 // ------------------------------------------------------------ start menu ---
@@ -3276,12 +3283,14 @@ function dropTrainer() {
   showShiftingSettings();
 }
 
-/** Gear settings show while virtual shifting is offered and on; Climb feel then hides (#22). */
+/** Gear settings show while virtual shifting is offered and on, and Climb feel is then the one for virtual gears (#317). */
 function showShiftingSettings() {
   const offered = !$("virtual-shifting-row").hidden && !$("virtual-shifting").disabled;
   const checked = $("virtual-shifting").checked;
   $("gear-settings").hidden = !offered || !checked;
-  $("difficulty-row").hidden = !climbFeelVisible({ shiftingOffered: offered, shiftingChecked: checked });
+  const realGears = climbFeelVisible({ shiftingOffered: offered, shiftingChecked: checked });
+  $("difficulty-row").hidden = !realGears;
+  $("gear-difficulty-row").hidden = realGears;
 }
 
 /**
@@ -3670,6 +3679,7 @@ function formProfile() {
     splitMode: $("split-mode").value,
     autoPause: $("auto-pause").checked,
     difficulty: Number($("difficulty").value) / 100,
+    gearDifficulty: Number($("gear-difficulty").value) / 100,
     virtualShifting: $("virtual-shifting").checked,
     chainring: Number($("chainring").value),
     cog: Number($("cog").value),
@@ -3805,6 +3815,7 @@ async function joinRide(restored = null, suggested = null) {
 
   app.gearbox = app.profile.virtualShifting && controllable ? new Gearbox() : null;
   $("ride-difficulty-panel").hidden = Boolean(app.gearbox);
+  $("ride-gear-difficulty-panel").hidden = !app.gearbox;
   app.training = new TrainingControl({ ftp: app.profile.ftp, canControl: controllable, hasHeartRate: () => Boolean(app.heartRateMonitor) });
   // Per ride, so its test flag lives and dies with the ride record
   app.ftpTest = new FtpTestSession({ training: app.training, getSamples: () => app.recorder?.samples ?? [] });
@@ -4226,7 +4237,7 @@ async function startRide(suggested = null) {
   applyFirstRunQuality();
   const info = app.connection.serverInfo;
   $("server-label").textContent = app.studio ? `${info.server_name} · ${app.route.name}` : `${info.server_name} · ${app.route.name} · ${formatDistanceWithUnit(app.route.length, 1)}`;
-  setDifficultyInputs(app.profile.difficulty);
+  showClimbFeel();
   $("setup").hidden = true;
   $("ride").hidden = false;
   setNativeImmersive(true);
@@ -4268,11 +4279,13 @@ async function startRide(suggested = null) {
   $("sim-down").addEventListener("click", () => app.actions?.powerDown());
   app.wakeLock.acquire();
 
-  $("ride-difficulty").addEventListener("input", (e) => {
-    setDifficultyInputs(Number(e.target.value) / 100);
-    profiles.save(app.profile);
-    refreshResistance();
-  });
+  for (const [key, { ride }] of Object.entries(CLIMB_FEEL_INPUTS)) {
+    $(ride).addEventListener("input", (e) => {
+      setClimbFeel(key, Number(e.target.value) / 100);
+      profiles.save(app.profile);
+      refreshResistance();
+    });
+  }
   initModeration();
   initInvite();
   $("chat-form").addEventListener("submit", (event) => {

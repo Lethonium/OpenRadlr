@@ -106,6 +106,11 @@ test("background control includes the active workout and selected virtual gear",
   assert.deepEqual(data.routeLoops, { r: true });
 });
 
+test("background control sends the climb feel for virtual gears beside the one for real gears", () => {
+  const data = nativeControl({ profile: { ftp: 200, difficulty: .5, gearDifficulty: .7, weightKg: 75, chainring: 42, cog: 14 }, gearbox: { ratio: 2 } });
+  assert.deepEqual([data.difficulty, data.gearDifficulty], [.5, .7]);
+});
+
 test("concurrent end requests stop the native recorder only once", async () => {
   const plugin = fakePlugin();
   let stops = 0;

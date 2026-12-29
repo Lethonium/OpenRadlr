@@ -22,7 +22,7 @@ public final class RideEngine {
         }
     }
     public static final class Control {
-        public double difficulty = 1, crr = .004, ftp = 200, intensity = 1;
+        public double difficulty = 1, gearDifficulty = 1, crr = .004, ftp = 200, intensity = 1;
         public double ratio = 0, referenceRatio = 1, mass = 85, cda = .32, airDensity = 1.225;
         public Double target = null;
         public double[][] segments = new double[0][];
@@ -225,7 +225,8 @@ public final class RideEngine {
         if (c.erg && target != null) return new Command(clamp(target, 0, 4000), 0, c.crr, .51);
         double road = easedGrade >= 0 ? easedGrade * clamp(c.difficulty, 0, 1) : easedGrade * .5;
         if (c.ratio > 0 && c.referenceRatio > 0) {
-            double theta = Math.atan(easedGrade / 100), weight = Math.max(1, c.mass) * 9.80665;
+            double felt = easedGrade >= 0 ? easedGrade * clamp(c.gearDifficulty, 0, 1) : easedGrade;
+            double theta = Math.atan(felt / 100), weight = Math.max(1, c.mass) * 9.80665;
             double v = now - stateAt <= 2000 ? speed : 0;
             double draft = now - draftAt <= 2000 ? dragFactor : 1;
             double force = weight * (Math.sin(theta) + c.crr * Math.cos(theta)) + .5 * c.airDensity * c.cda * draft * v * v;

@@ -136,7 +136,7 @@ public class RideService extends Service {
     private void configure(JSObject data) {
         if (engine == null) return;
         RideEngine.Control c = new RideEngine.Control();
-        c.difficulty = finite(data, "difficulty", 1); c.crr = finite(data, "crr", .004);
+        c.difficulty = finite(data, "difficulty", 1); c.gearDifficulty = finite(data, "gearDifficulty", 1); c.crr = finite(data, "crr", .004);
         c.ftp = finite(data, "ftp", 200); c.intensity = finite(data, "intensity", 1);
         c.ratio = finite(data, "ratio", 0); c.referenceRatio = finite(data, "referenceRatio", 1);
         c.mass = finite(data, "mass", 85); c.cda = finite(data, "cda", .32); c.airDensity = finite(data, "airDensity", 1.225);

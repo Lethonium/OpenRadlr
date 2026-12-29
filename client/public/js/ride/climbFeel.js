@@ -1,6 +1,6 @@
 /**
- * Climb feel (the difficulty slider) scales climbs for riders shifting real
- * gears. With virtual shifting the gears do that, so it's hidden (#22).
+ * Whether the climb feel for real gears applies. With virtual shifting the
+ * climb feel for virtual gears takes its place, with a value of its own (#317).
  * @param {{ shiftingOffered: boolean, shiftingChecked: boolean }} input
  */
 export function climbFeelVisible({ shiftingOffered, shiftingChecked }) {

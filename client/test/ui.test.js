@@ -246,6 +246,16 @@ test("splitMode is validated and defaults to auto", () => {
   assert.deepEqual(validateProfile({ ...base, splitMode: "7" }), ["Splits must be auto, lap, 1, 5, 10 or off."]);
 });
 
+test("climb feel for virtual gears starts at the real gradient", () => {
+  assert.equal(DEFAULT_PROFILE.gearDifficulty, 1);
+});
+
+test("climb feel for virtual gears must be between 0 and 100 %", () => {
+  const previous = { ...DEFAULT_PROFILE, gearDifficulty: 0.8 };
+  assert.equal(keepValid(previous, { gearDifficulty: 0.6 }).gearDifficulty, 0.6);
+  assert.equal(keepValid(previous, { gearDifficulty: 1.5 }).gearDifficulty, 0.8);
+});
+
 test("edits are kept as they're typed, each field only once it's valid", () => {
   const previous = { ...DEFAULT_PROFILE, name: "Anna", weightKg: 70 };
   const kept = keepValid(previous, { name: " Bea ", weightKg: 7, ftp: 250, difficulty: 0.6 });

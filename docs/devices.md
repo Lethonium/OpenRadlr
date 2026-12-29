@@ -94,8 +94,9 @@ in simulation mode, Cog or not:
   area, Crr and air density from `joined.physics` (see
   [ADR 0019](adr/0019-calibrated-physics.md)). The same Crr goes to the trainer,
   since the app assumes the trainer adds it.
-- Climb feel doesn't apply with gears, and its sliders hide: the gears make a
-  climb as easy as the rider wants (#22).
+- Climb feel has a value of its own with gears (#317), 100 % unless the rider
+  lowers it: climbs are scaled before the gear, descents aren't. It helps where
+  the lowest gear is still too hard, and evens out rolling roads.
 - Changes of grade reach the trainer eased in over a few seconds (at most
   1.5 % per second), shifts at once. The server measures grades over 50 m of
   road, so they don't step at every point of the route.

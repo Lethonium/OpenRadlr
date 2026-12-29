@@ -30,6 +30,8 @@ export const DEFAULT_PROFILE = Object.freeze({
   shareEffort: true,
   levelW: null,
   difficulty: 0.5,
+  // Climb feel with virtual shifting: the real gradient unless lowered, the gears ease climbs too.
+  gearDifficulty: 1,
   virtualShifting: false,
   chainring: 34,
   cog: 14,
@@ -44,7 +46,7 @@ export function nameProblem(name) {
   return length < 1 || length > 24 ? t("profile.error.name") : null;
 }
 
-export function validateProfile({ name, weightKg, units = "metric", ftp = 200, splitMode = "auto", autoPause = false, difficulty, virtualShifting = false, chainring = 34, cog = 14 }) {
+export function validateProfile({ name, weightKg, units = "metric", ftp = 200, splitMode = "auto", autoPause = false, difficulty, gearDifficulty = 1, virtualShifting = false, chainring = 34, cog = 14 }) {
   const errors = [];
   const wrongName = nameProblem(name);
   if (wrongName) errors.push(wrongName);
@@ -53,7 +55,7 @@ export function validateProfile({ name, weightKg, units = "metric", ftp = 200, s
   if (!(ftp >= 50 && ftp <= 600)) errors.push(t("profile.error.ftp"));
   if (!SPLIT_SETTINGS.includes(splitMode)) errors.push(t("profile.error.splits"));
   if (typeof autoPause !== "boolean") errors.push(t("profile.error.autoPause"));
-  if (!(difficulty >= 0 && difficulty <= 1)) errors.push(t("profile.error.difficulty"));
+  if (![difficulty, gearDifficulty].every((share) => share >= 0 && share <= 1)) errors.push(t("profile.error.difficulty"));
   if (virtualShifting && !(Number.isInteger(chainring) && chainring >= 20 && chainring <= 60)) {
     errors.push(t("profile.error.chainring"));
   }

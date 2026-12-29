@@ -123,7 +123,7 @@ export function syncSection(storage) {
 /** The FTP group's fields: what each may hold. */
 const FTP_TYPES = { ftp: "number", ftpSource: "string", ftpDate: "number", ftpDismissed: "number", levelW: "number" };
 /** The profile fields the start menu checks (validateProfile): an adopted value must pass too. */
-const CHECKED = ["name", "weightKg", "units", "splitMode", "autoPause", "difficulty", "chainring", "cog", "ftp"];
+const CHECKED = ["name", "weightKg", "units", "splitMode", "autoPause", "difficulty", "gearDifficulty", "chainring", "cog", "ftp"];
 
 const ofType = (value, type) => typeof value === type && (type !== "number" || Number.isFinite(value));
 const accepted = (key, value) => !CHECKED.includes(key) || keepValid({}, { [key]: value })[key] !== undefined;

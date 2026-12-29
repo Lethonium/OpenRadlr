@@ -169,7 +169,7 @@ test("effectiveGrade inputs do not depend on a vehicle", () => {
   assert.deepEqual(shiftingInputs({ physics, profile, me: seated }), shiftingInputs({ physics, profile, me: solo }));
 });
 
-test("gears get the road grade without climb feel", () => {
+test("gears get the full road grade by default, whatever the climb feel for real gears", () => {
   const gearbox = new Gearbox();
   const command = shiftingCommand({ roadGrade: 8, gearbox, profile, physics, me: { speed: 5 }, dragFactor: 1 });
   const expected = effectiveGrade({
@@ -181,6 +181,18 @@ test("gears get the road grade without climb feel", () => {
     ...shiftingInputs({ physics, profile, me: null }),
   });
   assert.equal(command.grade, expected);
+});
+
+const gradeSent = (roadGrade, gearDifficulty) =>
+  shiftingCommand({ roadGrade, gearbox: new Gearbox(), profile: { ...profile, gearDifficulty }, physics, me: { speed: 5 }, dragFactor: 1 }).grade;
+
+test("climb feel for virtual gears scales the climb before the gear", () => {
+  assert.equal(gradeSent(8, 0.5), gradeSent(4, 1));
+  assert.ok(gradeSent(8, 0.5) < gradeSent(8, 1));
+});
+
+test("climb feel for virtual gears leaves descents whole", () => {
+  assert.equal(gradeSent(-3, 0), gradeSent(-3, 1));
 });
 
 test("a gear command carries no trainer air drag and the server's crr", () => {
