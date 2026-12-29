@@ -49,9 +49,16 @@ export function hiddenInMode(kind, mode) {
   return false;
 }
 
-/** A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render. */
-export function viewArt(kind, id) {
+/** The View settings that change nothing on the Bay Islands: they are always seen in 3D, in their own summer and weather. */
+export const ISLANDS_WITHOUT = Object.freeze(["mode", "season", "weather"]);
+
+/**
+ * A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render.
+ * @param {"bay"} [place] a world with camera and time-of-day renders of its own
+ */
+export function viewArt(kind, id, place) {
   if ((kind === "time" || kind === "season") && id === "auto") return icon("rotate");
+  if (place && (kind === "time" || (kind === "camera" && RENDERED_CAMERAS.includes(id)))) return `${CHOICES}/${place}-${kind}-${id}.webp`;
   if (kind === "camera") return RENDERED_CAMERAS.includes(id) ? `${CHOICES}/camera-${id}.webp` : (CAMERA_ART[id] ?? icon("camera"));
   if (kind === "time") return id === "day" ? `${CHOICES}/season-summer.webp` : `${CHOICES}/time-${id}.webp`;
   if (kind === "season") return `${CHOICES}/season-${id}.webp`;
@@ -88,7 +95,8 @@ export function viewSections(controls, { full, selected }) {
       items = items.filter((item) => item.id === "auto" || current.videoQualities.includes(Number(item.id)));
     }
     // The studio has no views to pick (no modes), so its camera stays.
-    const hidden = (controls.modes.length > 0 && hiddenInMode(row.kind, current.mode)) || (row.kind === "camera" && !offered);
+    // A world can lack a choice altogether (`without`).
+    const hidden = Boolean(current.without?.includes(row.kind)) || (controls.modes.length > 0 && hiddenInMode(row.kind, current.mode)) || (row.kind === "camera" && !offered);
     sections.push({
       kind: row.kind,
       title: t(row.heading),
@@ -96,7 +104,7 @@ export function viewSections(controls, { full, selected }) {
       value: String(current[row.kind] ?? ""),
       hidden,
       options: items.map((item) => {
-        const art = row.control === "cards" ? viewArt(row.kind, item.id) : undefined;
+        const art = row.control === "cards" ? viewArt(row.kind, item.id, current.place) : undefined;
         return art ? { ...item, art } : { ...item };
       }),
     });

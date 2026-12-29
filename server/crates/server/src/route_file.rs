@@ -564,4 +564,16 @@ mod tests {
         let flat = RouteFile::parse(r#"{"id":"x","name":"x","lanes":2,"seed":1,"points":[[0,0,0],[9,0,0]]}"#).unwrap();
         assert_eq!(flat.elevation_gain_m(), 0.0);
     }
+
+    #[test]
+    fn routes_in_drafts_are_not_served() {
+        let dir = temp_dir("drafts");
+        std::fs::create_dir_all(dir.join("drafts")).unwrap();
+        std::fs::write(dir.join("ready.json"), route_json("ready")).unwrap();
+        std::fs::write(dir.join("drafts/unfinished.json"), route_json("unfinished")).unwrap();
+        let (files, warnings) = load_routes(&dir.join("ready.json"), Some(&dir)).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(files.iter().map(|file| file.id.as_str()).collect::<Vec<_>>(), ["ready"]);
+    }
 }

@@ -1,0 +1,75 @@
+/**
+ * The map on the walk: a picture of the ground around the walker (bay/*.jpg: relief, depth of the water, paths; north is
+ * up) and on it everybody and everything that can be taken.
+ */
+import { WALK_PICTURES } from "../view/bayPreview.js";
+
+const INK = "#26303a";
+
+/** So near its edge the map shows what lies beyond it, as a share of its size. */
+const EDGE = 0.02;
+
+/** So near its edge a picture is no good any more as the map of a place. */
+const RIM = 0.1;
+
+/** The picture for a place: the first one that shows the land around it. */
+export function walkPicture({ x, z }) {
+  const holds = (picture) => Math.max(Math.abs(x - picture.x), Math.abs(z - picture.z)) < picture.size * (0.5 - RIM);
+  return WALK_PICTURES.find(holds) ?? WALK_PICTURES.at(-1);
+}
+
+/** The world's metres to pixels of a map `size` wide. Whoever is further out stays at the map's edge. */
+export function onMap(picture, { x, z }, size) {
+  const share = (metres) => Math.min(1 - EDGE, Math.max(EDGE, metres / picture.size + 0.5)) * size;
+  return [share(x - picture.x), share(z - picture.z)];
+}
+
+/** @returns {Promise<HTMLImageElement>} */
+export async function loadPicture({ src }) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return image;
+}
+
+const DOT = Object.freeze({ ride: "#ff7a1a", walk: "#ffffff", kayak: "#ffd21f", sail: "#ffd21f", bike: "#ffd21f" });
+
+/** An arrow for me, dots for everybody else, small marks for what can be taken. */
+export function drawPlaces(g, size, picture, { me, others = [], things = [] }) {
+  const unit = size / 100;
+  const dot = (place, colour, r) => {
+    g.beginPath();
+    g.arc(...onMap(picture, place, size), r, 0, 7);
+    g.fillStyle = colour;
+    g.fill();
+    g.lineWidth = unit * 0.35;
+    g.strokeStyle = INK;
+    g.stroke();
+  };
+  for (const thing of things) {
+    const [x, z] = onMap(picture, thing, size);
+    g.fillStyle = DOT[thing.kind];
+    g.strokeStyle = INK;
+    g.lineWidth = unit * 0.35;
+    g.beginPath();
+    g.rect(x - unit * 0.9, z - unit * 0.9, unit * 1.8, unit * 1.8);
+    g.fill();
+    g.stroke();
+  }
+  for (const other of others) dot(other, DOT[other.kind], unit * 0.95);
+  g.save();
+  g.translate(...onMap(picture, me, size));
+  g.rotate(-me.yaw);
+  g.beginPath();
+  g.moveTo(0, -unit * 3);
+  g.lineTo(unit * 2, unit * 2.2);
+  g.lineTo(0, unit * 1.1);
+  g.lineTo(-unit * 2, unit * 2.2);
+  g.closePath();
+  g.fillStyle = DOT.ride;
+  g.fill();
+  g.lineWidth = unit * 0.5;
+  g.strokeStyle = "#fff";
+  g.stroke();
+  g.restore();
+}

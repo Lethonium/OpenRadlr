@@ -254,9 +254,9 @@ determined cheater.
 
 ## Reports
 
-Riders can report another rider from the app (a tap on them in the Riders drawer or on their chat line; see
+Riders can report another rider or somebody on foot from the app (a tap on them in the Riders drawer or on their line in the feed; see
 [Moderation](protocol.md#moderation)). Each report is one `WARN` line in the server log under the target
-`openradlr::report`, with both riders' names and ids, the reason and the reported rider's last chat lines:
+`openradlr::report`, with both names and ids, the reason, whether the reported one is on foot (`on_foot`) and a reported rider's last chat lines:
 
 ```bash
 docker compose logs server | grep openradlr::report
