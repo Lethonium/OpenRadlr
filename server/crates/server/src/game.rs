@@ -291,6 +291,7 @@ fn vehicle_error_code(error: &WorldError) -> &'static str {
         | WorldError::Racing
         | WorldError::OffRoute
         | WorldError::EventScheduled
+        | WorldError::OneWay
         | WorldError::BadSeatCount
         | WorldError::PauseRejected => "invalid_vehicle",
     }

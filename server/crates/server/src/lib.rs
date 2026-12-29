@@ -43,6 +43,7 @@ pub mod pair_codes;
 pub mod players;
 pub mod protocol;
 pub mod resume;
+pub mod rotation;
 pub mod route_file;
 pub mod runtime;
 pub mod screens;

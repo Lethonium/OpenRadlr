@@ -344,7 +344,10 @@ async fn riders_join_the_route_they_pick() {
     .await;
     let (_, body) = http_get(addr, "/api/info").await;
     let info: Value = serde_json::from_str(&body).unwrap();
-    let other = info["routes"][1]["id"].as_str().unwrap().to_owned();
+    let routes = info["routes"].as_array().unwrap();
+    // A loop: climbs take turns.
+    let index = 1 + routes[1..].iter().position(|r| r["one_way"] != true).unwrap();
+    let other = routes[index]["id"].as_str().unwrap().to_owned();
 
     let mut anna = connect(addr).await;
     hello(&mut anna).await;
@@ -369,7 +372,7 @@ async fn riders_join_the_route_they_pick() {
     let (_, body) = http_get(addr, "/api/info").await;
     let info: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(info["players"], 2);
-    assert_eq!(info["routes"][1]["players"], 1);
+    assert_eq!(info["routes"][index]["players"], 1);
     assert!(anna_id > 0);
 
     let mut cara = connect(addr).await;
@@ -380,6 +383,60 @@ async fn riders_join_the_route_they_pick() {
     )
     .await;
     assert_eq!(expect_type(&mut cara, "error").await["code"], "unknown_route");
+}
+
+#[tokio::test]
+async fn one_climb_is_open_and_the_others_cant_be_joined() {
+    let addr = start_server_with(Config {
+        routes_dir: Some(PathBuf::from(ROUTES_DIR)),
+        ..test_config(0)
+    })
+    .await;
+    let (_, body) = http_get(addr, "/api/info").await;
+    let info: Value = serde_json::from_str(&body).unwrap();
+    let climbs: Vec<&Value> = info["routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["one_way"] == true)
+        .collect();
+    let (open, closed): (Vec<&Value>, Vec<&Value>) = climbs.iter().partition(|r| r["open_until_s"].is_number());
+    assert_eq!(open.len(), 1);
+    assert!(closed.iter().all(|r| r["opens_at_s"].is_number()));
+
+    let mut anna = connect(addr).await;
+    hello(&mut anna).await;
+    let join = |route: &Value| {
+        let id = route["id"].as_str().unwrap();
+        format!(r#"{{"type":"join","name":"Anna","weight_kg":70,"route_id":"{id}"}}"#)
+    };
+    send(&mut anna, &join(closed[0])).await;
+    assert_eq!(expect_type(&mut anna, "error").await["code"], "climb_closed");
+    send(&mut anna, &join(open[0])).await;
+    expect_type(&mut anna, "joined").await;
+}
+
+#[tokio::test]
+async fn a_dropped_ride_goes_on_after_its_climb_closed() {
+    let addr = start_server_with(Config {
+        routes_dir: Some(PathBuf::from(ROUTES_DIR)),
+        ..test_config(0)
+    })
+    .await;
+    let (_, body) = http_get(addr, "/api/info").await;
+    let info: Value = serde_json::from_str(&body).unwrap();
+    let routes = info["routes"].as_array().unwrap();
+    let closed = routes.iter().find(|r| r["opens_at_s"].is_number()).unwrap();
+    let id = closed["id"].as_str().unwrap();
+    let mut anna = connect(addr).await;
+    hello(&mut anna).await;
+    let resume = format!(r#"{{"route_id":"{id}","distance_m":900}}"#);
+    send(
+        &mut anna,
+        &format!(r#"{{"type":"join","name":"Anna","weight_kg":70,"route_id":"{id}","resume":{resume}}}"#),
+    )
+    .await;
+    expect_type(&mut anna, "joined").await;
 }
 
 #[tokio::test]

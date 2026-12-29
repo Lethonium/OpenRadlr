@@ -38,12 +38,22 @@ test("every bundled climb and sprint has a distinct id and can be timed from foo
       assert.ok(!ids.has(segment.id), segment.id);
       ids.add(segment.id);
       const { at, results } = ride();
-      // At 10 m/s, including Rolling Hills' summit just beyond the start/finish line.
+      // At 10 m/s, including Rolling Hills' summit just beyond the start/finish line. A climb's last step ends at the top, up to 10 m early.
+      const slack = route.loop === false ? 1 : 0;
       for (let m = -5; m <= segment.length + 10; m += 10) at(route, route.wrap(segment.startM + m), 1 + m / 10);
-      assert.ok(results.some(([id, time]) => id === segment.id && time === segment.length / 10), segment.id);
+      assert.ok(results.some(([id, time]) => id === segment.id && Math.abs(time - segment.length / 10) <= slack), segment.id);
     }
   }
   assert.ok(ids.size > 0);
+});
+
+test("a climb to the last point of a one-way route is timed though the server rounds the top down", () => {
+  const route = new RouteGeometry({ id: "climb", loop: false, points: [[0, 0, 0], [100.004, 0, 5]], markers: [{ type: "climb", distance: 10, length: 90.1 }] });
+  const { at, results } = ride();
+  at(route, 0, 0);
+  at(route, 50, 5);
+  at(route, 100, 10);
+  assert.equal(results.length, 1);
 });
 
 test("overlapping efforts interpolate both crossings independently on the ride clock", () => {

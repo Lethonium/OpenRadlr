@@ -12,35 +12,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { gpxToRoute } from "../client/public/js/route/gpxImport.js";
-
-function parseArgs(argv) {
-  const args = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) args[argv[i].slice(2)] = argv[++i];
-    else args._.push(argv[i]);
-  }
-  return args;
-}
-
-/** JSON with each point on its own line, like the committed routes. */
-function format(route) {
-  const { points, markers, ...rest } = route;
-  const head = JSON.stringify(rest, null, 2).slice(0, -2);
-  const lines = points.map((p) => `    ${JSON.stringify(p)}`).join(",\n");
-  const marks = markers.map((m) => `    ${JSON.stringify(m)}`).join(",\n");
-  return `${head},\n  "points": [\n${lines}\n  ],\n  "markers": [\n${marks}\n  ]\n}\n`;
-}
-
-function printReport(report) {
-  const pct = (v) => (v === undefined ? "" : ` (${v >= 0 ? "+" : ""}${(v * 100).toFixed(2)} % vs target)`);
-  const err = (text) => process.stderr.write(`${text}\n`);
-  err(`length     ${(report.length / 1000).toFixed(2)} km${pct(report.lengthOff)}`);
-  err(`climbing   ${report.climb.toFixed(0)} m${pct(report.climbOff)}`);
-  err(`steepest   ${(report.steepest.grade * 100).toFixed(1)} % at ${(report.steepest.distance / 1000).toFixed(1)} km`);
-  for (const c of report.climbs) {
-    err(`climb      ${(c.name ?? "(unnamed)").padEnd(18)} km ${(c.distance / 1000).toFixed(1).padStart(6)}  ${(c.length / 1000).toFixed(1)} km  +${c.gain.toFixed(0)} m  avg ${((c.gain / c.length) * 100).toFixed(1)} %`);
-  }
-}
+import { formatRoute, parseArgs, printReport } from "./routeOutput.mjs";
 
 try {
   const args = parseArgs(process.argv.slice(2));
@@ -58,7 +30,7 @@ try {
     targetLength: args["target-length"] ? Number(args["target-length"]) : undefined,
     targetClimb: args["target-climb"] ? Number(args["target-climb"]) : undefined,
   });
-  const json = format(route);
+  const json = formatRoute(route);
   if (args.out) writeFileSync(args.out, json);
   else process.stdout.write(json);
   printReport(report);

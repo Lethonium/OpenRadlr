@@ -8,7 +8,7 @@ import { webUrl } from "./externalLink.js";
 import { PRESETS } from "../workout/presets.js";
 import { planDuration } from "../workout/plan.js";
 import { distanceUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation, formatNumber } from "../util/format.js";
-import { t, tn } from "../i18n/i18n.js";
+import { getLocale, t, tn } from "../i18n/i18n.js";
 import { drawWhenChanged, element } from "./dom.js";
 
 /** "3 riding now · 50 max" style status, or a hint when the server is unreachable. */
@@ -120,7 +120,9 @@ export function stageLede(picked, activity = activityOf(picked)) {
   if (activity === "events") return t("menu.stage.eventsLede");
   if (picked?.kind === "workout") return t("menu.workout.lede");
   if (picked?.kind === "studio") return t("menu.studio.description");
-  return routeDescription(picked ?? {}) || t("menu.stage.rideLede");
+  const lede = routeDescription(picked ?? {}) || t("menu.stage.rideLede");
+  const week = climbWeek(picked);
+  return week ? `${lede} ${week.note}` : lede;
 }
 
 /** The workout card keeps only the heart-rate row of the devices, so without Bluetooth the heading goes. */
@@ -136,14 +138,30 @@ export function stageStats(picked, nowS = Date.now() / 1000) {
   return `${routeCharacter(picked)} · ${routeStats(picked)} · ${routeRiders(picked)}`;
 }
 
-/** What a card is for: riding a route, a studio class or the workout. */
+/** What a card is for: riding a route, a famous climb (ridden once, to the top), a studio class or the workout. */
 export function activityOf(route) {
+  if (route?.one_way) return "climb";
   return route?.kind === "studio" || route?.kind === "workout" ? route.kind : "ride";
 }
 
-/** The cards on an activity's tab (none on the events tab: it lists events). */
+/** The cards on an activity's tab (none on the events tab: it lists events). Climbs in the order they open. */
 export function routesFor(activity, routes) {
-  return routes.filter((route) => activityOf(route) === activity);
+  const cards = routes.filter((route) => activityOf(route) === activity);
+  return activity === "climb" ? cards.sort((a, b) => (a.opens_at_s ?? 0) - (b.opens_at_s ?? 0)) : cards;
+}
+
+/** Ridden on this device, without the server's riders and bots: an imported route, or a climb in another climb's week. */
+export function ridesAlone(route) {
+  return Boolean(route?.local || route?.opens_at_s);
+}
+
+/** One climb a week is open to everybody (ADR 0055): this one's turn, for its card and its headline; null for any other route. */
+function climbWeek(route) {
+  const day = (seconds, format) => new Date(seconds * 1000).toLocaleDateString(getLocale(), { day: "numeric", ...format });
+  const full = { weekday: "long", month: "long" };
+  if (route?.opens_at_s) return { tag: t("menu.climb.from", { date: day(route.opens_at_s, { month: "short" }) }), note: t("menu.climb.closedNote", { date: day(route.opens_at_s, full) }) };
+  if (route?.open_until_s) return { tag: t("menu.climb.thisWeek"), note: t("menu.climb.openNote", { date: day(route.open_until_s, full) }) };
+  return null;
 }
 
 /** The card to pick when switching to an activity: the preferred one if it belongs there, else the first. */
@@ -152,7 +170,7 @@ export function pickForActivity(routes, activity, preferredId) {
   return cards.find((route) => route.id === preferredId) ?? cards[0] ?? null;
 }
 
-const activityLabels = () => ({ ride: t("menu.tab.ride"), studio: t("menu.tab.studio"), workout: t("menu.workout"), events: t("events.title") });
+const activityLabels = () => ({ ride: t("menu.tab.ride"), climb: t("menu.tab.climbs"), studio: t("menu.tab.studio"), workout: t("menu.workout"), events: t("events.title") });
 
 /**
  * The tabs above the cards, only for what the server offers. Events count the
@@ -161,7 +179,7 @@ const activityLabels = () => ({ ride: t("menu.tab.ride"), studio: t("menu.tab.st
  * @param {{joinable: boolean, countdown: string}[]} events rows from `eventRows`
  */
 export function activityTabs(routes, events) {
-  const tabs = ["ride", "studio", "workout"]
+  const tabs = ["ride", "climb", "studio", "workout"]
     .map((id) => ({ id, label: activityLabels()[id], count: rideCards(routesFor(id, routes)).length, live: false }))
     .filter((tab) => tab.count > 0);
   if (events.length) tabs.push({ id: "events", label: activityLabels().events, count: events.length, live: events.some((row) => row.joinable || row.countdown === t("events.running")) });
@@ -188,7 +206,7 @@ export function routeCharacter(route) {
 
 /** "3 riders", or "3 riders · 1 📱" when some of them pedal with phone paddles. */
 export function routeRiders(route) {
-  if (route.local) return t("gpx.solo");
+  if (ridesAlone(route)) return t("gpx.solo");
   const riders = route.players ?? 0;
   const phones = Math.min(route.phone_players ?? 0, riders);
   const text = tn("menu.riders", riders);
@@ -306,7 +324,7 @@ export function routeCard(route) {
   return {
     id: route.id,
     name: route.name,
-    tag: studio ? t("menu.route.class") : workout ? t("menu.workout") : routeCharacter(route),
+    tag: studio ? t("menu.route.class") : workout ? t("menu.workout") : (climbWeek(route)?.tag ?? routeCharacter(route)),
     // A route's description is under the headline once picked: the card stays compact.
     description: studio ? t("menu.studio.description") : workout ? t("menu.workout.tagline") : null,
     title: routeDescription(route),
@@ -415,7 +433,7 @@ export function stravaLine(info, account) {
  * @returns {{kind: "full" | "strava" | "board" | "workout" | "ride", label: string, disabled: boolean}}
  */
 export function joinAction({ selected, full, needsStrava, boardCode }) {
-  if (selected?.local) return { kind: "ride", label: t("menu.join.route", { name: selected.name }), disabled: false };
+  if (ridesAlone(selected)) return { kind: "ride", label: t("menu.join.route", { name: selected.name }), disabled: false };
   if (full) return { kind: "full", label: t("menu.join.full"), disabled: true };
   if (needsStrava) return { kind: "strava", label: t("menu.join.needsStrava"), disabled: false };
   if (boardCode && selected?.kind !== "workout") return { kind: "board", label: t("menu.join.board", { code: boardCode }), disabled: false };

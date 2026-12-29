@@ -4,9 +4,10 @@
 //! that distance. Rendering geometry and decoration seeds are carried along so
 //! that clients get the identical route from the server.
 //!
-//! Every route is treated as a loop in the POC: a rider who reaches the end
-//! continues at the start. If the last point does not coincide with the first,
-//! a closing segment back to the start is added.
+//! Most routes are loops: a rider who reaches the end continues at the start.
+//! If the last point does not coincide with the first, a closing segment back
+//! to the start is added. A one-way route (a famous climb, #211) has no such
+//! segment: a rider who reaches its end stays there.
 
 use std::fmt;
 
@@ -116,10 +117,21 @@ pub struct Route {
     /// Distance from the start at each node; `cumulative[0] == 0`.
     cumulative: Vec<f64>,
     length: f64,
+    one_way: bool,
 }
 
 impl Route {
+    /// A loop, closed with a segment back to its start if needed.
     pub fn new(spec: RouteSpec) -> Result<Self, RouteError> {
+        Self::build(spec, false)
+    }
+
+    /// A route from its first point to its last, ridden once.
+    pub fn one_way(spec: RouteSpec) -> Result<Self, RouteError> {
+        Self::build(spec, true)
+    }
+
+    fn build(spec: RouteSpec, one_way: bool) -> Result<Self, RouteError> {
         if spec.lanes == 0 {
             return Err(RouteError::NoLanes);
         }
@@ -130,7 +142,7 @@ impl Route {
         let mut nodes = spec.points;
         let first = nodes[0];
         let last = nodes[nodes.len() - 1];
-        if first.horizontal_distance(&last) > 1e-6 {
+        if !one_way && first.horizontal_distance(&last) > 1e-6 {
             nodes.push(first);
         }
 
@@ -169,6 +181,7 @@ impl Route {
             nodes,
             cumulative,
             length: total,
+            one_way,
         })
     }
 
@@ -217,8 +230,31 @@ impl Route {
         self.length
     }
 
-    /// Maps any distance (also negative or beyond one lap) onto `[0, length)`.
+    pub fn is_one_way(&self) -> bool {
+        self.one_way
+    }
+
+    /// Whether `position` is the end of a one-way route.
+    pub fn is_end(&self, position: f64) -> bool {
+        self.one_way && position >= self.length
+    }
+
+    /// What a gap wraps around at: a lap, or for a one-way route twice its length, so a rider behind
+    /// is always more than half of it ahead and never counts as "in front, past the start".
+    pub fn circuit(&self) -> f64 {
+        if self.one_way {
+            2.0 * self.length
+        } else {
+            self.length
+        }
+    }
+
+    /// Maps any distance (also negative or beyond one lap) onto `[0, length)`; on a one-way route
+    /// onto its nearest point, `[0, length]`.
     pub fn wrap(&self, distance: f64) -> f64 {
+        if self.one_way {
+            return distance.clamp(0.0, self.length);
+        }
         let wrapped = distance.rem_euclid(self.length);
         if wrapped >= self.length {
             0.0
@@ -227,15 +263,20 @@ impl Route {
         }
     }
 
-    /// Distance from `from` forward to `to` along the loop, in `[0, length)`.
+    /// Distance from `from` forward to `to` along the loop, in `[0, circuit)`.
     pub fn forward_gap(&self, from: f64, to: f64) -> f64 {
-        self.wrap(to - from)
+        let gap = (to - from).rem_euclid(self.circuit());
+        if gap >= self.circuit() {
+            0.0
+        } else {
+            gap
+        }
     }
 
     /// Shortest distance between two positions along the loop, in either direction.
     pub fn loop_distance(&self, a: f64, b: f64) -> f64 {
         let forward = self.forward_gap(a, b);
-        forward.min(self.length - forward)
+        forward.min(self.circuit() - forward)
     }
 
     /// Index of the segment containing `distance` and the fraction along it.
@@ -262,8 +303,14 @@ impl Route {
     /// passes on as spikes in resistance.
     pub fn grade_at(&self, distance: f64) -> f64 {
         let half = (GRADE_WINDOW_M / 2.0).min(self.length / 2.0);
-        let rise = self.elevation_at(distance + half) - self.elevation_at(distance - half);
-        rise / (2.0 * half) * 100.0
+        let (from, to) = (distance - half, distance + half);
+        // At the ends of a one-way route there is road on one side only.
+        let run = if self.one_way {
+            self.wrap(to) - self.wrap(from)
+        } else {
+            2.0 * half
+        };
+        (self.elevation_at(to) - self.elevation_at(from)) / run * 100.0
     }
 
     /// Horizontal position at the given distance.
@@ -278,6 +325,45 @@ impl Route {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// 1000 m straight up at 10 %, ridden once.
+    pub(crate) fn one_way_climb() -> Route {
+        Route::one_way(RouteSpec {
+            id: "climb".into(),
+            name: "Climb".into(),
+            lanes: 4,
+            seed: 1,
+            points: vec![Point::new(0.0, 0.0, 0.0), Point::new(1000.0, 0.0, 100.0)],
+            markers: vec![],
+            walk: vec![],
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn a_one_way_route_ends_at_its_last_point() {
+        let route = one_way_climb();
+        assert_eq!(route.length(), 1000.0);
+        assert_eq!((route.wrap(1200.0), route.wrap(-5.0)), (1000.0, 0.0));
+        assert_eq!(route.elevation_at(1200.0), 100.0);
+        assert!(route.is_end(1000.0) && !route.is_end(999.0));
+    }
+
+    #[test]
+    fn on_a_one_way_route_the_start_is_not_ahead_of_the_end() {
+        let route = one_way_climb();
+        assert_eq!(route.forward_gap(100.0, 900.0), 800.0);
+        assert!(route.forward_gap(900.0, 100.0) > route.circuit() / 2.0);
+        assert_eq!(route.loop_distance(990.0, 10.0), 980.0);
+    }
+
+    #[test]
+    fn a_one_way_route_has_its_full_grade_at_both_ends() {
+        let route = one_way_climb();
+        for at in [0.0, 500.0, 1000.0] {
+            assert!((route.grade_at(at) - 10.0).abs() < 1e-9, "{at}: {}", route.grade_at(at));
+        }
+    }
 
     /// A 1000 m square loop: 250 m flat, 250 m climbing 10 m, 250 m flat, 250 m descending.
     pub(crate) fn square_loop() -> Route {

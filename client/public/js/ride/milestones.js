@@ -1,3 +1,4 @@
+import { reachableEnd } from "./oneWay.js";
 import { routeOffset } from "../route/geometry.js";
 
 /**
@@ -91,7 +92,7 @@ export class MilestoneWatch {
       if (marker.type !== "climb") return;
       const length = marker.length ?? 0;
       const climb = `${route.id}:${index}`;
-      const top = route.wrap(marker.distance + length);
+      const top = reachableEnd(route, marker.distance + length);
       const crossed = route.signedGap(last.routeM, top) > 0 && route.signedGap(routeM, top) <= 0;
       const firstSeen = this.#onClimb.get(climb);
       // Where on the climb the rider is now (metres past its foot), or not on it.

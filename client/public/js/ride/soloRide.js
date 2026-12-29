@@ -3,7 +3,7 @@ import { air_density, bike_mass, drag_area, rolling, solo_step } from "../../ven
 import { t } from "../i18n/i18n.js";
 
 /**
- * A local connection for one imported route. RideSession supplies telemetry
+ * A local connection for a route ridden alone: an imported one, or a climb that is not open this week. RideSession supplies telemetry
  * every 250 ms. Advance in the sim's 50 ms steps between those readings.
  * No socket, shared world, authentication or multiplayer controls.
  */

@@ -1,5 +1,6 @@
 // Personal efforts (#202) use the same plausible step as a ghost lap.
 import { GHOST } from "./ghostLap.js";
+import { reachableEnd } from "./oneWay.js";
 
 /** Marker names can be translated or changed. Only the route, kind and timed stretch identify a best. */
 export function segmentsOf(route) {
@@ -8,7 +9,7 @@ export function segmentsOf(route) {
       Number.isFinite(distance) && distance >= 0 && distance < route.length && Number.isFinite(length) && length > 0 && length < route.length)
     .map(({ type, name, distance, length }) => ({
       id: `${route.id}:${type}:${distance}:${length}`,
-      type, name, length, startM: distance, endM: route.wrap(distance + length),
+      type, name, length, startM: distance, endM: reachableEnd(route, distance + length),
     }));
 }
 

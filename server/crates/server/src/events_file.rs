@@ -321,6 +321,11 @@ mod tests {
     }
 
     #[test]
+    fn a_world_of_one_way_routes_has_no_built_in_events() {
+        assert_eq!(builtin_events(&[], 600.0), Vec::new());
+    }
+
+    #[test]
     fn team_trials_validate_the_scoring_rider_and_lobby() {
         let mut entries = parse_entries(r#"[{"id":"tt","name":"Trial","kind":"ttt","route_id":"r0","laps":1,"every_s":3600,"duration_s":1800,"nth":3}]"#).unwrap();
         validate(&entries, &ids(1), 60.0).unwrap();
