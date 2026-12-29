@@ -192,6 +192,11 @@ export class GameConnection extends Emitter {
     this.#send(ClientMessages.report(riderId, reason));
   }
 
+  /** Reports somebody on foot. */
+  reportWalker(walkerId, reason) {
+    this.#send(ClientMessages.reportWalker(walkerId, reason));
+  }
+
   /** Sends opaque display data for the paired second screens. */
   sendDisplay(data) {
     this.#send(ClientMessages.display(data));

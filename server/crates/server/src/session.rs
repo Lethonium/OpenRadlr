@@ -10,8 +10,8 @@ use crate::guard::{ConnectionLimits, TokenBucket};
 use crate::moderation::ReportReason;
 use crate::pair_codes::PAIR_CODE_TTL_S;
 use crate::protocol::{
-    valid_look, BuddyHint, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint, ServerMessage, Side,
-    PROTOCOL_VERSION,
+    valid_look, valid_roam_mode, BuddyHint, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint,
+    ServerMessage, Side, PROTOCOL_VERSION, ROAM_LIMIT, ROAM_MAX_SPEED,
 };
 use crate::screens::WatchView;
 use crate::studio::STUDIO_ID;
@@ -25,6 +25,8 @@ pub enum Phase {
     AwaitingHello,
     AwaitingJoin,
     Joined(RiderId),
+    /// On foot in a world: the walker's id.
+    Roaming(u64),
     /// A second screen watching a tablet's ride; it takes no seat.
     Watching,
 }
@@ -80,6 +82,18 @@ pub enum Action {
         /// challenge (ADR 0032); `None` for an unsigned join.
         rider_key: Option<String>,
     },
+    /// Join the world of `route_id` on foot.
+    RoamJoin {
+        name: String,
+        route_id: String,
+        look: Option<String>,
+    },
+    /// A walker's checked position.
+    Roam(Roam),
+    /// A walker cheers for a rider.
+    WalkerCheer {
+        rider_id: RiderId,
+    },
     /// Offer a pairing code for the screen `key`.
     PairOffer {
         key: String,
@@ -102,6 +116,20 @@ pub enum Action {
     Leave,
     Forward(PlayerCommand),
 }
+
+/// A walker's position as relayed: within the limits, speed clamped.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Roam {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub yaw: f64,
+    pub mode: String,
+    pub speed: f64,
+}
+
+/// Walker positions accepted per second; the rest are dropped.
+const ROAM_PER_SECOND: f64 = 15.0;
 
 /// A game command without the transport-specific parts.
 #[derive(Debug, Clone, PartialEq)]
@@ -134,6 +162,10 @@ pub enum PlayerCommand {
     },
     Report {
         rider_id: RiderId,
+        reason: ReportReason,
+    },
+    ReportWalker {
+        walker_id: u64,
         reason: ReportReason,
     },
     CreateVehicle {
@@ -185,14 +217,29 @@ pub struct Session {
     /// Reports: a few at once, then one every [`REPORT_INTERVAL_S`].
     reports: TokenBucket,
     cheers: TokenBucket,
+    roams: TokenBucket,
     dropped: u32,
     opened_s: f64,
     last_message_s: f64,
     /// When this connection last offered a pairing code: it then waits for the claim.
     offered_s: Option<f64>,
     afk: AfkWatch,
+    /// Where a walker is, and since when they have been standing there.
+    stands: Option<(Roam, f64)>,
     /// What `join` signs (ADR 0032), sent in `welcome`; random per connection.
     challenge: String,
+}
+
+/// How far (metres) and how much (radians) a walker may move and still stand: the sea rocks who treads water.
+const STAND_M: f64 = 1.0;
+const STAND_RAD: f64 = 0.1;
+
+/// Whether a walker at `there` has not gone anywhere since `here` (the same rule as `stoodStill` in the client's roam.js).
+fn stands_still(here: &Roam, there: &Roam) -> bool {
+    let turned = (there.yaw - here.yaw).rem_euclid(std::f64::consts::TAU);
+    here.mode == there.mode
+        && (there.x - here.x).hypot(there.z - here.z) < STAND_M
+        && turned.min(std::f64::consts::TAU - turned) < STAND_RAD
 }
 
 impl Session {
@@ -208,11 +255,13 @@ impl Session {
             display: TokenBucket::new(2.0, 2.0),
             reports: TokenBucket::new(REPORT_BURST, 1.0 / REPORT_INTERVAL_S),
             cheers: TokenBucket::new(CHEER_BURST, 1.0 / CHEER_INTERVAL_S),
+            roams: TokenBucket::new(4.0, ROAM_PER_SECOND),
             dropped: 0,
             opened_s: now_s,
             last_message_s: now_s,
             offered_s: None,
             afk: AfkWatch::inert(),
+            stands: None,
             challenge,
         }
     }
@@ -235,6 +284,21 @@ impl Session {
         };
     }
 
+    /// Marks the connection as a walker with the id the world gave it.
+    pub fn roaming(&mut self, walker_id: u64, now_s: f64) {
+        self.phase = Phase::Roaming(walker_id);
+        self.stands = None;
+        self.opened_s = now_s;
+    }
+
+    /// Whether a walker has stood still for as long as a rider may go without pedalling. Their
+    /// client reports in the background too, so the silence limit alone never frees their place.
+    fn stood_too_long(&self, now_s: f64) -> bool {
+        let limit_s = self.limits.afk_timeout_s;
+        let since_s = self.stands.as_ref().map_or(self.opened_s, |(_, since_s)| *since_s);
+        limit_s > 0.0 && matches!(self.phase, Phase::Roaming(_)) && now_s - since_s > limit_s
+    }
+
     /// Advances the AFK watch: a warning to send, or the end of the ride.
     pub fn poll_afk(&mut self, now_s: f64) -> Option<AfkEvent> {
         self.afk.poll(now_s)
@@ -247,8 +311,11 @@ impl Session {
     /// Why the connection should be closed at `now_s`, if it should.
     pub fn expired(&self, now_s: f64) -> Option<ServerMessage> {
         match self.phase {
-            Phase::Joined(_) if now_s - self.last_message_s > self.limits.idle_timeout_s => {
+            Phase::Joined(_) | Phase::Roaming(_) if now_s - self.last_message_s > self.limits.idle_timeout_s => {
                 Some(ServerMessage::error("idle_timeout", "no messages for too long"))
+            }
+            Phase::Roaming(_) if self.stood_too_long(now_s) => {
+                Some(ServerMessage::error("afk_timeout", "standing still for too long"))
             }
             Phase::AwaitingJoin if self.offered_s.is_some() => self
                 .offered_s
@@ -389,6 +456,13 @@ impl Session {
                     },
                 },
             },
+            (Phase::AwaitingJoin, ClientMessage::RoamJoin { name, route_id, look }) => match look {
+                Some(look) if !valid_look(&look) => Action::Reply(ServerMessage::error(
+                    "invalid_look",
+                    "a look is 1-48 characters of 0-9 and a-z",
+                )),
+                look => Action::RoamJoin { name, route_id, look },
+            },
             (Phase::AwaitingJoin, ClientMessage::PairOffer { key, name }) => {
                 if valid_screen_key(&key) {
                     self.offered_s = Some(now_s);
@@ -409,6 +483,54 @@ impl Session {
             (Phase::AwaitingJoin, _) => Action::Reply(ServerMessage::error("join_required", "send join first")),
             (Phase::Watching, ClientMessage::Leave) => Action::Leave,
             (Phase::Watching, _) => Action::Ignore,
+            (
+                Phase::Roaming(_),
+                ClientMessage::Roam {
+                    x,
+                    y,
+                    z,
+                    yaw,
+                    mode,
+                    speed,
+                },
+            ) => {
+                let finite = [x, y, z, yaw, speed].iter().all(|v| v.is_finite());
+                let inside = [x, y, z].iter().all(|v| v.abs() <= ROAM_LIMIT);
+                // Bad or surplus positions are dropped without an answer.
+                if finite && inside && valid_roam_mode(&mode) && self.roams.allow(now_s) {
+                    let roam = Roam {
+                        x,
+                        y,
+                        z,
+                        // Whole turns are taken off: a huge angle would not survive the way to the others.
+                        yaw: yaw % std::f64::consts::TAU,
+                        mode,
+                        speed: speed.clamp(0.0, ROAM_MAX_SPEED),
+                    };
+                    let still = self
+                        .stands
+                        .as_ref()
+                        .is_some_and(|(place, _)| stands_still(place, &roam));
+                    if !still {
+                        self.stands = Some((roam.clone(), now_s));
+                    }
+                    Action::Roam(roam)
+                } else {
+                    Action::Ignore
+                }
+            }
+            (Phase::Roaming(_), ClientMessage::Leave) => Action::Leave,
+            (Phase::Roaming(_), ClientMessage::Cheer { rider_id }) => {
+                self.cheer_or_wait(now_s, Action::WalkerCheer { rider_id })
+            }
+            (
+                Phase::Roaming(_) | Phase::Joined(_),
+                ClientMessage::Hello { .. } | ClientMessage::Join { .. } | ClientMessage::RoamJoin { .. },
+            ) => Action::Reply(ServerMessage::error(
+                "already_joined",
+                "this connection has already joined",
+            )),
+            (Phase::Roaming(_), _) | (Phase::Joined(_), ClientMessage::Roam { .. }) => Action::Ignore,
             (Phase::Joined(_), ClientMessage::Display { data }) => {
                 if data.to_string().len() <= MAX_DISPLAY_BYTES && self.display.allow(now_s) {
                     Action::Display(data)
@@ -420,9 +542,6 @@ impl Session {
                 Phase::Joined(_),
                 ClientMessage::PairOffer { .. } | ClientMessage::PairClaim { .. } | ClientMessage::Watch { .. },
             ) => Action::Ignore,
-            (Phase::Joined(_), ClientMessage::Hello { .. } | ClientMessage::Join { .. }) => Action::Reply(
-                ServerMessage::error("already_joined", "this connection has already joined"),
-            ),
             (Phase::Joined(_), ClientMessage::Stay) => {
                 if self.afk.on_stay(now_s) {
                     Action::Stayed
@@ -498,18 +617,13 @@ impl Session {
             }
             (Phase::Joined(_), ClientMessage::Leave) => Action::Leave,
             (Phase::Joined(_), ClientMessage::Cheer { rider_id }) => {
-                if self.cheers.allow(now_s) {
-                    Action::Forward(PlayerCommand::Cheer { rider_id })
-                } else {
-                    Action::Reply(ServerMessage::error("cheer_rate_limited", "a few cheers at a time"))
-                }
+                self.cheer_or_wait(now_s, Action::Forward(PlayerCommand::Cheer { rider_id }))
             }
             (Phase::Joined(_), ClientMessage::Report { rider_id, reason }) => {
-                if self.reports.allow(now_s) {
-                    Action::Forward(PlayerCommand::Report { rider_id, reason })
-                } else {
-                    Action::Reply(ServerMessage::error("report_rate_limited", "one report at a time"))
-                }
+                self.report_or_wait(now_s, PlayerCommand::Report { rider_id, reason })
+            }
+            (Phase::Joined(_), ClientMessage::ReportWalker { walker_id, reason }) => {
+                self.report_or_wait(now_s, PlayerCommand::ReportWalker { walker_id, reason })
             }
             (Phase::Joined(_), ClientMessage::Chat { text }) => {
                 if self.chat.allow(now_s) {
@@ -518,6 +632,22 @@ impl Session {
                     Action::Reply(ServerMessage::error("chat_rate_limited", "slow down a little"))
                 }
             }
+        }
+    }
+
+    fn cheer_or_wait(&mut self, now_s: f64, cheer: Action) -> Action {
+        if self.cheers.allow(now_s) {
+            cheer
+        } else {
+            Action::Reply(ServerMessage::error("cheer_rate_limited", "a few cheers at a time"))
+        }
+    }
+
+    fn report_or_wait(&mut self, now_s: f64, report: PlayerCommand) -> Action {
+        if self.reports.allow(now_s) {
+            Action::Forward(report)
+        } else {
+            Action::Reply(ServerMessage::error("report_rate_limited", "one report at a time"))
         }
     }
 }
@@ -885,6 +1015,113 @@ mod tests {
             let action = s.on_text(r#"{"type":"telemetry","power":200}"#, 1.0 + f64::from(i) * 0.1);
             assert!(matches!(action, Action::Forward(_)), "message {i} was limited");
         }
+    }
+
+    /// A session that has joined on foot, as walker 3.
+    fn on_foot() -> Session {
+        let mut s = session();
+        s.roaming(3, 0.0);
+        s
+    }
+
+    fn yaw_after(yaw: &str) -> f64 {
+        let text = format!(r#"{{"type":"roam","x":1,"y":2,"z":3,"yaw":{yaw},"mode":"walk","speed":1}}"#);
+        match on_foot().on_text(&text, 1.0) {
+            Action::Roam(roam) => roam.yaw,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_walker_s_direction_is_passed_on_within_one_turn() {
+        assert_eq!(yaw_after("-0.5"), -0.5);
+        assert!((yaw_after("7") - (7.0 - std::f64::consts::TAU)).abs() < 1e-9);
+        assert!(yaw_after("1e307").abs() < std::f64::consts::TAU);
+    }
+
+    #[test]
+    fn a_silent_walker_is_closed_like_a_silent_rider() {
+        let limits = ConnectionLimits::default();
+        let s = on_foot();
+        assert!(s.expired(limits.idle_timeout_s - 1.0).is_none());
+        assert!(s.expired(limits.idle_timeout_s + 10.0).is_some());
+    }
+
+    /// A walker whose client reports `x` every five seconds until `until_s`.
+    fn standing(until_s: f64, x: impl Fn(f64) -> f64) -> Session {
+        let mut s = afk_session();
+        s.roaming(3, 0.0);
+        let mut now_s = 0.0;
+        while now_s < until_s {
+            let x = x(now_s);
+            s.on_text(
+                &format!(r#"{{"type":"roam","x":{x},"y":2,"z":3,"yaw":0,"mode":"stand","speed":0}}"#),
+                now_s,
+            );
+            now_s += 5.0;
+        }
+        s
+    }
+
+    #[test]
+    fn a_walker_who_stands_still_too_long_is_sent_away() {
+        assert!(standing(25.0, |_| 1.0).expired(25.0).is_none());
+        let end = standing(35.0, |_| 1.0).expired(35.0);
+        assert!(matches!(end, Some(ServerMessage::Error { code, .. }) if code == "afk_timeout"));
+    }
+
+    #[test]
+    fn a_walker_who_only_bobs_in_the_water_stands_still() {
+        let end = standing(35.0, |now_s| 1.0 + 0.4 * now_s.sin()).expired(35.0);
+        assert!(matches!(end, Some(ServerMessage::Error { code, .. }) if code == "afk_timeout"));
+    }
+
+    #[test]
+    fn a_walker_who_moves_now_and_then_stays() {
+        assert!(standing(100.0, |now_s| (now_s / 20.0).floor()).expired(100.0).is_none());
+    }
+
+    #[test]
+    fn without_an_afk_limit_a_walker_may_stand_forever() {
+        let mut s = standing(35.0, |_| 1.0);
+        s.limits.afk_timeout_s = 0.0;
+        assert!(s.expired(35.0).is_none());
+    }
+
+    #[test]
+    fn surplus_positions_of_a_walker_are_dropped() {
+        let mut s = on_foot();
+        let text = r#"{"type":"roam","x":1,"y":2,"z":3,"yaw":0,"mode":"walk","speed":1}"#;
+        let passed = (0..10)
+            .filter(|_| matches!(s.on_text(text, 1.0), Action::Roam(_)))
+            .count();
+        assert_eq!(passed, 4);
+    }
+
+    #[test]
+    fn a_walker_cheers_up_to_the_same_limit_as_a_rider() {
+        let mut s = on_foot();
+        let cheer = r#"{"type":"cheer","rider_id":7}"#;
+        for _ in 0..CHEER_BURST as usize {
+            assert_eq!(s.on_text(cheer, 1.0), Action::WalkerCheer { rider_id: 7 });
+        }
+        assert!(is_error(&s.on_text(cheer, 1.0), "cheer_rate_limited"));
+    }
+
+    #[test]
+    fn reports_about_riders_and_walkers_share_one_limit() {
+        let mut s = joined_session();
+        let about_walker = r#"{"type":"report_walker","walker_id":4,"reason":"name"}"#;
+        assert_eq!(
+            s.on_text(about_walker, 1.0),
+            Action::Forward(PlayerCommand::ReportWalker {
+                walker_id: 4,
+                reason: ReportReason::Name
+            })
+        );
+        s.on_text(r#"{"type":"report","rider_id":7,"reason":"name"}"#, 1.0);
+        s.on_text(about_walker, 1.0);
+        assert!(is_error(&s.on_text(about_walker, 1.0), "report_rate_limited"));
     }
 
     #[test]

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { layerViolations } from "../layering.mjs";
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
-const LAYERS = ["js/world", "js/view3d/assets", "js/view3d/scene", "js/view3d/engine", "js/view2d"];
+const LAYERS = ["js", "bay/src"];
 
 /** Every .js file under a folder of public/, as paths relative to public/ (none if the folder is missing). */
 function jsFiles(folder) {
@@ -32,6 +32,25 @@ test("layering: assets import only world, three and other assets", () => {
 
 test("layering: scene imports no engine", () => {
   assert.deepEqual(violationsIn("js/view3d/scene"), []);
+});
+
+test("layering: the bay's engine knows nothing of the app", () => {
+  assert.deepEqual(violationsIn("bay/src"), []);
+  assert.deepEqual(layerViolations(["bay/src/a.js"], () => 'import { t } from "../../js/i18n/i18n.js";\n'), ["bay/src/a.js imports js/i18n/i18n.js"]);
+});
+
+test("layering: only js/bay/ reaches into the bay's engine", () => {
+  assert.deepEqual(violationsIn("js"), []);
+  const source = () => 'import { World } from "../../bay/src/world.js";\n';
+  assert.deepEqual(layerViolations(["js/view/a.js"], source), ["js/view/a.js imports bay/src/world.js"]);
+  assert.deepEqual(layerViolations(["js/bay/a.js"], source), []);
+});
+
+test("layering: a module loaded later counts like one loaded at once, a type in a comment does not", () => {
+  const later = () => 'const { World } = await import("../../bay/src/world.js");\n';
+  assert.deepEqual(layerViolations(["js/view/a.js"], later), ["js/view/a.js imports bay/src/world.js"]);
+  const types = () => '/** @param {import("../../bay/src/world.js").World} w */\n// import("../../bay/src/world.js")\n';
+  assert.deepEqual(layerViolations(["js/view/a.js"], types), []);
 });
 
 test("layering: an import against the arrows is reported with both file names", () => {

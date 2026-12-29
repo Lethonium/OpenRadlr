@@ -3,6 +3,7 @@
  * Pure logic; no DOM, no network.
  */
 
+import { isBayRoute } from "../bay/bayRoute.js";
 import { t } from "../i18n/i18n.js";
 export const VEHICLE_KINDS = Object.freeze([
   { kind: "tandem", seats: [2] },
@@ -148,8 +149,9 @@ export function elsewhereRoute(errorMessage) {
  */
 export function boardingRoute(routes, selectedId) {
   const selected = routes.find((r) => r.id === selectedId);
-  if (selected && selected.kind === undefined) return selected.id;
-  return routes.find((r) => r.kind === undefined)?.id ?? null;
+  const carries = (r) => r.kind === undefined && !isBayRoute(r.id);
+  if (selected && carries(selected)) return selected.id;
+  return routes.find(carries)?.id ?? null;
 }
 
 const ERROR_LINES = {

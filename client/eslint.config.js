@@ -2,7 +2,8 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-  { ignores: ["public/vendor/**"] },
+  // The bay's engine came as finished code in a style of its own; public/js/bay/ connects it and is linted.
+  { ignores: ["public/vendor/**", "public/bay/**"] },
   js.configs.recommended,
   {
     files: ["public/js/**/*.js"],
