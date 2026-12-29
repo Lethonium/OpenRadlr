@@ -2041,6 +2041,7 @@ export default {
   "walk.notice.mast": "Der Mast ist zu hoch, um hier durchzufahren.",
   "walk.notice.openSea": "Hier beginnt das offene Meer: Der Wind bringt dich zurück in die Bucht.",
   "walk.notice.farOut": "Hier beginnt das offene Meer: Weiter hinaus schwimmt niemand.",
+  "walk.notice.notThere": "Dieser Ort ist gerade nicht erreichbar. Versuch es gleich noch einmal.",
   "bay.step.modules": "Die Inseln werden geladen",
   "bay.step.terrain": "Die Hügel entstehen",
   "bay.step.water": "Das Meer läuft voll",

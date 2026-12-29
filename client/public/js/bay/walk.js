@@ -172,6 +172,9 @@ export class Walk {
     const arrived = this.#options.onTravel(id);
     try {
       await travel(this.#world, id, (share) => this.#options.onStep?.("land", share));
+    } catch (error) {
+      console.error(error);
+      this.#hud.notice("notThere");
     } finally {
       this.#travelling = false;
       this.#controls.enabled = true;

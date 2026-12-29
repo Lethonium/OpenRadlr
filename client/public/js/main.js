@@ -163,7 +163,7 @@ import { drawBayPreview, pictureOf } from "./view/bayPreview.js";
 import { MenuStage } from "./view/menuStage.js";
 import { BUILD } from "./build.js";
 import { buildLabel, communityDistance, pickRoute, renderRoutes, routesOf, serverStatus, stageHeadline, stageLede, stageStats, workoutRoute, devicesVisible, serverName, joinAction, stravaLine, activityOf, activityTabs, pickForActivity, renderActivityTabs, routesFor, shownActivity, showsCards, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, renderDirections, pacerChoices, renderPacers } from "./view/startMenu.js";
-import { goCards, goOf, inWorld, pickForWorld, renderPictureCards, startCards, worldCards, worldOf, worldsOf } from "./view/worldChoice.js";
+import { goCards, goOf, goOnOpening, inWorld, pickForWorld, renderPictureCards, startCards, worldCards, worldOf, worldsOf } from "./view/worldChoice.js";
 import { PRESETS } from "./workout/presets.js";
 import { renderWorkoutCards } from "./view/workoutCards.js";
 import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
@@ -1225,8 +1225,7 @@ const app = {
   /** The preferred power source (null: what this browser does best). */
   rideMode: readSetting(RIDE_MODE_KEY),
   /** The bay's islands: "trainer", "free" or nothing chosen yet, and the place a walk starts from. */
-  // An invite is to a ride: it opens on riding, whatever was picked last (not saved).
-  go: isBayRoute(OPENED_INVITE?.routeId) && isBluetoothAvailable() ? "trainer" : readSetting(GO_KEY),
+  go: goOnOpening({ invitedTo: OPENED_INVITE?.routeId, saved: readSetting(GO_KEY) }),
   walkStart: walkStartId(readSetting(WALK_START_KEY)),
   /** The route last picked in each world. */
   worldRoutes: {},

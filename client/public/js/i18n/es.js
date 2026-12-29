@@ -2041,6 +2041,7 @@ export default {
   "walk.notice.mast": "El mástil es demasiado alto para pasar por debajo.",
   "walk.notice.openSea": "Más allá está el mar abierto: el viento te devuelve a la bahía.",
   "walk.notice.farOut": "Más allá está el mar abierto: nadie nada más lejos.",
+  "walk.notice.notThere": "Ahora no se puede llegar a ese lugar. Inténtalo de nuevo en un momento.",
   "bay.step.modules": "Cargando las islas",
   "bay.step.terrain": "Dando forma a las colinas",
   "bay.step.water": "Llenando el mar",

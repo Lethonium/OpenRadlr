@@ -2041,6 +2041,7 @@ export default {
   "walk.notice.mast": "Le mât est trop haut pour passer dessous.",
   "walk.notice.openSea": "Au-delà, c'est le large : le vent te ramène dans la baie.",
   "walk.notice.farOut": "Au-delà, c'est le large : personne ne nage plus loin.",
+  "walk.notice.notThere": "Impossible d'aller à cet endroit pour le moment. Réessaie dans un instant.",
   "bay.step.modules": "Chargement des îles",
   "bay.step.terrain": "Les collines prennent forme",
   "bay.step.water": "La mer se remplit",

@@ -2041,6 +2041,7 @@ export default {
   "walk.notice.mast": "The mast is too high to go under this.",
   "walk.notice.openSea": "Open sea ahead: the wind takes you back to the bay.",
   "walk.notice.farOut": "Open sea ahead: nobody swims any farther.",
+  "walk.notice.notThere": "That place can't be reached right now. Try again in a moment.",
   "bay.step.modules": "Opening the islands",
   "bay.step.terrain": "Shaping the hills",
   "bay.step.water": "Filling the sea",

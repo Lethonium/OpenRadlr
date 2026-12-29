@@ -83,7 +83,7 @@ export function createRiderActions({ els, stack, blocklist, report, cheer, onDon
   };
 }
 
-/** Who a row or a line is about (written by riderData in panels.js). */
+/** Who a row or a line is about (written by makePickable in panels.js). */
 export const riderOfRow = ({ dataset }) => ({ id: Number(dataset.riderId), name: dataset.riderName, ...(dataset.onFoot ? { on_foot: true } : {}) });
 
 /** How far (CSS px) a finger may move between press and release and still be a tap, not a scroll. */
