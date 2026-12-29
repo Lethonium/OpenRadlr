@@ -5,6 +5,43 @@ Conventional Commit titles of the pull requests merged since the last one
 (see [docs/releases.md](docs/releases.md)). Don't edit it by hand; a clear PR
 title is the release note.
 
+## [0.6.0](https://github.com/Lethonium/OpenRadlr/compare/v0.5.0...v0.6.0) (2026-12-29)
+
+
+### Features
+
+* Cheer another rider with one tap ([#274](https://github.com/Lethonium/OpenRadlr/issues/274)) ([e35eb60](https://github.com/Lethonium/OpenRadlr/commit/e35eb60710aa1eea2da29ac84d096ea24fc7ec6e))
+* **client:** add frame rate limit option ([#303](https://github.com/Lethonium/OpenRadlr/issues/303)) ([e83a720](https://github.com/Lethonium/OpenRadlr/commit/e83a72055607e37dd6fc1892c1a37b70f682b32f))
+* **client:** Hear climbs, lap times and workout blocks while you ride ([#288](https://github.com/Lethonium/OpenRadlr/issues/288)) ([d80a12b](https://github.com/Lethonium/OpenRadlr/commit/d80a12b23baabeeae8499ac5e18cb09e9011dc13))
+* **client:** Hold a target heart rate by letting the trainer adjust the power ([#277](https://github.com/Lethonium/OpenRadlr/issues/277)) ([263ed0a](https://github.com/Lethonium/OpenRadlr/commit/263ed0acf0b5e43fc9331e5e5f60d203e1ac1c42))
+* **client:** Import .erg and .mrc workouts ([#271](https://github.com/Lethonium/OpenRadlr/issues/271)) ([b01643e](https://github.com/Lethonium/OpenRadlr/commit/b01643ede209d61051b7e4cbe522285bdb53c778))
+* **client:** Keep café stamps and finished plan sessions from all your devices when they sync ([#267](https://github.com/Lethonium/OpenRadlr/issues/267)) ([026b2bd](https://github.com/Lethonium/OpenRadlr/commit/026b2bd87fb09f1fef0404c47c154a17b2ad0468))
+* **client:** Open the workout builder from the start menu ([#273](https://github.com/Lethonium/OpenRadlr/issues/273)) ([2b1ae15](https://github.com/Lethonium/OpenRadlr/commit/2b1ae152c0a08944031299a5f4a978edc14f470d))
+* **client:** Plan training towards an event date ([#279](https://github.com/Lethonium/OpenRadlr/issues/279)) ([7691432](https://github.com/Lethonium/OpenRadlr/commit/7691432ee820e9c116787d140a2d03be31b698f3))
+* **client:** Ride live Cinematic at the picked Max frame rate instead of a fixed 30 fps ([#312](https://github.com/Lethonium/OpenRadlr/issues/312)) ([ba14775](https://github.com/Lethonium/OpenRadlr/commit/ba147753aadb0b8097308d9bcf4e07c34df1bcec))
+* **client:** See your fitness and fatigue over the weeks in the profile ([#270](https://github.com/Lethonium/OpenRadlr/issues/270)) ([b65de6d](https://github.com/Lethonium/OpenRadlr/commit/b65de6d68214460def5f9a25c878fbf0f5c73fe0))
+* **client:** See your riding per week and your best power in the profile ([#282](https://github.com/Lethonium/OpenRadlr/issues/282)) ([1881348](https://github.com/Lethonium/OpenRadlr/commit/188134875338349ef4b968da45ee9a773be2a928)), closes [#180](https://github.com/Lethonium/OpenRadlr/issues/180)
+* **client:** Set a reminder for a later event in your calendar ([#285](https://github.com/Lethonium/OpenRadlr/issues/285)) ([ab1ed4a](https://github.com/Lethonium/OpenRadlr/commit/ab1ed4a4edefd9262a5d76e7a15159c1f5b9b6b3))
+* **client:** Show the time in each power zone after a ride ([#272](https://github.com/Lethonium/OpenRadlr/issues/272)) ([556e70d](https://github.com/Lethonium/OpenRadlr/commit/556e70dbe7fffad6abb0213352066eb9247a9d57))
+* **client:** Welcome new riders with a short guide and tips on the first ride ([#281](https://github.com/Lethonium/OpenRadlr/issues/281)) ([50d2e29](https://github.com/Lethonium/OpenRadlr/commit/50d2e29da83b7de10a8845ea3dffdf3b4c61e8e6))
+* Connect a Strava account for each rider on a shared device ([#289](https://github.com/Lethonium/OpenRadlr/issues/289)) ([d0d180f](https://github.com/Lethonium/OpenRadlr/commit/d0d180f6c86bce2d601a84f2acaf91bf1cc9ae2e))
+* Invite a friend with a link and start beside them ([#275](https://github.com/Lethonium/OpenRadlr/issues/275)) ([d8612be](https://github.com/Lethonium/OpenRadlr/commit/d8612be1c03ecadab3537b631ebee3a5a2ea4a24))
+* Race riders of your own level in categories A to D ([#286](https://github.com/Lethonium/OpenRadlr/issues/286)) ([a1ccda3](https://github.com/Lethonium/OpenRadlr/commit/a1ccda31462c9638fe6dec48f6cc11aa52fcb3b7))
+* Ride by your power meter's watts while the trainer sets the resistance ([#276](https://github.com/Lethonium/OpenRadlr/issues/276)) ([cc3965c](https://github.com/Lethonium/OpenRadlr/commit/cc3965c1efc1f95a22996f3b666dac5efa6429ee))
+* Run make up and the build tools with Podman and on SELinux hosts ([#310](https://github.com/Lethonium/OpenRadlr/issues/310)) ([63696be](https://github.com/Lethonium/OpenRadlr/commit/63696be8c99c4668f7b0d97e28ebd1e6eed870bb))
+* Send rides to Intervals.icu with your own API key ([#278](https://github.com/Lethonium/OpenRadlr/issues/278)) ([566d330](https://github.com/Lethonium/OpenRadlr/commit/566d3305b497bfd0876755415557faa323a92168))
+* Show a mini map while you ride in 3D ([#306](https://github.com/Lethonium/OpenRadlr/issues/306)) ([f6d9f7e](https://github.com/Lethonium/OpenRadlr/commit/f6d9f7e9d5e89aab0672643d3816786ed82daf7b))
+
+
+### Bug Fixes
+
+* **client:** Close the start menu's dialogs with Esc ([#287](https://github.com/Lethonium/OpenRadlr/issues/287)) ([0031dbe](https://github.com/Lethonium/OpenRadlr/commit/0031dbe78ef099b973b5e862079a6f170ea34cd5))
+* **client:** Draw a ride started from the menu's 3D island at full resolution ([#304](https://github.com/Lethonium/OpenRadlr/issues/304)) ([e647467](https://github.com/Lethonium/OpenRadlr/commit/e647467e1ee9bd7b6bec17768f0068014cd432d5))
+* **client:** Let the View menu scroll to its last setting ([#269](https://github.com/Lethonium/OpenRadlr/issues/269)) ([df306a2](https://github.com/Lethonium/OpenRadlr/commit/df306a21c661cf000d084e9cbd3e8c48c098e666))
+* **client:** Rate a workout's difficulty by the same planned load the builder shows ([#268](https://github.com/Lethonium/OpenRadlr/issues/268)) ([49de944](https://github.com/Lethonium/OpenRadlr/commit/49de944a7f158ac683bdcfe2c176a779fa7bd869))
+* **client:** Stop reporting a trainer as not found after you connected it yourself ([#283](https://github.com/Lethonium/OpenRadlr/issues/283)) ([8cd81fa](https://github.com/Lethonium/OpenRadlr/commit/8cd81fa5dc0c1e5cef59d78837aead006dbe8bad))
+* Name the landing page's Caddy image in full and relabel videos moved in ([#314](https://github.com/Lethonium/OpenRadlr/issues/314)) ([4f324f0](https://github.com/Lethonium/OpenRadlr/commit/4f324f01c7530245f2c7e9f612ac3d7f7a3963f1))
+
 ## [0.5.0](https://github.com/Lethonium/OpenRadlr/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 

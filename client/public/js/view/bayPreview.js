@@ -6,14 +6,15 @@ import { MAP_COLORS, mapFrame } from "./mapPreview.js";
 export const PICTURE_M = 1180;
 /** The picture for a route: its middle and its edge in metres. */
 const BAY = Object.freeze({ src: "bay/map.jpg", x: 0, z: 0, size: PICTURE_M });
+const BAY_ISLAND = Object.freeze({ src: "bay/bay-island.jpg", x: 0, z: 36, size: 2960 });
 const ISLAND = Object.freeze({ src: "bay/island.jpg", x: -1900, z: -310, size: 3840 });
 const CROSSING = Object.freeze({ src: "bay/crossing.jpg", x: -560, z: 280, size: 2700 });
 const FOREST = Object.freeze({ src: "bay/forest.jpg", x: -45, z: 1920, size: 1760 });
 const HOPPING = Object.freeze({ src: "bay/hopping.jpg", x: 330, z: 620, size: 4700 });
 const BEACH = Object.freeze({ src: "bay/beach.jpg", x: 1840, z: 520, size: 2160 });
 const PICTURES = { bay: BAY, "over-the-bridge": CROSSING, "forest-round": FOREST, "beach-round": BEACH, "island-hopping": HOPPING };
-/** The walk's maps, the closest first; the last one shows all the islands. */
-export const WALK_PICTURES = Object.freeze([BAY, FOREST, BEACH, ISLAND, HOPPING]);
+/** The walk's maps, one for each island and at the end the one of all of them; the first that shows the land around the walker is taken. */
+export const WALK_PICTURES = Object.freeze([BAY_ISLAND, FOREST, BEACH, ISLAND, HOPPING]);
 export const pictureOf = (routeId) => PICTURES[routeId] ?? ISLAND;
 const STEP_M = 8;
 const MARGIN_PX = 20;

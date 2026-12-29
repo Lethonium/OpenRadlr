@@ -12,7 +12,7 @@ const EDGE = 0.02;
 /** So near its edge a picture is no good any more as the map of a place. */
 const RIM = 0.1;
 
-/** The picture for a place: the closest one that shows the land around it. */
+/** The picture for a place: the first one that shows the land around it. */
 export function walkPicture({ x, z }) {
   const holds = (picture) => Math.max(Math.abs(x - picture.x), Math.abs(z - picture.z)) < picture.size * (0.5 - RIM);
   return WALK_PICTURES.find(holds) ?? WALK_PICTURES.at(-1);
