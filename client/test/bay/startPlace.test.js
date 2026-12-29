@@ -26,7 +26,7 @@ test("a start place outside the island or not a number is ignored", () => {
 
 test("the map keeps people beyond its picture at its edge", () => {
   const bay = walkPicture({ x: 0, z: 0 });
-  assert.deepEqual(onMap(bay, { x: 0, z: 0 }, 200), [100, 100]);
+  assert.deepEqual(onMap(bay, bay, 200), [100, 100]);
   const [left, bottom] = onMap(bay, { x: -2700, z: 5000 }, 200);
   assert.ok(left >= 0 && left < 8);
   assert.ok(bottom <= 200 && bottom > 192);
@@ -39,8 +39,9 @@ test("the map shows the land around the walker, wherever a walk starts", () => {
   }
 });
 
-test("in the bay it is the bay's own map, far out at sea the one of all islands", () => {
-  assert.equal(walkPicture({ x: 100, z: -50 }).src, "bay/map.jpg");
+test("anywhere on Bay Island it is the map of the whole island, far out at sea the one of all islands", () => {
+  const places = { "the bay": [100, -50], "the northern tip": [670, -1140], "the high bridge's end": [-640, 370], "the timber bridge's end": [-140, 1100], "the windmill": [474, -108] };
+  for (const [place, [x, z]] of Object.entries(places)) assert.equal(walkPicture({ x, z }).src, "bay/bay-island.jpg", place);
   assert.equal(walkPicture({ x: 9000, z: 9000 }).src, "bay/hopping.jpg");
 });
 

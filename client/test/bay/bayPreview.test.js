@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
-import { pictureFrame, pictureOf } from "../../public/js/view/bayPreview.js";
+import { WALK_PICTURES, pictureFrame, pictureOf } from "../../public/js/view/bayPreview.js";
 
 const ROUTE = [[-250, -260], [460, -260], [460, 285], [-250, 285]];
 
@@ -42,3 +42,10 @@ for (const id of ["bay", "the-climb", "over-the-bridge", "forest-round", "beach-
     assert.ok(size > 20_000 && size < 400_000, `${size} bytes`);
   });
 }
+
+test("the walk's maps exist and are small enough for a phone", () => {
+  for (const { src } of WALK_PICTURES) {
+    const { size } = statSync(new URL(`../../public/${src}`, import.meta.url));
+    assert.ok(size > 20_000 && size < 400_000, `${src}: ${size} bytes`);
+  }
+});
