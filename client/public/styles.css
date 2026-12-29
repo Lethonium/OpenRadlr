@@ -674,6 +674,7 @@ kbd {
 }
 
 .status-dot {
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
