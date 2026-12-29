@@ -1145,6 +1145,7 @@ export default {
   "overview.chart": "Puissance, 10 dernières minutes",
   "overview.chartLabel": "Graphique de puissance",
   "rider.maxHeartRate": "FC max. (bpm, facultative)",
+  "zones.currentMaximum": "Selon votre fréquence cardiaque maximale actuelle de {bpm} bpm",
   "zones.heart": "Temps par zone de fréquence cardiaque",
   "zones.title": "Temps par zone de puissance",
   "overview.strip": "Puissance, vitesse et pente en direct",

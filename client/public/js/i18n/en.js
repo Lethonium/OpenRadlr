@@ -1145,6 +1145,7 @@ export default {
   "overview.chart": "Power, last 10 minutes",
   "overview.chartLabel": "Power chart",
   "rider.maxHeartRate": "Max HR (bpm, optional)",
+  "zones.currentMaximum": "Based on your current maximum of {bpm} bpm",
   "zones.heart": "Time in heart rate zones",
   "zones.title": "Time in power zones",
   "overview.strip": "Live power, speed and grade",

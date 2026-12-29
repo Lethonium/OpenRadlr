@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { heartZoneTimes } from "../public/js/ride/powerAnalysis.js";
-import { zoneRows } from "../public/js/view/zoneTimes.js";
+import { heartZoneCaption, zoneRows } from "../public/js/view/zoneTimes.js";
 
 const stream = (...rates) => rates.map((heartRate, i) => ({ t: i * 1000, heartRate }));
 test("heart zones require a maximum and usable recorded intervals", () => {
@@ -18,3 +18,7 @@ test("boundary readings count towards the higher zone and durations use elapsed 
     ["< 120 bpm", "120–139 bpm", "140–159 bpm", "160–179 bpm", "≥ 180 bpm"]);
 });
 test("heart zones exclude pauses", () => assert.equal(heartZoneTimes(stream(99, 130), [{ from: 100, to: 900 }], 180), null));
+
+test("the chart identifies the current maximum used for the zones", () => {
+  assert.equal(heartZoneCaption(185), "Based on your current maximum of 185 bpm");
+});

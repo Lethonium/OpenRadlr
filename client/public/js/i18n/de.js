@@ -1145,6 +1145,7 @@ export default {
   "overview.chart": "Leistung, letzte 10 Minuten",
   "overview.chartLabel": "Leistungsdiagramm",
   "rider.maxHeartRate": "Max. HF (bpm, optional)",
+  "zones.currentMaximum": "Basierend auf deiner aktuellen maximalen Herzfrequenz von {bpm} bpm",
   "zones.heart": "Zeit in Herzfrequenzzonen",
   "zones.title": "Zeit in Leistungszonen",
   "overview.strip": "Aktuelle Leistung, Geschwindigkeit und Steigung",

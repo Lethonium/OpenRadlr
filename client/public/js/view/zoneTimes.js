@@ -4,8 +4,13 @@
  */
 import { HEART_EDGES } from "../ride/powerAnalysis.js";
 import { ZONE_EDGES } from "../ride/workout.js";
-import { formatDuration } from "../util/format.js";
+import { t } from "../i18n/i18n.js";
+import { formatDuration, formatNumber } from "../util/format.js";
 import { ZONE_COLORS } from "./workoutView.js";
+
+export function heartZoneCaption(maximum) {
+  return t("zones.currentMaximum", { bpm: formatNumber(maximum) });
+}
 
 /** The first whole value of the zone above `edge`; the subtraction keeps 0.56 × 200 at 112. */
 const firstValue = (edge, ftp) => Math.ceil(edge * ftp - 1e-9);
