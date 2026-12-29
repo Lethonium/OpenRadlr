@@ -14,6 +14,9 @@ test("server status shows riders, room left and when it is full", () => {
   assert.equal(serverStatus({ players: 1, max_players: 5 }).text, "1 rider online · room for 4 more");
   assert.equal(serverStatus({ players: 3, phone_players: 2, max_players: 50 }).text, "3 riders (2 📱) online · room for 49 more");
   assert.equal(routeRiders({ players: 3, phone_players: 1 }), "3 riders · 1 📱");
+  // People without a trainer take no rider's place.
+  assert.equal(serverStatus({ players: 3, walkers: 2, max_players: 50 }).text, "3 riders online · room for 47 more · 2 exploring");
+  assert.equal(serverStatus({ players: 5, walkers: 1, max_players: 5 }).text, "Full · 5 riders online · 1 exploring");
   assert.equal(routeRiders({ players: 1 }), "1 rider");
   assert.deepEqual(serverStatus({ players: 5, max_players: 5 }), { text: "Full · 5 riders online", full: true, phoneFull: false, online: true });
   // Phone riders have seats of their own: they don't use up the trainer seats.
@@ -82,6 +85,11 @@ test("the menu shows the community's kilometres on trainers and on phones", asyn
   setUnits("imperial");
   assert.equal(communityDistance(info), "Ridden on this server: 7,671 mi on trainers · 422 mi on phones");
   setUnits("metric");
+});
+
+test("the way without a trainer is told once there is any", () => {
+  assert.equal(communityDistance({ distance_m: { trainer: 1000, paddle: 2000, walker: 12_300 } }), "Ridden on this server: 1 km on trainers · 2 km on phones · 12 km exploring");
+  assert.equal(communityDistance({ distance_m: { trainer: 1000, paddle: 2000, walker: 300 } }), "Ridden on this server: 1 km on trainers · 2 km on phones");
 });
 
 test("servers that don't count distance show nothing", () => {

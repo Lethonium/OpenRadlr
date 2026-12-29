@@ -19,7 +19,7 @@ use crate::protocol::{
 use crate::resume::{Attachments, JoinedRider, ResumeTokens};
 use crate::runtime::{Game, RideStart};
 use crate::session::Roam;
-use crate::stats::DistanceStats;
+use crate::stats::{DistanceStats, Steps, Way};
 use crate::studio_mirror::{StudioMirror, StudioSeat, SEAT_TTL_S};
 use crate::vehicle_codes::VehicleCodes;
 use openradlr_sim::bot::human_level_wkg;
@@ -229,6 +229,8 @@ struct Walker {
     yaw: f64,
     mode: String,
     speed: f64,
+    /// Which of the ways between two places count for the community totals.
+    steps: Steps,
     /// Whether the last `walkers` message sent to this walker had walkers in it.
     walkers_sent: bool,
 }
@@ -602,6 +604,15 @@ impl GameCore {
 
     pub fn player_count(&self) -> usize {
         self.clients.len()
+    }
+
+    /// People without a trainer in the world of each route, in route order. They take no rider's seat.
+    pub fn walkers_per_route(&self) -> Vec<usize> {
+        let mut counts = vec![0; self.world.routes().len()];
+        for walker in self.walkers.values() {
+            counts[walker.route] += 1;
+        }
+        counts
     }
 
     /// Humans on each route of the world, in route order.
@@ -1381,6 +1392,7 @@ impl GameCore {
         let route = self.world.route_index(route_id).ok_or(JoinError::UnknownRoute)?;
         let walker_id = self.next_walker_id;
         self.next_walker_id += 1;
+        let steps = Steps::new(self.clock_s());
         // A failed delivery here is cleaned up on the next tick.
         let _ = sink.deliver(ServerMessage::Roaming { walker_id });
         let _ = sink.deliver(self.spectator_state(route));
@@ -1398,6 +1410,7 @@ impl GameCore {
                 yaw: 0.0,
                 mode: "idle".to_owned(),
                 speed: 0.0,
+                steps,
                 walkers_sent: false,
             },
         );
@@ -1412,7 +1425,14 @@ impl GameCore {
     }
 
     pub fn roam(&mut self, walker_id: u64, roam: Roam) {
+        let now_s = self.clock_s();
         if let Some(walker) = self.walkers.get_mut(&walker_id) {
+            if walker.placed {
+                let metres = walker.steps.count((roam.x - walker.x).hypot(roam.z - walker.z), now_s);
+                if let Some(way) = Way::of(&roam.mode) {
+                    self.stats.add_way(way, metres);
+                }
+            }
             walker.placed = true;
             walker.x = roam.x;
             walker.y = roam.y;
@@ -1549,6 +1569,10 @@ impl Game for GameCore {
 
     fn phones_per_route(&self) -> Vec<usize> {
         GameCore::phones_per_route(self)
+    }
+
+    fn walkers_per_route(&self) -> Vec<usize> {
+        GameCore::walkers_per_route(self)
     }
 
     fn join(
@@ -2083,6 +2107,48 @@ mod tests {
         let route_id = Game::route_ids(game)[0].clone();
         let sink = Box::new(RecordingSink::default());
         game.roam_join(name, &route_id, None, sink).expect("a walker")
+    }
+
+    fn at(x: f64, z: f64, mode: &str) -> Roam {
+        Roam {
+            x,
+            y: 0.0,
+            z,
+            yaw: 0.0,
+            mode: mode.into(),
+            speed: 1.0,
+        }
+    }
+
+    #[test]
+    fn walkers_are_counted_apart_from_the_riders() {
+        let mut game = game(0, 10);
+        join(&mut game, "Anna");
+        let wim = stroll(&mut game, "Wim");
+        stroll(&mut game, "Zoe");
+        assert_eq!((game.player_count(), game.walkers_per_route()), (1, vec![2]));
+        game.roam_leave(wim);
+        assert_eq!(game.walkers_per_route(), vec![1]);
+    }
+
+    #[test]
+    fn what_a_walker_covers_goes_to_the_community_totals() {
+        let stats = DistanceStats::default();
+        let mut game = game(0, 10).with_stats(stats.clone());
+        let wim = stroll(&mut game, "Wim");
+        // The first place is where they are, not a way they went.
+        for (x, z, mode) in [
+            (500.0, 0.0, "walk"),
+            (503.0, 4.0, "walk"),
+            (503.0, 6.0, "swim"),
+            (503.0, 7.0, "stand"),
+        ] {
+            game.roam(wim, at(x, z, mode));
+            ticks(&mut game, 1.0);
+        }
+        let total = stats.snapshot();
+        assert_eq!((total.foot_m, total.swim_m, total.without_trainer_m()), (5.0, 2.0, 7.0));
+        assert_eq!((total.trainer_m, total.paddle_m), (0.0, 0.0));
     }
 
     #[test]
