@@ -8330,6 +8330,25 @@ body.working-out #paddles {
   mask-composite: intersect;
 }
 
+/* Low screens (a phone held sideways): the mascot beside the text, so that Cancel stays on the screen. */
+@media (max-height: 500px) {
+  .loading-ride .loading-panel {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 24px;
+    width: min(640px, 100%);
+    padding: 16px 24px;
+  }
+
+  .loading-ride .loading-mascot {
+    grid-row: 1 / span 6;
+    align-self: center;
+  }
+
+  .loading-ride .loading-panel > :not(.loading-mascot) {
+    grid-column: 2;
+  }
+}
+
 .loading-tip {
   min-height: 3.2em;
   margin: 4px 0 0;
