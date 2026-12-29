@@ -443,6 +443,7 @@
                 <label class="ride-only"><span data-i18n="rider.ftp">FTP (W)</span> <input id="ftp" name="ftp" type="number" min="50" max="600" step="1" required /></label>
               </div>
               <p id="ftp-source" class="field-hint ride-only"></p>
+              <label class="ride-only"><span data-i18n="rider.maxHeartRate">Max HR (bpm, optional)</span> <input id="max-heart-rate" type="number" min="1" max="254" step="1" autocomplete="off" /></label>
               <p id="level-label" class="muted" hidden></p>
               <div class="m-field" id="buddy-field" hidden>
                 <span class="m-field-label" id="buddy-label" data-i18n="buddy.label">Riding buddy</span>
@@ -1897,6 +1898,11 @@
             <p id="finish-tan" class="finish-goals" data-i18n="look.tanSharper" hidden>Your tan lines got sharper.</p>
             <p id="finish-goals" class="finish-goals" hidden></p>
             <canvas id="finish-chart" class="power-chart" role="img" aria-label="Power chart" data-i18n-attr="aria-label:overview.chartLabel"></canvas>
+            <section id="finish-heart-zones" class="zone-times" hidden>
+              <h3 data-i18n="zones.heart">Time in heart rate zones</h3>
+              <p id="finish-heart-maximum"></p>
+              <ol id="finish-heart-zones-list"></ol>
+            </section>
             <section id="finish-zones" class="zone-times" hidden>
               <h3 data-i18n="zones.title">Time in power zones</h3>
               <ol id="finish-zones-list"></ol>

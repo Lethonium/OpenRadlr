@@ -8,7 +8,7 @@
  * rider's; `deviceStorage` (profile/riderStorage.js) is the device's own keys.
  */
 
-import { HEART_POWER_KEY } from "../ride/heartPower.js";
+import { MAX_HEART_RATE_KEY, HEART_POWER_KEY } from "../ride/heartPower.js";
 import { ACHIEVEMENTS_KEY, loadAchievements } from "./achievements.js";
 import { CAFE_STAMPS_KEY, loadCafeStamps } from "./cafeCards.js";
 import { GOALS_KEY, loadGoals } from "./seasonGoals.js";
@@ -132,7 +132,7 @@ const ACCOUNT_KEYS = ["openradlr.account.rider", "openradlr.account.backedUp", "
 export async function backupSnapshot({ storage, stores, now }) {
   const profile = { ...parseJson(storage.getItem(PROFILE_KEY), null) };
   delete profile.privateKeyJwk;
-  const kept = (key) => key !== HEART_POWER_KEY && key !== INTERVALS_SENT_KEY && !SECRET_KEYS.includes(key) && !ACCOUNT_KEYS.includes(key);
+  const kept = (key) => key !== MAX_HEART_RATE_KEY && key !== HEART_POWER_KEY && key !== INTERVALS_SENT_KEY && !SECRET_KEYS.includes(key) && !ACCOUNT_KEYS.includes(key);
   const settings = Object.fromEntries(settingsKeys(storage).filter(kept).map((key) => [key, storage.getItem(key)]));
   return {
     version: 1,

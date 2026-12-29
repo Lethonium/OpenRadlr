@@ -36,6 +36,7 @@ const RIDER_KEYS = [
   "openradlr.go",
   "openradlr.walkStart",
   "openradlr.heartPower",
+  "openradlr.maxHeartRate",
   "openradlr.studio-camera",
   "openradlr.coach-voice",
   "openradlr.audio",

@@ -9,7 +9,7 @@ import { loadAnalytics } from "./analytics.js";
 import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
 import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, PowerMeter, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
 import { KnownDevices, grantedDevices, openInRange } from "./ble/knownDevices.js";
-import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
+import { MAX_HEART_RATE_KEY, HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
 import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, remapForDown, rideModes } from "./view/deviceSetup.js";
 import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
@@ -32,8 +32,8 @@ import { renderPlan } from "./view/planView.js";
 import { bestPowers, ftpSeries, hasFtpChart, periodTotals, usualWeek, weeklyVolume } from "./profile/stats.js";
 import { createChoiceGroup } from "./view/choiceGroup.js";
 import { trainingForm } from "./profile/trainingForm.js";
-import { bestEfforts, timeInZones } from "./ride/powerAnalysis.js";
-import { renderZoneTimes } from "./view/zoneTimes.js";
+import { bestEfforts, heartZoneTimes, timeInZones } from "./ride/powerAnalysis.js";
+import { heartZoneCaption, renderZoneTimes } from "./view/zoneTimes.js";
 import { CHART_DURATIONS, curveKeyPoints, curveModel, drawCurve, drawForm, drawTimeline, drawWeeks, formModel, timelineModel, weeksModel } from "./view/rideCharts.js";
 import { rideFile, rideFileFormats } from "./view/rideFiles.js";
 import { AchievementWatch, loadAchievements, reconcile, saveAchievements } from "./profile/achievements.js";
@@ -1432,6 +1432,7 @@ function fillSetupFields() {
   $("name").value = app.profile.name;
   renderBuddyChoice();
   $("weight").value = kgToDisplay(app.profile.weightKg);
+  $("max-heart-rate").value = readSetting(MAX_HEART_RATE_KEY) ?? "";
   renderUnits();
   refreshFtpFields();
   $("split-mode").value = SPLIT_SETTINGS.includes(app.profile.splitMode) ? app.profile.splitMode : "auto";
@@ -1627,6 +1628,10 @@ function initSetup() {
   $("gear-settings").hidden = true;
   $("virtual-shifting").addEventListener("change", showShiftingSettings);
   // Name, weight, FTP and settings are kept as they change, not only when riding.
+  $("max-heart-rate").addEventListener("change", ({ target }) => {
+    if (target.validity.valid) writeSetting(MAX_HEART_RATE_KEY, target.value);
+    else target.value = readSetting(MAX_HEART_RATE_KEY) ?? "";
+  });
   $("profile-form").addEventListener("change", keepFormEdits);
   $("share-effort").addEventListener("change", (event) => {
     app.profile = profiles.save({ ...app.profile, shareEffort: event.target.checked });
@@ -6122,7 +6127,13 @@ function profileRideDetail(record) {
         drawTimeline(svg, model, size, { elevationText: formatElevation, averageText: (watts) => t("profilePage.rides.average", { watts }) }),
       );
       if (!curve.section.isConnected) timeline.section.after(curve.section);
-      timeline.section.after(zones);
+      const heart = document.createElement("section");
+      heart.className = "profile-ride-section zone-times";
+      const list = document.createElement("ol");
+      const max = Number(readSetting(MAX_HEART_RATE_KEY));
+      heart.append(textElement("h3", t("zones.heart")), textElement("p", heartZoneCaption(max)), list);
+      timeline.section.after(heart, zones);
+      renderZoneTimes(heart, list, heartZoneTimes(recording.samples, recording.pauses, max), max, "bpm");
       renderZoneTimes(zones, zoneList, countsForProgress(record.device) ? timeInZones(recording.samples, recording.pauses, record.ftp) : null, record.ftp);
       showCurve(bestEfforts(recording.samples, recording.pauses, CHART_DURATIONS));
     });
@@ -7079,6 +7090,10 @@ function openFinish() {
   $("finish-chart").hidden = empty;
   // Taps and estimates say nothing about training zones.
   const zones = countsForProgress(deviceKind(app.trainer)) ? timeInZones(app.recorder.samples, app.recorder.pauses, app.profile.ftp) : null;
+  const maxHeart = Number(readSetting(MAX_HEART_RATE_KEY));
+  const heartZones = heartZoneTimes(app.recorder.samples, app.recorder.pauses, maxHeart);
+  $("finish-heart-maximum").textContent = heartZones ? heartZoneCaption(maxHeart) : "";
+  renderZoneTimes($("finish-heart-zones"), $("finish-heart-zones-list"), heartZones, maxHeart, "bpm");
   renderZoneTimes($("finish-zones"), $("finish-zones-list"), zones, app.profile.ftp);
   if (!empty) drawPowerChart($("finish-chart"), { samples: app.recorder.samples, ftp: app.profile.ftp, colors: themeColors(), windowS: null });
 }

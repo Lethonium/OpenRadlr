@@ -84,6 +84,22 @@ export function timeInZones(samples, pauses, ftp) {
   return zones.some((seconds) => seconds > 0) ? zones : null;
 }
 
+export const HEART_EDGES = Object.freeze([0.6, 0.7, 0.8, 0.9]);
+
+/** Recorded bpm only. Like power, a sample describes the interval following it. */
+export function heartZoneTimes(samples, pauses, max) {
+  if (!Number.isInteger(max) || max < 1 || max > 254) return null;
+  const zones = Array(HEART_EDGES.length + 1).fill(0);
+  for (let i = 1; i < samples.length; i += 1) {
+    const [from, to] = [samples[i - 1], samples[i]];
+    const dtS = (to.t - from.t) / 1000;
+    const bpm = from.heartRate;
+    if (!Number.isFinite(bpm) || bpm < 1 || bpm > 254 || !(dtS > 0 && dtS <= MAX_GAP_S) || spansPause(from, to, pauses)) continue;
+    zones[HEART_EDGES.filter((edge) => bpm / max >= edge).length] += dtS;
+  }
+  return zones.some((seconds) => seconds > 0) ? zones : null;
+}
+
 /** The samples split at closed pauses and at gaps over MAX_GAP_S. */
 function stretches(samples, pauses) {
   const result = [];
