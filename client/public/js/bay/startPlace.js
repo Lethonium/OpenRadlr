@@ -28,16 +28,17 @@ export async function travel(world, id, onShare) {
 /** The remembered one's id, or the first one's when nothing (or a place that no longer exists) was remembered. */
 export const walkStartId = (saved) => WALK_STARTS.find(({ id }) => id === saved)?.id ?? WALK_STARTS[0].id;
 
-/** Where a walk starts when the address names a place on the island, `?at=x,z` in the world's metres. For looking at one part of it. */
-import { GRID } from "../../bay/src/island/grid.js";
+/** The islands' grid reaches this far (m) to every side of the bay: GRID in bay/src/island/grid.js. Not imported, because the app must start without bay/ (sw.js). */
+const REACH_M = 3200;
 
 /**
+ * Where a walk starts when the address names a place on the island, `?at=x,z` in the world's metres. For looking at one part of it.
  * @param {string} search the address's query
  * @returns {{x: number, z: number} | null}
  */
 export function startPlace(search) {
   const parts = (new URLSearchParams(search).get("at") ?? "").split(",");
   const [x, z] = parts.map((part) => (part.trim() ? Number(part) : NaN));
-  const inside = parts.length === 2 && x > GRID.x0 && x < GRID.x1 && z > GRID.z0 && z < GRID.z1;
+  const inside = parts.length === 2 && Math.abs(x) < REACH_M && Math.abs(z) < REACH_M;
   return inside ? { x, z } : null;
 }

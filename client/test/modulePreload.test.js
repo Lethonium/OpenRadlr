@@ -38,3 +38,7 @@ test("the menu starts without Three.js or the world builder: main.js loads them 
   assert.ok(!modules.some((path) => path.includes("vendor/three")), "no Three.js");
   for (const lazy of ["js/view3d/view3d.js", "js/view3d/studioScene.js", "js/view3d/worldScene.js", "js/view3d/world.js"]) assert.ok(!modules.includes(lazy), lazy);
 });
+
+test("the app starts offline: main.js loads nothing at once from bay/, which the service worker does not keep", () => {
+  assert.deepEqual(moduleGraph().filter((path) => path.startsWith("bay/")), []);
+});

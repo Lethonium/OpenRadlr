@@ -51,7 +51,7 @@ export async function takePictures(ctx, pine, geo, cover) {
 }
 
 const DITHER = 'fract(52.9829189*fract(dot(gl_FragCoord.xy+uFr*5.588238,vec2(.06711056,.00583715))))';
-// Where frames are not smoothed together (phones, headsets), dots would stand still on the screen while the trees move behind them, and the crowns
+// Where frames are not smoothed together (phones, tablets), dots would stand still on the screen while the trees move behind them, and the crowns
 // flicker. There the neighbouring pictures are mixed by their shares, and the samples of a pixel soften the outline. Most trees need only one or two.
 const MIX = /* glsl */`vec2 tu=uUnit*vC.z,tv0=vC.xy*uUnit+clamp(vQ,.012,.988)*tu,gx=dFdx(vQ)*tu,gy=dFdy(vQ)*tu;vec4 pA=vec4(0.),pB=vec4(0.);
 for(int k=0;k<4;k++){float k0=float(k&1),k1=float(k>>1),w=(k0>.5?vW.z:1.-vW.z)*(k1>.5?vW.w:1.-vW.w);if(w<.004)continue;vec2 tq=tv0+vec2(k0>.5?vW.y:vW.x,k1)*tu;pA+=w*textureGrad(tA,tq,gx,gy);pB+=w*textureGrad(tB,tq,gx,gy);}

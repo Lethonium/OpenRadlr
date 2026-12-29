@@ -1,5 +1,5 @@
 // Plants around the camera: maquis cushions, palms, samphire, grass, small herbs, needle litter, cones and twigs. All on layer 1.
-// The method is that of the crater's ground cover: all instances sit in one float texture, the land is cut into cells, each cell owns fixed
+// All instances sit in one float texture, the land is cut into cells, each cell owns fixed
 // rows of it, and what is drawn is a short list of blocks of eight. Walking costs one small upload per new cell and allocates nothing.
 import * as THREE from '../../../lib/three.module.min.js';
 import { rng, lerp, clamp } from '../../core/noise.js';

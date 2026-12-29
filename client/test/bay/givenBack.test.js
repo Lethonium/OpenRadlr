@@ -19,8 +19,9 @@ function context() {
     autoClear: true, shadowMap: { autoUpdate: true }, capabilities: { getMaxAnisotropy: () => 1 },
     getRenderTarget: () => null, setRenderTarget() {}, render() {}, clear() {}, readRenderTargetPixels() {},
     getContext: () => ({ getExtension: () => null, getParameter: () => "", RENDERER: 1 }),
+    made: [], compile(object) { object.traverse(({ name }) => this.made.push(name)); },
   };
-  return { renderer, quality: { detail: 1 }, uniforms: { uSunCol: { value: null } } };
+  return { renderer, pipeline: {}, quality: { detail: 1 }, uniforms: { uSunCol: { value: null } } };
 }
 /** A canvas that takes every stroke and keeps none, for the letters on the signs. */
 const pen = new Proxy({}, { get: (_, name) => (name === "measureText" ? () => ({ width: 1 }) : name === "getImageData" ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => pen), set: () => true });
@@ -71,4 +72,22 @@ test("a finished area gives back its houses as they came from the worker", async
   assert.deepEqual(await stillHeld(refs), []);
   part.setNear(1);
   part.dispose();
+});
+
+test("the shaders of what lives in an area are made while it is built, not when somebody first sees it", async () => {
+  const parts = {
+    vegetation: { *grow() { yield; return { object: new Object3D(), setOn() {}, update() {}, dispose() {} }; } },
+    terrain: { *stones() { yield; return Object.assign(new Object3D(), { levels: { update() {} }, dispose() {} }); } },
+  };
+  const made = await makeArea("beach", { res: 128, readFile: () => Promise.reject(new Error("none")) });
+  const ctx = context();
+  finish(buildFinished(ctx, areaOf("beach"), made, parts));
+  assert.ok(ctx.renderer.made.includes("farm-wheel"));
+});
+
+test("so are the shaders of its lane", async () => {
+  const made = await makeArea("village", { res: 128, readFile: () => Promise.reject(new Error("none")) });
+  const ctx = context();
+  finish(buildPlain(ctx, areaOf("village"), made));
+  assert.ok(ctx.renderer.made.includes("lane-asphalt"));
 });

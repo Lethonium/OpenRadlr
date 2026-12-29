@@ -1,13 +1,11 @@
-// Music of the bay. Seven pieces around G major that all grow from one melody, the captain's song (original, written for this game). The finale plays it whole;
+// Music of the bay. Seven pieces around G major that all grow from one melody (original, written for this world). The finale plays it whole;
 // before that one only meets its beginning: B D E | D A. The three bell buoys ring the same first three notes when they are rung in the right order.
-// The engine is the crater's (audio-music.js): time in bars, a piece changes on a bar line. Every piece plays a while and then rests, about as long as it played.
-//   morning   nylon guitar and a soft pad, hopeful; also the start screen
+// The engine is in audio-music.js: time in bars, a piece changes on a bar line. Every piece plays a while and then rests, about as long as it played.
+//   morning   nylon guitar and a soft pad, hopeful
 //   sail      light 6/8, plucks and breathy tones; k.drive (speed) decides how much of it plays
 //   dive      slow glass
-//   mystery   a question of three notes, much silence
 //   cave      long bowed glass and a harp
 //   evening   guitar and reed, warm, in three
-//   finale    the song
 import { clamp } from '../core/noise.js';
 import { near, tune } from './audio-music.js';
 
@@ -39,7 +37,7 @@ export const BAY_PIECES = {
     if (P.sing === 2 && k < 2) HEAD.forEach((m, j) => { const e = HEAD_AT[j] * 4 / 3; if ((e >= 8 ? 1 : 0) === k) M.key(P, 'nylon', m, at + (e % 8) * b / 2 + 0.012 + h(), 0.42, 4200, 0.45, -0.14); }); // the first line of the song, stretched over two bars
     else if (P.sing === 1 && k !== 3) { let m = P.m ?? 71; for (const e of r.pick([[0, 3], [2, 5], [0, 2, 3], [4]])) { m = near(m + r.pick([-4, -2, 2, 3, 5]), e ? [2, 4, 7, 9, 11] : pcs, 64, 79); M.key(P, r() < 0.3 ? 'harp' : 'nylon', m, at + e * b / 2 + 0.01 + h(), 0.36, 4000, 0.45, -0.14); } P.m = m; }
     if (k === 0 && r() < 0.5) M.hold(P, 'glass', near(83, pcs, 78, 88), at + b, 4 * b, { a: 2, rel: 3, gain: 0.05, lp: 4000, wet: 0.5 });
-    if (k === 3 && round >= (M.k.menu ? 3 : 2) - (r() < 0.4 ? 1 : 0)) { P.i = 0; M.key(P, 'harp', near(79, pcs, 74, 84), at + 3 * b, 0.16, 5000, 0.6, 0.2); rest(P, M.k.menu ? 2 + (r() * 2 | 0) : 13 + (r() * 13 | 0)); }
+    if (k === 3 && round >= 2 - (r() < 0.4 ? 1 : 0)) { P.i = 0; M.key(P, 'harp', near(79, pcs, 74, 84), at + 3 * b, 0.16, 5000, 0.6, 0.2); rest(P, 13 + (r() * 13 | 0)); }
     return 4 * b;
   } },
   // ---------- under sail ----------
@@ -62,14 +60,6 @@ export const BAY_PIECES = {
     else if (r() < 0.55) { const m = near(80 + 8 * r(), pcs, 74, 91), t = at + d * r.pick([0.2, 0.45, 0.7]); M.key(P, 'bell', m, t, 0.075, 3600, 0.9, 0.5 * (r() - 0.5)); if (r() < 0.5) M.key(P, 'bell', near(m - 5, pcs, 69, m - 1), t + 0.9, 0.055, 3200, 0.9, 0.5 * (r() - 0.5)); }
     if (i >= 7) { P.i = 0; rest(P, 6 + (r() * 5 | 0)); } return d;
   } },
-  // ---------- looking for a page ----------
-  mystery: { bar: 3.6, level: 1.35, need: ['nylon', 'glass', 'harp', 'pad'], write(M, P, at) {
-    const r = M.e.r, d = 3.6; if (quiet(P)) return d; P.i ??= 0; const k = P.i++ % 4, h = () => 0.02 * r();
-    if (k === 0) { P.q = pick(r, [C.Em, C['C#11'], C.Am7, C.Bm], P.q); const [bass, pcs] = P.q; M.key(P, 'nylon', bass, at + h(), 0.42, 1500, 0.5); M.key(P, 'nylon', fifth(bass, pcs), at + 0.45 + h(), 0.2, 1800, 0.5); M.hold(P, 'pad', bass > 45 ? bass : bass + 12, at, 3 * d, { a: 4, rel: 5, gain: 0.17, bus: P.lp, wet: 0 }); M.hold(P, 'glass', near(79, pcs, 74, 84), at + 1.2, 2.2 * d, { a: 3, rel: 4, gain: 0.06, lp: 2400, wet: 0.6, pan: 0.25 }); }
-    else if (k === 1) { const n = 2 + (r() < 0.6 ? 1 : 0); HEAD.slice(0, n).forEach((m, j) => M.key(P, 'nylon', m - (P.low ? 12 : 0), at + [0.4, 1.3, 1.9][j] + h(), 0.34 - 0.03 * j, 2600, 0.6, -0.1)); P.low = r() < 0.4; } // asks, and does not answer
-    else if (r() < 0.5) M.key(P, 'harp', near(76 + 10 * r(), P.q[1], 71, 88), at + d * r.pick([0.1, 0.4, 0.65]), 0.15, 3800, 0.75, 0.3 * (r() - 0.5));
-    if (k === 3) rest(P, 4 + (r() * 5 | 0)); return d;
-  } },
   // ---------- the sea cave ----------
   cave: { bar: 6, level: 1.4, need: ['glass', 'harp', 'pad', 'bell'], write(M, P, at) {
     const r = M.e.r, d = 6; if (quiet(P)) return d; P.i ??= 0; const i = P.i++, [bass, pcs] = [C.Cadd9, C['G/B'], C.Em7, C.Dsus, C.Cadd9, C.Em7, C.Am7, C.G][i % 8];
@@ -88,23 +78,5 @@ export const BAY_PIECES = {
     if (lead === 0) M.hold(P, 'reed', near(59, pcs, 55, 62), at + 0.1, 2.7 * b, { a: 0.5, rel: 0.6, gain: 0.045, lp: 1300, wet: 0.35, pan: 0.2 });
     if (k === 7 && (sec === 3 || (sec > 0 && r() < 0.35))) { P.i = 0; rest(P, 17 + (r() * 13 | 0)); } return 3 * b * slow;
   } },
-  // ---------- the captain's song ----------
-  finale: { bar: 1.86, level: 1.36, need: ['nylon', 'harp', 'flute', 'reed', 'felt', 'pad', 'bell', 'glass'], write(M, P, at) {
-    const r = M.e.r; P.f ??= { s: 0, b: 0 }; if (quiet(P)) return 1.86; const F = P.f, [name, lead, full] = [['in', '', 0.15], ['A', 'nylon', 0.3], ['A2', 'flute', 0.5], ['B', 'reed', 0.7], ['A2', 'all', 1], ['out', '', 0.35]][F.s], S = SONG[name] || { ch: chords(name === 'in' ? 'G D/F# Em Cadd9' : 'Cadd9 G/B Am7 Dsus G G'), mel: [] }, bars = S.ch.length, end = F.b === bars - 1, e8 = 0.31 * (end ? 1.06 : 1), h = () => 0.012 * r();
-    const [bass, pcs] = S.ch[F.b], T = [bass, fifth(bass, pcs), near(62, pcs, 57, 65), near(67, pcs, 66, 72)];
-    [0, 1, 2, 3, 2, 1].forEach((s, j) => { if (name === 'out' && F.b >= bars - 2 && j > 2 - (end ? 2 : 0)) return; M.key(P, full > 0.6 && j % 3 ? 'harp' : 'nylon', T[s], at + j * e8 + h(), (j === 0 ? 0.32 : 0.17) + 0.04 * full, 2600 + 1800 * full, 0.35, 0.16 * (s - 1.5)); });
-    if (full > 0.4) M.key(P, 'felt', bass > 44 ? bass - 12 : bass, at + h(), 0.2 + 0.16 * full, 900);
-    P.v = (P.v || [55, 62, 67]).map((m, j) => near(m, pcs, [52, 59, 64][j], [59, 65, 71][j])); P.v.forEach((m, j) => M.hold(P, 'pad', m, at - 0.05, 6 * e8, { a: 0.9, rel: 1.4, gain: (0.12 + 0.13 * full) * [1, 0.85, 0.7][j], bus: P.lp, wet: 0 })); if (F.b === 0) P.lp.frequency.setTargetAtTime(900 + 1500 * full, at, 1.2);
-    for (const o of S.mel[F.b] || []) { const t = at + o.beat * e8 + 0.012 + h(), d = o.len * e8;
-      if (lead === 'nylon') M.key(P, 'nylon', o.m, t, 0.5, 4400, 0.4, -0.08); if (lead === 'flute' || lead === 'all') M.hold(P, 'flute', o.m, t - 0.04, d * 0.96, { a: 0.09, rel: 0.3, gain: lead === 'all' ? 0.27 : 0.3, lp: 4200, wet: 0.4, pan: -0.12 });
-      if (lead === 'reed' || (lead === 'all' && o.len > 1)) M.hold(P, 'reed', o.m - (lead === 'all' ? 12 : 0), t - 0.02, d * 0.95, { a: 0.08, rel: 0.18, gain: lead === 'all' ? 0.1 : 0.17, lp: 2500, wet: 0.35, pan: 0.15 });
-      if (lead === 'all') { M.key(P, 'felt', o.m, t, 0.24, 2600, 0.4); if (o.len > 1) M.key(P, 'bell', o.m + 12, t + 0.004, 0.075, 6500, 0.6, 0.2); } }
-    if (full > 0.6) M.hold(P, 'glass', near(79, pcs, 76, 84), at, 6 * e8, { a: 0.8, rel: 1.4, gain: 0.05 * full, lp: 4600, wet: 0.6 }); if (!S.mel.length && F.b < 3) M.key(P, 'harp', near(81, pcs, 76, 88), at + 4 * e8, 0.13, 5200, 0.6, 0.25);
-    if (++F.b === bars) { F.b = 0; if (++F.s === 6) { F.s = 1; rest(P, 22 + (r() * 12 | 0)); } } return 6 * e8;
-  } },
 };
-export const BAY_PIECE_NAMES = Object.keys(BAY_PIECES);
-// Names the game may use for a piece; the crater's names are here for the shared start screen.
-export const PIECE_ALIAS = { menu: 'morning', home: 'morning', autumn: 'morning', winter: 'evening', festival: 'finale' };
 export const drive = (speed) => clamp((speed - 0.6) / 5.4);
-export const BAY_MUSIC_LIST = [['music:morning', 'Music: morning, start screen'], ['music:sail', 'Music: under sail'], ['music:dive', 'Music: under water'], ['music:mystery', 'Music: looking for a page'], ['music:cave', 'Music: the sea cave'], ['music:evening', 'Music: evening'], ['music:finale', "Music: the captain's song"]];

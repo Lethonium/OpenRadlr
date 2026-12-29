@@ -32,6 +32,19 @@ test("picking calls onPick and keeps the popover open", () => {
   assert.deepEqual({ picks, open: popover.isOpen }, { picks: [["camera", "drone"], ["time", "dusk"]], open: true });
 });
 
+test("the mini map's switch shows the setting and picks the other one", () => {
+  let minimap = "off";
+  const { popover, root, picks } = setup({ selected: () => ({ mode: "3d", minimap }) });
+  popover.open();
+  const button = sectionOf(root, "minimap").all().find((el) => el.tagName === "BUTTON");
+  const before = button.getAttribute("aria-checked");
+  minimap = "on";
+  popover.refresh();
+  const after = button.getAttribute("aria-checked");
+  button.fire("click");
+  assert.deepEqual([before, after, picks], ["false", "true", [["minimap", "off"]]]);
+});
+
 test("a tap outside and closing through the stack close it", () => {
   const { popover, doc, stack, root } = setup();
   popover.open();

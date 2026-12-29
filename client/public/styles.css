@@ -2186,17 +2186,22 @@ body.riding {
   background: rgba(255, 122, 26, 0.18);
 }
 
-.canvas-minimap {
+/* The mini map (View > Mini map): main.js gives it a size and a spot clear of the rest (view/mapSpot.js). Taps go through it. */
+.hud .canvas-minimap {
   position: absolute;
-  right: var(--gap);
-  top: 80px;
-  width: 210px;
-  height: 160px;
+  pointer-events: none;
 }
 
 .ride[data-layout="broadcast"] .hud-gear {
   bottom: auto;
-  top: 256px;
+  top: 80px;
+}
+
+/* Where there is room for both, the mini map is above the gears. */
+@media (min-width: 1101px) and (min-height: 501px) {
+  .ride[data-layout="broadcast"][data-minimap] .hud-gear {
+    top: 256px;
+  }
 }
 
 .ride[data-layout="broadcast"] .hud-ticker,
@@ -3612,14 +3617,9 @@ body.riding {
 
 @media (max-width: 1100px) {
   .nearby,
-  .canvas-minimap,
   .groups,
   .upcoming {
     display: none;
-  }
-
-  .ride[data-layout="broadcast"] .hud-gear {
-    top: 80px;
   }
 
   .ride[data-layout="race"] .hud-gear {
@@ -4995,7 +4995,6 @@ body:not(.riding):not(:has(.start))::after {
   .upcoming,
   .hud-ticker,
   .nearby,
-  .canvas-minimap,
   .groups {
     display: none;
   }
@@ -8331,6 +8330,25 @@ body.working-out #paddles {
   mask-composite: intersect;
 }
 
+/* Low screens (a phone held sideways): the mascot beside the text, so that Cancel stays on the screen. */
+@media (max-height: 500px) {
+  .loading-ride .loading-panel {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 24px;
+    width: min(640px, 100%);
+    padding: 16px 24px;
+  }
+
+  .loading-ride .loading-mascot {
+    grid-row: 1 / span 6;
+    align-self: center;
+  }
+
+  .loading-ride .loading-panel > :not(.loading-mascot) {
+    grid-column: 2;
+  }
+}
+
 .loading-tip {
   min-height: 3.2em;
   margin: 4px 0 0;
@@ -8768,12 +8786,21 @@ body.working-out #paddles {
   background: var(--m-lemon);
 }
 
+/* What is chosen here scrolls; the buttons below stay in sight. */
 .walk-over .walk-menu {
+  grid-template-rows: minmax(0, 1fr) auto;
   max-height: calc(100dvh - 2 * var(--m-s2));
+}
+
+.walk-menu-body {
+  display: grid;
+  gap: var(--m-s4);
+  margin: calc(-1 * var(--m-s1));
+  padding: var(--m-s1);
   overflow-y: auto;
 }
 
-/* Three places in a row: the way back to the walk stays in sight. */
+/* Three places in a row. */
 .walk-menu .m-cards {
   --m-card-min: 96px;
 }
@@ -8805,17 +8832,21 @@ body.working-out #paddles {
   }
 
   .walk-over .walk-menu {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
     width: min(720px, calc(100% - 32px));
     padding: var(--m-s3) var(--m-s4);
+    gap: var(--m-s3);
+  }
+
+  .walk-menu-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
     gap: var(--m-s3) var(--m-s6);
   }
 
-  .walk-menu > .m-eyebrow {
+  .walk-menu-body > .m-eyebrow {
     display: none;
   }
 
-  .walk-menu > :not(.m-switch-row, .m-switch-row + .m-field) {
+  .walk-menu-body > :not(.m-switch-row, .m-switch-row + .m-field) {
     grid-column: 1 / -1;
   }
 

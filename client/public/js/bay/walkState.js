@@ -7,13 +7,16 @@ export function situationOf(person) {
   return person.swim ? "swim" : "foot";
 }
 
+/** Also the way back to the start menu, so it is always told. */
+const MENU = Object.freeze(["M", "menu"]);
+
 /** The keys that matter in each situation: [keys (longer names are ids: `walk.key.*`), what they do (`walk.keys.*`)]. */
 export const KEY_HINTS = Object.freeze({
-  foot: [["W A S D", "walk"], ["shift", "run"], ["space", "jump"], ["1 2 3", "emotes"], ["V", "view"], ["N", "map"]],
-  swim: [["W A S D", "swim"], ["shift", "fast"], ["C", "dive"], ["space", "rise"]],
-  kayak: [["W S", "paddle"], ["A D", "steer"], ["shift", "fast"], ["E", "leave"]],
-  sail: [["W S", "sail"], ["A D", "steer"], ["E", "leave"]],
-  bike: [["W S", "pedal"], ["A D", "steer"], ["space", "bell"], ["E", "getOff"]],
+  foot: [["W A S D", "walk"], ["shift", "run"], ["space", "jump"], ["1 2 3", "emotes"], ["V", "view"], ["N", "map"], MENU],
+  swim: [["W A S D", "swim"], ["shift", "fast"], ["C", "dive"], ["space", "rise"], MENU],
+  kayak: [["W S", "paddle"], ["A D", "steer"], ["shift", "fast"], ["E", "leave"], MENU],
+  sail: [["W S", "sail"], ["A D", "steer"], ["E", "leave"], MENU],
+  bike: [["W S", "pedal"], ["A D", "steer"], ["space", "bell"], ["E", "getOff"], MENU],
 });
 
 /** How long the keys stay on screen after the situation changed, and how often each set is shown at all. */

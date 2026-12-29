@@ -1,6 +1,6 @@
 // Small things captured people wear: a knitted scarf that is laid round the neck over the clothes, and glasses.
 import * as THREE from '../../lib/three.module.min.js';
-// Hats, scarves and packs for headsets and phones: one plain colour per part, taken from the same colours as the full materials. Winter parts carry their number in aPart.x, summer parts in aId.
+// Hats, scarves and packs for phones and tablets: one plain colour per part, taken from the same colours as the full materials. Winter parts carry their number in aPart.x, summer parts in aId.
 export function leanCloth(U) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9 }), none = { value: new THREE.Color(0.5, 0.45, 0.4) }; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uHat: U.uHat, uPack: U.uPack, uBand: U.uBand ?? none, uTowel: U.uTowel ?? none });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPart;attribute float aId;uniform vec3 uHat,uPack,uTowel;varying vec3 vC;varying vec2 vS;').replace('#include <begin_vertex>', `#include <begin_vertex>

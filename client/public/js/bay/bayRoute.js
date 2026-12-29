@@ -6,7 +6,7 @@
 /** The Bay (routes/bay.json); a walk begins there too. */
 export const BAY_ROUTE_ID = "bay";
 
-/** All routes on the island; each has its way in ways.js. */
+/** The routes on the map "bay-island"; each has its way in ways.js. A list, because much is decided before a route's file is there. */
 const ISLAND_ROUTES = new Set([BAY_ROUTE_ID, "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"]);
 
 export const isBayRoute = (routeId) => ISLAND_ROUTES.has(routeId);
@@ -32,6 +32,17 @@ export const withoutLow = (world, level) => world === "bay" && level === "low";
 export function slowBayAction(level, touch) {
   if (touch) return null;
   return { ultra: "high", high: "medium" }[level] ?? null;
+}
+
+/**
+ * The level a ride or walk there is drawn at. A level taken down there (slow frames, a crash) counts there only: the main
+ * island draws less and may well hold the higher one. It ends with the next graphics the rider picks.
+ * @param {{level: string, auto: boolean, lowered: string | null}} options level: the stored one, for all worlds
+ */
+export function bayLevel({ level, auto, lowered }) {
+  const steps = ["low", "medium", "high", "ultra"];
+  const to = steps.indexOf(lowered);
+  return auto && to >= 0 && to < steps.indexOf(level) ? lowered : level;
 }
 
 /** Whether two levels look the same there, so changing from one to the other needs no new world. */

@@ -125,17 +125,17 @@ are measured.
 
 | Route | Way | Length | Climbing |
 |---|---|---|---|
-| **The Bay** | its footpaths, with boardwalks where they were too steep and as a loop at either end (owner, 2026-12-25) | 3.6 km | 87 m |
+| **The Bay** | its footpaths, with boardwalks where they were too steep and as a loop at either end (owner, 2026-12-25) | 3.6 km | 92 m |
 | **The Climb** | Fishing port, terraces, village square, once around the mountain, hairpins on its southern shoulder to the chapel; the same road back down | 14.3 km a lap: 7.1 km up, 7.1 km down | 280 m |
 | **Over the Bridge** | Fishing port, terraces, the high bridge, the lane over the ridge to the bay's beach, past the jetty and round the outer point, and back (built with step 4) | 5.7 km | about 140 m |
-| **Island Hopping** | Over all four islands and their bridges: from the port to the bay, Forest Island, once round Beach Island, back through the gorge and home (step 6; longer than first planned, because the owner wants more to ride) | 20.8 km | 365 m |
+| **Island Hopping** | Over all four islands and their bridges: from the port to the bay, Forest Island, once round Beach Island, back through the gorge and home (step 6; longer than first planned, because the owner wants more to ride) | 20.8 km | 360 m |
 | **Beach Round** | Once round Beach Island: long beach and dunes, lighthouse, salt pans, farm, cove, ridge, harbour (added with step 6) | 7.1 km | 68 m |
 | **Forest Round** | Once round Forest Island: north coast, eastern headland, quarry, southern tip, pebble cove, charcoal burners (built with step 5; a first version of 6.9 km with switchbacks over the eastern ridge felt needlessly long, so the owner chose this one, 2026-12-26) | 4.3 km | 76 m |
 
 Rowing courses, built with issue #302: **Regatta**, 2 km straight on the inner sea; **Around the Bay**, 7.6 km; **Grand
 Tour**, 21 km around the islands.
 
-- The climb averages 7 % and is nowhere steeper than 10 %; the hairpins themselves are flatter. It carries one climb marker
+- The climb averages 3.9 % and is nowhere steeper than 10 %; the hairpins themselves are flatter. It carries one climb marker
   from the sea to the summit, so climb banner and best times work. It is a loop with a turning place at the top, because
   one-way routes cannot share a road network yet (ADR 0055 in PR #298).
 - **Roads:** the climb and Island Hopping use an old, pale, patched asphalt lane 4 m wide with stone edges, low walls on the

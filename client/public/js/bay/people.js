@@ -7,7 +7,7 @@ import { EMOTES } from "../../bay/src/emotes.js";
 import { bikeKey, makeBike } from "./bikes.js";
 import { figureOf } from "./figure.js";
 import { Rail, groundOf } from "./rail.js";
-import { Trail } from "./roam.js";
+import { shownMode, Trail } from "./roam.js";
 import { wayOf } from "./ways.js";
 
 /** Nobody farther away than this is drawn, no name farther than that (metres). */
@@ -104,7 +104,7 @@ export class People {
       const other = this.#other(`w${walker.id}`, "walk", walker, seen);
       other.trail ??= new Trail();
       other.trail.add(this.#now() / 1000, { x: walker.x, y: walker.y, z: walker.z, yaw: walker.yaw });
-      other.mode = walker.mode;
+      other.mode = shownMode(walker.mode);
       other.speed = walker.speed;
     }
     this.#forget("walk", seen);

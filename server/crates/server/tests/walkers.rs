@@ -258,6 +258,49 @@ async fn a_walker_who_leaves_or_drops_disappears_from_the_lists() {
 }
 
 #[tokio::test]
+async fn after_the_last_walker_has_gone_a_rider_hears_it_once() {
+    let addr = start_server(0).await;
+    let (mut rider, _) = ride(addr, "Rita", r#"["walkers"]"#).await;
+    let (mut anna, anna_id) = walk(addr, "Anna").await;
+    roam(&mut anna, 1.0, 0.0).await;
+    assert!(sees_walker(&mut rider, anna_id).await.is_some());
+    send(&mut anna, r#"{"type":"leave"}"#).await;
+    let empty = |m: &Value| m["type"] == "walkers" && m["walkers"].as_array().unwrap().is_empty();
+    assert!(next_matching(&mut rider, Duration::from_secs(5), empty).await.is_some());
+    // The list is due ten times a second: half a second without one means no more come.
+    assert!(
+        next_matching(&mut rider, Duration::from_millis(500), |m| m["type"] == "walkers")
+            .await
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn a_walker_gets_the_others_nearest_first() {
+    let addr = start_server(0).await;
+    let (mut anna, _) = walk(addr, "Anna").await;
+    roam(&mut anna, 100.0, 0.0).await;
+    let mut others = Vec::new();
+    for (name, x) in [("Far", 0.0), ("Near", 95.0), ("Between", 130.0)] {
+        let (mut socket, id) = walk(addr, name).await;
+        roam(&mut socket, x, 0.0).await;
+        others.push((socket, id));
+    }
+    let all = next_matching(&mut anna, Duration::from_secs(5), |m| {
+        m["type"] == "walkers" && m["walkers"].as_array().unwrap().len() == 3
+    })
+    .await
+    .expect("all three are listed");
+    let order: Vec<u64> = all["walkers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w["id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(order, [others[1].1, others[2].1, others[0].1]);
+}
+
+#[tokio::test]
 async fn a_walker_s_cheer_reaches_the_rider_with_the_walker_s_name() {
     let addr = start_server(0).await;
     let (mut anna, anna_id) = walk(addr, "Anna").await;

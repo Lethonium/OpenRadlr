@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 
-import { goCards, goOf, inWorld, pickForWorld, startCards, worldCards, worldOf, worldsOf } from "../public/js/view/worldChoice.js";
+import { goCards, goOf, goOnOpening, inWorld, pickForWorld, startCards, worldCards, worldOf, worldsOf } from "../public/js/view/worldChoice.js";
 
 const hills = { id: "rolling-hills" };
 const tour = { id: "island-tour" };
@@ -49,6 +49,12 @@ test("on the bay's islands one goes with a trainer or without; a browser that ca
   assert.equal(goOf({ picked: forest, routes: all, saved: "free", bluetooth: true }), "free");
   assert.equal(goOf({ picked: forest, routes: all, saved: "trainer", bluetooth: false }), "trainer");
   assert.equal(goOf({ picked: forest, routes: all, saved: "bogus", bluetooth: true }), "trainer");
+});
+
+test("an invite to a ride there opens on riding, whatever was picked last", () => {
+  assert.equal(goOnOpening({ invitedTo: "forest-round", saved: "free" }), "trainer");
+  assert.equal(goOnOpening({ invitedTo: "rolling-hills", saved: "free" }), "free");
+  assert.equal(goOnOpening({ invitedTo: undefined, saved: "free" }), "free");
 });
 
 test("elsewhere, and on a server without The Bay, there is no going without a trainer", () => {

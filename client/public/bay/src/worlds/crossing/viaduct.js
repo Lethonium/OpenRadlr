@@ -121,6 +121,8 @@ export function stoneBridge({ name, seed, from: A, to: Z, height, half: HALF_WID
       for (let k = 1; k < line.length; k++) {
         const [s0, o0] = line[k - 1], [s1, o1] = line[k]; if (s1 - s0 < 0.01) { // across the bridge
           const x = s0, out = Math.max(o0, o1), y = deck(x), [w0, w1] = [INNER, W + out]; for (const dir of [-1, 1]) { const X2 = x + (dir * PARAPET) / 2, P = [[X2, y - 0.4, w0 * sd], [X2, y - 0.4, w1 * sd], [X2, y + HIGH, w1 * sd], [X2, y + HIGH, w0 * sd]], uv = [[0, 0], [w1 - w0, 0], [w1 - w0, 1.3], [0, 1.3]]; if (dir * sd > 0) { P.reverse(); uv.reverse(); } g.poly('stone', P, uv, STONE, [0]); }
+          // its two ends, as far as the walls along the bridge leave them open: they only reach its middle
+          const half = (into, w, face) => side(g, Math.min(x, x + (into * PARAPET) / 2), Math.max(x, x + (into * PARAPET) / 2), y - 0.4, y - 0.4, y + HIGH, y + HIGH, w, face), into = o1 > o0 ? 1 : -1; half(into, -w0, -sd); half(-into, w1, sd);
           g.stone(x, y + HIGH + 0.07, ((w0 + w1) / 2) * sd, PARAPET + 0.12, 0.15, w1 - w0 + 0.05, 0, { color: HEWN, jit: 0.02, round: 0.05 }); g.box(x, y + HIGH / 2, ((w0 + w1) / 2) * sd, PARAPET / 2, HIGH / 2 + 0.1, (w1 - w0) / 2); continue; }
         const n = Math.max(1, Math.round((s1 - s0) / 5)), w = W + o0; for (let j = 0; j < n; j++) {
           const [u, v] = [lerp(s0, s1, j / n), lerp(s0, s1, (j + 1) / n)]; side(g, u, v, deck(u) - 0.34, deck(v) - 0.34, deck(u) + HIGH, deck(v) + HIGH, w, sd); side(g, u, v, deck(u) - 0.05, deck(v) - 0.05, deck(u) + HIGH, deck(v) + HIGH, PARAPET - w, sd);

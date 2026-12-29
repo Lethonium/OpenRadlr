@@ -243,6 +243,7 @@ test("the main button does one thing: ride, start the workout, board a friend's 
   assert.deepEqual(joinAction(base), { kind: "ride", label: "Ride Col", disabled: false });
   assert.deepEqual(joinAction({ ...base, selected: { id: "workout", kind: "workout" } }), { kind: "workout", label: "Start workout", disabled: false });
   assert.deepEqual(joinAction({ ...base, boardCode: "K7XQ2M" }), { kind: "board", label: "Board K7XQ2M", disabled: false });
+  assert.equal(joinAction({ ...base, selected: { id: "bay", name: "The Bay" }, boardCode: "K7XQ2M" }).kind, "ride"); // no vehicles on the islands
   assert.deepEqual(joinAction({ ...base, needsStrava: true, boardCode: "K7XQ2M" }), { kind: "strava", label: "Connect with Strava to ride", disabled: false });
   assert.deepEqual(joinAction({ ...base, full: true }), { kind: "full", label: "Server is full", disabled: true });
   assert.equal(joinAction({ ...base, selected: null }).label, "Ride");

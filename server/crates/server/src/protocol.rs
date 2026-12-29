@@ -410,7 +410,7 @@ pub enum ServerMessage {
     Roaming {
         walker_id: u64,
     },
-    /// The walkers of your world besides you, about 8 times a second.
+    /// The walkers of your world besides you, about 10 times a second.
     Walkers {
         walkers: Vec<WalkerWire>,
     },

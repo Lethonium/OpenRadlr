@@ -132,23 +132,28 @@ if(diffuseColor.a<.5+EDGE_SOFT*(fract(52.9829189*fract(dot(gl_FragCoord.xy+uFr*5
 if(diffuseColor.a<=0.)discard;
 #endif
 `;
-export function pineMaterials(ctx) {
-  const map = treeAtlas(ctx.quality.aniso), bark = barkTexture(ctx.quality.aniso), U = ctx.uniforms, uFr = { value: 0 }, uFine = { value: (ctx.quality.taa ? Math.log2(ctx.quality.scale) - 0.9 : -0.5) }, uSoft = { value: 0.75 }, opt = { map, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, alphaTest: CUT, alphaToCoverage: ctx.quality.samples > 0 };
-  const still = !ctx.quality.taa && ctx.quality.samples > 0, bind = (s) => Object.assign(s.uniforms, { uFr, uFine, uSoft, uTime: U.uTime, uGust: U.uGust, uWind: U.uWind, uBark: { value: bark } });
-  const vs = (src) => src.replace('#include <common>', `#include <common>\nattribute vec4 aV;varying vec4 vV;${WIND}\n#ifdef USE_BATCHING\n#define TREE_M (modelMatrix*batchingMatrix)\n#else\n#define TREE_M modelMatrix\n#endif`).replace('#include <begin_vertex>', 'vV=aV;mat4 tM=TREE_M;vec3 transformed=position+transpose(mat3(tM))*swing(position,max(position.y,0.)*length(tM[1].xyz),tM[3].xz,aV,step(.85,aV.x))/dot(tM[1].xyz,tM[1].xyz);');
-  const mat = new THREE.MeshStandardMaterial(opt); mat.name = 'pine';
-  mat.onBeforeCompile = (s) => { bind(s); s.vertexShader = FADE_VS(vs(s.vertexShader));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vV;varying float vFd;uniform float uFr,uFine,uSoft;uniform sampler2D uBark;\n${PLANE_BARK}\n#define EDGE_BIAS uFine\n#define EDGE_SOFT uSoft`)
-      .replace('#include <map_fragment>', /* glsl */`${still ? '' : FADE_FS}float leaf=step(.5,vV.x),green=step(.85,vV.x),vTrans=green*mix(.85,.32,smoothstep(6.,45.,length(vViewPosition)));vec4 bk=vec4(.5);if(leaf>.5){vec4 lf=texture2D(map,vMapUv,uFine);vec3 tint=mix(vec3(.84,.98,.98),vec3(1.12,1.10,.84),vV.w);
+/** The trees' fragment shader. A fading tree drops its pixels after the last dFdx and dFdy: beside a dropped pixel those are undefined, and trunks lit up white. */
+export function pineFragment(src, { still }) {
+  return src.replace('#include <common>', `#include <common>\nvarying vec4 vV;varying float vFd;uniform float uFr,uFine,uSoft;uniform sampler2D uBark;\n${PLANE_BARK}\n#define EDGE_BIAS uFine\n#define EDGE_SOFT uSoft`)
+      .replace('#include <map_fragment>', /* glsl */`float leaf=step(.5,vV.x),green=step(.85,vV.x),vTrans=green*mix(.85,.32,smoothstep(6.,45.,length(vViewPosition)));vec4 bk=vec4(.5);if(leaf>.5){vec4 lf=texture2D(map,vMapUv,uFine);vec3 tint=mix(vec3(.84,.98,.98),vec3(1.12,1.10,.84),vV.w);
         #ifdef USE_COLOR
         tint*=vColor;
         #endif
         diffuseColor=vec4(lf.rgb*mix(vec3(.72),tint,green),lf.a);}else{bk=texture2D(uBark,vMapUv);vec3 warm=mix(vec3(.80,.79,.80),mix(vec3(1.0,.72,.58),vec3(1.22,.84,.62),bk.a),vV.w);diffuseColor=vec4(bk.rgb*mix(warm,vec3(1.16,1.14,1.11),step(.1,vV.x)),1.);if(vV.x>.22&&vV.x<.26){diffuseColor.rgb=planeBark(uBark,vMapUv);bk.a=.7;}if(vV.x>.26)diffuseColor.rgb=mix(vec3(.20),mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.7),.55)*vec3(1.02,1.0,.92);}`)
       .replace('#include <color_fragment>', '').replace('#include <alphatest_fragment>', still ? EDGE + FADE_SOFT_FS : EDGE)
       .replace('#include <normal_fragment_begin>', /* glsl */`#include <normal_fragment_begin>
-        normal=normalize(vNormal);if(leaf<.5){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec2 dh=vec2(dFdx(bk.a),dFdy(bk.a))*.02;normal=normalize(abs(dt)*normal-sign(dt)*(dh.x*r1+dh.y*r2));}`)
+        normal=normalize(vNormal);if(leaf<.5){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec2 dh=vec2(dFdx(bk.a),dFdy(bk.a))*.02;normal=normalize(max(abs(dt),1e-12)*normal-sign(dt)*(dh.x*r1+dh.y*r2));}
+        ${still ? '' : FADE_FS}`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>\n${TRANSMIT}`)
-      .replace('#include <aomap_fragment>', 'float ao0=leaf>.5?vV.y:vV.y*(.5+.5*smoothstep(0.,.55,bk.a));reflectedLight.indirectDiffuse*=ao0;reflectedLight.indirectSpecular*=ao0*mix(1.,.22,leaf);reflectedLight.directSpecular*=mix(ao0,.14*ao0,leaf);reflectedLight.directDiffuse*=mix(.4,1.,smoothstep(.1,.75,ao0));'); };
+      .replace('#include <aomap_fragment>', 'float ao0=leaf>.5?vV.y:vV.y*(.5+.5*smoothstep(0.,.55,bk.a));reflectedLight.indirectDiffuse*=ao0;reflectedLight.indirectSpecular*=ao0*mix(1.,.22,leaf);reflectedLight.directSpecular*=mix(ao0,.14*ao0,leaf);reflectedLight.directDiffuse*=mix(.4,1.,smoothstep(.1,.75,ao0));');
+}
+export function pineMaterials(ctx) {
+  const map = treeAtlas(ctx.quality.aniso), bark = barkTexture(ctx.quality.aniso), U = ctx.uniforms, uFr = { value: 0 }, uFine = { value: (ctx.quality.taa ? Math.log2(ctx.quality.scale) - 0.9 : -0.5) }, uSoft = { value: 0.75 }, opt = { map, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, alphaTest: CUT, alphaToCoverage: ctx.quality.samples > 0 };
+  const still = !ctx.quality.taa && ctx.quality.samples > 0, bind = (s) => Object.assign(s.uniforms, { uFr, uFine, uSoft, uTime: U.uTime, uGust: U.uGust, uWind: U.uWind, uBark: { value: bark } });
+  const vs = (src) => src.replace('#include <common>', `#include <common>\nattribute vec4 aV;varying vec4 vV;${WIND}\n#ifdef USE_BATCHING\n#define TREE_M (modelMatrix*batchingMatrix)\n#else\n#define TREE_M modelMatrix\n#endif`).replace('#include <begin_vertex>', 'vV=aV;mat4 tM=TREE_M;vec3 transformed=position+transpose(mat3(tM))*swing(position,max(position.y,0.)*length(tM[1].xyz),tM[3].xz,aV,step(.85,aV.x))/dot(tM[1].xyz,tM[1].xyz);');
+  const mat = new THREE.MeshStandardMaterial(opt); mat.name = 'pine';
+  mat.onBeforeCompile = (s) => { bind(s); s.vertexShader = FADE_VS(vs(s.vertexShader));
+    s.fragmentShader = pineFragment(s.fragmentShader, { still }); };
   mat.customProgramCacheKey = () => 'bay-pine';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide });
   depth.onBeforeCompile = (s) => { bind(s); s.vertexShader = vs(s.vertexShader).replace('step(.85,aV.x))/dot(tM[1].xyz,tM[1].xyz);', 'step(.85,aV.x))/dot(tM[1].xyz,tM[1].xyz);if(aV.x>.85){vec3 tl=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);transformed-=transpose(mat3(tM))*tl*(aV.x>.96?.3:1.)/length(tM[1].xyz);}'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vV;').replace('#include <map_fragment>', 'diffuseColor.a=vV.x>.5?texture2D(map,vMapUv).a:1.;'); }; depth.customProgramCacheKey = () => 'bay-pine-depth';
