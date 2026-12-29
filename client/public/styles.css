@@ -2343,6 +2343,14 @@ body.riding {
   font-weight: 600;
 }
 
+/* Takes the height the numbers leave, so a bigger window gives a bigger chart.
+   Without a min-height the canvas would keep its own aspect ratio and overflow. */
+.float-chart {
+  flex: 1 0 32px;
+  width: 100%;
+  min-height: 32px;
+}
+
 .targets {
   position: absolute;
   left: 50%;

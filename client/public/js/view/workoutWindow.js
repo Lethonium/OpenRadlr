@@ -5,27 +5,33 @@
  */
 import { t } from "../i18n/i18n.js";
 import { formatDuration } from "../util/format.js";
+import { drawWorkout } from "./workoutView.js";
 
 const SIZE = Object.freeze({ width: 380, height: 250 });
+/** With a workout there is a block chart below the numbers. */
+const CHART_SIZE = Object.freeze({ width: 380, height: 330 });
 const REFRESH_MS = 250;
 const NONE = "–";
 
 const whole = (value) => (Number.isFinite(value) ? String(Math.round(value)) : NONE);
 
 /**
- * @param {{power?: number, target: number | null, cadence?: number, heartRate?: number, blockLeftS: number | null,
- *   block: string, next: string, adjustable: boolean}} reading
+ * @param {{power?: number, target: number | null, cadence?: number, heartRate?: number, blockLeftS: number | null, totalLeftS: number | null,
+ *   block: string, next: string, adjustable: boolean, chart: Parameters<typeof drawWorkout>[1] | null}} reading
+ *   `chart` is the workout to draw as blocks, or null when none runs
  */
-export function workoutWindowView({ power, target, cadence, heartRate, blockLeftS, block, next, adjustable }) {
+export function workoutWindowView({ power, target, cadence, heartRate, blockLeftS, totalLeftS, block, next, adjustable, chart }) {
   return {
     power: whole(power ?? 0),
     target: whole(target ?? NaN),
     cadence: whole(cadence),
     heartRate: whole(heartRate),
     blockLeft: blockLeftS === null ? NONE : formatDuration(blockLeftS),
+    totalLeft: totalLeftS === null ? NONE : formatDuration(totalLeftS),
     block,
     next,
     adjustable: adjustable && target !== null,
+    chart,
   };
 }
 
@@ -64,14 +70,19 @@ function build(doc, nudge) {
   const main = make("div", "float-row");
   main.append(metric(t("ride.power"), "power", "num-xl"), target);
   const small = make("div", "float-row");
-  small.append(metric(t("ride.blockLeft"), "blockLeft", "num-m"), metric(t("ride.heart"), "heartRate", "num-m"), metric(t("ride.cadence"), "cadence", "num-m"));
+  small.append(metric(t("ride.blockLeft"), "blockLeft", "num-m"), metric(t("ride.remaining"), "totalLeft", "num-m"), metric(t("ride.heart"), "heartRate", "num-m"), metric(t("ride.cadence"), "cadence", "num-m"));
   const page = make("main", "float-workout m-host");
-  page.append(main, small, value("block", "float-block"), value("next", "muted"));
+  const chart = make("canvas", "float-chart");
+  chart.setAttribute("role", "img");
+  chart.setAttribute("aria-label", t("ride.workoutBlocksAndProgress"));
+  page.append(main, small, value("block", "float-block"), value("next", "muted"), chart);
   doc.body.append(page);
 
   return (view) => {
     for (const [name, node] of Object.entries(fields)) if (node.textContent !== view[name]) node.textContent = view[name];
     down.hidden = up.hidden = !view.adjustable;
+    chart.hidden = !view.chart;
+    if (view.chart) drawWorkout(chart, view.chart);
   };
 }
 
@@ -86,7 +97,7 @@ export function createWorkoutWindow({ win = globalThis, read, nudge, onChange = 
 
   async function open() {
     try {
-      pip = await win.documentPictureInPicture.requestWindow(SIZE);
+      pip = await win.documentPictureInPicture.requestWindow(read()?.chart ? CHART_SIZE : SIZE);
     } catch (error) {
       onError(error);
       return;

@@ -8475,7 +8475,8 @@ function workoutWindowReading() {
   const heart = training.mode === "heart";
   const held = heart ? `${t("training.heartRate")} · ${t("training.bpm", { bpm: training.heartTarget })}` : training.mode === "erg" ? t("training.ergManual") : t("training.none");
   const lines = state && !state.finished ? workoutLines(state) : { block: held, next: "" };
-  return { ...app.session.freshReading(), target: heart ? training.heartTarget : training.targetWatts(), blockLeftS: state && !state.finished ? state.segmentRemainingS : null, adjustable: !training.locked, ...lines };
+  const chart = state && !state.finished ? { workout: training.workout, elapsedS: state.elapsedS, colors: themeColors() } : null;
+  return { ...app.session.freshReading(), target: heart ? training.heartTarget : training.targetWatts(), blockLeftS: state && !state.finished ? state.segmentRemainingS : null, totalLeftS: state && !state.finished ? state.remainingS : null, adjustable: !training.locked, chart, ...lines };
 }
 
 const workoutWindow = createWorkoutWindow({
