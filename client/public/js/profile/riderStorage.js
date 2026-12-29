@@ -19,6 +19,8 @@ export const DEVICE_KEYS = [
   "openradlr.cockpit.layout",
   "openride.quality",
   "openride.qualityAuto",
+  // The automatic level where the Bay Islands were too slow for the one above: about this device as well.
+  "openradlr.bayLevel",
   // The frame rate readout is about this device's speed, like the graphics level.
   "openradlr.fps",
   // So is the frame rate limit: what this device's screen and battery want.

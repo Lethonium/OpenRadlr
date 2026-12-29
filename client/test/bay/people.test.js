@@ -67,3 +67,10 @@ test("the rider next to a walker is the nearest one", () => assert.equal(passing
 test("a rider far down the road is not next to a walker", () => assert.equal(passing([1200]), null));
 
 test("a human rider comes before a nearer bot", () => assert.deepEqual([passing([902, { is_bot: true }], [915]).id, passing([902, { is_bot: true }]).id], [2, 1]));
+
+test("a walker in a mode nobody knows stands, whatever it is called", () => {
+  const all = people();
+  const seen = ["walk", "constructor", "__proto__", "dance"].map((mode, i) => ({ id: i + 1, name: `w${i}`, x: 0, y: 0, z: 0, yaw: 0, mode, speed: 1 }));
+  all.setWalkers(seen);
+  assert.deepEqual([...all.places].map(({ mode }) => mode), ["walk", "stand", "stand", "stand"]);
+});

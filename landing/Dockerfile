@@ -23,6 +23,6 @@ ARG PUBLIC_SMARTTRAINERAPPS_URL=https://smarttrainerapps.com/apps/openradlr/
 ENV ASTRO_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM caddy:2-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
+FROM docker.io/library/caddy:2-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
 COPY landing/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/landing/dist /srv

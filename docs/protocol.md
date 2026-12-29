@@ -108,7 +108,7 @@ omitted from state. Clients derive a bot’s tan from its `style`.
 | `resistance` | `grade_percent` — when the grade under the rider changes |
 | `event` | `event` with a `kind` (see below) |
 | `roaming` | `walker_id`: the answer to `roam_join` |
-| `walkers` | `walkers[]` (`id`, `name`, `look`?, `x`, `y`, `z`, `yaw`, `mode`, `speed`): the people on foot in your world, without yourself, at most 100 (to walkers the nearest first) — about 10 times a second while there are any, and one empty list after the last has gone. To walkers, and to riders who asked for it with the `walkers` feature |
+| `walkers` | `walkers[]` (`id`, `name`, `look`?, `x`, `y`, `z`, `yaw`, `mode`, `speed`): the people on foot in your world, without yourself, all of them (at most 50; to walkers the nearest first) — about 10 times a second while there are any, and one empty list after the last has gone. To walkers, and to riders who asked for it with the `walkers` feature |
 | `afk_warning` | `leave_in_s` (the answer window), `can_stay` (false on the final warning) — see the paragraph on timeouts above |
 | `chat` | `rider_id`, `name`, `text` |
 | `cheer` | `rider_id` or `walker_id` (one of the two), `name`: this rider, or somebody on foot, cheers for you; sent to you alone. The client shows nothing from blocked riders, or at all when the rider turned cheers off |
@@ -279,15 +279,18 @@ Second screens: `bad_screen_key` (a `screen_key`, `key` or pairing key that is n
 A walker explores a world without a trainer. `roam_join` takes the place of `join`; the answer is
 `roaming`, or an `error` (`unknown_route`, `server_full` at 50 walkers per world, `invalid_name`, `invalid_look`). Names are
 cleaned and masked as in `join`. A walker takes no rider's seat, is in no race and never in `riders[]`; from
-then on it gets `state` (with the world's riders, `event` and `vehicle` left out) and `walkers`.
+then on it gets `walkers` and `state`, with the world's riders in it as in a rider's `state`, but without `event` and `vehicle`. Of more riders than
+one `state` holds, a walker gets the humans first, then the bots nearest the world's origin.
 
 Walkers place themselves: the server checks a `roam` message and passes it on, and simulates nothing. `x`, `y`
-and `z` are metres in the client's world (at most 20,000 from its middle), `yaw` radians (passed on without its whole turns), `mode` 1–16 characters
+and `z` are metres in the client's world (each at most 20,000 from 0), `yaw` radians (passed on without its whole turns), `mode` 1–16 characters
 of `a-z_`, `speed` metres per second, cut to 0–30. A message outside these limits is dropped without a reply.
 Our client sends one when something changed, at most ten a second, and one a second as a sign of life; its modes
 are `stand`, `walk`, `run`, `jump`, `swim`, `tread`, `sit`, `ride` (one of the bay's bicycles), `paddle` (the kayak;
 `speed` 1 while paddling), `sail` (the catamaran; `speed` is how much sail stands, 0–1), and the gestures `wave`, `clap` and `cheer`,
 made standing. Clients show an unknown mode as standing. A gesture near a rider also sends that rider a `cheer`. `leave` or a closed connection takes the walker out at once.
+Whoever stays in one place (within a metre, so bobbing in the water counts too) with the same `mode`, looking the same way (`yaw` within 0.1), for as long as a rider may go without pedalling (`OPENRADLR_AFK_TIMEOUT_S`) gets the error `afk_timeout`, without a warning
+before it, and the connection is closed: an open page in the background would hold one of the 50 places otherwise. Our client joins again with the next step.
 
 ### Pace partners
 

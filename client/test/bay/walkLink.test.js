@@ -124,3 +124,35 @@ test("leaving tells the server and stays away", () => {
   sockets[0].drop();
   assert.equal(timers.length, 0);
 });
+
+/** A walker the server has sent away for standing still too long. */
+function sentAway() {
+  const all = setup();
+  all.join();
+  all.link.roam(PLACE);
+  all.sockets[0].receive({ type: "error", code: "afk_timeout", message: "still for too long" });
+  all.sockets[0].drop();
+  return all;
+}
+
+test("who was sent away for standing still does not come back by themselves", () => {
+  const { link, sockets, timers, heard } = sentAway();
+  link.roam(PLACE);
+  assert.equal(sockets.length, 1);
+  assert.equal(timers.length, 0);
+  assert.equal(heard.status.at(-1), "away");
+});
+
+test("bobbing in the water is no step", () => {
+  const { link, sockets } = sentAway();
+  link.roam({ ...PLACE, x: PLACE.x + 0.4, y: PLACE.y - 0.3, yaw: PLACE.yaw + 0.05 });
+  assert.equal(sockets.length, 1);
+});
+
+test("the next step brings them back", () => {
+  const { link, sockets, heard, join } = sentAway();
+  link.roam({ ...PLACE, x: 5 });
+  join();
+  assert.equal(sockets.length, 2);
+  assert.equal(heard.status.at(-1), "joined");
+});

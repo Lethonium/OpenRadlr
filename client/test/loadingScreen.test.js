@@ -24,7 +24,7 @@ test("every step's text is in the dictionary", () => {
 
 /** A loading screen's markup as plain objects: the root and its marked children. */
 function fakeRoot() {
-  const parts = { route: { textContent: "" }, bar: { value: 0 }, step: { textContent: "" }, tip: { textContent: "" }, mascot: { playing: false, play() {
+  const parts = { title: { textContent: "" }, route: { textContent: "" }, bar: { value: 0 }, step: { textContent: "" }, tip: { textContent: "" }, mascot: { playing: false, play() {
     this.playing = true;
     return Promise.resolve();
   }, pause() {
@@ -43,6 +43,39 @@ test("a step moves the bar and names the step", () => {
   screen.step("scenery");
   assert.equal(root.parts.bar.value, 0.6);
   assert.equal(root.parts.step.textContent, "<loading.scenery>");
+});
+
+test("on the way to the islands their engine names its steps, and the bar never goes back", () => {
+  const root = fakeRoot();
+  const screen = new LoadingScreen(root, { t, timers: fakeTimers(), place: "islandRide" });
+  screen.show("The Bay");
+  const seen = [];
+  const note = () => seen.push([root.parts.step.textContent, root.parts.bar.value]);
+  screen.step("route");
+  note();
+  for (const step of ["world", "scenery", "warm"]) screen.step(step);
+  screen.build("modules", 0);
+  note();
+  screen.build("warm", 0.7);
+  note();
+  screen.step("join");
+  note();
+  assert.deepEqual(seen.map(([step]) => step), ["<loading.route>", "<bay.step.modules>", "<bay.step.warm>", "<loading.join>"]);
+  const bars = seen.map(([, bar]) => bar);
+  assert.deepEqual(bars, bars.toSorted((a, b) => a - b));
+  assert.equal(bars.at(-1), 0.95);
+});
+
+test("somebody on foot is not told that a ride gets ready", () => {
+  const root = fakeRoot();
+  new LoadingScreen(root, { t, timers: fakeTimers(), place: "islandWalk" }).show("The bay");
+  assert.equal(root.parts.title.textContent, "<walk.loading>");
+});
+
+test("a world that could not be built says why", () => {
+  const root = fakeRoot();
+  new LoadingScreen(root, { t, timers: fakeTimers(), place: "islandWalk" }).fail("no WebGL");
+  assert.equal(root.parts.step.textContent, "no WebGL");
 });
 
 test("showing names the route and starts the bar empty", () => {
@@ -104,7 +137,7 @@ test("the islands' tips are in the dictionary, and leave out what is not there",
   const ride = tipsFor("islandRide");
   const walk = tipsFor("islandWalk");
   for (const key of [...ride, ...walk]) assert.ok(en[key], key);
-  for (const missing of ["loading.tip.lemons", "loading.tip.boards", "loading.tip.advent"]) assert.ok(!ride.includes(missing), missing);
+  for (const missing of ["loading.tip.lemons", "loading.tip.boards", "loading.tip.advent", "loading.tip.tandem"]) assert.ok(!ride.includes(missing), missing);
   assert.ok(walk.length > 2 && !walk.some((key) => LOADING_TIPS.includes(key)));
 });
 

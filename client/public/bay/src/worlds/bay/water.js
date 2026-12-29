@@ -178,7 +178,7 @@ export async function createWorld(ctx, opts = {}) {
       if (C.y < st.level) { const S = U.uSunCol.value, Z = U.uZen.value, f = Math.exp(C.y * 0.07) * 0.09; mu.uCol.value.set(S.x * 0.5 + Z.x, S.y * 0.9 + Z.y, S.z * 0.95 + Z.z).multiplyScalar(f); mu.uH.value = height * pe[5]; r.render(motes, camera); if (Math.max(u.uBioN.value, u.uCave.value.w * caveMask(L, C.x, C.z)) > 0.05) r.render(plank, camera); }
       r.setRenderTarget(rt);
     },
-    update(dt, time, env) { if (dt <= 0 && st.time === time) return; const xr = R.xr.enabled; R.xr.enabled = false; try { api.advance(dt, time, env); } finally { R.xr.enabled = xr; } },
+    update(dt, time, env) { if (dt <= 0 && st.time === time) return; api.advance(dt, time, env); },
     advance(dt, time, env) { st.time = time; u.uT.value = time % 3600; phases(); if (dt > 0) simulate(Math.min(dt, 0.1), env); },
     // Height of the swell and the lap on the shore at a place, in metres. The short chop (a few cm) is left out.
     heightAt(x, z) { const { d, amp: A } = map.at(x, z); if (d < -8) return 0; let h = 0; const W = u.uSw.value; for (let i = 0; i < W.length; i++) { const s = W[i]; h += s.z * Math.sin(s.x * x + s.y * z - s.w); } h *= A; return d < 13 ? h + lapHeight(x, z, d, A, -ctx.ground.heightAt(x, z), st.time) : h; },

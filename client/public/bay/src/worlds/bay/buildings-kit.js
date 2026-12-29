@@ -1,4 +1,4 @@
-// Construction kit of the bay: the crater's geometry builder, with the bay's own surfaces and helpers for rubble walls, clay roofs, arches and furniture.
+// Construction kit of the bay: the shared geometry builder (assets/buildings-kit.js), with the bay's own surfaces and helpers for rubble walls, clay roofs, arches and furniture.
 import * as THREE from '../../../lib/three.module.min.js';
 import { Kit } from '../../assets/buildings-kit.js';
 import { LAYER, ATLAS, materials } from './buildings-mat.js';
@@ -10,7 +10,7 @@ const SOLID = new Set(Object.keys(LAYER)), sub = (a, b) => [a[0] - b[0], a[1] - 
 export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export class BayKit extends Kit {
   chan(n) { return super.chan(SOLID.has(n) ? 'solid' : n); }
-  // Channel names of the crater's kit stay valid; their extra numbers are translated here.
+  // Channel names of the shared kit stay valid; their extra numbers are translated here.
   v(n, p, nr, u, v, c, a0 = 0, a1 = 0, a2, a3) {
     if (!SOLID.has(n)) return super.v(n, p, nr, u, v, c, a0, a1, a2, a3);
     const h = this.chan(n), { cy, sy } = this; h.p.push(this.ox + cy * p[0] + sy * p[2], this.oy + p[1], this.oz - sy * p[0] + cy * p[2]); h.n.push(cy * nr[0] + sy * nr[2], nr[1], -sy * nr[0] + cy * nr[2]); h.uv.push(u, v);

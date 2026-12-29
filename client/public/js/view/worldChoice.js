@@ -43,6 +43,9 @@ export function goOf({ picked, routes, saved, bluetooth }) {
   return bluetooth ? "trainer" : "free";
 }
 
+/** What to go with when the app opens: an invite is to a ride, so it opens on riding, whatever was picked last. @returns {string | null} */
+export const goOnOpening = ({ invitedTo, saved }) => (isBayRoute(invitedTo) ? "trainer" : saved);
+
 /** @typedef {{id: string, name: string, hint?: string, picture: string}} PictureCard */
 const picture = (name) => `img/choices/${name}.webp`;
 

@@ -1,4 +1,4 @@
-// Touring kayak for two: closed ends with deck lines and hatches, one long cockpit in between. The seats sit where the crater's canoe has them.
+// Touring kayak for two: closed ends with deck lines and hatches, one long cockpit in between. The seats sit where those of canoe-geo.js are.
 import * as THREE from '../../../lib/three.module.min.js';
 import { clamp, lerp, smoothstep } from '../../core/noise.js';
 import { Geo, Hull, K, v3, bend, curve, boatMaterial, levelMesh } from './boats-kit.js';

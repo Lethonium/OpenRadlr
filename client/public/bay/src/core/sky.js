@@ -1,8 +1,8 @@
-// Martian sky, sun/moon light, image-based lighting. setTime(hours 0..24).
+// Sky, sun/moon light, image-based lighting. setTime(hours 0..24).
 import * as THREE from '../../lib/three.module.min.js';
 import { FullScreenQuad } from '../../lib/addons/postprocessing/Pass.js';
-import { clamp, lerp, smoothstep, GLSL_NOISE } from './noise.js'; import { Shadows } from './shadows.js';
-// Two shadow cascades on one sun: light 0 = sharp box around the player, light 1 = whole crater, refreshed only when the sun moves.
+import { clamp, lerp, smoothstep } from './noise.js'; import { Shadows } from './shadows.js';
+// Two shadow cascades on one sun: light 0 = sharp box around the player, light 1 = the whole of The Bay, refreshed only when the sun moves.
 // Only directional light 0 ever adds light; index 1 exists for its shadow map.
 {
   const K = 'lights_fragment_begin', src = THREE.ShaderChunk[K], a = src.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), b = src.indexOf('#pragma unroll_loop_end', a), e = src.indexOf('#endif', b) + 6;
@@ -21,38 +21,16 @@ import { clamp, lerp, smoothstep, GLSL_NOISE } from './noise.js'; import { Shado
 #endif` + src.slice(e);
 }
 const C = (r, g, b) => new THREE.Vector3(r, g, b);
-const KEYS = [ // sun elevation in degrees -> linear colours
-  { e: -14, zen: C(.011, .014, .032), hor: C(.034, .034, .06), glow: C(.01, .012, .03), sun: C(.30, .40, .66) },
-  { e: -5, zen: C(.024, .024, .055), hor: C(.10, .078, .10), glow: C(.10, .20, .42), sun: C(.09, .12, .22) },
-  { e: 1, zen: C(.085, .062, .085), hor: C(.36, .20, .15), glow: C(.42, .66, 1.05), sun: C(1.1, .75, .55) },
-  { e: 12, zen: C(.27, .23, .30), hor: C(.86, .57, .46), glow: C(.80, .74, .78), sun: C(4.1, 3.1, 2.3) },
-  { e: 40, zen: C(.42, .38, .48), hor: C(1.10, .82, .73), glow: C(.6, .54, .52), sun: C(5.4, 4.85, 4.2) },
-  { e: 90, zen: C(.46, .42, .52), hor: C(1.15, .87, .78), glow: C(.5, .47, .46), sun: C(5.7, 5.2, 4.6) },
-];
-const FRAG = /* glsl */`
-uniform vec3 uZen,uHor,uGlow,uSunDir,uSunCol,uGround;uniform float uNight,uTime,uEnv;varying vec3 vDir;${GLSL_NOISE}
-void main(){vec3 d=normalize(vDir);float up=max(d.y,0.);
- vec3 c=mix(uHor,uZen,pow(smoothstep(0.,.75,up),.55));
- float m=max(dot(d,uSunDir),0.);
- c+=uGlow*(.55*pow(m,6.)+.9*pow(m,48.)+2.5*pow(m,600.))*smoothstep(-.12,.05,d.y+.02);
- vec2 q=d.xz/(up+.22);float cl=fbm2(q*vec2(1.1,2.6)+uTime*.002);cl=smoothstep(.5,.85,cl)*smoothstep(.02,.3,up);
- c=mix(c,c*1.18+uSunCol*.02,cl*.6);
- if(uEnv<.5){c+=uSunCol*6.*smoothstep(.99994,.99998,m)*step(.02,1.-uNight);
-  if(uNight>.01&&d.y>0.){vec3 s=floor(d*190.);float h=hash13(s);vec3 f=fract(d*190.)-.5;c+=uNight*step(.9965,h)*smoothstep(.45,.0,length(f))*vec3(.8,.85,1.)*(.3+1.6*hash13(s+4.))*(.8+.2*sin(uTime*2.+h*900.));}}
- c=mix(c,uGround,smoothstep(.0,-.12,d.y)*uEnv);
- gl_FragColor=vec4(c,1.);}`;
-// What another world may change: keys (colours by sun elevation), frag (sky shader), uniforms (extra), sun(hour, out), farHalf (half size of the wide shadow),
-// fog (density), exposure(elevation), ground (colour factor), envGain(elevation), moon (direction of the light at night)
-export const MARS = {
-  keys: KEYS, frag: FRAG, farHalf: 245, fog: 0.00085, ground: [.30, .17, .12], moon: [0.35, 0.8, 0.45],
-  // Sunrise +X, noon tilted to +Z, sunset -X.
-  sun(h, d) { const w = (h - 12) / 24 * Math.PI * 2, y = Math.cos(w); return d.set(-Math.sin(w), y * 0.84, y * 0.40 + 0.16).normalize(); },
-  // The eye adapts: exposure rises as the sun goes down.
-  exposure: (e) => 1.1 + 0.35 * (1 - smoothstep(8, 28, e)) + 0.75 * (1 - smoothstep(-2, 10, e)) + 0.9 * (1 - smoothstep(-10, 0, e)), envGain: (e) => 1.15 + 0.55 * (1 - smoothstep(0, 22, e)),
-};
+/** Depth (m) of the box in front of the sun that the near shadow map sees. */
+export const REACH = 699;
+/** How much closer to the light a place counts than it is, as a share of the map's depth: a little more than one point of the map. Less gives stripes on
+ * surfaces in the sun, more lets light through under shoes and along the foot of a wall. */
+export const shadowBias = (half, size, reach, points = 1.15) => (-points * 2 * half) / size / reach;
+// config: what a world says about its sky: keys (colours by sun elevation), frag (sky shader), uniforms (extra), sun(hour, out), farHalf (half size of the wide shadow)
+// and farAt (its middle), farRes, fog (density), exposure(elevation), ground (colour factor), envGain(elevation), moon (direction of the light at night), after(sky, elevation).
 export class Sky {
-  constructor(renderer, scene, quality, config = {}) {
-    const cfg = (this.cfg = { ...MARS, ...config });
+  constructor(renderer, scene, quality, config) {
+    const cfg = (this.cfg = config);
     this.renderer = renderer; this.scene = scene; this.lean = !!quality.lean;
     this.sunDir = new THREE.Vector3(); this.sunColor = new THREE.Color(); this.fogColor = new THREE.Color(); this.night = 0; this.time = 16;
     // Shared uniforms: assets bind these objects by reference in custom shaders.
@@ -63,9 +41,9 @@ export class Sky {
     this.envScene = new THREE.Scene(); this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), mat(1)));
     this.pmrem = this.lean ? null : new THREE.PMREMGenerator(renderer);
     this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.castShadow = quality.shadow > 0; const s = this.sun.shadow;
-    s.mapSize.setScalar(quality.shadow || 512); s.radius = quality.shadowTaps === 1 ? 0.5 : 2.2; s.bias = -0.0004; s.normalBias = 0.05; this.setShadowExtent(quality.shadowExtent || 120);
-    this.far = new THREE.DirectionalLight(0x000000, 1); this.far.castShadow = this.sun.castShadow; const f = this.far.shadow; f.mapSize.setScalar(this.farSize(quality.shadow)); f.radius = 1.6; f.bias = -0.0008; f.normalBias = 0.25; f.autoUpdate = false;
-    { const c = f.camera; c.left = c.bottom = -cfg.farHalf; c.right = c.top = cfg.farHalf; c.near = 1; c.far = Math.max(800, cfg.farHalf * 3); c.updateProjectionMatrix(); }
+    s.mapSize.setScalar(quality.shadow || 512); s.radius = quality.shadowTaps === 1 ? 0.5 : 2.2; s.normalBias = 0.05; this.setShadowExtent(quality.shadowExtent || 120);
+    this.far = new THREE.DirectionalLight(0x000000, 1); this.far.castShadow = this.sun.castShadow; const f = this.far.shadow; f.mapSize.setScalar(this.farSize(quality.shadow)); f.radius = 1.6; f.normalBias = 0.15; f.autoUpdate = false;
+    { const c = f.camera; c.left = c.bottom = -cfg.farHalf; c.right = c.top = cfg.farHalf; c.near = 1; c.far = Math.max(800, cfg.farHalf * 3); c.updateProjectionMatrix(); this.setFarBias(); }
     this.fill = new THREE.HemisphereLight(0xffffff, 0x000000, 0);
     this.scene.fog = new THREE.FogExp2(0xffffff, cfg.fog);
     this.scene.add(this.mesh, this.sun, this.sun.target, this.far, this.far.target, this.fill); this.window = { pos: new THREE.Vector3(), aim: new THREE.Vector3() }; this._shDir = new THREE.Vector3(); this.tick = 0; this.shadows = new Shadows(this, quality); this.bakeEnvironment(); this.setTime(14.3); this.blendEnvironment(); this.refreshShadows();
@@ -80,7 +58,8 @@ export class Sky {
       fragmentShader: 'varying vec3 vDir;uniform sampler2D tSky;uniform vec3 uSunDir,uSunCol;uniform float uNight;void main(){vec3 d=normalize(vDir);float t=asin(clamp(d.y,-1.,1.)),a=atan(d.z,d.x)*.15915494+.5;gl_FragColor=vec4(textureLod(tSky,vec2(a,sqrt(max((t+.07)/1.64,0.))),0.).rgb+uSunCol*6.*smoothstep(.99990,.99997,dot(d,uSunDir))*(1.-uNight)*step(-.012,uSunDir.y),1.);}' });
     this.panoFree = () => { rt.dispose(); g.dispose(); m.dispose(); this.mesh.material.dispose(); };
   }
-  setShadowExtent(e) { this.extent = e; const c = this.sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 700; c.updateProjectionMatrix(); }
+  setShadowExtent(e) { this.extent = e; const c = this.sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 1 + REACH; c.updateProjectionMatrix(); this.sun.shadow.bias = shadowBias(e, this.sun.shadow.mapSize.x, REACH); }
+  setFarBias() { const f = this.far.shadow; f.bias = shadowBias(this.cfg.farHalf, f.mapSize.x, f.camera.far - f.camera.near, 0.75); }
   setTime(h) {
     this.time = ((h % 24) + 24) % 24; const F = this.cfg, KEYS = F.keys, d = F.sun(this.time, this.sunDir);
     const e = Math.asin(d.y) * 57.2958; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1].e < e) i++;
@@ -101,7 +80,7 @@ export class Sky {
   farSize(n) { return Math.round(Math.min(4096, n || 512) * (this.cfg.farRes || 1) / 8) * 8; } // a wider map gets more points, so it stays as sharp
   aim(l) { l.position.copy(this.lightDir).multiplyScalar(Math.max(400, this.cfg.farHalf * 1.4)); const [x, z] = this.cfg.farAt || [0, 0]; l.target.position.set(x, 20, z); l.position.add(l.target.position); l.updateMatrixWorld(); l.target.updateMatrixWorld(); }
   // Shadow settings can change while the world runs: size and reach of the near map, how often its cached part is renewed, softness.
-  setQuality(q) { const s = this.sun.shadow, n = q.shadow || 512, S = this.shadows; S.every = q.shadowEvery || 4; s.radius = q.shadowTaps === 1 ? 0.5 : 2.2; if (s.mapSize.x === n && this.extent === q.shadowExtent) return; s.mapSize.setScalar(n); this.far.shadow.mapSize.setScalar(this.farSize(n)); this.setShadowExtent(q.shadowExtent || 120); S.resize(); }
+  setQuality(q) { const s = this.sun.shadow, n = q.shadow || 512, S = this.shadows; S.every = q.shadowEvery || 4; s.radius = q.shadowTaps === 1 ? 0.5 : 2.2; if (s.mapSize.x === n && this.extent === q.shadowExtent) return; s.mapSize.setScalar(n); this.far.shadow.mapSize.setScalar(this.farSize(n)); this.setFarBias(); this.setShadowExtent(q.shadowExtent || 120); S.resize(); }
   // Image-based light for the whole day is prefiltered once; while time passes two entries are mixed into one fixed texture.
   // (Handing Three.js a new environment texture makes it re-check every material's program, which is a visible hitch.)
   bakeEnvironment() {

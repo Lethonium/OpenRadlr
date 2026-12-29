@@ -1,4 +1,4 @@
-// Close-up ground of the bay, baked like a scan (the technique of the crater): needles, straw, stones, shells and seagrass ribbons are laid out
+// Close-up ground of the bay, baked like a scan: needles, straw, stones, shells and seagrass ribbons are laid out
 // one by one on a 1.6 m tile and drawn from above with depth. Colour and height come from that picture, slope and occlusion from the height.
 import * as THREE from '../../../lib/three.module.min.js';
 import { FullScreenQuad } from '../../../lib/addons/postprocessing/Pass.js';

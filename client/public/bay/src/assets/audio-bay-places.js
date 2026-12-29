@@ -1,5 +1,5 @@
 // Recordings of the other islands' places: running water, a kestrel, the farm's wind pump, the charcoal stack, and hands that clap. Same rules as audio-bank.js: every recipe is a
-// generator that yields often and returns one Track. The birds of the wood are borrowed from the crater, the gulls of the colony from the bay.
+// generator that yields often and returns one Track. The birds of the wood come from the shared bank (audio-bank.js), the gulls of the colony from the bay.
 import { rng } from '../core/noise.js';
 import { R, Track, bubble, bump, grains, hiss, level, lift, periodicMod, spectral, strike, whistle } from './audio-dsp.js';
 import { iron, rec, slip, thud, wood } from './audio-game.js';
@@ -41,5 +41,5 @@ function clap(T, r) {
 /** [variants, recipe] */
 export const PLACE_SHOTS = { kestrel: [4, rec(1.7, 0.15, kestrel, { sr: MID })], pump: [5, rec(1.8, 0.13, pump, { sr: DIM })], ember: [6, rec(1.3, 0.12, ember, { sr: DIM })], clap: [6, rec(0.16, 0.12, clap, { sr: MID })] };
 export const PLACE_BEDS = { trickle };
-/** Which birds sing in the wood, and how many recordings of each are taken over from the crater. */
+/** Which birds sing in the wood, and how many recordings of each are taken from the shared bank. */
 export const WOOD_BIRDS = new Map([['chaffinch', 3], ['tit', 3], ['blackbird', 3], ['woodpecker', 2]]);

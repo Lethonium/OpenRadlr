@@ -3,10 +3,9 @@ import * as THREE from '../../lib/three.module.min.js';
 import { clamp } from '../core/noise.js';
 import { summerGeometry, INDEX } from './character-summer-body.js';
 import { summerMaterial } from './character-summer-material.js';
-import { teach, VIEWS, looks, MODES } from './character-summer-acts.js';
+import { teach, VIEWS, looks } from './character-summer-acts.js';
 import { createTrowel, createNeedle, createNotebook, createNet, Rope } from './character-summer-props.js';
 import { V, Q, B, sideBone, BONES } from './character-rig.js'; import { tailBones, Sway } from './character-hair.js';
-export { MODES as SUMMER_MODES };
 // Colours as in the winter looks: jacket = shirt, trousers = shorts, boots = shoes.
 export const SUMMER_LOOKS = [
   { jacket: '#c0cbd1', hat: '#d0ac68', band: '#2a3950', trousers: '#8f7d5e', pack: '#84704c', towel: '#2f6680', boots: '#34465a', sole: '#d6cfbf', skin: '#d0a286', hair: '#38241a', build: 'm', shirt: 'linen' },
@@ -57,7 +56,5 @@ class Gear {
     if (this.page) { const { fp, tp } = this.page, k = tp.visible && va.pageAt; fp.visible = !!k; if (k) { fp.position.copy(va.pageAt.p); fp.quaternion.copy(va.pageAt.q); fp.scale.copy(tp.scale); } }
   }
   bind(i) { return _v.copy(this.h.BONES[i].p); }
-  // With a headset the line runs from the block to its end in a plain sag, and through the real hand that holds it.
-  vrRope(vr) { const r = this.h.M.rope; if (!r || !this.rope?.mesh.visible) return; const o = (this.vrr ??= { h: [] }); o.a = r.a; o.end = r.end; o.sag = r.sag; o.run = r.run; o.h.length = 0; for (let i = 0; i < r.h.length; i++) o.h.push(vr.line(i, (this.vrh ??= [])[i] ??= new THREE.Vector3())); this.rope.set(o); }
   dispose() { this.clear(); if (this.rope) { this.rope.mesh.removeFromParent(); this.rope.dispose(); } if (this.net) { this.net.removeFromParent(); this.net.userData.free(); } }
 }

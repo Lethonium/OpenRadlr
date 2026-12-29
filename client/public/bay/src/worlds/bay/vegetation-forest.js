@@ -3,11 +3,9 @@ import * as THREE from '../../../lib/three.module.min.js';
 import { rng, clamp, lerp, smoothstep, makeNoise } from '../../core/noise.js';
 import { Levels, sibling } from '../../assets/lod.js';
 import { inTheWay, nearDeck } from './decks.js';
-import { PAGES } from './story.js';
 import { NEAR_LEVELS, OLIVE, CYPRESS, FIG, SPECS, skeleton } from './vegetation-pines.js';
 
 export const SHRUB_NEAR = 46; // metres: ground cover inside, pictures outside
-export const SHRUBS = ['lentisk', 'olive', 'rosemary', 'heather', 'dead', 'spurge', 'palm'];
 const key = (i, j) => i * 4096 + j;
 class Hash { constructor(s) { this.s = s; this.m = new Map(); } add(o) { const k = key(Math.floor(o.x / this.s), Math.floor(o.z / this.s)), a = this.m.get(k); a ? a.push(o) : this.m.set(k, [o]); } near(x, z, R, f) { const s = this.s; for (let i = Math.floor((x - R) / s); i <= Math.floor((x + R) / s); i++) for (let j = Math.floor((z - R) / s); j <= Math.floor((z + R) / s); j++) { const a = this.m.get(key(i, j)); if (a) for (let k = 0; k < a.length; k++) if (f(a[k]) === true) return true; } return false; } }
 export { Hash };
@@ -23,8 +21,11 @@ function seen(hf) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = o + (i + 0.5) * c, z = o + (j + 0.5) * c, h = hf.heightAt(x, z); if (h < 0.5) continue; for (const e of E) { const dx = x - e[0], dz = z - e[2], L = Math.hypot(dx, dz), m = Math.ceil(L / 14); let ok = true; for (let k = 1; k < m; k++) { const t = k / m; if (hf.heightAt(e[0] + dx * t, e[2] + dz * t) > e[1] + (h + 7 - e[1]) * t + 0.5) { ok = false; break; } } if (ok) { S[j * n + i] = 1; break; } } }
   return (x, z) => { const i = clamp(Math.floor((x - o) / c), 0, n - 1), j = clamp(Math.floor((z - o) / c), 0, n - 1); return S[j * n + i]; };
 }
-// The drawings in the logbook are held up against the real view: no tree may stand in front of the place where the captain stood.
-const VIEWS = Object.values(PAGES).map((p) => p.view).filter(Boolean).map((v) => { const dx = v.to[0] - v.x, dz = v.to[2] - v.z, l = Math.hypot(dx, dz) || 1; return [v.x, v.z, dx / l, dz / l]; });
+// Fine views over the bay, kept free of trees: where one stands [x, z] and what one looks at [x, z].
+const VIEWS = [
+  [[-188.5, 138.5], [128, -330]], [[-241, -14], [-126, 168]], [[119, -327], [60, 150]], [[306, 12], [262, -250]],
+  [[424.8, -202.3], [388, -262]], [[552.2, 87.05], [120, 40]], [[120.5, 361], [420, 338]],
+].map(([[x, z], [tx, tz]]) => { const dx = tx - x, dz = tz - z, l = Math.hypot(dx, dz); return [x, z, dx / l, dz / l]; });
 export const inView = (x, z) => VIEWS.some(([a, b, dx, dz]) => { const u = x - a, w = z - b, t = u * dx + w * dz; return Math.hypot(u, w) < 7 || (t > 0 && t < 40 && Math.abs(u * dz - w * dx) < 4 + t * 0.06); });
 export function place(ctx, stones = []) {
   const { layout: L, heightfield: hf, quality } = ctx, free = (x, z, m) => L.isClear(x, z, m, L.OLD_PATHS), isle = (x, z) => x > 380 && (L.onIsle(x, z) || L.onRock(x, z)), // what grew here before the islands is sown exactly as before

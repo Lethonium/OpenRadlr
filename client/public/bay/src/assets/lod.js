@@ -1,22 +1,10 @@
-// Detail levels and culling per render pass, shared by trees, village, dome, terrain and rocks.
+// Detail levels and culling per render pass, shared by trees, buildings, terrain and rocks.
 // Big static meshes are cut into tiles, every tile gets a few simplified versions, and one BatchedMesh per material draws them.
-// Levels picks a version per tile and pass (main view, near shadow, crater-wide shadow, water mirror) without allocating anything.
+// Levels picks a version per tile and pass (main view, near shadow, wide shadow, water mirror) without allocating anything.
 import * as THREE from '../../lib/three.module.min.js';
 export const MAIN = 0, NEAR = 1, FAR = 2, MIRROR = 3;
 // Which pass a camera belongs to. The water announces its mirror camera in ctx.mirror = { camera, crop, on }.
 export function passOf(ctx, cam) { return cam.isOrthographicCamera ? (cam.right > 200 ? FAR : NEAR) : ctx.mirror?.camera === cam ? MIRROR : MAIN; }
-// Three ways to hand a batch to the graphics card. 'multi': one command with many parts (WEBGL_multi_draw), told apart by gl_DrawID.
-// 'mixed': one such command for all shapes that are needed once (told apart by a number at their points, aGeo) and one instanced command for each of the others.
-// 'runs': instanced commands only, which needs nothing beyond plain WebGL 2 but many more commands. For browsers where the first way goes wrong, such as a Quest's.
-// In both the list of instance numbers ends with the place where each run begins, marked by the highest bit; the next bit says "look it up by aGeo".
-export const DRAW = { mode: 'multi', once: null, starts: null, n: null, i: 0, left: 0 };
-{ const C = THREE.ShaderChunk, a = 'int x = i % size;\n\t\tint y = i / size;\n\t\treturn float( texelFetch( batchingIdTexture'; if (!C.batching_pars_vertex.includes(a)) throw new Error('lod: batching_pars_vertex'); C.batching_pars_vertex = C.batching_pars_vertex.replace('#if ! defined( GL_ANGLE_multi_draw )', '#if ! defined( GL_ANGLE_multi_draw ) || defined( LARCH_RUNS )').replace('uniform int _gl_DrawID;', 'uniform int _gl_DrawID;\n\tattribute float aGeo;').replace(a, 'int k = i;\n\t\t#if ! defined( GL_ANGLE_multi_draw ) || defined( LARCH_RUNS )\n\t\tint e = size * size - 1 - i;\n\t\tuint b = texelFetch( batchingIdTexture, ivec2( e % size, e / size ), 0 ).r;\n\t\tif ( b >= 3221225472u ) k = int( b - 3221225472u ) + int( aGeo + .5 );\n\t\telse if ( b >= 2147483648u ) k = int( b - 2147483648u ) + gl_InstanceID;\n\t\t#endif\n\t\tint x = k % size;\n\t\tint y = k / size;\n\t\treturn float( texelFetch( batchingIdTexture'); }
-// Changes the way while the game runs: every batched material is built again.
-export function setDrawMethod(ctx, mode) { if (mode === DRAW.mode) return; DRAW.mode = mode; DRAW.left = 0; const seen = new Set(); for (const S of [ctx.scene, ctx.overlay]) S.traverse((o) => { if (!o.isBatchedMesh) return; for (const m of [o.material, o.customDepthMaterial]) if (m && !seen.has(m)) { seen.add(m); m.needsUpdate = true; } if (o.levels) o.levels.ready = false; }); }
-export function drawMethod(renderer, mode) {
-  DRAW.mode = mode; const X = renderer.extensions, gl = renderer.getContext(); if (X.larch) return; X.larch = true; const has = X.has.bind(X), get = X.get.bind(X), ext = get('WEBGL_multi_draw'), one = gl.drawElements.bind(gl), src = gl.shaderSource.bind(gl); gl.shaderSource = (h, t) => src(h, DRAW.mode === 'multi' ? t : t.replace('#version 300 es', '#version 300 es\n#define LARCH_RUNS 1')); X.has = (n) => (n === 'WEBGL_multi_draw' && DRAW.mode !== 'multi' ? false : has(n)); X.get = (n) => (n === 'WEBGL_multi_draw' && DRAW.mode !== 'multi' ? null : get(n));
-  gl.drawElements = (m, c, t, o) => { if (DRAW.left > 0 && c === 0) { DRAW.i++; DRAW.left--; return; } if (DRAW.left > 0) { const i = DRAW.i++; DRAW.left--; if (DRAW.starts[i] === o) { const n = DRAW.n[i], L = DRAW.once; if (n < 0) { let k = 0; for (let j = 0; j < L.on; j++) k += L.oc[j]; renderer.info.render.triangles += (k - c) / 3; ext.multiDrawElementsWEBGL(m, L.oc, 0, t, L.os, 0, L.on); return; } renderer.info.render.triangles += (n - 1) * c / 3; gl.drawElementsInstanced(m, c, t, o, n); return; } DRAW.left = 0; } one(m, c, t, o); };
-}
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _s = new THREE.Sphere(), PL = new Float64Array(24);
 function planes(ctx, cam, pass, world) {
   _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (pass === MIRROR && ctx.mirror.crop) _m.premultiply(ctx.mirror.crop); if (world) _m.multiply(world); const e = _m.elements;
@@ -35,7 +23,7 @@ export class Levels {
     this.shift = [[1, 0, 1e9], shift.near || [1, 0, 1e9], shift.far || [1, 9, 1e9], shift.mirror || [2.5, 1, 1e9]];
     this.start = Int32Array.from(mesh._geometryInfo, (g) => g.start); this.count = Int32Array.from(mesh._geometryInfo, (g) => g.count); this.bytes = mesh.geometry.index.array.BYTES_PER_ELEMENT;
     this.c = new Float32Array(n * 4); for (let i = 0; i < n; i++) this.place(i); this.d = new Float32Array(n).fill(1e9); this.lod = new Int8Array(n); this.old = new Int8Array(n); this.t = new Float32Array(n).fill(1);
-    const geos = mesh._geometryInfo.length, S = Math.ceil(Math.sqrt(cap * 2 + geos)); this.cap = cap; if ((DRAW.mode !== 'multi' || ctx.quality.lean) && !mesh.geometry.attributes.aGeo) { const A = new Uint16Array(mesh.geometry.attributes.position.count); mesh._geometryInfo.forEach((g, i) => A.fill(i, g.vertexStart, g.vertexStart + g.vertexCount)); mesh.geometry.setAttribute('aGeo', new THREE.BufferAttribute(A, 1)); } this.lists = [0, 1, 2, 3].map(() => { const tex = new THREE.DataTexture(new Uint32Array(S * S), S, S, THREE.RedIntegerFormat, THREE.UnsignedIntType); tex.needsUpdate = true; return { starts: new Int32Array(cap), counts: new Int32Array(cap), n: 0, tex, r: 0 }; });
+    const S = Math.ceil(Math.sqrt(cap)); this.lists = [0, 1, 2, 3].map(() => { const tex = new THREE.DataTexture(new Uint32Array(S * S), S, S, THREE.RedIntegerFormat, THREE.UnsignedIntType); tex.needsUpdate = true; return { starts: new Int32Array(cap), counts: new Int32Array(cap), n: 0, tex }; });
     mesh._indirectTexture.dispose(); this.use(MAIN); this.key = new Int32Array(cap); this.next = new Int32Array(cap); this.tmp = [new Int32Array(cap), new Uint32Array(cap)]; this.eye = new THREE.Vector3(1e9, 0, 0); this.view = new Float64Array(6);
     mesh.frustumCulled = false; mesh.perObjectFrustumCulled = false; mesh.sortObjects = false; mesh.onBeforeRender = (r, sc, cam) => this.draw(cam); const free = mesh.dispose; mesh.dispose = () => { for (const l of this.lists) l.tex.dispose(); free.call(mesh); };
   }
@@ -63,26 +51,12 @@ export class Levels {
     }
     // near to far in steps of two metres, by a bucket sort
     const D = L.tex.image.data, N = this.next, B = near ? BUCKETS : 1; let same = m === L.n, w = 0; if (near) { const K = this.key; head.fill(-1); for (let j = m - 1; j >= 0; j--) { const b = Math.min(BUCKETS - 1, K[j] >> 1); N[j] = head[b]; head[b] = j; } } else { head[0] = m ? 0 : -1; for (let j = 0; j < m; j++) N[j] = j + 1 < m ? j + 1 : -1; }
-    if (DRAW.mode !== 'multi') { // the same list, shape by shape; shapes in the order in which the nearest of them comes
-      const R = (this.runOf ??= new Int32Array(start.length).fill(-1)), P = (L.rs ??= new Int32Array(start.length + 1)), Z = (L.rc ??= new Int32Array(start.length + 1)), I = (L.rn ??= new Int32Array(start.length + 1)), A = (this.runAt ??= new Int32Array(start.length)); let r = 0, at = 0;
-      for (let b = 0; b < B; b++) for (let j = head[b]; j >= 0; j = N[j]) { const g = ks[j]; let q = R[g]; if (q < 0) { q = R[g] = r++; P[q] = start[g] * bytes; Z[q] = count[g]; I[q] = 0; } I[q]++; } if (r !== L.r) same = false;
-      if (DRAW.mode === 'mixed') { this.collectMixed(L, ks, kv, B, m, r, start, count, bytes); return; }
-      for (let q = 0; q < r; q++) { A[q] = at; const e = D.length - 1 - q, v = (at | 0x80000000) >>> 0; if (D[e] !== v) { D[e] = v; same = false; } at += I[q]; } for (let q = r; q < L.r; q++) if (D.length - 1 - q >= m) D[D.length - 1 - q] = 0;
-      for (let b = 0; b < B; b++) for (let j = head[b]; j >= 0; j = N[j]) { const v = kv[j], w = A[R[ks[j]]]++; if (D[w] !== v) { D[w] = v; same = false; } } for (let j = 0; j < m; j++) R[ks[j]] = -1; L.r = r; L.n = m; if (!same) { L.tex.needsUpdate = true; L.dirty = true; } return;
-    } if (L.r) { for (let q = 0; q < L.r; q++) if (D.length - 1 - q >= m) D[D.length - 1 - q] = 0; L.r = 0; same = false; }
     for (let b = 0; b < B; b++) for (let j = head[b]; j >= 0; j = N[j]) { const v = kv[j], g = ks[j]; if (D[w] !== v) { D[w] = v; same = false; } L.starts[w] = start[g] * bytes; L.counts[w++] = count[g]; }
     L.n = m; if (!same) { L.tex.needsUpdate = true; L.dirty = true; }
   }
-  // R: shape -> number of its run. Shapes with one instance go into one common command, their numbers are written behind the list by shape.
-  collectMixed(L, ks, kv, B, m, r, start, count, bytes) {
-    const D = L.tex.image.data, N = this.next, R = this.runOf, I = L.rn, P = L.rs, Z = L.rc, A = this.runAt, G = start.length, off = this.cap, os = (L.os ??= new Int32Array(G)), oc = (L.oc ??= new Int32Array(G)), I0 = (this.i0 ??= new Int32Array(G)); let dirty = false, on = 0, w = 0, at = 0; const put = (k, v) => { if (D[k] !== v) { D[k] = v; dirty = true; } };
-    for (let q = 0; q < r; q++) I0[q] = I[q]; let runs = 1; for (let q = 0; q < r; q++) if (I0[q] > 1) { A[q] = at; at += I0[q]; } for (let b = 0; b < B; b++) for (let j = head[b]; j >= 0; j = N[j]) { const g = ks[j], q = R[g]; if (I0[q] === 1) { put(off + g, kv[j]); os[on] = start[g] * bytes; oc[on++] = count[g]; } else put(A[q]++, kv[j]); }
-    const E = D.length - 1; put(E, (off | 0xC0000000) >>> 0); const seen = (this.seen ??= new Uint8Array(G)); for (let b = 0; b < B; b++) for (let j = head[b]; j >= 0; j = N[j]) { const g = ks[j], q = R[g]; if (I0[q] === 1 || seen[g]) continue; seen[g] = 1; this.ps ??= new Int32Array(G); this.ps[runs - 1] = g; put(E - runs, ((A[q] - I0[q]) | 0x80000000) >>> 0); this.pn ??= new Int32Array(G); this.pn[runs - 1] = I0[q]; runs++; }
-    for (let k = 1; k < runs; k++) { const g = this.ps[k - 1]; seen[g] = 0; P[k] = start[g] * bytes; Z[k] = count[g]; I[k] = this.pn[k - 1]; } P[0] = on ? os[0] : 0; Z[0] = on ? oc[0] : 0; I[0] = -1; for (let j = 0; j < m; j++) R[ks[j]] = -1; void w; L.on = on; L.r = on || runs > 1 ? runs : 0; if (!on && runs > 1) { P[0] = P[1]; Z[0] = 0; } L.n = m; if (dirty) { L.tex.needsUpdate = true; L.dirty = true; }
-  }
-  use(pass) { const L = this.lists[pass], M = this.mesh; if (DRAW.mode !== 'multi' && L.rs) { DRAW.once = L; M._multiDrawStarts = DRAW.starts = L.rs; M._multiDrawCounts = L.rc; M._multiDrawCount = DRAW.left = L.r; M._indirectTexture = L.tex; DRAW.n = L.rn; DRAW.i = 0; return; } M._multiDrawStarts = L.starts; M._multiDrawCounts = L.counts; M._multiDrawCount = L.n; M._indirectTexture = L.tex; }
+  use(pass) { const L = this.lists[pass], M = this.mesh; M._multiDrawStarts = L.starts; M._multiDrawCounts = L.counts; M._multiDrawCount = L.n; M._indirectTexture = L.tex; }
   draw(cam) {
-    const pass = passOf(this.ctx, cam), e = cam.matrixWorld.elements, v = this.view; let ok = pass === MAIN && this.ready; if (ok && !this.ctx.pipeline?.eyes && (v[0] !== e[12] || v[1] !== e[13] || v[2] !== e[14] || v[3] !== e[8] || v[4] !== e[9] || v[5] !== e[10])) ok = false;
+    const pass = passOf(this.ctx, cam), e = cam.matrixWorld.elements, v = this.view; let ok = pass === MAIN && this.ready; if (ok && (v[0] !== e[12] || v[1] !== e[13] || v[2] !== e[14] || v[3] !== e[8] || v[4] !== e[9] || v[5] !== e[10])) ok = false;
     if (!ok) this.collect(pass, cam); if (this.fadeFrame) this.fadeFrame.value = this.ctx.pipeline?.taa ? this.ctx.pipeline.frameN % 32 : 0; this.use(pass);
   }
 }
@@ -151,47 +125,6 @@ export function sibling(of, instances, material = of.material) {
 }
 // A second material with the same shader. Batched and plain meshes must not share one: three.js would look the program up again at every switch.
 export function twin(m) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; if (m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey) c.customProgramCacheKey = m.customProgramCacheKey; c.userData = { ...m.userData }; return c; }
-// Instances of a small part, merged into one mesh and cut into tiles.
-export function mergeInstances(im) {
-  const g = im.geometry, n = im.count, P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index.array, nv = P.length / 3, p = new Float32Array(n * nv * 3), q = new Float32Array(n * nv * 3), ix = new Uint32Array(n * I.length), M = new THREE.Matrix4(), R = new THREE.Matrix3();
-  for (let i = 0; i < n; i++) { im.getMatrixAt(i, M); R.getNormalMatrix(M); for (let k = 0; k < nv; k++) { const o = (i * nv + k) * 3; _v.fromArray(P, k * 3).applyMatrix4(M).toArray(p, o); _v.fromArray(N, k * 3).applyMatrix3(R).normalize().toArray(q, o); } for (let k = 0; k < I.length; k++) ix[i * I.length + k] = I[k] + i * nv; }
-  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(p, 3)); o.setAttribute('normal', new THREE.BufferAttribute(q, 3)); o.setIndex(new THREE.BufferAttribute(ix, 1)); return o;
-}
 export const DEPTH = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 export const grid = (s) => (x, y, z) => (Math.floor(x / s) + 512) * 1024 + Math.floor(z / s) + 512;
 
-// ---------- terrain ----------
-// Re-tiles the finished crater ground, columns, far range and boulders (terrain.js is left as it is). The ground is a right-triangulated
-// network on the 1024 grid of the heightfield, so coarser levels are the same network cut off at a larger error. Tile edges keep every point,
-// so that levels can meet; the last level drops that too and is only used by passes that draw all tiles with it (mirror, crater-wide shadow).
-export function terrainLevels(ctx, root) {
-  const key = (m) => m.material?.customProgramCacheKey?.() || '', all = root.children.filter((o) => o.isMesh && !o.isBatchedMesh), of = (k) => all.filter((o) => key(o) === k && o.name !== 'depth'), out = [], drop = [], add = (b, ro, cast) => { b.renderOrder = ro; b.castShadow = cast; b.customDepthMaterial = depth; b.name ||= 'ground'; root.add(b); out.push(b.levels); }, depth = DEPTH();
-  const land = of('terrain-ground'), bed = of('terrain-bed'), col = of('terrain-column'), far = of('terrain-far'), hero = all.filter((o) => o.name === 'hero-boulder'), rocks = root.children.find((o) => o.isBatchedMesh);
-  const T = land.length ? groundTiles(ctx, [...land, ...bed]) : null; if (T) {
-    for (const [k, meshes, cast] of [['land', land, true], ['bed', bed, false]]) { const it = T.filter((t) => t[k][0]); if (!it.length) continue; add(batch(ctx, it.map((t) => ({ levels: t[k] })), meshes[0].material, { name: `ground-${k}`, dist: [62, 135, 1e9, 1e9], shift: { near: [1.6, 1, 1e9], far: [1, 9, 1e9], mirror: k === 'bed' ? [1, 0, -1] : [1, 9, 1e9] } }), 2, cast); }
-    drop.push(...land, ...bed); }
-  if (col.length) { const it = col.flatMap((m) => split(m.geometry, grid(36))).map((g) => ({ levels: [g, simplify(g, 1.15, { hard: 0.35 })] })); add(batch(ctx, it, col[0].material, { name: 'ground-columns', dist: [1e9, 1e9], shift: { near: [1, 0, 1e9], far: [1, 9, 1e9], mirror: [1, 1, 1e9] } }), 2, true); drop.push(...col); }
-  if (far.length) { const g = far[0].geometry, it = split(g, (x, y, z) => Math.floor((Math.atan2(x, z) / (Math.PI * 2) + 0.5) * 20)).map((q) => ({ levels: [q] })), b = batch(ctx, it, far[0].material, { name: 'ground-range', dist: [1e9] }); add(b, 3, false); b.receiveShadow = false; drop.push(far[0]); }
-  if (rocks && rocks._geometryInfo.length % 4 === 0) { const I = rocks._instanceInfo, n = I.length, ids = I.map((q) => { const s = q.geometryIndex & ~3; return [s, s + 1, s + 2, s + 3]; }), size = new Float32Array(n), v = new THREE.Vector3(); for (let i = 0; i < n; i++) { rocks.getMatrixAt(i, _m); size[i] = v.setFromMatrixColumn(_m, 0).length(); }
-    rocks.customDepthMaterial = depth; new Levels(ctx, rocks, ids, { dist: [11, 38, 120, 420], scale: size, centre: true, shift: { near: [2, 1, 1e9], far: [1, 9, 1e9], mirror: [3, 2, 140] }, cull: (i, d, p) => (p === FAR ? size[i] < 0.9 : p === NEAR ? size[i] < 0.3 && d * size[i] > 22 : false) }); for (let i = 0; i < n; i++) rocks.setVisibleAt(i, true); out.push(rocks.levels); }
-  if (hero.length) { const it = hero.map((m) => { m.updateMatrix(); const g = bake(m.geometry, m.matrix); return { levels: [g, simplify(g, 0.16, { hard: 0.2 }), simplify(g, 0.5, { hard: 0 })] }; }), b = batch(ctx, it, hero[0].material, { name: 'hero-boulders', dist: [9, 40, 1e9], shift: { near: [2, 1, 1e9], far: [1, 9, 1e9], mirror: [3, 1, 1e9] } }); add(b, 0, true); drop.push(...hero); }
-  for (const o of root.children.slice()) if (drop.includes(o) || (o.name === 'depth' && drop.some((d) => d.geometry === o.geometry))) { root.remove(o); o.geometry.dispose(); if (o.name === 'depth') o.material.dispose(); }
-  return { update: (dt) => { for (const l of out) l.update(dt); }, levels: out };
-}
-function groundTiles(ctx, meshes) {
-  const hf = ctx.heightfield, S = 1025, G = 1024, H0 = -260, cell = hf.cell, own = new Int32Array(S * S).fill(-1), vm = [], vi = []; let tris = 0;
-  meshes.forEach((m, k) => { const P = m.geometry.attributes.position.array; tris += m.geometry.index.count / 3; for (let i = 0; i < P.length / 3; i++) { const x = (P[i * 3] - H0) / cell, z = (P[i * 3 + 2] - H0) / cell, a = Math.round(x), b = Math.round(z); if (Math.abs(x - a) + Math.abs(z - b) > 0.02) { vm.length = 0; return; } const n = b * S + a; if (own[n] < 0) { own[n] = vm.length; vm.push(k); vi.push(i); } } });
-  if (!vm.length) { console.warn('lod: the ground is not on the height grid, left as it is'); return null; }
-  for (let j = 0; j < S; j++) { const a = j * S + G; if (own[a] < 0) own[a] = own[a - 1]; } for (let i = 0; i < S; i++) { const a = G * S + i; if (own[a] < 0) own[a] = own[a - S]; }
-  const h = new Float32Array(S * S), yOf = (v) => meshes[vm[v]].geometry.attributes.position.array[vi[v] * 3 + 1]; for (let n = 0; n < h.length; n++) if (own[n] >= 0) h[n] = yOf(own[n]);
-  const DEPTH_T = 8, err = new Float32Array(S * S), loose = new Float32Array(S * S), tiles = [], cut = (d, ax, ay, bx, by, cx, cy) => { if (d) { const mx = (ax + bx) >> 1, my = (ay + by) >> 1; cut(d - 1, cx, cy, ax, ay, mx, my); cut(d - 1, bx, by, cx, cy, mx, my); } else tiles.push([ax, ay, bx, by, cx, cy]); }; cut(DEPTH_T, 0, 0, G, G, G, 0); cut(DEPTH_T, G, G, 0, 0, 0, G);
-  const lock = (ax, ay, bx, by) => { const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)), sx = Math.sign(bx - ax), sy = Math.sign(by - ay); for (let i = 0; i <= n; i++) { const k = (ay + sy * i) * S + ax + sx * i; if (own[k] >= 0) err[k] = 1e6; } }; for (const t of tiles) { lock(t[0], t[1], t[2], t[3]); lock(t[2], t[3], t[4], t[5]); lock(t[4], t[5], t[0], t[1]); }
-  const nTri = G * G * 2 - 2, nPar = nTri - G * G; for (let i = nTri - 1; i >= 0; i--) { let id = i + 2, ax = 0, ay = 0, bx = 0, by = 0, cx = 0, cy = 0; if (id & 1) bx = by = cx = G; else ax = ay = cy = G; while ((id >>= 1) > 1) { const mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (id & 1) { bx = ax; by = ay; ax = cx; ay = cy; } else { ax = bx; ay = by; bx = cx; by = cy; } cx = mx; cy = my; }
-    const k = ((ay + by) >> 1) * S + ((ax + bx) >> 1); if (own[k] < 0) continue; let e = Math.max(err[k], Math.abs((h[ay * S + ax] + h[by * S + bx]) / 2 - h[k])); if (i < nPar) e = Math.max(e, err[((ay + cy) >> 1) * S + ((ax + cx) >> 1)], err[((by + cy) >> 1) * S + ((bx + cx) >> 1)]); err[k] = e; let f = Math.abs((h[ay * S + ax] + h[by * S + bx]) / 2 - h[k]); if (i < nPar) f = Math.max(f, loose[((ay + cy) >> 1) * S + ((ax + cx) >> 1)], loose[((by + cy) >> 1) * S + ((bx + cx) >> 1)]); loose[k] = Math.max(loose[k], f); }
-  const attrs = Object.entries(meshes[0].geometry.attributes), at = new Int32Array(vm.length).fill(-1); let sum = 0;
-  const build = (ix) => { if (!ix.length) return null; const vs = [], I = ix.map((v) => { if (at[v] < 0) { at[v] = vs.length; vs.push(v); } return at[v]; }), g = new THREE.BufferGeometry(); for (const v of vs) at[v] = -1; for (const [k, a] of attrs) { const s = a.itemSize, A = new a.array.constructor(vs.length * s); vs.forEach((v, i) => { const b = meshes[vm[v]].geometry.attributes[k].array, o = vi[v] * s; for (let q = 0; q < s; q++) A[i * s + q] = b[o + q]; }); g.setAttribute(k, new THREE.BufferAttribute(A, s, a.normalized)); } g.setIndex(I); return g; };
-  const gone = (x, y) => Math.hypot(H0 + x * cell, H0 + y * cell) > 257, ok = (n) => own[n] >= 0;
-  const res = tiles.map((t) => { const land = [], bed = []; for (const tol of [0, 0.075, 0.17, 0.5]) { const E = tol === 0.5 ? loose : err, L = [], B = []; const walk = (ax, ay, bx, by, cx, cy) => { const mx = (ax + bx) >> 1, my = (ay + by) >> 1, k = my * S + mx; if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && ok(k) && (tol === 0 || E[k] > tol)) { walk(cx, cy, ax, ay, mx, my); walk(bx, by, cx, cy, mx, my); return; } if (gone(ax, ay) && gone(bx, by) && gone(cx, cy)) return; const a = own[ay * S + ax], b = own[by * S + bx], c = own[cy * S + cx]; if (a < 0 || b < 0 || c < 0 || a === b || b === c || a === c) return; if (!tol) sum++; const up = (by - ay) * (cx - ax) - (bx - ax) * (cy - ay) > 0; (Math.max(yOf(a), yOf(b), yOf(c)) < -0.45 ? B : L).push(up ? a : b, up ? b : a, c); }; walk(...t); land.push(build(L)); bed.push(build(B)); }
-    const g = land[0] || bed[0]; if (!g) return null; const box = new THREE.Box3(); for (const q of [land[0], bed[0]]) if (q) { q.computeBoundingBox(); box.union(q.boundingBox); } const sphere = box.getBoundingSphere(new THREE.Sphere()); for (const q of [...land, ...bed]) if (q) q.boundingSphere = sphere.clone(); for (const l of [land, bed]) for (let i = 1; i < 4; i++) if (!l[0]) l[i] = null; return { land, bed, sphere }; }).filter(Boolean);
-  if (Math.abs(sum - tris) > tris * 0.002) console.warn(`lod: ground has ${tris} triangles, rebuilt ${sum}`); return res;
-}

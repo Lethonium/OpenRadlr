@@ -1,16 +1,13 @@
 import * as THREE from '../../lib/three.module.min.js';
 import { VIEW_M } from '../island/air.js';
 import { Sky } from './sky.js'; import { Pipeline } from './pipeline.js'; import { LeanPipeline, installLean } from './lean.js'; import { getQuality } from './quality.js';
-import { installMipBias } from './mipbias.js'; import { drawMethod } from '../assets/lod.js';
+import { installMipBias } from './mipbias.js';
 import * as noise from './noise.js';
 // def = a world definition (src/worlds/*); heightfield = the ground of its own square; ground = the heights of the whole island (island/ground.js);
 // sea = its water (island/seaLayers.js).
 export function createContext(canvas, qualityName = 'high', def = {}, { heightfield = null, ground = null, sea = null } = {}) {
-  const quality = getQuality(qualityName, null);
-  // A headset wants to be asked for at once: a later request may take the graphics card away for a moment, and everything on it.
-  const context = quality.lean && navigator.xr ? canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false, xrCompatible: true }) || undefined : undefined;
-  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: quality.lean, depth: quality.lean, powerPreference: 'high-performance' });
-  if (quality.lean) { drawMethod(renderer, (/OculusBrowser|Quest \d|Pico/i.test(navigator.userAgent) ? 'mixed' : 'multi')); }
+  const quality = getQuality(qualityName);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.lean, depth: quality.lean, powerPreference: 'high-performance' });
   if (quality.lean) installLean(renderer); if (quality.taa) installMipBias(renderer, Math.log2(quality.scale) - 0.15);
   const scene = new THREE.Scene(), overlay = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.12, VIEW_M);
   const pipeline = new (quality.lean ? LeanPipeline : Pipeline)(renderer, quality), sky = new Sky(renderer, scene, quality, def.sky); if (def.air) pipeline.setAir(def.air);

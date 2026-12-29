@@ -68,9 +68,9 @@ export class WalkHud {
     this.#when("people", [walking, riding], (el) => (el.textContent = `${this.#tn("walk.onFoot", walking)} · ${this.#tn("walk.riding", riding)}`));
   }
 
-  /** @param {"joined" | "lost" | "refused" | null} status shown instead of the people when I am alone here */
+  /** @param {"joined" | "lost" | "refused" | "away" | null} status shown instead of the people when I am alone here */
   status(status) {
-    const text = { lost: "walk.status.lost", refused: "walk.status.refused" }[status];
+    const text = { lost: "walk.status.lost", refused: "walk.status.refused", away: "walk.status.away" }[status];
     this.#when("status", text ?? null, (el) => {
       el.hidden = !text;
       el.textContent = text ? this.#t(text) : "";
@@ -145,6 +145,11 @@ export class WalkHud {
     el.style.top = stick ? `${stick.y}px` : "";
     const k = stick ? Math.min(1, STICK_R / (Math.hypot(stick.dx, stick.dy) || 1)) : 0;
     this.part("knob").style.transform = stick ? `translate(${(stick.dx * k).toFixed(1)}px, ${(stick.dy * k).toFixed(1)}px)` : "";
+  }
+
+  /** @param {boolean} on whether the map or the menu lies over the screen: then its buttons are out of reach, for the Tab key too */
+  behind(on) {
+    this.part("hud").inert = on;
   }
 
   /** Something worth knowing for a moment. @param {string} id `walk.notice.*` @param {Record<string, string>} [values] for its text */

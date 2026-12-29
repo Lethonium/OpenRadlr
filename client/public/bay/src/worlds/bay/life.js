@@ -46,7 +46,7 @@ export async function createWorld(ctx, { parts = {} } = {}) {
       stat.tris = Math.round(sea.main.tris + (sea.near?.tris || 0) + air.main.tris + (air.near?.tris || 0) + bed.herd.main.tris + meadow.tris); stat.cpu += (performance.now() - t0 - stat.cpu) * 0.05;
     },
     dispose() { for (const h of [sea, air, bed.herd]) { h.mesh.dispose(); h.mesh.geometry.dispose(); h.mesh.material.dispose(); } meadow.dispose(); } };
-  // What can be drawn into the logbook: the nearest example to a place (or to the camera), as a point that is reused.
+  // The nearest example to a place (or to the camera), as a point that is reused.
   const point = () => ({ x: 0, y: 0, z: 0 }), pick = (list, far) => { const o = point(); return (p = ctx.camera.position) => { let b = far, hit = false; list((x, y, z) => { const d = Math.hypot(x - p.x, y - p.y, z - p.z); if (d < b) { b = d; hit = true; o.x = x; o.y = y; o.z = z; } }); return hit ? o : null; }; };
   api.subjects = { octopus: pick((f) => shoal.octo.forEach((q) => f(q.x, q.y + 0.08, q.z)), 30), turtle: pick((f) => f(shoal.turtle.x, shoal.turtle.y, shoal.turtle.z), 60), gull: pick((f) => { for (const g of flock.gulls) if (g.sitting) f(g.pos.x, g.pos.y + 0.2, g.pos.z); }, 60), star: pick((f) => { for (const s of bed.stars) f(s[1], s[2] + 0.03, s[3]); }, 20), lizard: pick((f) => { for (const l of flock.lizards) f(l.x, l.y, l.z); }, 20), shag: pick((f) => { for (const s of flock.shags) f(s.x, s.y + 0.5, s.z); }, 60) }; return api;
 }

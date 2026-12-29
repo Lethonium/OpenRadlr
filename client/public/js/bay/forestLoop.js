@@ -14,7 +14,7 @@ export const RING = Object.freeze(FOREST_ROUND.points.slice(0, -1).map(unpaved))
 export const EAST = Object.freeze(points.map(unpaved));
 /** The numbers of the ring's places where the two part, at the gorge's north mouth, and meet again, at the pebble cove. */
 export const [PARTS, MEETS] = [leaves, joins].map((s) => FOREST_ROUND.points.findIndex((p) => p.s === s));
-export const MOUTH = RING[PARTS], COVE = RING[MEETS];
+export const COVE = RING[MEETS];
 
 const LAP = measuredLap([...RING.slice(0, PARTS), ...EAST, ...RING.slice(MEETS + 1)]);
 /** `mouth`, `cove`: metres from the landing to them. */

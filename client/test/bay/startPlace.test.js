@@ -3,7 +3,7 @@ import { before, describe, test } from "node:test";
 
 import { onMap, walkPicture } from "../../public/js/bay/bayMap.js";
 import { WALK_STARTS, startPlace, walkStart, walkStartId, travel } from "../../public/js/bay/startPlace.js";
-import { areaAt } from "../../public/bay/src/island/grid.js";
+import { areaAt, GRID } from "../../public/bay/src/island/grid.js";
 import { BIKES } from "../../public/bay/src/worlds/village/plan.js";
 import { LANDING_BIKES } from "../../public/bay/src/worlds/forest/plan.js";
 import { HARBOUR_BIKES } from "../../public/bay/src/worlds/harbour/plan.js";
@@ -13,6 +13,11 @@ import { fieldOf } from "./land.js";
 test("a walk can start at a place on the island", () => {
   assert.deepEqual(startPlace("?at=-2640,1180"), { x: -2640, z: 1180 });
   assert.deepEqual(startPlace("?world=bay&at=-900.5,-400"), { x: -900.5, z: -400 });
+});
+
+test("a start place can be anywhere on the islands' grid, up to its edges", () => {
+  for (const [x, z] of [[GRID.x0 + 1, GRID.z0 + 1], [GRID.x1 - 1, GRID.z1 - 1]]) assert.deepEqual(startPlace(`?at=${x},${z}`), { x, z });
+  for (const [x, z] of [[GRID.x0, 0], [GRID.x1, 0], [0, GRID.z0], [0, GRID.z1]]) assert.equal(startPlace(`?at=${x},${z}`), null, `${x},${z}`);
 });
 
 test("a start place outside the island or not a number is ignored", () => {

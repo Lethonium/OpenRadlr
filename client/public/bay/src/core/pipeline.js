@@ -45,7 +45,7 @@ export class Pipeline {
        if(uFine)for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec2 g=texture2D(tAO,vUv+(vec2(x,y)-.5)*uRes).rg;float k=1./(.02+abs(g.y-z)*e);s+=g.x*k;w+=k;}
        else for(int y=-1;y<=1;y+=2)for(int x=-1;x<=1;x+=2){vec2 g=texture2D(tAO,vUv+vec2(x,y)*uRes*.9).rg;float k=1./(.02+abs(g.y-z)*e);s+=g.x*k;w+=k;}
        c.rgb*=mix(1.,s/w,uAO);}gl_FragColor=vec4(c.rgb,z);}`, { tA: { value: this.A.texture }, tAO: { value: this.ao.texture }, uAO: { value: 1 }, uFine: { value: true }, uRes: { value: new THREE.Vector2() }, tDepth: depth, uNF: NF });
-    // Sunlight scattered in the air, marched through the shadow maps: shafts from the dome struts, trees and windows.
+    // Sunlight scattered in the air, marched through the shadow maps: shafts between trees and through windows.
     this.volQ = fsq(/* glsl */`varying vec2 vUv;varying vec3 vRay;uniform highp sampler2DShadow tN,tF;uniform mat4 uN,uF;uniform vec3 uCam,uSun,uCol;uniform float uFr,uAmt,uDust,uSteps;uniform vec3 uAir;${IGN}${LZ}
       float lit(vec3 p){vec3 c=(uN*vec4(p,1.)).xyz;if(all(lessThan(abs(c.xy-.5),vec2(.47))))return textureLod(tN,vec3(c.xy,c.z-.0012),0.);c=(uF*vec4(p,1.)).xyz;if(any(greaterThan(abs(c.xy-.5),vec2(.499))))return 1.;return textureLod(tF,vec3(c.xy,c.z-.0016),0.);}
       void main(){vec3 P=uCam+vRay*lz(vUv);if(P.y<0.)P=mix(uCam,P,uCam.y/(uCam.y-P.y));vec3 D=P-uCam;float L=min(length(D),300.);D=normalize(D);

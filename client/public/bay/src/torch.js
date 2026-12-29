@@ -25,12 +25,12 @@ export class Lights {
     let B = this.beams.get(P); if (!B) this.beams.set(P, (B = { k: 0, kind: 'head', pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), yaw: 0, pitch: 0 })); const w = this.want(P); if (w) B.kind = w; B.k += ((w ? 1 : 0) - B.k) * (1 - Math.exp(-14 * dt)); if (B.k < 0.004) B.k = 0;
     const hand = P.lampOn && !P.bike && !P.held && !P.boat, busy = P.trans; if (hand && !busy && !P.rig.held) P.rig.setHeld?.((P.torch ??= torchModel(this.W.ctx))); const mine = P.torch && P.rig.held === P.torch; if (mine && !hand && P.torchK < 0.05) P.rig.setHeld(null);
     P.torchK = (P.torchK || 0) + ((hand && mine && !busy ? 1 : 0) - (P.torchK || 0)) * (1 - Math.exp(-9 * dt)); const off = clamp(wrap(P.camYaw - P.yaw), -1.15, 1.15), tilt = clamp(P.camPitch, -0.9, 0.75); B.yaw += (off - B.yaw) * (1 - Math.exp(-12 * dt)); B.pitch += (tilt - B.pitch) * (1 - Math.exp(-12 * dt));
-    if (hand && !busy && P.mode === 'stand' && !P.rig.vr) { const over = wrap(P.camYaw - P.yaw); if (Math.abs(over) > 1.05) P.yaw += (over - Math.sign(over) * 1.05) * (1 - Math.exp(-5 * dt)); } // whoever looks behind with a torch turns round
+    if (hand && !busy && P.mode === 'stand') { const over = wrap(P.camYaw - P.yaw); if (Math.abs(over) > 1.05) P.yaw += (over - Math.sign(over) * 1.05) * (1 - Math.exp(-5 * dt)); } // whoever looks behind with a torch turns round
     P.rig.setState?.({ torch: P.torchK > 0.002 ? { k: P.torchK, yaw: B.yaw, pitch: B.pitch } : null }); if (P.torch) P.torch.lit.value = B.kind === 'torch' ? B.k : 0;
     if (P.bike) P.bike.model.lit.value = w === 'bike' ? clamp(0.25 + P.speed / 3) : 0;
   }
   aim(P, B, cam) { // start and direction for the view through `cam`
-    if (P.rig.vr && B.kind === 'torch' && P.rig.vrBeam(B.pos, B.dir)) return; if (P.rig.vr && B.kind === 'head' && P.rig.vrGaze(B.pos, B.dir)) return; const own = !P.rig.vr && P.wasFp && cam && P.cam === cam; if (B.kind === 'bike' && P.bike) { const m = P.bike.model; m.object.updateWorldMatrix(true, true); m.lens.getWorldPosition(B.pos); B.dir.set(0, -0.10, -1).applyQuaternion(m.lens.getWorldQuaternion(_q)).normalize(); return; }
+    const own = P.wasFp && cam && P.cam === cam; if (B.kind === 'bike' && P.bike) { const m = P.bike.model; m.object.updateWorldMatrix(true, true); m.lens.getWorldPosition(B.pos); B.dir.set(0, -0.10, -1).applyQuaternion(m.lens.getWorldQuaternion(_q)).normalize(); return; }
     if (own || B.kind === 'head') { if (own) { B.pos.copy(cam.position); cam.getWorldDirection(B.dir); if (B.kind === 'torch') B.pos.add(_p.set(0.17, -0.17, -0.82).applyQuaternion(cam.quaternion)); return; } P.rig.head.getWorldPosition(B.pos); _e.set(P.camPitch, P.camYaw, 0); B.dir.set(0, 0, -1).applyEuler(_e); return; }
     if (P.torch?.parent) { P.torch.lens.getWorldPosition(B.pos); if (B.pos.distanceToSquared(P.pos) > 9) B.pos.copy(P.pos).setY(P.pos.y + 1.05); } _e.set(P.camPitch * 0.9 - 0.03, P.yaw + B.yaw, 0); B.dir.set(0, 0, -1).applyEuler(_e);
   }
@@ -39,7 +39,7 @@ export class Lights {
     const W = this.W, near = W.players.length > 1 ? [P, ...W.players.filter((Q) => Q !== P)] : [P], night = W.ctx.sky.night; let wet = null;
     for (let i = 0; i < 2; i++) { const Q = near[i], L = this.L[i], C = this.cones[i], B = Q && this.beams.get(Q); if (!B || B.k === 0) { L.intensity = 0; C.visible = false; continue; } this.aim(Q, B, cam); const S = LAMP[B.kind], g = Q.bike ? clamp(0.35 + Q.speed / 3.5) : 1; if (i === 0) wet = B;
       L.color.set(S.color); L.intensity = Q.under ? 0 : S.power * B.k * g * lerp(0.5, 1, smoothstep(0, 0.4, night)); L.distance = S.reach; L.angle = S.angle; L.penumbra = S.soft; L.position.copy(B.pos).addScaledVector(B.dir, -S.back); L.target.position.copy(B.pos).addScaledVector(B.dir, 6); L.target.updateMatrixWorld();
-      const show = S.len && !Q.under && night > 0.12 && !(Q.wasFp && Q.cam === cam) && !Q.rig.vr; C.visible = !!show; if (show) { C.position.copy(B.pos); C.lookAt(_p.copy(B.pos).sub(B.dir)); const r = Math.tan(S.angle * 0.72) * S.len; C.scale.set(r, r, S.len); C.material.uniforms.uK.value = B.k * g * smoothstep(0.12, 0.6, night); } }
+      const show = S.len && !Q.under && night > 0.12 && !(Q.wasFp && Q.cam === cam); C.visible = !!show; if (show) { C.position.copy(B.pos); C.lookAt(_p.copy(B.pos).sub(B.dir)); const r = Math.tan(S.angle * 0.72) * S.len; C.scale.set(r, r, S.len); C.material.uniforms.uK.value = B.k * g * smoothstep(0.12, 0.6, night); } }
     const D = wet && wet.k > 0.3; W.water?.setLamp?.({ on: !!D, pos: D ? wet.pos : cam.position, dir: D ? wet.dir : cam.getWorldDirection(_d) });
   }
   forget(P) { this.beams.delete(P); if (P.torch) P.rig.setHeld?.(null); P.torch = null; }

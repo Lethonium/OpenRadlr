@@ -9,6 +9,7 @@ import { Lights } from './torch.js';
 import { Pacer } from './core/pacer.js';
 import { release } from './core/release.js';
 import { getQuality } from './core/quality.js';
+import { shares } from './core/shares.js';
 import { AreaHost } from './island/areaHost.js';
 import { AreaLoader } from './island/areaLoader.js';
 import { buildFinished } from './island/buildArea.js';
@@ -61,11 +62,11 @@ export class World {
 
   async make() {
     const def = this.def, stages = [['modules'], ...def.steps, ['people'], ['warm']];
-    const stage = async (i) => { this.stay(); this.o.onStep?.(stages[i][0], i / stages.length); await this.rest(30); };
+    const starts = shares(stages.map(([id]) => id)), stage = async (i) => { this.stay(); this.o.onStep?.(stages[i][0], starts[i]); await this.rest(30); };
     await stage(0);
     const names = Object.keys(def.modules), loaded = await Promise.all(names.map((n) => def.modules[n]()));
     const mods = (this.mods = Object.fromEntries(names.map((n, i) => [n, loaded[i]]))); this.stay();
-    const { detail, veg } = getQuality(this.o.quality, null), loader = (this.loader = new AreaLoader({ detail, veg })), { start } = this.o; loader.helpers = 2;
+    const { detail, veg } = getQuality(this.o.quality), loader = (this.loader = new AreaLoader({ detail, veg })), { start } = this.o; loader.helpers = 2;
     const opened = openGround(loader, { detail, veg }); if (start) for (const id of wantedAreas(start.x, start.z, 0, new Set()).filter((id) => id !== def.id).slice(0, AHEAD)) loader.ahead(id); // after the ground, which everything waits for
     const fields = await opened; loader.helpers = 1; this.stay();
     const ctx = (this.ctx = createContext(this.canvas, this.o.quality, def, fields)); ctx.rim = fields.rim;
@@ -87,7 +88,7 @@ export class World {
     ctx.sky.refreshShadows(); this.lights = new Lights(this); this.movers();
     this.pacer = new Pacer(this.pipe, ctx.quality);
     this.pacer.smaller = () => { if (this.outK < 0.55) return false; this.outK *= 0.75; this.resize(); return true; };
-    this.resize(); await stage(def.steps.length + 2); await this.warmUp();
+    this.resize(); await stage(def.steps.length + 2); await this.warmUp((k) => this.o.onStep?.('warm', starts.at(-1) + (1 - starts.at(-1)) * k));
   }
 
   /** The walls beside the lane that comes over the ridge into the bay. */
@@ -119,18 +120,20 @@ export class World {
   makeBoat(kind, color) { const m = this.mods.boats; return kind === 'sail' ? m.createCatamaran(this.ctx) : m.createCanoe(this.ctx, { color }); }
 
   // Everything that will be met is drawn once behind the loading screen, so no shader or texture has to be prepared later.
-  async warmUp() {
+  /** @param {(share: number) => void} onShare how much of it is done, 0 ... 1: it is the longest step */
+  async warmUp(onShare = () => {}) {
     const c = this.ctx, r = c.renderer, P = this.pipe, cam = this.camera, seen = new Set(), textures = new Set();
     const put = (v) => { if (v?.isTexture && v.image && !v.isRenderTargetTexture && !v.isDataArrayTexture) textures.add(v); };
     this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { if (seen.has(m)) continue; seen.add(m); for (const v of Object.values(m)) put(v); for (const u of Object.values(m.uniforms || {})) put(u?.value); } });
-    let n = 0; for (const t of textures) { try { r.initTexture(t); } catch { /* uploaded on first use */ } if (++n % 6 === 0) await this.rest(); }
+    let n = 0; for (const t of textures) { try { r.initTexture(t); } catch { /* uploaded on first use */ } if (++n % 6 === 0) { onShare(.25 * n / textures.size); await this.rest(); } }
     if (P.lean) P.adopt(this.scene, false);
     r.setRenderTarget(P.lean ? null : P.A);
     try { await Promise.race([r.compileAsync(this.scene, cam), tick(12000)]); } catch (e) { console.warn('warm-up', e.message); }
     this.stay(); r.setRenderTarget(null);
     const hidden = []; this.scene.traverse((o) => { if (!o.visible && !o.isLight && (o.isMesh || o.isPoints || o.isGroup)) hidden.push(o); });
-    this.free = true;
-    for (const [i, [from, to]] of this.def.warmViews.entries()) {
+    this.free = true; const views = this.def.warmViews;
+    for (const [i, [from, to]] of views.entries()) {
+      onShare(.5 + .5 * i / views.length);
       cam.position.set(...from); cam.lookAt(...to); this.frame(1 / 60);
       if (i === 0) { for (const o of hidden) o.visible = true; P.render({ scene: this.scene, camera: cam, overlay: c.overlay, water: this.water, sky: c.sky, time: 0 }); for (const o of hidden) o.visible = false; }
       await this.rest();
@@ -246,7 +249,7 @@ export class World {
   }
   hear(dt) {
     if (!this.audio || !this.heard) return; const P = this.player, cam = this.camera, { x, z } = cam.position; cam.getWorldDirection(_dir);
-    this.audio.update(dt, { listener: { pos: cam.position, forward: _dir, up: cam.up }, mode: P.mode, speed: Math.abs(P.speed || 0), underwater: P.under, trees: this.parts.vegetation?.treesNear?.(x, z, 25) ?? 0.3, wind: this.ctx.uniforms.uGust.value, hour: this.ctx.sky.time, inBoat: !!P.boat, piece: '' });
+    this.audio.update(dt, { listener: { pos: cam.position, forward: _dir, up: cam.up }, mode: P.mode, speed: Math.abs(P.speed || 0), underwater: P.under, trees: this.parts.vegetation?.treesNear?.(x, z, 25) ?? 0.3, wind: this.ctx.uniforms.uGust.value, hour: this.ctx.sky.time, inBoat: !!P.boat });
   }
   setHour(h) { this.ctx.sky.setTime(h); this.pipe.reset = true; }
 

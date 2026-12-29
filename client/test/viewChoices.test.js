@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
-import { hiddenInMode, viewArt, viewSections } from "../public/js/view/viewChoices.js";
+import { hiddenInMode, ISLANDS_WITHOUT, viewArt, viewSections } from "../public/js/view/viewChoices.js";
 import { viewControls } from "../public/js/view/viewControls.js";
 
 const SELECTED = { camera: "chase", layout: "auto", mode: "3d", time: "night", season: "summer", graphics: "auto", fps: "off", maxFps: "60", has3d: true, hasSide: true };
@@ -12,9 +12,9 @@ const section = (list, kind) => list.find((one) => one.kind === kind);
 test("the quick sheet has fewer sections than the page, same order", () => {
   const page = shown(sections(true));
   const sheet = shown(sections(false));
-  assert.deepEqual(page, ["camera", "layout", "mode", "time", "season", "graphics", "fps", "maxFps"]);
+  assert.deepEqual(page, ["camera", "layout", "mode", "minimap", "time", "season", "graphics", "fps", "maxFps"]);
   assert.deepEqual(sheet, page.filter((kind) => sheet.includes(kind)));
-  assert.deepEqual(sheet, ["camera", "mode", "time", "season"]);
+  assert.deepEqual(sheet, ["camera", "mode", "minimap", "time", "season"]);
 });
 
 test("the page marks the chosen frame rate limit", () => {
@@ -37,12 +37,22 @@ test("the side view hides camera and graphics too", () => {
 });
 
 test("hiddenInMode: the flat views hide camera and graphics, Video also time, season and weather", () => {
-  const kinds = ["camera", "graphics", "time", "season", "weather", "videoQuality", "fps"];
+  const kinds = ["camera", "graphics", "time", "season", "weather", "videoQuality", "fps", "minimap"];
   const hidden = (mode) => kinds.filter((kind) => hiddenInMode(kind, mode));
   assert.deepEqual(hidden("3d"), ["videoQuality"]);
-  assert.deepEqual(hidden("map"), ["camera", "graphics", "videoQuality"]);
+  assert.deepEqual(hidden("map"), ["camera", "graphics", "videoQuality", "minimap"]);
   assert.deepEqual(hidden("side"), ["camera", "graphics", "videoQuality"]);
   assert.deepEqual(hidden("video"), ["camera", "graphics", "time", "season", "weather"]);
+});
+
+test("the islands have one season and no weather", () => {
+  assert.deepEqual(shown(sections(true, { ...SELECTED, without: ISLANDS_WITHOUT })), ["mode", "camera", "layout", "minimap", "time", "graphics", "fps", "maxFps"]);
+});
+
+test("the mini map is a switch, and the spin studio has none", () => {
+  const road = section(sections(true, { ...SELECTED, minimap: "on" }), "minimap");
+  assert.deepEqual([road.control, road.value], ["switch", "on"]);
+  assert.equal(section(sections(true, { ...SELECTED, camera: "wide" }, true), "minimap"), undefined);
 });
 
 test("studio has no layout", () => {
