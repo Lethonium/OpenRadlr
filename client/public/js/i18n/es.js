@@ -498,6 +498,8 @@ export default {
   "diagnostics.copied": "Copiado",
   "diagnostics.selectText": "Selecciona el texto de arriba para copiarlo",
   "join.error.noTrainer": "Conecta un rodillo o usa el rodillo simulado.",
+  "join.error.noTrainerBay": "Conecta un rodillo o explora las islas sin él.",
+  "join.error.noTrainerReal": "Conecta primero un rodillo.",
   "join.error.realOnly": "Este servidor solo admite rodillos reales.",
   "join.error.noPaddles": "Este servidor no permite los pulsadores del móvil.",
   "join.error.paddleStudio": "Los pulsadores del móvil sirven para las rutas: elige un camino o usa el rodillo simulado para el estudio.",

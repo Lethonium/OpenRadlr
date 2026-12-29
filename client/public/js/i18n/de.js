@@ -498,6 +498,8 @@ export default {
   "diagnostics.copied": "Kopiert",
   "diagnostics.selectText": "Markiere den Text oben zum Kopieren",
   "join.error.noTrainer": "Verbinde eine Rolle oder nutze die simulierte Rolle.",
+  "join.error.noTrainerBay": "Verbinde eine Rolle oder erkunde die Inseln ohne Trainer.",
+  "join.error.noTrainerReal": "Verbinde zuerst eine Rolle.",
   "join.error.realOnly": "Dieser Server akzeptiert nur echte Rollen.",
   "join.error.noPaddles": "Dieser Server erlaubt keine Handy-Paddles.",
   "join.error.paddleStudio": "Handy-Paddles fahren auf den Strecken: wähle eine Straße oder nutze für das Studio die simulierte Rolle.",

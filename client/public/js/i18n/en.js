@@ -498,6 +498,8 @@ export default {
   "diagnostics.copied": "Copied",
   "diagnostics.selectText": "Select the text above to copy",
   "join.error.noTrainer": "Connect a trainer or use the simulated trainer.",
+  "join.error.noTrainerBay": "Connect a trainer, or explore the islands without one.",
+  "join.error.noTrainerReal": "Connect a trainer first.",
   "join.error.realOnly": "This server only accepts real trainers.",
   "join.error.noPaddles": "This server doesn't allow phone paddles.",
   "join.error.paddleStudio": "Phone paddles ride the routes: pick a road, or use the simulated trainer for the studio.",

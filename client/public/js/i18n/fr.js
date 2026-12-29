@@ -498,6 +498,8 @@ export default {
   "diagnostics.copied": "Copié",
   "diagnostics.selectText": "Sélectionne le texte ci-dessus pour le copier",
   "join.error.noTrainer": "Connecte un home-trainer ou utilise le home-trainer simulé.",
+  "join.error.noTrainerBay": "Connecte un home-trainer ou explore les îles sans home-trainer.",
+  "join.error.noTrainerReal": "Connecte d'abord un home-trainer.",
   "join.error.realOnly": "Ce serveur n'accepte que de vrais home-trainers.",
   "join.error.noPaddles": "Ce serveur n'autorise pas les palettes du téléphone.",
   "join.error.paddleStudio": "Les palettes du téléphone servent sur les parcours : choisis une route, ou utilise le home-trainer simulé pour le studio.",
