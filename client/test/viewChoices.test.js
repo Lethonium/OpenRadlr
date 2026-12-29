@@ -46,7 +46,7 @@ test("hiddenInMode: the flat views hide camera and graphics, Video also time, se
 });
 
 test("the islands have one season and no weather", () => {
-  assert.deepEqual(shown(sections(true, { ...SELECTED, without: ISLANDS_WITHOUT })), ["mode", "camera", "layout", "minimap", "time", "graphics", "fps", "maxFps"]);
+  assert.deepEqual(shown(sections(true, { ...SELECTED, without: ISLANDS_WITHOUT })), ["camera", "layout", "mode", "minimap", "time", "graphics", "fps", "maxFps"]);
 });
 
 test("the mini map is a switch, and the spin studio has none", () => {
