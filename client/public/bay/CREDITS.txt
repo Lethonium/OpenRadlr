@@ -1,8 +1,13 @@
 THE BAY - credits and licences
 
 Scenery, textures, sounds and code of the bay came from a small game that was made with
-Claude (Anthropic); they are computed when the bay loads. The people are the exception:
-their bodies, faces, clothes and movements come from Microsoft Rocketbox.
+Claude (Anthropic). Most of it is computed when the bay loads. Three things are files:
+- ground/*.bin: the heights of the land and where its trees stand, written by OpenRadlr's
+  own tools (make bay-ground).
+- *.jpg: pictures and maps of the islands, made with the game itself.
+- src/avatars/: the people. Their bodies, faces, clothes and movements come from Microsoft
+  Rocketbox (see below).
+How these files are licensed: ASSETS-LICENSE.md in OpenRadlr's repository.
 
 Third-party parts
 -----------------

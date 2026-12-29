@@ -66,7 +66,8 @@ would neither load in time nor fit into a phone.
 ## Consequences
 
 - An area can be finished on its own and replaces its plain form without touching the others.
-- The first visit downloads 5 MB of heights. Each further finished area adds up to that, but only when somebody goes there.
+- `ground/` holds 15 MB. A first visit downloads 9 to 11 MB in all, depending on where it starts, 5 MB of it the bay's own heights; each further
+  finished area adds 0.1 to 1.3 MB, but only when somebody goes near it.
 - Changing the mountain means running its tools one after another: `make bay-mountain bay-climb bay-crossing bay-terraces bay-forest bay-beach bay-lane bay-ground bay-routes`.
 - Changing the bay's shape by a hair moves its trees. `client/test/bay/heightFile.test.js` fails until the files are
   made again.
