@@ -8494,13 +8494,25 @@ body.working-out #paddles {
   outline: none;
 }
 
-.walk-info {
+/* Where I am and the buttons share the top row; what comes and goes stands below them. */
+.walk-top {
   position: absolute;
-  top: calc(var(--gap) + env(safe-area-inset-top));
-  left: calc(var(--gap) + env(safe-area-inset-left));
+  inset: var(--gap);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  gap: 8px;
+}
+
+.walk-top .hud-actions {
+  position: static;
+}
+
+.walk-info {
+  justify-self: start;
   display: grid;
   gap: 2px;
-  max-width: 55%;
   padding: 10px 16px;
 }
 
@@ -8509,23 +8521,31 @@ body.working-out #paddles {
   color: var(--hud-muted);
 }
 
-.walk-notice,
-.walk-prompt {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(420px, calc(100% - 2 * var(--gap)));
+/* A narrow card breaks between the two counts, not inside one. */
+.walk-people span {
+  display: inline-block;
 }
 
 .walk-notice {
-  top: calc(var(--gap) + 84px);
+  grid-column: 1 / -1;
+  justify-self: center;
+  max-width: 420px;
   margin: 0;
   padding: 10px 16px;
   text-align: center;
 }
 
+/* A thumb may land on it. */
+.walk .walk-notice {
+  pointer-events: none;
+}
+
 .walk-prompt {
+  position: absolute;
+  left: 50%;
   bottom: 18%;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100% - 2 * var(--gap)));
   display: flex;
   align-items: center;
   gap: 10px;
@@ -8582,8 +8602,8 @@ body.working-out #paddles {
 
 .walk-sail {
   position: absolute;
-  right: var(--gap);
-  bottom: var(--gap);
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -8628,16 +8648,17 @@ body.working-out #paddles {
 
 .walk[data-device="touch"] .walk-touch {
   position: absolute;
-  right: calc(var(--gap) + env(safe-area-inset-right));
-  bottom: calc(var(--gap) + 24px + env(safe-area-inset-bottom));
+  right: var(--gap);
+  bottom: calc(var(--gap) + 24px);
   display: flex;
   align-items: end;
   gap: 12px;
 }
 
 .walk[data-device="touch"] .walk-sail {
-  bottom: auto;
-  top: calc(var(--gap) + 56px);
+  position: static;
+  grid-column: 1 / -1;
+  justify-self: end;
 }
 
 .walk-emotes {
@@ -8704,7 +8725,7 @@ body.working-out #paddles {
 .walk[data-device="touch"] .walk-stick {
   position: absolute;
   left: 92px;
-  top: calc(100% - 108px - env(safe-area-inset-bottom));
+  top: calc(100% - 108px);
   display: block;
   width: 116px;
   height: 116px;
@@ -8715,7 +8736,9 @@ body.working-out #paddles {
   opacity: 0.8;
 }
 
+/* The thumb's place counts from the edge of the screen, the HUD's from the safe area. */
 .walk[data-device="touch"] .walk-stick.held {
+  margin: calc(-58px - env(safe-area-inset-top)) 0 0 calc(-58px - env(safe-area-inset-left));
   opacity: 1;
 }
 
@@ -8876,12 +8899,22 @@ body.working-out #paddles {
     grid-column: 1 / -1;
   }
 
+  /* The sail beside the notice, clear of the round buttons in the corner. */
   .walk-notice {
-    top: var(--gap);
+    grid-area: 2 / 1;
+    justify-self: end;
+  }
+
+  .walk[data-device="touch"] .walk-sail {
+    grid-area: 2 / 2;
   }
 }
 
 @media (max-width: 640px) {
+  .walk-info {
+    padding-inline: 12px;
+  }
+
   .walk .text-button {
     padding: 0 12px;
   }
