@@ -37,7 +37,7 @@ function riding(slope, fit = undefined) {
   camera.updateMatrixWorld();
   const look = degrees(Math.asin(camera.getWorldDirection(new THREE.Vector3()).y));
   const place = object.worldToLocal(camera.position.clone());
-  return { camera, look, place, view: views.at(-1), object };
+  return { person, camera, look, place, view: views.at(-1), object };
 }
 
 test("on the flat the horizon is well inside the picture", () => {
@@ -54,6 +54,20 @@ for (const slope of [-0.15, -0.08, 0.08, 0.15])
 test("the eyes keep their place over the bars, uphill and downhill", () => {
   const flat = riding(0).place;
   for (const slope of [-0.15, 0.15]) assert.ok(riding(slope).place.distanceTo(flat) < 0.02, `${riding(slope).place.distanceTo(flat).toFixed(2)} m off`);
+});
+
+test("rushing down a drop the eyes stay with the bicycle and do not float up, which would bring the arms into the picture", () => {
+  const { person, object, camera } = riding(0), away = () => object.worldToLocal(camera.position.clone()), flat = away();
+  person.bike.pitch = -0.15;
+  object.rotation.x = -0.15;
+  for (let i = 0; i < 180; i++) {
+    person.pos.add(new THREE.Vector3(0, Math.sin(-0.15), -Math.cos(-0.15)).multiplyScalar(14 / 60));
+    object.position.copy(person.pos);
+    person.pose(1 / 60);
+    person.camera(camera, 1 / 60);
+    object.updateWorldMatrix(true, true);
+    if (i > 60) assert.ok(away().distanceTo(flat) < 0.03, `${away().distanceTo(flat).toFixed(2)} m off after ${i} pictures`);
+  }
 });
 
 test("the bars are in the picture", () => {
