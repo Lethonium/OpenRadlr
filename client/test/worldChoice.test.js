@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 
-import { goCards, goOf, goOnOpening, inWorld, pickForWorld, startCards, worldCards, worldOf, worldsOf } from "../public/js/view/worldChoice.js";
+import { exploringNow, goCards, goOf, goOnOpening, inWorld, pickForWorld, startCards, worldCards, worldOf, worldsOf } from "../public/js/view/worldChoice.js";
 
 const hills = { id: "rolling-hills" };
 const tour = { id: "island-tour" };
@@ -23,7 +23,10 @@ test("a class or a workout is in no world, and neither is nothing", () => {
 });
 
 test("the worlds are a choice only where the server has routes in both", () => {
-  assert.deepEqual(worldsOf(all), [{ id: "main", routes: 2 }, { id: "bay", routes: 2 }]);
+  assert.deepEqual(worldsOf(all), [
+    { id: "main", routes: 2, people: 0 },
+    { id: "bay", routes: 2, people: 0 },
+  ]);
   assert.deepEqual(worldsOf([hills, studio]), []);
   assert.deepEqual(worldsOf([bay, forest]), []);
 });
@@ -64,6 +67,16 @@ test("elsewhere, and on a server without The Bay, there is no going without a tr
 
 test("a world's card says how many routes it has", () => {
   assert.deepEqual(worldCards(worldsOf(all)).map(({ name, hint }) => `${name}: ${hint}`), ["Main Island: 2 routes", "Bay Islands: 2 routes"]);
+});
+
+test("a world's card tells how many people are there, with a trainer or without", () => {
+  const routes = [{ ...hills, players: 0, walkers: 0 }, { ...bay, players: 2, walkers: 3 }, { ...forest, players: 1, walkers: 0 }];
+  assert.deepEqual(worldCards(worldsOf(routes)).map(({ hint }) => hint), ["1 route", "2 routes · 6 people there"]);
+});
+
+test("who is about to explore reads how many already do", () => {
+  assert.equal(exploringNow([{ ...bay, walkers: 2 }, { ...forest, walkers: 1 }, { ...hills, walkers: 5 }]), "3 exploring");
+  assert.equal(exploringNow([bay, forest]), "");
 });
 
 test("every card has its picture", () => {

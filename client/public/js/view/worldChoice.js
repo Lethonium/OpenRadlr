@@ -7,7 +7,7 @@ import { BAY_ROUTE_ID, isBayRoute } from "../bay/bayRoute.js";
 import { WALK_STARTS } from "../bay/startPlace.js";
 import { t, tn } from "../i18n/i18n.js";
 import { drawWhenChanged, element } from "./dom.js";
-import { activityOf, rideCards } from "./startMenu.js";
+import { activityOf, exploringText, rideCards } from "./startMenu.js";
 
 /** @typedef {"main" | "bay"} WorldId */
 /** @typedef {"trainer" | "free"} Go */
@@ -20,9 +20,17 @@ export function worldOf(route) {
 
 export const inWorld = (world, routes) => routes.filter((route) => worldOf(route) === world);
 
+const count = (routes, who) => routes.reduce((sum, route) => sum + (route[who] ?? 0), 0);
+
+/** Who already explores the bay's islands without a trainer: "2 exploring", or empty. */
+export const exploringNow = (routes) => exploringText(count(inWorld("bay", routes), "walkers"));
+
 /** The worlds to choose from; none when the server has routes in only one. */
 export function worldsOf(routes) {
-  const worlds = ["main", "bay"].map((id) => ({ id, routes: rideCards(inWorld(id, routes)).length }));
+  const worlds = ["main", "bay"].map((id) => {
+    const own = inWorld(id, routes);
+    return { id, routes: rideCards(own).length, people: count(own, "players") + count(own, "walkers") };
+  });
   return worlds.every((world) => world.routes > 0) ? worlds : [];
 }
 
@@ -52,7 +60,7 @@ const picture = (name) => `img/choices/${name}.webp`;
 /** @returns {PictureCard[]} from `worldsOf` */
 export function worldCards(worlds) {
   const looks = { main: { name: t("world.main"), picture: picture("mode-3d") }, bay: { name: t("world.bay"), picture: picture("world-bay") } };
-  return worlds.map(({ id, routes }) => ({ id, ...looks[id], hint: tn("world.routes", routes) }));
+  return worlds.map(({ id, routes, people }) => ({ id, ...looks[id], hint: [tn("world.routes", routes), people > 0 ? tn("world.people", people) : ""].filter(Boolean).join(" · ") }));
 }
 
 /** @returns {PictureCard[]} */
