@@ -11,7 +11,7 @@ faq:
   - q: Does it work on an iPhone or iPad?
     a: Not in Safari. The free Bluefy browser adds Web Bluetooth on iOS, so open OpenRadlr there. There is no OpenRadlr iOS app.
   - q: Do I need a trainer to try it?
-    a: No. Choose Simulated trainer on the start screen and set your power with the arrow keys.
+    a: No. Without a trainer you can explore the Bay Islands on foot, by bicycle or by boat, or ride the Main Island with phone paddles.
 ---
 
 # Indoor cycling in your browser
@@ -59,7 +59,7 @@ The trade-offs are real too. A browser game cannot match the graphics of a nativ
 
 ## Try it without a trainer
 
-Choose **Simulated trainer** on the start screen and set your power with the arrow keys. You see the island, the other riders and the bots, and you can try a workout. A power meter on a classic trainer also works, without resistance control. Not sure your trainer fits? See the [list of compatible trainers](/trainers/). Comparing with Zwift and others? The [free Zwift alternative](/free-zwift-alternative/) page has the table.
+Choose **Explore the islands** on the start screen to walk, swim, take a bicycle, a kayak or the catamaran around the Bay Islands. You meet the riders on their routes, and they see you. Or pick **Phone paddles** and tap left and right in turn to ride the Main Island with its riders and bots; paddle rides stay in OpenRadlr, with no Strava upload. A power meter on a classic trainer also works, without resistance control. Not sure your trainer fits? See the [list of compatible trainers](/trainers/). Comparing with Zwift and others? The [free Zwift alternative](/free-zwift-alternative/) page has the table.
 
 ## Your rides stay yours
 

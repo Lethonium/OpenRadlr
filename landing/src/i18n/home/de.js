@@ -95,7 +95,7 @@ export default {
     "Safari auf iOS kann nicht mit Bluetooth-Geräten sprechen. Der kostenlose Browser Bluefy kann es: Öffne die App dort. Chrome oder Edge auf Android, Windows, macOS und ChromeOS funktionieren ohne Umwege.",
   "faq.5.q": "Ich habe keinen Smart-Trainer. Kann ich es trotzdem ausprobieren?",
   "faq.5.a":
-    "Ja. Wähl auf dem Startbildschirm „Simulierte Rolle“ und stell deine Leistung mit den Pfeiltasten ein. Ein Powermeter an einer klassischen Rolle geht auch, nur ohne Widerstandssteuerung.",
+    "Ja. Erkunde die Buchtinseln zu Fuß, mit dem Rad oder mit dem Boot, ganz ohne Rolle, oder fahr auf der Hauptinsel, indem du abwechselnd auf Handy-Paddles tippst. Ein Powermeter an einer klassischen Rolle geht auch, nur ohne Widerstandssteuerung.",
   "faq.6.q": "Wer sind die anderen Fahrer?",
   "faq.6.a":
     "Menschen und Bots, die als Bots gekennzeichnet sind. Die Bots halten die Straßen belebt, wenn wenig los ist, fahren im Windschatten, nehmen an Rennen teil und gehen, sobald mehr Menschen dazukommen.",

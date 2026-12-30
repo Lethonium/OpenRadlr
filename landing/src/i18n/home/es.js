@@ -95,7 +95,7 @@ export default {
     "Safari en iOS no puede hablar con dispositivos Bluetooth. El navegador gratuito Bluefy sí: abre la app ahí. Chrome o Edge en Android, Windows, macOS y ChromeOS funcionan sin más.",
   "faq.5.q": "No tengo un rodillo inteligente. ¿Puedo probarlo igualmente?",
   "faq.5.a":
-    "Sí. Elige «Rodillo simulado» en la pantalla de inicio y ajusta tu potencia con las flechas del teclado. Un medidor de potencia en un rodillo clásico también sirve, sin control de la resistencia.",
+    "Sí. Explora las islas de la bahía a pie, en bici o en barco, sin rodillo, o pedalea en la isla principal tocando los pulsadores del móvil. Un medidor de potencia en un rodillo clásico también sirve, sin control de la resistencia.",
   "faq.6.q": "¿Quiénes son los demás ciclistas?",
   "faq.6.a":
     "Personas y bots marcados como bots. Los bots mantienen las carreteras animadas cuando hay poca gente conectada, se ponen a rueda, compiten y se van según llegan más personas.",

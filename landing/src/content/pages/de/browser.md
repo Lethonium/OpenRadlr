@@ -11,7 +11,7 @@ faq:
   - q: Funktioniert es auf dem iPhone oder iPad?
     a: Nicht in Safari. Der kostenlose Bluefy-Browser bringt Web Bluetooth auf iOS, öffne OpenRadlr also dort. Eine OpenRadlr-App für iOS gibt es nicht.
   - q: Brauche ich einen Trainer, um es auszuprobieren?
-    a: Nein. Wähl auf dem Startbildschirm Simulierte Rolle und stell deine Leistung mit den Pfeiltasten ein.
+    a: Nein. Ohne Rolle kannst du die Buchtinseln zu Fuß, mit dem Rad oder mit dem Boot erkunden oder mit Handy-Paddles auf der Hauptinsel fahren.
 ---
 
 # Indoor Cycling im Browser
@@ -59,7 +59,7 @@ Die Nachteile sind ebenfalls real. Ein Browserspiel erreicht nicht die Grafik ei
 
 ## Ausprobieren ohne Trainer
 
-Wähl auf dem Startbildschirm **Simulierte Rolle** und stell deine Leistung mit den Pfeiltasten ein. Du siehst die Insel, die anderen Fahrer und die Bots und kannst ein Workout ausprobieren. Auch ein Leistungsmesser an einem klassischen Trainer funktioniert, ohne Widerstandssteuerung. Du bist nicht sicher, ob dein Trainer passt? Sieh dir die [Liste kompatibler Smart Trainer](/de/smart-trainer/) an. Du vergleichst mit Zwift und anderen? Die Seite zur [kostenlosen Zwift Alternative](/de/kostenlose-zwift-alternative/) hat die Tabelle.
+Wähl auf dem Startbildschirm **Inseln erkunden**, um zu Fuß, schwimmend, mit dem Fahrrad, dem Kajak oder dem Katamaran durch die Buchtinseln zu ziehen. Unterwegs triffst du die Fahrer auf ihren Strecken, und sie sehen dich. Oder wähl **Handy-Paddles** und tipp abwechselnd links und rechts, um auf der Hauptinsel mit ihren Fahrern und Bots zu fahren; Paddle-Fahrten bleiben in OpenRadlr, ohne Strava-Upload. Auch ein Leistungsmesser an einem klassischen Trainer funktioniert, ohne Widerstandssteuerung. Du bist nicht sicher, ob dein Trainer passt? Sieh dir die [Liste kompatibler Smart Trainer](/de/smart-trainer/) an. Du vergleichst mit Zwift und anderen? Die Seite zur [kostenlosen Zwift Alternative](/de/kostenlose-zwift-alternative/) hat die Tabelle.
 
 ## Deine Fahrten gehören dir
 

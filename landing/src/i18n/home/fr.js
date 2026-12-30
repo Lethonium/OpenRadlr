@@ -95,7 +95,7 @@ export default {
     "Safari sur iOS ne peut pas communiquer avec des appareils Bluetooth. Le navigateur gratuit Bluefy le peut : ouvre l’appli dedans. Chrome ou Edge sur Android, Windows, macOS et ChromeOS fonctionnent directement.",
   "faq.5.q": "Je n’ai pas de home-trainer connecté. Puis-je quand même essayer ?",
   "faq.5.a":
-    "Oui. Choisis « Home-trainer simulé » sur l’écran de départ et règle ta puissance avec les touches fléchées. Un capteur de puissance sur un home-trainer classique marche aussi, sans contrôle de la résistance.",
+    "Oui. Explore les îles de la baie à pied, à vélo ou en bateau, sans home-trainer, ou roule sur l’île principale en tapotant les palettes du téléphone. Un capteur de puissance sur un home-trainer classique marche aussi, sans contrôle de la résistance.",
   "faq.6.q": "Qui sont les autres cyclistes ?",
   "faq.6.a":
     "Des gens, et des bots signalés comme tels. Les bots animent les routes quand peu de monde est en ligne, se mettent dans les roues, font la course, et partent quand d’autres humains arrivent.",

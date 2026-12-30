@@ -11,7 +11,7 @@ faq:
   - q: ¿Funciona en un iPhone o un iPad?
     a: No en Safari. El navegador gratuito Bluefy añade Web Bluetooth en iOS, así que abre OpenRadlr allí. No existe una aplicación de OpenRadlr para iOS.
   - q: ¿Necesito un rodillo para probarlo?
-    a: No. Elige Rodillo simulado en la pantalla de inicio y fija tu potencia con las teclas de flecha.
+    a: No. Sin rodillo puedes explorar las islas de la bahía a pie, en bici o en barco, o pedalear en la isla principal con las pulsadores del móvil.
 ---
 
 # Ciclismo indoor en el navegador
@@ -59,7 +59,7 @@ Los inconvenientes también son reales. Un juego en el navegador no iguala los g
 
 ## Pruébalo sin rodillo
 
-Elige **Rodillo simulado** en la pantalla de inicio y fija tu potencia con las teclas de flecha. Ves la isla, los demás ciclistas y los bots, y puedes probar un entrenamiento. Un medidor de potencia en un rodillo clásico también funciona, sin control de la resistencia. ¿Dudas de que tu rodillo sirva? Mira la [lista de rodillos compatibles](/es/rodillos/). ¿Comparas con Zwift y otros? La página de la [alternativa gratuita a Zwift](/es/alternativa-gratuita-a-zwift/) tiene la tabla.
+Elige **Explorar las islas** en la pantalla de inicio para caminar, nadar o moverte en bici, kayak o catamarán por las islas de la bahía. Te cruzas con los ciclistas en sus rutas, y ellos te ven. O elige **Pulsadores del móvil** y toca izquierda y derecha por turnos para pedalear en la isla principal con sus ciclistas y bots; esas salidas se quedan en OpenRadlr, sin subida a Strava. Un medidor de potencia en un rodillo clásico también funciona, sin control de la resistencia. ¿Dudas de que tu rodillo sirva? Mira la [lista de rodillos compatibles](/es/rodillos/). ¿Comparas con Zwift y otros? La página de la [alternativa gratuita a Zwift](/es/alternativa-gratuita-a-zwift/) tiene la tabla.
 
 ## Tus salidas son tuyas
 

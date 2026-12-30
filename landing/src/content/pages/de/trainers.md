@@ -52,7 +52,7 @@ Wenn die Leistung weiter null anzeigt: Sieh an der LED oder dem Display des Trai
 - **Controller.** Zwift Click, Play und Ride Controller sowie OpenBikeControl-Geräte schalten Gänge, wechseln die Spur und bedienen Menüs. Der Zwift Click v2 ist geprüft; Play und Click v1 sind ungetestet. Koppel sie mit *Controller*.
 - **Puls.** Jeder Bluetooth-Brustgurt funktioniert, und seine Werte bleiben auf deinem Gerät. Mit einem Konto kannst du zusätzlich deine durchschnittliche Herzfrequenz je Fahrt sichern lassen; das ist standardmäßig aus. Viele Trainer können den Puls auch weiterleiten.
 - **Ein Leistungsmesser an einem klassischen Trainer.** Mit einem Bluetooth-Leistungsmesser an deinem Rad kannst du das Spiel mit einem einfachen Trainer fahren. Du bekommst deine Leistung, aber keine Widerstandssteuerung, der Trainer kann also weder Steigungen folgen noch ERG-Ziele halten.
-- **Gar kein Trainer?** Der Startbildschirm hat eine simulierte Rolle: Stell deine Leistung mit den Pfeiltasten ein und probier die Insel aus.
+- **Gar kein Trainer?** Erkunde die Buchtinseln zu Fuß, mit dem Rad oder mit dem Boot, oder fahr auf der Hauptinsel mit Handy-Paddles.
 
 ## Gänge ohne Schaltung
 

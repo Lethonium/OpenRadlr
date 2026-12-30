@@ -95,7 +95,7 @@ export default {
     "Safari on iOS can’t talk to Bluetooth devices. The free Bluefy browser can: open the app there. Chrome or Edge on Android, Windows, macOS and ChromeOS work out of the box.",
   "faq.5.q": "I don’t have a smart trainer. Can I still try it?",
   "faq.5.a":
-    "Yes. Pick Simulated trainer on the start screen and set your power with the arrow keys. A power meter on a classic trainer works too, without resistance control.",
+    "Yes. Explore the Bay Islands on foot, by bicycle or by boat, with no trainer at all, or ride the Main Island by tapping phone paddles. A power meter on a classic trainer works too, without resistance control.",
   "faq.6.q": "Who are the other riders?",
   "faq.6.a":
     "People, and bots marked as bots. Bots keep the roads busy when few people are online, chase drafts and race, and leave as more humans join.",
