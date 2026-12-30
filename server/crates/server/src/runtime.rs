@@ -58,6 +58,10 @@ pub trait Game: Send + 'static {
     fn phones_per_route(&self) -> Vec<usize> {
         Vec::new()
     }
+    /// People without a trainer in the world of each route; not among the players.
+    fn walkers_per_route(&self) -> Vec<usize> {
+        Vec::new()
+    }
     /// `ftp_w` is the rider's FTP and `level_w` their riding level, if the
     /// client sent them; `route_id` the
     /// route to ride (the game's first if `None`; the studio ignores it);
@@ -319,14 +323,14 @@ pub enum Command {
 pub struct GameHandle {
     commands: mpsc::Sender<Command>,
     players: Arc<AtomicUsize>,
-    /// The game's routes, the humans on each and, of those, the phone riders.
+    /// The game's routes and who is on each.
     routes: Arc<[RouteCount]>,
     /// The game's scheduled events, refreshed about once a second.
     events: Arc<Mutex<Vec<EventInfoWire>>>,
 }
 
-/// Route id, humans on it, phone riders among them.
-type RouteCount = (String, AtomicUsize, AtomicUsize);
+/// Route id, humans on it, phone riders among them, and people without a trainer.
+type RouteCount = (String, AtomicUsize, AtomicUsize, AtomicUsize);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GameStopped;
@@ -437,7 +441,7 @@ impl GameHandle {
         self.routes
             .iter()
             .find(|(id, ..)| id == route_id)
-            .map_or(0, |(_, players, _)| players.load(Ordering::Relaxed))
+            .map_or(0, |(_, players, ..)| players.load(Ordering::Relaxed))
     }
 
     /// Humans on route `route_id` who ride with phone paddles.
@@ -445,7 +449,15 @@ impl GameHandle {
         self.routes
             .iter()
             .find(|(id, ..)| id == route_id)
-            .map_or(0, |(_, _, phones)| phones.load(Ordering::Relaxed))
+            .map_or(0, |(_, _, phones, _)| phones.load(Ordering::Relaxed))
+    }
+
+    /// People without a trainer in the world of route `route_id`.
+    pub fn walkers_on(&self, route_id: &str) -> usize {
+        self.routes
+            .iter()
+            .find(|(id, ..)| id == route_id)
+            .map_or(0, |(.., walkers)| walkers.load(Ordering::Relaxed))
     }
 }
 
@@ -456,7 +468,7 @@ pub fn spawn_game(core: impl Game) -> GameHandle {
     let routes: Arc<[RouteCount]> = core
         .route_ids()
         .into_iter()
-        .map(|id| (id, AtomicUsize::new(0), AtomicUsize::new(0)))
+        .map(|id| (id, AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)))
         .collect();
     let events = Arc::new(Mutex::new(core.event_infos()));
     tokio::spawn(run(
@@ -505,9 +517,13 @@ async fn run<G: Game>(
         players.store(core.player_count(), Ordering::Relaxed);
         if !routes.is_empty() {
             let phones = core.phones_per_route();
-            for (i, ((_, slot, phone_slot), count)) in routes.iter().zip(core.players_per_route()).enumerate() {
+            let walkers = core.walkers_per_route();
+            for (i, ((_, slot, phone_slot, walker_slot), count)) in
+                routes.iter().zip(core.players_per_route()).enumerate()
+            {
                 slot.store(count, Ordering::Relaxed);
                 phone_slot.store(phones.get(i).copied().unwrap_or(0), Ordering::Relaxed);
+                walker_slot.store(walkers.get(i).copied().unwrap_or(0), Ordering::Relaxed);
             }
         }
     }

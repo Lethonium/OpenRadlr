@@ -10,7 +10,7 @@ import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
 import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, PowerMeter, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
 import { KnownDevices, grantedDevices, openInRange } from "./ble/knownDevices.js";
 import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
-import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, remapForDown, rideModes } from "./view/deviceSetup.js";
+import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, noTrainerText, remapForDown, rideModes } from "./view/deviceSetup.js";
 import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
@@ -165,7 +165,7 @@ import { drawBayPreview, pictureOf } from "./view/bayPreview.js";
 import { MenuStage } from "./view/menuStage.js";
 import { BUILD } from "./build.js";
 import { buildLabel, communityDistance, pickRoute, renderRoutes, routesOf, serverStatus, stageHeadline, stageLede, stageStats, workoutRoute, devicesVisible, serverName, joinAction, stravaLine, activityOf, activityTabs, pickForActivity, renderActivityTabs, routesFor, shownActivity, showsCards, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, renderDirections, pacerChoices, renderPacers } from "./view/startMenu.js";
-import { goCards, goOf, goOnOpening, inWorld, pickForWorld, renderPictureCards, startCards, worldCards, worldOf, worldsOf } from "./view/worldChoice.js";
+import { exploringNow, goCards, goOf, goOnOpening, inWorld, pickForWorld, renderPictureCards, startCards, worldCards, worldOf, worldsOf } from "./view/worldChoice.js";
 import { PRESETS } from "./workout/presets.js";
 import { renderWorkoutCards } from "./view/workoutCards.js";
 import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
@@ -181,6 +181,7 @@ import { gymOfRoute } from "./workout/gymSpots.js";
 import { statueRows } from "./workout/venues.js";
 import { WorkoutStudioView, blockProgress, highlightedFigure, resyncWorkout, startingViewMode, summaryText, workoutHudText } from "./view/workoutStudioView.js";
 import { drawWorkout, drawWorkoutPreview } from "./view/workoutView.js";
+import { createWorkoutWindow } from "./view/workoutWindow.js";
 import { HIGHLIGHT, buildHighlight } from "./view3d/highlight.js";
 import { seasonChoices } from "./view/seasonPicker.js";
 import { biomeForSeason, seasonFromLocation } from "./world/seasons.js";
@@ -344,8 +345,6 @@ const RIDE_MODE_KEY = "openride.rideMode";
 /** With a trainer or without on the bay's islands, and where a walk there starts. */
 const GO_KEY = "openradlr.go";
 const WALK_START_KEY = "openradlr.walkStart";
-/** `?simulator`: the simulated trainer on the bay's islands too, to try a route out. */
-const BAY_SIMULATOR = new URLSearchParams(location.search).has("simulator");
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
 /** "off" when the rider wants no cheers from others (#260). */
@@ -2785,7 +2784,7 @@ function renderStartMenu() {
     }
     renderStartMenu();
   });
-  $("stage-stats").textContent = activity === "events" || exploring ? "" : stageStats(selected);
+  $("stage-stats").textContent = activity === "events" ? "" : exploring ? exploringNow(routes) : stageStats(selected);
   renderSharing(selected);
   const cards = rideCards(riding && world ? inWorld(world, routes) : routesFor(activity, routes));
   $("route-list").hidden = !showsCards(activity, cards);
@@ -3336,7 +3335,7 @@ function startRideTips() {
 function renderRideModes() {
   const picked = pickRoute(rideChoices(), app.routeId);
   const bluetooth = isBluetoothAvailable();
-  const modes = rideModes({ info: app.info, picked, bluetooth, simulator: BAY_SIMULATOR });
+  const modes = rideModes({ info: app.info, picked, bluetooth });
   const mode = chooseRideMode(app.rideMode, modes, bluetooth);
   for (const card of document.querySelectorAll(".mode-card")) {
     const entry = modes.find((m) => m.id === card.dataset.mode);
@@ -3810,7 +3809,7 @@ async function joinRide(restored = null, suggested = null) {
   const profile = { ...app.profile, ...formProfile() };
   const errors = validateProfile(profile);
   if (pickRoute(rideChoices(), app.routeId)?.kind === "workout") return joinWorkout(profile, errors);
-  if (!app.trainer) errors.push(t("join.error.noTrainer"));
+  if (!app.trainer) errors.push(noTrainerText({ info: app.info, picked: pickRoute(rideChoices(), app.routeId) }));
   if (app.trainer instanceof HeartRateTrainer && app.trainer.currentBpm() === null) errors.push(t("hrPower.missing"));
   if (app.trainer instanceof SimulatedTrainer && app.info?.simulated_trainer === false) {
     errors.push(t("join.error.realOnly"));
@@ -4234,6 +4233,8 @@ function wireConnection(connection) {
     if (!app.workout) updatePanels();
     if (!app.workout && app.route) callBotMoves(riders, me);
     if (!app.workout && !app.finished && !(nativeRide?.active && app.nativeSyncing) && updatePause(now(), me)) return;
+    // A hidden tab draws no frames, but its workout goes on (#266).
+    if (document.hidden && !nativeRide?.active && !app.workout && !app.finished && app.training) renderWorkoutProgress(now());
     if (app.capture && !app.finished && !app.workout) {
       const onRoute = me && me.route !== null && me.route !== OFF_ROUTE_ID && !app.nativeSyncing;
       if (app.capture.lastRouteDistance === null) segments.reset();
@@ -7878,6 +7879,7 @@ function initHud() {
   $("layout-mode").addEventListener("change", (e) => setLayoutChoice(e.target.value));
   $("hud-skip").addEventListener("click", () => app.training.skipSegment());
   $("hud-stop").addEventListener("click", () => app.training.stopWorkout());
+  for (const button of workoutWindowButtons()) button.addEventListener("click", () => workoutWindow.toggle());
   $("hud-intensity-up").addEventListener("click", () => adjustErg(+1));
   $("hud-intensity-down").addEventListener("click", () => adjustErg(-1));
   setLayoutChoice(readSetting(LAYOUT_KEY) ?? "auto", { remember: false });
@@ -8536,6 +8538,7 @@ function renderTraining({ simulated }) {
   $("workout-running").hidden = !running;
   renderWorkoutPicker();
   $("workout-name").textContent = running ? workoutName(training.workout) : heart ? t("training.heartRate") : erg ? t("training.ergManual") : t("training.none");
+  for (const button of workoutWindowButtons()) button.hidden = !workoutWindow.supported || !(running || erg);
   $("erg-badge").hidden = !erg && !training.guided;
   $("erg-badge").textContent = training.guided ? t("training.guided") : heart ? t("training.bpm", { bpm: training.heartTarget }) : "ERG";
   $("hud-gear-tile").hidden = !app.gearbox || erg;
@@ -8572,6 +8575,43 @@ function resetWorkoutHud() {
   app.workoutPower = { joules: 0, seconds: 0, lastT: null };
 }
 
+/** Which block runs and what comes after it, for the HUD and the small window. */
+function workoutLines(state) {
+  const { workout, player } = app.training;
+  const next = workout.segments[state.index + 1];
+  const nextWatts = next ? Math.round(((next.from + next.to) / 2) * (player?.ftp ?? app.profile.ftp) * app.training.intensity) : 0;
+  const cadence = state.segment.cadence ? ` · ${formatNumber(state.segment.cadence)} rpm` : "";
+  return {
+    block: t("training.block", { n: state.index + 1, total: workout.segments.length, label: segmentLabel(state.segment.label) }) + cadence + (player?.paused ? t("training.paused") : ""),
+    next: next ? t(next.free ? "builder.nextFree" : "training.next", { label: segmentLabel(next.label), time: formatDuration(next.durationS), watts: nextWatts }) : t("training.lastBlock"),
+  };
+}
+
+/** What the small workout window shows (#266), or null once the ride is over. */
+function workoutWindowReading() {
+  if (!app.training || app.finished) return null;
+  const training = app.training;
+  const state = training.workout ? training.workoutState() : null;
+  // Holding a heart rate, + and − change that target, so it is the one shown.
+  const heart = training.mode === "heart";
+  const held = heart ? `${t("training.heartRate")} · ${t("training.bpm", { bpm: training.heartTarget })}` : training.mode === "erg" ? t("training.ergManual") : t("training.none");
+  const lines = state && !state.finished ? workoutLines(state) : { block: held, next: "" };
+  return { ...app.session.freshReading(), target: heart ? training.heartTarget : training.targetWatts(), blockLeftS: state && !state.finished ? state.segmentRemainingS : null, adjustable: !training.locked, ...lines };
+}
+
+const workoutWindow = createWorkoutWindow({
+  read: workoutWindowReading,
+  nudge: (direction) => adjustErg(direction),
+  onChange: (open) => {
+    for (const button of workoutWindowButtons()) button.setAttribute("aria-pressed", String(open));
+  },
+  onError: (error) => notify(t("training.windowError", { message: error.message }), "error"),
+});
+
+function workoutWindowButtons() {
+  return [$("hud-window"), $("workout-window")];
+}
+
 function renderWorkoutProgress(time) {
   const reading = app.session.workoutReading();
   const state = app.training.tick(time, reading);
@@ -8597,11 +8637,9 @@ function renderWorkoutProgress(time) {
   const total = state.elapsedS + state.remainingS;
   // The studio's coach talks through its classes.
   if (!app.studio) spokenCues().block(spokenBlock(state));
-  const next = workout.segments[state.index + 1];
-  const nextWatts = next ? Math.round(((next.from + next.to) / 2) * (app.training.player?.ftp ?? app.profile.ftp) * app.training.intensity) : 0;
-  const cadence = state.segment.cadence ? ` · ${formatNumber(state.segment.cadence)} rpm` : "";
-  $("workout-block").textContent = t("training.block", { n: state.index + 1, total: workout.segments.length, label: segmentLabel(state.segment.label) }) + cadence + (paused ? t("training.paused") : "");
-  $("workout-next").textContent = next ? t(next.free ? "builder.nextFree" : "training.next", { label: segmentLabel(next.label), time: formatDuration(next.durationS), watts: nextWatts }) : t("training.lastBlock");
+  const lines = workoutLines(state);
+  $("workout-block").textContent = lines.block;
+  $("workout-next").textContent = lines.next;
   $("workout-block-time").textContent = formatDuration(state.segmentRemainingS);
   $("workout-elapsed").textContent = formatDuration(state.elapsedS);
   $("workout-remaining").textContent = formatDuration(state.remainingS);

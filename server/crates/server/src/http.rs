@@ -23,7 +23,7 @@ use crate::hosted_http;
 use crate::map_file::Maps;
 use crate::protocol::{DeviceKind, EventInfoWire, PROTOCOL_VERSION};
 use crate::route_file::RouteFile;
-use crate::stats::DistanceStats;
+use crate::stats::{Distance, DistanceStats};
 use crate::studio::{STUDIO_ID, STUDIO_NAME};
 use crate::worlds::{StudioEntry, WorldEntry, Worlds};
 use crate::ServerInfo;
@@ -119,6 +119,8 @@ pub struct InfoResponse {
     pub players: usize,
     /// Of those, the riders on phone paddles (not in the studio).
     pub phone_players: usize,
+    /// People without a trainer (on foot, by boat, ...) in all worlds. They take no seat and are not among `players`.
+    pub walkers: usize,
     /// Seats for trainer (and simulated) riders.
     pub max_players: usize,
     /// Seats for riders on phone paddles, apart from `max_players`.
@@ -165,6 +167,8 @@ pub struct InfoResponse {
 pub struct DistanceInfo {
     pub trainer: f64,
     pub paddle: f64,
+    /// Without a trainer: on foot, swimming, by boat and by bicycle.
+    pub walker: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -188,6 +192,8 @@ pub struct RouteSummary {
     pub players: usize,
     /// Of those, the riders on phone paddles.
     pub phone_players: usize,
+    /// People without a trainer in this route's world, not among `players`.
+    pub walkers: usize,
     /// Riders of other apps ride this route too (OpenBikeNet is connected); absent otherwise.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub shared: bool,
@@ -207,6 +213,7 @@ impl RouteSummary {
             pacers_wkg: entry.pacers_wkg.clone(),
             players: entry.game.players_on(&entry.file.id),
             phone_players: entry.game.phones_on(&entry.file.id),
+            walkers: entry.game.walkers_on(&entry.file.id),
             shared: entry.shared,
             no_hosting: hosted.is_some_and(|hosted| !hosted.takes(&entry.file.id)),
         }
@@ -433,14 +440,13 @@ async fn healthz() -> &'static str {
 // exports aggregate operational counters; never rider data, names, IDs,
 // credentials, or individual request records.
 async fn metrics(State(state): State<AppState>) -> ([(header::HeaderName, &'static str); 1], String) {
-    let distance = state.stats.snapshot();
     let mut body = metrics_body(
         state.worlds.player_count(),
         state.worlds.phone_count(),
+        state.worlds.walker_count(),
         state.max_players,
         state.max_paddle_players,
-        distance.trainer_m,
-        distance.paddle_m,
+        state.stats.snapshot(),
         state.afk.snapshot(),
     );
     body.push_str(&state.client_requests.metrics());
@@ -453,27 +459,35 @@ async fn metrics(State(state): State<AppState>) -> ([(header::HeaderName, &'stat
 fn metrics_body(
     players: usize,
     phone_players: usize,
+    walkers: usize,
     player_capacity: usize,
     phone_capacity: usize,
-    trainer_m: f64,
-    paddle_m: f64,
+    distance: Distance,
     afk: AfkCounts,
 ) -> String {
     format!(
-        "# HELP openradlr_players Current connected riders, including bots.\n# TYPE openradlr_players gauge\nopenradlr_players {}\n\
+        "# HELP openradlr_players People connected now, by device; `walker` is anybody without a trainer (on foot, by boat, ...).\n# TYPE openradlr_players gauge\n\
+         openradlr_players{{device=\"trainer\"}} {}\nopenradlr_players{{device=\"paddle\"}} {}\nopenradlr_players{{device=\"walker\"}} {}\n\
          # HELP openradlr_phone_players Current riders using phone paddles.\n# TYPE openradlr_phone_players gauge\nopenradlr_phone_players {}\n\
          # HELP openradlr_player_capacity Configured capacity for trainer riders.\n# TYPE openradlr_player_capacity gauge\nopenradlr_player_capacity {}\n\
          # HELP openradlr_phone_player_capacity Configured capacity for phone riders.\n# TYPE openradlr_phone_player_capacity gauge\nopenradlr_phone_player_capacity {}\n\
          # HELP openradlr_distance_metres_total Community distance recorded by device.\n# TYPE openradlr_distance_metres_total counter\nopenradlr_distance_metres_total{{device=\"trainer\"}} {}\nopenradlr_distance_metres_total{{device=\"paddle\"}} {}\n\
+         openradlr_distance_metres_total{{device=\"foot\"}} {}\nopenradlr_distance_metres_total{{device=\"swim\"}} {}\nopenradlr_distance_metres_total{{device=\"boat\"}} {}\nopenradlr_distance_metres_total{{device=\"bike\"}} {}\n\
          # HELP openradlr_afk_events_total AFK warnings and their outcomes since the server started.\n# TYPE openradlr_afk_events_total counter\n\
          openradlr_afk_events_total{{event=\"warning\"}} {}\nopenradlr_afk_events_total{{event=\"stayed\"}} {}\nopenradlr_afk_events_total{{event=\"left\"}} {}\nopenradlr_afk_events_total{{event=\"timeout\"}} {}\n\
          ",
-        players,
+        players.saturating_sub(phone_players),
+        phone_players,
+        walkers,
         phone_players,
         player_capacity,
         phone_capacity,
-        trainer_m,
-        paddle_m,
+        distance.trainer_m,
+        distance.paddle_m,
+        distance.foot_m,
+        distance.swim_m,
+        distance.boat_m,
+        distance.bike_m,
         afk.warning,
         afk.stayed,
         afk.left,
@@ -500,6 +514,7 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         auth_mode: state.info.auth_mode.clone(),
         players: state.worlds.player_count(),
         phone_players: state.worlds.phone_count(),
+        walkers: state.worlds.walker_count(),
         max_players: state.max_players,
         max_phone_players: state.max_paddle_players,
         route: RouteSummary::of(state.worlds.default_world(), hosted),
@@ -532,6 +547,7 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
             DistanceInfo {
                 trainer: totals.trainer_m.round(),
                 paddle: totals.paddle_m.round(),
+                walker: totals.without_trainer_m().round(),
             }
         },
         screens: true,
@@ -623,7 +639,7 @@ async fn websocket(
 
 #[cfg(test)]
 mod metrics_tests {
-    use super::metrics_body;
+    use super::{metrics_body, Distance};
     use crate::afk::AfkCounts;
 
     #[test]
@@ -634,10 +650,22 @@ mod metrics_tests {
             left: 1,
             timeout: 0,
         };
-        let output = metrics_body(4, 1, 50, 20, 12_500.0, 750.0, afk);
+        let distance = Distance {
+            trainer_m: 12_500.0,
+            paddle_m: 750.0,
+            foot_m: 320.0,
+            boat_m: 45.0,
+            ..Distance::default()
+        };
+        let output = metrics_body(4, 1, 3, 50, 20, distance, afk);
 
-        assert!(output.contains("openradlr_players 4\n"));
+        assert!(output.contains("openradlr_players{device=\"trainer\"} 3\n"));
+        assert!(output.contains("openradlr_players{device=\"paddle\"} 1\n"));
+        assert!(output.contains("openradlr_players{device=\"walker\"} 3\n"));
         assert!(output.contains("openradlr_phone_players 1\n"));
+        assert!(output.contains("openradlr_distance_metres_total{device=\"foot\"} 320\n"));
+        assert!(output.contains("openradlr_distance_metres_total{device=\"swim\"} 0\n"));
+        assert!(output.contains("openradlr_distance_metres_total{device=\"boat\"} 45\n"));
         assert!(output.contains("openradlr_distance_metres_total{device=\"trainer\"} 12500\n"));
         assert!(output.contains("openradlr_distance_metres_total{device=\"paddle\"} 750\n"));
         assert!(output.contains("# TYPE openradlr_afk_events_total counter\n"));

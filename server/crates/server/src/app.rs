@@ -75,6 +75,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
                 file = %path.display(),
                 trainer_km = (totals.trainer_m / 1000.0).round(),
                 paddle_km = (totals.paddle_m / 1000.0).round(),
+                without_trainer_km = (totals.without_trainer_m() / 1000.0).round(),
                 "distance totals loaded"
             );
             let (saved, path) = (stats.clone(), path.clone());
