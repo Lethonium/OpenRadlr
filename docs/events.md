@@ -36,7 +36,7 @@ open it and your calendar reminds you when the lobby opens. OpenRadlr asks for
 no notification permission. Taking back your sign-up doesn't remove the entry
 from your calendar.
 
-The list shows the next six events and those you signed up for; **Show all
+The list shows the next four events and those you signed up for; **Show all
 events** opens the rest of the week.
 
 Events you finish appear in the ride name (`OpenRadlr group ride · <route>`)
@@ -45,20 +45,28 @@ average W/kg for a group ride, plus the energy you gave and received.
 
 ### Timetable
 
-Built in are few events at fixed times, so riders meet instead of spreading
-over the day. All times are Central European (summer time included); the list
-shows them in your own time zone.
+Built in is one event a day, so riders meet instead of spreading over the day.
+The time takes turns between the evenings of three parts of the world, and each
+of them has a group ride and a race every week. The list shows the times in
+your own time zone.
 
-| When | What |
-| --- | --- |
-| every day 18:30 | group ride |
-| every day 19:30 | race |
-| every day 20:30 | group ride |
-| Sunday 10:00 | longer group ride, 40 km |
+| Central Europe | What | Good for |
+| --- | --- | --- |
+| Monday 19:30 | group ride | Europe |
+| Wednesday 02:30 | group ride | the Americas: Tuesday 20:30 in New York, 17:30 in Los Angeles |
+| Wednesday 12:00 | group ride | Asia and Australia: 20:00 in Tokyo, 22:00 in Sydney |
+| Thursday 19:30 | race | Europe |
+| Saturday 02:30 | race | the Americas: Friday 20:30 in New York, 17:30 in Los Angeles |
+| Saturday 12:00 | race | Asia and Australia, and midday in Europe |
+| Sunday 16:00 | longer group ride, 40 km | Europe, and the morning in the Americas |
 
-The routes change with the weekday. Tracks shorter than 2 km and routes longer
-than 50 km are left out, and races stay on routes up to 16 km. Race laps are
-chosen to come close to 12 km.
+The times follow Central Europe's clock with its summer time, so elsewhere they
+can move by an hour: in the northern summer Tokyo rides at 19:00 and Sydney at
+20:00.
+
+Every event of the week has its own route, the same each week. Tracks shorter
+than 2 km and routes longer than 50 km are left out, and races stay on routes
+up to 16 km. Race laps are chosen to come close to 12 km.
 
 `OPENRADLR_EVENTS=hourly` brings back the busy timetable: a group ride every
 hour at :00 with the routes taking turns, and a race every two hours at :20.
@@ -164,7 +172,7 @@ The start screen shows it as `Riding level 3.1 W/kg (from your rides)`.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `OPENRADLR_EVENTS` | `default` | `default` (the built-in evening events), `hourly` (a group ride every hour, a race every two), `off` (no events) or the path of an events file |
+| `OPENRADLR_EVENTS` | `default` | `default` (the built-in event a day), `hourly` (a group ride every hour, a race every two), `off` (no events) or the path of an events file |
 | `OPENRADLR_EVENT_LOBBY_S` | `600` | Seconds the lobby opens before the start (0–3600) |
 
 With a lobby above about 900 seconds events of the built-in timetables can

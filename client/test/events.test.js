@@ -142,9 +142,9 @@ test("an event on another day says the day and has no countdown", () => {
   assert.deepEqual([row.startLabel, row.countdown, row.note], ["So 00:16", "", ""]);
 });
 
-test("the list shows the next six events and later ones I'm in for, or all", () => {
+test("the list shows the next four events and later ones I'm in for, or all", () => {
   const rows = Array.from({ length: 9 }, (_, i) => ({ id: i, coming: i === 7 }));
-  assert.deepEqual(shownEvents(rows, false).map((row) => row.id), [0, 1, 2, 3, 4, 5, 7]);
+  assert.deepEqual(shownEvents(rows, false).map((row) => row.id), [0, 1, 2, 3, 7]);
   assert.equal(shownEvents(rows, true).length, 9);
 });
 

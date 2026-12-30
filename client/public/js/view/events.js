@@ -5,8 +5,8 @@ import { categoriesFrom } from "../ride/raceCategory.js";
 /** Pure helpers for scheduled events: the menu list, lobby banner, power sharing and results. */
 
 const DAY_S = 86_400;
-/** Two evenings of the built-in timetable. */
-const SHOWN_EVENTS = 6;
+/** More than half a week of the built-in timetable, so one of them is at a good time in every part of the world. */
+const SHOWN_EVENTS = 4;
 const ICONS = { race: "🏁", group_ride: "👥" };
 
 /** Seconds → "12:40" / "1:02:05"; negative counts as zero. */

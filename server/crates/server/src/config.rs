@@ -30,7 +30,7 @@ impl AuthMode {
 /// Where scheduled events come from (`OPENRADLR_EVENTS`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EventsSetting {
-    /// The built-in timetable: a few events a day, in the evening in Central Europe.
+    /// The built-in timetable: one event a day, in turn in the evening of Europe, the Americas and Asia.
     Default,
     /// The built-in timetable with something every hour, on every world.
     Hourly,

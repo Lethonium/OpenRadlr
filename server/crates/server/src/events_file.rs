@@ -93,6 +93,14 @@ const RIDE_ROUTE_M: std::ops::RangeInclusive<f64> = 2_000.0..=50_000.0;
 const RACE_LONGEST_M: f64 = 16_000.0;
 const LONG_RIDE_M: f64 = 40_000.0;
 const LONG_RIDE_DURATION_S: f64 = 7200.0;
+/// Evenings around the world, by the clock of Central Europe.
+const EUROPE_AT: &str = "19:30";
+/// 20:30 in New York and 17:30 in Los Angeles, the day before.
+const AMERICAS_AT: &str = "02:30";
+/// 20:00 in Tokyo and 22:00 in Sydney, in summer 19:00 and 20:00.
+const ASIA_AT: &str = "12:00";
+/// Afternoon in Europe, morning in the Americas.
+const LONG_RIDE_AT: &str = "16:00";
 
 fn race_laps(length_m: f64) -> u32 {
     if length_m > 0.0 {
@@ -102,29 +110,32 @@ fn race_laps(length_m: f64) -> u32 {
     }
 }
 
-/// The weekdays in event ids, in the order of [`WEEK`].
-const DAY_NAMES: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-
-/// The default timetable of a server with `routes` (id, name, length in m), few enough that riders meet:
-/// a group ride at 18:30 and at 20:30, a race at 19:30, and a longer ride on Sundays at 10:00, all
-/// Central European time. Each day has other routes.
-pub fn evening_events(routes: &[(String, String, f64)]) -> Vec<EventEntry> {
+/// The default timetable of a server with `routes` (id, name, length in m): one event a day, few enough that
+/// riders meet. The time takes turns between the evenings of Europe, the Americas, and Asia and Australia, so
+/// each has a group ride and a race; the long ride on Sunday suits two of them. All in Central European time.
+pub fn weekly_events(routes: &[(String, String, f64)]) -> Vec<EventEntry> {
     type Route = (String, String, f64);
-    let some_or_all = |fits: &dyn Fn(&Route) -> bool| -> Vec<Route> {
-        let fitting: Vec<Route> = routes.iter().filter(|r| fits(r)).cloned().collect();
+    let those = |of: &[Route], fits: &dyn Fn(&Route) -> bool| -> Vec<Route> {
+        let fitting: Vec<Route> = of.iter().filter(|r| fits(r)).cloned().collect();
         if fitting.is_empty() {
-            routes.to_vec()
+            of.to_vec()
         } else {
             fitting
         }
     };
-    let rides = some_or_all(&|r| RIDE_ROUTE_M.contains(&r.2));
-    let races = some_or_all(&|r| RIDE_ROUTE_M.contains(&r.2) && f64::from(race_laps(r.2)) * r.2 <= RACE_LONGEST_M);
+    let rides = those(routes, &|r| RIDE_ROUTE_M.contains(&r.2));
     let Some(longest) = rides.iter().max_by(|a, b| a.2.total_cmp(&b.2)) else {
         return Vec::new();
     };
-    let entry = |id: &str, name: &str, at: &str, (route_id, route_name, _): &Route, day: usize| EventEntry {
-        id: format!("{id}-{}", DAY_NAMES[day]),
+    // Three routes from all over the list, which has the routes of an island next to each other.
+    let three = |of: Vec<Route>| [0, 1, 2].map(|i| of[i * of.len() / 3].clone());
+    let races = three(those(&rides, &|r| f64::from(race_laps(r.2)) * r.2 <= RACE_LONGEST_M));
+    let group_rides = three(those(&rides, &|r| {
+        r.0 != longest.0 && races.iter().all(|race| race.0 != r.0)
+    }));
+
+    let entry = |id: &str, name: &str, day: Day, at: &str, (route_id, route_name, _): &Route| EventEntry {
+        id: id.into(),
         name: format!("{name} · {route_name}"),
         kind: EntryKind::GroupRide,
         nth: None,
@@ -134,46 +145,37 @@ pub fn evening_events(routes: &[(String, String, f64)]) -> Vec<EventEntry> {
         every_s: None,
         offset_s: 0.0,
         at: Some(at.into()),
-        days: Some(vec![WEEK[day]]),
+        days: Some(vec![day]),
         zone: Some(EntryZone::CentralEurope),
         lobby_s: None,
         duration_s: GROUP_RIDE_DURATION_S,
     };
-    // One entry per weekday, so the list holds every event of the week; `from` routes into the list on Monday.
-    let through_the_week = |id: &str, name: &str, at: &str, of: &[Route], from: usize| -> Vec<EventEntry> {
-        (0..7)
-            .map(|day| entry(id, name, at, &of[(day + from) % of.len()], day))
-            .collect()
+    let race = |id: &str, day: Day, at: &str, route: &Route| EventEntry {
+        kind: EntryKind::Race,
+        laps: Some(race_laps(route.2)),
+        distance_m: None,
+        duration_s: RACE_DURATION_S,
+        ..entry(id, "Race", day, at, route)
     };
-    let mut entries = through_the_week("group-ride", "Group ride", "18:30", &rides, 0);
-    entries.extend(
-        through_the_week("race", "Race", "19:30", &races, 0)
-            .into_iter()
-            .map(|race| {
-                let length_m = races.iter().find(|r| r.0 == race.route_id).map_or(0.0, |r| r.2);
-                EventEntry {
-                    kind: EntryKind::Race,
-                    laps: Some(race_laps(length_m)),
-                    distance_m: None,
-                    duration_s: RACE_DURATION_S,
-                    ..race
-                }
-            }),
-    );
-    // Half the list further, so the two rides of a day are on different routes.
-    entries.extend(through_the_week(
-        "late-ride",
-        "Group ride",
-        "20:30",
-        &rides,
-        rides.len().div_ceil(2),
-    ));
-    entries.push(EventEntry {
-        distance_m: Some(LONG_RIDE_M),
-        duration_s: LONG_RIDE_DURATION_S,
-        ..entry("long-ride", "Sunday ride", "10:00", longest, 6)
-    });
-    entries
+    vec![
+        entry("group-ride-europe", "Group ride", Day::Mon, EUROPE_AT, &group_rides[0]),
+        entry(
+            "group-ride-americas",
+            "Group ride",
+            Day::Wed,
+            AMERICAS_AT,
+            &group_rides[1],
+        ),
+        entry("group-ride-asia", "Group ride", Day::Wed, ASIA_AT, &group_rides[2]),
+        race("race-europe", Day::Thu, EUROPE_AT, &races[0]),
+        race("race-americas", Day::Sat, AMERICAS_AT, &races[1]),
+        race("race-asia", Day::Sat, ASIA_AT, &races[2]),
+        EventEntry {
+            distance_m: Some(LONG_RIDE_M),
+            duration_s: LONG_RIDE_DURATION_S,
+            ..entry("long-ride", "Sunday ride", Day::Sun, LONG_RIDE_AT, longest)
+        },
+    ]
 }
 
 /// The hourly timetable for one world whose routes are `routes` (id, name, length in m):
@@ -258,7 +260,7 @@ pub fn load_entries(
 ) -> Result<Vec<EventEntry>, ConfigError> {
     let entries = match setting {
         EventsSetting::Off => return Ok(Vec::new()),
-        EventsSetting::Default => evening_events(routes),
+        EventsSetting::Default => weekly_events(routes),
         EventsSetting::Hourly => worlds
             .iter()
             .flat_map(|world| {
@@ -636,7 +638,7 @@ mod tests {
         let hourly = load_entries(&EventsSetting::Hourly, &routes(2), &worlds, 600.0).unwrap();
         assert_eq!(hourly.len(), 3); // two group rides, one race
         let default = load_entries(&EventsSetting::Default, &routes(2), &worlds, 600.0).unwrap();
-        assert_eq!(default.len(), 22); // each day: early ride, race, late ride; and the Sunday ride
+        assert_eq!(default.len(), 7); // one for each day of the week
     }
 
     /// The weekday (0 is Monday), minute of the day and entry of every start in the week from a Monday
@@ -656,28 +658,36 @@ mod tests {
     }
 
     #[test]
-    fn the_default_timetable_has_three_events_an_evening_and_a_sunday_ride() {
-        for n in 1..=12 {
-            let entries = evening_events(&routes(n));
+    fn the_default_timetable_has_one_event_a_day_in_the_evening_of_some_region() {
+        use EntryKind::{GroupRide, Race};
+        for n in 1..=16 {
+            let entries = weekly_events(&routes(n));
             validate(&entries, &ids(n), 600.0).unwrap_or_else(|e| panic!("n = {n}: {e}"));
-            let times: Vec<(usize, u32)> = week(&entries).iter().map(|s| (s.0, s.1)).collect();
-            let mut expected: Vec<(usize, u32)> = (0..7)
-                .flat_map(|d| [(d, 1110), (d, 1170), (d, 1230)])
-                .chain([(6, 600)])
-                .collect();
-            expected.sort_unstable();
-            assert_eq!(times, expected, "n = {n}");
+            let starts: Vec<(usize, u32, EntryKind)> = week(&entries).iter().map(|s| (s.0, s.1, s.2.kind)).collect();
+            assert_eq!(
+                starts,
+                [
+                    (0, 1170, GroupRide), // Europe
+                    (2, 150, GroupRide),  // Tuesday evening in the Americas
+                    (2, 720, GroupRide),  // Asia and Australia
+                    (3, 1170, Race),
+                    (5, 150, Race),
+                    (5, 720, Race),
+                    (6, 960, GroupRide), // Europe and the Americas
+                ],
+                "n = {n}"
+            );
         }
-        assert!(evening_events(&[]).is_empty());
+        assert!(weekly_events(&[]).is_empty());
     }
 
     #[test]
-    fn the_two_rides_of_an_evening_are_on_different_routes() {
-        let entries = evening_events(&routes(5));
-        for day in week(&entries).chunk_by(|a, b| a.0 == b.0) {
-            let on = |minute| &day.iter().find(|s| s.1 == minute).unwrap().2.route_id;
-            assert_ne!(on(1110), on(1230));
-        }
+    fn the_events_of_a_week_are_spread_over_the_routes() {
+        let entries = weekly_events(&routes(14));
+        let mut used: Vec<&str> = entries.iter().map(|e| e.route_id.as_str()).collect();
+        used.sort_unstable();
+        used.dedup();
+        assert_eq!(used.len(), 7, "{used:?}");
     }
 
     #[test]
@@ -689,7 +699,7 @@ mod tests {
             route("tour", 35_000.0),
             route("epic", 180_000.0),
         ];
-        let entries = evening_events(&all);
+        let entries = weekly_events(&all);
         let used = |kind: EntryKind| {
             let mut ids: Vec<&str> = entries
                 .iter()
@@ -704,7 +714,7 @@ mod tests {
         assert_eq!(used(EntryKind::Race), ["hills"]);
         assert_eq!(entries.last().unwrap().route_id, "tour");
         // A server with nothing but a track still has events.
-        assert!(!evening_events(&all[..1]).is_empty());
+        assert!(!weekly_events(&all[..1]).is_empty());
     }
 
     #[test]
