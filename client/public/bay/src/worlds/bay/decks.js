@@ -1,6 +1,6 @@
 // The boardwalks: timber decks on posts where the old footpaths are no way for a bicycle. One swings out to meet the stone bridge head on, one
 // makes a loop over the rocks and the water at the end of the island's path, one a loop over the edge of the outer point. Pure: the rider's
-// line (js/bay/pathLoop.js), the builder, the plants and the stones all read it. x east, z south, y up, metres.
+// line (rideLine.js), the builder, the plants and the stones all read it. x east, z south, y up, metres.
 const { cos, sin, hypot, round } = Math, STEP = 0.5, ROUND = 4, RAD = Math.PI / 180;
 
 /** A line of bends from a place and a heading (degrees: 0 east, 90 south). bends: [degrees, radius], degrees > 0 to the right; or [0, metres] straight on. */
