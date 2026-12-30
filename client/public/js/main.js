@@ -330,6 +330,8 @@ const upgradedSelects = new WeakSet();
 const WEATHER_KEY = "openride.weather";
 const WEATHER_PICKERS = ["start-weather", "menu-weather"];
 const LAYOUT_KEY = "openride.layout";
+/** Whether the small workout window shows its block graph ("0" when folded to a progress bar). */
+const WINDOW_CHART_KEY = "openradlr.workoutWindow.chart";
 const MINIMAP_KEY = "openradlr.minimap";
 /** Seconds from one drawing of the mini map to the next: its dots hardly move. */
 const MINIMAP_EVERY_S = 0.2;
@@ -8482,6 +8484,10 @@ function workoutWindowReading() {
 const workoutWindow = createWorkoutWindow({
   read: workoutWindowReading,
   nudge: (direction) => adjustErg(direction),
+  settings: {
+    chartOpen: () => readSetting(WINDOW_CHART_KEY) !== "0",
+    setChartOpen: (open) => writeSetting(WINDOW_CHART_KEY, open ? "1" : "0"),
+  },
   onChange: (open) => {
     for (const button of workoutWindowButtons()) button.setAttribute("aria-pressed", String(open));
   },

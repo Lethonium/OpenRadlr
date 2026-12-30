@@ -24,9 +24,11 @@ function fakeBrowser() {
       const { createElement } = doc;
       doc.createElement = (tag) => (tag === "canvas" ? drawable(createElement(tag)) : createElement(tag));
       const pip = fakeEl("window");
-      Object.assign(pip, { document: doc, timers: new Map(), setInterval: (fn) => (pip.timers.set(1, fn), 1), clearInterval: (id) => pip.timers.delete(id), focus() {}, close() { pip.fire("pagehide"); } });
+      Object.assign(pip, { document: doc, timers: new Map(), setInterval: (fn) => (pip.timers.set(1, fn), 1), clearInterval: (id) => pip.timers.delete(id), resized: [], resizeBy(...by) { pip.resized.push(by); }, focus() {}, close() { pip.fire("pagehide"); } });
       pip.tick = () => [...pip.timers.values()].forEach((fn) => fn());
       pip.metric = (name) => doc.body.all().find((el) => el.dataset.m === name);
+      pip.button = (label) => doc.body.all().find((el) => el.tagName === "BUTTON" && el.getAttribute("aria-label") === label);
+      pip.graph = () => pip.button("Workout blocks and progress");
       pip.chart = () => doc.body.all().find((el) => el.tagName === "CANVAS");
       browser.pip = pip;
       return pip;
@@ -37,8 +39,9 @@ function fakeBrowser() {
 
 const setUp = (over = {}) => {
   const browser = fakeBrowser();
-  const state = { now: { ...reading }, nudges: [], changes: [] };
-  const float = createWorkoutWindow({ win: browser, read: () => state.now, nudge: (d) => state.nudges.push(d), onChange: (open) => state.changes.push(open), ...over });
+  const state = { now: { ...reading }, nudges: [], changes: [], chartOpen: true };
+  const settings = { chartOpen: () => state.chartOpen, setChartOpen: (open) => { state.chartOpen = open; } };
+  const float = createWorkoutWindow({ win: browser, read: () => state.now, nudge: (d) => state.nudges.push(d), settings, onChange: (open) => state.changes.push(open), ...over });
   return { browser, state, float };
 };
 
@@ -88,7 +91,17 @@ test("a workout's blocks are drawn, the finished ones dimmed", async () => {
 test("without a workout there is no block chart", async () => {
   const { browser, float } = setUp();
   await float.toggle();
-  assert.equal(browser.pip.chart().hidden, true);
+  assert.equal(browser.pip.graph().hidden, true);
+});
+
+test("the total time left only shows with a workout", async () => {
+  const { browser, state, float } = setUp();
+  await float.toggle();
+  const total = browser.pip.metric("totalLeft").parent;
+  assert.equal(total.hidden, true);
+  state.now = { ...reading, chart };
+  browser.pip.tick();
+  assert.equal(total.hidden, false);
 });
 
 test("the window opens taller when it has a block chart to show", async () => {
@@ -101,12 +114,61 @@ test("the window opens taller when it has a block chart to show", async () => {
   assert.ok(charted.height > plain.height);
 });
 
+test("a click on the graph folds it to a progress bar, and the choice is kept", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  browser.pip.graph().fire("click");
+  assert.equal(state.chartOpen, false);
+  assert.equal(browser.pip.chart().hidden, true);
+  assert.equal(browser.pip.graph().hidden, false);
+  assert.equal(browser.pip.graph().getAttribute("aria-expanded"), "false");
+  assert.equal(browser.pip.document.body.all().find((el) => el.className === "float-bar-done").style.width, "50.0%");
+});
+
+test("the graph is a button, so the keyboard folds it too", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  assert.equal(browser.pip.chart().closest("button"), browser.pip.graph());
+  assert.equal(browser.pip.graph().type, "button");
+});
+
+test("a folded graph stays folded in the next window", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  browser.pip.graph().fire("click");
+  await float.toggle();
+  await float.toggle();
+  assert.equal(browser.pip.chart().hidden, true);
+});
+
+test("folding the graph shrinks the window, and unfolding it gives the space back", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  browser.pip.graph().fire("click");
+  browser.pip.graph().fire("click");
+  const [[, folded], [, unfolded]] = browser.pip.resized;
+  assert.ok(folded < 0);
+  assert.equal(unfolded, -folded);
+});
+
+test("a browser that refuses to resize still folds the graph", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  browser.pip.resizeBy = () => { throw new Error("NotAllowed"); };
+  browser.pip.graph().fire("click");
+  assert.equal(browser.pip.chart().hidden, true);
+});
+
 test("plus and minus nudge the target", async () => {
   const { browser, state, float } = setUp();
   await float.toggle();
-  const [down, up] = browser.pip.document.body.all().filter((el) => el.tagName === "BUTTON");
-  up.fire("click");
-  down.fire("click");
+  browser.pip.button("Raise target").fire("click");
+  browser.pip.button("Lower target").fire("click");
   assert.deepEqual(state.nudges, [1, -1]);
 });
 

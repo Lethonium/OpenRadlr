@@ -707,6 +707,7 @@ export default {
   "training.lastBlock": "Último bloque",
   "training.window": "Ventana pequeña",
   "training.windowError": "No se abrió la ventana pequeña: {message}",
+  "training.windowChart": "Mostrar u ocultar los bloques del entrenamiento",
   "view.mode3d": "3D",
   "view.map": "Mapa",
   "view.side": "Lateral",

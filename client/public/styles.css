@@ -2343,12 +2343,52 @@ body.riding {
   font-weight: 600;
 }
 
-/* Takes the height the numbers leave, so a bigger window gives a bigger chart.
-   Without a min-height the canvas would keep its own aspect ratio and overflow. */
+/* The numbers line up when one caption takes two lines. */
+.float-row:has(> .float-metric + .float-metric) {
+  align-items: flex-end;
+}
+
+.float-lines > span {
+  display: block;
+}
+
+/* The block graph is a button that folds it to a progress bar. It takes the height the numbers leave,
+   so a bigger window gives a bigger graph. */
 .float-chart {
+  flex: 0 0 24px;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  position: relative;
+}
+
+.float-chart[aria-expanded="true"] {
   flex: 1 0 32px;
+}
+
+/* Out of the flow: a canvas in it would keep its own aspect ratio and push the button open. */
+.float-blocks {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  min-height: 32px;
+  height: 100%;
+}
+
+.float-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.float-bar-done {
+  display: block;
+  height: 100%;
+  background: var(--accent);
 }
 
 .targets {
