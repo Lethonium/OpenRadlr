@@ -131,6 +131,18 @@ const jsonLd = [
     </div>
   </section>
 
+  <section class="section free" aria-labelledby="free-title">
+    <div class="wrap split">
+      <div class="split-head">
+        <h2 id="free-title">{t["free.title"]}</h2>
+      </div>
+      <div class="free-body">
+        <p>{t["free.text"]}</p>
+        <p><a class="button primary" href={app}>{t["free.cta"]}</a></p>
+      </div>
+    </div>
+  </section>
+
   <section class="section needs" aria-labelledby="needs-title">
     <div class="wrap split">
       <div class="split-head">
@@ -379,6 +391,12 @@ make up</code></pre>
   }
   .steps p {
     color: var(--muted);
+  }
+
+  .free-body {
+    display: grid;
+    gap: 1.5rem;
+    justify-items: start;
   }
 
   .host-body {

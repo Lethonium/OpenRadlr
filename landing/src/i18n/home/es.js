@@ -2,63 +2,70 @@
 export default {
   title: "OpenRadlr – app de rodillo gratis para ciclismo indoor",
   description:
-    "Ciclismo indoor gratis y de código abierto, en el navegador o en Android. Conecta tu rodillo inteligente y pedalea con amigos y bots por una isla en 3D.",
+    "Ciclismo indoor gratis y de código abierto, en el navegador o en Android. Conecta tu rodillo inteligente y pedalea con amigos y bots por islas en 3D.",
 
   "hero.alt":
     "Un grupo de ciclistas en bicis de carretera, en fila por una carretera rural del mundo 3D de OpenRadlr, con una loma verde entre la bruma de la tarde al fondo.",
   "hero.title": "Ciclismo indoor gratis y en grupo.",
   "hero.lede":
-    "Conecta tu rodillo inteligente y pedalea por una isla en 3D durante las cuatro estaciones, con amigos, desconocidos y bots. En el navegador o con la app para Android. Código abierto, sin suscripción.",
+    "Conecta tu rodillo inteligente y pedalea por las islas de la bahía o por la isla principal con amigos, desconocidos y bots. En tu navegador o con la app de Android. Código abierto, sin suscripción.",
   "hero.cta": "Pedalea en el navegador",
   "play.aria": "Descargar OpenRadlr para Android en Google Play",
   "play.alt": "Disponible en Google Play",
 
   "features.title": "Todo lo que necesitas para un invierno sobre el rodillo",
-  "feature.1.title": "Una isla para todos",
+  "feature.1.title": "Dos mundos, todos en ellos",
   "feature.1.text":
-    "Valles, una costa rocosa, pueblos, un puerto de montaña y dos velódromos. Elige una ruta y pedalea por las mismas carreteras que todos los demás en el servidor.",
-  "feature.2.title": "Todas las estaciones, de día y de noche",
+    "La isla principal tiene valles, una costa rocosa, pueblos, un puerto de montaña y dos velódromos. Las islas de la bahía son cuatro islas unidas por puentes, con seis rutas. Todos en el servidor ruedan por las mismas carreteras.",
+  "feature.2.title": "Estaciones, día y noche",
   "feature.2.text":
-    "Flores de primavera, hojas de otoño o nieve, sol, lluvia o tormenta. Sigue pedaleando de noche, entre ventanas iluminadas y el faro.",
+    "En la isla principal: flores de primavera, hojas de otoño o nieve, sol, lluvia o tormenta. Sigue rodando hasta la noche, junto a ventanas iluminadas y el faro.",
   "feature.3.title": "Nunca una carretera vacía",
   "feature.3.text":
-    "Cuando hay calma, los bots pedalean contigo, cada uno con su forma física y su estilo. Siempre están marcados y dejan sitio según llega gente.",
-  "feature.4.title": "A rueda y en carrera",
-  "feature.4.text": "Ponte a rueda para ahorrar vatios. Entra en una carrera durante la cuenta atrás y luego ataca los puertos y los esprints.",
+    "En la isla principal, los bots pedalean contigo cuando hay calma, cada uno con su forma física y su estilo. Siempre están marcados y dejan sitio según llega gente.",
+  "feature.4.title": "Rebufo, carreras y equipos",
+  "feature.4.text":
+    "Ponte a rueda para ahorrar vatios. Corre con gente de tu nivel, categorías A a D, o forma equipo con amigos para una contrarreloj por equipos.",
   "feature.5.title": "Estudio de spinning",
   "feature.5.text":
     "Cada 30 minutos empieza una clase en grupo. Coach Lemon anuncia los bloques, los objetivos siguen tu FTP y la clasificación de la sala muestra quién pasa más tiempo en la zona objetivo.",
-  "feature.6.title": "Entrenamientos en modo ERG",
+  "feature.6.title": "Entrenamientos y planes",
   "feature.6.text":
-    "Pedalea las sesiones incluidas o importa tus propios archivos .zwo. El rodillo mantiene los vatios y tú aguantas. Fuera de la bici, en las cafeterías te esperan yoga y circuitos con el peso corporal.",
+    "Haz las sesiones integradas, crea las tuyas o importa archivos .zwo, .erg y .mrc, y sigue un plan semana a semana. El rodillo mantiene los vatios, tú aguantas.",
   "feature.7.title": "Cambio de marchas virtual",
   "feature.7.text":
     "Marchas para montajes de una sola velocidad, como el Zwift Cog. Cambia con el teclado, con la pantalla o con un Zwift Click, Play o Ride.",
   "feature.8.title": "Tus salidas, en gráficos",
   "feature.8.text":
-    "Cada salida guarda su curva de potencia, su frecuencia cardiaca y su desnivel. Súbela a Strava como salida virtual con mapa, o descarga .fit, .gpx y .tcx.",
+    "Cada salida guarda su curva de potencia, su frecuencia cardiaca y su desnivel. Súbela a Strava como salida virtual con mapa o a Intervals.icu, o descarga .fit, .gpx y .tcx.",
   "feature.9.title": "Objetivos y logros",
   "feature.9.text":
     "Fíjate un objetivo para la temporada y recibe una etapa por semana. Gana insignias por el camino, desde tus primeros 100 km hasta subir el Everest.",
   "feature.10.title": "Una segunda pantalla",
   "feature.10.text":
     "Vincula tu móvil como panel de control junto al rodillo y coloca tus propios paneles: potencia, frecuencia cardiaca, zonas, mapa.",
-  "feature.11.title": "Navegador y Android",
-  "feature.11.text": "Usa Chrome o Edge, o instala la app para Android con Bluetooth nativo para tu rodillo.",
+  "feature.11.title": "Tu ruta, tus amigos",
+  "feature.11.text": "Importa un track GPX y pedalea solo, o envía un enlace y rueda junto a un amigo.",
 
   "profile.caption": "{name}: {km} km, {m} m de desnivel.",
-  "profile.note": "Una de las rutas de la isla, dibujada con el propio mapa del juego.",
+  "profile.note": "Una de las rutas de la isla principal, dibujada con el propio mapa del juego.",
 
   "shots.label": "Capturas y clips del juego",
   "shots.seasons.alt":
     "Un grupo de ciclistas por la misma carretera en OpenRadlr en verano, otoño, invierno y de noche, fundiéndose unos con otros.",
-  "shots.seasons.caption": "Una isla a lo largo del año: verano, otoño, invierno y la noche.",
+  "shots.seasons.caption": "La isla principal a lo largo del año: verano, otoño, invierno y la noche.",
+  "shots.bay.caption": "Las islas de la bahía: cuatro islas, puentes y seis rutas.",
   "shots.ride.alt":
     "Una salida en OpenRadlr: ciclistas por delante en una subida entre árboles, con la potencia, la velocidad, la cadencia y la pendiente en pantalla.",
   "shots.ride.caption": "En carretera: vatios, velocidad, pendiente y el próximo esprint o puerto.",
   "shots.studio.alt":
     "El estudio de spinning de OpenRadlr: Coach Lemon en el escenario frente a las ventanas, ciclistas codo con codo, la clasificación de la sala y el plan de la clase con objetivo y potencia.",
   "shots.studio.caption": "En el estudio de spinning: una clase cada media hora, bicis codo con codo.",
+
+  "free.title": "¿Sin rodillo? Explora igualmente.",
+  "free.text":
+    "No necesitas rodillo para estar en el mundo. Camina por las islas de la bahía, nada en la bahía, coge una bici, un kayak o el catamarán y te cruzas con los ciclistas en sus rutas. Funciona también en iPhone. O pedalea en la isla principal tocando los pulsadores del móvil.",
+  "free.cta": "Explorar las islas",
 
   "needs.title": "Qué necesitas",
   "needs.lede": "Unos dos minutos desde que abres la página hasta tu primera pedalada.",

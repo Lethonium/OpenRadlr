@@ -11,12 +11,12 @@ faq:
   - q: ¿Funciona en un iPhone o un iPad?
     a: No en Safari. El navegador gratuito Bluefy añade Web Bluetooth en iOS, así que abre OpenRadlr allí. No existe una aplicación de OpenRadlr para iOS.
   - q: ¿Necesito un rodillo para probarlo?
-    a: No. Sin rodillo puedes explorar las islas de la bahía a pie, en bici o en barco, o pedalear en la isla principal con las pulsadores del móvil.
+    a: No. Sin rodillo puedes explorar las islas de la bahía a pie, en bici o en barco, o pedalear en la isla principal con los pulsadores del móvil.
 ---
 
 # Ciclismo indoor en el navegador
 
-**Con OpenRadlr puedes hacer ciclismo indoor en el navegador: abre la página en Chrome o Edge, conecta tu rodillo inteligente por Bluetooth y pedalea.** No hay descarga, ni instalador, ni cuenta. Funciona en Windows, macOS, Android y ChromeOS, y la página es el juego completo: una isla en 3D con otros ciclistas, bots, carreras, clases en grupo y entrenamientos ERG. En un iPhone o iPad necesitas el navegador Bluefy, y en Android puedes usar en su lugar una aplicación gratuita.
+**Con OpenRadlr puedes hacer ciclismo indoor en el navegador: abre la página en Chrome o Edge, conecta tu rodillo inteligente por Bluetooth y pedalea.** No hay descarga, ni instalador, ni cuenta. Funciona en Windows, macOS, Android y ChromeOS, y la página es el juego completo: islas en 3D con otros ciclistas, bots, carreras, clases en grupo y entrenamientos ERG. En un iPhone o iPad necesitas el navegador Bluefy, y en Android puedes usar en su lugar una aplicación gratuita.
 
 ## ¿Por qué solo Chrome y Edge?
 

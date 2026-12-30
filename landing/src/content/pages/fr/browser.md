@@ -16,7 +16,7 @@ faq:
 
 # Le vélo d'intérieur dans le navigateur
 
-**Avec OpenRadlr, tu peux faire du vélo d'intérieur dans ton navigateur : ouvre la page dans Chrome ou Edge, connecte ton home-trainer en Bluetooth et roule.** Pas de téléchargement, pas d'installateur, pas de compte. Cela fonctionne sous Windows, macOS, Android et ChromeOS, et la page est le jeu complet : une île en 3D avec d'autres cyclistes, des bots, des courses, des cours collectifs et des séances ERG. Sur un iPhone ou un iPad, il te faut le navigateur Bluefy, et sur Android tu peux utiliser à la place une application gratuite.
+**Avec OpenRadlr, tu peux faire du vélo d'intérieur dans ton navigateur : ouvre la page dans Chrome ou Edge, connecte ton home-trainer en Bluetooth et roule.** Pas de téléchargement, pas d'installateur, pas de compte. Cela fonctionne sous Windows, macOS, Android et ChromeOS, et la page est le jeu complet : des îles en 3D avec d'autres cyclistes, des bots, des courses, des cours collectifs et des séances ERG. Sur un iPhone ou un iPad, il te faut le navigateur Bluefy, et sur Android tu peux utiliser à la place une application gratuite.
 
 ## Pourquoi seulement Chrome et Edge ?
 

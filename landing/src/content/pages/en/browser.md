@@ -16,7 +16,7 @@ faq:
 
 # Indoor cycling in your browser
 
-**You can do indoor cycling in your browser with OpenRadlr: open the page in Chrome or Edge, connect your smart trainer over Bluetooth, and ride.** There is no download, no installer and no account. It works on Windows, macOS, Android and ChromeOS, and the page is the full game: a 3D island with other riders, bots, races, group classes and ERG workouts. On an iPhone or iPad you need the Bluefy browser, and on Android you can use a free app instead.
+**You can do indoor cycling in your browser with OpenRadlr: open the page in Chrome or Edge, connect your smart trainer over Bluetooth, and ride.** There is no download, no installer and no account. It works on Windows, macOS, Android and ChromeOS, and the page is the full game: 3D islands with other riders, bots, races, group classes and ERG workouts. On an iPhone or iPad you need the Bluefy browser, and on Android you can use a free app instead.
 
 ## Why only Chrome and Edge?
 

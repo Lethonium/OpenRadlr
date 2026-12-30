@@ -11,12 +11,12 @@ faq:
   - q: Funktioniert es auf dem iPhone oder iPad?
     a: Nicht in Safari. Der kostenlose Bluefy-Browser bringt Web Bluetooth auf iOS, öffne OpenRadlr also dort. Eine OpenRadlr-App für iOS gibt es nicht.
   - q: Brauche ich einen Trainer, um es auszuprobieren?
-    a: Nein. Ohne Rolle kannst du die Buchtinseln zu Fuß, mit dem Rad oder mit dem Boot erkunden oder mit Handy-Paddles auf der Hauptinsel fahren.
+    a: Nein. Ohne Trainer kannst du die Buchtinseln zu Fuß, mit dem Rad oder mit dem Boot erkunden oder mit Handy-Paddles auf der Hauptinsel fahren.
 ---
 
 # Indoor Cycling im Browser
 
-**Mit OpenRadlr kannst du Indoor Cycling im Browser machen: Öffne die Seite in Chrome oder Edge, verbinde deinen Smart Trainer per Bluetooth und fahr los.** Es gibt keinen Download, kein Installationsprogramm und kein Konto. Es läuft unter Windows, macOS, Android und ChromeOS, und die Seite ist das vollständige Spiel: eine 3D-Insel mit anderen Fahrern, Bots, Rennen, Gruppenkursen und ERG-Workouts. Auf dem iPhone oder iPad brauchst du den Bluefy-Browser, und auf Android kannst du stattdessen eine kostenlose App nutzen.
+**Mit OpenRadlr kannst du Indoor Cycling im Browser machen: Öffne die Seite in Chrome oder Edge, verbinde deinen Smart Trainer per Bluetooth und fahr los.** Es gibt keinen Download, kein Installationsprogramm und kein Konto. Es läuft unter Windows, macOS, Android und ChromeOS, und die Seite ist das vollständige Spiel: eine 3D-Inselwelt mit anderen Fahrern, Bots, Rennen, Gruppenkursen und ERG-Workouts. Auf dem iPhone oder iPad brauchst du den Bluefy-Browser, und auf Android kannst du stattdessen eine kostenlose App nutzen.
 
 ## Warum nur Chrome und Edge?
 
