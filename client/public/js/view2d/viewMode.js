@@ -16,3 +16,11 @@ export function nextViewMode(mode, { has3d, hasSide }) {
   const at = offered.indexOf(mode);
   return offered[(at + 1) % offered.length];
 }
+
+/**
+ * The view a ride on the Bay Islands shows for `mode` (or a stored choice): the Video on a route with a recording,
+ * otherwise 3D. Our map and side view know nothing of the islands' ground.
+ */
+export function islandViewOf(mode, { hasVideo }) {
+  return hasVideo && mode === "video" ? "video" : "3d";
+}

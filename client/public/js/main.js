@@ -51,7 +51,7 @@ import { MAX_GOALS, activeGoals, addGoal, endPresets, goalWeek, loadGoals, refre
 import { finishGoalLine, goalCard, goalsSummary, hudGoal, hudGoalLines, imageGoalLine, parseGoalForm, rotatingGoal } from "./view/goalsView.js";
 import { viewControls } from "./view/viewControls.js";
 import { createViewPopover } from "./view/viewPopover.js";
-import { hiddenInMode, ISLANDS_WITHOUT, mountViewSections, viewArt } from "./view/viewChoices.js";
+import { hiddenInMode, islandsWithout, mountViewSections, viewArt } from "./view/viewChoices.js";
 import { FpsMeter, HitchLog, fpsLine } from "./view/fpsMeter.js";
 import { FrameCap, frameLimit, maxFpsInEffect } from "./view/frameCap.js";
 import { glMemoryBytes, installGlMemory } from "./util/glMemory.js";
@@ -149,7 +149,7 @@ import {
 } from "./view/hud.js";
 import { appendFeed, describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, renderResults, renderRiderList, renderWalkerList, riderName, riderSections, showsRaceStatus, wearsColourCode } from "./view/panels.js";
 import { PhotoAlbum, canShareFiles, canvasToPng, composePhoto, composeSummary, downloadBlob, grabScene, photoActions, photoFileName, photoStats } from "./view/photos.js";
-import { nextViewMode, viewModeOf } from "./view2d/viewMode.js";
+import { islandViewOf, nextViewMode, viewModeOf } from "./view2d/viewMode.js";
 import { renderSplits } from "./view/splitsView.js";
 import { drawProfile, drawUpcoming } from "./view/profileView.js";
 import { ftpProvenance } from "./view/ftpProvenance.js";
@@ -449,10 +449,15 @@ function showStartMaxFps() {
 
 /** The start settings hide what the picked view, or the islands, don't use, like the ride's View page. */
 function showStartViewFields() {
-  const mode = $("start-view").value;
-  const bay = worldOf(pickRoute(routesOf(app.info), app.routeId)) === "bay";
+  const route = pickRoute(routesOf(app.info), app.routeId);
+  const bay = worldOf(route) === "bay";
+  const hasVideo = Boolean(videoQualitiesOf(route?.id).length);
+  const stored = viewModeOf(readSetting(VIEW_KEY));
+  const mode = bay ? islandViewOf(stored, { hasVideo }) : stored;
+  for (const option of $("start-view").options) option.hidden = bay && option.value !== islandViewOf(option.value, { hasVideo });
+  $("start-view").value = mode;
   const fields = { mode: "start-view", camera: "start-camera", graphics: "start-graphics", time: "start-time", season: "start-biome", weather: "start-weather" };
-  for (const [kind, id] of Object.entries(fields)) $(id).closest(".m-field").hidden = bay ? ISLANDS_WITHOUT.includes(kind) : hiddenInMode(kind, mode);
+  for (const [kind, id] of Object.entries(fields)) $(id).closest(".m-field").hidden = hiddenInMode(kind, mode) || (bay && islandsWithout(hasVideo).includes(kind));
 }
 
 /** A View setting picked in the start menu: stored for the ride, and the island behind the menu follows it. */
@@ -564,10 +569,27 @@ function routeHasVideo() {
   return Boolean(app.ride && app.routeFile && !app.studio && !app.workout && routeVideoQualities().length);
 }
 
-/** The qualities (heights) the ride's route has a video in, as the server lists them. */
-function routeVideoQualities() {
-  return app.info?.videos?.routes?.find((r) => r.id === app.routeFile?.id)?.qualities ?? [];
+/** The stored view, as this ride's route can show it. */
+function storedRideView() {
+  const stored = viewModeOf(readSetting(VIEW_KEY));
+  return inBay() ? islandViewOf(stored, { hasVideo: routeHasVideo() }) : stored;
 }
+
+/** Leaves the Video view, which can't go on here, with `reason` on the screen: for 3D on the islands, else the map. */
+function leaveVideo(reason) {
+  stopRideVideo();
+  if (app.viewMode === "video") setViewMode(inBay() ? "3d" : "map", { remember: false });
+  // Loading 3D clears the note under the view's buttons.
+  if (inBay()) notify(reason);
+  else $("view-note").textContent = reason;
+}
+
+/** The qualities (heights) a route has a video in, as the server lists them. */
+function videoQualitiesOf(routeId) {
+  return app.info?.videos?.routes?.find((route) => route.id === routeId)?.qualities ?? [];
+}
+
+const routeVideoQualities = () => videoQualitiesOf(app.routeFile?.id);
 
 /** The quality to play: the rider's pick, or Auto by the screen, data saver and memory. */
 function rideVideoQuality() {
@@ -593,15 +615,13 @@ function setVideoQuality(choice) {
   refreshViewChoices();
 }
 
-/** Starts the Video view's player on the ride's route; on a failure the ride goes back to the map, saying why. */
+/** Starts the Video view's player on the ride's route; on a failure the ride goes on in another view, saying why. */
 function startRideVideo() {
   if (app.rideVideo || app.rideVideoStarting) return;
   app.rideVideoStarting = true;
   const routeId = app.routeFile.id;
   const fail = () => {
-    stopRideVideo();
-    $("view-note").textContent = t("view.videoFailed");
-    if (app.viewMode === "video") setViewMode("map", { remember: false });
+    leaveVideo(t(inBay() ? "view.videoFailed3d" : "view.videoFailed"));
   };
   const quality = rideVideoQuality();
   const startDistance = app.state ? (myRider(app.state.riders)?.distance ?? null) : null;
@@ -613,14 +633,14 @@ function startRideVideo() {
     if (!ride) return;
     app.rideVideo = ride;
     // Three.js and the rider models only load with the view: the map and the menu stay without them (#173).
-    import("./video/overlay.js")
-      .then(({ createOverlay }) => {
+    Promise.all([import("./video/overlay.js"), import("./video/roads.js").then(({ roadOfTrack }) => roadOfTrack(ride.track, app.route))])
+      .then(([{ createOverlay }, road]) => {
         if (app.rideVideo !== ride) return;
         // A fresh canvas for each overlay: a new renderer on the last one's would take over its GL state.
         const used = $("ride-video-overlay");
         const canvas = used.cloneNode(false);
         used.replaceWith(canvas);
-        app.videoOverlay = createOverlay(canvas, { route: app.route, track: ride.track, maxHeight: quality, antialias: worldAntialias() });
+        app.videoOverlay = createOverlay(canvas, { route: app.route, track: ride.track, road, maxHeight: quality, antialias: worldAntialias() });
         app.videoOverlay.setMyLook(myLookCode(), app.ride?.tan);
         paintVideoPosters(app.videoOverlay, ride.track);
       })
@@ -834,6 +854,8 @@ async function rebuildRideWorld(mode = null) {
   let result = null;
   try {
     await previous;
+    // A ride on the islands that began in the Video has not loaded their engine yet.
+    if (inBay()) bayRide ??= await loadBayRide();
     result = await loadRideWorld(
       {
         fetchRoute: async () => app.routeFile,
@@ -869,7 +891,7 @@ async function rebuildRideWorld(mode = null) {
   if (app.viewMode === "video") {
     // Video was picked while the world was building: it stays. As when it's picked with a world showing, only the 2D
     // views made from the world are kept (the map for a video that fails), and the world is freed.
-    show2d(result.view.world, result.view);
+    if (result.scene) show2d(result.view.world, result.view);
     result.view.dispose();
     // The build showed the 3D view's box under its overlay: Video shows its own.
     $("world-wrap").hidden = true;
@@ -2159,13 +2181,13 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
   $("setup").hidden = true;
   $("ride").hidden = false;
   // A ride in 2D builds the world's plan and its 2D views, never a 3D view (a small device has no memory for both).
-  const wants3d = isWebGl2Available() && (workout || isBayRoute(app.route.id) || viewModeOf(readSetting(VIEW_KEY)) === "3d");
+  const wants3d = isWebGl2Available() && (workout || storedRideView() === "3d");
   $("world-wrap").hidden = !wants3d;
   $("ride-map").hidden = wants3d;
   const level = levelOn(app.route.id);
   let result;
   try {
-    if (isBayRoute(app.route.id)) bayRide ??= await loadBayRide();
+    if (wants3d && isBayRoute(app.route.id)) bayRide ??= await loadBayRide();
     result = await loadRideWorld(
       {
         fetchRoute: async () => app.routeFile,
@@ -2182,7 +2204,7 @@ async function loadRideWorld3d(ride, { device, startM, workout = false }) {
       {
         routeId: app.route.id,
         wants3d,
-        wants2d: isWebGl2Available() && !wants3d,
+        wants2d: isWebGl2Available() && !wants3d && !isBayRoute(app.route.id),
         menuView,
         takeOver: !isBayRoute(app.route.id) && canTakeOverMenuWorld({ viewLevel: menuView?.quality, rideLevel: level, deviceMemory: globalThis.navigator?.deviceMemory }),
         sceneOptions: { biome: app.biome, season: app.season, detail: level },
@@ -7709,10 +7731,10 @@ function viewSelected() {
     maxFps: maxFps(),
     graphics: graphicsChoice(),
     has3d: Boolean(app.view3d) || canLoadWorld(),
-    hasSide: Boolean(app.view2d) || canLoadWorld(),
+    hasSide: !inBay() && (Boolean(app.view2d) || canLoadWorld()),
     hasVideo: routeHasVideo(),
-    // The bay is always seen in 3D and in its own summer.
-    without: inBay() ? ISLANDS_WITHOUT : [],
+    hasMap: !inBay(),
+    without: inBay() ? islandsWithout(routeHasVideo()) : [],
     place: inBay() ? "bay" : undefined,
     videoQuality: readSetting(VIDEO_QUALITY_KEY) ?? "auto",
     videoQualities: routeVideoQualities(),
@@ -8555,6 +8577,8 @@ function initViews() {
   else if (loaded?.view2d) {
     adopt2d(loaded.view2d);
     setViewMode(startingViewMode(readSetting(VIEW_KEY)), { remember: false });
+  } else if (inBay() && storedRideView() === "video") {
+    setViewMode("video", { remember: false });
   } else if (app.workout) {
     $("workout-note").textContent = t("view.gymNeeds3d");
     $("workout-note").hidden = false;
@@ -8821,15 +8845,22 @@ function dispose2d() {
 }
 
 function setViewMode(mode, { remember = true } = {}) {
-  // Our map and side view know nothing of the bay's ground.
-  if (app.view3d && inBay()) {
-    mode = "3d";
-    remember = false;
+  // On the islands there are 3D and the Video only; the empty map is what a ride there shows with neither. Their
+  // 3D replaces a stored choice only when that was the Video.
+  if (inBay() && (app.view3d || mode !== "map")) {
+    mode = islandViewOf(mode, { hasVideo: routeHasVideo() });
+    if (mode === "3d" && readSetting(VIEW_KEY) !== "video") remember = false;
   }
   // The 3D view asked for on the map with no 3D world loaded (the ride started in 2D), or the side view without its
   // 2D views: load it.
   if ((mode === "3d" || (mode === "side" && !app.view2d)) && !app.view3d && !rideWorldBuilding && app.ride && !app.studio && !app.workout && app.routeFile && isWebGl2Available()) {
     if (remember) writeSetting(VIEW_KEY, mode);
+    // Out of the Video now: still in it once the world is built means that it was picked again meanwhile.
+    if (app.viewMode === "video") {
+      stopRideVideo();
+      $("ride-video").hidden = true;
+      app.viewMode = "map";
+    }
     rebuildRideWorld(mode);
     return;
   }
@@ -9215,8 +9246,7 @@ function frame() {
     if (routeHasVideo() && app.viewMode === "map" && readSetting(VIEW_KEY) === "video") setViewMode("video", { remember: false });
   }
   if (app.viewMode === "video" && app.rideVideo && app.rideVideo.routeId !== app.routeFile?.id) {
-    $("view-note").textContent = t("view.videoOffRoute");
-    setViewMode("map", { remember: false });
+    leaveVideo(t(inBay() ? "view.videoOffRoute3d" : "view.videoOffRoute"));
   }
   if (app.viewMode === "video") {
     if (me) app.rideVideo?.update({ distance: me.distance, speed: me.speed ?? 0 });

@@ -171,6 +171,10 @@ reload or a sleeping laptop loses at most one part. Keep the bench tab in front 
    For 4K, record with `--width 3840 --height 2160` (parts of 200 frames at 40 Mbit/s, each pixel drawn once); the
    join then writes `video-2160.mp4` and makes 1080p and 720p from it.
 
+The Bay Islands' routes (`--route bay`, …) are recorded the same way by the islands' own engine
+(`js/bay/bayFilm.js`), always at Ultra. Their track also holds the ground under the path and the sun's direction, so
+riders stand on the path as it is in the picture. Without a recording a route there has no Video view.
+
 A route is offered in the Video view as soon as the server's `OPENRADLR_VIDEO_DIR` holds its `track.json` and at
 least one `video-<720|1080|2160>.mp4` (read on every `/api/info`, no restart, no release). A recording whose route
 length differs from the live route's by more than 1 m (the route changed since) is refused: record it again.

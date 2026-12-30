@@ -49,8 +49,11 @@ export function hiddenInMode(kind, mode) {
   return false;
 }
 
-/** The View settings that change nothing on the Bay Islands: they are always seen in 3D, in their own summer and weather. */
-export const ISLANDS_WITHOUT = Object.freeze(["mode", "season", "weather"]);
+/**
+ * The View settings that change nothing on the Bay Islands: they have their own summer and weather, and are always
+ * seen in 3D, except for the Video on a route with a recording.
+ */
+export const islandsWithout = (hasVideo) => (hasVideo ? ["season", "weather"] : ["mode", "season", "weather"]);
 
 /**
  * A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render.
@@ -63,7 +66,8 @@ export function viewArt(kind, id, place) {
   if (kind === "time") return id === "day" ? `${CHOICES}/season-summer.webp` : `${CHOICES}/time-${id}.webp`;
   if (kind === "season") return `${CHOICES}/season-${id}.webp`;
   // The Video view has no render of its own yet.
-  if (kind === "mode") return id === "video" ? icon("play") : `${CHOICES}/mode-${id}.webp`;
+  if (kind === "mode" && id === "video") return icon("play");
+  if (kind === "mode") return `${CHOICES}/${place ? `world-${place}` : `mode-${id}`}.webp`;
   return undefined;
 }
 
@@ -86,6 +90,7 @@ export function viewSections(controls, { full, selected }) {
     if (row.kind === "mode") {
       items = items
         .filter((item) => item.id !== "side" || current.hasSide !== false)
+        .filter((item) => item.id !== "map" || current.hasMap !== false)
         // Only on a route with a recording (#174).
         .filter((item) => item.id !== "video" || current.hasVideo === true)
         .map((item) => (item.id === "3d" && current.has3d === false ? { ...item, locked: true, hint: t("view.unavailable") } : item));

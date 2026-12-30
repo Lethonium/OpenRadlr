@@ -16,10 +16,10 @@ import { videoOverlaySettings } from "../view3d/quality.js";
 import { RiderLooks } from "../view3d/riderLooks.js";
 import { LeanEaser, leanAngle } from "../view3d/lean.js";
 import { botTint, hexToRgb, linearOf } from "../view3d/tints.js";
-import { riddenSurface } from "../view3d/world.js";
-import { bikeOnRoad, riderPosition, roadHalfWidth } from "../world/roads.js";
+import { riderPosition } from "../world/roads.js";
 import { TIME_PRESETS, environmentAt } from "../world/daylight.js";
 import { isRemote } from "../view/remoteRiders.js";
+import { mainRoad } from "./roads.js";
 import { roadStrip } from "./shadowStrip.js";
 import { createPosterLayer } from "./posterLayer.js";
 import { goalGroundAt } from "./goalGround.js";
@@ -58,10 +58,10 @@ export function overlaySize(recording, box, { pixelRatio, maxHeight }) {
 /**
  * Draws onto `canvas` (sized like the video by CSS, `object-fit: cover`) at the pixels it shows (`overlaySize`).
  * @param {HTMLCanvasElement} canvas
- * @param {{route: object, track: object, maxHeight?: number, pixelRatio?: number, antialias?: boolean, renderer?: object}} options
+ * @param {{route: object, track: object, road?: import("./roads.js").VideoRoad, maxHeight?: number, pixelRatio?: number, antialias?: boolean, renderer?: object}} options
  *   `maxHeight` the quality played; `renderer` for tests
  */
-export function createOverlay(canvas, { route, track, maxHeight = track.height, pixelRatio = globalThis.devicePixelRatio || 1, antialias = true, renderer = null }) {
+export function createOverlay(canvas, { route, track, road = mainRoad(route), maxHeight = track.height, pixelRatio = globalThis.devicePixelRatio || 1, antialias = true, renderer = null }) {
   const settings = videoOverlaySettings();
   const { own, disposeAll } = createOwner();
   // The layers free what they make themselves.
@@ -95,7 +95,7 @@ export function createOverlay(canvas, { route, track, maxHeight = track.height, 
   gl.toneMappingExposure = env.exposure;
   const hemisphere = new THREE.HemisphereLight(new THREE.Color(...env.hemiSky), new THREE.Color(...env.hemiGround), env.hemiIntensity);
   const sun = new THREE.DirectionalLight(new THREE.Color(...env.sunColor), env.sunIntensity);
-  const sunDirection = new THREE.Vector3(...env.sun).normalize();
+  const sunDirection = new THREE.Vector3(...(track.sun ?? env.sun)).normalize();
   sun.castShadow = true;
   sun.shadow.mapSize.set(settings.shadowMapSize, settings.shadowMapSize);
   Object.assign(sun.shadow.camera, { left: -settings.shadowHalf, right: settings.shadowHalf, top: settings.shadowHalf, bottom: -settings.shadowHalf, near: 1, far: SUN_DISTANCE * 2 });
@@ -124,7 +124,7 @@ export function createOverlay(canvas, { route, track, maxHeight = track.height, 
   const placeStrip = (shown) => {
     if (stripAt !== null && Math.abs(route.signedGap(stripAt, shown)) < STRIP_REBUILD_M) return;
     stripAt = shown;
-    const { positions, indices } = roadStrip(route, shown, { halfWidth: roadHalfWidth(route.lanes) });
+    const { positions, indices } = roadStrip(route, shown, road.strip);
     // Not owned: each one is freed here when the next replaces it (owning them would keep every one till the end).
     strip.geometry.dispose();
     strip.geometry = new THREE.BufferGeometry();
@@ -135,7 +135,6 @@ export function createOverlay(canvas, { route, track, maxHeight = track.height, 
 
   const looks = new RiderLooks();
   const leans = new LeanEaser();
-  const surface = riddenSurface(route);
   let lastT = null;
 
   return Object.assign(overlay, {
@@ -176,7 +175,7 @@ export function createOverlay(canvas, { route, track, maxHeight = track.height, 
       const entries = [];
       for (const rider of all) {
         if (rider.studio || rider.vehicle || (rider.route && rider.route !== route.id) || rider.route === null) continue;
-        const at = bikeOnRoad(route, rider.distance, rider.lane, surface);
+        const at = road.bikeAt(rider.distance, rider.lane);
         const mine = rider.id === myId;
         const tint = rider.ghost ? [0.85, 0.9, 1] : mine ? tints.me : isRemote(rider) ? tints.remote : rider.is_bot ? botTint(rider, tints) : tints.human;
         const dressed = looks.of(rider, mine && !rider.ghost);
@@ -209,7 +208,7 @@ export function createOverlay(canvas, { route, track, maxHeight = track.height, 
       }
 
       // The sun's shadow box follows my rider (or the camera's road).
-      const focus = entries.find((e) => e.me)?.position ?? riderPosition(route, shown, track.lane ?? 0).position;
+      const focus = entries.find((e) => e.me)?.position ?? road.bikeAt(shown, track.lane ?? 0).position;
       sun.target.position.set(...focus);
       sun.position.copy(sun.target.position).addScaledVector(sunDirection, SUN_DISTANCE);
       sun.target.updateMatrixWorld();

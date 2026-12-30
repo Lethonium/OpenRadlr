@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { View2D, ridersInReach } from "../public/js/view2d/view2d.js";
 import { SpriteBakerUnavailable } from "../public/js/view3d/bake/spriteBake.js";
-import { VIEW_MODES, nextViewMode, viewModeOf } from "../public/js/view2d/viewMode.js";
+import { VIEW_MODES, islandViewOf, nextViewMode, viewModeOf } from "../public/js/view2d/viewMode.js";
 import { startingViewMode } from "../public/js/view/workoutStudioView.js";
 import { buildSceneNow } from "../public/js/view3d/worldScene.js";
 import { tinyLoopFile, tinyNetworkFile } from "./helpers.js";
@@ -309,4 +309,11 @@ test("only riders within reach along the road are placed: the rest cost nothing 
 test("a stored Video view is kept, and the toggle never steps into it", () => {
   assert.equal(viewModeOf("video"), "video");
   assert.equal(nextViewMode("video", { has3d: true, hasSide: true }), "3d");
+});
+
+test("the islands show 3D, or the Video where the route has a recording", () => {
+  assert.equal(islandViewOf("video", { hasVideo: true }), "video");
+  assert.equal(islandViewOf("video", { hasVideo: false }), "3d");
+  assert.equal(islandViewOf("map", { hasVideo: true }), "3d");
+  assert.equal(islandViewOf(null, { hasVideo: true }), "3d");
 });
