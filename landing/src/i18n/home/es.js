@@ -5,7 +5,7 @@ export default {
     "Ciclismo indoor gratis y de código abierto, en el navegador o en Android. Conecta tu rodillo inteligente y pedalea con amigos y bots por islas en 3D.",
 
   "hero.alt":
-    "Un grupo de ciclistas en bicis de carretera, en fila por una carretera rural del mundo 3D de OpenRadlr, con una loma verde entre la bruma de la tarde al fondo.",
+    "Un grupo de ciclistas en bicicletas de carretera, repartidos por un camino de arena junto al agua turquesa de las islas de la bahía, a plena luz del día.",
   "hero.title": "Ciclismo indoor gratis y en grupo.",
   "hero.lede":
     "Conecta tu rodillo inteligente y pedalea por las islas de la bahía o por la isla principal con amigos, desconocidos y bots. En tu navegador o con la app de Android. Código abierto, sin suscripción.",
@@ -46,6 +46,9 @@ export default {
     "Vincula tu móvil como panel de control junto al rodillo y coloca tus propios paneles: potencia, frecuencia cardiaca, zonas, mapa.",
   "feature.11.title": "Tu ruta, tus amigos",
   "feature.11.text": "Importa un track GPX y pedalea solo, o envía un enlace y rueda junto a un amigo.",
+  "feature.12.title": "Navegador y Android",
+  "feature.12.text":
+    "Usa Chrome o Edge, o instala la app para Android con Bluetooth nativo para tu rodillo.",
 
   "profile.caption": "{name}: {km} km, {m} m de desnivel.",
   "profile.note": "Una de las rutas de la isla principal, dibujada con el propio mapa del juego.",
@@ -55,6 +58,8 @@ export default {
     "Un grupo de ciclistas por la misma carretera en OpenRadlr en verano, otoño, invierno y de noche, fundiéndose unos con otros.",
   "shots.seasons.caption": "La isla principal a lo largo del año: verano, otoño, invierno y la noche.",
   "shots.bay.caption": "Las islas de la bahía: cuatro islas, puentes y seis rutas.",
+  "shots.bay.alt":
+    "Seis ciclistas cruzan un alto viaducto de piedra entre dos islas de la bahía, rodeado de agua azul intenso y con una colina rocosa detrás.",
   "shots.ride.alt":
     "Una salida en OpenRadlr: ciclistas por delante en una subida entre árboles, con la potencia, la velocidad, la cadencia y la pendiente en pantalla.",
   "shots.ride.caption": "En carretera: vatios, velocidad, pendiente y el próximo esprint o puerto.",
@@ -66,6 +71,8 @@ export default {
   "free.text":
     "No necesitas rodillo para estar en el mundo. Camina por las islas de la bahía, nada en la bahía, coge una bici, un kayak o el catamarán y te cruzas con los ciclistas en sus rutas. Funciona también en iPhone. O pedalea en la isla principal tocando los pulsadores del móvil.",
   "free.cta": "Explorar las islas",
+  "free.alt":
+    "Una mujer camina por el borde de una playa de arena en las islas de la bahía, con agua turquesa a su lado y un cabo cubierto de pinos delante.",
 
   "needs.title": "Qué necesitas",
   "needs.lede": "Unos dos minutos desde que abres la página hasta tu primera pedalada.",

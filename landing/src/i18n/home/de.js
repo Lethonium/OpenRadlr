@@ -5,7 +5,7 @@ export default {
     "Kostenlose Open-Source-App fürs Indoor Cycling im Browser oder auf Android. Smart-Trainer verbinden und mit Freunden und Bots über 3D-Inseln fahren.",
 
   "hero.alt":
-    "Eine Gruppe Rennradfahrer in einer Reihe auf einer Landstraße in OpenRadlrs 3D-Welt, dahinter ein grüner Höhenzug im Abenddunst.",
+    "Eine lockere Gruppe Rennradfahrer auf einem Sandweg am türkisfarbenen Wasser der Buchtinseln, bei strahlendem Tageslicht.",
   "hero.title": "Indoor Cycling – kostenlos und gemeinsam.",
   "hero.lede":
     "Verbinde deinen Smart-Trainer und fahre mit Freunden, Fremden und Bots über die Buchtinseln oder die Hauptinsel. Im Browser oder mit der Android-App. Open Source, ohne Abo.",
@@ -47,6 +47,9 @@ export default {
   "feature.11.title": "Deine Strecke, deine Freunde",
   "feature.11.text":
     "Importiere eine GPX-Strecke und fahr sie allein, oder schick einen Link und fahr neben einem Freund.",
+  "feature.12.title": "Browser und Android",
+  "feature.12.text":
+    "Nutze Chrome oder Edge oder hol dir die Android-App mit nativem Bluetooth für deinen Trainer.",
 
   "profile.caption": "{name}: {km} km, {m} Höhenmeter.",
   "profile.note": "Eine der Strecken auf der Hauptinsel, gezeichnet nach der eigenen Karte des Spiels.",
@@ -56,6 +59,8 @@ export default {
     "Eine Gruppe Radfahrer auf derselben Straße in OpenRadlr im Sommer, Herbst, Winter und bei Nacht, die ineinander übergehen.",
   "shots.seasons.caption": "Die Hauptinsel im Lauf des Jahres: Sommer, Herbst, Winter und die Nacht.",
   "shots.bay.caption": "Die Buchtinseln: vier Inseln, Brücken und sechs Strecken.",
+  "shots.bay.alt":
+    "Sechs Fahrer überqueren ein hohes steinernes Viadukt zwischen zwei Buchtinseln, rundherum tiefblaues Wasser und dahinter ein felsiger Hügel.",
   "shots.ride.alt":
     "Eine Fahrt in OpenRadlr: Fahrer vor dir in einem Anstieg durch Bäume, auf dem Bildschirm Leistung, Geschwindigkeit, Trittfrequenz und Steigung.",
   "shots.ride.caption": "Unterwegs: Watt, Tempo, Steigung und der nächste Sprint oder Anstieg.",
@@ -67,6 +72,8 @@ export default {
   "free.text":
     "Du brauchst keinen Trainer, um in der Welt zu sein. Lauf über die Buchtinseln, schwimm in der Bucht, nimm ein Fahrrad, ein Kajak oder den Katamaran und triff die Fahrer auf ihren Strecken. Das geht auch auf dem iPhone. Oder fahr auf der Hauptinsel, indem du abwechselnd auf Handy-Paddles tippst.",
   "free.cta": "Inseln erkunden",
+  "free.alt":
+    "Eine Frau geht am Rand eines Sandstrands auf den Buchtinseln entlang, neben ihr türkisfarbenes Wasser und vor ihr eine kiefernbewachsene Landzunge.",
 
   "needs.title": "Was du brauchst",
   "needs.lede": "Etwa zwei Minuten vom Öffnen der Seite bis zum ersten Pedaltritt.",

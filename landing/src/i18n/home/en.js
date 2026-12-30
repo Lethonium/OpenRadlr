@@ -5,7 +5,7 @@ export default {
     "Free, open-source indoor cycling in your browser or on Android. Connect your smart trainer and ride 3D islands with friends and bots.",
 
   "hero.alt":
-    "A group of riders on road bikes strung out along a country road in OpenRadlr's 3D world, a green ridge in the evening haze behind them.",
+    "A loose group of riders on road bikes on a sandy track beside the turquoise water of the Bay Islands, in bright daylight.",
   "hero.title": "Free indoor cycling, together.",
   "hero.lede":
     "Connect your smart trainer and ride the Bay Islands or the Main Island with friends, strangers and bots. In your browser or with the Android app. Open source, no subscription.",
@@ -46,6 +46,9 @@ export default {
     "Pair your phone as a cockpit next to the trainer and arrange your own tiles: power, heart rate, zones, the map.",
   "feature.11.title": "Your road, your friends",
   "feature.11.text": "Import a GPX track and ride it solo, or send a link and ride beside a friend.",
+  "feature.12.title": "Browser and Android",
+  "feature.12.text":
+    "Use Chrome or Edge, or get the Android app with native Bluetooth for your trainer.",
 
   "profile.caption": "{name}: {km} km, {m} m of climbing.",
   "profile.note": "One of the routes on the Main Island, drawn from the game’s own map.",
@@ -55,6 +58,8 @@ export default {
     "A group of riders on the same road in OpenRadlr in summer, autumn, winter and at night, blending into each other.",
   "shots.seasons.caption": "The Main Island through the year: summer, autumn, winter, and the night.",
   "shots.bay.caption": "The Bay Islands: four islands, bridges and six routes.",
+  "shots.bay.alt":
+    "Six riders cross a high stone viaduct between two of the Bay Islands, with deep blue water around it and a rocky hill behind.",
   "shots.ride.alt":
     "A ride in OpenRadlr: riders ahead on a climb through the trees, with power, speed, cadence and gradient on screen.",
   "shots.ride.caption": "On the road: watts, speed, gradient, and the next sprint or climb.",
@@ -66,6 +71,8 @@ export default {
   "free.text":
     "You don’t need a trainer to be in the world. Walk the Bay Islands, swim in the bay, take a bicycle, a kayak or the catamaran, and meet the riders on their routes. It works on an iPhone too. Or ride the Main Island by tapping phone paddles.",
   "free.cta": "Explore the islands",
+  "free.alt":
+    "A person walks along the edge of a sandy beach in the Bay Islands, with turquoise water beside her and a pine-covered headland ahead.",
 
   "needs.title": "What you need",
   "needs.lede": "About two minutes from opening the page to your first pedal stroke.",

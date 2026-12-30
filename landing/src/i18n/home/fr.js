@@ -5,7 +5,7 @@ export default {
     "Cyclisme indoor gratuit et open source, dans le navigateur ou sur Android. Branche ton home-trainer et roule avec amis et bots sur des îles en 3D.",
 
   "hero.alt":
-    "Un groupe de cyclistes sur vélos de route en file sur une route de campagne dans le monde 3D d’OpenRadlr, une crête verte dans la brume du soir derrière eux.",
+    "Un groupe de cyclistes sur des vélos de route, étalés sur un chemin de sable au bord de l’eau turquoise des îles de la baie, en plein jour.",
   "hero.title": "Le cyclisme indoor, gratuit et à plusieurs.",
   "hero.lede":
     "Branche ton home-trainer et roule sur les îles de la baie ou sur l’île principale avec des amis, des inconnus et des bots. Dans ton navigateur ou avec l’appli Android. Open source, sans abonnement.",
@@ -46,6 +46,9 @@ export default {
     "Associe ton téléphone comme cockpit à côté du home-trainer et dispose tes propres tuiles : puissance, fréquence cardiaque, zones, carte.",
   "feature.11.title": "Ton parcours, tes amis",
   "feature.11.text": "Importe une trace GPX et roule-la en solo, ou envoie un lien et roule à côté d’un ami.",
+  "feature.12.title": "Navigateur et Android",
+  "feature.12.text":
+    "Utilise Chrome ou Edge, ou prends l’appli Android avec le Bluetooth natif pour ton home-trainer.",
 
   "profile.caption": "{name} : {km} km, {m} m de dénivelé.",
   "profile.note": "Un des parcours de l’île principale, tracé d’après la propre carte du jeu.",
@@ -55,6 +58,8 @@ export default {
     "Un groupe de cyclistes sur la même route dans OpenRadlr en été, en automne, en hiver et la nuit, qui se fondent l’un dans l’autre.",
   "shots.seasons.caption": "L’île principale au fil de l’année : l’été, l’automne, l’hiver et la nuit.",
   "shots.bay.caption": "Les îles de la baie : quatre îles, des ponts et six parcours.",
+  "shots.bay.alt":
+    "Six cyclistes traversent un haut viaduc de pierre entre deux îles de la baie, entouré d’eau bleu profond, avec une colline rocheuse derrière.",
   "shots.ride.alt":
     "Une sortie dans OpenRadlr : des cyclistes devant dans une montée à travers les arbres, avec la puissance, la vitesse, la cadence et la pente à l’écran.",
   "shots.ride.caption": "Sur la route : watts, vitesse, pente, et le prochain sprint ou la prochaine côte.",
@@ -66,6 +71,8 @@ export default {
   "free.text":
     "Pas besoin de home-trainer pour être dans le monde. Marche sur les îles de la baie, nage dans la baie, prends un vélo, un kayak ou le catamaran et croise les cyclistes sur leurs parcours. Ça marche aussi sur iPhone. Ou roule sur l’île principale en tapotant les palettes du téléphone.",
   "free.cta": "Explorer les îles",
+  "free.alt":
+    "Une femme marche au bord d’une plage de sable sur les îles de la baie, avec de l’eau turquoise à côté d’elle et un cap couvert de pins devant elle.",
 
   "needs.title": "Ce qu’il te faut",
   "needs.lede": "Environ deux minutes entre l’ouverture de la page et ton premier coup de pédale.",
