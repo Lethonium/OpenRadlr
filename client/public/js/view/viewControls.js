@@ -22,8 +22,8 @@ const option = (id, label) => ({ id, label });
 const MAX_FPS_KEYS = { screen: "viewPopover.maxFpsScreen", 120: "viewPopover.maxFps120", 60: "viewPopover.maxFps60", 30: "viewPopover.maxFps30" };
 
 /**
- * `{ cameras, layouts, modes, showTime, times, seasons, graphics, videoQuality, fps, maxFps }`. The spin studio
- * has its own cameras, no layouts, only a 3D view, no time of day and no season.
+ * `{ cameras, layouts, modes, minimap, showTime, times, seasons, graphics, videoQuality, fps, maxFps }`. The spin studio
+ * has its own cameras, no layouts, only a 3D view, no mini map, no time of day and no season.
  */
 export function viewControls({ studio }) {
   const cameraIds = studio ? STUDIO_CAMERAS : Object.keys(CAMERA_MODES);
@@ -31,6 +31,7 @@ export function viewControls({ studio }) {
     cameras: cameraIds.map((id) => option(id, t(CAMERA_KEYS[id]))),
     layouts: studio ? null : LAYOUT_CHOICES.map((id) => option(id, LAYOUT_LABELS[id])),
     modes: studio ? [] : [option("3d", t("view.mode3d")), option("map", t("view.map")), option("side", t("view.side")), option("video", t("view.video"))],
+    minimap: studio ? [] : [option("off", t("viewPopover.fpsOff")), option("on", t("viewPopover.fpsOn"))],
     showTime: !studio,
     times: studio ? [] : TIME_MODES.map((id) => option(id, t(TIME_KEYS[id]))),
     // In a row headed "Season", "Season: auto" says it twice.

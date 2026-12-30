@@ -7,6 +7,7 @@ use crate::moderation::ReportReason;
 use crate::obn::remote::RemoteRider;
 use crate::screens::WatchView;
 use crate::studio_mirror::StudioSeat;
+use openradlr_sim::category::Category;
 use openradlr_sim::events::{EventInfo, EventKind, EventLength, EventNotice, EventResult, EventView, TeamStanding};
 use openradlr_sim::physics::RiderPhysics;
 use openradlr_sim::race::{RaceEvent, RacePhase, RaceResult};
@@ -129,6 +130,8 @@ pub enum ClientMessage {
     JoinEvent {
         event_id: String,
         team: Option<String>,
+        /// Racing up: a stronger category (`A` to `D`) than the rider's own.
+        category: Option<String>,
     },
     /// Withdraw from the scheduled event.
     LeaveEvent,
@@ -149,6 +152,11 @@ pub enum ClientMessage {
     /// anything else. Logged with that rider's last chat lines; no reply.
     Report {
         rider_id: RiderId,
+        reason: ReportReason,
+    },
+    /// Reports somebody on foot, as `report` does a rider; their ids are counted apart from the riders'.
+    ReportWalker {
+        walker_id: u64,
         reason: ReportReason,
     },
     /// Start a shared vehicle with the sender as captain. A tandem ignores
@@ -188,6 +196,23 @@ pub enum ClientMessage {
     /// The rider's look code (#25); the session checks its form, the server passes it on unread.
     Look {
         look: String,
+    },
+    /// Join a world on foot, as a walker, instead of `join`. The server only
+    /// relays the position the client reports with `roam`.
+    RoamJoin {
+        name: String,
+        route_id: String,
+        #[serde(default)]
+        look: Option<String>,
+    },
+    /// A walker's position: finite numbers within [`ROAM_LIMIT`], `mode` 1-16 of `[a-z_]`.
+    Roam {
+        x: f64,
+        y: f64,
+        z: f64,
+        yaw: f64,
+        mode: String,
+        speed: f64,
     },
     /// Offer a pairing code for the second screen `key`, named `name`.
     PairOffer {
@@ -299,6 +324,31 @@ pub struct RiderTags {
     pub tan: Option<u8>,
 }
 
+/// The largest coordinate (m) a walker may report.
+pub const ROAM_LIMIT: f64 = 20000.0;
+/// The fastest speed (m/s) a walker is shown at.
+pub const ROAM_MAX_SPEED: f64 = 30.0;
+
+/// Whether `mode` is a walker mode: 1-16 characters of `[a-z_]`.
+pub fn valid_roam_mode(mode: &str) -> bool {
+    (1..=16).contains(&mode.len()) && mode.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+}
+
+/// One walker as the others see them.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WalkerWire {
+    pub id: u64,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look: Option<String>,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub yaw: f64,
+    pub mode: String,
+    pub speed: f64,
+}
+
 /// Longest rider look code (#25) the server passes on.
 pub const LOOK_MAX_LEN: usize = 48;
 
@@ -356,6 +406,14 @@ pub enum ServerMessage {
         #[serde(skip_serializing_if = "Option::is_none")]
         beside: Option<RiderId>,
     },
+    /// A walker joined; `walker_id` is the id in other walkers' lists.
+    Roaming {
+        walker_id: u64,
+    },
+    /// The walkers of your world besides you, about 10 times a second.
+    Walkers {
+        walkers: Vec<WalkerWire>,
+    },
     /// The code for your invite link; it works while you ride.
     Invite {
         code: String,
@@ -398,9 +456,12 @@ pub enum ServerMessage {
         name: String,
         text: String,
     },
-    /// Another rider cheers for the receiver (#260).
+    /// Another rider (#260) or somebody on foot cheers for the receiver; one of the two ids says who.
     Cheer {
-        rider_id: RiderId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        rider_id: Option<RiderId>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        walker_id: Option<u64>,
         name: String,
     },
     Error {
@@ -509,6 +570,22 @@ pub struct EventState {
     pub nth: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team: Option<TeamState>,
+    /// The waves of a race, strongest first; left out for other events.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub waves: Vec<WaveState>,
+    /// The viewer's wave in a race (`A` to `D`); before they enter, their level's category.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<&'static str>,
+}
+
+/// One start of a race.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WaveState {
+    pub category: &'static str,
+    /// Humans in it.
+    pub riders: usize,
+    /// Seconds until it starts; negative once it rides.
+    pub starts_in_s: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -559,6 +636,9 @@ pub struct EventResultState {
     pub rider_id: RiderId,
     pub name: String,
     pub is_bot: bool,
+    /// The race's wave; `place` and `time_s` count within it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub place: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -625,6 +705,9 @@ pub struct RiderState {
     pub road: Option<RoadState>,
     /// Current lap in a race (1-based), `None` outside a race.
     pub lap: Option<u32>,
+    /// The wave the rider races in (`A` to `D`); left out outside a race with waves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<&'static str>,
     /// Continuous lane position, 0 = leftmost lane.
     pub lane: f64,
     /// Speed in m/s.
@@ -692,6 +775,7 @@ impl RiderState {
             distance: round2(r.distance),
             road: None,
             lap: None,
+            category: None,
             lane: f64::from(r.id % u32::from(lanes.max(1))),
             speed: round2(r.speed),
             power: r.power.round(),
@@ -723,6 +807,7 @@ impl RiderState {
             distance: 0.0,
             road: None,
             lap: None,
+            category: None,
             lane: 0.0,
             speed: 0.0,
             power: s.power.round(),
@@ -831,6 +916,9 @@ pub struct RaceResultState {
     pub rider_id: RiderId,
     pub name: String,
     pub is_bot: bool,
+    /// The rider's wave; `time_s` counts from its start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<&'static str>,
     pub time_s: f64,
 }
 
@@ -857,6 +945,9 @@ pub enum GameEvent {
         rider_id: RiderId,
         name: String,
         is_bot: bool,
+        /// The rider's wave; `position` and `time_s` count within it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        category: Option<&'static str>,
         position: usize,
         time_s: f64,
     },
@@ -939,6 +1030,7 @@ fn event_results(results: &[EventResult]) -> Vec<EventResultState> {
             rider_id: r.rider_id,
             name: r.name.clone(),
             is_bot: r.is_bot,
+            category: r.category.map(Category::letter),
             place: r.place,
             time_s: r.time_s.map(round2),
             distance_m: r.distance_m.round(),
@@ -977,6 +1069,16 @@ pub fn event_state(world: &World, view: EventView) -> EventState {
             .map(|(rider_id, name)| EntrantState { rider_id, name })
             .collect(),
         entered: view.entered,
+        waves: view
+            .waves
+            .into_iter()
+            .map(|w| WaveState {
+                category: w.category.letter(),
+                riders: w.riders,
+                starts_in_s: round2(w.starts_in_s),
+            })
+            .collect(),
+        category: view.category.map(Category::letter),
         sharing: view.sharing.map(|flow: Flow| SharingState {
             gap_s: round1(flow.gap_s),
             given_w: flow.given_w.round(),
@@ -1060,6 +1162,7 @@ fn results(results: &[RaceResult]) -> Vec<RaceResultState> {
             rider_id: r.rider_id,
             name: r.name.clone(),
             is_bot: r.is_bot,
+            category: r.category.map(Category::letter),
             time_s: round2(r.time_s),
         })
         .collect()
@@ -1119,6 +1222,7 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
             }),
         }),
         lap,
+        category: r.race_wave.map(|w| w.category.letter()),
         lane: round2(r.lane),
         speed: round2(r.speed),
         power: r.power.round(),
@@ -1212,6 +1316,37 @@ pub fn state_message(
         event,
         vehicle: own_vehicle.map(|v| vehicle_state(world, v)),
     })
+}
+
+/// State as a walker sees the world of `route`: its riders (humans first, then the bots
+/// nearest the world's origin, at most `max_visible`), no rider of their own.
+pub fn spectator_state(
+    world: &World,
+    tick: u64,
+    route: RouteIndex,
+    max_visible: usize,
+    tags_of: &dyn Fn(RiderId) -> RiderTags,
+) -> ServerMessage {
+    let mut riders: Vec<&Rider> = world.riders().collect();
+    sort_nearest(world, &mut riders, (0.0, 0.0));
+    let riders = riders
+        .into_iter()
+        .take(max_visible)
+        .map(|r| rider_state(world, r, tags_of(r.id), None))
+        .collect();
+    let (humans, bots) = world.count_on(route);
+    ServerMessage::State {
+        tick,
+        riders,
+        race: race_state(world, route),
+        route_riders: RouteRiders {
+            humans,
+            bots,
+            remote: 0,
+        },
+        event: None,
+        vehicle: None,
+    }
 }
 
 fn vehicle_state(world: &World, v: &Vehicle) -> VehicleState {
@@ -1358,12 +1493,14 @@ pub fn event_message(
                     rider_id,
                     name,
                     is_bot,
+                    category,
                     position,
                     time_s,
                 } => GameEvent::RiderFinished {
                     rider_id,
                     name,
                     is_bot,
+                    category: category.map(Category::letter),
                     position,
                     time_s: round2(time_s),
                 },
@@ -1553,6 +1690,7 @@ mod tests {
             distance: 0.0,
             road: None,
             lap: None,
+            category: None,
             lane: 0.0,
             speed: 0.0,
             power: 0.0,
@@ -1825,7 +1963,8 @@ mod tests {
             ClientMessage::parse(r#"{"type":"join_event","event_id":"x"}"#).unwrap(),
             ClientMessage::JoinEvent {
                 event_id: "x".into(),
-                team: None
+                team: None,
+                category: None,
             }
         );
         assert_eq!(
@@ -1836,7 +1975,8 @@ mod tests {
             ClientMessage::parse(r#"{"type":"join_event","event_id":"tt","team":"AB"}"#).unwrap(),
             ClientMessage::JoinEvent {
                 event_id: "tt".into(),
-                team: Some("AB".into())
+                team: Some("AB".into()),
+                category: None,
             }
         );
         let json = ServerMessage::Event {

@@ -124,8 +124,8 @@ export class GameConnection extends Emitter {
     this.#send(ClientMessages.leaveRace());
   }
 
-  joinEvent(id, team) {
-    this.#send(ClientMessages.joinEvent(id, team));
+  joinEvent(id, team, category) {
+    this.#send(ClientMessages.joinEvent(id, team, category));
   }
 
   leaveEvent() {
@@ -190,6 +190,11 @@ export class GameConnection extends Emitter {
   /** Reports another rider to the server's operator (no reply). */
   report(riderId, reason) {
     this.#send(ClientMessages.report(riderId, reason));
+  }
+
+  /** Reports somebody on foot. */
+  reportWalker(walkerId, reason) {
+    this.#send(ClientMessages.reportWalker(walkerId, reason));
   }
 
   /** Sends opaque display data for the paired second screens. */

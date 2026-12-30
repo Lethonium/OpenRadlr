@@ -5,6 +5,7 @@
  * and bike lights after dark, the weather, and the route strip along the bottom.
  */
 import { soloRiders, vehicleMarkers } from "../ride/vehicle.js";
+import { nameWithCategory } from "../ride/raceCategory.js";
 import { laneOffset } from "./roadMarks.js";
 import { drawBeams, drawGlows, drawTint, drawWeather } from "./overlays.js";
 import { css, mix, toSrgb } from "./look2d.js";
@@ -334,7 +335,7 @@ export function createSideView({ scene, route, sampler, createCanvas, index = nu
   /** Riders and vehicles, the far lane first; returns where each stands, for the labels and the lights. */
   function drawRiders(ctx, camera, me, riders, t) {
     const marks = [
-      ...soloRiders(riders).map((rider) => ({ rider, kind: null, label: rider.name, mine: rider.mine })),
+      ...soloRiders(riders).map((rider) => ({ rider, kind: null, label: nameWithCategory(rider), mine: rider.mine })),
       ...vehicleMarkers(riders, me.id).map((m) => ({ rider: m.rider, kind: m.kind, label: m.label, mine: m.mine })),
     ].map((mark) => ({ ...mark, lateral: laneOffset(mark.rider.lane ?? (route.lanes - 1) / 2, route.lanes) }));
     marks.sort((a, b) => a.lateral - b.lateral);

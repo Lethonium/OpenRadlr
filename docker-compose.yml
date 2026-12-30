@@ -71,11 +71,20 @@ services:
         aliases: [openradlr-server]
     volumes:
       # Routes are mounted so new routes need no rebuild.
-      - ./routes:/app/routes:ro
+      - ./routes:/app/routes:ro,z
       # Recorded videos (#174): copied in by hand, never in git; new ones need no restart.
+      # No :z here: the folder may be shared with other programs. On SELinux hosts label it by hand (docs/deploy.md, Videos).
       - ${OPENRADLR_VIDEO_DIR:-./videos}:/app/videos:ro
       # Strava logins (SQLite), so they survive `make update`. Back this volume up.
       - data:/app/data
+    # The same as the Dockerfile's HEALTHCHECK, which Podman drops when it builds in its default OCI format. Caddy waits
+    # for it (service_healthy).
+    healthcheck:
+      test: ["CMD", "openradlr-server", "healthcheck"]
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
     read_only: true
     cap_drop:
       - ALL
@@ -133,7 +142,8 @@ services:
   # (Web Bluetooth needs a secure context). Enable with COMPOSE_PROFILES=tls
   # and OPENRADLR_DOMAIN in .env. Behind your own Caddy/nginx, leave it off.
   caddy:
-    image: caddy:2-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
+    # With its registry, so Podman finds it without search registries configured.
+    image: docker.io/library/caddy:2-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
     profiles: ["tls"]
     restart: unless-stopped
     depends_on:
@@ -147,7 +157,7 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro,z
       - caddy_data:/data
       - caddy_config:/config
     logging:
@@ -162,5 +172,7 @@ volumes:
   caddy_config:
 
 networks:
+  # Compose's implicit network, declared so podman-compose finds it too.
+  default: {}
   metrics:
     name: openradlr-metrics

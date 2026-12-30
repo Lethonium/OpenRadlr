@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { LOADING_TIPS, LoadingScreen, loadingProgress, nextTip } from "../public/js/view/loadingScreen.js";
+import { LOADING_TIPS, LoadingScreen, loadingProgress, nextTip, tipsFor } from "../public/js/view/loadingScreen.js";
 import { STEPS } from "../public/js/ride/rideLoader.js";
 import en from "../public/js/i18n/en.js";
 
@@ -24,7 +24,7 @@ test("every step's text is in the dictionary", () => {
 
 /** A loading screen's markup as plain objects: the root and its marked children. */
 function fakeRoot() {
-  const parts = { route: { textContent: "" }, bar: { value: 0 }, step: { textContent: "" }, tip: { textContent: "" }, mascot: { playing: false, play() {
+  const parts = { title: { textContent: "" }, route: { textContent: "" }, bar: { value: 0 }, step: { textContent: "" }, tip: { textContent: "" }, mascot: { playing: false, play() {
     this.playing = true;
     return Promise.resolve();
   }, pause() {
@@ -43,6 +43,39 @@ test("a step moves the bar and names the step", () => {
   screen.step("scenery");
   assert.equal(root.parts.bar.value, 0.6);
   assert.equal(root.parts.step.textContent, "<loading.scenery>");
+});
+
+test("on the way to the islands their engine names its steps, and the bar never goes back", () => {
+  const root = fakeRoot();
+  const screen = new LoadingScreen(root, { t, timers: fakeTimers(), place: "islandRide" });
+  screen.show("The Bay");
+  const seen = [];
+  const note = () => seen.push([root.parts.step.textContent, root.parts.bar.value]);
+  screen.step("route");
+  note();
+  for (const step of ["world", "scenery", "warm"]) screen.step(step);
+  screen.build("modules", 0);
+  note();
+  screen.build("warm", 0.7);
+  note();
+  screen.step("join");
+  note();
+  assert.deepEqual(seen.map(([step]) => step), ["<loading.route>", "<bay.step.modules>", "<bay.step.warm>", "<loading.join>"]);
+  const bars = seen.map(([, bar]) => bar);
+  assert.deepEqual(bars, bars.toSorted((a, b) => a - b));
+  assert.equal(bars.at(-1), 0.95);
+});
+
+test("somebody on foot is not told that a ride gets ready", () => {
+  const root = fakeRoot();
+  new LoadingScreen(root, { t, timers: fakeTimers(), place: "islandWalk" }).show("The bay");
+  assert.equal(root.parts.title.textContent, "<walk.loading>");
+});
+
+test("a world that could not be built says why", () => {
+  const root = fakeRoot();
+  new LoadingScreen(root, { t, timers: fakeTimers(), place: "islandWalk" }).fail("no WebGL");
+  assert.equal(root.parts.step.textContent, "no WebGL");
 });
 
 test("showing names the route and starts the bar empty", () => {
@@ -98,6 +131,20 @@ test("every tip's text is in the dictionary", () => {
 test("the next tip is never the one shown", () => {
   for (const random of [0, 0.3, 0.999]) assert.notEqual(nextTip(2, random), 2);
   assert.ok(nextTip(LOADING_TIPS.length - 1, 0.999) < LOADING_TIPS.length);
+});
+
+test("the islands' tips are in the dictionary, and leave out what is not there", () => {
+  const ride = tipsFor("islandRide");
+  const walk = tipsFor("islandWalk");
+  for (const key of [...ride, ...walk]) assert.ok(en[key], key);
+  for (const missing of ["loading.tip.lemons", "loading.tip.boards", "loading.tip.view", "loading.tip.advent", "loading.tip.tandem", "loading.tip.settings"]) assert.ok(!ride.includes(missing), missing);
+  assert.ok(walk.length > 2 && !walk.some((key) => LOADING_TIPS.includes(key)));
+});
+
+test("a screen for somebody on foot shows the tips for people on foot", () => {
+  const root = fakeRoot();
+  new LoadingScreen(root, { t, timers: fakeTimers(), random: () => 0, place: "islandWalk" }).show("x");
+  assert.ok(tipsFor("islandWalk").map(t).includes(root.parts.tip.textContent));
 });
 
 test("showing names a tip, and the tip changes on the timer", () => {

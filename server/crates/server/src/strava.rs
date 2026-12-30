@@ -18,6 +18,10 @@ use std::fmt::Write as _;
 use std::sync::Mutex;
 
 pub const SESSION_COOKIE: &str = "openradlr_session";
+/// On the way through Strava: which rider of this browser logs in (see [`session_cookie`]).
+pub const RIDER_COOKIE: &str = "openradlr_login_rider";
+/// How many riders of one browser can be connected besides the first: each one is a cookie on every request.
+pub const MAX_EXTRA_SESSIONS: usize = 8;
 pub const STATE_COOKIE: &str = "openradlr_oauth_state";
 /// Sessions last this long without a new login.
 pub const SESSION_SECONDS: i64 = 30 * 24 * 3600;
@@ -81,6 +85,29 @@ pub fn cookie_value<'a>(cookie_headers: impl IntoIterator<Item = &'a str>, name:
         .filter_map(|pair| pair.trim().split_once('='))
         .find(|(key, _)| *key == name)
         .map(|(_, value)| value)
+}
+
+/// The session cookie of one rider of the browser (#113): several people share a tablet, each with
+/// their own Strava account. The first rider sends no id and keeps the plain cookie. None for an id
+/// that is not 1-16 of `[a-z0-9]`: it becomes part of a cookie name.
+pub fn session_cookie(rider: Option<&str>) -> Option<String> {
+    let Some(rider) = rider else {
+        return Some(SESSION_COOKIE.to_owned());
+    };
+    let valid = (1..=16).contains(&rider.len()) && rider.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+    valid.then(|| format!("{SESSION_COOKIE}_{rider}"))
+}
+
+/// Whether a login into the cookie `name` stays within [`MAX_EXTRA_SESSIONS`].
+pub fn has_session_room<'a>(cookie_headers: impl IntoIterator<Item = &'a str>, name: &str) -> bool {
+    let prefix = format!("{SESSION_COOKIE}_");
+    let others = cookie_headers
+        .into_iter()
+        .flat_map(|header| header.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .filter(|(key, _)| key.starts_with(&prefix) && *key != name)
+        .count();
+    name == SESSION_COOKIE || others < MAX_EXTRA_SESSIONS
 }
 
 /// `Set-Cookie` value for a session (or, with `max_age = 0`, its removal).
@@ -413,6 +440,37 @@ mod tests {
         assert!(url.contains("scope=read%2Cactivity%3Awrite"));
         assert!(url.ends_with("&state=abc"));
         assert_eq!(url_encode("a b&c~"), "a%20b%26c~");
+    }
+
+    #[test]
+    fn the_first_rider_keeps_the_plain_session_cookie() {
+        assert_eq!(session_cookie(None).as_deref(), Some("openradlr_session"));
+    }
+
+    #[test]
+    fn every_other_rider_has_their_own_session_cookie() {
+        assert_eq!(
+            session_cookie(Some("k3x9q0ab")).as_deref(),
+            Some("openradlr_session_k3x9q0ab")
+        );
+    }
+
+    #[test]
+    fn a_rider_id_that_could_break_a_cookie_is_refused() {
+        for id in ["", "a;b", "a=b", "A1", "ä", "a b", "abcdefghijklmnopq"] {
+            assert_eq!(session_cookie(Some(id)), None, "{id:?}");
+        }
+    }
+
+    #[test]
+    fn a_browser_holds_a_limited_number_of_rider_sessions() {
+        let full: String = (0..MAX_EXTRA_SESSIONS)
+            .map(|i| format!("openradlr_session_r{i}=x; "))
+            .collect();
+        let room = |name: &str| has_session_room([full.as_str()], name);
+        assert!(!room("openradlr_session_new"));
+        assert!(room("openradlr_session_r0"), "logging in again needs no room");
+        assert!(room(SESSION_COOKIE), "the first rider always can");
     }
 
     #[test]

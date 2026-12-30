@@ -156,3 +156,10 @@ test("a 130 m road completes the correction at the 80 m handover", () => {
   const path = offRouteRoad({ edges, seed: 1 }, [["short", 1]]);
   assert.equal(path.distanceAt(0, 80, path.geometry, 84, true), 84);
 });
+
+test("with routes only, a road that no listed route rides that way is not offered", () => {
+  const listed = valley.routes.filter(({ id }) => id === "col-de-la-forge"), options = { routeId: "col-de-la-forge", listed };
+  assert.deepEqual(junctionAhead(valley, eastFork(900), options).options.map(({ edge }) => edge), ["hill-road", "river-east"]);
+  assert.equal(junctionAhead(valley, eastFork(900), { ...options, routesOnly: true }), null);
+  assert.equal(junctionAhead(valley, eastFork(900), { ...options, listed: valley.routes, routesOnly: true }).options.length, 2);
+});

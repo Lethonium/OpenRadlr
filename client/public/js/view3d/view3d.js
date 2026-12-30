@@ -347,7 +347,7 @@ export class View3D {
    *   scene is built at (building at one level and switching costs the scene twice), `antialias` the canvas's own MSAA
    *   if this view makes the canvas's engine (`canvasAntialias`), `onEvent` hears what the world did (an impostor bake),
    *   for the performance log, `progressive` shows the ground at once and adds the scenery over the next frames,
-   *   `frameLimit` the frame rate its loop is held at now (Max frame rate, live Cinematic), null for none
+   *   `frameLimit` the frame rate its loop is held at now (Max frame rate), null for none
    */
   constructor(canvas, labelLayer, route, world = sceneOf(buildWorld(route)), { engine = null, weather = null, quality = "high", antialias = false, touch = true, onEvent = () => {}, progressive = false, reducedMotion = false, frameLimit = () => null } = {}) {
     this.canvas = canvas;
@@ -1205,6 +1205,17 @@ export class View3D {
       badge.className = "badge badge-hr";
       badge.textContent = t("hrPower.badge");
       element.append(badge);
+    }
+    // The race category comes and goes with the race.
+    let category = element.querySelector(".badge-category");
+    if (rider.category && !category) {
+      category = document.createElement("span");
+      category.className = "badge badge-category";
+      element.prepend(category);
+    }
+    if (category) {
+      category.textContent = rider.category ?? "";
+      category.hidden = !rider.category;
     }
     if (rider.device === "paddle" && !element.querySelector(".badge-paddle")) {
       const badge = document.createElement("span");
