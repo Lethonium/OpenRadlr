@@ -21,16 +21,16 @@ export function anchor(K, x, z, yaw) { const g = at(K, x, z, yaw), o = { ...IRON
 export function gear(g, x, z) { for (let i = 0; i < 9; i++) g.soft(x + (i % 3) * .2 + .04 * g.r(), .12 + ((i / 3) | 0) * .19, z + .05 * g.r(), .2, .2, .2, [[.12, .26, .22], [.62, .30, .07], [.60, .57, .48]][(g.r() * 3) | 0], { e: 1, aux: [.35, 0, 0, 0], nu: 10, nv: 7 }); for (let i = 0; i < 4; i++) { const u = x + .85 + i * .14; g.log([u, .02, z - .35], [u + .05, 2.3, z + .12], .021, .018, 7, { color: C.pine }); g.beam([u, .02, z - .36], [u + .01, .6, z - .24], .022, .15, { up: [0, 0, 1], color: [C.sea, C.canvas, C.geranium, C.green][i], vary: .1 }); } }
 
 export function northQuay(K) {
-  drying(K, -1622.6, 795.2, 1.2, 3.6, NET[0]); let g = at(K, -1616.2, 791.6, .3); crate(g, 0, 0, 0, .62, .36, .42, .2); crate(g, .04, .37, 0, .55, .32, .38, -.15); crate(g, .75, 0, .1, .6, .34, .42, .6); basket(g, -.7, 0, .25, 1.2); net(g, -.4, 0, 1.4, .55);
-  g = at(K, -1615, 797, 0); g.coil(0, 0, 0, .26, 6); basket(g, -.3, 0, 1.0, 1.05); for (let i = 0; i < 9; i++) g.soft(-.3 + (g.r() - .5) * .24, .22, 1 + (g.r() - .5) * .24, .24, .05, .07, [.36, .41, .44], { nu: 7, nv: 4, e: 1, aux: [.22, 0, 0, 0], yaw: g.r() * 3 }); barrel(g, -.6, 0, 3.4, 1); lampPost(g, -.9, 0, 5.2, 1.5);
+  drying(K, -1617.6, 784.6, 1.22, 3.6, NET[0]); let g = at(K, -1615.6, 790.6, .3); crate(g, 0, 0, 0, .62, .36, .42, .2); crate(g, .04, .37, 0, .55, .32, .38, -.15); crate(g, .75, 0, .1, .6, .34, .42, .6); basket(g, -.7, 0, .25, 1.2); net(g, -.4, 0, 1.4, .55);
+  g = at(K, -1614.3, 797, 0); g.coil(0, 0, 0, .26, 6); basket(g, -.3, 0, 1.0, 1.05); for (let i = 0; i < 9; i++) g.soft(-.3 + (g.r() - .5) * .24, .22, 1 + (g.r() - .5) * .24, .24, .05, .07, [.36, .41, .44], { nu: 7, nv: 4, e: 1, aux: [.22, 0, 0, 0], yaw: g.r() * 3 }); barrel(g, -.6, 0, 3.4, 1); lampPost(g, .1, 0, 5.2, 1.5);
   g = at(K, -1624.1, 804.6, -Math.PI / 2); gear(g, 0, -.28); leave(K);
 }
 export function middleQuay(K) {
-  drying(K, -1619.4, 809.4, 1.45, 4.4, NET[1]); let g = at(K, -1617, 813.4, 0); net(g, 0, 0, 0, .75); net(g, .9, 0, 1.1, .5); crate(g, -1.1, 0, .3, .6, .36, .42, 1.1); lampPost(g, 2.6, 0, 2.4, 1.5); anchor(K, -1614.8, 820.6, .5);
-  g = at(K, -1615.4, 823.6, .2); g.coil(0, 0, 0, .3, 6); g.coil(.7, 0, .5, .24, 4); crate(g, -.6, 0, 1.3, .62, .36, .42, .1); bench(at(K, -1617.8, 826.4, -Math.PI / 2), 0, 0, 0, 0, { col: C.sea, w: 1.9 }); g = at(K, -1624.1, 824, -Math.PI / 2); gear(g, -.4, -.28); leave(K);
+  drying(K, -1614.2, 808.8, 1.5, 4.4, NET[1]); let g = at(K, -1614.2, 813.4, 0); net(g, 0, 0, 0, .75); net(g, .9, 0, 1.1, .5); crate(g, -1.1, 0, .3, .6, .36, .42, 1.1); lampPost(g, 0, 0, 2.6, 1.5); anchor(K, -1613.9, 820.6, .5);
+  g = at(K, -1614.2, 823.6, .2); g.coil(0, 0, 0, .3, 6); g.coil(.7, 0, .5, .24, 4); crate(g, -.6, 0, 1.3, .62, .36, .42, .1); bench(at(K, -1622.4, 826.6, -Math.PI / 2), 0, 0, 0, 0, { col: C.sea, w: 1.9 }); g = at(K, -1624.1, 824, -Math.PI / 2); gear(g, -.4, -.28); leave(K);
 }
 export function southQuay(K) {
-  drying(K, -1621.4, 841.4, .1, 4, NET[2]); let g = at(K, -1615.2, 831.4, .1); crate(g, 0, 0, 0, .62, .36, .42, .1); crate(g, .7, 0, .1, .6, .34, .42, -.2); crate(g, .3, .37, .05, .55, .32, .4, .3); barrel(g, -.8, 0, .3, .95); basket(g, .1, 0, 1, 1.1); g = at(K, -1617.4, 839.2, 0); lampPost(g, 0, 0, 0, 1.5); net(g, 1.4, 0, -1.6, .6); bench(at(K, -1618.2, 834.6, -Math.PI / 2), 0, 0, 0, 0, { col: C.green, w: 1.7 }); pot(at(K, -1623.9, 832.4), 0, 0, 0, 1.1); leave(K);
+  drying(K, -1614.4, 827.6, 1.56, 3.2, NET[2]); let g = at(K, -1614.4, 831.6, .1); crate(g, 0, 0, 0, .62, .36, .42, .1); crate(g, .7, 0, .1, .6, .34, .42, -.2); crate(g, .3, .37, .05, .55, .32, .4, .3); barrel(g, -.8, 0, .3, .95); basket(g, .1, 0, 1, 1.1); g = at(K, -1614.4, 839.2, 0); lampPost(g, 0, 0, 0, 1.5); net(g, 0, 0, -1.8, .6); bench(at(K, -1622.4, 834.4, -Math.PI / 2), 0, 0, 0, 0, { col: C.green, w: 1.7 }); pot(at(K, -1623.9, 832.4), 0, 0, 0, 1.1); leave(K);
 }
 /** From each boat at the quay two ropes to the edge, slack enough for the swell. */
 export function moorings(K) {

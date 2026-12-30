@@ -7,6 +7,7 @@ import { areaHeights } from "../../public/bay/src/island/areaHeights.js";
 import { JOIN_Y, JOINED, LANE_WALLS } from "../../public/bay/src/island/laneLines.js";
 import { areaOf, HALF, RES } from "../../public/bay/src/island/grid.js";
 import { CLIMB, CROSSING, crossingKind, LANE_HALF, nearRoad, ROAD_HALF } from "../../public/bay/src/island/roads.js";
+import { LOOPS } from "../../public/bay/src/island/loops.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
 import { crossingAt, crossingWalls, cutStretches, laneMap, makeLane, makeRoad, walledStretches } from "../../public/bay/src/worlds/road/make.js";
 import { SHRINE, STRAIT } from "../../public/bay/src/worlds/crossing/wayside.js";
@@ -23,10 +24,10 @@ async function laneOf(id) {
 }
 const lanes = Object.fromEntries(await Promise.all(["terraces", "village", "west-flank", "mountain", "summit"].map(async (id) => [id, await laneOf(id)])));
 
-/** Metres from a place to the middle of the lane. */
+/** Metres from a place to the middle of the lane, or of a loop at its ends. */
 const toMiddle = (x, z) => {
   let best = Infinity;
-  for (let i = 1; i < points.length; i++) {
+  for (const { points } of [CLIMB, ...Object.values(LOOPS)]) for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1], points[i]], [dx, dz] = [b.x - a.x, b.z - a.z];
     const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
     best = Math.min(best, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
@@ -64,7 +65,7 @@ test("close by the ground does not come through between its corners", () => {
 });
 
 test("the lane runs through every area without a gap, and only inside its own square (or a foot beyond it, where it runs along the border)", () => {
-  const all = Object.entries(lanes).flatMap(([id, { pieces }]) => pieces.filter((p) => p.to > p.from).map((p) => ({ id, ...p }))).sort((a, b) => a.from - b.from);
+  const all = Object.entries(lanes).flatMap(([id, { pieces }]) => pieces.filter((p) => p.to > p.from && !p.loop).map((p) => ({ id, ...p }))).sort((a, b) => a.from - b.from);
   assert.ok(all[0].from < 3 && all.at(-1).to > CLIMB.length - 3);
   for (let i = 1; i < all.length; i++) assert.ok(Math.abs(all[i].from - all[i - 1].to) < 1e-6, `${all[i - 1].to} to ${all[i].from}`);
   for (const { id, levels } of all) for (let i = 0; i < levels[0].position.length; i += 3) {

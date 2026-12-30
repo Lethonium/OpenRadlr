@@ -55,7 +55,7 @@ export function pathUp(K, ctx) {
   treads(K, ctx.heightfield, [from, bend(.3, 1.6), bend(.62, -1.3), door], 1.5, { slope: .2, from: .3 });
 }
 /** A stone seat at the south-western rim of the level place, beside the lane that comes in from the west: the sunset over the sea. */
-export const SEAT = Object.freeze({ x: TOP.x - 9, z: TOP.z + 9.4 });
+export const SEAT = Object.freeze({ x: TOP.x - 7.2, z: TOP.z + 7.3 });
 export function summitSeat(K, ctx) { const g = K.s, { x, z } = SEAT; g.frame(x, ctx.heightfield.heightAt(x, z), z, Math.PI / 2, 0); stoneSeat(g); g.frame(0, 0, 0, 0); }
 
 /** Where the slope breaks off below a hairpin; it looks at the bay. */

@@ -1,6 +1,6 @@
-// The two ends of the climb, where riders turn round: a small paved place each, with something in its middle to ride round. At the port an old plane
-// tree in a ring of seats, at the summit a pillar with a wheel on top. Riders keep to a ring between 6 and 9 m from the middle (js/bay/climbLoop.js);
-// what stands here leaves that free. Angles are measured from east towards south.
+// The two paved places where the climb begins and ends and a loop of road goes out (island/loops.js). In the middle of the port's stands an old plane
+// tree in a ring of seats, on the summit's a pillar with a wheel on top. Riders pass both 6 to 9 m from the middle, the tree in the west, the pillar
+// in the south; what stands here leaves that free. Angles are measured from east towards south.
 import { ROAD_HALF, TURNS } from '../../island/roads.js';
 import { bench, C, FE, fieldWall, laidStones, lampPost, LIN, pot, WALLS } from '../bay/buildings-kit.js';
 import { PLANE } from '../bay/vegetation-pines.js';
@@ -41,9 +41,9 @@ function treeSeat(K) {
   for (const [a, k] of [[.5, 1.1], [2.1, 1.25], [3.6, 1.05], [5.2, 1.2]]) pot(g, cos(a) * 1.65, .36, sin(a) * 1.65, k); K.frame(0, 0, 0, 0, 0);
 }
 function portRim(K) {
-  for (const a of [-1.45, -2.5, 1.7, 3]) lampPost(stand(K, PORT, a, 10.1), 0, 0, 0, 1.6, 3);
-  for (const [a, col] of [[2.05, C.sea], [2.65, C.green]]) bench(stand(K, PORT, a, 10, true), 0, 0, 0, 0, { col, w: 1.9 });
-  rack(stand(K, PORT, -2.95, 10.1)); for (const a of [1.85, 2.35]) pot(stand(K, PORT, a, 10.2), 0, 0, 0, 1.3); K.frame(0, 0, 0, 0, 0);
+  for (const a of [-1.45, 1.75]) lampPost(stand(K, PORT, a, 10.1), 0, 0, 0, 1.6, 3);
+  for (const [a, col] of [[.62, C.sea], [1.08, C.green]]) bench(stand(K, PORT, a, 10), 0, 0, 0, 0, { col, w: 1.9 });
+  rack(stand(K, PORT, -.75, 10.1)); for (const a of [.42, .85]) pot(stand(K, PORT, a, 10.2), 0, 0, 0, 1.3); K.frame(0, 0, 0, 0, 0);
 }
 
 /** Three steps, a pillar of hewn blocks and an old wheel: who has come up here has done it. */
@@ -57,9 +57,9 @@ function summitPillar(K) {
   g.beam([-.72, 2.28, -.53], [.72, 2.28, -.53], .05, .36, { color: [.66, .58, .44], vary: .06, chamfer: .01 }); g.picture('Summit', [.68, 2.13, -.56], [-1.36, 0, 0], [0, .3, 0]); K.frame(0, 0, 0, 0, 0);
 }
 function summitRim(K, ctx) {
-  const H = (x, z) => ctx.heightfield.heightAt(x, z), R = SUMMIT.r + 1.3, [a0, a1] = [.3, 1.95], L = (a1 - a0) * R; K.frame(0, 0, 0, 0, -99);
+  const H = (x, z) => ctx.heightfield.heightAt(x, z), R = SUMMIT.r + 1.3, [a0, a1] = [1.25, 2.2], L = (a1 - a0) * R; K.frame(0, 0, 0, 0, -99);
   fieldWall(K, (s) => { const { x, z, yaw } = rim(SUMMIT, a0 + s / R, R); return [x, z, yaw]; }, L, (s) => SUMMIT.y + .6 + .05 * sin(s * 1.4) - .25 * (1 - min(1, max(0, min(s, L - s)) / 1.4)), (x, z) => min(SUMMIT.y, H(x, z)), { th: .5, colors: [...GREY, WALLS[1], WALLS[4]] });
-  for (const a of [.75, 1.45]) bench(stand(K, SUMMIT, a, 10.3), 0, 0, 0, 0, { col: C.drift, back: false, w: 1.8 }); rack(stand(K, SUMMIT, -.5, 10.2)); K.frame(0, 0, 0, 0, 0);
+  for (const a of [1.45, 1.9]) bench(stand(K, SUMMIT, a, 10.3), 0, 0, 0, 0, { col: C.drift, back: false, w: 1.8 }); rack(stand(K, SUMMIT, -.5, 10.2)); K.frame(0, 0, 0, 0, 0);
 }
 const paving = (turn, seed, colors) => Array.from({ length: SECTORS }, (_, i) => [`round-flags-${i}`, seed + i * 7, flags, turn, i, colors]);
 export const PORT_ROUND = [...paving(PORT, 2701, WARM), ['round-tree', 2731, treeSeat], ['round-rim', 2741, portRim]];
