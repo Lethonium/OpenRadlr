@@ -106,7 +106,9 @@ export class Rail {
     this.x = place.x - dz * aside;
     this.z = place.z + dx * aside;
     const near = way.heightAt(this.s);
-    const under = (axle) => (place.kind === "deck" || (way.solid && !place.kind) ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
+    // The bridge's floor is made of steps for walkers, too coarse for two wheels.
+    const built = place.kind === "deck" || place.kind === "bridge";
+    const under = (axle) => (built || (way.solid && !place.kind) ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
     const front = under(BIKE.zf);
     const rear = under(BIKE.zr);
     const y = (front + rear) / 2;
