@@ -12,6 +12,8 @@ import hero from "../assets/hero.jpg";
 import ride from "../assets/ride.jpg";
 import studio from "../assets/studio.jpg";
 import seasons from "../assets/seasons.jpg";
+import bay from "../assets/bay.jpg";
+import explore from "../assets/explore.jpg";
 
 interface Props {
   lang: "en" | "de" | "fr" | "es";
@@ -30,7 +32,7 @@ const faqMore: Record<number, ReturnType<typeof more>> = { 1: more("alternative"
 
 const devicesUrl = `${site.githubUrl}/blob/main/docs/devices.md`;
 
-const features = Array.from({ length: 11 }, (_, i) => ({
+const features = Array.from({ length: 12 }, (_, i) => ({
   title: t[`feature.${i + 1}.title`],
   text: t[`feature.${i + 1}.text`],
 }));
@@ -58,7 +60,7 @@ const jsonLd = [
       src={hero}
       formats={["avif", "webp"]}
       fallbackFormat="jpg"
-      widths={[800, 1280, 1920, 2400]}
+      widths={[800, 1280, 1700]}
       sizes="100vw"
       alt={t["hero.alt"]}
       loading="eager"
@@ -97,13 +99,18 @@ const jsonLd = [
 
   <section class="section shots" aria-label={t["shots.label"]}>
     <div class="wrap shots-grid">
-      <Clip
-        name="seasons"
-        still={seasons}
-        sizes="(min-width: 68rem) 68rem, 100vw"
-        alt={t["shots.seasons.alt"]}
-        caption={t["shots.seasons.caption"]}
-      />
+      <figure>
+        <Picture
+          src={bay}
+          formats={["avif", "webp"]}
+          fallbackFormat="jpg"
+          widths={[640, 1080, 1600]}
+          sizes="(min-width: 68rem) 34rem, 100vw"
+          alt={t["shots.bay.alt"]}
+          loading="lazy"
+        />
+        <figcaption>{t["shots.bay.caption"]}</figcaption>
+      </figure>
       <figure>
         <Picture
           src={ride}
@@ -116,6 +123,13 @@ const jsonLd = [
         />
         <figcaption>{t["shots.ride.caption"]}</figcaption>
       </figure>
+      <Clip
+        name="seasons"
+        still={seasons}
+        sizes="(min-width: 68rem) 34rem, 100vw"
+        alt={t["shots.seasons.alt"]}
+        caption={t["shots.seasons.caption"]}
+      />
       <figure>
         <Picture
           src={studio}
@@ -137,6 +151,15 @@ const jsonLd = [
         <h2 id="free-title">{t["free.title"]}</h2>
       </div>
       <div class="free-body">
+        <Picture
+          src={explore}
+          formats={["avif", "webp"]}
+          fallbackFormat="jpg"
+          widths={[640, 1080, 1600]}
+          sizes="(min-width: 52rem) 40rem, 100vw"
+          alt={t["free.alt"]}
+          loading="lazy"
+        />
         <p>{t["free.text"]}</p>
         <p><a class="button primary" href={app}>{t["free.cta"]}</a></p>
       </div>
@@ -231,18 +254,14 @@ make up</code></pre>
   }
   .hero :global(.hero-shot) {
     position: absolute;
-    inset: 0;
+    inset: 0 0 3rem 0;
     width: 100%;
-    height: 100%;
+    height: calc(100% - 3rem);
     object-fit: cover;
-    /* The rider stands right of the headline on wide screens and in the middle on phones. */
-    object-position: 10% 40%;
+    /* The pack rides along the bottom; the headline stands on the hill and the sky above it. */
+    object-position: 10% 100%;
     z-index: -2;
-  }
-  @media (max-width: 48rem) {
-    .hero :global(.hero-shot) {
-      object-position: 58% 40%;
-    }
+    mask-image: linear-gradient(to bottom, #000 85%, transparent);
   }
   .hero::before {
     content: "";
@@ -253,13 +272,30 @@ make up</code></pre>
       linear-gradient(to right, rgb(15 18 22 / 0.85) 0%, rgb(15 18 22 / 0.35) 55%, rgb(15 18 22 / 0) 80%),
       linear-gradient(to bottom, rgb(15 18 22 / 0.6) 0%, rgb(15 18 22 / 0) 25%);
   }
+  /* On a phone the text comes first and the pack rides in the space below it. */
+  @media (max-width: 48rem) {
+    .hero {
+      min-height: 0;
+    }
+    .hero :global(.hero-shot) {
+      object-position: 80% 100%;
+    }
+    .hero::before {
+      background: linear-gradient(to bottom, rgb(15 18 22 / 0.8) 0%, rgb(15 18 22 / 0.55) 50%, rgb(15 18 22 / 0) 78%);
+    }
+    .hero-text {
+      align-self: start;
+      padding-top: 6rem;
+      padding-bottom: 15rem;
+    }
+  }
   .hero-text {
     align-self: end;
-    padding-top: 8rem;
+    padding-top: 6rem;
     padding-bottom: clamp(1.5rem, 4vw, 3rem);
   }
   h1 {
-    font-size: clamp(3.5rem, 11vw, 8.5rem);
+    font-size: clamp(3.5rem, 9vw, 7.25rem);
     line-height: 0.88;
     max-width: 11ch;
     text-shadow: 0 2px 24px rgb(15 18 22 / 0.5);
@@ -326,6 +362,11 @@ make up</code></pre>
     grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
     gap: 2.25rem 2.5rem;
   }
+  @media (max-width: 30rem) {
+    .feature-list {
+      gap: 1.75rem;
+    }
+  }
   .feature-list h3 {
     margin-bottom: 0.4rem;
   }
@@ -344,10 +385,6 @@ make up</code></pre>
   }
   .shots :global(figure) {
     margin: 0;
-  }
-  /* The seasons loop leads across the full width; the ride and the studio share the row below. */
-  .shots-grid > :global(figure:first-child) {
-    grid-column: 1 / -1;
   }
   .shots :global(img) {
     display: block;
@@ -393,10 +430,21 @@ make up</code></pre>
     color: var(--muted);
   }
 
+  /* The no-trainer section sits on its own surface so it reads as a different offer. */
+  .free {
+    background: var(--surface);
+  }
   .free-body {
     display: grid;
     gap: 1.5rem;
     justify-items: start;
+  }
+  .free-body :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
   }
 
   .host-body {
