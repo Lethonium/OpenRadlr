@@ -31,6 +31,7 @@ const RIDER_KEYS = [
   "openride.layout",
   "openradlr.minimap",
   "openradlr.workoutWindow.chart",
+  "openradlr.workoutWindow.size",
   "openride.route",
   "openride.rideMode",
   // With or without a trainer on the Bay Islands, and where the rider's walk starts.

@@ -10,6 +10,11 @@ import { drawWorkout } from "./workoutView.js";
 
 /** The opening size: without a workout, with the block graph folded to a progress bar, and with it open. */
 const SIZES = Object.freeze({ plain: { width: 380, height: 250 }, folded: { width: 380, height: 270 }, chart: { width: 380, height: 330 } });
+/** Dragged at least this wide and at most this high, everything sits in one row: it fits the black bar of a film.
+    The height is just above the opening one, so dragging the window wide is enough. */
+const ROW = Object.freeze({ minWidth: 1040, maxHeight: 340 });
+/** What folding the graph gives back: height when stacked, width in a row. */
+const FOLDED = Object.freeze({ width: 260, height: SIZES.chart.height - SIZES.folded.height });
 const REFRESH_MS = 250;
 const NONE = "–";
 
@@ -35,9 +40,17 @@ export function workoutWindowView({ power, target, cadence, heartRate, blockLeft
   };
 }
 
+/** The size kept as "1300x96". @returns {{width: number, height: number} | null} */
+function parseSize(text) {
+  const [, width, height] = /^([1-9]\d*)x([1-9]\d*)$/.exec(text ?? "") ?? [];
+  return width ? { width: Number(width), height: Number(height) } : null;
+}
+
+const isRow = ({ innerWidth, innerHeight }) => innerWidth >= ROW.minWidth && innerHeight <= ROW.maxHeight;
+
 /**
  * Builds the window's page.
- * @returns {(view: ReturnType<typeof workoutWindowView>, chartOpen: boolean) => void} draws the values
+ * @returns {(view: ReturnType<typeof workoutWindowView>, chartOpen: boolean, row: boolean) => void} draws the values
  */
 function build(doc, { nudge, toggleChart }) {
   const make = (tag, className, text = "") => {
@@ -90,7 +103,8 @@ function build(doc, { nudge, toggleChart }) {
   page.append(main, small, lines, chart);
   doc.body.append(page);
 
-  return (view, chartOpen) => {
+  return (view, chartOpen, row) => {
+    page.dataset.layout = row ? "row" : "stacked";
     for (const [name, node] of Object.entries(fields)) if (node.textContent !== view[name]) node.textContent = view[name];
     total.hidden = !view.chart;
     down.hidden = up.hidden = !view.adjustable;
@@ -107,7 +121,8 @@ function build(doc, { nudge, toggleChart }) {
 /**
  * @param {{
  *   win?: Window, read: () => Parameters<typeof workoutWindowView>[0] | null, nudge: (direction: number) => void,
- *   settings: {chartOpen: () => boolean, setChartOpen: (open: boolean) => void},
+ *   settings: {chartOpen: () => boolean, setChartOpen: (open: boolean) => void,
+ *     size: () => string | null, setSize: (size: string) => void},
  *   onChange?: (open: boolean) => void, onError?: (error: Error) => void,
  * }} options `read` gives the current values, or null once the ride is over (the window then closes);
  *   `settings` is asked every time, so it always answers for the active rider
@@ -117,9 +132,18 @@ export function createWorkoutWindow({ win = globalThis, read, nudge, settings, o
 
   const sizeNow = () => SIZES[!read()?.chart ? "plain" : settings.chartOpen() ? "chart" : "folded"];
 
+  /** As the rider left it; a stacked window gets at least the room its values need. */
+  const openingSize = () => {
+    const usual = sizeNow();
+    const kept = parseSize(settings.size());
+    if (!kept) return usual;
+    if (isRow({ innerWidth: kept.width, innerHeight: kept.height })) return kept;
+    return { width: Math.max(kept.width, usual.width), height: Math.max(kept.height, usual.height) };
+  };
+
   async function open() {
     try {
-      pip = await win.documentPictureInPicture.requestWindow(sizeNow());
+      pip = await win.documentPictureInPicture.requestWindow(openingSize());
     } catch (error) {
       onError(error);
       return;
@@ -137,20 +161,21 @@ export function createWorkoutWindow({ win = globalThis, read, nudge, settings, o
     }
     const refresh = () => {
       const reading = read();
-      if (reading) draw(workoutWindowView(reading), settings.chartOpen());
+      if (reading) draw(workoutWindowView(reading), settings.chartOpen(), isRow(opened));
       else opened.close();
     };
     const draw = build(doc, {
       nudge,
       toggleChart: () => {
-        const before = sizeNow();
-        settings.setChartOpen(!settings.chartOpen());
-        const after = sizeNow();
-        const change = after.height - before.height;
+        const open = !settings.chartOpen();
+        settings.setChartOpen(open);
+        const width = open ? FOLDED.width : -Math.min(FOLDED.width, opened.innerWidth - ROW.minWidth);
         // A window opened before the workout started is lower than the graph's size: folding leaves the bar its room.
-        const room = Math.min(0, after.height - opened.innerHeight);
+        // A wide one stops above a row's height, so that folding never changes the layout.
+        const lowest = opened.innerWidth >= ROW.minWidth ? ROW.maxHeight + 1 : sizeNow().height;
+        const height = open ? FOLDED.height : -Math.min(FOLDED.height, Math.max(0, opened.innerHeight - lowest));
         try {
-          opened.resizeBy(0, change < 0 ? Math.max(change, room) : change);
+          opened.resizeBy(...(isRow(opened) ? [width, 0] : [0, height]));
         } catch {
           // The browser keeps the size; the chart folds all the same.
         }
@@ -158,6 +183,10 @@ export function createWorkoutWindow({ win = globalThis, read, nudge, settings, o
       },
     });
     const timer = opened.setInterval(refresh, REFRESH_MS);
+    opened.addEventListener("resize", () => {
+      settings.setSize(`${opened.innerWidth}x${opened.innerHeight}`);
+      refresh();
+    });
     opened.addEventListener("pagehide", () => {
       opened.clearInterval(timer);
       if (pip === opened) pip = null;
