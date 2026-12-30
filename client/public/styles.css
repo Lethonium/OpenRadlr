@@ -8897,8 +8897,10 @@ body.working-out #paddles {
   .walk-menu-body > :not(.m-switch-row, .m-switch-row + .m-field) {
     grid-column: 1 / -1;
   }
+}
 
-  /* The sail beside the notice, clear of the round buttons in the corner. */
+/* Low and wide enough for the card beside the buttons: the sail beside the notice, clear of the round buttons in the corner. */
+@media (min-width: 390px) and (max-height: 500px) {
   .walk-notice {
     grid-area: 2 / 1;
     justify-self: end;
