@@ -254,14 +254,16 @@ make up</code></pre>
   }
   .hero :global(.hero-shot) {
     position: absolute;
-    inset: 0 0 3rem 0;
+    inset: auto 0 3rem 0;
     width: 100%;
-    height: calc(100% - 3rem);
+    /* Keep the picture's own proportions however tall the text makes the hero (the German headline
+       is long): the pack stays the same size and rides along the bottom, the sky fades into the page. */
+    height: auto;
+    aspect-ratio: 1700 / 956;
     object-fit: cover;
-    /* The pack rides along the bottom; the headline stands on the hill and the sky above it. */
     object-position: 10% 100%;
     z-index: -2;
-    mask-image: linear-gradient(to bottom, #000 85%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 85%, transparent);
   }
   .hero::before {
     content: "";
@@ -272,12 +274,19 @@ make up</code></pre>
       linear-gradient(to right, rgb(15 18 22 / 0.85) 0%, rgb(15 18 22 / 0.35) 55%, rgb(15 18 22 / 0) 80%),
       linear-gradient(to bottom, rgb(15 18 22 / 0.6) 0%, rgb(15 18 22 / 0) 25%);
   }
+  .hero-text {
+    align-self: end;
+    padding-top: 6rem;
+    padding-bottom: clamp(1.5rem, 4vw, 3rem);
+  }
   /* On a phone the text comes first and the pack rides in the space below it. */
   @media (max-width: 48rem) {
     .hero {
       min-height: 0;
     }
     .hero :global(.hero-shot) {
+      height: 20rem;
+      aspect-ratio: auto;
       object-position: 80% 100%;
     }
     .hero::before {
@@ -285,19 +294,13 @@ make up</code></pre>
     }
     .hero-text {
       align-self: start;
-      padding-top: 6rem;
-      padding-bottom: 15rem;
+      padding-bottom: 10rem;
     }
-  }
-  .hero-text {
-    align-self: end;
-    padding-top: 6rem;
-    padding-bottom: clamp(1.5rem, 4vw, 3rem);
   }
   h1 {
     font-size: clamp(3.5rem, 9vw, 7.25rem);
     line-height: 0.88;
-    max-width: 11ch;
+    max-width: 15ch;
     text-shadow: 0 2px 24px rgb(15 18 22 / 0.5);
   }
   .lede {
