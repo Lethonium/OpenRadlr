@@ -254,7 +254,7 @@ make up</code></pre>
   }
   .hero :global(.hero-shot) {
     position: absolute;
-    inset: auto 0 3rem 0;
+    inset: auto 0 4rem 0;
     width: 100%;
     /* Keep the picture's own proportions however tall the text makes the hero (the German headline
        is long): the pack stays the same size and rides along the bottom, the sky fades into the page. */
@@ -263,7 +263,7 @@ make up</code></pre>
     object-fit: cover;
     object-position: 10% 100%;
     z-index: -2;
-    mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 85%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 92%, transparent);
   }
   .hero::before {
     content: "";
@@ -285,6 +285,7 @@ make up</code></pre>
       min-height: 0;
     }
     .hero :global(.hero-shot) {
+      bottom: 6.5rem;
       height: 20rem;
       aspect-ratio: auto;
       object-position: 80% 100%;
@@ -322,6 +323,10 @@ make up</code></pre>
   }
   .hero-ground {
     margin-bottom: -1px;
+  }
+  /* A low hill: the riders' wheels stay clear of it. */
+  .hero-ground :global(svg) {
+    height: clamp(56px, 9vw, 130px);
   }
   .hero-ground :global(figcaption) {
     padding-top: 0.25rem;
