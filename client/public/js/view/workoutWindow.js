@@ -146,8 +146,11 @@ export function createWorkoutWindow({ win = globalThis, read, nudge, settings, o
         const before = sizeNow();
         settings.setChartOpen(!settings.chartOpen());
         const after = sizeNow();
+        const change = after.height - before.height;
+        // A window opened before the workout started is lower than the graph's size: folding leaves the bar its room.
+        const room = Math.min(0, after.height - opened.innerHeight);
         try {
-          opened.resizeBy(after.width - before.width, after.height - before.height);
+          opened.resizeBy(0, change < 0 ? Math.max(change, room) : change);
         } catch {
           // The browser keeps the size; the chart folds all the same.
         }

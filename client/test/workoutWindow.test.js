@@ -24,7 +24,7 @@ function fakeBrowser() {
       const { createElement } = doc;
       doc.createElement = (tag) => (tag === "canvas" ? drawable(createElement(tag)) : createElement(tag));
       const pip = fakeEl("window");
-      Object.assign(pip, { document: doc, timers: new Map(), setInterval: (fn) => (pip.timers.set(1, fn), 1), clearInterval: (id) => pip.timers.delete(id), resized: [], resizeBy(...by) { pip.resized.push(by); }, focus() {}, close() { pip.fire("pagehide"); } });
+      Object.assign(pip, { document: doc, timers: new Map(), setInterval: (fn) => (pip.timers.set(1, fn), 1), clearInterval: (id) => pip.timers.delete(id), innerWidth: size.width, innerHeight: size.height, resizeBy(x, y) { pip.innerWidth += x; pip.innerHeight += y; }, focus() {}, close() { pip.fire("pagehide"); } });
       pip.tick = () => [...pip.timers.values()].forEach((fn) => fn());
       pip.metric = (name) => doc.body.all().find((el) => el.dataset.m === name);
       pip.button = (label) => doc.body.all().find((el) => el.tagName === "BUTTON" && el.getAttribute("aria-label") === label);
@@ -148,11 +148,33 @@ test("folding the graph shrinks the window, and unfolding it gives the space bac
   const { browser, state, float } = setUp();
   state.now = { ...reading, chart };
   await float.toggle();
+  const { innerHeight: open } = browser.pip;
   browser.pip.graph().fire("click");
+  assert.ok(browser.pip.innerHeight < open);
   browser.pip.graph().fire("click");
-  const [[, folded], [, unfolded]] = browser.pip.resized;
-  assert.ok(folded < 0);
-  assert.equal(unfolded, -folded);
+  assert.equal(browser.pip.innerHeight, open);
+});
+
+test("a window opened before the workout started is not folded to less than it needs", async () => {
+  const { browser, state, float } = setUp();
+  await float.toggle();
+  const { innerHeight: plain } = browser.pip;
+  state.now = { ...reading, chart };
+  browser.pip.tick();
+  browser.pip.graph().fire("click");
+  assert.equal(browser.pip.innerHeight, plain);
+});
+
+test("folding a window that is only a little taller than the folded view stops at that view's height", async () => {
+  const { browser, state, float } = setUp();
+  state.chartOpen = false;
+  state.now = { ...reading, chart };
+  await float.toggle();
+  const { innerHeight: folded } = browser.pip;
+  browser.pip.graph().fire("click");
+  browser.pip.innerHeight = folded + 10;
+  browser.pip.graph().fire("click");
+  assert.equal(browser.pip.innerHeight, folded);
 });
 
 test("a browser that refuses to resize still folds the graph", async () => {
