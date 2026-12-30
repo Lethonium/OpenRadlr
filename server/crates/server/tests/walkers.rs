@@ -155,6 +155,37 @@ async fn bots_live_on_when_only_walkers_are_there() {
     assert!(moved.is_some(), "the bots keep moving");
 }
 
+async fn info(addr: SocketAddr) -> Value {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let request = format!("GET /api/info HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n");
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut reply = String::new();
+    stream.read_to_string(&mut reply).await.unwrap();
+    let body = reply.split_once("\r\n\r\n").expect("a body").1;
+    serde_json::from_str(body).expect("JSON")
+}
+
+#[tokio::test]
+async fn the_server_info_counts_walkers_apart_from_the_riders() {
+    let addr = start_server(0).await;
+    let (_anna, _) = ride(addr, "Anna", "[]").await;
+    let (mut ben, _) = walk(addr, "Ben").await;
+    roam(&mut ben, 0.0, 0.0).await;
+    roam(&mut ben, 3.0, 4.0).await;
+    // A list after Ben's own place came in: the loop has taken all of the above.
+    let (mut cleo, _) = walk(addr, "Cleo").await;
+    expect_type(&mut cleo, "walkers").await;
+    let info = info(addr).await;
+    assert_eq!((info["players"].as_u64(), info["walkers"].as_u64()), (Some(1), Some(2)));
+    let route = &info["routes"][0];
+    assert_eq!(
+        (route["players"].as_u64(), route["walkers"].as_u64()),
+        (Some(1), Some(2))
+    );
+    assert_eq!(info["distance_m"]["walker"], 5.0);
+}
+
 #[tokio::test]
 async fn two_walkers_see_each_others_position_and_not_their_own() {
     let addr = start_server(0).await;

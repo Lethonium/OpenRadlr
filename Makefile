@@ -82,14 +82,14 @@ logs: ## Follow the logs
 	$(COMPOSE) logs -f --tail=200
 
 .PHONY: guard
-guard: # Ask before dropping riders: used by update, restart and down (FORCE=1 skips it)
+guard: # Ask before dropping people: used by update, restart and down (FORCE=1 skips it)
 	@if [ -n "$(FORCE)" ]; then exit 0; fi; \
-	out=$$($(COMPOSE) exec -T server openradlr-server players 2>/dev/null) || { echo "No running server to check for riders — continuing."; exit 0; }; \
+	out=$$($(COMPOSE) exec -T server openradlr-server players 2>/dev/null) || { echo "No running server to check for people — continuing."; exit 0; }; \
 	n=$$(printf '%s\n' "$$out" | head -1); \
-	case "$$n" in ''|*[!0-9]*) echo "Could not read the rider count — continuing."; exit 0;; esac; \
+	case "$$n" in ''|*[!0-9]*) echo "Could not read how many people are on — continuing."; exit 0;; esac; \
 	[ "$$n" -gt 0 ] || exit 0; \
 	where=$$(printf '%s\n' "$$out" | tail -n +2 | awk -F'\t' '{ printf "%s%s on %s", (NR > 1 ? ", " : ""), $$1, $$2 }'); \
-	if [ "$$n" -eq 1 ]; then who="1 rider is"; else who="$$n riders are"; fi; \
+	if [ "$$n" -eq 1 ]; then who="1 person is"; else who="$$n people are"; fi; \
 	echo "$$who on the server right now ($$where)."; \
 	echo "This restarts it and drops them."; \
 	if [ ! -t 0 ]; then echo "No terminal to ask on: run with FORCE=1 to go ahead anyway."; exit 1; fi; \

@@ -245,9 +245,9 @@ Decided with the owner on 2026-12-26 (`client/public/js/view/worldChoice.js`):
   before. What a walker borrows stays the touring bicycle. The low-poly classic rider is left out here.
 - **Going elsewhere on foot.** The walk's menu offers the same five places as the start menu; the land there is built
   behind the loading screen. The bay among them is also the way out for somebody who is stuck.
-- Phone paddles and the simulator are not offered on Bay Islands. Tapping needs both thumbs, so one could not steer. Later,
-  perhaps: take a bicycle and follow a route by tapping, the bicycle keeping to it. `?simulator` in the address brings the
-  simulated trainer back, to try a route out.
+- Phone paddles are not offered on Bay Islands. Tapping needs both thumbs, so one could not steer. Later,
+  perhaps: take a bicycle and follow a route by tapping, the bicycle keeping to it. The simulated trainer
+  is there wherever the server allows it.
 
 - The islands have **no Low graphics** (owner, 2026-12-27): they keep their look instead of a plainer one for old devices. A
   computer on Low draws them at Medium, and whoever is on Low reads so below the worlds, with the Main Island as the way

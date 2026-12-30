@@ -10,7 +10,7 @@ import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
 import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, PowerMeter, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
 import { KnownDevices, grantedDevices, openInRange } from "./ble/knownDevices.js";
 import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
-import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, remapForDown, rideModes } from "./view/deviceSetup.js";
+import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, noTrainerText, remapForDown, rideModes } from "./view/deviceSetup.js";
 import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
@@ -163,7 +163,7 @@ import { drawBayPreview, pictureOf } from "./view/bayPreview.js";
 import { MenuStage } from "./view/menuStage.js";
 import { BUILD } from "./build.js";
 import { buildLabel, communityDistance, pickRoute, renderRoutes, routesOf, serverStatus, stageHeadline, stageLede, stageStats, workoutRoute, devicesVisible, serverName, joinAction, stravaLine, activityOf, activityTabs, pickForActivity, renderActivityTabs, routesFor, shownActivity, showsCards, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, renderDirections, pacerChoices, renderPacers } from "./view/startMenu.js";
-import { goCards, goOf, goOnOpening, inWorld, pickForWorld, renderPictureCards, startCards, worldCards, worldOf, worldsOf } from "./view/worldChoice.js";
+import { exploringNow, goCards, goOf, goOnOpening, inWorld, pickForWorld, renderPictureCards, startCards, worldCards, worldOf, worldsOf } from "./view/worldChoice.js";
 import { PRESETS } from "./workout/presets.js";
 import { renderWorkoutCards } from "./view/workoutCards.js";
 import { WorkoutSession, endAfterAsking } from "./workout/workoutSession.js";
@@ -343,8 +343,6 @@ const RIDE_MODE_KEY = "openride.rideMode";
 /** With a trainer or without on the bay's islands, and where a walk there starts. */
 const GO_KEY = "openradlr.go";
 const WALK_START_KEY = "openradlr.walkStart";
-/** `?simulator`: the simulated trainer on the bay's islands too, to try a route out. */
-const BAY_SIMULATOR = new URLSearchParams(location.search).has("simulator");
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
 /** "off" when the rider wants no cheers from others (#260). */
@@ -2783,7 +2781,7 @@ function renderStartMenu() {
     }
     renderStartMenu();
   });
-  $("stage-stats").textContent = activity === "events" || exploring ? "" : stageStats(selected);
+  $("stage-stats").textContent = activity === "events" ? "" : exploring ? exploringNow(routes) : stageStats(selected);
   renderSharing(selected);
   const cards = rideCards(riding && world ? inWorld(world, routes) : routesFor(activity, routes));
   $("route-list").hidden = !showsCards(activity, cards);
@@ -3247,7 +3245,7 @@ function startRideTips() {
 function renderRideModes() {
   const picked = pickRoute(rideChoices(), app.routeId);
   const bluetooth = isBluetoothAvailable();
-  const modes = rideModes({ info: app.info, picked, bluetooth, simulator: BAY_SIMULATOR });
+  const modes = rideModes({ info: app.info, picked, bluetooth });
   const mode = chooseRideMode(app.rideMode, modes, bluetooth);
   for (const card of document.querySelectorAll(".mode-card")) {
     const entry = modes.find((m) => m.id === card.dataset.mode);
@@ -3721,7 +3719,7 @@ async function joinRide(restored = null, suggested = null) {
   const profile = { ...app.profile, ...formProfile() };
   const errors = validateProfile(profile);
   if (pickRoute(rideChoices(), app.routeId)?.kind === "workout") return joinWorkout(profile, errors);
-  if (!app.trainer) errors.push(t("join.error.noTrainer"));
+  if (!app.trainer) errors.push(noTrainerText({ info: app.info, picked: pickRoute(rideChoices(), app.routeId) }));
   if (app.trainer instanceof HeartRateTrainer && app.trainer.currentBpm() === null) errors.push(t("hrPower.missing"));
   if (app.trainer instanceof SimulatedTrainer && app.info?.simulated_trainer === false) {
     errors.push(t("join.error.realOnly"));
