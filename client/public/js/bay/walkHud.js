@@ -65,7 +65,10 @@ export class WalkHud {
 
   /** @param {{walking: number, riding: number}} counts everybody, me included */
   people({ walking, riding }) {
-    this.#when("people", [walking, riding], (el) => (el.textContent = `${this.#tn("walk.onFoot", walking)} · ${this.#tn("walk.riding", riding)}`));
+    this.#when("people", [walking, riding], (el) => {
+      const count = (text) => Object.assign(el.ownerDocument.createElement("span"), { textContent: text });
+      el.replaceChildren(count(this.#tn("walk.onFoot", walking)), " · ", count(this.#tn("walk.riding", riding)));
+    });
   }
 
   /** @param {"joined" | "lost" | "refused" | "away" | null} status shown instead of the people when I am alone here */
