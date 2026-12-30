@@ -6,7 +6,7 @@ import { Heightfield } from "../../public/bay/src/core/heightfield.js";
 import { areaHeights } from "../../public/bay/src/island/areaHeights.js";
 import { JOIN_Y, JOINED, LANE_WALLS } from "../../public/bay/src/island/laneLines.js";
 import { areaOf, HALF, RES } from "../../public/bay/src/island/grid.js";
-import { CLIMB, CROSSING, crossingKind, LANE_HALF, nearRoad, ROAD_HALF, TURNS } from "../../public/bay/src/island/roads.js";
+import { CLIMB, CROSSING, crossingKind, LANE_HALF, nearRoad, ROAD_HALF } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
 import { crossingAt, crossingWalls, cutStretches, laneMap, makeLane, makeRoad, walledStretches } from "../../public/bay/src/worlds/road/make.js";
 import { SHRINE, STRAIT } from "../../public/bay/src/worlds/crossing/wayside.js";
@@ -80,14 +80,6 @@ test("pieces of neighbouring areas meet on their border", () => {
     assert.equal(a.length, b.length);
     a.forEach((v, i) => v.forEach((q, k) => assert.ok(Math.abs(q - b[i][k]) < 0.012, `${from}/${to}: ${v} ${b[i]}`)));
   }
-});
-
-test("riders turn round on asphalt", () => {
-  const discs = [lanes.terraces, lanes.summit].map(({ pieces }) => pieces.find((p) => p.from === p.to));
-  discs.forEach((disc, k) => {
-    const { position: p, lane } = disc.levels[0];
-    for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - TURNS[k].x, p[i + 2] - TURNS[k].z) < TURNS[k].r - 1) assert.ok(lane[i + 2] > 0.9);
-  });
 });
 
 test("every bend with a drop outside has its wall, but where a view is left open", () => {

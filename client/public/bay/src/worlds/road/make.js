@@ -81,14 +81,6 @@ function mesh(way, rows, height, lift, other = null) {
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i, b = a + n; index.set([a, a + 1, b, a + 1, b + 1, b], o); o += 6; }
   return { position, lane, normal, index };
 }
-/** The turning place: rings around its middle. The lane's own measures go on in it, so that the asphalt looks the same on both. */
-function disc(turn, field) {
-  const up = turn.s > 0 ? 1 : -1, [tx, tz] = [turn.dx * up, turn.dz * up], end = laneAt(turn.s, {}), rings = [0.01, 3, 6, 8, turn.r - 1.2, turn.r - 0.6, turn.r, turn.r + 0.5], n = 64;
-  return mesh(UP, rings.map((r) => Array.from({ length: n + 1 }, (_, i) => {
-    const a = (-i / n) * 2 * Math.PI, x = turn.x + Math.cos(a) * r, z = turn.z + Math.sin(a) * r, dx = x - end.x, dz = z - end.z, on = dx * tx + dz * tz, u = dz * tx - dx * tz;
-    return { x, z, u, s: turn.s + on, rim: Math.max(turn.r - r, on * up < 0 ? ROAD_HALF + 0.05 - Math.abs(u) : -1) };
-  })), (x, z) => field.heightAt(x, z), LIFT + 0.006);
-}
 
 // ---------- walls and edge stones ----------
 const BEND = 60, DROP = 1.5, REACH = ROAD_HALF + 6;
@@ -181,7 +173,7 @@ export function makeRoad(road, area, field) {
   const { id } = area, ground = (x, z) => field.heightAt(x, z);
   if (EARTH[road]) return { pieces: [], stones: [], ...wallsOf(EARTH[road], EARTH_WALLS[road], id, field, Object.keys(EARTH).filter((name) => name !== road)) }; // all earth and stone: the ground's picture shows them
   if (road === 'climb') {
-    const pieces = asphalt(UP, UP.STRETCHES, id, ground, LIFT, 'crossing'); for (const t of TURNS) if (areaAt(t.x, t.z).id === id) { const whole = disc(t, field); pieces.push({ from: t.s, to: t.s, levels: [whole, whole, whole] }); }
+    const pieces = asphalt(UP, UP.STRETCHES, id, ground, LIFT, 'crossing');
     return { pieces, stones: stonesOf(UP, UP.STRETCHES, id, field, 'crossing', 4000), ...wallsOf(UP, CLIMB_WALLS(), id, field, 'crossing') };
   }
   const onLand = OVER.STRETCHES.filter((q) => q.to <= BRIDGE.from), onBridge = OVER.STRETCHES.filter((q) => q.from >= BRIDGE.from), deck = (x, z, s) => OVER.laneAt(s, here).y;
@@ -191,7 +183,7 @@ export function makeRoad(road, area, field) {
 /**
  * Everything of the roads inside a square, or null where there is none.
  * @returns {{pieces: {from: number, to: number, levels: object[]}[], walls: object[], stones: object[], colliders: object[]} | null}
- *   pieces: metres along the road and the asphalt at three levels of detail; a turning place has from = to.
+ *   pieces: metres along the road and the asphalt at three levels of detail; the turning places are paved (rounds.js).
  *   walls, stones: middle, yaw (their length runs along x), rise per metre, length, shape, high (share of the full height), turned (end for end)
  */
 export function makeLane(area, field) {

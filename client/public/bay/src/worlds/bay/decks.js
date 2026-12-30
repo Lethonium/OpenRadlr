@@ -45,3 +45,15 @@ export function nearDeck(x, z) {
 export const inTheWay = (x, z, reach, top) => { const { d, under } = nearDeck(x, z); return d < reach && top > under - 0.12; };
 /** Free height (m) over the sea under a boardwalk and its ropes, Infinity beside it. */
 export const deckAir = (x, z) => { const { d, under } = nearDeck(x, z); return d < 0.4 ? under - 0.4 : Infinity; };
+
+// What riders go round on the two loops (buildings-ends.js).
+/** The middle of the round part of a boardwalk: as far from three of its places. */
+function middleOf(id) {
+  const { points, length } = deckOf(id), [a, b, c] = [.35, .5, .7].map((k) => points.find(({ s }) => s >= length * k)), d = 2 * (a.x * (b.z - c.z) + b.x * (c.z - a.z) + c.x * (a.z - b.z)), [p, q, r] = [a, b, c].map(({ x, z }) => x * x + z * z);
+  return { x: (p * (b.z - c.z) + q * (c.z - a.z) + r * (a.z - b.z)) / d, z: (p * (c.x - b.x) + q * (a.x - c.x) + r * (b.x - a.x)) / d, y: b.y };
+}
+export const LOOKOUT = Object.freeze({ ...middleOf('point'), r: 3.3 });
+/** On the highest rock inside the loop. */
+export const QUAY_LIGHT = Object.freeze({ x: 438.6, z: -67.6, r: 1.5, h: 6 });
+/** Where nothing may grow or lie. */
+export const END_FREE = [{ id: 'lookout', x: LOOKOUT.x, z: LOOKOUT.z, r: LOOKOUT.r + 2.4 }, { id: 'quay-light', x: QUAY_LIGHT.x, z: QUAY_LIGHT.z, r: QUAY_LIGHT.r + 1 }];
