@@ -310,3 +310,68 @@ test("a stored Video view is kept, and the toggle never steps into it", () => {
   assert.equal(viewModeOf("video"), "video");
   assert.equal(nextViewMode("video", { has3d: true, hasSide: true }), "3d");
 });
+
+/** The 2D views of a world that is only known from pictures (the Bay Islands): no scene, the map alone. */
+function pictured({ place = (_route, { distance }) => ({ x: distance, z: 7, heading: 0.5 }), ...options } = {}) {
+  const tiles = { sizeM: 128, left: 0, asked: [], cleared: 0, beginFrame() {}, tile: (tx, tz) => (tiles.asked.push([tx, tz]), null), finishFrame() {}, waiting: () => tiles.left, bytes: () => 11, clear: () => (tiles.cleared += 1) };
+  const baker = options.baker ?? fakeBaker();
+  const screen = fakeCanvas(800, 600);
+  const view = new View2D(screen.canvas, route, null, { pictures: { tiles, place }, createBaker: () => baker, isSupported: () => true, createCanvas: (w, h) => fakeCanvas(w, h).canvas, now: () => 0, ...options });
+  return { view, tiles, baker, screen };
+}
+
+test("over pictures the map is drawn without a scene, where the place function puts the riders", () => {
+  const { view, tiles } = pictured();
+  const riders = [rider(1, 10_000)];
+  view.render(frame({ riders, me: riders[0] }));
+  assert.ok(tiles.asked.some(([tx, tz]) => tx === Math.floor(10_000 / 128) && tz === 0));
+});
+
+test("over pictures there is no side view", () => {
+  const { view, tiles } = pictured();
+  assert.equal(view.hasSide, false);
+  assert.equal(make().view.hasSide, true);
+  view.setMode("side");
+  view.render(frame());
+  assert.ok(tiles.asked.length > 0, "the map is drawn");
+});
+
+test("over pictures the map works without WebGL2: riders stay dots", () => {
+  const { view, screen, baker } = pictured({ isSupported: () => false });
+  assert.equal(view.available, true);
+  view.render(frame());
+  assert.ok(screen.fills.includes(COLORS.me));
+  assert.equal(baker.jobs.length, 0);
+  assert.equal(view.available, true);
+});
+
+test("over pictures the map goes on when the sprite baker cannot start or is lost", () => {
+  const refusing = pictured({ createBaker: () => { throw new Error("no webgl2"); } });
+  refusing.view.render(frame());
+  assert.equal(refusing.view.available, true);
+  assert.ok(refusing.tiles.asked.length > 0);
+
+  const baker = fakeBaker();
+  baker.bake = () => { throw new SpriteBakerUnavailable(new Error("WebGL context lost")); };
+  const lost = pictured({ baker });
+  lost.view.render(frame());
+  assert.equal(lost.view.available, true);
+  assert.equal(baker.disposed, 1);
+  lost.view.render(frame());
+  assert.ok(lost.screen.fills.includes(COLORS.me));
+});
+
+test("prepare counts the pictures still to come", () => {
+  const { view, tiles } = pictured({ isSupported: () => false });
+  tiles.left = 4;
+  assert.equal(view.prepare("map", frame(), { width: 800, height: 600, ratio: 1 }), 4);
+});
+
+test("people on foot show on the map", () => {
+  const { view, screen } = pictured({ isSupported: () => false });
+  view.render(frame());
+  const before = screen.calls.fillText;
+  view.setWalkers([{ id: 5, x: 12, z: 7, name: "Mia" }]);
+  view.render(frame());
+  assert.equal(screen.calls.fillText - before, before + 1);
+});

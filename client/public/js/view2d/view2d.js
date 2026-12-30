@@ -7,6 +7,8 @@
  * caller then keeps, or goes back to, the old map.
  * It is known up front from a cheap WebGL2 check; the baker itself (a second renderer and a world scene) is made on
  * the first frame a 2D view draws, so a ride that stays in 3D never pays for it.
+ * A world of which there is no scene but pictures from above (`pictures`: the Bay Islands) has the map alone, and that
+ * needs no WebGL: without the baker its riders stay dots.
  */
 import { lookOf } from "../view3d/assets/riders/look.js";
 import { riderPosition } from "../world/roads.js";
@@ -33,6 +35,11 @@ const LOOK_REFRESH_S = 60;
 /** The precipitation is rounded to this step so a slow shower does not rebuild the look every frame. */
 const PRECIPITATION_STEP = 0.02;
 const GOLDEN_PHASE = 0.618;
+
+/** In place of the sprite store where nothing can be baked: nobody has a sprite. */
+const NO_SPRITES = Object.freeze({ want() {}, get: () => null, rider: () => null, setNight() {}, pump() {}, waiting: () => 0, bytes: () => 0 });
+/** Pictures hold all the scenery there is. */
+const NO_SCENERY = Object.freeze({ query: () => [] });
 
 const defaultCanvas = (w, h) => {
   if (typeof OffscreenCanvas === "function") return new OffscreenCanvas(w, h);
@@ -78,14 +85,17 @@ export class View2D {
   #scratch = null;
   #looks = new Map();
   #lookCache = null;
+  #pictures;
+  #walkers = [];
 
   /**
    * @param {object} canvas the 2D canvas element
    * @param {object} route RouteGeometry of my route
-   * @param {object} scene the world scene (`buildScene`'s result)
-   * @param {{season?: string, timeMode?: string, weather?: {date?: Date, override?: object}, createBaker?: (options: {season: string}) => object, isSupported?: () => boolean, createCanvas?: (w: number, h: number) => object, now?: () => number, budgetMs?: number}} [options]
+   * @param {object} scene the world scene (`buildScene`'s result); null with `pictures`
+   * @param {{season?: string, timeMode?: string, weather?: {date?: Date, override?: object}, createBaker?: (options: {season: string}) => object, isSupported?: () => boolean, createCanvas?: (w: number, h: number) => object, now?: () => number, budgetMs?: number, pictures?: {tiles: object, place: (route: object, rider: {distance: number, lane: number}) => {x: number, z: number, heading: number}}|null}} [options]
+   *   pictures: the world's ground as pictures (pictureTiles.js) and where a rider is on them
    */
-  constructor(canvas, route, scene, { season = "summer", timeMode = "day", weather = null, createBaker = createSpriteBaker, isSupported = webgl2Available, createCanvas = defaultCanvas, now = () => performance.now(), budgetMs } = {}) {
+  constructor(canvas, route, scene, { season = "summer", timeMode = "day", weather = null, createBaker = createSpriteBaker, isSupported = webgl2Available, createCanvas = defaultCanvas, now = () => performance.now(), budgetMs, pictures = null } = {}) {
     this.#canvas = canvas;
     this.#route = route;
     this.#scene = scene;
@@ -96,7 +106,20 @@ export class View2D {
     this.#createBaker = createBaker;
     this.#now = now;
     this.#budgetMs = budgetMs;
-    this.available = Boolean(isSupported());
+    this.#pictures = pictures;
+    const canBake = Boolean(isSupported());
+    if (pictures && !canBake) this.#store = NO_SPRITES;
+    this.available = canBake || Boolean(pictures);
+  }
+
+  /** Whether there is a side view: it is drawn from a scene. */
+  get hasSide() {
+    return !this.#pictures;
+  }
+
+  /** People on foot: `{id, name, x, z}`, the world's metres. */
+  setWalkers(walkers) {
+    this.#walkers = walkers;
   }
 
   /** The baker and the sprite store, made on first use; false (and the views unavailable) when the baker cannot start. */
@@ -105,6 +128,10 @@ export class View2D {
     try {
       this.#baker = this.#createBaker({ season: this.#season });
     } catch (error) {
+      if (this.#pictures) {
+        this.#withoutSprites(error);
+        return true;
+      }
       console.warn("The 2D views are unavailable:", error); // i18n-ok: developer log
       this.available = false;
       return false;
@@ -113,9 +140,19 @@ export class View2D {
     return true;
   }
 
-  /** "map" or "side"; anything else keeps the current one. */
+  /** The baker is not to be had (any more): the map over pictures goes on with dots for riders. */
+  #withoutSprites(error) {
+    console.warn("Riders on the map stay dots:", error); // i18n-ok: developer log
+    this.#baker?.dispose();
+    this.#baker = null;
+    this.#store = NO_SPRITES;
+    // The views hold the store they were made with. The pictures stay.
+    this.#views = null;
+  }
+
+  /** "map" or "side" (where there is one); anything else keeps the current one. */
   setMode(mode) {
-    if (mode === "map" || mode === "side") this.#mode = mode;
+    if (mode === "map" || (mode === "side" && this.hasSide)) this.#mode = mode;
   }
 
   /** "auto", "day", "golden", "dusk" or "night". */
@@ -144,6 +181,7 @@ export class View2D {
 
   #view(mode) {
     this.#views ??= {};
+    if (!this.#views[mode] && this.#pictures) this.#views[mode] = createMapView({ route: this.#route, index: NO_SCENERY, store: this.#store, tiles: this.#pictures.tiles });
     if (!this.#views[mode]) {
       this.#sampler ??= groundSampler(this.#scene.ground);
       this.#index ??= indexWorld(this.#scene);
@@ -188,15 +226,19 @@ export class View2D {
     return rider.ghost ? GHOST_COLOR : riderColor(rider, myId, colors);
   }
 
+  /** Where a rider is in the world, and which way they face. */
+  #place(rider) {
+    if (this.#pictures) return this.#pictures.place(this.#route, rider);
+    const { position, forward } = riderPosition(this.#route, rider.distance, rider.lane);
+    return { x: position[0], z: position[2], heading: Math.atan2(forward[0], -forward[2]) };
+  }
+
   /** A rider as the map draws them: a place and heading in the world. */
   #onMap(rider, myId, colors) {
-    const { position, forward } = riderPosition(this.#route, rider.distance, rider.lane);
     const color = this.#colorOf(rider, myId, colors);
     return {
       id: rider.id,
-      x: position[0],
-      z: position[2],
-      heading: Math.atan2(forward[0], -forward[2]),
+      ...this.#place(rider),
       color,
       look: this.#lookOf(rider.id, color),
       name: riderLabel(rider, t),
@@ -245,8 +287,8 @@ export class View2D {
   prepare(mode, frame, { width, height, ratio = Math.min(globalThis.devicePixelRatio || 1, MAX_PIXEL_RATIO) }) {
     if (!this.available || !this.#ensureStore()) return 0;
     this.#scratch ??= this.#createCanvas(1, 1);
-    this.#draw(this.#scratch, mode === "side" ? "side" : "map", frame, { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)), ratio });
-    return this.available ? this.#store.waiting() : 0;
+    this.#draw(this.#scratch, mode === "side" && this.hasSide ? "side" : "map", frame, { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)), ratio });
+    return this.available ? this.#store.waiting() + (this.#pictures?.tiles.waiting() ?? 0) : 0;
   }
 
   /** Gives `canvas` the backing store of `width`×`height` CSS pixels at `ratio`; the views drop what they cached at another scale. */
@@ -295,6 +337,7 @@ export class View2D {
         colors,
         me: { x: here.x, z: here.z, heading: here.heading, distance: mine.distance, lane: mine.lane, id: mine.id },
         riders: ridersInReach(this.#route, everyone, mine, MAP_REACH_M).map((rider) => this.#onMap(rider, myId, colors)),
+        walkers: this.#walkers,
         draft,
         lemons,
       });
@@ -303,6 +346,7 @@ export class View2D {
       this.#store.pump();
     } catch (error) {
       if (error?.name !== "BakeUnavailable") throw error;
+      if (this.#pictures) return this.#withoutSprites(error);
       // The WebGL context went during the ride: nothing more can be baked, so the caller takes the old map over.
       console.warn("The 2D views are unavailable:", error); // i18n-ok: developer log
       this.dispose();
@@ -317,6 +361,7 @@ export class View2D {
   dispose() {
     this.#store = null;
     this.#views?.map?.dispose();
+    this.#pictures?.tiles.clear();
     this.#views?.side?.dispose();
     this.#views = null;
     this.#scratch = null;

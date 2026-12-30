@@ -137,7 +137,7 @@ test("the islands' tips are in the dictionary, and leave out what is not there",
   const ride = tipsFor("islandRide");
   const walk = tipsFor("islandWalk");
   for (const key of [...ride, ...walk]) assert.ok(en[key], key);
-  for (const missing of ["loading.tip.lemons", "loading.tip.boards", "loading.tip.view", "loading.tip.advent", "loading.tip.tandem", "loading.tip.settings"]) assert.ok(!ride.includes(missing), missing);
+  for (const missing of ["loading.tip.lemons", "loading.tip.boards", "loading.tip.advent", "loading.tip.tandem"]) assert.ok(!ride.includes(missing), missing);
   assert.ok(walk.length > 2 && !walk.some((key) => LOADING_TIPS.includes(key)));
 });
 

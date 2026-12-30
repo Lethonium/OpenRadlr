@@ -49,16 +49,17 @@ export function hiddenInMode(kind, mode) {
   return false;
 }
 
-/** The View settings that change nothing on the Bay Islands: they are always seen in 3D, in their own summer and weather. */
-export const ISLANDS_WITHOUT = Object.freeze(["mode", "season", "weather"]);
+/** The View settings that change nothing on the Bay Islands: they have their own summer and weather. */
+export const ISLANDS_WITHOUT = Object.freeze(["season", "weather"]);
 
 /**
  * A rendered thumbnail where there is one; "auto" is a turning arrow, day is the summer render.
- * @param {"bay"} [place] a world with camera and time-of-day renders of its own
+ * @param {"bay"} [place] a world with camera, map and time-of-day renders of its own
  */
 export function viewArt(kind, id, place) {
   if ((kind === "time" || kind === "season") && id === "auto") return icon("rotate");
   if (place && (kind === "time" || (kind === "camera" && RENDERED_CAMERAS.includes(id)))) return `${CHOICES}/${place}-${kind}-${id}.webp`;
+  if (place && kind === "mode" && id !== "video") return id === "3d" ? viewArt("camera", "chase", place) : `${CHOICES}/${place}-mode-${id}.webp`;
   if (kind === "camera") return RENDERED_CAMERAS.includes(id) ? `${CHOICES}/camera-${id}.webp` : (CAMERA_ART[id] ?? icon("camera"));
   if (kind === "time") return id === "day" ? `${CHOICES}/season-summer.webp` : `${CHOICES}/time-${id}.webp`;
   if (kind === "season") return `${CHOICES}/season-${id}.webp`;
