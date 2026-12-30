@@ -1986,6 +1986,8 @@ export default {
   "walk.mapN": "Karte (N)",
   "walk.mapHere": "Diese Insel",
   "walk.mapAll": "Alle Inseln",
+  "walk.zoomIn": "Vergrößern",
+  "walk.zoomOut": "Verkleinern",
   "walk.mapLabel": "Karte der Bucht",
   "walk.viewV": "Mit eigenen Augen oder von hinten (V)",
   "walk.lampL": "Lampe (L)",

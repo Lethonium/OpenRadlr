@@ -1986,6 +1986,8 @@ export default {
   "walk.mapN": "Mapa (N)",
   "walk.mapHere": "Esta isla",
   "walk.mapAll": "Todas las islas",
+  "walk.zoomIn": "Acercar",
+  "walk.zoomOut": "Alejar",
   "walk.mapLabel": "Mapa de la bahía",
   "walk.viewV": "En primera persona o desde atrás (V)",
   "walk.lampL": "Linterna (L)",

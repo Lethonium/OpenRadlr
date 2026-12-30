@@ -1231,7 +1231,17 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>
             </div>
-            <canvas data-walk="map-canvas" width="1024" height="1024" role="img" aria-label="Map of the bay" data-i18n-attr="aria-label:walk.mapLabel"></canvas>
+            <div class="walk-map-view">
+              <canvas data-walk="map-canvas" width="1024" height="1024" role="img" aria-label="Map of the bay" data-i18n-attr="aria-label:walk.mapLabel"></canvas>
+              <div class="walk-map-zoom">
+                <button type="button" class="m-btn m-icon-btn" data-walk-zoom="in" aria-label="Zoom in" data-i18n-attr="aria-label:walk.zoomIn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <button type="button" class="m-btn m-icon-btn" data-walk-zoom="out" aria-label="Zoom out" data-i18n-attr="aria-label:walk.zoomOut">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+                </button>
+              </div>
+            </div>
             <ul class="walk-legend">
               <li><i class="walk-dot-me"></i><span data-i18n="walk.legend.you">You</span></li>
               <li><i class="walk-dot-walker"></i><span data-i18n="walk.legend.walkers">On foot</span></li>

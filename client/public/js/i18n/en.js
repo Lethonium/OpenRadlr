@@ -1986,6 +1986,8 @@ export default {
   "walk.mapN": "Map (N)",
   "walk.mapHere": "This island",
   "walk.mapAll": "All islands",
+  "walk.zoomIn": "Zoom in",
+  "walk.zoomOut": "Zoom out",
   "walk.mapLabel": "Map of the bay",
   "walk.viewV": "Your own eyes or from behind (V)",
   "walk.lampL": "Lamp (L)",

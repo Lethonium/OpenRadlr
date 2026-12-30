@@ -1986,6 +1986,8 @@ export default {
   "walk.mapN": "Carte (N)",
   "walk.mapHere": "Cette île",
   "walk.mapAll": "Toutes les îles",
+  "walk.zoomIn": "Zoom avant",
+  "walk.zoomOut": "Zoom arrière",
   "walk.mapLabel": "Carte de la baie",
   "walk.viewV": "À la première personne ou de dos (V)",
   "walk.lampL": "Lampe (L)",
