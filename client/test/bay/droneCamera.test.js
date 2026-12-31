@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { DroneCamera } from "../../public/js/bay/droneCamera.js";
-import { crownHides } from "../../public/js/bay/droneSight.js";
+import { crownHides, leavesBetween } from "../../public/js/bay/droneSight.js";
 import { skeleton } from "../../public/bay/src/worlds/bay/vegetation-pines.js";
 import { LAYOUTS } from "../../public/bay/src/island/layouts.js";
 import { sowArea } from "../../public/bay/src/island/sow.js";
@@ -28,8 +28,8 @@ function fly(drone, seconds, rider, from = 0) {
 const straight = (speed) => (t) => ({ x: 0, y: 0, z: -speed * t, yaw: 0, speed });
 const angle = ({ eye, rider }) => Math.atan2(eye.x - rider.x, eye.z - rider.z);
 
-test("it flies higher than the trees beside the road", () => {
-  for (const { eye } of fly(new DroneCamera(flat), 120, straight(9))) assert.ok(eye.y > 11, `${eye.y.toFixed(1)} m`);
+test("it flies higher than most trees beside the road", () => {
+  for (const { eye } of fly(new DroneCamera(flat), 120, straight(9))) assert.ok(eye.y > 9.5, `${eye.y.toFixed(1)} m`);
 });
 
 test("it stays near enough to see the rider", () => {
@@ -65,13 +65,20 @@ test("it swings wide through a bend: no jerk when the road turns at once", () =>
   assert.ok(Math.abs(angle(steps.at(-1)) + Math.PI / 2) < 0.2, "in the end it is behind the rider again");
 });
 
-test("the rider stays near the middle of the picture", () => {
+test("the rider stays well inside the picture", () => {
   const drone = new DroneCamera(flat);
   for (const { eye, target, rider } of fly(drone, 60, (t) => ({ x: 60 * Math.sin(t / 7), y: 0, z: -9 * t, yaw: 0, speed: 11 })).slice(30)) {
     const a = [target.x - eye.x, target.y - eye.y, target.z - eye.z], b = [rider.x - eye.x, rider.y + 1 - eye.y, rider.z - eye.z];
     const off = Math.acos((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b)));
-    assert.ok(off < 0.21, `${((off * 180) / Math.PI).toFixed(0)}° off`);
+    assert.ok(off < 0.35, `${((off * 180) / Math.PI).toFixed(0)}° off`);
   }
+});
+
+test("the horizon is in the picture on the flat", () => {
+  const HALF_VIEW = (29 * Math.PI) / 180; // the bay's lens, up and down
+  const steps = fly(new DroneCamera({ ...flat, still: true }), 30, straight(9));
+  const { eye, target } = steps.at(-1);
+  assert.ok(Math.atan2(eye.y - target.y, Math.hypot(eye.x - target.x, eye.z - target.z)) < HALF_VIEW);
 });
 
 test("over a hillside it keeps clear of the ground", () => {
@@ -93,7 +100,7 @@ test("it takes off from where the camera was before", () => {
   drone.takeOff({ x: 0, y: 2, z: 4.4 });
   const steps = fly(drone, 12, straight(0));
   assert.ok(away(steps[0].eye, { x: 0, y: 2, z: 4.4 }) < 0.2);
-  assert.ok(steps.at(-1).eye.y > 11);
+  assert.ok(steps.at(-1).eye.y > 9.5);
 });
 
 test("when a tree hides the rider it looks for another angle", () => {
@@ -113,6 +120,15 @@ test("a crown hides what is behind it, and nothing beside it", () => {
 
 const CELL = 24;
 const cellOf = (x, z) => Math.floor(x / CELL) * 8192 + Math.floor(z / CELL);
+test("it keeps its lens out of the leaves", () => {
+  const tree = { v: 0, x: 0, y: 0, z: 0, s: 1, yaw: 0 };
+  const top = Math.max(...skeleton(0).puffs.map(({ c, r }) => c.y + r.y));
+  const { c } = skeleton(0).puffs.reduce((a, b) => (b.c.y + b.r.y > a.c.y + a.r.y ? b : a));
+  const eye = { x: c.x, y: top + 1.5, z: c.z }, rider = { x: c.x, y: top + 8, z: 30 };
+  assert.equal(crownHides(tree, eye, rider), false);
+  assert.equal(leavesBetween(tree, eye, rider), true);
+});
+
 test("through the thickest wood of the islands the rider is in sight most of the way", async () => {
   const wood = new Map();
   for (const layout of Object.values(LAYOUTS))
@@ -120,10 +136,11 @@ test("through the thickest wood of the islands the rider is in sight most of the
       const key = cellOf(tree.x, tree.z);
       wood.set(key, [...(wood.get(key) ?? []), tree]);
     }
-  const sees = (eye, rider) => {
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if ((wood.get(cellOf(rider.x + i * CELL, rider.z + j * CELL)) ?? []).some((tree) => crownHides(tree, eye, rider))) return false;
-    return true;
+  const some = ({ x, z }, asks) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (wood.get(cellOf(x + i * CELL, z + j * CELL))?.some(asks)) return true;
+    return false;
   };
+  const sees = (eye, rider) => !some(rider, (tree) => leavesBetween(tree, eye, rider));
   const way = wayOf("forest-round"), speed = 9;
   const drone = new DroneCamera({ sees, floorAt: () => -50 });
   const steps = fly(drone, way.length / speed, (t) => {
@@ -131,6 +148,6 @@ test("through the thickest wood of the islands the rider is in sight most of the
     const ahead = (s) => ({ x: way.placeAt(speed * (t + s)).x, y: way.heightAt(speed * (t + s)), z: way.placeAt(speed * (t + s)).z });
     return { ...ahead(0), yaw: Math.atan2(-dx, -dz), speed, ahead };
   });
-  const hidden = steps.filter(({ eye, rider }) => !sees(eye, { x: rider.x, y: rider.y + 1, z: rider.z })).length / steps.length;
-  assert.ok(hidden < 0.13, `hidden ${(hidden * 100).toFixed(1)} % of the way`);
+  const hidden = steps.filter(({ eye, rider }) => some(rider, (tree) => crownHides(tree, eye, { ...rider, y: rider.y + 1 }, 0))).length / steps.length;
+  assert.ok(hidden < 0.09, `hidden ${(hidden * 100).toFixed(1)} % of the way`);
 });

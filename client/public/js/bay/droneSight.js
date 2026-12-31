@@ -3,6 +3,8 @@ import { skeleton } from "../../bay/src/worlds/bay/vegetation-pines.js";
 
 /** Metres of air it wants around the leaves. */
 const AIR = 0.4;
+/** And around itself, so that no twig fills the picture. */
+const ROOM = 2.5;
 /** The furthest a crown reaches from its trunk (metres): trees further away than this from the line of sight are not asked. */
 const WIDEST = 10;
 /** How many places on the line of sight are looked at for land and walls. */
@@ -20,25 +22,25 @@ function shapeOf(v) {
   return shape;
 }
 
-/** Whether the crown of a tree (`{v, x, y, z, s, yaw}`, as they are sown) reaches into the line from `a` to `b`. */
-export function crownHides({ v, x, y, z, s, yaw }, a, b) {
+/** Whether the crown of a tree (`{v, x, y, z, s, yaw}`, as they are sown) comes closer than `air` metres to the line from `a` to `b`. */
+export function crownHides({ v, x, y, z, s, yaw }, a, b, air = AIR) {
   const { parts, reach, top } = shapeOf(v);
   const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
   const [ax, ay, az] = [a.x - x, a.y - y, a.z - z];
   // most trees are too far to the side, or the line passes over them
   const flat = dx * dx + dz * dz || 1e-9;
   const side = Math.min(1, Math.max(0, -(ax * dx + az * dz) / flat));
-  const wide = reach * s + AIR;
+  const wide = reach * s + air;
   if ((ax + side * dx) ** 2 + (az + side * dz) ** 2 > wide * wide) return false;
   const span = wide / Math.sqrt(flat);
   const lowest = ay + dy * (dy < 0 ? Math.min(1, side + span) : Math.max(0, side - span));
-  if (lowest > top * s + AIR) return false;
+  if (lowest > top * s + air) return false;
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
   for (const [px, py, pz, r, h] of parts) {
     // measured in its own size every part of the crown is a ball of radius 1
-    const w = 1 / (r * s + AIR);
-    const u = 1 / (h * s + AIR);
+    const w = 1 / (r * s + air);
+    const u = 1 / (h * s + air);
     const fx = (ax - (px * cos + pz * sin) * s) * w;
     const fy = (ay - py * s) * u;
     const fz = (az - (pz * cos - px * sin) * s) * w;
@@ -51,6 +53,9 @@ export function crownHides({ v, x, y, z, s, yaw }, a, b) {
   return false;
 }
 
+/** Whether a tree is in the drone's way: before the rider, or right beside the drone. */
+export const leavesBetween = (tree, eye, at) => crownHides(tree, eye, at) || crownHides(tree, eye, eye, ROOM);
+
 /** @param {object} world the bay's (bay/src/world.js) @returns {{sees: (eye: object, at: object) => boolean, floorAt: (x: number, z: number) => number}} */
 export function droneSight(world) {
   const floorAt = (x, z) => Math.max(world.hf.heightAt(x, z), world.waterAt(x, z));
@@ -62,7 +67,7 @@ export function droneSight(world) {
       if (solid({ x: eye.x + (at.x - eye.x) * k, y: eye.y + (at.y - eye.y) * k, z: eye.z + (at.z - eye.z) * k })) return false;
     }
     const reach = Math.hypot(eye.x - at.x, eye.z - at.z) / 2 + WIDEST;
-    return !world.parts.vegetation?.someTree((eye.x + at.x) / 2, (eye.z + at.z) / 2, reach, (tree) => crownHides(tree, eye, at));
+    return !world.parts.vegetation?.someTree((eye.x + at.x) / 2, (eye.z + at.z) / 2, reach, (tree) => leavesBetween(tree, eye, at));
   };
   return { sees, floorAt };
 }
