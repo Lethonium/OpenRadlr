@@ -179,4 +179,20 @@ export class AccountClient {
   deleteRide(riderId, rideId) {
     return this.#request("DELETE", `/riders/${enc(riderId)}/rides/${enc(rideId)}`);
   }
+
+  /** The account's workout entries' metadata, tombstones included. */
+  async workouts() {
+    const { entries = [] } = await this.#request("GET", "/workouts");
+    return { entries };
+  }
+
+  /** One workout entry: the same shape as the local library, `xml: null` for a tombstone. */
+  workout(id) {
+    return this.#request("GET", `/workouts/${enc(id)}`);
+  }
+
+  /** Stores one workout entry; resolves with the stored copy (newest wins, a tie keeps the stored one). */
+  putWorkout(id, entry) {
+    return this.#request("PUT", `/workouts/${enc(id)}`, entry);
+  }
 }

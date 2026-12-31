@@ -91,7 +91,9 @@ sign in once with a Gmail and an Outlook address to check.
 
 **Limits.** A code works for 10 minutes and 5 tries; 5 codes per address and
 20 per client address an hour. An account's backups take at most 50 MB (a
-ride is a few KB) and a single ride at most 256 KB.
+ride is a few KB) and a single ride at most 256 KB. An account holds at most
+500 workout entries (tombs included) and one workout's canonical ZWO is at
+most 64 KB.
 
 ## What the server stores
 
@@ -105,6 +107,7 @@ ride is a few KB) and a single ride at most 256 KB.
 | Heart-rate consent | per rider: when it was given and the wording's version | when withdrawn or with the account |
 | Saved rides | each ride's summary, splits and power curve | when deleted on a device, or with the account |
 | Deleted rides | the ride's id, so other devices delete it too | with the rider or the account |
+| Custom workouts | account-level library entries: canonical ZWO, change date, update time and a SHA-256 hash; a deleted workout keeps only a tombstone id and date | with the account |
 | API tokens | name, display prefix, scopes, creation time, last-used time and a SHA-256 hash of the token | when revoked, or with the account |
 
 Rider keys' private halves never leave the device.
@@ -131,6 +134,19 @@ Account, off by default and offered only for a saved rider.
 - Workout averages and maxima (`hr`) stay on the device even with ride consent.
   Opening the database removes them from older backups (`user_version` 3).
 
+## Custom workouts
+
+Custom workouts are an account-level library shared by every linked rider
+([ADR 0060](adr/0060-account-workout-library.md)). Each entry has a client-set
+change date; the newest edit wins and a tie keeps the server's copy, so two
+devices editing different workouts do not erase each other. A deleted workout
+keeps a tombstone (id and date) that older copies cannot overwrite. The client
+syncs the library when its snapshot backup runs and no longer puts workouts
+into its snapshot; entries still found in older riders' snapshots are imported
+into the library on sync. Custom workouts created through a token with the
+`workouts:write` scope use the same storage and appear on devices at their next
+sync.
+
 ## Privacy policy
 
 Your privacy policy has to cover accounts. A starting point to adapt (not
@@ -138,7 +154,8 @@ legal advice):
 
 > **Accounts (optional).** If you save your progress in an account, we store
 > your email address and, for each rider you save, their profile (name,
-> weight, FTP and settings), goals, progress, best laps and rides. Your heart
+> weight, FTP and settings), goals, progress, best laps and rides, and the
+> custom workouts in your account library. Your heart
 > rate is health data: we store it, as the average per ride and split, only if
 > you tick *Back up my heart rate too* (your explicit consent, Art. 9(2)(a)
 > GDPR). Untick it to withdraw your consent: we then delete it at once. We use your
@@ -161,7 +178,8 @@ legal advice):
 > **Konten (optional).** Wenn du deinen Fortschritt in einem Konto sicherst,
 > speichern wir deine E-Mail-Adresse und, für jeden gesicherten Fahrer, sein
 > Profil (Name, Gewicht, FTP und Einstellungen), Ziele, Fortschritt,
-> Bestrunden und Fahrten. Deine Herzfrequenz gehört zu den Gesundheitsdaten:
+> Bestrunden und Fahrten sowie die eigenen Workouts in deiner Konto-Bibliothek.
+> Deine Herzfrequenz gehört zu den Gesundheitsdaten:
 > Wir speichern sie, als Durchschnitt je Fahrt und Zwischenzeit, nur wenn du
 > *Meine Herzfrequenz mitsichern* anhakst (deine ausdrückliche Einwilligung,
 > Art. 9 Abs. 2 lit. a DSGVO). Entfernst du den Haken, widerrufst du sie, und

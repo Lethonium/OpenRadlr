@@ -106,12 +106,10 @@ test("an unavailable store cannot silently claim it saved a workout", () => {
   assert.throws(() => saveWorkout(riderStorage(null, () => "main"), "a", draft, 100));
 });
 
-test("account snapshots merge independent edits and carry deletions over older copies", async () => {
+test("legacy snapshot workouts merge independent edits and carry deletions over older copies", async () => {
   const storage = memory(), other = memory();
-  const sync = async (source, target) => adoptSnapshots({
-    storage: target, now: 500,
-    remotes: [{ snapshot: await backupSnapshot({ storage: source, stores: { ghosts: { keys: async () => [] } }, now: 450 }) }],
-  });
+  const snapshot = (source) => ({ settings: { [WORKOUTS_KEY]: source.getItem(WORKOUTS_KEY) } });
+  const sync = async (source, target) => adoptSnapshots({ storage: target, now: 500, remotes: [{ snapshot: snapshot(source) }] });
   saveWorkout(storage, "a", draft, 100);
   saveWorkout(other, "b", draft, 200);
   assert.equal(await sync(storage, other), true);
@@ -121,6 +119,14 @@ test("account snapshots merge independent edits and carry deletions over older c
   await sync(storage, other);
   assert.deepEqual(loadWorkouts(other).map((w) => w.id), ["b"]);
   assert.equal(await sync(other, storage), false);
+});
+
+test("a backup snapshot leaves custom workouts to the account library", async () => {
+  const storage = memory();
+  saveWorkout(storage, "a", draft, 100);
+  const snapshot = await backupSnapshot({ storage, stores: { ghosts: { keys: async () => [] } }, now: 450 });
+  assert.equal(snapshot.settings[WORKOUTS_KEY], undefined);
+  assert.notEqual(storage.getItem(WORKOUTS_KEY), null);
 });
 
 test("a damaged entry does not overwrite a valid workout or prevent the rest syncing", async () => {

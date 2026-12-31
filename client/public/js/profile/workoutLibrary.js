@@ -37,6 +37,23 @@ export function loadWorkouts(storage) {
   return [...library.values()].filter((entry) => entry.xml !== null).map(read).filter(Boolean);
 }
 
+/** Every stored entry keyed by id, tombstones included, for the account sync. */
+export function workoutEntries(storage) {
+  return entries(storage.getItem(WORKOUTS_KEY));
+}
+
+/** Writes one entry as given (no date comparison); true when it changed the local library. */
+export function setWorkoutEntry(storage, entry) {
+  if (typeof entry?.id !== "string" || !entry.id || !Number.isFinite(entry.at)) return false;
+  if (entry.xml !== null && typeof entry.xml !== "string") return false;
+  const library = entries(storage.getItem(WORKOUTS_KEY));
+  const before = library.get(entry.id);
+  if (before && before.at === entry.at && before.xml === entry.xml) return false;
+  library.set(entry.id, { id: entry.id, at: entry.at, xml: entry.xml });
+  write(storage, library);
+  return true;
+}
+
 function write(storage, library) {
   const text = JSON.stringify([...library.values()]);
   storage.setItem(WORKOUTS_KEY, text);

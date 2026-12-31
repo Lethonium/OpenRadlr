@@ -87,6 +87,16 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     last_used_s INTEGER
 );
 CREATE INDEX IF NOT EXISTS api_tokens_account ON api_tokens (account_id);
+CREATE TABLE IF NOT EXISTS workouts (
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    workout_id TEXT NOT NULL,
+    xml TEXT,
+    at INTEGER NOT NULL,
+    updated_s INTEGER NOT NULL,
+    hash BLOB,
+    PRIMARY KEY (account_id, workout_id)
+);
+CREATE INDEX IF NOT EXISTS workouts_account ON workouts (account_id);
 ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,6 +130,43 @@ pub struct RiderInfo {
     pub snapshot_s: Option<i64>,
     /// Whether the rider consented to backing up their heart rate.
     pub heart_rate: bool,
+}
+
+/// A workout in an account's library; `xml` is `None` for a tombstone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkoutRecord {
+    pub id: String,
+    pub at: i64,
+    pub updated_s: i64,
+    pub xml: Option<String>,
+    pub hash: Option<Vec<u8>>,
+}
+
+/// A workout's metadata, without its ZWO.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkoutMeta {
+    pub id: String,
+    pub at: i64,
+    pub updated_s: i64,
+    pub hash: Option<Vec<u8>>,
+}
+
+/// One write to an account's workout library.
+#[derive(Debug, Clone, Copy)]
+pub struct WorkoutChange<'a> {
+    pub id: &'a str,
+    pub xml: Option<&'a str>,
+    pub hash: Option<&'a [u8]>,
+    pub at: i64,
+    pub updated_s: i64,
+}
+
+/// What storing a workout did: wrote it, kept the newer existing copy, or was full.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WorkoutPut {
+    Stored(WorkoutRecord),
+    Unchanged(WorkoutRecord),
+    Full(&'static str),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,7 +206,8 @@ fn account_bytes(db: &Connection, account_id: &str) -> Result<u64> {
     let bytes: i64 = db.query_row(
         "SELECT
            COALESCE((SELECT SUM(length(x.body)) FROM rides x JOIN riders r ON r.rider_id = x.rider_id WHERE r.account_id = ?1), 0)
-         + COALESCE((SELECT SUM(length(x.body)) FROM snapshots x JOIN riders r ON r.rider_id = x.rider_id WHERE r.account_id = ?1), 0)",
+         + COALESCE((SELECT SUM(length(x.body)) FROM snapshots x JOIN riders r ON r.rider_id = x.rider_id WHERE r.account_id = ?1), 0)
+         + COALESCE((SELECT SUM(length(CAST(xml AS BLOB))) FROM workouts WHERE account_id = ?1), 0)",
         [account_id],
         |row| row.get(0),
     )?;
@@ -239,6 +287,24 @@ impl Store {
                  UPDATE rides SET body = json_remove(body, '$.hr')
                  WHERE CASE WHEN json_valid(body) THEN json_type(body, '$.hr') IS NOT NULL ELSE 0 END;
                  PRAGMA user_version = 3;
+                 COMMIT;",
+            )?;
+        }
+        if version < 4 {
+            // Version 4: custom workouts become an account-level library (ADR 0060).
+            db.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS workouts (
+                     account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                     workout_id TEXT NOT NULL,
+                     xml TEXT,
+                     at INTEGER NOT NULL,
+                     updated_s INTEGER NOT NULL,
+                     hash BLOB,
+                     PRIMARY KEY (account_id, workout_id)
+                 );
+                 CREATE INDEX IF NOT EXISTS workouts_account ON workouts (account_id);
+                 PRAGMA user_version = 4;
                  COMMIT;",
             )?;
         }
@@ -842,6 +908,116 @@ impl Store {
             )
             .optional()?)
     }
+
+    /// Stores a workout entry unless the account is full or over `quota`; newer `at` wins,
+    /// a tie or older date keeps the stored copy. Checked and written under one lock.
+    pub fn put_workout_within(
+        &self,
+        account_id: &str,
+        change: &WorkoutChange<'_>,
+        quota: u64,
+        max_workouts: usize,
+    ) -> Result<WorkoutPut> {
+        let db = self.db();
+        let existing = workout_record(&db, account_id, change.id)?;
+        if let Some(record) = existing {
+            if change.at <= record.at {
+                return Ok(WorkoutPut::Unchanged(record));
+            }
+            let replaced = Self::workout_xml_len(record.xml.as_deref());
+            let new_len = Self::workout_xml_len(change.xml);
+            if account_bytes(&db, account_id)?.saturating_sub(replaced) + new_len > quota {
+                return Ok(WorkoutPut::Full("quota_exceeded"));
+            }
+        } else {
+            let count: u32 = db.query_row(
+                "SELECT COUNT(*) FROM workouts WHERE account_id = ?1",
+                [account_id],
+                |row| row.get(0),
+            )?;
+            if count as usize >= max_workouts {
+                return Ok(WorkoutPut::Full("too_many_workouts"));
+            }
+            let new_len = Self::workout_xml_len(change.xml);
+            if account_bytes(&db, account_id)?.saturating_add(new_len) > quota {
+                return Ok(WorkoutPut::Full("quota_exceeded"));
+            }
+        }
+        db.execute(
+            "INSERT INTO workouts (account_id, workout_id, xml, at, updated_s, hash)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(account_id, workout_id) DO UPDATE SET
+                 xml = excluded.xml, at = excluded.at, updated_s = excluded.updated_s, hash = excluded.hash",
+            params![
+                account_id,
+                change.id,
+                change.xml,
+                change.at,
+                change.updated_s,
+                change.hash
+            ],
+        )?;
+        Ok(WorkoutPut::Stored(WorkoutRecord {
+            id: change.id.to_owned(),
+            at: change.at,
+            updated_s: change.updated_s,
+            xml: change.xml.map(str::to_owned),
+            hash: change.hash.map(<[u8]>::to_vec),
+        }))
+    }
+
+    /// One workout entry of the account, tombstone included.
+    pub fn workout(&self, account_id: &str, workout_id: &str) -> Result<Option<WorkoutRecord>> {
+        workout_record(&self.db(), account_id, workout_id)
+    }
+
+    /// Metadata of every workout entry of the account, tombstones included.
+    pub fn workouts(&self, account_id: &str) -> Result<Vec<WorkoutMeta>> {
+        let db = self.db();
+        let mut statement = db.prepare(
+            "SELECT workout_id, at, updated_s, hash FROM workouts WHERE account_id = ?1 ORDER BY workout_id",
+        )?;
+        let rows = statement.query_map([account_id], |row| {
+            Ok(WorkoutMeta {
+                id: row.get(0)?,
+                at: row.get(1)?,
+                updated_s: row.get(2)?,
+                hash: row.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    pub fn workout_count(&self, account_id: &str) -> Result<usize> {
+        let count: u32 = self.db().query_row(
+            "SELECT COUNT(*) FROM workouts WHERE account_id = ?1",
+            [account_id],
+            |row| row.get(0),
+        )?;
+        Ok(count as usize)
+    }
+
+    fn workout_xml_len(xml: Option<&str>) -> u64 {
+        xml.map_or(0, |text| text.len() as u64)
+    }
+}
+
+fn workout_record(db: &Connection, account_id: &str, workout_id: &str) -> Result<Option<WorkoutRecord>> {
+    Ok(db
+        .query_row(
+            "SELECT workout_id, at, updated_s, xml, hash FROM workouts WHERE account_id = ?1 AND workout_id = ?2",
+            params![account_id, workout_id],
+            |row| {
+                Ok(WorkoutRecord {
+                    id: row.get(0)?,
+                    at: row.get(1)?,
+                    updated_s: row.get(2)?,
+                    xml: row.get(3)?,
+                    hash: row.get(4)?,
+                })
+            },
+        )
+        .optional()?)
 }
 
 #[cfg(test)]
@@ -912,6 +1088,22 @@ mod tests {
         store.link_rider("a1", "r1", "pk", "Anna", 1).unwrap();
         store.allow_heart_rate("r1", "hr-1", 2).unwrap();
         assert_eq!(store.heart_rate_consent("r1").unwrap(), Some((2, "hr-1".to_owned())));
+    }
+
+    fn change<'a>(
+        id: &'a str,
+        xml: Option<&'a str>,
+        hash: Option<&'a [u8]>,
+        at: i64,
+        updated_s: i64,
+    ) -> WorkoutChange<'a> {
+        WorkoutChange {
+            id,
+            xml,
+            hash,
+            at,
+            updated_s,
+        }
     }
 
     fn store_with_anna() -> Store {
@@ -1209,5 +1401,133 @@ mod tests {
         assert!(store
             .create_token("t1", "a1", "Laptop", "orad_pat_example", "orad_pat_ex", "read", 2, 20)
             .unwrap());
+    }
+
+    #[test]
+    fn newer_workouts_win_and_a_tie_keeps_the_stored_copy() {
+        let store = store_with_anna();
+        let written = store
+            .put_workout_within("a1", &change("w1", Some("<new/>"), Some(b"h1"), 200, 10), 1024, 10)
+            .unwrap();
+        assert!(matches!(written, WorkoutPut::Stored(_)));
+        let older = store
+            .put_workout_within("a1", &change("w1", Some("<old/>"), Some(b"h2"), 100, 11), 1024, 10)
+            .unwrap();
+        assert_eq!(
+            older,
+            WorkoutPut::Unchanged(WorkoutRecord {
+                id: "w1".into(),
+                at: 200,
+                updated_s: 10,
+                xml: Some("<new/>".into()),
+                hash: Some(b"h1".to_vec()),
+            })
+        );
+        let tie = store
+            .put_workout_within("a1", &change("w1", Some("<tie/>"), Some(b"h3"), 200, 12), 1024, 10)
+            .unwrap();
+        assert!(matches!(tie, WorkoutPut::Unchanged(record) if record.xml.as_deref() == Some("<new/>")));
+        let newer = store
+            .put_workout_within("a1", &change("w1", None, None, 300, 13), 1024, 10)
+            .unwrap();
+        assert_eq!(
+            newer,
+            WorkoutPut::Stored(WorkoutRecord {
+                id: "w1".into(),
+                at: 300,
+                updated_s: 13,
+                xml: None,
+                hash: None,
+            })
+        );
+        assert_eq!(store.workout("a1", "w1").unwrap().unwrap().xml, None);
+    }
+
+    #[test]
+    fn workouts_count_against_the_quota_and_the_entry_limit() {
+        let store = store_with_anna();
+        assert_eq!(
+            store
+                .put_workout_within("a1", &change("w1", Some("1234567890"), Some(b"h"), 1, 1), 10, 10)
+                .unwrap(),
+            WorkoutPut::Stored(WorkoutRecord {
+                id: "w1".into(),
+                at: 1,
+                updated_s: 1,
+                xml: Some("1234567890".into()),
+                hash: Some(b"h".to_vec()),
+            })
+        );
+        assert_eq!(
+            store
+                .put_workout_within("a1", &change("w2", Some("x"), Some(b"h"), 1, 1), 10, 10)
+                .unwrap(),
+            WorkoutPut::Full("quota_exceeded")
+        );
+        // Replacing the same entry with shorter or equal content fits, longer does not.
+        assert!(matches!(
+            store
+                .put_workout_within("a1", &change("w1", Some("12345"), Some(b"h"), 2, 2), 10, 10)
+                .unwrap(),
+            WorkoutPut::Stored(_)
+        ));
+        assert_eq!(
+            store
+                .put_workout_within("a1", &change("w1", Some("12345678901"), Some(b"h"), 3, 3), 10, 10)
+                .unwrap(),
+            WorkoutPut::Full("quota_exceeded")
+        );
+        assert!(matches!(
+            store
+                .put_workout_within("a1", &change("w2", Some("12345"), Some(b"h"), 1, 1), 10, 2)
+                .unwrap(),
+            WorkoutPut::Stored(_)
+        ));
+        assert_eq!(
+            store
+                .put_workout_within("a1", &change("w3", None, None, 1, 1), 1024, 2)
+                .unwrap(),
+            WorkoutPut::Full("too_many_workouts")
+        );
+        assert_eq!(store.workout_count("a1").unwrap(), 2);
+        assert_eq!(
+            store
+                .workouts("a1")
+                .unwrap()
+                .iter()
+                .map(|w| w.id.as_str())
+                .collect::<Vec<_>>(),
+            ["w1", "w2"]
+        );
+    }
+
+    #[test]
+    fn deleting_an_account_deletes_its_workouts() {
+        let store = store_with_anna();
+        store
+            .put_workout_within("a1", &change("w1", Some("<workout/>"), Some(b"h"), 1, 1), 1024, 10)
+            .unwrap();
+        store.delete_account("a1").unwrap();
+        assert!(store.workouts("a1").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_file_from_before_workouts_gains_the_table_on_opening() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(SCHEMA).unwrap();
+        db.execute_batch("PRAGMA user_version = 3;").unwrap();
+        let store = Store::with(db).unwrap();
+        store.create_account("a1", "anna@example.org", 1).unwrap();
+        assert!(matches!(
+            store
+                .put_workout_within("a1", &change("w1", Some("<workout/>"), Some(b"h"), 1, 2), 1024, 10)
+                .unwrap(),
+            WorkoutPut::Stored(_)
+        ));
+        let version: i64 = store
+            .db()
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 4);
     }
 }

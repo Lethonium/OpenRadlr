@@ -218,6 +218,7 @@ import { createPasskey, getPasskey, passkeysAvailable } from "./net/passkeys.js"
 import { AccountFlow } from "./profile/accountFlow.js";
 import { Backup } from "./profile/backup.js";
 import { loadWorkouts, saveWorkout } from "./profile/workoutLibrary.js";
+import { syncWorkouts } from "./profile/workoutSync.js";
 import { toZwo } from "./ride/workoutBuilder.js";
 import { createWorkoutBuilder } from "./view/workoutBuilder.js";
 import { accountMenuItem, finishOffer, renderAccount as renderAccountCard, riderBadge } from "./view/accountView.js";
@@ -5276,7 +5277,16 @@ function makeBackup(id) {
     onRides: () => ridesSynced(id),
     adopt: (remotes, accountRiders) => adoptSnapshots({ storage, ghosts: own.ghosts.store, remotes, riders: accountRiders, now: accountClient.serverNow() }),
     onSnapshots: () => snapshotsAdopted(id),
+    syncWorkouts: () => syncWorkouts({ storage, account: accountClient }),
+    onWorkouts: () => workoutsSynced(id),
   });
+}
+
+/** The account workout library changed: read it in again unless this rider is in the middle of a ride. */
+function workoutsSynced(id) {
+  if (id !== riders.active) return;
+  if (app.training) refreshWorkoutLibrary(selectedWorkout());
+  renderOwnWorkouts();
 }
 
 /**

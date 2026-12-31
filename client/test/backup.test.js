@@ -107,6 +107,39 @@ test("a backup sends the snapshot and the rides the account doesn't have", async
   assert.equal(storage.getItem(BACKED_UP_KEY), "1234");
 });
 
+test("a backup syncs the account workout library and tells the menu when it changed", async () => {
+  const account = fakeAccount();
+  let heard = 0;
+  const instance = new Backup({
+    account,
+    storage: memoryStorage(),
+    sign: async () => "sig",
+    history: fakeHistory(),
+    snapshot: async () => ({ profile: { name: "Anna" } }),
+    syncWorkouts: async () => true,
+    onWorkouts: () => { heard += 1; },
+  });
+  await instance.link({ name: "Anna", publicKey: "pk" });
+  assert.equal((await instance.run()).ok, true);
+  assert.equal(heard, 1);
+});
+
+test("a refused workout doesn't hold back the snapshot or the rides", async () => {
+  const account = fakeAccount();
+  const { instance, storage } = backup({ account, records: [{ id: "1" }] });
+  let heard = 0;
+  instance.syncWorkouts = async () => {
+    throw Object.assign(new Error("too big"), { code: "too_big", changed: true });
+  };
+  instance.onWorkouts = () => { heard += 1; };
+  await instance.link({ name: "Anna", publicKey: "pk" });
+  const result = await instance.run();
+  assert.deepEqual(result, { ok: false, rides: 1, pulled: 0, removed: 0, reason: "too_big" });
+  assert.equal(account.state.snapshots.length, 1);
+  assert.equal(heard, 1);
+  assert.equal(storage.getItem(BACKED_UP_KEY), null);
+});
+
 test("a backup of an unlinked rider does nothing", async () => {
   const { instance, account } = backup({ records: [{ id: "1" }] });
   assert.deepEqual(await instance.run(), { ok: false, rides: 0, pulled: 0, removed: 0, reason: "not_linked" });

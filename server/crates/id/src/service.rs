@@ -7,12 +7,16 @@ use crate::limits::RateLimit;
 use crate::mail::{render, Message};
 use crate::mailer::{Language, Mailer};
 use crate::rider_key;
-use crate::store::{Account, ApiToken, PasskeyInfo, RiderInfo, Store, StoreError};
+use crate::store::{
+    Account, ApiToken, PasskeyInfo, RiderInfo, Store, StoreError, WorkoutMeta, WorkoutPut, WorkoutRecord,
+};
 use crate::webauthn::{self, Expected};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use serde_json::{json, Value};
+use sha2::{Digest as _, Sha256};
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -44,6 +48,13 @@ pub const TOKEN_PREFIX_CHARS: usize = 8;
 pub const MAX_RIDERS: usize = 32;
 /// Rides kept per rider.
 pub const MAX_RIDES: u32 = 20_000;
+/// Workouts (with tombstones) kept per account.
+pub const MAX_WORKOUTS: usize = 500;
+/// The largest canonical workout XML stored.
+pub const MAX_WORKOUT_XML_BYTES: usize = 64 * 1024;
+/// How far in the future a client's workout change date may be (24 h), so a bad clock
+/// cannot lock an entry against every later change.
+const WORKOUT_FUTURE_SKEW_MS: i64 = 24 * 3600 * 1000;
 /// What one account's backups may take in all (a ride is a few KB, so this is thousands of rides).
 pub const ACCOUNT_QUOTA_BYTES: u64 = 50 * 1024 * 1024;
 /// The longest rider name or passkey label.
@@ -333,6 +344,11 @@ pub fn valid_ride_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
         && id != "."
         && id != ".."
+}
+
+/// A workout id: client-made random bytes joined by dashes or a server-generated id.
+pub fn valid_workout_id(id: &str) -> bool {
+    valid_ride_id(id)
 }
 
 impl IdService {
@@ -871,6 +887,93 @@ impl IdService {
         }
         Ok(self.store.delete_ride(rider_id, ride_id, self.now())?)
     }
+
+    // --- account workout library (ADR 0060) ---
+
+    /// Stores one workout entry: `xml: None` is a tombstone. Newer `at` wins; a tie or
+    /// older date keeps the stored copy, which is returned either way.
+    pub fn put_workout(&self, account: &Account, workout_id: &str, at: i64, xml: Option<&str>) -> Result<Value> {
+        if !valid_workout_id(workout_id) {
+            return Err(IdError::BadRequest("bad_workout_id"));
+        }
+        let now_ms = self.now().saturating_mul(1000);
+        if at < 0 || at > now_ms.saturating_add(WORKOUT_FUTURE_SKEW_MS) {
+            return Err(IdError::BadRequest("bad_at"));
+        }
+        let (canonical, hash) = match xml {
+            None => (None, None),
+            Some(xml) => {
+                let canonical =
+                    crate::workout::canonical_xml(xml).map_err(|error| IdError::BadRequest(error.code()))?;
+                if canonical.len() > MAX_WORKOUT_XML_BYTES {
+                    return Err(IdError::BadRequest("workout_too_large"));
+                }
+                let hash = Sha256::digest(canonical.as_bytes()).to_vec();
+                (Some(canonical), Some(hash))
+            }
+        };
+        let change = crate::store::WorkoutChange {
+            id: workout_id,
+            xml: canonical.as_deref(),
+            hash: hash.as_deref(),
+            at,
+            updated_s: self.now(),
+        };
+        let put = self
+            .store
+            .put_workout_within(&account.id, &change, self.settings.quota_bytes, MAX_WORKOUTS)?;
+        match put {
+            WorkoutPut::Stored(record) | WorkoutPut::Unchanged(record) => Ok(workout_json(&record)),
+            WorkoutPut::Full(code) => Err(IdError::Full(code)),
+        }
+    }
+
+    /// Every entry's metadata (tombstones included), so clients can reconcile cheaply.
+    pub fn workouts(&self, account: &Account) -> Result<Value> {
+        let entries: Vec<Value> = self
+            .store
+            .workouts(&account.id)?
+            .into_iter()
+            .map(|entry| workout_meta_json(&entry))
+            .collect();
+        Ok(json!({ "entries": entries }))
+    }
+
+    /// One entry with its XML (or `null` for a tombstone).
+    pub fn workout_entry(&self, account: &Account, workout_id: &str) -> Result<Value> {
+        if !valid_workout_id(workout_id) {
+            return Err(IdError::NotFound);
+        }
+        let record = self.store.workout(&account.id, workout_id)?.ok_or(IdError::NotFound)?;
+        Ok(workout_json(&record))
+    }
+}
+
+fn hash_hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+fn workout_json(record: &WorkoutRecord) -> Value {
+    json!({
+        "id": record.id,
+        "at": record.at,
+        "updated_s": record.updated_s,
+        "xml": record.xml,
+    })
+}
+
+fn workout_meta_json(entry: &WorkoutMeta) -> Value {
+    json!({
+        "id": entry.id,
+        "at": entry.at,
+        "updated_s": entry.updated_s,
+        "hash": entry.hash.as_deref().map(hash_hex),
+        "deleted": entry.hash.is_none(),
+    })
 }
 
 #[cfg(test)]
@@ -970,7 +1073,7 @@ pub(crate) mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{fixture, ORIGIN};
+    use super::testing::{fixture, fixture_with_quota, ORIGIN};
     use super::*;
     use crate::webauthn::soft::Authenticator;
     use base64::engine::general_purpose::STANDARD;
@@ -1741,5 +1844,96 @@ mod tests {
             .await
             .unwrap();
         assert!(f.service.authenticate_token(created.secret.expose()).unwrap().is_none());
+    }
+
+    fn workout_xml(power: &str) -> String {
+        format!("<workout_file><name>Ana</name><workout><SteadyState Duration=\"60\" Power=\"{power}\"/></workout></workout_file>")
+    }
+
+    #[tokio::test]
+    async fn a_workout_is_stored_canonically_and_newer_changes_win() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let raw = "<workout_file><name>Ana &amp; Jo</name><workout><SteadyState Duration=\"60\" Power=\"1\"/></workout></workout_file>";
+        let stored = f.service.put_workout(&anna, "w1", 5_000, Some(raw)).unwrap();
+        let canonical = stored["xml"].as_str().unwrap().to_owned();
+        assert!(canonical.starts_with("<?xml version=\"1.0\""));
+        assert!(canonical.contains("<name>Ana &amp; Jo</name>"));
+        assert_eq!(stored["id"], "w1");
+        assert_eq!(stored["at"], 5_000);
+        let listed = f.service.workouts(&anna).unwrap();
+        let entry = &listed["entries"][0];
+        assert_eq!(entry["id"], "w1");
+        assert_eq!(entry["deleted"], false);
+        assert_eq!(entry["hash"].as_str().unwrap().len(), 64);
+
+        let older = f
+            .service
+            .put_workout(&anna, "w1", 4_000, Some(&workout_xml("2")))
+            .unwrap();
+        assert_eq!(older["xml"], canonical);
+        assert_eq!(older["at"], 5_000);
+        let tie = f
+            .service
+            .put_workout(&anna, "w1", 5_000, Some(&workout_xml("2")))
+            .unwrap();
+        assert_eq!(tie["xml"], canonical);
+
+        let tombstone = f.service.put_workout(&anna, "w1", 6_000, None).unwrap();
+        assert_eq!(tombstone["xml"], Value::Null);
+        assert_eq!(tombstone["at"], 6_000);
+        let listed = f.service.workouts(&anna).unwrap();
+        assert_eq!(listed["entries"][0]["deleted"], true);
+        assert_eq!(listed["entries"][0]["hash"], Value::Null);
+        assert_eq!(f.service.workout_entry(&anna, "w1").unwrap()["xml"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn invalid_workout_sync_writes_have_stable_codes() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        assert_eq!(
+            f.service.put_workout(&anna, "../w", 1_000, None),
+            Err(IdError::BadRequest("bad_workout_id"))
+        );
+        assert_eq!(
+            f.service.put_workout(&anna, "w1", -1, None),
+            Err(IdError::BadRequest("bad_at"))
+        );
+        assert_eq!(
+            f.service.put_workout(&anna, "w1", 1_000_000_000_000_000, None),
+            Err(IdError::BadRequest("bad_at"))
+        );
+        assert_eq!(
+            f.service.put_workout(&anna, "w1", 1_000, Some("not a workout")),
+            Err(IdError::BadRequest("not_zwo"))
+        );
+        assert_eq!(
+            f.service.put_workout(&anna, "w1", 1_000, Some(&workout_xml("5"))),
+            Err(IdError::BadRequest("bad_power"))
+        );
+        assert_eq!(f.service.workouts(&anna).unwrap()["entries"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn a_workout_over_the_quota_is_refused() {
+        let f = fixture_with_quota(100);
+        let anna = f.sign_in("anna@example.org").await.account;
+        assert_eq!(
+            f.service.put_workout(&anna, "w1", 1_000, Some(&workout_xml("1"))),
+            Err(IdError::Full("quota_exceeded"))
+        );
+    }
+
+    #[tokio::test]
+    async fn workouts_belong_to_one_account() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let bert = f.sign_in("bert@example.org").await.account;
+        f.service
+            .put_workout(&anna, "w1", 1_000, Some(&workout_xml("1")))
+            .unwrap();
+        assert_eq!(f.service.workout_entry(&bert, "w1"), Err(IdError::NotFound));
+        assert_eq!(f.service.workouts(&bert).unwrap()["entries"], json!([]));
     }
 }

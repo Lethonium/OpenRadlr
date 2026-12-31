@@ -26,6 +26,8 @@ pub const COOKIE: &str = "openradlr_id";
 pub const MAX_SNAPSHOT_BYTES: usize = 2 * 1024 * 1024;
 /// The largest ride: a ride's summary, splits and power curve are a few KB.
 pub const MAX_RIDE_BYTES: usize = 256 * 1024;
+/// The largest workout sync write; canonical ZWO is at most about 44 KB.
+pub const MAX_WORKOUT_BODY_BYTES: usize = 128 * 1024;
 /// Everything else is small.
 const MAX_BODY_BYTES: usize = 16 * 1024;
 
@@ -153,6 +155,13 @@ pub fn router<S: Clone + Send + Sync + 'static>(service: Arc<IdService>) -> Rout
         .route("/v1/passkeys/{id}", delete(delete_passkey))
         .route("/v1/tokens", get(tokens).post(create_token))
         .route("/v1/tokens/{id}", delete(revoke_token))
+        .route("/v1/workouts", get(workouts))
+        .route(
+            "/v1/workouts/{id}",
+            get(workout)
+                .put(put_workout)
+                .layer(DefaultBodyLimit::max(MAX_WORKOUT_BODY_BYTES)),
+        )
         .route("/v1/riders/challenge", post(rider_challenge))
         .route("/v1/riders", post(link_rider))
         .route(
@@ -360,6 +369,35 @@ async fn revoke_token(
     let account = service.account(session.as_deref())?;
     service.revoke_token(&account, &id)?;
     Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+async fn workouts(State(service): State<Arc<IdService>>, Session(session): Session) -> Answer {
+    let account = service.account(session.as_deref())?;
+    Ok(Json(service.workouts(&account)?).into_response())
+}
+
+async fn workout(State(service): State<Arc<IdService>>, Session(session): Session, Path(id): Path<String>) -> Answer {
+    let account = service.account(session.as_deref())?;
+    Ok(Json(service.workout_entry(&account, &id)?).into_response())
+}
+
+async fn put_workout(
+    State(service): State<Arc<IdService>>,
+    Session(session): Session,
+    Path(id): Path<String>,
+    Json(body): Json<Value>,
+) -> Answer {
+    let account = service.account(session.as_deref())?;
+    let at = body
+        .get("at")
+        .and_then(Value::as_i64)
+        .ok_or(IdError::BadRequest("bad_at"))?;
+    let xml = match body.get("xml") {
+        Some(Value::Null) => None,
+        Some(Value::String(text)) => Some(text.as_str()),
+        _ => return Err(IdError::BadRequest("bad_workout")),
+    };
+    Ok(Json(service.put_workout(&account, &id, at, xml)?).into_response())
 }
 
 async fn rider_challenge(State(service): State<Arc<IdService>>, Session(session): Session) -> Answer {
@@ -965,5 +1003,106 @@ mod tests {
         let deleted = call(&app, Method::DELETE, "/v1/account", Some(&session), None).await;
         assert_eq!(deleted.status, StatusCode::NO_CONTENT);
         assert!(f.service.authenticate_token(&secret).unwrap().is_none());
+    }
+
+    const WORKOUT_XML: &str =
+        "<workout_file><name>Ana</name><workout><SteadyState Duration=\"60\" Power=\"1\"/></workout></workout_file>";
+
+    #[tokio::test]
+    async fn workout_sync_needs_a_session_and_returns_entries() {
+        let (_f, app, session) = signed_in_app().await;
+        assert_eq!(
+            call(&app, Method::GET, "/v1/workouts", None, None).await.status,
+            StatusCode::UNAUTHORIZED
+        );
+        let put = call(
+            &app,
+            Method::PUT,
+            "/v1/workouts/w1",
+            Some(&session),
+            Some(json!({"at": 5_000, "xml": WORKOUT_XML})),
+        )
+        .await;
+        assert_eq!(put.status, StatusCode::OK);
+        assert_eq!(put.headers[header::CACHE_CONTROL], "no-store");
+        assert_eq!(put.body["id"], "w1");
+        assert_eq!(put.body["at"], 5_000);
+        assert!(put.body["xml"].as_str().unwrap().contains("<name>Ana</name>"));
+        let listed = call(&app, Method::GET, "/v1/workouts", Some(&session), None).await;
+        assert_eq!(listed.status, StatusCode::OK);
+        assert_eq!(listed.body["entries"][0]["id"], "w1");
+        assert_eq!(listed.body["entries"][0]["deleted"], false);
+        let one = call(&app, Method::GET, "/v1/workouts/w1", Some(&session), None).await;
+        assert_eq!(one.status, StatusCode::OK);
+        assert_eq!(one.body["xml"], put.body["xml"]);
+        assert_eq!(
+            call(&app, Method::GET, "/v1/workouts/missing", Some(&session), None)
+                .await
+                .status,
+            StatusCode::NOT_FOUND
+        );
+
+        let tombstone = call(
+            &app,
+            Method::PUT,
+            "/v1/workouts/w1",
+            Some(&session),
+            Some(json!({"at": 6_000, "xml": null})),
+        )
+        .await;
+        assert_eq!(tombstone.status, StatusCode::OK);
+        assert_eq!(tombstone.body["xml"], Value::Null);
+        let listed = call(&app, Method::GET, "/v1/workouts", Some(&session), None).await;
+        assert_eq!(listed.body["entries"][0]["deleted"], true);
+    }
+
+    #[tokio::test]
+    async fn workout_sync_rejects_bad_bodies_with_codes() {
+        let (_f, app, session) = signed_in_app().await;
+        for (body, code) in [
+            (json!({"xml": WORKOUT_XML}), "bad_at"),
+            (json!({"at": 1_000}), "bad_workout"),
+            (json!({"at": 1_000, "xml": "not a workout"}), "not_zwo"),
+            (json!({"at": 1_000, "xml": WORKOUT_XML}), "ok"),
+        ] {
+            let reply = call(&app, Method::PUT, "/v1/workouts/w1", Some(&session), Some(body)).await;
+            if code == "ok" {
+                assert_eq!(reply.status, StatusCode::OK);
+            } else {
+                assert_eq!(
+                    (reply.status, reply.body["error"].as_str()),
+                    (StatusCode::BAD_REQUEST, Some(code))
+                );
+            }
+        }
+        let too_many = call(
+            &app,
+            Method::PUT,
+            "/v1/workouts/w2",
+            Some(&session),
+            Some(json!({"at": 1_000, "xml": "<workout_file><name>Long</name><workout><IntervalsT Repeat=\"251\" OnDuration=\"30\" OffDuration=\"30\" OnPower=\"1\" OffPower=\"0.5\"/></workout></workout_file>"})),
+        )
+        .await;
+        assert_eq!(
+            (too_many.status, too_many.body["error"].as_str()),
+            (StatusCode::BAD_REQUEST, Some("too_many_segments"))
+        );
+    }
+
+    #[tokio::test]
+    async fn workout_changes_need_json_from_the_origin() {
+        let (_f, app, session) = signed_in_app().await;
+        let request = axum::http::Request::builder()
+            .method(Method::PUT)
+            .uri("/v1/workouts/w1")
+            .header(header::ORIGIN, "https://evil.example")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, format!("{COOKIE}={session}"))
+            .body(Body::from(r#"{"at":1000,"xml":null}"#))
+            .unwrap();
+        assert_eq!(
+            app.clone().oneshot(request).await.unwrap().status(),
+            StatusCode::BAD_REQUEST
+        );
     }
 }

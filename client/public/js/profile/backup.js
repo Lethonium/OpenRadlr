@@ -70,12 +70,27 @@ export class Backup {
    *   onRides?: (result: {pulled: number, removed: number}) => void,
    *   adopt?: (remotes: {riderId: string, snapshot: object}[], riders: string[]) => Promise<boolean>,
    *   onSnapshots?: () => void,
+   *   syncWorkouts?: () => Promise<boolean>,
+   *   onWorkouts?: () => void,
    * }} deps `onRides` hears of a run that fetched rides into the history or deleted some there;
    * `adopt` takes in the other riders' snapshots (profile/snapshotSync.js) and says whether
-   * anything here changed, which `onSnapshots` then hears of.
+   * anything here changed, which `onSnapshots` then hears of; `syncWorkouts` syncs the
+   * account-level workout library (profile/workoutSync.js) and `onWorkouts` hears of changes.
    */
-  constructor({ account, storage, sign, history, snapshot, now = Date.now, onRides = () => {}, adopt = async () => false, onSnapshots = () => {} }) {
-    Object.assign(this, { account, storage, sign, history, snapshot, now, onRides, adopt, onSnapshots });
+  constructor({
+    account,
+    storage,
+    sign,
+    history,
+    snapshot,
+    now = Date.now,
+    onRides = () => {},
+    adopt = async () => false,
+    onSnapshots = () => {},
+    syncWorkouts = async () => false,
+    onWorkouts = () => {},
+  }) {
+    Object.assign(this, { account, storage, sign, history, snapshot, now, onRides, adopt, onSnapshots, syncWorkouts, onWorkouts });
   }
 
   /** The rider's id at the service, or null before linking. */
@@ -204,6 +219,15 @@ export class Backup {
       if (riders) await this.#adoptSnapshots(riders.slice(1), note);
       // A snapshot the account refuses (too large, full) doesn't hold the rides back.
       await this.account.putSnapshot(riderId, await this.snapshot()).catch(note);
+      // Workouts live in the account library, not the snapshot; one failed entry doesn't stop the rides.
+      let workoutsChanged = false;
+      try {
+        workoutsChanged = await this.syncWorkouts();
+      } catch (error) {
+        workoutsChanged = Boolean(error?.changed);
+        note(error);
+      }
+      if (workoutsChanged) this.onWorkouts();
       // Without the account's riders the rides can't be matched up: they wait for the next run.
       if (!riders) return { ok: false, ...counts, reason: failure };
       const { held, gone, complete } = await this.#listed(riders, note);

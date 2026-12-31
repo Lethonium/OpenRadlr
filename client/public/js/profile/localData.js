@@ -16,6 +16,7 @@ import { INTERVALS_KEY, INTERVALS_SENT_KEY } from "../net/intervals.js";
 import { RIDERS_KEY, removeRider } from "./riders.js";
 import { SEGMENT_BESTS_KEY, loadSegmentBests } from "./segmentBests.js";
 import { SYNC_KEYS, syncSection } from "./snapshotSync.js";
+import { WORKOUTS_KEY } from "./workoutLibrary.js";
 
 export const DATA_ITEMS = ["profile", "rides", "bestLaps", "segmentBests", "goals", "progress", "unfinished", "boards", "settings", "device"];
 
@@ -132,7 +133,12 @@ const ACCOUNT_KEYS = ["openradlr.account.rider", "openradlr.account.backedUp", "
 export async function backupSnapshot({ storage, stores, now }) {
   const profile = { ...parseJson(storage.getItem(PROFILE_KEY), null) };
   delete profile.privateKeyJwk;
-  const kept = (key) => key !== HEART_POWER_KEY && key !== INTERVALS_SENT_KEY && !SECRET_KEYS.includes(key) && !ACCOUNT_KEYS.includes(key);
+  const kept = (key) =>
+    key !== HEART_POWER_KEY &&
+    key !== INTERVALS_SENT_KEY &&
+    key !== WORKOUTS_KEY &&
+    !SECRET_KEYS.includes(key) &&
+    !ACCOUNT_KEYS.includes(key);
   const settings = Object.fromEntries(settingsKeys(storage).filter(kept).map((key) => [key, storage.getItem(key)]));
   return {
     version: 1,
