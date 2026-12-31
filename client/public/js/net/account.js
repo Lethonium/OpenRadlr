@@ -111,6 +111,22 @@ export class AccountClient {
     return this.#request("DELETE", `/passkeys/${enc(id)}`);
   }
 
+  /** The account's API tokens, without their secrets. */
+  async tokens() {
+    const data = await this.#request("GET", "/tokens");
+    return data?.tokens ?? [];
+  }
+
+  /** Creates a token; the answer's `secret` is shown once and never listed again. */
+  createToken(name, scopes) {
+    return this.#request("POST", "/tokens", { name, scopes });
+  }
+
+  /** Revokes one of the account's tokens; one that is already gone is no error. */
+  revokeToken(id) {
+    return this.#request("DELETE", `/tokens/${enc(id)}`);
+  }
+
   async riderChallenge() {
     return (await this.#request("POST", "/riders/challenge")).challenge;
   }

@@ -109,3 +109,19 @@ test("the service's time is this device's until it answers, then by the service'
   await client.logout();
   assert.equal(client.serverNow(), now - 120_000);
 });
+
+test("tokens are listed, created with scopes and revoked by id", async () => {
+  const { fetch, requests } = fakeFetch(
+    [200, { tokens: [{ id: "t1", name: "MCP" }] }],
+    [201, { id: "t2", name: "Log", secret: "orad_pat_secret" }], // pragma: allowlist secret
+    [204, null],
+  );
+  const client = new AccountClient({ fetch });
+  assert.deepEqual(await client.tokens(), [{ id: "t1", name: "MCP" }]);
+  assert.equal((await client.createToken("Log", ["read", "workouts:write"])).secret, "orad_pat_secret");
+  await client.revokeToken("t/2");
+  assert.deepEqual([requests[0].method, requests[0].url], ["GET", "/id/v1/tokens"]);
+  assert.deepEqual([requests[1].method, requests[1].url, requests[1].body], ["POST", "/id/v1/tokens", { name: "Log", scopes: ["read", "workouts:write"] }]);
+  assert.equal(requests[1].headers["Content-Type"], "application/json");
+  assert.deepEqual([requests[2].method, requests[2].url], ["DELETE", "/id/v1/tokens/t%2F2"]);
+});

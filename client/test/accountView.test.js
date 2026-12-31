@@ -1,6 +1,9 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { accountMenuItem, finishOffer, heartRateChoice, riderBadge, riderStatus } from "../public/js/view/accountView.js";
+import { accountMenuItem, finishOffer, heartRateChoice, riderBadge, riderStatus, tokenRows } from "../public/js/view/accountView.js";
+import { setLocale } from "../public/js/i18n/i18n.js";
+
+afterEach(() => setLocale("en"));
 
 const signedIn = (patch = {}) => ({ phase: "signedIn", me: { email: "anna@example.org", riders: [] }, linked: false, backup: null, ...patch });
 
@@ -55,4 +58,25 @@ test("the heart-rate choice is offered for a saved rider only, unticked until al
   assert.deepEqual(heartRateChoice(signedIn()), { shown: false, checked: false });
   assert.deepEqual(heartRateChoice(signedIn({ linked: true })), { shown: true, checked: false });
   assert.deepEqual(heartRateChoice(signedIn({ linked: true, heartRate: true })), { shown: true, checked: true });
+});
+
+test("token rows show prefix, scopes, creation and last use in the rider's language", () => {
+  const created = Date.UTC(2026, 11, 31, 12, 0);
+  const rows = tokenRows(
+    [
+      { id: "t1", name: "MCP", prefix: "orad_pat_abcdefgh", scopes: ["read", "workouts:write"], created_s: created / 1000, last_used_s: null },
+      { id: "t2", name: "Log", prefix: "orad_pat_12345678", scopes: ["workouts:write"], created_s: created / 1000, last_used_s: (created + 3600_000) / 1000 },
+    ],
+    "en",
+  );
+  assert.equal(rows[0].name, "MCP");
+  assert.equal(rows[0].prefix, "orad_pat_abcdefgh");
+  assert.equal(rows[0].scopes, "Read · Create workouts");
+  assert.match(rows[0].created, /^Created /);
+  assert.equal(rows[0].lastUsed, "Never used");
+  assert.equal(rows[0].revokeLabel, "Revoke the token MCP");
+  assert.match(rows[1].lastUsed, /^Last used /);
+  setLocale("de");
+  assert.equal(tokenRows([{ id: "t1", name: "MCP", prefix: "p", scopes: ["read"], created_s: created / 1000, last_used_s: null }], "de")[0].scopes, "Lesen");
+  assert.equal(tokenRows([{ id: "t1", name: "MCP", prefix: "p", scopes: [], created_s: 0, last_used_s: null }], "de")[0].lastUsed, "Nie verwendet");
 });
