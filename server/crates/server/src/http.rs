@@ -326,6 +326,7 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
             tag_client_ip,
         ))
     });
+    let api = state.id.clone().map(openradlr_id::api::router);
     let router = Router::new()
         .route("/healthz", get(healthz))
         .route("/internal/metrics", get(metrics))
@@ -345,9 +346,9 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
             post(auth::upload).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES)),
         )
         .route("/api/strava/upload/{id}", get(auth::upload_status));
-    let router = match accounts {
-        Some(accounts) => router.nest("/id", accounts),
-        None => router,
+    let router = match (accounts, api) {
+        (Some(accounts), Some(api)) => router.nest("/id", accounts).nest("/api/v1", api),
+        _ => router,
     }
     .with_state(state);
 

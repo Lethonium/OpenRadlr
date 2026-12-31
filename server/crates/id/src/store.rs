@@ -132,6 +132,15 @@ pub struct RiderInfo {
     pub heart_rate: bool,
 }
 
+/// A stored ride of one of the account's riders, as uploaded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccountRide {
+    pub rider_id: String,
+    pub ride_id: String,
+    pub body: String,
+    pub stored_s: i64,
+}
+
 /// A workout in an account's library; `xml` is `None` for a tombstone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkoutRecord {
@@ -969,6 +978,55 @@ impl Store {
     /// One workout entry of the account, tombstone included.
     pub fn workout(&self, account_id: &str, workout_id: &str) -> Result<Option<WorkoutRecord>> {
         workout_record(&self.db(), account_id, workout_id)
+    }
+
+    /// Every stored ride of the account's riders, for the account-wide read API.
+    pub fn account_rides(&self, account_id: &str) -> Result<Vec<AccountRide>> {
+        let db = self.db();
+        let mut statement = db.prepare(
+            "SELECT x.rider_id, x.ride_id, x.body, x.stored_s
+             FROM rides x JOIN riders r ON r.rider_id = x.rider_id
+             WHERE r.account_id = ?1 ORDER BY x.ride_id, x.rider_id",
+        )?;
+        let rows = statement.query_map([account_id], |row| {
+            Ok(AccountRide {
+                rider_id: row.get(0)?,
+                ride_id: row.get(1)?,
+                body: row.get(2)?,
+                stored_s: row.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Copies of one ride held by the account's riders.
+    pub fn account_ride_copies(&self, account_id: &str, ride_id: &str) -> Result<Vec<AccountRide>> {
+        let db = self.db();
+        let mut statement = db.prepare(
+            "SELECT x.rider_id, x.ride_id, x.body, x.stored_s
+             FROM rides x JOIN riders r ON r.rider_id = x.rider_id
+             WHERE r.account_id = ?1 AND x.ride_id = ?2 ORDER BY x.rider_id",
+        )?;
+        let rows = statement.query_map(params![account_id, ride_id], |row| {
+            Ok(AccountRide {
+                rider_id: row.get(0)?,
+                ride_id: row.get(1)?,
+                body: row.get(2)?,
+                stored_s: row.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Ride ids deleted at any of the account's riders.
+    pub fn account_deleted_ride_ids(&self, account_id: &str) -> Result<Vec<String>> {
+        let db = self.db();
+        let mut statement = db.prepare(
+            "SELECT DISTINCT d.ride_id FROM deleted_rides d JOIN riders r ON r.rider_id = d.rider_id
+             WHERE r.account_id = ?1 ORDER BY d.ride_id",
+        )?;
+        let rows = statement.query_map([account_id], |row| row.get(0))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
     /// Metadata of every workout entry of the account, tombstones included.

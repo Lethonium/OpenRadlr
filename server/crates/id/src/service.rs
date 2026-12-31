@@ -8,14 +8,14 @@ use crate::mail::{render, Message};
 use crate::mailer::{Language, Mailer};
 use crate::rider_key;
 use crate::store::{
-    Account, ApiToken, PasskeyInfo, RiderInfo, Store, StoreError, WorkoutMeta, WorkoutPut, WorkoutRecord,
+    Account, ApiToken, PasskeyInfo, RiderInfo, Store, StoreError, WorkoutChange, WorkoutMeta, WorkoutPut, WorkoutRecord,
 };
 use crate::webauthn::{self, Expected};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use sha2::{Digest as _, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -947,6 +947,253 @@ impl IdService {
         let record = self.store.workout(&account.id, workout_id)?.ok_or(IdError::NotFound)?;
         Ok(workout_json(&record))
     }
+
+    // --- read API (ADR 0061) ---
+
+    /// The account's timestamps and riders, without its email address.
+    pub fn api_me(&self, account: &Account) -> Result<Value> {
+        let riders: Vec<Value> = self
+            .store
+            .riders(&account.id)?
+            .into_iter()
+            .map(|rider| {
+                json!({
+                    "rider_id": rider.rider_id,
+                    "name": rider.name,
+                    "linked_s": rider.linked_s,
+                    "rides": rider.rides,
+                    "snapshot_s": rider.snapshot_s,
+                })
+            })
+            .collect();
+        Ok(json!({ "created_s": account.created_s, "riders": riders }))
+    }
+
+    /// A rider's whitelisted profile fields and goals from the last backup.
+    pub fn api_rider(&self, account: &Account, rider_id: &str) -> Result<Value> {
+        let rider = self
+            .store
+            .riders(&account.id)?
+            .into_iter()
+            .find(|rider| rider.rider_id == rider_id)
+            .ok_or(IdError::NotFound)?;
+        let body = self.store.snapshot(&rider.rider_id)?.ok_or(IdError::NotFound)?;
+        let snapshot: Value = serde_json::from_str(&body).map_err(|error| {
+            tracing::error!(%error, "stored snapshot is not JSON");
+            IdError::Internal
+        })?;
+        let profile = snapshot.get("profile").and_then(Value::as_object);
+        let mut fields = Map::new();
+        for key in API_PROFILE_FIELDS {
+            if let Some(value) = profile.and_then(|profile| profile.get(*key)) {
+                fields.insert((*key).to_owned(), value.clone());
+            }
+        }
+        Ok(json!({
+            "rider_id": rider.rider_id,
+            "linked_s": rider.linked_s,
+            "snapshot_s": rider.snapshot_s,
+            "profile": fields,
+            "goals": snapshot.get("goals").cloned().unwrap_or(Value::Null),
+        }))
+    }
+
+    /// Newest account-wide ride summaries, deduplicated by ride id, excluding deleted rides.
+    pub fn api_rides(&self, account: &Account, limit: usize, before: Option<i64>) -> Result<Value> {
+        let deleted: HashSet<String> = self.store.account_deleted_ride_ids(&account.id)?.into_iter().collect();
+        let mut copies: HashMap<String, (i64, String, Value)> = HashMap::new();
+        for row in self.store.account_rides(&account.id)? {
+            if deleted.contains(&row.ride_id) {
+                continue;
+            }
+            let Ok(record) = serde_json::from_str::<Value>(&row.body) else {
+                continue;
+            };
+            let Some(started_at) = record
+                .get("startedAt")
+                .and_then(Value::as_f64)
+                .filter(|at| at.is_finite())
+            else {
+                continue;
+            };
+            let _ = started_at;
+            let replace = match copies.get(&row.ride_id) {
+                None => true,
+                Some((stored_s, rider_id, _)) => {
+                    row.stored_s > *stored_s || (row.stored_s == *stored_s && row.rider_id < *rider_id)
+                }
+            };
+            if replace {
+                copies.insert(row.ride_id.clone(), (row.stored_s, row.rider_id.clone(), record));
+            }
+        }
+        let mut rides: Vec<(f64, String, Value)> = copies
+            .into_iter()
+            .filter_map(|(id, (_, _, record))| {
+                let started_at = record.get("startedAt").and_then(Value::as_f64)?;
+                if before.is_some_and(|cutoff| started_at >= cutoff as f64) {
+                    return None;
+                }
+                Some((started_at, id, record))
+            })
+            .collect();
+        rides.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        let next_before = if rides.len() >= limit {
+            rides
+                .get(limit - 1)
+                .and_then(|(_, _, record)| record.get("startedAt").cloned())
+                .unwrap_or(Value::Null)
+        } else {
+            Value::Null
+        };
+        rides.truncate(limit);
+        let summaries: Vec<Value> = rides.into_iter().map(|(_, _, record)| ride_summary(&record)).collect();
+        Ok(json!({ "rides": summaries, "next_before": next_before }))
+    }
+
+    /// One stored ride record, newest copy across the account's riders.
+    pub fn api_ride(&self, account: &Account, ride_id: &str) -> Result<Value> {
+        if !valid_ride_id(ride_id) {
+            return Err(IdError::NotFound);
+        }
+        if self
+            .store
+            .account_deleted_ride_ids(&account.id)?
+            .iter()
+            .any(|deleted| deleted == ride_id)
+        {
+            return Err(IdError::NotFound);
+        }
+        let mut best: Option<(i64, String, Value)> = None;
+        for row in self.store.account_ride_copies(&account.id, ride_id)? {
+            let Ok(record) = serde_json::from_str::<Value>(&row.body) else {
+                continue;
+            };
+            let replace = match &best {
+                None => true,
+                Some((stored_s, rider_id, _)) => {
+                    row.stored_s > *stored_s || (row.stored_s == *stored_s && row.rider_id < *rider_id)
+                }
+            };
+            if replace {
+                best = Some((row.stored_s, row.rider_id, record));
+            }
+        }
+        best.map(|(_, _, record)| record).ok_or(IdError::NotFound)
+    }
+
+    /// The account's workout library as summaries, without tombstones.
+    pub fn api_workouts(&self, account: &Account) -> Result<Value> {
+        let mut workouts = Vec::new();
+        for meta in self.store.workouts(&account.id)? {
+            let Some(record) = self.store.workout(&account.id, &meta.id)? else {
+                continue;
+            };
+            let Some(xml) = record.xml.as_deref() else {
+                continue;
+            };
+            let parsed = crate::workout::parse_zwo(xml).map_err(|error| {
+                tracing::error!(%error, "stored workout is not valid ZWO");
+                IdError::Internal
+            })?;
+            workouts.push(json!({
+                "id": record.id,
+                "name": parsed.name,
+                "description": parsed.description,
+                "at": record.at,
+                "updated_s": record.updated_s,
+            }));
+        }
+        Ok(json!({ "workouts": workouts }))
+    }
+
+    /// One workout with its canonical ZWO and parsed blocks; tombstones are not found.
+    pub fn api_workout(&self, account: &Account, workout_id: &str) -> Result<Value> {
+        if !valid_workout_id(workout_id) {
+            return Err(IdError::NotFound);
+        }
+        let record = self
+            .store
+            .workout(&account.id, workout_id)?
+            .filter(|record| record.xml.is_some())
+            .ok_or(IdError::NotFound)?;
+        let xml = record.xml.as_deref().unwrap_or_default();
+        let parsed = crate::workout::parse_zwo(xml).map_err(|error| {
+            tracing::error!(%error, "stored workout is not valid ZWO");
+            IdError::Internal
+        })?;
+        Ok(workout_detail_json(&record, &parsed))
+    }
+
+    /// Creates a workout from the editor block model, with a random id and the server clock.
+    pub fn api_create_workout(&self, account: &Account, body: &Value) -> Result<Value> {
+        let workout = crate::workout::from_json(body).map_err(|error| IdError::BadRequest(error.code()))?;
+        let xml = crate::workout::to_zwo(&workout);
+        if xml.len() > MAX_WORKOUT_XML_BYTES {
+            return Err(IdError::BadRequest("workout_too_large"));
+        }
+        let token = crate::deps::token(&self.entropy);
+        let id = token[..32].to_owned();
+        let at = self.now().saturating_mul(1000);
+        let hash = Sha256::digest(xml.as_bytes()).to_vec();
+        let change = WorkoutChange {
+            id: &id,
+            xml: Some(&xml),
+            hash: Some(&hash),
+            at,
+            updated_s: self.now(),
+        };
+        match self
+            .store
+            .put_workout_within(&account.id, &change, self.settings.quota_bytes, MAX_WORKOUTS)?
+        {
+            WorkoutPut::Stored(record) => Ok(workout_detail_json(&record, &workout)),
+            WorkoutPut::Full(code) => Err(IdError::Full(code)),
+            WorkoutPut::Unchanged(_) => Err(IdError::Internal),
+        }
+    }
+}
+
+/// Profile fields the read API exposes; never keys or snapshot settings.
+const API_PROFILE_FIELDS: &[&str] = &[
+    "name",
+    "buddyName",
+    "units",
+    "weightKg",
+    "ftp",
+    "ftpSource",
+    "ftpDate",
+    "ftpDismissed",
+    "levelW",
+    "splitMode",
+    "autoPause",
+    "shareEffort",
+    "difficulty",
+    "virtualShifting",
+    "chainring",
+    "cog",
+    "workoutPreset",
+    "workoutCues",
+];
+
+fn ride_summary(record: &Value) -> Value {
+    let mut summary = record.clone();
+    if let Some(object) = summary.as_object_mut() {
+        object.remove("splits");
+        object.remove("curve");
+    }
+    summary
+}
+
+fn workout_detail_json(record: &WorkoutRecord, workout: &crate::workout::Workout) -> Value {
+    let mut value = crate::workout::to_json(workout);
+    if let Some(object) = value.as_object_mut() {
+        object.insert("id".into(), json!(record.id));
+        object.insert("at".into(), json!(record.at));
+        object.insert("updated_s".into(), json!(record.updated_s));
+        object.insert("xml".into(), json!(record.xml));
+    }
+    value
 }
 
 fn hash_hex(bytes: &[u8]) -> String {

@@ -25,8 +25,9 @@ clears only the local copy ([ADR 0044](adr/0044-workout-library.md)).
 ## API tokens
 
 Riders signed in to an account can create personal access tokens under
-Profile → Account for scripts, training-log tools and (later) the REST API and
-MCP endpoint ([ADR 0059](adr/0059-api-tokens.md)). A token is `orad_pat_` followed
+Profile → Account for scripts, training-log tools, the REST API v1
+([docs/api.md](api.md), [ADR 0059](adr/0059-api-tokens.md)) and future MCP
+endpoint. A token is `orad_pat_` followed
 by 43 base64url characters from 32 random bytes. The plaintext is shown once at
 creation and the server keeps only its SHA-256 hash and a short display prefix.
 Tokens have names (1–60 printable characters) and one or more scopes:
@@ -38,9 +39,10 @@ Tokens have names (1–60 printable characters) and one or more scopes:
 Each account may have at most 20 tokens. Revoking one takes effect immediately.
 Signing out of the browser does not end tokens; deleting the account removes
 them. The bearer helper reads only `Authorization: Bearer …` (never cookies or
-query parameters) and is meant for future `/api/v1` and `/mcp` endpoints, not
-for the cookie-protected `/id` management endpoints. Tokens have no expiry yet;
-revoking and creating a new one is the way to rotate them.
+query parameters) and is used by `/api/v1` ([docs/api.md](api.md)) and future
+`/mcp` endpoints, not for the cookie-protected `/id` management endpoints.
+Tokens have no expiry yet; revoking and creating a new one is the way to rotate
+them.
 
 Accounts are meant for the official server (`app.openradlr.com`). A server
 without them behaves as before: riders' progress stays on their devices.
