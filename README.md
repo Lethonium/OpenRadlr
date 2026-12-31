@@ -103,8 +103,9 @@ uploaded to Strava.
   (ERG or own gears) and the room board ranks time on target.
 - **Small workout window** — power, target, time left and the workout's blocks
   stay on top of a film while you ride a workout; a click folds the blocks to a
-  progress bar (desktop browsers with Document Picture-in-Picture, such as
-  Chrome and Edge)
+  progress bar, and dragged wide and low it becomes one row that fits the black
+  bar above or below the film (desktop browsers with Document
+  Picture-in-Picture, such as Chrome and Edge)
 - **Café workouts** — a bodyweight circuit without a bike: pick a preset
   (Full body, Core, Tabata), do timed exercises at the outdoor gym next to the
   start café and watch your avatar do them on the mat, visible to everyone

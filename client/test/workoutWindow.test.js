@@ -24,8 +24,10 @@ function fakeBrowser() {
       const { createElement } = doc;
       doc.createElement = (tag) => (tag === "canvas" ? drawable(createElement(tag)) : createElement(tag));
       const pip = fakeEl("window");
-      Object.assign(pip, { document: doc, timers: new Map(), setInterval: (fn) => (pip.timers.set(1, fn), 1), clearInterval: (id) => pip.timers.delete(id), innerWidth: size.width, innerHeight: size.height, resizeBy(x, y) { pip.innerWidth += x; pip.innerHeight += y; }, focus() {}, close() { pip.fire("pagehide"); } });
+      Object.assign(pip, { document: doc, timers: new Map(), setInterval: (fn) => (pip.timers.set(1, fn), 1), clearInterval: (id) => pip.timers.delete(id), innerWidth: size.width, innerHeight: size.height, resizeBy(x, y) { pip.drag(pip.innerWidth + x, pip.innerHeight + y); }, focus() {}, close() { pip.fire("pagehide"); } });
       pip.tick = () => [...pip.timers.values()].forEach((fn) => fn());
+      pip.layout = () => doc.body.children[0].dataset.layout;
+      pip.drag = (innerWidth, innerHeight) => { Object.assign(pip, { innerWidth, innerHeight }); pip.fire("resize"); };
       pip.metric = (name) => doc.body.all().find((el) => el.dataset.m === name);
       pip.button = (label) => doc.body.all().find((el) => el.tagName === "BUTTON" && el.getAttribute("aria-label") === label);
       pip.graph = () => pip.button("Workout blocks and progress");
@@ -39,8 +41,8 @@ function fakeBrowser() {
 
 const setUp = (over = {}) => {
   const browser = fakeBrowser();
-  const state = { now: { ...reading }, nudges: [], changes: [], chartOpen: true };
-  const settings = { chartOpen: () => state.chartOpen, setChartOpen: (open) => { state.chartOpen = open; } };
+  const state = { now: { ...reading }, nudges: [], changes: [], chartOpen: true, size: null };
+  const settings = { chartOpen: () => state.chartOpen, setChartOpen: (open) => { state.chartOpen = open; }, size: () => state.size, setSize: (size) => { state.size = size; } };
   const float = createWorkoutWindow({ win: browser, read: () => state.now, nudge: (d) => state.nudges.push(d), settings, onChange: (open) => state.changes.push(open), ...over });
   return { browser, state, float };
 };
@@ -184,6 +186,94 @@ test("a browser that refuses to resize still folds the graph", async () => {
   browser.pip.resizeBy = () => { throw new Error("NotAllowed"); };
   browser.pip.graph().fire("click");
   assert.equal(browser.pip.chart().hidden, true);
+});
+
+test("the window opens with its values stacked", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  assert.equal(browser.pip.layout(), "stacked");
+});
+
+test("dragged wide and low, the window puts everything side by side", async () => {
+  const { browser, float } = setUp();
+  await float.toggle();
+  browser.pip.drag(1300, 96);
+  assert.equal(browser.pip.layout(), "row");
+});
+
+test("dragging the window wide is enough at the height it opens with", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  browser.pip.drag(1300, browser.pip.innerHeight);
+  assert.equal(browser.pip.layout(), "row");
+});
+
+test("folding the graph of a wide stacked window does not turn it into a row", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  browser.pip.drag(1300, 360);
+  assert.equal(browser.pip.layout(), "stacked");
+  browser.pip.graph().fire("click");
+  assert.equal(browser.pip.layout(), "stacked");
+});
+
+test("a window that is only wide or only low stays stacked", async () => {
+  const { browser, float } = setUp();
+  await float.toggle();
+  browser.pip.drag(1300, 600);
+  assert.equal(browser.pip.layout(), "stacked");
+  browser.pip.drag(380, 96);
+  assert.equal(browser.pip.layout(), "stacked");
+});
+
+test("folding the graph makes a row narrower, not lower", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  browser.pip.drag(1300, 96);
+  browser.pip.graph().fire("click");
+  assert.ok(browser.pip.innerWidth < 1300);
+  assert.equal(browser.pip.innerHeight, 96);
+});
+
+test("folding never makes a row so narrow that it stacks again", async () => {
+  const { browser, state, float } = setUp();
+  state.now = { ...reading, chart };
+  await float.toggle();
+  browser.pip.drag(1100, 96);
+  browser.pip.graph().fire("click");
+  assert.equal(browser.pip.layout(), "row");
+});
+
+test("the window reopens at the size it was dragged to", async () => {
+  const { browser, float } = setUp();
+  await float.toggle();
+  browser.pip.drag(1300, 96);
+  await float.toggle();
+  await float.toggle();
+  assert.deepEqual(browser.asked.at(-1), { width: 1300, height: 96 });
+  assert.equal(browser.pip.layout(), "row");
+});
+
+test("a kept size that is no size falls back to the usual one", async () => {
+  const { browser, state, float } = setUp();
+  await float.toggle();
+  await float.toggle();
+  state.size = "0xnonsense";
+  await float.toggle();
+  const [usual, fallback] = browser.asked;
+  assert.deepEqual(fallback, usual);
+});
+
+test("a stacked window kept from a ride without a workout still has room for the graph", async () => {
+  const { browser, state, float } = setUp();
+  state.size = "400x200";
+  state.now = { ...reading, chart };
+  await float.toggle();
+  assert.deepEqual(browser.asked, [{ width: 400, height: 330 }]);
 });
 
 test("plus and minus nudge the target", async () => {
