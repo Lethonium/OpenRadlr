@@ -9,6 +9,7 @@ import { ownBikesLoaded } from "./bikes.js";
 import { Cheers } from "./cheers.js";
 import { drawPlaces, inside, loadPicture, othersOnMap, walkPicture } from "./bayMap.js";
 import { MapView, listenToMap, personAt } from "./mapView.js";
+import { Ferries } from "./ferry.js";
 import { figureOf } from "./figure.js";
 import { keepSound } from "./keepSound.js";
 import { keyNames } from "./keyNames.js";
@@ -58,7 +59,7 @@ export class Walk {
 
   /**
    * @param {HTMLElement} root `#walk`
-   * @param {{url: string, walker: {name: string, routeId: string, look: string | null}, routes: {id: string, length_m: number}[], level: string, touch: boolean, timeMode: string, mapBots?: boolean, onMapBots?: (on: boolean) => void,
+   * @param {{url: string, walker: {name: string, routeId: string, look: string | null}, routes: {id: string, length_m: number}[], level: string, touch: boolean, timeMode: string, network?: Promise<import("../route/network.js").RoadNetwork | null>, mapBots?: boolean, onMapBots?: (on: boolean) => void,
    *   sound: () => {muted: boolean, master: number}, isBlocked?: (name: string) => boolean, at?: {x: number, z: number} | null, onTimeMode: (mode: string) => void, onSound: (change: object) => void,
    *   onLeave: () => void, onTravel: (id: string) => () => void, onStep?: (id: string, share: number) => void, frameDue?: (ms: number) => boolean, frameLimit?: () => number | null}} options mapBots: whether the map shows the bots; sound: the app's settings, master 0-100; onTravel: the walker goes to another start place, and what it returns is called once they are there; at: where to start instead of the jetty;
    *   frameDue, frameLimit: which refreshes to draw, and the frame rate that holds them at (Max frame rate)
@@ -111,7 +112,7 @@ export class Walk {
   /** Builds the bay and starts walking. */
   async start() {
     const world = this.#world;
-    const { url, walker, routes, touch, timeMode, isBlocked = () => false, at = null } = this.#options;
+    const { url, walker, routes, touch, timeMode, network, isBlocked = () => false, at = null } = this.#options;
     keyNames().then((name) => (this.#hud.keyName = name));
     await world.build();
     if (at) await world.goTo(at, this.#steps.land);
@@ -121,6 +122,11 @@ export class Walk {
     // For the riders one meets: each is given their own bicycle once these are here.
     ownBikesLoaded();
     this.#people = new People(world, { labels: this.#hud.part("labels"), routes });
+    const roads = await network;
+    if (roads?.ferries.length) {
+      const ferries = (this.#people.ferries = new Ferries(world, roads));
+      world.onStep = (dt) => ferries.step(dt);
+    }
     this.#controls = new WalkControls({ world, canvas: world.canvas, touch, onCommand: (name) => this.command(name), onDevice: (device) => (this.#hud.device = device) });
     this.#hud.device = this.#controls.device;
     world.onFrame = (dt) => this.#frame(dt);
@@ -132,7 +138,10 @@ export class Walk {
         if (status !== "joined") this.#people.clear();
         this.#hud.status(status);
       },
-      onRiders: (riders) => this.#people.setRiders(seen(riders)),
+      onRiders: (riders, ferryS) => {
+        if (ferryS !== null) this.#people.ferries?.tell(ferryS);
+        this.#people.setRiders(seen(riders));
+      },
       onWalkers: (walkers) => this.#people.setWalkers(seen(walkers)),
     });
     this.#link.open();

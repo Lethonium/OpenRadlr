@@ -5,6 +5,7 @@
 import * as THREE from "../../bay/lib/three.module.min.js";
 import { EMOTES } from "../../bay/src/emotes.js";
 import { bikeKey, makeBike } from "./bikes.js";
+import { inQueue, placeBike } from "./ferry.js";
 import { figureOf } from "./figure.js";
 import { Rail, groundOf } from "./rail.js";
 import { RestVisit, restPlace } from "./restVisit.js";
@@ -40,6 +41,8 @@ export class People {
   #sharp = [];
   /** How many there are: walkers (without me) and riders. Bots are left out: the server lists only as many as fit. */
   counts = { walking: 0, riding: 0 };
+  /** @type {import("./ferry.js").Ferries | null} the world's ferries, for riders on them and on their piers */
+  ferries = null;
 
   /**
    * @param {object} world the bay (bay/src/world.js), built
@@ -61,22 +64,29 @@ export class People {
   }
 
   /**
-   * The riders of the world, each on the way of their route; those of a route elsewhere are left out.
+   * The riders of the world, each on the way of their route or on board of the ferry; those of a route elsewhere are left out.
    * @param {object[]} riders `distance` in metres of their route
    * @param {{myId?: number | null, lengths?: Record<string, number>}} options lengths: how long a route is on the server, where it is known better than from the server's list; without either it is as long as its way; between: the way of a road between two routes, by its id
    */
   setRiders(riders, { myId = null, lengths = {}, between = null } = {}) {
     const seen = new Set();
-    const on = (rider) => wayOf(rider.route) ?? between?.[rider.route] ?? null;
-    const here = riders.filter(on);
+    const on = (rider) => wayOf(rider.route) ?? between?.[rider.route] ?? this.ferries?.way(rider.route) ?? null;
+    const aboard = (rider) => (this.ferries && rider.ferry?.boat !== undefined ? rider.ferry : null);
+    const here = riders.filter((rider) => aboard(rider) ?? on(rider));
     for (const rider of here) {
       if (rider.id === myId) continue;
       const way = on(rider);
       const known = this.#others.has(`r${rider.id}`);
       const other = this.#other(`r${rider.id}`, "ride", rider, seen);
+      Object.assign(other, { id: rider.id, bot: Boolean(rider.is_bot), app: rider.app, aboard: aboard(rider) });
+      if (other.aboard) {
+        // They come off it on the other side.
+        other.rail = other.visit = null;
+        continue;
+      }
       if (other.rail?.way !== way) other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
-      Object.assign(other, { id: rider.id, bot: Boolean(rider.is_bot), app: rider.app });
-      other.rail.tell({ s: (rider.distance * way.length) / (lengths[rider.route] ?? this.#lengths[rider.route] ?? way.length), lane: rider.lane, speed: rider.speed, power: rider.power });
+      const s = (rider.distance * way.length) / (lengths[rider.route] ?? this.#lengths[rider.route] ?? way.length);
+      other.rail.tell({ ...inQueue(this.ferries, rider, s), speed: rider.speed, power: rider.power });
       this.#rest(other, rider.rest ?? null, !known);
     }
     this.#forget("ride", seen);
@@ -228,7 +238,11 @@ export class People {
   }
 
   #move(other, dt) {
-    if (other.rail) {
+    if (other.aboard) {
+      other.deck = this.ferries.deck(other.aboard.boat, other.aboard.place);
+      const { x, y, z, yaw, mode } = other.deck;
+      Object.assign(other, { x, y, z, yaw, mode, speed: 0 });
+    } else if (other.rail) {
       other.rail.step(dt);
       other.visit?.step(dt, other.rail);
       if (other.visit?.done) other.visit = null;
@@ -251,7 +265,7 @@ export class People {
 
   #show(other, dt) {
     const { body } = other;
-    const mode = other.rail ? "ride" : other.mode;
+    const mode = other.kind === "ride" ? "ride" : other.mode;
     other.wait += dt;
     const moves = other.d < CALM_M || (this.#frame + body.rig.object.id) % 3 === 0;
     for (const [kind, thing] of [["ride", body.bike], ["paddle", body.kayak], ["sail", body.catamaran]]) if (thing) thing.object.visible = kind === mode;
@@ -264,7 +278,7 @@ export class People {
       state = { mode: EMOTES[mode]?.move ?? mode, speed: other.speed, turn: 0 };
     }
     if (!moves) return;
-    body.rig.setState({ ground: null, gaze: null, ...state });
+    body.rig.setState({ floor: null, ground: null, gaze: null, ...state });
     body.rig.update(Math.min(other.wait, 0.1), this.#world.time);
     other.wait = 0;
   }
@@ -272,7 +286,7 @@ export class People {
   #onBike(other, dt) {
     const { body } = other;
     // What a walker takes is one of the bay's bicycles.
-    const figure = other.rail ? other.figure : { ...other.figure, bike: "touring" };
+    const figure = other.kind === "ride" ? other.figure : { ...other.figure, bike: "touring" };
     const key = bikeKey(figure);
     if (body.bikeKey !== key) {
       body.bike?.object.removeFromParent();
@@ -282,6 +296,7 @@ export class People {
     }
     body.bike.object.visible = true;
     body.bike.lod(other.d);
+    if (other.aboard) return this.#onDeck(other);
     if (other.visit?.on <= 0) {
       other.rail.place(body.bike);
       const { x, y, z, yaw, mode, speed } = other.visit;
@@ -304,6 +319,16 @@ export class People {
     }
     body.bike.set(0, wheel.crank, wheel.roll, 0);
     return { mode: "ride", speed: other.speed, turn: 0, ride: { crank: wheel.crank, steer: 0, on: 1, stop: rolls ? 0 : 1, rush: 0, pedal: rolls ? 1 : 0, tilt: 0, ring: 0 } };
+  }
+
+  /** On the ferry, their bike in its rack: the first ones have a place for it. */
+  #onDeck({ body, aboard, deck, x, y, z, yaw, mode }) {
+    const at = this.ferries.bike(aboard.boat, aboard.place);
+    body.bike.object.visible = Boolean(at);
+    if (at) placeBike(body.bike, at);
+    body.rig.object.position.set(x, y, z);
+    body.rig.object.rotation.set(0, yaw, 0, "YXZ");
+    return { mode, speed: 0, turn: 0, floor: deck.floor, ground: mode === "sit" ? null : deck.ground };
   }
 
   #inBoat(other, mode, dt) {

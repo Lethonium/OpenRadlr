@@ -81,7 +81,7 @@ import { joinAtMetres } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
-import { BAY_ROUTE_ID, bayCrashAction, bayLevel, isBayRoute, loadBayRide, loadBayWalk, sameBayDrawing, slowBayAction, withoutLow } from "./bay/bayRoute.js";
+import { BAY_MAP_ID, BAY_ROUTE_ID, bayCrashAction, bayLevel, isBayRoute, loadBayRide, loadBayWalk, sameBayDrawing, slowBayAction, withoutLow } from "./bay/bayRoute.js";
 import { startPlace, walkStart, walkStartId } from "./bay/startPlace.js";
 import { IntervalsClient, IntervalsUploads, loadConnection } from "./net/intervals.js";
 import { StravaClient, appLoginResult, asRider, stravaMessage } from "./net/strava.js";
@@ -766,6 +766,8 @@ async function walkInBay() {
       url: defaultServerUrl(),
       walker: { name: $("name").value.trim() || app.profile.name, routeId: route.id, look: myLookCode() ?? encodeLook(currentLook()) },
       routes: routesOf(app.info),
+      // For the ferry alone: without the map the walk has none.
+      network: fetchNetworkFile(BAY_MAP_ID).then(roadNetworkOf).catch(() => null),
       level: levelOn(route.id),
       touch: touchScreen(),
       timeMode,
@@ -1102,6 +1104,8 @@ const app = {
   /** When the ferry is offered (#337), and the boats' round as the server last told it (`{roundS, at}`); null on a map without one. */
   ferryPlan: null,
   ferryClock: null,
+  /** Back after a lost connection: the server's next state tells whether it knows of my pause. */
+  pauseResync: false,
   /** Per rider id: when it was first seen parked, for the animation system to come (#89). */
   parkedSince: new Map(),
   walkers: [],
@@ -4031,6 +4035,7 @@ function endRide() {
     distanceOffset: 0,
     lastOnRoute: null,
     ferryClock: null,
+    pauseResync: false,
     offline: false,
     restored: null,
     gearbox: null,
@@ -4121,6 +4126,11 @@ function wireConnection(connection) {
     app.ferryClock = message.ferry === undefined ? null : { roundS: message.ferry, at: now() };
     const mine = message.riders.find((rider) => rider.id === app.riderId);
     if (mine?.route) app.lastOnRoute = { routeId: mine.route, distanceM: mine.distance };
+    if (mine && app.pauseResync) {
+      app.pauseResync = false;
+      const action = app.pause?.resync(mine);
+      if (action) performPause([action], now());
+    }
     // On a pier or a boat nobody has a route: they get the pier's.
     const placed = (rider) => onFerry(app.network, rider, ferryRoundS());
     const me = mine && followMyRoad(placed(mine));
@@ -7276,9 +7286,7 @@ function reconnected({ connection, riderId }, lost) {
   app.offline = false;
   $("reconnecting").hidden = true;
   $("disconnected").hidden = true;
-  // A pause (or its end) sent while offline never arrived, and a new rider is not parked.
-  if (app.pause?.state === "parked") connection.pause(app.pause.resting);
-  else if (app.pause) connection.resume();
+  app.pauseResync = true;
   // The avatar is parked at the café again (a fresh rider is flagged by the join): say what it is doing.
   resyncWorkout(app.workout, connection);
   // Even a resumed rider may have travelled while the socket was down.
@@ -8963,8 +8971,7 @@ function followMyRoad(rider) {
     const prev = app.offRoute && same(app.offRoute.current, current) ? app.offRoute.prev : before;
     // Not where one comes from by ferry, or before turning round: no road leads from there to here.
     const behind = known(prev) && !same(prev, current) && leadsOnto(network, prev, current) ? prev : null;
-    const steps = [behind, current, next].filter(known);
-    const { geometry, distanceAt } = offRouteRoad(network, steps);
+    const { geometry, distanceAt, steps } = offRouteRoad(network, [behind, current, next].filter(known));
     app.offRoute = { key, current, prev, steps, distanceAt };
     app.routes.set(OFF_ROUTE_ID, geometry);
     switchRoute(geometry, onRoute ? route : (pierRoutes(network).find(({ id }) => id === rider.route) ?? null));
@@ -9347,7 +9354,7 @@ function frame() {
     drawVideoOverlay();
   } else if (app.viewMode === "3d") {
     // Null while the world is rebuilt under its overlay.
-    app.view3d?.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, myCadence: app.session.freshReading().cadence, timeS: time, utcSeconds: Date.now() / 1000, colors, colourCode: wearsColourCode(app.state, me, app.riderId) });
+    app.view3d?.render({ riders: ghost ? [...everyone, ghost] : everyone, myId: app.riderId, ferryS: app.ferryClock && ferryRoundS(), myCadence: app.session.freshReading().cadence, timeS: time, utcSeconds: Date.now() / 1000, colors, colourCode: wearsColourCode(app.state, me, app.riderId) });
   } else {
     draw2d();
   }

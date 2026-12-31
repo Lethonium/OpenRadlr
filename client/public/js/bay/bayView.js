@@ -8,6 +8,7 @@ import { World, LEFT } from "../../bay/src/world.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
 import { figureOf } from "./figure.js";
 import { ownBikesLoaded } from "./bikes.js";
+import { Ferries, inQueue, pierFinder } from "./ferry.js";
 import { GuidedBike } from "./guidedBike.js";
 import { keepSound } from "./keepSound.js";
 import { People } from "./people.js";
@@ -42,11 +43,13 @@ export class BayView {
   #stopSound = null;
   /** The way of the road I ride between two routes, while I turn from one onto the other. */
   #between = null;
+  #network = null;
+  /** The ferries of the map (#337), once the world is built and the map known. */
+  #ferries = null;
   timeMode = "day";
   camera = { mode: "chase" };
   /** What a View3D carries for the ride: the bay has none of it. */
   routes = [];
-  network = null;
   gyms = [];
   boards = [];
 
@@ -104,6 +107,7 @@ export class BayView {
     this.#people.setWalkers(this.#walkers);
     this.#bike = new GuidedBike(world, this.#figure, this.#way);
     this.#bike.mount(world.player);
+    this.#launch();
     this.setTimeMode(this.timeMode);
     this.setCameraMode(this.camera.mode);
     // A graphics chip taken away in the background comes back empty, and the shapes' own copies are gone.
@@ -189,10 +193,27 @@ export class BayView {
     return { shaders: info?.programs?.length ?? 0, geometries: info?.memory?.geometries ?? 0, textures: info?.memory?.textures ?? 0, resizes: 0, rebuild: false };
   }
 
+  /** The map's roads: the bay needs them for the ferry only. */
+  get network() {
+    return this.#network;
+  }
+
+  set network(network) {
+    this.#network = network;
+    this.#launch();
+  }
+
+  #launch() {
+    if (this.#ferries || !this.#bike || !this.#network?.ferries.length) return;
+    const ferries = new Ferries(this.#world, this.#network);
+    this.#ferries = this.#people.ferries = ferries;
+    this.#world.onStep = (dt) => ferries.step(dt);
+  }
+
   setRoute(route) {
     this.route = route;
     // Between two routes one rides a road of its own (main.js, followMyRoad).
-    this.#between = wayOf(route.id) ? null : wayAlong(route);
+    this.#between = wayOf(route.id) ? null : wayAlong(route, { onPier: pierFinder(this.#network) });
     this.#bike?.rail.follow(this.#way);
   }
 
@@ -224,7 +245,8 @@ export class BayView {
     this.#people?.setWalkers(walkers);
   }
 
-  render({ riders, myId }) {
+  /** @param {{riders: object[], myId: number, ferryS?: number | null}} ride ferryS: seconds into the ferries' round, null without one */
+  render({ riders, myId, ferryS = null }) {
     const world = this.#world;
     this.drewNow = false;
     if (!this.#bike || this.#disposed) return;
@@ -238,8 +260,16 @@ export class BayView {
     const { id, length } = this.route;
     const { rail } = this.#bike;
     const me = riders.find((rider) => rider.id === myId);
-    if (me) rail.tell({ s: (me.distance * rail.way.length) / length, lane: me.lane, speed: me.speed, power: me.power });
-    if (me) this.#bike.rest(me.rest ?? null);
+    if (ferryS !== null) this.#ferries?.tell(ferryS);
+    if (me) {
+      const aboard = this.#ferries && me.ferry?.boat !== undefined ? me.ferry : null;
+      this.#ferries?.board(aboard);
+      this.#bike.board(this.#ferries, aboard);
+      if (!aboard) {
+        rail.tell({ ...inQueue(this.#ferries, me, (me.distance * rail.way.length) / length), speed: me.speed, power: me.power });
+        this.#bike.rest(me.rest ?? null);
+      }
+    }
     this.#people.setRiders(riders, { myId, lengths: { [id]: length }, between: this.#between && { [id]: this.#between } });
     world.setVolume(this.#options.volume());
     world.pacer.limitTo(this.#options.frameLimit?.() ?? null);

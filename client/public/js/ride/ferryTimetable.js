@@ -12,7 +12,7 @@ export const BOATS = 2;
 /** The second boat is half a round behind, so one leaves each side at the same moment. */
 const EVERY_S = ROUND_S / BOATS;
 /** From standing to full speed, and back. */
-const EASE_S = 12;
+const EASE_S = 30;
 /** Share of the way per second at full speed. */
 const FULL = 1 / (CROSSING_S - EASE_S);
 

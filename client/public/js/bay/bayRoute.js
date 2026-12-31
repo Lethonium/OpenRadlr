@@ -5,6 +5,8 @@
 
 /** The Bay (routes/bay.json); a walk begins there too. */
 export const BAY_ROUTE_ID = "bay";
+/** The islands' map (routes/maps/bay-island.json). */
+export const BAY_MAP_ID = "bay-island";
 
 /** The routes on the map "bay-island"; each has its way in ways.js. A list, because much is decided before a route's file is there. */
 const ISLAND_ROUTES = new Set([BAY_ROUTE_ID, "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"]);

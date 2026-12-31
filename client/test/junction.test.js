@@ -220,6 +220,17 @@ test("my road turns onto a pier where the server turns, and stays on it", () => 
   }
 });
 
+/** At a pier's end the server names the way back as the next road. */
+test("my road goes on to the pier's end, with no turn back before it", () => {
+  const steps = [["bay-shore", -1], [JETTY, 1]];
+  const { length } = bay.road(JETTY);
+  const { geometry, distanceAt, steps: ridden } = offRouteRoad(bay, [...steps, [JETTY, -1]]);
+  const end = geometry.positionAt(distanceAt(1, length));
+  const real = bay.road(JETTY).positionAt(length);
+  assert.ok(Math.hypot(end.x - real.x, end.y - real.y) < 0.1);
+  assert.deepEqual(ridden, steps, "who comes back along the pier isn't on my road");
+});
+
 test("off the pier my road turns onto the way on without going to the place", () => {
   const { shared } = bay.ferries[0].ends[0];
   const { geometry, distanceAt } = offRouteRoad(bay, [[JETTY, -1], ["bay-shore", 1]]);

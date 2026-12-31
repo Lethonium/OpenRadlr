@@ -99,7 +99,7 @@ pub const BOATS: usize = 2;
 /// The second boat is half a round behind, so one leaves each side at the same moment.
 pub const EVERY_S: f64 = ROUND_S / BOATS as f64;
 /// From standing to full speed, and back.
-const EASE_S: f64 = 12.0;
+const EASE_S: f64 = 30.0;
 
 /// Where a boat is.
 #[derive(Debug, Clone, Copy, PartialEq)]

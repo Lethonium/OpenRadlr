@@ -192,10 +192,13 @@ function cutRun(run, head, tail) {
  * direction (the road before, for the camera looking back, the current one
  * and the next), rounded on a short curve where one road turns onto the
  * next, with the markers each road has that way. distanceAt(i, offset)
- * maps metres on step i onto the rounded line.
- * @param {Array<[string, number]>} steps
+ * maps metres on step i onto the rounded line; `steps` are those of `way` my road has.
+ * @param {Array<[string, number]>} way
  */
-export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
+export function offRouteRoad(network, way, id = OFF_ROUTE_ID) {
+  // At a road's end where one turns round, my road ends too: a rounded corner would leave the last metres out.
+  const back = way.findIndex(([edge], i) => i > 0 && edge === way[i - 1][0]);
+  const steps = back < 0 ? way : way.slice(0, back);
   // Between a pier and its road, both are cut where riders turn: what they share isn't ridden there and back.
   const shared = steps.map((step, i) => (i ? sharedWay(network, steps[i - 1], step) : 0));
   const cuts = steps.map(([edge], i) => {
@@ -288,5 +291,5 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
   });
   const cleaned = points.filter((p, i) => i === 0 || run2d(points[i - 1], p) > 0.05);
   const geometry = new RouteGeometry({ id, name: t("ride.offRoute"), loop: false, lanes: NETWORK_LANES, seed: network.seed, points: cleaned, markers });
-  return { geometry, distanceAt };
+  return { geometry, distanceAt, steps };
 }

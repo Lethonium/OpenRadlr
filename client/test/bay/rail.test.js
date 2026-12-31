@@ -37,6 +37,16 @@ test("small differences are ridden out, not jumped", () => {
   assert.equal(r.jumped, false);
 });
 
+test("who sets off from ahead of their place waits for it and never rolls backwards", () => {
+  const r = told({ s: 100, speed: 0 });
+  r.tell({ s: 88, lane: 0, speed: 3, power: 100 });
+  for (let i = 0; i < 90; i++) {
+    const before = r.s;
+    r.step(1 / 30);
+    assert.ok(r.s >= before, `${r.s} after ${before}`);
+  }
+});
+
 test("who rides on along another way stays where they are and the camera does not jump", () => {
   const [r, road] = [told({ s: 60 }), new RouteGeometry({ id: "x", name: "x", loop: false, lanes: 2, seed: 1, points: Array.from({ length: 50 }, (_, i) => [placeAt(60 + i * 2).x, -placeAt(60 + i * 2).z, 3]), markers: [] })];
   r.jumped = false;

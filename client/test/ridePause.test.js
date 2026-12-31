@@ -274,3 +274,21 @@ test("a race that starts at sea is ridden, not paused", () => {
   assert.deepEqual(pause.ferry(20, false), ["resumeTimer"]);
   assert.deepEqual(run(pause, 20, 5, { speed: 5, power: 200 }), []);
 });
+
+test("back on the server after a lost connection, it learns of a pause that began or ended meanwhile", () => {
+  const paused = new RidePause();
+  paused.toggle(0);
+  assert.equal(paused.resync({ parked: false }), "park");
+  assert.equal(new RidePause().resync({ parked: true }), "unpark");
+  assert.equal(new RidePause().resync({ parked: false }), null);
+});
+
+test("who lost the connection on the ferry and comes back as a new rider isn't paused for good", () => {
+  const pause = new RidePause();
+  pause.ferry(0, true);
+  assert.equal(pause.resync({ parked: false }), null, "nothing would end that pause");
+});
+
+test("who reached the ferry while the connection was lost keeps their place in the queue", () => {
+  assert.equal(new RidePause().resync({ parked: true, ferry: { place: 0 } }), null);
+});

@@ -7,7 +7,7 @@ import { restSpot } from "../../public/js/bay/restSpots.js";
 import { wayOf } from "../../public/js/bay/ways.js";
 
 /** As much of a world as people need before they are drawn. */
-const people = (options) => new People({ ctx: { quality: {} }, hf: { heightAt: () => 0 }, col: { topAt: () => ({ y: 0 }) } }, { labels: null, ...options });
+const people = (options) => new People({ ctx: { quality: {} }, camera: { position: { x: 1e4, y: 0, z: 0 } }, hf: { heightAt: () => 0 }, col: { topAt: () => ({ y: 0 }) } }, { labels: null, ...options });
 const rider = (id, route, distance) => ({ id, name: `r${id}`, route, distance, lane: 0, speed: 0, power: 0, look: null });
 const railOf = (all, i) => [...all.places][i].rail;
 
@@ -129,4 +129,46 @@ test("a rest spot nobody knows here is a plain pause", () => {
   for (const spot of ["the-moon", "constructor"]) all.setRiders([atSummit({ spot, seat: 0 })]);
   later(all, 0.1);
   assert.equal(place(all).visit, undefined);
+});
+
+/** The ferries as people see them: boat 0 lies at (500, 700), and one pier, 40 m long, leads east. */
+const boats = () => ({
+  deck: (boat, place) => ({ floor: null, x: 500 + place, y: 1.15, z: 700, yaw: 0, mode: "stand", local: { x: 0, y: 1.15, z: 0, yaw: 0 } }),
+  bike: () => null,
+  queue: (place) => ({ back: 1 + 2 * place, lane: 0 }),
+  way: (id) => (id === "pier:1" ? { ...wayOf("bay"), length: 40, gap: (a, b) => a - b, wrap: (s) => s, placeAt: (s) => ({ x: s, z: 0, dx: 1, dz: 0 }), heightAt: () => 1, aside: () => 0, solid: true } : null),
+});
+
+test("who comes while they sail sees them on board at once, though they have no route", () => {
+  const all = people();
+  all.ferries = boats();
+  all.setRiders([{ ...rider(1, null, 0), ferry: { place: 3, boat: 0 } }]);
+  all.step(1 / 30);
+  const [{ x, y, z }] = all.places;
+  assert.deepEqual([x, y, z], [503, 1.15, 700]);
+  assert.equal(all.counts.riding, 1);
+});
+
+test("those who wait for the ferry stand one behind the other", () => {
+  const all = people();
+  all.ferries = boats();
+  all.setRiders([0, 1].map((place) => ({ ...rider(place + 1, "pier:1", 40), ferry: { place } })));
+  assert.deepEqual([0, 1].map((i) => railOf(all, i).s), [39, 37]);
+});
+
+test("who has landed stands on the other pier at once", () => {
+  const all = people();
+  all.ferries = boats();
+  all.setRiders([{ ...rider(1, null, 0), ferry: { place: 0, boat: 0 } }]);
+  all.step(1 / 30);
+  all.setRiders([{ ...rider(1, "pier:1", 40), ferry: { place: 0 } }]);
+  all.step(1 / 30);
+  const [{ x, z }] = all.places;
+  assert.ok(Math.hypot(x - 39, z) < 0.1, `${x}, ${z}`);
+});
+
+test("without ferries in the world a rider on board is left out", () => {
+  const all = people();
+  all.setRiders([{ ...rider(1, null, 0), ferry: { place: 3, boat: 0 } }]);
+  assert.equal([...all.places].length, 0);
 });

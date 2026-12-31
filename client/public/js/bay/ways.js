@@ -32,14 +32,18 @@ function way({ length, ...rest }) {
 /** Two lanes for each direction, as far apart as handlebars are wide where there is room for it. */
 const onPath = (lane) => 0.36 + 0.56 * lane;
 const onRoad = (lane) => 0.65 + 0.7 * lane;
+/** The ferry's piers are narrower than any path. */
+const onPier = (lane) => 0.25 + 0.2 * lane;
+/** The lane, not a whole one, that is so many metres to the right of a pier's middle. */
+export const pierLane = (aside) => (aside - 0.25) / 0.2;
 /** Riders come closer together where the asphalt ends, and move apart again where it begins. */
 const NARROWS_M = 12;
-const narrowing = (placeAt) => (lane, s) => {
-  const { kind } = placeAt(s);
-  const half = (at) => (placeAt(at).kind ? 1 : 0);
-  const share = kind || half(s - NARROWS_M) || half(s + NARROWS_M) ? [-1, -0.5, 0, 0.5, 1].reduce((sum, k) => sum + half(s + k * NARROWS_M), 0) / 5 : 0;
-  return onRoad(lane) + (onPath(lane) - onRoad(lane)) * share;
+const between = (wide, tight, isTight) => (lane, s) => {
+  const here = (at) => (isTight(at) ? 1 : 0);
+  const share = here(s) || here(s - NARROWS_M) || here(s + NARROWS_M) ? [-1, -0.5, 0, 0.5, 1].reduce((sum, k) => sum + here(s + k * NARROWS_M), 0) / 5 : 0;
+  return wide(lane) + (tight(lane) - wide(lane)) * share;
 };
+const narrowing = (placeAt) => between(onRoad, onPath, (s) => placeAt(s).kind);
 
 const WAYS = new Map([
   // Footpaths, and a bridge that is narrower still: riders keep right, and overtake close by.
@@ -55,16 +59,22 @@ const WAYS = new Map([
 /**
  * A road between two routes, while somebody turns from one onto the other: the way is the drawn road itself.
  * @param {import("../route/geometry.js").RouteGeometry} road
+ * @param {{back?: boolean, onPier?: (x: number, z: number) => boolean}} [options] back: from its end to its beginning; onPier: whether a place is on a pier of the ferry
  * @returns {Way}
  */
-export function wayAlong(road) {
+export function wayAlong(road, { back = false, onPier: isPier = () => false } = {}) {
+  const along = (s) => (back ? road.length - s : s);
   const placeAt = (s) => {
     const from = Math.min(s, road.length - 0.5);
-    const [a, b, here] = [from, from + 0.5, s].map((d) => road.positionAt(d));
+    const [a, b, here] = [from, from + 0.5, s].map((d) => road.positionAt(along(d)));
     const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     return { x: here.x, z: -here.y, dx: (b.x - a.x) / length, dz: (a.y - b.y) / length };
   };
-  return Object.freeze({ length: road.length, wrap: (s) => road.wrap(s), gap: (a, b) => a - b, placeAt, heightAt: (s) => road.elevationAt(s), aside: onPath, solid: true });
+  const aside = between(onPath, onPier, (s) => {
+    const { x, z } = placeAt(s);
+    return isPier(x, z);
+  });
+  return Object.freeze({ length: road.length, wrap: (s) => road.wrap(s), gap: (a, b) => a - b, placeAt, heightAt: (s) => road.elevationAt(along(s)), aside, solid: true });
 }
 
 /** @returns {Way | null} null for a route elsewhere */

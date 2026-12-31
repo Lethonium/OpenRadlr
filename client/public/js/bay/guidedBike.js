@@ -4,6 +4,7 @@
  */
 import { clamp } from "../../bay/src/core/noise.js";
 import { bikeKey, makeBike } from "./bikes.js";
+import { placeBike } from "./ferry.js";
 import { Rail, groundOf } from "./rail.js";
 import { RestVisit, restPlace } from "./restVisit.js";
 
@@ -16,10 +17,15 @@ export class GuidedBike {
   #lastYaw = null;
   #still = 0;
   #key = null;
+  #deck = null;
   /** How far I am on it: 1 in the saddle, 0 on foot, for a break at a rest spot. */
   k = 1;
   #visit = null;
   #toldBefore = false;
+  /** @type {{ferries: import("./ferry.js").Ferries, boat: number, place: number} | null} my place on the ferry */
+  #aboard = null;
+  /** The camera has to be set anew: I just came on board. */
+  #boarded = false;
   /** Where the camera looks from, turned from straight behind (radians): the side view. */
   side = 0;
 
@@ -76,9 +82,24 @@ export class GuidedBike {
     } else this.#visit?.leave(this.rail);
   }
 
+  /** My place on the ferry, null when I'm not on board. After it the rail begins anew, on the other side. */
+  board(ferries, ferry) {
+    if (!ferry) {
+      this.#aboard = null;
+      return;
+    }
+    if (this.#aboard?.boat === ferry.boat && this.#aboard.place === ferry.place) return;
+    this.#aboard = { ferries, boat: ferry.boat, place: ferry.place };
+    this.#boarded = true;
+    this.#visit = null;
+    this.rail.s = null;
+  }
+
   /** One step of my person, called by player.js instead of walking. */
   control(person, dt) {
     const { rail } = this;
+    if (this.#aboard) return this.#onDeck(person, dt);
+    person.deck = null;
     rail.step(dt);
     if (rail.s === null) return;
     this.#visit?.step(dt, rail);
@@ -100,8 +121,23 @@ export class GuidedBike {
     this.#lookAlong(person, dt);
   }
 
-  /** Where the camera looks when nobody turns it: along the road, or at the view of a rest spot. */
+  #onDeck(person, dt) {
+    const { ferries, boat, place } = this.#aboard;
+    const at = ferries.deck(boat, place);
+    this.k = 0;
+    this.#deck = at;
+    person.pos.set(at.x, at.y, at.z);
+    person.vel.set(0, 0, 0);
+    Object.assign(person, { yaw: at.yaw, speed: 0, mode: at.mode, grounded: true, turn: 0, surface: "timber", deck: at });
+    if (this.#boarded) {
+      this.#boarded = false;
+      this.faceRoad(person);
+    } else this.#turnAlong(person, dt, ferries.turned(boat));
+  }
+
+  /** Where the camera looks when nobody turns it: along the road, over the rail of the ferry, or at the view of a rest spot. */
   get #ahead() {
+    if (this.#aboard) return this.#deck.ahead;
     const visit = this.#visit;
     return visit && this.k < 1 && !visit.leaving ? visit.view : this.rail.yaw + this.side;
   }
@@ -113,9 +149,14 @@ export class GuidedBike {
       this.faceRoad(person);
       return;
     }
+    this.#turnAlong(person, dt, rail.turned);
+  }
+
+  /** The view turns along with what carries me, and swings back a while after I turned it by hand. */
+  #turnAlong(person, dt, turned) {
     const byHand = this.#lastYaw !== null && Math.abs(wrapAngle(person.camYaw - this.#lastYaw)) > 0.002;
     this.#still = byHand ? 0 : this.#still + dt;
-    person.camYaw += rail.turned;
+    person.camYaw += turned;
     if (this.#still > LOOK_BACK_S) person.camYaw += wrapAngle(this.#ahead - person.camYaw) * (1 - Math.exp(-1.2 * dt));
     this.#lastYaw = person.camYaw;
   }
@@ -128,7 +169,10 @@ export class GuidedBike {
   }
 
   show() {
-    if (this.rail.s !== null) this.rail.place(this.model);
+    if (this.#aboard) {
+      const { ferries, boat, place } = this.#aboard;
+      placeBike(this.model, ferries.bike(boat, place));
+    } else if (this.rail.s !== null) this.rail.place(this.model);
     this.model.lod(this.#world.camera.position.distanceTo(this.object.position));
   }
 }

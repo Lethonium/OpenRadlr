@@ -90,7 +90,9 @@ export class Rail {
     this.speed = damp(this.speed, target.speed, 4, dt);
     // Where the server's rider must be by now; the rest of the gap closes softly.
     const behind = this.way.gap(target.s + target.speed * Math.min(target.age, 2), this.s);
-    this.s = this.way.wrap(this.s + this.speed * dt + behind * (1 - Math.exp(-2.2 * dt)));
+    const goes = this.speed * dt + behind * (1 - Math.exp(-2.2 * dt));
+    // Who is ahead of their place waits for it; nobody who rides rolls backwards.
+    this.s = this.way.wrap(this.s + (target.speed > 0 ? Math.max(0, goes) : goes));
     this.#lane = damp(this.#lane, target.lane, 2.5, dt);
     this.#over = damp(this.#over, 0, 1.5, dt);
     this.#stand(dt);

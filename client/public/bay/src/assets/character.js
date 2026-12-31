@@ -86,8 +86,8 @@ function make(ctx, look0 = {}, kit = null, D = null) { const { backpack = true, 
     update(dt) {
       dt = Math.min(dt, 0.1); const mode = M.key(M.s.mode); object.updateWorldMatrix(true, false); gear?.before(); cap?.before(dt);
       // The origin means something else in every mode: when it jumps with a mode change, the old pose stays where it was in the world.
-      if (seen && mode !== api._mode) { inv.copy(object.matrixWorld).invert().multiply(last).decompose(dp, dq, one); const l = dp.length(), an = 2 * Math.acos(Math.min(1, Math.abs(dq.w))); if (l > 3.2) M.snap(); else if (l > 0.12 || an > 0.2) M.rebase(dp, dq); }
-      last.copy(object.matrixWorld); seen = true; api._mode = mode; const o = M.update(dt); if (cap) { o.fromLocal(); cap.after(dt, o); } handItems(); { const [p, k] = api._look().reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]), d = clamp(p - api._view.own, -1.15, 1.5) * k * smooth(1.3, 0.5, Math.abs(api._view.yaw)); api._aim += (d - api._aim) * (1 - Math.exp(-dt * 14)); }
+      const at = cap?.at ?? object.matrixWorld; if (seen && mode !== api._mode) { inv.copy(at).invert().multiply(last).decompose(dp, dq, one); const l = dp.length(), an = 2 * Math.acos(Math.min(1, Math.abs(dq.w))); if (l > 3.2) M.snap(); else if (l > 0.12 || an > 0.2) M.rebase(dp, dq); }
+      last.copy(at); seen = true; api._mode = mode; const o = M.update(dt); if (cap) { o.fromLocal(); cap.after(dt, o); } handItems(); { const [p, k] = api._look().reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]), d = clamp(p - api._view.own, -1.15, 1.5) * k * smooth(1.3, 0.5, Math.abs(api._view.yaw)); api._aim += (d - api._aim) * (1 - Math.exp(-dt * 14)); }
       const w = M.w.swim + M.w.tread + M.w.dredge, wet = U.uWet; wet.value += ((w > 0.5 ? 0.9 : 0) - wet.value) * (1 - Math.exp(-dt * (w > 0.5 ? 3 : kit?.dry ?? 0.04)));
       if (cap) cap.carry(bones, o); else { bones[0].position.copy(o.hip); for (let i = 0; i < NB; i++) bones[i].quaternion.copy(o.L[i]); } gear?.after(dt);
       const p = M.pad; paddle.visible = p.w > 0.55; if (paddle.visible) { paddle.position.copy(p.grip); paddle.quaternion.copy(p.q); }

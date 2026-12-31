@@ -109,8 +109,10 @@ export class World {
     const paddled = ({ color, x, z, yaw }) => Object.assign(new Boat(createCanoe(this.ctx, { color }), x, z, yaw), { board: 'takeKayak', leave: 'leaveKayak' });
     this.boats = [paddled(kayak), new Catamaran(createCatamaran(this.ctx), catamaran.x, catamaran.z, catamaran.yaw, this.wind), paddled(KAYAK), paddled(COVE_KAYAK), paddled(HARBOUR_KAYAK), paddled(BIRD_KAYAK)];
     for (const b of this.boats) this.scene.add(b.object);
-    this.water.setBoats?.(this.boats.map((b) => ({ object: b.object, halfLength: b.halfLength, halfWidth: b.halfWidth, hulls: b.rig?.hulls, hullHalfWidth: b.rig?.hullHalfWidth })));
+    this.afloat();
   }
+  /** Tells the water which hulls lie in it: the boats here, and `more` ({ object, halfLength, halfWidth }). */
+  afloat(more = []) { this.water.setBoats?.([...this.boats, ...more].map((b) => ({ object: b.object, halfLength: b.halfLength, halfWidth: b.halfWidth, hulls: b.rig?.hulls, hullHalfWidth: b.rig?.hullHalfWidth }))); }
 
   /** A figure in the scene: { avatar: 'm' | 'f', jacket, hat: colour or false, backpack }. */
   async makePerson(figure = {}) {
@@ -166,8 +168,9 @@ export class World {
   }
   // Everything that moves by itself is drawn sharp by the temporal upscaling: tell it where those things are.
   movers() {
-    const P = this.player, body = { half: box(0.55, 1.1, 0.55), centre: box(0, 1.02, 0) };
-    this.pipe.setMovers([...(P.rig.parts || []).map((m) => ({ ...m, self: true })), { object: P.rig.object, ...body, self: true }, ...this.boats.map((b) => ({ object: b.object, half: box(b.halfWidth + 0.08, 0.5, b.halfLength + 0.08), centre: box(0, 0.22, 0) })), ...this.extraMovers()]);
+    const P = this.player, body = { half: box(0.55, 1.1, 0.55), centre: box(0, 1.02, 0) }, hull = (b) => ({ object: b.object, half: box(b.halfWidth + 0.08, 0.5, b.halfLength + 0.08), centre: box(0, 0.22, 0) }), own = this.boats.filter((b) => b === P.boat); this.ownBoat = P.boat;
+    // Only the first few count (pipeline.js, BODIES): boats that lie at their moorings come last.
+    this.pipe.setMovers([...(P.rig.parts || []).map((m) => ({ ...m, self: true })), { object: P.rig.object, ...body, self: true }, ...own.map(hull), ...this.extraMovers(), ...this.boats.filter((b) => b !== P.boat).map(hull)]);
   }
 
   // --- water and sound -----------------------------------------------------------
@@ -211,7 +214,7 @@ export class World {
 
   // --- one frame -------------------------------------------------------------------
   simulate(dt) {
-    const P = this.player, w = this.wind; this.time += dt; P.step(dt, this.playing ? this.keys : {});
+    const P = this.player, w = this.wind; this.time += dt; this.onStep?.(dt); P.step(dt, this.playing ? this.keys : {}); if (P.boat !== this.ownBoat) this.movers();
     w.step(dt, this.ctx.sky.time); this.ctx.uniforms.uWind.value.set(-w.x, 0, -w.z).multiplyScalar(0.14);
     for (const b of this.bikes) if (!b.rider) b.show(dt);
     for (const b of this.boats) if (!b.rider) { b.step(dt, 0, 0, this); b.pose(dt, this); }

@@ -39,7 +39,7 @@ function setup() {
     url: "ws://test",
     walker: { name: "Ada", routeId: "bay", look: null },
     onStatus: (status) => heard.status.push(status),
-    onRiders: (riders) => (heard.riders = riders),
+    onRiders: (riders, ferryS) => Object.assign(heard, { riders, ferryS }),
     onWalkers: (walkers) => (heard.walkers = walkers),
     createSocket: () => sockets[sockets.push(new FakeSocket()) - 1],
     setTimer: (run) => timers.push(run),
@@ -155,4 +155,13 @@ test("the next step brings them back", () => {
   join();
   assert.equal(sockets.length, 2);
   assert.equal(heard.status.at(-1), "joined");
+});
+
+test("a walker hears where the ferries are, and nothing on a map without one", () => {
+  const { sockets, heard, join } = setup();
+  join();
+  sockets[0].receive({ type: "state", riders: [], ferry: 212.4 });
+  assert.equal(heard.ferryS, 212.4);
+  sockets[0].receive({ type: "state", riders: [] });
+  assert.equal(heard.ferryS, null);
 });

@@ -148,6 +148,18 @@ export class RidePause {
     return timerRuns ? ["pauseTimer"] : [];
   }
 
+  /**
+   * What the server has to hear once it is back after a lost connection: what was sent meanwhile never arrived. The
+   * ferry is its own matter, and ends by itself also for who comes back as a new rider.
+   * @param {{parked?: boolean, ferry?: object}} rider me in the server's first state
+   * @returns {"park" | "unpark" | null}
+   */
+  resync({ parked = false, ferry }) {
+    if (ferry || this.crossing) return null;
+    if (this.state === "parked") return "park";
+    return parked ? "unpark" : null;
+  }
+
   #park(now) {
     this.pausedAt = now;
     this.state = "parked";

@@ -23,7 +23,7 @@ export class WalkLink {
 
   /**
    * @param {{url: string, walker: {name: string, routeId: string, look?: string | null},
-   *   onStatus: (status: "joined" | "lost" | "refused" | "away", text?: string) => void, onRiders: (riders: object[]) => void, onWalkers: (walkers: object[]) => void,
+   *   onStatus: (status: "joined" | "lost" | "refused" | "away", text?: string) => void, onRiders: (riders: object[], ferryS: number | null) => void, onWalkers: (walkers: object[]) => void,
    *   createSocket?: (url: string) => WebSocket, setTimer?: Function, clearTimer?: Function}} options
    */
   constructor({ url, walker, onStatus, onRiders, onWalkers, createSocket = (u) => new WebSocket(u), setTimer = (fn, ms) => globalThis.setTimeout(fn, ms), clearTimer = (id) => globalThis.clearTimeout(id) }) {
@@ -58,7 +58,7 @@ export class WalkLink {
         this.onStatus("joined");
         break;
       case "state":
-        this.onRiders(message.riders);
+        this.onRiders(message.riders, message.ferry ?? null);
         break;
       case "walkers":
         this.onWalkers(message.walkers);
