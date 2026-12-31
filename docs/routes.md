@@ -182,16 +182,22 @@ that your server reads (`OPENRADLR_ROUTES_DIR`).
 
 Six routes lie on the islands round the bay and share the map `bay-island`:
 
-- *The Bay*: 3.6 km, the footpaths round the bay itself.
-- *The Climb*: 14.3 km a lap, 280 m up, from the fishing port to the summit and back.
-- *Over the Bridge*: 5.7 km, from the port over the high bridge into the bay and back.
+- *The Bay*: 3.7 km, the footpaths round the bay itself, with a boardwalk round
+  its islet and one round its outer point.
+- *The Climb*: 14.8 km a lap, 290 m up, from the fishing port's quay to the summit,
+  once round it, and back.
+- *Over the Bridge*: 5.8 km, from the port over the high bridge into the bay and back.
 - *Forest Round*: 4.3 km, 76 m up, once round Forest Island.
 - *Beach Round*: 7.1 km, 68 m up, once round Beach Island from its harbour.
-- *Island Hopping*: 20.8 km, 365 m up, from the port over the high bridge, the
+- *Island Hopping*: 20.9 km, 365 m up, from the port over the high bridge, the
   timber bridge and the two stone bridges, round Beach Island and home.
 
 The files and the map come from `make bay-routes`; the islands have their own
 engine (`client/public/bay/`), which draws nothing from the map's `terrain`.
+No route turns on the spot: where one ends, its way goes round in a loop of its
+own, ridden left round so that nobody crosses who comes the other way
+(`client/public/bay/src/island/loops.js` on the climb, two boardwalks in
+`client/public/bay/src/worlds/bay/decks.js` in the bay).
 They have no Low graphics: a computer on Low draws them at Medium, and a touch
 screen always gets the drawing made for phones and tablets.
 

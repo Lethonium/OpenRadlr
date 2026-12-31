@@ -58,7 +58,7 @@ const metresTo = ({ x, z }) => LAP.metresTo((p) => p.x === x && p.z === z), exac
 /**
  * Metres to where it turns from one road onto another: `fork` below the village, `beach`, `south` onto the lane, `landing` on Forest Island, its `cove`, the
  * gorge's `mouth`, `tail` onto the lane with the stone bridges, `isle` on Beach Island and `isleHome` where it leaves that again, and home: `tailHome`,
- * `mouthHome`, `leaves` Forest Island, `home` in the bay again. The rest of the way home is as long as the way out.
+ * `mouthHome`, `leaves` Forest Island, `home` in the bay again. The rest of the way home is the way out the other way round, but for the way down to the quay.
  */
 export const HOPPING_LOOP = Object.freeze({
   length: LAP.length, fork: metresTo(TO_BEACH.find(({ s }, i) => i && s < TO_BEACH[i - 1].s)), beach: metresTo(shore[0]) - BEACH_CORNER, south: metresTo(LANE[0]) - CORNER, landing: metresTo(west[0]) - CORNER,
