@@ -297,7 +297,7 @@ before it, and the connection is closed: an open page in the background would ho
 A map file can have `ferries` (#337): two piers, and the boats' way between them. On such a map two boats go to and
 fro by the time of day alone, so nobody has to send where they are. `state.ferry` is the server's clock as seconds
 into the round (0 to 600, one decimal), and the rest is fixed: a round is 600 s, both sides have a departure at 0 and at
-300 s, a crossing takes 200 s and a boat lies in harbour for 100 s. At 0 boat 0 leaves side 0 (the first of the file's
+300 s, a crossing takes 200 s (the first and last 30 s of it slower, evenly up and down) and a boat lies in harbour for 100 s. At 0 boat 0 leaves side 0 (the first of the file's
 `ends`) and boat 1 leaves side 1; at 300 s it is the other way round.
 
 A pier is a road that only starts where the riders' `turn` says so: `turn` with the edge `<ferry id>:<place>` (for example

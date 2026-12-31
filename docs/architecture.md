@@ -183,7 +183,7 @@ A second world beside the island, with an engine and a Three.js of its own
 | --- | --- |
 | `client/public/bay/src/` | The engine: ground, sea, plants, buildings, boats and people (`worlds/`), the map of islands in squares that load around you (`island/`), drawing for computers (`core/pipeline.js`) and for phones and tablets (`core/lean.js`). It came as finished code in a style of its own, is not linted and never imports from `js/` |
 | `client/public/bay/ground/` | Computed ground files. `tools/bay-*.mjs` make them and the routes from the ways in `island/` (`make bay-ground`, `make bay-routes`); tests fail when they are out of date |
-| `client/public/js/bay/` | Ours, and the only way in (checked by `client/layering.mjs`). `bayView.js` stands in for `View3D` during a ride; `walk.js` is the walk without a trainer, with `walkLink.js` as its line to the server; `people.js` shows everybody else; `ways.js` knows each route's way |
+| `client/public/js/bay/` | Ours, and the only way in (checked by `client/layering.mjs`). `bayView.js` stands in for `View3D` during a ride; `walk.js` is the walk without a trainer, with `walkLink.js` as its line to the server; `people.js` shows everybody else; `ways.js` knows each route's way; `ferry.js` sails the two boats and knows the places on their decks ([ADR 0062](adr/0062-a-ferry-is-a-road-one-cannot-ride.md)) |
 
 On the server a walker is no rider: the game core (`game.rs`) keeps walkers beside the simulation and passes on where they say they are
 ([protocol](protocol.md#people-on-foot)).

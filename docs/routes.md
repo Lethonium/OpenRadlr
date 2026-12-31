@@ -264,6 +264,19 @@ road's own length (the route's stretch is a little shorter where it rounds a
 corner). Routes on one map share a road where their walks name the same
 `edge`. Both kinds of file come from the generator.
 
+### Ferries
+
+A map can have `ferries` ([ADR 0062](adr/0062-a-ferry-is-a-road-one-cannot-ride.md)); today that is the bay's islands.
+Each has an `id`, a `name`, two `ends` and two `lines`:
+
+| Field | Meaning |
+| --- | --- |
+| `ends[].place` | The junction where the pier begins. The pier's road is called `<ferry id>:<place>` and is only ever picked, never the way on. |
+| `ends[].onto` | The road riders take after landing unless they pick another. |
+| `ends[].pier` | The pier's points `[x, y, elevation]`, from the junction to where the boat lies. |
+| `ends[].shared` | The first metres of the pier that run along `onto`: riders turn that far before the junction. |
+| `lines` | The boats' way over the sea, `[x, y]`: from the first end to the second, and back. |
+
 ### The bundled map
 
 `tools/valley-map.mjs` builds the bundled map terrain first, from its seed:
