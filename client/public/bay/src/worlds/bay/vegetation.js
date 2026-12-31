@@ -31,6 +31,8 @@ export async function createWorld(ctx, { parts } = {}) {
   let n = 0, qx = 0, qz = 0, qr = 0; const count = (t) => { if (Math.hypot(t.x - qx, t.z - qz) < qr) n++; };
   const update = (dt = 0) => { ctx.camera.updateMatrixWorld(); cam.setFromMatrixPosition(ctx.camera.matrixWorld); P.uFr.value = ctx.pipeline?.taa ? ctx.pipeline.frameN % 32 : 0; near.levels.update(dt); far.levels.update(dt); cacti.levels.update(dt); const v = ctx.view || 0; if (!covers[v]) object.add((covers[v] = new GroundCover(ctx, C, sow)).object); for (let i = 0; i < covers.length; i++) covers[i].object.visible = i === v; covers[v].update(cam); air.update(cam, treesNear(cam.x, cam.z, 20)); };
   const treesNear = (x, z, R = 25) => { n = 0; qx = x; qz = z; qr = R; tile.near(x, z, R, count); for (const land of lands.values()) land.tile.near(x, z, R, count); return clamp(n / (R * R * 0.032)); };
+  /** Whether one of the trees around a place answers yes. */
+  const someTree = (x, z, R, asks) => { if (tile.near(x, z, R, asks)) return true; for (const land of lands.values()) if (land.tile.near(x, z, R, asks)) return true; return false; };
   // Another area gets its plants from the same shapes and pictures. The ground around the camera is sown by whoever owns it.
   function* grow(id, layout, field, { trees, shrubs }) {
     const near2 = yield* moreWood(ctx, trees, near, P, D); yield; const far2 = yield* farWood(ctx, trees, shrubs, pictures, D, SHRUB_NEAR); yield;
@@ -38,5 +40,5 @@ export async function createWorld(ctx, { parts } = {}) {
     const change = (on) => { if (on) lands.set(id, land); else lands.delete(id); for (const c of covers) c?.forget(areaOf(id), HALF); };
     return { object: group, setOn(on) { if ((lands.get(id) === land) !== on) change(on); }, update(dt) { near2.levels.update(dt); far2.levels.update(dt); }, dispose() { if (lands.get(id) === land) change(false); near2.dispose(); far2.dispose(); } };
   }
-  return { object, grow, distant: (list) => distantWood(ctx, list, pictures), colliders: trunks(trees), update, trees, shrubs: plan.shrubs, treesNear, subjects: S, dispose() { near.dispose(); far.dispose(); cacti.dispose(); for (const c of covers) c.dispose(); air.dispose(); } };
+  return { object, grow, distant: (list) => distantWood(ctx, list, pictures), colliders: trunks(trees), update, trees, shrubs: plan.shrubs, treesNear, someTree, subjects: S, dispose() { near.dispose(); far.dispose(); cacti.dispose(); for (const c of covers) c.dispose(); air.dispose(); } };
 }

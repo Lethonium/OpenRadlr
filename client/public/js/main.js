@@ -724,7 +724,7 @@ function createRideView(scene, level, signal, screen, startM = 0) {
     // Between two routes one rides a road of its own (followMyRoad): the view begins where I left the last route, and is told next.
     const last = isBayRoute(app.route.id) ? null : app.routes.get(app.lastOnRoute?.routeId);
     const route = last ?? app.route;
-    const view = new bayRide.BayView($("world-wrap"), { scene, route, routes: routesOf(app.info), startM: last ? app.lastOnRoute.distanceM : startM, quality: level, touch: touchScreen(), look: myLookCode() ?? encodeLook(currentLook()), volume: appVolume, onStep: (id, share) => screen.build(id, share), onRestored: () => rebuildRideWorld(), frameLimit: activeFrameLimit });
+    const view = new bayRide.BayView($("world-wrap"), { scene, route, routes: routesOf(app.info), startM: last ? app.lastOnRoute.distanceM : startM, quality: level, touch: touchScreen(), look: myLookCode() ?? encodeLook(currentLook()), volume: appVolume, onStep: (id, share) => screen.build(id, share), onRestored: () => rebuildRideWorld(), reducedMotion: prefersReducedMotion(), frameLimit: activeFrameLimit });
     signal.addEventListener("abort", () => view.dispose());
     return view;
   }

@@ -8,17 +8,19 @@ import { World, LEFT } from "../../bay/src/world.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
 import { figureOf } from "./figure.js";
 import { ownBikesLoaded } from "./bikes.js";
+import { DroneCamera } from "./droneCamera.js";
+import { droneSight } from "./droneSight.js";
 import { GuidedBike } from "./guidedBike.js";
 import { keepSound } from "./keepSound.js";
 import { People } from "./people.js";
 import { startSteps } from "./startSteps.js";
 import { wayAlong, wayOf } from "./ways.js";
 
-/** The ride's cameras: distance (metres), pitch and turn from straight behind (radians). */
+/** The ride's cameras: distance (metres), pitch and turn from straight behind (radians); one that `flies` finds its own place (droneCamera.js). */
 const CAMERAS = Object.freeze({
   chase: { dist: 4.4, pitch: -0.12, side: 0 },
   close: { dist: 2.9, pitch: -0.12, side: 0 },
-  drone: { dist: 13, pitch: -0.55, side: 0 },
+  drone: { dist: 4.4, pitch: -0.12, side: 0, flies: true },
   side: { dist: 5, pitch: -0.12, side: 1.45 },
   pov: { dist: 4.4, pitch: -0.12, side: 0, firstPerson: true },
 });
@@ -34,6 +36,7 @@ export class BayView {
   #world = null;
   #people = null;
   #bike = null;
+  #drone = null;
   #walkers = [];
   #look = null;
   #size = "";
@@ -52,8 +55,9 @@ export class BayView {
 
   /**
    * @param {HTMLElement} wrap the box to fill, with our own canvas (`#world3d`) and labels in it
-   * @param {{scene: object | null, route: object, routes?: {id: string, length_m: number}[], quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean, onRestored?: () => void, frameLimit?: () => number | null}} options
+   * @param {{scene: object | null, route: object, routes?: {id: string, length_m: number}[], quality: string, touch: boolean, startM?: number, look?: string | null, volume: () => {muted: boolean, level: number}, onStep?: (id: string, share: number) => void, steady?: boolean, reducedMotion?: boolean, onRestored?: () => void, frameLimit?: () => number | null}} options
    *   startM: where on the route the ride begins; steady: draws every refresh at the level's own resolution, for the performance bench;
+   *   reducedMotion: the drone keeps its place instead of drifting;
    *   onRestored: the graphics chip was away and came back empty, so the world has to be built again;
    *   frameLimit: the frame rate the ride's loop is held at now (Max frame rate), null for none
    */
@@ -104,6 +108,7 @@ export class BayView {
     this.#people.setWalkers(this.#walkers);
     this.#bike = new GuidedBike(world, this.#figure, this.#way);
     this.#bike.mount(world.player);
+    this.#drone = new DroneCamera({ ...droneSight(world), still: this.#options.reducedMotion });
     this.setTimeMode(this.timeMode);
     this.setCameraMode(this.camera.mode);
     // A graphics chip taken away in the background comes back empty, and the shapes' own copies are gone.
@@ -204,11 +209,26 @@ export class BayView {
   setCameraMode(mode) {
     this.camera.mode = mode;
     if (!this.#bike) return;
-    const { dist, pitch, side, firstPerson = false } = CAMERAS[mode] ?? CAMERAS.chase;
+    const { dist, pitch, side, firstPerson = false, flies = false } = CAMERAS[mode] ?? CAMERAS.chase;
     const person = this.#world.player;
+    if (!flies) person.pilot = null;
+    else if (!person.pilot) this.#launch(person);
     Object.assign(person, { dist, camPitch: pitch, fp: firstPerson });
     this.#bike.side = side;
     this.#bike.faceRoad(person);
+  }
+
+  /** The drone takes over: it climbs from behind the rider, or is up there at once when the ride begins or motion is reduced. */
+  #launch(person) {
+    if (this.#drawn && !person.fp && !this.#options.reducedMotion) this.#drone.takeOff(this.#world.camera.position);
+    else this.#drone.land();
+    person.pilot = {
+      fly: (camera, dt) => {
+        this.#drone.update(this.#bike.rail.whereabouts, dt);
+        camera.position.copy(this.#drone.eye);
+        camera.lookAt(this.#drone.target.x, this.#drone.target.y, this.#drone.target.z);
+      },
+    };
   }
 
   setMyLook(look) {

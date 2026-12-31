@@ -123,6 +123,17 @@ export class Rail {
     if (dt) this.#yawRate = damp(this.#yawRate, this.turned / dt, 6, dt);
   }
 
+  /** Where I am, and where the way takes me at this speed, for a camera that flies along. */
+  get whereabouts() {
+    const { x, y, z, yaw, speed, way, s } = this;
+    const ahead = (seconds) => {
+      const at = way.wrap(s + speed * seconds);
+      const place = way.placeAt(at);
+      return { x: place.x, y: way.heightAt(at), z: place.z };
+    };
+    return { x, y, z, yaw, speed, ahead };
+  }
+
   #turn(dt) {
     const v = this.speed;
     const settle = dt || 1;
