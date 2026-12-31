@@ -1000,6 +1000,9 @@ impl IdService {
 
     /// Newest account-wide ride summaries, deduplicated by ride id, excluding deleted rides.
     pub fn api_rides(&self, account: &Account, limit: usize, before: Option<i64>) -> Result<Value> {
+        if limit == 0 {
+            return Err(IdError::BadRequest("bad_limit"));
+        }
         let deleted: HashSet<String> = self.store.account_deleted_ride_ids(&account.id)?.into_iter().collect();
         let mut copies: HashMap<String, (i64, String, Value)> = HashMap::new();
         for row in self.store.account_rides(&account.id)? {
