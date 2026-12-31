@@ -29,6 +29,15 @@ test("between two messages the bike rides on at its speed", () => {
   assert.ok(Math.abs(r.s - 108) < 1, `at ${r.s}`);
 });
 
+test("a camera is told where the way takes the bike, also over the end of a lap", () => {
+  const r = told({ s: LOOP_LENGTH - 4 });
+  r.speed = 8;
+  const { x, z, ahead } = r.whereabouts;
+  assert.deepEqual([x, z], [r.x, r.z]);
+  const place = placeAt(4);
+  assert.ok(Math.hypot(ahead(1).x - place.x, ahead(1).z - place.z) < 0.1);
+});
+
 test("small differences are ridden out, not jumped", () => {
   const r = told();
   r.jumped = false;
