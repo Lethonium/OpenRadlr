@@ -3,6 +3,7 @@
  * up) and on it everybody and everything that can be taken.
  */
 import { WALK_PICTURES } from "../view/bayPreview.js";
+import { drawFerry } from "../view/ferryView.js";
 
 const INK = "#26303a";
 
@@ -24,6 +25,9 @@ export function onMap(area, { x, z }, size) {
   const share = (metres) => Math.min(1 - EDGE, Math.max(EDGE, metres / area.size + 0.5)) * size;
   return [share(x - area.x), share(z - area.z)];
 }
+
+/** The same for what may run out over the map's edge. */
+const overTheMap = (area, { x, z }, size) => ({ x: ((x - area.x) / area.size + 0.5) * size, y: ((z - area.z) / area.size + 0.5) * size });
 
 /** Whether a place is on the land of `area`. */
 export const inside = (area, { x, z }) => Math.max(Math.abs(x - area.x), Math.abs(z - area.z)) <= area.size / 2;
@@ -72,10 +76,11 @@ function drawName(g, size, [x, z], name) {
 
 /**
  * An arrow for me, dots for everybody else (small grey ones for bots), small marks for what can be taken, and the name
- * of the one that was tapped (`named`). `area`: the land the map shows.
+ * of the one that was tapped (`named`), and under them the ferry (ferryMarks.js). `area`: the land the map shows.
  */
-export function drawPlaces(g, size, area, { me, others = [], things = [], named = null }) {
+export function drawPlaces(g, size, area, { me, others = [], things = [], named = null, ferry = null }) {
   const unit = size / 100;
+  if (ferry) drawFerry(g, ferry, ({ x, y }) => overTheMap(area, { x, z: -y }, size), size / (g.canvas.clientWidth || size));
   const dot = (place, colour, r) => {
     g.beginPath();
     g.arc(...onMap(area, place, size), r, 0, 7);

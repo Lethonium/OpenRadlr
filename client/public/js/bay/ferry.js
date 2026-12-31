@@ -4,7 +4,7 @@
  */
 import * as THREE from "../../bay/lib/three.module.min.js";
 import { DECK_Y, RACK, SEATS } from "../../bay/src/worlds/bay/boats-ship.js";
-import { boatPose, ferryLines } from "../ride/ferryMarks.js";
+import { boatPose, ferryLines, ferryMarks } from "../ride/ferryMarks.js";
 import { BOATS, ROUND_S } from "../ride/ferryTimetable.js";
 import { pierLane, wayAlong } from "./ways.js";
 
@@ -66,6 +66,7 @@ export function inQueue(ferries, { ferry, lane }, s) {
 
 export class Ferries {
   #world;
+  #network;
   #lines;
   #boats;
   #ways = new Map();
@@ -78,6 +79,7 @@ export class Ferries {
   /** @param {object} world the bay (bay/src/world.js), built @param {import("../route/network.js").RoadNetwork} network a map with a ferry */
   constructor(world, network) {
     this.#world = world;
+    this.#network = network;
     const [ferry] = network.ferries;
     const { ends } = ferry;
     this.#lines = ferryLines(ferry);
@@ -134,6 +136,11 @@ export class Ferries {
     object.rotation.set(PITCH * Math.sin(t * 0.8), yaw, ROLL * Math.sin(t * 1.1), "YXZ");
     object.updateMatrixWorld(true);
     boat.ship.update(dt);
+  }
+
+  /** The ferry for a map (view/ferryView.js), the boats where they are drawn. */
+  get marks() {
+    return ferryMarks(this.#network, this.#clock);
   }
 
   /** How much a boat turned in this step (radians), for a camera that turns along. */

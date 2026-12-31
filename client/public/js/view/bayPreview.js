@@ -1,6 +1,7 @@
 /** The start menu's map for the bay's island: a picture of its real ground with the route on it. */
 import { prepareCanvas } from "./canvas.js";
 import { MAP_COLORS, mapFrame } from "./mapPreview.js";
+import { drawFerry } from "./ferryView.js";
 
 /** The picture's edge in bay metres; the bay's middle is its middle. */
 export const PICTURE_M = 1180;
@@ -54,15 +55,22 @@ export function pictureFrame(points, width, height, picture = BAY) {
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{ route: object, picture: HTMLImageElement | null }} options picture: null until it is loaded
+ * @param {{ route: object, picture: HTMLImageElement | null, ferry?: object | null }} options picture: null until it is loaded; ferry: from ferryMarks.js
  */
-export function drawBayPreview(canvas, { route, picture }) {
+export function drawBayPreview(canvas, { route, picture, ferry = null }) {
   const { ctx, width, height } = prepareCanvas(canvas);
   const points = loopPoints(route);
   const { x, y, size, toScreen } = pictureFrame(points, width, height, pictureOf(route.id));
   ctx.fillStyle = "#1d5a86";
   ctx.fillRect(0, 0, width, height);
   if (picture) ctx.drawImage(picture, x, y, size, size);
+  if (ferry) {
+    const project = ({ x: px, y: py }) => {
+      const [sx, sy] = toScreen(px, -py);
+      return { x: sx, y: sy };
+    };
+    drawFerry(ctx, ferry, project);
+  }
   ctx.beginPath();
   points.forEach(([px, pz], i) => (i === 0 ? ctx.moveTo(...toScreen(px, pz)) : ctx.lineTo(...toScreen(px, pz))));
   ctx.closePath();

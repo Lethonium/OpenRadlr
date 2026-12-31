@@ -313,7 +313,7 @@ export class Walk {
     const free = (list, kind) => list.filter((thing) => !thing.rider).map((thing) => ({ x: thing.pos.x, z: thing.pos.z, kind: kind ?? (thing.sits === "helm" ? "sail" : "kayak") }));
     const others = this.#onMap();
     const things = [...free(world.boats), ...free(world.bikes, "bike")].filter((thing) => !view.zoomed || inside(view.area, thing));
-    drawPlaces(g, size, view.area, { me: { x: pos.x, z: pos.z, yaw: camYaw }, others, things, named: others.includes(this.#named) ? this.#named : null });
+    drawPlaces(g, size, view.area, { me: { x: pos.x, z: pos.z, yaw: camYaw }, others, things, named: others.includes(this.#named) ? this.#named : null, ferry: this.#people.ferries?.marks });
   }
 
   dispose() {

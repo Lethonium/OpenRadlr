@@ -112,6 +112,7 @@ import { backAction } from "./input/back.js";
 import { createPanelStack } from "./input/panelStack.js";
 import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, TURN_SETTLE_M, junctionAhead, leadsOnto, offRouteRoad, stepOption } from "./ride/junction.js";
 import { FerryPlan, ferryAhead, onFerry, pierRoutes } from "./ride/ferryPlan.js";
+import { ferryMarks } from "./ride/ferryMarks.js";
 import { untilDeparture, untilLanding } from "./ride/ferryTimetable.js";
 import { continueAllowed, deleteIndexedDb, indexedDbStore, unfinishedLabel } from "./ride/rideAutosave.js";
 import { backToMenuWarning, createFinishController } from "./ride/finishController.js";
@@ -2023,7 +2024,7 @@ function initMenuStage() {
     $("menu-profile").hidden = !route;
     // Docked in the corner, the map points at the picked route; with none (Workout, Studio) it is an empty box.
     $("menu-map").hidden = !route && $("setup").classList.contains("map-docked");
-    if (isBayRoute(route?.id)) drawBayPreview($("menu-map"), { route, picture: bayPicture(pictureOf(route.id)) });
+    if (isBayRoute(route?.id)) drawBayPreview($("menu-map"), { route, picture: bayPicture(pictureOf(route.id)), ferry: shown.network && ferryMarks(roadNetworkOf(shown.network), null) });
     else drawMapPreview($("menu-map"), { routes, selectedId: route?.id ?? null, network: shown.network ?? null, biome: app.biome, timeMode: app.timeMode });
     if (route) drawProfile($("menu-profile"), { route, riders: [], myId: null, colors: themeColors() });
   };
@@ -9367,7 +9368,7 @@ function frame() {
 
   if (placeMinimap(time) && time - app.minimapAt >= MINIMAP_EVERY_S) {
     app.minimapAt = time;
-    drawMinimap($("minimap"), { route: app.route, riders, myId: app.riderId, colors });
+    drawMinimap($("minimap"), { route: app.route, riders, myId: app.riderId, colors, crossing: me?.ferry ? ferryMarks(app.network, ferryRoundS()) : null });
   }
   // Only the canvases of the visible layout are drawn.
   const layout = app.layout;

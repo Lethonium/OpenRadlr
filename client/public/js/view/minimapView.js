@@ -1,5 +1,6 @@
 import { soloRiders, vehicleMarkers } from "../ride/vehicle.js";
 import { prepareCanvas, riderColor } from "./canvas.js";
+import { drawFerry } from "./ferryView.js";
 
 /** Top-down map of the route with all riders. */
 
@@ -26,6 +27,17 @@ export function minimapTransform(bounds, width, height, padding = 12) {
   });
 }
 
+/** What the mini map shows: my route, and on the ferry its way across too (`crossing`, from ferryMarks.js). */
+export function minimapBounds(route, crossing) {
+  if (!crossing) return route.bounds;
+  const { minX, maxX, minY, maxY } = route.bounds;
+  const [xs, ys] = [0, 1].map((axis) => crossing.lines.flat().map((point) => point[axis]));
+  return { minX: Math.min(minX, ...xs), maxX: Math.max(maxX, ...xs), minY: Math.min(minY, ...ys), maxY: Math.max(maxY, ...ys) };
+}
+
+/** Where a rider's dot is: on board with the boat, else on the route. */
+export const minimapPlace = ({ distance, ferry }, route, crossing) => crossing?.boats[ferry?.boat] ?? route.positionAt(distance);
+
 /**
  * Dots for the minimap, mine last: each solo rider, and one larger dot per
  * vehicle at its captain with the vehicle's label.
@@ -43,8 +55,8 @@ export function drawMinimap(canvas, view) {
 }
 
 /** The minimap on a prepared 2D context of `width` × `height` CSS pixels. */
-export function paintMinimap(ctx, width, height, { route, riders, myId, colors }) {
-  const project = minimapTransform(route.bounds, width, height);
+export function paintMinimap(ctx, width, height, { route, riders, myId, colors, crossing = null }) {
+  const project = minimapTransform(minimapBounds(route, crossing), width, height);
 
   ctx.beginPath();
   route.nodes.forEach((node, index) => {
@@ -58,12 +70,15 @@ export function paintMinimap(ctx, width, height, { route, riders, myId, colors }
   ctx.lineJoin = "round";
   ctx.stroke();
 
-  const start = project(route.positionAt(0));
-  ctx.fillStyle = colors.text;
-  ctx.fillRect(start.x - 1, start.y - 6, 2, 12);
+  if (crossing) drawFerry(ctx, crossing, project);
+  else {
+    const start = project(route.positionAt(0));
+    ctx.fillStyle = colors.text;
+    ctx.fillRect(start.x - 1, start.y - 6, 2, 12);
+  }
 
   for (const { rider, radius, label, mine } of minimapDots(riders, myId)) {
-    const p = project(route.positionAt(rider.distance));
+    const p = project(minimapPlace(rider, route, crossing));
     ctx.beginPath();
     ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
     ctx.fillStyle = riderColor(rider, myId, colors);
