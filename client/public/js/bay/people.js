@@ -7,6 +7,8 @@ import { EMOTES } from "../../bay/src/emotes.js";
 import { bikeKey, makeBike } from "./bikes.js";
 import { figureOf } from "./figure.js";
 import { Rail, groundOf } from "./rail.js";
+import { restSpot } from "./restSpots.js";
+import { RestVisit } from "./restVisit.js";
 import { shownMode, Trail } from "./roam.js";
 import { wayOf } from "./ways.js";
 
@@ -21,7 +23,7 @@ const LATE_S = 0.22;
 const MEET_M = 40;
 const WHEEL_M = 0.345;
 const KAYAK = "#2a6fb0";
-const HEAD_M = { swim: 0.7, tread: 0.7, paddle: 1.5, sail: 2.3 };
+const HEAD_M = { sit: 1.25, swim: 0.7, tread: 0.7, paddle: 1.5, sail: 2.3 };
 const _head = new THREE.Vector3();
 
 export class People {
@@ -71,14 +73,24 @@ export class People {
     for (const rider of here) {
       if (rider.id === myId) continue;
       const way = on(rider);
+      const known = this.#others.has(`r${rider.id}`);
       const other = this.#other(`r${rider.id}`, "ride", rider, seen);
       if (other.rail?.way !== way) other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
       // Nobody reads a bot's cheers, and those for a rider of another app don't arrive.
       Object.assign(other, { id: rider.id, bot: Boolean(rider.is_bot || rider.app) });
       other.rail.tell({ s: (rider.distance * way.length) / (lengths[rider.route] ?? this.#lengths[rider.route] ?? way.length), lane: rider.lane, speed: rider.speed, power: rider.power });
+      this.#rest(other, rider.rest ?? null, !known);
     }
     this.#forget("ride", seen);
     this.counts.riding = here.length;
+  }
+
+  /** Starts or ends a rider's break at a rest spot. @param {boolean} seated whether they were there before we came */
+  #rest(other, rest, seated) {
+    if (rest && restSpot(rest.spot)) {
+      if (other.visit?.isAt(rest.spot, rest.seat) && !other.visit.leaving) return;
+      other.visit = new RestVisit(rest.spot, rest.seat, { ground: groundOf(this.#world), seated });
+    } else other.visit?.leave(other.rail);
   }
 
   /**
@@ -220,9 +232,12 @@ export class People {
   #move(other, dt) {
     if (other.rail) {
       other.rail.step(dt);
-      other.x = other.rail.x;
-      other.y = other.rail.y;
-      other.z = other.rail.z;
+      other.visit?.step(dt, other.rail);
+      if (other.visit?.done) other.visit = null;
+      const at = other.visit?.on <= 0 ? other.visit : other.rail;
+      other.x = at.x;
+      other.y = at.y;
+      other.z = at.z;
     } else Object.assign(other, other.trail.at(this.#now() / 1000 - LATE_S));
   }
 
@@ -269,9 +284,16 @@ export class People {
     }
     body.bike.object.visible = true;
     body.bike.lod(other.d);
+    if (other.visit?.on <= 0) {
+      other.rail.place(body.bike);
+      const { x, y, z, yaw, mode, speed } = other.visit;
+      body.rig.object.position.set(x, y, z);
+      body.rig.object.rotation.set(0, yaw, 0, "YXZ");
+      return { mode, speed, turn: 0 };
+    }
     if (other.rail) {
       other.rail.place(body.bike, body.rig.object);
-      return { mode: "ride", speed: other.rail.speed, turn: 0, ride: { ...other.rail.state, fit: body.bike.fit } };
+      return { mode: "ride", speed: other.rail.speed, turn: 0, ride: { ...other.rail.state, on: other.visit?.on ?? 1, fit: body.bike.fit } };
     }
     // Only their place and speed are known.
     const wheel = (other.wheel ??= { roll: 0, crank: 0 });
@@ -324,7 +346,7 @@ export class People {
       other.label.textContent = other.name;
       this.#labels.append(other.label);
     }
-    const p = _head.set(other.x, other.y + (HEAD_M[other.rail ? "" : other.mode] ?? 2.15), other.z).project(this.#world.camera);
+    const p = _head.set(other.x, other.y + (HEAD_M[other.rail ? (other.visit?.on <= 0 ? other.visit.mode : "") : other.mode] ?? 2.15), other.z).project(this.#world.camera);
     const away = p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1;
     other.label.hidden = away;
     if (away) return;

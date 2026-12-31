@@ -155,9 +155,9 @@ export class GameConnection extends Emitter {
     this.#send(ClientMessages.workout(exercise, side));
   }
 
-  /** Parks the rider for a pause (#89). */
-  pause() {
-    this.#send(ClientMessages.pause());
+  /** Parks the rider for a pause (#89). @param {string | null} rest the rest spot of a break (#335); without one a resting rider gets up */
+  pause(rest = null) {
+    this.#send(ClientMessages.pause(rest));
   }
 
   resume() {

@@ -6965,7 +6965,7 @@ body.working-out #paddles {
 }
 
 /* Every screen: beside the live pills, one notice at a time (see the phone notices above). */
-.hud-notices:has(#junction:not([hidden])) :is(#race-call, #event-call, #split-toast, #milestone-banner, #marker-banner),
+.hud-notices:has(.junction:not([hidden])) :is(#race-call, #event-call, #split-toast, #milestone-banner, #marker-banner),
 .hud-notices:has(#race-call:not([hidden])) :is(#event-call, #split-toast, #milestone-banner, #marker-banner),
 .hud-notices:has(#event-call:not([hidden])) :is(#split-toast, #milestone-banner, #marker-banner),
 .hud-notices:has(#split-toast:not([hidden])) :is(#milestone-banner, #marker-banner),

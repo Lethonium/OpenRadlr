@@ -66,6 +66,8 @@ import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
 import { RidePause } from "./ride/ridePause.js";
+import { RestPlan } from "./ride/restPlan.js";
+import { restAhead } from "./bay/restSpots.js";
 import { suggestWorkout } from "./ride/suggestWorkout.js";
 import { bindSuggestion } from "./view/suggestionCard.js";
 import { planGoalBoards } from "./ride/goalBoards.js";
@@ -1085,6 +1087,8 @@ const app = {
   /** The pause of this ride (#89), and when (the `now()` clock) its timer stopped. Null in the studio. */
   pause: null,
   pausedFrom: null,
+  /** The break at a rest spot this ride plans (#335). */
+  restPlan: null,
   /** Per rider id: when it was first seen parked, for the animation system to come (#89). */
   parkedSince: new Map(),
   walkers: [],
@@ -4241,6 +4245,8 @@ async function startRide(suggested = null) {
   $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
   app.rideStartedAt = now();
   app.pause = app.studio || app.workout ? null : new RidePause({ autoPause: Boolean(app.profile.autoPause) });
+  app.restPlan = new RestPlan();
+  $("rest-call").hidden = true;
   app.parkedSince = new Map();
   app.exerciseSince = new Map();
 
@@ -4590,10 +4596,14 @@ function startRoad({ simulated, setSimPower }) {
       performPause(app.pause.toggle(time), time);
       renderPause(app.pause, time);
     },
+    takeBreak: () => {
+      if (app.restPlan.toggle()) renderRestCall();
+    },
     closePanels: () => closeTopPanel(),
   };
   app.ride.unbindKeyboard = bindKeyboard(window, app.actions);
   $("pause-ride").addEventListener("click", () => app.actions?.togglePause());
+  $("rest-button").addEventListener("click", () => app.actions?.takeBreak());
   $("lane-left").addEventListener("click", () => app.actions?.laneLeft());
   $("lane-right").addEventListener("click", () => app.actions?.laneRight());
   if (app.trainer instanceof PaddleTrainer) {
@@ -7242,7 +7252,8 @@ function reconnected({ connection, riderId }, lost) {
   $("reconnecting").hidden = true;
   $("disconnected").hidden = true;
   // A pause (or its end) sent while offline never arrived, and a new rider is not parked.
-  if (app.pause) connection[app.pause.state === "parked" ? "pause" : "resume"]();
+  if (app.pause?.state === "parked") connection.pause(app.pause.resting);
+  else if (app.pause) connection.resume();
   // The avatar is parked at the café again (a fresh rider is flagged by the join): say what it is doing.
   resyncWorkout(app.workout, connection);
   // Even a resumed rider may have travelled while the socket was down.
@@ -9131,8 +9142,29 @@ function updatePause(time, me) {
   const race = app.state?.race;
   pause.allowed = !app.vehicleId && !app.state?.event?.entered && !inRace(race, me, app.riderId);
   const left = performPause(pause.update({ now: time, speed: me?.speed ?? 0, power: app.session.freshReading().power || 0, offline: app.offline }), time);
-  if (!left) renderPause(pause, time);
-  return left;
+  if (left) return true;
+  if (me) updateRestPlan(pause, me, time);
+  renderPause(pause, time);
+  return false;
+}
+
+/** Offers the rest spot ahead (#335) and pulls over for it once the rider who chose it is there. */
+function updateRestPlan(pause, me, time) {
+  const free = pause.allowed && pause.state === "riding" && inBay() && (me.route ?? app.route.id) === app.route.id;
+  const ahead = free ? restAhead(app.route.id, { distance: me.distance, length: app.route.length, speed: me.speed }) : null;
+  const spot = app.restPlan.update({ ahead, ridden: app.rideDistance, speed: me.speed });
+  if (spot) performPause(pause.rest(time, spot), time);
+  renderRestCall();
+}
+
+function renderRestCall() {
+  const { offer, chosen } = app.restPlan;
+  // One question at a time: a junction comes first.
+  $("rest-call").hidden = !offer || Boolean(app.junction);
+  if (!offer) return;
+  $("rest-title").textContent = t("junction.title", { place: t(`rest.spot.${offer.spot}`), distance: formatLength(offer.toGo) });
+  $("rest-button").setAttribute("aria-pressed", String(chosen));
+  $("rest-mark").textContent = chosen ? "✓" : "+";
 }
 
 function renderPause(pause, time) {
@@ -9145,7 +9177,8 @@ function renderPause(pause, time) {
   pill.hidden = !paused;
   if (!paused) return;
   const elapsed = formatDuration(time - app.pausedFrom);
-  const status = t("ride.paused", { time: elapsed }) + (pause.state === "parked" ? t("ride.pedalToResume") : "");
+  const what = pause.resting ? t("rest.resting", { place: t(`rest.spot.${pause.resting}`), time: elapsed }) : t("ride.paused", { time: elapsed });
+  const status = pause.gettingUp ? t("rest.back") : what + (pause.state === "parked" ? t("ride.pedalToResume") : "");
   if (pill.textContent !== status) pill.textContent = status;
 }
 
@@ -9167,6 +9200,10 @@ function performPause(actions, time) {
         app.training.held = false;
         break;
       case "park":
+        app.connection?.pause(app.pause.resting);
+        break;
+      case "getUp":
+        // Still parked: everybody sees the rider walk back to the bike.
         app.connection?.pause();
         break;
       case "unpark":

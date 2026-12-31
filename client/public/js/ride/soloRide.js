@@ -49,13 +49,15 @@ export class SoloRide extends Emitter {
     }
   }
 
-  pause() {
+  pause(rest = null) {
     this.rider.parked = true;
+    this.rider.rest = rest ? { spot: rest, seat: 0 } : undefined;
     this.rider.speed = 0;
   }
 
   resume() {
     this.rider.parked = false;
+    this.rider.rest = undefined;
     this.last = this.now();
   }
 

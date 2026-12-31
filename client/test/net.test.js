@@ -28,6 +28,7 @@ test("builds protocol messages", () => {
   assert.deepEqual(ClientMessages.boardVehicle("ABC234"), { type: "board_vehicle", code: "ABC234" });
   assert.deepEqual(ClientMessages.leaveVehicle(), { type: "leave_vehicle" });
   assert.deepEqual(ClientMessages.pause(), { type: "pause" });
+  assert.deepEqual(ClientMessages.pause("summit"), { type: "pause", rest: "summit" });
   assert.deepEqual(ClientMessages.stay(), { type: "stay" });
   assert.deepEqual(ClientMessages.resume(), { type: "resume" });
   assert.deepEqual(ClientMessages.joinRace(), { type: "join_race" });

@@ -9,10 +9,14 @@
  *
  * `update()` is called every HUD tick and `toggle()` by the pause button; both
  * return the actions the caller must perform, in order: "pauseTimer",
- * "resumeTimer", "park", "unpark" (the server's pause / resume) and "leave"
- * (paused for too long). Auto-pause looks at speed only, so rolling downhill
+ * "resumeTimer", "park", "getUp", "unpark" (the server's pause / resume) and
+ * "leave" (paused for too long). Auto-pause looks at speed only, so rolling downhill
  * without pedalling is riding. It also waits until the rider has moved once,
  * so standing at the start of a ride or right after a resume is no stop.
+ *
+ * A break at a rest spot (#335, `rest()`) is a parked pause with a place. To
+ * ride on, the rider first walks back to the bike: "getUp" comes at once, and
+ * the ride resumes `getUpS` later.
  */
 
 export const PAUSE = Object.freeze({
@@ -28,6 +32,8 @@ export const PAUSE = Object.freeze({
   resumeS: 2,
   /** Seconds paused before the client leaves the world. */
   leaveAfterS: 1800,
+  /** Seconds from a bench back onto the bike. */
+  getUpS: 3.5,
 });
 
 export class RidePause {
@@ -36,6 +42,9 @@ export class RidePause {
   state = "riding";
   /** Seconds (the caller's `now`) when the timer stopped, or null while riding. */
   pausedAt = null;
+  /** The rest spot of this break, or null; also null once the rider walks back to the bike. */
+  resting = null;
+  #upSince = null;
   #slowSince = null;
   #pedalSince = null;
   /** Pedalling resumes only after the rider stopped pedalling once, so pausing mid-stroke sticks. */
@@ -45,6 +54,11 @@ export class RidePause {
 
   constructor({ autoPause = false } = {}) {
     this.autoPause = autoPause;
+  }
+
+  /** On the way from a rest spot back to the bike. */
+  get gettingUp() {
+    return this.#upSince !== null;
   }
 
   update({ now, speed, power, offline }) {
@@ -70,6 +84,8 @@ export class RidePause {
       return ["pauseTimer"];
     }
 
+    if (this.gettingUp) return now - this.#upSince >= PAUSE.getUpS ? this.#resume() : [];
+
     if (now - this.pausedAt >= PAUSE.leaveAfterS) {
       if (this.#left) return [];
       this.#left = true;
@@ -90,7 +106,7 @@ export class RidePause {
     if (power < PAUSE.resumeW) this.#coasted = true;
     if (power >= PAUSE.resumeW && this.#coasted) {
       this.#pedalSince ??= now;
-      if (now - this.#pedalSince >= PAUSE.resumeS) return this.#resume();
+      if (now - this.#pedalSince >= PAUSE.resumeS) return this.#rideOn(now);
     } else {
       this.#pedalSince = null;
     }
@@ -100,7 +116,18 @@ export class RidePause {
   /** The pause button or key. */
   toggle(now) {
     if (!this.allowed) return [];
-    if (this.state !== "riding") return this.#resume();
+    if (this.state !== "riding") return this.#rideOn(now);
+    return this.#park(now);
+  }
+
+  /** The rider has reached the rest spot they chose. */
+  rest(now, spot) {
+    if (!this.allowed || this.state !== "riding") return [];
+    this.resting = spot;
+    return this.#park(now);
+  }
+
+  #park(now) {
     this.pausedAt = now;
     this.state = "parked";
     this.#slowSince = null;
@@ -116,6 +143,14 @@ export class RidePause {
     return ["resumeTimer"];
   }
 
+  #rideOn(now) {
+    if (this.gettingUp) return [];
+    if (this.resting === null) return this.#resume();
+    this.resting = null;
+    this.#upSince = now;
+    return ["getUp"];
+  }
+
   #resume() {
     const actions = this.state === "parked" ? ["resumeTimer", "unpark"] : ["resumeTimer"];
     this.#reset();
@@ -125,6 +160,8 @@ export class RidePause {
   #reset() {
     this.state = "riding";
     this.pausedAt = null;
+    this.resting = null;
+    this.#upSince = null;
     this.#slowSince = null;
     this.#pedalSince = null;
     this.#armed = false;
