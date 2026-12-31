@@ -45,8 +45,8 @@ a departure at the same moment. A pure function of Unix time in `sim` says for e
 At any moment at most one boat is in a harbour, so each needs one berth. A server restart changes nothing.
 
 ### The map
-The map file gets a list `ferries` beside its `edges`: id, name, the two places, the line's points, and where the pier ends on each
-side. It is a list of its own so that an app from before the ferry never sees a road over the sea. `tools/bay-routes.mjs` writes it.
+The map file gets a list `ferries` beside its `edges`: id, name, the two places, a short road onto the pier at each, and the boat's
+line there and back, from berth to berth. It is a list of its own so that an app from before the ferry never sees these roads. `tools/bay-routes.mjs` writes it.
 
 The straight line is free: at least 2.2 m deep and 32 m clear on both sides (searched on the island's heights on an 8 m grid). The boats keep 10 m to the
 right of it.
@@ -56,8 +56,9 @@ right of it.
   road about 90 m from today's junction, so the map gets a junction there. The routes keep their line and length.
 
 ### The server
-- The line becomes a road of the network that is **only ever picked, never the default**, on a route and off it.
-- `turn` onto it is refused in a race, an event and a vehicle, and for bots.
+- The two piers become roads of the network that are **only ever picked, never the default**, on a route and off it. The line over
+  the sea is no road: there the timetable alone says where one is.
+- `turn` onto a pier is refused in a race, an event and a vehicle, and for bots.
 - A rider on it brakes to the end of the pier and stands there (`parked`). At departure everybody **standing** there is taken
   along; who is still rolling waits for the next boat. While it sails, the timetable sets their place, and neither their odometer nor their distance grows.
 - Places on deck are handed out like seats at a rest spot: the lowest free number, in the order of arrival.
@@ -69,7 +70,7 @@ right of it.
 
 ### The protocol (`docs/protocol.md`, additive)
 - `state.ferry`: seconds into the 600 s round, on maps with a ferry. Relative, so clients' clocks don't matter.
-- `riders[].ferry`: `place` (number on deck) and `aboard`; left out otherwise.
+- `riders[].ferry`: `place` (number on deck) and, once on board, `boat` (0 or 1); left out otherwise.
 - Clients that know the ferry say so in `join.features`. The server refuses the turn for others.
 
 ### The client
@@ -87,7 +88,10 @@ The camera sees the rider on deck and turns when dragged. With "My view" one loo
 
 ## Risks
 
-- **A moving deck.** People and cameras on the islands stand on fixed ground today. This is the part to try first, before the rest is built on it.
+- **A moving deck.** Tried first, with nine people on a ship at 10 m/s (2026-12-31): seats, camera, sea, wake and the land coming near all
+  work. One thing didn't: a figure pins its feet to the world, so those who stand leaned over with their feet dragged behind. Told
+  which floor they stand on, they stand upright. The stern is narrower than it looks: places at the rail have to follow the hull. With "My view"
+  the hands hang in the picture as if on handlebars; on deck they are hidden.
 - **Land on the way.** The boat goes faster than most riders (10 m/s) into areas that are loaded as one comes near. The pictures on a phone have to show that it keeps up.
 - **Up to 8½ minutes** from the pier to the other side when one just missed a boat. Hence the time on the card before one picks it.
 
@@ -108,9 +112,9 @@ The plane (#336) can use the timetable and the ride on board later.
 
 ## Order
 
-Needs #343 (rest spots) merged: it brings the seats, getting off the bike and the cards.
+Built on the branch of #343 (rest spots), which brings the seats, getting off the bike and the cards; that one is merged first.
 
-1. A boat that sails, with a person on its deck: a quick try, thrown away afterwards if need be
+1. A boat that sails, with a person on its deck: a quick try, thrown away afterwards (done)
 2. Timetable, map and server
 3. The card, waiting and the pause
 4. On deck, for me and for others
