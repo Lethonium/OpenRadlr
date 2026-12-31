@@ -23,9 +23,16 @@ const seedOf = (i, j, layer) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)
 
 const lowest = new Map(); // of every kind of tree the height of its lowest leaf
 const leafAt = (v) => { if (!lowest.has(v)) lowest.set(v, Math.min(...skeleton(v).puffs.map((p) => p.c.y - p.r.y))); return lowest.get(v); };
+const reaches = new Map(); // and how far it reaches from its trunk: many crowns hang to one side
+const reachOf = (v) => { if (!reaches.has(v)) reaches.set(v, Math.max(...skeleton(v).puffs.map(({ c, r }) => Math.hypot(c.x, c.z) + Math.max(r.x, r.z)))); return reaches.get(v); };
 
-/** Whether a tree would stand in a road's way: with its trunk, or with leaves that hang low over it. */
-function inTheWay(x, z, y, v, s, w) { const road = nearRoad(x, z, Math.max(TRUNK, w + 1)); return !!road && (road.d < TRUNK || leafAt(v) * s + Math.min(0, y - road.y) < HEAD); }
+/** Whether a tree would stand in a road's way: with its trunk, close by with low leaves, or with a part of its crown that hangs low over the lane. */
+function inTheWay(x, z, y, v, s, w, yaw) {
+  const road = nearRoad(x, z, Math.max(TRUNK, reachOf(v) * s + ROAD_HALF)); if (!road) return false;
+  if (road.d < TRUNK || (road.d < w + 1 && leafAt(v) * s + Math.min(0, y - road.y) < HEAD)) return true;
+  // each part asks for itself: in a bend the road it hangs over may be another than the one at the trunk
+  const sin = Math.sin(yaw), cos = Math.cos(yaw); return skeleton(v).puffs.some(({ c, r }) => { const lane = nearRoad(x + (c.x * cos + c.z * sin) * s, z + (c.z * cos - c.x * sin) * s, Math.max(r.x, r.z) * s + ROAD_HALF); return !!lane && y + (c.y - r.y) * s < lane.y + HEAD; });
+}
 
 /**
  * @param {import('./areaLayout.js').AreaLayout} layout
@@ -98,7 +105,7 @@ export function sower(layout, field, { veg = 1, detail = 1 } = {}) {
       const full = layout.wood(x, z, h) * (more ? layout.closed(x, z) : 1) * near * lerp(0.48, 1, smoothstep(190, 260, beltAt(h))); if (h < 2 || rank > full * share || grade(x, z, 1.4).g > 1.5) continue; // the wood thins out by rank, so the last to come are the first to go
       const open = Math.max(smoothstep(205, 262, beltAt(h)), layout.wind?.(x, z, h) ?? 0), oak = kindOf < (layout.oaks?.(x, z, h) ?? lerp(0.42, 0.25, open)), v = oak ? HOLM_OAK : turn < open * 0.8 ? (lean < 0.6 ? 6 : 7) : kindOf < 0.48 ? 0 : kindOf < 0.52 ? 1 : kindOf < 0.62 ? 2 : kindOf < 0.7 ? 3 : kindOf < 0.86 ? 4 : 5;
       const s = lerp(0.78, 1.2, size) * far * lerp(1, 0.68, smoothstep(170, 300, beltAt(h))) * (layout.tall?.(x, z, h) ?? 1), w = skeleton(v).wide * s, yaw = v === 6 || v === 7 ? LEAN + lerp(-0.6, 0.6, lean) : turn * 6.283;
-      if (inTheWay(x, z, h, v, s, w) || !layout.free.every((f) => Math.hypot(x - f.x, z - f.z) > f.r + w * 0.6) || layout.inView(x, z, w)) continue;
+      if (inTheWay(x, z, h, v, s, w, yaw) || !layout.free.every((f) => Math.hypot(x - f.x, z - f.z) > f.r + w * 0.6) || layout.inView(x, z, w)) continue;
       out.push(tree(own, { v, x, z, s, yaw, rank, lot: rank / full }));
     }
     return out;
