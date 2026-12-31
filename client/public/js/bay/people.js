@@ -39,7 +39,7 @@ export class People {
   #frame = 0;
   #nearest = "";
   #sharp = [];
-  /** How many there are: walkers (without me) and riders. */
+  /** How many there are: walkers (without me) and riders. Bots are left out: the server lists only as many as fit. */
   counts = { walking: 0, riding: 0 };
 
   /**
@@ -56,7 +56,7 @@ export class People {
     world.extraMovers = () => this.#sharp;
   }
 
-  /** @returns {Iterable<{kind: "ride" | "walk", x: number, y: number, z: number}>} for the map */
+  /** @returns {Iterable<{kind: "ride" | "walk", bot?: boolean, x: number, y: number, z: number}>} for the map */
   get places() {
     return this.#others.values();
   }
@@ -76,13 +76,12 @@ export class People {
       const known = this.#others.has(`r${rider.id}`);
       const other = this.#other(`r${rider.id}`, "ride", rider, seen);
       if (other.rail?.way !== way) other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
-      // Nobody reads a bot's cheers, and those for a rider of another app don't arrive.
-      Object.assign(other, { id: rider.id, bot: Boolean(rider.is_bot || rider.app) });
+      Object.assign(other, { id: rider.id, bot: Boolean(rider.is_bot), app: rider.app });
       other.rail.tell({ s: (rider.distance * way.length) / (lengths[rider.route] ?? this.#lengths[rider.route] ?? way.length), lane: rider.lane, speed: rider.speed, power: rider.power });
       this.#rest(other, rider.rest ?? null, !known);
     }
     this.#forget("ride", seen);
-    this.counts.riding = here.length;
+    this.counts.riding = here.filter((rider) => !rider.is_bot).length;
   }
 
   /** Starts or ends a rider's break at a rest spot. @param {boolean} seated whether they were there before we came */
@@ -94,8 +93,8 @@ export class People {
   }
 
   /**
-   * The rider a walker at `at` waves to: the nearest one, people before bots. Their place goes on moving with them.
-   * @returns {{id: number, name: string, bot: boolean, x: number, z: number} | null}
+   * The rider a walker at `at` waves to: the nearest one, but those who can read a cheer first. Their place goes on moving with them.
+   * @returns {{id: number, name: string, bot: boolean, app?: string, x: number, z: number} | null}
    */
   riderNear(at) {
     let best = null;
@@ -103,7 +102,7 @@ export class People {
     for (const other of this.#others.values()) {
       if (!other.rail) continue;
       const away = Math.hypot(other.rail.x - at.x, other.rail.z - at.z);
-      const rank = away + (other.bot ? MEET_M : 0);
+      const rank = away + (other.bot || other.app ? MEET_M : 0);
       if (away < MEET_M && rank < bestM) [best, bestM] = [other, rank];
     }
     return best;

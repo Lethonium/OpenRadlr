@@ -63,7 +63,7 @@ export class WalkHud {
     this.#root.dataset.device = device;
   }
 
-  /** @param {{walking: number, riding: number}} counts everybody, me included */
+  /** @param {{walking: number, riding: number}} counts real people, me included */
   people({ walking, riding }) {
     this.#when("people", [walking, riding], (el) => {
       const count = (text) => Object.assign(el.ownerDocument.createElement("span"), { textContent: text });
