@@ -7,7 +7,7 @@
  * @property {(s: number) => number} wrap
  * @property {(a: number, b: number) => number} gap how far `a` is ahead of `b`, the short way round
  * @property {(s: number) => {x: number, z: number, dx: number, dz: number, kind?: string}} placeAt a place, and the direction of
- *   the way there; on a "deck" (a boardwalk) the wheels stand at the way's own height
+ *   the way there; on a "deck" (a boardwalk) and a "bridge" the wheels stand at the way's own height
  * @property {(s: number) => number} heightAt
  * @property {(lane: number, s: number) => number} aside how far to the right of the line a lane is there (metres)
  * @property {boolean} solid it leads through land that is made only when somebody comes near: where a place has no `kind`, the
@@ -29,8 +29,9 @@ function way({ length, ...rest }) {
   return Object.freeze({ length, wrap, gap, ...rest });
 }
 
-const onPath = (lane) => 0.35 + 0.4 * lane;
-const onRoad = (lane) => 0.7 + 0.5 * lane;
+/** Two lanes for each direction, as far apart as handlebars are wide where there is room for it. */
+const onPath = (lane) => 0.36 + 0.56 * lane;
+const onRoad = (lane) => 0.65 + 0.7 * lane;
 /** Riders come closer together where the asphalt ends, and move apart again where it begins. */
 const NARROWS_M = 12;
 const narrowing = (placeAt) => (lane, s) => {

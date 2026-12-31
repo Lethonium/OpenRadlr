@@ -258,9 +258,11 @@ test("the simulator is there wherever the server allows it, on the bay's islands
 
 test("without a trainer the start names only what is there to choose", () => {
   const real = { simulated_trainer: false };
-  const text = (info, id) => noTrainerText({ info, picked: { id } });
+  const text = (info, id, kind) => noTrainerText({ info, picked: { id, kind } });
   assert.equal(text({}, "col"), "Connect a trainer or use the simulated trainer.");
   assert.equal(text({}, "bay"), "Connect a trainer or use the simulated trainer.");
-  assert.equal(text(real, "col"), "Connect a trainer first.");
+  assert.equal(text(real, "col"), "Connect a trainer, or choose phone paddles.");
+  assert.equal(text({ ...real, paddle_mode: false }, "col"), "Connect a trainer first.");
+  assert.equal(text(real, "studio", "studio"), "Connect a trainer first.");
   assert.equal(text(real, "bay"), "Connect a trainer, or explore the islands without one.");
 });
