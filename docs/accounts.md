@@ -22,6 +22,26 @@ Saved custom workouts sync separately by workout. Deleting one in the
 editor removes it on other devices at their next sync. Resetting settings
 clears only the local copy ([ADR 0044](adr/0044-workout-library.md)).
 
+## API tokens
+
+Riders signed in to an account can create personal access tokens under
+Profile → Account for scripts, training-log tools and (later) the REST API and
+MCP endpoint ([ADR 0059](adr/0059-api-tokens.md)). A token is `orad_pat_` followed
+by 43 base64url characters from 32 random bytes. The plaintext is shown once at
+creation and the server keeps only its SHA-256 hash and a short display prefix.
+Tokens have names (1–60 printable characters) and one or more scopes:
+
+- `read`: profiles, rides, workout list and detail, including stored heart-rate
+  averages when the rider consented to heart-rate backup.
+- `workouts:write`: create workouts; does not imply `read`.
+
+Each account may have at most 20 tokens. Revoking one takes effect immediately.
+Signing out of the browser does not end tokens; deleting the account removes
+them. The bearer helper reads only `Authorization: Bearer …` (never cookies or
+query parameters) and is meant for future `/api/v1` and `/mcp` endpoints, not
+for the cookie-protected `/id` management endpoints. Tokens have no expiry yet;
+revoking and creating a new one is the way to rotate them.
+
 Accounts are meant for the official server (`app.openradlr.com`). A server
 without them behaves as before: riders' progress stays on their devices.
 
@@ -85,6 +105,7 @@ ride is a few KB) and a single ride at most 256 KB.
 | Heart-rate consent | per rider: when it was given and the wording's version | when withdrawn or with the account |
 | Saved rides | each ride's summary, splits and power curve | when deleted on a device, or with the account |
 | Deleted rides | the ride's id, so other devices delete it too | with the rider or the account |
+| API tokens | name, display prefix, scopes, creation time, last-used time and a SHA-256 hash of the token | when revoked, or with the account |
 
 Rider keys' private halves never leave the device.
 
@@ -128,7 +149,14 @@ legal advice):
 > (Art. 28 GDPR). If you add a passkey, we store its public key; your
 > fingerprint or face never leave your device. You can delete your account at
 > any time under Profile → Account; this deletes everything stored for it.
-> Rides on your devices stay there.
+> Rides on your devices stay there. If you create an API token under Profile →
+> Account, we store its name, a short display prefix, its permissions, when you
+> created it, when it was last used and a hash of the token (never the token
+> itself). A token can read the data stored in your account — including stored
+> heart-rate averages if you consented to heart-rate backup — or create
+> workouts, depending on the permissions you chose. You can revoke a token at
+> any time; signing out of the browser does not revoke tokens, but deleting
+> your account does.
 
 > **Konten (optional).** Wenn du deinen Fortschritt in einem Konto sicherst,
 > speichern wir deine E-Mail-Adresse und, für jeden gesicherten Fahrer, sein
@@ -145,4 +173,12 @@ legal advice):
 > Passkey hinzu, speichern wir seinen öffentlichen Schlüssel; Fingerabdruck
 > oder Gesicht verlassen nie dein Gerät. Du kannst dein Konto jederzeit unter
 > Profil → Konto löschen; damit wird alles dazu Gespeicherte gelöscht.
-> Fahrten auf deinen Geräten bleiben dort.
+> Fahrten auf deinen Geräten bleiben dort. Wenn du unter Profil → Konto ein
+> API-Token erstellst, speichern wir seinen Namen, ein kurzes Anzeigepräfix,
+> seine Berechtigungen, wann du es erstellt hast, wann es zuletzt verwendet
+> wurde und einen Hash des Tokens (nie das Token selbst). Ein Token kann je nach
+> gewählter Berechtigung die in deinem Konto gespeicherten Daten lesen —
+> einschließlich gespeicherter Herzfrequenz-Mittelwerte, wenn du in die
+> Sicherung deiner Herzfrequenz eingewilligt hast — oder Workouts erstellen. Du
+> kannst ein Token jederzeit widerrufen; eine Abmeldung im Browser widerruft
+> Tokens nicht, das Löschen deines Kontos schon.

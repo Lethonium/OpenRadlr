@@ -7323,6 +7323,10 @@ body.working-out #paddles {
   gap: 8px;
 }
 
+.account-group[hidden] {
+  display: none;
+}
+
 .account-group h3 {
   margin: 0 0 0 2px;
   color: var(--muted);
@@ -7491,6 +7495,88 @@ body.working-out #paddles {
   color: var(--terrain-edge);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* API tokens: create form, one-time secret, and rows that show prefix, scopes and dates. */
+.account-token-form {
+  display: grid;
+  gap: 8px;
+  margin: 0 2px;
+}
+
+.account-token-form[hidden] {
+  display: none;
+}
+
+.account-token-form > label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.account-token-scopes {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.account-token-scopes legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.account-token-scope-detail {
+  margin: 0 0 6px 26px;
+}
+
+.account-token-form .m-btn {
+  justify-self: start;
+}
+
+.account-row-text .account-token-meta {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.account-token-secret {
+  display: grid;
+  gap: 8px;
+  margin: 0 2px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.account-token-secret[hidden] {
+  display: none;
+}
+
+.account-token-secret h4 {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.account-token-value {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
 /* Deleting: one quiet row of its own, red only in its title. */

@@ -5363,6 +5363,29 @@ function initAccount() {
   app.account.refresh().then(() => app.account?.backupNow());
 }
 
+let pendingTokenRevoke = null;
+let closeTokenConfirm = null;
+
+function hideTokenConfirm() {
+  closeTokenConfirm?.();
+  closeTokenConfirm = null;
+  pendingTokenRevoke = null;
+  $("account-token-confirm").hidden = true;
+}
+
+function showTokenConfirm(token) {
+  pendingTokenRevoke = token;
+  $("account-token-confirm-text").textContent = t("account.tokens.revokeConfirm", { name: token.name });
+  $("account-token-confirm").hidden = false;
+  closeTokenConfirm = panels.push({ close: () => {
+    closeTokenConfirm = null;
+    pendingTokenRevoke = null;
+    $("account-token-confirm").hidden = true;
+    $("account-token-create").focus();
+  } });
+  $("account-token-confirm-cancel").focus();
+}
+
 const accountEls = () => ({
   signedOut: $("account-signed-out"), signedIn: $("account-signed-in"), emailForm: $("account-email-form"), codeForm: $("account-code-form"),
   passkey: $("account-passkey"), passkeyOr: $("account-passkey-or"), codeSent: $("account-code-sent"), emailSend: $("account-email-send"),
@@ -5371,6 +5394,10 @@ const accountEls = () => ({
   error: $("account-error"), avatar: $("account-avatar"), who: $("account-who"), since: $("account-since"), riderCard: $("account-rider-card"),
   riderStatus: $("account-rider-status"), riderDetail: $("account-rider-detail"), passkeysSection: $("account-passkeys-section"), passkeyList: $("account-passkeys"),
   methodEmail: $("account-method-email"), note: $("account-note"), heartRateRow: $("account-heart-rate-row"), heartRate: $("account-heart-rate"),
+  tokensSection: $("account-tokens-section"), tokenList: $("account-tokens"), tokenEmpty: $("account-tokens-empty"), tokenForm: $("account-token-form"),
+  tokenName: $("account-token-name"), tokenRead: $("account-token-read"), tokenWrite: $("account-token-write"), tokenCreate: $("account-token-create"),
+  tokenSecret: $("account-token-secret"), tokenSecretValue: $("account-token-secret-value"), tokenCopyStatus: $("account-token-copy-status"),
+  tokenError: $("account-token-error"),
 });
 
 /** Draws the account card, the start menu's line and the summary's offer from the flow's state. */
@@ -5379,6 +5406,10 @@ function renderAccountState() {
   renderRiderSwitcher();
   $("finish-account").hidden = !app.account || !finishOffer(state);
   if (!app.account) return;
+  if (state.phase !== "signedIn" && !$("account-token-confirm").hidden) hideTokenConfirm();
+  if (pendingTokenRevoke && !$("account-token-confirm").hidden) {
+    $("account-token-confirm-text").textContent = t("account.tokens.revokeConfirm", { name: pendingTokenRevoke.name });
+  }
   // A backup that just finished marks its rides in the open ride list.
   if (app.profileDialog?.isOpen && app.profileData && !state.backup?.running) renderProfileRides();
   renderAccountCard(accountEls(), state, {
@@ -5387,6 +5418,7 @@ function renderAccountState() {
     backedUpAt: backupFor(riders.active).backedUpAt(),
     locale: getLocale(),
     onRemovePasskey: (id) => app.account.removePasskey(id),
+    onRevokeToken: (token) => showTokenConfirm(token),
   });
 }
 
@@ -5456,6 +5488,49 @@ function bindAccount() {
     await app.account?.deleteAccount();
     hideAccountDelete();
   });
+  // API tokens: create, copy the one-time secret, dismiss it, revoke after confirming.
+  $("account-token-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const before = app.account?.state.tokenSecret;
+    const scopes = [$("account-token-read"), $("account-token-write")].filter((box) => box.checked).map((box) => box.value);
+    await app.account?.createToken($("account-token-name").value, scopes);
+    if (app.account?.state.tokenSecret && app.account.state.tokenSecret !== before) {
+      $("account-token-name").value = "";
+      $("account-token-read").checked = false;
+      $("account-token-write").checked = false;
+    }
+  });
+  $("account-token-copy").addEventListener("click", async () => {
+    const secret = app.account?.state.tokenSecret?.secret;
+    if (!secret) return;
+    const status = $("account-token-copy-status");
+    try {
+      const clipboard = globalThis.navigator?.clipboard;
+      if (!clipboard?.writeText) throw new Error("no clipboard");
+      await clipboard.writeText(secret);
+      status.textContent = t("account.tokens.copied");
+    } catch {
+      status.textContent = t("account.tokens.copyFailed");
+      const value = $("account-token-secret-value");
+      if (globalThis.document?.createRange && globalThis.getSelection) {
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        const selection = getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    }
+  });
+  $("account-token-dismiss").addEventListener("click", () => app.account?.dismissTokenSecret());
+  $("account-token-confirm-cancel").addEventListener("click", () => {
+    hideTokenConfirm();
+    $("account-token-create").focus();
+  });
+  $("account-token-confirm-go").addEventListener("click", async () => {
+    const token = pendingTokenRevoke;
+    hideTokenConfirm();
+    await app.account?.revokeToken(token?.id ?? "");
+  });
   // From the summary: back to the menu (asking first if the ride isn't saved), then the card.
   $("finish-account-save").addEventListener("click", () => {
     if (leaveRide()) openProfile("account");
@@ -5472,10 +5547,17 @@ function initProfile() {
     root,
     stack: panels,
     pages: PROFILE_PAGES,
+    // The one-time token secret lives only while its panel is open.
+    onChange: ({ open }) => {
+      if (open) return;
+      app.account?.dismissTokenSecret();
+      if (!$("account-token-confirm").hidden) hideTokenConfirm();
+    },
     // While a delete asks for confirmation, Tab stays in its card.
-    focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : $("account-delete-confirm").hidden ? root : $("account-delete-confirm")),
-    trapAlso: [$("delete-confirm"), $("account-delete-confirm")],
+    focusables: () => focusableIn(app.deleteConfirm?.isOpen ? $("delete-confirm") : !$("account-token-confirm").hidden ? $("account-token-confirm") : $("account-delete-confirm").hidden ? root : $("account-delete-confirm")),
+    trapAlso: [$("delete-confirm"), $("account-delete-confirm"), $("account-token-confirm")],
     onPage: (page) => {
+      if (page !== "account") app.account?.dismissTokenSecret();
       // A chart on a hidden page has no size: draw it when its page shows.
       if (page === "overview") {
         renderWeeks();

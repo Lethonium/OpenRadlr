@@ -7,7 +7,7 @@
 //! - Answers are never cached.
 
 use crate::mailer::Language;
-use crate::service::{IdError, IdService, SignedIn, SESSION_SECONDS};
+use crate::service::{IdError, IdService, Scope, SignedIn, SESSION_SECONDS};
 use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Request, State};
 use axum::http::request::Parts;
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
@@ -151,6 +151,8 @@ pub fn router<S: Clone + Send + Sync + 'static>(service: Arc<IdService>) -> Rout
         .route("/v1/passkeys/login/options", post(login_options))
         .route("/v1/passkeys/login", post(login))
         .route("/v1/passkeys/{id}", delete(delete_passkey))
+        .route("/v1/tokens", get(tokens).post(create_token))
+        .route("/v1/tokens/{id}", delete(revoke_token))
         .route("/v1/riders/challenge", post(rider_challenge))
         .route("/v1/riders", post(link_rider))
         .route(
@@ -315,6 +317,48 @@ async fn delete_passkey(
 ) -> Answer {
     let account = service.account(session.as_deref())?;
     service.delete_passkey(&account, &id)?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+async fn tokens(State(service): State<Arc<IdService>>, Session(session): Session) -> Answer {
+    let account = service.account(session.as_deref())?;
+    let tokens: Vec<Value> = service
+        .tokens(&account)?
+        .iter()
+        .map(crate::service::TokenInfo::to_json)
+        .collect();
+    Ok(Json(json!({ "tokens": tokens })).into_response())
+}
+
+#[derive(Deserialize)]
+struct CreateToken {
+    name: String,
+    scopes: Vec<String>,
+}
+
+async fn create_token(
+    State(service): State<Arc<IdService>>,
+    Session(session): Session,
+    Json(body): Json<CreateToken>,
+) -> Answer {
+    let account = service.account(session.as_deref())?;
+    let mut scopes = Vec::with_capacity(body.scopes.len());
+    for name in &body.scopes {
+        scopes.push(Scope::parse(name).ok_or(IdError::BadRequest("unknown_scope"))?);
+    }
+    let created = service.create_token(&account, &body.name, &scopes)?;
+    let mut info = created.info.to_json();
+    info["secret"] = json!(created.secret.expose());
+    Ok((StatusCode::CREATED, Json(info)).into_response())
+}
+
+async fn revoke_token(
+    State(service): State<Arc<IdService>>,
+    Session(session): Session,
+    Path(id): Path<String>,
+) -> Answer {
+    let account = service.account(session.as_deref())?;
+    service.revoke_token(&account, &id)?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -734,5 +778,192 @@ mod tests {
         assert_eq!(session_cookie(&headers).as_deref(), Some("abc"));
         headers.insert(header::COOKIE, HeaderValue::from_static("openradlr_idx=abc"));
         assert_eq!(session_cookie(&headers), None);
+    }
+
+    #[tokio::test]
+    async fn token_management_needs_the_session_cookie() {
+        let f = fixture();
+        let app: Router = router(Arc::clone(&f.service));
+        assert_eq!(
+            call(&app, Method::GET, "/v1/tokens", None, None).await.status,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            call(
+                &app,
+                Method::POST,
+                "/v1/tokens",
+                None,
+                Some(json!({"name": "Laptop", "scopes": ["read"]}))
+            )
+            .await
+            .status,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            call(&app, Method::DELETE, "/v1/tokens/t1", None, None).await.status,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+
+    #[tokio::test]
+    async fn creating_a_token_returns_the_secret_once_and_lists_only_metadata_afterwards() {
+        let (f, app, session) = signed_in_app().await;
+        let created = call(
+            &app,
+            Method::POST,
+            "/v1/tokens",
+            Some(&session),
+            Some(json!({"name": "MCP server", "scopes": ["workouts:write", "read"]})),
+        )
+        .await;
+        assert_eq!(created.status, StatusCode::CREATED);
+        assert_eq!(created.headers[header::CACHE_CONTROL], "no-store");
+        let secret = created.body["secret"].as_str().unwrap();
+        assert!(secret.starts_with("orad_pat_") && secret.len() == 52);
+        assert_eq!(created.body["name"], "MCP server");
+        assert_eq!(created.body["scopes"], json!(["read", "workouts:write"]));
+        assert_eq!(created.body["last_used_s"], Value::Null);
+        assert_eq!(created.body["prefix"], secret[..17]);
+        let id = created.body["id"].as_str().unwrap().to_owned();
+
+        let listed = call(&app, Method::GET, "/v1/tokens", Some(&session), None).await;
+        assert_eq!(listed.status, StatusCode::OK);
+        assert_eq!(listed.headers[header::CACHE_CONTROL], "no-store");
+        assert_eq!(listed.body["tokens"].as_array().unwrap().len(), 1);
+        assert_eq!(listed.body["tokens"][0]["id"], id.as_str());
+        assert!(!listed.body.to_string().contains(secret));
+        assert!(!listed.body.to_string().contains("secret"));
+
+        // The secret is a working bearer token and deletion revokes it immediately.
+        let auth = crate::bearer::authenticate(&f.service, &authorization(secret), &[Scope::Read]).unwrap();
+        assert_eq!(auth.account.email, "anna@example.org");
+        let deleted = call(&app, Method::DELETE, &format!("/v1/tokens/{id}"), Some(&session), None).await;
+        assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+        assert_eq!(deleted.headers[header::CACHE_CONTROL], "no-store");
+        assert_eq!(
+            crate::bearer::authenticate(&f.service, &authorization(secret), &[Scope::Read]).unwrap_err(),
+            crate::bearer::BearerError::Invalid
+        );
+        assert!(listed.body["tokens"][0]["last_used_s"].is_null());
+        let listed = call(&app, Method::GET, "/v1/tokens", Some(&session), None).await;
+        assert_eq!(listed.body["tokens"], json!([]));
+    }
+
+    fn authorization(token: &str) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_str(&format!("Bearer {token}")).unwrap(),
+        );
+        headers
+    }
+
+    #[tokio::test]
+    async fn token_changes_need_json_from_the_origin() {
+        let (_f, app, session) = signed_in_app().await;
+        let request = axum::http::Request::builder()
+            .method(Method::POST)
+            .uri("/v1/tokens")
+            .header(header::ORIGIN, "https://evil.example")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::COOKIE, format!("{COOKIE}={session}"))
+            .body(Body::from(r#"{"name":"Laptop","scopes":["read"]}"#))
+            .unwrap();
+        assert_eq!(
+            app.clone().oneshot(request).await.unwrap().status(),
+            StatusCode::BAD_REQUEST
+        );
+        let request = axum::http::Request::builder()
+            .method(Method::DELETE)
+            .uri("/v1/tokens/t1")
+            .header(header::ORIGIN, ORIGIN)
+            .header(header::CONTENT_TYPE, "text/plain")
+            .header(header::COOKIE, format!("{COOKIE}={session}"))
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(
+            app.clone().oneshot(request).await.unwrap().status(),
+            StatusCode::BAD_REQUEST
+        );
+        let listed = call(&app, Method::GET, "/v1/tokens", Some(&session), None).await;
+        assert_eq!(listed.body["tokens"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn token_creation_rejects_bad_names_scopes_and_the_twenty_first_token() {
+        let (_f, app, session) = signed_in_app().await;
+        for (body, code) in [
+            (json!({"name": "", "scopes": ["read"]}), "bad_name"),
+            (json!({"name": "Laptop", "scopes": []}), "no_scopes"),
+            (json!({"name": "Laptop", "scopes": ["admin"]}), "unknown_scope"),
+        ] {
+            let reply = call(&app, Method::POST, "/v1/tokens", Some(&session), Some(body)).await;
+            assert_eq!(
+                (reply.status, reply.body["error"].as_str()),
+                (StatusCode::BAD_REQUEST, Some(code))
+            );
+        }
+        for i in 0..crate::service::MAX_TOKENS {
+            let reply = call(
+                &app,
+                Method::POST,
+                "/v1/tokens",
+                Some(&session),
+                Some(json!({"name": format!("Token {i}"), "scopes": ["read"]})),
+            )
+            .await;
+            assert_eq!(reply.status, StatusCode::CREATED);
+        }
+        let full = call(
+            &app,
+            Method::POST,
+            "/v1/tokens",
+            Some(&session),
+            Some(json!({"name": "One more", "scopes": ["read"]})),
+        )
+        .await;
+        assert_eq!(
+            (full.status, full.body["error"].as_str()),
+            (StatusCode::INSUFFICIENT_STORAGE, Some("too_many_tokens"))
+        );
+    }
+
+    #[tokio::test]
+    async fn revoking_another_accounts_token_is_idempotent_and_leaves_it_working() {
+        let f = fixture();
+        let app: Router = router(Arc::clone(&f.service));
+        let anna = f.sign_in("anna@example.org").await;
+        let bert = f.sign_in("bert@example.org").await;
+        let created = f.service.create_token(&anna.account, "Anna's", &[Scope::Read]).unwrap();
+        let reply = call(
+            &app,
+            Method::DELETE,
+            &format!("/v1/tokens/{}", created.info.id),
+            Some(&bert.session),
+            None,
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::NO_CONTENT);
+        assert!(f.service.authenticate_token(created.secret.expose()).unwrap().is_some());
+        let unknown = call(&app, Method::DELETE, "/v1/tokens/missing", Some(&bert.session), None).await;
+        assert_eq!(unknown.status, StatusCode::NO_CONTENT);
+    }
+
+    #[tokio::test]
+    async fn deleting_the_account_removes_its_tokens() {
+        let (f, app, session) = signed_in_app().await;
+        let created = call(
+            &app,
+            Method::POST,
+            "/v1/tokens",
+            Some(&session),
+            Some(json!({"name": "Laptop", "scopes": ["read"]})),
+        )
+        .await;
+        let secret = created.body["secret"].as_str().unwrap().to_owned();
+        let deleted = call(&app, Method::DELETE, "/v1/account", Some(&session), None).await;
+        assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+        assert!(f.service.authenticate_token(&secret).unwrap().is_none());
     }
 }

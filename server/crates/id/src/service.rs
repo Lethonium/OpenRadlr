@@ -7,7 +7,7 @@ use crate::limits::RateLimit;
 use crate::mail::{render, Message};
 use crate::mailer::{Language, Mailer};
 use crate::rider_key;
-use crate::store::{Account, PasskeyInfo, RiderInfo, Store, StoreError};
+use crate::store::{Account, ApiToken, PasskeyInfo, RiderInfo, Store, StoreError};
 use crate::webauthn::{self, Expected};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
@@ -32,6 +32,14 @@ const MAX_OPEN_CHALLENGES: usize = 10_000;
 const MAX_ACCOUNT_CHALLENGES: usize = 8;
 /// Passkeys per account.
 pub const MAX_PASSKEYS: usize = 20;
+/// API tokens per account.
+pub const MAX_TOKENS: usize = 20;
+/// The longest API token name.
+pub const MAX_TOKEN_NAME: usize = 60;
+/// What every API token starts with, so leaks are recognisable.
+pub const TOKEN_PREFIX: &str = "orad_pat_";
+/// Characters of the random part kept in the display prefix.
+pub const TOKEN_PREFIX_CHARS: usize = 8;
 /// Riders per account.
 pub const MAX_RIDERS: usize = 32;
 /// Rides kept per rider.
@@ -136,6 +144,155 @@ pub struct SignedIn {
     pub session: String,
     /// The account was made by this sign-in.
     pub created: bool,
+}
+
+/// What a bearer token may do. Coarse on purpose; can be split later.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Scope {
+    /// Profiles, rides, workout list and detail.
+    Read,
+    /// Create workouts. Does not imply [`Scope::Read`].
+    WorkoutsWrite,
+}
+
+impl Scope {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::WorkoutsWrite => "workouts:write",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "read" => Some(Self::Read),
+            "workouts:write" => Some(Self::WorkoutsWrite),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for Scope {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TokenInfo {
+    pub id: String,
+    pub name: String,
+    pub prefix: String,
+    pub scopes: Vec<Scope>,
+    pub created_s: i64,
+    pub last_used_s: Option<i64>,
+}
+
+impl TokenInfo {
+    pub fn to_json(&self) -> Value {
+        let scopes: Vec<&str> = self.scopes.iter().map(|scope| scope.as_str()).collect();
+        json!({
+            "id": self.id,
+            "name": self.name,
+            "prefix": self.prefix,
+            "scopes": scopes,
+            "created_s": self.created_s,
+            "last_used_s": self.last_used_s,
+        })
+    }
+}
+
+/// A newly created token's plaintext. Never shown again and redacted from debug output.
+pub struct TokenSecret(String);
+
+impl TokenSecret {
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for TokenSecret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TokenSecret(redacted)")
+    }
+}
+
+#[derive(Debug)]
+pub struct CreatedToken {
+    pub info: TokenInfo,
+    pub secret: TokenSecret,
+}
+
+/// The account and scopes a live bearer token belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TokenAuth {
+    pub account: Account,
+    pub token_id: String,
+    pub scopes: Vec<Scope>,
+}
+
+impl TokenAuth {
+    pub fn has(&self, scope: Scope) -> bool {
+        self.scopes.contains(&scope)
+    }
+}
+
+fn token_id(entropy: &Entropy) -> String {
+    token(entropy)[..32].to_owned()
+}
+
+fn token_name(name: &str) -> Result<String> {
+    let trimmed = name.trim();
+    let printable = |c: char| {
+        !c.is_control()
+            && !matches!(
+                c,
+                '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+            )
+    };
+    if trimmed.is_empty() || trimmed.chars().count() > MAX_TOKEN_NAME || !trimmed.chars().all(printable) {
+        return Err(IdError::BadRequest("bad_name"));
+    }
+    Ok(trimmed.to_owned())
+}
+
+/// Sorts and deduplicates scopes; refuses an empty grant.
+fn canonical_scopes(scopes: &[Scope]) -> Result<Vec<Scope>> {
+    let mut sorted = scopes.to_vec();
+    sorted.sort();
+    sorted.dedup();
+    if sorted.is_empty() {
+        return Err(IdError::BadRequest("no_scopes"));
+    }
+    Ok(sorted)
+}
+
+fn scopes_text(scopes: &[Scope]) -> String {
+    scopes.iter().map(|scope| scope.as_str()).collect::<Vec<_>>().join(" ")
+}
+
+fn parse_scopes_text(text: &str) -> Option<Vec<Scope>> {
+    let mut scopes = Vec::new();
+    for name in text.split_whitespace() {
+        let scope = Scope::parse(name)?;
+        if !scopes.contains(&scope) {
+            scopes.push(scope);
+        }
+    }
+    scopes.sort();
+    Some(scopes)
+}
+
+fn token_info(token: ApiToken) -> Result<TokenInfo> {
+    let scopes = parse_scopes_text(&token.scopes).ok_or(IdError::Internal)?;
+    Ok(TokenInfo {
+        id: token.id,
+        name: token.name,
+        prefix: token.prefix,
+        scopes,
+        created_s: token.created_s,
+        last_used_s: token.last_used_s,
+    })
 }
 
 pub struct IdService {
@@ -349,6 +506,72 @@ impl IdService {
             "created_s": account.created_s,
             "passkeys": passkeys,
             "riders": riders,
+        }))
+    }
+
+    // --- API tokens ---
+
+    /// Creates a token for the browser to show once. Only its hash, prefix and metadata are stored.
+    pub fn create_token(&self, account: &Account, name: &str, scopes: &[Scope]) -> Result<CreatedToken> {
+        let name = token_name(name)?;
+        let scopes = canonical_scopes(scopes)?;
+        let mut bytes = [0u8; 32];
+        (self.entropy)(&mut bytes);
+        let token = format!("{TOKEN_PREFIX}{}", URL_SAFE_NO_PAD.encode(bytes));
+        let prefix = token[..TOKEN_PREFIX.len() + TOKEN_PREFIX_CHARS].to_owned();
+        let id = token_id(&self.entropy);
+        let now_s = self.now();
+        let stored = self.store.create_token(
+            &id,
+            &account.id,
+            &name,
+            &token,
+            &prefix,
+            &scopes_text(&scopes),
+            now_s,
+            MAX_TOKENS,
+        )?;
+        if !stored {
+            return Err(IdError::Full("too_many_tokens"));
+        }
+        Ok(CreatedToken {
+            info: TokenInfo {
+                id,
+                name,
+                prefix,
+                scopes,
+                created_s: now_s,
+                last_used_s: None,
+            },
+            secret: TokenSecret(token),
+        })
+    }
+
+    /// The account's tokens, without any secret.
+    pub fn tokens(&self, account: &Account) -> Result<Vec<TokenInfo>> {
+        self.store.tokens(&account.id)?.into_iter().map(token_info).collect()
+    }
+
+    /// Revokes one of the account's tokens; revoking it again is fine.
+    pub fn revoke_token(&self, account: &Account, id: &str) -> Result<()> {
+        self.store.revoke_token(&account.id, id)?;
+        Ok(())
+    }
+
+    /// Resolves a bearer token to its account and scopes. `None` for an unknown or revoked
+    /// token, or one whose stored scopes cannot be understood.
+    pub fn authenticate_token(&self, token: &str) -> Result<Option<TokenAuth>> {
+        let Some((account, scopes, token_id)) = self.store.authenticate_token(token, self.now())? else {
+            return Ok(None);
+        };
+        let Some(scopes) = parse_scopes_text(&scopes) else {
+            tracing::error!("stored API token has unknown scopes");
+            return Ok(None);
+        };
+        Ok(Some(TokenAuth {
+            account,
+            token_id,
+            scopes,
         }))
     }
 
@@ -1384,5 +1607,139 @@ mod tests {
             .unwrap();
         assert!(f.service.account(Some(&first.session)).is_err());
         assert!(f.sign_in("anna@example.org").await.created);
+    }
+
+    #[tokio::test]
+    async fn a_created_token_has_the_issued_format_and_is_listed_without_its_secret() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let created = f
+            .service
+            .create_token(&anna, "  Laptop  ", &[Scope::WorkoutsWrite, Scope::Read, Scope::Read])
+            .unwrap();
+        let secret = created.secret.expose();
+        assert!(secret.starts_with(TOKEN_PREFIX));
+        assert_eq!(secret.len(), TOKEN_PREFIX.len() + 43);
+        assert_eq!(created.info.name, "Laptop");
+        assert_eq!(created.info.scopes, vec![Scope::Read, Scope::WorkoutsWrite]);
+        assert_eq!(created.info.prefix, secret[..TOKEN_PREFIX.len() + TOKEN_PREFIX_CHARS]);
+        assert_eq!(created.info.last_used_s, None);
+        let listed = f.service.tokens(&anna).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0], created.info);
+        let listed_json = Value::Array(listed.iter().map(TokenInfo::to_json).collect()).to_string();
+        assert!(!listed_json.contains(secret));
+        assert!(!listed_json.contains("secret"));
+    }
+
+    #[tokio::test]
+    async fn token_names_are_trimmed_and_validated() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let good = "Ä".repeat(MAX_TOKEN_NAME);
+        assert!(f.service.create_token(&anna, &good, &[Scope::Read]).is_ok());
+        for bad in ["", "   ", &"x".repeat(MAX_TOKEN_NAME + 1), "a\nb", "a\u{202E}b"] {
+            assert_eq!(
+                f.service.create_token(&anna, bad, &[Scope::Read]).unwrap_err(),
+                IdError::BadRequest("bad_name"),
+                "{bad:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_token_needs_at_least_one_known_scope() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        assert_eq!(
+            f.service.create_token(&anna, "Empty", &[]).unwrap_err(),
+            IdError::BadRequest("no_scopes")
+        );
+        assert_eq!(Scope::parse("admin"), None);
+        assert_eq!(Scope::parse("read"), Some(Scope::Read));
+        assert_eq!(Scope::parse("workouts:write"), Some(Scope::WorkoutsWrite));
+    }
+
+    #[tokio::test]
+    async fn an_account_can_have_twenty_tokens_and_revoking_frees_a_slot() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let mut ids = Vec::new();
+        for i in 0..MAX_TOKENS {
+            let created = f
+                .service
+                .create_token(&anna, &format!("Token {i}"), &[Scope::Read])
+                .unwrap();
+            ids.push(created.info.id);
+        }
+        assert_eq!(
+            f.service.create_token(&anna, "One more", &[Scope::Read]).unwrap_err(),
+            IdError::Full("too_many_tokens")
+        );
+        f.service.revoke_token(&anna, &ids[0]).unwrap();
+        assert!(f.service.create_token(&anna, "Room again", &[Scope::Read]).is_ok());
+        assert_eq!(f.service.tokens(&anna).unwrap().len(), MAX_TOKENS);
+    }
+
+    #[tokio::test]
+    async fn a_bearer_token_authenticates_with_its_scopes_and_stops_after_revocation() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let created = f.service.create_token(&anna, "MCP", &[Scope::WorkoutsWrite]).unwrap();
+        let secret = created.secret.expose();
+        let auth = f.service.authenticate_token(secret).unwrap().unwrap();
+        assert_eq!(auth.account.id, anna.id);
+        assert_eq!(auth.token_id, created.info.id);
+        assert_eq!(auth.scopes, vec![Scope::WorkoutsWrite]);
+        assert!(auth.has(Scope::WorkoutsWrite) && !auth.has(Scope::Read));
+        assert_eq!(
+            f.service.tokens(&anna).unwrap()[0].last_used_s,
+            Some(f.now.load(std::sync::atomic::Ordering::Relaxed))
+        );
+        f.advance(30);
+        f.service.authenticate_token(secret).unwrap().unwrap();
+        assert_eq!(
+            f.service.tokens(&anna).unwrap()[0].last_used_s,
+            Some(f.now.load(std::sync::atomic::Ordering::Relaxed) - 30)
+        );
+        f.advance(30);
+        f.service.authenticate_token(secret).unwrap().unwrap();
+        assert_eq!(
+            f.service.tokens(&anna).unwrap()[0].last_used_s,
+            Some(f.now.load(std::sync::atomic::Ordering::Relaxed))
+        );
+        f.service.revoke_token(&anna, &created.info.id).unwrap();
+        assert!(f.service.authenticate_token(secret).unwrap().is_none());
+        f.service.revoke_token(&anna, &created.info.id).unwrap();
+        assert!(f.service.authenticate_token(secret).unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_bearer_token_cannot_be_revoked_by_another_account() {
+        let f = fixture();
+        let anna = f.sign_in("anna@example.org").await.account;
+        let bert = f.sign_in("bert@example.org").await.account;
+        let created = f.service.create_token(&anna, "Laptop", &[Scope::Read]).unwrap();
+        f.service.revoke_token(&bert, &created.info.id).unwrap();
+        assert!(f.service.authenticate_token(created.secret.expose()).unwrap().is_some());
+        assert_eq!(f.service.tokens(&bert).unwrap().len(), 0);
+    }
+
+    #[tokio::test]
+    async fn tokens_survive_signing_out_and_passkey_removal_but_not_account_deletion() {
+        let f = fixture();
+        let signed_in = f.sign_in("anna@example.org").await;
+        let created = f
+            .service
+            .create_token(&signed_in.account, "Laptop", &[Scope::Read])
+            .unwrap();
+        f.service.sign_out(Some(&signed_in.session)).unwrap();
+        assert!(f.service.authenticate_token(created.secret.expose()).unwrap().is_some());
+        let auth = f.service.authenticate_token(created.secret.expose()).unwrap().unwrap();
+        f.service
+            .delete_account(&auth.account, Language::English)
+            .await
+            .unwrap();
+        assert!(f.service.authenticate_token(created.secret.expose()).unwrap().is_none());
     }
 }

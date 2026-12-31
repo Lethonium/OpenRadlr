@@ -22,6 +22,9 @@ function fakeClient(overrides = {}) {
     deletePasskey: record("deletePasskey", null),
     allowHeartRate: record("allowHeartRate", null),
     withdrawHeartRate: record("withdrawHeartRate", null),
+    tokens: record("tokens", []),
+    createToken: record("createToken", (name, scopes) => ({ id: "t1", name, prefix: "orad_pat_abcdefgh", scopes, created_s: 1000, last_used_s: null, secret: "orad_pat_secret" })),
+    revokeToken: record("revokeToken", null),
     ...overrides,
   };
 }
@@ -104,7 +107,7 @@ test("an empty address is not sent", async () => {
 test("a passkey signs in", async () => {
   const { instance, client } = flow();
   await instance.passkeySignIn();
-  assert.deepEqual(client.calls.map((c) => c[0]), ["passkeyLoginOptions", "passkeyLogin", "me"]);
+  assert.deepEqual(client.calls.map((c) => c[0]), ["passkeyLoginOptions", "passkeyLogin", "me", "tokens"]);
   assert.equal(instance.state.phase, "signedIn");
 });
 
@@ -307,4 +310,105 @@ test("a failed withdrawal keeps the account choice checked for retry while local
   await instance.refresh();
   await instance.withdrawHeartRate();
   assert.deepEqual([instance.state.heartRate, backup.heart], [true, false]);
+});
+
+const token = (patch = {}) => ({ id: "t1", name: "Laptop", prefix: "orad_pat_abcdefgh", scopes: ["read"], created_s: 1000, last_used_s: null, ...patch });
+
+test("signed in, the account's tokens load and are offered once available", async () => {
+  const client = fakeClient({ me: async () => ANNA, tokens: async () => [token()] });
+  const { instance } = flow({ client });
+  await instance.refresh();
+  assert.equal(instance.state.tokensAvailable, true);
+  assert.deepEqual(instance.state.tokens, [token()]);
+});
+
+test("an older server without token endpoints hides the section", async () => {
+  const client = fakeClient({ me: async () => ANNA, tokens: async () => { throw new AccountError("http_404", 404); } });
+  const { instance } = flow({ client });
+  await instance.refresh();
+  assert.equal(instance.state.phase, "signedIn");
+  assert.equal(instance.state.tokensAvailable, false);
+  assert.equal(instance.state.tokenError, null);
+});
+
+test("creating a token validates the form before asking the server", async () => {
+  const client = fakeClient({ me: async () => ANNA });
+  const { instance } = flow({ client });
+  await instance.refresh();
+  const calls = client.calls.length;
+  await instance.createToken("  ", ["read"]);
+  assert.equal(instance.state.tokenError, "account.error.tokenBadName");
+  await instance.createToken("Laptop", []);
+  assert.equal(instance.state.tokenError, "account.error.tokenNoScopes");
+  await instance.createToken("Laptop", ["admin"]);
+  assert.equal(instance.state.tokenError, "account.error.tokenNoScopes");
+  assert.equal(client.calls.length, calls);
+});
+
+test("creating a token lists it without the secret and keeps the secret only until dismissed", async () => {
+  const client = fakeClient({ me: async () => ANNA, tokens: async () => [token({ id: "t0", name: "Old" })] });
+  const { instance } = flow({ client });
+  await instance.refresh();
+  await instance.createToken("  Training log  ", ["workouts:write", "read", "read"]);
+  assert.deepEqual(client.calls.find((c) => c[0] === "createToken"), ["createToken", "Training log", ["workouts:write", "read"]]);
+  assert.equal(instance.state.tokenSecret.secret, "orad_pat_secret");
+  assert.equal(instance.state.tokenSecret.name, "Training log");
+  assert.equal(instance.state.tokens.length, 2);
+  assert.equal("secret" in instance.state.tokens[0], false);
+  instance.dismissTokenSecret();
+  assert.equal(instance.state.tokenSecret, null);
+});
+
+test("an ambiguous create failure refreshes the list and keeps the error", async () => {
+  let tokens = [];
+  const client = fakeClient({
+    me: async () => ANNA,
+    tokens: async () => tokens,
+    createToken: async () => {
+      tokens = [token({ name: "Maybe created" })];
+      throw new AccountError("offline", 0);
+    },
+  });
+  const { instance } = flow({ client });
+  await instance.refresh();
+  await instance.createToken("Maybe created", ["read"]);
+  assert.equal(instance.state.tokens[0].name, "Maybe created");
+  assert.equal(instance.state.tokenError, "account.error.offline");
+  assert.equal(instance.state.tokenSecret, null);
+});
+
+test("revoking removes the token, treats a missing one as revoked, and forgets its secret", async () => {
+  const client = fakeClient({ me: async () => ANNA, tokens: async () => [token({ id: "t1", name: "One" }), token({ id: "t2", name: "Two" })] });
+  const { instance } = flow({ client });
+  await instance.refresh();
+  await instance.createToken("New", ["read"]);
+  assert.equal(instance.state.tokenSecret.id, "t1");
+  await instance.revokeToken("t1");
+  assert.deepEqual(instance.state.tokens.map((t) => t.id), ["t2"]);
+  assert.equal(instance.state.tokenSecret, null);
+  client.revokeToken = async () => { throw new AccountError("http_404", 404); };
+  await instance.revokeToken("t2");
+  assert.deepEqual(instance.state.tokens, []);
+  assert.equal(instance.state.tokenError, null);
+});
+
+test("signing out or deleting the account clears the token list and secret from state", async () => {
+  for (const action of ["signOut", "deleteAccount"]) {
+    const client = fakeClient({ me: async () => ANNA, tokens: async () => [token()] });
+    const { instance } = flow({ client });
+    await instance.refresh();
+    await instance.createToken("New", ["read"]);
+    await instance[action]();
+    assert.equal(instance.state.phase, "signedOut");
+    assert.deepEqual(instance.state.tokens, []);
+    assert.equal(instance.state.tokenSecret, null);
+    assert.equal(instance.state.tokensAvailable, false);
+  }
+});
+
+test("server token error codes map to text keys", () => {
+  assert.equal(errorKey({ code: "bad_name" }), "account.error.tokenBadName");
+  assert.equal(errorKey({ code: "no_scopes" }), "account.error.tokenNoScopes");
+  assert.equal(errorKey({ code: "unknown_scope" }), "account.error.tokenBadScope");
+  assert.equal(errorKey({ code: "too_many_tokens" }), "account.error.tokenTooMany");
 });

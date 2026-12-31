@@ -1062,6 +1062,36 @@
                         </div>
                       </section>
 
+                      <section id="account-tokens-section" class="account-group" aria-labelledby="account-tokens-title" hidden>
+                        <h3 id="account-tokens-title" data-i18n="account.tokens.title">API tokens</h3>
+                        <p class="account-group-note" data-i18n="account.tokens.note">Tokens let scripts and tools reach your account without your browser sign-in. Signing out here does not revoke them.</p>
+                        <ul id="account-tokens" class="account-list"></ul>
+                        <p id="account-tokens-empty" class="account-fine account-group-note" data-i18n="account.tokens.empty">No tokens yet.</p>
+                        <form id="account-token-form" class="account-token-form" novalidate>
+                          <label for="account-token-name" data-i18n="account.tokens.name">Name</label>
+                          <input id="account-token-name" class="m-input" type="text" maxlength="60" autocomplete="off" spellcheck="false" required placeholder="e.g. Training log script" data-i18n-attr="placeholder:account.tokens.namePlaceholder" />
+                          <fieldset class="account-token-scopes">
+                            <legend data-i18n="account.tokens.scopes">What may it do?</legend>
+                            <label class="check"><input id="account-token-read" type="checkbox" value="read" aria-describedby="account-token-read-detail" /> <span data-i18n="account.tokens.read">Read your data</span></label>
+                            <p id="account-token-read-detail" class="account-fine account-token-scope-detail" data-i18n="account.tokens.read.detail">Profiles, rides and workouts, including stored heart-rate averages if you back up your heart rate.</p>
+                            <label class="check"><input id="account-token-write" type="checkbox" value="workouts:write" aria-describedby="account-token-write-detail" /> <span data-i18n="account.tokens.write">Create workouts</span></label>
+                            <p id="account-token-write-detail" class="account-fine account-token-scope-detail" data-i18n="account.tokens.write.detail">Create workouts without seeing your other data.</p>
+                          </fieldset>
+                          <button type="submit" id="account-token-create" class="m-btn m-primary m-small" data-i18n="account.tokens.create">Create token</button>
+                        </form>
+                        <div id="account-token-secret" class="account-token-secret" hidden>
+                          <h4 data-i18n="account.tokens.secretTitle">Copy this token now</h4>
+                          <p class="account-fine" data-i18n="account.tokens.secretNote">It is shown only once and can't be recovered. If you lose it, revoke it and create another.</p>
+                          <code id="account-token-secret-value" class="account-token-value"></code>
+                          <div class="m-row">
+                            <button type="button" id="account-token-copy" class="m-btn m-small" data-i18n="account.tokens.copy">Copy</button>
+                            <button type="button" id="account-token-dismiss" class="m-btn m-small" data-i18n="account.tokens.dismiss">I copied it</button>
+                          </div>
+                          <p id="account-token-copy-status" class="account-fine" role="status"></p>
+                        </div>
+                        <p id="account-token-error" class="m-error" role="alert" hidden></p>
+                      </section>
+
                       <section class="account-group account-danger">
                         <button type="button" id="account-delete" class="account-row account-row-button">
                           <span class="account-row-icon account-icon-trash" aria-hidden="true"></span>
@@ -2123,6 +2153,17 @@
         <div class="m-row">
           <button type="button" id="account-delete-cancel" class="m-btn" data-i18n="pin.cancel">Cancel</button>
           <button type="button" id="account-delete-go" class="m-btn m-danger" data-i18n="account.delete.go">Delete for good</button>
+        </div>
+      </div>
+    </div>
+    <div id="account-token-confirm" class="m-host m-confirm-host" role="alertdialog" aria-modal="true" aria-labelledby="account-token-confirm-title" aria-describedby="account-token-confirm-text" hidden>
+      <div class="m-confirm-scrim"></div>
+      <div class="m-confirm m-glass">
+        <h2 id="account-token-confirm-title" class="m-display" data-i18n="account.tokens.revokeTitle">Revoke this token?</h2>
+        <p id="account-token-confirm-text"></p>
+        <div class="m-row">
+          <button type="button" id="account-token-confirm-cancel" class="m-btn" data-i18n="pin.cancel">Cancel</button>
+          <button type="button" id="account-token-confirm-go" class="m-btn m-danger" data-i18n="account.tokens.revoke">Revoke</button>
         </div>
       </div>
     </div>

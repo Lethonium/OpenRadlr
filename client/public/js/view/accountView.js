@@ -48,13 +48,32 @@ export function heartRateChoice(state) {
 const formatWhen = (ms, locale) => new Date(ms).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 const formatDate = (ms, locale) => new Date(ms).toLocaleDateString(locale, { dateStyle: "medium" });
 
+const scopeLabel = (scope) => {
+  if (scope === "read") return t("account.tokens.scope.read");
+  if (scope === "workouts:write") return t("account.tokens.scope.write");
+  return scope;
+};
+
+/** The API token rows: name, prefix, scopes and when it was created and last used. */
+export function tokenRows(tokens, locale) {
+  return (tokens ?? []).map((token) => ({
+    id: token.id,
+    name: token.name,
+    prefix: token.prefix ?? "",
+    scopes: (token.scopes ?? []).map(scopeLabel).join(" · "),
+    created: token.created_s ? t("account.tokens.created", { date: formatDate(token.created_s * 1000, locale) }) : "",
+    lastUsed: token.last_used_s ? t("account.tokens.lastUsed", { date: formatWhen(token.last_used_s * 1000, locale) }) : t("account.tokens.neverUsed"),
+    revokeLabel: t("account.tokens.revokeLabel", { name: token.name }),
+  }));
+}
+
 /**
  * Renders the flow's state into the Account page.
  * @param {Record<string, HTMLElement>} els
  * @param {object} state AccountFlow.state
- * @param {{passkeys: boolean, riderName: string, backedUpAt: number | null, locale: string, onRemovePasskey: (id: string) => void}} options
+ * @param {{passkeys: boolean, riderName: string, backedUpAt: number | null, locale: string, onRemovePasskey: (id: string) => void, onRevokeToken: (token: {id: string, name: string}) => void}} options
  */
-export function renderAccount(els, state, { passkeys, riderName, backedUpAt, locale, onRemovePasskey }) {
+export function renderAccount(els, state, { passkeys, riderName, backedUpAt, locale, onRemovePasskey, onRevokeToken }) {
   const signedIn = state.phase === "signedIn";
   els.signedOut.hidden = signedIn || state.phase === "loading" || state.phase === "offline";
   els.signedIn.hidden = !signedIn;
@@ -72,6 +91,14 @@ export function renderAccount(els, state, { passkeys, riderName, backedUpAt, loc
   els.note.hidden = signedIn;
   if (!signedIn) {
     els.deleteConfirm.hidden = true;
+    if (els.tokensSection) {
+      els.tokensSection.hidden = true;
+      els.tokenSecret.hidden = true;
+      els.tokenSecretValue.textContent = "";
+      els.tokenList.replaceChildren();
+      els.tokenError.hidden = true;
+      els.tokenError.textContent = "";
+    }
     return;
   }
 
@@ -119,4 +146,61 @@ export function renderAccount(els, state, { passkeys, riderName, backedUpAt, loc
       return item;
     }),
   );
+
+  if (els.tokensSection) {
+    const tokensAvailable = Boolean(state.tokensAvailable);
+    els.tokensSection.hidden = !tokensAvailable;
+    if (!tokensAvailable) {
+      els.tokenList.replaceChildren();
+      els.tokenSecret.hidden = true;
+      els.tokenSecretValue.textContent = "";
+      els.tokenCopyStatus.textContent = "";
+      els.tokenError.hidden = true;
+      els.tokenError.textContent = "";
+    }
+    if (tokensAvailable) {
+      const rows = tokenRows(state.tokens, locale);
+      els.tokenError.hidden = !state.tokenError;
+      els.tokenError.textContent = state.tokenError ? t(state.tokenError) : "";
+      els.tokenForm.hidden = Boolean(state.tokenSecret);
+      els.tokenName.disabled = state.tokensBusy;
+      els.tokenRead.disabled = state.tokensBusy;
+      els.tokenWrite.disabled = state.tokensBusy;
+      els.tokenCreate.disabled = state.tokensBusy;
+      els.tokenEmpty.hidden = rows.length > 0;
+      els.tokenSecret.hidden = !state.tokenSecret;
+      els.tokenSecretValue.textContent = state.tokenSecret?.secret ?? "";
+      if (!state.tokenSecret) els.tokenCopyStatus.textContent = "";
+      els.tokenList.replaceChildren(
+        ...rows.map((row) => {
+          const item = document.createElement("li");
+          item.className = "account-row";
+          const icon = document.createElement("span");
+          icon.className = "account-row-icon account-icon-key";
+          icon.setAttribute("aria-hidden", "true");
+          const text = document.createElement("div");
+          text.className = "account-row-text";
+          const name = document.createElement("p");
+          name.className = "account-row-title";
+          name.textContent = row.name;
+          const meta = document.createElement("p");
+          meta.className = "account-fine account-token-meta";
+          meta.textContent = [row.prefix, row.scopes].filter(Boolean).join(" · ");
+          const usage = document.createElement("p");
+          usage.className = "account-fine account-token-meta";
+          usage.textContent = [row.created, row.lastUsed].filter(Boolean).join(" · ");
+          text.append(name, meta, usage);
+          const revoke = document.createElement("button");
+          revoke.type = "button";
+          revoke.className = "secondary small account-row-action";
+          revoke.textContent = t("account.tokens.revoke");
+          revoke.setAttribute("aria-label", row.revokeLabel);
+          revoke.disabled = state.tokensBusy;
+          revoke.addEventListener("click", () => onRevokeToken({ id: row.id, name: row.name }));
+          item.append(icon, text, revoke);
+          return item;
+        }),
+      );
+    }
+  }
 }

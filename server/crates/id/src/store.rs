@@ -76,6 +76,17 @@ CREATE TABLE IF NOT EXISTS deleted_rides (
     deleted_s INTEGER NOT NULL,
     PRIMARY KEY (rider_id, ride_id)
 );
+CREATE TABLE IF NOT EXISTS api_tokens (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    token_hash BLOB NOT NULL UNIQUE,
+    prefix TEXT NOT NULL,
+    scopes TEXT NOT NULL,
+    created_s INTEGER NOT NULL,
+    last_used_s INTEGER
+);
+CREATE INDEX IF NOT EXISTS api_tokens_account ON api_tokens (account_id);
 ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,6 +120,17 @@ pub struct RiderInfo {
     pub snapshot_s: Option<i64>,
     /// Whether the rider consented to backing up their heart rate.
     pub heart_rate: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApiToken {
+    pub id: String,
+    pub name: String,
+    pub prefix: String,
+    /// Canonical, space-separated scope names.
+    pub scopes: String,
+    pub created_s: i64,
+    pub last_used_s: Option<i64>,
 }
 
 #[derive(Debug)]
@@ -147,6 +169,13 @@ fn account_bytes(db: &Connection, account_id: &str) -> Result<u64> {
 fn session_hash(session_id: &str) -> Vec<u8> {
     Sha256::digest(session_id.as_bytes()).to_vec()
 }
+
+fn token_hash(token: &str) -> Vec<u8> {
+    Sha256::digest(token.as_bytes()).to_vec()
+}
+
+/// A bearer token's `last_used_s` is written at most once per this many seconds.
+pub const TOKEN_TOUCH_SECONDS: i64 = 60;
 
 pub struct Store {
     db: Mutex<Connection>,
@@ -416,6 +445,102 @@ impl Store {
         db.execute("DELETE FROM sessions WHERE expires_s <= ?1", [now_s])?;
         db.execute("DELETE FROM sign_in_codes WHERE expires_s <= ?1", [now_s])?;
         Ok(())
+    }
+
+    // --- API tokens ---
+
+    /// Stores a new token unless the account already has `max` tokens; checked and inserted
+    /// under one lock. Only the hash and display prefix are kept, never the plaintext.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_token(
+        &self,
+        id: &str,
+        account_id: &str,
+        name: &str,
+        token: &str,
+        prefix: &str,
+        scopes: &str,
+        now_s: i64,
+        max: usize,
+    ) -> Result<bool> {
+        let db = self.db();
+        let count: i64 = db.query_row(
+            "SELECT COUNT(*) FROM api_tokens WHERE account_id = ?1",
+            [account_id],
+            |row| row.get(0),
+        )?;
+        if count as usize >= max {
+            return Ok(false);
+        }
+        db.execute(
+            "INSERT INTO api_tokens (id, account_id, name, token_hash, prefix, scopes, created_s, last_used_s)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL)",
+            params![id, account_id, name, token_hash(token), prefix, scopes, now_s],
+        )?;
+        Ok(true)
+    }
+
+    /// The account's tokens, newest first, without their hashes or plaintext.
+    pub fn tokens(&self, account_id: &str) -> Result<Vec<ApiToken>> {
+        let db = self.db();
+        let mut statement = db.prepare(
+            "SELECT id, name, prefix, scopes, created_s, last_used_s
+             FROM api_tokens WHERE account_id = ?1 ORDER BY created_s DESC, id",
+        )?;
+        let rows = statement.query_map([account_id], |row| {
+            Ok(ApiToken {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                prefix: row.get(2)?,
+                scopes: row.get(3)?,
+                created_s: row.get(4)?,
+                last_used_s: row.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Removes one of the account's tokens; false if it has no such token. Deleting a token
+    /// that is already gone is not an error.
+    pub fn revoke_token(&self, account_id: &str, id: &str) -> Result<bool> {
+        Ok(self.db().execute(
+            "DELETE FROM api_tokens WHERE account_id = ?1 AND id = ?2",
+            params![account_id, id],
+        )? > 0)
+    }
+
+    /// The account, scopes and id of a live token, updating `last_used_s` at most once per
+    /// [`TOKEN_TOUCH_SECONDS`]. `None` for an unknown or revoked token.
+    pub fn authenticate_token(&self, token: &str, now_s: i64) -> Result<Option<(Account, String, String)>> {
+        let db = self.db();
+        let hash = token_hash(token);
+        let found = db
+            .query_row(
+                "SELECT a.id, a.email, a.created_s, t.scopes, t.id
+                 FROM api_tokens t JOIN accounts a ON a.id = t.account_id
+                 WHERE t.token_hash = ?1",
+                [&hash],
+                |row| {
+                    Ok((
+                        Account {
+                            id: row.get(0)?,
+                            email: row.get(1)?,
+                            created_s: row.get(2)?,
+                        },
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                    ))
+                },
+            )
+            .optional()?;
+        if found.is_some() {
+            db.execute(
+                "UPDATE api_tokens SET last_used_s = ?2
+                 WHERE token_hash = ?1 AND (last_used_s IS NULL OR last_used_s <= ?2 - ?3)",
+                params![&hash, now_s, TOKEN_TOUCH_SECONDS],
+            )?;
+        }
+        Ok(found)
     }
 
     // --- passkeys ---
@@ -995,5 +1120,94 @@ mod tests {
         assert!(!store.delete_passkey("other", "c1").unwrap());
         assert!(store.delete_passkey("a1", "c1").unwrap());
         assert!(store.passkeys("a1").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_token_is_stored_hashed_listed_and_revoked_only_by_its_account() {
+        let store = store_with_anna();
+        store.create_account("a2", "bert@example.org", 10).unwrap();
+        let plaintext = "orad_pat_example";
+        assert!(store
+            .create_token("t1", "a1", "Laptop", plaintext, "orad_pat_ex", "read", 30, 20)
+            .unwrap());
+        let stored: Vec<u8> = store
+            .db()
+            .query_row("SELECT token_hash FROM api_tokens WHERE id = 't1'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_ne!(stored, plaintext.as_bytes().to_vec());
+        assert_eq!(stored.len(), 32);
+        let listed = store.tokens("a1").unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(
+            (
+                listed[0].name.as_str(),
+                listed[0].prefix.as_str(),
+                listed[0].scopes.as_str()
+            ),
+            ("Laptop", "orad_pat_ex", "read")
+        );
+        assert_eq!(listed[0].last_used_s, None);
+        assert!(store.tokens("a2").unwrap().is_empty());
+        assert!(!store.revoke_token("a2", "t1").unwrap());
+        assert!(store.authenticate_token(plaintext, 40).unwrap().is_some());
+        assert!(store.revoke_token("a1", "t1").unwrap());
+        assert!(!store.revoke_token("a1", "t1").unwrap());
+        assert!(store.authenticate_token(plaintext, 50).unwrap().is_none());
+    }
+
+    #[test]
+    fn token_last_used_is_written_at_most_once_a_minute() {
+        let store = store_with_anna();
+        store
+            .create_token("t1", "a1", "Laptop", "orad_pat_example", "orad_pat_ex", "read", 30, 20)
+            .unwrap();
+        store.authenticate_token("orad_pat_example", 100).unwrap();
+        assert_eq!(store.tokens("a1").unwrap()[0].last_used_s, Some(100));
+        store.authenticate_token("orad_pat_example", 130).unwrap();
+        assert_eq!(store.tokens("a1").unwrap()[0].last_used_s, Some(100));
+        store.authenticate_token("orad_pat_example", 160).unwrap();
+        assert_eq!(store.tokens("a1").unwrap()[0].last_used_s, Some(160));
+        store.authenticate_token("orad_pat_other", 500).unwrap();
+        assert_eq!(store.tokens("a1").unwrap()[0].last_used_s, Some(160));
+    }
+
+    #[test]
+    fn a_token_over_the_limit_is_not_created_and_revoking_frees_a_slot() {
+        let store = store_with_anna();
+        assert!(store
+            .create_token("t1", "a1", "One", "orad_pat_one", "orad_pat_on", "read", 30, 1)
+            .unwrap());
+        assert!(!store
+            .create_token("t2", "a1", "Two", "orad_pat_two", "orad_pat_tw", "read", 31, 1)
+            .unwrap());
+        store.revoke_token("a1", "t1").unwrap();
+        assert!(store
+            .create_token("t2", "a1", "Two", "orad_pat_two", "orad_pat_tw", "read", 32, 1)
+            .unwrap());
+    }
+
+    #[test]
+    fn deleting_an_account_deletes_its_tokens() {
+        let store = store_with_anna();
+        store
+            .create_token("t1", "a1", "Laptop", "orad_pat_example", "orad_pat_ex", "read", 30, 20)
+            .unwrap();
+        store.delete_account("a1").unwrap();
+        assert!(store.tokens("a1").unwrap().is_empty());
+        assert!(store.authenticate_token("orad_pat_example", 40).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_file_from_before_api_tokens_gains_the_table_on_opening() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(SCHEMA).unwrap();
+        db.execute_batch("PRAGMA user_version = 3;").unwrap();
+        let store = Store::with(db).unwrap();
+        store.create_account("a1", "anna@example.org", 1).unwrap();
+        assert!(store
+            .create_token("t1", "a1", "Laptop", "orad_pat_example", "orad_pat_ex", "read", 2, 20)
+            .unwrap());
     }
 }
