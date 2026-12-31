@@ -20,11 +20,11 @@ function pieces({ points }) {
 }
 const lengthOf = (route) => pieces(route).reduce((sum, { length }) => sum + length, 0);
 
-test("the climb's lap is 14 km long, more or less", () => assert.ok(lengthOf(climb) > 13_300 && lengthOf(climb) < 14_400, `${lengthOf(climb)}`));
+test("the climb's lap is 14.8 km long, more or less", () => assert.ok(lengthOf(climb) > 14_500 && lengthOf(climb) < 15_100, `${lengthOf(climb)}`));
 
 test("the climb goes up 280 m, more or less", () => {
   const up = pieces(climb).reduce((sum, { rise }) => sum + Math.max(0, rise), 0);
-  assert.ok(up > 272 && up < 288, `${up}`);
+  assert.ok(up > 275 && up < 293, `${up}`);
 });
 
 test("the climb is never steeper than 9 %", () => {
@@ -42,8 +42,8 @@ test("the climb is marked once, on the way up", () => {
   assert.ok(climbs[0].distance >= 50 && climbs[0].distance + climbs[0].length < lengthOf(climb) / 2);
 });
 
-test("the bay's lap is 3.6 km long, more or less, and never turns back on the spot", () => {
-  assert.ok(lengthOf(bay) > 3500 && lengthOf(bay) < 3750, `${lengthOf(bay)}`);
+test("the bay's lap is 3.7 km long, more or less, and never turns back on the spot", () => {
+  assert.ok(lengthOf(bay) > 3650 && lengthOf(bay) < 3850, `${lengthOf(bay)}`);
   const at = (i) => bay.points[(i + bay.points.length) % bay.points.length];
   bay.points.forEach((p, i) => {
     const [a, b] = [at(i - 1), at(i + 1)];
@@ -96,17 +96,17 @@ test("Beach Round is just over 7 km long, with some 70 m to climb", () => {
 
 test("Island Hopping is 21 km long, more or less, over all the bridges and round two islands", () => {
   assert.ok(lengthOf(hopping) > 20_000 && lengthOf(hopping) < 21_500, `${lengthOf(hopping)}`);
-  assert.deepEqual(hopping.walk.map(({ edge, dir }) => `${edge} ${dir}`), ["climb-port 1", "high-bridge 1", "bay-shore -1", "bay-south 1", "timber-bridge 1", "forest-west -1", "forest-gorge -1", "forest-head 1", "stone-bridges 1", "beach-shore -1", "beach-west -1", "stone-bridges -1", "forest-head -1", "forest-north -1", "timber-bridge -1", "bay-south -1", "bay-shore 1", "high-bridge -1", "climb-port -1"]);
+  assert.deepEqual(hopping.walk.map(({ edge, dir }) => `${edge} ${dir}`), ["port-up 1", "climb-port 1", "high-bridge 1", "bay-shore -1", "bay-south 1", "timber-bridge 1", "forest-west -1", "forest-gorge -1", "forest-head 1", "stone-bridges 1", "beach-shore -1", "beach-west -1", "stone-bridges -1", "forest-head -1", "forest-north -1", "timber-bridge -1", "bay-south -1", "bay-shore 1", "high-bridge -1", "climb-port -1", "port-down 1"]);
 });
 
-test("one can turn at the fork, the beach, the lane to Forest Island and the landing, both ends of the gorge and the lane to Beach Island there, and at its end, and nowhere else", () => {
+test("one can turn at the fork, the beach, the lane to Forest Island and the landing, both ends of the gorge and the lane to Beach Island there, and at its end, where the loops at the ends of routes come back to themselves, and nowhere else", () => {
   const network = new RoadNetwork(map);
   const choices = new Map();
   for (const { id, from, to } of map.edges) for (const dir of [1, -1]) {
     const next = onwardRoads(network, id, dir);
     if (next.length > 1) choices.set(dir > 0 ? to : from, next.length);
   }
-  assert.deepEqual(Object.fromEntries(choices), { fork: 2, "bay-beach": 2, "bay-lane": 2, "forest-landing": 2, "forest-mouth": 2, "forest-cove": 2, "forest-tail": 2, "beach-lane": 2 });
+  assert.deepEqual(Object.fromEntries(choices), { "port-gate": 2, summit: 2, "bay-harbour": 2, "bay-cape": 2, fork: 2, "bay-beach": 2, "bay-lane": 2, "forest-landing": 2, "forest-mouth": 2, "forest-cove": 2, "forest-tail": 2, "beach-lane": 2 });
 });
 
 test("riders are offered only roads that some route rides that way: up the gorge, but not down", () => {
@@ -117,6 +117,14 @@ test("riders are offered only roads that some route rides that way: up the gorge
     for (const { edge, dir: way, route } of junction?.options ?? []) { assert.ok(route, `${edge} ${way}`); roads.push(`${edge} ${way}`); }
   }
   assert.ok(roads.includes("forest-gorge -1") && !roads.includes("forest-gorge 1"));
+});
+
+test("nobody is asked whether to go round the port, the summit, the islet or the cape once more", () => {
+  const network = new RoadNetwork(map);
+  for (const [edge, next] of [["port-up", "climb-port"], ["summit-west", "climb-high"], ["bay-isle-cliffs", "bay-north"], ["bay-cape-north", "bay-outer"]]) {
+    const { length } = map.edges.find(({ id }) => id === edge), dir = edge === "port-up" ? 1 : -1;
+    assert.equal(junctionAhead(network, { edge, dir: 1, offset: length - 1, next: { edge: next, dir } }, { listed: map.routes, routesOnly: true }), null, edge);
+  }
 });
 
 test("the committed files match the tool: run make bay-routes", () => {

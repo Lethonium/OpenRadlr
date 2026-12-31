@@ -36,7 +36,7 @@ test("the way to the bridge meets it head on", () => {
 });
 
 test("near a boardwalk one learns how far its edge is and how high its planks are", () => {
-  const { points, half } = deckOf("cove");
+  const { points, half } = deckOf("cliffs");
   const p = points[60];
   assert.ok(Math.abs(nearDeck(p.x, p.z).d + half) < 0.01);
   assert.equal(nearDeck(p.x, p.z).under, p.y);
@@ -44,7 +44,7 @@ test("near a boardwalk one learns how far its edge is and how high its planks ar
 });
 
 test("what reaches up to a boardwalk's planks is in the way, what lies below them is not", () => {
-  const { points, half } = deckOf("cove");
+  const { points, half } = deckOf("cliffs");
   const { x, z, y, dx, dz } = points[80];
   assert.equal(inTheWay(x, z, 0.5, y + 3), true);
   assert.equal(inTheWay(x, z, 0.5, y - 1), false);
@@ -67,7 +67,7 @@ test("riders go over the boardwalks at the height of their planks", () => {
 });
 
 test("a sailor learns how much room is under a boardwalk's planks and ropes, and that beside it there is all of it", () => {
-  const { points, half } = deckOf("cove");
+  const { points, half } = deckOf("cliffs");
   const { x, z, y, dx, dz } = points[80];
   const at = (aside) => airUnder(x - dz * aside, z + dx * aside);
   assert.ok(at(0) > 0 && at(0) < y);

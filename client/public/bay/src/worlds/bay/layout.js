@@ -2,6 +2,7 @@
 // A horseshoe of land open to the east: pine beach in the west, a headland with a rocky peak in the north, a low limestone plateau with a surf inlet in the south.
 // Convention as everywhere: a directional object faces -Z at yaw 0, rotation.y = yaw, forward = (-sin yaw, -cos yaw).
 import { makeNoise, smoothstep, clamp, lerp } from '../../core/noise.js';
+import { END_FREE } from './decks.js';
 const N = makeNoise(77);
 export const HALF = 640, RES = 1728; // the ground is sampled RES x RES times from -HALF to HALF (0.74 m); RES is a multiple of 64
 export const REACH = { x0: -505, x1: 612, z0: -505, z1: 505 }; // walkers and boats stay inside
@@ -17,7 +18,7 @@ export const ISLE = { x: 462, z: -125, r: 96, p: [[431, -207], [447, -205], [463
 // Level sites for the small houses above the harbour (yaw: front to -Z); house = its entry in HOUSES.
 export const PLOTS = [{ id: 'isle1', house: 'press', x: 438, z: -147, y: 6.4, yaw: 1.35, w: 7, l: 6 }, { id: 'isle2', house: 'figs', x: 446, z: -135, y: 7.2, yaw: 1.7, w: 6, l: 7 }, { id: 'isle3', house: 'keeper', x: 443, z: -122, y: 6.2, yaw: 1.57, w: 7, l: 6 }, { id: 'isle4', house: 'store', x: 424, z: -146, y: 5, yaw: 2.6, w: 6, l: 6 }];
 // Places on the islands where neither plants nor stones may stand: { x, z, r, y? } with y: levelled to it
-export const FREE = [{ id: 'mooring', x: 426.5, z: -202, r: 3.4 }, { id: 'stair', x: 424.5, z: -196.5, r: 2.6 }, { id: 'slip', x: 427, z: -128, r: 4.2 }, { id: 'hives', x: 455, z: -167, r: 4.4, y: 7.8 }, { id: 'shrine', x: 469.5, z: -159, r: 2, y: 10.4 }, { id: 'well', x: 437, z: -134, r: 2.2, y: 4.4 }, { id: 'shelter', x: 553, z: 87, r: 2.6, y: 4.4 }, { id: 'beacon', x: 566, z: 88, r: 2, y: 8.6 }, { id: 'landing', x: 539, z: 88, r: 2, y: 0.7 }, { id: 'seal', x: 556.8, z: 102, r: 2.1, y: 0.6 }];
+export const FREE = [{ id: 'mooring', x: 426.5, z: -202, r: 3.4 }, { id: 'stair', x: 424.5, z: -196.5, r: 2.6 }, { id: 'slip', x: 427, z: -128, r: 4.2 }, { id: 'hives', x: 455, z: -167, r: 4.4, y: 7.8 }, { id: 'shrine', x: 469.5, z: -159, r: 2, y: 10.4 }, { id: 'well', x: 437, z: -134, r: 2.2, y: 4.4 }, { id: 'shelter', x: 553, z: 87, r: 2.6, y: 4.4 }, { id: 'beacon', x: 566, z: 88, r: 2, y: 8.6 }, { id: 'landing', x: 539, z: 88, r: 2, y: 0.7 }, { id: 'seal', x: 556.8, z: 102, r: 2.1, y: 0.6 }, ...END_FREE];
 // The stone bridge: the ends are the middle of the roadway on firm rock, y = the ground there.
 export const BRIDGE = { a: { x: 386, z: -265, y: 9 }, b: { x: 437, z: -198, y: 9 }, width: 2.6 };
 // The small one, far out: a bare white rock with a pool that the sea fills, and one place to land in the lee.

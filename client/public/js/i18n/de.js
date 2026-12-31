@@ -323,7 +323,7 @@ export default {
   "route.bay.name": "The Bay",
   "route.bay.description": "Auf den Fußwegen um eine kleine Bucht: Strand, Pinienwald, die schmale Brücke, der Hafen und wieder zurück. Du kannst sie auch zu Fuß erkunden, ohne Trainer.",
   "route.the-climb.name": "The Climb",
-  "route.the-climb.description": "Vom Fischerhafen durch die Oliventerrassen und über den Dorfplatz, einmal um den Berg über dem Meer, dann die Kehren hinauf zur Kapelle auf 300 m, und auf derselben Straße zurück.",
+  "route.the-climb.description": "Vom Fischerhafen durch die Oliventerrassen und über den Dorfplatz, einmal um den Berg über dem Meer, dann die Kehren hinauf, einmal um den Gipfel unterhalb der Kapelle, und auf derselben Straße zurück.",
   "route.over-the-bridge.name": "Over the Bridge",
   "route.over-the-bridge.description": "Vom Fischerhafen über die hohe Brücke zwischen den beiden Inseln, auf einem alten Weg über den Höhenzug hinunter zum Strand der Bucht, am Steg vorbei und über dem Wasser um die äußere Landspitze, und zurück.",
   "route.forest-round.name": "Forest Round",

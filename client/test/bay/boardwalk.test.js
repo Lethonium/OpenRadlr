@@ -47,12 +47,13 @@ for (const { id, half, points } of DECKS) {
 }
 
 test("a rope keeps walkers from falling where a boardwalk stands high", () => {
-  const { points, half } = deckOf("cove");
+  const { points, half } = deckOf("cliffs");
   const high = points.filter((p) => p.y - openShape(p.x, p.z) > 4);
   assert.ok(high.length > 20);
   for (const p of high) {
     for (const side of [-1, 1]) {
       const [x, z] = [p.x - p.dz * side * half, p.z + p.dx * side * half];
+      if (p.y - openShape(x - p.dz * side * 0.9, z + p.dx * side * 0.9) < 1) continue; // rock, not a drop
       assert.ok(solid.push({ x, y: p.y, z }, 0.3, p.y + 0.5, p.y + 1.7), `open at ${p.s.toFixed(0)} m`);
     }
   }
