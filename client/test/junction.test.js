@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 import { RoadNetwork } from "../public/js/route/network.js";
-import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, junctionAhead, offRouteRoad, onwardRoads, stepOption, turnSide } from "../public/js/ride/junction.js";
+import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, junctionAhead, leadsOnto, offRouteRoad, onwardRoads, stepOption, turnSide } from "../public/js/ride/junction.js";
 import { RiderSmoother } from "../public/js/ride/smoothing.js";
 import { squareRoute } from "./helpers.js";
 
@@ -153,7 +153,7 @@ test("missing server listings never advertise an unconfirmed exit", () => {
 test("a 130 m road completes the correction at the 80 m handover", () => {
   const nodes = [0, 130].map((x) => ({ x, y: 0, elevation: 0 }));
   const edges = new Map([["short", { nodes, length: 130, edge: { markers: [] } }]]);
-  const path = offRouteRoad({ edges, seed: 1 }, [["short", 1]]);
+  const path = offRouteRoad({ road: (id) => edges.get(id), ferries: [], seed: 1 }, [["short", 1]]);
   assert.equal(path.distanceAt(0, 80, path.geometry, 84, true), 84);
 });
 
@@ -162,4 +162,77 @@ test("with routes only, a road that no listed route rides that way is not offere
   assert.deepEqual(junctionAhead(valley, eastFork(900), options).options.map(({ edge }) => edge), ["hill-road", "river-east"]);
   assert.equal(junctionAhead(valley, eastFork(900), { ...options, routesOnly: true }), null);
   assert.equal(junctionAhead(valley, eastFork(900), { ...options, listed: valley.routes, routesOnly: true }).options.length, 2);
+});
+
+// The ferry (#337) on the bay's own map: from the jetty to Beach Island.
+const bay = new RoadNetwork(JSON.parse(readFileSync(new URL("../../routes/maps/bay-island.json", import.meta.url), "utf8")));
+const JETTY = "beach-ferry:bay-jetty";
+const HARBOUR = "beach-ferry:beach-harbour";
+const toJetty = (toGo, edge = "bay-south", dir = 1) => ({ edge: "bay-shore", dir: -1, offset: bay.edges.get("bay-shore").length - toGo, next: { edge, dir } });
+
+test("the ferry is one more option, also where only routes are listed", () => {
+  const { options, place } = junctionAhead(bay, toJetty(200), { routeId: "bay", listed: bay.routes, routesOnly: true, ferry: true });
+  assert.equal(place.id, "bay-jetty");
+  const option = options.find(({ ferry }) => ferry);
+  assert.deepEqual([option.edge, option.dir, option.route, option.planned], [JETTY, 1, null, false]);
+  assert.deepEqual(option.ferry, { id: "beach-ferry", name: "Beach ferry", to: "beach-harbour" });
+});
+
+test("a ferry alone makes a place a junction", () => {
+  const { options } = junctionAhead(bay, toJetty(200), { routeId: "bay", ferry: true });
+  assert.deepEqual(options.map(({ planned }) => planned).sort(), [false, true]);
+  const picked = junctionAhead(bay, toJetty(200, JETTY), { routeId: "bay", ferry: true });
+  assert.equal(picked.options.find(({ planned }) => planned).edge, JETTY);
+});
+
+test("without the feature there is no ferry", () => {
+  assert.equal(junctionAhead(bay, toJetty(200), { routeId: "bay" }), null);
+});
+
+test("off the pier the roads of its junction are the options, not the ferry again", () => {
+  const road = { edge: JETTY, dir: -1, offset: 20, next: { edge: "bay-shore", dir: 1 } };
+  assert.deepEqual(junctionAhead(bay, road, { ferry: true }).options.map(({ edge }) => edge).sort(), ["bay-shore", "bay-south"]);
+});
+
+test("the ferry is on the side where the water is", () => {
+  // Along the shore towards the junction the bay lies on the left.
+  assert.equal(junctionAhead(bay, toJetty(100), { ferry: true }).options.find(({ ferry }) => ferry).side, "left");
+});
+
+/** The server turns a rider so many metres before the place where the pier and its road begin. */
+test("my road turns onto a pier where the server turns, and stays on it", () => {
+  const { shared } = bay.ferries[0].ends[0];
+  assert.equal(shared, 13);
+  const steps = [["bay-shore", -1], [JETTY, 1]];
+  const { geometry, distanceAt } = offRouteRoad(bay, steps);
+  const shore = bay.edges.get("bay-shore").length;
+  assert.ok(Math.abs(distanceAt(0, shore - shared) - distanceAt(1, shared)) < 0.01, "no jump at the turn");
+  const pier = bay.road(JETTY);
+  const end = geometry.positionAt(geometry.length);
+  const real = pier.positionAt(pier.length);
+  assert.ok(Math.hypot(end.x - real.x, end.y - real.y) < 0.1, "it ends at the pier's end");
+  assert.ok(Math.abs(distanceAt(1, pier.length) - geometry.length) < 0.5);
+  let last = -Infinity;
+  for (let offset = 0; offset <= pier.length; offset += 1) {
+    const at = distanceAt(1, offset);
+    assert.ok(at >= last, `forwards at ${offset} m`);
+    last = at;
+  }
+});
+
+test("off the pier my road turns onto the way on without going to the place", () => {
+  const { shared } = bay.ferries[0].ends[0];
+  const { geometry, distanceAt } = offRouteRoad(bay, [[JETTY, -1], ["bay-shore", 1]]);
+  const pier = bay.road(JETTY).length;
+  assert.ok(Math.abs(distanceAt(0, pier - shared) - distanceAt(1, shared)) < 0.01);
+  const mine = geometry.positionAt(distanceAt(1, 60));
+  const real = bay.edges.get("bay-shore").positionAt(60);
+  assert.ok(Math.hypot(mine.x - real.x, mine.y - real.y) < 0.5);
+});
+
+test("the road behind a rider is one that leads here: nobody has ridden across the sea", () => {
+  assert.equal(leadsOnto(bay, ["bay-shore", -1], [JETTY, 1]), true);
+  assert.equal(leadsOnto(bay, ["bay-shore", -1], ["bay-south", 1]), true);
+  assert.equal(leadsOnto(bay, [JETTY, 1], [HARBOUR, -1]), false);
+  assert.equal(leadsOnto(bay, [JETTY, 1], [JETTY, -1]), false, "turned round");
 });

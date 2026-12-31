@@ -24,9 +24,42 @@ export const OFF_ROUTE_ID = "off-route";
 
 /** The place a road leads to in riding direction. */
 export function exitPlace(network, edge, dir) {
-  const road = network.edges.get(edge)?.edge;
+  const road = network.road(edge)?.edge;
   if (!road) return null;
   return dir > 0 ? road.to : road.from;
+}
+
+/** The place where a road begins in riding direction. */
+const entryPlace = (network, edge, dir) => exitPlace(network, edge, -dir);
+
+/** Whether a rider comes from `before` onto `now` (roads with their directions): not by ferry, and not by turning round. */
+export function leadsOnto(network, before, now) {
+  const place = exitPlace(network, ...before);
+  return Boolean(place) && place === entryPlace(network, ...now) && !(before[0] === now[0] && before[1] === -now[1]);
+}
+
+/** The ferry harbour at the end of `[edge, dir]`: the ferry, this end and the place on the other side; null without one, and off its pier. */
+export function ferryAt(network, edge, dir) {
+  const place = exitPlace(network, edge, dir);
+  for (const ferry of place ? network.ferries : []) {
+    const side = ferry.ends.findIndex((end) => end.place === place && end.road !== edge);
+    if (side >= 0) return { ferry, end: ferry.ends[side], to: ferry.ends[1 - side].place };
+  }
+  return null;
+}
+
+/**
+ * Metres that `before` ends early and `next` begins late: a pier runs along the road it leads back to at first, and
+ * riders turn there, not on the spot where both begin (as Network::corner on the server).
+ */
+function sharedWay(network, before, next) {
+  for (const end of network.ferries.flatMap(({ ends }) => ends)) {
+    const from = (road, [edge, dir]) => edge === road && entryPlace(network, edge, dir) === end.place;
+    const back = ([edge, dir]) => [edge, -dir];
+    if (from(end.road, next) && from(end.onto, back(before))) return end.shared;
+    if (from(end.road, back(before)) && from(end.onto, next)) return end.shared;
+  }
+  return 0;
 }
 
 /** Roads leaving the end of `[edge, dir]`, without turning back. */
@@ -42,7 +75,7 @@ export function onwardRoads(network, edge, dir) {
 }
 
 function heading(network, edge, dir, offset, reach) {
-  const road = network.edges.get(edge);
+  const road = network.road(edge);
   const at = (d) => road.positionAt(dir > 0 ? d : road.length - d);
   const a = at(offset);
   const b = at(offset + reach);
@@ -51,10 +84,11 @@ function heading(network, edge, dir, offset, reach) {
 
 /** How far a rider turns from the end of `from` onto `onto` (radians, + is left). */
 export function turnAngle(network, [fromEdge, fromDir], [ontoEdge, ontoDir]) {
-  const length = network.edges.get(fromEdge).length;
+  const shared = sharedWay(network, [fromEdge, fromDir], [ontoEdge, ontoDir]);
+  const length = network.road(fromEdge).length;
   const reach = Math.min(REACH, length / 2);
-  const arriving = heading(network, fromEdge, fromDir, length - reach, reach);
-  const leaving = heading(network, ontoEdge, ontoDir, 0, Math.min(REACH, network.edges.get(ontoEdge).length / 2));
+  const arriving = heading(network, fromEdge, fromDir, length - shared - reach, reach);
+  const leaving = heading(network, ontoEdge, ontoDir, shared, Math.min(REACH, network.road(ontoEdge).length / 2));
   const turn = leaving - arriving;
   return Math.atan2(Math.sin(turn), Math.cos(turn));
 }
@@ -84,14 +118,17 @@ function leadsBack(network, { edge, dir }, road) {
  * `null`: off-route) and whether it's the planned one. Null on the open road
  * or where there's only one way on. `routesOnly`: leaves out roads without a
  * route, for a world where riders can only follow one, and the loop that a
- * rider is just leaving, which would only lead round it once more.
+ * rider is just leaving, which would only lead round it once more. `ferry`: a ferry's pier there is an option too (#337), with
+ * the place it goes to.
  */
-export function junctionAhead(network, road, { routeId = null, listed = [], window = JUNCTION_WINDOW_M, routesOnly = false } = {}) {
-  const geometry = road && network?.edges.get(road.edge);
+export function junctionAhead(network, road, { routeId = null, listed = [], window = JUNCTION_WINDOW_M, routesOnly = false, ferry = false } = {}) {
+  const geometry = road && network?.road(road.edge);
   if (!geometry) return null;
   const toGo = geometry.length - road.offset;
   if (toGo > window) return null;
+  const boat = ferry ? ferryAt(network, road.edge, road.dir) : null;
   const onward = onwardRoads(network, road.edge, road.dir);
+  if (boat) onward.push([boat.end.road, 1]);
   if (onward.length < 2) return null;
   const planned = road.next ? `${road.next.edge}:${road.next.dir}` : null;
   const options = onward
@@ -103,9 +140,9 @@ export function junctionAhead(network, road, { routeId = null, listed = [], wind
       const route = routes.find((r) => r.id === routeId) ?? routes.find((r) => r.id === first?.id) ?? null;
       const angle = turnAngle(network, [road.edge, road.dir], [edge, dir]);
       const towards = network.nodes.get(exitPlace(network, edge, dir));
-      return { edge, dir, angle, side: turnSide(angle), route, towards: towards?.name ?? null, planned: `${edge}:${dir}` === planned };
+      return { edge, dir, angle, side: turnSide(angle), route, towards: towards?.name ?? null, planned: `${edge}:${dir}` === planned, ...(edge === boat?.end.road && { ferry: { id: boat.ferry.id, name: boat.ferry.name, to: boat.to } }) };
     })
-    .filter((option) => !routesOnly || option.planned || (option.route && !leadsBack(network, option, road)))
+    .filter((option) => !routesOnly || option.planned || option.ferry || (option.route && !leadsBack(network, option, road)))
     .sort((a, b) => b.angle - a.angle);
   if (options.length < 2) return null;
   return { place: network.nodes.get(exitPlace(network, road.edge, road.dir)), toGo, options };
@@ -140,6 +177,15 @@ function alongPoints(points, d, back = false) {
   return { point: p[p.length - 1], index: back ? 0 : p.length - 1 };
 }
 
+/** `run` without its first `head` and last `tail` metres. */
+function cutRun(run, head, tail) {
+  const first = head > 0 ? alongPoints(run, head) : null;
+  const points = first ? [first.point, ...run.slice(first.index)] : run;
+  if (!(tail > 0)) return points;
+  const last = alongPoints(points, tail, true);
+  return [...points.slice(0, last.index + 1), last.point];
+}
+
 /**
  * My own road through the map's roads: off every route, or through a turn
  * away from my route (#15). One open geometry of `steps` in riding
@@ -150,9 +196,16 @@ function alongPoints(points, d, back = false) {
  * @param {Array<[string, number]>} steps
  */
 export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
-  const runs = steps.map(([edge, dir]) => {
-    const run = network.edges.get(edge).nodes.map((n) => [n.x, n.y, n.elevation]);
-    return dir < 0 ? run.reverse() : run;
+  // Between a pier and its road, both are cut where riders turn: what they share isn't ridden there and back.
+  const shared = steps.map((step, i) => (i ? sharedWay(network, steps[i - 1], step) : 0));
+  const cuts = steps.map(([edge], i) => {
+    const { length } = network.road(edge);
+    return { from: shared[i], length: length - shared[i] - (shared[i + 1] ?? 0) };
+  });
+  const runs = steps.map(([edge, dir], i) => {
+    const run = network.road(edge).nodes.map((n) => [n.x, n.y, n.elevation]);
+    if (dir < 0) run.reverse();
+    return cutRun(run, cuts[i].from, shared[i + 1] ?? 0);
   });
   const points = [];
   const bases = [];
@@ -175,8 +228,8 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
     const joint = run[run.length - 1];
     const before = alongPoints(run, 1, true).point;
     const after = alongPoints(next, 1).point;
-    const runLength = network.edges.get(steps[i][0]).length;
-    const tangent = turnTangent(before, joint, after, runLength, network.edges.get(steps[i + 1][0]).length);
+    const runLength = cuts[i].length;
+    const tangent = turnTangent(before, joint, after, runLength, cuts[i + 1].length);
     if (tangent <= 0.5) {
       points.push(start, ...run.slice(from + 1, -1));
       resume = null;
@@ -205,10 +258,12 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
   }
   // The raw roads meet at the vertex. Map both endpoints to the middle
   // of the arc, spreading the shortcut over the two trimmed tangents.
-  function distanceAt(i, offset, route = null, routeM = 0, handingBack = false) {
+  function distanceAt(i, roadM, route = null, routeM = 0, handingBack = false) {
     const start = corners[i - 1];
     const end = corners[i];
-    const remaining = network.edges.get(steps[i][0]).length - offset;
+    // Who turned too late for the cut is shown at the turn meanwhile.
+    const offset = Math.min(cuts[i].length, Math.max(0, roadM - cuts[i].from));
+    const remaining = cuts[i].length - offset;
     let d = bases[i] + offset;
     if (start && offset < start.tangent) d += start.halfCut * (1 - offset / start.tangent);
     if (end && remaining < end.tangent) d -= end.halfCut * (1 - remaining / end.tangent);
@@ -227,7 +282,7 @@ export function offRouteRoad(network, steps, id = OFF_ROUTE_ID) {
   }
   const markers = [];
   steps.forEach(([edge, dir], i) => {
-    for (const m of network.edges.get(edge).edge.markers) {
+    for (const m of network.road(edge).edge.markers) {
       if (m.dir === dir) markers.push({ type: m.type, distance: distanceAt(i, m.distance), length: m.length });
     }
   });

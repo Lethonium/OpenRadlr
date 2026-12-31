@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { boatAt, firstReachable, untilDeparture } from "../public/js/ride/ferryTimetable.js";
+import { boatAt, firstReachable, untilDeparture, untilLanding } from "../public/js/ride/ferryTimetable.js";
 
 /** The server's test reads the same file (server/crates/server/tests/ferry_timetable.rs). */
 const CASES = JSON.parse(readFileSync(new URL("ferryTimetable.json", import.meta.url), "utf8"));
@@ -33,3 +33,7 @@ test("a boat sets off and arrives gently", () => {
 test("a boat leaves every five minutes", () => assert.deepEqual([0, 0.5, 299, 300.5].map(untilDeparture), [300, 299.5, 1, 299.5]));
 
 test("who needs longer than is left takes the next boat", () => assert.deepEqual([firstReachable(170, 100), firstReachable(250, 100)], [130, 350]));
+
+test("a boat at sea lands 200 s after it left", () => assert.deepEqual([0.5, 150, 420].map(untilLanding), [199.5, 50, 80]));
+
+test("a boat that is there does not land any more", () => assert.equal(untilLanding(250), 0));

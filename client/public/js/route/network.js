@@ -64,10 +64,10 @@ export class RoadNetwork {
       id,
       name,
       lines,
-      ends: ends.map(({ place, onto, pier }) => {
+      ends: ends.map(({ place, onto, shared = 0, pier }) => {
         const road = `${id}:${place}`;
         this.piers.set(road, this.#geometryOf({ id: road, from: place, to: null, type: "pier", points: pier }));
-        return { place, onto, road };
+        return { place, onto, shared, road };
       }),
     }));
     // Regions: hand-placed circles in the same coordinates as nodes (x east, y north).

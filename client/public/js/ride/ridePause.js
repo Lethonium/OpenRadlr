@@ -17,6 +17,9 @@
  * A break at a rest spot (#335, `rest()`) is a parked pause with a place. To
  * ride on, the rider first walks back to the bike: "getUp" comes at once, and
  * the ride resumes `getUpS` later.
+ *
+ * The ferry (#337, `ferry()`) is a pause that begins and ends by itself: the server has the rider stand from the
+ * pier's end until they ride off on the other side, so nothing is sent, and neither the button nor pedalling ends it.
  */
 
 export const PAUSE = Object.freeze({
@@ -44,6 +47,8 @@ export class RidePause {
   pausedAt = null;
   /** The rest spot of this break, or null; also null once the rider walks back to the bike. */
   resting = null;
+  /** Waiting for the ferry, on board, or just landed. */
+  crossing = false;
   #upSince = null;
   #slowSince = null;
   #pedalSince = null;
@@ -62,6 +67,7 @@ export class RidePause {
   }
 
   update({ now, speed, power, offline }) {
+    if (this.crossing) return [];
     if (!this.allowed) return this.state === "riding" ? [] : this.#resume();
     if (offline) {
       this.#slowSince = null;
@@ -115,7 +121,7 @@ export class RidePause {
 
   /** The pause button or key. */
   toggle(now) {
-    if (!this.allowed) return [];
+    if (!this.allowed || this.crossing) return [];
     if (this.state !== "riding") return this.#rideOn(now);
     return this.#park(now);
   }
@@ -125,6 +131,21 @@ export class RidePause {
     if (!this.allowed || this.state !== "riding") return [];
     this.resting = spot;
     return this.#park(now);
+  }
+
+  /** Every tick: whether the rider takes the ferry. */
+  ferry(now, on) {
+    if (on === this.crossing) return [];
+    if (!on) {
+      this.#reset();
+      return ["resumeTimer"];
+    }
+    const timerRuns = this.state === "riding";
+    this.#reset();
+    this.crossing = true;
+    this.state = "parked";
+    this.pausedAt = now;
+    return timerRuns ? ["pauseTimer"] : [];
   }
 
   #park(now) {
@@ -138,7 +159,7 @@ export class RidePause {
 
   /** The server refused the pause (race, event or vehicle). */
   rejected() {
-    if (this.state === "riding") return [];
+    if (this.state === "riding" || this.crossing) return [];
     this.#reset();
     return ["resumeTimer"];
   }
@@ -161,6 +182,7 @@ export class RidePause {
     this.state = "riding";
     this.pausedAt = null;
     this.resting = null;
+    this.crossing = false;
     this.#upSince = null;
     this.#slowSince = null;
     this.#pedalSince = null;

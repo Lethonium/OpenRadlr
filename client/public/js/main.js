@@ -110,7 +110,9 @@ import { climbFeelVisible } from "./ride/climbFeel.js";
 import { RiderSmoother } from "./ride/smoothing.js";
 import { backAction } from "./input/back.js";
 import { createPanelStack } from "./input/panelStack.js";
-import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, TURN_SETTLE_M, junctionAhead, offRouteRoad, stepOption } from "./ride/junction.js";
+import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, TURN_SETTLE_M, junctionAhead, leadsOnto, offRouteRoad, stepOption } from "./ride/junction.js";
+import { FerryPlan, ferryAhead, onFerry, pierRoutes } from "./ride/ferryPlan.js";
+import { untilDeparture, untilLanding } from "./ride/ferryTimetable.js";
 import { continueAllowed, deleteIndexedDb, indexedDbStore, unfinishedLabel } from "./ride/rideAutosave.js";
 import { backToMenuWarning, createFinishController } from "./ride/finishController.js";
 import { LemonHunt, lemonDay, lemonsFor } from "./ride/lemons.js";
@@ -1097,6 +1099,9 @@ const app = {
   notices: null,
   /** The break at a rest spot this ride plans (#335). */
   restPlan: null,
+  /** When the ferry is offered (#337), and the boats' round as the server last told it (`{roundS, at}`); null on a map without one. */
+  ferryPlan: null,
+  ferryClock: null,
   /** Per rider id: when it was first seen parked, for the animation system to come (#89). */
   parkedSince: new Map(),
   walkers: [],
@@ -3760,7 +3765,7 @@ async function joinRide(restored = null, suggested = null) {
     // The map's routes: its riders all ride one world (#14), each on their own route; its junctions are where riders can turn (#15).
     loaded.others.forEach((file) => app.routes.set(file.id, new RouteGeometry(file)));
     app.network = loaded.network ? roadNetworkOf(loaded.network) : null;
-    app.smoother = new RiderSmoother(app.route, { routeOf: (rider) => app.routes.get(rider.route), laneDelayOf: ownLaneNow });
+    app.smoother = new RiderSmoother(app.route, { routeOf: routeUnder, laneDelayOf: ownLaneNow });
   }
 
   const connection = ride.solo
@@ -3880,7 +3885,7 @@ async function joinWorkout(profile, errors) {
   app.route = new RouteGeometry(app.routeFile);
   app.rideRoute = app.route;
   app.routes = new Map([[app.route.id, app.route]]);
-  app.smoother = new RiderSmoother(app.route, { routeOf: (rider) => app.routes.get(rider.route), laneDelayOf: ownLaneNow });
+  app.smoother = new RiderSmoother(app.route, { routeOf: routeUnder, laneDelayOf: ownLaneNow });
   // The gym's world is built and warmed up before joining (a workout has no 2D view to start on).
   const loaded = await loadRideWorld3d(ride, { device: "workout", startM: 0, workout: true });
   if (!loaded) return;
@@ -4025,6 +4030,7 @@ function endRide() {
     milestoneTimer: (clearTimeout(app.milestoneTimer), ($("milestone-banner").hidden = true), null),
     distanceOffset: 0,
     lastOnRoute: null,
+    ferryClock: null,
     offline: false,
     restored: null,
     gearbox: null,
@@ -4112,10 +4118,13 @@ function wireConnection(connection) {
   });
   on("state", (message) => {
     // My rider decides which road I'm on: my route, another one I turned onto, or off every route.
+    app.ferryClock = message.ferry === undefined ? null : { roundS: message.ferry, at: now() };
     const mine = message.riders.find((rider) => rider.id === app.riderId);
     if (mine?.route) app.lastOnRoute = { routeId: mine.route, distanceM: mine.distance };
-    const me = mine && followMyRoad(mine);
-    const riders = message.riders.map((rider) => stampExercise(stampParked(rider === mine ? me : onMyOwnRoad(rider))));
+    // On a pier or a boat nobody has a route: they get the pier's.
+    const placed = (rider) => onFerry(app.network, rider, ferryRoundS());
+    const me = mine && followMyRoad(placed(mine));
+    const riders = message.riders.map((rider) => stampExercise(stampParked(rider === mine ? me : onMyOwnRoad(placed(rider)))));
     for (const id of app.parkedSince.keys()) if (!message.riders.some((rider) => rider.id === id && rider.parked)) app.parkedSince.delete(id);
     for (const id of app.exerciseSince.keys()) if (!message.riders.some((rider) => rider.id === id)) app.exerciseSince.delete(id);
     // Riders of the map's other routes only show in 3D; panels and 2D views follow my route.
@@ -4254,6 +4263,7 @@ async function startRide(suggested = null) {
   app.rideStartedAt = now();
   app.pause = app.studio || app.workout ? null : new RidePause({ autoPause: Boolean(app.profile.autoPause) });
   app.restPlan = new RestPlan();
+  app.ferryPlan = new FerryPlan();
   app.notices ??= bindNotices();
   for (const notice of Object.values(app.notices)) notice.show(null);
   app.parkedSince = new Map();
@@ -4602,6 +4612,8 @@ function startRoad({ simulated, setSimPower }) {
     togglePause: () => {
       if (app.finished || !app.pause) return;
       const time = now();
+      // On the ferry's piers it leads back to the road: out of the queue, or off after landing.
+      if (app.pause.crossing) return app.connection?.resume();
       performPause(app.pause.toggle(time), time);
       renderPause(app.pause, time);
     },
@@ -7237,7 +7249,7 @@ async function rejoin(lost) {
       sign: signAsRider,
       look: myLookCode(),
       tan: app.ride?.tan,
-      routeId: app.route.id,
+      routeId: lastRouteId(),
       level: levelOf(app.profile),
       // A workout rider is flagged again by its join, also when the server forgot it.
       device: app.workout ? "workout" : deviceKind(app.trainer),
@@ -7291,7 +7303,7 @@ function reconnected({ connection, riderId }, lost) {
     eventStartedAt: null,
     eventResults: null,
   });
-  if (!app.studio) app.smoother = new RiderSmoother(app.route, { routeOf: (rider) => app.routes.get(rider.route), laneDelayOf: ownLaneNow });
+  if (!app.studio) app.smoother = new RiderSmoother(app.route, { routeOf: routeUnder, laneDelayOf: ownLaneNow });
   notify(app.workout ? t("ride.backAtGym") : t("ride.backOnRoad", { ended }));
 }
 
@@ -7348,6 +7360,8 @@ function restoreRide({ snapshot, photos }) {
   app.recorder.resume(Date.now());
   app.rideStartedAt = now() - app.recorder.summary().durationS;
   app.rideDistance = snapshot.distance;
+  // Back on the ferry the server names no route: the last one stays the way to ride on later.
+  app.lastOnRoute ??= snapshot.resumePoint ?? null;
   // The same rider back (within the grace period) keeps the studio's odometer; a new one starts at 0.
   const same = app.connection.resumeToken === snapshot.resumeToken && app.riderId === snapshot.riderId;
   app.distanceOffset = same ? snapshot.distanceOffset : snapshot.distance;
@@ -7381,7 +7395,7 @@ function rideSnapshot() {
     savedAt: Date.now(),
     serverUrl: defaultServerUrl(),
     ...(app.ride?.solo && { solo: true }),
-    routeId: app.route.id,
+    routeId: lastRouteId(),
     routeName: app.rideRoute.name,
     studio: Boolean(app.studio),
     trainerKind: deviceKind(app.trainer),
@@ -8918,16 +8932,17 @@ function followMyRoad(rider) {
   const road = rider.road ?? null;
   app.myRoad = road;
   const network = app.network;
-  const known = (step) => step && network?.edges.has(step[0]);
+  const known = (step) => step && Boolean(network?.road(step[0]));
   const current = road && [road.edge, road.dir];
   const next = road?.next ? [road.next.edge, road.next.dir] : null;
-  const onRoute = rider.route !== null;
+  const pier = network?.piers.has(road?.edge);
+  const onRoute = rider.route !== null && !pier;
   const route = onRoute && rider.route ? app.routes.get(rider.route) : null;
   let handingBack = false;
   const ownRoad = (() => {
     if (!known(current)) return false;
     if (!onRoute) return true;
-    const length = network.edges.get(road.edge).length;
+    const { length } = network.road(road.edge);
     // A turn off this route is planned at the junction ahead.
     const turning = known(next) && length - road.offset <= JUNCTION_WINDOW_M && !routeContinues(rider.route, current, next);
     // Just turned: until past the corner the route's geometry doesn't match my own road.
@@ -8946,11 +8961,13 @@ function followMyRoad(rider) {
     const same = (x, y) => x && y && x[0] === y[0] && x[1] === y[1];
     const before = app.offRoute ? app.offRoute.current : app.lastRoad && [app.lastRoad.edge, app.lastRoad.dir];
     const prev = app.offRoute && same(app.offRoute.current, current) ? app.offRoute.prev : before;
-    const steps = [same(prev, current) ? null : prev, current, next].filter(known);
+    // Not where one comes from by ferry, or before turning round: no road leads from there to here.
+    const behind = known(prev) && !same(prev, current) && leadsOnto(network, prev, current) ? prev : null;
+    const steps = [behind, current, next].filter(known);
     const { geometry, distanceAt } = offRouteRoad(network, steps);
     app.offRoute = { key, current, prev, steps, distanceAt };
     app.routes.set(OFF_ROUTE_ID, geometry);
-    switchRoute(geometry, onRoute ? route : null);
+    switchRoute(geometry, onRoute ? route : (pierRoutes(network).find(({ id }) => id === rider.route) ?? null));
   }
   return onMyOwnRoad(rider, handingBack);
 }
@@ -8972,7 +8989,7 @@ function routeContinues(routeId, current, next) {
 
 /**
  * Rides on along `route` (another route, or my own road). `named` is the
- * route my own road belongs to while turning or settling (null off route).
+ * route my own road belongs to while turning or settling, or the ferry whose pier it is (null off route).
  */
 function switchRoute(route, named = null) {
   app.route = route;
@@ -8989,10 +9006,15 @@ function switchRoute(route, named = null) {
 /** The roads at the junction ahead, while it's in reach (not for race or event entrants: the server locks their turns). */
 function renderJunction(race, me) {
   const canTurn = app.network && !notCaptain() && !inRace(race, me, app.riderId) && !app.state?.event?.entered;
+  // The ferry's pier is one of the roads while it is offered.
+  const harbour = canTurn && app.ferryClock && !app.vehicleId ? ferryAhead(app.network, app.myRoad) : null;
+  const toGo = harbour && harbour.toGo <= JUNCTION_WINDOW_M ? harbour.toGo : null;
+  const boat = app.ferryPlan?.update({ toGo, ridden: app.rideDistance, speed: me.speed, roundS: ferryRoundS(), pierM: harbour?.pierM ?? 0 });
   const junction = canTurn ? junctionAhead(app.network, app.myRoad, {
-    routeId: app.lastOnRoute?.routeId ?? app.route.id,
+    routeId: lastRouteId(),
     listed: app.info?.routes,
     routesOnly: inBay(),
+    ferry: Boolean(boat),
   }) : null;
   const key = junction?.options.map((o) => `${o.edge}:${o.dir}`).join() ?? null;
   const title = junction ? t("junction.title", { place: junction.place?.name ?? t("junction.place"), distance: formatLength(junction.toGo) }) : "";
@@ -9005,9 +9027,17 @@ function renderJunction(race, me) {
     return;
   }
   $("junction-title").textContent = title;
-  // Same roads as before: only the pick changes (rebuilding would eat taps).
+  const below = (option) => {
+    if (option.ferry) return t("ferry.leaves", { time: formatDuration(boat.leavesIn) });
+    return option.towards ? t("ride.towards", { name: option.towards }) : "";
+  };
+  // Same roads as before: only the pick and the ferry's time change (rebuilding would eat taps).
   if (list.dataset.key === key) {
-    junction.options.forEach((option, i) => list.children[i]?.setAttribute("aria-pressed", String(option.planned)));
+    junction.options.forEach((option, i) => {
+      const button = list.children[i];
+      button?.setAttribute("aria-pressed", String(option.planned));
+      if (button && option.ferry) button.lastElementChild.textContent = below(option);
+    });
     return;
   }
   list.dataset.key = key;
@@ -9017,13 +9047,16 @@ function renderJunction(race, me) {
       button.type = "button";
       button.className = "junction-option";
       button.setAttribute("aria-pressed", String(option.planned));
-      const arrow = document.createElement("span");
-      arrow.className = "junction-arrow";
-      arrow.textContent = { left: "←", straight: "↑", right: "→" }[option.side];
+      const arrow = option.ferry ? $("ferry-sign").content.firstElementChild.cloneNode(true) : document.createElement("span");
+      if (!option.ferry) {
+        arrow.className = "junction-arrow";
+        arrow.textContent = { left: "←", straight: "↑", right: "→" }[option.side];
+      }
       const label = document.createElement("span");
-      label.textContent = option.route ? option.route.name : t("ride.offRoute");
+      if (option.ferry) label.textContent = t("ferry.to", { name: t(`ferry.place.${option.ferry.to}`) });
+      else label.textContent = option.route ? option.route.name : t("ride.offRoute");
       const towards = document.createElement("small");
-      towards.textContent = option.towards ? t("ride.towards", { name: option.towards }) : "";
+      towards.textContent = below(option);
       button.append(arrow, label, towards);
       button.addEventListener("click", () => chooseTurn(option));
       return button;
@@ -9038,6 +9071,21 @@ function chooseTurn(option) {
   app.connection.turn(option.edge);
   app.myRoad = { ...app.myRoad, next: { edge: option.edge, dir: option.dir } };
   renderJunction(app.state.race, myRider(app.state.riders));
+}
+
+/** Seconds into the ferries' round now. */
+function ferryRoundS() {
+  return app.ferryClock ? app.ferryClock.roundS + now() - app.ferryClock.at : 0;
+}
+
+/** The route I ride, or rode last: off every route, on a pier and at sea too. */
+function lastRouteId() {
+  return app.lastOnRoute?.routeId ?? app.route.id;
+}
+
+/** The road a rider's metres count along: their route, or the ferry's pier. */
+function routeUnder(rider) {
+  return app.routes.get(rider.route) ?? app.network?.piers.get(rider.road?.edge);
 }
 
 /** Riders on my route (all of them from a server that doesn't say). */
@@ -9093,7 +9141,7 @@ function initModeration() {
 
 /** The Riders drawer's lists: humans (here and on other routes), the people on foot and the bots nearby. */
 function renderRiderLists(me) {
-  const routes = routesOf(app.info);
+  const routes = [...routesOf(app.info), ...pierRoutes(app.network)];
   const elsewhere = (app.state.elsewhere ?? []).map((rider) => ({ rider, routeName: elsewhereName(rider, routes) }));
   const sections = riderSections(me, app.state.riders, app.route, elsewhere);
   const isBlocked = (name) => app.blocklist.has(name);
@@ -9166,10 +9214,12 @@ function updatePause(time, me) {
   if (!pause) return false;
   const race = app.state?.race;
   pause.allowed = !app.vehicleId && !app.state?.event?.entered && !inRace(race, me, app.riderId);
+  if (me?.ferry) app.ferryPlan.taken();
+  if (me) performPause(pause.ferry(time, Boolean(me.ferry)), time);
   const left = performPause(pause.update({ now: time, speed: me?.speed ?? 0, power: app.session.freshReading().power || 0, offline: app.offline }), time);
   if (left) return true;
   if (me) updateRestPlan(pause, me, time);
-  renderPause(pause, time);
+  renderPause(pause, time, me?.ferry);
   return false;
 }
 
@@ -9193,18 +9243,28 @@ function renderRestCall() {
   $("rest-go-on").setAttribute("aria-pressed", String(!chosen));
 }
 
-function renderPause(pause, time) {
+/** What the ferry is doing for who takes it. */
+function ferryStatus({ boat, ashore }) {
+  if (ashore) return t("ferry.ashore");
+  if (boat === undefined) return t("ferry.waiting", { time: formatDuration(untilDeparture(ferryRoundS())) });
+  return t("ferry.aboard", { time: formatDuration(untilLanding(ferryRoundS())) });
+}
+
+/** @param {{boat?: number, ashore?: boolean} | null} [ferry] my place on the ferry */
+function renderPause(pause, time, ferry = null) {
   const button = $("pause-ride");
   const paused = pause.state !== "riding";
-  const action = paused ? t("workout.resume") : t("workout.pause");
-  button.hidden = !pause.allowed;
+  const atSea = ferry?.boat !== undefined;
+  const action = ferry && !ferry.ashore ? t("ferry.leave") : paused ? t("workout.resume") : t("workout.pause");
+  button.hidden = !pause.allowed || atSea;
   if (button.textContent !== action) button.textContent = action;
   const pill = $("pause-pill");
   pill.hidden = !paused;
   if (!paused) return;
   const elapsed = formatDuration(time - app.pausedFrom);
   const what = pause.resting ? t("rest.resting", { place: t(`rest.spot.${pause.resting}`), time: elapsed }) : t("ride.paused", { time: elapsed });
-  const status = pause.gettingUp ? t("rest.back") : what + (pause.state === "parked" ? t("ride.pedalToResume") : "");
+  const stopped = pause.gettingUp ? t("rest.back") : what + (pause.state === "parked" ? t("ride.pedalToResume") : "");
+  const status = ferry ? ferryStatus(ferry) : stopped;
   if (pill.textContent !== status) pill.textContent = status;
 }
 

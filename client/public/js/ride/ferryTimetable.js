@@ -42,3 +42,6 @@ export function firstReachable(roundS, needS) {
   const next = untilDeparture(roundS);
   return next + Math.ceil(Math.max(0, needS - next) / EVERY_S) * EVERY_S;
 }
+
+/** Seconds until the boats at sea land, both at the same moment; 0 while they lie in harbour. */
+export const untilLanding = (roundS) => Math.max(0, CROSSING_S - mod(roundS, EVERY_S));

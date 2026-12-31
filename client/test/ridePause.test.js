@@ -218,3 +218,59 @@ test("nobody takes a break at a rest spot while paused already", () => {
   assert.deepEqual(pause.rest(11, "summit"), []);
   assert.equal(pause.resting, null);
 });
+
+// The ferry (#337): the server has the rider stand, the timer rests until they ride off.
+
+test("waiting for the ferry stops the timer without parking", () => {
+  const pause = moving();
+  assert.deepEqual(pause.ferry(10, true), ["pauseTimer"]);
+  assert.deepEqual(pause.ferry(10.25, true), []);
+  assert.equal(pause.crossing, true);
+  assert.notEqual(pause.state, "riding");
+});
+
+test("pedalling and the button do nothing on board", () => {
+  const pause = moving();
+  pause.ferry(10, true);
+  run(pause, 10, 3);
+  assert.deepEqual(run(pause, 13, 5, { power: 200 }), []);
+  assert.deepEqual(pause.toggle(20), []);
+  assert.deepEqual(pause.rest(20, "quay"), []);
+});
+
+test("landing and riding off starts the timer once", () => {
+  const pause = moving({ autoPause: true });
+  pause.ferry(10, true);
+  assert.deepEqual(pause.ferry(400, false), ["resumeTimer"]);
+  assert.equal(pause.state, "riding");
+  assert.deepEqual(pause.ferry(400.25, false), []);
+  assert.deepEqual(run(pause, 400, 5), [], "auto-pause waits until the rider has moved");
+});
+
+test("a pause taken on the pier goes over into the ferry's", () => {
+  const pause = moving({ autoPause: true });
+  assert.deepEqual(run(pause, 2, 3.25), [{ t: 5.25, actions: ["pauseTimer"] }]);
+  assert.deepEqual(pause.ferry(6, true), []);
+  assert.deepEqual(pause.ferry(400, false), ["resumeTimer"]);
+});
+
+test("a long crossing never leaves the ride", () => {
+  const pause = moving();
+  pause.ferry(10, true);
+  assert.deepEqual(run(pause, 10, 1900), []);
+});
+
+test("a refusal at sea does not start the timer", () => {
+  const pause = moving();
+  pause.ferry(10, true);
+  assert.deepEqual(pause.rejected(), []);
+  assert.equal(pause.crossing, true);
+});
+
+test("a race that starts at sea is ridden, not paused", () => {
+  const pause = moving();
+  pause.ferry(10, true);
+  pause.allowed = false;
+  assert.deepEqual(pause.ferry(20, false), ["resumeTimer"]);
+  assert.deepEqual(run(pause, 20, 5, { speed: 5, power: 200 }), []);
+});
