@@ -44,7 +44,7 @@ Un guion significa que no pudimos verificar la respuesta en el sitio web del pro
 
 **Basta con un navegador.** No hay nada que instalar en Windows, macOS, Chromebooks o Android con Chrome o Edge, porque estos navegadores pueden hablar con tu rodillo mediante Web Bluetooth. La [página del navegador](/es/en-el-navegador/) lo explica con detalle. Android tiene además una aplicación gratuita con Bluetooth nativo, y en un iPhone o iPad lo resuelve el navegador Bluefy.
 
-**Bots que animan las carreteras.** Los bots pedalean contigo cuando hay poca gente conectada, siempre marcados como bots, y dejan sitio a medida que se unen ciclistas. Rara vez pedaleas solo por la isla principal, ni siquiera a las 6 de la mañana.
+**Bots que animan las carreteras.** Los bots pedalean contigo cuando hay poca gente conectada, siempre marcados como bots, y dejan sitio a medida que se unen ciclistas. Rara vez pedaleas solo, ni siquiera a las 6 de la mañana.
 
 **Entrenamientos, cambios de marcha y mandos.** Los entrenamientos ERG ejecutan las sesiones integradas, las que creas tú o tus propios archivos .zwo, .erg y .mrc; los planes de entrenamiento las reparten semana a semana. El cambio de marcha virtual funciona con el estándar FTMS, así que un montaje de una sola velocidad como el Zwift Cog también obtiene marchas. Los mandos Zwift Click, Play y Ride y los dispositivos OpenBikeControl cambian de marcha y giran.
 

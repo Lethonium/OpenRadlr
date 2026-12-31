@@ -44,7 +44,7 @@ Un tiret signifie que nous n'avons pas pu vérifier la réponse sur le site du p
 
 **Un navigateur suffit.** Il n'y a rien à installer sous Windows, macOS, sur les Chromebooks ou sur Android avec Chrome ou Edge, car ces navigateurs peuvent dialoguer avec ton home-trainer grâce au Web Bluetooth. La [page sur le navigateur](/fr/dans-le-navigateur/) l'explique en détail. Android dispose aussi d'une application gratuite avec Bluetooth natif, et sur un iPhone ou un iPad, le navigateur Bluefy fait l'affaire.
 
-**Des bots pour animer les routes.** Des bots roulent avec toi quand peu de monde est en ligne, toujours signalés comme bots, et ils laissent de la place quand des cyclistes arrivent. Tu es rarement seul sur l'île principale, même à 6 h du matin.
+**Des bots pour animer les routes.** Des bots roulent avec toi quand peu de monde est en ligne, toujours signalés comme bots, et ils laissent de la place quand des cyclistes arrivent. Tu es rarement seul, même à 6 h du matin.
 
 **Séances, changements de rapport et manettes.** Les séances ERG déroulent les séances intégrées, celles que tu crées ou tes propres fichiers .zwo, .erg et .mrc ; les plans d'entraînement les répartissent semaine après semaine. Le changement de rapport virtuel passe par le standard FTMS : un montage à une seule vitesse comme le Zwift Cog obtient donc des rapports. Les manettes Zwift Click, Play et Ride et les appareils OpenBikeControl changent de rapport et dirigent.
 

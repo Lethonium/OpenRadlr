@@ -44,7 +44,7 @@ A dash means we could not verify the answer on the product's own website and did
 
 **A browser is enough.** There is nothing to install on Windows, macOS, Chromebooks or Android with Chrome or Edge, because these browsers can talk to your trainer through Web Bluetooth. The [browser page](/browser/) explains this in detail. Android also has a free app with native Bluetooth, and on an iPhone or iPad the Bluefy browser does the job.
 
-**Bots keep the roads busy.** Bots ride along when few people are online, always marked as bots, and they make room as riders join. You are rarely alone on the Main Island, even at 6 am.
+**Bots keep the roads busy.** Bots ride along when few people are online, always marked as bots, and they make room as riders join. You are rarely alone, even at 6 am.
 
 **Workouts, shifting and controllers.** ERG workouts run the built-in sessions, ones you build yourself, or your own .zwo, .erg and .mrc files, and training plans lay them out week by week. Virtual shifting works over standard FTMS, so a single-speed setup such as the Zwift Cog gets gears. Zwift Click, Play and Ride controllers and OpenBikeControl devices shift and steer.
 

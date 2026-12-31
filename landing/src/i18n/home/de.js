@@ -22,7 +22,7 @@ export default {
     "Auf der Hauptinsel: Frühlingsblüte, Herbstlaub oder Schnee, Sonne, Regen oder Sturm. Fahr weiter in die Nacht, vorbei an erleuchteten Fenstern und dem Leuchtturm.",
   "feature.3.title": "Nie eine leere Straße",
   "feature.3.text":
-    "Auf der Hauptinsel fahren Bots mit, wenn es ruhig ist, jeder mit eigener Fitness und eigenem Stil. Sie sind immer gekennzeichnet und machen Platz, sobald Menschen dazukommen.",
+    "Wenn es ruhig ist, fahren Bots mit, jeder mit eigener Fitness und eigenem Stil. Sie sind immer gekennzeichnet und machen Platz, sobald Menschen dazukommen.",
   "feature.4.title": "Windschatten, Rennen und Teams",
   "feature.4.text":
     "Häng dich ans Hinterrad und spar Watt. Fahr gegen Leute auf deinem Niveau, in den Kategorien A bis D, oder tu dich mit Freunden für ein Mannschaftszeitfahren zusammen.",

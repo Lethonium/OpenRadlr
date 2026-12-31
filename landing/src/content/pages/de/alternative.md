@@ -44,7 +44,7 @@ Ein Strich bedeutet, dass wir die Antwort auf der Website des Produkts nicht pr�
 
 **Ein Browser genügt.** Unter Windows, macOS, auf Chromebooks oder Android mit Chrome oder Edge musst du nichts installieren, weil diese Browser über Web Bluetooth mit deinem Trainer sprechen können. Die [Browser-Seite](/de/im-browser/) erklärt das genauer. Für Android gibt es außerdem eine kostenlose App mit nativem Bluetooth, und auf dem iPhone oder iPad übernimmt der Bluefy-Browser diese Aufgabe.
 
-**Bots halten die Straßen belebt.** Bots fahren mit, wenn wenige Leute online sind, immer als Bots gekennzeichnet, und sie machen Platz, sobald Fahrer dazukommen. Du bist auf der Hauptinsel selten allein, auch nicht um 6 Uhr morgens.
+**Bots halten die Straßen belebt.** Bots fahren mit, wenn wenige Leute online sind, immer als Bots gekennzeichnet, und sie machen Platz, sobald Fahrer dazukommen. Du bist selten allein, auch nicht um 6 Uhr morgens.
 
 **Workouts, Schalten und Controller.** ERG-Workouts fahren die eingebauten Einheiten, selbst gebaute oder deine eigenen .zwo-, .erg- und .mrc-Dateien; Trainingspläne legen sie Woche für Woche aus. Virtuelles Schalten läuft über den Standard FTMS, sodass auch ein Single-Speed-Aufbau wie das Zwift Cog Gänge bekommt. Zwift Click, Play und Ride Controller sowie OpenBikeControl-Geräte schalten und lenken.
 

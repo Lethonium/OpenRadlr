@@ -22,7 +22,7 @@ export default {
     "En la isla principal: flores de primavera, hojas de otoño o nieve, sol, lluvia o tormenta. Sigue rodando hasta la noche, junto a ventanas iluminadas y el faro.",
   "feature.3.title": "Nunca una carretera vacía",
   "feature.3.text":
-    "En la isla principal, los bots pedalean contigo cuando hay calma, cada uno con su forma física y su estilo. Siempre están marcados y dejan sitio según llega gente.",
+    "Los bots pedalean contigo cuando hay calma, cada uno con su forma física y su estilo. Siempre están marcados y dejan sitio según llega gente.",
   "feature.4.title": "Rebufo, carreras y equipos",
   "feature.4.text":
     "Ponte a rueda para ahorrar vatios. Corre con gente de tu nivel, categorías A a D, o forma equipo con amigos para una contrarreloj por equipos.",

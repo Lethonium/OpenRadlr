@@ -22,7 +22,7 @@ export default {
     "Sur l’île principale : fleurs de printemps, feuilles d’automne ou neige, soleil, pluie ou orage. Roule jusque dans la nuit, devant les fenêtres éclairées et le phare.",
   "feature.3.title": "Jamais une route vide",
   "feature.3.text":
-    "Sur l’île principale, des bots roulent avec toi quand c’est calme, chacun avec sa forme et son style. Ils sont toujours signalés et font de la place dès que des gens arrivent.",
+    "Des bots roulent avec toi quand c’est calme, chacun avec sa forme et son style. Ils sont toujours signalés et font de la place dès que des gens arrivent.",
   "feature.4.title": "Aspiration, courses et équipes",
   "feature.4.text":
     "Colle-toi à une roue pour économiser des watts. Cours contre des gens de ton niveau, catégories A à D, ou forme une équipe avec des amis pour un contre-la-montre par équipes.",

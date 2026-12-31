@@ -22,7 +22,7 @@ export default {
     "On the Main Island: spring blossom, autumn leaves or snow, sunshine, rain or a storm. Ride on into the night past lit windows and the lighthouse.",
   "feature.3.title": "Never an empty road",
   "feature.3.text":
-    "On the Main Island, bots ride along when it’s quiet, each with its own fitness and style. They’re always marked, and make room as people join.",
+    "Bots ride along when it’s quiet, each with its own fitness and style. They’re always marked, and make room as people join.",
   "feature.4.title": "Drafting, races and teams",
   "feature.4.text":
     "Sit on a wheel to save watts. Race people of your own level, categories A to D, or team up with friends for a team time trial.",
