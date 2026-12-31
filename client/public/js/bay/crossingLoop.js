@@ -6,7 +6,7 @@
  */
 import { JOIN_Y, JOINED } from "../../bay/src/island/laneLines.js";
 import { CLIMB, CROSSING, crossingKind } from "../../bay/src/island/roads.js";
-import { FROM_PORT, TO_PORT } from "./climbLoop.js";
+import { FROM_PORT, OUT_OF_PORT, TO_PORT } from "./climbLoop.js";
 import { corner, measuredLap } from "./lap.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "./pathLoop.js";
 
@@ -34,7 +34,7 @@ function bayPoint(s) {
 }
 export const bayPart = (from, to) => Array.from({ length: Math.floor(to - from) + 1 }, (_, i) => bayPoint(from + i));
 /** The way out: from the port to just before the junction at the beach. Beyond the bridge it is unpaved and lies on the ground. */
-const ROAD = CLIMB.points.filter(({ s }) => s > 7 && s < FORK_AT - 1);
+const ROAD = CLIMB.points.filter(({ s }) => s > OUT_OF_PORT && s < FORK_AT - 1);
 export const TO_BEACH = [...ROAD, ...CROSSING.points.filter(({ s }) => s < CROSSING.length - BEACH_CORNER).map((p, i) => {
   if (p.s < JOINED) return { ...p, y: JOIN_Y[i] };
   return crossingKind(p.s) === "lane" ? { ...p, kind: "path" } : p;
@@ -45,7 +45,7 @@ const BAY = bayPart(BEACH_HOME + BEACH_CORNER, LOOP_LENGTH + BEACH_OUT - BEACH_C
 
 const LAP = measuredLap([...FROM_PORT, ...TO_BEACH, ...corner(LANE_END, MEET, BAY[0]), ...BAY, ...corner(BAY.at(-1), MEET, LANE_END), ...[...TO_BEACH].reverse(), ...TO_PORT]);
 
-/** `fork`, `beach`: metres to the two junctions on the way out; on the way home they are as far before the end. */
+/** `fork`, `beach`: metres to the two junctions on the way out. */
 export const CROSSING_LOOP = Object.freeze({ length: LAP.length, fork: LAP.metresTo((p) => p.x === FORK.x && p.z === FORK.z), beach: LAP.metresTo((p) => p.x === BAY[0].x && p.z === BAY[0].z) - BEACH_CORNER });
 export const crossingPlaceAt = LAP.placeAt;
 export const crossingHeightAt = LAP.heightAt;

@@ -28,7 +28,7 @@ test("the crossing is not changed by the ways of the forest", () => {
 
 test("the lane leaves The Bay's south path where that is, square to it", () => {
   const [a, , , , , b] = LANE;
-  const s = Array.from({ length: 1000 }, (_, i) => 2500 + i / 4).reduce((m, q) => (apart(placeAt(q), a) < apart(placeAt(m), a) ? q : m));
+  const s = Array.from({ length: 4000 }, (_, i) => 2500 + i / 8).reduce((m, q) => (apart(placeAt(q), a) < apart(placeAt(m), a) ? q : m));
   assert.ok(apart(placeAt(s), a) < 0.1 && Math.abs(heightAt(s) - a.y) < 0.1);
   const { dx, dz } = placeAt(s);
   assert.ok(Math.abs(((b.x - a.x) * dx + (b.z - a.z) * dz) / apart(a, b)) < 0.6);

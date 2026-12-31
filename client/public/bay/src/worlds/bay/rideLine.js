@@ -1,7 +1,7 @@
 /**
  * The line riders follow through the bay: its old footpaths as one closed loop. From the jetty along the beach and
- * through the pine wood, over the stone bridge to the island harbour, once round the boardwalk over the water there, the
- * same way home and on past the captain's house to the boardwalk around the outer point. Nobody has to turn on the spot.
+ * through the pine wood, over the stone bridge to the island harbour, once round that island below its cliffs, home the
+ * same way and on past the captain's house to the boardwalk around the outer point. Nobody has to turn on the spot.
  * `routes/bay.json` is made from this line (`make bay-routes`), so a server distance fits it.
  *
  * Positions are the bay's: x east, z south, metres.
@@ -13,21 +13,23 @@ import { openShape } from "./ground.js";
 import { BRIDGE, pathDist } from "./layout.js";
 
 const deck = (id) => ["deck", deckOf(id).points.map(({ x, z }) => [x, z])];
-/** Corners of the paths, from the outer point to the island's harbour. "trodden": where the path really is, not where it was drawn (meander). */
+/** Corners of the paths, from the outer point to the island. "trodden": where the path really is, not where it was drawn (meander). */
 const OUT = [
-  ["path", [[368, 285.3], [330, 288], [276, 280], [240, 272], [180, 262], [118, 246], [60, 238], [0, 232], [-50, 226], [-96, 218], [-98, 208], [-113, 191], [-131, 186.5]]],
+  ["path", [[355, 286.4], [330, 288], [276, 280], [240, 272], [180, 262], [118, 246], [60, 238], [0, 232], [-50, 226], [-96, 218], [-98, 208], [-113, 191], [-131, 186.5]]],
   deck("yard"),
   ["path", [[-157, 173.9], [-160, 172.3]]],
   deck("slip"),
   ["path", [[-184.5, 155.3], [-199, 143], [-227, 124], [-244, 84], [-252, 34], [-250, -20], [-232, -74], [-196, -124], [-140, -164], [-86, -190], [-40, -206], [20, -216], [76, -222], [150, -226], [220, -236], [254, -242.6]]],
   deck("bridge"),
   ["bridge", [[BRIDGE.a.x, BRIDGE.a.z], [BRIDGE.b.x, BRIDGE.b.z]]],
+];
+/** Once round the island: past its harbour to the pebble cove, and along the foot of the cliffs back to the bridge. */
+const ROUND_ISLE = [
   ["path", [[441, -184], [437, -168], [431, -156], [432, -140], [434.4, -131]]],
   deck("quay"),
-  ["trodden", [[432.3, -95.5], [431.5, -92.5]]],
+  ["trodden", [[432.3, -95.5], [431.5, -92.5], [431.8, -88], [433.1, -84], [435, -80.5], [438.4, -76.8], [442, -75]]],
+  deck("cliffs"),
 ];
-/** Round the island's south-western rocks: out over the water, back along the footpath to the cove. */
-const ROUND_COVE = [deck("cove"), ["trodden", [[439, -75.6], [437, -77.9], [434.5, -80], [433.1, -84], [431.8, -88]]]];
 const JETTY = [-116, 191];
 /** Half of what can be ridden on (metres). */
 const HALF_WIDTH = Object.freeze({ path: 1.7, bridge: 1.35, deck: 1.4 });
@@ -37,7 +39,7 @@ const isBuilt = ([, , kind]) => kind === "bridge" || kind === "deck";
 
 function corners() {
   const back = [...OUT].reverse().map(([kind, points]) => [kind, [...points].reverse()]);
-  return [...OUT, ...ROUND_COVE, ...back, deck("point")].flatMap(([kind, points]) => points.map(([x, z]) => [x, z, kind]));
+  return [...OUT, ...ROUND_ISLE, ...back, deck("point")].flatMap(([kind, points]) => points.map(([x, z]) => [x, z, kind]));
 }
 
 /** A point about every metre from corner to corner. */
