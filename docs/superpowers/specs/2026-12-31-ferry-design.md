@@ -52,8 +52,9 @@ The straight line is free: at least 2.2 m deep and 32 m clear on both sides (sea
 right of it.
 
 - **In the bay** the berth is at the jetty. The old excursion boat stays where it lies: walkers can climb it.
-- **On Beach Island** it is the outer side of the mole, 4 to 9 m deep; along the quay the fishing boats are in the way. The mole leaves the
-  road about 90 m from today's junction, so the map gets a junction there. The routes keep their line and length.
+  The ground falls steeply between the path and the jetty, and the jetty has steps, so a boardwalk leads down and over them.
+- **On Beach Island** it is the outer side of the mole, 4 to 9 m deep; along the quay the fishing boats are in the way. The way there
+  begins at today's junction in the harbour: down the cobbled ramp, along the quay and out on the mole. The routes keep their line and length.
 
 ### The server
 - The two piers become roads of the network that are **only ever picked, never the default**, on a route and off it. The line over

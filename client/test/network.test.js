@@ -42,6 +42,31 @@ test("a network file gives places, roads and the land", () => {
   assert.notEqual(hashSeed("diagonal", 5), hashSeed("west-road", 5));
 });
 
+/** The tiny map with a ferry from its east place. */
+const withFerry = () => {
+  const file = tinyNetworkFile();
+  const [east, north] = ["east", "north"].map((id) => file.nodes.find((n) => n.id === id));
+  const end = ({ id, x, y, elevation }, onto) => ({ place: id, onto, pier: [[x, y, elevation], [x + 40, y, elevation]] });
+  file.ferries = [{ id: "boat", name: "Boat", ends: [end(east, "diagonal"), end(north, "west-road")], lines: [[[0, 0], [9, 0]], [[9, 0], [0, 0]]] }];
+  return new RoadNetwork(file);
+};
+
+test("piers are roads of their own, which no map and no world draws as a street", () => {
+  const net = withFerry();
+  assert.equal(net.road("boat:east").length, 40);
+  assert.equal(net.road("diagonal"), net.edges.get("diagonal"));
+  assert.equal(net.road("boat:nowhere"), null);
+  assert.deepEqual(net.roads().map((r) => r.edge.id), network.roads().map((r) => r.edge.id));
+});
+
+test("a map says which ferries leave from it", () => {
+  const [ferry] = withFerry().ferries;
+  assert.equal(ferry.name, "Boat");
+  assert.deepEqual(ferry.ends.map(({ place, onto, road }) => [place, onto, road]), [["east", "diagonal", "boat:east"], ["north", "west-road", "boat:north"]]);
+  assert.deepEqual(ferry.lines[1], [[9, 0], [0, 0]]);
+  assert.deepEqual(network.ferries, []);
+});
+
 test("the land is smooth between grid nodes and matches them on them", () => {
   assert.equal(network.heightAt(0, 0), 30);
   assert.ok(network.heightAt(5000, 5000) <= -19.9, "sea beyond the grid");

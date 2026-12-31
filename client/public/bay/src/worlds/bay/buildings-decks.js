@@ -1,6 +1,6 @@
-// The boardwalks (decks.js): boards across, bearers and posts down to the ground or the seabed, two ropes at either side where it stands high.
+// The boardwalks (decks.js): boards across, bearers and posts down to the ground, the jetty or the seabed, two ropes at either side where it stands high.
 import { C } from './buildings-kit.js';
-import { BALCONY, DECKS, deckOf, postGap } from './decks.js';
+import { BALCONY, DECKS, deckOf, postGap } from './decks.js'; import { jettyTop } from './layout.js';
 const { hypot, max, min, round } = Math, PIECE = 14, HIGH = 0.62, ROPES = [0.93, 0.5];
 
 /** The boardwalks in pieces of about 14 m, each with a level of detail of its own: { id, from, to } in metres along. */
@@ -24,7 +24,7 @@ function board(g, deck, s0, s1, w0, w1) {
 
 /** @param piece one of PIECES */
 export function boardwalk(K, ctx, { id, from, to }) {
-  const deck = deckOf(id), { half } = deck, hf = ctx.heightfield, g = K.s, r = g.r, last = to === deck.length, ground = (x, z) => hf.heightAt(x, z); K.frame(0, 0, 0, 0, -99);
+  const deck = deckOf(id), { half } = deck, hf = ctx.heightfield, g = K.s, r = g.r, last = to === deck.length, ground = (x, z) => max(hf.heightAt(x, z), jettyTop(x, z)); K.frame(0, 0, 0, 0, -99);
   for (let s = from; s < to - 0.04;) { const w = min(0.125 + 0.035 * r(), to - s), m = along(deck, s + w / 2); let a = -half, b = half; while (a < b && taken(deck, m.s, ...m.beside(a))) a += 0.1; while (b > a && taken(deck, m.s, ...m.beside(b))) b -= 0.1; if (b - a > 0.15) board(g, deck, s, s + w, a, b); s += w + 0.009 + 0.007 * r(); }
   const slabs = max(1, round((to - from) / 0.7)); for (let i = 0; i < slabs; i++) { const l = (to - from) / slabs, p = along(deck, from + l * (i + 0.5)); g.box(p.x, p.y - 0.12, p.z, half + 0.04, 0.12, l / 2 + 0.06, Math.atan2(p.dx, p.dz)); }
   // posts in pairs; the same places whichever piece builds them

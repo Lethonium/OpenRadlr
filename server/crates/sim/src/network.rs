@@ -2,6 +2,7 @@
 //! between them. Riders on a route follow its walk; riders who turn off it
 //! at a junction (#15) ride the network road by road.
 
+use crate::ferry::{metres_along, Ferry, FerrySpec};
 use crate::route::{Point, GRADE_WINDOW_M};
 use std::collections::HashMap;
 use std::fmt;
@@ -59,6 +60,21 @@ pub struct Edge {
 }
 
 impl Edge {
+    fn new(id: String, from: usize, to: usize, points: Vec<Point>) -> Result<Self, NetworkError> {
+        let cumulative = metres_along(&points.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>());
+        match cumulative.last() {
+            Some(&length) if length > 0.0 => Ok(Self {
+                id,
+                from,
+                to,
+                points,
+                cumulative,
+                length,
+            }),
+            _ => Err(NetworkError::TooFewPoints(id)),
+        }
+    }
+
     pub fn id(&self) -> &str {
         &self.id
     }
@@ -108,8 +124,23 @@ pub struct Network {
     by_id: HashMap<String, u32>,
     /// Per place, the roads leaving it (in riding direction).
     leaving: Vec<Vec<RoadKey>>,
-    /// Where each place stands, by id.
-    places: HashMap<String, (f64, f64)>,
+    /// Each place's index and where it stands, by id.
+    places: HashMap<String, (usize, (f64, f64))>,
+    ferries: Vec<Ferry>,
+    piers: Vec<Pier>,
+}
+
+/// The way from a road down to a ferry.
+#[derive(Debug, Clone)]
+struct Pier {
+    edge: u32,
+    place: usize,
+    /// The way on for riders who come from the ferry.
+    onto: RoadKey,
+    /// Metres of the pier along that road.
+    shared: f64,
+    ferry: usize,
+    side: usize,
 }
 
 impl Network {
@@ -126,41 +157,108 @@ impl Network {
                 })
             };
             let (from, to) = (place(&spec.from)?, place(&spec.to)?);
-            let mut cumulative = vec![0.0];
-            for pair in spec.points.windows(2) {
-                let run = (pair[1].x - pair[0].x).hypot(pair[1].y - pair[0].y);
-                cumulative.push(cumulative.last().copied().unwrap_or(0.0) + run);
-            }
-            let length = cumulative.last().copied().unwrap_or(0.0);
-            if spec.points.len() < 2 || length <= 0.0 {
-                return Err(NetworkError::TooFewPoints(spec.id));
-            }
+            let edge = Edge::new(spec.id.clone(), from, to, spec.points)?;
             let index = built.len() as u32;
             if by_id.insert(spec.id.clone(), index).is_some() {
                 return Err(NetworkError::DuplicateEdge(spec.id));
             }
             leaving[from].push((index, 1));
             leaving[to].push((index, -1));
-            built.push(Edge {
-                id: spec.id,
-                from,
-                to,
-                points: spec.points,
-                cumulative,
-                length,
-            });
+            built.push(edge);
         }
         Ok(Self {
             edges: built,
             by_id,
             leaving,
-            places: nodes.iter().map(|n| (n.id.clone(), (n.x, n.y))).collect(),
+            places: nodes
+                .iter()
+                .enumerate()
+                .map(|(i, n)| (n.id.clone(), (i, (n.x, n.y))))
+                .collect(),
+            ferries: Vec::new(),
+            piers: Vec::new(),
         })
+    }
+
+    /// The network with ferries: each pier becomes a road called `<ferry>:<place>`, direction 1 towards the
+    /// sea, that no road goes on to by itself (see [`Network::pier_at`]).
+    pub fn with_ferries(mut self, specs: Vec<FerrySpec>) -> Result<Self, NetworkError> {
+        for spec in specs {
+            for (side, end) in spec.ends.into_iter().enumerate() {
+                let id = format!("{}:{}", spec.id, end.place);
+                let unknown = |place: &str| NetworkError::UnknownPlace {
+                    edge: id.clone(),
+                    place: place.to_owned(),
+                };
+                let place = self.places.get(&end.place).ok_or_else(|| unknown(&end.place))?.0;
+                let onto = [1, -1]
+                    .into_iter()
+                    .filter_map(|dir| Some((self.edge_index(&end.onto)?, dir)))
+                    .find(|key| self.leaving[place].contains(key))
+                    .ok_or_else(|| unknown(&end.onto))?;
+                // Riders wait where nothing leaves from.
+                self.leaving.push(Vec::new());
+                let pier = Edge::new(id.clone(), place, self.leaving.len() - 1, end.pier)?;
+                let edge = self.edges.len() as u32;
+                if self.by_id.insert(id.clone(), edge).is_some() {
+                    return Err(NetworkError::DuplicateEdge(id));
+                }
+                if !(0.0..pier.length.min(self.edge(onto.0).length)).contains(&end.shared) {
+                    return Err(NetworkError::TooFewPoints(id));
+                }
+                self.edges.push(pier);
+                self.piers.push(Pier {
+                    edge,
+                    place,
+                    onto,
+                    shared: end.shared,
+                    ferry: self.ferries.len(),
+                    side,
+                });
+            }
+            let ferry =
+                Ferry::new(spec.id.clone(), spec.name, spec.lines).ok_or(NetworkError::TooFewPoints(spec.id))?;
+            self.ferries.push(ferry);
+        }
+        Ok(self)
+    }
+
+    pub fn ferries(&self) -> &[Ferry] {
+        &self.ferries
+    }
+
+    /// The pier that can be picked at the end of `key`. [`Network::onward`] leaves it out.
+    pub fn pier_at(&self, key: RoadKey) -> Option<RoadKey> {
+        let place = self.exit_place(key);
+        let pier = self.piers.iter().find(|p| p.place == place && p.edge != key.0)?;
+        Some((pier.edge, 1))
+    }
+
+    /// Where a pier runs along the road it leads back to, riders turn before they reach the place: from
+    /// `key`, with `turn` picked, onto the returned road and as many metres into it. They leave `key`
+    /// that many metres before its end.
+    pub fn corner(&self, key: RoadKey, turn: Option<RoadKey>) -> Option<(RoadKey, f64)> {
+        let pier = self
+            .piers
+            .iter()
+            .find(|p| p.shared > 0.0 && (p.edge == key.0 || turn == Some((p.edge, 1))))?;
+        let next = match turn {
+            None if key == (pier.edge, -1) => pier.onto,
+            Some(_) if key == (pier.onto.0, -pier.onto.1) => (pier.edge, 1),
+            _ => return None,
+        };
+        Some((next, pier.shared))
+    }
+
+    /// The ferry and its side whose pier the road `index` is.
+    pub fn pier(&self, index: u32) -> Option<(usize, usize)> {
+        let pier = self.piers.iter().find(|p| p.edge == index)?;
+        Some((pier.ferry, pier.side))
     }
 
     /// Where the place called `id` stands.
     pub fn place_xy(&self, id: &str) -> Option<(f64, f64)> {
-        self.places.get(id).copied()
+        self.places.get(id).map(|&(_, xy)| xy)
     }
 
     pub fn len(&self) -> usize {
@@ -240,8 +338,11 @@ impl Network {
     }
 
     /// The straightest way on from the end of `key` (back the way it came at
-    /// a dead end).
+    /// a dead end), or from a pier the one that its ferry says.
     pub fn straight_on(&self, key: RoadKey) -> RoadKey {
+        if let Some(pier) = self.piers.iter().find(|p| key == (p.edge, -1)) {
+            return pier.onto;
+        }
         self.onward(key)
             .min_by(|&a, &b| self.turn(key, a).abs().total_cmp(&self.turn(key, b).abs()))
             .unwrap_or((key.0, -key.1))
@@ -251,6 +352,7 @@ impl Network {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::ferry::EndSpec;
 
     fn node(id: &str, x: f64, y: f64) -> NodeSpec {
         NodeSpec { id: id.into(), x, y }
@@ -320,6 +422,142 @@ pub(crate) mod tests {
         );
         // From the dead end in the north the only way is back.
         assert_eq!(net.straight_on((id("left"), 1)), (id("left"), -1));
+    }
+
+    fn end(place: &str, onto: &str, pier: &[(f64, f64, f64)]) -> EndSpec {
+        EndSpec {
+            place: place.into(),
+            onto: onto.into(),
+            shared: 0.0,
+            pier: pier.iter().map(|&(x, y, e)| Point::new(x, y, e)).collect(),
+        }
+    }
+
+    /// A ferry between the crossroads' junction and its place in the north;
+    /// its pier at the junction carries straight on from `in`.
+    pub(crate) fn boat() -> FerrySpec {
+        FerrySpec {
+            id: "boat".into(),
+            name: "Boat".into(),
+            ends: [
+                end("j", "right", &[(1000.0, 0.0, 0.0), (1060.0, 0.0, 0.0)]),
+                end("n", "left", &[(1000.0, 500.0, 10.0), (1000.0, 540.0, 10.0)]),
+            ],
+            lines: [
+                vec![(1070.0, 0.0), (1070.0, 300.0), (1070.0, 550.0)],
+                vec![(1000.0, 550.0), (1000.0, 0.0)],
+            ],
+        }
+    }
+
+    #[test]
+    fn a_pier_is_never_a_way_on() {
+        let net = crossroads().with_ferries(vec![boat()]).unwrap();
+        let id = |name| net.edge_index(name).unwrap();
+        let pier = id("boat:j");
+        for road in ["in", "ahead", "left", "right"] {
+            for key in [(id(road), 1), (id(road), -1)] {
+                assert!(net.onward(key).all(|(next, _)| next != pier));
+                assert_ne!(net.straight_on(key).0, pier);
+            }
+        }
+        assert_eq!(net.pier_at((id("in"), 1)), Some((pier, 1)));
+        assert_eq!(net.pier_at((id("left"), 1)), Some((id("boat:n"), 1)));
+        assert_eq!(net.pier_at((id("ahead"), 1)), None, "no ferry in the east");
+        assert_eq!(net.pier(pier), Some((0, 0)));
+        assert_eq!(net.pier(id("in")), None);
+        assert_eq!(net.edge(pier).length(), 60.0);
+    }
+
+    #[test]
+    fn from_the_pier_the_road_goes_the_ferrys_way() {
+        let net = crossroads().with_ferries(vec![boat()]).unwrap();
+        let id = |name| net.edge_index(name).unwrap();
+        let back = (id("boat:j"), -1);
+        assert_eq!(net.straight_on(back), (id("right"), -1), "away from the junction");
+        assert_eq!(net.onward(back).count(), 4, "every road can be picked");
+        assert_eq!(net.pier_at(back), None, "not the one that one comes from");
+        assert_eq!(net.straight_on((id("boat:j"), 1)), back, "its end is a dead end");
+        assert_eq!(net.onward((id("boat:j"), 1)).count(), 0);
+        assert_eq!(net.pier_at((id("boat:j"), 1)), None);
+    }
+
+    #[test]
+    fn a_pier_can_leave_its_road_before_the_place() {
+        let mut spec = boat();
+        // Back along `left` for 20 m, then east.
+        spec.ends[1] = EndSpec {
+            shared: 20.0,
+            ..end(
+                "n",
+                "left",
+                &[(1000.0, 500.0, 10.0), (1000.0, 480.0, 9.6), (1040.0, 480.0, 9.6)],
+            )
+        };
+        let net = crossroads().with_ferries(vec![spec]).unwrap();
+        let id = |name| net.edge_index(name).unwrap();
+        let (left, pier) = (id("left"), id("boat:n"));
+        assert_eq!(net.corner((left, 1), Some((pier, 1))), Some(((pier, 1), 20.0)));
+        assert_eq!(net.corner((pier, -1), None), Some(((left, -1), 20.0)));
+        assert_eq!(net.corner((left, 1), None), None, "nobody turns without picking it");
+        assert_eq!(net.corner((pier, 1), None), None);
+        assert_eq!(
+            net.corner((id("in"), 1), Some((id("boat:j"), 1))),
+            None,
+            "shares no road"
+        );
+        assert!(matches!(
+            crossroads().with_ferries(vec![FerrySpec {
+                ends: [
+                    EndSpec {
+                        shared: 60.0,
+                        ..boat().ends[0].clone()
+                    },
+                    boat().ends[1].clone()
+                ],
+                ..boat()
+            }]),
+            Err(NetworkError::TooFewPoints(_))
+        ));
+    }
+
+    #[test]
+    fn a_boat_is_where_the_share_of_its_line_says() {
+        let net = crossroads().with_ferries(vec![boat()]).unwrap();
+        let ferry = &net.ferries()[0];
+        assert_eq!(ferry.name(), "Boat");
+        assert_eq!(ferry.position(0, 0.0), (1070.0, 0.0));
+        assert_eq!(ferry.position(0, 0.5), (1070.0, 275.0));
+        assert_eq!(ferry.position(1, 1.0), (1000.0, 0.0));
+    }
+
+    #[test]
+    fn a_ferry_needs_places_and_roads_that_exist() {
+        let with = |change: fn(&mut FerrySpec)| {
+            let mut spec = boat();
+            change(&mut spec);
+            crossroads().with_ferries(vec![spec])
+        };
+        assert!(matches!(
+            with(|f| f.ends[0].place = "nowhere".into()),
+            Err(NetworkError::UnknownPlace { .. })
+        ));
+        assert!(matches!(
+            with(|f| f.ends[1].onto = "ahead".into()),
+            Err(NetworkError::UnknownPlace { .. })
+        ));
+        assert!(matches!(
+            with(|f| f.ends[1].pier.truncate(1)),
+            Err(NetworkError::TooFewPoints(_))
+        ));
+        assert!(matches!(
+            with(|f| f.lines[0].truncate(1)),
+            Err(NetworkError::TooFewPoints(_))
+        ));
+        assert!(matches!(
+            crossroads().with_ferries(vec![boat(), boat()]),
+            Err(NetworkError::DuplicateEdge(_))
+        ));
     }
 
     #[test]

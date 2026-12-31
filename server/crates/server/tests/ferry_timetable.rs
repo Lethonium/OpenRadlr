@@ -12,7 +12,10 @@ fn the_boats_are_where_the_client_draws_them() {
             Whereabouts::Moored { side } => assert_eq!(Some(side), moored, "boat {boat} at {round_s} s"),
             Whereabouts::Sailing { from, share } => {
                 assert_eq!(Some(from), sails_from, "boat {boat} at {round_s} s");
-                assert!((share - across.unwrap()).abs() < 1e-6, "boat {boat} at {round_s} s: {share}");
+                assert!(
+                    (share - across.unwrap()).abs() < 1e-6,
+                    "boat {boat} at {round_s} s: {share}"
+                );
             }
         }
     }

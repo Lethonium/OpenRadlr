@@ -66,8 +66,8 @@ function round(line, times) {
   return points;
 }
 
-/** The ends of the bridge and of the boardwalks. */
-const ENDS = [[BRIDGE.a.x, BRIDGE.a.z], [BRIDGE.b.x, BRIDGE.b.z], ...DECKS.flatMap(({ points }) => [points[0], points.at(-1)].map(({ x, z }) => [x, z]))];
+/** The ends of the bridge and of the loop's boardwalks: the one down to the ferry is none of them. */
+const ENDS = [[BRIDGE.a.x, BRIDGE.a.z], [BRIDGE.b.x, BRIDGE.b.z], ...DECKS.filter(({ id }) => id !== "ferry").flatMap(({ points }) => [points[0], points.at(-1)].map(({ x, z }) => [x, z]))];
 const toEnd = (x, z) => Math.min(...ENDS.map(([ex, ez]) => Math.hypot(x - ex, z - ez)));
 
 /** Pushes the line aside as the trodden ground is (`pathDist` in the bay's layout.js), less and less towards what is built. */

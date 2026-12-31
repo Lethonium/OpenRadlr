@@ -1,5 +1,5 @@
 // The boardwalks: timber decks on posts where the old footpaths are no way for a bicycle. One swings out to meet the stone bridge head on, one
-// leads from the pebble cove along the foot of the island's cliffs back to the bridge, one round the outer point along its edge. Pure: the rider's
+// leads from the pebble cove along the foot of the island's cliffs back to the bridge, one round the outer point along its edge, and one from the path down to the ferry. Pure: the rider's
 // line (rideLine.js), the builder, the plants and the stones all read it. x east, z south, y up, metres.
 import { through } from '../../core/line.js';
 const { cos, sin, hypot, round } = Math, STEP = 0.5, ROUND = 4, RAD = Math.PI / 180;
@@ -23,7 +23,7 @@ function deck(id, half, line, heights) {
   return Object.freeze({ id, half, length, points, box: Object.freeze([Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m]) });
 }
 
-/** half: half its width, the rails outside of it. The two loops are ridden one way, left round. */
+/** half: half its width, the rails outside of it. The two loops are ridden one way, left round. New ones come last: a boardwalk's place in the list is the seed of its boards. */
 export const DECKS = Object.freeze([
   deck('yard', 1.4, bends([-136.7, 184.2], -158.7, [[9.9, 121]]), [[0, 4.36], [0.33, 4.15], [1, 1.92]]),
   deck('slip', 1.4, bends([-161.6, 171.4], -151, [[9.7, 124]]), [[0, 1.8], [0.1, 1.98], [0.84, 3.76], [1, 3.76]]),
@@ -33,6 +33,8 @@ export const DECKS = Object.freeze([
   deck('cliffs', 1.4, through([[447, -73.7], [454, -72], [461, -68.6], [468, -63.8], [475, -60.5], [483, -58], [491, -58.6], [499, -64.5], [506, -74.5], [512, -86], [517, -97], [519.5, -108], [517.5, -120], [516, -132], [513, -144], [507.5, -156], [499, -167], [489, -175.5], [478, -181], [467, -184.5], [456, -185.6], [448, -186.4], [442.5, -189.5], [440, -194]], STEP), [[0, 3.2], [0.04, 3.15], [0.1, 3.9], [0.18, 4.35], [0.62, 4.35], [0.81, 6.3], [0.945, 8.2], [0.985, 8.65], [1, 8.8]]),
   // along the edge of the cape, highest over its southern rocks, lowest over the water in the north-east
   deck('point', 1.4, through([[364, 286.4], [371, 288.8], [378.1, 296.8], [388, 302.6], [399, 306.5], [410, 307], [419, 301.5], [424.5, 292], [424, 281], [419.5, 270.5], [413, 260.5], [403, 255.5], [392, 258], [383, 266], [376, 276], [369.5, 283], [360, 286]], STEP), [[0, 12.35], [0.1, 14.08], [0.14, 14.05], [0.18, 13.65], [0.34, 12], [0.5, 10.2], [0.62, 9.6], [0.74, 11.3], [0.83, 11.85], [0.93, 13], [1, 12.3]]),
+  // the way down to the ferry: over the slope beside the path, the jetty's landing and its steps
+  deck('ferry', 1.2, bends([-128.37, 186.19], -60, [[0, 8], [-50.05, 7], [0, 12.4]]), [[0, 4.85], [0.06, 4.84], [0.5, 2.98], [0.55, 2.78], [0.945, 1.23], [1, 1.17]]),
 ]);
 export const deckOf = (id) => DECKS.find((d) => d.id === id);
 

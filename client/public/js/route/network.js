@@ -56,21 +56,20 @@ export class RoadNetwork {
     this.edges = new Map();
     for (const e of file.edges) {
       if (!this.nodes.has(e.from) || !this.nodes.has(e.to)) throw new Error(`road ${e.id} joins unknown places`);
-      const geometry = new RouteGeometry({
-        id: `road:${e.id}`,
-        name: e.id,
-        loop: false,
-        lanes: NETWORK_LANES,
-        seed: hashSeed(e.id, this.seed),
-        points: e.points,
-        zones: e.zones ?? [],
-        map: { id: this.id, seed: this.seed },
-      });
-      // Roads carry exactly their zones: none means none (no seeded defaults).
-      geometry.explicitZones = true;
-      geometry.edge = { id: e.id, from: e.from, to: e.to, type: e.type ?? "road", markers: e.markers ?? [] };
-      this.edges.set(e.id, geometry);
+      this.edges.set(e.id, this.#geometryOf(e));
     }
+    // Ferries (#337): their piers are roads too, but no streets, so they are kept apart from the edges.
+    this.piers = new Map();
+    this.ferries = (file.ferries ?? []).map(({ id, name, ends, lines }) => ({
+      id,
+      name,
+      lines,
+      ends: ends.map(({ place, onto, pier }) => {
+        const road = `${id}:${place}`;
+        this.piers.set(road, this.#geometryOf({ id: road, from: place, to: null, type: "pier", points: pier }));
+        return { place, onto, road };
+      }),
+    }));
     // Regions: hand-placed circles in the same coordinates as nodes (x east, y north).
     this.regions = (file.regions ?? []).map((r) => ({
       id: r.id,
@@ -95,6 +94,28 @@ export class RoadNetwork {
       count: Number(l.count ?? 0),
     }));
     this.routes = (file.routes ?? []).map((r) => ({ id: r.id, name: r.name, walk: r.walk ?? [] }));
+  }
+
+  #geometryOf({ id, from, to, type = "road", points, zones = [], markers = [] }) {
+    const geometry = new RouteGeometry({
+      id: `road:${id}`,
+      name: id,
+      loop: false,
+      lanes: NETWORK_LANES,
+      seed: hashSeed(id, this.seed),
+      points,
+      zones,
+      map: { id: this.id, seed: this.seed },
+    });
+    // Roads carry exactly their zones: none means none (no seeded defaults).
+    geometry.explicitZones = true;
+    geometry.edge = { id, from, to, type, markers };
+    return geometry;
+  }
+
+  /** The road or pier that a rider can be on, or null. */
+  road(id) {
+    return this.edges.get(id) ?? this.piers.get(id) ?? null;
   }
 
   /** Roads in file order (the order everything shared is built in). */

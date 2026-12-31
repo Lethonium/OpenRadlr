@@ -6,6 +6,7 @@ import { boardwalk, PIECES } from "../../public/bay/src/worlds/bay/buildings-dec
 import { site } from "../../public/bay/src/worlds/bay/buildings-parts.js";
 import { DECKS, deckOf } from "../../public/bay/src/worlds/bay/decks.js";
 import { openShape } from "../../public/bay/src/worlds/bay/ground.js";
+import { jettyTop } from "../../public/bay/src/worlds/bay/layout.js";
 import { overWay } from "../../public/bay/src/worlds/bay/vegetation-forest.js";
 import { skeleton } from "../../public/bay/src/worlds/bay/vegetation-pines.js";
 
@@ -59,9 +60,16 @@ test("a rope keeps walkers from falling where a boardwalk stands high", () => {
   }
 });
 
+test("on the jetty one steps off the ferry's boardwalk to its wide side where it is a step high", () => {
+  const { points, half, length } = deckOf("ferry");
+  for (const p of points.filter(({ s }) => s > length - 3)) {
+    assert.ok(!solid.push({ x: p.x - p.dz * half, y: p.y, z: p.z + p.dx * half }, 0.3, p.y + STEP, p.y + 1.7), `closed at ${p.s.toFixed(0)} m`);
+  }
+});
+
 test("a boardwalk's posts reach down into the ground", () => {
   for (const { K } of built) {
-    for (const post of K.s.cols.filter((c) => c.kind === "cyl")) assert.ok(post.y0 <= openShape(post.x, post.z), `a post hangs at ${post.x.toFixed(0)}, ${post.z.toFixed(0)}`);
+    for (const post of K.s.cols.filter((c) => c.kind === "cyl")) assert.ok(post.y0 <= Math.max(openShape(post.x, post.z), jettyTop(post.x, post.z)), `a post hangs at ${post.x.toFixed(0)}, ${post.z.toFixed(0)}`);
   }
 });
 

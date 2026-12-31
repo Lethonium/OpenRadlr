@@ -20,6 +20,7 @@ import { BEACH_HOME, BEACH_OUT, CROSSING_LOOP, crossingHeightAt, crossingPlaceAt
 import { FOREST_LOOP, forestHeightAt, forestPlaceAt, MEETS, PARTS, RING } from "../client/public/js/bay/forestLoop.js";
 import { HOPPING_LOOP, hoppingHeightAt, hoppingPlaceAt, SOUTH_HOME, SOUTH_OUT } from "../client/public/js/bay/hoppingLoop.js";
 import { deckOf } from "../client/public/bay/src/worlds/bay/decks.js";
+import { FERRY_LINES, JETTY_TURN_M, pierToJetty, pierToMole, RAMP_TURN_M } from "./ferry-line.mjs";
 import { heightAt, LOOP_LENGTH, placeAt } from "../client/public/js/bay/pathLoop.js";
 
 const ROUTES = new URL("../routes/", import.meta.url);
@@ -136,6 +137,22 @@ const NODES = [
   node("forest-cove", "junction", "Forest cove", ends("forest-west")[0]),
   node("bay-point", "turn", "Outer point", ends("bay-cape-south").at(-1)),
 ];
+
+/** A pier as points, from its place on the road; it begins exactly there. */
+const pierOf = (place, points) => {
+  const { x, y, elevation } = NODES.find(({ id }) => id === place);
+  return [[x, y, elevation], ...points.map((p) => point(p.x, p.z, p.y))];
+};
+/** The ferry (docs/routes.md, "Ferries"): its piers, the road each leads back to and the metres it runs along that one, and the boats' line there and back. */
+const FERRIES = [{
+  id: "beach-ferry",
+  name: "Beach ferry",
+  ends: [
+    { place: "bay-jetty", onto: "bay-shore", shared: JETTY_TURN_M, pier: pierOf("bay-jetty", pierToJetty()) },
+    { place: "beach-harbour", onto: "beach-shore", shared: RAMP_TURN_M, pier: pierOf("beach-harbour", pierToMole()) },
+  ],
+  lines: FERRY_LINES.map((line) => line.map(([x, z]) => [cm(x), cm(-z)])),
+}];
 
 /** A walk as the route file has it, from [road, direction, where it ends as a share of the lap]. */
 const walkOf = (lap, steps) =>
@@ -279,7 +296,7 @@ export function files() {
   // Nothing is drawn from this map, the island has its own engine; the smallest land there is lets every reader of maps read it.
   const terrain = { x0: -3200, y0: -3200, cell: 6400, columns: 2, rows: 2, scale: 0.1, heights: Buffer.alloc(8).toString("base64") };
   const map = {
-    ...{ id: MAP.id, name: "Bay Island", seed: MAP.seed, version: 1, terrain, nodes: NODES, edges: EDGES },
+    ...{ id: MAP.id, name: "Bay Island", seed: MAP.seed, version: 1, terrain, nodes: NODES, edges: EDGES, ferries: FERRIES },
     routes: routes.map(({ id, name, description, seed, walk }) => ({ id, name, description, seed, walk: walk.map((step) => [step.edge, step.dir]) })),
   };
   return { "bay.json": text(routes[0]), "the-climb.json": text(routes[1]), "over-the-bridge.json": text(routes[2]), "forest-round.json": text(routes[3]), "beach-round.json": text(routes[4]), "island-hopping.json": text(routes[5]), "maps/bay-island.json": text(map) };

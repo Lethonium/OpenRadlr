@@ -51,6 +51,12 @@ export const BEAM = { x: 388, z: 287 };               // where the tower lamp po
 export const SPAWN = { x: -113, z: 190, yaw: 0.35 };
 const J = (d, side = 0) => ({ x: JETTY.x - Math.sin(JETTY.yaw) * d + Math.cos(JETTY.yaw) * side, z: JETTY.z - Math.cos(JETTY.yaw) * d - Math.sin(JETTY.yaw) * side });
 export const onJetty = J;
+/** What one stands on at a place on the jetty: its upper landing, the five steps (both as buildings-shore.js builds them) or its deck; -Infinity beside it. */
+export function jettyTop(x, z) {
+  const a = x - JETTY.x, b = z - JETTY.z, d = -(a * Math.sin(JETTY.yaw) + b * Math.cos(JETTY.yaw)), side = a * Math.cos(JETTY.yaw) - b * Math.sin(JETTY.yaw);
+  if (Math.abs(side) > JETTY.width / 2 || d < 3.4 || d > JETTY.length) return -Infinity;
+  return d < 9.4 ? 2.78 : d < 11.1 ? 2.78 - ((2.78 - JETTY.deckY) * Math.ceil((d - 9.4) / 0.425)) / 5 : JETTY.deckY;
+}
 export const CAT_SPAWN = { ...J(17, 5.6), yaw: JETTY.yaw };   // the red and white catamaran, east side of the jetty
 export const SHIP_SPAWN = { ...J(26, -5.4), yaw: JETTY.yaw + Math.PI }; // the old wooden excursion boat, west side
 export const DINGHY_SPAWN = { x: PONTOON.x + 2.2, z: PONTOON.z - 10, yaw: PONTOON.yaw };

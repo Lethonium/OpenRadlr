@@ -3,6 +3,7 @@
 //! the cafés) and get it unchanged at `/api/map`; the server reads its
 //! places and roads, so riders can turn at junctions (#15).
 
+use openradlr_sim::ferry::{EndSpec, FerrySpec};
 use openradlr_sim::network::{EdgeSpec, Network, NodeSpec};
 use openradlr_sim::route::Point;
 use serde::Deserialize;
@@ -16,6 +17,27 @@ struct Outline {
     id: String,
     nodes: Vec<NodeFile>,
     edges: Vec<EdgeFile>,
+    #[serde(default)]
+    ferries: Vec<FerryFile>,
+}
+
+#[derive(Debug, Deserialize)]
+struct FerryFile {
+    id: String,
+    name: String,
+    ends: [EndFile; 2],
+    /// `[x, y]` in metres.
+    lines: [Vec<(f64, f64)>; 2],
+}
+
+#[derive(Debug, Deserialize)]
+struct EndFile {
+    place: String,
+    onto: String,
+    #[serde(default)]
+    shared: f64,
+    /// `[x, y, elevation]` in metres.
+    pier: Vec<[f64; 3]>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -65,6 +87,10 @@ impl Maps {
     }
 }
 
+fn points_of(points: &[[f64; 3]]) -> Vec<Point> {
+    points.iter().map(|&[x, y, z]| Point::new(x, y, z)).collect()
+}
+
 /// Reads one network file: valid JSON with an id, places and roads between them.
 fn parse(json: &str) -> Result<(String, Network), String> {
     let outline: Outline = serde_json::from_str(json).map_err(|e| format!("not a network file: {e}"))?;
@@ -87,10 +113,27 @@ fn parse(json: &str) -> Result<(String, Network), String> {
             id: e.id,
             from: e.from,
             to: e.to,
-            points: e.points.iter().map(|&[x, y, z]| Point::new(x, y, z)).collect(),
+            points: points_of(&e.points),
         })
         .collect();
-    let network = Network::new(&nodes, edges).map_err(|e| e.to_string())?;
+    let ferries = outline
+        .ferries
+        .into_iter()
+        .map(|f| FerrySpec {
+            id: f.id,
+            name: f.name,
+            ends: f.ends.map(|e| EndSpec {
+                pier: points_of(&e.pier),
+                place: e.place,
+                onto: e.onto,
+                shared: e.shared,
+            }),
+            lines: f.lines,
+        })
+        .collect();
+    let network = Network::new(&nodes, edges)
+        .and_then(|network| network.with_ferries(ferries))
+        .map_err(|e| e.to_string())?;
     Ok((outline.id, network))
 }
 
@@ -156,6 +199,27 @@ mod tests {
     }
 
     #[test]
+    fn a_ferry_is_read_with_its_piers_and_lines() {
+        let json = tiny("m").replacen(
+            '{',
+            r#"{"ferries":[{"id":"f","name":"F","ends":[
+                {"place":"a","onto":"r","pier":[[0,0,0],[0,30,0]]},{"place":"b","onto":"r","pier":[[9,0,0],[9,40,0]]}],
+                "lines":[[[0,31],[9,41]],[[9,41],[0,31]]]}],"#,
+            1,
+        );
+        let (_, network) = parse(&json).unwrap();
+        assert_eq!(network.ferries().len(), 1);
+        assert_eq!(network.edge(network.edge_index("f:b").unwrap()).length(), 40.0);
+        assert!(parse(&json.replace(r#""place":"b""#, r#""place":"z""#)).is_err());
+    }
+
+    #[test]
+    fn a_map_without_ferries_still_loads() {
+        let (_, network) = parse(&tiny("m")).unwrap();
+        assert!(network.ferries().is_empty());
+    }
+
+    #[test]
     fn load_maps_keeps_good_files_and_skips_the_rest() {
         let dir = std::env::temp_dir().join(format!("openradlr-maps-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -192,6 +256,10 @@ mod tests {
         let (maps, warnings) = load_maps(&routes.join("maps"));
         assert!(warnings.is_empty(), "{warnings:?}");
         let network = maps.network("bay-island").expect("routes/maps/bay-island.json");
+        assert_eq!(network.ferries()[0].id(), "beach-ferry");
+        for pier in ["beach-ferry:bay-jetty", "beach-ferry:beach-harbour"] {
+            assert!(network.edge_index(pier).is_some(), "{pier}");
+        }
         for name in [
             "bay.json",
             "the-climb.json",

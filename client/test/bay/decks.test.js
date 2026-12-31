@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DECKS, deckOf, inTheWay, nearDeck } from "../../public/bay/src/worlds/bay/decks.js";
 import { openShape } from "../../public/bay/src/worlds/bay/ground.js";
-import { BRIDGE } from "../../public/bay/src/worlds/bay/layout.js";
+import { BRIDGE, jettyTop, onJetty } from "../../public/bay/src/worlds/bay/layout.js";
 import { airUnder } from "../../public/bay/src/worlds/crossing/bridges.js";
 import { LOOP_LENGTH, heightAt, placeAt } from "../../public/js/bay/pathLoop.js";
 
@@ -16,8 +16,11 @@ for (const deck of DECKS) {
     }
   });
 
-  test(`the boardwalk "${deck.id}" begins and ends at the ground`, () => {
-    for (const p of [deck.points[0], deck.points.at(-1)]) assert.ok(Math.abs(openShape(p.x, p.z) - p.y) < 0.4, `${(p.y - openShape(p.x, p.z)).toFixed(2)} m`);
+  test(`the boardwalk "${deck.id}" begins and ends at the ground, or on the jetty`, () => {
+    for (const p of [deck.points[0], deck.points.at(-1)]) {
+      const ground = Math.max(openShape(p.x, p.z), jettyTop(p.x, p.z));
+      assert.ok(Math.abs(ground - p.y) < 0.4, `${(p.y - ground).toFixed(2)} m`);
+    }
   });
 
   test(`the boardwalk "${deck.id}" is nowhere steeper than 18 %`, () => {
@@ -73,4 +76,13 @@ test("a sailor learns how much room is under a boardwalk's planks and ropes, and
   assert.ok(at(0) > 0 && at(0) < y);
   assert.ok(at(half + 0.2) < y);
   assert.equal(at(half + 1.5), Infinity);
+});
+
+test("the jetty has an upper landing, five steps and a deck, and beside it there is none", () => {
+  const top = (d, side = 0) => { const { x, z } = onJetty(d, side); return jettyTop(x, z); };
+  assert.equal(top(6), 2.78);
+  assert.ok(top(10.2) < 2.78 && top(10.2) > 1.15);
+  assert.equal(top(25), 1.15);
+  assert.equal(top(25, 3), -Infinity);
+  assert.equal(top(35), -Infinity);
 });
