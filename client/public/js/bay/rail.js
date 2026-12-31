@@ -18,6 +18,14 @@ function headingAt(way, s) {
   return [(b.x - a.x) / length, (b.z - a.z) / length];
 }
 
+/**
+ * The height under a wheel, as `(x, z, near, kind) => y`, with the way's own height there (`near`) and what it is
+ * built as (`placeAt().kind`). Decks and the bridge follow the way: the bridge's floor is made of steps for walkers,
+ * too coarse for two wheels.
+ */
+export const wheelsOn = (way, ground) => (x, z, near, kind) =>
+  kind === "deck" || kind === "bridge" || (way.solid && !kind) ? near : ground(x, z, near);
+
 export class Rail {
   /** The way it is on (ways.js). */
   way;
@@ -106,9 +114,8 @@ export class Rail {
     this.x = place.x - dz * aside;
     this.z = place.z + dx * aside;
     const near = way.heightAt(this.s);
-    // The bridge's floor is made of steps for walkers, too coarse for two wheels.
-    const built = place.kind === "deck" || place.kind === "bridge";
-    const under = (axle) => (built || (way.solid && !place.kind) ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
+    const wheel = wheelsOn(way, (x, z) => this.#ground(x, z, near));
+    const under = (axle) => wheel(this.x - dx * axle, this.z - dz * axle, way.heightAt(this.s - axle), place.kind);
     const front = under(BIKE.zf);
     const rear = under(BIKE.zr);
     const y = (front + rear) / 2;

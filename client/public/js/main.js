@@ -559,6 +559,8 @@ let rideWorldBuild = 0;
 let ride2dBuilding = false;
 /** Whether a ride-world build is under way (its overlay covers the 3D view). */
 let rideWorldBuilding = false;
+/** What to say once that world is there: `{ride, text}` (`leaveVideo`). */
+let rideWorldNote = null;
 /** Stops the ride-world build under way (a newer one or the ride's end supersedes it). */
 let rideWorldAbort = null;
 /** Settles once the last ride-world build has finished and freed whatever it made: the next waits for it. */
@@ -581,8 +583,16 @@ function leaveVideo(reason) {
   stopRideVideo();
   if (app.viewMode === "video") setViewMode(inBay() ? "3d" : "map", { remember: false });
   // Loading 3D clears the note under the view's buttons.
-  if (inBay()) notify(reason);
-  else $("view-note").textContent = reason;
+  if (!inBay()) $("view-note").textContent = reason;
+  // Under the loading screen nobody would see it.
+  else if (rideWorldBuilding) rideWorldNote = { ride: app.ride, text: reason };
+  else notify(reason);
+}
+
+/** Says what waited for the 3D world of this ride. */
+function sayWorldNote() {
+  if (rideWorldNote?.ride === app.ride) notify(rideWorldNote.text);
+  rideWorldNote = null;
 }
 
 /** The qualities (heights) a route has a video in, as the server lists them. */
@@ -889,9 +899,11 @@ async function rebuildRideWorld(mode = null) {
     if (result?.error) console.error(result.error);
     $("view-note").textContent = t("view.unavailable");
     setViewMode("map", { remember: false });
+    sayWorldNote();
     return;
   }
   if (app.viewMode === "video") {
+    rideWorldNote = null;
     // Video was picked while the world was building: it stays. As when it's picked with a world showing, only the 2D
     // views made from the world are kept (the map for a video that fails), and the world is freed.
     if (result.scene) show2d(result.view.world, result.view);
@@ -902,6 +914,7 @@ async function rebuildRideWorld(mode = null) {
     return;
   }
   show3d(result.scene, result.view, mode);
+  sayWorldNote();
 }
 
 /**

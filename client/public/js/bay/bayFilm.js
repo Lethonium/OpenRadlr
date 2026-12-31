@@ -8,7 +8,7 @@
  */
 import { World } from "../../bay/src/world.js";
 import { bayHour } from "./bayRoute.js";
-import { groundOf } from "./rail.js";
+import { groundOf, wheelsOn } from "./rail.js";
 import { wayOf } from "./ways.js";
 import { CALM_SPEED, ROUTE_FPS, encoderConfig, filmDefaults, filmParts, frameDistances, isKeyFrame, trackRow } from "../video/film.js";
 import { ISLAND_FOV, islandCamera } from "../video/islandCamera.js";
@@ -36,9 +36,6 @@ async function landAround(world, [x, , z]) {
   }
   for (let i = 0; i < 60; i++) world.fade.step(0.25);
 }
-
-/** The height of a rider's wheels as the islands' own riders have it (bay/rail.js): the drawn ground, or the path's own height. */
-const wheelsOn = (way, ground) => (x, z, near, kind) => (way.solid || kind === "deck" ? near : ground(x, z, near));
 
 /** Records the part `command.part` of an island's route and returns the report's json. */
 export async function runBayFilm(command, { route, progress = () => {} }) {
