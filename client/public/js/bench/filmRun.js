@@ -24,6 +24,7 @@ import { halton } from "../view3d/cinematic.js";
 import { CINE_SEED, setCinematicClose, setCinematicPlants } from "../view3d/assets/nature/cinematic/kit.js";
 import { setCinematicBuildings, setCinematicBuildingsClose } from "../view3d/assets/buildings/cinematic/kit.js";
 import { shotCamera } from "./stills.js";
+import { base64, collectingEncoder } from "./filmEncoder.js";
 import { groundPatches } from "./groundPatches.js";
 import { setSunJitter, setSunPoint } from "../view3d/scene/worldScene.js";
 import { droneLens } from "../view3d/lenses.js";
@@ -45,47 +46,6 @@ const cm = (v) => Math.round(v * 100) / 100;
 const trackBoards = (boards = []) => boards.map(({ kind, distance, position, yaw }) => ({ kind, distance: cm(distance), position: position.map(cm), yaw: Math.round(yaw * 1e4) / 1e4 }));
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-
-const base64 = (bytes) =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1]);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(new Blob([bytes]));
-  });
-
-/** An encoder for `config` whose output is collected; `finish()` flushes it and gives the Annex B bytes. */
-function collectingEncoder(config) {
-  const chunks = [];
-  let failure = null;
-  const encoder = new VideoEncoder({
-    output: (chunk) => {
-      const bytes = new Uint8Array(chunk.byteLength);
-      chunk.copyTo(bytes);
-      chunks.push(bytes);
-    },
-    error: (error) => (failure = error),
-  });
-  encoder.configure(config);
-  return {
-    encode(frame, keyFrame) {
-      if (failure) throw failure;
-      encoder.encode(frame, { keyFrame });
-    },
-    async finish() {
-      await encoder.flush();
-      encoder.close();
-      if (failure) throw failure;
-      const out = new Uint8Array(chunks.reduce((sum, c) => sum + c.length, 0));
-      let at = 0;
-      for (const c of chunks) {
-        out.set(c, at);
-        at += c.length;
-      }
-      return out;
-    },
-  };
-}
 
 const QUAD_VERTEX = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }"; // i18n-ok
 const LINEAR = "vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }"; // i18n-ok

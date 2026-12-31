@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BIKE } from "../../public/bay/src/bike-model.js";
 import { LOOP_LENGTH, placeAt } from "../../public/js/bay/pathLoop.js";
-import { Rail } from "../../public/js/bay/rail.js";
+import { Rail, wheelsOn } from "../../public/js/bay/rail.js";
 import { RouteGeometry } from "../../public/js/route/geometry.js";
 import { wayAlong, wayOf } from "../../public/js/bay/ways.js";
 
@@ -112,4 +112,11 @@ test("on the humpback bridge the bike follows the road, not the steps walkers st
     const grade = Math.atan2(way.heightAt(s - zf) - way.heightAt(s - zr), zr - zf);
     assert.ok(Math.abs(r.pitch - grade) < 0.01, `at ${s} m the bike tilts ${r.pitch}, the road ${grade}`);
   }
+});
+
+test("a recording has the wheels where riders have them: on the road over decks and the bridge, on the ground elsewhere", () => {
+  const land = wheelsOn({ solid: false }, () => 3);
+  assert.deepEqual(["deck", "bridge", undefined].map((kind) => land(0, 0, 5, kind)), [5, 5, 3]);
+  const road = wheelsOn({ solid: true }, () => 3);
+  assert.equal(road(0, 0, 5), 5, "a road of its own height");
 });

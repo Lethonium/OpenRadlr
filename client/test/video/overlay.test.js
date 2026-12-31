@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { RouteGeometry } from "../../public/js/route/geometry.js";
 import { createOverlay, overlaySize } from "../../public/js/video/overlay.js";
+import { roadOfTrack } from "../../public/js/video/roads.js";
 import { roadFrame } from "../../public/js/world/roads.js";
 
 const route = new RouteGeometry(JSON.parse(readFileSync(new URL("../../../routes/rolling-hills.json", import.meta.url), "utf8")));
@@ -171,4 +172,16 @@ test("the overlay measures its box only after the box was resized, not on every 
   } finally {
     globalThis.ResizeObserver = saved;
   }
+});
+
+test("a recording of the Bay Islands: riders stand on the island's path, lit by the recording's own sun", async () => {
+  const bay = new RouteGeometry(JSON.parse(readFileSync(new URL("../../../routes/bay.json", import.meta.url), "utf8")));
+  const track = { ...trackAt(300), ground: Array.from({ length: Math.ceil(bay.length) }, () => [7, 7, 7]), sun: [0, 1, 0] };
+  const renderer = fakeRenderer();
+  const overlay = createOverlay(null, { route: bay, track, road: await roadOfTrack(track, bay), renderer });
+  const [me] = overlay.draw({ frame: 600, shown: 300, riders: [{ id: 1, distance: 300, lane: 1, speed: 8 }], myId: 1, timeS: 1, colors: COLORS });
+  assert.equal(me.position[1], 7);
+  const sun = renderer.drawn[0].scene.children.find((c) => c.isDirectionalLight);
+  assert.deepEqual([sun.position.x - sun.target.position.x, sun.position.z - sun.target.position.z], [0, 0]);
+  overlay.dispose();
 });

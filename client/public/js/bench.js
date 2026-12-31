@@ -542,7 +542,11 @@ async function filmCommand(command) {
   let text;
   let json;
   try {
-    json = await runFilm(command, { canvas, loadWorld, progress, noonUtc: NOON_UTC });
+    // The Bay Islands' engine draws its own routes; it is large, so it loads only for them.
+    const bay = command.film === "route" && isBayRoute(command.route);
+    json = bay
+      ? await (await import("./bay/bayFilm.js")).runBayFilm(command, { route: new RouteGeometry(await fetchRouteFile(command.route)), progress })
+      : await runFilm(command, { canvas, loadWorld, progress, noonUtc: NOON_UTC });
     text = json.film === "ground" ? `${label}: ${json.goalGround.length} ground samples` : `${label}: ${json.count} frames ${json.width}x${json.height}${json.jpeg ? " (JPEG, no H.264 encoder)" : ""}`; // i18n-ok
   } catch (error) {
     text = `${label} failed: ${error.message}`; // i18n-ok

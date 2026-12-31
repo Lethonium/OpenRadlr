@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
-import { hiddenInMode, ISLANDS_WITHOUT, viewSections } from "../public/js/view/viewChoices.js";
+import { hiddenInMode, islandsWithout, viewSections } from "../public/js/view/viewChoices.js";
 import { viewControls } from "../public/js/view/viewControls.js";
 
 const SELECTED = { camera: "chase", layout: "auto", mode: "3d", time: "night", season: "summer", graphics: "auto", fps: "off", maxFps: "60", has3d: true, hasSide: true };
@@ -46,7 +46,7 @@ test("hiddenInMode: the flat views hide camera and graphics, Video also time, se
 });
 
 test("the islands have one season, no weather and only the 3D view", () => {
-  assert.deepEqual(shown(sections(true, { ...SELECTED, without: ISLANDS_WITHOUT })), ["camera", "layout", "minimap", "time", "graphics", "fps", "maxFps"]);
+  assert.deepEqual(shown(sections(true, { ...SELECTED, without: islandsWithout(false) })), ["camera", "layout", "minimap", "time", "graphics", "fps", "maxFps"]);
 });
 
 test("the mini map is a switch, and the spin studio has none", () => {
@@ -131,4 +131,16 @@ test("only the qualities the route's recording comes in are offered, 4K by that 
 test("the Video card has a picture", () => {
   const list = sections(false, { ...SELECTED, hasVideo: true });
   assert.match(section(list, "mode").options.find((option) => option.id === "video").art, /^<svg/);
+});
+
+test("the islands offer 3D and the Video, and only on a route with a recording", () => {
+  const islands = (hasVideo) => section(sections(false, { ...SELECTED, without: islandsWithout(hasVideo), hasVideo, hasMap: false, hasSide: false }), "mode");
+  assert.equal(islands(false).hidden, true);
+  assert.equal(islands(true).hidden, false);
+  assert.deepEqual(islands(true).options.map((option) => option.id), ["3d", "video"]);
+});
+
+test("the islands' 3D card shows the islands", () => {
+  const list = sections(false, { ...SELECTED, without: islandsWithout(true), hasVideo: true, place: "bay" });
+  assert.match(section(list, "mode").options.find((option) => option.id === "3d").art, /world-bay\.webp$/);
 });
