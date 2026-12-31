@@ -11,12 +11,12 @@ faq:
   - q: Cela fonctionne-t-il sur un iPhone ou un iPad ?
     a: Pas dans Safari. Le navigateur gratuit Bluefy ajoute le Web Bluetooth sur iOS ; ouvre donc OpenRadlr dedans. Il n'existe pas d'application OpenRadlr pour iOS.
   - q: Ai-je besoin d'un home-trainer pour essayer ?
-    a: Non. Choisis Home-trainer simulé sur l'écran de départ et règle ta puissance avec les touches fléchées.
+    a: Non. Sans home-trainer, tu peux explorer les îles de la baie à pied, à vélo ou en bateau, ou rouler sur l'île principale avec les palettes du téléphone.
 ---
 
 # Le vélo d'intérieur dans le navigateur
 
-**Avec OpenRadlr, tu peux faire du vélo d'intérieur dans ton navigateur : ouvre la page dans Chrome ou Edge, connecte ton home-trainer en Bluetooth et roule.** Pas de téléchargement, pas d'installateur, pas de compte. Cela fonctionne sous Windows, macOS, Android et ChromeOS, et la page est le jeu complet : une île en 3D avec d'autres cyclistes, des bots, des courses, des cours collectifs et des séances ERG. Sur un iPhone ou un iPad, il te faut le navigateur Bluefy, et sur Android tu peux utiliser à la place une application gratuite.
+**Avec OpenRadlr, tu peux faire du vélo d'intérieur dans ton navigateur : ouvre la page dans Chrome ou Edge, connecte ton home-trainer en Bluetooth et roule.** Pas de téléchargement, pas d'installateur, pas de compte. Cela fonctionne sous Windows, macOS, Android et ChromeOS, et la page est le jeu complet : des îles en 3D avec d'autres cyclistes, des bots, des courses, des cours collectifs et des séances ERG. Sur un iPhone ou un iPad, il te faut le navigateur Bluefy, et sur Android tu peux utiliser à la place une application gratuite.
 
 ## Pourquoi seulement Chrome et Edge ?
 
@@ -59,7 +59,7 @@ Les compromis sont réels aussi. Un jeu dans le navigateur ne peut pas égaler l
 
 ## Essayer sans home-trainer
 
-Choisis **Home-trainer simulé** sur l'écran de départ et règle ta puissance avec les touches fléchées. Tu vois l'île, les autres cyclistes et les bots, et tu peux essayer une séance. Un capteur de puissance sur un home-trainer classique fonctionne aussi, sans contrôle de la résistance. Tu doutes que ton home-trainer convienne ? Consulte la [liste des home-trainers compatibles](/fr/home-trainers/). Tu compares avec Zwift et d'autres ? La page sur l'[alternative gratuite à Zwift](/fr/alternative-gratuite-a-zwift/) a le tableau.
+Choisis **Explorer les îles** sur l'écran de départ pour marcher, nager, prendre un vélo, un kayak ou le catamaran autour des îles de la baie. Tu croises les cyclistes sur leurs parcours, et ils te voient. Ou choisis **Palettes du téléphone** et tapote à gauche puis à droite pour rouler sur l'île principale avec ses cyclistes et ses bots ; ces sorties restent dans OpenRadlr, sans envoi vers Strava. Un capteur de puissance sur un home-trainer classique fonctionne aussi, sans contrôle de la résistance. Tu doutes que ton home-trainer convienne ? Consulte la [liste des home-trainers compatibles](/fr/home-trainers/). Tu compares avec Zwift et d'autres ? La page sur l'[alternative gratuite à Zwift](/fr/alternative-gratuite-a-zwift/) a le tableau.
 
 ## Tes sorties t'appartiennent
 

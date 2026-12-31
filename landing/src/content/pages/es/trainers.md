@@ -52,7 +52,7 @@ Si la potencia sigue en cero: mira el LED o la pantalla del rodillo para ver si 
 - **Mandos.** Los mandos Zwift Click, Play y Ride y los dispositivos OpenBikeControl cambian de marcha, de carril y manejan los menús. El Zwift Click v2 está verificado; Play y Click v1 no están probados. Empareja con *Mando*.
 - **Frecuencia cardiaca.** Cualquier banda de frecuencia cardiaca Bluetooth funciona, y sus datos se quedan en tu dispositivo. Con una cuenta también puedes elegir guardar tu frecuencia cardiaca media por salida; viene desactivado. Muchos rodillos también pueden retransmitir la frecuencia cardiaca.
 - **Un medidor de potencia en un rodillo clásico.** Un medidor de potencia Bluetooth en tu bici te permite jugar con un rodillo no inteligente. Obtienes tu potencia, pero no control de la resistencia, así que el rodillo no puede seguir las pendientes ni mantener objetivos ERG.
-- **¿Sin rodillo?** La pantalla de inicio tiene un rodillo simulado: fija tu potencia con las teclas de flecha y prueba la isla.
+- **¿Sin rodillo?** Explora las islas de la bahía a pie, en bici o en barco, o pedalea en la isla principal con los pulsadores del móvil.
 
 ## Marchas sin cambio de marchas
 

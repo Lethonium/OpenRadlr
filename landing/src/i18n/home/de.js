@@ -2,63 +2,78 @@
 export default {
   title: "OpenRadlr – kostenlose Indoor-Cycling-App",
   description:
-    "Kostenlose Open-Source-App fürs Indoor Cycling im Browser oder auf Android. Smart-Trainer verbinden und mit Freunden und Bots durch eine 3D-Insel fahren.",
+    "Kostenlose Open-Source-App fürs Indoor Cycling im Browser oder auf Android. Smart-Trainer verbinden und mit Freunden und Bots über 3D-Inseln fahren.",
 
   "hero.alt":
-    "Eine Gruppe Rennradfahrer in einer Reihe auf einer Landstraße in OpenRadlrs 3D-Welt, dahinter ein grüner Höhenzug im Abenddunst.",
+    "Eine lockere Gruppe Rennradfahrer auf einem Sandweg am türkisfarbenen Wasser der Buchtinseln, bei strahlendem Tageslicht.",
   "hero.title": "Indoor Cycling – kostenlos und gemeinsam.",
   "hero.lede":
-    "Verbinde deinen Smart-Trainer und fahre mit Freunden, Fremden und Bots durch eine 3D-Insel und alle vier Jahreszeiten. Im Browser oder mit der Android-App. Open Source, ohne Abo.",
+    "Verbinde deinen Smart-Trainer und fahre mit Freunden, Fremden und Bots über die Buchtinseln oder die Hauptinsel. Im Browser oder mit der Android-App. Open Source, ohne Abo.",
   "hero.cta": "Im Browser fahren",
   "play.aria": "OpenRadlr für Android bei Google Play holen",
   "play.alt": "Jetzt bei Google Play",
 
   "features.title": "Alles für einen Winter auf der Rolle",
-  "feature.1.title": "Eine Insel, alle zusammen",
+  "feature.1.title": "Zwei Welten, alle zusammen",
   "feature.1.text":
-    "Täler, eine felsige Küste, Dörfer, ein Pass und zwei Velodrome. Such dir eine Strecke aus und du fährst auf denselben Straßen wie alle anderen auf dem Server.",
-  "feature.2.title": "Jede Jahreszeit, Tag und Nacht",
+    "Die Hauptinsel hat Täler, eine felsige Küste, Dörfer, einen Pass und zwei Velodrome. Die Buchtinseln sind vier Inseln mit Brücken und sechs Strecken. Alle auf dem Server fahren auf denselben Straßen.",
+  "feature.2.title": "Jahreszeiten, Tag und Nacht",
   "feature.2.text":
-    "Frühlingsblüte, Herbstlaub oder Schnee, Sonne, Regen oder Sturm. Fahr weiter in die Nacht, vorbei an erleuchteten Fenstern und dem Leuchtturm.",
+    "Auf der Hauptinsel: Frühlingsblüte, Herbstlaub oder Schnee, Sonne, Regen oder Sturm. Fahr weiter in die Nacht, vorbei an erleuchteten Fenstern und dem Leuchtturm.",
   "feature.3.title": "Nie eine leere Straße",
   "feature.3.text":
     "Wenn es ruhig ist, fahren Bots mit, jeder mit eigener Fitness und eigenem Stil. Sie sind immer gekennzeichnet und machen Platz, sobald Menschen dazukommen.",
-  "feature.4.title": "Windschatten und Rennen",
-  "feature.4.text": "Häng dich ans Hinterrad und spar Watt. Steig während des Countdowns in ein Rennen ein und kämpf dann um die Anstiege und Sprints.",
+  "feature.4.title": "Windschatten, Rennen und Teams",
+  "feature.4.text":
+    "Häng dich ans Hinterrad und spar Watt. Fahr gegen Leute auf deinem Niveau, in den Kategorien A bis D, oder tu dich mit Freunden für ein Mannschaftszeitfahren zusammen.",
   "feature.5.title": "Spinning-Studio",
   "feature.5.text":
     "Alle 30 Minuten startet ein Gruppenkurs. Coach Lemon sagt die Blöcke an, die Ziele richten sich nach deiner FTP und die Rangliste im Raum zeigt, wer am längsten im Zielbereich war.",
-  "feature.6.title": "Workouts im ERG-Modus",
+  "feature.6.title": "Workouts und Trainingspläne",
   "feature.6.text":
-    "Fahr die eingebauten Einheiten oder importiere eigene .zwo-Dateien. Der Trainer hält die Watt, du hältst durch. Abseits des Rads warten in den Cafés Yoga und Bodyweight-Zirkel.",
+    "Fahr die eingebauten Einheiten, bau dir eigene oder importiere .zwo-, .erg- und .mrc-Dateien und folge einem Plan Woche für Woche. Der Trainer hält die Watt, du hältst durch.",
   "feature.7.title": "Virtuelles Schalten",
   "feature.7.text":
     "Gänge für Single-Speed-Setups wie das Zwift Cog. Schalte mit der Tastatur, auf dem Bildschirm oder mit einem Zwift Click, Play oder Ride.",
   "feature.8.title": "Deine Fahrten in Diagrammen",
   "feature.8.text":
-    "Jede Fahrt behält ihre Leistungskurve, Herzfrequenz und Höhenmeter. Schick sie als virtuelle Fahrt mit Karte an Strava oder lade .fit, .gpx und .tcx herunter.",
+    "Jede Fahrt behält ihre Leistungskurve, Herzfrequenz und Höhenmeter. Schick sie als virtuelle Fahrt mit Karte an Strava oder an Intervals.icu oder lade .fit, .gpx und .tcx herunter.",
   "feature.9.title": "Ziele und Erfolge",
   "feature.9.text":
     "Setz dir ein Ziel für die Saison und bekomm für jede Woche eine Etappe. Sammle unterwegs Abzeichen, von deiner ersten 100-km-Fahrt bis zum Everest.",
   "feature.10.title": "Ein zweiter Bildschirm",
   "feature.10.text":
     "Koppel dein Handy als Cockpit neben dem Trainer und ordne deine eigenen Kacheln an: Leistung, Herzfrequenz, Zonen, Karte.",
-  "feature.11.title": "Browser und Android",
-  "feature.11.text": "Nutze Chrome oder Edge oder hol dir die Android-App mit nativem Bluetooth für deinen Trainer.",
+  "feature.11.title": "Deine Strecke, deine Freunde",
+  "feature.11.text":
+    "Importiere eine GPX-Strecke und fahr sie allein, oder schick einen Link und fahr neben einem Freund.",
+  "feature.12.title": "Browser und Android",
+  "feature.12.text":
+    "Nutze Chrome oder Edge oder hol dir die Android-App mit nativem Bluetooth für deinen Trainer.",
 
   "profile.caption": "{name}: {km} km, {m} Höhenmeter.",
-  "profile.note": "Eine der Strecken auf der Insel, gezeichnet nach der eigenen Karte des Spiels.",
+  "profile.note": "Eine der Strecken auf der Hauptinsel, gezeichnet nach der eigenen Karte des Spiels.",
 
   "shots.label": "Screenshots und Clips aus dem Spiel",
   "shots.seasons.alt":
     "Eine Gruppe Radfahrer auf derselben Straße in OpenRadlr im Sommer, Herbst, Winter und bei Nacht, die ineinander übergehen.",
-  "shots.seasons.caption": "Eine Insel im Lauf des Jahres: Sommer, Herbst, Winter und die Nacht.",
+  "shots.seasons.caption": "Die Hauptinsel im Lauf des Jahres: Sommer, Herbst, Winter und die Nacht.",
+  "shots.bay.caption": "Die Buchtinseln: vier Inseln, Brücken und sechs Strecken.",
+  "shots.bay.alt":
+    "Sechs Fahrer überqueren ein hohes steinernes Viadukt zwischen zwei Buchtinseln, rundherum tiefblaues Wasser und dahinter ein felsiger Hügel.",
   "shots.ride.alt":
     "Eine Fahrt in OpenRadlr: Fahrer vor dir in einem Anstieg durch Bäume, auf dem Bildschirm Leistung, Geschwindigkeit, Trittfrequenz und Steigung.",
   "shots.ride.caption": "Unterwegs: Watt, Tempo, Steigung und der nächste Sprint oder Anstieg.",
   "shots.studio.alt":
     "Das Spinning-Studio von OpenRadlr: Coach Lemon auf der Bühne vor den Fenstern, Fahrer nebeneinander, die Rangliste im Raum und der Kursplan mit Ziel und Leistung.",
   "shots.studio.caption": "Im Spinning-Studio: alle 30 Minuten ein Kurs, die Räder Seite an Seite.",
+
+  "free.title": "Kein Trainer? Erkunde trotzdem.",
+  "free.text":
+    "Du brauchst keinen Trainer, um in der Welt zu sein. Lauf über die Buchtinseln, schwimm in der Bucht, nimm ein Fahrrad, ein Kajak oder den Katamaran und triff die Fahrer auf ihren Strecken. Oder fahr auf der Hauptinsel, indem du abwechselnd auf Handy-Paddles tippst.",
+  "free.cta": "Inseln erkunden",
+  "free.alt":
+    "Eine Frau geht am Rand eines Sandstrands auf den Buchtinseln entlang, neben ihr türkisfarbenes Wasser und vor ihr eine kiefernbewachsene Landzunge.",
 
   "needs.title": "Was du brauchst",
   "needs.lede": "Etwa zwei Minuten vom Öffnen der Seite bis zum ersten Pedaltritt.",
@@ -95,7 +110,7 @@ export default {
     "Safari auf iOS kann nicht mit Bluetooth-Geräten sprechen. Der kostenlose Browser Bluefy kann es: Öffne die App dort. Chrome oder Edge auf Android, Windows, macOS und ChromeOS funktionieren ohne Umwege.",
   "faq.5.q": "Ich habe keinen Smart-Trainer. Kann ich es trotzdem ausprobieren?",
   "faq.5.a":
-    "Ja. Wähl auf dem Startbildschirm „Simulierte Rolle“ und stell deine Leistung mit den Pfeiltasten ein. Ein Powermeter an einer klassischen Rolle geht auch, nur ohne Widerstandssteuerung.",
+    "Ja. Erkunde die Buchtinseln zu Fuß, mit dem Rad oder mit dem Boot, ganz ohne Rolle, oder fahr auf der Hauptinsel, indem du abwechselnd auf Handy-Paddles tippst. Ein Powermeter an einer klassischen Rolle geht auch, nur ohne Widerstandssteuerung.",
   "faq.6.q": "Wer sind die anderen Fahrer?",
   "faq.6.a":
     "Menschen und Bots, die als Bots gekennzeichnet sind. Die Bots halten die Straßen belebt, wenn wenig los ist, fahren im Windschatten, nehmen an Rennen teil und gehen, sobald mehr Menschen dazukommen.",
