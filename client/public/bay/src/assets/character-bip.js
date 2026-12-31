@@ -50,24 +50,24 @@ export class Bip {
     w.copy(S).addScaledVector(_a, L); _e.copy(w).sub(e).normalize(); _r.setFromUnitVectors(_f.applyQuaternion(_q), _e).multiply(_q); this.R[root + 1].premultiply(_r);
   }
   // o: blended pose of our figure (absolute rotations and points). x: what the clip adds, with weight x.w. ik: how strongly the hands follow our figure, by side.
-  pose(o, x, { hand = { 1: 1, [-1]: 1 }, foot = 1, idx = 0, fist = 0 } = {}) {
+  pose(o, x, { hand = { 1: 1, [-1]: 1 }, foot = 1, idx = 0, fist = 0, bars = 0 } = {}) {
     const R = this.R, P = this.P, w = x?.w ?? 0; for (const m of this.map) R[m.t].copy(o.R[m.o]).multiply(m.K); const h = this.by[B.hips]; P[0].copy(o.P[0]).multiplyScalar(this.k).sub(_a.copy(this.hd).applyQuaternion(o.R[0])); void h;
     // the lowest link of the spine carries the legs: with the hips when we pose, as captured in a clip
     _q.copy(o.R[0]).multiply(this.rq[1]); if (w > 0) { _r.copy(o.R[0]).multiply(this.rq[0]).multiply(_s.copy(x.hips).invert()).multiply(x.spine); _q.slerp(_r, w); } R[1].copy(_q); for (let i = 1; i < 6; i++) this.place(i);
     for (const s of [1, -1]) {
       const c = side(s, 0); for (const k of [0, 1, 2, 3]) this.place(c + k); const k = hand[s]; if (k > 0.001) { const H = o.R[sideBone(s, B.hand)]; _e.copy(this.palm[s]).applyQuaternion(H); const t = (this.t1 ??= V()).copy(o.P[sideBone(s, B.hand)]).multiplyScalar(this.k).sub(_e).lerp(P[c + 3], 1 - k); this.reach(c + 1, t, this.len[s][0], this.len[s][1]); }
-      this.fingers(s, o.R[sideBone(s, B.hand)], o.R[sideBone(s, B.finger)], w * (s > 0 ? 1 - fist : 1), x, idx);
+      this.fingers(s, o.R[sideBone(s, B.hand)], o.R[sideBone(s, B.finger)], w * (s > 0 ? 1 - fist : 1), x, idx, R, P, bars);
       const l = side(s, 19); for (const k of [0, 1, 2]) this.place(l + k); if (foot > 0.001) { const t = (this.t2 ??= V()).copy(this.foot[s]).applyQuaternion(o.R[sideBone(s, B.foot)]).addScaledVector(o.P[sideBone(s, B.foot)], this.k).lerp(P[l + 2], 1 - foot); this.reach(l, t, this.len[s][2], this.len[s][3]); }
       _q.copy(o.R[sideBone(s, B.foot)]).invert().multiply(o.R[sideBone(s, B.toe)]); _r.copy(o.R[sideBone(s, B.foot)]).multiply(_q); R[l + 3].copy(_r).multiply(_s.copy(o.R[sideBone(s, B.foot)]).invert()).multiply(R[l + 2]).multiply(this.rl[l + 3]); this.place(l + 3);
     }
     R[52].copy(R[5]).multiply(this.rl[52]); R[53].copy(R[5]).multiply(this.rl[53]); this.place(52); this.place(53);
   }
-  // Hq, Fq: our hand and our fingers (absolute). wf: how much the clip's own fingers count.
-  fingers(s, Hq, Fq, wf, x, idx = 0, R = this.R, P = this.P) {
+  // Hq, Fq: our hand and our fingers (absolute). wf: how much the clip's own fingers count. bars: how far the thumb closes around a handlebar under the palm.
+  fingers(s, Hq, Fq, wf, x, idx = 0, R = this.R, P = this.P, bars = 0) {
     const c = side(s, 0), f1 = _q.copy(Hq).invert().multiply(Fq), cv = LIMB[s].curl; let cu = 2 * Math.atan2(f1.x * cv.x + f1.y * cv.y + f1.z * cv.z, f1.w); if (cu > Math.PI) cu -= 2 * Math.PI; else if (cu < -Math.PI) cu += 2 * Math.PI;
     const put = (i) => { R[i].copy(R[PARENT[i]]).multiply(_r); P[i].copy(this.off[i]).applyQuaternion(R[PARENT[i]]).add(P[PARENT[i]]); };
     for (let f = 0; f < 4; f++) { const ac = cu * (f === 0 && s > 0 ? 1 - idx * 0.95 : 1) - 0.12; for (let j = 0; j < 3; j++) { const i = c + 7 + f * 3 + j; _r.setFromAxisAngle(this.curl[s][f][j], ac * BEND[j] * (1 + 0.05 * f)).multiply(this.rl[i]); if (wf > 0) _r.slerp(x.l[i], wf); put(i); } }
-    for (let j = 0; j < 3; j++) { const i = c + 4 + j; _r.setFromAxisAngle(this.thumbAxis[s][j], clamp(cu - 0.35, -0.2, 1) * THUMB[j]).multiply(this.rl[i]); if (wf > 0) _r.slerp(x.l[i], wf); put(i); }
+    for (let j = 0; j < 3; j++) { const i = c + 4 + j; _r.setFromAxisAngle(this.thumbAxis[s][j], clamp(cu - 0.35, -0.2, 1) * THUMB[j] * (1 - 0.6 * bars)); if (bars > 0) _r.premultiply(_o.setFromAxisAngle(this.thumbOver[s][j], bars * OVER[j])); _r.multiply(this.rl[i]); if (wf > 0) _r.slerp(x.l[i], wf); put(i); }
   }
   // Every finger group on its own: index, the other three, thumb (radians as in our own hands).
   curlTo(s, index, rest, thumb, R, P, over = clamp((thumb - 0.7) / 0.45)) { // over: the thumb lies across the closed fingers
@@ -77,8 +77,8 @@ export class Bip {
   // The arms of the first-person view have a second forearm bone in the place of an eye: the skin near the wrist follows it (see armGeometry). F: rotation of the forearm there, E: the elbow.
   twist(s, F, E, R, P) { const i = s > 0 ? 52 : 53, f = side(s, 2); _q.copy(F).multiply(this.ri[f]); R[i].copy(_q).multiply(this.rq[i]); P[i].copy(this.rp[i]).sub(this.rp[f]).applyQuaternion(_q).add(E); }
   // First-person arms: from the hand back to the shoulder, which is out of sight.
-  arms(o, V2, idx) {
-    const { R, P } = V2; for (const s of [1, -1]) { const c = side(s, 0); for (const [k, b] of ARM) R[c + k].copy(o.R[sideBone(s, b)]).multiply(this.K[sideBone(s, b)]); const h = sideBone(s, B.hand); P[c + 3].copy(o.P[h]).sub(_e.copy(this.palm[s]).applyQuaternion(o.R[h])); P[c + 2].copy(P[c + 3]).sub(_e.copy(this.off[c + 3]).applyQuaternion(R[c + 2])); P[c + 1].copy(P[c + 2]).sub(_e.copy(this.off[c + 2]).applyQuaternion(R[c + 1])); this.fingers(s, o.R[h], o.R[sideBone(s, B.finger)], 0, null, s > 0 ? idx : 0, R, P); this.twist(s, R[c + 2], P[c + 2], R, P); }
+  arms(o, V2, idx, bars = 0) {
+    const { R, P } = V2; for (const s of [1, -1]) { const c = side(s, 0); for (const [k, b] of ARM) R[c + k].copy(o.R[sideBone(s, b)]).multiply(this.K[sideBone(s, b)]); const h = sideBone(s, B.hand); P[c + 3].copy(o.P[h]).sub(_e.copy(this.palm[s]).applyQuaternion(o.R[h])); P[c + 2].copy(P[c + 3]).sub(_e.copy(this.off[c + 3]).applyQuaternion(R[c + 2])); P[c + 1].copy(P[c + 2]).sub(_e.copy(this.off[c + 2]).applyQuaternion(R[c + 1])); this.fingers(s, o.R[h], o.R[sideBone(s, B.finger)], 0, null, s > 0 ? idx : 0, R, P, bars); this.twist(s, R[c + 2], P[c + 2], R, P); }
     this.write(V2.sk.boneMatrices, R, P); V2.sk.boneTexture.needsUpdate = true;
   }
   // Feet on the ground. A foot that stands stays where it is in the world while the body moves on, follows the slope, and when somebody stops or turns on

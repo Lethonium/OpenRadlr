@@ -125,10 +125,10 @@ are measured.
 
 | Route | Way | Length | Climbing |
 |---|---|---|---|
-| **The Bay** | its footpaths, with boardwalks where they were too steep and as a loop at either end (owner, 2026-12-25) | 3.6 km | 92 m |
-| **The Climb** | Fishing port, terraces, village square, once around the mountain, hairpins on its southern shoulder to the chapel; the same road back down | 14.3 km a lap: 7.1 km up, 7.1 km down | 280 m |
-| **Over the Bridge** | Fishing port, terraces, the high bridge, the lane over the ridge to the bay's beach, past the jetty and round the outer point, and back (built with step 4) | 5.7 km | about 140 m |
-| **Island Hopping** | Over all four islands and their bridges: from the port to the bay, Forest Island, once round Beach Island, back through the gorge and home (step 6; longer than first planned, because the owner wants more to ride) | 20.8 km | 360 m |
+| **The Bay** | its footpaths, with boardwalks where they were too steep and as a loop at either end (owner, 2026-12-25) | 3.7 km | 92 m |
+| **The Climb** | Fishing port, terraces, village square, once around the mountain, hairpins on its southern shoulder to the chapel, once round the summit; the same road back down, and home along the quay | 14.8 km a lap | 290 m |
+| **Over the Bridge** | Fishing port, terraces, the high bridge, the lane over the ridge to the bay's beach, past the jetty and round the outer point, and back (built with step 4) | 5.8 km | about 140 m |
+| **Island Hopping** | Over all four islands and their bridges: from the port to the bay, Forest Island, once round Beach Island, back through the gorge and home (step 6; longer than first planned, because the owner wants more to ride) | 20.9 km | 360 m |
 | **Beach Round** | Once round Beach Island: long beach and dunes, lighthouse, salt pans, farm, cove, ridge, harbour (added with step 6) | 7.1 km | 68 m |
 | **Forest Round** | Once round Forest Island: north coast, eastern headland, quarry, southern tip, pebble cove, charcoal burners (built with step 5; a first version of 6.9 km with switchbacks over the eastern ridge felt needlessly long, so the owner chose this one, 2026-12-26) | 4.3 km | 76 m |
 
@@ -136,7 +136,7 @@ Rowing courses, built with issue #302: **Regatta**, 2 km straight on the inner s
 Tour**, 21 km around the islands.
 
 - The climb averages 3.9 % and is nowhere steeper than 10 %; the hairpins themselves are flatter. It carries one climb marker
-  from the sea to the summit, so climb banner and best times work. It is a loop with a turning place at the top, because
+  from the sea to the summit, so climb banner and best times work. It is a loop that goes once round the summit and at the port along the quay, because
   one-way routes cannot share a road network yet (ADR 0055 in PR #298).
 - **Roads:** the climb and Island Hopping use an old, pale, patched asphalt lane 4 m wide with stone edges, low walls on the
   outside of bends and along part of the steep flights, no markings. Forest Round uses gravel, packed earth and stone paving, 2.5 to 3 m wide. The bay
@@ -284,7 +284,7 @@ plane tree and bougainvillea.
 ## My calls, for the owner to check
 
 - Two narrow lanes join the bay to the bridges (see "The bay itself").
-- The climb is an out-and-back lap with a turning place at the summit.
+- The climb is an out-and-back lap with a round of its own at each end: about the summit, and through the port along its quay.
 - Asphalt lane 4 m wide on the climb and Island Hopping; everything else unpaved or stone.
 - Jumping to four places on the map when on foot.
 - Races and events stay on the old island for now.

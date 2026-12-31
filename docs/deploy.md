@@ -197,7 +197,8 @@ docker run --rm -v openradlr_data:/data -v "$PWD":/backup alpine tar czf /backup
 ```
 
 The start menu also shows how far everyone has ridden on the server, on
-trainers and on phones. Only the two kilometre totals are kept, in `stats.json`
+trainers and on phones, and how far people explored without a trainer. Only the
+kilometre totals are kept, in `stats.json`
 next to the database (set `OPENRADLR_STATS_FILE` to put it elsewhere); without a
 data directory they restart from zero. Riders declare their own device, so the
 numbers are for fun, not a leaderboard.

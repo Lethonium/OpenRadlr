@@ -31,7 +31,7 @@ test("eight houses, the bar and the sheds stand level on the ground, apart from 
 test("the road and the circle are free", () => {
   for (const p of CLIMB.points.filter(({ s }) => s < 160)) assert.equal(solid.push({ x: p.x, y: p.y, z: p.z }, 2.3, p.y + 0.25, p.y + 3.4), false, `at ${p.s} m`);
   const [t] = TURNS;
-  for (let a = 0; a < 6.28; a += 0.2) for (const r of [3, 6, 9]) assert.equal(solid.push({ x: t.x + Math.cos(a) * r, y: t.y, z: t.z + Math.sin(a) * r }, 0.6, t.y + 0.25, t.y + 3.4), false, `the circle at ${a.toFixed(1)}`);
+  for (let a = 0; a < 6.28; a += 0.2) for (const r of [6, 7.5, 9]) assert.equal(solid.push({ x: t.x + Math.cos(a) * r, y: t.y, z: t.z + Math.sin(a) * r }, 0.6, t.y + 0.25, t.y + 3.4), false, `the circle at ${a.toFixed(1)}`);
 });
 
 test("the quay and the mole lie 0.6 to 1.2 m over the water", () => {
