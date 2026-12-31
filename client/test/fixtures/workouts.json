@@ -1,0 +1,266 @@
+{
+  "valid": [
+    {
+      "name": "all block kinds, cadence and escaped text",
+      "input": {
+        "name": "Ana & <Jo> \"90%\"",
+        "description": "Build & recover",
+        "blocks": [
+          {
+            "kind": "warmup",
+            "durationS": 300,
+            "from": 0.45,
+            "to": 0.75
+          },
+          {
+            "kind": "steady",
+            "durationS": 600,
+            "from": 0.8,
+            "cadence": 95
+          },
+          {
+            "kind": "ramp",
+            "durationS": 120,
+            "from": 0.5,
+            "to": 1
+          },
+          {
+            "kind": "intervals",
+            "repeat": 3,
+            "durationS": 60,
+            "from": 1.05,
+            "offS": 60,
+            "to": 0.55,
+            "cadence": 90,
+            "offCadence": 75
+          },
+          {
+            "kind": "freeRide",
+            "durationS": 300
+          },
+          {
+            "kind": "maxEffort",
+            "durationS": 30
+          },
+          {
+            "kind": "cooldown",
+            "durationS": 300,
+            "from": 0.65,
+            "to": 0.4
+          }
+        ]
+      },
+      "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<workout_file>\n  <author>OpenRadlr</author>\n  <name>Ana &amp; &lt;Jo&gt; \"90%\"</name>\n  <description>Build &amp; recover</description>\n  <sportType>bike</sportType>\n  <workout>\n    <Warmup Duration=\"300\" PowerLow=\"0.45\" PowerHigh=\"0.75\"/>\n    <SteadyState Duration=\"600\" Power=\"0.8\" Cadence=\"95\"/>\n    <Ramp Duration=\"120\" PowerLow=\"0.5\" PowerHigh=\"1\"/>\n    <IntervalsT Repeat=\"3\" OnDuration=\"60\" OffDuration=\"60\" OnPower=\"1.05\" OffPower=\"0.55\" Cadence=\"90\" CadenceResting=\"75\"/>\n    <FreeRide Duration=\"300\"/>\n    <MaxEffort Duration=\"30\"/>\n    <Cooldown Duration=\"300\" PowerLow=\"0.65\" PowerHigh=\"0.4\"/>\n  </workout>\n</workout_file>\n"
+    },
+    {
+      "name": "steady without description",
+      "input": {
+        "name": "Workout",
+        "blocks": [
+          {
+            "kind": "steady",
+            "durationS": 60,
+            "from": 1
+          }
+        ]
+      },
+      "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<workout_file>\n  <author>OpenRadlr</author>\n  <name>Workout</name>\n  <description></description>\n  <sportType>bike</sportType>\n  <workout>\n    <SteadyState Duration=\"60\" Power=\"1\"/>\n  </workout>\n</workout_file>\n"
+    },
+    {
+      "name": "fractional values",
+      "input": {
+        "name": "Fractional",
+        "description": "imported",
+        "blocks": [
+          {
+            "kind": "steady",
+            "durationS": 10.4,
+            "from": 0.3333333333333333
+          },
+          {
+            "kind": "intervals",
+            "repeat": 1,
+            "durationS": 30,
+            "from": 2.5,
+            "offS": 0,
+            "to": 0.5
+          }
+        ]
+      },
+      "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<workout_file>\n  <author>OpenRadlr</author>\n  <name>Fractional</name>\n  <description>imported</description>\n  <sportType>bike</sportType>\n  <workout>\n    <SteadyState Duration=\"10.4\" Power=\"0.3333333333333333\"/>\n    <IntervalsT Repeat=\"1\" OnDuration=\"30\" OffDuration=\"0\" OnPower=\"2.5\" OffPower=\"0.5\"/>\n  </workout>\n</workout_file>\n"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "empty block list",
+      "input": {
+        "name": "Empty",
+        "blocks": []
+      },
+      "code": "no_blocks"
+    },
+    {
+      "name": "unknown block kind",
+      "input": {
+        "name": "Bad",
+        "blocks": [
+          {
+            "kind": "sprint",
+            "durationS": 60,
+            "from": 1
+          }
+        ]
+      },
+      "code": "unknown_kind"
+    },
+    {
+      "name": "power above 3",
+      "input": {
+        "name": "Bad",
+        "blocks": [
+          {
+            "kind": "steady",
+            "durationS": 60,
+            "from": 3.1
+          }
+        ]
+      },
+      "code": "bad_power"
+    },
+    {
+      "name": "power below 0",
+      "input": {
+        "name": "Bad",
+        "blocks": [
+          {
+            "kind": "steady",
+            "durationS": 60,
+            "from": -0.1
+          }
+        ]
+      },
+      "code": "bad_power"
+    },
+    {
+      "name": "zero duration",
+      "input": {
+        "name": "Bad",
+        "blocks": [
+          {
+            "kind": "steady",
+            "durationS": 0,
+            "from": 1
+          }
+        ]
+      },
+      "code": "bad_duration"
+    },
+    {
+      "name": "negative duration",
+      "input": {
+        "name": "Bad",
+        "blocks": [
+          {
+            "kind": "steady",
+            "durationS": -5,
+            "from": 1
+          }
+        ]
+      },
+      "code": "bad_duration"
+    },
+    {
+      "name": "oversized interval repeat",
+      "input": {
+        "name": "Bad",
+        "blocks": [
+          {
+            "kind": "intervals",
+            "repeat": 251,
+            "durationS": 60,
+            "from": 1,
+            "offS": 60,
+            "to": 0.5
+          }
+        ]
+      },
+      "code": "too_many_segments"
+    },
+    {
+      "name": "unbounded interval repeat",
+      "input": {
+        "name": "Bad",
+        "blocks": [
+          {
+            "kind": "intervals",
+            "repeat": 10000000000,
+            "durationS": 60,
+            "from": 1,
+            "offS": 60,
+            "to": 0.5
+          }
+        ]
+      },
+      "code": "too_many_segments"
+    },
+    {
+      "name": "single block over six hours",
+      "input": {
+        "name": "Bad",
+        "blocks": [
+          {
+            "kind": "freeRide",
+            "durationS": 21601
+          }
+        ]
+      },
+      "code": "too_long"
+    },
+    {
+      "name": "blocks summing over six hours",
+      "input": {
+        "name": "Bad",
+        "blocks": [
+          {
+            "kind": "steady",
+            "durationS": 10800,
+            "from": 1
+          },
+          {
+            "kind": "steady",
+            "durationS": 10801,
+            "from": 1
+          }
+        ]
+      },
+      "code": "too_long"
+    }
+  ],
+  "invalidXml": [
+    {
+      "name": "not a workout file",
+      "xml": "<rides><ride/></rides>",
+      "code": "not_zwo"
+    },
+    {
+      "name": "no workout section",
+      "xml": "<workout_file><name>No body</name></workout_file>",
+      "code": "no_section"
+    },
+    {
+      "name": "empty workout section",
+      "xml": "<workout_file><name>Empty</name><workout></workout></workout_file>",
+      "code": "no_blocks"
+    },
+    {
+      "name": "steady power over 3",
+      "xml": "<workout_file><name>Bad</name><workout><SteadyState Duration=\"60\" Power=\"3.5\"/></workout></workout_file>",
+      "code": "bad_power"
+    },
+    {
+      "name": "intervals over 500 segments",
+      "xml": "<workout_file><name>Bad</name><workout><IntervalsT Repeat=\"251\" OnDuration=\"30\" OffDuration=\"30\" OnPower=\"1\" OffPower=\".5\"/></workout></workout_file>",
+      "code": "too_many_segments"
+    }
+  ]
+}

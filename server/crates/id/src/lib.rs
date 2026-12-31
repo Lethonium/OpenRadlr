@@ -12,3 +12,4 @@ pub mod rider_key;
 pub mod service;
 pub mod store;
 pub mod webauthn;
+pub mod workout;
