@@ -118,8 +118,8 @@ pub trait Game: Send + 'static {
     fn invite(&mut self, _rider_id: RiderId, _blocked: &[String]) {}
     fn board_vehicle(&mut self, _rider_id: RiderId, _code: &str) {}
     fn leave_vehicle(&mut self, _rider_id: RiderId) {}
-    /// Parks (`on`) or unparks the rider (a pause, #89); the studio ignores it.
-    fn pause(&mut self, _rider_id: RiderId, _on: bool) {}
+    /// Parks (`on`) or unparks the rider (a pause, #89), at the rest spot `rest` if there is one (#335); the studio ignores it.
+    fn pause(&mut self, _rider_id: RiderId, _on: bool, _rest: Option<&str>) {}
     /// The exercise a workout rider does now (`None`: rest); the studio ignores it.
     fn workout(&mut self, _rider_id: RiderId, _exercise: Option<Exercise>, _side: Option<Side>) {}
     /// The rider's look code (#25), passed on to others.
@@ -271,6 +271,7 @@ pub enum Command {
     Pause {
         rider_id: RiderId,
         on: bool,
+        rest: Option<String>,
     },
     Workout {
         rider_id: RiderId,
@@ -632,7 +633,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
         Command::BoardVehicle { rider_id, code } => core.board_vehicle(rider_id, &code),
         Command::Invite { rider_id, blocked } => core.invite(rider_id, &blocked),
         Command::LeaveVehicle { rider_id } => core.leave_vehicle(rider_id),
-        Command::Pause { rider_id, on } => core.pause(rider_id, on),
+        Command::Pause { rider_id, on, rest } => core.pause(rider_id, on, rest.as_deref()),
         Command::Workout {
             rider_id,
             exercise,

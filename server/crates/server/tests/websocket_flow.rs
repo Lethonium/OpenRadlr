@@ -1204,6 +1204,25 @@ async fn a_rider_pauses_and_resumes() {
 }
 
 #[tokio::test]
+async fn others_see_which_seat_a_resting_rider_takes() {
+    let addr = start_server(0).await;
+    let mut anna = connect(addr).await;
+    hello(&mut anna).await;
+    send(&mut anna, r#"{"type":"join","name":"Anna","weight_kg":70}"#).await;
+    let anna_id = expect_type(&mut anna, "joined").await["rider_id"].as_u64().unwrap();
+    send(&mut anna, r#"{"type":"pause","rest":"quay"}"#).await;
+    wait_for_parked(&mut anna, anna_id, true).await;
+
+    let mut ben = connect(addr).await;
+    hello(&mut ben).await;
+    send(&mut ben, r#"{"type":"join","name":"Ben","weight_kg":70}"#).await;
+    expect_type(&mut ben, "joined").await;
+    let state = expect_type(&mut ben, "state").await;
+    let seen = state["riders"].as_array().unwrap().iter().find(|r| r["id"] == anna_id);
+    assert_eq!(seen.unwrap()["rest"], serde_json::json!({"spot": "quay", "seat": 0}));
+}
+
+#[tokio::test]
 async fn pause_is_rejected_in_a_race() {
     let addr = start_server(0).await;
     let mut socket = connect(addr).await;

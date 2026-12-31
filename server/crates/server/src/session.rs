@@ -10,8 +10,8 @@ use crate::guard::{ConnectionLimits, TokenBucket};
 use crate::moderation::ReportReason;
 use crate::pair_codes::PAIR_CODE_TTL_S;
 use crate::protocol::{
-    valid_look, valid_roam_mode, BuddyHint, ClientMessage, DeviceKind, Exercise, InputAction, ResumePoint,
-    ServerMessage, Side, PROTOCOL_VERSION, ROAM_LIMIT, ROAM_MAX_SPEED,
+    valid_look, valid_rest_spot, valid_roam_mode, BuddyHint, ClientMessage, DeviceKind, Exercise, InputAction,
+    ResumePoint, ServerMessage, Side, PROTOCOL_VERSION, ROAM_LIMIT, ROAM_MAX_SPEED,
 };
 use crate::screens::WatchView;
 use crate::studio::STUDIO_ID;
@@ -181,9 +181,10 @@ pub enum PlayerCommand {
         code: String,
     },
     LeaveVehicle,
-    /// Pause (`on`) or resume the ride (#89).
+    /// Pause (`on`) or resume the ride (#89); `rest`: at this rest spot (#335).
     Pause {
         on: bool,
+        rest: Option<String>,
     },
     /// The exercise a workout rider does now (`None`: rest, #77).
     Workout {
@@ -587,8 +588,14 @@ impl Session {
                 Action::Forward(PlayerCommand::BoardVehicle { code })
             }
             (Phase::Joined(_), ClientMessage::LeaveVehicle) => Action::Forward(PlayerCommand::LeaveVehicle),
-            (Phase::Joined(_), ClientMessage::Pause) => Action::Forward(PlayerCommand::Pause { on: true }),
-            (Phase::Joined(_), ClientMessage::Resume) => Action::Forward(PlayerCommand::Pause { on: false }),
+            // An id that can't be one is a pause like any other.
+            (Phase::Joined(_), ClientMessage::Pause { rest }) => Action::Forward(PlayerCommand::Pause {
+                on: true,
+                rest: rest.filter(|spot| valid_rest_spot(spot)),
+            }),
+            (Phase::Joined(_), ClientMessage::Resume) => {
+                Action::Forward(PlayerCommand::Pause { on: false, rest: None })
+            }
             (Phase::Joined(_), ClientMessage::Workout { exercise, side }) => match exercise {
                 None => Action::Forward(PlayerCommand::Workout {
                     exercise: None,
