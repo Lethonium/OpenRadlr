@@ -19,11 +19,14 @@ export function walkPicture({ x, z }, { all = false } = {}) {
   return WALK_PICTURES.find(holds) ?? WALK_PICTURES.at(-1);
 }
 
-/** The world's metres to pixels of a map `size` wide. Whoever is further out stays at the map's edge. */
-export function onMap(picture, { x, z }, size) {
-  const share = (metres) => Math.min(1 - EDGE, Math.max(EDGE, metres / picture.size + 0.5)) * size;
-  return [share(x - picture.x), share(z - picture.z)];
+/** The world's metres to pixels of a map of `area` that is `size` wide. Whoever is further out stays at the map's edge. */
+export function onMap(area, { x, z }, size) {
+  const share = (metres) => Math.min(1 - EDGE, Math.max(EDGE, metres / area.size + 0.5)) * size;
+  return [share(x - area.x), share(z - area.z)];
 }
+
+/** Whether a place is on the land of `area`. */
+export const inside = (area, { x, z }) => Math.max(Math.abs(x - area.x), Math.abs(z - area.z)) <= area.size / 2;
 
 /** @returns {Promise<HTMLImageElement>} */
 export async function loadPicture({ src }) {
@@ -43,15 +46,39 @@ export function othersOnMap(others, { bots }) {
   return [...(bots ? all.filter(({ bot }) => bot) : []), ...all.filter(({ bot }) => !bot)];
 }
 
+/** The size of a name on the map (CSS px). */
+const NAME_PX = 14;
 const BOT = "#a9b4bd";
 const DOT = Object.freeze({ ride: "#ff7a1a", walk: "#ffffff", kayak: "#ffd21f", sail: "#ffd21f", bike: "#ffd21f" });
 
-/** An arrow for me, dots for everybody else (small grey ones for bots), small marks for what can be taken. */
-export function drawPlaces(g, size, picture, { me, others = [], things = [] }) {
+/** A name over its dot, kept on the map, as big as the page's text whatever size the map is shown in. */
+function drawName(g, size, [x, z], name) {
+  const px = size / (g.canvas.clientWidth || size);
+  g.font = `600 ${NAME_PX * px}px ${getComputedStyle(g.canvas).fontFamily}`;
+  const width = Math.min(size * 0.8, g.measureText(name).width);
+  const [w, h] = [width + 20 * px, 24 * px];
+  const off = size * 0.02 + 4 * px;
+  const left = Math.min(size - w - px, Math.max(px, x - w / 2));
+  const top = z - off - h < 0 ? z + off : z - off - h;
+  g.beginPath();
+  g.roundRect(left, top, w, h, h / 2);
+  g.fillStyle = "rgba(16, 20, 26, 0.88)";
+  g.fill();
+  g.fillStyle = "#fff";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(name, left + w / 2, top + h / 2, width);
+}
+
+/**
+ * An arrow for me, dots for everybody else (small grey ones for bots), small marks for what can be taken, and the name
+ * of the one that was tapped (`named`). `area`: the land the map shows.
+ */
+export function drawPlaces(g, size, area, { me, others = [], things = [], named = null }) {
   const unit = size / 100;
   const dot = (place, colour, r) => {
     g.beginPath();
-    g.arc(...onMap(picture, place, size), r, 0, 7);
+    g.arc(...onMap(area, place, size), r, 0, 7);
     g.fillStyle = colour;
     g.fill();
     g.lineWidth = unit * 0.35;
@@ -59,7 +86,7 @@ export function drawPlaces(g, size, picture, { me, others = [], things = [] }) {
     g.stroke();
   };
   for (const thing of things) {
-    const [x, z] = onMap(picture, thing, size);
+    const [x, z] = onMap(area, thing, size);
     g.fillStyle = DOT[thing.kind];
     g.strokeStyle = INK;
     g.lineWidth = unit * 0.35;
@@ -70,7 +97,7 @@ export function drawPlaces(g, size, picture, { me, others = [], things = [] }) {
   }
   for (const other of others) other.bot ? dot(other, BOT, unit * 0.65) : dot(other, DOT[other.kind], unit * 1.25);
   g.save();
-  g.translate(...onMap(picture, me, size));
+  g.translate(...onMap(area, me, size));
   g.rotate(-me.yaw);
   g.beginPath();
   g.moveTo(0, -unit * 3);
@@ -84,4 +111,5 @@ export function drawPlaces(g, size, picture, { me, others = [], things = [] }) {
   g.strokeStyle = "#fff";
   g.stroke();
   g.restore();
+  if (named) drawName(g, size, onMap(area, named, size), named.name);
 }

@@ -8782,7 +8782,7 @@ body.working-out #paddles {
   font-size: var(--m-t-xl);
 }
 
-.walk-map-head svg {
+.walk-map :is(.walk-map-head, .walk-map-zoom) svg {
   width: 20px;
   height: 20px;
 }
@@ -8793,6 +8793,23 @@ body.working-out #paddles {
   height: auto;
   border-radius: var(--m-r-md);
   background: #1d5a86;
+  touch-action: none;
+}
+
+.walk-map-view {
+  position: relative;
+}
+
+.walk-map-zoom {
+  position: absolute;
+  right: var(--m-s2);
+  bottom: var(--m-s2);
+  display: grid;
+  gap: var(--m-s2);
+}
+
+.walk-map-zoom .m-btn {
+  background: rgba(16, 20, 26, 0.72);
 }
 
 .walk-legend {
@@ -8879,7 +8896,7 @@ body.working-out #paddles {
     grid-area: 1 / 2;
   }
 
-  .walk-map canvas {
+  .walk-map-view {
     grid-area: 1 / 1 / 3 / 2;
     width: calc(100dvh - 2 * var(--m-s4));
   }

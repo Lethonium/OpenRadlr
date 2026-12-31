@@ -7,7 +7,8 @@ import { renderPictureCards, startCards } from "../view/worldChoice.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
 import { ownBikesLoaded } from "./bikes.js";
 import { Cheers } from "./cheers.js";
-import { drawPlaces, loadPicture, othersOnMap, walkPicture } from "./bayMap.js";
+import { drawPlaces, inside, loadPicture, othersOnMap, walkPicture } from "./bayMap.js";
+import { MapView, listenToMap, personAt } from "./mapView.js";
 import { figureOf } from "./figure.js";
 import { keepSound } from "./keepSound.js";
 import { keyNames } from "./keyNames.js";
@@ -23,6 +24,10 @@ import { HintTimer, sailOf, situationOf, touchButtons } from "./walkState.js";
 
 const TELL_MS = 100;
 const HUD_S = 0.15;
+/** So near to somebody's dot on the map a tap means them (CSS px): a finger is wide. */
+const TAP_REACH_PX = 24;
+/** What one press on the map's + zooms. */
+const ZOOM_STEP = 1.6;
 
 export class Walk {
   #root;
@@ -38,8 +43,10 @@ export class Walk {
   #told = { at: 0, place: null };
   #beat = null;
   #hudIn = 0;
-  /** @type {{picture: object, image: HTMLImageElement | null} | null} the one opened last */
+  /** @type {{picture: object, image: HTMLImageElement | null, view: MapView} | null} the one opened last */
   #map = null;
+  /** Whose name the map shows. */
+  #named = null;
   /** Whether the map shows all islands, not only the one the walker is on. */
   #allIslands = false;
   /** The map's switch for the bots. */
@@ -73,6 +80,18 @@ export class Walk {
         for (const other of areas) other.setAttribute("aria-pressed", String(other === button));
         this.#openMap();
       });
+    }
+    const canvas = this.#hud.part("map-canvas");
+    listenToMap(canvas, {
+      onPan: (dx, dz) => this.#lookAtMap((view) => view.pan(dx, dz)),
+      onZoom: (by, at) => this.#lookAtMap((view) => view.zoom(by, at)),
+      onTap: (at) => {
+        this.#named = personAt(this.#map.view.area, this.#onMap(), at, TAP_REACH_PX / canvas.clientWidth);
+        this.#drawMap();
+      },
+    });
+    for (const button of root.querySelectorAll("[data-walk-zoom]")) {
+      button.addEventListener("click", () => this.#lookAtMap((view) => view.zoom(button.dataset.walkZoom === "in" ? ZOOM_STEP : 1 / ZOOM_STEP)));
     }
     this.#steps = startSteps(options.onStep, Boolean(options.at));
     this.#world = new World({
@@ -244,30 +263,48 @@ export class Walk {
     if (what === "map") this.#openMap();
   }
 
-  /** The map of where the walker is now. */
+  /** The map of where the walker is now, whole. */
   #openMap() {
+    this.#named = null;
     const picture = walkPicture(this.#world.player.pos, { all: this.#allIslands });
     if (this.#map?.picture !== picture) {
-      this.#map = { picture, image: null };
+      this.#map = { picture, image: null, view: null };
       const map = this.#map;
       // Without its picture the map stays blue; the walk goes on.
       loadPicture(picture).then((image) => (map.image = image), (error) => console.warn(error));
     }
+    this.#map.view = new MapView(picture);
     this.#drawMap();
+  }
+
+  /** Another part of the map. @param {(view: MapView) => void} change */
+  #lookAtMap(change) {
+    change(this.#map.view);
+    this.#drawMap();
+  }
+
+  /** Everybody the map shows: on the whole one also those beyond its edge, close up only who is in it. */
+  #onMap() {
+    const { view } = this.#map;
+    const others = othersOnMap(this.#people.places, { bots: this.#mapBots.checked });
+    return view.zoomed ? others.filter((other) => inside(view.area, other)) : others;
   }
 
   /** Drawn with the HUD while it is open. */
   #drawMap() {
-    const { picture, image } = this.#map;
+    const { image, view } = this.#map;
     if (!image) return;
     const canvas = this.#hud.part("map-canvas");
     const g = canvas.getContext("2d");
     const size = canvas.width;
-    g.drawImage(image, 0, 0, size, size);
+    const [left, top, edge] = view.cut(image.width);
+    g.drawImage(image, left, top, edge, edge, 0, 0, size, size);
     const world = this.#world;
     const { pos, camYaw } = world.player;
     const free = (list, kind) => list.filter((thing) => !thing.rider).map((thing) => ({ x: thing.pos.x, z: thing.pos.z, kind: kind ?? (thing.sits === "helm" ? "sail" : "kayak") }));
-    drawPlaces(g, size, picture, { me: { x: pos.x, z: pos.z, yaw: camYaw }, others: othersOnMap(this.#people.places, { bots: this.#mapBots.checked }), things: [...free(world.boats), ...free(world.bikes, "bike")] });
+    const others = this.#onMap();
+    const things = [...free(world.boats), ...free(world.bikes, "bike")].filter((thing) => !view.zoomed || inside(view.area, thing));
+    drawPlaces(g, size, view.area, { me: { x: pos.x, z: pos.z, yaw: camYaw }, others, things, named: others.includes(this.#named) ? this.#named : null });
   }
 
   dispose() {
