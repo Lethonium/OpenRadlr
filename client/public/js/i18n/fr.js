@@ -708,6 +708,7 @@ export default {
   "training.lastBlock": "Dernier bloc",
   "training.window": "Petite fenêtre",
   "training.windowError": "La petite fenêtre ne s'est pas ouverte : {message}",
+  "training.windowChart": "Afficher ou masquer les blocs de la séance",
   "view.mode3d": "3D",
   "view.map": "Carte",
   "view.side": "Profil",

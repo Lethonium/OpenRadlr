@@ -330,6 +330,8 @@ const upgradedSelects = new WeakSet();
 const WEATHER_KEY = "openride.weather";
 const WEATHER_PICKERS = ["start-weather", "menu-weather"];
 const LAYOUT_KEY = "openride.layout";
+/** Whether the small workout window shows its block graph ("0" when folded to a progress bar). */
+const WINDOW_CHART_KEY = "openradlr.workoutWindow.chart";
 const MINIMAP_KEY = "openradlr.minimap";
 /** Seconds from one drawing of the mini map to the next: its dots hardly move. */
 const MINIMAP_EVERY_S = 0.2;
@@ -8478,12 +8480,17 @@ function workoutWindowReading() {
   const heart = training.mode === "heart";
   const held = heart ? `${t("training.heartRate")} · ${t("training.bpm", { bpm: training.heartTarget })}` : training.mode === "erg" ? t("training.ergManual") : t("training.none");
   const lines = state && !state.finished ? workoutLines(state) : { block: held, next: "" };
-  return { ...app.session.freshReading(), target: heart ? training.heartTarget : training.targetWatts(), blockLeftS: state && !state.finished ? state.segmentRemainingS : null, adjustable: !training.locked, ...lines };
+  const chart = state && !state.finished ? { workout: training.workout, elapsedS: state.elapsedS, colors: themeColors() } : null;
+  return { ...app.session.freshReading(), target: heart ? training.heartTarget : training.targetWatts(), blockLeftS: state && !state.finished ? state.segmentRemainingS : null, totalLeftS: state && !state.finished ? state.remainingS : null, adjustable: !training.locked, chart, ...lines };
 }
 
 const workoutWindow = createWorkoutWindow({
   read: workoutWindowReading,
   nudge: (direction) => adjustErg(direction),
+  settings: {
+    chartOpen: () => readSetting(WINDOW_CHART_KEY) !== "0",
+    setChartOpen: (open) => writeSetting(WINDOW_CHART_KEY, open ? "1" : "0"),
+  },
   onChange: (open) => {
     for (const button of workoutWindowButtons()) button.setAttribute("aria-pressed", String(open));
   },

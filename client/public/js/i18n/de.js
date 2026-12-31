@@ -708,6 +708,7 @@ export default {
   "training.lastBlock": "Letzter Block",
   "training.window": "Kleines Fenster",
   "training.windowError": "Das kleine Fenster ging nicht auf: {message}",
+  "training.windowChart": "Workout-Blöcke ein- oder ausklappen",
   "view.mode3d": "3D",
   "view.map": "Karte",
   "view.side": "Seite",
