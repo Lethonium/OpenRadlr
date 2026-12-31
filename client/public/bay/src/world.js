@@ -237,7 +237,7 @@ export class World {
   }
   draw(dt) {
     const c = this.ctx, P = this.player, cam = this.camera, at = cam.position; if (!this.free) P.camera(cam, dt);
-    const env = (this.env ??= { player: { pos: P.pos, vel: P.vel, mode: '' }, boats: this.boats, underwater: false, others: null }); env.player.mode = P.mode; env.underwater = at.y < 0;
+    const env = (this.env ??= { player: { pos: P.pos, vel: P.vel, mode: '' }, boats: this.boats, underwater: false, others: null, solid: this.col }); env.player.mode = P.mode; env.underwater = at.y < 0;
     this.tendAreas(dt); for (const p of Object.values(this.parts)) p.update?.(dt, this.time, env);
     this.lights.view(P, cam); c.scene.fog.density = airAt(at.y, c.sky.cfg.fog);
     // indoors and under water the eye gets used to the dark

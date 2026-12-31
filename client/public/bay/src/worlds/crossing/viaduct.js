@@ -147,8 +147,15 @@ export function stoneBridge({ name, seed, from: A, to: Z, height, half: HALF_WID
     }
     return out;
   }
+  /** The faces of the piers that stand in the sea, for what grows there: from one corner to the other, the water right of the way; out(y): metres that a face leans out at a height. */
+  const walls = () => PIERS.filter((p) => p.foot < -2.5).flatMap((p) => {
+    const top = Math.max(p.foot + 1, Math.min(...ARCHES.filter((q) => Math.abs(q.from - p.to) < 0.01 || Math.abs(q.to - p.from) < 0.01).map((q) => q.springs))), lean = (y) => batter(top - y), W = HALF_WIDTH, w = W + (p.great ? REFUGE.deep : 0), tip = w + ((p.to - p.from) / 2) * 1.05;
+    const face = (a, z, high, out) => ({ from: onBridge(...a), to: onBridge(...z), low: p.foot, high, out }), upright = () => 0;
+    const ends = cutwaters ? [[[p.from, w], [p.m, tip]], [[p.m, tip], [p.to, w]], [[p.to, -w], [p.m, -tip]], [[p.m, -tip], [p.from, -w]]].map(([a, z]) => face(a, z, cutwaters, upright)) : [[[p.from, w], [p.to, w]], [[p.to, -w], [p.from, -w]]].map(([a, z]) => face(a, z, top, p.great ? upright : lean));
+    return [face([p.to, W], [p.to, -W], top, lean), face([p.from, -W], [p.from, W], top, lean), ...ends];
+  });
   return Object.freeze({
-    LENGTH, HALF_WIDTH, ARCHES, PIERS,
+    LENGTH, HALF_WIDTH, ARCHES, PIERS, walls,
     /** The place s metres along and w metres beside its middle. */
     on: onBridge,
     /** Height of the road over a place, null beside the bridge. */

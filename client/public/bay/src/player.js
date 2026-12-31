@@ -25,6 +25,8 @@ export class Colliders {
   // An area's things come and go together, and at once: they keep a grid of their own.
   addAll(owner, sorted) { this.areas.set(owner, sorted); }
   removeAll(owner) { this.areas.delete(owner); }
+  /** Exchanges an owner's few things at once. */
+  replace(owner, list) { if (!list.length) return this.removeAll(owner); const all = Colliders.sorted(list); let step; do step = all.next(); while (!step.done); this.addAll(owner, step.value); }
   near(x, z) { const k = cellOf(x, z); let all = this.own.grid.get(k) || NONE; for (const { grid } of this.areas.values()) { const more = grid.get(k); if (more) all = all.length ? all.concat(more) : more; } return all; }
   static local(c, x, z) { const dx = x - c.x, dz = z - c.z; return [dx * c.c - dz * c.s, dx * c.s + dz * c.c]; } // inverse of rotation.y = yaw
   static world(c, lx, lz) { return [c.x + lx * c.c + lz * c.s, c.z - lx * c.s + lz * c.c]; }
