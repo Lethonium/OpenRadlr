@@ -18,7 +18,7 @@ break: off the bike, looking around, nothing counted.
 - **Waiting.** One rides out onto the pier and the bike stops at its end. A pill shows the time until it leaves and
   *Leave the queue*, which turns the bike round and back to the road. Pedalling does nothing here, so the legs can keep spinning.
 - **On board.** When the boat leaves, everybody who waits is on deck: the first ones sit on the benches, the others stand at the
-  rail. The bikes lean at the side. One can chat, wave and turn the view by dragging; the pill counts down to the landing. There is no way off before that.
+  rail. Their own bikes stand in a rack on the open stern, those that don't fit there along the port rail. One can chat, wave and turn the view by dragging; the pill counts down to the landing. There is no way off before that.
 - **Landing.** Everybody stands with their bike on the pier and rides off when they pedal. From the jetty the road goes towards the beach, from Beach
   Island's harbour round the island, unless one picks the other at the junction. Who came on Island Hopping is on it again.
 - **It isn't riding.** From stopping on the pier until riding off, distance, time, average power and climbing rest, as in a pause. A
