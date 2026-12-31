@@ -444,6 +444,8 @@ export default {
   "events.signedUp.other": "Vienen {n} ciclistas",
   "events.calendar": "Calendario",
   "events.signUp.done": "Vas a {name}. Guárdalo en tu calendario y te lo recordará.",
+  "events.signUp.reminded": "Vas a {name}. Este dispositivo te avisará antes de la salida.",
+  "events.reminder": "Salida a las {start}. Puedes unirte desde las {lobby}.",
   "events.signUp.undone": "Ya no estás apuntado. Si lo guardaste en tu calendario, bórralo también allí.",
   "events.signUp.failed": "No ha funcionado. Comprueba tu conexión e inténtalo de nuevo.",
   "events.calendar.saved": "{name} está en el archivo de calendario descargado. Ábrelo para añadir el recordatorio a tu calendario.",

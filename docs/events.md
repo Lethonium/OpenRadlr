@@ -32,9 +32,14 @@ folder). Press the button again to take it back. Signing up reserves nothing:
 you still join when the lobby opens, and so can everybody else.
 
 **Calendar**, next to it once you're in, downloads a calendar file (`.ics`):
-open it and your calendar reminds you when the lobby opens. OpenRadlr asks for
-no notification permission. Taking back your sign-up doesn't remove the entry
-from your calendar.
+open it and your calendar reminds you when the lobby opens. Taking back your
+sign-up doesn't remove the entry from your calendar.
+
+In the Android and iOS apps the phone reminds you itself, about half an hour
+before the start (Android: between 75 and 15 minutes). The app asks for the
+notification permission the first time you sign up, never before. In a browser
+OpenRadlr asks for no notification permission. How it works:
+[Event reminders](app.md#event-reminders).
 
 The list shows the next four events and those you signed up for; **Show all
 events** opens the rest of the week.

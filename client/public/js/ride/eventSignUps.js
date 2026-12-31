@@ -1,6 +1,6 @@
 /**
  * "I'm in" for a scheduled event: a mark on this device, a number on the server and, if the rider wants it,
- * a calendar file. The calendar app does the reminding, so the app asks for no notification permission.
+ * a calendar file. In a browser the calendar app does the reminding, in the app the phone (native/eventReminders.js).
  * An event comes back under the same id at its next start, so a sign-up is for an id and a start. The server
  * gets a random token made for that start alone: it can count riders but not tell who they are.
  */

@@ -444,6 +444,8 @@ export default {
   "events.signedUp.other": "{n} riders are coming",
   "events.calendar": "Calendar",
   "events.signUp.done": "You're in for {name}. Save it to your calendar and it reminds you.",
+  "events.signUp.reminded": "You're in for {name}. This device reminds you before the start.",
+  "events.reminder": "Starts at {start}. You can join from {lobby}.",
   "events.signUp.undone": "You're no longer signed up. If you saved it to your calendar, delete it there too.",
   "events.signUp.failed": "That didn't work. Check your connection and try again.",
   "events.calendar.saved": "{name} is in the downloaded calendar file. Open it to add the reminder to your calendar.",

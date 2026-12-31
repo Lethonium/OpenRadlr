@@ -30,6 +30,8 @@ Bluetooth. Why we chose this approach: [ADR 0021](adr/0021-native-app-shell.md).
     `navigator.share` uses the same path.
   - **Connect with Strava**: through the system sign-in sheet, see
     [below](#strava-sign-in).
+  - **Event reminders**: the phone reminds of events the rider signed up for,
+    see [below](#event-reminders).
 - In a browser `window.Capacitor` does not exist, and nothing changes.
 - If the server can't be reached, the app shows `app/www/index.html` with a
   *Try again* button.
@@ -157,6 +159,31 @@ Before store rollout, test a physical FTMS trainer and heart-rate strap: switch
 apps, lock for several minutes, disconnect/reconnect the trainer, interrupt the
 network, resume a workout and end from the notification. Emulator fakes verify
 lifecycle and data flow, not radio/firmware interoperability.
+
+## Event reminders
+
+After **I'm in** on an event (docs/events.md) the app asks once whether it may
+send notifications. If so, the phone reminds before the start
+(`client/public/js/native/eventReminders.js`, through
+`@capacitor/local-notifications`). A tap on the reminder opens the events. The
+phone makes these notifications itself: there is no push service, and the server
+knows nothing about them.
+
+- **iOS:** 30 minutes before the start.
+- **Android:** between 75 and 15 minutes before. Android may deliver an ordinary
+  notification up to an hour late, and later still in battery saver. Exact ones
+  need the *Alarms & reminders* access, which riders can only give in the system
+  settings. The app does without it: its manifest removes the
+  `SCHEDULE_EXACT_ALARM` permission the plugin brings along.
+- Who signs up later than that gets no reminder; the calendar file is still there.
+- Each start of the app compares the reminders with the timetable: those of
+  events that are gone or were taken back are removed.
+- Without the plugin (an older app) or without the permission, the page offers
+  the calendar file, as in a browser.
+
+This part needs a new release of the apps. Test on a real phone: sign up for an
+event more than 75 minutes away, lock the phone, wait for the notification and
+tap it, once with the app closed; then restart the phone before one is due.
 
 ## Strava sign-in
 

@@ -444,6 +444,8 @@ export default {
   "events.signedUp.other": "{n} Fahrer kommen",
   "events.calendar": "Kalender",
   "events.signUp.done": "Du bist bei {name} dabei. Speichere es im Kalender, dann erinnert er dich.",
+  "events.signUp.reminded": "Du bist bei {name} dabei. Dieses Gerät erinnert dich vor dem Start.",
+  "events.reminder": "Start um {start}. Beitreten kannst du ab {lobby}.",
   "events.signUp.undone": "Du bist nicht mehr angemeldet. Hast du es im Kalender gespeichert, lösche es dort auch.",
   "events.signUp.failed": "Das hat nicht geklappt. Prüfe deine Verbindung und versuche es noch einmal.",
   "events.calendar.saved": "{name} steht in der heruntergeladenen Kalenderdatei. Öffne sie, dann erinnert dich dein Kalender.",

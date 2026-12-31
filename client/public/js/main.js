@@ -1780,6 +1780,7 @@ function watchDockHeight() {
 function initStartMenu() {
   stepDownAfterCrash();
   openStartMenu();
+  nativeApp?.eventReminders?.onTap(openEvents);
   watchDockHeight();
   // Countdowns tick every second between the (slower) info refreshes; so does the trainer check.
   setInterval(() => {
@@ -1842,6 +1843,7 @@ function openStartMenu() {
       app.info = null;
     }
     app.infoLoaded = true;
+    if (app.info && nativeApp?.eventReminders) syncEventReminders();
     // Second screens need a server that relays them (ADR 0026).
     $("screens").hidden = !app.info?.screens;
     syncMenuVideo();
@@ -2946,13 +2948,37 @@ function refreshEvents() {
 async function toggleSignUp(row) {
   const coming = !row.coming;
   const answer = eventSignUps().set(row, coming);
-  hintAtEvents(coming ? t("events.signUp.done", { name: row.name }) : t("events.signUp.undone"));
+  const reminders = nativeApp?.eventReminders;
+  // In the app the system may ask first whether it may remind: until then nothing is said about it.
+  if (coming && reminders) hintAtEvents("");
+  else hintAtEvents(coming ? t("events.signUp.done", { name: row.name }) : t("events.signUp.undone"));
   refreshEvents();
   const { ok, signedUp } = await answer;
   if (!ok) hintAtEvents(t("events.signUp.failed"));
+  else if (reminders) {
+    const reminded = await syncEventReminders({ ask: coming });
+    if (coming && eventSignUps().has(row)) hintAtEvents(t(reminded.has(row) ? "events.signUp.reminded" : "events.signUp.done", { name: row.name }));
+  }
   const event = app.info?.events?.find((one) => one.id === row.id && one.starts_at_s === row.startsAtS);
   if (event && signedUp !== undefined) event.signed_up = signedUp;
   refreshEvents();
+}
+
+/** In the app: the phone reminds of what the rider is signed up for, as the timetable stands now. */
+function syncEventReminders({ ask = false } = {}) {
+  const clock = new Intl.DateTimeFormat(getLocale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const time = (seconds) => clock.format(seconds * 1000);
+  const events = menuEventRows()
+    .filter((row) => row.coming && row.startsAtS * 1000 > Date.now())
+    .map((row) => ({ id: row.id, startsAtS: row.startsAtS, title: row.name, body: t("events.reminder", { start: time(row.startsAtS), lobby: time(row.lobbyOpensAtS) }) }));
+  return nativeApp.eventReminders.sync(events, { rider: riders.active, riders: riders.ids, ask });
+}
+
+/** Where a tap on a reminder leads: the events, in the start menu or during a ride. */
+function openEvents() {
+  if (app.menuDialog && !$("ride").hidden) return app.menuDialog.open("events");
+  app.activity = "events";
+  renderStartMenu();
 }
 
 /** The event as a calendar file. */

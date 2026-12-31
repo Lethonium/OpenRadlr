@@ -22,6 +22,11 @@ else would come, and so had no reason to come back for it (#261).
   for each start and sends it with `POST /api/events/sign-up`. The server
   publishes only the number. No account is needed, and tokens of different
   starts can't be linked to each other.
+- **The phone reminds, not a server.** The apps schedule a local notification
+  for each sign-up; a browser can't, so it offers a calendar file. Push messages
+  would need stored addresses and a push service for every host. On Android the
+  notification may be up to an hour late, so it is set 75 minutes before the
+  start instead of asking for the exact alarms riders must allow in the settings.
 - **A sign-up is not a seat.** Riders join in the lobby as before, signed up or
   not.
 
