@@ -35,7 +35,8 @@ export function rideModes({ info, picked, bluetooth = false }) {
 /** What to do about a missing trainer, naming only what this server and world offer. */
 export function noTrainerText({ info, picked }) {
   if (info?.simulated_trainer !== false) return t("join.error.noTrainer");
-  return t(isBayRoute(picked?.id) ? "join.error.noTrainerBay" : "join.error.noTrainerReal");
+  if (isBayRoute(picked?.id)) return t("join.error.noTrainerBay");
+  return t(info?.paddle_mode !== false && picked?.kind !== "studio" ? "join.error.noTrainerPaddles" : "join.error.noTrainerReal");
 }
 
 /** The remembered way to ride while it's available, else what this browser can do best. */
