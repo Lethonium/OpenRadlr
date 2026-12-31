@@ -12,8 +12,9 @@ const EDGE = 0.02;
 /** So near its edge a picture is no good any more as the map of a place. */
 const RIM = 0.1;
 
-/** The picture for a place: the first one that shows the land around it. */
-export function walkPicture({ x, z }) {
+/** The picture for a place: the first one that shows the land around it, or the one of all islands. */
+export function walkPicture({ x, z }, { all = false } = {}) {
+  if (all) return WALK_PICTURES.at(-1);
   const holds = (picture) => Math.max(Math.abs(x - picture.x), Math.abs(z - picture.z)) < picture.size * (0.5 - RIM);
   return WALK_PICTURES.find(holds) ?? WALK_PICTURES.at(-1);
 }
@@ -32,9 +33,20 @@ export async function loadPicture({ src }) {
   return image;
 }
 
+/**
+ * Everybody else as the map draws them: the bots first, so that no real person lies under one, or not at all.
+ * @template {{kind: string, bot?: boolean}} P
+ * @param {Iterable<P>} others @param {{bots: boolean}} options @returns {P[]}
+ */
+export function othersOnMap(others, { bots }) {
+  const all = [...others];
+  return [...(bots ? all.filter(({ bot }) => bot) : []), ...all.filter(({ bot }) => !bot)];
+}
+
+const BOT = "#a9b4bd";
 const DOT = Object.freeze({ ride: "#ff7a1a", walk: "#ffffff", kayak: "#ffd21f", sail: "#ffd21f", bike: "#ffd21f" });
 
-/** An arrow for me, dots for everybody else, small marks for what can be taken. */
+/** An arrow for me, dots for everybody else (small grey ones for bots), small marks for what can be taken. */
 export function drawPlaces(g, size, picture, { me, others = [], things = [] }) {
   const unit = size / 100;
   const dot = (place, colour, r) => {
@@ -56,7 +68,7 @@ export function drawPlaces(g, size, picture, { me, others = [], things = [] }) {
     g.fill();
     g.stroke();
   }
-  for (const other of others) dot(other, DOT[other.kind], unit * 0.95);
+  for (const other of others) other.bot ? dot(other, BOT, unit * 0.65) : dot(other, DOT[other.kind], unit * 1.25);
   g.save();
   g.translate(...onMap(picture, me, size));
   g.rotate(-me.yaw);

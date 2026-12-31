@@ -7,7 +7,7 @@ import { renderPictureCards, startCards } from "../view/worldChoice.js";
 import { bayHour, bayQuality } from "./bayRoute.js";
 import { ownBikesLoaded } from "./bikes.js";
 import { Cheers } from "./cheers.js";
-import { drawPlaces, loadPicture, walkPicture } from "./bayMap.js";
+import { drawPlaces, loadPicture, othersOnMap, walkPicture } from "./bayMap.js";
 import { figureOf } from "./figure.js";
 import { keepSound } from "./keepSound.js";
 import { keyNames } from "./keyNames.js";
@@ -40,6 +40,10 @@ export class Walk {
   #hudIn = 0;
   /** @type {{picture: object, image: HTMLImageElement | null} | null} the one opened last */
   #map = null;
+  /** Whether the map shows all islands, not only the one the walker is on. */
+  #allIslands = false;
+  /** The map's switch for the bots. */
+  #mapBots;
   #stopSound = null;
   #observer = null;
   #open = null;
@@ -47,15 +51,29 @@ export class Walk {
 
   /**
    * @param {HTMLElement} root `#walk`
-   * @param {{url: string, walker: {name: string, routeId: string, look: string | null}, routes: {id: string, length_m: number}[], level: string, touch: boolean, timeMode: string,
+   * @param {{url: string, walker: {name: string, routeId: string, look: string | null}, routes: {id: string, length_m: number}[], level: string, touch: boolean, timeMode: string, mapBots?: boolean, onMapBots?: (on: boolean) => void,
    *   sound: () => {muted: boolean, master: number}, isBlocked?: (name: string) => boolean, at?: {x: number, z: number} | null, onTimeMode: (mode: string) => void, onSound: (change: object) => void,
-   *   onLeave: () => void, onTravel: (id: string) => () => void, onStep?: (id: string, share: number) => void, frameDue?: (ms: number) => boolean, frameLimit?: () => number | null}} options sound: the app's settings, master 0-100; onTravel: the walker goes to another start place, and what it returns is called once they are there; at: where to start instead of the jetty;
+   *   onLeave: () => void, onTravel: (id: string) => () => void, onStep?: (id: string, share: number) => void, frameDue?: (ms: number) => boolean, frameLimit?: () => number | null}} options mapBots: whether the map shows the bots; sound: the app's settings, master 0-100; onTravel: the walker goes to another start place, and what it returns is called once they are there; at: where to start instead of the jetty;
    *   frameDue, frameLimit: which refreshes to draw, and the frame rate that holds them at (Max frame rate)
    */
   constructor(root, options) {
     this.#root = root;
     this.#options = options;
     this.#hud = new WalkHud(root, { onCommand: (name) => this.command(name), onHold: (name, on) => this.#controls?.hold(name, on) });
+    this.#mapBots = this.#hud.part("map-bots");
+    this.#mapBots.checked = options.mapBots ?? true;
+    this.#mapBots.addEventListener("change", () => {
+      options.onMapBots?.(this.#mapBots.checked);
+      this.#drawMap();
+    });
+    const areas = [...root.querySelectorAll("[data-walk-area]")];
+    for (const button of areas) {
+      button.addEventListener("click", () => {
+        this.#allIslands = button.dataset.walkArea === "all";
+        for (const other of areas) other.setAttribute("aria-pressed", String(other === button));
+        this.#openMap();
+      });
+    }
     this.#steps = startSteps(options.onStep, Boolean(options.at));
     this.#world = new World({
       canvas: this.#hud.part("view"),
@@ -228,7 +246,7 @@ export class Walk {
 
   /** The map of where the walker is now. */
   #openMap() {
-    const picture = walkPicture(this.#world.player.pos);
+    const picture = walkPicture(this.#world.player.pos, { all: this.#allIslands });
     if (this.#map?.picture !== picture) {
       this.#map = { picture, image: null };
       const map = this.#map;
@@ -249,7 +267,7 @@ export class Walk {
     const world = this.#world;
     const { pos, camYaw } = world.player;
     const free = (list, kind) => list.filter((thing) => !thing.rider).map((thing) => ({ x: thing.pos.x, z: thing.pos.z, kind: kind ?? (thing.sits === "helm" ? "sail" : "kayak") }));
-    drawPlaces(g, size, picture, { me: { x: pos.x, z: pos.z, yaw: camYaw }, others: this.#people.places, things: [...free(world.boats), ...free(world.bikes, "bike")] });
+    drawPlaces(g, size, picture, { me: { x: pos.x, z: pos.z, yaw: camYaw }, others: othersOnMap(this.#people.places, { bots: this.#mapBots.checked }), things: [...free(world.boats), ...free(world.bikes, "bike")] });
   }
 
   dispose() {
