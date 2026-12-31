@@ -45,6 +45,22 @@ test("up and down pass each other on the lane", () => {
   }
 });
 
+test("two riders side by side fit next to each other, and beside those who come towards them", () => {
+  for (const id of ["bay", "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"]) {
+    const way = wayOf(id);
+    for (let s = 0; s < way.length; s += 25) {
+      const [inner, outer] = [way.aside(0, s), way.aside(1, s)];
+      assert.ok(outer - inner >= 0.55, `${id}: ${(outer - inner).toFixed(2)} m between the lanes at ${s} m`);
+      assert.ok(2 * inner >= 0.7, `${id}: ${(2 * inner).toFixed(2)} m between the directions at ${s} m`);
+    }
+  }
+});
+
+test("the outer lane stays between the rails of a boardwalk and the parapets of the stone bridge", () => {
+  const bay = wayOf("bay");
+  for (let s = 0; s < bay.length; s++) if (bay.placeAt(s).kind !== "path") assert.ok(bay.aside(1, s) + 0.33 <= 1.3, `${s}`);
+});
+
 test("whoever turns round stays on the level place", () => {
   for (const turn of TURNS) {
     let on = 0;

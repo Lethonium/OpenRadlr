@@ -345,6 +345,7 @@ const RIDE_MODE_KEY = "openride.rideMode";
 /** With a trainer or without on the bay's islands, and where a walk there starts. */
 const GO_KEY = "openradlr.go";
 const WALK_START_KEY = "openradlr.walkStart";
+const WALK_BOTS_KEY = "openradlr.walkBots";
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
 const COACH_VOICE_KEY = "openradlr.coach-voice";
 /** "off" when the rider wants no cheers from others (#260). */
@@ -769,6 +770,8 @@ async function walkInBay() {
       frameLimit: activeFrameLimit,
       at: startPlace(location.search) ?? walkStart(app.walkStart),
       onTimeMode: (mode) => writeSetting(TIME_KEY, mode),
+      mapBots: readSetting(WALK_BOTS_KEY) !== "0",
+      onMapBots: (on) => writeSetting(WALK_BOTS_KEY, on ? "1" : "0"),
       onSound: (change) => changeAudio(change),
       onLeave: () => location.reload(),
       onStep: (id, share) => screen.build(id, share),
