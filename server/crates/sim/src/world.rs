@@ -33,7 +33,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 mod buddy;
+mod ferry;
 mod vehicles;
+
+pub use ferry::FerryRide;
 
 pub type RiderId = u32;
 
@@ -177,6 +180,10 @@ pub struct Rider {
     pub parked: bool,
     /// Taking the break at a rest spot (#335); only while parked.
     pub rest: Option<Rest>,
+    /// Taking the ferry (#337): waits at its pier, is on board or has just landed. Parked meanwhile.
+    pub ferry: Option<FerryRide>,
+    /// Their app knows the ferry (see [`World::allow_ferry`]).
+    pub may_ferry: bool,
     /// Doing a workout (#77): permanently parked at the start, never entered in a race.
     pub workout: bool,
     /// Seconds held behind a slower rider with no free lane to pass in (see [`SpacingParams::squeeze_after_s`]).
@@ -290,6 +297,8 @@ pub enum WorldError {
     BadSeatCount,
     /// Pausing isn't possible in a race, an event or a vehicle.
     PauseRejected,
+    /// Nobody gets off the ferry at sea, or into a vehicle while taking it.
+    OnBoard,
 }
 
 impl fmt::Display for WorldError {
@@ -311,6 +320,7 @@ impl fmt::Display for WorldError {
             WorldError::InEvent => write!(f, "riders in a race or event can't use a vehicle"),
             WorldError::BadSeatCount => write!(f, "the vehicle has an invalid number of seats"),
             WorldError::PauseRejected => write!(f, "pausing isn't possible in a race, an event or a vehicle"),
+            WorldError::OnBoard => write!(f, "not possible while taking the ferry"),
         }
     }
 }
@@ -404,6 +414,8 @@ pub struct World {
     seat_of: BTreeMap<RiderId, VehicleId>,
     next_vehicle_id: VehicleId,
     next_group: u32,
+    /// Seconds into the ferries' round; `None` until the server says it.
+    ferry_round_s: Option<f64>,
 }
 
 impl World {
@@ -484,6 +496,7 @@ impl World {
             seat_of: BTreeMap::new(),
             next_vehicle_id: 1,
             next_group: 1,
+            ferry_round_s: None,
         };
         if let Some(route) = world.config.pacer_route.as_deref().and_then(|id| world.route_index(id)) {
             world.spawn_pacers(route);
@@ -569,6 +582,7 @@ impl World {
             routes: &self.routes,
             steps: &self.steps,
             network: self.network.as_ref(),
+            ferry_round_s: self.ferry_round_s,
         }
     }
 
@@ -610,6 +624,7 @@ impl World {
                 let index = network.edge_index(edge).ok_or(WorldError::NoSuchTurn)?;
                 let next = network
                     .onward(key)
+                    .chain(network.pier_at(key).filter(|_| self.takes_ferry(rider)))
                     .find(|next| next.0 == index)
                     .ok_or(WorldError::NoSuchTurn)?;
                 // Picking the default is no pick: the route stays the plan.
@@ -754,6 +769,8 @@ impl World {
                 turns_locked: false,
                 parked: false,
                 rest: None,
+                ferry: None,
+                may_ferry: false,
                 workout: false,
                 boxed_s: 0.0,
                 pass_urge: 0.0,
@@ -881,8 +898,12 @@ impl World {
         if entered || seated || rider.turns_locked {
             return Err(WorldError::PauseRejected);
         }
-        rider.parked = true;
         rider.rest = None;
+        if rider.ferry.is_some() {
+            // Whoever takes the ferry stands already.
+            return Ok(());
+        }
+        rider.parked = true;
         // Unparking merges back from the shoulder into the rightmost lane, not across every lane.
         rider.target_lane = self.routes[rider.route].lanes().saturating_sub(1);
         Ok(())
@@ -902,7 +923,7 @@ impl World {
             .filter_map(|r| r.rest.as_ref().filter(|rest| rest.spot == spot).map(|rest| rest.seat))
             .collect();
         let free = (0..u8::MAX).find(|seat| !taken.contains(seat)).unwrap_or(u8::MAX);
-        if let Some(rider) = self.riders.get_mut(&id) {
+        if let Some(rider) = self.riders.get_mut(&id).filter(|r| r.ferry.is_none()) {
             rider.rest = Some(kept.unwrap_or(Rest {
                 spot: spot.to_owned(),
                 seat: free,
@@ -911,9 +932,11 @@ impl World {
         Ok(())
     }
 
-    /// Lets a parked rider ride on again (a no-op when not parked, or for a workout rider).
+    /// Lets a parked rider ride on again (a no-op when not parked, or for a workout rider). Who waits
+    /// for the ferry turns round; at sea it is refused.
     pub fn unpark(&mut self, id: RiderId) -> Result<(), WorldError> {
         let rider = self.riders.get_mut(&id).ok_or(WorldError::UnknownRider(id))?;
+        rider.leave_ferry()?;
         if !rider.workout {
             rider.parked = false;
             rider.rest = None;
@@ -924,6 +947,9 @@ impl World {
     /// Starts a workout (#77): the rider is flagged and parked for good (until it leaves).
     /// Not possible in a race, an event or a vehicle.
     pub fn start_workout(&mut self, id: RiderId) -> Result<(), WorldError> {
+        if self.riders.get(&id).is_some_and(|r| r.ferry.is_some()) {
+            return Err(WorldError::PauseRejected);
+        }
         self.park(id)?;
         if let Some(rider) = self.riders.get_mut(&id) {
             rider.workout = true;
@@ -1027,6 +1053,7 @@ impl World {
             routes: &self.routes,
             steps: &self.steps,
             network: self.network.as_ref(),
+            ferry_round_s: self.ferry_round_s,
         };
         let field = Field {
             routes: &self.routes,
@@ -1102,6 +1129,9 @@ impl World {
                         }
                     }
                 }
+            }
+            if rider.on_ferry(dt) {
+                continue;
             }
             if seated {
                 // Seats move with their vehicle, see `step_vehicles`.
@@ -1195,6 +1225,9 @@ impl World {
             if rider.waits_for_wave(race_clocks[rider.route]) {
                 rider.speed = 0.0;
             }
+            if let Some(most) = roads.pier_hold(rider, self.config.park_brake_mps2, dt) {
+                rider.speed = rider.speed.min(most);
+            }
             rider.accel = (rider.speed - speed_before) / dt;
             let advance = rider.speed * dt;
             roads.advance(rider, advance);
@@ -1211,6 +1244,7 @@ impl World {
         }
 
         self.step_vehicles(dt, &vehicle_drafts);
+        self.queue_at_piers();
 
         for route in 0..self.routes.len() {
             self.update_race_progress(route);
@@ -1293,6 +1327,7 @@ impl World {
         for (index, id) in lined_up.into_iter().enumerate() {
             let (lane, back) = self.config.spacing.grid_slot(index, lanes);
             if let Some(rider) = self.riders.get_mut(&id) {
+                rider.fetch_from_ferry();
                 rider.position = (-back).rem_euclid(length);
                 rider.speed = 0.0;
                 rider.lane = f64::from(lane);
@@ -1489,6 +1524,7 @@ impl World {
         if let Some(rider) = self.riders.get_mut(&id) {
             rider.turns_locked = locked;
             if locked {
+                rider.fetch_from_ferry();
                 rider.turn = None;
                 rider.parked = rider.workout;
                 rider.rest = None;
@@ -1852,6 +1888,8 @@ impl World {
                 turns_locked: false,
                 parked: false,
                 rest: None,
+                ferry: None,
+                may_ferry: false,
                 workout: false,
                 boxed_s: 0.0,
                 pass_urge: 0.0,
@@ -1981,6 +2019,7 @@ struct Roads<'a> {
     routes: &'a [Route],
     steps: &'a [Vec<Step>],
     network: Option<&'a Network>,
+    ferry_round_s: Option<f64>,
 }
 
 impl Roads<'_> {
@@ -2014,6 +2053,9 @@ impl Roads<'_> {
     }
 
     fn xy(&self, rider: &Rider) -> (f64, f64) {
+        if let Some(at_sea) = self.boat_xy(rider) {
+            return at_sea;
+        }
         match (rider.off_route, self.network) {
             (Some(off), Some(network)) => network.position(off.road, off.offset),
             _ => self.routes[rider.route].position_at(rider.position),
@@ -2035,6 +2077,9 @@ impl Roads<'_> {
             rider.position = route.wrap(rider.position + advance);
             return;
         };
+        if self.turn_corner(rider, advance) {
+            return;
+        }
         if let Some(mut off) = rider.off_route {
             rider.position += advance;
             off.offset += advance;
@@ -3522,6 +3567,11 @@ mod tests {
 
     /// [`junction_world`] with `extra` routes after the square and the triangle.
     fn junction_world_with(extra: Vec<Route>) -> World {
+        junction_world_on(|network| network, extra)
+    }
+
+    /// [`junction_world_with`] on a network that `change` adds to.
+    pub(super) fn junction_world_on(change: impl FnOnce(Network) -> Network, extra: Vec<Route>) -> World {
         use crate::network::{EdgeSpec, NodeSpec};
         let node = |id: &str, x: f64, y: f64| NodeSpec { id: id.into(), x, y };
         let edge = |id: &str, from: &str, to: &str, a: (f64, f64, f64), b: (f64, f64, f64)| EdgeSpec {
@@ -3589,7 +3639,7 @@ mod tests {
         );
         World::with_network(
             [vec![square, triangle], extra].concat(),
-            Some(network),
+            Some(change(network)),
             SimConfig {
                 target_riders: 0,
                 race_countdown_s: 5.0,

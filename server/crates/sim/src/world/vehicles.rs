@@ -67,6 +67,9 @@ impl World {
         if self.in_event(captain) {
             return Err(WorldError::InEvent);
         }
+        if rider.ferry.is_some() {
+            return Err(WorldError::OnBoard);
+        }
         let route = rider.route;
         let code = loop {
             let code = draw_code(self.code_rng.as_mut());
@@ -90,8 +93,13 @@ impl World {
             },
         );
         self.seat_of.insert(captain, id);
+        let network = self.network.as_ref();
         if let Some(rider) = self.riders.get_mut(&captain) {
             rider.parked = false;
+            // No vehicle fits on the ferry.
+            rider.turn = rider
+                .turn
+                .filter(|turn| network.is_none_or(|n| n.pier(turn.0).is_none()));
         }
         self.events.push(WorldEvent::Vehicle {
             id,
@@ -120,6 +128,9 @@ impl World {
         }
         if self.in_event(rider) {
             return Err(WorldError::InEvent);
+        }
+        if r.ferry.is_some() {
+            return Err(WorldError::OnBoard);
         }
         let is_bot = |seat: &Option<RiderId>| seat.is_some_and(|id| self.riders.get(&id).is_some_and(Rider::is_bot));
         let seat = v
@@ -318,6 +329,7 @@ impl World {
             routes: &self.routes,
             steps: &self.steps,
             network: self.network.as_ref(),
+            ferry_round_s: self.ferry_round_s,
         };
         for &(id, cda_factor) in drafts {
             let Some(vehicle) = self.vehicles.get(&id) else {
@@ -411,6 +423,8 @@ impl World {
                 turns_locked: false,
                 parked: false,
                 rest: None,
+                ferry: None,
+                may_ferry: false,
                 workout: false,
                 boxed_s: 0.0,
                 pass_urge: 0.0,

@@ -256,6 +256,12 @@ impl Network {
         Some((pier.ferry, pier.side))
     }
 
+    /// The road that is the pier of a ferry's side.
+    pub fn pier_of(&self, ferry: usize, side: usize) -> Option<u32> {
+        let pier = self.piers.iter().find(|p| (p.ferry, p.side) == (ferry, side))?;
+        Some(pier.edge)
+    }
+
     /// Where the place called `id` stands.
     pub fn place_xy(&self, id: &str) -> Option<(f64, f64)> {
         self.places.get(id).map(|&(_, xy)| xy)
