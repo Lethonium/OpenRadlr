@@ -70,6 +70,22 @@ test("rushing down a drop the eyes stay with the bicycle and do not float up, wh
   }
 });
 
+test("on a ship's deck the camera sails along, also when the page draws slowly", () => {
+  for (const [dt, step] of [[1 / 60, 10 / 60], [0.1, 10]]) {
+    const { person, camera } = riding(0);
+    Object.assign(person, { fp: false, wasFp: false, camReady: false, bike: null, distNow: 4, mode: "stand", deck: { solid: () => false } });
+    person.W.col.near = () => [];
+    for (let t = 0; t < 6; t += dt) person.camera(camera, dt);
+    const before = camera.position.clone().sub(person.pos);
+    for (let i = 0; i < 30; i++) {
+      person.pos.x += step;
+      person.camera(camera, dt);
+    }
+    const off = camera.position.clone().sub(person.pos).distanceTo(before);
+    assert.ok(off < 0.05, `${off.toFixed(2)} m behind at ${step} m a picture`);
+  }
+});
+
 test("the bars are in the picture", () => {
   for (const slope of [-0.15, 0, 0.15]) {
     const { camera, object } = riding(slope);

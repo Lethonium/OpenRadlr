@@ -2063,6 +2063,10 @@ impl Roads<'_> {
     }
 
     fn grade(&self, rider: &Rider) -> f64 {
+        // On a boat, or standing for one, the trainer isn't on the pier's slope.
+        if rider.ferry.is_some() {
+            return 0.0;
+        }
         match (rider.off_route, self.network) {
             (Some(off), Some(network)) => network.grade(off.road, off.offset),
             _ => self.routes[rider.route].grade_at(rider.position),

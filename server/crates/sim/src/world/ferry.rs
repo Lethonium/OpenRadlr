@@ -247,11 +247,16 @@ mod tests {
 
     /// The square and the triangle with a ferry from b, straight on from a, to d.
     fn ferry_world() -> World {
+        ferry_world_down(0.0)
+    }
+
+    /// The same with piers that go so many metres down to the water.
+    fn ferry_world_down(drop: f64) -> World {
         let end = |place: &str, onto: &str, (x, y): (f64, f64), seawards: f64| EndSpec {
             place: place.into(),
             onto: onto.into(),
             shared: 0.0,
-            pier: vec![Point::new(x, y, 0.0), Point::new(x + seawards, y, 0.0)],
+            pier: vec![Point::new(x, y, 0.0), Point::new(x + seawards, y, -drop)],
         };
         let spec = FerrySpec {
             id: "boat".into(),
@@ -292,6 +297,25 @@ mod tests {
     }
     fn boat(world: &World, id: RiderId) -> Option<u8> {
         world.rider(id).unwrap().ferry.and_then(|f| f.boat)
+    }
+
+    #[test]
+    fn the_trainer_feels_no_slope_from_the_piers_end_until_riding_off() {
+        let mut world = ferry_world_down(2.0);
+        let me = join(&mut world, "Me");
+        place(&mut world, me, 990.0, 8.0);
+        world.choose_turn(me, Some("boat:b")).unwrap();
+        ride(&mut world, 3.0, &[(me, 200.0)]);
+        assert!(world.grade_for(me).unwrap() < -4.0, "down the pier");
+        ride(&mut world, 17.0, &[(me, 200.0)]);
+        assert_eq!(world.grade_for(me), Some(0.0), "waiting");
+        world.set_ferry_time(301.0);
+        assert_eq!(world.grade_for(me), Some(0.0), "on board");
+        world.set_ferry_time(505.0);
+        assert_eq!(world.grade_for(me), Some(0.0), "ashore");
+        world.unpark(me).unwrap();
+        ride(&mut world, 3.0, &[(me, 200.0)]);
+        assert!(world.grade_for(me).unwrap() > 4.0, "up the pier");
     }
 
     #[test]
