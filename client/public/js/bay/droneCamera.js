@@ -8,8 +8,8 @@
 import { clamp } from "../../bay/src/core/noise.js";
 
 /** Its usual place: metres from the rider, and how steeply it looks down (radians). */
-const DISTANCE = 19;
-const STEEP = 0.66;
+const DISTANCE = 22;
+const STEEP = 0.7;
 /** How far it wanders from there: to each side and up and down (radians), nearer and further (metres). */
 const DRIFT = { side: 0.55, steep: 0.08, distance: 2.5 };
 /** Its pull towards the place it wants (1/s), and how much of the rider's speed it flies along with by itself. */
@@ -25,7 +25,7 @@ const CLEAR = 6;
 const LOWEST = 1.5;
 /** The rider's chest (metres), and how far ahead of it along the road the drone looks: the road and the horizon belong in the picture. */
 const CHEST = 1;
-const LOOK_AHEAD = 8;
+const LOOK_AHEAD = 10;
 /** The moments of the ride ahead for which it plans its angle (seconds): it takes a while to get there. */
 const PLAN = [0.7, 1.4, 2.1, 2.8, 3.5, 4.3, 5.2, 6.2];
 /** So much better (share of those moments in which the rider is in sight) an angle has to be to change to it. */

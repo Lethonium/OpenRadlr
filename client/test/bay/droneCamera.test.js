@@ -29,7 +29,7 @@ const straight = (speed) => (t) => ({ x: 0, y: 0, z: -speed * t, yaw: 0, speed }
 const angle = ({ eye, rider }) => Math.atan2(eye.x - rider.x, eye.z - rider.z);
 
 test("it flies higher than most trees beside the road", () => {
-  for (const { eye } of fly(new DroneCamera(flat), 120, straight(9))) assert.ok(eye.y > 9.5, `${eye.y.toFixed(1)} m`);
+  for (const { eye } of fly(new DroneCamera(flat), 120, straight(9))) assert.ok(eye.y > 12, `${eye.y.toFixed(1)} m`);
 });
 
 test("it stays near enough to see the rider", () => {
@@ -100,7 +100,7 @@ test("it takes off from where the camera was before", () => {
   drone.takeOff({ x: 0, y: 2, z: 4.4 });
   const steps = fly(drone, 12, straight(0));
   assert.ok(away(steps[0].eye, { x: 0, y: 2, z: 4.4 }) < 0.2);
-  assert.ok(steps.at(-1).eye.y > 9.5);
+  assert.ok(steps.at(-1).eye.y > 12);
 });
 
 test("when a tree hides the rider it looks for another angle", () => {
