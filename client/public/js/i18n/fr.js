@@ -850,6 +850,8 @@ export default {
   "ferry.aboard": "À bord · arrivée dans {time}",
   "ferry.ashore": "Pédale pour repartir",
   "ferry.leave": "Quitter la file",
+  "ferry.noWayOff": "Tu pourras repartir dès que le ferry aura accosté.",
+  "ferry.name.beach-ferry": "Ferry de la plage",
   "ferry.place.bay-jetty": "la baie",
   "ferry.place.beach-harbour": "Beach Island",
   "race.group": "{label} · {riders}",

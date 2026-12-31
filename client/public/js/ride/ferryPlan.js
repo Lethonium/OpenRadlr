@@ -61,7 +61,10 @@ function roadLeft(network, { ferry }, roundS) {
   return { edge, dir: 1, offset: network.road(edge).length };
 }
 
-/** The routes `onFerry` puts riders on, for lists that look up a route's name. */
-export function pierRoutes(network) {
-  return (network?.ferries ?? []).flatMap(({ name, ends }) => ends.flatMap(({ road }) => [1, -1].map((dir) => ({ id: `${road}:${dir}`, name }))));
+/**
+ * The routes `onFerry` puts riders on, for lists that look up a route's name.
+ * @param {(ferry: string) => string} nameOf what the ferry with this id is called in the rider's language
+ */
+export function pierRoutes(network, nameOf) {
+  return (network?.ferries ?? []).flatMap(({ id: ferry, ends }) => ends.flatMap(({ road }) => [1, -1].map((dir) => ({ id: `${road}:${dir}`, name: nameOf(ferry) }))));
 }

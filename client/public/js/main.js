@@ -4215,7 +4215,7 @@ function wireConnection(connection) {
     // The server won't pause here (a race, an event or a vehicle): ride on (#89).
     if (code === "pause_rejected") {
       performPause(app.pause?.rejected() ?? [], now());
-      notify(t("ride.noPauseHere"), "error");
+      notify(t(app.pause?.refusal ?? "ride.noPauseHere"), "error");
       return;
     }
     // The workout sends no riding messages; a stray refusal is nothing to show (the HUD is not the ride's).
@@ -8981,10 +8981,12 @@ function followMyRoad(rider) {
     const { geometry, distanceAt, steps } = offRouteRoad(network, [behind, current, next].filter(known));
     app.offRoute = { key, current, prev, steps, distanceAt };
     app.routes.set(OFF_ROUTE_ID, geometry);
-    switchRoute(geometry, onRoute ? route : (pierRoutes(network).find(({ id }) => id === rider.route) ?? null));
+    switchRoute(geometry, onRoute ? route : (pierRoutes(network, ferryName).find(({ id }) => id === rider.route) ?? null));
   }
   return onMyOwnRoad(rider, handingBack);
 }
+
+const ferryName = (id) => t(`ferry.name.${id}`);
 
 /** Place me and everyone sharing my temporary road in the same coordinates. */
 function onMyOwnRoad(rider, handingBack = false) {
@@ -9161,7 +9163,7 @@ function initModeration() {
 
 /** The Riders drawer's lists: humans (here and on other routes), the people on foot and the bots nearby. */
 function renderRiderLists(me) {
-  const routes = [...routesOf(app.info), ...pierRoutes(app.network)];
+  const routes = [...routesOf(app.info), ...pierRoutes(app.network, ferryName)];
   const elsewhere = (app.state.elsewhere ?? []).map((rider) => ({ rider, routeName: elsewhereName(rider, routes) }));
   const sections = riderSections(me, app.state.riders, app.route, elsewhere);
   const isBlocked = (name) => app.blocklist.has(name);

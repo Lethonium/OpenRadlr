@@ -65,8 +65,9 @@ test("riders on a pier are on a route of its name, which the list of riders call
   const road = { edge: JETTY, dir: -1, offset: 12 };
   const rider = onFerry(bay, { id: 1, route: null, distance: 300, road }, 0);
   assert.deepEqual([rider.route, rider.distance, rider.road], [`${JETTY}:-1`, 12, road]);
-  assert.equal(pierRoutes(bay).find(({ id }) => id === rider.route).name, "Beach ferry");
-  assert.deepEqual(pierRoutes(null), []);
+  const names = pierRoutes(bay, (ferry) => `Fähre ${ferry}`);
+  assert.equal(names.find(({ id }) => id === rider.route).name, "Fähre beach-ferry");
+  assert.deepEqual(pierRoutes(null, String), []);
 });
 
 test("everybody else stays as they are", () => {
@@ -76,5 +77,6 @@ test("everybody else stays as they are", () => {
 });
 
 test("every harbour has a name in the button that goes there", () => {
+  for (const { id } of bay.ferries) assert.ok(en[`ferry.name.${id}`], id);
   for (const { place } of bay.ferries.flatMap(({ ends }) => ends)) assert.ok(en[`ferry.place.${place}`], place);
 });

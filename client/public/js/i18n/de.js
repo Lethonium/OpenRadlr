@@ -850,6 +850,8 @@ export default {
   "ferry.aboard": "Auf der Fähre · Ankunft in {time}",
   "ferry.ashore": "Tritt in die Pedale, um weiterzufahren",
   "ferry.leave": "Umkehren",
+  "ferry.noWayOff": "Du kannst weiterfahren, sobald die Fähre angelegt hat.",
+  "ferry.name.beach-ferry": "Strandfähre",
   "ferry.place.bay-jetty": "zur Bucht",
   "ferry.place.beach-harbour": "nach Beach Island",
   "race.group": "{label} · {riders}",

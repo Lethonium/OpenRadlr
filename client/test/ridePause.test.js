@@ -267,6 +267,13 @@ test("a refusal at sea does not start the timer", () => {
   assert.equal(pause.crossing, true);
 });
 
+test("who can't get off at sea hears of the ferry, not of races", () => {
+  const pause = moving();
+  assert.equal(pause.refusal, "ride.noPauseHere");
+  pause.ferry(10, true);
+  assert.equal(pause.refusal, "ferry.noWayOff");
+});
+
 test("a race that starts at sea is ridden, not paused", () => {
   const pause = moving();
   pause.ferry(10, true);

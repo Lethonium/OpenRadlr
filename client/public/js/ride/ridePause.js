@@ -176,6 +176,11 @@ export class RidePause {
     return ["resumeTimer"];
   }
 
+  /** The text (i18n key) for a refusal: nobody can get off the ferry at sea, and nobody pauses in a race, event or vehicle. */
+  get refusal() {
+    return this.crossing ? "ferry.noWayOff" : "ride.noPauseHere";
+  }
+
   #rideOn(now) {
     if (this.gettingUp) return [];
     if (this.resting === null) return this.#resume();
