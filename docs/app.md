@@ -88,6 +88,8 @@ reconnect restores the trainer/strap subscriptions and resumes the server rider
 using the existing protocol token. Virtual gears retain the web client's drafting
 savings, including loop start-line gaps. Readings older than five seconds are not
 replayed as fresh power; a lost server connection does not invent distance.
+The ferry (#337) is a pause that the server begins and ends itself, so the service
+follows it on its own and tells the page the times once that is back in view.
 
 An ongoing notification shows the OpenRadlr emblem, live watts, distance and a
 minutes/seconds clock even when collapsed. Expand it for cadence, elapsed time,

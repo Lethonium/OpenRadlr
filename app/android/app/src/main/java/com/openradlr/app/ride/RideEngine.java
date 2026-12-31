@@ -2,6 +2,7 @@ package com.openradlr.app.ride;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
@@ -21,6 +22,8 @@ public final class RideEngine {
             return b.array();
         }
     }
+    /** When (epoch ms) the server took the rider onto the ferry, or let them ride on. */
+    public record FerryChange(long at, boolean on) {}
     public static final class Control {
         public double difficulty = 1, crr = .004, ftp = 200, intensity = 1;
         public double ratio = 0, referenceRatio = 1, mass = 85, cda = .32, airDensity = 1.225;
@@ -49,6 +52,8 @@ public final class RideEngine {
     private boolean hasGrade;
     public double distance, durationS;
     public boolean paused, background;
+    private boolean onFerry;
+    public final List<FerryChange> ferryChanges = new ArrayList<>();
     public Control control = new Control();
     public final Map<String, Double> routeLengths = new HashMap<>();
     public final Map<String, Boolean> routeLoops = new HashMap<>();
@@ -158,6 +163,15 @@ public final class RideEngine {
         }
         odometer = nextOdometer;
         route = nextRoute; routeM = metres; speed = Math.max(0, nextSpeed); stateAt = now; hasState = true;
+    }
+    /**
+     * The ferry (#337) is the one pause the server begins and ends itself, so it must not wait for the page, which
+     * hears nothing while the phone is locked. The page asks for the changes when it is back.
+     */
+    public synchronized void ferry(boolean on, long wall) {
+        if (on == onFerry) return;
+        onFerry = paused = on;
+        ferryChanges.add(new FerryChange(wall, on));
     }
     public synchronized void resetPosition() { hasState = false; }
 

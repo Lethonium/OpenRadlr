@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NativeRide, mergeNativeRecovery, nativeControl } from "../public/js/native/backgroundRide.js";
+import { NativeRide, mergeNativeRecovery, nativeControl, replayFerry } from "../public/js/native/backgroundRide.js";
+import { RidePause } from "../public/js/ride/ridePause.js";
+import { RideRecorder } from "../public/js/ride/rideRecorder.js";
 
 function fakePlugin() {
   let emit;
@@ -57,6 +59,50 @@ test("native recording imports each sample once without waiting for animation fr
   plugin.snapshots.push({ samples: [{ t: 1000, power: 200 }, { t: 2000, power: 210 }], active: true });
   await ride.flush();
   assert.deepEqual(kept.map((s) => s.t), [1000, 2000]);
+});
+
+test("the page hears of the ferry before the samples ridden after it", async () => {
+  const plugin = fakePlugin();
+  const heard = [];
+  const ride = new NativeRide({ plugin, schedule: () => 1, cancel() {} });
+  await ride.start({ trainerId: "trainer" }, { onFerry: () => heard.push("ferry"), onSamples: () => heard.push("samples") });
+  plugin.snapshots.push({ samples: [{ t: 9000 }], ferry: [{ at: 8000, on: false }], active: true });
+  await ride.flush();
+  assert.deepEqual(heard, ["ferry", "samples"]);
+});
+
+test("the page hears of each ferry change once", async () => {
+  const plugin = fakePlugin();
+  const heard = [];
+  const ride = new NativeRide({ plugin, schedule: () => 1, cancel() {} });
+  await ride.start({ trainerId: "trainer" }, { onFerry: (changes) => heard.push(...changes) });
+  plugin.snapshots.push({ ferry: [{ at: 1000, on: true }], active: true }, { ferry: [{ at: 1000, on: true }, { at: 8000, on: false }], active: true });
+  await ride.flush();
+  await ride.flush();
+  assert.deepEqual(heard, [{ at: 1000, on: true }, { at: 8000, on: false }]);
+});
+
+/** A page that has been hidden until 300 s (its clock) / 1 300 000 ms (the wall clock). */
+function hiddenPage() {
+  const pause = new RidePause();
+  const recorder = new RideRecorder();
+  const perform = (actions, time) => {
+    for (const action of actions) recorder[action === "pauseTimer" ? "pause" : "resume"](1_000_000 + time * 1000);
+  };
+  return { pause, recorder, perform, replay: (changes) => replayFerry(changes, { pause, perform, nowS: 300, wallMs: 1_300_000 }) };
+}
+
+test("what was ridden after the ferry with the phone locked is kept", () => {
+  const page = hiddenPage();
+  page.perform(page.pause.ferry(100, true), 100);
+  page.replay([{ at: 1_160_000, on: false }]);
+  assert.equal(page.recorder.add({ t: 1_161_000, distance: 5 }), true);
+});
+
+test("a ferry taken and left with the phone locked is a pause of the ride", () => {
+  const page = hiddenPage();
+  page.replay([{ at: 1_100_000, on: true }, { at: 1_160_000, on: false }]);
+  assert.deepEqual(page.recorder.pauses, [{ from: 1_100_000, to: 1_160_000 }]);
 });
 
 test("finishing imports pending samples before releasing native recording", async () => {

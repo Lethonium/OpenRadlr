@@ -174,7 +174,9 @@ public class RideService extends Service {
     public void snapshot(long since, Consumer<JSObject> ok) { execute(() -> {
         JSArray pending = new JSArray();
         for (JSObject sample : samples) if (sample.optLong("t") > since && pending.length() < 1000) pending.put(sample);
-        ok.accept(new JSObject().put("samples", pending).put("active", active).put("ended", ended)
+        JSArray ferry = new JSArray();
+        if (engine != null) for (RideEngine.FerryChange change : engine.ferryChanges) ferry.put(new JSObject().put("at", change.at()).put("on", change.on()));
+        ok.accept(new JSObject().put("samples", pending).put("ferry", ferry).put("active", active).put("ended", ended)
             .put("distance", engine == null ? 0 : engine.distance).put("elapsed", engine == null ? 0 : engine.control.elapsed)
             .put("background", background).put("error", error == null ? JSONObject.NULL : error));
     }); }
@@ -399,10 +401,12 @@ public class RideService extends Service {
                 if (riders != null) for (int i = 0; i < riders.length(); i++) {
                     JSONObject rider = riders.optJSONObject(i);
                     if (rider != null && rider.optLong("id", -2) == riderId) {
+                        long now = SystemClock.elapsedRealtime();
+                        engine.ferry(!rider.isNull("ferry"), anchorWall + now - anchorElapsed);
                         String route = rider.isNull("route") ? null : rider.optString("route", null);
                         JSONObject road = rider.optJSONObject("road");
                         engine.state(route, rider.optDouble("distance", 0), rider.optDouble("speed", 0),
-                            SystemClock.elapsedRealtime(), road == null ? Double.NaN : road.optDouble("odometer", Double.NaN));
+                            now, road == null ? Double.NaN : road.optDouble("odometer", Double.NaN));
                         if (join != null && route != null) {
                             JSONObject profile = new JSONObject(join);
                             profile.put("resume", new JSObject().put("route_id", route).put("distance_m", rider.optDouble("distance", 0)));

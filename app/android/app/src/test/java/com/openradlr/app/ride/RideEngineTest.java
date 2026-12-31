@@ -66,6 +66,37 @@ public class RideEngineTest {
         engine.tick(1000, 1000);
         assertTrue(samples.isEmpty());
     }
+    @Test public void waitingForAndTakingTheFerryIsNotRecorded() {
+        List<RideEngine.Sample> samples = new ArrayList<>();
+        RideEngine engine = new RideEngine(samples::add);
+        engine.tick(0, 0);
+        engine.ferry(true, 500);
+        engine.tick(60_000, 60_000);
+        assertTrue(samples.stream().noneMatch(sample -> sample.t() > 500));
+        assertEquals(0, engine.durationS, 0);
+    }
+    @Test public void ridingOffTheFerryIsRecordedThoughThePageNeverResumed() {
+        List<RideEngine.Sample> samples = new ArrayList<>();
+        RideEngine engine = new RideEngine(samples::add);
+        engine.ferry(true, 500);
+        engine.paused = true;
+        engine.ferry(false, 90_000);
+        engine.tick(91_000, 91_000);
+        assertEquals(1, samples.size());
+    }
+    @Test public void aPauseWithoutAFerryIsLeftToThePage() {
+        RideEngine engine = new RideEngine(sample -> {});
+        engine.paused = true;
+        engine.ferry(false, 1000);
+        assertTrue(engine.paused);
+    }
+    @Test public void thePageCanAskWhenTheFerryTookAndLeftTheRider() {
+        RideEngine engine = new RideEngine(sample -> {});
+        for (long t = 500; t < 90_000; t += 500) engine.ferry(true, t);
+        engine.ferry(false, 90_000);
+        engine.ferry(false, 90_500);
+        assertEquals(List.of(new RideEngine.FerryChange(500, true), new RideEngine.FerryChange(90_000, false)), engine.ferryChanges);
+    }
     @Test public void roadDistanceWrapsWithoutLosingALap() {
         RideEngine e = new RideEngine(sample -> {});
         e.routeLengths.put("r", 1000.0);

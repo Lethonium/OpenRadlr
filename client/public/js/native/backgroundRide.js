@@ -10,6 +10,7 @@ export class NativeRide {
   #cancel;
   #timer = null;
   #since = -1;
+  #ferrySince = -1;
   #pull = null;
   #stopping = null;
   #finishRequested = false;
@@ -86,6 +87,7 @@ export class NativeRide {
     await this.#ready;
     this.#callbacks = callbacks;
     this.#since = data.snapshot?.recorder?.samples?.at(-1)?.t ?? -1;
+    this.#ferrySince = -1;
     await this.#plugin.startRide(data);
     this.active = true;
     this.#timer = this.#schedule(() => this.flush().catch(this.#onError), 1000);
@@ -96,6 +98,12 @@ export class NativeRide {
       let state;
       do {
         state = await this.#plugin.snapshot({ since: this.#since });
+        // Before the samples: the recorder drops what falls into an open pause.
+        const changes = (state.ferry ?? []).filter((change) => change.at > this.#ferrySince);
+        if (changes.length) {
+          this.#callbacks.onFerry?.(changes);
+          this.#ferrySince = changes.at(-1).at;
+        }
         const fresh = (state.samples ?? []).filter((sample) => sample.t > this.#since).sort((a, b) => a.t - b.t);
         if (fresh.length) {
           await this.#callbacks.onSamples?.(fresh);
@@ -169,4 +177,17 @@ export function enrichNativeSample(sample, route, toLatLon) {
   if (!route || !Number.isFinite(sample.routeM)) return sample;
   const position = route.positionAt(sample.routeM);
   return { ...sample, ...toLatLon(position.x, position.y, route.geo), elevation: route.elevationAt(sample.routeM) };
+}
+
+/**
+ * Carries out what the server did with the rider and the ferry (#337) while the page was hidden, at the time it happened.
+ * @param {{at: number, on: boolean}[]} changes `at` in epoch ms
+ * @param {{pause: import("../ride/ridePause.js").RidePause, perform: (actions: string[], time: number) => void, nowS: number, wallMs: number}} page
+ *        `nowS` and `wallMs`: this moment on the page's clock and on the wall clock
+ */
+export function replayFerry(changes, { pause, perform, nowS, wallMs }) {
+  for (const { at, on } of changes) {
+    const time = nowS - (wallMs - at) / 1000;
+    perform(pause.ferry(time, on), time);
+  }
 }

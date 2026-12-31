@@ -3,7 +3,7 @@
  * to the DOM and runs the render loop. All logic lives in the imported
  * modules, which are unit-tested; this file only connects them.
  */
-import { nativeControl, enrichNativeSample } from "./native/backgroundRide.js";
+import { nativeControl, enrichNativeSample, replayFerry } from "./native/backgroundRide.js";
 import { renderAndroidAppLink, renderExternalLink } from "./view/externalLink.js";
 import { loadAnalytics } from "./analytics.js";
 import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
@@ -4553,6 +4553,12 @@ async function startNativeRide() {
   });
   try {
     await nativeRide.start({ snapshot: rideSnapshot(), trainerId: app.trainer.id, hrId: app.heartRateMonitor?.id ?? null, meterId: ridingMeter()?.id ?? null, control: control() }, {
+      onFerry: (changes) => {
+        // In view, the page sees the ferry itself.
+        if (app.recorder !== recorder || !app.pause || app.finished || !app.nativeSyncing) return;
+        if (changes.some(({ on }) => on)) app.ferryPlan.taken();
+        replayFerry(changes, { pause: app.pause, perform: performPause, nowS: now(), wallMs: Date.now() });
+      },
       onSamples: (samples) => {
         for (const sample of samples) recorder.add(enrichNativeSample(sample, app.routes.get(sample.route), toLatLon));
         if (app.recorder === recorder) updateSplits();
@@ -9282,21 +9288,22 @@ function renderPause(pause, time, ferry = null) {
   if (pill.textContent !== status) pill.textContent = status;
 }
 
-/** Carries out what the pause state machine decided. @returns {boolean} true if the ride was left */
+/** Carries out what the pause state machine decided at `time`. @returns {boolean} true if the ride was left */
 function performPause(actions, time) {
+  const wall = Math.round(Date.now() - (now() - time) * 1000);
   for (const action of actions) {
     switch (action) {
       case "pauseTimer":
         stopRideAudio();
         app.pausedFrom = time;
-        app.recorder.pause(Date.now());
+        app.recorder.pause(wall);
         app.training.held = true;
         break;
       case "resumeTimer":
         // The ride time skips the pause.
         if (app.pausedFrom !== null) app.rideStartedAt += time - app.pausedFrom;
         app.pausedFrom = null;
-        app.recorder.resume(Date.now());
+        app.recorder.resume(wall);
         app.training.held = false;
         break;
       case "park":
