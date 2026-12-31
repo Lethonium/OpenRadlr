@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { BIKE } from "../../public/bay/src/bike-model.js";
 import { LOOP_LENGTH, placeAt } from "../../public/js/bay/pathLoop.js";
 import { Rail } from "../../public/js/bay/rail.js";
 import { RouteGeometry } from "../../public/js/route/geometry.js";
@@ -97,4 +98,18 @@ test("legs turn only while there is power", () => {
   run(coasting, 1);
   assert.ok(pedalling.state.crank > 5);
   assert.equal(coasting.state.crank, 0);
+});
+
+test("on the humpback bridge the bike follows the road, not the steps walkers stand on", () => {
+  const way = wayOf("bay");
+  const step = (y) => Math.round(y / 0.17) * 0.17;
+  const r = new Rail({ way, ground: (x, z, near) => step(near + (x + z) * 0.01) });
+  const { zr, zf } = BIKE;
+  for (const s of [1035, 1040, 1080, 1090]) {
+    assert.equal(way.placeAt(s).kind, "bridge");
+    r.tell({ s, lane: 0, speed: 0 });
+    run(r, 2);
+    const grade = Math.atan2(way.heightAt(s - zf) - way.heightAt(s - zr), zr - zf);
+    assert.ok(Math.abs(r.pitch - grade) < 0.01, `at ${s} m the bike tilts ${r.pitch}, the road ${grade}`);
+  }
 });

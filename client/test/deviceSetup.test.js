@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addonsShown, chooseRideMode, connectErrorText, controllerCheck, controllerLine, controllerSide, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, remapForDown, DOWN_BUTTON, rideModes } from "../public/js/view/deviceSetup.js";
+import { addonsShown, chooseRideMode, connectErrorText, controllerCheck, controllerLine, controllerSide, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, noTrainerText, remapForDown, DOWN_BUTTON, rideModes } from "../public/js/view/deviceSetup.js";
 
 const road = { id: "col" };
 const studio = { id: "spin-studio", kind: "studio" };
@@ -245,13 +245,24 @@ test("picking the trainer as the power meter is explained in its own words", () 
   assert.equal(connectErrorText(error), "That is the trainer.");
 });
 
-test("on the bay's islands one rides with a trainer or a strap: whoever has neither explores", () => {
+test("on the bay's islands one rides with a trainer or a strap, not with phone paddles", () => {
   const picked = { id: "forest-round" };
-  assert.deepEqual(ids(rideModes({ info: {}, picked, bluetooth: true })), ["trainer", "hr"]);
-  assert.deepEqual(ids(rideModes({ info: {}, picked })), ["trainer"]);
+  const info = { simulated_trainer: false };
+  assert.deepEqual(ids(rideModes({ info, picked, bluetooth: true })), ["trainer", "hr"]);
+  assert.deepEqual(ids(rideModes({ info, picked })), ["trainer"]);
 });
 
-test("the simulator can be asked for there, to try a route out", () => {
-  assert.deepEqual(ids(rideModes({ info: {}, picked: { id: "bay" }, simulator: true })), ["trainer", "sim"]);
-  assert.deepEqual(ids(rideModes({ info: { simulated_trainer: false }, picked: { id: "bay" }, simulator: true })), ["trainer"]);
+test("the simulator is there wherever the server allows it, on the bay's islands too", () => {
+  assert.deepEqual(ids(rideModes({ info: {}, picked: { id: "bay" } })), ["trainer", "sim"]);
+});
+
+test("without a trainer the start names only what is there to choose", () => {
+  const real = { simulated_trainer: false };
+  const text = (info, id, kind) => noTrainerText({ info, picked: { id, kind } });
+  assert.equal(text({}, "col"), "Connect a trainer or use the simulated trainer.");
+  assert.equal(text({}, "bay"), "Connect a trainer or use the simulated trainer.");
+  assert.equal(text(real, "col"), "Connect a trainer, or choose phone paddles.");
+  assert.equal(text({ ...real, paddle_mode: false }, "col"), "Connect a trainer first.");
+  assert.equal(text(real, "studio", "studio"), "Connect a trainer first.");
+  assert.equal(text(real, "bay"), "Connect a trainer, or explore the islands without one.");
 });

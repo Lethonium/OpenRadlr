@@ -12,17 +12,17 @@ const TRIAL_LABELS = Object.freeze({ shadow2: "shadows every 2nd frame", bloomq:
 /** The bay's own levels (js/bay/bayRoute.js) a run measures: those a ride there can have. */
 const BAY_LEVELS = Object.freeze({ computer: ["medium", "high", "ultra"], touch: ["mobile"] });
 /** Where the bay is measured (metres along its loop): the shore, the pine climb, the bridge, the plateau's cliffs. */
-export const BAY_SPOTS = Object.freeze([300, 640, 980, 3000]);
+export const BAY_SPOTS = Object.freeze([300, 640, 980, 3050]);
 /** The bay's last stretch: while it rides here, this area of the island is taken away and made anew (what a border costs). */
 export const BAY_LOADING = Object.freeze({ at: 640, reload: "north-islets" });
 /** The same for The Climb: the village square, around the mountain, the hairpins, the summit, and down with the sea in view. */
-export const CLIMB_SPOTS = Object.freeze([540, 3700, 5000, 6990, 9300]);
+export const CLIMB_SPOTS = Object.freeze([565, 3725, 5025, 7015, 9685]);
 /** Coming down to the village, which is taken away and made anew before the rider is there: the most any area holds. */
-export const CLIMB_LOADING = Object.freeze({ at: 12_300, reload: "village" });
+export const CLIMB_LOADING = Object.freeze({ at: 12_685, reload: "village" });
 /** The same for Over the Bridge: the olive terraces, the high bridge, the ridge, the coast path, and down through the terraces with the port in view. */
-export const CROSSING_SPOTS = Object.freeze([160, 800, 1350, 2150, 5250]);
+export const CROSSING_SPOTS = Object.freeze([185, 825, 1375, 2175, 5330]);
 /** Coming back over the bridge towards the port, whose area is taken away and made anew. */
-export const CROSSING_LOADING = Object.freeze({ at: 4900, reload: "terraces" });
+export const CROSSING_LOADING = Object.freeze({ at: 4980, reload: "terraces" });
 /** The same for Forest Round: the north coast, the eastern headland, the quarry, the pebble cove, and home over the neck. */
 export const FOREST_SPOTS = Object.freeze([180, 950, 1660, 2400, 3300]);
 /** Along the south-west coast, while the northern half of the island around the landing is taken away and made anew. */
@@ -32,9 +32,9 @@ export const BEACH_SPOTS = Object.freeze([350, 1850, 3250, 5200, 6450]);
 /** Behind the cove in the south-east, while the harbour's area is taken away and made anew. */
 export const BEACH_LOADING = Object.freeze({ at: 4260, reload: "harbour" });
 /** The same for Island Hopping: the high bridge, the timber bridge, the gorge upwards, the dunes of Beach Island, and the way home over the ridge. */
-export const HOPPING_SPOTS = Object.freeze([800, 3700, 6300, 14_200, 18_900]);
+export const HOPPING_SPOTS = Object.freeze([825, 3725, 6325, 14_225, 18_925]);
 /** Coming over the ridge towards the timber bridge, whose area is taken away and made anew. */
-export const HOPPING_LOADING = Object.freeze({ at: 2560, reload: "bay-south" });
+export const HOPPING_LOADING = Object.freeze({ at: 2585, reload: "bay-south" });
 /** @type {Record<string, [readonly number[], {at: number, reload: string}]>} */
 const ISLAND_RUNS = { "the-climb": [CLIMB_SPOTS, CLIMB_LOADING], "over-the-bridge": [CROSSING_SPOTS, CROSSING_LOADING], "forest-round": [FOREST_SPOTS, FOREST_LOADING], "beach-round": [BEACH_SPOTS, BEACH_LOADING], "island-hopping": [HOPPING_SPOTS, HOPPING_LOADING] };
 /** The share of pixels the effects run tries (how much of the frame is fill rate). */

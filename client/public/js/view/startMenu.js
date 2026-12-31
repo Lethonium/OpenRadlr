@@ -12,6 +12,9 @@ import { t, tn } from "../i18n/i18n.js";
 import { isBayRoute } from "../bay/bayRoute.js";
 import { drawWhenChanged, element } from "./dom.js";
 
+/** "2 exploring": the people without a trainer (on foot, by boat, ...), empty for nobody. */
+export const exploringText = (walkers) => (walkers > 0 ? tn("menu.exploring", walkers) : "");
+
 /** "3 riding now · 50 max" style status, or a hint when the server is unreachable. */
 export function serverStatus(info) {
   if (!info) return { text: t("menu.server.unreachable"), full: false, online: false };
@@ -24,7 +27,9 @@ export function serverStatus(info) {
   const phoneMax = info.max_phone_players ?? 0;
   const phoneFull = phoneMax > 0 && phones >= phoneMax;
   const riders = tn("menu.riders", players) + (phones > 0 ? ` (${phones} 📱)` : "");
-  const text = full ? t("menu.server.full", { riders }) : t("menu.server.room", { riders, n: Math.max(0, max - seated) });
+  const room = full ? t("menu.server.full", { riders }) : t("menu.server.room", { riders, n: Math.max(0, max - seated) });
+  // They take no rider's place.
+  const text = [room, exploringText(info.walkers)].filter(Boolean).join(" · ");
   return { text, full, phoneFull, online: true };
 }
 
@@ -54,13 +59,16 @@ export function buildLabel(info, client) {
 
 /**
  * "Ridden on this server: 12,345 km on trainers · 678 km on phones", in the
- * rider's units; `null` for servers that don't report it (older ones).
+ * rider's units, and what was covered without a trainer once it is a whole one;
+ * `null` for servers that don't report it (older ones).
  */
 export function communityDistance(info) {
   const totals = info?.distance_m;
   if (!totals || !Number.isFinite(totals.trainer) || !Number.isFinite(totals.paddle)) return null;
   const amount = (metres) => `${formatDistance(metres, 0)} ${distanceUnit()}`;
-  return t("menu.community", { trainers: amount(totals.trainer), phones: amount(totals.paddle) });
+  const ridden = t("menu.community", { trainers: amount(totals.trainer), phones: amount(totals.paddle) });
+  const explored = Number.isFinite(totals.walker) && formatDistance(totals.walker, 0) !== formatDistance(0, 0);
+  return explored ? `${ridden} · ${t("menu.community.explored", { distance: amount(totals.walker) })}` : ridden;
 }
 
 /** The server's privacy policy link (/api/info), or null; only http(s) addresses. */

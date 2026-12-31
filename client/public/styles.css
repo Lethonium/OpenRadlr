@@ -674,6 +674,7 @@ kbd {
 }
 
 .status-dot {
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -2316,6 +2317,30 @@ body.riding {
   min-width: 52px;
   text-align: center;
   font-weight: 700;
+}
+
+/* The small workout window on top of other windows (#266): a document of its own. */
+.float-workout {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--hud-text);
+}
+
+.float-row,
+.float-target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.float-block {
+  font-weight: 600;
 }
 
 .targets {
@@ -8468,13 +8493,25 @@ body.working-out #paddles {
   outline: none;
 }
 
-.walk-info {
+/* Where I am and the buttons share the top row; what comes and goes stands below them. */
+.walk-top {
   position: absolute;
-  top: calc(var(--gap) + env(safe-area-inset-top));
-  left: calc(var(--gap) + env(safe-area-inset-left));
+  inset: var(--gap);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  gap: 8px;
+}
+
+.walk-top .hud-actions {
+  position: static;
+}
+
+.walk-info {
+  justify-self: start;
   display: grid;
   gap: 2px;
-  max-width: 55%;
   padding: 10px 16px;
 }
 
@@ -8483,23 +8520,31 @@ body.working-out #paddles {
   color: var(--hud-muted);
 }
 
-.walk-notice,
-.walk-prompt {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(420px, calc(100% - 2 * var(--gap)));
+/* A narrow card breaks between the counts, not inside one. */
+.walk-people span {
+  display: inline-block;
 }
 
 .walk-notice {
-  top: calc(var(--gap) + 84px);
+  grid-column: 1 / -1;
+  justify-self: center;
+  max-width: 420px;
   margin: 0;
   padding: 10px 16px;
   text-align: center;
 }
 
+/* A thumb may land on it. */
+.walk .walk-notice {
+  pointer-events: none;
+}
+
 .walk-prompt {
+  position: absolute;
+  left: 50%;
   bottom: 18%;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100% - 2 * var(--gap)));
   display: flex;
   align-items: center;
   gap: 10px;
@@ -8556,8 +8601,8 @@ body.working-out #paddles {
 
 .walk-sail {
   position: absolute;
-  right: var(--gap);
-  bottom: var(--gap);
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -8602,16 +8647,17 @@ body.working-out #paddles {
 
 .walk[data-device="touch"] .walk-touch {
   position: absolute;
-  right: calc(var(--gap) + env(safe-area-inset-right));
-  bottom: calc(var(--gap) + 24px + env(safe-area-inset-bottom));
+  right: var(--gap);
+  bottom: calc(var(--gap) + 24px);
   display: flex;
   align-items: end;
   gap: 12px;
 }
 
 .walk[data-device="touch"] .walk-sail {
-  bottom: auto;
-  top: calc(var(--gap) + 56px);
+  position: static;
+  grid-column: 1 / -1;
+  justify-self: end;
 }
 
 .walk-emotes {
@@ -8678,7 +8724,7 @@ body.working-out #paddles {
 .walk[data-device="touch"] .walk-stick {
   position: absolute;
   left: 92px;
-  top: calc(100% - 108px - env(safe-area-inset-bottom));
+  top: calc(100% - 108px);
   display: block;
   width: 116px;
   height: 116px;
@@ -8689,7 +8735,9 @@ body.working-out #paddles {
   opacity: 0.8;
 }
 
+/* The thumb's place counts from the edge of the screen, the HUD's from the safe area. */
 .walk[data-device="touch"] .walk-stick.held {
+  margin: calc(-58px - env(safe-area-inset-top)) 0 0 calc(-58px - env(safe-area-inset-left));
   opacity: 1;
 }
 
@@ -8717,22 +8765,24 @@ body.working-out #paddles {
   transform: translate(-50%, -50%);
   display: grid;
   gap: var(--m-s3);
-  width: min(720px, calc(100% - 32px), calc(100dvh - 190px));
+  width: min(720px, calc(100% - 32px), calc(100dvh - 218px));
   padding: var(--m-s4);
   background: rgba(16, 20, 26, 0.92);
 }
 
 .walk-map-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--m-s3);
 }
 
 .walk-map-head .m-display {
+  flex: 1;
   font-size: var(--m-t-xl);
 }
 
-.walk-map-head svg {
+.walk-map :is(.walk-map-head, .walk-map-zoom) svg {
   width: 20px;
   height: 20px;
 }
@@ -8743,6 +8793,23 @@ body.working-out #paddles {
   height: auto;
   border-radius: var(--m-r-md);
   background: #1d5a86;
+  touch-action: none;
+}
+
+.walk-map-view {
+  position: relative;
+}
+
+.walk-map-zoom {
+  position: absolute;
+  right: var(--m-s2);
+  bottom: var(--m-s2);
+  display: grid;
+  gap: var(--m-s2);
+}
+
+.walk-map-zoom .m-btn {
+  background: rgba(16, 20, 26, 0.72);
 }
 
 .walk-legend {
@@ -8756,10 +8823,11 @@ body.working-out #paddles {
   color: var(--m-ink-2);
 }
 
-.walk-legend li {
+.walk-legend :is(li, label) {
   display: flex;
   align-items: center;
   gap: var(--m-s2);
+  color: inherit;
 }
 
 .walk-legend i {
@@ -8779,6 +8847,16 @@ body.working-out #paddles {
 
 .walk-legend .walk-dot-rider {
   background: var(--m-accent);
+}
+
+.walk-legend .walk-dot-bot {
+  width: 8px;
+  height: 8px;
+  background: #a9b4bd;
+}
+
+.walk-legend label {
+  min-height: var(--m-tap);
 }
 
 .walk-legend .walk-dot-thing {
@@ -8816,10 +8894,9 @@ body.working-out #paddles {
 
   .walk-map-head {
     grid-area: 1 / 2;
-    gap: var(--m-s3);
   }
 
-  .walk-map canvas {
+  .walk-map-view {
     grid-area: 1 / 1 / 3 / 2;
     width: calc(100dvh - 2 * var(--m-s4));
   }
@@ -8849,13 +8926,45 @@ body.working-out #paddles {
   .walk-menu-body > :not(.m-switch-row, .m-switch-row + .m-field) {
     grid-column: 1 / -1;
   }
+}
 
+/* Low and wide enough for the card beside the buttons: the sail beside the notice, clear of the round buttons in the corner. */
+@media (min-width: 390px) and (max-height: 500px) {
   .walk-notice {
-    top: var(--gap);
+    grid-area: 2 / 1;
+    justify-self: end;
+  }
+
+  .walk[data-device="touch"] .walk-sail {
+    grid-area: 2 / 2;
+  }
+}
+
+/* With the lamp there are four buttons: too many for a narrow phone to have the card beside them. */
+@media (max-width: 389px) {
+  .walk-top:has([data-walk="lamp"]:not([hidden])) .hud-actions {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: end;
+  }
+
+  .walk-top:has([data-walk="lamp"]:not([hidden])) .walk-info {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+}
+
+/* No room beside the title: this island or all of them on a line of its own. */
+@media (max-width: 640px), (max-height: 500px) {
+  .walk-map-head .m-seg {
+    order: 1;
+    flex: 1 0 100%;
   }
 }
 
 @media (max-width: 640px) {
+  .walk-info {
+    padding-inline: 12px;
+  }
+
   .walk .text-button {
     padding: 0 12px;
   }

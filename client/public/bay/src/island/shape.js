@@ -5,6 +5,7 @@ import { melt, shoreDist } from './coast.js';
 import { areaOf, HALF, outside } from './grid.js';
 import { massifHeight, SUMMIT } from './massif.js';
 import { gorgeCut, inGorge } from './gorge.js';
+import { TOP_ROUND } from './loops.js';
 import { BEACH_LANE, CROSSING, crossingKind, FOREST_EAST, FOREST_LANE, nearRoad, TURNS } from './roads.js';
 import { levelled, levelledForest } from './pads.js';
 import { underWall } from '../worlds/harbour/plan.js';
@@ -28,11 +29,15 @@ const TOP = TURNS[1], EASY = 0.72;
 export const CHAPEL_Y = SUMMIT.y;
 function summitRise(x, z, h) { const r = Math.hypot(x - TOP.x, z - TOP.z); if (r > 90) return h; const own = lerp(CHAPEL_Y, h, smoothstep(5, 24, Math.hypot(x - SUMMIT.x, z - SUMMIT.z))); return -melt(-own, -(TOP.y + EASY * Math.max(0, r - TOP.r - 1)), 3); }
 
+/** Whether the way round the summit may be near; the climb itself is further off in the north of it. */
+const AROUND = ['x', 'z'].map((key) => { const all = TOP_ROUND.points.map((p) => p[key]); return [Math.min(...all) - 48, Math.max(...all) + 48]; });
+const aroundTop = (x, z) => x > AROUND[0][0] && x < AROUND[0][1] && z > AROUND[1][0] && z < AROUND[1][1];
+
 /** The land from the road's point of view: its flank close by, the sketched land further away, and the lane itself flat across. */
 function roadLand(x, z) {
   const { lift, near } = roadAsks(x, z), land = near < FLANK[1] ? 1 - smoothstep(...FLANK, near) : 0; if (!land) return faces(x, z, plainHeight(x, z), near);
   const y = massifHeight(x, z) + lift, rough = smoothstep(6, 60, near), flank = y + rough * (3 * N.fbm(x * 0.009, z * 0.009, 3) + 1.1 * N.fbm(x * 0.05, z * 0.05, 2));
-  const own = land === 1 ? flank : lerp(plainHeight(x, z), near < 60 ? flank : Math.min(flank, mountainBank(x, z) + 60 * smoothstep(100, 60, near)), land), h = levelled(x, z, terraced(x, z, summitRise(x, z, faces(x, z, own, near)), y)); if (near > 60) return h;
+  const own = land === 1 ? flank : lerp(plainHeight(x, z), near < 60 ? flank : Math.min(flank, mountainBank(x, z) + 60 * smoothstep(100, 60, near)), land), h = levelled(x, z, terraced(x, z, summitRise(x, z, faces(x, z, own, near)), y)); if (near > 60 && !aroundTop(x, z)) return h;
   const road = nearRoad(x, z, 48, 'climb'); if (!road) return h;
   const { d } = road, off = d < FLAT ? 0 : Math.max(0, d - BANK) + 0.05 * Math.max(0, d - 11) ** 2;
   return road.y + clamp(h - road.y, -off, off);

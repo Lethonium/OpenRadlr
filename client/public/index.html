@@ -193,6 +193,7 @@
     <link rel="modulepreload" href="js/view/workoutPicker.js" />
     <link rel="modulepreload" href="js/view/workoutStudioView.js" />
     <link rel="modulepreload" href="js/view/workoutView.js" />
+    <link rel="modulepreload" href="js/view/workoutWindow.js" />
     <link rel="modulepreload" href="js/view/worldChoice.js" />
     <link rel="modulepreload" href="js/view/zoneTimes.js" />
     <link rel="modulepreload" href="js/view2d/viewMode.js" />
@@ -1140,49 +1141,52 @@
         <div class="labels3d" data-walk="labels" aria-hidden="true"></div>
 
         <div class="hud" data-walk="hud">
-          <div class="walk-info glass">
-            <span class="hud-brand">Open<span>Radlr</span></span>
-            <span class="hud-route" data-i18n="world.bay">Bay Islands</span>
-            <span class="walk-people" data-walk="people"></span>
-            <span class="walk-people" data-walk="status" role="status" hidden></span>
+          <div class="walk-top">
+            <div class="walk-info glass">
+              <span class="hud-brand">Open<span>Radlr</span></span>
+              <span class="hud-route" data-i18n="world.bay">Bay Islands</span>
+              <span class="walk-people" data-walk="people"></span>
+              <span class="walk-people" data-walk="status" role="status" hidden></span>
+            </div>
+
+            <div class="hud-actions">
+              <button type="button" class="icon-button glass" data-walk="lamp" data-walk-do="lamp" title="Lamp (L)" aria-label="Lamp (L)" data-i18n-attr="title:walk.lampL,aria-label:walk.lampL" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.8.7-1 1.5-1 2.5h-5c0-1-.2-1.8-1-2.5z" /></svg>
+              </button>
+              <button type="button" class="text-button glass" data-walk-do="map" title="Map (N)" data-i18n-attr="title:walk.mapN">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></svg>
+                <span data-i18n="walk.map">Map</span>
+              </button>
+              <button type="button" class="text-button glass" data-walk-do="view" title="Your own eyes or from behind (V)" data-i18n-attr="title:walk.viewV">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+                <span data-i18n="ride.view">View</span>
+              </button>
+              <button type="button" class="text-button glass" data-walk-do="menu" title="Menu (M)" data-i18n-attr="title:ride.menuM">
+                <img class="menu-mark" src="icons/brand-mark.png" alt="" width="26" height="20" />
+                <span data-i18n="ride.menu">Menu</span>
+              </button>
+            </div>
+
+            <p class="walk-notice glass" data-walk="notice" role="status" hidden></p>
+
+            <div class="walk-sail glass" data-walk="sail" hidden>
+              <svg class="walk-wind" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="29" />
+                <path class="walk-hull" d="M32 14c6 7 7 17 5 32H27c-2-15-1-25 5-32z" />
+                <g data-walk="wind"><path class="walk-wind-arrow" d="M32 1v14M27 10l5 6 5-6" /></g>
+              </svg>
+              <span class="walk-sail-text">
+                <span class="caption"><span data-i18n="walk.sail.label">Sail</span> <span data-walk="sail-amount"></span></span>
+                <strong data-walk="sail-course"></strong>
+              </span>
+            </div>
           </div>
 
-          <div class="hud-actions">
-            <button type="button" class="icon-button glass" data-walk="lamp" data-walk-do="lamp" title="Lamp (L)" aria-label="Lamp (L)" data-i18n-attr="title:walk.lampL,aria-label:walk.lampL" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.8.7-1 1.5-1 2.5h-5c0-1-.2-1.8-1-2.5z" /></svg>
-            </button>
-            <button type="button" class="text-button glass" data-walk-do="map" title="Map (N)" data-i18n-attr="title:walk.mapN">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></svg>
-              <span data-i18n="walk.map">Map</span>
-            </button>
-            <button type="button" class="text-button glass" data-walk-do="view" title="Your own eyes or from behind (V)" data-i18n-attr="title:walk.viewV">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-              <span data-i18n="ride.view">View</span>
-            </button>
-            <button type="button" class="text-button glass" data-walk-do="menu" title="Menu (M)" data-i18n-attr="title:ride.menuM">
-              <img class="menu-mark" src="icons/brand-mark.png" alt="" width="26" height="20" />
-              <span data-i18n="ride.menu">Menu</span>
-            </button>
-          </div>
-
-          <p class="walk-notice glass" data-walk="notice" role="status" hidden></p>
           <button type="button" class="walk-prompt glass" data-walk="prompt" data-walk-do="act" hidden>
             <kbd class="walk-cap-key">E</kbd><kbd class="walk-cap-pad">X</kbd>
             <span data-walk="prompt-text"></span>
           </button>
           <ul class="walk-keys glass" data-walk="keys"></ul>
-
-          <div class="walk-sail glass" data-walk="sail" hidden>
-            <svg class="walk-wind" viewBox="0 0 64 64" aria-hidden="true">
-              <circle cx="32" cy="32" r="29" />
-              <path class="walk-hull" d="M32 14c6 7 7 17 5 32H27c-2-15-1-25 5-32z" />
-              <g data-walk="wind"><path class="walk-wind-arrow" d="M32 1v14M27 10l5 6 5-6" /></g>
-            </svg>
-            <span class="walk-sail-text">
-              <span class="caption"><span data-i18n="walk.sail.label">Sail</span> <span data-walk="sail-amount"></span></span>
-              <strong data-walk="sail-course"></strong>
-            </span>
-          </div>
 
           <div class="walk-stick" data-walk="stick" aria-hidden="true"><span data-walk="knob"></span></div>
           <div class="walk-touch">
@@ -1219,16 +1223,31 @@
           <div class="walk-map m-glass">
             <div class="walk-map-head">
               <h2 id="walk-map-title" class="m-display" data-i18n="world.bay">Bay Islands</h2>
+              <div class="m-seg" role="group" aria-labelledby="walk-map-title">
+                <button type="button" data-walk-area="here" aria-pressed="true" data-i18n="walk.mapHere">This island</button>
+                <button type="button" data-walk-area="all" aria-pressed="false" data-i18n="walk.mapAll">All islands</button>
+              </div>
               <button type="button" class="m-btn m-icon-btn" data-walk-do="close" data-first aria-label="Close" data-i18n-attr="aria-label:walk.close">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>
             </div>
-            <canvas data-walk="map-canvas" width="1024" height="1024" role="img" aria-label="Map of the bay" data-i18n-attr="aria-label:walk.mapLabel"></canvas>
+            <div class="walk-map-view">
+              <canvas data-walk="map-canvas" width="1024" height="1024" role="img" aria-label="Map of the bay" data-i18n-attr="aria-label:walk.mapLabel"></canvas>
+              <div class="walk-map-zoom">
+                <button type="button" class="m-btn m-icon-btn" data-walk-zoom="in" aria-label="Zoom in" data-i18n-attr="aria-label:walk.zoomIn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <button type="button" class="m-btn m-icon-btn" data-walk-zoom="out" aria-label="Zoom out" data-i18n-attr="aria-label:walk.zoomOut">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+                </button>
+              </div>
+            </div>
             <ul class="walk-legend">
               <li><i class="walk-dot-me"></i><span data-i18n="walk.legend.you">You</span></li>
               <li><i class="walk-dot-walker"></i><span data-i18n="walk.legend.walkers">On foot</span></li>
               <li><i class="walk-dot-rider"></i><span data-i18n="walk.legend.riders">Riding</span></li>
               <li><i class="walk-dot-thing"></i><span data-i18n="walk.legend.things">Boats and bicycles</span></li>
+              <li><label><i class="walk-dot-bot"></i><span data-i18n="walk.legend.bots">Bots</span><input type="checkbox" class="m-switch" role="switch" data-walk="map-bots" checked /></label></li>
             </ul>
           </div>
         </div>
@@ -1523,6 +1542,7 @@
                 <output data-m="intensity">100 %</output>
                 <button type="button" id="hud-intensity-up" aria-label="Raise intensity" data-i18n-attr="aria-label:ride.raiseIntensity">+</button>
               </span>
+              <button type="button" id="hud-window" class="glass" aria-pressed="false" data-i18n="training.window" hidden>Small window</button>
               <button type="button" id="hud-stop" class="glass" data-i18n="ride.stop">Stop</button>
             </div>
             <div class="targets glass">
@@ -1798,6 +1818,7 @@
                       <button type="button" id="workout-skip" class="m-btn" data-i18n="ride.skipBlock">Skip block</button>
                       <button type="button" id="workout-stop" class="m-btn" data-i18n="drawer.stopWorkout">Stop workout</button>
                     </div>
+                    <button type="button" id="workout-window" class="m-btn" aria-pressed="false" data-i18n="training.window" hidden>Small window</button>
                     <p id="training-note" class="m-hint"></p>
                   </section>
                   <section class="m-panel m-glass m-field" id="sim-panel" hidden>
