@@ -1,6 +1,7 @@
 // White villa, chapel, watch tower, the walled terrace, dry-stone walls, steps, railings and signposts along the paths, and the summit.
 import { C, WALLS, FE, LIN, bench, lampPost, laidStones, fieldWall, pot } from './buildings-kit.js';
 import { nearDeck } from './decks.js';
+import { makeRoom } from './rideLine.js';
 import { block, room, voussoirs, paving, treads, ropeRail, signpost, lounger, parasol, crate } from './buildings-parts.js';
 import { windowUnit, chair, shipModel, doorLeaf } from './buildings-house.js';
 import { clamp, makeNoise } from '../../core/noise.js';
@@ -88,9 +89,11 @@ export function terraceThings(K, ctx) { // bench, the loose stone, a parapet lam
 // Middle line of the path as it is drawn on the ground (the mask wanders a little around its polyline).
 export function pathLine(L, i, s) { const P = L.PATHS[i].p; let k = 1; for (; k < P.length - 1; k++) { const l = Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); if (s <= l) break; s -= l; } const [a, b] = [P[k - 1], P[k]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.min(1, s / l), px = a[0] + (b[0] - a[0]) * t, pz = a[1] + (b[1] - a[1]) * t; let x = px, z = pz; for (let q = 0; q < 4; q++) { x = px - 1.3 * N77.n2(x * .06, z * .06); z = pz - 1.3 * N77.n2(x * .06 + 40, z * .06); } return [x, z, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; }
 export const pathLength = (L, i) => { const P = L.PATHS[i].p; let s = 0; for (let k = 1; k < P.length; k++) s += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); return s; };
+/** How far the middle of a wall and of a stone seat keep from the riders' line (metres). */
+const WALL_ROOM = 1.75, SEAT_ROOM = 2;
 // Dry-stone wall beside a path: side +1 = right of the walking direction.
 export function pathWall(K, ctx, i, s0, s1, side, h = .75, off = 1.75) {
-  const L = ctx.layout, hf = ctx.heightfield, pts = []; for (let s = s0; s <= s1 + .01; s += 1) { const [x, z, dx, dz] = pathLine(L, i, s), o = off + L.PATHS[i].w * .5 - .5; pts.push([x - dz * o * side, z + dx * o * side]); } for (let q = 0; q < 3; q++) for (let k = 1; k < pts.length - 1; k++) pts[k] = [(pts[k - 1][0] + 2 * pts[k][0] + pts[k + 1][0]) / 4, (pts[k - 1][1] + 2 * pts[k][1] + pts[k + 1][1]) / 4]; const D = [0]; for (let k = 1; k < pts.length; k++) D.push(D[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); const len = D[D.length - 1], at = (u) => { let k = 1; while (k < D.length - 1 && D[k] < u) k++; const t = (u - D[k - 1]) / (D[k] - D[k - 1]), a = pts[k - 1], b = pts[k]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(-(b[1] - a[1]), b[0] - a[0])]; };
+  const L = ctx.layout, hf = ctx.heightfield, pts = []; for (let s = s0; s <= s1 + .01; s += 1) { const [x, z, dx, dz] = pathLine(L, i, s), o = off + L.PATHS[i].w * .5 - .5; pts.push(makeRoom([x - dz * o * side, z + dx * o * side], WALL_ROOM, [-dz * side, dx * side])); } for (let q = 0; q < 3; q++) for (let k = 1; k < pts.length - 1; k++) pts[k] = [(pts[k - 1][0] + 2 * pts[k][0] + pts[k + 1][0]) / 4, (pts[k - 1][1] + 2 * pts[k][1] + pts[k + 1][1]) / 4]; const D = [0]; for (let k = 1; k < pts.length; k++) D.push(D[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); const len = D[D.length - 1], at = (u) => { let k = 1; while (k < D.length - 1 && D[k] < u) k++; const t = (u - D[k - 1]) / (D[k] - D[k - 1]), a = pts[k - 1], b = pts[k]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(-(b[1] - a[1]), b[0] - a[0])]; };
   const G = Array.from({ length: Math.ceil(len) + 2 }, (_, k) => { const [x, z] = at(Math.min(len, k)); return Math.max(hf.heightAt(x, z), hf.heightAt(x + .5, z) - .2, hf.heightAt(x - .5, z) - .2); }); for (let q = 0; q < 4; q++) for (let k = 1; k < G.length - 1; k++) G[k] = (G[k - 1] + 2 * G[k] + G[k + 1]) / 4; const top = (u) => { const k = Math.min(G.length - 2, u | 0), e = Math.min(u, len - u); return G[k] + (G[k + 1] - G[k]) * (u - k) + h * (.45 + .55 * clamp(e / 1.2)) + .04 * Math.sin(u * 1.9); }; K.frame(0, 0, 0, 0, -99); fieldWall(K, at, len, top, (x, z) => hf.heightAt(x, z)); K.frame(0, 0, 0, 0, 0);
 }
 /** A stone plinth with a round pillar and a brass mark on it, 1.9 m high, at the kit's frame. */
@@ -108,5 +111,5 @@ export function alongPath(K, ctx, i, clear) {
 }
 /** A slab on two stones for two people who look along the frame's -z. */
 export function stoneSeat(g) { g.stone(0, .33, 0, 1.75, .20, .52, 0, { color: C.sand, jit: .03, flat: true, round: .14 }); for (const e of [-.58, .58]) g.stone(e, -.05, .02, .36, .72, .42, 0, { color: WALLS[1], jit: .08, round: .16 }); g.box(0, .2, 0, .88, .23, .27); for (const e of [-.42, .42]) g.seat(e, .45, -.02, 0, 'bench'); }
-export function viewSeat(K, ctx, i, s, side) { const L = ctx.layout, hf = ctx.heightfield, g = K.s, [x, z, dx, dz] = pathLine(L, i, s), o = L.PATHS[i].w * .5 + 1.5, X = x - dz * o * side, Z = z + dx * o * side, y = hf.heightAt(X, Z), yaw = Math.atan2(dz * side, -dx * side); g.frame(X, y, Z, yaw, 0); stoneSeat(g); g.frame(0, 0, 0, 0); }
+export function viewSeat(K, ctx, i, s, side) { const L = ctx.layout, hf = ctx.heightfield, g = K.s, [x, z, dx, dz] = pathLine(L, i, s), o = L.PATHS[i].w * .5 + 1.5, [X, Z] = makeRoom([x - dz * o * side, z + dx * o * side], SEAT_ROOM, [-dz * side, dx * side]), y = hf.heightAt(X, Z), yaw = Math.atan2(dz * side, -dx * side); g.frame(X, y, Z, yaw, 0); stoneSeat(g); g.frame(0, 0, 0, 0); }
 export { signpost, doorLeaf };

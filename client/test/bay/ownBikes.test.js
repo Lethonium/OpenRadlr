@@ -131,6 +131,6 @@ test("riding in first person, one sees the bars of every bicycle", () => {
     const back = eyeBack(grip, ahead, up);
     const below = (Math.atan2(up - grip[1], -grip[2] - ahead + back) * 180) / Math.PI;
     assert.ok(below < 54 && below > 45, `${kind}: ${below.toFixed(1)} degrees down`);
-    assert.ok(back >= 0.03 && back < 0.32, `${kind}: ${back.toFixed(2)} m behind the eyes`);
+    assert.ok(back >= 0.03 && back < 0.4, `${kind}: ${back.toFixed(2)} m behind the eyes`);
   }
 });

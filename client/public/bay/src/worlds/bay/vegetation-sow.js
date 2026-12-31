@@ -4,6 +4,7 @@ import { clamp, lerp, smoothstep, makeNoise } from '../../core/noise.js';
 import { K, CI, CELL, FINE, push } from './vegetation-cover.js';
 import { Hash } from './vegetation-forest.js';
 import { inTheWay, nearDeck } from './decks.js';
+import { riddenDist } from './rideLine.js';
 import { besideRoad, CROSSING, LANE_HALF, nearRoad } from '../../island/roads.js';
 // A strip of grass is left between the wheel tracks of the unpaved lanes, here and there.
 const _strip = makeNoise(58);
@@ -36,7 +37,7 @@ export function makeSow(ctx, { trees, shrubs, subjects: S }) {
   // 0..1 how much lies under the crowns
   let sum = 0, sx = 0, sz = 0; const drop = (t) => { const w = t.w * 1.15, d = Math.hypot(t.x - sx, t.z - sz); if (d < w) sum += 1 - d / w; }, shade = (x, z) => { sum = 0; sx = x; sz = z; T4.near(x, z, 5.5, drop); return Math.min(1, sum * 1.3); };
   const keep = (x, z) => S.samphire.some((p) => Math.hypot(p.x - x, p.z - z) < 0.55) || S.cactus.some((p) => Math.hypot(p.x - x, p.z - z) < 0.9);
-  const near = new Uint8Array(1), clear = (x, z, m) => { if (Math.hypot(x - L.TERRACE.x, z - L.TERRACE.z) < L.TERRACE.r || onRoad(x, z, m * 0.5) || inTheWay(x, z, 0.15, hf.heightAt(x, z) + 0.5)) return false; return L.isClear(x, z, m - 1.5 + 0.6); };
+  const near = new Uint8Array(1), clear = (x, z, m) => { if (Math.hypot(x - L.TERRACE.x, z - L.TERRACE.z) < L.TERRACE.r || onRoad(x, z, m * 0.5) || riddenDist(x, z) < 1.1 + m * 0.5 || inTheWay(x, z, 0.15, hf.heightAt(x, z) + 0.5)) return false; return L.isClear(x, z, m - 1.5 + 0.6); };
   return {
     base(J, T, r, until) {
       const x0 = J.i * CELL, z0 = J.j * CELL, tries = 230 * q; if (J.k === 0) { r.seed((J.i * 73856093) ^ (J.j * 19349663)); const A = here(SC, J.i, J.j), P = here(PC, J.i, J.j); if (P) for (const p of P) { hf.normalAt(p.x, p.z, _n); samphire(T, r, p.x, p.y, p.z, _n, 0.85); for (let k = 0; k < 3; k++) { const a = k * 2.1 + r(), x = p.x + Math.cos(a) * 0.42, z = p.z + Math.sin(a) * 0.42; samphire(T, r, x, hf.heightAt(x, z), z, _n, r.range(0.35, 0.55)); } } if (A) for (const s of A) { if (keep(s.x, s.z)) continue; hf.normalAt(s.x, s.z, _n); putShrub(T, s, _n); for (let k = 0; k < s.n; k++) { const a = s.yaw + k / s.n * TAU, d = s.sp * r.range(0.75, 1.1), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, y = hf.heightAt(x, z), f = r.range(0.7, 1.05); if (Math.abs(y - s.y) > 1.6 || keep(x, z)) continue; hf.normalAt(x, z, _n); putShrub(T, { kind: s.kind, x, y, z, s: s.s * f, sy: s.sy * r.range(0.85, 1.15), yaw: r() * TAU, col: s.col }, _n); } } }

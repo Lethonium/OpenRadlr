@@ -7,7 +7,7 @@ const ARM = [1, 2, 3, 4, 5, 6], HEAD_EYE = EYE.clone().sub(BONES[B.head].p);
 const VIEW = [[0.00, -0.04, -0.085, -0.58, 0.68, -0.70, -0.86, 0], [0.16, 0.00, -0.105, -0.60, 0.70, -0.82, -0.66, 0], [0.34, 0.05, -0.115, -0.60, 0.76, -0.84, -0.42, 0], [0.48, 0.05, -0.14, -0.58, 0.92, -0.60, -0.20, 0.2],
   [0.64, -0.06, -0.20, -0.54, 1.04, -0.28, -0.44, 0.9], [0.83, -0.08, -0.13, -0.54, 0.88, -0.34, -0.80, 0.7]], REST = [-0.27, -0.27, -0.50, 1.0, 0.03, -0.30, 1.2], LOW = 0.385;
 export class ViewArms {
-  constructor(M) { this.M = M; this.p = {}; this.out = new Pose(); this.pad = { grip: V(), q: Q() }; this.pitch = 0; this.yaw = 0; this.eye = V(); this.free = 1; this.lag = [0, 0]; this.last = null; this.ghost = new Pose(); this.seen = 0; }
+  constructor(M) { this.M = M; this.p = {}; this.out = new Pose(); this.pad = { grip: V(), q: Q() }; this.pitch = 0; this.yaw = 0; this.back = 0; this.eye = V(); this.free = 1; this.lag = [0, 0]; this.last = null; this.ghost = new Pose(); this.seen = 0; }
   pose(k) { return (this.p[k] ??= new Pose()); }
   // targets in camera space: palm point, finger direction, palm normal
   put(P, sd, palm, f, n, curl, pole = V(sd * 0.75, -0.75, 0.25), sh = V(sd * 0.215, -0.33, -0.02)) {
@@ -50,7 +50,7 @@ export class ViewArms {
   // Hands at work are exactly where the body has them; idle ones rest at the edge of the view as usual.
   work_(P, m, idle = 'move') {
     const A = this.M.poses[m], G = this.pose('_g'), C = this.cam; this[idle](P); let hold = 0; if (!A.act) return;
-    for (const sd of [1, -1]) { const e = A.act[sd]?.e ?? 0; if (e < 0.01) continue; const h = sideBone(sd, 3), u = sideBone(sd, 1), w = A.act[sd].w ?? A.P[h], S = V(sd * 0.225, -0.34, 0.02).applyQuaternion(C).add(this.eye), d = w.clone().sub(S), l = d.length(); if (l > 0.515) S.addScaledVector(d, (l - 0.515) / l); G.P[u].copy(S);
+    for (const sd of [1, -1]) { const e = A.act[sd]?.e ?? 0; if (e < 0.01) continue; const h = sideBone(sd, 3), u = sideBone(sd, 1), w = A.act[sd].w ?? A.P[h], S = V(sd * 0.225, -0.34, 0.02).applyQuaternion(C).add(this.eye).add(V(0, 0, this.back)), d = w.clone().sub(S), l = d.length(); if (l > 0.515) S.addScaledVector(d, (l - 0.515) / l); G.P[u].copy(S);
       const q = A.R[h].clone(); G.arm(sd, w, V(sd * 0.8, -0.6, 0.2).applyQuaternion(C), q, 0.5); for (const k of [4, 5, 6]) G.R[sideBone(sd, k)].copy(A.R[sideBone(sd, k)]); this.mix1(P, G, smoothstep(0, 0.6, e), sd); hold = Math.max(hold, e); }
     this.hold = hold;
   }
