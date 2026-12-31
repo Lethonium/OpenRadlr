@@ -6,6 +6,7 @@ import { nearRoad } from "../../public/bay/src/island/roads.js";
 import { CELL, sowArea, sower } from "../../public/bay/src/island/sow.js";
 import { PORT_TREE } from "../../public/bay/src/worlds/road/rounds.js";
 import { skeleton } from "../../public/bay/src/worlds/bay/vegetation-pines.js";
+import { wayOf } from "../../public/js/bay/ways.js";
 
 const AREAS = await Promise.all(Object.values(LAYOUTS).map(async (layout) => ({ layout, field: await fieldOf(layout.id) })));
 const LEVELS = [0.12, 0.22, 0.35, 0.65, 1, 1.4];
@@ -16,6 +17,9 @@ const fromRoad = (x, z) => nearRoad(x, z, 40)?.d ?? 40;
 
 /** The lowest leaf of a tree above its foot (m). */
 const lowestLeaf = ({ v, s }) => Math.min(...skeleton(v).puffs.map((puff) => puff.c.y - puff.r.y)) * s;
+
+/** The parts of a tree's crown where they stand: their middle, reach and lowest leaf. */
+const leavesOf = ({ v, x, z, y, s, yaw }) => skeleton(v).puffs.map(({ c, r }) => ({ x: x + (c.x * Math.cos(yaw) + c.z * Math.sin(yaw)) * s, z: z + (c.z * Math.cos(yaw) - c.x * Math.sin(yaw)) * s, r: Math.max(r.x, r.z) * s, low: y + (c.y - r.y) * s }));
 
 /** Points around the foot of a rock. */
 function outline({ kind, x, z, s, sx, sz, yaw }) {
@@ -49,6 +53,29 @@ test("no tree or rock stands on the road", () => {
 
 test("low branches do not hang into the lane", () => {
   for (const { trees } of grown) assert.deepEqual(trees.filter((tree) => lowestLeaf(tree) < 3.2 && fromRoad(tree.x, tree.z) < tree.w + 1), []);
+});
+
+test("riders pass under the trees, not through their leaves", () => {
+  // Every metre of the rides, in squares of 16 m.
+  const line = new Map(), square = (x, z) => `${Math.floor(x / 16)} ${Math.floor(z / 16)}`;
+  for (const route of ["the-climb", "over-the-bridge", "beach-round", "forest-round", "island-hopping"]) {
+    const way = wayOf(route);
+    for (let s = 0; s < way.length; s++) {
+      const { x, z } = way.placeAt(s), key = square(x, z);
+      if (!line.has(key)) line.set(key, []);
+      line.get(key).push({ x, z, y: way.heightAt(s), where: `${route} at ${s} m` });
+    }
+  }
+  const around = ({ x, z }) => [-16, 0, 16].flatMap((u) => [-16, 0, 16].flatMap((v) => line.get(square(x + u, z + v)) ?? []));
+  const hit = new Set();
+  for (const { trees } of grown) {
+    for (const tree of trees) {
+      const near = around(tree);
+      if (!near.length || tree.x === PORT_TREE.x) continue;
+      for (const puff of leavesOf(tree)) for (const at of near) if (Math.hypot(puff.x - at.x, puff.z - at.z) < puff.r + 1.6 && puff.low < at.y + 2.8) hit.add(`${tree.x.toFixed()}, ${tree.z.toFixed()}: ${at.where.replace(/\d+ m/, "")}`);
+    }
+  }
+  assert.deepEqual([...hit], []);
 });
 
 test("the plants stay within their number at every level", () => {
