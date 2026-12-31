@@ -16,7 +16,7 @@ break: off the bike, looking around, nothing counted.
   2:10*. The time is that of the first boat one can still reach. It is off unless one picks it, and doing nothing rides past.
   After one offer the next comes 5 km later at the earliest, as with rest spots: The Bay passes the jetty twice a lap.
 - **Waiting.** One rides out onto the pier and the bike stops at its end. A pill shows the time until it leaves and
-  *Leave the queue*, which turns the bike round and back to the road. Pedalling does nothing here, so the legs can keep spinning.
+  *Leave queue*, which turns the bike round and back to the road. Pedalling does nothing here, so the legs can keep spinning.
 - **On board.** When the boat leaves, everybody who waits is on deck: the first ones sit on the benches, the others stand at the
   rail. Their own bikes stand in a rack on the open stern, those that don't fit there along the port rail. One can chat, wave and turn the view by dragging; the pill counts down to the landing. There is no way off before that.
 - **Landing.** Everybody stands with their bike on the pier and rides off when they pedal. From the jetty the road goes towards the beach, from Beach

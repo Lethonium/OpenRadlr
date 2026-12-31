@@ -6837,6 +6837,11 @@ body.working-out #paddles {
     gap: var(--hud-row-gap);
   }
 
+  /* The pause pill reaches into their place: on the ferry it stays for minutes. */
+  .ride:has(#pause-pill:not([hidden])) .hud-notices {
+    margin-top: 26px;
+  }
+
   .hud-notices .race-call {
     gap: 6px;
     padding: 4px 4px 4px 12px;
@@ -6993,7 +6998,16 @@ body.working-out #paddles {
     display: none;
   }
 
-  .junction-option small {
+  .junction-option:has(.junction-below) {
+    display: grid;
+    gap: 0 4px;
+  }
+
+  .junction-option .junction-below {
+    font-size: 11px;
+  }
+
+  .junction-option small:not(.junction-below) {
     position: absolute;
     width: 1px;
     height: 1px;

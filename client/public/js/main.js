@@ -5802,7 +5802,7 @@ function updateRideAudio(me, riders) {
   if (!riders) return;
   app.rideAudio.checkPass(app.route, me, riders, powerZone(power, app.profile.ftp) === 6);
   if (me.route === OFF_ROUTE_ID || app.workout) return;
-  spokenCues().road({ atS: now(), route: app.route, me, riders, marker: markerAhead(app.route, me.distance, MARKER_AHEAD_M), gradePercent: app.route.gradeAt(me.distance) });
+  spokenCues().road({ atS: now(), route: app.route, me, riders, marker: markerAhead(app.route, me.distance, MARKER_AHEAD_M), gradePercent: gradeUnder(me) });
 }
 
 /** Settings before joining a ride. */
@@ -7558,7 +7558,7 @@ function takePhoto() {
     elapsedS: now() - app.rideStartedAt,
     power: app.session.freshReading().power,
     speed: me?.speed ?? 0,
-    gradePercent: me && app.route.gradeAt ? app.route.gradeAt(me.distance) : 0,
+    gradePercent: me && app.route.gradeAt ? gradeUnder(me) : 0,
   });
   const flash = $("photo-flash");
   flash.hidden = false;
@@ -9065,6 +9065,9 @@ function renderJunction(race, me) {
       else label.textContent = option.route ? option.route.name : t("ride.offRoute");
       const towards = document.createElement("small");
       towards.textContent = below(option);
+      // On a phone too: when the ferry leaves, and which of two roads of the same route this is.
+      const namesakes = junction.options.filter(({ route }) => route && route === option.route);
+      towards.classList.toggle("junction-below", Boolean(option.ferry) || namesakes.length > 1);
       button.append(arrow, label, towards);
       button.addEventListener("click", () => chooseTurn(option));
       return button;
@@ -9080,6 +9083,9 @@ function chooseTurn(option) {
   app.myRoad = { ...app.myRoad, next: { edge: option.edge, dir: option.dir } };
   renderJunction(app.state.race, myRider(app.state.riders));
 }
+
+/** The grade where a rider is, in percent: none while they stand for the ferry or are on board, as for their trainer. */
+const gradeUnder = (rider) => (rider.ferry ? 0 : app.route.gradeAt(rider.distance));
 
 /** Seconds into the ferries' round now. */
 function ferryRoundS() {
@@ -9394,7 +9400,7 @@ function frame() {
   hud.set("cadence", Number.isFinite(cadence) ? Math.round(cadence) : "–");
   hud.set("hr", Number.isFinite(heartRate) ? Math.round(heartRate) : "–");
   hud.set("speed", formatSpeed(me?.speed ?? 0));
-  hud.set("grade", `${me ? formatGrade(app.route.gradeAt(me.distance)) : formatGrade(0)} %`);
+  hud.set("grade", `${me ? formatGrade(gradeUnder(me)) : formatGrade(0)} %`);
   hud.set("distance", formatDistance(app.rideDistance));
   // The ride time stands still while paused.
   const clock = app.pausedFrom ?? time;

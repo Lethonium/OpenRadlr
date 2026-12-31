@@ -849,7 +849,7 @@ export default {
   "ferry.waiting": "Ferry leaves in {time}",
   "ferry.aboard": "On the ferry · landing in {time}",
   "ferry.ashore": "Pedal to ride on",
-  "ferry.leave": "Leave the queue",
+  "ferry.leave": "Leave queue",
   "ferry.place.bay-jetty": "the bay",
   "ferry.place.beach-harbour": "Beach Island",
   "race.group": "{label} · {riders}",
