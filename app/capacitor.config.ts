@@ -33,6 +33,12 @@ const config: CapacitorConfig = {
       initialViewportFitValueHint: "cover",
       hidden: false,
     },
+    LocalNotifications: {
+      // The ride notification's icon and colour (RideService.java).
+      smallIcon: "notification_brand",
+      iconColor: "#ffcf00",
+      presentationOptions: ["banner", "list", "sound"],
+    },
     BluetoothLe: {
       displayStrings: {
         scanning: "Looking for devices…",

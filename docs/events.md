@@ -1,7 +1,6 @@
 # Scheduled events
 
-Every route has events on a timetable, so there is always something to join
-at a known time. The timetable supports three kinds:
+Events run on a timetable, so riders meet at a known time. There are three kinds:
 
 - **Group ride** — everybody rides together at a pace the group keeps by
   sharing power. About 45 minutes, 18 km.
@@ -25,11 +24,25 @@ group ride can also be joined while it runs (you start behind the last
 rider). Races and team trials close at the start. Turns are locked while you are in an
 event.
 
-**Remind me** on an event whose lobby is still closed marks it on this device
-and downloads a calendar file (`.ics`): open it and your calendar reminds you
-when the lobby opens. OpenRadlr asks for no notification permission, and the
-server doesn't know who set a reminder. Pressing the button again removes the
-mark, not the entry in your calendar.
+**I'm in** on an event whose lobby is still closed signs you up. The list shows
+how many riders are coming, never who: you need no account, and the server gets
+a random number your device makes for that one start, not your name. It keeps
+the count until an hour after the start (`event-signups.json` in the data
+folder). Press the button again to take it back. Signing up reserves nothing:
+you still join when the lobby opens, and so can everybody else.
+
+**Calendar**, next to it once you're in, downloads a calendar file (`.ics`):
+open it and your calendar reminds you when the lobby opens. Taking back your
+sign-up doesn't remove the entry from your calendar.
+
+In the Android and iOS apps the phone reminds you itself, about half an hour
+before the start (Android: between 75 and 15 minutes). The app asks for the
+notification permission the first time you sign up, never before. In a browser
+OpenRadlr asks for no notification permission. How it works:
+[Event reminders](app.md#event-reminders).
+
+The list shows the next four events and those you signed up for; **Show all
+events** opens the rest of the week.
 
 Events you finish appear in the ride name (`OpenRadlr group ride · <route>`)
 and the summary shows the results: place and time for a race, distance and
@@ -37,16 +50,33 @@ average W/kg for a group ride, plus the energy you gave and received.
 
 ### Timetable
 
-Built in, per world:
+Built in is one event a day, so riders meet instead of spreading over the day.
+The time takes turns between the evenings of three parts of the world, and each
+of them has a group ride and a race every week. The list shows the times in
+your own time zone.
 
-- a group ride every hour at :00, the routes taking turns;
-- a race every two hours at :20 on the route of the *next* hour's group
-  ride, so a race and that route's group ride never overlap;
-- with a single route: a race every two hours at :00 instead of that hour's
-  group ride.
+| Central Europe | What | Good for |
+| --- | --- | --- |
+| Monday 19:30 | group ride | Europe |
+| Wednesday 02:30 | group ride | the Americas: Tuesday 20:30 in New York, 17:30 in Los Angeles |
+| Wednesday 12:00 | group ride | Asia and Australia: 20:00 in Tokyo, 22:00 in Sydney |
+| Thursday 19:30 | race | Europe |
+| Saturday 02:30 | race | the Americas: Friday 20:30 in New York, 17:30 in Los Angeles |
+| Saturday 12:00 | race | Asia and Australia, and midday in Europe |
+| Sunday 16:00 | longer group ride, 40 km | Europe, and the morning in the Americas |
 
-With an even number of routes only the routes at odd positions (counting from 0) get races. Race
-laps are chosen to come close to 12 km.
+The times follow Central Europe's clock with its summer time, so elsewhere they
+can move by an hour: in the northern summer Tokyo rides at 19:00 and Sydney at
+20:00.
+
+Every event of the week has its own route, the same each week. Tracks shorter
+than 2 km and routes longer than 50 km are left out, and races stay on routes
+up to 16 km. Race laps are chosen to come close to 12 km.
+
+`OPENRADLR_EVENTS=hourly` brings back the busy timetable: a group ride every
+hour at :00 with the routes taking turns, and a race every two hours at :20.
+With a single route the race replaces that hour's group ride. With an even
+number of routes only those at odd positions (counting from 0) get races.
 
 An event that is already running when the server boots is skipped: it restarts
 as upcoming for its next slot.
@@ -147,17 +177,17 @@ The start screen shows it as `Riding level 3.1 W/kg (from your rides)`.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `OPENRADLR_EVENTS` | `default` | `default` (the built-in timetable), `off` (no events) or the path of an events file |
+| `OPENRADLR_EVENTS` | `default` | `default` (the built-in event a day), `hourly` (a group ride every hour, a race every two), `off` (no events) or the path of an events file |
 | `OPENRADLR_EVENT_LOBBY_S` | `600` | Seconds the lobby opens before the start (0–3600) |
 
-With a lobby above about 900 seconds the built-in race and the next group ride
+With a lobby above about 900 seconds events of the built-in timetables can
 overlap. The server refuses to start then, naming the two events.
 
 ### Events file
 
-A JSON array replacing the built-in timetable. Each entry repeats every
-`every_s` seconds, starting `offset_s` after the Unix epoch (so the hour
-boundaries are `0`).
+A JSON array replacing the built-in timetable. An entry either starts `at` a
+time of day, on every day or on the `days` you name, or repeats every `every_s`
+seconds, starting `offset_s` after the Unix epoch (so the hour boundaries are `0`).
 
 | Field | | |
 | --- | --- | --- |
@@ -167,8 +197,10 @@ boundaries are `0`).
 | `nth` | optional, 2 | scoring finisher (2–6), only for `ttt` |
 | `route_id` | required | a route id from `routes/` |
 | `laps` or `distance_m` | exactly one | the length |
-| `every_s` | required | repeat interval |
-| `offset_s` | optional, 0 | |
+| `at` or `every_s` | exactly one | time of day such as `"18:30"`, or the repeat interval in seconds |
+| `days` | optional, every day | only with `at`: some of `"mon"` … `"sun"` |
+| `zone` | optional, `utc` | only with `at`: `utc` or `central_europe` (follows summer time) |
+| `offset_s` | optional, 0 | only with `every_s` |
 | `lobby_s` | optional | default `OPENRADLR_EVENT_LOBBY_S` |
 | `duration_s` | required | time limit, after which the event ends |
 
@@ -181,13 +213,14 @@ server at startup.
 ```json
 [
   {
-    "id": "morning-flats",
-    "name": "Morning ride · Riverside Flats",
+    "id": "evening-flats",
+    "name": "Evening ride · Riverside Flats",
     "kind": "group_ride",
     "route_id": "riverside-flats",
     "distance_m": 15000,
-    "every_s": 86400,
-    "offset_s": 25200,
+    "at": "18:00",
+    "days": ["tue", "thu"],
+    "zone": "central_europe",
     "duration_s": 2400
   },
   {
@@ -204,7 +237,7 @@ server at startup.
 ]
 ```
 
-The first runs daily at 07:00 UTC, the second every two hours at :20.
+The first runs on Tuesdays and Thursdays at 18:00 in Central Europe, the second every two hours at :20.
 For a daily team time trial at 18:00 UTC, use this events file:
 
 ```json

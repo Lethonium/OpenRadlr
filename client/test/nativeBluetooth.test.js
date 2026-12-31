@@ -275,7 +275,7 @@ test("large files are encoded in chunks", async () => {
 
 test("only the features with native plugins are offered", () => {
   const share = { Filesystem: {}, Share: {} };
-  assert.deepEqual(Object.keys(installNativeApp({ plugins: {}, navigator: {} })), ["saveFiles", "signIn", "onBack", "backgroundRide", "setImmersive"]);
+  assert.deepEqual(Object.keys(installNativeApp({ plugins: {}, navigator: {} })), ["saveFiles", "signIn", "onBack", "backgroundRide", "eventReminders", "setImmersive"]);
   assert.equal(installNativeApp({ plugins: {}, navigator: {} }).saveFiles, null);
   assert.equal(typeof installNativeApp({ plugins: share, navigator: {} }).saveFiles, "function");
   assert.equal(typeof installNativeApp({ plugins: { WebAuth: {} }, navigator: {} }).signIn, "function");

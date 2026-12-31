@@ -19,7 +19,7 @@ import { FTP_ROW, focusWorkoutRow, IMPORT_ROW, NEW_ROW, ownRows, pickerDetail, r
 import { upgradeSelect } from "./view/selectChoices.js";
 import { createDeleteConfirm, deleteTexts } from "./view/deleteConfirm.js";
 import { createRiderActions, createTapPicker, riderOfRow } from "./view/riderActions.js";
-import { EventReminders, eventCalendar } from "./ride/eventReminders.js";
+import { EventSignUps, eventCalendar } from "./ride/eventSignUps.js";
 import { Blocklist } from "./ride/blocklist.js";
 import { createPinDialog, PIN_FORGOTTEN } from "./view/pinDialog.js";
 import { createRideTips } from "./view/rideTips.js";
@@ -87,7 +87,7 @@ import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { bindConnection, canSend, mountSend } from "./view/intervalsView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines, waitingWave } from "./view/events.js";
+import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, shownEvents, teamLines, waitingWave } from "./view/events.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
@@ -1630,6 +1630,12 @@ function initSetup() {
   // The gears show with a trainer that can change resistance (useTrainer), not before.
   $("gear-settings").hidden = true;
   $("virtual-shifting").addEventListener("change", showShiftingSettings);
+  for (const id of ["event-more", "ride-event-more"]) {
+    $(id).addEventListener("click", () => {
+      app.allEvents = !app.allEvents;
+      renderEvents();
+    });
+  }
   // Name, weight, FTP and settings are kept as they change, not only when riding.
   $("profile-form").addEventListener("change", keepFormEdits);
   $("share-effort").addEventListener("change", (event) => {
@@ -1776,6 +1782,7 @@ function watchDockHeight() {
 function initStartMenu() {
   stepDownAfterCrash();
   openStartMenu();
+  nativeApp?.eventReminders?.onTap(openEvents);
   watchDockHeight();
   // Countdowns tick every second between the (slower) info refreshes; so does the trainer check.
   setInterval(() => {
@@ -1838,6 +1845,7 @@ function openStartMenu() {
       app.info = null;
     }
     app.infoLoaded = true;
+    if (app.info && nativeApp?.eventReminders) syncEventReminders();
     // Second screens need a server that relays them (ADR 0026).
     $("screens").hidden = !app.info?.screens;
     syncMenuVideo();
@@ -2900,43 +2908,88 @@ function renderAdventMenu(routes = routesOf(app.info)) {
 /** The scheduled events from the last /api/info, with the server's clock carried forward. */
 function menuEventRows() {
   const info = app.info;
-  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer), reminded: (event) => eventReminders().has(event), category: categoryOf(levelOf(app.profile), app.profile.weightKg), live: app.ride ? app.state?.event : null }, enteredEventId()) : [];
+  return info?.events?.length && Number.isFinite(info.now_s) ? eventRows({ ...info, now_s: info.now_s + (Date.now() - app.infoAt) / 1000 }, Date.now(), { canRace: !(app.trainer instanceof HeartRateTrainer), coming: (event) => eventSignUps().has(event), category: categoryOf(levelOf(app.profile), app.profile.weightKg), live: app.ride ? app.state?.event : null }, enteredEventId()) : [];
 }
 
 /** The scheduled events in the start menu's Events tab and the ride menu. */
 function renderEvents(rows = menuEventRows()) {
   const riding = Boolean(app.ride) && !$("ride").hidden;
   $("events").hidden = rows.length === 0 || riding || $("setup").dataset.activity !== "events";
-  if (!$("events").hidden) renderEventList($("event-list"), rows, { onJoin: joinEventFromMenu, onRemind: toggleReminder });
+  const shown = shownEvents(rows, app.allEvents);
+  const actions = { onSignUp: toggleSignUp, onCalendar: saveEventCalendar };
+  for (const id of ["event-more", "ride-event-more"]) {
+    $(id).hidden = shown.length === rows.length && !app.allEvents;
+    $(id).textContent = app.allEvents ? t("events.showFewer") : t("events.showAll");
+  }
+  if (!$("events").hidden) renderEventList($("event-list"), shown, { onJoin: joinEventFromMenu, ...actions });
   $("events-panel").hidden = rows.length === 0 || !riding;
   // Each second while riding: rebuilt only while the menu that shows it is open (opening it renders it).
-  if (!$("events-panel").hidden && app.menuDialog?.isOpen) renderEventList($("ride-event-list"), rows, { onJoin: joinEventFromRide, onLeave: leaveEventFromRide, onRemind: toggleReminder });
+  if (!$("events-panel").hidden && app.menuDialog?.isOpen) renderEventList($("ride-event-list"), shown, { onJoin: joinEventFromRide, onLeave: leaveEventFromRide, ...actions });
   app.menuDialog?.refreshPages(menuPages(rows));
 }
 
-/** The active rider's marks; read again after a switch of riders. */
-function eventReminders() {
-  if (app.eventReminders?.rider !== riders.active) app.eventReminders = { rider: riders.active, marks: new EventReminders({ storage: browserStorage() }) };
-  return app.eventReminders.marks;
+/** The active rider's sign-ups; read again after a switch of riders. */
+function eventSignUps() {
+  if (app.eventSignUps?.rider !== riders.active) app.eventSignUps = { rider: riders.active, list: new EventSignUps({ storage: browserStorage() }) };
+  return app.eventSignUps.list;
 }
 
-/** "Remind me": marks the event and hands out its calendar file, or takes the mark back. */
-function toggleReminder(row) {
-  const marks = eventReminders();
-  if (row.reminded) marks.remove(row);
-  else {
-    marks.add(row);
-    // The page the rider uses the app at; in the apps that is the server, not the bundled page.
-    const url = new URL("/", defaultServerUrl().replace(/^ws/, "http")).href;
-    const text = eventCalendar(row, { url, description: row.routeName, nowMs: Date.now() });
-    saveFiles([{ blob: new Blob([text], { type: "text/calendar" }), name: `openradlr-${row.id}.ics` }]);
-  }
-  const hint = row.reminded ? t("events.remind.removed") : t("events.remind.added", { name: row.name });
-  for (const id of ["event-hint", "ride-event-hint"]) $(id).textContent = hint;
+function hintAtEvents(text) {
+  for (const id of ["event-hint", "ride-event-hint"]) $(id).textContent = text;
+}
+
+/** Renders the events again and keeps the focus on the same row's sign-up button. */
+function refreshEvents() {
   const list = document.activeElement?.closest?.(".event-list");
   const index = [...(list?.children ?? [])].findIndex((item) => item.contains(document.activeElement));
   renderEvents();
-  list?.children[index]?.querySelector(".event-remind")?.focus();
+  list?.children[index]?.querySelector(".event-sign-up")?.focus();
+}
+
+/** "I'm in", or not after all. */
+async function toggleSignUp(row) {
+  const coming = !row.coming;
+  const answer = eventSignUps().set(row, coming);
+  const reminders = nativeApp?.eventReminders;
+  // In the app the system may ask first whether it may remind: until then nothing is said about it.
+  if (coming && reminders) hintAtEvents("");
+  else hintAtEvents(coming ? t("events.signUp.done", { name: row.name }) : t("events.signUp.undone"));
+  refreshEvents();
+  const { ok, signedUp } = await answer;
+  if (!ok) hintAtEvents(t("events.signUp.failed"));
+  else if (reminders) {
+    const reminded = await syncEventReminders({ ask: coming });
+    if (coming && eventSignUps().has(row)) hintAtEvents(t(reminded.has(row) ? "events.signUp.reminded" : "events.signUp.done", { name: row.name }));
+  }
+  const event = app.info?.events?.find((one) => one.id === row.id && one.starts_at_s === row.startsAtS);
+  if (event && signedUp !== undefined) event.signed_up = signedUp;
+  refreshEvents();
+}
+
+/** In the app: the phone reminds of what the rider is signed up for, as the timetable stands now. */
+function syncEventReminders({ ask = false } = {}) {
+  const clock = new Intl.DateTimeFormat(getLocale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const time = (seconds) => clock.format(seconds * 1000);
+  const events = menuEventRows()
+    .filter((row) => row.coming && row.startsAtS * 1000 > Date.now())
+    .map((row) => ({ id: row.id, startsAtS: row.startsAtS, title: row.name, body: t("events.reminder", { start: time(row.startsAtS), lobby: time(row.lobbyOpensAtS) }) }));
+  return nativeApp.eventReminders.sync(events, { rider: riders.active, riders: riders.ids, ask });
+}
+
+/** Where a tap on a reminder leads: the events, in the start menu or during a ride. */
+function openEvents() {
+  if (app.menuDialog && !$("ride").hidden) return app.menuDialog.open("events");
+  app.activity = "events";
+  renderStartMenu();
+}
+
+/** The event as a calendar file. */
+function saveEventCalendar(row) {
+  // The page the rider uses the app at; in the apps that is the server, not the bundled page.
+  const url = new URL("/", defaultServerUrl().replace(/^ws/, "http")).href;
+  const text = eventCalendar(row, { url, description: row.routeName, nowMs: Date.now() });
+  saveFiles([{ blob: new Blob([text], { type: "text/calendar" }), name: `openradlr-${row.id}.ics` }]);
+  hintAtEvents(t("events.calendar.saved", { name: row.name }));
 }
 
 /** True while a scheduled event holds my route (lobby or running). */

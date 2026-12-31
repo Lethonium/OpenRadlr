@@ -6,6 +6,7 @@
  */
 
 import { NativeRide } from "./backgroundRide.js";
+import { EventReminders } from "./eventReminders.js";
 import { NativeBluetooth } from "../ble/nativeBluetooth.js";
 
 /** The app's native plugins, or null in a browser. */
@@ -26,6 +27,7 @@ export const APP_SCHEME = "openradlr";
  *   signIn: ((url: string) => Promise<string>) | null,
  *   onBack: ((back: () => boolean) => void) | null,
  *   backgroundRide: NativeRide | null,
+ *   eventReminders: EventReminders | null,
  *   setImmersive: ((enabled: boolean) => Promise<void>) | null,
  * } | null}
  */
@@ -48,6 +50,8 @@ export function installNativeApp({ plugins = nativePlugins(), navigator: nav = g
     signIn: canSignIn ? (url) => systemSignIn(plugins, url) : null,
     onBack: plugins.App ? (back) => onBackButton(plugins.App, back) : null,
     backgroundRide,
+    // Older apps have no notifications of their own: there the calendar reminds, as in a browser.
+    eventReminders: plugins.LocalNotifications ? new EventReminders({ plugin: plugins.LocalNotifications, platform }) : null,
     setImmersive: platform === "android" && plugins.SystemBars
       ? (enabled) => Promise.resolve().then(() => enabled ? plugins.SystemBars.hide() : plugins.SystemBars.show())
       : null,
