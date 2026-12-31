@@ -21,8 +21,9 @@ test("the next rider gets a cheer of their own", () => {
   assert.equal(cheers.due({ ...ANNA, id: 2 }), true);
 });
 
-test("nobody there and a bot get none", () => {
+test("nobody there, a bot and a rider of another app get none", () => {
   const cheers = new Cheers(() => 0);
   assert.equal(cheers.due(null), false);
   assert.equal(cheers.due({ ...ANNA, bot: true }), false);
+  assert.equal(cheers.due({ ...ANNA, app: "other" }), false);
 });
