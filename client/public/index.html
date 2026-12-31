@@ -162,6 +162,7 @@
     <link rel="modulepreload" href="js/view/menuStage.js" />
     <link rel="modulepreload" href="js/view/minimapView.js" />
     <link rel="modulepreload" href="js/view/myBoardsView.js" />
+    <link rel="modulepreload" href="js/view/notices.js" />
     <link rel="modulepreload" href="js/view/overviewView.js" />
     <link rel="modulepreload" href="js/view/paddleView.js" />
     <link rel="modulepreload" href="js/view/panels.js" />
@@ -1414,6 +1415,11 @@
               <span id="group-gap" class="pill glass" hidden></span>
               <span id="sharing-line" class="pill glass" hidden></span>
               <span id="power-only" class="pill glass" title="Your trainer only sends power: resistance won't follow the road" hidden data-i18n="ride.powerOnly" data-i18n-attr="title:ride.yourTrainerOnlySends">Power only</span>
+              <!-- Notices the rider has minimized (view/notices.js) -->
+              <button type="button" id="junction-pill" class="pill glass notice-pill" title="Show again" data-i18n-attr="title:notice.open" hidden></button>
+              <button type="button" id="rest-call-pill" class="pill glass notice-pill" title="Show again" data-i18n-attr="title:notice.open" hidden></button>
+              <button type="button" id="race-call-pill" class="pill glass notice-pill" title="Show again" data-i18n-attr="title:notice.open" hidden></button>
+              <button type="button" id="event-call-pill" class="pill glass notice-pill" title="Show again" data-i18n-attr="title:notice.open" hidden></button>
             </div>
 
             <!-- The first ride's tips (view/rideTips.js) -->
@@ -1429,6 +1435,9 @@
             <div id="junction" class="junction glass route-only" role="group" aria-labelledby="junction-title" hidden>
               <span id="junction-title" class="junction-title" data-i18n="ride.junction">Junction</span>
               <div id="junction-options" class="junction-options"></div>
+              <button type="button" id="junction-minimize" class="notice-minimize" title="Minimize" aria-label="Minimize" data-i18n-attr="title:notice.minimize,aria-label:notice.minimize">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+              </button>
               <span class="junction-hint muted" data-i18n="ride.toChoose">← → to choose</span>
             </div>
 
@@ -1442,17 +1451,26 @@
                   <small data-i18n="rest.what">Stretch and sit down for a while</small>
                 </button>
               </div>
+              <button type="button" id="rest-call-minimize" class="notice-minimize" title="Minimize" aria-label="Minimize" data-i18n-attr="title:notice.minimize,aria-label:notice.minimize">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+              </button>
               <span class="junction-hint muted" data-i18n="rest.hint">B to choose</span>
             </div>
 
             <div id="race-call" class="race-call glass route-only" hidden>
               <span><strong id="race-call-title" data-i18n="ride.race">Race</strong> <span id="race-call-text" class="muted"></span></span>
               <button type="button" id="race-call-button" class="primary-small" data-i18n="ride.joinRace">Join race</button>
+              <button type="button" id="race-call-minimize" class="notice-minimize" title="Minimize" aria-label="Minimize" data-i18n-attr="title:notice.minimize,aria-label:notice.minimize">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+              </button>
             </div>
 
             <div id="event-call" class="race-call event-call glass route-only" hidden>
               <span id="event-call-text"></span>
               <button type="button" id="event-call-button" class="primary-small" data-i18n="ride.joinJ">Join (J)</button>
+              <button type="button" id="event-call-minimize" class="notice-minimize" title="Minimize" aria-label="Minimize" data-i18n-attr="title:notice.minimize,aria-label:notice.minimize">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+              </button>
             </div>
 
             <p id="milestone-banner" class="milestone-banner" aria-live="polite" hidden></p>

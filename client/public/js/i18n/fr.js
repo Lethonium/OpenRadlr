@@ -831,6 +831,8 @@ export default {
   "race.running": "{name} · en cours",
   "ride.paused": "En pause · {time}",
   "ride.pedalToResume": " · pédale pour reprendre",
+  "notice.minimize": "Réduire",
+  "notice.open": "Afficher de nouveau",
   "rest.take": "Faire une pause",
   "rest.what": "S’étirer et s’asseoir un moment",
   "rest.hint": "B pour choisir",

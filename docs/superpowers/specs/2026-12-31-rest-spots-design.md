@@ -17,6 +17,10 @@ the sea. Whoever wants a break should be able to pick one of them ahead of time,
 - **Riding on.** Pedal, <kbd>Space</kbd> or *Resume*. The rider walks back and gets on; the clock and the ride go on 3.5 seconds later.
 - **Others see it all**, also those who join while somebody sits.
 
+- **Every question can be minimized (#339).** Junction, rest spot, race and event cards have the same small button. It shrinks the card
+  to a pill in the status row with its name and distance or countdown; a tap opens it again. It stays small for this one only. With a
+  minimized junction the lane keys change lanes and the road picked before stays (`js/view/notices.js`).
+
 Settled without asking: with all seats taken, the next riders stand beside the bench. The map and side view show the normal pause
 with the spot's name. Nobody is asked more often because they are tired. Races, events and shared vehicles have no rest spots,
 as they have no pause. Bots don't rest. Beach Round and Forest Round have no spot: nothing there has a view like the others.

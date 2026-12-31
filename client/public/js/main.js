@@ -89,7 +89,8 @@ import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { bindConnection, canSend, mountSend } from "./view/intervalsView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines, waitingWave } from "./view/events.js";
+import { callLabel, eventBanner, eventPill, formatCountdown, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines, waitingWave } from "./view/events.js";
+import { Notice } from "./view/notices.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
@@ -1087,6 +1088,8 @@ const app = {
   /** The pause of this ride (#89), and when (the `now()` clock) its timer stopped. Null in the studio. */
   pause: null,
   pausedFrom: null,
+  /** The cards that ask something while riding; each can be minimized (#339). Made with the first ride. */
+  notices: null,
   /** The break at a rest spot this ride plans (#335). */
   restPlan: null,
   /** Per rider id: when it was first seen parked, for the animation system to come (#89). */
@@ -4246,7 +4249,8 @@ async function startRide(suggested = null) {
   app.rideStartedAt = now();
   app.pause = app.studio || app.workout ? null : new RidePause({ autoPause: Boolean(app.profile.autoPause) });
   app.restPlan = new RestPlan();
-  $("rest-call").hidden = true;
+  app.notices ??= bindNotices();
+  for (const notice of Object.values(app.notices)) notice.show(null);
   app.parkedSince = new Map();
   app.exerciseSince = new Map();
 
@@ -8004,6 +8008,12 @@ function updateLayout() {
   }
 }
 
+/** The cards that ask something, with their minimize button and pill. */
+function bindNotices() {
+  const notice = (id) => new Notice({ box: $(id), minimize: $(`${id}-minimize`), pill: $(`${id}-pill`) });
+  return { junction: notice("junction"), rest: notice("rest-call"), race: notice("race-call"), event: notice("event-call") };
+}
+
 /** Join during the countdown, leave any time before the finish. */
 function toggleRace() {
   if (app.finished) return;
@@ -8032,8 +8042,7 @@ function hasKeyboard() {
 function renderEventCall(event) {
   const keyboard = hasKeyboard();
   const banner = app.trainer instanceof HeartRateTrainer && event?.kind !== "group_ride" ? null : eventBanner(event, { keyboard });
-  $("event-call").hidden = !banner;
-  if (banner) {
+  if (app.notices.event.show(banner ? String(event.id) : null, banner ? eventPill(event) : "")) {
     $("event-call-text").textContent = banner;
     $("event-call").classList.toggle("entered", Boolean(event.entered));
     $("event-call-button").textContent = callLabel(event.entered ? "event.call.leave" : "event.call.join", { keyboard });
@@ -8086,8 +8095,9 @@ function renderRaceCall(race, me) {
   const entered = inRace(race, me, app.riderId);
   const call = $("race-call");
   $("leave-race").hidden = !entered;
-  call.hidden = race.phase !== "countdown" || app.trainer instanceof HeartRateTrainer;
-  if (call.hidden) return;
+  const asks = race.phase === "countdown" && !(app.trainer instanceof HeartRateTrainer);
+  const pill = asks ? `${entered ? "✓ " : ""}${t("events.kind.race")} · ${formatCountdown(Math.ceil(race.remaining_s))}` : "";
+  if (!app.notices.race.show(asks ? "race" : null, pill)) return;
   const others = (race.entrants ?? []).filter((id) => id !== app.riderId).length;
   call.classList.toggle("entered", entered);
   $("race-call-title").textContent = entered ? t("race.call.youreIn") : t("race.call.title", { laps: tn("panels.lap", race.laps) });
@@ -8964,23 +8974,24 @@ function switchRoute(route, named = null) {
 
 /** The roads at the junction ahead, while it's in reach (not for race or event entrants: the server locks their turns). */
 function renderJunction(race, me) {
-  const box = $("junction");
   const canTurn = app.network && !notCaptain() && !inRace(race, me, app.riderId) && !app.state?.event?.entered;
   const junction = canTurn ? junctionAhead(app.network, app.myRoad, {
     routeId: app.lastOnRoute?.routeId ?? app.route.id,
     listed: app.info?.routes,
     routesOnly: inBay(),
   }) : null;
-  app.junction = junction;
-  box.hidden = !junction;
-  if (!junction) {
-    $("junction-options").dataset.key = "";
+  const key = junction?.options.map((o) => `${o.edge}:${o.dir}`).join() ?? null;
+  const title = junction ? t("junction.title", { place: junction.place?.name ?? t("junction.place"), distance: formatLength(junction.toGo) }) : "";
+  const open = app.notices.junction.show(key, title);
+  // Minimized, the lane keys change lanes: nobody turns off without seeing it.
+  app.junction = open ? junction : null;
+  const list = $("junction-options");
+  if (!open) {
+    list.dataset.key = "";
     return;
   }
-  $("junction-title").textContent = t("junction.title", { place: junction.place?.name ?? t("junction.place"), distance: formatLength(junction.toGo) });
-  const list = $("junction-options");
+  $("junction-title").textContent = title;
   // Same roads as before: only the pick changes (rebuilding would eat taps).
-  const key = junction.options.map((o) => `${o.edge}:${o.dir}`).join();
   if (list.dataset.key === key) {
     junction.options.forEach((option, i) => list.children[i]?.setAttribute("aria-pressed", String(option.planned)));
     return;
@@ -9160,9 +9171,10 @@ function updateRestPlan(pause, me, time) {
 function renderRestCall() {
   const { offer, chosen } = app.restPlan;
   // One question at a time: a junction comes first.
-  $("rest-call").hidden = !offer || Boolean(app.junction);
-  if (!offer) return;
-  $("rest-title").textContent = t("junction.title", { place: t(`rest.spot.${offer.spot}`), distance: formatLength(offer.toGo) });
+  const asks = offer && !app.junction;
+  const title = asks ? t("junction.title", { place: t(`rest.spot.${offer.spot}`), distance: formatLength(offer.toGo) }) : "";
+  if (!app.notices.rest.show(asks ? offer.spot : null, `${chosen ? "✓ " : ""}${title}`)) return;
+  $("rest-title").textContent = title;
   $("rest-button").setAttribute("aria-pressed", String(chosen));
   $("rest-mark").textContent = chosen ? "✓" : "+";
 }

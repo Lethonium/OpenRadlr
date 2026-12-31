@@ -55,6 +55,15 @@ export function waitingWave(event) {
   return wave && wave.starts_in_s > Math.max(0, event.starts_in_s) + 1 ? wave : undefined;
 }
 
+const kindOf = (event) =>
+  event.category ? t("events.kind.raceCategory", { category: event.category }) : { race: t("events.kind.race"), group_ride: t("events.kind.groupRide"), ttt: t("events.kind.trial") }[event.kind] ?? t("events.kind.event");
+
+/** The minimized banner: the kind and the countdown, ticked once I am in. */
+export function eventPill(event) {
+  const wave = event.phase === "running" ? event.waves?.find((candidate) => candidate.category === event.category) : undefined;
+  return `${event.entered ? "✓ " : ""}${kindOf(event)} · ${formatCountdown(Math.ceil(wave?.starts_in_s ?? event.starts_in_s))}`;
+}
+
 /**
  * The lobby banner's text, and the countdown of a later wave held on the line; null otherwise.
  * @param {object | undefined} event
@@ -67,7 +76,7 @@ export function eventBanner(event, { keyboard = true } = {}) {
     return t("events.banner", { kind: t("events.category", { category: wave.category }), time: formatCountdown(Math.ceil(wave.starts_in_s)), action: t("events.youreIn") });
   }
   if (!event || event.phase !== "lobby") return null;
-  const kind = event.category ? t("events.kind.raceCategory", { category: event.category }) : { race: t("events.kind.race"), group_ride: t("events.kind.groupRide"), ttt: t("events.kind.trial") }[event.kind] ?? t("events.kind.event");
+  const kind = kindOf(event);
   const time = formatCountdown(event.starts_in_s);
   if (event.team) {
     const action = `${event.team.code} · ${event.team.riders.length}/${event.nth}`;

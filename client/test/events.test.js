@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callLabel, eventBanner, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine, waitingWave } from "../public/js/view/events.js";
+import { callLabel, eventBanner, eventPill, eventResultRows, eventRideName, eventRows, formatCountdown, groupGapLine, renderEventList, sharingLine, waitingWave } from "../public/js/view/events.js";
 import { fakeDoc, fakeEl } from "./fakeDom.js";
 
 test("formats countdowns", () => {
@@ -67,6 +67,14 @@ test("banner shows the lobby", () => {
   assert.equal(eventBanner({ ...base, entered: true }), "Group ride starts in 9:12 · you're in");
   assert.equal(eventBanner({ ...base, phase: "running" }), null);
   assert.equal(eventBanner(undefined), null);
+});
+
+test("a minimized event keeps its kind and countdown, with a tick once I am in", () => {
+  const base = { id: 5, kind: "group_ride", phase: "lobby", starts_in_s: 552, entered: false };
+  assert.equal(eventPill(base), "Group ride · 9:12");
+  assert.equal(eventPill({ ...base, entered: true }), "✓ Group ride · 9:12");
+  const later = { ...base, kind: "race", phase: "running", starts_in_s: -10, entered: true, category: "B", waves: [{ category: "B", starts_in_s: 19.2 }] };
+  assert.match(eventPill(later), /^✓ .*B.* · 0:20$/);
 });
 
 test("on a touch screen the banner has no key to press (its button joins)", () => {

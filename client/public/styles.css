@@ -4179,13 +4179,59 @@ body.riding {
   top: 140px;
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  place-items: center;
   gap: 8px;
   padding: 10px 12px;
   max-width: calc(100vw - 32px);
   z-index: 2;
+}
+
+.junction-title,
+.junction-hint {
+  grid-column: 1 / -1;
+}
+
+/* Shrinks a notice to its pill in the status row (view/notices.js). */
+.notice-minimize {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--hud-muted);
+}
+
+.notice-minimize:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--hud-text);
+}
+
+.notice-minimize svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.notice-pill {
+  position: relative;
+  border-color: var(--accent);
+  color: var(--hud-text);
+  font-family: inherit;
+}
+
+/* The pill is flat; the finger gets 44px. */
+.notice-pill::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
 }
 
 .junction-title {
@@ -6732,6 +6778,10 @@ body.working-out #paddles {
   }
 
   .hud-notices .race-call {
+    gap: 6px;
+    padding: 4px 4px 4px 12px;
+    font-size: 14px;
+    line-height: 1.25;
     white-space: normal;
   }
 }
@@ -6893,7 +6943,7 @@ body.working-out #paddles {
 }
 
 @media (max-width: 760px) and (orientation: portrait) {
-  .hud-notices:has(.junction:not([hidden])) {
+  .hud-notices:has(:is(.junction, .race-call):not([hidden])) {
     left: var(--gap);
     right: var(--gap);
   }
@@ -6914,7 +6964,7 @@ body.working-out #paddles {
 
 /* Leave space for the simulator buttons beside the notices on short phones. */
 @media (max-height: 700px) and (orientation: portrait) {
-  .ride:has(#sim-stepper:not([hidden])) .hud-notices:has(.junction:not([hidden])) {
+  .ride:has(#sim-stepper:not([hidden])) .hud-notices:has(:is(.junction, .race-call):not([hidden])) {
     right: calc(var(--gap) + 64px + var(--hud-row-gap));
   }
 }
@@ -6934,11 +6984,11 @@ body.working-out #paddles {
 
 @media (max-height: 500px) and (orientation: landscape) {
   .hud .junction {
-    flex-direction: row;
+    grid-template-columns: minmax(0, 92px) 1fr auto;
   }
 
   .junction-title {
-    flex: 0 1 92px;
+    grid-column: auto;
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -6950,11 +7000,11 @@ body.working-out #paddles {
 
   /* Side panels leave only a narrow column in the training and race layouts. */
   .ride:is([data-layout="training"], [data-layout="race"]) .junction {
-    flex-direction: column;
+    grid-template-columns: 1fr auto;
   }
 
   .ride:is([data-layout="training"], [data-layout="race"]) .junction-title {
-    flex: none;
+    grid-column: 1 / -1;
   }
 
   .ride:is([data-layout="training"], [data-layout="race"]) .junction-option {

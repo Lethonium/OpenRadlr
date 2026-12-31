@@ -831,6 +831,8 @@ export default {
   "race.running": "{name} · running",
   "ride.paused": "Paused · {time}",
   "ride.pedalToResume": " · pedal to resume",
+  "notice.minimize": "Minimize",
+  "notice.open": "Show again",
   "rest.take": "Take a break",
   "rest.what": "Stretch and sit down for a while",
   "rest.hint": "B to choose",
