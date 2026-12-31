@@ -15,8 +15,8 @@ const handshake = {
     type: "join",
     name,
     weight_kg: weightKg,
-    // The valley world then also lists the spin studio's riders; in the bay there are people on foot.
-    features: isBayRoute(routeId) ? ["studio_riders", "walkers"] : ["studio_riders"],
+    // The valley world then also lists the spin studio's riders; in the bay there are people on foot and a ferry.
+    features: isBayRoute(routeId) ? ["studio_riders", "walkers", "ferry"] : ["studio_riders"],
     // A rider can turn off sharing power and cadence with other apps, also on a resumed ride.
     ...(shareEffort === false ? { share_effort: false } : {}),
     ...(publicKey ? { public_key: publicKey } : {}),

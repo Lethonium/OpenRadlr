@@ -290,6 +290,7 @@ mod tests {
             cadence: None,
             parked: false,
             rest: None,
+            ferry: None,
             exercise: None,
             app: None,
             side: None,
@@ -333,6 +334,7 @@ mod tests {
             },
             event: None,
             vehicle: None,
+            ferry: None,
         }
     }
 

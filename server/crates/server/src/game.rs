@@ -25,6 +25,7 @@ use crate::vehicle_codes::VehicleCodes;
 use openradlr_sim::bot::human_level_wkg;
 use openradlr_sim::category::Category;
 use openradlr_sim::events::Events;
+use openradlr_sim::ferry::into_round;
 use openradlr_sim::vehicle::VehicleKind;
 use openradlr_sim::world::{VehicleChange, WorldError};
 use openradlr_sim::{RiderId, RouteIndex, World, WorldEvent};
@@ -262,6 +263,8 @@ pub struct GameCore {
     tick: u64,
     /// Scheduled events and the wall clock (Unix seconds) they run on.
     events: Option<(Events, fn() -> f64)>,
+    /// The wall clock (Unix seconds) that the ferries run on.
+    ferry_clock: Option<fn() -> f64>,
     /// Community totals (#65): what humans ride here, by device.
     stats: DistanceStats,
     /// Boarding codes of all worlds (private and empty unless shared).
@@ -363,6 +366,7 @@ impl GameCore {
             clients: HashMap::new(),
             tick: 0,
             events: None,
+            ferry_clock: None,
             stats: DistanceStats::default(),
             codes: VehicleCodes::new(),
             attachments: Attachments::new(settings.grace_s, ResumeTokens::new(), world_id.clone()),
@@ -416,6 +420,19 @@ impl GameCore {
     pub fn with_stats(mut self, stats: DistanceStats) -> Self {
         self.stats = stats;
         self
+    }
+
+    /// Runs the map's ferries on `wall_clock` (Unix seconds).
+    pub fn with_ferry_clock(mut self, wall_clock: fn() -> f64) -> Self {
+        self.ferry_clock = Some(wall_clock);
+        self.set_ferry_time();
+        self
+    }
+
+    fn set_ferry_time(&mut self) {
+        if let Some(clock) = self.ferry_clock {
+            self.world.set_ferry_time(into_round(clock()));
+        }
     }
 
     /// Runs scheduled `events` on `wall_clock` (Unix seconds).
@@ -500,6 +517,7 @@ impl GameCore {
             route_riders,
             event,
             vehicle,
+            ferry,
         } = state
         else {
             return state;
@@ -516,6 +534,7 @@ impl GameCore {
             route_riders,
             event,
             vehicle,
+            ferry,
         }
     }
 
@@ -539,6 +558,7 @@ impl GameCore {
             mut route_riders,
             event,
             vehicle,
+            ferry,
         } = state
         else {
             return state;
@@ -571,6 +591,7 @@ impl GameCore {
             route_riders,
             event,
             vehicle,
+            ferry,
         }
     }
 
@@ -1023,13 +1044,12 @@ impl GameCore {
             Some(spot) => self.world.park_at(rider_id, spot),
             None => self.world.park(rider_id),
         };
-        if let Err(WorldError::PauseRejected) = result {
-            self.reply_error(
-                rider_id,
-                "pause_rejected",
-                "you can't pause in a race, event or vehicle",
-            );
-        }
+        let refused = match result {
+            Err(WorldError::PauseRejected) => "you can't pause in a race, event or vehicle",
+            Err(WorldError::OnBoard) => "you can ride on once the ferry is there",
+            _ => return,
+        };
+        self.reply_error(rider_id, "pause_rejected", refused);
     }
 
     /// Sends the rider a fresh state now (after their vehicle changed).
@@ -1257,6 +1277,7 @@ impl GameCore {
     /// resistance updates.
     pub fn tick(&mut self) {
         let dt = self.settings.tick_seconds();
+        self.set_ferry_time();
         self.world.tick(dt);
         // Bots are not clients, so only humans count.
         for (&rider_id, client) in &mut self.clients {
@@ -1449,6 +1470,11 @@ impl GameCore {
         if let Some(walker) = self.walkers.remove(&walker_id) {
             self.walkers_gone.insert(walker_id, (walker.name, self.clock_s()));
         }
+    }
+
+    /// The rider's app knows the ferry, so they may turn onto its piers.
+    pub fn allow_ferry(&mut self, rider_id: RiderId) {
+        self.world.allow_ferry(rider_id);
     }
 
     pub fn set_walker_view(&mut self, rider_id: RiderId) {
@@ -1749,6 +1775,10 @@ impl Game for GameCore {
 
     fn set_walker_view(&mut self, rider_id: RiderId) {
         GameCore::set_walker_view(self, rider_id);
+    }
+
+    fn allow_ferry(&mut self, rider_id: RiderId) {
+        GameCore::allow_ferry(self, rider_id);
     }
 
     fn remote(&mut self, event: RemoteEvent) {

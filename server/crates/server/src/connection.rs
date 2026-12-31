@@ -179,6 +179,11 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                     {
                                         break;
                                     }
+                                    if features.iter().any(|f| f == "ferry")
+                                        && world.send(Command::AllowFerry { rider_id: joined.rider_id }).await.is_err()
+                                    {
+                                        break;
+                                    }
                                     session.joined(joined.rider_id, device, now());
                                     if let Some(key) = &screen_key {
                                         *lock_host(&host) = Some(state.screens.host(key, joined.rider_id, name.clone()));
@@ -241,6 +246,11 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                 }
                                 if features.iter().any(|f| f == "walkers")
                                     && world.send(Command::SetWalkerView { rider_id }).await.is_err()
+                                {
+                                    break;
+                                }
+                                if features.iter().any(|f| f == "ferry")
+                                    && world.send(Command::AllowFerry { rider_id }).await.is_err()
                                 {
                                     break;
                                 }

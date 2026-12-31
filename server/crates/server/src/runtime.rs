@@ -149,6 +149,8 @@ pub trait Game: Send + 'static {
     }
     /// Sends this rider the walkers of the world.
     fn set_walker_view(&mut self, _rider_id: RiderId) {}
+    /// Lets this rider take the ferry.
+    fn allow_ferry(&mut self, _rider_id: RiderId) {}
     fn chat(&mut self, rider_id: RiderId, text: &str);
     /// A cheer for one other rider (#260), told to that rider only.
     fn cheer(&mut self, rider_id: RiderId, cheered_id: RiderId);
@@ -308,6 +310,9 @@ pub enum Command {
         walker_id: u64,
     },
     SetWalkerView {
+        rider_id: RiderId,
+    },
+    AllowFerry {
         rider_id: RiderId,
     },
 }
@@ -662,5 +667,6 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             tracing::info!(walker_id, "walker left");
         }
         Command::SetWalkerView { rider_id } => core.set_walker_view(rider_id),
+        Command::AllowFerry { rider_id } => core.allow_ferry(rider_id),
     }
 }

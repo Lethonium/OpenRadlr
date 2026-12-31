@@ -106,7 +106,8 @@ pub enum ClientMessage {
         #[serde(default = "default_true")]
         share_effort: bool,
         /// Optional extras the client wants; `"studio_riders"` shows the spin studio's riders
-        /// on the road. Unknown entries are ignored.
+        /// on the road, `"walkers"` the people on foot, and `"ferry"` lets the rider take the
+        /// ferry (#337). Unknown entries are ignored.
         #[serde(default)]
         features: Vec<String>,
         buddy: Option<BuddyHint>,
@@ -444,6 +445,9 @@ pub enum ServerMessage {
         /// The viewer's own vehicle, while they sit in one.
         #[serde(skip_serializing_if = "Option::is_none")]
         vehicle: Option<VehicleState>,
+        /// Seconds into the ferries' round (#337); left out on a map without any.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        ferry: Option<f64>,
     },
     /// The spin studio's counterpart of `State`, for the rider's room only.
     StudioState {
@@ -542,6 +546,19 @@ pub struct VehicleSeatState {
 pub struct RestJson {
     pub spot: String,
     pub seat: u8,
+}
+
+/// A rider on the ferry (#337).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FerryJson {
+    /// Their place on the pier and on deck, counted from 0.
+    pub place: u8,
+    /// The boat they are on; left out on a pier.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boat: Option<u8>,
+    /// Landed, and not ridden off yet.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ashore: bool,
 }
 
 /// Where a rider sits, on the rider's own state.
@@ -745,6 +762,9 @@ pub struct RiderState {
     /// The rest spot of the break and the seat there (#335); left out otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rest: Option<RestJson>,
+    /// On the ferry (#337), from waiting on the pier until riding off; left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ferry: Option<FerryJson>,
     /// The exercise a workout rider does now (#77); left out at rest.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exercise: Option<Exercise>,
@@ -804,6 +824,7 @@ impl RiderState {
             cadence: r.cadence.map(f64::round),
             parked: false,
             rest: None,
+            ferry: None,
             exercise: None,
             app: Some(r.app.clone()),
             side: None,
@@ -837,6 +858,7 @@ impl RiderState {
             cadence: s.cadence.map(f64::round),
             parked: false,
             rest: None,
+            ferry: None,
             exercise: None,
             app: None,
             side: None,
@@ -1225,6 +1247,8 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
         Controller::Bot(brain) => Some(brain),
         Controller::Human { .. } => None,
     };
+    // At sea there is no road under them.
+    let at_sea = r.ferry.is_some_and(|ferry| ferry.boat.is_some());
     RiderState {
         id: r.id,
         name: r.name.clone(),
@@ -1232,7 +1256,7 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
         is_buddy: viewer.is_some_and(|id| world.buddy_owner(r.id) == Some(id)),
         route: r.off_route.is_none().then(|| route.id().to_owned()),
         distance: round2(r.position),
-        road: world.road_of(r).map(|road| RoadState {
+        road: world.road_of(r).filter(|_| !at_sea).map(|road| RoadState {
             edge: road.edge.to_owned(),
             dir: road.dir,
             offset: round2(road.offset),
@@ -1259,6 +1283,11 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
         cadence: seat.map(|_| r.cadence.unwrap_or(if r.power > 0.0 { 85.0 } else { 0.0 }).round()),
         parked: r.parked,
         rest: r.rest.clone().map(|Rest { spot, seat }| RestJson { spot, seat }),
+        ferry: r.ferry.map(|ferry| FerryJson {
+            place: ferry.place,
+            boat: ferry.boat,
+            ashore: ferry.ashore,
+        }),
         exercise: tags.exercise,
         app: None,
         side: tags.side,
@@ -1337,6 +1366,7 @@ pub fn state_message(
         },
         event,
         vehicle: own_vehicle.map(|v| vehicle_state(world, v)),
+        ferry: world.ferry_time().map(round1),
     })
 }
 
@@ -1368,6 +1398,7 @@ pub fn spectator_state(
         },
         event: None,
         vehicle: None,
+        ferry: world.ferry_time().map(round1),
     }
 }
 
@@ -1721,6 +1752,7 @@ mod tests {
             cadence,
             parked: false,
             rest: None,
+            ferry: None,
             exercise: None,
             app: None,
             side: None,
@@ -1880,6 +1912,7 @@ mod tests {
                     None,
                 ],
             }),
+            ferry: None,
         }
         .to_json();
         assert!(json.contains(r#""vehicle":{"id":3,"code":"ABC234","kind":"tandem","captain":1,"bots":true,"seats":[{"rider_id":1,"name":"Anna","is_bot":false,"power":200.0,"share":0.5},null]}"#));
@@ -1915,6 +1948,7 @@ mod tests {
             },
             event: None,
             vehicle: None,
+            ferry: None,
         }
         .to_json();
         assert!(!json.contains("vehicle"));
@@ -1999,6 +2033,7 @@ mod tests {
             },
             event: None,
             vehicle: None,
+            ferry: None,
         }
         .to_json();
         assert_eq!(
@@ -2072,6 +2107,7 @@ mod tests {
             },
             event: None,
             vehicle: None,
+            ferry: None,
         }
         .to_json();
         assert!(!json.contains("event"));

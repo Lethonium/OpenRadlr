@@ -310,6 +310,13 @@ test("join sends the studio_riders feature", () => {
   assert.deepEqual(ClientMessages.join({ name: "Anna", weightKg: 70 }).features, ["studio_riders"]);
 });
 
+test("on the bay islands a join asks for people on foot and the ferry too", () => {
+  for (const routeId of ["bay", "island-hopping"]) {
+    assert.deepEqual(ClientMessages.join({ name: "Anna", weightKg: 70, routeId }).features, ["studio_riders", "walkers", "ferry"]);
+  }
+  assert.deepEqual(ClientMessages.join({ name: "Anna", weightKg: 70, routeId: "rolling-hills" }).features, ["studio_riders"]);
+});
+
 test("a join carries only the rider's positive tan step", () => {
   for (const tan of [3, 0, -1, 5, 1.5]) {
     const { connection, socket } = connectionWithSocket();
