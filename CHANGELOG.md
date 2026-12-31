@@ -5,6 +5,27 @@ Conventional Commit titles of the pull requests merged since the last one
 (see [docs/releases.md](docs/releases.md)). Don't edit it by hand; a clear PR
 title is the release note.
 
+## [0.7.0](https://github.com/Lethonium/OpenRadlr/compare/v0.6.0...v0.7.0) (2026-12-31)
+
+
+### Features
+
+* **client:** Keep your workout in a small window on top of a film ([#295](https://github.com/Lethonium/OpenRadlr/issues/295)) ([423aa5c](https://github.com/Lethonium/OpenRadlr/commit/423aa5c13cece5fbb40decd71da7c9dc90fba247))
+* **client:** Show the workout's blocks and total time left in the small window ([#325](https://github.com/Lethonium/OpenRadlr/issues/325)) ([b6cbc3c](https://github.com/Lethonium/OpenRadlr/commit/b6cbc3ca471085f6c7066c7a3e7d17909f42aaea))
+* Move and zoom the Bay Islands map on foot, and tap a dot for the name ([#329](https://github.com/Lethonium/OpenRadlr/issues/329)) ([92fec51](https://github.com/Lethonium/OpenRadlr/commit/92fec511c6069ac66083c1f1957c2d1bc69ee63f))
+* Ride around a new bay, or explore it on foot and by boat without a trainer ([#300](https://github.com/Lethonium/OpenRadlr/issues/300)) ([34306e8](https://github.com/Lethonium/OpenRadlr/commit/34306e8f2003c53ecad041956f3d587ea57ff018))
+* Ride through the port, round the summit and round the bay's islet instead of turning on the spot ([#334](https://github.com/Lethonium/OpenRadlr/issues/334)) ([ba4125c](https://github.com/Lethonium/OpenRadlr/commit/ba4125c2077950d3b80b7641d2faa3e414cc4abf))
+* Show how many people explore the islands without a trainer, and count their kilometres ([#318](https://github.com/Lethonium/OpenRadlr/issues/318)) ([044b7cc](https://github.com/Lethonium/OpenRadlr/commit/044b7ccc3011a37fa915434417591f0418259df2))
+* Tell real riders from bots on the Bay Islands walk, and see every island on its map ([#326](https://github.com/Lethonium/OpenRadlr/issues/326)) ([3d7dc37](https://github.com/Lethonium/OpenRadlr/commit/3d7dc3711bd96b0d02f9b572bcec53d24075c94b))
+
+
+### Bug Fixes
+
+* Keep the walking screen's title card clear of the buttons on narrow phones ([#322](https://github.com/Lethonium/OpenRadlr/issues/322)) ([8692412](https://github.com/Lethonium/OpenRadlr/commit/869241234fec1cb9fd80fbc1ba6efbb0f278fd99))
+* Line up the walking screen on phones and keep its stick under the thumb ([#321](https://github.com/Lethonium/OpenRadlr/issues/321)) ([6e4fff6](https://github.com/Lethonium/OpenRadlr/commit/6e4fff6e2ddbaf18515173e802427085018b5e01))
+* Name the phone paddles when no trainer is connected, and keep the walk's title card free on small phones ([#324](https://github.com/Lethonium/OpenRadlr/issues/324)) ([92f0775](https://github.com/Lethonium/OpenRadlr/commit/92f0775a708bd7582ae618b38693d9fa7bd69f1a))
+* See the road ahead in My view on the Bay Islands, with lamps off the path and more room between lanes ([#332](https://github.com/Lethonium/OpenRadlr/issues/332)) ([a5d52ca](https://github.com/Lethonium/OpenRadlr/commit/a5d52ca6aa5d7b710bb0bb0ca9735e1a6ff5abf4))
+
 ## [0.6.0](https://github.com/Lethonium/OpenRadlr/compare/v0.5.0...v0.6.0) (2026-12-29)
 
 
