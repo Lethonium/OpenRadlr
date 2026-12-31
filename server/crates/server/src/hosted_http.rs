@@ -16,6 +16,7 @@ use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{Extensions, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use openradlr_sim::schedule::Phase;
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 
@@ -52,19 +53,26 @@ fn error(status: StatusCode, code: &str, detail: serde_json::Value) -> Response 
     (status, Json(serde_json::json!({ "code": code, "detail": detail }))).into_response()
 }
 
+/// The phase a friend sees: the schedule's, but past its planned start an event may still wait in the
+/// lobby (`live`, the world's own phase) for another race.
+fn phase_name(scheduled: Option<Phase>, live: Option<&str>) -> &'static str {
+    match scheduled {
+        Some(Phase::Running) if live != Some("lobby") => "running",
+        Some(Phase::Lobby | Phase::Running) => "lobby",
+        _ => "upcoming",
+    }
+}
+
 fn wire(state: &AppState, event: HostedEvent, now_s: f64) -> HostedEventWire {
-    use openradlr_sim::schedule::Phase;
     let id = event.id();
-    let entrants = state
+    let live = state
         .worlds
         .get(Some(&event.route_id))
-        .and_then(|world| world.game.events().into_iter().find(|e| e.id == id))
-        .map_or(0, |e| e.entrants);
-    let phase = match event.schedule().at(now_s).map(|o| o.phase) {
-        Some(Phase::Lobby) => "lobby",
-        Some(Phase::Running) => "running",
-        _ => "upcoming",
-    };
+        .and_then(|world| world.game.events().into_iter().find(|e| e.id == id));
+    let phase = phase_name(
+        event.schedule().at(now_s).map(|o| o.phase),
+        live.as_ref().map(|e| e.phase.as_str()),
+    );
     HostedEventWire {
         code: event.code,
         host: event.host,
@@ -78,7 +86,7 @@ fn wire(state: &AppState, event: HostedEvent, now_s: f64) -> HostedEventWire {
             lobby_opens_at_s: event.starts_at_s - event.lobby_s,
             starts_at_s: event.starts_at_s,
             phase: phase.into(),
-            entrants,
+            entrants: live.map_or(0, |e| e.entrants),
             nth: None,
             unlisted: true,
         },
@@ -152,5 +160,19 @@ pub async fn cancel(State(state): State<AppState>, headers: HeaderMap, Path(code
             StatusCode::NO_CONTENT.into_response()
         }
         None => error(StatusCode::NOT_FOUND, "unknown_event", serde_json::Value::Null),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_race_that_waits_past_its_start_is_still_in_the_lobby() {
+        assert_eq!(phase_name(Some(Phase::Running), Some("lobby")), "lobby");
+        assert_eq!(phase_name(Some(Phase::Running), Some("running")), "running");
+        assert_eq!(phase_name(Some(Phase::Running), None), "running");
+        assert_eq!(phase_name(Some(Phase::Lobby), None), "lobby");
+        assert_eq!(phase_name(Some(Phase::Upcoming), None), "upcoming");
     }
 }

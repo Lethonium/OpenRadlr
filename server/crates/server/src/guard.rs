@@ -134,6 +134,14 @@ pub fn client_ip(peer: Option<SocketAddr>, forwarded_for: Option<&str>, trust_pr
     peer.map(|addr| addr.ip())
 }
 
+/// What counts as one connection for a limit per address: an IPv6 connection usually has a whole /64.
+pub fn one_connection(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(ip) => std::net::Ipv6Addr::from_bits(ip.to_bits() & !u128::from(u64::MAX)).into(),
+        v4 => v4,
+    }
+}
+
 /// True if a WebSocket `Origin` may connect. An empty allow-list allows every
 /// origin (the default); otherwise the origin must match one entry exactly,
 /// e.g. `https://ride.example.com`.

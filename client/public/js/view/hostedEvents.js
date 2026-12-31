@@ -35,7 +35,7 @@ export function hostedRows(events, { nowS, nowMs = Date.now(), routes, canRace =
       const running = event.phase === "running";
       const inS = event.starts_at_s - nowS;
       const start = startLabel(event.starts_at_s, { skewS, locale, timeZone });
-      const countdown = running ? t("events.running") : inS < DAY_S ? t("events.in", { time: formatCountdown(inS) }) : "";
+      const countdown = running ? t("events.running") : inS > 0 && inS < DAY_S ? t("events.in", { time: formatCountdown(inS) }) : "";
       const entered = event.id === enteredId;
       return {
         id: event.id,
@@ -199,7 +199,9 @@ export function createHostDialog({ els, stack, routes, skewS, host, onHosted, no
       showError("");
       remove = stack.push({ close });
       els.root.hidden = false;
-      els.cancel.focus();
+      // On a small phone the sheet scrolls: it opens at its top, though Cancel is at its end.
+      els.cancel.focus({ preventScroll: true });
+      els.form.scrollTop = 0;
     },
     get isOpen() {
       return remove !== null;

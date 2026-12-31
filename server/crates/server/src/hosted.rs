@@ -7,7 +7,7 @@
 
 use crate::events_file::EntryKind;
 use crate::game::{sanitise_chat, sanitise_name};
-use crate::guard::TokenBucket;
+use crate::guard::{one_connection, TokenBucket};
 use crate::secure_random::{random_bytes, random_token};
 use crate::session_store::hash_id;
 use openradlr_sim::events::{EventDef, EventKind, EventLength};
@@ -338,7 +338,7 @@ impl HostedEvents {
             hosts.clear();
         }
         hosts
-            .entry(from)
+            .entry(from.map(one_connection))
             .or_insert_with(|| TokenBucket::new(HOST_BURST, 1.0 / HOST_INTERVAL_S))
             .allow(now_s)
     }
@@ -534,6 +534,19 @@ mod tests {
         let next = ride(16.0 * HOUR);
         assert_eq!(hosted.host(&next, from, 0.0), Err(HostError::TooMany));
         assert!(hosted.host(&next, Some("203.0.113.10".parse().unwrap()), 0.0).is_ok());
+    }
+
+    #[test]
+    fn one_ipv6_connection_counts_as_one_address() {
+        let hosted = hosted();
+        let from = |last: i32| Some(format!("2001:db8:1:2::{last}").parse().unwrap());
+        for i in 1..=5 {
+            hosted.host(&ride(f64::from(i) * 2.0 * HOUR), from(i), 0.0).unwrap();
+        }
+        let next = ride(16.0 * HOUR);
+        assert_eq!(hosted.host(&next, from(6), 0.0), Err(HostError::TooMany));
+        let neighbour = Some("2001:db8:1:3::1".parse().unwrap());
+        assert!(hosted.host(&next, neighbour, 0.0).is_ok());
     }
 
     #[test]

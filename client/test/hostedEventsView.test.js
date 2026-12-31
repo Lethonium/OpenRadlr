@@ -12,6 +12,12 @@ const event = (patch = {}) => ({
 });
 const row = (patch, context = {}) => hostedRows([event(patch)], { nowS: NOW_S, nowMs: NOW_S * 1000, routes, locale: "en-GB", timeZone: "UTC", ...context })[0];
 
+test("a race that still waits after its planned start can be joined, with no countdown", () => {
+  const late = row({ kind: "race", phase: "lobby", starts_at_s: NOW_S - 60 });
+  assert.equal(late.joinable, true);
+  assert.doesNotMatch(late.detail, /\(/);
+});
+
 test("a row says what, where, when, how far and who hosts it", () => {
   assert.equal(row().detail, "Group ride · Rolling Hills · Thu 24 Dec, 18:30 (in 1:30:00) · 20.0 km · hosted by Anna");
 });
@@ -101,6 +107,13 @@ test("the sheet sends the picked route, 20 km and the start on the server's cloc
   await submit();
   assert.deepEqual(sent, [{ kind: "group_ride", route_id: "coast", distance_m: 20_000, starts_at_s: NOW_S + 3610 }]);
   assert.deepEqual([hosted, sheet.isOpen], [["event"], false]);
+});
+
+test("the sheet opens at its top, also after it was scrolled", () => {
+  const { els, sheet } = dialog(async () => "event");
+  els.form.scrollTop = 300;
+  sheet.open("hills");
+  assert.equal(els.form.scrollTop, 0);
 });
 
 test("a refusal keeps the sheet open and says why", async () => {

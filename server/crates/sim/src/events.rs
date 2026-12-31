@@ -1130,10 +1130,9 @@ impl Events {
             .zip(&self.active)
             .filter_map(|(def, active)| {
                 let occurrence = def.schedule.at(now_s)?;
-                let entrants = active
-                    .as_ref()
-                    .filter(|a| a.index == occurrence.index)
-                    .map_or(0, |a| a.humans().count());
+                let live = active.as_ref().filter(|a| a.index == occurrence.index);
+                // A race riders host can wait past its planned start (`waits`): still open to latecomers.
+                let waiting = live.is_some_and(|a| a.stage == Stage::Lobby);
                 Some(EventInfo {
                     id: def.id.clone(),
                     name: def.name.clone(),
@@ -1141,8 +1140,8 @@ impl Events {
                     route: def.route,
                     lobby_opens_at_s: occurrence.lobby_opens_at_s,
                     starts_at_s: occurrence.starts_at_s,
-                    phase: occurrence.phase,
-                    entrants,
+                    phase: if waiting { Phase::Lobby } else { occurrence.phase },
+                    entrants: live.map_or(0, |a| a.humans().count()),
                     unlisted: self.unlisted.contains(&def.id),
                 })
             })
@@ -2123,6 +2122,11 @@ mod tests {
         assert_eq!(
             rig.events.view_for(&rig.world, guest, rig.now).unwrap().phase,
             Phase::Lobby
+        );
+        assert_eq!(
+            rig.events.infos(rig.now)[0].phase,
+            Phase::Lobby,
+            "latecomers can still join"
         );
         rig.world.leave_race(onlooker);
         rig.tick(&[]);

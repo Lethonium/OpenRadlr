@@ -75,7 +75,7 @@ name. You get a link to send to your friends. No account is needed.
   server with a single route.
 
 Limits: 5–100 km, from a minute to 28 days ahead, 40 characters for the name, five rides at once per
-address and then one every ten minutes, 500 on the server.
+address (for IPv6 per /64, as one connection has) and then one every ten minutes, 500 on the server.
 
 ## Team time trials
 
