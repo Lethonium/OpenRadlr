@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { ROAD_HALF, TURNS } from "../../public/bay/src/island/roads.js";
+import { ROAD_HALF } from "../../public/bay/src/island/roads.js";
 import { islandShape } from "../../public/bay/src/island/shape.js";
 import { HALF_WIDTH } from "../../public/bay/src/worlds/crossing/bridge.js";
 import { CLIMB_LOOP } from "../../public/js/bay/climbLoop.js";
@@ -35,9 +35,9 @@ test("each point of the climb's route lies on its way", () => {
 
 test("up and down pass each other on the lane", () => {
   for (let i = 1; i <= 20; i++) {
-    const s = (CLIMB_LOOP.top * i) / 22;
+    const s = CLIMB_LOOP.gate + ((CLIMB_LOOP.turnsOff - CLIMB_LOOP.gate) * i) / 22;
     for (const lane of [0, 1]) {
-      const [up, down] = [standing(climb, s, lane), standing(climb, climb.length - s, lane)];
+      const [up, down] = [standing(climb, s, lane), standing(climb, CLIMB_LOOP.home + CLIMB_LOOP.gate - s, lane)];
       const between = Math.hypot(up.x - down.x, up.z - down.z);
       assert.ok(between > 1.2 && between < 3, `${between} m between them at ${s}`);
       for (const rider of [up, down]) assert.ok(Math.hypot(rider.x - (up.x + down.x) / 2, rider.z - (up.z + down.z) / 2) + 0.3 < ROAD_HALF);
@@ -45,16 +45,27 @@ test("up and down pass each other on the lane", () => {
   }
 });
 
-test("whoever turns round stays on the level place", () => {
-  for (const turn of TURNS) {
-    let on = 0;
-    for (let s = 0; s < climb.length; s++) {
-      const { x, z, y } = standing(climb, s, 1);
-      if (Math.hypot(x - turn.x, z - turn.z) > 14) continue;
-      on++;
-      assert.ok(Math.abs(y - turn.y) < 0.4 && Math.abs(islandShape(x, z) - turn.y) < 0.4, `${y} at ${s}`);
+test("two riders side by side fit next to each other, and beside those who come towards them", () => {
+  for (const id of ["bay", "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"]) {
+    const way = wayOf(id);
+    for (let s = 0; s < way.length; s += 25) {
+      const [inner, outer] = [way.aside(0, s), way.aside(1, s)];
+      assert.ok(outer - inner >= 0.55, `${id}: ${(outer - inner).toFixed(2)} m between the lanes at ${s} m`);
+      assert.ok(2 * inner >= 0.7, `${id}: ${(2 * inner).toFixed(2)} m between the directions at ${s} m`);
     }
-    assert.ok(on > 30);
+  }
+});
+
+test("the outer lane stays between the rails of a boardwalk and the parapets of the stone bridge", () => {
+  const bay = wayOf("bay");
+  for (let s = 0; s < bay.length; s++) if (bay.placeAt(s).kind !== "path") assert.ok(bay.aside(1, s) + 0.33 <= 1.3, `${s}`);
+});
+
+test("round the port and the summit the wheels stay on the ground", () => {
+  const { gate, home, top, left } = CLIMB_LOOP;
+  for (const [from, to] of [[home, climb.length - 45], [30, gate], [top, left]]) for (let s = from; s < to; s++) for (const lane of [0, 1]) {
+    const { x, z, y } = standing(climb, s, lane);
+    assert.ok(Math.abs(y - islandShape(x, z)) < 0.15, `${y - islandShape(x, z)} m over it at ${s}`);
   }
 });
 

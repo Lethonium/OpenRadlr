@@ -1,7 +1,7 @@
 // Data behind the ground of the bay: heights without the cave, masks for the baked pictures, the coastline, and the ground tiles in four levels.
 import * as THREE from '../../../lib/three.module.min.js';
 import { makeNoise, smoothstep, clamp, lerp } from '../../core/noise.js';
-import { GRID } from '../../island/grid.js'; import { SEA_BED } from '../../island/sketch.js'; import { LANES, nearRoad, trodden } from '../../island/roads.js'; import * as L from './layout.js'; import { openShape } from './ground.js';
+import { GRID } from '../../island/grid.js'; import { SEA_BED } from '../../island/sketch.js'; import { LANES, nearRoad, trodden } from '../../island/roads.js'; import * as L from './layout.js'; import { openShape } from './ground.js'; import { bareAt, GROUND_LINE } from './rideLine.js';
 export const SPAN = L.HALF * 2, N = makeNoise(911);
 export const BED = new THREE.Vector3(0.30, 0.92, 0.25).normalize(); // the tan limestone lies in beds that dip this way everywhere
 const H0 = -L.HALF;
@@ -21,7 +21,8 @@ export function maskTextures(D) {
   const M = L.HALF, m = new Uint8Array(M * M * 4), step = SPAN / M; for (let j = 0, k = 0; j < M; j++) for (let i = 0; i < M; i++, k += 4) { const x = H0 + (i + 0.5) * step, z = H0 + (j + 0.5) * step, y = D.at(x, z); m[k] = x < -120 && x > -330 && z > -60 && z < 130 ? 255 * L.sandy(x, z) : 0; m[k + 1] = y > 1 ? 255 * L.wood(x, z, y) : 0; m[k + 2] = y < 0 ? 255 * L.seagrass(x, z) : 0; m[k + 3] = 255 * (1 - karstAt(x, z)); }
   const mask = new THREE.DataTexture(m, M, M, THREE.RGBAFormat); mask.minFilter = mask.magFilter = THREE.LinearFilter; mask.needsUpdate = true;
   const P = 2048, p = new Uint8Array(P * P * 2), px = SPAN / P, seen = new Uint8Array(P * P), dot = (cx, cz, r, f) => { const a = Math.round((cx - H0) / px), b = Math.round((cz - H0) / px), n = Math.ceil(r / px); for (let j = Math.max(0, b - n); j <= Math.min(P - 1, b + n); j++) for (let i = Math.max(0, a - n); i <= Math.min(P - 1, a + n); i++) f(j * P + i, H0 + (i + 0.5) * px, H0 + (j + 0.5) * px); };
-  for (const { p: q } of L.PATHS) for (let k = 1; k < q.length; k++) { const [ax, az] = q[k - 1], [bx, bz] = q[k], l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 2.5); for (let s = 0; s <= n; s++) dot(ax + (bx - ax) * s / n, az + (bz - az) * s / n, 3.6, (o, x, z) => { if (!seen[o]) { seen[o] = 1; p[o * 2] = 255 * (1 - smoothstep(0.35, 2.0, L.pathDist(x, z))); } }); }
+  for (const { p: q } of L.PATHS) for (let k = 1; k < q.length; k++) { const [ax, az] = q[k - 1], [bx, bz] = q[k], l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 2.5); for (let s = 0; s <= n; s++) dot(ax + (bx - ax) * s / n, az + (bz - az) * s / n, 3.6, (o, x, z) => { if (!seen[o]) { seen[o] = 1; p[o * 2] = 255 * bareAt(x, z); } }); }
+  for (const { x: cx, z: cz } of GROUND_LINE) dot(cx, cz, 3.6, (o, x, z) => { if (!seen[o]) { seen[o] = 1; p[o * 2] = 255 * bareAt(x, z); } });
   for (const { x: cx, z: cz } of LANE.flat()) dot(cx, cz, 3.6, (o, x, z) => { const road = nearRoad(x, z, 4, 'lanes'); if (road) p[o * 2] = Math.max(p[o * 2], 255 * trodden(road.d)); });
   // trodden ground at the houses, the tower and on the terrace
   for (const b of [...L.HOUSES, { ...L.TOWER, w: 8, l: 8 }, { ...L.TERRACE, w: 27, l: 27 }]) { const r = Math.max(b.w, b.l) * 0.5 + 1.5; dot(b.x, b.z, r + 3.5, (o, x, z) => { p[o * 2] = Math.max(p[o * 2], 225 * (1 - smoothstep(r - 1.5, r + 3.2, Math.hypot(x - b.x, z - b.z) + 1.6 * N.n2(x * 0.3, z * 0.3)))); }); }

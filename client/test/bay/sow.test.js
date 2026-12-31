@@ -4,6 +4,7 @@ import { fieldOf } from "./land.js";
 import { LAYOUTS } from "../../public/bay/src/island/layouts.js";
 import { nearRoad } from "../../public/bay/src/island/roads.js";
 import { CELL, sowArea, sower } from "../../public/bay/src/island/sow.js";
+import { PORT_TREE } from "../../public/bay/src/worlds/road/rounds.js";
 import { skeleton } from "../../public/bay/src/worlds/bay/vegetation-pines.js";
 
 const AREAS = await Promise.all(Object.values(LAYOUTS).map(async (layout) => ({ layout, field: await fieldOf(layout.id) })));
@@ -41,7 +42,7 @@ test("the same place always grows the same plants", () => {
 
 test("no tree or rock stands on the road", () => {
   for (const { trees, rocks } of grown) {
-    assert.deepEqual(trees.filter(({ x, z }) => fromRoad(x, z) < 3), []);
+    assert.deepEqual(trees.filter(({ x, z }) => fromRoad(x, z) < 3 && !(x === PORT_TREE.x && z === PORT_TREE.z)), []); // that one is ridden round
     assert.deepEqual(rocks.filter((rock) => outline(rock).some(([x, z]) => fromRoad(x, z) < 2.6)), []);
   }
 });

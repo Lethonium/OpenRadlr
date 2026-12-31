@@ -8542,7 +8542,7 @@ body.working-out #paddles {
   color: var(--hud-muted);
 }
 
-/* A narrow card breaks between the two counts, not inside one. */
+/* A narrow card breaks between the counts, not inside one. */
 .walk-people span {
   display: inline-block;
 }
@@ -8787,22 +8787,24 @@ body.working-out #paddles {
   transform: translate(-50%, -50%);
   display: grid;
   gap: var(--m-s3);
-  width: min(720px, calc(100% - 32px), calc(100dvh - 190px));
+  width: min(720px, calc(100% - 32px), calc(100dvh - 218px));
   padding: var(--m-s4);
   background: rgba(16, 20, 26, 0.92);
 }
 
 .walk-map-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--m-s3);
 }
 
 .walk-map-head .m-display {
+  flex: 1;
   font-size: var(--m-t-xl);
 }
 
-.walk-map-head svg {
+.walk-map :is(.walk-map-head, .walk-map-zoom) svg {
   width: 20px;
   height: 20px;
 }
@@ -8813,6 +8815,23 @@ body.working-out #paddles {
   height: auto;
   border-radius: var(--m-r-md);
   background: #1d5a86;
+  touch-action: none;
+}
+
+.walk-map-view {
+  position: relative;
+}
+
+.walk-map-zoom {
+  position: absolute;
+  right: var(--m-s2);
+  bottom: var(--m-s2);
+  display: grid;
+  gap: var(--m-s2);
+}
+
+.walk-map-zoom .m-btn {
+  background: rgba(16, 20, 26, 0.72);
 }
 
 .walk-legend {
@@ -8826,10 +8845,11 @@ body.working-out #paddles {
   color: var(--m-ink-2);
 }
 
-.walk-legend li {
+.walk-legend :is(li, label) {
   display: flex;
   align-items: center;
   gap: var(--m-s2);
+  color: inherit;
 }
 
 .walk-legend i {
@@ -8849,6 +8869,16 @@ body.working-out #paddles {
 
 .walk-legend .walk-dot-rider {
   background: var(--m-accent);
+}
+
+.walk-legend .walk-dot-bot {
+  width: 8px;
+  height: 8px;
+  background: #a9b4bd;
+}
+
+.walk-legend label {
+  min-height: var(--m-tap);
 }
 
 .walk-legend .walk-dot-thing {
@@ -8886,10 +8916,9 @@ body.working-out #paddles {
 
   .walk-map-head {
     grid-area: 1 / 2;
-    gap: var(--m-s3);
   }
 
-  .walk-map canvas {
+  .walk-map-view {
     grid-area: 1 / 1 / 3 / 2;
     width: calc(100dvh - 2 * var(--m-s4));
   }
@@ -8919,8 +8948,10 @@ body.working-out #paddles {
   .walk-menu-body > :not(.m-switch-row, .m-switch-row + .m-field) {
     grid-column: 1 / -1;
   }
+}
 
-  /* The sail beside the notice, clear of the round buttons in the corner. */
+/* Low and wide enough for the card beside the buttons: the sail beside the notice, clear of the round buttons in the corner. */
+@media (min-width: 390px) and (max-height: 500px) {
   .walk-notice {
     grid-area: 2 / 1;
     justify-self: end;
@@ -8940,6 +8971,14 @@ body.working-out #paddles {
 
   .walk-top:has([data-walk="lamp"]:not([hidden])) .walk-info {
     grid-area: 2 / 1 / 3 / -1;
+  }
+}
+
+/* No room beside the title: this island or all of them on a line of its own. */
+@media (max-width: 640px), (max-height: 500px) {
+  .walk-map-head .m-seg {
+    order: 1;
+    flex: 1 0 100%;
   }
 }
 
