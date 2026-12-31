@@ -69,7 +69,7 @@ export default {
 
   "free.title": "No trainer? Explore anyway.",
   "free.text":
-    "You don’t need a trainer to be in the world. Walk the Bay Islands, swim in the bay, take a bicycle, a kayak or the catamaran, and meet the riders on their routes. It works on an iPhone too. Or ride the Main Island by tapping phone paddles.",
+    "You don’t need a trainer to be in the world. Walk the Bay Islands, swim in the bay, take a bicycle, a kayak or the catamaran, and meet the riders on their routes. Or ride the Main Island by tapping phone paddles.",
   "free.cta": "Explore the islands",
   "free.alt":
     "A person walks along the edge of a sandy beach in the Bay Islands, with turquoise water beside her and a pine-covered headland ahead.",

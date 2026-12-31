@@ -69,7 +69,7 @@ export default {
 
   "free.title": "Pas de home-trainer ? Explore quand même.",
   "free.text":
-    "Pas besoin de home-trainer pour être dans le monde. Marche sur les îles de la baie, nage dans la baie, prends un vélo, un kayak ou le catamaran et croise les cyclistes sur leurs parcours. Ça marche aussi sur iPhone. Ou roule sur l’île principale en tapotant les palettes du téléphone.",
+    "Pas besoin de home-trainer pour être dans le monde. Marche sur les îles de la baie, nage dans la baie, prends un vélo, un kayak ou le catamaran et croise les cyclistes sur leurs parcours. Ou roule sur l’île principale en tapotant les palettes du téléphone.",
   "free.cta": "Explorer les îles",
   "free.alt":
     "Une femme marche au bord d’une plage de sable sur les îles de la baie, avec de l’eau turquoise à côté d’elle et un cap couvert de pins devant elle.",

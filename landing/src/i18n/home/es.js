@@ -69,7 +69,7 @@ export default {
 
   "free.title": "¿Sin rodillo? Explora igualmente.",
   "free.text":
-    "No necesitas rodillo para estar en el mundo. Camina por las islas de la bahía, nada en la bahía, coge una bici, un kayak o el catamarán y te cruzas con los ciclistas en sus rutas. Funciona también en iPhone. O pedalea en la isla principal tocando los pulsadores del móvil.",
+    "No necesitas rodillo para estar en el mundo. Camina por las islas de la bahía, nada en la bahía, coge una bici, un kayak o el catamarán y te cruzas con los ciclistas en sus rutas. O pedalea en la isla principal tocando los pulsadores del móvil.",
   "free.cta": "Explorar las islas",
   "free.alt":
     "Una mujer camina por el borde de una playa de arena en las islas de la bahía, con agua turquesa a su lado y un cabo cubierto de pinos delante.",

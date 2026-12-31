@@ -70,7 +70,7 @@ export default {
 
   "free.title": "Kein Trainer? Erkunde trotzdem.",
   "free.text":
-    "Du brauchst keinen Trainer, um in der Welt zu sein. Lauf über die Buchtinseln, schwimm in der Bucht, nimm ein Fahrrad, ein Kajak oder den Katamaran und triff die Fahrer auf ihren Strecken. Das geht auch auf dem iPhone. Oder fahr auf der Hauptinsel, indem du abwechselnd auf Handy-Paddles tippst.",
+    "Du brauchst keinen Trainer, um in der Welt zu sein. Lauf über die Buchtinseln, schwimm in der Bucht, nimm ein Fahrrad, ein Kajak oder den Katamaran und triff die Fahrer auf ihren Strecken. Oder fahr auf der Hauptinsel, indem du abwechselnd auf Handy-Paddles tippst.",
   "free.cta": "Inseln erkunden",
   "free.alt":
     "Eine Frau geht am Rand eines Sandstrands auf den Buchtinseln entlang, neben ihr türkisfarbenes Wasser und vor ihr eine kiefernbewachsene Landzunge.",
