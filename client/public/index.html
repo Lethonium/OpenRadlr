@@ -1441,12 +1441,16 @@
               <span class="junction-hint muted" data-i18n="ride.toChoose">← → to choose</span>
             </div>
 
-            <!-- A rest spot ahead (#335): looks and behaves like a junction with one way to choose -->
+            <!-- A rest spot ahead (#335): looks and behaves like a junction, with "Ride on" picked -->
             <div id="rest-call" class="junction glass route-only" role="group" aria-labelledby="rest-title" hidden>
               <span id="rest-title" class="junction-title"></span>
               <div class="junction-options">
+                <button type="button" id="rest-go-on" class="junction-option" aria-pressed="true">
+                  <span class="junction-arrow" aria-hidden="true">↑</span>
+                  <span data-i18n="rest.rideOn">Ride on</span>
+                </button>
                 <button type="button" id="rest-button" class="junction-option" aria-pressed="false">
-                  <span id="rest-mark" class="junction-arrow" aria-hidden="true">+</span>
+                  <svg class="junction-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
                   <span data-i18n="rest.take">Take a break</span>
                   <small data-i18n="rest.what">Stretch and sit down for a while</small>
                 </button>

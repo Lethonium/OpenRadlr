@@ -10,8 +10,9 @@ the sea. Whoever wants a break should be able to pick one of them ahead of time,
 - **Few spots, only highlights.** The summit (The Climb), a new balcony on the cape's boardwalk (The Bay) and the ridge
   above the bay (Over the Bridge, Island Hopping). One a lap at most. After one offer the next comes 5 km later at the earliest, so on a short lap not every
   time round.
-- **Asked ahead, like at a junction.** From 250 m (or 25 s) before the spot a card shows its name, the distance and one button.
-  Tap it or press <kbd>B</kbd>; once more takes it back. Doing nothing rides past. A real junction hides the card.
+- **Asked ahead, like at a junction.** From 250 m (or 25 s) before the spot a card shows its name, the distance and two
+  buttons, like at a junction: *Ride on* (picked) and *Take a break*. Tap one, or press <kbd>B</kbd> for the other. Until the bike
+  brakes one can change one's mind. Doing nothing rides past. A real junction hides the card.
 - **The break.** The bike stops at the spot. The rider gets off, walks to the bench, stretches for 12 seconds and sits down; the
   camera turns to the view. Time, distance and average power rest as in a normal pause.
 - **Riding on.** Pedal, <kbd>Space</kbd> or *Resume*. The rider walks back and gets on; the clock and the ride go on 3.5 seconds later.

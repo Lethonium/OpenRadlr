@@ -4274,6 +4274,15 @@ body.riding {
   line-height: 1;
 }
 
+svg.junction-arrow {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
 .junction-option small {
   color: var(--hud-muted);
   font-size: 12px;

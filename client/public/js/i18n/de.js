@@ -833,6 +833,7 @@ export default {
   "ride.pedalToResume": " · tritt in die Pedale zum Weiterfahren",
   "notice.minimize": "Minimieren",
   "notice.open": "Wieder anzeigen",
+  "rest.rideOn": "Weiterfahren",
   "rest.take": "Pause machen",
   "rest.what": "Dehnen und eine Weile hinsetzen",
   "rest.hint": "B zum Wählen",

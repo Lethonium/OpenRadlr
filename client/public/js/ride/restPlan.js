@@ -39,10 +39,15 @@ export class RestPlan {
     return ahead.spot;
   }
 
-  /** The button or key. @returns {boolean} whether there was something to choose */
-  toggle() {
+  /** One of the two buttons: take the break, or ride on. @returns {boolean} whether there was something to choose */
+  choose(stop) {
     if (!this.offer) return false;
-    this.chosen = !this.chosen;
+    this.chosen = stop;
     return true;
+  }
+
+  /** The key: the other of the two. */
+  toggle() {
+    return this.choose(!this.chosen);
   }
 }

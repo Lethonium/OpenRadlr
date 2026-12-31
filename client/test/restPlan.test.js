@@ -45,6 +45,18 @@ test("choosing twice takes it back", () => {
 
 test("there is nothing to choose without an offer", () => assert.equal(new RestPlan().toggle(), false));
 
+test("riders can pick the break, and change their mind and ride on", () => {
+  const plan = new RestPlan();
+  plan.choose(true);
+  assert.equal(plan.chosen, false, "nothing is offered yet");
+  plan.update({ ahead: { spot: "summit", toGo: 200 }, ridden: 0, speed: 8 });
+  plan.choose(true);
+  plan.choose(true);
+  assert.equal(plan.chosen, true);
+  plan.choose(false);
+  assert.equal(plan.update({ ahead: { spot: "summit", toGo: 1 }, ridden: 199, speed: 8 }), null, "rides past");
+});
+
 test("the next offer waits until some kilometres later", () => {
   const plan = new RestPlan();
   plan.update({ ahead: near(200), ridden: 1000, speed: 10 });

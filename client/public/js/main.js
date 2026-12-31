@@ -4607,7 +4607,11 @@ function startRoad({ simulated, setSimPower }) {
   };
   app.ride.unbindKeyboard = bindKeyboard(window, app.actions);
   $("pause-ride").addEventListener("click", () => app.actions?.togglePause());
-  $("rest-button").addEventListener("click", () => app.actions?.takeBreak());
+  for (const [id, stop] of [["rest-go-on", false], ["rest-button", true]]) {
+    $(id).addEventListener("click", () => {
+      if (app.restPlan.choose(stop)) renderRestCall();
+    });
+  }
   $("lane-left").addEventListener("click", () => app.actions?.laneLeft());
   $("lane-right").addEventListener("click", () => app.actions?.laneRight());
   if (app.trainer instanceof PaddleTrainer) {
@@ -9176,7 +9180,7 @@ function renderRestCall() {
   if (!app.notices.rest.show(asks ? offer.spot : null, `${chosen ? "✓ " : ""}${title}`)) return;
   $("rest-title").textContent = title;
   $("rest-button").setAttribute("aria-pressed", String(chosen));
-  $("rest-mark").textContent = chosen ? "✓" : "+";
+  $("rest-go-on").setAttribute("aria-pressed", String(!chosen));
 }
 
 function renderPause(pause, time) {
