@@ -15,6 +15,7 @@ pub mod calibration;
 pub mod category;
 pub mod drafting;
 pub mod events;
+pub mod ferry;
 pub mod names;
 pub mod network;
 pub mod physics;
