@@ -76,7 +76,7 @@ fn to_command(rider_id: RiderId, command: PlayerCommand) -> Command {
         PlayerCommand::Invite { blocked } => Command::Invite { rider_id, blocked },
         PlayerCommand::BoardVehicle { code } => Command::BoardVehicle { rider_id, code },
         PlayerCommand::LeaveVehicle => Command::LeaveVehicle { rider_id },
-        PlayerCommand::Pause { on } => Command::Pause { rider_id, on },
+        PlayerCommand::Pause { on, rest } => Command::Pause { rider_id, on, rest },
     }
 }
 

@@ -127,6 +127,14 @@ pub enum Controller {
     Bot(Box<BotBrain>),
 }
 
+/// Where a parked rider takes a break: a rest spot the riders' clients know, and their seat there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rest {
+    pub spot: String,
+    /// Counts from 0; the lowest one free when the rider asked.
+    pub seat: u8,
+}
+
 #[derive(Debug, Clone)]
 pub struct Rider {
     pub id: RiderId,
@@ -167,6 +175,8 @@ pub struct Rider {
     pub turns_locked: bool,
     /// Paused (#89): braked to a stop on the shoulder, power ignored, out of the draft.
     pub parked: bool,
+    /// Taking the break at a rest spot (#335); only while parked.
+    pub rest: Option<Rest>,
     /// Doing a workout (#77): permanently parked at the start, never entered in a race.
     pub workout: bool,
     /// Seconds held behind a slower rider with no free lane to pass in (see [`SpacingParams::squeeze_after_s`]).
@@ -743,6 +753,7 @@ impl World {
                 power_adjust: 0.0,
                 turns_locked: false,
                 parked: false,
+                rest: None,
                 workout: false,
                 boxed_s: 0.0,
                 pass_urge: 0.0,
@@ -842,6 +853,7 @@ impl World {
             if let Some(rider) = self.riders.get_mut(&id) {
                 rider.turn = None;
                 rider.parked = false;
+                rider.rest = None;
             }
         }
         let bots: Vec<RiderId> = self
@@ -870,8 +882,32 @@ impl World {
             return Err(WorldError::PauseRejected);
         }
         rider.parked = true;
+        rider.rest = None;
         // Unparking merges back from the shoulder into the rightmost lane, not across every lane.
         rider.target_lane = self.routes[rider.route].lanes().saturating_sub(1);
+        Ok(())
+    }
+
+    /// Parks a rider for a break at a rest spot (#335), on the lowest seat nobody has there.
+    /// Without a spot (`park`) a rider who rests gets up and stays parked.
+    pub fn park_at(&mut self, id: RiderId, spot: &str) -> Result<(), WorldError> {
+        let kept = self
+            .rider(id)
+            .and_then(|r| r.rest.clone())
+            .filter(|rest| rest.spot == spot);
+        self.park(id)?;
+        let taken: Vec<u8> = self
+            .riders
+            .values()
+            .filter_map(|r| r.rest.as_ref().filter(|rest| rest.spot == spot).map(|rest| rest.seat))
+            .collect();
+        let free = (0..u8::MAX).find(|seat| !taken.contains(seat)).unwrap_or(u8::MAX);
+        if let Some(rider) = self.riders.get_mut(&id) {
+            rider.rest = Some(kept.unwrap_or(Rest {
+                spot: spot.to_owned(),
+                seat: free,
+            }));
+        }
         Ok(())
     }
 
@@ -880,6 +916,7 @@ impl World {
         let rider = self.riders.get_mut(&id).ok_or(WorldError::UnknownRider(id))?;
         if !rider.workout {
             rider.parked = false;
+            rider.rest = None;
         }
         Ok(())
     }
@@ -914,6 +951,7 @@ impl World {
         state.entrants.insert(id);
         rider.turn = None;
         rider.parked = false;
+        rider.rest = None;
         Ok(())
     }
 
@@ -1453,6 +1491,7 @@ impl World {
             if locked {
                 rider.turn = None;
                 rider.parked = rider.workout;
+                rider.rest = None;
             }
         }
     }
@@ -1812,6 +1851,7 @@ impl World {
                 power_adjust: 0.0,
                 turns_locked: false,
                 parked: false,
+                rest: None,
                 workout: false,
                 boxed_s: 0.0,
                 pass_urge: 0.0,
@@ -2987,6 +3027,44 @@ mod tests {
         world.park(id).unwrap();
         world.unpark(id).unwrap();
         assert_eq!(world.rider(id).unwrap().target_lane, 3);
+    }
+
+    #[test]
+    fn riders_who_rest_at_one_spot_take_the_free_seats_in_turn() {
+        let mut world = empty_world(square_loop());
+        let ids: Vec<RiderId> = ["Anna", "Ben", "Cleo"]
+            .iter()
+            .map(|n| world.join_human(n, 70.0))
+            .collect();
+        for &id in &ids[..2] {
+            world.park_at(id, "quay").unwrap();
+        }
+        let seat = |world: &World, id| world.rider(id).unwrap().rest.clone().map(|rest| rest.seat);
+        assert_eq!((seat(&world, ids[0]), seat(&world, ids[1])), (Some(0), Some(1)));
+        world.unpark(ids[0]).unwrap();
+        world.park_at(ids[2], "quay").unwrap();
+        assert_eq!((seat(&world, ids[0]), seat(&world, ids[2])), (None, Some(0)));
+    }
+
+    #[test]
+    fn asking_for_the_same_spot_again_keeps_the_seat() {
+        let mut world = empty_world(square_loop());
+        let (anna, ben) = (world.join_human("Anna", 70.0), world.join_human("Ben", 70.0));
+        world.park_at(anna, "quay").unwrap();
+        world.park_at(ben, "quay").unwrap();
+        world.unpark(anna).unwrap();
+        world.park_at(ben, "quay").unwrap();
+        assert_eq!(world.rider(ben).unwrap().rest.as_ref().unwrap().seat, 1);
+    }
+
+    #[test]
+    fn a_plain_pause_gets_a_resting_rider_up_but_not_onto_the_road() {
+        let mut world = empty_world(square_loop());
+        let anna = world.join_human("Anna", 70.0);
+        world.park_at(anna, "quay").unwrap();
+        world.park(anna).unwrap();
+        let rider = world.rider(anna).unwrap();
+        assert!(rider.parked && rider.rest.is_none());
     }
 
     #[test]

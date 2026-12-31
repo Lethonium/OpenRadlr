@@ -17,7 +17,7 @@ use openradlr_sim::studio::{Studio, StudioEvent};
 use openradlr_sim::vehicle::Vehicle;
 use openradlr_sim::vehicle::{shares, VehicleId};
 use openradlr_sim::world::VehicleChange;
-use openradlr_sim::world::{Controller, Rider};
+use openradlr_sim::world::{Controller, Rest, Rider};
 use openradlr_sim::{RiderId, RouteIndex, World, WorldEvent};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -180,8 +180,12 @@ pub enum ClientMessage {
     },
     LeaveVehicle,
     /// Pause (#89): the rider brakes to a stop and pulls over. Refused with
-    /// `pause_rejected` in a race, an event or a vehicle.
-    Pause,
+    /// `pause_rejected` in a race, an event or a vehicle. `rest` (#335): the rest
+    /// spot to take the break at; without one a rider who rests there gets up.
+    Pause {
+        #[serde(default)]
+        rest: Option<String>,
+    },
     /// Ride on after a pause.
     Resume,
     /// The exercise a `workout` rider does now (#77); `null` or none is rest.
@@ -351,6 +355,14 @@ pub struct WalkerWire {
 
 /// Longest rider look code (#25) the server passes on.
 pub const LOOK_MAX_LEN: usize = 48;
+
+/// Whether this can be the id of a rest spot (#335). Which ones there are is up to the clients.
+pub fn valid_rest_spot(spot: &str) -> bool {
+    (1..=24).contains(&spot.len())
+        && spot
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
 
 /// Whether `look` is a look code the server passes on: 1–48 characters of `[0-9a-z]`.
 pub fn valid_look(look: &str) -> bool {
@@ -523,6 +535,13 @@ pub struct VehicleSeatState {
     pub power: f64,
     /// Share of the vehicle's total power, rounded to 0.01.
     pub share: f64,
+}
+
+/// Where a rider takes a break (#335).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RestJson {
+    pub spot: String,
+    pub seat: u8,
 }
 
 /// Where a rider sits, on the rider's own state.
@@ -723,6 +742,9 @@ pub struct RiderState {
     /// Pulled over for a pause (#89); left out otherwise.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub parked: bool,
+    /// The rest spot of the break and the seat there (#335); left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rest: Option<RestJson>,
     /// The exercise a workout rider does now (#77); left out at rest.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exercise: Option<Exercise>,
@@ -781,6 +803,7 @@ impl RiderState {
             vehicle: None,
             cadence: r.cadence.map(f64::round),
             parked: false,
+            rest: None,
             exercise: None,
             app: Some(r.app.clone()),
             side: None,
@@ -813,6 +836,7 @@ impl RiderState {
             vehicle: None,
             cadence: s.cadence.map(f64::round),
             parked: false,
+            rest: None,
             exercise: None,
             app: None,
             side: None,
@@ -1234,6 +1258,7 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
         // The sim tracks a cadence per rider; fall back to a plausible one.
         cadence: seat.map(|_| r.cadence.unwrap_or(if r.power > 0.0 { 85.0 } else { 0.0 }).round()),
         parked: r.parked,
+        rest: r.rest.clone().map(|Rest { spot, seat }| RestJson { spot, seat }),
         exercise: tags.exercise,
         app: None,
         side: tags.side,
@@ -1695,6 +1720,7 @@ mod tests {
             vehicle,
             cadence,
             parked: false,
+            rest: None,
             exercise: None,
             app: None,
             side: None,
@@ -1773,7 +1799,13 @@ mod tests {
     fn pause_and_resume_parse() {
         assert_eq!(
             ClientMessage::parse(r#"{"type":"pause"}"#).unwrap(),
-            ClientMessage::Pause
+            ClientMessage::Pause { rest: None }
+        );
+        assert_eq!(
+            ClientMessage::parse(r#"{"type":"pause","rest":"quay"}"#).unwrap(),
+            ClientMessage::Pause {
+                rest: Some("quay".into())
+            }
         );
         assert_eq!(
             ClientMessage::parse(r#"{"type":"resume"}"#).unwrap(),
@@ -1787,6 +1819,27 @@ mod tests {
         assert!(!serde_json::to_string(&rider).unwrap().contains("parked"));
         rider.parked = true;
         assert!(serde_json::to_string(&rider).unwrap().contains(r#""parked":true"#));
+    }
+
+    #[test]
+    fn a_rest_spots_id_is_short_and_plain() {
+        assert!(valid_rest_spot("high-bridge") && valid_rest_spot("view-2"));
+        for bad in ["", "Quay", "<b>", &"a".repeat(25)] {
+            assert!(!valid_rest_spot(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_break_at_a_rest_spot_is_only_serialised_while_it_lasts() {
+        let mut rider = rider_json(None, None);
+        assert!(!serde_json::to_string(&rider).unwrap().contains("rest"));
+        rider.rest = Some(RestJson {
+            spot: "quay".into(),
+            seat: 1,
+        });
+        assert!(serde_json::to_string(&rider)
+            .unwrap()
+            .contains(r#""rest":{"spot":"quay","seat":1}"#));
     }
 
     #[test]

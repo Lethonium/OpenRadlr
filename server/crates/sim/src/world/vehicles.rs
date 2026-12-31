@@ -410,6 +410,7 @@ impl World {
                 power_adjust: 0.0,
                 turns_locked: false,
                 parked: false,
+                rest: None,
                 workout: false,
                 boxed_s: 0.0,
                 pass_urge: 0.0,

@@ -171,3 +171,50 @@ test("rejected drops back to riding", () => {
   assert.equal(pause.state, "riding");
   assert.deepEqual(pause.rejected(12), []);
 });
+
+/** A rider who sits at a rest spot since second 10. */
+function resting() {
+  const pause = moving();
+  assert.deepEqual(pause.rest(10, "summit"), ["pauseTimer", "park"]);
+  return pause;
+}
+
+test("a break at a rest spot is a parked pause with a place", () => {
+  const pause = resting();
+  assert.deepEqual([pause.state, pause.resting, pause.pausedAt], ["parked", "summit", 10]);
+});
+
+test("who rides on from a rest spot first walks back to the bike", () => {
+  const pause = resting();
+  assert.deepEqual(pause.toggle(60), ["getUp"]);
+  assert.deepEqual([pause.state, pause.resting, pause.gettingUp], ["parked", null, true]);
+  const [{ t, actions }] = run(pause, 60, 10);
+  assert.deepEqual([t - 60, actions], [PAUSE.getUpS, ["resumeTimer", "unpark"]]);
+  assert.deepEqual([pause.state, pause.gettingUp], ["riding", false]);
+});
+
+test("pedalling gets the rider up as well", () => {
+  const pause = resting();
+  run(pause, 10, 2);
+  assert.deepEqual(run(pause, 12, 3, { power: 120 })[0].actions, ["getUp"]);
+});
+
+test("a second press on the way back changes nothing", () => {
+  const pause = resting();
+  pause.toggle(60);
+  assert.deepEqual(pause.toggle(61), []);
+});
+
+test("a race that starts takes the rider off the bench at once", () => {
+  const pause = resting();
+  pause.allowed = false;
+  assert.deepEqual(pause.update({ now: 20, offline: false, speed: 0, power: 0 }), ["resumeTimer", "unpark"]);
+  assert.equal(pause.resting, null);
+});
+
+test("nobody takes a break at a rest spot while paused already", () => {
+  const pause = moving();
+  pause.toggle(10);
+  assert.deepEqual(pause.rest(11, "summit"), []);
+  assert.equal(pause.resting, null);
+});
