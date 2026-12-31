@@ -76,8 +76,8 @@ export const ClientMessages = Object.freeze({
   workout: (exercise, side = null) => ({ type: "workout", exercise: exercise ?? null, ...(side ? { side } : {}) }),
   /** The rider's look code (#25), passed on to the others as `riders[].look`. */
   look: (code) => ({ type: "look", look: code }),
-  /** Pulling over for a pause (#89), and riding on after it. */
-  pause: () => ({ type: "pause" }),
+  /** Pulling over for a pause (#89), at a rest spot (its id, #335) or right here, and riding on after it. */
+  pause: (rest = null) => ({ type: "pause", ...(rest && { rest }) }),
   /** Answers an AFK warning: the rider is still riding (server: `afk_warning`). */
   stay: () => ({ type: "stay" }),
   resume: () => ({ type: "resume" }),

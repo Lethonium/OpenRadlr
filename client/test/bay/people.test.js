@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { People } from "../../public/js/bay/people.js";
+import { restSpot } from "../../public/js/bay/restSpots.js";
 import { wayOf } from "../../public/js/bay/ways.js";
 
 /** As much of a world as people need before they are drawn. */
@@ -82,4 +83,50 @@ test("a walker in a mode nobody knows stands, whatever it is called", () => {
   const seen = ["walk", "constructor", "__proto__", "dance"].map((mode, i) => ({ id: i + 1, name: `w${i}`, x: 0, y: 0, z: 0, yaw: 0, mode, speed: 1 }));
   all.setWalkers(seen);
   assert.deepEqual([...all.places].map(({ mode }) => mode), ["walk", "stand", "stand", "stand"]);
+});
+
+/** A rider at the summit's rest spot. @param {object | null} rest the server's `rest` */
+const atSummit = (rest) => ({ ...rider(1, "the-climb", 7192), ...(rest && { rest }) });
+const SEAT = { spot: "summit", seat: 0 };
+/** Lets time pass for everybody, far from any camera, so nobody needs a body. */
+const later = (all, seconds) => {
+  for (let t = 0; t < seconds; t += 1 / 30) all.step(1 / 30);
+};
+const far = () => new People({ ctx: { quality: {} }, camera: { position: { x: 9e5, y: 0, z: 0 } }, hf: { heightAt: () => 283 }, col: { topAt: () => ({ y: 283 }) }, movers() {} }, { labels: null });
+const place = (all) => [...all.places][0];
+
+test("a rider who rests is seen on the bench after a while, and on the road again after it", () => {
+  const all = far();
+  const { seats } = restSpot("summit");
+  const toBench = () => Math.hypot(place(all).x - seats[0].x, place(all).z - seats[0].z);
+  all.setRiders([atSummit(null)]);
+  all.setRiders([atSummit(SEAT)]);
+  later(all, 1);
+  assert.ok(toBench() > 2);
+  later(all, 40);
+  assert.equal(toBench(), 0);
+  all.setRiders([atSummit(null)]);
+  later(all, 4);
+  assert.ok(Math.hypot(place(all).x - place(all).rail.x, place(all).z - place(all).rail.z) < 0.01);
+});
+
+test("somebody who joins while a rider rests sees them sit", () => {
+  const all = far();
+  all.setRiders([atSummit(SEAT)]);
+  later(all, 0.1);
+  assert.equal(place(all).visit.mode, "sit");
+});
+
+test("a rider for whom there is no place left takes a plain pause", () => {
+  const all = far();
+  all.setRiders([atSummit({ spot: "summit", seat: 200 })]);
+  later(all, 0.1);
+  assert.equal(place(all).visit, undefined);
+});
+
+test("a rest spot nobody knows here is a plain pause", () => {
+  const all = far();
+  for (const spot of ["the-moon", "constructor"]) all.setRiders([atSummit({ spot, seat: 0 })]);
+  later(all, 0.1);
+  assert.equal(place(all).visit, undefined);
 });

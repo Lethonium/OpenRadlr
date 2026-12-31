@@ -1012,15 +1012,15 @@ impl GameCore {
         }
     }
 
-    /// Parks or unparks a rider for a pause (#89).
-    pub fn pause(&mut self, rider_id: RiderId, on: bool) {
+    /// Parks or unparks a rider for a pause (#89), at the rest spot `rest` if there is one (#335).
+    pub fn pause(&mut self, rider_id: RiderId, on: bool, rest: Option<&str>) {
         if !self.clients.contains_key(&rider_id) || self.refuse_in_workout(rider_id) {
             return;
         }
-        let result = if on {
-            self.world.park(rider_id)
-        } else {
-            self.world.unpark(rider_id)
+        let result = match rest {
+            _ if !on => self.world.unpark(rider_id),
+            Some(spot) => self.world.park_at(rider_id, spot),
+            None => self.world.park(rider_id),
         };
         if let Err(WorldError::PauseRejected) = result {
             self.reply_error(
@@ -1700,8 +1700,8 @@ impl Game for GameCore {
         GameCore::leave_vehicle(self, rider_id);
     }
 
-    fn pause(&mut self, rider_id: RiderId, on: bool) {
-        GameCore::pause(self, rider_id, on);
+    fn pause(&mut self, rider_id: RiderId, on: bool, rest: Option<&str>) {
+        GameCore::pause(self, rider_id, on, rest);
     }
 
     fn chat(&mut self, rider_id: RiderId, text: &str) {
@@ -3499,8 +3499,8 @@ mod tests {
         game.turn(anna, None);
         game.create_vehicle(anna, "tandem", 2, true);
         game.board_vehicle(anna, "ABC");
-        game.pause(anna, false);
-        game.pause(anna, true);
+        game.pause(anna, false, None);
+        game.pause(anna, true, None);
         let codes = error_codes(&sink.take());
         assert_eq!(codes, vec!["in_workout"; 9]);
         let rider = game.world().rider(anna).unwrap();

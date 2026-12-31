@@ -44,6 +44,25 @@ describe("the clapping figure", () => {
   test("a clap can be heard", () => assert.ok(BAY_CUES.clap && PLACE_SHOTS.clap));
 });
 
+describe("the stretching figure", () => {
+  const figure = new Motion();
+  teach(figure);
+  figure.set({ mode: "stretch", speed: 0, turn: 0 });
+  /** Its hands and head, second by second. */
+  const at = [];
+  for (let t = 0; t < 12; t += DT) {
+    figure.update(DT);
+    const { P } = figure.poses.stretch;
+    at[Math.floor(t)] ??= { hands: [1, -1].map((side) => P[sideBone(side, B.hand)].clone()), head: P[B.head].clone() };
+  }
+
+  test("reaches up with both arms", () => assert.ok(at[2].hands.every(({ y }) => y > at[2].head.y + 0.15), JSON.stringify(at[2])));
+  test("leans to one side, then to the other", () => assert.ok(at[2].head.x * at[4].head.x < 0 && Math.abs(at[2].head.x - at[4].head.x) > 0.15, `${at[2].head.x} ${at[4].head.x}`));
+  test("opens the chest with the hands in the back", () => assert.ok(at[7].hands.every(({ z }) => z > 0) && at[7].head.z > at[0].head.z, JSON.stringify(at[7])));
+  test("reaches down to the feet", () => assert.ok(at[10].hands.every(({ y }) => y < 0.55), JSON.stringify(at[10])));
+  test("stands upright at the end", () => assert.ok(at[11].head.y > at[10].head.y));
+});
+
 /** Somebody standing on flat ground at the origin, looking north. */
 function person(more = {}) {
   const W = { def: { bound() {} }, hf: { heightAt: () => 1, normalAt: (x, z, out) => Object.assign(out, { x: 0, y: 1, z: 0 }) }, col: { push: () => false, topAt: () => ({ y: -Infinity, hit: null }) }, surfaceAt: () => "path", sound() {}, ripple() {} };

@@ -239,6 +239,7 @@ export class BayView {
     const { rail } = this.#bike;
     const me = riders.find((rider) => rider.id === myId);
     if (me) rail.tell({ s: (me.distance * rail.way.length) / length, lane: me.lane, speed: me.speed, power: me.power });
+    if (me) this.#bike.rest(me.rest ?? null);
     this.#people.setRiders(riders, { myId, lengths: { [id]: length }, between: this.#between && { [id]: this.#between } });
     world.setVolume(this.#options.volume());
     world.pacer.limitTo(this.#options.frameLimit?.() ?? null);

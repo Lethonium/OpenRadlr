@@ -36,6 +36,20 @@ export const DECKS = Object.freeze([
 ]);
 export const deckOf = (id) => DECKS.find((d) => d.id === id);
 
+/** How far apart the posts of a boardwalk stand (metres), so that they come out even. */
+export const postGap = ({ length }) => length / Math.max(1, round(length / 2.1));
+
+/**
+ * A balcony to the right of the boardwalk round the cape, where it is lowest and level: riders take a break there, with the sea at
+ * their feet and the island in front. Between the posts `first` and `first + bays` the ropes are open towards it.
+ * x, z: the middle of its open side; y: its floor; posts: where the boardwalk's own posts stand to its right and left (x, floor, z); −Z of its `yaw` points out to sea; `half` its width, `deep` how far it reaches out.
+ */
+export const BALCONY = Object.freeze((() => {
+  const id = 'point', first = 50, bays = 2, boardwalk = deckOf(id), gap = postGap(boardwalk), at = (s) => boardwalk.points.reduce((a, b) => (Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a));
+  const [a, b, m] = [first, first + bays, first + bays / 2].map((k) => at(k * gap)), l = hypot(b.x - a.x, b.z - a.z), out = [(a.z - b.z) / l, (b.x - a.x) / l], posts = [a, b].map((p) => [p.x - p.dz * (boardwalk.half + 0.09), p.y, p.z + p.dx * (boardwalk.half + 0.09)]), edge = boardwalk.half + 0.02;
+  return { id, first, bays, posts, x: m.x + out[0] * edge, z: m.z + out[1] * edge, y: Math.min(a.y, b.y, m.y), yaw: Math.atan2(-out[0], -out[1]), half: l / 2 + 0.05, deep: 2.5 };
+})());
+
 /** Metres from the nearest boardwalk's edge, below 0 on it, 99 when none is near; `under`: how high its planks are there. */
 export function nearDeck(x, z) {
   let best = 99, at = null, line = null;

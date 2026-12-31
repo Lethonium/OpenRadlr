@@ -289,6 +289,7 @@ mod tests {
             vehicle: None,
             cadence: None,
             parked: false,
+            rest: None,
             exercise: None,
             app: None,
             side: None,

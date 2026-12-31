@@ -1,10 +1,10 @@
-// Movements of the bay: helm, crew, sketch, point, dig, lift, for people who live there sitbench, greet, talk, and clap for those who watch the riders. Taught to one Motion at a
+// Movements of the bay: helm, crew, sketch, point, dig, lift, for people who live there sitbench, greet, talk, and clap for those who watch the riders, stretch for a rider's break. Taught to one Motion at a
 // time, so the hiker's own movements never know about them. State fields are listed in STATE.
 import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { wristAt, handOf as H, bump } from './character-acts.js';
 import { Pose, V, Q, rx, ry, rz, mul, cyc, B, sideBone, Motion, ACTS } from './character-rig.js';
 const S = smoothstep, PI = Math.PI, ANK = 0.095, fr = (x) => x - Math.floor(x), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-export const MODES = ['helm', 'crew', 'sketch', 'point', 'dig', 'lift', 'sitbench', 'greet', 'talk', 'clap'], STATE = ['t', 'lean', 'look', 'lookAt', 'line', 'grip', 'floor', 'seated'];
+export const MODES = ['helm', 'crew', 'sketch', 'point', 'dig', 'lift', 'sitbench', 'greet', 'talk', 'clap', 'stretch'], STATE = ['t', 'lean', 'look', 'lookAt', 'line', 'grip', 'floor', 'seated'];
 const DIGS = 5, PULLS = 6, STROKE = 0.40, D0 = 0.16, D1 = 0.84, L0 = 0.08, L1 = 0.92;
 //            u    tip x, y, z          blade: down, roll
 const DIG = [[0, 0.02, 0.10, 0.02, -0.80, 0], [0.26, 0, -0.075, -0.035, -0.92, 0], [0.42, 0, -0.065, 0.015, -0.62, 0.05], [0.60, 0.03, 0.055, 0.05, -0.12, 0.10], [0.76, 0.17, 0.10, 0.03, -0.22, 0.95], [0.88, 0.12, 0.13, 0.03, -0.55, 0.35]];
@@ -87,6 +87,14 @@ const Acts = {
     const T = this.mt.clap, b = apart(T * CLAPS), up = S(0, 0.4, T), [hy, hp] = this.aim(P, 0, 0); P.act = {}; this.base(P, { yaw: hy * 0.3, look: hp + 0.02 + 0.02 * b, head: hy, x: 0.014 * Math.sin(T * 2.1), roll: 0.012 * Math.sin(T * 2.1), tilt: 0.05 * Math.sin(T * 1.3), sitPitch: -0.04 }); const y = this.s.seated ? 0.33 : 1.13;
     for (const sd of [1, -1]) { this.rest(P, sd); const w = V(sd * (0.032 + (sd > 0 ? 0.105 : 0.06) * b), y + (sd > 0 ? 0.03 : -0.012) * b, -0.335); this.reach(P, sd, up, w, H(sd, [lerp(-0.10, 0.02, b), 0.74, -0.66], [-1, -0.04, lerp(0.04, -0.12, b)]), 0.08, V(sd * 0.75, -0.80, 0.25), 0.05); P.act[sd].e = up; }
   },
+  // Off the bike: both arms up and over to either side, hands in the back and the chest open, then down to the toes. Twelve seconds, once.
+  stretch(P) {
+    const T = this.mt.stretch, up = bump(0.2, 1.4, 4.9, 5.7, T), over = bump(1.5, 2.3, 2.9, 3.4, T) - bump(3.4, 3.9, 4.5, 5.0, T), open = bump(5.9, 6.9, 8.1, 8.8, T), down = bump(8.7, 10.0, 11.0, 12.0, T), sway = 0.02 * Math.sin(T * 5) * down; P.act = {};
+    this.body(P, 0, 1.30 * down + sway - 0.24 * open - 0.05 * up, { yaw: 0, lk: 1, look: 0.18 * up + 0.32 * open - 1.0 * down, side: 0.62 * over, x: -0.045 * over, y: 0.006 * up + 0.14 * down });
+    for (const sd of [1, -1]) {
+      this.hang(P, sd); const C = P.R[B.chest], at = (x, y, z) => V(sd * x, y, z).applyQuaternion(C).add(P.P[B.chest]), turned = (f, n) => C.clone().multiply(H(sd, f, n)), k = Math.max(up, open, down); if (down > 0.001 && down >= open) this.reach(P, sd, down, V(sd * 0.13, 0.43 + 0.02 * Math.sin(T * 5), -0.34), H(sd, [-0.05, -0.99, -0.10], [-0.5, 0, 0.86]), 0.2, V(sd * 0.5, 0, 1), 0.10); else if (up > open) this.reach(P, sd, up, at(0.055, 0.665, -0.05), turned([-0.10, 0.99, -0.05], [-1, -0.10, 0]), 0.12, V(sd, 0.1, 0.1), 0.18); else if (open > 0) this.reach(P, sd, open, at(0.165, -0.13, 0.115), turned([-0.45, -0.88, 0.05], [-0.15, 0.05, -1]), 0.35, V(sd, -0.1, 0.8), 0.12); P.act[sd] = { ...P.act[sd], e: k };
+    }
+  },
   talk(P) { // two hands that underline what is said, never in step
     const T = this.mt.talk, sit = this.s.seated ? 0.80 : 0, [hy, hp] = this.aim(P, 0.12 * Math.sin(T * 0.5), 0), nod = 0.035 * Math.sin(T * 2.7) * S(0, 0.7, Math.sin(T * 0.8)), n = (a, b, c) => Math.sin(T * a + b) * 0.6 + Math.sin(T * a * 1.73 + c) * 0.4; P.act = {};
     this.base(P, { yaw: hy * 0.3 + 0.05 * n(0.6, 0, 1), look: hp + nod, head: hy + 0.05 * n(0.9, 2, 0), x: 0.016 * n(0.4, 1, 2), roll: 0.018 * n(0.5, 0, 3), tilt: 0.05 * n(0.7, 1, 0), sitPitch: -0.06 + 0.03 * n(0.5, 2, 1) });
@@ -95,7 +103,7 @@ const Acts = {
 };
 const MARKS = { dig: () => Array.from({ length: DIGS }, (_, i) => [D0 + (D1 - D0) * (i + 0.26) / DIGS, 'dig']), greet: () => [[0.17, 'greet']] };
 export function teach(M) {
-  M.acts = [...ACTS, ...MODES]; M.ground = [...M.ground, 'sketch', 'point', 'dig', 'lift', 'greet', 'talk', 'clap']; for (const k of MODES) { M.w[k] = 0; M.poses[k] = new Pose(); M.fr[k] = { p: V(), q: Q() }; M.a[k] = {}; M.mt[k] = 0; }
+  M.acts = [...ACTS, ...MODES]; M.ground = [...M.ground, 'sketch', 'point', 'dig', 'lift', 'greet', 'talk', 'clap', 'stretch']; for (const k of MODES) { M.w[k] = 0; M.poses[k] = new Pose(); M.fr[k] = { p: V(), q: Q() }; M.a[k] = {}; M.mt[k] = 0; }
   const marks = M.marks, shows = M.shows, P0 = Motion.prototype; Object.assign(M, Acts, { ln: 0, lk: 0, rd: 0.6, rp: 0, gz: { y: 0, p: 0, k: 0 }, at: null, mend: 0, haul: 0, pulled: 0, rope: null, given: false, tiller: V(), page: { p: V(), q: Q() }, pageSize: V(0.15, 0.105, 0), netPull: null, idx: 0,
     marks(k, a) { return MARKS[k] && this.given ? MARKS[k](a) : marks.call(this, k, a); }, shows(m) { return MODES.includes(m) ? m === 'point' || m === 'greet' || m === 'talk' : shows.call(this, m); },
     set(s) { if (s.mode) { for (const k of STATE) if (k !== 't') this.s[k] = s[k]; if (MODES.includes(s.mode)) this.given = s.t !== undefined; if (s.mode === 'helm' && this.s.mode === 'helm' && s.side && Math.sign(s.side) !== this.s.side) this.freeze(); if (s.mode !== this.s.mode && s.mode === 'lift') { this.haul = 0; this.pulled = 0; } } P0.set.call(this, s); },
@@ -110,7 +118,7 @@ export function teach(M) {
 export const VIEWS = {
   helm(P) { this.work_(P, 'helm', 'sit'); }, crew(P) { this.work_(P, 'crew', 'sit'); }, dig(P) { this.work_(P, 'dig'); }, lift(P) { this.work_(P, 'lift'); }, sitbench(P) { this.work_(P, 'sitbench', 'sit'); },
   point(P) { this.move(P); const M = this.M, T = this.pose('_g'); T.fist = null; const y = clamp(M.gz.y * M.gz.k - this.yaw, -0.45, 0.45), p = clamp(M.gz.p * M.gz.k - this.pitch, -0.25, 0.30); this.put(T, 1, V(0.150 - 0.35 * y, -0.115 + 0.35 * p, -0.56), V(-0.13 - Math.sin(y), 0.06 + Math.sin(p), -1), V(-0.80, -0.60, 0), 1.25, V(0.7, -0.75, 0.1)); this.mix1(P, T, 1, 1); },
-  greet(P) { this.move(P); const M = this.M, u = M.poses.greet.act?.[1]?.e ?? 0, w = Math.sin(M.mt.greet * 9.5), T = this.pose('_g'); this.put(T, 1, V(0.23 + 0.02 * w, -0.06, -0.45), V(-0.05 - 0.2 * w, 0.97, -0.2), V(-0.12, -0.18, -0.97), 0.15); this.mix1(P, T, u, 1); }, clap(P) { this.move(P); const M = this.M, b = apart(M.mt.clap * CLAPS), u = S(0, 0.4, M.mt.clap), T = this.pose('_g'); for (const sd of [1, -1]) { this.put(T, sd, V(sd * (0.034 + (sd > 0 ? 0.09 : 0.05) * b), -0.20 + (sd > 0 ? 0.025 : -0.01) * b, -0.43), V(-sd * 0.08, 0.80, -0.60), V(-sd, 0, 0.02), 0.08); this.mix1(P, T, u, sd); } }, talk(P) { this.work_(P, 'talk'); },
+  greet(P) { this.move(P); const M = this.M, u = M.poses.greet.act?.[1]?.e ?? 0, w = Math.sin(M.mt.greet * 9.5), T = this.pose('_g'); this.put(T, 1, V(0.23 + 0.02 * w, -0.06, -0.45), V(-0.05 - 0.2 * w, 0.97, -0.2), V(-0.12, -0.18, -0.97), 0.15); this.mix1(P, T, u, 1); }, clap(P) { this.move(P); const M = this.M, b = apart(M.mt.clap * CLAPS), u = S(0, 0.4, M.mt.clap), T = this.pose('_g'); for (const sd of [1, -1]) { this.put(T, sd, V(sd * (0.034 + (sd > 0 ? 0.09 : 0.05) * b), -0.20 + (sd > 0 ? 0.025 : -0.01) * b, -0.43), V(-sd * 0.08, 0.80, -0.60), V(-sd, 0, 0.02), 0.08); this.mix1(P, T, u, sd); } }, talk(P) { this.work_(P, 'talk'); }, stretch(P) { this.work_(P, 'stretch'); },
   // The page sits in the lower half of the picture, square to the eye; look 1 lifts it to the middle.
   sketch(P) {
     const M = this.M, sz = M.pageSize, u = M.s.look == null ? 0 : M.rd, near = Math.max(0.37, sz.y * 2.15, sz.x * 1.45), D = lerp(near, near * 0.94, u), b = 0.004 * Math.sin(M.t * 1.4), c = V(0, lerp(-D * 0.335, -D * 0.06, u) + b, -D), q = rx(-lerp(0.30, 0.05, u)); (this.pageAt ??= { p: V(), q: Q() }).p.copy(c).applyQuaternion(this.cam).add(this.eye); this.pageAt.q.copy(this.cam).multiply(q);

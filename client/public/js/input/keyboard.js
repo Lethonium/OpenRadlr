@@ -28,6 +28,7 @@ export const KEY_BINDINGS = Object.freeze({
   KeyU: "toggleMute",
   KeyP: "takePhoto",
   Space: "togglePause",
+  KeyB: "takeBreak",
   Escape: "closePanels",
 });
 
@@ -51,7 +52,7 @@ export function bindKeyboard(target, handlers) {
   const listener = (event) => {
     const action = actionForKey(event);
     // Holding a toggle key should act only once.
-    if (event.repeat && (action === "togglePause" || action === "toggleMute")) return;
+    if (event.repeat && ["togglePause", "toggleMute", "takeBreak"].includes(action)) return;
     if (action && handlers[action]) {
       event.preventDefault();
       handlers[action]();

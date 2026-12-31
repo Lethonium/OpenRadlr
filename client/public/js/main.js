@@ -66,6 +66,8 @@ import { GameConnection } from "./net/connection.js";
 import { Reconnector } from "./net/reconnector.js";
 import { RideCapture } from "./ride/rideCapture.js";
 import { RidePause } from "./ride/ridePause.js";
+import { RestPlan } from "./ride/restPlan.js";
+import { restAhead } from "./bay/restSpots.js";
 import { suggestWorkout } from "./ride/suggestWorkout.js";
 import { bindSuggestion } from "./view/suggestionCard.js";
 import { planGoalBoards } from "./ride/goalBoards.js";
@@ -87,7 +89,8 @@ import { UploadReceipts, uploadKey } from "./net/stravaUpload.js";
 import { bindStravaUpload } from "./view/stravaUploadView.js";
 import { bindConnection, canSend, mountSend } from "./view/intervalsView.js";
 import { levelAfterRace, levelAfterRide, levelLabel, levelOf } from "./profile/level.js";
-import { callLabel, eventBanner, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines, waitingWave } from "./view/events.js";
+import { callLabel, eventBanner, eventPill, formatCountdown, groupGapLine, eventResultRows, eventRideName, eventRows, renderEventList, sharingLine, teamLines, waitingWave } from "./view/events.js";
+import { Notice } from "./view/notices.js";
 import { addRider, isLocked, loadRiders, removeRider, saveRiders, setActive } from "./profile/riders.js";
 import { canOpen, unlock } from "./profile/pinLock.js";
 import { changePinFlow, removePinFlow, setPinFlow } from "./profile/pinFlows.js";
@@ -1090,6 +1093,10 @@ const app = {
   /** The pause of this ride (#89), and when (the `now()` clock) its timer stopped. Null in the studio. */
   pause: null,
   pausedFrom: null,
+  /** The cards that ask something while riding; each can be minimized (#339). Made with the first ride. */
+  notices: null,
+  /** The break at a rest spot this ride plans (#335). */
+  restPlan: null,
   /** Per rider id: when it was first seen parked, for the animation system to come (#89). */
   parkedSince: new Map(),
   walkers: [],
@@ -4246,6 +4253,9 @@ async function startRide(suggested = null) {
   $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
   app.rideStartedAt = now();
   app.pause = app.studio || app.workout ? null : new RidePause({ autoPause: Boolean(app.profile.autoPause) });
+  app.restPlan = new RestPlan();
+  app.notices ??= bindNotices();
+  for (const notice of Object.values(app.notices)) notice.show(null);
   app.parkedSince = new Map();
   app.exerciseSince = new Map();
 
@@ -4595,10 +4605,18 @@ function startRoad({ simulated, setSimPower }) {
       performPause(app.pause.toggle(time), time);
       renderPause(app.pause, time);
     },
+    takeBreak: () => {
+      if (app.restPlan.toggle()) renderRestCall();
+    },
     closePanels: () => closeTopPanel(),
   };
   app.ride.unbindKeyboard = bindKeyboard(window, app.actions);
   $("pause-ride").addEventListener("click", () => app.actions?.togglePause());
+  for (const [id, stop] of [["rest-go-on", false], ["rest-button", true]]) {
+    $(id).addEventListener("click", () => {
+      if (app.restPlan.choose(stop)) renderRestCall();
+    });
+  }
   $("lane-left").addEventListener("click", () => app.actions?.laneLeft());
   $("lane-right").addEventListener("click", () => app.actions?.laneRight());
   if (app.trainer instanceof PaddleTrainer) {
@@ -7247,7 +7265,8 @@ function reconnected({ connection, riderId }, lost) {
   $("reconnecting").hidden = true;
   $("disconnected").hidden = true;
   // A pause (or its end) sent while offline never arrived, and a new rider is not parked.
-  if (app.pause) connection[app.pause.state === "parked" ? "pause" : "resume"]();
+  if (app.pause?.state === "parked") connection.pause(app.pause.resting);
+  else if (app.pause) connection.resume();
   // The avatar is parked at the café again (a fresh rider is flagged by the join): say what it is doing.
   resyncWorkout(app.workout, connection);
   // Even a resumed rider may have travelled while the socket was down.
@@ -7998,6 +8017,12 @@ function updateLayout() {
   }
 }
 
+/** The cards that ask something, with their minimize button and pill. */
+function bindNotices() {
+  const notice = (id) => new Notice({ box: $(id), minimize: $(`${id}-minimize`), pill: $(`${id}-pill`) });
+  return { junction: notice("junction"), rest: notice("rest-call"), race: notice("race-call"), event: notice("event-call") };
+}
+
 /** Join during the countdown, leave any time before the finish. */
 function toggleRace() {
   if (app.finished) return;
@@ -8026,8 +8051,7 @@ function hasKeyboard() {
 function renderEventCall(event) {
   const keyboard = hasKeyboard();
   const banner = app.trainer instanceof HeartRateTrainer && event?.kind !== "group_ride" ? null : eventBanner(event, { keyboard });
-  $("event-call").hidden = !banner;
-  if (banner) {
+  if (app.notices.event.show(banner ? String(event.id) : null, banner ? eventPill(event) : "")) {
     $("event-call-text").textContent = banner;
     $("event-call").classList.toggle("entered", Boolean(event.entered));
     $("event-call-button").textContent = callLabel(event.entered ? "event.call.leave" : "event.call.join", { keyboard });
@@ -8080,8 +8104,9 @@ function renderRaceCall(race, me) {
   const entered = inRace(race, me, app.riderId);
   const call = $("race-call");
   $("leave-race").hidden = !entered;
-  call.hidden = race.phase !== "countdown" || app.trainer instanceof HeartRateTrainer;
-  if (call.hidden) return;
+  const asks = race.phase === "countdown" && !(app.trainer instanceof HeartRateTrainer);
+  const pill = asks ? `${entered ? "✓ " : ""}${t("events.kind.race")} · ${formatCountdown(Math.ceil(race.remaining_s))}` : "";
+  if (!app.notices.race.show(asks ? "race" : null, pill)) return;
   const others = (race.entrants ?? []).filter((id) => id !== app.riderId).length;
   call.classList.toggle("entered", entered);
   $("race-call-title").textContent = entered ? t("race.call.youreIn") : t("race.call.title", { laps: tn("panels.lap", race.laps) });
@@ -8963,23 +8988,24 @@ function switchRoute(route, named = null) {
 
 /** The roads at the junction ahead, while it's in reach (not for race or event entrants: the server locks their turns). */
 function renderJunction(race, me) {
-  const box = $("junction");
   const canTurn = app.network && !notCaptain() && !inRace(race, me, app.riderId) && !app.state?.event?.entered;
   const junction = canTurn ? junctionAhead(app.network, app.myRoad, {
     routeId: app.lastOnRoute?.routeId ?? app.route.id,
     listed: app.info?.routes,
     routesOnly: inBay(),
   }) : null;
-  app.junction = junction;
-  box.hidden = !junction;
-  if (!junction) {
-    $("junction-options").dataset.key = "";
+  const key = junction?.options.map((o) => `${o.edge}:${o.dir}`).join() ?? null;
+  const title = junction ? t("junction.title", { place: junction.place?.name ?? t("junction.place"), distance: formatLength(junction.toGo) }) : "";
+  const open = app.notices.junction.show(key, title);
+  // Minimized, the lane keys change lanes: nobody turns off without seeing it.
+  app.junction = open ? junction : null;
+  const list = $("junction-options");
+  if (!open) {
+    list.dataset.key = "";
     return;
   }
-  $("junction-title").textContent = t("junction.title", { place: junction.place?.name ?? t("junction.place"), distance: formatLength(junction.toGo) });
-  const list = $("junction-options");
+  $("junction-title").textContent = title;
   // Same roads as before: only the pick changes (rebuilding would eat taps).
-  const key = junction.options.map((o) => `${o.edge}:${o.dir}`).join();
   if (list.dataset.key === key) {
     junction.options.forEach((option, i) => list.children[i]?.setAttribute("aria-pressed", String(option.planned)));
     return;
@@ -9141,8 +9167,30 @@ function updatePause(time, me) {
   const race = app.state?.race;
   pause.allowed = !app.vehicleId && !app.state?.event?.entered && !inRace(race, me, app.riderId);
   const left = performPause(pause.update({ now: time, speed: me?.speed ?? 0, power: app.session.freshReading().power || 0, offline: app.offline }), time);
-  if (!left) renderPause(pause, time);
-  return left;
+  if (left) return true;
+  if (me) updateRestPlan(pause, me, time);
+  renderPause(pause, time);
+  return false;
+}
+
+/** Offers the rest spot ahead (#335) and pulls over for it once the rider who chose it is there. */
+function updateRestPlan(pause, me, time) {
+  const free = pause.allowed && pause.state === "riding" && inBay() && (me.route ?? app.route.id) === app.route.id;
+  const ahead = free ? restAhead(app.route.id, { distance: me.distance, length: app.route.length, speed: me.speed }) : null;
+  const spot = app.restPlan.update({ ahead, ridden: app.rideDistance, speed: me.speed });
+  if (spot) performPause(pause.rest(time, spot), time);
+  renderRestCall();
+}
+
+function renderRestCall() {
+  const { offer, chosen } = app.restPlan;
+  // One question at a time: a junction comes first.
+  const asks = offer && !app.junction;
+  const title = asks ? t("junction.title", { place: t(`rest.spot.${offer.spot}`), distance: formatLength(offer.toGo) }) : "";
+  if (!app.notices.rest.show(asks ? offer.spot : null, `${chosen ? "✓ " : ""}${title}`)) return;
+  $("rest-title").textContent = title;
+  $("rest-button").setAttribute("aria-pressed", String(chosen));
+  $("rest-go-on").setAttribute("aria-pressed", String(!chosen));
 }
 
 function renderPause(pause, time) {
@@ -9155,7 +9203,8 @@ function renderPause(pause, time) {
   pill.hidden = !paused;
   if (!paused) return;
   const elapsed = formatDuration(time - app.pausedFrom);
-  const status = t("ride.paused", { time: elapsed }) + (pause.state === "parked" ? t("ride.pedalToResume") : "");
+  const what = pause.resting ? t("rest.resting", { place: t(`rest.spot.${pause.resting}`), time: elapsed }) : t("ride.paused", { time: elapsed });
+  const status = pause.gettingUp ? t("rest.back") : what + (pause.state === "parked" ? t("ride.pedalToResume") : "");
   if (pill.textContent !== status) pill.textContent = status;
 }
 
@@ -9177,6 +9226,10 @@ function performPause(actions, time) {
         app.training.held = false;
         break;
       case "park":
+        app.connection?.pause(app.pause.resting);
+        break;
+      case "getUp":
+        // Still parked: everybody sees the rider walk back to the bike.
         app.connection?.pause();
         break;
       case "unpark":
