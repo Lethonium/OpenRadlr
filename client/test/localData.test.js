@@ -109,6 +109,14 @@ test("export leaves out the private key and the screen key", async () => {
   assert.equal(data.unfinished, null);
 });
 
+test("the keys of hosted rides stay on this device", async () => {
+  const s = storage();
+  s.setItem("openradlr.hostedEvents", "[]");
+  const all = { ...stores(), autosave: mapStore({}) };
+  const [file, backup] = [await exportData({ storage: s, stores: all, now: 7 }), await backupSnapshot({ storage: s, stores: all, now: 7 })];
+  assert.deepEqual([file, backup].map((data) => "openradlr.hostedEvents" in data.settings), [false, false]);
+});
+
 test("a backup snapshot holds everything but the rides, the unfinished ride and the secrets", async () => {
   const s = storage();
   s.setItem("openradlr.account.rider", "rider-1");

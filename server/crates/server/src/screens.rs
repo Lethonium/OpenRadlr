@@ -331,6 +331,7 @@ mod tests {
                 remote: 0,
             },
             event: None,
+            route_taken: false,
             vehicle: None,
         }
     }

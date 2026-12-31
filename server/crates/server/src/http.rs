@@ -18,6 +18,8 @@ use crate::auth::{self, RiderQuery, Strava};
 use crate::client_requests::ClientRequests;
 use crate::connection;
 use crate::guard::{client_ip, origin_allowed, ConnectionLimits, Slots};
+use crate::hosted::HostedEvents;
+use crate::hosted_http;
 use crate::map_file::Maps;
 use crate::protocol::{DeviceKind, EventInfoWire, PROTOCOL_VERSION};
 use crate::route_file::RouteFile;
@@ -32,7 +34,7 @@ use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{header, Extensions, HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use openradlr_sim::studio::{ClassPlan, Timetable, LOBBY_S, SEATS_PER_ROOM, SLOT_S};
 use serde::{Deserialize, Serialize};
@@ -100,6 +102,8 @@ pub struct AppState {
     pub screens: crate::screens::Screens,
     /// The account service at `/id` (ADR 0032), if this server runs it.
     pub id: Option<Arc<openradlr_id::service::IdService>>,
+    /// Events riders host themselves (#215); `None` on a server without events.
+    pub hosted: Option<Arc<HostedEvents>>,
     /// Recorded videos (#174), if this server has any.
     pub video_dir: Option<Arc<PathBuf>>,
 }
@@ -131,6 +135,8 @@ pub struct InfoResponse {
     pub now_s: f64,
     /// Scheduled events of all worlds, soonest start first.
     pub events: Vec<EventInfoWire>,
+    /// Whether riders can host their own events (#215), on every route without `no_hosting`.
+    pub hosting: bool,
     /// The spin studio, if this server hosts one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub studio: Option<StudioSummary>,
@@ -191,10 +197,13 @@ pub struct RouteSummary {
     /// Riders of other apps ride this route too (OpenBikeNet is connected); absent otherwise.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub shared: bool,
+    /// The timetable leaves no room for events riders host here; absent otherwise.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_hosting: bool,
 }
 
 impl RouteSummary {
-    fn of(entry: &WorldEntry) -> Self {
+    fn of(entry: &WorldEntry, hosted: Option<&HostedEvents>) -> Self {
         Self {
             id: entry.file.id.clone(),
             name: entry.file.name.clone(),
@@ -206,6 +215,7 @@ impl RouteSummary {
             phone_players: entry.game.phones_on(&entry.file.id),
             walkers: entry.game.walkers_on(&entry.file.id),
             shared: entry.shared,
+            no_hosting: hosted.is_some_and(|hosted| !hosted.takes(&entry.file.id)),
         }
     }
 }
@@ -333,6 +343,8 @@ pub fn router(state: AppState, static_dir: Option<&Path>, headers: &[(header::He
         .route("/api/route", get(route))
         .route("/api/map", get(map))
         .route("/api/studio", get(studio))
+        .route("/api/events/hosted", get(hosted_http::list).post(hosted_http::host))
+        .route("/api/events/hosted/{code}", delete(hosted_http::cancel))
         .route("/ws", get(websocket))
         .route("/auth/strava", get(auth::login))
         .route("/auth/strava/callback", get(auth::callback))
@@ -490,8 +502,10 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         .games()
         .into_iter()
         .flat_map(|game| game.events())
+        .filter(|event| !event.unlisted)
         .collect();
     events.sort_by(|a, b| a.starts_at_s.total_cmp(&b.starts_at_s));
+    let hosted = state.hosted.as_deref();
     Json(InfoResponse {
         name: state.info.name.clone(),
         version: state.info.version.clone(),
@@ -503,8 +517,12 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         walkers: state.worlds.walker_count(),
         max_players: state.max_players,
         max_phone_players: state.max_paddle_players,
-        route: RouteSummary::of(state.worlds.default_world()),
-        routes: state.worlds.iter().map(RouteSummary::of).collect(),
+        route: RouteSummary::of(state.worlds.default_world(), hosted),
+        routes: state
+            .worlds
+            .iter()
+            .map(|entry| RouteSummary::of(entry, hosted))
+            .collect(),
         strava: StravaInfo {
             enabled: state.strava.is_some(),
             required: state.strava.as_ref().is_some_and(|s| s.required),
@@ -512,6 +530,7 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         account: state.id.is_some(),
         now_s,
         events,
+        hosting: hosted.is_some_and(HostedEvents::takes_any),
         studio: state.worlds.studio().map(|entry| StudioSummary::of(entry, now_s)),
         simulated_trainer: state.allow_simulated_trainer,
         paddle_mode: state.allow_paddle_mode,

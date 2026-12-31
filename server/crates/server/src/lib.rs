@@ -34,6 +34,8 @@ pub mod game;
 pub mod guard;
 pub mod headers;
 pub mod healthcheck;
+pub mod hosted;
+pub mod hosted_http;
 pub mod http;
 pub mod invites;
 pub mod map_file;

@@ -25,8 +25,8 @@ const LEMONS_KEY = "openradlr.lemons";
 const PROGRESS_KEYS = [SUMMITS_KEY, LEMONS_KEY, ACHIEVEMENTS_KEY, CAFE_STAMPS_KEY];
 // Pairing secrets stay out of the export: this device's key for its second
 // screens, and on a phone used as a cockpit, the tablet's key. So does the rider's
-// Intervals.icu API key (net/intervals.js).
-const SECRET_KEYS = ["openradlr.screenKey", "openradlr.cockpit", INTERVALS_KEY];
+// Intervals.icu API key (net/intervals.js), and the keys that call off rides I host.
+const SECRET_KEYS = ["openradlr.screenKey", "openradlr.cockpit", "openradlr.hostedEvents", INTERVALS_KEY];
 const STORE_OF = { rides: "history", bestLaps: "ghosts", unfinished: "autosave", boards: "boards", gpx: "gpx" };
 // The autosave keeps one ride ("current") and its photos.
 const UNFINISHED_KEY = "current";
