@@ -1,7 +1,7 @@
 // What stands inside the two boardwalks that riders go round at the ends of The Bay (decks.js): on the outer point an open lookout under a round roof
-// of tiles, on the rocks by the island's harbour a small light.
-import { C, FE, LIN } from './buildings-kit.js';
-import { deckOf, LOOKOUT, QUAY_LIGHT } from './decks.js';
+// of tiles, on the rocks by the island's harbour a small light. Beside the one on the point a balcony with a bench over the sea.
+import { bench, C, FE, LIN } from './buildings-kit.js';
+import { BALCONY, deckOf, LOOKOUT, QUAY_LIGHT } from './decks.js';
 import { ringOf } from '../road/rounds.js';
 import { beacon } from '../port/stone.js';
 
@@ -35,4 +35,16 @@ function lookout(K, { heightfield: hf }) {
 function quayLight(K, { heightfield: hf }) {
   const { x, z, r, h } = QUAY_LIGHT, heights = around(hf, QUAY_LIGHT, r), foot = min(...heights), y = max(...heights) + .25; K.frame(x, y, z, .3, -99); drum(K.s, r, foot - y - .6, 0); K.s.lathe(0, -.04, 0, [[r - .3, 0], [0, .02]], ROCK, { seg: 16, aux: LIN }); beacon(K, { x, y, z, h, yaw: .3, band: [2.3, 3.5] });
 }
-export const END_SITES = [['lookout', 2801, lookout], ['quay-light', 2811, quayLight]];
+
+/** Boards on posts beside the boardwalk, ropes round it and a bench that looks out to sea. */
+function balcony(K, { heightfield: hf }) {
+  const { x, z, y, yaw, half, deep, posts } = BALCONY, g = K.s, r = g.r, n = Math.round((2 * half) / .15), w = (2 * half) / n; K.frame(x, y, z, yaw, -99);
+  for (let i = 0; i < n; i++) { const u = -half + w * (i + .5), a = (r() - .5) * .05; g.beam([u, -.03, .1], [u, -.03, -deep - .06 + a], w - .012, .05, { color: g.tone(r() < .2 ? C.pine : C.bleach, .24), vary: .12, chamfer: .004 }); }
+  g.box(0, -.12, -deep / 2 + .05, half, .115, deep / 2 + .05); for (const v of [-.35, -deep / 2, -deep + .12]) g.beam([-half, -.13, v], [half, -.13, v], .09, .14, { color: C.drift, vary: .1 });
+  // four posts at the front, the ropes from the boardwalk's own posts round them
+  const front = [-half, -half / 3, half / 3, half].map((u) => [u, -deep]), foot = ([u, v]) => { const [wx, , wz] = g.world(u, 0, v); return hf.heightAt(wx, wz) - y - .6; };
+  for (const p of front) { const T = 1.02 + .08 * r(), low = foot(p); g.log([p[0], low, p[1]], [p[0], T, p[1]], .085, .07, 9, { color: r() < .6 ? C.drift : C.oak, vary: .2, irr: .06 }); g.post(p[0], p[1], .08, low, T); }
+  const [right, left] = posts.map(([px, py, pz]) => [cos(yaw) * (px - x) - sin(yaw) * (pz - z), sin(yaw) * (px - x) + cos(yaw) * (pz - z), py - y]), line = [left, ...front, right]; line.slice(1).forEach(([u, v, e = 0], i) => { const [a, b, d = 0] = line[i]; for (const h of [.93, .5]) g.rope([a, h + d, b], [u, h + e, v], .05 + .03 * r(), .017); const [p, q] = [min(b, -.45), min(v, -.45)]; g.box((a + u) / 2, .5, (p + q) / 2, hypot(u - a, q - p) / 2, .5, .05, Math.atan2(p - q, u - a)); }); // solid only beyond the riders' elbows
+  bench(g, 0, .005, -1.05, 0, { stone: false, back: false }); K.frame(0, 0, 0, 0, 0);
+}
+export const END_SITES = [['lookout', 2801, lookout], ['quay-light', 2811, quayLight], ['balcony', 2821, balcony]];

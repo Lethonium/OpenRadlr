@@ -6,7 +6,7 @@ import { TURNS } from "../../public/bay/src/island/roads.js";
 import { makeSites } from "../../public/bay/src/island/sites.js";
 import { Colliders } from "../../public/bay/src/player.js";
 import { END_SITES } from "../../public/bay/src/worlds/bay/buildings-ends.js";
-import { deckOf, LOOKOUT, QUAY_LIGHT } from "../../public/bay/src/worlds/bay/decks.js";
+import { BALCONY, deckOf, LOOKOUT, QUAY_LIGHT } from "../../public/bay/src/worlds/bay/decks.js";
 import * as BAY from "../../public/bay/src/worlds/bay/layout.js";
 import { CLIMB_LOOP } from "../../public/js/bay/climbLoop.js";
 import { wayOf } from "../../public/js/bay/ways.js";
@@ -64,3 +64,13 @@ for (const [name, layout, turn] of [["port", LAYOUTS.terraces, PORT], ["summit",
     assert.equal(built[name].sites.filter((site) => site.name.startsWith("round-flags")).length, 4);
   });
 }
+
+test("whoever stands on the cape's balcony has a floor, and ropes all round but towards the boardwalk", () => {
+  const solid = new Colliders(built.bay.colliders), { x, z, y, yaw, half, deep } = BALCONY, c = Math.cos(yaw), s = Math.sin(yaw);
+  const at = (u, v) => ({ x: x + c * u + s * v, y, z: z - s * u + c * v });
+  for (const u of [-0.9, 0, 0.9]) for (const v of [0.1, 0.9]) { const p = at(u * half, -v * deep); assert.ok(Math.abs(solid.topAt(p.x, p.z, y + 0.3).y - y) < 0.05, `no floor at ${u}, ${v}`); }
+  const held = (u, v) => solid.push(at(u, v), 0.25, y + 0.45, y + 1.7);
+  for (const u of [-1.8, -0.9, 0, 0.9, 1.8]) assert.ok(held(u, -deep), `open to the sea at ${u}`);
+  for (const v of [-0.8, -1.6]) assert.ok(held(half, v) && held(-half, v), `open at the side, ${v}`);
+  for (const u of [-1.5, 0, 1.5]) assert.ok(!held(u, -0.2), `closed towards the boardwalk at ${u}`);
+});
