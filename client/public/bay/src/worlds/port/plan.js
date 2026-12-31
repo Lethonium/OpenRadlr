@@ -38,8 +38,8 @@ const slope = (a, b, ya, yb, deep, more = 0) => { const s = between(a, b); retur
 
 /** The bar under its roof of reeds, open to the water. */
 export const BAR = Object.freeze({ ...(({ x, z, dx, dz }) => ({ x, z, yaw: facing(dz, -dx) }))(inland(EDGE[0], EDGE[1], 7)), y: QUAY_Y, w: 7.4, l: 5.6 });
-/** The ways on foot from the circle down to the quay: a cobbled ramp, steep enough to push a bicycle, and a flight of steps between the houses. */
-export const RAMP = Object.freeze({ line: [[CIRCLE.x + 7.6, CIRCLE.z - 9.6], [-1629, 790.4]], w: 3 }), STEPS = Object.freeze({ line: [[CIRCLE.x + 10.9, 813.9], [-1631.6, 813.9]], w: 2.3 });
+/** The short way on foot from the circle down to the quay, between the houses; the road goes round them (island/loops.js). */
+export const STEPS = Object.freeze({ line: [[CIRCLE.x + 10.9, 813.9], [-1631.6, 813.9]], w: 2.3 });
 /** Where boats are hauled out: from its head down into the water. */
 export const SLIP = Object.freeze({ line: [[-1630.5, 764], [-1613.5, 762.6]], y0: 1, y1: -1.15, w: 5.2 });
 /** The path from the quay round the head of the slip to the boat sheds. */
@@ -54,7 +54,7 @@ export const PORT_PADS = [
   { ...slope(...SLIP.line, SLIP.y0, SLIP.y1, SLIP.w), down: 1.6 },
   ...PATH.line.slice(1).map((b, i) => ({ ...between(PATH.line[i], b, 1), deep: PATH.w, y: PATH.y, down: 2 })),
   { ...ground(SHEDS, 0, -1.2, SHEDS.w + 1, SHEDS.l + 2.4), down: 2.4 },
-  { ...slope(...RAMP.line, CIRCLE.y, QUAY_Y, RAMP.w + 0.4), down: 1.1 }, { ...slope(...STEPS.line, CIRCLE.y, QUAY_Y, STEPS.w), down: 2.4 },
+  { ...slope(...STEPS.line, CIRCLE.y, QUAY_Y, STEPS.w), down: 2.4 },
   { ...between([-1632, 813.9], [-1620, 813.9]), deep: 2.8, y: QUAY_Y }, // between the houses
   // the quay's fill ends inside its wall, and falls off there
   ...EDGE.slice(1, 4).map((b, i) => ({ ...inland(EDGE[i], b, INSIDE + DEEP[i] / 2), long: Math.hypot(b[0] - EDGE[i][0], b[1] - EDGE[i][1]) + 0.6, deep: DEEP[i], y: QUAY_Y, down: 7 })),
@@ -64,7 +64,7 @@ export const PORT_PADS = [
 export const PORT = Object.freeze({ x: -1613, z: 800, r: 88 });
 
 /** Metres from the edge of the ways on foot, below 0 on them. */
-const WAYS = [RAMP, STEPS, PATH, { line: SLIP.line, w: SLIP.w }, { line: [[-1632, 813.9], [-1622, 813.9]], w: 2.4 }].flatMap(({ line, w }) => line.slice(1).map((b, i) => ({ ...between(line[i], b), w })));
+const WAYS = [STEPS, PATH, { line: SLIP.line, w: SLIP.w }, { line: [[-1632, 813.9], [-1622, 813.9]], w: 2.4 }].flatMap(({ line, w }) => line.slice(1).map((b, i) => ({ ...between(line[i], b), w })));
 export function wayDist(x, z) { let d = 1e9; for (const q of WAYS) { const a = x - q.x, b = z - q.z; d = Math.min(d, Math.hypot(Math.max(0, Math.abs(a * q.dx + b * q.dz) - q.long / 2), a * q.dz - b * q.dx) - q.w / 2); } return d; }
 /** Metres to the water from a place on the quay, as far as its flags reach; below 0 beyond the edge, null off the quay. */
 export function onQuay(x, z) {
