@@ -1,0 +1,86 @@
+# New routes from the roads we have
+
+## Why
+
+More variety without more roads: the islands stay as busy as they are, and riders still get other lengths and profiles. A route should be a
+short list of roads, ferries and flights, such as "twice up The Climb, then the bay, then the ferry".
+
+Today a route is a hand-written line of its own (`hoppingLoop.js` has 69 lines of corners) and entries in about ten more files.
+
+## What riders get
+- **The Grand Tour**, the first route made this way: from the port through the bay and round its cape, round Forest Island, round Beach
+  Island, **by ferry back to the bay as a rest**, then up The Climb and home. 33.7 km and 600 m of climbing. The ferry comes after 17.6 km: 44 minutes at
+  180 W, 49 at 150 W, 57 at 120 W; the whole ride takes 1½ to 2 hours.
+- **The ferry is part of the route.** The junction card still comes, with the ferry picked. Doing nothing takes it.
+- **Everybody on the same road is together, whatever route they are on.** Riders of all routes already see and draft one another. The riders' list splits
+  them by route today; on the islands it will show who shares my road first, and those elsewhere below.
+- Later, without new roads: The Climb ×2, ×3 and ×5 (with the plane, #336), "2 × climb, bay, ferry", short lunch rides.
+
+## Approaches
+1. **Recipes: a route is a list of the map's roads and crossings; everything else is worked out from it** (chosen).
+2. **A plan on top of an existing route** ("take the plane four times"). Fine for repeating one route, but it can't make "2 × climb, then the bay and the ferry".
+3. **Go on writing each line by hand.** Exact, but it is why there are only six.
+
+## How
+
+### A recipe
+```js
+{
+  id: "grand-tour", seed: 1201,
+  roads: "port-up climb-port high-bridge -bay-shore bay-south bay-outer bay-cape-south bay-cape-north -bay-outer timber-bridge "
+    + "forest-north forest-head forest-east forest-west forest-north forest-head stone-bridges -beach-shore "
+    + "[beach-ferry] bay-shore -high-bridge climb-low climb-high summit-east summit-west -climb-high -climb-low -climb-port port-down",
+}
+```
+`-` rides a road the other way, `[ ]` is a crossing. `tools/bay-routes.mjs` checks that each road begins where the last one ends and writes the route file and the map's walk.
+A name and a description in four languages are the only other things to write.
+
+### What follows from it
+| Today by hand, per route | From the recipe |
+| --- | --- |
+| The line and its corners (`*Loop.js`, `ways.js`) | one way for all, along the roads' own lines, with the same rounded corners |
+| Kilometres, climbing, climb banners | from the roads; a climb is marked on its road once |
+| The start menu's picture and the mini map | drawn from the line, crossings dashed |
+| Rest spots | belong to a road, not to a route |
+| The list of island routes | from the map file |
+
+The six routes of today keep their hand-written lines, lengths and best times.
+
+### Crossings in a route
+- **A crossing has no length.** The route's line is two stretches that meet in one number: at 17.6 km one is at the harbour and at the jetty. Distances, drafting and
+  the camera never go across the gap; that is why the route file names its crossings (`gaps`) instead of only having two far points in a row.
+- **The server takes the route's crossing by itself**, so it works with a locked phone. That relaxes the ferry's rule: a pier is never the default, *except where one's own route has it*.
+- In an app that doesn't know crossings such a route isn't offered.
+
+### Leaving the route and coming back
+- A route may ride the same road twice, so "where am I on it" is **the next time it rides this road**, not the first.
+- **Whoever takes the road instead of a crossing is still on the ride.** It goes on where the crossing would have landed. So riding the long way home round the bridges ends at the jetty, and
+  riding down The Climb instead of flying ends at the port, with the count intact.
+
+### Bots and events
+- Bots stay on the six routes of today. More routes then don't mean more bots, and everybody meets the same ones on the roads.
+- No races and events on routes with a crossing in the first version.
+
+## Risks
+- **Corners.** The hand-written ones cut across in three places (the gorge's mouth, two landings). The common way has to look as good there; riders of two routes on one road must be on the same line.
+- **Distances with a gap** touch a lot: server, camera, ghost, lemons, elevation profile, mini map, splits. Each has a test with a crossing.
+
+## Tests
+- A recipe whose roads don't meet is refused, and the tool says where.
+- The common way made from today's six walks lies on their hand-written lines, to within 0.3 m outside corners.
+- The Grand Tour ridden by a bot-like rider at 180 W on the server: every road in order, one ferry, the right distance, one lap.
+- The same road twice: turning off and coming back goes on from there. The road instead of the ferry: back on the ride at the jetty.
+- Exports: the distance is the ridden one, the ferry a pause.
+- A rider of The Climb and one of the Grand Tour side by side are in each other's list.
+
+## Not in the first version
+Riders putting their own routes together (the same recipes would do for it), the main island (its routes come from their own tool), and taking old routes apart.
+
+## Order
+Its own PR, on the ferry's branch, before the plane.
+1. Recipes in the tool, and the common way
+2. Crossings in a route: server, then client
+3. Leaving and coming back
+4. The riders' list by road
+5. The Grand Tour: texts, picture, pictures of the ride
+6. `docs/routes.md` ("a new route from the roads we have"), an ADR
