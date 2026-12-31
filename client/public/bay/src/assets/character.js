@@ -65,7 +65,8 @@ function make(ctx, look0 = {}, kit = null, D = null) { const { backpack = true, 
     // Parts that move by themselves, for the temporal upscaling (pipeline.setMovers), before the box of the whole body: head, upper body.
     parts: [{ object: bones[B.head], half: new THREE.Vector3(0.15, 0.19, 0.17), centre: new THREE.Vector3(0, 0.10, -0.01) }, { object: bones[B.chest], half: new THREE.Vector3(0.24, 0.20, 0.20), centre: new THREE.Vector3(0, 0.10, 0) }], onEvent: null,
     setState(s) { M.set(s); },
-    setView({ pitch = 0, yaw = 0 } = {}) { api._view = { pitch, yaw, own: pitch - api.viewPitch }; }, _view: { pitch: 0, yaw: 0, own: 0 }, _aim: 0,
+    // back: how far behind the eyes the camera is, along a bicycle
+    setView({ pitch = 0, yaw = 0, back = 0 } = {}) { api._view = { pitch, yaw, back, own: pitch - api.viewPitch }; }, _view: { pitch: 0, yaw: 0, back: 0, own: 0 }, _aim: 0,
     // Hides the first-person arms while somebody else's view is drawn; call again with true afterwards.
     showArms(on) { if (!vMesh) return; const L = [vMesh, vPaddle, ...Object.values(slots).map((s) => s.fp)].filter(Boolean); if (!on) { L.forEach((o) => { o.userData.was = o.visible; o.visible = false; }); } else L.forEach((o) => { if (o.userData.was !== undefined) { o.visible = o.userData.was; o.userData.was = undefined; } }); },
     setFirstPerson(v) { if (fp === !!v) return; fp = M.fp = !!v; if (fp && !va) buildView(); if (va) { vMesh.visible = fp; va.last = null; if (!fp) vPaddle.visible = false; } mat.side = fp ? THREE.DoubleSide : THREE.FrontSide; mat.shadowSide = THREE.FrontSide; mat.needsUpdate = true; }, setBackpack(v) { hasPack = !!v; if (v && !packMesh) packMesh = mk('pack', mat); if (packMesh) packMesh.visible = hasPack; }, setColors(c) { const k = { jacket: 'uJacket', hat: 'uHat', pack: 'uPack', trousers: 'uTrouser', boots: 'uBoot', gloves: 'uGlove', skin: 'uSkin', hair: 'uHair', ...kit?.colors }; for (const n in c) if (k[n] && c[n] != null) U[k[n]].value.set(c[n]); },
@@ -92,7 +93,7 @@ function make(ctx, look0 = {}, kit = null, D = null) { const { backpack = true, 
       const p = M.pad; paddle.visible = p.w > 0.55; if (paddle.visible) { paddle.position.copy(p.grip); paddle.quaternion.copy(p.q); }
       if (fp) {
         if (cap) { cap.body.riding = mode === 'ride'; cap.body.near.value = cap.body.riding ? 4 : 0; }
-        if (!cap) o.fromLocal(); object.getWorldQuaternion(wq); eu.setFromQuaternion(wq, 'YXZ'); va.pitch = api._view.pitch; va.yaw = api._view.yaw; va.update(dt, o, eu.y, wq, mode === 'swim' || mode === 'dredge' ? 0.2 : 0.07);
+        if (!cap) o.fromLocal(); object.getWorldQuaternion(wq); eu.setFromQuaternion(wq, 'YXZ'); va.pitch = api._view.pitch; va.yaw = api._view.yaw; va.back = api._view.back; va.update(dt, o, eu.y, wq, mode === 'swim' || mode === 'dredge' ? 0.2 : 0.07);
         for (const s of [1, -1]) for (let k = 1; k < 7; k++) { const i = sideBone(s, k); vBones[i].position.copy(va.out.P[i]); vBones[i].quaternion.copy(va.out.R[i]); } cap?.arms(va);
         gear?.view(va, vBones); vPaddle.visible = paddle.visible; if (vPaddle.visible) { const k = mode === 'board' ? va.boardK : 1; vPaddle.position.copy(p.grip).lerp(va.pad.grip, k); vPaddle.quaternion.copy(p.q).slerp(va.pad.q, k); }
       }

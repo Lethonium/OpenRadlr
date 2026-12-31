@@ -36,6 +36,8 @@ const RIDER_KEYS = [
   // With or without a trainer on the Bay Islands, and where the rider's walk starts.
   "openradlr.go",
   "openradlr.walkStart",
+  // Whether the map on the walk shows the bots.
+  "openradlr.walkBots",
   "openradlr.heartPower",
   "openradlr.studio-camera",
   "openradlr.coach-voice",
