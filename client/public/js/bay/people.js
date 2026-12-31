@@ -7,8 +7,7 @@ import { EMOTES } from "../../bay/src/emotes.js";
 import { bikeKey, makeBike } from "./bikes.js";
 import { figureOf } from "./figure.js";
 import { Rail, groundOf } from "./rail.js";
-import { restSpot } from "./restSpots.js";
-import { RestVisit } from "./restVisit.js";
+import { RestVisit, restPlace } from "./restVisit.js";
 import { shownMode, Trail } from "./roam.js";
 import { wayOf } from "./ways.js";
 
@@ -86,7 +85,7 @@ export class People {
 
   /** Starts or ends a rider's break at a rest spot. @param {boolean} seated whether they were there before we came */
   #rest(other, rest, seated) {
-    if (rest && restSpot(rest.spot)) {
+    if (rest && restPlace(rest.spot, rest.seat)) {
       if (other.visit?.isAt(rest.spot, rest.seat) && !other.visit.leaving) return;
       other.visit = new RestVisit(rest.spot, rest.seat, { ground: groundOf(this.#world), seated });
     } else other.visit?.leave(other.rail);

@@ -4095,10 +4095,13 @@ body.riding {
   top: 56px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gap));
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: 18px;
   background: var(--surface-2);
   border: 1px solid var(--accent);
+  text-align: center;
   font-size: 14px;
   z-index: 6;
 }

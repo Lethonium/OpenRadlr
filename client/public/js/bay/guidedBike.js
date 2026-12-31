@@ -5,8 +5,7 @@
 import { clamp } from "../../bay/src/core/noise.js";
 import { bikeKey, makeBike } from "./bikes.js";
 import { Rail, groundOf } from "./rail.js";
-import { restSpot } from "./restSpots.js";
-import { RestVisit } from "./restVisit.js";
+import { RestVisit, restPlace } from "./restVisit.js";
 
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** After looking around by hand, the view swings back behind the rider (seconds). */
@@ -71,7 +70,7 @@ export class GuidedBike {
   rest(rest) {
     const seated = !this.#toldBefore;
     this.#toldBefore = true;
-    if (rest && restSpot(rest.spot)) {
+    if (rest && restPlace(rest.spot, rest.seat)) {
       if (this.#visit?.isAt(rest.spot, rest.seat) && !this.#visit.leaving) return;
       this.#visit = new RestVisit(rest.spot, rest.seat, { ground: groundOf(this.#world), seated });
     } else this.#visit?.leave(this.rail);

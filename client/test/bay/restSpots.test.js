@@ -4,7 +4,7 @@ import { describe, test } from "node:test";
 
 import { islandAreas } from "./restLand.js";
 import { restSpot, restSpotIds, restStops } from "../../public/js/bay/restSpots.js";
-import { restPlace, restWalk } from "../../public/js/bay/restVisit.js";
+import { RestVisit, restPlace, restWalk } from "../../public/js/bay/restVisit.js";
 import { wayOf } from "../../public/js/bay/ways.js";
 import { RouteGeometry } from "../../public/js/route/geometry.js";
 import de from "../../public/js/i18n/de.js";
@@ -52,10 +52,8 @@ for (const spot of restSpotIds()) {
 
 describe("the walk from the bike", () => {
   for (const stop of stops) {
-    const { seats } = restSpot(stop.spot);
     const bike = bikeAt(stop);
-    // Two more than there are seats: they stand.
-    for (let seat = 0; seat < seats.length + 2; seat++) {
+    for (let seat = 0; restPlace(stop.spot, seat); seat++) {
       const line = restWalk(stop.spot, seat, bike);
 
       test(`${stop.route}, "${stop.spot}" ${seat}: is short`, () => {
@@ -81,9 +79,43 @@ describe("the walk from the bike", () => {
   }
 });
 
+describe("those who find no seat", () => {
+  for (const stop of stops) {
+    const { seats, standing } = restSpot(stop.spot);
+    const ground = (x, z, near) => land.ground(x, z, near);
+    const way = wayOf(stop.route);
+    standing.forEach((_, i) => {
+      const seat = seats.length + i;
+
+      test(`${stop.route}, "${stop.spot}" ${seat}: stand on the ground, also for someone who comes later`, () => {
+        const bike = { ...bikeAt(stop), speed: 0 };
+        const who = new RestVisit(stop.spot, seat, { ground, seated: true });
+        assert.ok(Math.abs(who.y - ground(who.x, who.z, bike.y)) < 0.1, `${who.y}`);
+        who.step(1 / 30, bike);
+        assert.ok(Math.abs(who.y - bike.y) < 1.6, `${(who.y - bike.y).toFixed(1)} m from the bike`);
+      });
+
+      test(`${stop.route}, "${stop.spot}" ${seat}: stand beside the road`, () => {
+        const { x, z } = restPlace(stop.spot, seat);
+        let near = Infinity;
+        for (let s = 0; s < way.length; s += 0.5) near = Math.min(near, Math.hypot(way.placeAt(s).x - x, way.placeAt(s).z - z));
+        assert.ok(near > 2.5, `${near.toFixed(1)} m from its middle`);
+      });
+    });
+  }
+
+  test("have no place once all are taken", () => {
+    for (const spot of restSpotIds()) {
+      const { seats, standing } = restSpot(spot);
+      assert.equal(restPlace(spot, seats.length + standing.length), null);
+    }
+  });
+});
+
 test("nobody stands in somebody else's place", () => {
   for (const spot of restSpotIds()) {
-    const places = Array.from({ length: restSpot(spot).seats.length + 3 }, (_, seat) => restPlace(spot, seat)).map((place) => place.sit ?? place);
+    const { seats, standing } = restSpot(spot);
+    const places = [...seats, ...standing];
     places.forEach((a, i) => places.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.6, `${spot} ${i}`)));
   }
 });

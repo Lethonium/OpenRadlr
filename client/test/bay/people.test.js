@@ -117,6 +117,13 @@ test("somebody who joins while a rider rests sees them sit", () => {
   assert.equal(place(all).visit.mode, "sit");
 });
 
+test("a rider for whom there is no place left takes a plain pause", () => {
+  const all = far();
+  all.setRiders([atSummit({ spot: "summit", seat: 200 })]);
+  later(all, 0.1);
+  assert.equal(place(all).visit, undefined);
+});
+
 test("a rest spot nobody knows here is a plain pause", () => {
   const all = far();
   for (const spot of ["the-moon", "constructor"]) all.setRiders([atSummit({ spot, seat: 0 })]);

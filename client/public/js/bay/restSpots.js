@@ -9,7 +9,7 @@
  * @typedef {object} RestSpot
  * @property {Seat[]} seats in the order they are taken
  * @property {[number, number][]} way places a rider passes on foot between the bike and the seats
- * @property {{x: number, z: number, yaw: number, dx: number, dz: number}} standing where those stand who find no seat, and the step from one to the next
+ * @property {Seat[]} standing where those stand who find no seat (y: the ground); whoever comes after them stays at the bike
  */
 
 /** @type {Readonly<Record<string, RestSpot>>} */
@@ -23,7 +23,8 @@ const SPOTS = Object.freeze({
       { x: -1999.2, y: 283.3, z: -796.3, yaw: 2.81 },
     ],
     way: [[-1996.6, -797.2], [-1996.5, -795.2]],
-    standing: { x: -1996.5, z: -795.5, yaw: 3.03, dx: 0, dz: -0.8 },
+    // No more: the next would stand on the road.
+    standing: [-795.5, -796.3, -797.1].map((z) => ({ x: -1996.5, y: 282.9, z, yaw: 3.03 })),
   },
   // The balcony beside the boardwalk round the cape (bay/src/worlds/bay/decks.js, BALCONY).
   cape: {
@@ -32,7 +33,11 @@ const SPOTS = Object.freeze({
       { x: 416.74, y: 10.14, z: 260.92, yaw: -0.887 },
     ],
     way: [[416.85, 262.18], [417.82, 261.39]],
-    standing: { x: 417.9, z: 261.33, yaw: -0.887, dx: -1.84, dz: -2.25 },
+    // Left and right of the bench; the balcony has no room for more.
+    standing: [
+      { x: 417.9, y: 9.68, z: 261.33, yaw: -0.887 },
+      { x: 416.06, y: 9.68, z: 259.08, yaw: -0.887 },
+    ],
   },
   // Where the old lane crosses the ridge between the high bridge and the bay.
   ridge: {
@@ -41,7 +46,11 @@ const SPOTS = Object.freeze({
       { x: -686.8, y: 50.7, z: 439.1, yaw: 1.95 },
     ],
     way: [],
-    standing: { x: -687, z: 440.2, yaw: 1.95, dx: -0.8, dz: 0.4 },
+    standing: [
+      { x: -687, y: 49.62, z: 440.2, yaw: 1.95 },
+      { x: -687.8, y: 49.53, z: 440.6, yaw: 1.95 },
+      { x: -688.6, y: 49.44, z: 441, yaw: 1.95 },
+    ],
   },
 });
 

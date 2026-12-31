@@ -22,7 +22,8 @@ the sea. Whoever wants a break should be able to pick one of them ahead of time,
   to a pill in the status row with its name and distance or countdown; a tap opens it again. It stays small for this one only. With a
   minimized junction the lane keys change lanes and the road picked before stays (`js/view/notices.js`).
 
-Settled without asking: with all seats taken, the next riders stand beside the bench. The map and side view show the normal pause
+Settled without asking: with all seats taken, the next riders stand beside the bench. Where nobody else can stand (the balcony
+holds two), later riders take a normal pause at their bike. The map and side view show the normal pause
 with the spot's name. Nobody is asked more often because they are tired. Races, events and shared vehicles have no rest spots,
 as they have no pause. Bots don't rest. Beach Round and Forest Round have no spot: nothing there has a view like the others.
 

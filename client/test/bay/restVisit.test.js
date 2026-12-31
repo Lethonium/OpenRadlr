@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { restSpot } from "../../public/js/bay/restSpots.js";
-import { RestVisit, restWalk } from "../../public/js/bay/restVisit.js";
+import { RestVisit, restPlace, restWalk } from "../../public/js/bay/restVisit.js";
 import { PAUSE } from "../../public/js/ride/ridePause.js";
 
 const DT = 1 / 30;
@@ -59,7 +59,7 @@ describe("riding on", () => {
   }
 
   test("from every seat", () => {
-    for (let seat = 0; seat < seats.length + 3; seat++) {
+    for (let seat = 0; restPlace("summit", seat); seat++) {
       const who = visit(seat, { seated: true });
       who.leave(BIKE);
       pass(who, PAUSE.getUpS);

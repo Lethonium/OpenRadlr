@@ -22,15 +22,20 @@ const BEFORE = 0.62;
 const STANDS = 0.3;
 const TURN = 7;
 
-/** Where a seat's rider ends up: on the bench, or standing beside it when all seats are taken. */
+/**
+ * Where a seat's rider ends up: on the bench, or standing beside it when all seats are taken. Null for a spot nobody
+ * knows here and for those who come when all places are taken: their break is a plain pause at the bike.
+ */
 export function restPlace(spotId, seat) {
-  const { seats, standing } = restSpot(spotId);
+  const spot = restSpot(spotId);
+  if (!spot) return null;
+  const { seats, standing } = spot;
   if (seat < seats.length) {
     const at = seats[seat];
-    return { yaw: at.yaw, sit: at, x: at.x - Math.sin(at.yaw) * BEFORE, z: at.z - Math.cos(at.yaw) * BEFORE };
+    return { yaw: at.yaw, sit: at, y: at.y, x: at.x - Math.sin(at.yaw) * BEFORE, z: at.z - Math.cos(at.yaw) * BEFORE };
   }
-  const n = seat - seats.length;
-  return { yaw: standing.yaw, sit: null, x: standing.x + standing.dx * n, z: standing.z + standing.dz * n };
+  const at = standing[seat - seats.length];
+  return at ? { ...at, sit: null } : null;
 }
 
 /** The way on foot from a bike ({x, z, yaw}) to the place, as [x, z]. */
@@ -74,8 +79,8 @@ export class RestVisit {
   #pace = WALK;
 
   /**
-   * @param {string} spotId a known one
-   * @param {number} seat
+   * @param {string} spotId
+   * @param {number} seat one with a place there (`restPlace`)
    * @param {{ground: (x: number, z: number, near: number) => number, seated?: boolean}} options seated: they were there before we came
    */
   constructor(spotId, seat, { ground, seated = false }) {
@@ -86,7 +91,7 @@ export class RestVisit {
     this.view = this.#place.yaw;
     if (!seated) return;
     this.on = 0;
-    Object.assign(this, { x: this.#place.x, z: this.#place.z, yaw: this.view, y: this.#place.sit?.y ?? 0 });
+    Object.assign(this, { x: this.#place.x, z: this.#place.z, yaw: this.view, y: this.#place.y });
     this.#rest();
   }
 
