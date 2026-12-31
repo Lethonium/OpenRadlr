@@ -323,7 +323,7 @@ export default {
   "route.bay.name": "The Bay",
   "route.bay.description": "Los senderos de una pequeña bahía: la playa, el pinar, el puente estrecho, el puerto y vuelta. También puedes explorarla a pie, sin rodillo.",
   "route.the-climb.name": "The Climb",
-  "route.the-climb.description": "Desde el puerto pesquero, por los bancales de olivos y la plaza del pueblo, la vuelta a la montaña sobre el mar y luego las curvas de herradura hasta la ermita a 300 m; vuelta por la misma carretera.",
+  "route.the-climb.description": "Desde el puerto pesquero, por los bancales de olivos y la plaza del pueblo, la vuelta a la montaña sobre el mar, luego las curvas de herradura y una vuelta a la cima bajo su ermita; vuelta por la misma carretera.",
   "route.over-the-bridge.name": "Over the Bridge",
   "route.over-the-bridge.description": "Desde el puerto pesquero, por el alto puente entre las dos islas y un viejo camino sobre la loma hasta la playa de la bahía, junto al embarcadero y alrededor de la punta sobre el agua, y vuelta.",
   "route.forest-round.name": "Forest Round",

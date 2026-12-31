@@ -4,6 +4,7 @@ import { clamp, lerp, makeNoise, rng, smoothstep } from '../../core/noise.js';
 import { areaAt } from '../../island/grid.js';
 import { sandy } from '../../island/beachLand.js';
 import { inGorge } from '../../island/gorge.js';
+import { LOOPS } from '../../island/loops.js';
 import { BEACH_LANE, BEACH_ROUND, CLIMB, CROSSING, FOREST_EAST, FOREST_LANE, FOREST_ROUND, LANE_HALF, LANES, nearRoad, ROAD_HALF, trodden, TURNS } from '../../island/roads.js';
 import { WALLS as HARBOUR_WALLS } from '../harbour/plan.js';
 import { LANE_WALLS, WAY_WALLS } from '../../island/laneLines.js';
@@ -11,7 +12,7 @@ import { islandShape } from '../../island/shape.js';
 import { boardLift } from '../beach/plan.js';
 
 const PIECE = 40, STEPS = [2, 4, 8], LIFT = 0.024, ACROSS = [-1, -0.55, 0, 0.55, 1].map((k) => k * (ROAD_HALF + 0.3));
-/** The lane begins this far from its first and last point (m); the rest is the turning place's. */
+/** The lane begins this far from its first and last point (m); the rest is the paved place's. */
 const INTO_TURN = 1;
 /** Metres from a wall's middle to the lane's, half its thickness, and the length its pieces have before they are fitted. */
 export const WALL = Object.freeze({ off: 2.72, half: 0.27, piece: 2.4, high: 0.5 });
@@ -60,6 +61,9 @@ function roadway({ points, length: LENGTH }, from, to, cutsAt = []) {
   }
   return { points, length: LENGTH, laneAt, beside, STRETCHES, along, chain };
 }
+/** Where a loop has left the paved place it goes out from (in metres along it), or the quay; before and after that the flags are its road. The way round the summit ends as soon as it lies wholly on the climb. */
+const leaving = ({ points }, t) => points.findLast((p) => Math.hypot(p.x - t.x, p.z - t.z) < t.r - 0.6).s, [AT_PORT, AT_TOP] = TURNS;
+const AROUND = [roadway(LOOPS['port-down'], leaving(LOOPS['port-down'], AT_PORT), 65), roadway(LOOPS['port-up'], 24, LOOPS['port-up'].length), roadway(LOOPS['top-round'], leaving(LOOPS['top-round'], AT_TOP), LOOPS['top-round'].length - 8)];
 const UP = roadway(CLIMB, INTO_TURN, CLIMB.length - INTO_TURN), { bridge: BRIDGE } = CROSSING, OVER = roadway(CROSSING, 0, BRIDGE.to, [BRIDGE.from]);
 /** The climb's middle at s metres, its direction there and its rise per metre. */
 export const { laneAt } = UP;
@@ -70,24 +74,19 @@ const EARTH = Object.fromEntries(Object.entries(LINES).map(([road, line]) => [ro
 /** The same for the ways to and on Forest Island and Beach Island: 'forest-lane', 'forest-round', 'forest-east-way', 'beach-lane' or 'beach-round'. */
 export const wayAt = (road, s) => EARTH[road].laneAt(s, {});
 
+/** Metres into the asphalt of another road, 0 where there is none. */
+const into = (x, z, others) => [others].flat().reduce((most, other) => Math.max(most, ROAD_HALF - (nearRoad(x, z, ROAD_HALF, other)?.d ?? ROAD_HALF)), 0);
+
 // ---------- the asphalt ----------
 // position; lane = metres to the right of the middle, along the climb, and to the asphalt's edge (below 0 beyond it).
 // height: of the surface at a point. Where the other road joins, neither has an edge.
 function mesh(way, rows, height, lift, other = null) {
   const n = rows[0].length, position = new Float32Array(rows.length * n * 3), lane = new Float32Array(position.length), normal = new Int8Array(rows.length * n * 4), index = new Uint16Array((rows.length - 1) * (n - 1) * 6); let k = 0, o = 0;
   for (const cells of rows) for (const { x, z, u, s, rim = ROAD_HALF + 0.05 - Math.abs(u) } of cells) {
-    const joins = other && nearRoad(x, z, ROAD_HALF, other); position.set([x, height(x, z, s) + lift, z], k * 3); lane.set([u, s, joins ? Math.max(rim, ROAD_HALF + 0.05 - joins.d) : rim], k * 3); way.laneAt(s, here); const g = s > 0 && s < way.length ? here.rise : 0, l = 127 / Math.hypot(1, g); normal.set([-here.dx * g * l, l, -here.dz * g * l], k * 4); k++;
+    const joins = other ? into(x, z, other) : 0; position.set([x, height(x, z, s) + lift, z], k * 3); lane.set([u, s, joins ? Math.max(rim, joins + 0.05) : rim], k * 3); way.laneAt(s, here); const g = s > 0 && s < way.length ? here.rise : 0, l = 127 / Math.hypot(1, g); normal.set([-here.dx * g * l, l, -here.dz * g * l], k * 4); k++;
   }
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i, b = a + n; index.set([a, a + 1, b, a + 1, b + 1, b], o); o += 6; }
   return { position, lane, normal, index };
-}
-/** The turning place: rings around its middle. The lane's own measures go on in it, so that the asphalt looks the same on both. */
-function disc(turn, field) {
-  const up = turn.s > 0 ? 1 : -1, [tx, tz] = [turn.dx * up, turn.dz * up], end = laneAt(turn.s, {}), rings = [0.01, 3, 6, 8, turn.r - 1.2, turn.r - 0.6, turn.r, turn.r + 0.5], n = 64;
-  return mesh(UP, rings.map((r) => Array.from({ length: n + 1 }, (_, i) => {
-    const a = (-i / n) * 2 * Math.PI, x = turn.x + Math.cos(a) * r, z = turn.z + Math.sin(a) * r, dx = x - end.x, dz = z - end.z, on = dx * tx + dz * tz, u = dz * tx - dx * tz;
-    return { x, z, u, s: turn.s + on, rim: Math.max(turn.r - r, on * up < 0 ? ROAD_HALF + 0.05 - Math.abs(u) : -1) };
-  })), (x, z) => field.heightAt(x, z), LIFT + 0.006);
 }
 
 // ---------- walls and edge stones ----------
@@ -95,8 +94,9 @@ const BEND = 60, DROP = 1.5, REACH = ROAD_HALF + 6;
 /** On the flights between the bends only a big drop (m) asks for a wall, and only on some stretches, so that the view opens again and again. */
 const STEEP = 4, RUN = 90, runs = makeNoise(77), guarded = (s, side) => runs.n2(s / RUN, side * 9.7) > 0.02;
 /** The outside of every bend tighter than 60 m where the land falls away, a little further at both ends, and stretches of the flights: [{ from, to, side }], side 1 = right on the way up. */
-export function walledStretches() {
-  const out = [], W = 5, { points, length: LENGTH, beside } = UP, LAST = points.length - 1;
+export const walledStretches = () => guards(UP);
+function guards({ points, length: LENGTH, beside }) {
+  const out = [], W = Math.round((10 * points.length) / LENGTH), LAST = points.length - 1;
   for (const side of [-1, 1]) {
     let from = -1, to = -1; const end = () => { if (from >= 0 && to - from > 8) out.push({ from: from - 5, to: to + 5, side }); from = -1; };
     for (let i = W; i <= LAST - W; i++) {
@@ -109,7 +109,7 @@ export function walledStretches() {
   }
   return out.sort((a, b) => a.from - b.from);
 }
-let stretches; const walled = () => (stretches ??= walledStretches());
+let stretches; const walled = () => (stretches ??= walledStretches()), GUARDS = new Map(), guardsOf = (way) => { if (!GUARDS.has(way)) GUARDS.set(way, guards(way).map((w) => ({ ...w, from: Math.max(w.from, way.STRETCHES[0].from), to: Math.min(w.to, way.STRETCHES.at(-1).to - 3), off: WALL.off })).filter(({ from, to }) => to - from > 6)); return GUARDS.get(way); };
 
 function placed({ a, b }, field) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), h = field.heightAt(...a), k = field.heightAt(...b); return { x: (a[0] + b[0]) / 2, y: (h + k) / 2, z: (a[1] + b[1]) / 2, yaw: Math.atan2(a[1] - b[1], b[0] - a[0]), rise: (k - h) / l, length: l }; }
 
@@ -181,8 +181,11 @@ export function makeRoad(road, area, field) {
   const { id } = area, ground = (x, z) => field.heightAt(x, z);
   if (EARTH[road]) return { pieces: [], stones: [], ...wallsOf(EARTH[road], EARTH_WALLS[road], id, field, Object.keys(EARTH).filter((name) => name !== road)) }; // all earth and stone: the ground's picture shows them
   if (road === 'climb') {
-    const pieces = asphalt(UP, UP.STRETCHES, id, ground, LIFT, 'crossing'); for (const t of TURNS) if (areaAt(t.x, t.z).id === id) { const whole = disc(t, field); pieces.push({ from: t.s, to: t.s, levels: [whole, whole, whole] }); }
-    return { pieces, stones: stonesOf(UP, UP.STRETCHES, id, field, 'crossing', 4000), ...wallsOf(UP, CLIMB_WALLS(), id, field, 'crossing') };
+    // the loops at its ends lie a little below it where they join
+    const others = ['crossing', 'loops'], own = [{ stones: stonesOf(UP, UP.STRETCHES, id, field, others, 4000), ...wallsOf(UP, CLIMB_WALLS(), id, field, others) }];
+    for (const [i, way] of AROUND.entries()) if (way.STRETCHES.some((q) => q.area === id)) own.push({ stones: stonesOf(way, way.STRETCHES, id, field, 'main', 4500 + 50 * i), ...wallsOf(way, guardsOf(way), id, field, 'main') });
+    const pieces = [...asphalt(UP, UP.STRETCHES, id, ground, LIFT + 0.012, others), ...AROUND.flatMap((way) => asphalt(way, way.STRETCHES, id, ground, LIFT, 'main').map((piece) => ({ ...piece, loop: true })))];
+    return { pieces, ...Object.fromEntries(['stones', 'walls', 'colliders'].map((k) => [k, own.flatMap((one) => one[k])])) };
   }
   const onLand = OVER.STRETCHES.filter((q) => q.to <= BRIDGE.from), onBridge = OVER.STRETCHES.filter((q) => q.from >= BRIDGE.from), deck = (x, z, s) => OVER.laneAt(s, here).y;
   // at the fork it lies a little below the climb, on the bridge on the deck
@@ -191,7 +194,7 @@ export function makeRoad(road, area, field) {
 /**
  * Everything of the roads inside a square, or null where there is none.
  * @returns {{pieces: {from: number, to: number, levels: object[]}[], walls: object[], stones: object[], colliders: object[]} | null}
- *   pieces: metres along the road and the asphalt at three levels of detail; a turning place has from = to.
+ *   pieces: metres along the road and the asphalt at three levels of detail; the places at both ends are paved (rounds.js).
  *   walls, stones: middle, yaw (their length runs along x), rise per metre, length, shape, high (share of the full height), turned (end for end)
  */
 export function makeLane(area, field) {
@@ -206,7 +209,7 @@ const NEEDLES = 0.62;
 /** The parts of a way inside a square, each as a line. */
 function within(points, x, z) { const area = areaAt(x, z), out = []; let last = -2; points.forEach((p, i) => { if (areaAt(p.x, p.z) !== area) return; if (i !== last + 1) out.push({ p: [] }); out.at(-1).p.push([p.x, p.z]); last = i; }); return out; }
 /** The roads' lines inside a square and a little beyond, for the ground's tiles: exact under it. */
-export const laneLines = ({ x, z }) => [...[UP, OVER].flatMap((way) => way.STRETCHES.filter((q) => q.area === areaAt(x, z).id && (way === UP || q.to <= BRIDGE.from)).map(({ from, to }) => ({ p: way.along(from, to, 4).map((r) => [r[2].x, r[2].z]) }))), ...LANES.flatMap(({ points }) => within(points, x, z)), ...TURNS.filter((t) => areaAt(t.x, t.z) === areaAt(x, z)).map((t) => ({ p: Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * 2 * Math.PI, r = t.r - 1; return [t.x + Math.cos(a) * r, t.z + Math.sin(a) * r]; }) }))];
+export const laneLines = ({ x, z }) => [...[UP, OVER, ...AROUND].flatMap((way) => way.STRETCHES.filter((q) => q.area === areaAt(x, z).id && (way !== OVER || q.to <= BRIDGE.from)).map(({ from, to }) => ({ p: way.along(from, to, 4).map((r) => [r[2].x, r[2].z]) }))), ...LANES.flatMap(({ points }) => within(points, x, z)), ...TURNS.filter((t) => areaAt(t.x, t.z) === areaAt(x, z)).map((t) => ({ p: Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * 2 * Math.PI, r = t.r - 1; return [t.x + Math.cos(a) * r, t.z + Math.sin(a) * r]; }) }))];
 
 /** What the ground's picture (n x n) shows of the roads: red = trodden and sandy beside it, blue = asphalt; null where it does not run. */
 export function laneMap(x0, z0, size, n) {
@@ -214,6 +217,6 @@ export function laneMap(x0, z0, size, n) {
   const stamp = (cx, cz, r) => { const a = Math.floor((cx - r - x0 + H) / px), b = Math.floor((cz - r - z0 + H) / px), m = Math.ceil((2 * r) / px);
     for (let j = Math.max(0, b); j <= Math.min(n - 1, b + m); j++) for (let i = Math.max(0, a); i <= Math.min(n - 1, a + m); i++) { const o = j * n + i; if (seen[o]) continue; seen[o] = 1; const road = nearRoad(x0 - H + (i + 0.5) * px, z0 - H + (j + 0.5) * px, 9); if (!road) continue; any = true;
       const lane = road.half < ROAD_HALF; out[o * 4] = 255 * (lane ? bare(road, x0 - H + (i + 0.5) * px, z0 - H + (j + 0.5) * px) : 0.8 * smoothstep(5, 2.2, road.d)); if (!lane) out[o * 4 + 2] = 255 * clamp((ROAD_HALF - road.d) / px + 0.5); } };
-  for (const { points } of [CLIMB, CROSSING, ...Object.values(LINES)]) for (let i = 0; i < points.length; i += 2) if (Math.abs(points[i].x - x0) < H + 8 && Math.abs(points[i].z - z0) < H + 8) stamp(points[i].x, points[i].z, 7); for (const t of TURNS) if (Math.abs(t.x - x0) < H + 16 && Math.abs(t.z - z0) < H + 16) stamp(t.x, t.z, t.r + 5);
+  for (const { points } of [CLIMB, CROSSING, ...Object.values(LINES), ...Object.values(LOOPS)]) for (let i = 0; i < points.length; i += 2) if (Math.abs(points[i].x - x0) < H + 8 && Math.abs(points[i].z - z0) < H + 8) stamp(points[i].x, points[i].z, 7); for (const t of TURNS) if (Math.abs(t.x - x0) < H + 16 && Math.abs(t.z - z0) < H + 16) stamp(t.x, t.z, t.r + 5);
   return any ? out : null;
 }

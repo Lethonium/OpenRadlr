@@ -4,6 +4,7 @@ import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { CLIMB_LINE, SQUARE_AT } from './climbLine.js';
 import { BEACH_LANE_LINE, BEACH_ROUND_LINE, STONE_AT } from './beachLines.js';
 import { BRIDGE_AT, CROSSING_LINE } from './crossingLine.js';
+import { LOOPS } from './loops.js';
 import { FOREST_EAST_LINE, FOREST_LANE_LINE, FOREST_ROUND_LINE, TIMBER_AT } from './forestLines.js';
 import { massifHeight } from './massif.js';
 
@@ -33,7 +34,7 @@ export const CLIMB = (() => {
 })();
 
 const TURN_R = 10.5;
-/** The level places where riders turn round, at the port and at the summit; as wide as the lane they count as road: [{x, z, y, s, r, dx, dz}], the direction that of arriving. */
+/** The level places where the climb begins and ends, at the port and at the summit, with a loop of road (loops.js) going out from each; as wide as the lane they count as road: [{x, z, y, s, r, dx, dz}], the direction that of arriving. */
 export const TURNS = Object.freeze([[CLIMB.points[0], CLIMB.points[4]], [CLIMB.points.at(-1), CLIMB.points.at(-5)]].map(([end, before]) => {
   const l = Math.hypot(end.x - before.x, end.z - before.z), dx = (end.x - before.x) / l, dz = (end.z - before.z) / l; return Object.freeze({ x: end.x + dx * 8.5, z: end.z + dz * 8.5, y: end.y, s: end.s, r: TURN_R, dx, dz });
 }));
@@ -80,16 +81,19 @@ export const trodden = (d) => 1 - smoothstep(LANE_HALF * 0.75, LANE_HALF + 1.1, 
 
 // Which pieces of a road (from point i - 1 to i) pass through a cell of the plane. The bridge is no ground, so it is in none.
 const CELL = 32, cells = new Map(), key = (i, j) => i * 4096 + j;
-/** Every piece of a road; kindAt: what one rides on at a place of it. A piece may be asked for by its road's name, and an unpaved one also as one of the 'lanes', those of the 'forest', of the 'beach', or of the 'isles', which are both. */
-function lay(road, { points }, kindAt) {
+/** Every piece of a road; kindAt: what one rides on at a place of it. part: 'main' or 'loops' of the climb. A piece may be asked for by its road's name, and an unpaved one also as one of the 'lanes', those of the 'forest', of the 'beach', or of the 'isles', which are both. */
+function lay(road, { points }, kindAt, part = null) {
   for (let i = 1; i < points.length; i++) {
-    const p = points[i], kind = kindAt((p.s + points[i - 1].s) / 2); if (kind === 'bridge') continue; const names = [road, ...(kind === 'lane' ? ['lanes'] : []), ...(/^(forest|beach)/.test(road) ? [road.split('-')[0], 'isles'] : [])];
+    const p = points[i], kind = kindAt((p.s + points[i - 1].s) / 2); if (kind === 'bridge') continue; const names = [road, ...(part ? [part] : []), ...(kind === 'lane' ? ['lanes'] : []), ...(/^(forest|beach)/.test(road) ? [road.split('-')[0], 'isles'] : [])];
     const piece = { a: points[i - 1], b: p, road, names, half: road === 'climb' || kindAt(p.s) === 'asphalt' ? ROAD_HALF : LANE_HALF }, k = key(Math.floor(p.x / CELL), Math.floor(p.z / CELL)), own = cells.get(k); if (own) own.push(piece); else cells.set(k, [piece]);
   }
 }
 const { from: TIMBER, to: BEHIND } = FOREST_LANE.bridge;
-lay('climb', CLIMB, () => 'asphalt'); lay('crossing', CROSSING, crossingKind); lay('forest-lane', FOREST_LANE, (s) => (s >= TIMBER && s <= BEHIND ? 'bridge' : 'lane')); lay('beach-lane', BEACH_LANE, (s) => (BEACH_LANE.bridges.some(({ from, to }) => s >= from && s <= to) ? 'bridge' : 'lane'));
+lay('climb', CLIMB, () => 'asphalt', 'main'); lay('crossing', CROSSING, crossingKind); lay('forest-lane', FOREST_LANE, (s) => (s >= TIMBER && s <= BEHIND ? 'bridge' : 'lane')); lay('beach-lane', BEACH_LANE, (s) => (BEACH_LANE.bridges.some(({ from, to }) => s >= from && s <= to) ? 'bridge' : 'lane'));
 for (const [road, way] of [['forest-round', FOREST_ROUND], ['forest-east-way', FOREST_EAST], ['beach-round', BEACH_ROUND]]) lay(road, way, () => 'lane');
+
+// Whoever asks how far along the climb a place on a loop is, hears of the end that it goes out from.
+for (const [id, { points, ground: [from, to] }] of Object.entries(LOOPS)) lay('climb', { points: points.filter((p) => p.s >= from && p.s <= to).map((p) => ({ ...p, s: id === 'top-round' ? CLIMB.length : 0 })) }, () => 'asphalt', 'loops');
 
 /** Where Island Hopping (js/bay/hoppingLoop.js) turns from one way onto another its riders cut the corner; there the ground is the way's too. road, s: whose corner it is; [x, z, y][] along the cut. */
 const CORNERS = [
@@ -107,12 +111,12 @@ function measure({ a, b, road, half }, x, z) {
 }
 /**
  * The road nearest to a place, or null when there is none within reach. The answer is one object that the next call fills anew.
- * @param {'climb' | 'crossing' | 'forest-lane' | 'forest-round' | 'forest-east-way' | 'beach-lane' | 'beach-round' | 'forest' | 'beach' | 'isles' | 'lanes'} [only] only this road, or only the unpaved ones, or those of Forest Island, of Beach Island, or of both
- * @returns {{d: number, s: number, y: number, half: number, road: 'climb' | 'crossing' | 'forest-lane' | 'forest-round' | 'forest-east-way' | 'beach-lane' | 'beach-round'} | null} metres to its middle (in a turning place 0, or to 2 m inside its rim), along it, its height and half its width
+ * @param {'climb' | 'crossing' | 'forest-lane' | 'forest-round' | 'forest-east-way' | 'beach-lane' | 'beach-round' | 'forest' | 'beach' | 'isles' | 'lanes' | 'main' | 'loops'} [only] only this road, or only the unpaved ones, or those of Forest Island, of Beach Island, or of both; 'main' and 'loops': the climb without the loops at its ends, and only these
+ * @returns {{d: number, s: number, y: number, half: number, road: 'climb' | 'crossing' | 'forest-lane' | 'forest-round' | 'forest-east-way' | 'beach-lane' | 'beach-round'} | null} metres to its middle (in one of the TURNS 0, or to 2 m inside its rim), along it, its height and half its width
  */
 export function nearRoad(x, z, reach = 260, only = null) {
   found.d = reach; const i = Math.floor(x / CELL), j = Math.floor(z / CELL), n = Math.ceil(reach / CELL) + 1;
-  if (!only || only === 'climb') for (const t of TURNS) { const d = Math.max(0, Math.hypot(x - t.x, z - t.z) - t.r + ROAD_HALF); if (d < found.d) { found.d = d; found.s = t.s; found.y = t.y; found.road = 'climb'; found.half = ROAD_HALF; } }
+  if (!only || only === 'climb' || only === 'main') for (const t of TURNS) { const d = Math.max(0, Math.hypot(x - t.x, z - t.z) - t.r + ROAD_HALF); if (d < found.d) { found.d = d; found.s = t.s; found.y = t.y; found.road = 'climb'; found.half = ROAD_HALF; } }
   // Ring by ring outwards: a ring further off than what was found cannot hold anything nearer.
   for (let r = 0; r <= n && (r - 1) * CELL - STEP <= found.d; r++) for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v += Math.abs(u) === r ? 1 : 2 * r || 1) { const own = cells.get(key(i + u, j + v)); if (own) for (const piece of own) if (!only || piece.names.includes(only)) measure(piece, x, z); }
   return found.d < reach ? found : null;

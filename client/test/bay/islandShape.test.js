@@ -172,7 +172,7 @@ test("the mountain is no wall: only its rock faces are too steep to walk, and it
       slopes.push(slope);
       if (slope <= 1.2) continue;
       steep++;
-      assert.equal(nearRoad(x, z, 10), null, `${slope} at ${x}, ${z}`);
+      assert.ok(!nearRoad(x, z, 10, "main") && !nearRoad(x, z, 7), `${slope} at ${x}, ${z}`);
     }
   slopes.sort((a, b) => a - b);
   assert.ok(steep < 0.03 * slopes.length, `${steep} of ${slopes.length}`);

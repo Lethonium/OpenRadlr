@@ -27,10 +27,11 @@ test("the chapel stands on the summit and the rock gate just below it", () => {
   assert.ok(s > CLIMB.length - 600 && s < CLIMB.length - 80, `${CLIMB.length - s} m before the end`);
 });
 
+// (what stands on the paved places at both ends is in ends.test.js: there riders go round it)
 test("no building stands on the road or hangs low over it", () => {
   assert.ok(built[0].sites.length > 0);
   for (const [k, { sites }] of built.entries()) {
-    for (const site of sites) if (!site.name.startsWith("high-bridge")) for (const [x, y, z] of corners(site)) if (y - AREAS[k].field.heightAt(x, z) > 0.12 && y - AREAS[k].field.heightAt(x, z) < 3.4) assert.ok(besideRoad(x, z, 12) >= 0.6, `${site.name} at ${x}, ${z}`);
+    for (const site of sites) if (!site.name.startsWith("high-bridge") && !site.name.startsWith("round-") && site.name !== "summit-seat") for (const [x, y, z] of corners(site)) if (y - AREAS[k].field.heightAt(x, z) > 0.12 && y - AREAS[k].field.heightAt(x, z) < 3.4) assert.ok(besideRoad(x, z, 12) >= 0.6, `${site.name} at ${x}, ${z}`);
   }
 });
 
