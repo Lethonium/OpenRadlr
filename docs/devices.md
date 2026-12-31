@@ -61,6 +61,22 @@ pedals is no dropout. The Android app follows the same rule in the background
 **ERG:** the trainer still holds the target by its own measurement, so a meter
 that reads differently shows a few watts more or less than the target.
 
+## Calibration
+
+Once connected, the client reads what the device supports and offers
+**Calibrate** under its line in the start menu (never during a ride):
+
+| Device | Supported when | What happens |
+| --- | --- | --- |
+| Smart trainer: spin down | *Fitness Machine Feature* `0x2ACC`, target setting bit 15 | Command `0x13 0x01` on the control point; the answer names the speed to reach. *Fitness Machine Status* `0x2ADA` then reports stop pedalling (`0x14 0x04`), success (`0x14 0x02`) or error (`0x14 0x03`) |
+| Power meter: zero offset | *Cycling Power Feature* `0x2A65`, bit 9 | Command `0x0C` on the Cycling Power control point `0x2A66`; the answer carries the offset |
+
+Some trainers never say when to stop pedalling: the client then says it at the
+speed the trainer named. Without a word from the device for 2 minutes (30 s for
+a power meter) the calibration ends with an error. The procedures are in
+`ble/calibration.js`, tested with a fake device only. The apps' Bluetooth can't
+read these features yet, so **Calibrate** shows in browsers only.
+
 ## Diagnostics
 
 The setup screen shows live power and cadence as soon as a trainer is
