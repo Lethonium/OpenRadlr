@@ -25,7 +25,7 @@ async function groundAt(way, s) {
   };
 }
 
-for (const id of ["bay", "over-the-bridge", "forest-round", "beach-round", "island-hopping"]) {
+for (const id of ["bay", "over-the-bridge", "forest-round", "beach-round", "island-hopping", "grand-tour"]) {
   test(`nobody drops into a hole or hops over a step on ${id}, not at its corners either`, async () => {
     const way = wayOf(id);
     const bad = [];

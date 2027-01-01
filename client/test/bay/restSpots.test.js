@@ -12,7 +12,7 @@ import en from "../../public/js/i18n/en.js";
 import es from "../../public/js/i18n/es.js";
 import fr from "../../public/js/i18n/fr.js";
 
-const ROUTES = ["the-climb", "bay", "over-the-bridge", "beach-round", "forest-round", "island-hopping"];
+const ROUTES = ["the-climb", "bay", "over-the-bridge", "beach-round", "forest-round", "island-hopping", "grand-tour"];
 const lengthOf = (id) => new RouteGeometry(JSON.parse(readFileSync(new URL(`../../../routes/${id}.json`, import.meta.url), "utf8"))).length;
 const stops = ROUTES.flatMap((route) => restStops(route).map(([spot, at]) => ({ route, spot, at })));
 /** The bike of a rider who pulled over there, on the shoulder. */

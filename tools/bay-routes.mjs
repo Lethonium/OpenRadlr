@@ -6,6 +6,8 @@
  *   routes/forest-round.json       Forest Round, once round all of Forest Island
  *   routes/beach-round.json        Beach Round, once round Beach Island
  *   routes/island-hopping.json     Island Hopping, over all bridges
+ *   routes/grand-tour.json         and every other route of a recipe (client/public/js/bay/recipes.js), with
+ *   client/public/js/bay/recipeLines.js   its line for the app
  *   routes/bay.json                The Bay: its points, the map and the walk over its roads; name, lanes and the like stay as they are
  * Run it with `make bay-routes` after changing the climb's line (client/public/bay/src/island/roads.js, loops.js) or the bay's
  * (client/public/bay/src/worlds/bay/rideLine.js), and commit the files; client/test/bay/islandRoutes.test.js fails while they are out of date.
@@ -22,6 +24,9 @@ import { HOPPING_LOOP, hoppingHeightAt, hoppingPlaceAt, SOUTH_HOME, SOUTH_OUT } 
 import { deckOf } from "../client/public/bay/src/worlds/bay/decks.js";
 import { FERRY_LINES, JETTY_TURN_M, pierToJetty, pierToMole, RAMP_TURN_M } from "./ferry-line.mjs";
 import { heightAt, LOOP_LENGTH, placeAt } from "../client/public/js/bay/pathLoop.js";
+import { readRecipe, RECIPES } from "../client/public/js/bay/recipes.js";
+import en from "../client/public/js/i18n/en.js";
+import { cutLine } from "./recipe-line.mjs";
 
 const ROUTES = new URL("../routes/", import.meta.url);
 const MAP = { id: "bay-island", seed: 77 };
@@ -286,6 +291,19 @@ function bay() {
   return { ...rest, map: MAP, walk, points };
 }
 
+/** A route from a recipe: its file, and its line for the app. */
+function fromRecipe({ id, seed, roads }, routes) {
+  const { points, walk, gaps, markers, line } = cutLine(readRecipe(roads), { map: { nodes: NODES, edges: EDGES, ferries: FERRIES }, routes });
+  const [name, description] = ["name", "description"].map((key) => en[`route.${id}.${key}`]);
+  return { file: { id, name, description, loop: true, lanes: 2, seed, map: MAP, markers, zones: [], walk, gaps, points }, line };
+}
+
+/** The app's module with the lines of all recipes, a line for each piece. */
+const linesText = (recipes) =>
+  `/** Written by tools/bay-routes.mjs from recipes.js: run \`make bay-routes\`. See recipeWay.js. */\nexport const RECIPE_LINES = Object.freeze({\n${recipes
+    .map(({ file, line: { pieces, ...rest } }) => `  ${JSON.stringify(file.id)}: {\n${Object.entries(rest).map(([key, value]) => `    ${key}: ${JSON.stringify(value)},\n`).join("")}    pieces: [\n${pieces.map((piece) => `      ${JSON.stringify(piece)},\n`).join("")}    ],\n  },\n`)
+    .join("")}});\n`;
+
 /** JSON with a line for each point and each step of a walk. */
 const text = (file) =>
   `${JSON.stringify(file, (key, value) => (key === "points" || key === "walk" ? value.map((entry) => `@${JSON.stringify(entry)}@`) : value), 2).replace(/"@(.*?)@"/g, (_, entry) => entry.replaceAll('\\"', '"'))}\n`;
@@ -293,13 +311,15 @@ const text = (file) =>
 /** The files as they belong into routes/: name to content. */
 export function files() {
   const routes = [bay(), climb(), overTheBridge(), forestRound(), beachRound(), islandHopping()];
+  // The Bay last: its way has no height of its own on land.
+  const recipes = RECIPES.map((recipe) => fromRecipe(recipe, [...routes.slice(1), routes[0]]));
   // Nothing is drawn from this map, the island has its own engine; the smallest land there is lets every reader of maps read it.
   const terrain = { x0: -3200, y0: -3200, cell: 6400, columns: 2, rows: 2, scale: 0.1, heights: Buffer.alloc(8).toString("base64") };
   const map = {
     ...{ id: MAP.id, name: "Bay Island", seed: MAP.seed, version: 1, terrain, nodes: NODES, edges: EDGES, ferries: FERRIES },
-    routes: routes.map(({ id, name, description, seed, walk }) => ({ id, name, description, seed, walk: walk.map((step) => [step.edge, step.dir]) })),
+    routes: [...routes, ...recipes.map(({ file }) => file)].map(({ id, name, description, seed, walk }) => ({ id, name, description, seed, walk: walk.map((step) => [step.edge, step.dir]) })),
   };
-  return { "bay.json": text(routes[0]), "the-climb.json": text(routes[1]), "over-the-bridge.json": text(routes[2]), "forest-round.json": text(routes[3]), "beach-round.json": text(routes[4]), "island-hopping.json": text(routes[5]), "maps/bay-island.json": text(map) };
+  return { "bay.json": text(routes[0]), "the-climb.json": text(routes[1]), "over-the-bridge.json": text(routes[2]), "forest-round.json": text(routes[3]), "beach-round.json": text(routes[4]), "island-hopping.json": text(routes[5]), "maps/bay-island.json": text(map), ...Object.fromEntries(recipes.map(({ file }) => [`${file.id}.json`, text(file)])), "../client/public/js/bay/recipeLines.js": linesText(recipes) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

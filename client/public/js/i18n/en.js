@@ -332,6 +332,8 @@ export default {
   "route.beach-round.description": "Once round Beach Island: from the harbour behind the long beach through its dunes, past the lighthouse and over the salt pans to a quiet cove, then over the pine ridge and home along the south coast.",
   "route.island-hopping.name": "Island Hopping",
   "route.island-hopping.description": "All the islands in one ride: from the fishing port high over the strait to the bay, over the long timber bridge to Forest Island and up through its gorge, over two old stone bridges to Beach Island, once round it, and home.",
+  "route.grand-tour.name": "The Grand Tour",
+  "route.grand-tour.description": "All the islands and every kind of road, with a rest on the water: from the fishing port to the bay and round its cape, once round Forest Island, once round Beach Island, by ferry back across the sea, and then up The Climb to the summit and home.",
   "route.cape-loop.name": "Cape Loop",
   "route.cape-loop.description": "Along the beaches of the south coast, over the low cliffs of the south-eastern cape and back by the valley and the western bays.",
   "route.col-de-la-forge.name": "Col de la Forge",

@@ -332,6 +332,8 @@ export default {
   "route.beach-round.description": "Einmal um Beach Island: vom Hafen hinter dem langen Strand durch die Dünen, am Leuchtturm vorbei und über die Salinen zu einer stillen Bucht, dann über den Pinienrücken und an der Südküste entlang nach Hause.",
   "route.island-hopping.name": "Island Hopping",
   "route.island-hopping.description": "Alle Inseln in einer Fahrt: vom Fischerhafen hoch über die Meerenge zur Bucht, über die lange Holzbrücke nach Forest Island und dort die Schlucht hinauf, über zwei alte Steinbrücken nach Beach Island, einmal darum herum und wieder nach Hause.",
+  "route.grand-tour.name": "The Grand Tour",
+  "route.grand-tour.description": "Alle Inseln und jede Art von Straße, mit einer Pause auf dem Wasser: vom Fischerhafen in die Bucht und um ihr Kap, einmal um Forest Island, einmal um Beach Island, mit der Fähre zurück übers Meer und dann The Climb hinauf zum Gipfel und nach Hause.",
   "route.cape-loop.name": "Cape Loop",
   "route.cape-loop.description": "Entlang der Strände an der Südküste, über die niedrigen Klippen des südöstlichen Kaps und zurück durch das Tal und die westlichen Buchten.",
   "route.col-de-la-forge.name": "Col de la Forge",

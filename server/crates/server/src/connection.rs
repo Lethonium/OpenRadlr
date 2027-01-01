@@ -213,7 +213,10 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                     continue;
                                 }
                             },
-                            None => state.worlds.game(route_id.as_deref()),
+                            None => state
+                                .worlds
+                                .game(route_id.as_deref())
+                                .filter(|(_, route)| features.iter().any(|f| f == "ferry") || !state.worlds.has_crossing(*route)),
                         };
                         let Some((game_handle, route)) = target else {
                             let _ = outbox

@@ -125,7 +125,10 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
     });
 
     // Keep every pace on one loop so riders choosing the same pace meet.
-    let pacer_route = files.iter().find(|f| f.openbikenet.is_none()).map(|f| f.id.clone());
+    let pacer_route = files
+        .iter()
+        .find(|f| f.openbikenet.is_none() && !f.has_crossing())
+        .map(|f| f.id.clone());
     // One world per map, shared by its routes (#14); a route without a map is a world of its own.
     let mut groups: Vec<(Option<String>, Vec<RouteFile>)> = Vec::new();
     for file in files {
@@ -154,9 +157,22 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         .collect::<Result<_, _>>()?;
     let world_routes: Vec<Vec<String>> = groups
         .iter()
-        .map(|(_, group)| group.iter().map(|f| f.id.clone()).collect())
+        .map(|(_, group)| {
+            group
+                .iter()
+                .filter(|f| !f.has_crossing())
+                .map(|f| f.id.clone())
+                .collect()
+        })
         .collect();
-    let event_entries = load_entries(&config.events, &route_list, &world_routes, config.event_lobby_s)?;
+    let mut event_entries = load_entries(&config.events, &route_list, &world_routes, config.event_lobby_s)?;
+    event_entries.retain(|entry| {
+        let runs = world_routes.iter().flatten().any(|id| *id == entry.route_id);
+        if !runs {
+            tracing::warn!(event = %entry.id, route = %entry.route_id, "event skipped: a ferry is part of its route");
+        }
+        runs
+    });
     // One registry for all route games: a code typed into the wrong world can point to the right one.
     let vehicle_codes = VehicleCodes::new();
     // One registry for every game: a resume token finds its rider's world (#73).

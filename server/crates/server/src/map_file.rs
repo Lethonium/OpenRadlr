@@ -296,6 +296,7 @@ pub(crate) mod tests {
             "forest-round",
             "beach-round",
             "island-hopping",
+            "grand-tour",
         ]
         .map(|id| {
             crate::route_file::RouteFile::load(&routes.join(format!("{id}.json")))

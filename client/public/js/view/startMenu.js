@@ -82,7 +82,7 @@ export function routesOf(info) {
   const studio = info.studio ? [{ ...info.studio, kind: "studio" }] : [];
   // The workout happens at a café of a real route, so it needs one.
   const workout = [{ id: "workout", kind: "workout", name: t("menu.workout") }];
-  if (Array.isArray(info.routes) && info.routes.length) return [...info.routes, ...studio, ...workout];
+  if (Array.isArray(info.routes) && info.routes.length) return [...info.routes, ...(info.crossing_routes ?? []), ...studio, ...workout];
   return info.route ? [{ ...info.route, players: info.players ?? 0 }, ...studio, ...workout] : studio;
 }
 

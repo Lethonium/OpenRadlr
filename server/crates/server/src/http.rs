@@ -124,6 +124,10 @@ pub struct InfoResponse {
     /// The default route (kept for older clients).
     pub route: RouteSummary,
     pub routes: Vec<RouteSummary>,
+    /// Routes with a ferry crossing in them, apart because older apps would offer them like any
+    /// other and then not know the way; left out when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub crossing_routes: Vec<RouteSummary>,
     pub strava: StravaInfo,
     /// Whether this server offers accounts at `/id` (ADR 0032).
     pub account: bool,
@@ -492,6 +496,8 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         .flat_map(|game| game.events())
         .collect();
     events.sort_by(|a, b| a.starts_at_s.total_cmp(&b.starts_at_s));
+    let (crossing, plain): (Vec<&WorldEntry>, Vec<&WorldEntry>) =
+        state.worlds.iter().partition(|entry| entry.has_crossing());
     Json(InfoResponse {
         name: state.info.name.clone(),
         version: state.info.version.clone(),
@@ -504,7 +510,8 @@ async fn info(State(state): State<AppState>) -> Json<InfoResponse> {
         max_players: state.max_players,
         max_phone_players: state.max_paddle_players,
         route: RouteSummary::of(state.worlds.default_world()),
-        routes: state.worlds.iter().map(RouteSummary::of).collect(),
+        routes: plain.into_iter().map(RouteSummary::of).collect(),
+        crossing_routes: crossing.into_iter().map(RouteSummary::of).collect(),
         strava: StravaInfo {
             enabled: state.strava.is_some(),
             required: state.strava.as_ref().is_some_and(|s| s.required),

@@ -8528,6 +8528,46 @@
         ["climb-port",-1],
         ["port-down",1]
       ]
+    },
+    {
+      "id": "grand-tour",
+      "name": "The Grand Tour",
+      "description": "All the islands and every kind of road, with a rest on the water: from the fishing port to the bay and round its cape, once round Forest Island, once round Beach Island, by ferry back across the sea, and then up The Climb to the summit and home.",
+      "seed": 1201,
+      "walk": [
+        ["port-up",1],
+        ["climb-port",1],
+        ["high-bridge",1],
+        ["bay-shore",-1],
+        ["bay-south",1],
+        ["bay-outer",1],
+        ["bay-cape-south",1],
+        ["bay-cape-north",1],
+        ["bay-outer",-1],
+        ["timber-bridge",1],
+        ["forest-north",1],
+        ["forest-head",1],
+        ["forest-east",1],
+        ["forest-west",1],
+        ["forest-north",1],
+        ["forest-head",1],
+        ["stone-bridges",1],
+        ["beach-shore",-1],
+        ["bay-shore",1],
+        ["high-bridge",-1],
+        ["climb-port",-1],
+        ["port-down",1],
+        ["port-up",1],
+        ["climb-port",1],
+        ["climb-low",1],
+        ["climb-high",1],
+        ["summit-east",1],
+        ["summit-west",1],
+        ["climb-high",-1],
+        ["climb-low",-1],
+        ["climb-port",-1],
+        ["port-down",1]
+      ]
     }
   ]
 }

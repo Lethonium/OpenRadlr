@@ -12,6 +12,7 @@
  * @property {(lane: number, s: number) => number} aside how far to the right of the line a lane is there (metres)
  * @property {boolean} solid it leads through land that is made only when somebody comes near: where a place has no `kind`, the
  *   wheels stand at the way's own height, because far from the rider and before an area is there the ground is coarser than that
+ * @property {(s: number) => [number, number]} [stretch] where a ferry is part of the route: the metres between two of them
  */
 import { BEACH_LOOP, beachHeightAt, beachPlaceAt } from "./beachLoop.js";
 import { CLIMB_LOOP, climbHeightAt, climbPlaceAt } from "./climbLoop.js";
@@ -19,6 +20,8 @@ import { CROSSING_LOOP, crossingHeightAt, crossingPlaceAt } from "./crossingLoop
 import { FOREST_LOOP, forestHeightAt, forestPlaceAt } from "./forestLoop.js";
 import { HOPPING_LOOP, hoppingHeightAt, hoppingPlaceAt } from "./hoppingLoop.js";
 import { heightAt, LOOP_LENGTH, placeAt } from "./pathLoop.js";
+import { RECIPE_LINES } from "./recipeLines.js";
+import { recipeWay } from "./recipeWay.js";
 
 function way({ length, ...rest }) {
   const wrap = (s) => ((s % length) + length) % length;
@@ -55,6 +58,8 @@ const WAYS = new Map([
   ["beach-round", way({ length: BEACH_LOOP.length, placeAt: beachPlaceAt, heightAt: beachHeightAt, aside: onPath, solid: true })],
   ["island-hopping", way({ length: HOPPING_LOOP.length, placeAt: hoppingPlaceAt, heightAt: hoppingHeightAt, aside: narrowing(hoppingPlaceAt), solid: true })],
 ]);
+
+for (const [id, line] of Object.entries(RECIPE_LINES)) WAYS.set(id, way(recipeWay(line, (route) => WAYS.get(route))));
 
 /**
  * A road between two routes, while somebody turns from one onto the other: the way is the drawn road itself.

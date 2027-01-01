@@ -12,6 +12,8 @@
  * @property {Seat[]} standing where those stand who find no seat (y: the ground); whoever comes after them stays at the bike
  */
 
+import { RECIPE_LINES } from "./recipeLines.js";
+
 /** @type {Readonly<Record<string, RestSpot>>} */
 const SPOTS = Object.freeze({
   // The benches turn their backs on the road: one walks round between them.
@@ -70,7 +72,7 @@ const AHEAD_S = 25;
 export const restSpot = (id) => (Object.hasOwn(SPOTS, id ?? "") ? SPOTS[id] : null);
 export const restSpotIds = () => Object.keys(SPOTS);
 /** @returns {[string, number][]} a route's spots and the metres where one stops */
-export const restStops = (routeId) => (Object.hasOwn(STOPS, routeId) ? STOPS[routeId] : []);
+export const restStops = (routeId) => (Object.hasOwn(STOPS, routeId) ? STOPS[routeId] : RECIPE_LINES[routeId]?.rests ?? []);
 
 /**
  * The rest spot ahead of a rider, once it is near.

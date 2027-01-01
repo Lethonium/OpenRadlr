@@ -46,7 +46,7 @@ test("up and down pass each other on the lane", () => {
 });
 
 test("two riders side by side fit next to each other, and beside those who come towards them", () => {
-  for (const id of ["bay", "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"]) {
+  for (const id of ["bay", "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping", "grand-tour"]) {
     const way = wayOf(id);
     for (let s = 0; s < way.length; s += 25) {
       const [inner, outer] = [way.aside(0, s), way.aside(1, s)];

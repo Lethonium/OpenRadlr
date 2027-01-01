@@ -332,6 +332,8 @@ export default {
   "route.beach-round.description": "Le tour de Beach Island : du port, derrière la longue plage, à travers les dunes, devant le phare et par les marais salants jusqu'à une crique tranquille, puis par la crête aux pins et retour le long de la côte sud.",
   "route.island-hopping.name": "Island Hopping",
   "route.island-hopping.description": "Toutes les îles en une sortie : du port de pêche, haut au-dessus du détroit, jusqu'à la baie, par le long pont de bois vers Forest Island et la remontée de sa gorge, par deux vieux ponts de pierre vers Beach Island, dont on fait le tour, et retour.",
+  "route.grand-tour.name": "The Grand Tour",
+  "route.grand-tour.description": "Toutes les îles et toutes sortes de routes, avec une pause sur l'eau : du port de pêche à la baie et autour de son cap, le tour de Forest Island, le tour de Beach Island, le retour en ferry par la mer, puis la montée de The Climb jusqu'au sommet et la descente au port.",
   "route.cape-loop.name": "Cape Loop",
   "route.cape-loop.description": "Le long des plages de la côte sud, par les basses falaises du cap sud-est, puis retour par la vallée et les baies de l'ouest.",
   "route.col-de-la-forge.name": "Col de la Forge",

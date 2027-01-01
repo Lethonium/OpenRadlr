@@ -150,6 +150,11 @@ impl fmt::Display for RouteFileError {
 impl std::error::Error for RouteFileError {}
 
 impl RouteFile {
+    /// Whether a ferry is part of the route.
+    pub fn has_crossing(&self) -> bool {
+        !self.gaps.is_empty()
+    }
+
     pub fn parse(json: &str) -> Result<Self, RouteFileError> {
         let file: Self = serde_json::from_str(json).map_err(RouteFileError::Json)?;
         let length_ok = file.openbikenet_length.is_some_and(|m| m.is_finite() && m > 0.0);

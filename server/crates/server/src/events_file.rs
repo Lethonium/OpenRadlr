@@ -132,7 +132,7 @@ pub fn parse_entries(text: &str) -> Result<Vec<EventEntry>, ConfigError> {
 
 /// The entries to run: built-ins per world (`Default`), the file's (`File`) or
 /// none (`Off`), validated. `routes` lists every route (id, name, length in m)
-/// and `worlds` the route ids of each world.
+/// and `worlds` the route ids of each world that may get built-ins.
 pub fn load_entries(
     setting: &EventsSetting,
     routes: &[(String, String, f64)],

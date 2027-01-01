@@ -133,9 +133,9 @@ impl Default for SimConfig {
 }
 
 impl SimConfig {
-    /// Whether the route called `id` may have bots.
-    fn has_bots(&self, id: &str) -> bool {
-        !self.routes_without_bots.iter().any(|r| r == id)
+    /// Whether `route` may have bots. They can't take a ferry, so never where one is part of the route.
+    fn has_bots(&self, route: &Route) -> bool {
+        route.gaps().is_empty() && !self.routes_without_bots.iter().any(|id| id == route.id())
     }
 }
 
@@ -301,6 +301,8 @@ pub enum WorldError {
     OffRoute,
     /// An event is scheduled on the route: no manual races.
     EventScheduled,
+    /// Nobody races for a ferry: none on a route with one in it.
+    Crossing,
     NoSuchVehicle,
     VehicleFull,
     /// Only the captain steers.
@@ -328,6 +330,7 @@ impl fmt::Display for WorldError {
             WorldError::Racing => write!(f, "race entrants can't turn off their route"),
             WorldError::OffRoute => write!(f, "races are ridden on a route: ride back onto one first"),
             WorldError::EventScheduled => write!(f, "an event is scheduled on this route"),
+            WorldError::Crossing => write!(f, "there are no races on a route with a ferry crossing"),
             WorldError::NoSuchVehicle => write!(f, "there is no such vehicle"),
             WorldError::VehicleFull => write!(f, "the vehicle has no free seat"),
             WorldError::NotCaptain => write!(f, "only the captain steers the vehicle"),
@@ -492,7 +495,7 @@ impl World {
             })
             .collect();
         let steps: Vec<Vec<Step>> = steps;
-        let has_bots: Vec<bool> = routes.iter().map(|r| config.has_bots(r.id())).collect();
+        let has_bots: Vec<bool> = routes.iter().map(|r| config.has_bots(r)).collect();
         let ridden = network
             .as_ref()
             .filter(|_| config.bots_roam)
@@ -889,6 +892,9 @@ impl World {
         };
         if state.reserved {
             return Err(WorldError::EventScheduled);
+        }
+        if !self.routes[route].gaps().is_empty() {
+            return Err(WorldError::Crossing);
         }
         let event = state.race.request_start(laps).map_err(WorldError::Race)?;
         state.entrants.clear();
@@ -1614,7 +1620,7 @@ impl World {
 
     /// Whether `route` may have bots (see [`SimConfig::routes_without_bots`]).
     fn has_bots(&self, route: RouteIndex) -> bool {
-        self.config.has_bots(self.routes[route].id())
+        self.config.has_bots(&self.routes[route])
     }
 
     /// Keeps every route at `target_riders` (where bots roam: the whole map at

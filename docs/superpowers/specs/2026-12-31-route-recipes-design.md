@@ -9,7 +9,7 @@ Today a route is a hand-written line of its own (`hoppingLoop.js` has 69 lines o
 
 ## What riders get
 - **The Grand Tour**, the first route made this way: from the port through the bay and round its cape, round Forest Island, round Beach
-  Island, **by ferry back to the bay as a rest**, then up The Climb and home. 33.7 km and 600 m of climbing. The ferry comes after 17.6 km: 44 minutes at
+  Island, **by ferry back to the bay as a rest**, then through the port, up The Climb and home. 34.7 km and 630 m of climbing. The ferry comes after 17.6 km: 44 minutes at
   180 W, 49 at 150 W, 57 at 120 W; the whole ride takes 1½ to 2 hours.
 - **The ferry is part of the route.** The junction card still comes, with the ferry picked. Doing nothing takes it.
 - **Everybody on the same road is together, whatever route they are on.** Riders of all routes already see and draft one another. The riders' list splits
@@ -29,7 +29,7 @@ Today a route is a hand-written line of its own (`hoppingLoop.js` has 69 lines o
   id: "grand-tour", seed: 1201,
   roads: "port-up climb-port high-bridge -bay-shore bay-south bay-outer bay-cape-south bay-cape-north -bay-outer timber-bridge "
     + "forest-north forest-head forest-east forest-west forest-north forest-head stone-bridges -beach-shore "
-    + "[beach-ferry] bay-shore -high-bridge climb-low climb-high summit-east summit-west -climb-high -climb-low -climb-port port-down",
+    + "[beach-ferry] bay-shore -high-bridge -climb-port port-down port-up climb-port climb-low climb-high summit-east summit-west -climb-high -climb-low -climb-port port-down",
 }
 ```
 `-` rides a road the other way, `[ ]` is a crossing. `tools/bay-routes.mjs` checks that each road begins where the last one ends and writes the route file and the map's walk.
@@ -38,7 +38,7 @@ A name and a description in four languages are the only other things to write.
 ### What follows from it
 | Today by hand, per route | From the recipe |
 | --- | --- |
-| The line and its corners (`*Loop.js`, `ways.js`) | cut out of the laps of today's six routes, so riders of two routes are on the same line by construction; a corner is made only where no route turns that way yet (three on the Grand Tour) |
+| The line and its corners (`*Loop.js`, `ways.js`) | cut out of the laps of today's six routes, so riders of two routes are on the same line by construction; a corner is made only where no route turns that way yet (two on the Grand Tour) |
 | Kilometres, climbing, climb banners | from the roads; a climb is marked on its road once |
 | The start menu's picture and the mini map | drawn from the line, crossings dashed |
 | Rest spots | belong to a road, not to a route |
@@ -66,7 +66,7 @@ The six routes of today keep their hand-written lines, lengths and best times.
 - No races and events on routes with a crossing in the first version.
 
 ## Risks
-- **Corners.** The three new ones (the lane to the timber bridge, the landing on Forest Island, the fork below the village) have to look as good as the hand-written ones.
+- **Corners.** The two new ones (the lane to the timber bridge, the landing on Forest Island) have to look as good as the hand-written ones.
 - **Distances with a gap** touch a lot: server, camera, ghost, lemons, elevation profile, mini map, splits. Each has a test with a crossing.
 
 ## Tests

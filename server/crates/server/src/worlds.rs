@@ -26,6 +26,11 @@ impl WorldEntry {
     pub fn id(&self) -> &str {
         &self.file.id
     }
+
+    /// Whether a ferry is part of the route, which an app has to know of.
+    pub fn has_crossing(&self) -> bool {
+        self.file.has_crossing()
+    }
 }
 
 pub struct StudioEntry {
@@ -100,6 +105,11 @@ impl Worlds {
             (Some(studio), Some(STUDIO_ID)) => Some((&studio.game, None)),
             _ => self.get(id).map(|entry| (&entry.game, Some(entry.id()))),
         }
+    }
+
+    /// Whether a ferry is part of `route`.
+    pub fn has_crossing(&self, route: Option<&str>) -> bool {
+        route.is_some_and(|id| self.get(Some(id)).is_some_and(WorldEntry::has_crossing))
     }
 
     pub fn studio(&self) -> Option<&StudioEntry> {

@@ -13,9 +13,11 @@ const JUMP_M = 25;
 /** Two lines that meet at a junction lie at most this far apart: a rider glides from the one to the other. */
 const GLIDE_M = 8;
 /** The way's direction evened out over a few metres, so nobody jerks from one short segment to the next. */
-function headingAt(way, s) {
-  const a = way.placeAt(s - 1.6);
-  const b = way.placeAt(s + 1.6);
+export function headingAt(way, s) {
+  // Not across the sea to the ferry's other harbour.
+  const [from, to] = way.stretch?.(s) ?? [-Infinity, Infinity];
+  const a = way.placeAt(Math.max(from, s - 1.6));
+  const b = way.placeAt(Math.min(to - 0.01, s + 1.6));
   const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
   return [(b.x - a.x) / length, (b.z - a.z) / length];
 }
