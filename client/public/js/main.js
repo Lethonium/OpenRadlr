@@ -10,7 +10,7 @@ import { DeviceLog, deviceLogOptions } from "./ble/deviceLog.js";
 import { HeartRateMonitor, HeartRateTrainer, PaddleTrainer, PowerMeter, SimulatedTrainer, SmartTrainer, canExportRide, couldControlResistance, deviceKind, hasRealPowerSource, isBluetoothAvailable } from "./ble/devices.js";
 import { KnownDevices, grantedDevices, openInRange } from "./ble/knownDevices.js";
 import { HEART_POWER_KEY, savedAnchors } from "./ride/heartPower.js";
-import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, noTrainerText, remapForDown, rideModes } from "./view/deviceSetup.js";
+import { addonsShown, chooseRideMode, connectionHelp, controllerCheck, controllerLine, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, noTrainerText, pelotonCheck, remapForDown, rideModes } from "./view/deviceSetup.js";
 import { connectController, openController } from "./ble/controllers.js";
 import { ControllerInput, MergedControllers, alternatives, controllerNavigates } from "./input/controller.js";
 import { activateFocused, focusableIn, moveFocus } from "./input/focusNav.js";
@@ -204,6 +204,7 @@ import { STUDIO_CAMERAS, StudioCamera, cameraModeOf } from "./view3d/studioCamer
 import { studioWorld } from "./view/studioWorld.js";
 import { ScreenWakeLock } from "./util/wakeLock.js";
 import { installNativeApp } from "./native/app.js";
+import { PelotonTrainer } from "./native/pelotonTrainer.js";
 import { PaddleView } from "./view/paddleView.js";
 import { SeatEnergy, aboardLine, boardingRoute, elsewhereRoute, isCaptain, kindName, normaliseCode, vehicleErrorLine } from "./ride/vehicle.js";
 import { VehicleView } from "./view/vehicleView.js";
@@ -1593,7 +1594,7 @@ function initSetup() {
     window.addEventListener(event, () => audio.start(), { capture: true, passive: true });
   }
   window.addEventListener("click", () => speech.unlock(), { capture: true, once: true });
-  relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker);
+  relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initSeasonPicker, renderPelotonControl);
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
   // During a ride its own keys do this (bindKeyboard).
   bindEscape(window, () => !app.ride && panels.closeTop());
@@ -1625,6 +1626,7 @@ function initSetup() {
     $("connect-controller").disabled = true;
   }
   initKnownDevices();
+  initPeloton();
 
   $("difficulty").addEventListener("input", (e) => setDifficultyInputs(e.target.value / 100));
   // The gears show with a trainer that can change resistance (useTrainer), not before.
@@ -1653,6 +1655,7 @@ function initSetup() {
   for (const kind of Object.keys(DEVICES)) {
     // Connecting takes seconds on some phones; a second tap meanwhile would pair a controller twice.
     const pick = async (button, names) => {
+      if (kind === "trainer" && $("connect-peloton").disabled) return;
       button.disabled = true;
       // What's being looked for goes under the line's name; a connected controller half keeps its name in view.
       const pending = names?.length
@@ -2999,6 +3002,90 @@ async function connectDevice(connect, onConnected, kind, { pending = t("devices.
   }
 }
 
+/** An explicit local trainer choice alongside the Bluetooth chooser. */
+function initPeloton() {
+  const plugin = nativeApp?.pelotonBike;
+  if (!plugin) return;
+  const button = $("connect-peloton");
+  plugin.availability().then(({ available }) => { button.hidden = !available; })
+    .catch((error) => deviceLog.error(`Grupetto discovery failed: ${error.message}`));
+  button.addEventListener("click", async () => {
+    if (app.ride || app.deviceAttempts.trainer?.state === "pending") return;
+    if (app.trainer instanceof PelotonTrainer) {
+      dropTrainer();
+      return;
+    }
+    button.disabled = true;
+    const connected = await connectDevice(async () => {
+      const trainer = await PelotonTrainer.connect(plugin);
+      if (app.ride || $("trainer-panel").hidden) {
+        trainer.disconnect();
+        throw new DOMException("Trainer selection canceled", "AbortError");
+      }
+      return trainer;
+    }, useTrainer, "trainer");
+    button.disabled = false;
+    const error = app.deviceAttempts.trainer;
+    if (!connected && (lineTrainer() || !isBluetoothAvailable()) && error?.state === "error") notify(error.text, "error");
+  });
+  window.addEventListener("pagehide", (event) => {
+    if (!event.persisted && app.trainer instanceof PelotonTrainer) app.trainer.disconnect();
+  });
+}
+
+function pelotonRoad(grade) {
+  const trainer = app.trainer;
+  if (!trainer?.supportsSlopeControl || !app.ride || app.studio || app.workout || app.finished || app.offline
+      || (app.pause && app.pause.state !== "riding") || document.hidden || !Number.isFinite(grade)
+      || !(now() - app.ride.roadStateAt < 3)) return null;
+  const me = app.state && myRider(app.state.riders);
+  if (!me) return null;
+  const draft = draftInfo(me, app.state.riders, app.route);
+  return {
+    grade, intensity: app.profile.difficulty, physics: app.connection?.physics, profile: app.profile,
+    speed: me.speed, dragFactor: 1 - (draft?.savingPercent ?? 0) / 100,
+  };
+}
+
+function togglePelotonControl() {
+  const trainer = app.trainer;
+  if (!(trainer instanceof PelotonTrainer)) return;
+  if (trainer.slopeState !== "off") return trainer.releaseResistance();
+  const road = pelotonRoad(app.session?.hasRoadGrade ? app.session.roadGrade : null);
+  if (!road && !trainer.controlBlock) {
+    renderPelotonControl();
+    return notify(t("setup.peloton.controlRoad"), "error");
+  }
+  trainer.enableSlopeControl(road).then(renderPelotonControl);
+}
+
+function renderPelotonControl() {
+  const trainer = app.trainer;
+  const visible = Boolean(trainer?.supportsSlopeControl && app.ride && !app.studio && !app.workout && !app.finished);
+  const button = $("peloton-slope-button");
+  for (const element of [button, $("peloton-slope-panel"), $("peloton-resistance-hud")]) element.hidden = !visible;
+  if (!visible) return;
+  $("power-only").hidden = true;
+  const enabled = trainer.slopeState !== "off";
+  button.setAttribute("aria-pressed", String(enabled));
+  $("peloton-slope-switch").checked = enabled;
+  const title = t(enabled ? "setup.peloton.climbOff" : "setup.peloton.climbOn");
+  if (button.textContent !== title) button.textContent = title;
+  const hint = $("peloton-climb-hint");
+  const hintKey = trainer.controlBlock === "grupettoG700" ? "setup.peloton.controlG700"
+    : trainer.controlTransport === "dircon" ? "setup.peloton.dirConHint" : "setup.peloton.climbHint";
+  const hintText = t(hintKey);
+  if (hint.textContent !== hintText) hint.textContent = hintText;
+  const reading = trainer.currentReading();
+  const percent = (value) => Number.isInteger(value) ? formatNumber(value, 0) : "–";
+  const detail = t("setup.peloton.resistanceStatus", {
+    actual: percent(reading?.resistance), target: percent(reading?.targetResistance),
+  });
+  for (const element of [$("peloton-resistance-menu"), $("peloton-resistance-hud")]) {
+    if (element.textContent !== detail) element.textContent = detail;
+  }
+}
+
 // -------------------------------------------------------- known devices ---
 
 const knownDevices = new KnownDevices();
@@ -3065,7 +3152,9 @@ function deviceLineInput(kind) {
   if (kind === "trainer") {
     const trainer = lineTrainer();
     if (!trainer) return base;
-    const live = liveCheck({ sinceDataMs: since(app.lastTrainerDataAt), power: app.lastReading?.power, cadence: app.lastReading?.cadence });
+    const live = trainer instanceof PelotonTrainer
+      ? pelotonCheck(trainer.currentReading())
+      : liveCheck({ sinceDataMs: since(app.lastTrainerDataAt), power: app.lastReading?.power, cadence: app.lastReading?.cadence });
     return { ...base, device: { label: trainerLabel(trainer), connected: trainer.connected !== false }, live };
   }
   if (kind === "hr") {
@@ -3093,6 +3182,7 @@ function renderDeviceLine(kind) {
   const line = deviceLine(deviceLineInput(kind));
   if (kind === "hr" && line.state === "idle" && app.trainer instanceof HeartRateTrainer && $("workout-setup").hidden) line.detail = t("hrPower.missing");
   const row = $(kind === "trainer" ? "line-trainer" : `addon-${kind}`);
+  if (kind === "trainer") row.classList.toggle("bluetooth-only", !(app.trainer instanceof PelotonTrainer));
   if (row.dataset.state !== line.state) row.dataset.state = line.state;
   const title = $(`${kind}-title`);
   if (title.textContent !== line.title) {
@@ -3109,6 +3199,9 @@ function renderDeviceLine(kind) {
 
 /** Every device line with its actions: Reconnect a known device (the chooser then reads "Other"), else connect, change or add. */
 function renderDeviceLines() {
+  const peloton = $("connect-peloton");
+  peloton.dataset.i18n = app.trainer instanceof PelotonTrainer ? "setup.peloton.disconnect" : "setup.peloton.label";
+  peloton.textContent = t(peloton.dataset.i18n);
   const help = Object.values(app.deviceAttempts).find((attempt) => attempt?.settings);
   const settings = $("bluetooth-settings");
   settings.hidden = !nativeRide || !help;
@@ -3132,7 +3225,7 @@ function renderDeviceLines() {
     const main = (kind === "trainer" && actions.other === t("setup.action.connect")) || (kind === "controller" && lonelyHalfHint() !== null);
     connect.className = main ? "primary-small" : "secondary small";
     // Both halves of a pair are in: nothing more to add.
-    connect.hidden = kind === "controller" && app.controllers.length >= 2;
+    connect.hidden = (kind === "controller" && app.controllers.length >= 2) || (kind === "trainer" && !isBluetoothAvailable());
   }
 }
 
@@ -3312,6 +3405,7 @@ async function autoConnect(entry, device) {
 }
 
 function trainerLabel(trainer) {
+  if (trainer instanceof PelotonTrainer) return trainer.label;
   if (trainer.controlBlocked) return t("devices.resistanceBlockedLabel", { label: trainer.label });
   return canControl(trainer) ? trainer.label : t("devices.powerOnlyLabel", { label: trainer.label });
 }
@@ -3321,12 +3415,15 @@ function trainerLabel(trainer) {
 function showTrainerControl(trainer) {
   const controllable = canControl(trainer);
   const paddles = trainer instanceof PaddleTrainer;
+  const peloton = trainer instanceof PelotonTrainer;
   const blocked = Boolean(trainer.controlBlocked);
   // Virtual shifting stays on offer while blocked: it works as soon as the trainer is free.
   const could = couldControlResistance(trainer);
   renderDeviceLine("trainer");
   $("power-only-note").hidden = controllable || paddles;
-  $("power-only-note").textContent = blocked ? t("devices.blockedNote") : t("devices.powerOnlyNoteLong");
+  $("power-only-note").textContent = peloton
+    ? t(trainer.controlBlock === "grupettoG700" ? "setup.peloton.controlG700" : "setup.peloton.manual")
+    : blocked ? t("devices.blockedNote") : t("devices.powerOnlyNoteLong");
   // Power-only trainers: no ERG, no virtual shifting. A blocked one keeps the rider's choice for when it's free.
   $("virtual-shifting").disabled = !could;
   $("virtual-shifting-row").hidden = !could;
@@ -3334,7 +3431,7 @@ function showTrainerControl(trainer) {
   showShiftingSettings();
   // In a ride, the HUD says it too.
   $("power-only").hidden = controllable || paddles;
-  $("power-only").textContent = blocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
+  $("power-only").textContent = peloton ? t("setup.peloton.manual") : blocked ? t("hud.resistanceBlocked") : t("hud.powerOnly");
 }
 
 function useTrainer(trainer) {
@@ -3351,14 +3448,30 @@ function useTrainer(trainer) {
     app.lastTrainerDataAt = now();
     app.lastReading = reading;
     if (!app.ride) renderDeviceLine("trainer");
+    if (trainer instanceof PelotonTrainer && app.ride) renderPelotonControl();
   });
   trainer.on("disconnected", () => {
     renderDeviceLine("trainer");
+    if (trainer instanceof PelotonTrainer) renderPelotonControl();
     notify(t("devices.trainerDisconnected", { label: trainer.label }), "error");
   });
   trainer.on("reconnected", () => {
     showTrainerControl(trainer);
     notify(t("devices.isBack", { label: trainer.label }));
+  });
+  if (trainer instanceof PelotonTrainer) trainer.on("slope", (reason) => {
+    renderPelotonControl();
+    const notices = {
+      override: "setup.peloton.controlOverride", permission: "setup.peloton.controlPermission",
+      stopped: "setup.peloton.controlReady", stale: "setup.peloton.controlStale", noTarget: "setup.peloton.controlNoTarget",
+      provider: "setup.peloton.controlProvider", settling: "setup.peloton.controlSettling",
+      background: "setup.peloton.controlBackground", connection: "setup.peloton.controlConnection",
+      unavailable: "setup.peloton.controlUnavailable", grupettoG700: "setup.peloton.controlG700",
+      dirConStopped: "setup.peloton.dirConStopped", dirConConnection: "setup.peloton.dirConConnection",
+      dirConUnsupported: "setup.peloton.dirConUnsupported", dirConRejected: "setup.peloton.dirConRejected",
+      dirConReleased: "setup.peloton.dirConReleased",
+    };
+    if (Object.hasOwn(notices, reason)) notify(t(notices[reason]), ["override", "dirConReleased"].includes(reason) ? "event" : "error");
   });
 }
 
@@ -3815,6 +3928,7 @@ async function joinRide(restored = null, suggested = null) {
     powerMeter: ridingMeter(),
     onPowerSource: (source) => notify(t(source === "meter" ? "devices.meterBack" : "devices.meterLost", { label: app.powerMeter.label }), source === "meter" ? "event" : "error"),
     flat: Boolean(app.studio),
+    onRoadGrade: (grade) => app.trainer.followSlope?.(pelotonRoad(grade)),
     resistanceModel: (roadGrade, reading) => {
       // The road (flat in the studio: no grades arrive), with virtual gears if on.
       const road = () => {
@@ -3912,6 +4026,7 @@ function learnLevel() {
  * Trainer, heart rate monitor and controllers stay connected.
  */
 function endRide() {
+  app.trainer?.releaseResistance?.();
   if (nativeRide?.active) {
     if (app.nativeEnding) return;
     app.nativeEnding = nativeRide.stop(false).then(() => { saveRide(); app.nativeEnding = null; endRide(); })
@@ -4104,6 +4219,7 @@ function wireConnection(connection) {
     segments.reset();
   });
   on("state", (message) => {
+    if (app.ride) app.ride.roadStateAt = now();
     // My rider decides which road I'm on: my route, another one I turned onto, or off every route.
     const mine = message.riders.find((rider) => rider.id === app.riderId);
     if (mine?.route) app.lastOnRoute = { routeId: mine.route, distanceM: mine.distance };
@@ -4246,6 +4362,7 @@ async function startRide(suggested = null) {
   $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
   app.rideStartedAt = now();
   app.pause = app.studio || app.workout ? null : new RidePause({ autoPause: Boolean(app.profile.autoPause) });
+  renderPelotonControl();
   app.parkedSince = new Map();
   app.exerciseSince = new Map();
 
@@ -4554,6 +4671,11 @@ async function startNativeRide() {
 }
 
 function startRoad({ simulated, setSimPower }) {
+  // The ride screen is cloned when leaving; bind the controls on each new screen.
+  if (app.trainer?.supportsSlopeControl) {
+    $("peloton-slope-button").addEventListener("click", togglePelotonControl);
+    $("peloton-slope-switch").addEventListener("change", togglePelotonControl);
+  }
   $("hr-race-note").hidden = !(app.trainer instanceof HeartRateTrainer);
   $("start-race").addEventListener("click", () => app.connection.startRace(Number($("race-laps").value)));
   $("leave-race").addEventListener("click", () => app.connection.leaveRace());
@@ -6951,6 +7073,7 @@ function finishStats() {
  */
 function finishRide() {
   if (!app.ride || app.finished) return;
+  app.trainer?.releaseResistance?.();
   if (nativeRide?.active) {
     if (app.nativeFinishing) return;
     app.nativeFinishing = nativeRide.stop(true).then(() => { app.nativeFinishing = null; finishRide(); })
@@ -6988,6 +7111,7 @@ function finishRide() {
   });
   app.finishController.finish();
   app.finished = true;
+  renderPelotonControl();
   openFinish();
 }
 
@@ -7192,6 +7316,7 @@ function rideKept() {
 /** The socket closed mid-ride: keep riding and try to get back on. */
 function connectionLost(lost) {
   if (!app.ride || app.reconnector?.running) return;
+  app.trainer?.releaseResistance?.();
   stopRideAudio();
   app.offline = true;
   $("disconnected").hidden = true;
@@ -8436,7 +8561,7 @@ function renderTraining({ simulated }) {
   $("sim-stepper").hidden = !simulated || erg;
   if (app.gearbox) $("shift-hint").hidden = erg;
   $("training-note").textContent = !training.canControl
-    ? t("training.powerOnlyNote")
+    ? t(app.trainer?.controlTransport === "dircon" ? "training.pelotonTargets" : "training.powerOnlyNote")
     : erg && app.gearbox
       ? t("training.shiftPaused")
       : "";
@@ -9164,6 +9289,7 @@ function performPause(actions, time) {
   for (const action of actions) {
     switch (action) {
       case "pauseTimer":
+        app.trainer?.releaseResistance?.();
         stopRideAudio();
         app.pausedFrom = time;
         app.recorder.pause(Date.now());

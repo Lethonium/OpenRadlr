@@ -1,6 +1,7 @@
 package com.openradlr.app;
 
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
@@ -28,6 +29,9 @@ public class MainActivity extends BridgeActivity {
         String suffix = " OpenRadlr/" + BuildConfig.VERSION_NAME + " (android; build/" + BuildConfig.VERSION_CODE + ")";
         webView.getSettings().setUserAgentString(webView.getSettings().getUserAgentString() + suffix);
         registerPlugin(com.openradlr.app.ride.BackgroundRidePlugin.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            registerPlugin(com.openradlr.app.peloton.PelotonBikePlugin.class);
+        }
         super.load();
         if (BuildConfig.BUNDLED_PREVIEW) com.openradlr.app.preview.BundledPreview.install(bridge);
         // Ride visibility is controlled by SystemBars from the client. Keep edge

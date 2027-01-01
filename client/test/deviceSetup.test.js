@@ -1,10 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addonsShown, chooseRideMode, connectErrorText, controllerCheck, controllerLine, controllerSide, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, noTrainerText, remapForDown, DOWN_BUTTON, rideModes } from "../public/js/view/deviceSetup.js";
+import { addonsShown, chooseRideMode, connectErrorText, controllerCheck, controllerLine, controllerSide, deviceActions, deviceLine, expectsOtherHalf, heartRateCheck, liveCheck, meterCheck, missingHalfHint, needsDownButton, noTrainerText, pelotonCheck, remapForDown, DOWN_BUTTON, rideModes } from "../public/js/view/deviceSetup.js";
 
 const road = { id: "col" };
 const studio = { id: "spin-studio", kind: "studio" };
 const ids = (modes) => modes.map((mode) => mode.id);
+
+test("Bike+ shows the current resistance even at zero watts", () => {
+  assert.deepEqual(pelotonCheck({ power: 0, cadence: 0, resistance: 37 }), {
+    state: "live", text: "0 W · 0 rpm · 37% resistance",
+  });
+});
 
 test("the ways to ride: a smart trainer, phone paddles and the simulator, as far as the server allows", () => {
   assert.deepEqual(ids(rideModes({ info: {}, picked: road })), ["trainer", "paddles", "sim"]);

@@ -40,6 +40,7 @@
     <link rel="modulepreload" href="js/input/panelStack.js" />
     <link rel="modulepreload" href="js/native/app.js" />
     <link rel="modulepreload" href="js/native/backgroundRide.js" />
+    <link rel="modulepreload" href="js/native/pelotonTrainer.js" />
     <link rel="modulepreload" href="js/net/account.js" />
     <link rel="modulepreload" href="js/net/connection.js" />
     <link rel="modulepreload" href="js/net/intervals.js" />
@@ -243,6 +244,7 @@
     <link rel="modulepreload" href="js/ride/heartRateHold.js" />
     <link rel="modulepreload" href="js/ride/liveStats.js" />
     <link rel="modulepreload" href="js/ride/paddleModel.js" />
+    <link rel="modulepreload" href="js/ride/pelotonGrade.js" />
     <link rel="modulepreload" href="js/ride/rideStreamStore.js" />
     <link rel="modulepreload" href="js/route/gpxRoutes.js" />
     <link rel="modulepreload" href="js/route/network.js" />
@@ -509,6 +511,7 @@
                     <button type="button" id="connect-trainer" class="primary-small" data-gesture-only data-i18n="start.connect">Connect</button>
                   </span>
                 </div>
+                <button type="button" id="connect-peloton" class="m-btn" data-i18n="setup.peloton.label" hidden>Peloton Bike+</button>
                 <p id="power-only-note" class="field-hint" hidden></p>
                 <label id="virtual-shifting-row" class="check" hidden><input id="virtual-shifting" type="checkbox" /> <span data-i18n="start.virtualShifting">Virtual shifting</span> <span class="check-hint" data-i18n="start.zwiftCogOrOne">Zwift Cog or one fixed gear</span></label>
                 <!-- One line: the gear the chain really sits in; shifting happens in software from there -->
@@ -1427,6 +1430,8 @@
               <span id="group-gap" class="pill glass" hidden></span>
               <span id="sharing-line" class="pill glass" hidden></span>
               <span id="power-only" class="pill glass" title="Your trainer only sends power: resistance won't follow the road" hidden data-i18n="ride.powerOnly" data-i18n-attr="title:ride.yourTrainerOnlySends">Power only</span>
+              <button type="button" class="text-button glass" id="peloton-slope-button" aria-pressed="false" hidden data-i18n="setup.peloton.climbOn">Enable hills</button>
+              <span id="peloton-resistance-hud" class="pill glass" hidden></span>
             </div>
 
             <!-- The first ride's tips (view/rideTips.js) -->
@@ -1829,6 +1834,14 @@
                     <h3 class="m-field-label"><span data-i18n="start.climbFeel">Climb feel</span> <output id="ride-difficulty-value">50 %</output></h3>
                     <input id="ride-difficulty" type="range" min="0" max="100" step="5" aria-label="Climb feel: how much of each climb the trainer simulates" data-i18n-attr="aria-label:start.climbFeelHowMuch" />
                   </section>
+                  <section id="peloton-slope-panel" class="m-panel m-glass m-field" hidden>
+                    <label class="m-switch-row">
+                      <span class="m-field-label" id="peloton-slope-label" data-i18n="setup.peloton.climbSwitch">Peloton hill simulation</span>
+                      <input type="checkbox" class="m-switch" id="peloton-slope-switch" role="switch" aria-labelledby="peloton-slope-label" />
+                    </label>
+                    <output id="peloton-resistance-menu"></output>
+                    <p id="peloton-climb-hint" class="m-hint" data-i18n="setup.peloton.climbHint">Use Climb feel to adjust intensity. Turn the bike's knob to take over.</p>
+                  </section>
                   </div>
                 </div>
                 <div class="menu-page" data-menu-page="goals" role="region" aria-labelledby="menu-nav-goals-title" hidden>
@@ -1911,72 +1924,74 @@
         </div>
 
         <div id="finish" class="modal m-modal-host" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>
-          <div class="modal-card m-modal m-glass">
-            <h2 id="finish-title" class="m-display" tabindex="-1" data-i18n="ride.rideComplete">Ride complete</h2>
-            <p id="finish-route" class="muted"></p>
-            <dl id="finish-summary" class="summary"></dl>
-            <p id="finish-tan" class="finish-goals" data-i18n="look.tanSharper" hidden>Your tan lines got sharper.</p>
-            <p id="finish-goals" class="finish-goals" hidden></p>
-            <canvas id="finish-chart" class="power-chart" role="img" aria-label="Power chart" data-i18n-attr="aria-label:overview.chartLabel"></canvas>
-            <section id="finish-zones" class="zone-times" hidden>
-              <h3 data-i18n="zones.title">Time in power zones</h3>
-              <ol id="finish-zones-list"></ol>
-            </section>
-            <div class="profile-splits"><table id="finish-splits" class="splits" hidden></table></div>
-            <section id="ftp-prompt" class="ftp-prompt" aria-live="polite" hidden>
-              <p id="ftp-prompt-title" class="ftp-prompt-title"></p>
-              <p id="ftp-prompt-detail" class="muted"></p>
-              <div class="ftp-prompt-actions">
-                <button type="button" id="ftp-prompt-use" class="m-btn m-strong" data-i18n="ride.useIt">Use it</button>
-                <button type="button" id="ftp-prompt-dismiss" class="m-btn m-quiet" data-i18n="ride.notNow">Not now</button>
-              </div>
-            </section>
-            <section id="finish-account" class="finish-account" hidden>
-              <p data-i18n="account.finish.text">This ride is only on this device. Save your progress in an account to keep it safe.</p>
-              <button type="button" id="finish-account-save" class="m-btn m-strong" data-i18n="account.finish.save">Save your progress</button>
-            </section>
-            <section id="finish-strava" class="strava-upload" aria-labelledby="finish-strava-title" hidden>
-              <div class="strava-row">
-                <div class="upload-identity">
-                  <svg class="strava-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.39 17.94l-2.09-4.12h-3.07L15.39 24l5.15-10.18h-3.08M10.2 0L3.16 13.82h4.15l2.89-5.48 2.88 5.48h4.12z" /></svg>
-                  <h3 id="finish-strava-title" data-i18n="strava.title">Strava</h3>
-                  <span id="finish-strava-account" class="muted"></span>
+          <div class="m-modal m-glass m-modal-with-footer">
+            <div class="m-modal-scroll">
+              <h2 id="finish-title" class="m-display" tabindex="-1" data-i18n="ride.rideComplete">Ride complete</h2>
+              <p id="finish-route" class="muted"></p>
+              <dl id="finish-summary" class="summary"></dl>
+              <p id="finish-tan" class="finish-goals" data-i18n="look.tanSharper" hidden>Your tan lines got sharper.</p>
+              <p id="finish-goals" class="finish-goals" hidden></p>
+              <canvas id="finish-chart" class="power-chart" role="img" aria-label="Power chart" data-i18n-attr="aria-label:overview.chartLabel"></canvas>
+              <section id="finish-zones" class="zone-times" hidden>
+                <h3 data-i18n="zones.title">Time in power zones</h3>
+                <ol id="finish-zones-list"></ol>
+              </section>
+              <div class="profile-splits"><table id="finish-splits" class="splits" hidden></table></div>
+              <section id="ftp-prompt" class="ftp-prompt" aria-live="polite" hidden>
+                <p id="ftp-prompt-title" class="ftp-prompt-title"></p>
+                <p id="ftp-prompt-detail" class="muted"></p>
+                <div class="ftp-prompt-actions">
+                  <button type="button" id="ftp-prompt-use" class="m-btn m-strong" data-i18n="ride.useIt">Use it</button>
+                  <button type="button" id="ftp-prompt-dismiss" class="m-btn m-quiet" data-i18n="ride.notNow">Not now</button>
                 </div>
-                <div class="upload-actions">
-                  <button type="button" id="upload-strava" aria-describedby="upload-status finish-strava-detail finish-strava-storage" class="strava-button small upload-action" data-i18n="unfinished.uploadStrava">Upload</button>
-                  <a id="finish-strava-connect" aria-describedby="upload-status finish-strava-detail finish-strava-storage" class="strava-button small upload-action" href="/auth/strava" hidden data-i18n="strava.action.connect">Connect</a>
-                  <a id="finish-strava-activity" aria-describedby="upload-status finish-strava-detail finish-strava-storage" class="strava-button small upload-action" target="_blank" rel="noopener" hidden data-i18n="strava.view">View on Strava</a>
+              </section>
+              <section id="finish-account" class="finish-account" hidden>
+                <p data-i18n="account.finish.text">This ride is only on this device. Save your progress in an account to keep it safe.</p>
+                <button type="button" id="finish-account-save" class="m-btn m-strong" data-i18n="account.finish.save">Save your progress</button>
+              </section>
+              <section id="finish-strava" class="strava-upload" aria-labelledby="finish-strava-title" hidden>
+                <div class="strava-row">
+                  <div class="upload-identity">
+                    <svg class="strava-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.39 17.94l-2.09-4.12h-3.07L15.39 24l5.15-10.18h-3.08M10.2 0L3.16 13.82h4.15l2.89-5.48 2.88 5.48h4.12z" /></svg>
+                    <h3 id="finish-strava-title" data-i18n="strava.title">Strava</h3>
+                    <span id="finish-strava-account" class="muted"></span>
+                  </div>
+                  <div class="upload-actions">
+                    <button type="button" id="upload-strava" aria-describedby="upload-status finish-strava-detail finish-strava-storage" class="strava-button small upload-action" data-i18n="unfinished.uploadStrava">Upload</button>
+                    <a id="finish-strava-connect" aria-describedby="upload-status finish-strava-detail finish-strava-storage" class="strava-button small upload-action" href="/auth/strava" hidden data-i18n="strava.action.connect">Connect</a>
+                    <a id="finish-strava-activity" aria-describedby="upload-status finish-strava-detail finish-strava-storage" class="strava-button small upload-action" target="_blank" rel="noopener" hidden data-i18n="strava.view">View on Strava</a>
+                  </div>
                 </div>
-              </div>
-              <p id="upload-status" class="visually-hidden" role="status" aria-live="polite" hidden></p>
-              <p id="finish-strava-detail" class="visually-hidden" hidden></p>
-              <p id="finish-strava-storage" class="visually-hidden" hidden data-i18n="strava.storageWarning">Upload status can’t be saved in this browser. Keep this page open until confirmed, or download your ride.</p>
-            </section>
-            <!-- Once Intervals.icu is connected: this ride's button, status and link (intervalsView.js) -->
-            <section id="finish-intervals" class="intervals-send" aria-label="Intervals.icu" data-i18n-attr="aria-label:intervals.title" hidden></section>
-            <details id="finish-files" class="finish-files">
-              <summary data-i18n="finish.saveFiles">Download ride file</summary>
-              <div class="modal-actions">
-                <button type="button" id="download-tcx" class="m-btn m-small" data-i18n="ride.downloadTcx">Download .tcx</button>
-                <button type="button" id="download-gpx" class="m-btn m-small" data-i18n="ride.downloadGpx">Download .gpx</button>
-                <button type="button" id="download-fit" class="m-btn m-small" data-i18n="ride.downloadFit">Download .fit</button>
-              </div>
-            </details>
-            <p id="finish-note" class="field-hint"></p>
-            <p id="finish-retained" class="field-hint" hidden data-i18n="finish.retained">Saved in this browser. You can return to it from the menu.</p>
+                <p id="upload-status" class="visually-hidden" role="status" aria-live="polite" hidden></p>
+                <p id="finish-strava-detail" class="visually-hidden" hidden></p>
+                <p id="finish-strava-storage" class="visually-hidden" hidden data-i18n="strava.storageWarning">Upload status can’t be saved in this browser. Keep this page open until confirmed, or download your ride.</p>
+              </section>
+              <!-- Once Intervals.icu is connected: this ride's button, status and link (intervalsView.js) -->
+              <section id="finish-intervals" class="intervals-send" aria-label="Intervals.icu" data-i18n-attr="aria-label:intervals.title" hidden></section>
+              <details id="finish-files" class="finish-files">
+                <summary data-i18n="finish.saveFiles">Download ride file</summary>
+                <div class="modal-actions">
+                  <button type="button" id="download-tcx" class="m-btn m-small" data-i18n="ride.downloadTcx">Download .tcx</button>
+                  <button type="button" id="download-gpx" class="m-btn m-small" data-i18n="ride.downloadGpx">Download .gpx</button>
+                  <button type="button" id="download-fit" class="m-btn m-small" data-i18n="ride.downloadFit">Download .fit</button>
+                </div>
+              </details>
+              <p id="finish-note" class="field-hint"></p>
+              <p id="finish-retained" class="field-hint" hidden data-i18n="finish.retained">Saved in this browser. You can return to it from the menu.</p>
 
-            <section class="photos" aria-labelledby="photos-title">
-              <h3 id="photos-title"><span data-i18n="photos.title">Summary &amp; photos</span> <span id="photos-count" class="muted"></span></h3>
-              <ul id="photo-list" class="photo-list"></ul>
-              <p class="field-hint" data-i18n="photos.stravaHint">Add images manually in Strava.</p>
-              <div class="modal-actions">
-                <button type="button" id="download-summary" class="m-btn m-small" disabled data-i18n="photos.saveSummary">Save summary image</button>
-                <button type="button" id="download-photos" class="m-btn m-small" data-i18n="photos.downloadAll">Download all images</button>
-                <button type="button" id="share-photos" class="m-btn m-small" hidden data-i18n="photos.share">Share…</button>
-              </div>
-            </section>
+              <section class="photos" aria-labelledby="photos-title">
+                <h3 id="photos-title"><span data-i18n="photos.title">Summary &amp; photos</span> <span id="photos-count" class="muted"></span></h3>
+                <ul id="photo-list" class="photo-list"></ul>
+                <p class="field-hint" data-i18n="photos.stravaHint">Add images manually in Strava.</p>
+                <div class="modal-actions">
+                  <button type="button" id="download-summary" class="m-btn m-small" disabled data-i18n="photos.saveSummary">Save summary image</button>
+                  <button type="button" id="download-photos" class="m-btn m-small" data-i18n="photos.downloadAll">Download all images</button>
+                  <button type="button" id="share-photos" class="m-btn m-small" hidden data-i18n="photos.share">Share…</button>
+                </div>
+              </section>
+            </div>
 
-            <div class="modal-actions modal-nav">
+            <div class="m-modal-footer">
               <button type="button" id="back-to-start" class="m-btn m-primary" data-i18n="ride.backToMenu">Back to menu</button>
             </div>
           </div>

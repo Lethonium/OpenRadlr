@@ -26,6 +26,7 @@ export const APP_SCHEME = "openradlr";
  *   signIn: ((url: string) => Promise<string>) | null,
  *   onBack: ((back: () => boolean) => void) | null,
  *   backgroundRide: NativeRide | null,
+ *   pelotonBike: object | null,
  *   setImmersive: ((enabled: boolean) => Promise<void>) | null,
  * } | null}
  */
@@ -48,6 +49,7 @@ export function installNativeApp({ plugins = nativePlugins(), navigator: nav = g
     signIn: canSignIn ? (url) => systemSignIn(plugins, url) : null,
     onBack: plugins.App ? (back) => onBackButton(plugins.App, back) : null,
     backgroundRide,
+    pelotonBike: platform === "android" ? (plugins.PelotonBike ?? null) : null,
     setImmersive: platform === "android" && plugins.SystemBars
       ? (enabled) => Promise.resolve().then(() => enabled ? plugins.SystemBars.hide() : plugins.SystemBars.show())
       : null,

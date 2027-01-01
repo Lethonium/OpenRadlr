@@ -78,6 +78,29 @@ and light icons, including visibility after backgrounding and in landscape.
 Client tests cover entering and leaving immersive mode. With more than one
 device attached, select one with `adb -s`.
 
+## Peloton Bike+ on Android
+
+With a compatible Grupetto installation, select **Peloton Bike+** in the Smart
+trainer panel. This connection reads measured watts, cadence and actual
+resistance from Grupetto's local AfferFree equipment service. Pedal to check
+the readings in the device line. OpenRadlr shares the provider's current sensor
+session and disconnects when you select another trainer.
+
+The Bike+ adapter rides in the foreground WebView path. Automatic hill
+simulation starts off. On a confirmed Titan Bike+, the bundled debug build
+uses Grupetto's local FTMS transport. Turn on **Network (DirCon)** in Grupetto,
+pedal at 25 rpm or more, choose **Enable hills** during a road ride and grant
+Android's resistance permission. Use **Climb feel** to set the intensity.
+The display shows actual resistance and the target reported by AfferFree.
+The physical knob takes over and Grupetto releases the simulation.
+
+Pausing, finishing, leaving the foreground, losing the connection or losing
+fresh data releases the trainer. Resume with another explicit opt-in. The
+existing Bluetooth trainer and accessory connections are available in the same
+Android app. On G700 and PLTN-ATR tablets with Grupetto 0.0.93, AfferFree is the
+telemetry path and confirmed Titan units use DirCon for control. ERG remains a
+separate development stage.
+
 ## Android background rides
 
 During a measured trainer ride, Android runs a `connectedDevice` foreground

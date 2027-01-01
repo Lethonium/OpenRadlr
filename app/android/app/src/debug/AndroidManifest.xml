@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="com.spop.poverlay.permission.CONTROL_BIKE_RESISTANCE" />
     <!-- Local development and the on-device WebSocket regression peer only. -->
     <application android:usesCleartextTraffic="true">
         <activity android:name="com.openradlr.app.ride.RideTestActivity" android:exported="false" />
