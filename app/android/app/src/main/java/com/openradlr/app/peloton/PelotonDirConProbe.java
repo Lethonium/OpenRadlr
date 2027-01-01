@@ -15,7 +15,9 @@ import java.util.UUID;
 /** Reads the FTMS capabilities advertised by Grupetto over local DirCon. */
 final class PelotonDirConProbe {
     private static final int READ = 0x01;
-    private static final int WRITE_AND_INDICATE = 0x0a;
+    private static final int WRITE = 0x02;
+    private static final int NOTIFY = 0x04;
+    private static final int INDICATE = 0x08;
     private static final int TARGET_RESISTANCE = 1 << 2;
     private static final int TARGET_POWER = 1 << 3;
     private static final int SIMULATION = 1 << 13;
@@ -51,12 +53,14 @@ final class PelotonDirConProbe {
         if (!hasProperties(properties, FEATURE, READ)) throw new IOException("Missing FTMS feature characteristic");
         ByteBuffer feature = read(FEATURE, 8);
         int targets = feature.getInt(4);
-        if (!hasProperties(properties, CONTROL_POINT, WRITE_AND_INDICATE)) {
+        int controlPoint = properties.getOrDefault(CONTROL_POINT, 0);
+        // Grupetto maps FTMS indications to notifications over DirCon.
+        if ((controlPoint & WRITE) == 0 || (controlPoint & (NOTIFY | INDICATE)) == 0) {
             return new Capabilities(false, false, null);
         }
         PowerRange power = (targets & TARGET_POWER) != 0 && hasProperties(properties, POWER_RANGE, READ)
                 ? powerRange() : null;
-        boolean simulation = (targets & SIMULATION) != 0 && hasProperties(properties, MACHINE_STATUS, 0x04);
+        boolean simulation = (targets & SIMULATION) != 0 && hasProperties(properties, MACHINE_STATUS, NOTIFY);
         return new Capabilities(simulation, (targets & TARGET_RESISTANCE) != 0, power);
     }
 

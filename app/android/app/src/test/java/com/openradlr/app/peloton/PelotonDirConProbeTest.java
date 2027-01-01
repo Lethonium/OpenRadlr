@@ -20,7 +20,7 @@ public class PelotonDirConProbeTest {
         var sent = new ByteArrayOutputStream();
         var capabilities = probe(
                 "010100000010" + FTMS
-                + "010201000054" + FTMS + FEATURE + "01" + CONTROL_POINT + "0e" + POWER_RANGE + "01" + MACHINE_STATUS + "04"
+                + "010201000054" + FTMS + FEATURE + "01" + CONTROL_POINT + "06" + POWER_RANGE + "01" + MACHINE_STATUS + "04"
                 + "010302000018" + FEATURE + "824400000c200000"
                 + "010303000016" + POWER_RANGE + "1900e8030100", sent);
 
