@@ -21,6 +21,7 @@ export class RideSession {
   serverGrade = 0;
   /** The grade the trainer gets: eased towards `serverGrade`, null before the first. */
   roadGrade = null;
+  hasRoadGrade = false;
   lastSent = null;
   #powerAt = -Infinity;
   #cadenceAt = -Infinity;
@@ -44,6 +45,7 @@ export class RideSession {
    *   onPowerSource?: (source: "meter" | "trainer") => void,
    *   getDifficulty?: () => number,
    *   resistanceModel?: (serverGrade: number, latest: object) => number | {grade: number} | {power: number},
+   *   onRoadGrade?: (grade: number | null) => void,
    *   setInterval?: Function, clearInterval?: Function, periodMs?: number,
    *   minGradeChange?: number, minPowerChange?: number,
    *   easeTimeS?: number, maxEasePerS?: number, flat?: boolean,
@@ -60,6 +62,7 @@ export class RideSession {
     onPowerSource = () => {},
     getDifficulty = () => 1,
     resistanceModel = (grade) => applyDifficulty(grade, getDifficulty()),
+    onRoadGrade = () => {},
     setInterval: schedule = (fn, ms) => globalThis.setInterval(fn, ms),
     clearInterval: cancel = (id) => globalThis.clearInterval(id),
     periodMs = 250,
@@ -81,6 +84,7 @@ export class RideSession {
       powerMeter,
       onPowerSource,
       resistanceModel,
+      onRoadGrade,
       schedule,
       cancel,
       periodMs,
@@ -104,9 +108,11 @@ export class RideSession {
    */
   freshReading(t = this.now()) {
     const meter = this.#meter;
-    const fromTrainer = t - this.#powerAt <= this.staleMs ? this.latest.power : 0;
+    const timedTrainer = this.trainer.currentReading;
+    const current = this.trainer.currentReading?.();
+    const fromTrainer = timedTrainer ? (current?.power ?? 0) : t - this.#powerAt <= this.staleMs ? this.latest.power : 0;
     const power = t - meter.powerAt <= this.meterStaleMs ? meter.power : fromTrainer;
-    const trainerCadence = t - this.#cadenceAt <= this.staleMs ? this.latest.cadence : null;
+    const trainerCadence = timedTrainer ? (current?.cadence ?? null) : t - this.#cadenceAt <= this.staleMs ? this.latest.cadence : null;
     const cadence = t - meter.cadenceAt <= this.meterStaleMs ? meter.cadence : trainerCadence;
     const hrAt = this.heartRateMonitor ? this.#strapAt : this.#heartRateAt;
     const heartRate = t - hrAt <= this.staleMs ? this.latest.heartRate : null;
@@ -119,6 +125,7 @@ export class RideSession {
    */
   workoutReading(t = this.now()) {
     const { power, cadence } = this.freshReading(t);
+    if (this.trainer.currentReading) return { power, cadence };
     const silent = t - this.#powerAt > this.staleMs && t - this.#meter.powerAt > this.meterStaleMs;
     return {
       power: silent ? this.#counted.power : power,
@@ -179,6 +186,7 @@ export class RideSession {
       const { power, cadence } = this.freshReading();
       this.connection.sendTelemetry({ power, cadence });
       const arrived = this.#ease(this.periodMs / 1000);
+      this.onRoadGrade(this.hasRoadGrade ? this.roadGrade : null);
       // Virtual shifting depends on speed, so resistance may change between server updates.
       this.updateResistance({ force: arrived });
     }, this.periodMs);
@@ -221,6 +229,7 @@ export class RideSession {
 
   #listenToServer() {
     this.#offResistance = this.connection.on("resistance", ({ grade_percent: grade }) => {
+      this.hasRoadGrade = Number.isFinite(grade);
       this.serverGrade = grade;
       // The first grade of a ride applies at once; later ones are eased in.
       if (this.roadGrade === null) {
@@ -233,6 +242,7 @@ export class RideSession {
   /** Rides on over `connection` after a reconnect (#73): telemetry goes there, grades come from there. */
   setConnection(connection) {
     this.#offResistance?.();
+    this.hasRoadGrade = false;
     this.connection = connection;
     this.#listenToServer();
   }
@@ -280,6 +290,7 @@ export class RideSession {
   }
 
   stop() {
+    this.trainer.releaseResistance?.();
     this.cancel(this.#timer);
     this.#unsubscribe.forEach((off) => off());
     this.#unsubscribe = [];

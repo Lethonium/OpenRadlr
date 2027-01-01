@@ -275,11 +275,19 @@ test("large files are encoded in chunks", async () => {
 
 test("only the features with native plugins are offered", () => {
   const share = { Filesystem: {}, Share: {} };
-  assert.deepEqual(Object.keys(installNativeApp({ plugins: {}, navigator: {} })), ["saveFiles", "signIn", "onBack", "backgroundRide", "setImmersive"]);
+  assert.deepEqual(Object.keys(installNativeApp({ plugins: {}, navigator: {} })), ["saveFiles", "signIn", "onBack", "backgroundRide", "pelotonBike", "setImmersive"]);
   assert.equal(installNativeApp({ plugins: {}, navigator: {} }).saveFiles, null);
   assert.equal(typeof installNativeApp({ plugins: share, navigator: {} }).saveFiles, "function");
   assert.equal(typeof installNativeApp({ plugins: { WebAuth: {} }, navigator: {} }).signIn, "function");
   assert.equal(typeof installNativeApp({ plugins: { Browser: {}, App: {} }, navigator: {} }).signIn, "function");
+});
+
+test("the Android Peloton plugin is offered alongside native Bluetooth", () => {
+  const navigator = {};
+  const plugins = { PelotonBike: {}, BluetoothLe: {} };
+  assert.equal(installNativeApp({ plugins, navigator, platform: "android" }).pelotonBike, plugins.PelotonBike);
+  assert.ok(navigator.bluetooth instanceof NativeBluetooth);
+  assert.equal(installNativeApp({ plugins, navigator: {}, platform: "ios" }).pelotonBike, null);
 });
 
 test("iOS signs in through the system sheet and hands back its URL", async () => {

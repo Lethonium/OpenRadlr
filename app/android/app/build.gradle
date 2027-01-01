@@ -16,6 +16,7 @@ android {
     namespace = "com.openradlr.app"
     buildFeatures {
         buildConfig true
+        aidl true
     }
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <queries>
+        <package android:name="com.spop.poverlay" />
+        <package android:name="org.afferfree" />
+    </queries>
+    <uses-permission android:name="com.spop.poverlay.permission.AFFERFREE" />
+
     <application
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"

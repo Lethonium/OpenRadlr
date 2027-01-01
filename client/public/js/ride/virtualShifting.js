@@ -23,6 +23,13 @@
 
 const GRAVITY = 9.80665;
 
+/** Load at the wheel in newtons, with the same forces as OpenRadlr's road simulation. */
+export function roadForce({ gradePercent, speed, massKg, cda = 0.32, crr = 0.004, airDensity = 1.225, dragFactor = 1 }) {
+  const theta = Math.atan(gradePercent / 100);
+  const v = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+  return massKg * GRAVITY * (Math.sin(theta) + crr * Math.cos(theta)) + 0.5 * airDensity * cda * dragFactor * v * v;
+}
+
 /** 24 virtual gears, roughly a 34/50 × 11–34 road setup, geometric steps. */
 export const GEAR_RATIOS = Object.freeze(
   Array.from({ length: 24 }, (_, i) => Number((0.75 * Math.pow(5.0 / 0.75, i / 23)).toFixed(3))),
@@ -96,11 +103,9 @@ export function effectiveGrade({
   maxGrade = 20,
 }) {
   const k = ratio / referenceRatio;
-  const theta = Math.atan(gradePercent / 100);
-  const v = Number.isFinite(speed) ? Math.max(0, speed) : 0;
   const weight = massKg * GRAVITY;
 
-  const road = weight * (Math.sin(theta) + crr * Math.cos(theta)) + 0.5 * airDensity * cda * dragFactor * v * v;
+  const road = roadForce({ gradePercent, speed, massKg, cda, crr, airDensity, dragFactor });
   const wanted = k * Math.max(road, (weight * floorGrade) / 100);
   const sinTheta = Math.min(0.99, Math.max(-0.99, wanted / weight - crr));
   const grade = Math.tan(Math.asin(sinTheta)) * 100;

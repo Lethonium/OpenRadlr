@@ -6,6 +6,7 @@
 
 import { isBayRoute } from "../bay/bayRoute.js";
 import { t } from "../i18n/i18n.js";
+import { formatNumber } from "../util/format.js";
 
 const modeText = () => ({
   trainer: { label: t("setup.mode.trainer"), hint: t("setup.mode.trainerHint") },
@@ -78,6 +79,8 @@ export function connectErrorText(error, deviceName = null) {
 
 /** A native failure's explanation and optional system-settings action. */
 export function connectionHelp(error, { native = false, deviceName = null } = {}) {
+  if (error?.code === "PELOTON_UNAVAILABLE") return { text: t("setup.peloton.unavailable"), settings: null };
+  if (error?.code === "PELOTON_CONNECTION") return { text: t("setup.peloton.connectionError"), settings: null };
   if (error?.code === "BLUETOOTH_UNAVAILABLE") return { text: t("setup.err.unsupported"), settings: null };
   if (error?.code === "BLUETOOTH_OFF") return { text: t("setup.err.adapter"), settings: native ? "bluetooth" : null };
   if (native && ["SecurityError", "NotAllowedError"].includes(error?.name)) return { text: t("setup.err.nativePermission"), settings: "app" };
@@ -97,6 +100,15 @@ export function liveCheck({ sinceDataMs, power, cadence }) {
   if (sinceDataMs > SILENT_AFTER_MS) return { state: "silent", text: t("setup.live.silent", { s: Math.floor(sinceDataMs / 1000) }) };
   if (power > 0) return { state: "live", text: `✓ ${Math.round(power)} W · ${Number.isFinite(cadence) ? Math.round(cadence) : "–"} rpm` };
   return { state: "idle", text: t("setup.live.idle") };
+}
+
+/** Bike+ reports all three fields together, including valid zeroes while stopped. */
+export function pelotonCheck(reading) {
+  if (!reading) return { state: "waiting", text: t("setup.live.waiting") };
+  const value = (key) => formatNumber(reading[key], 0);
+  return { state: "live", text: t("setup.peloton.live", {
+    power: value("power"), cadence: value("cadence"), resistance: value("resistance"),
+  }) };
 }
 
 /** The same check on the power meter's line. */
