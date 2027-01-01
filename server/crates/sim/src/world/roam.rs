@@ -18,6 +18,16 @@ const GO_ALONG: f64 = 2.0 / 3.0;
 /// Picks a bot remembers for the mates of its group riding behind it.
 const PICKS_KEPT: usize = 4;
 
+/// `target_riders` ride for every this many metres of ridden road.
+const ROAM_M: f64 = 8000.0;
+
+/// Routes that share one population, and how many riders it has.
+#[derive(Debug, Clone)]
+pub(super) struct Pool {
+    pub(super) routes: Vec<RouteIndex>,
+    pub(super) target: usize,
+}
+
 /// A roaming bot's way through the junctions.
 #[derive(Debug, Clone)]
 pub(super) struct Way {
@@ -130,6 +140,84 @@ impl World {
         let walk = &self.routes[route].walk()[step];
         let length = self.routes[rider.route].walk()[at.step].length;
         Some(walk.from + (at.offset / length).clamp(0.0, 1.0) * (walk.to - walk.from))
+    }
+
+    /// Who shares a population: every route its own, or all of them where bots roam.
+    pub(super) fn pools(&self) -> Vec<Pool> {
+        let target = self.config.target_riders;
+        let (with_bots, without): (Vec<RouteIndex>, Vec<RouteIndex>) =
+            (0..self.routes.len()).partition(|&route| self.has_bots(route));
+        let one = |route: RouteIndex, target: usize| Pool {
+            routes: vec![route],
+            target,
+        };
+        let Some(ridden) = &self.ridden else {
+            return (0..self.routes.len())
+                .map(|route| one(route, if self.has_bots(route) { target } else { 0 }))
+                .collect();
+        };
+        let all = Pool {
+            target: (target as f64 * ridden.length_m() / ROAM_M).round() as usize,
+            routes: with_bots,
+        };
+        std::iter::once(all)
+            .chain(without.into_iter().map(|route| one(route, 0)))
+            .collect()
+    }
+
+    /// A random spot on the ridden roads, every metre as likely as another:
+    /// on the first route that rides the road.
+    pub(super) fn random_spot(&mut self) -> Option<(RouteIndex, f64)> {
+        let ridden = self.ridden.as_ref()?;
+        let mut left = self.rng.range_f64(0.0, ridden.length_m());
+        let &(key, length) = ridden.roads.iter().find(|(_, length)| {
+            let here = left < *length;
+            if !here {
+                left -= length;
+            }
+            here
+        })?;
+        (0..self.routes.len())
+            .filter(|&route| self.has_bots(route))
+            .find_map(|route| {
+                let step = self.steps[route].iter().position(|s| s.key == key)?;
+                let walk = &self.routes[route].walk()[step];
+                Some((route, walk.from + left / length * (walk.to - walk.from)))
+            })
+    }
+
+    /// The emptiest of a few random spots on the ridden roads.
+    pub(super) fn emptiest_spot(&mut self) -> Option<(RouteIndex, f64)> {
+        let others: Vec<(f64, f64)> = self.riders.values().map(|r| self.rider_xy(r)).collect();
+        let room = |world: &Self, (route, position): (RouteIndex, f64)| {
+            let at = world.routes[route].position_at(position);
+            others.iter().map(|&o| distance(o, at)).fold(f64::INFINITY, f64::min)
+        };
+        (0..Self::SPAWN_CANDIDATES)
+            .filter_map(|_| self.random_spot().map(|spot| (room(self, spot), spot)))
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, spot)| spot)
+    }
+
+    /// Moves the free bots on the roads of `route` onto it, for a race: the
+    /// nearest to its start line first, as many as a route has riders.
+    pub(super) fn gather_bots(&mut self, route: RouteIndex) -> Vec<RiderId> {
+        let line = &self.routes[route];
+        let mut near: Vec<(RiderId, f64)> = self
+            .riders
+            .values()
+            .filter(|r| self.roams(r))
+            .filter_map(|r| Some((r.id, self.place_on(route, r)?)))
+            .collect();
+        near.sort_by(|a, b| line.loop_distance(a.1, 0.0).total_cmp(&line.loop_distance(b.1, 0.0)));
+        near.truncate(self.config.target_riders);
+        for &(id, position) in &near {
+            if let Some(bot) = self.riders.get_mut(&id) {
+                bot.route = route;
+                bot.position = position;
+            }
+        }
+        near.into_iter().map(|(id, _)| id).collect()
     }
 
     /// Whether `r` is a bot that chooses its way: in a roaming world, and free.
@@ -566,5 +654,151 @@ mod tests {
     fn bots_far_from_every_rider_toss_a_coin() {
         let share = share_onto("bc", 960.0, |world, human| place(world, human, 2500.0, 8.0));
         assert!((0.4..0.6).contains(&share), "{share}");
+    }
+
+    #[test]
+    fn the_map_gets_its_riders_by_the_kilometre() {
+        // 24 for every 8 km, on 5.41 km.
+        assert_eq!(roaming_world(24).bot_count(), 16);
+    }
+
+    #[test]
+    fn a_route_on_the_same_roads_brings_no_more_bots() {
+        let again = junction_world_on(vec![], SimConfig::default()).route(SQUARE).clone();
+        let world = junction_world_on(
+            vec![again],
+            SimConfig {
+                target_riders: 24,
+                bots_roam: true,
+                ..SimConfig::default()
+            },
+        );
+        assert_eq!(world.bot_count(), 16);
+    }
+
+    #[test]
+    fn no_target_means_no_bots() {
+        let mut world = roaming_world(0);
+        world.join_human("Anna", 70.0);
+        ride(&mut world, 60.0, &[]);
+        assert_eq!(world.bot_count(), 0);
+    }
+
+    #[test]
+    fn a_route_without_bots_gets_none_while_the_others_roam() {
+        let mut world = roaming_world_with(SimConfig {
+            target_riders: 24,
+            routes_without_bots: vec!["triangle".into()],
+            ..SimConfig::default()
+        });
+        ride(&mut world, 300.0, &[]);
+        assert!(world.bot_count() > 0);
+        assert!(world.riders().all(|r| r.route == SQUARE));
+    }
+
+    #[test]
+    fn bots_start_evenly_over_the_roads() {
+        let mut world = roaming_world(0);
+        let total = world.ridden_roads().unwrap().length_m();
+        let mut starts: BTreeMap<String, f64> = BTreeMap::new();
+        for _ in 0..4000 {
+            let (route, position) = world.random_spot().unwrap();
+            let step = world.routes[route].edge_at(position).unwrap().step;
+            let road = world.steps[route][step].key.0 as usize;
+            *starts.entry(world.road_names[road].clone()).or_default() += 1.0 / 4000.0;
+        }
+        for (road, share) in &starts {
+            let length = if road == "bd" { 1000.0 * 2f64.sqrt() } else { 1000.0 };
+            assert!((share / (length / total) - 1.0).abs() < 0.2, "{road}: {share}");
+        }
+        assert_eq!(starts.len(), 5);
+    }
+
+    #[test]
+    fn a_rider_keeps_company_while_bots_come_and_go() {
+        let mut world = roaming_world(60);
+        let anna = world.join_human_on(TRIANGLE, "Anna", 70.0).unwrap();
+        for minute in 0..12 {
+            ride(&mut world, 60.0, &[(anna, 180.0)]);
+            let (route, at) = world.rider(anna).map(|r| (r.route, r.position)).unwrap();
+            let near = world.bots_near(route, at);
+            assert!(near >= 4, "minute {minute}: {near} near");
+            // 60 for every 8 km.
+            assert!(
+                world.riders().count() <= 41,
+                "minute {minute}: {} riders",
+                world.riders().count()
+            );
+        }
+    }
+
+    #[test]
+    fn bots_of_another_route_on_my_road_are_company() {
+        let mut world = quiet_world(1);
+        bot_at(&mut world, TRIANGLE, 400.0);
+        assert_eq!(world.bots_near(SQUARE, 300.0), 1);
+    }
+
+    #[test]
+    fn more_humans_than_the_target_leave_no_room_for_bots() {
+        let mut world = roaming_world_with(SimConfig {
+            target_riders: 24,
+            bot_despawn_distance_m: 0.0,
+            ..SimConfig::default()
+        });
+        for k in 0..30 {
+            world.join_human(&format!("Rider {k}"), 70.0);
+        }
+        ride(&mut world, 5.0, &[]);
+        assert_eq!(world.bot_count(), 0);
+    }
+
+    /// A bot of the triangle 30 m before `b` that has picked `bd`, and a race called on the square.
+    fn bot_called_to_a_race() -> (World, RiderId) {
+        let mut world = quiet_world(1);
+        world.config.bot_race_share = 1.0;
+        world.config.target_riders = 8;
+        let id = bot_at(&mut world, TRIANGLE, 970.0);
+        world.pick_ways();
+        world.riders.get_mut(&id).unwrap().turn = Some(key(&world, "bd", 1));
+        world.start_race_on(SQUARE, 1, None).unwrap();
+        (world, id)
+    }
+
+    #[test]
+    fn a_race_asks_the_bots_on_its_roads() {
+        let (world, id) = bot_called_to_a_race();
+        assert!(world.is_entered(id));
+        let bot = world.rider(id).unwrap();
+        assert_eq!((bot.route, bot.position.round()), (SQUARE, 970.0));
+    }
+
+    #[test]
+    fn a_bot_called_to_a_race_drops_its_turn() {
+        let (mut world, id) = bot_called_to_a_race();
+        ride(&mut world, 4.9, &[]);
+        assert_eq!(road_of(&world, id), "bc");
+    }
+
+    #[test]
+    fn a_race_asks_no_more_bots_than_the_target() {
+        let mut world = quiet_world(1);
+        world.config.bot_race_share = 1.0;
+        for k in 0..20 {
+            bot_at(&mut world, TRIANGLE, 20.0 * f64::from(k));
+        }
+        world.config.target_riders = 8;
+        world.start_race_on(SQUARE, 1, None).unwrap();
+        assert_eq!(world.entrants(SQUARE).count(), 8);
+    }
+
+    #[test]
+    fn a_buddy_replaces_a_bot_of_any_route() {
+        let mut world = quiet_world(1);
+        world.config.target_riders = 1;
+        let anna = world.join_human_on(SQUARE, "Anna", 70.0).unwrap();
+        let bot = bot_at(&mut world, TRIANGLE, 1500.0);
+        assert!(world.spawn_buddy(anna, "Gus Tailwind", None, 0).is_some());
+        assert!(world.rider(bot).is_none());
     }
 }

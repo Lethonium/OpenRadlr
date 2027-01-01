@@ -32,6 +32,7 @@ use crate::vehicle::{Vehicle, VehicleId, VehicleKind, VehicleParams};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use roam::Pool;
 pub use roam::Ridden;
 
 mod buddy;
@@ -869,16 +870,24 @@ impl World {
                 rider.parked = false;
             }
         }
-        let bots: Vec<RiderId> = self
-            .riders
-            .values()
-            .filter(|r| r.is_bot() && r.pacer_wkg().is_none() && r.route == route && !self.seat_of.contains_key(&r.id))
-            .map(|r| r.id)
-            .filter(|id| !self.buddies.contains_key(id))
-            .collect();
+        let bots = match &self.ridden {
+            Some(_) => self.gather_bots(route),
+            None => self
+                .riders
+                .values()
+                .filter(|r| {
+                    r.is_bot() && r.pacer_wkg().is_none() && r.route == route && !self.seat_of.contains_key(&r.id)
+                })
+                .map(|r| r.id)
+                .filter(|id| !self.buddies.contains_key(id))
+                .collect(),
+        };
         for id in bots {
             if self.rng.next_f64() < self.config.bot_race_share {
                 self.races[route].entrants.insert(id);
+                if let Some(bot) = self.riders.get_mut(&id) {
+                    bot.turn = None;
+                }
             }
         }
         self.events.push(WorldEvent::Race { route, event });
@@ -1483,11 +1492,11 @@ impl World {
         }
     }
 
-    /// Riders of `route` that count towards its population: everyone but seated riders.
-    fn population(&self, route: RouteIndex) -> usize {
+    /// Riders of `pool` that count towards its population: everyone but seated riders.
+    fn population(&self, pool: &Pool) -> usize {
         self.riders
             .values()
-            .filter(|r| r.route == route && !self.seat_of.contains_key(&r.id))
+            .filter(|r| pool.routes.contains(&r.route) && !self.seat_of.contains_key(&r.id))
             .count()
     }
 
@@ -1526,25 +1535,21 @@ impl World {
         self.config.has_bots(self.routes[route].id())
     }
 
-    /// Keeps every route at `target_riders`: company for its humans first
-    /// (far bots making room), then groups where the route is emptiest;
-    /// surplus bots leave once no human is nearby.
+    /// Keeps every route at `target_riders` (where bots roam: the whole map at
+    /// so many by the kilometre): company for its humans first (far bots making
+    /// room), then groups where it is emptiest; surplus bots leave once no human
+    /// is nearby.
     fn balance_population(&mut self) {
         self.retire_buddies();
-        for route in 0..self.routes.len() {
-            let target = if self.has_bots(route) {
-                self.config.target_riders
-            } else {
-                0
-            };
-            self.keep_company(route, target);
-            while self.population(route) < target {
-                let room = target - self.population(route);
-                if self.spawn_group(route, None, room) == 0 {
+        for pool in self.pools() {
+            self.keep_company(&pool);
+            while self.population(&pool) < pool.target {
+                let room = pool.target - self.population(&pool);
+                if self.spawn_somewhere(&pool, room) == 0 {
                     break;
                 }
             }
-            while self.population(route) > target {
+            while self.population(&pool) > pool.target {
                 // Humans anywhere on the map: a bot on a shared road can be in someone's view.
                 let humans: Vec<(f64, f64)> = self
                     .riders
@@ -1555,7 +1560,7 @@ impl World {
                 let candidate = self
                     .riders
                     .values()
-                    .filter(|r| r.route == route && self.free_bot(r))
+                    .filter(|r| pool.routes.contains(&r.route) && self.free_bot(r))
                     .map(|bot| {
                         let at = self.rider_xy(bot);
                         let nearest = humans.iter().map(|&h| distance(h, at)).fold(f64::INFINITY, f64::min);
@@ -1581,34 +1586,32 @@ impl World {
             || line.length() - ahead <= self.config.company_behind_m
     }
 
-    /// Bots of `route` keeping the human at route position `at` company.
+    /// Bots on `route` keeping the human at route position `at` company.
     fn bots_near(&self, route: RouteIndex, at: f64) -> usize {
         self.riders
             .values()
+            .filter(|r| r.is_bot() && !self.seat_of.contains_key(&r.id))
             .filter(|r| {
-                r.route == route
-                    && r.is_bot()
-                    && r.off_route.is_none()
-                    && !self.seat_of.contains_key(&r.id)
-                    && self.keeps_company(route, at, r.position)
+                self.place_on(route, r)
+                    .is_some_and(|place| self.keeps_company(route, at, place))
             })
             .count()
     }
 
-    /// Spawns a group for every human of `route` with too few bots around,
-    /// making room first where the route is full.
-    fn keep_company(&mut self, route: RouteIndex, target: usize) {
-        if self.config.bots_near_human == 0 || target == 0 {
+    /// Spawns a group for every human of `pool` with too few bots around,
+    /// making room first where it is full.
+    fn keep_company(&mut self, pool: &Pool) {
+        if self.config.bots_near_human == 0 || pool.target == 0 {
             return;
         }
-        for (at, level) in self.company_humans(route) {
+        for (route, (at, level)) in self.pool_company(pool) {
             loop {
                 let near = self.bots_near(route, at);
                 let Some(missing) = self.config.bots_near_human.checked_sub(near).filter(|&m| m > 0) else {
                     break;
                 };
-                while self.population(route) >= target && self.make_room(route) {}
-                let room = target.saturating_sub(self.population(route));
+                while self.population(pool) >= pool.target && self.make_room(pool) {}
+                let room = pool.target.saturating_sub(self.population(pool));
                 if room == 0 || self.spawn_group(route, Some((at, level)), missing.min(room)) == 0 {
                     break;
                 }
@@ -1616,25 +1619,34 @@ impl World {
         }
     }
 
-    /// Removes the bot of `route` furthest from every human, if it is out of
+    /// The humans of every route of `pool` who keep bots around them, with their route.
+    fn pool_company(&self, pool: &Pool) -> Vec<(RouteIndex, (f64, f64))> {
+        pool.routes
+            .iter()
+            .flat_map(|&route| self.company_humans(route).into_iter().map(move |human| (route, human)))
+            .collect()
+    }
+
+    /// Removes the bot of `pool` furthest from every human, if it is out of
     /// sight and keeps nobody company. Returns whether one left.
-    fn make_room(&mut self, route: RouteIndex) -> bool {
+    fn make_room(&mut self, pool: &Pool) -> bool {
         let humans: Vec<(f64, f64)> = self
             .riders
             .values()
             .filter(|r| !r.is_bot())
             .map(|r| self.rider_xy(r))
             .collect();
-        let company = self.company_humans(route);
+        let company = self.pool_company(pool);
         let candidate = self
             .riders
             .values()
-            .filter(|r| r.route == route && self.free_bot(r))
+            .filter(|r| pool.routes.contains(&r.route) && self.free_bot(r))
             .filter(|r| {
-                r.off_route.is_some()
-                    || company
-                        .iter()
-                        .all(|&(at, _)| !self.keeps_company(route, at, r.position))
+                company.iter().all(|&(route, (at, _))| {
+                    !self
+                        .place_on(route, r)
+                        .is_some_and(|place| self.keeps_company(route, at, place))
+                })
             })
             .map(|bot| {
                 let at = self.rider_xy(bot);
@@ -1725,12 +1737,7 @@ impl World {
     /// for a human (`company`: their route position and level) or where the
     /// route is emptiest, matched to the humans online. Returns how many.
     fn spawn_group(&mut self, route: RouteIndex, company: Option<(f64, f64)>, max: usize) -> usize {
-        let size = if self.rng.next_f64() < 0.2 {
-            1
-        } else {
-            2 + self.rng.index(4)
-        }
-        .min(max);
+        let size = self.group_size(max);
         if size == 0 {
             return 0;
         }
@@ -1741,6 +1748,38 @@ impl World {
             },
             None => (self.emptiest_position(route), None),
         };
+        self.start_group(route, lead, level, size);
+        size
+    }
+
+    /// Spawns a group of up to `max` bots where `pool` is emptiest. Returns how many.
+    fn spawn_somewhere(&mut self, pool: &Pool, max: usize) -> usize {
+        if self.ridden.is_none() {
+            return self.spawn_group(pool.routes[0], None, max);
+        }
+        let size = self.group_size(max);
+        match self.emptiest_spot() {
+            Some((route, lead)) if size > 0 => {
+                self.start_group(route, lead, None, size);
+                size
+            }
+            _ => 0,
+        }
+    }
+
+    /// How many ride in a new group: 2–5, now and then one, at most `max`.
+    fn group_size(&mut self, max: usize) -> usize {
+        if self.rng.next_f64() < 0.2 {
+            1
+        } else {
+            2 + self.rng.index(4)
+        }
+        .min(max)
+    }
+
+    /// Puts `size` new bots on `route`, the first at `lead`: at about `level`
+    /// W/kg, or matched to the humans online.
+    fn start_group(&mut self, route: RouteIndex, lead: f64, level: Option<f64>, size: usize) {
         let group = (size > 1).then(|| {
             let id = self.next_group;
             self.next_group = self.next_group.wrapping_add(1).max(1);
@@ -1754,7 +1793,7 @@ impl World {
             let name = self.unique_name();
             let mut profile = BotProfile::matched(&name, &levels, self.rng.as_mut());
             match base {
-                Some(level) if k == 0 && company.is_some() => profile.ftp_wkg = level,
+                Some(base) if k == 0 && level.is_some() => profile.ftp_wkg = base,
                 Some(level) => profile.ftp_wkg = level * self.rng.range_f64(0.97, 1.03),
                 None => {}
             }
@@ -1764,7 +1803,6 @@ impl World {
             let lane = ((first_lane + k) % lanes) as u8;
             self.spawn_bot_at(route, &name, profile, position, lane, group);
         }
-        size
     }
 
     /// A permanent part of the route's population. Keep a slot for the rider on small servers.

@@ -75,12 +75,16 @@ impl World {
         let road = self.route(route);
         let replace = self
             .riders()
-            .filter(|r| r.route == route && self.free_bot(r))
-            .max_by(|a, b| {
-                road.loop_distance(a.position, position)
-                    .total_cmp(&road.loop_distance(b.position, position))
-            })?
-            .id;
+            .filter(|r| (r.route == route || self.roams(r)) && self.free_bot(r))
+            .map(|r| {
+                let away = match self.place_on(route, r) {
+                    Some(place) => road.loop_distance(place, position),
+                    None => self.apart(owner, r.id),
+                };
+                (r.id, away)
+            })
+            .max_by(|a, b| a.1.total_cmp(&b.1))?
+            .0;
         // Find a free spot alongside first. On a single lane or a busy
         // start, use the next row behind the rider instead of stacking bots.
         let lanes = road.lanes();
