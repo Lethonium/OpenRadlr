@@ -32,7 +32,11 @@ use crate::vehicle::{Vehicle, VehicleId, VehicleKind, VehicleParams};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use roam::Pool;
+pub use roam::Ridden;
+
 mod buddy;
+mod roam;
 mod vehicles;
 
 pub type RiderId = u32;
@@ -51,6 +55,9 @@ pub struct SimConfig {
     /// Ids of routes that never get bots, not even for events (tracks shared
     /// with other apps): their riders are humans only.
     pub routes_without_bots: Vec<String>,
+    /// Bots belong to the map's roads instead of to one route: spread by the
+    /// kilometre and choosing their way at junctions (ADR 0063).
+    pub bots_roam: bool,
     /// Bots every human riding a route keeps around them: up to
     /// `company_radius_m` ahead or `company_behind_m` behind. They come out
     /// of the route's `target_riders`: far bots make room, the count stays.
@@ -96,6 +103,7 @@ impl Default for SimConfig {
             target_riders: 12,
             pacer_route: None,
             routes_without_bots: Vec::new(),
+            bots_roam: false,
             bots_near_human: 6,
             company_radius_m: 1500.0,
             company_behind_m: 400.0,
@@ -118,6 +126,13 @@ impl Default for SimConfig {
             park_brake_mps2: 3.0,
             park_lane_offset: 0.7,
         }
+    }
+}
+
+impl SimConfig {
+    /// Whether the route called `id` may have bots.
+    fn has_bots(&self, id: &str) -> bool {
+        !self.routes_without_bots.iter().any(|r| r == id)
     }
 }
 
@@ -338,6 +353,8 @@ struct Slot {
     draft_team: Option<RiderId>,
     /// The road under the rider, how far along it, and the road after it.
     road: Option<(Step, f64, RoadKey)>,
+    /// That next road is a pick, not the one its route takes.
+    leaves_plan: bool,
     human: bool,
 }
 
@@ -379,6 +396,9 @@ pub struct World {
     road_names: Vec<String>,
     /// Per route, its walk's steps with interned roads (empty off the network).
     steps: Vec<Vec<Step>>,
+    /// The roads the bots roam, where they do ([`SimConfig::bots_roam`]).
+    ridden: Option<Ridden>,
+    ways: BTreeMap<RiderId, roam::Way>,
     config: SimConfig,
     riders: BTreeMap<RiderId, Rider>,
     buddies: BTreeMap<RiderId, buddy::Buddy>,
@@ -449,6 +469,12 @@ impl World {
                     .collect()
             })
             .collect();
+        let steps: Vec<Vec<Step>> = steps;
+        let has_bots: Vec<bool> = routes.iter().map(|r| config.has_bots(r.id())).collect();
+        let ridden = network
+            .as_ref()
+            .filter(|_| config.bots_roam)
+            .map(|network| Ridden::new(network, &routes, &steps, &has_bots));
         let races = routes
             .iter()
             .map(|_| RouteRace {
@@ -462,6 +488,8 @@ impl World {
             network,
             road_names,
             steps,
+            ridden,
+            ways: BTreeMap::new(),
             config,
             riders: BTreeMap::new(),
             buddies: BTreeMap::new(),
@@ -844,16 +872,24 @@ impl World {
                 rider.parked = false;
             }
         }
-        let bots: Vec<RiderId> = self
-            .riders
-            .values()
-            .filter(|r| r.is_bot() && r.pacer_wkg().is_none() && r.route == route && !self.seat_of.contains_key(&r.id))
-            .map(|r| r.id)
-            .filter(|id| !self.buddies.contains_key(id))
-            .collect();
+        let bots = match &self.ridden {
+            Some(_) => self.gather_bots(route),
+            None => self
+                .riders
+                .values()
+                .filter(|r| {
+                    r.is_bot() && r.pacer_wkg().is_none() && r.route == route && !self.seat_of.contains_key(&r.id)
+                })
+                .map(|r| r.id)
+                .filter(|id| !self.buddies.contains_key(id))
+                .collect(),
+        };
         for id in bots {
             if self.rng.next_f64() < self.config.bot_race_share {
                 self.races[route].entrants.insert(id);
+                if let Some(bot) = self.riders.get_mut(&id) {
+                    bot.turn = None;
+                }
             }
         }
         self.events.push(WorldEvent::Race { route, event });
@@ -946,12 +982,12 @@ impl World {
             .flat_map(|state| state.entrants.iter().copied())
     }
 
-    /// Humans and bots riding route `route`.
+    /// Humans and bots riding route `route`. A roaming bot counts on every route of its road.
     pub fn count_on(&self, route: RouteIndex) -> (usize, usize) {
         let on = self
             .riders
             .values()
-            .filter(|r| r.route == route && r.off_route.is_none());
+            .filter(|r| self.seen_on(route, r).is_some_and(|(on, _)| on == route));
         // Workout riders stand at the café, not on the road: they are not counted.
         on.filter(|r| !r.workout).fold((0, 0), |(humans, bots), r| {
             if r.is_bot() {
@@ -973,6 +1009,7 @@ impl World {
             }
         }
 
+        self.pick_ways();
         let own_slots: Vec<Slot> = self.riders.values().map(|r| self.slot(r)).collect();
         // A vehicle is one slot, at its captain: the other seats have none.
         let slots: Vec<Slot> = own_slots
@@ -993,6 +1030,7 @@ impl World {
         let field = Field {
             routes: &self.routes,
             slots: &slots,
+            roaming: self.ridden.is_some(),
         };
 
         let around = self.bot_surroundings(&field, &own_slots);
@@ -1182,8 +1220,11 @@ impl World {
 
     fn slot(&self, rider: &Rider) -> Slot {
         let roads = self.roads();
+        let mut leaves_plan = false;
         let road = roads.current(rider).map(|(key, offset)| {
-            let next = rider.turn.or_else(|| roads.default_next(rider, key)).unwrap_or(key);
+            let planned = roads.default_next(rider, key);
+            leaves_plan = rider.turn.is_some() && rider.turn != planned;
+            let next = rider.turn.or(planned).unwrap_or(key);
             let length = roads.length(rider, key);
             (Step { key, length }, offset, next)
         });
@@ -1214,6 +1255,7 @@ impl World {
             draft,
             draft_team: rider.draft_team,
             road,
+            leaves_plan,
             human: !rider.is_bot(),
         }
     }
@@ -1457,11 +1499,11 @@ impl World {
         }
     }
 
-    /// Riders of `route` that count towards its population: everyone but seated riders.
-    fn population(&self, route: RouteIndex) -> usize {
+    /// Riders of `pool` that count towards its population: everyone but seated riders.
+    fn population(&self, pool: &Pool) -> usize {
         self.riders
             .values()
-            .filter(|r| r.route == route && !self.seat_of.contains_key(&r.id))
+            .filter(|r| pool.routes.contains(&r.route) && !self.seat_of.contains_key(&r.id))
             .count()
     }
 
@@ -1497,29 +1539,24 @@ impl World {
 
     /// Whether `route` may have bots (see [`SimConfig::routes_without_bots`]).
     fn has_bots(&self, route: RouteIndex) -> bool {
-        let id = self.routes[route].id();
-        !self.config.routes_without_bots.iter().any(|r| r == id)
+        self.config.has_bots(self.routes[route].id())
     }
 
-    /// Keeps every route at `target_riders`: company for its humans first
-    /// (far bots making room), then groups where the route is emptiest;
-    /// surplus bots leave once no human is nearby.
+    /// Keeps every route at `target_riders` (where bots roam: the whole map at
+    /// so many by the kilometre): company for its humans first (far bots making
+    /// room), then groups where it is emptiest; surplus bots leave once no human
+    /// is nearby.
     fn balance_population(&mut self) {
         self.retire_buddies();
-        for route in 0..self.routes.len() {
-            let target = if self.has_bots(route) {
-                self.config.target_riders
-            } else {
-                0
-            };
-            self.keep_company(route, target);
-            while self.population(route) < target {
-                let room = target - self.population(route);
-                if self.spawn_group(route, None, room) == 0 {
+        for pool in self.pools() {
+            self.keep_company(&pool);
+            while self.population(&pool) < pool.target {
+                let room = pool.target - self.population(&pool);
+                if self.spawn_somewhere(&pool, room) == 0 {
                     break;
                 }
             }
-            while self.population(route) > target {
+            while self.population(&pool) > pool.target {
                 // Humans anywhere on the map: a bot on a shared road can be in someone's view.
                 let humans: Vec<(f64, f64)> = self
                     .riders
@@ -1530,7 +1567,7 @@ impl World {
                 let candidate = self
                     .riders
                     .values()
-                    .filter(|r| r.route == route && self.free_bot(r))
+                    .filter(|r| pool.routes.contains(&r.route) && self.free_bot(r))
                     .map(|bot| {
                         let at = self.rider_xy(bot);
                         let nearest = humans.iter().map(|&h| distance(h, at)).fold(f64::INFINITY, f64::min);
@@ -1556,34 +1593,32 @@ impl World {
             || line.length() - ahead <= self.config.company_behind_m
     }
 
-    /// Bots of `route` keeping the human at route position `at` company.
+    /// Bots on `route` keeping the human at route position `at` company.
     fn bots_near(&self, route: RouteIndex, at: f64) -> usize {
         self.riders
             .values()
+            .filter(|r| r.is_bot() && !self.seat_of.contains_key(&r.id))
             .filter(|r| {
-                r.route == route
-                    && r.is_bot()
-                    && r.off_route.is_none()
-                    && !self.seat_of.contains_key(&r.id)
-                    && self.keeps_company(route, at, r.position)
+                self.place_on(route, r)
+                    .is_some_and(|place| self.keeps_company(route, at, place))
             })
             .count()
     }
 
-    /// Spawns a group for every human of `route` with too few bots around,
-    /// making room first where the route is full.
-    fn keep_company(&mut self, route: RouteIndex, target: usize) {
-        if self.config.bots_near_human == 0 || target == 0 {
+    /// Spawns a group for every human of `pool` with too few bots around,
+    /// making room first where it is full.
+    fn keep_company(&mut self, pool: &Pool) {
+        if self.config.bots_near_human == 0 || pool.target == 0 {
             return;
         }
-        for (at, level) in self.company_humans(route) {
+        for (route, (at, level)) in self.pool_company(pool) {
             loop {
                 let near = self.bots_near(route, at);
                 let Some(missing) = self.config.bots_near_human.checked_sub(near).filter(|&m| m > 0) else {
                     break;
                 };
-                while self.population(route) >= target && self.make_room(route) {}
-                let room = target.saturating_sub(self.population(route));
+                while self.population(pool) >= pool.target && self.make_room(pool) {}
+                let room = pool.target.saturating_sub(self.population(pool));
                 if room == 0 || self.spawn_group(route, Some((at, level)), missing.min(room)) == 0 {
                     break;
                 }
@@ -1591,25 +1626,34 @@ impl World {
         }
     }
 
-    /// Removes the bot of `route` furthest from every human, if it is out of
+    /// The humans of every route of `pool` who keep bots around them, with their route.
+    fn pool_company(&self, pool: &Pool) -> Vec<(RouteIndex, (f64, f64))> {
+        pool.routes
+            .iter()
+            .flat_map(|&route| self.company_humans(route).into_iter().map(move |human| (route, human)))
+            .collect()
+    }
+
+    /// Removes the bot of `pool` furthest from every human, if it is out of
     /// sight and keeps nobody company. Returns whether one left.
-    fn make_room(&mut self, route: RouteIndex) -> bool {
+    fn make_room(&mut self, pool: &Pool) -> bool {
         let humans: Vec<(f64, f64)> = self
             .riders
             .values()
             .filter(|r| !r.is_bot())
             .map(|r| self.rider_xy(r))
             .collect();
-        let company = self.company_humans(route);
+        let company = self.pool_company(pool);
         let candidate = self
             .riders
             .values()
-            .filter(|r| r.route == route && self.free_bot(r))
+            .filter(|r| pool.routes.contains(&r.route) && self.free_bot(r))
             .filter(|r| {
-                r.off_route.is_some()
-                    || company
-                        .iter()
-                        .all(|&(at, _)| !self.keeps_company(route, at, r.position))
+                company.iter().all(|&(route, (at, _))| {
+                    !self
+                        .place_on(route, r)
+                        .is_some_and(|place| self.keeps_company(route, at, place))
+                })
             })
             .map(|bot| {
                 let at = self.rider_xy(bot);
@@ -1700,12 +1744,7 @@ impl World {
     /// for a human (`company`: their route position and level) or where the
     /// route is emptiest, matched to the humans online. Returns how many.
     fn spawn_group(&mut self, route: RouteIndex, company: Option<(f64, f64)>, max: usize) -> usize {
-        let size = if self.rng.next_f64() < 0.2 {
-            1
-        } else {
-            2 + self.rng.index(4)
-        }
-        .min(max);
+        let size = self.group_size(max);
         if size == 0 {
             return 0;
         }
@@ -1716,6 +1755,38 @@ impl World {
             },
             None => (self.emptiest_position(route), None),
         };
+        self.start_group(route, lead, level, size);
+        size
+    }
+
+    /// Spawns a group of up to `max` bots where `pool` is emptiest. Returns how many.
+    fn spawn_somewhere(&mut self, pool: &Pool, max: usize) -> usize {
+        if self.ridden.is_none() {
+            return self.spawn_group(pool.routes[0], None, max);
+        }
+        let size = self.group_size(max);
+        match self.emptiest_spot() {
+            Some((route, lead)) if size > 0 => {
+                self.start_group(route, lead, None, size);
+                size
+            }
+            _ => 0,
+        }
+    }
+
+    /// How many ride in a new group: 2–5, now and then one, at most `max`.
+    fn group_size(&mut self, max: usize) -> usize {
+        if self.rng.next_f64() < 0.2 {
+            1
+        } else {
+            2 + self.rng.index(4)
+        }
+        .min(max)
+    }
+
+    /// Puts `size` new bots on `route`, the first at `lead`: at about `level`
+    /// W/kg, or matched to the humans online.
+    fn start_group(&mut self, route: RouteIndex, lead: f64, level: Option<f64>, size: usize) {
         let group = (size > 1).then(|| {
             let id = self.next_group;
             self.next_group = self.next_group.wrapping_add(1).max(1);
@@ -1729,7 +1800,7 @@ impl World {
             let name = self.unique_name();
             let mut profile = BotProfile::matched(&name, &levels, self.rng.as_mut());
             match base {
-                Some(level) if k == 0 && company.is_some() => profile.ftp_wkg = level,
+                Some(base) if k == 0 && level.is_some() => profile.ftp_wkg = base,
                 Some(level) => profile.ftp_wkg = level * self.rng.range_f64(0.97, 1.03),
                 None => {}
             }
@@ -1739,7 +1810,6 @@ impl World {
             let lane = ((first_lane + k) % lanes) as u8;
             self.spawn_bot_at(route, &name, profile, position, lane, group);
         }
-        size
     }
 
     /// A permanent part of the route's population. Keep a slot for the rider on small servers.
@@ -1833,12 +1903,13 @@ impl World {
         const PASSING_M: f64 = 8.0;
         const GROUP_WAIT_M: f64 = 25.0;
         const GROUP_SPLIT_M: f64 = 300.0;
-        let groups: Vec<(RiderId, u32, RouteIndex, f64)> = self
+        let groups: Vec<(u32, &Slot)> = self
             .riders
             .values()
-            .filter(|r| r.off_route.is_none())
-            .filter_map(|r| match &r.controller {
-                Controller::Bot(brain) => brain.group().map(|g| (r.id, g, r.route, r.position)),
+            .zip(slots)
+            .filter(|(r, _)| r.off_route.is_none())
+            .filter_map(|(r, slot)| match &r.controller {
+                Controller::Bot(brain) => brain.group().map(|g| (g, slot)),
                 Controller::Human { .. } => None,
             })
             .collect();
@@ -1866,14 +1937,16 @@ impl World {
                     })
                 })
                 .min_by(|a, b| a.distance_m.total_cmp(&b.distance_m));
-            let same_road = |s: &&Slot| s.id != me.id && s.route == me.route && s.on_route;
+            // Riders along its route; where bots roam, also those of other routes on its road.
+            let along = |s: &Slot| {
+                let same_route = s.route == me.route && s.on_route;
+                (s.id != me.id && (same_route || self.ridden.is_some()))
+                    .then(|| field.gap_to(me, s))
+                    .flatten()
+            };
             let passer = slots
                 .iter()
-                .filter(same_road)
-                .filter(|s| {
-                    let gap = route.forward_gap(me.position, s.position);
-                    gap > 0.0 && gap <= PASSING_M && s.speed > me.speed
-                })
+                .filter(|s| s.speed > me.speed && along(s).is_some_and(|gap| gap > 0.0 && gap <= PASSING_M))
                 .map(|s| Passer {
                     human: s.human,
                     speed_gain: s.speed - me.speed,
@@ -1883,29 +1956,30 @@ impl World {
             let wheel_behind = field.gap_behind(me, me.lane).is_some_and(|gap| gap <= WHEEL_M);
             let human_m = slots
                 .iter()
-                .filter(same_road)
                 .filter(|s| s.human)
-                .map(|s| route.loop_distance(me.position, s.position))
+                .filter_map(|s| along(s).map(f64::abs))
                 .min_by(f64::total_cmp);
             let mut waiting_for_group = false;
             let mut leave_group = false;
-            if let Some(group) = groups.iter().find(|g| g.0 == rider.id).map(|g| g.1) {
-                let mates: Vec<f64> = groups
+            if let Some(group) = self.group_of(rider.id) {
+                // Over a junction a mate may be on another route already: seen from either side.
+                let mates: Vec<(f64, bool)> = groups
                     .iter()
-                    .filter(|g| g.0 != rider.id && g.1 == group && g.2 == rider.route)
-                    .map(|g| g.3)
+                    .filter(|(g, s)| *g == group && s.id != rider.id)
+                    .filter(|(_, s)| s.route == rider.route || self.ridden.is_some())
+                    .map(|(_, s)| {
+                        [field.gap_to(me, s), field.gap_to(s, me).map(|gap| -gap)]
+                            .into_iter()
+                            .flatten()
+                            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+                            .map_or_else(|| (self.apart(rider.id, s.id), false), |gap| (gap.abs(), gap <= 0.0))
+                    })
                     .collect();
-                let nearest = mates
-                    .iter()
-                    .map(|&p| route.loop_distance(rider.position, p))
-                    .fold(f64::INFINITY, f64::min);
+                let nearest = mates.iter().map(|m| m.0).fold(f64::INFINITY, f64::min);
                 if nearest > GROUP_SPLIT_M {
                     leave_group = true;
                 } else {
-                    let all_behind = mates
-                        .iter()
-                        .all(|&p| route.forward_gap(p, rider.position) < route.length() / 2.0);
-                    waiting_for_group = all_behind && nearest > GROUP_WAIT_M;
+                    waiting_for_group = nearest > GROUP_WAIT_M && mates.iter().all(|m| m.1);
                 }
             }
             around.insert(
@@ -1923,6 +1997,14 @@ impl World {
             );
         }
         around
+    }
+
+    /// Metres between two riders as the crow flies.
+    fn apart(&self, a: RiderId, b: RiderId) -> f64 {
+        match (self.riders.get(&a), self.riders.get(&b)) {
+            (Some(a), Some(b)) => distance(self.rider_xy(a), self.rider_xy(b)),
+            _ => f64::INFINITY,
+        }
     }
 
     fn allocate_id(&mut self) -> RiderId {
@@ -2048,6 +2130,8 @@ impl Roads<'_> {
 struct Field<'a> {
     routes: &'a [Route],
     slots: &'a [Slot],
+    /// Bots roam: two riders of a route may meet where it doesn't lead from one road to the other.
+    roaming: bool,
 }
 
 /// Whether `s` rides in `lane` as `me` sees it. Plain riders keep the strict
@@ -2098,12 +2182,21 @@ impl Field<'_> {
         if s.route == me.route && s.on_route && me.on_route {
             let route = &self.routes[me.route];
             let gap = route.forward_gap(me.position, s.position);
-            return Some(if gap < route.length() / 2.0 {
+            let along = if gap < route.length() / 2.0 {
                 gap
             } else {
                 gap - route.length()
-            });
+            };
+            // Turning onto another part of the route, which itself leads there the long way round.
+            let shortcut = self.roaming && me.leaves_plan;
+            let across = if shortcut { self.road_gap(me, s) } else { None };
+            return Some(across.filter(|gap| gap.abs() < along.abs()).unwrap_or(along));
         }
+        self.road_gap(me, s)
+    }
+
+    /// Signed gap from `me` to `s` on the same road or the one `me` takes next.
+    fn road_gap(&self, me: &Slot, s: &Slot) -> Option<f64> {
         let ((step, offset, next), (theirs, their_offset, _)) = (me.road?, s.road?);
         if theirs.key == step.key {
             Some(their_offset - offset)
@@ -3346,6 +3439,7 @@ mod tests {
         let field = Field {
             routes: &world.routes,
             slots: &slots,
+            roaming: world.ridden.is_some(),
         };
         let me = slots.iter().find(|s| s.id == id).unwrap();
         field.gap_ahead(me, me.lane)
@@ -3444,6 +3538,18 @@ mod tests {
 
     /// [`junction_world`] with `extra` routes after the square and the triangle.
     fn junction_world_with(extra: Vec<Route>) -> World {
+        junction_world_on(
+            extra,
+            SimConfig {
+                target_riders: 0,
+                race_countdown_s: 5.0,
+                ..SimConfig::default()
+            },
+        )
+    }
+
+    /// The same roads and routes with another `config`.
+    pub(super) fn junction_world_on(extra: Vec<Route>, config: SimConfig) -> World {
         use crate::network::{EdgeSpec, NodeSpec};
         let node = |id: &str, x: f64, y: f64| NodeSpec { id: id.into(), x, y };
         let edge = |id: &str, from: &str, to: &str, a: (f64, f64, f64), b: (f64, f64, f64)| EdgeSpec {
@@ -3512,11 +3618,7 @@ mod tests {
         World::with_network(
             [vec![square, triangle], extra].concat(),
             Some(network),
-            SimConfig {
-                target_riders: 0,
-                race_countdown_s: 5.0,
-                ..SimConfig::default()
-            },
+            config,
             Box::new(SplitMix64::new(5)),
         )
     }
@@ -3812,7 +3914,7 @@ mod tests {
         }
     }
 
-    fn group_of(rider: &Rider) -> Option<u32> {
+    pub(super) fn group_of(rider: &Rider) -> Option<u32> {
         match &rider.controller {
             Controller::Bot(brain) => brain.group(),
             Controller::Human { .. } => None,
@@ -3833,11 +3935,12 @@ mod tests {
             .collect()
     }
 
-    fn surroundings_of(world: &World, id: RiderId) -> Surroundings {
+    pub(super) fn surroundings_of(world: &World, id: RiderId) -> Surroundings {
         let slots: Vec<Slot> = world.riders().map(|r| world.slot(r)).collect();
         let field = Field {
             routes: &world.routes,
             slots: &slots,
+            roaming: world.ridden.is_some(),
         };
         world.bot_surroundings(&field, &slots)[&id]
     }

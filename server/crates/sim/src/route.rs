@@ -219,7 +219,15 @@ impl Route {
 
     /// Maps any distance (also negative or beyond one lap) onto `[0, length)`.
     pub fn wrap(&self, distance: f64) -> f64 {
-        let wrapped = distance.rem_euclid(self.length);
+        // Nearly always within a lap either way: the same result without a division,
+        // in what every tick does for each pair of riders.
+        let wrapped = if (0.0..self.length).contains(&distance) {
+            return distance;
+        } else if distance < 0.0 && distance > -self.length {
+            distance + self.length
+        } else {
+            distance.rem_euclid(self.length)
+        };
         if wrapped >= self.length {
             0.0
         } else {

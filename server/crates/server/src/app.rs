@@ -41,6 +41,9 @@ const STATS_SAVE_EVERY: Duration = Duration::from_secs(60);
 
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
+/// Maps whose bots belong to the roads, not to one route (ADR 0063).
+const ROAMING_MAPS: [&str; 1] = ["bay-island"];
+
 /// The simulation settings of one world. Routes shared through OpenBikeNet get
 /// no bots: their riders are humans, of this app or of others.
 fn sim_config_for(config: &Config, group: &[RouteFile]) -> SimConfig {
@@ -50,6 +53,10 @@ fn sim_config_for(config: &Config, group: &[RouteFile]) -> SimConfig {
             .filter(|file| file.openbikenet.is_some())
             .map(|file| file.id.clone())
             .collect(),
+        bots_roam: group
+            .iter()
+            .filter_map(|file| file.map.as_ref())
+            .any(|map| ROAMING_MAPS.contains(&map.id.as_str())),
         ..config.sim_config()
     }
 }
@@ -476,5 +483,17 @@ mod tests {
         let bots_on = |route| world.riders().filter(|r| r.route == route && r.is_bot()).count();
         assert_eq!(bots_on(0), 3);
         assert_eq!(bots_on(1), 0);
+    }
+
+    #[test]
+    fn bots_roam_the_bay_islands() {
+        let world = world_of(&Config::default(), &["bay", "the-climb"]);
+        assert!(world.config().bots_roam);
+    }
+
+    #[test]
+    fn bots_keep_their_route_on_the_main_island() {
+        let world = world_of(&Config::default(), &["rolling-hills", "col-de-la-forge"]);
+        assert!(!world.config().bots_roam);
     }
 }

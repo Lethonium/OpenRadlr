@@ -10,6 +10,8 @@ const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const GRAVITY = 9.8;
 /** Metres off a rider's place that are no longer ridden out but jumped (a teleport, the first news). */
 const JUMP_M = 25;
+/** Two lines that meet at a junction lie at most this far apart: a rider glides from the one to the other. */
+const GLIDE_M = 8;
 /** The way's direction evened out over a few metres, so nobody jerks from one short segment to the next. */
 function headingAt(way, s) {
   const a = way.placeAt(s - 1.6);
@@ -43,8 +45,8 @@ export class Rail {
   #pedal = 0;
   #stopped = 0;
   #joins = false;
-  /** Metres to the side that are left over from the way it was on before; they fade. */
-  #over = 0;
+  /** What is left over of the step from the line it rode before to this one (metres east and south); it fades. */
+  #slip = { x: 0, z: 0 };
 
   /**
    * @param {{way: import("./ways.js").Way, ground: (x: number, z: number, near: number) => number, crank?: number}} options
@@ -59,7 +61,6 @@ export class Rail {
   /** Rides on along another way that is here already: the next news says where on it. */
   follow(way) {
     if (way === this.way) return;
-    if (this.s !== null && !this.#joins) this.#over += this.way.aside(this.#lane, this.s);
     this.#joins = this.s !== null;
     this.way = way;
   }
@@ -68,19 +69,35 @@ export class Rail {
   tell({ s, lane, speed, power = 0 }) {
     this.#target = { s: this.way.wrap(s), lane, speed, age: 0 };
     this.#power = power;
-    if (this.#joins) {
-      this.#joins = false;
-      this.s = this.#target.s;
-      this.#over -= this.way.aside(this.#lane, this.s);
-      return;
-    }
-    if (this.s !== null && Math.abs(this.way.gap(this.#target.s, this.s)) <= JUMP_M) return;
+    const joins = this.#joins;
+    this.#joins = false;
+    if (!joins && this.s !== null && Math.abs(this.way.gap(this.#target.s, this.s)) <= JUMP_M) return;
+    const before = this.s;
     this.s = this.#target.s;
+    // Onto another way, or another stretch of this one: on from where it is drawn.
+    if (before !== null && this.#glide()) return;
     this.#lane = lane;
     this.speed = speed;
-    this.#over = 0;
+    this.#slip = { x: 0, z: 0 };
     this.step(0);
     this.jumped = true;
+  }
+
+  /** Keeps the step from the place drawn last to the one at `s`, to be faded; false if it is too long for that. */
+  #glide() {
+    const { x, z } = this.#on(this.s);
+    const slip = { x: this.x - x, z: this.z - z };
+    if (Math.hypot(slip.x, slip.z) > GLIDE_M) return false;
+    this.#slip = slip;
+    return true;
+  }
+
+  /** The place in its lane at `s` metres, and the way's direction there. */
+  #on(s) {
+    const place = this.way.placeAt(s);
+    const [dx, dz] = headingAt(this.way, s);
+    const aside = this.way.aside(this.#lane, s);
+    return { x: place.x - dz * aside, z: place.z + dx * aside, dx, dz, kind: place.kind };
   }
 
   step(dt) {
@@ -92,7 +109,8 @@ export class Rail {
     const behind = this.way.gap(target.s + target.speed * Math.min(target.age, 2), this.s);
     this.s = this.way.wrap(this.s + this.speed * dt + behind * (1 - Math.exp(-2.2 * dt)));
     this.#lane = damp(this.#lane, target.lane, 2.5, dt);
-    this.#over = damp(this.#over, 0, 1.5, dt);
+    this.#slip.x = damp(this.#slip.x, 0, 1.5, dt);
+    this.#slip.z = damp(this.#slip.z, 0, 1.5, dt);
     this.#stand(dt);
     this.#turn(dt);
   }
@@ -100,15 +118,13 @@ export class Rail {
   /** Both wheels on the ground. */
   #stand(dt) {
     const { way } = this;
-    const place = way.placeAt(this.s);
-    const [dx, dz] = headingAt(way, this.s);
-    const aside = way.aside(this.#lane, this.s) + (this.#joins ? 0 : this.#over);
-    this.x = place.x - dz * aside;
-    this.z = place.z + dx * aside;
+    const { x, z, dx, dz, kind } = this.#on(this.s);
+    this.x = x + this.#slip.x;
+    this.z = z + this.#slip.z;
     const near = way.heightAt(this.s);
     // The bridge's floor is made of steps for walkers, too coarse for two wheels.
-    const built = place.kind === "deck" || place.kind === "bridge";
-    const under = (axle) => (built || (way.solid && !place.kind) ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
+    const built = kind === "deck" || kind === "bridge";
+    const under = (axle) => (built || (way.solid && !kind) ? way.heightAt(this.s - axle) : this.#ground(this.x - dx * axle, this.z - dz * axle, near));
     const front = under(BIKE.zf);
     const rear = under(BIKE.zr);
     const y = (front + rear) / 2;

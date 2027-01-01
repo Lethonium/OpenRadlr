@@ -83,3 +83,55 @@ test("a walker in a mode nobody knows stands, whatever it is called", () => {
   all.setWalkers(seen);
   assert.deepEqual([...all.places].map(({ mode }) => mode), ["walk", "stand", "stand", "stand"]);
 });
+
+/** Every turn on the islands from the end of one route's road onto a road another route (or the same one elsewhere) rides, where the two lines lie at most 8 m apart. */
+function turns() {
+  const ids = ["bay", "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"];
+  const file = (path) => JSON.parse(readFileSync(new URL(`../../../routes/${path}.json`, import.meta.url), "utf8"));
+  const edges = new Map(file("maps/bay-island").edges.map((edge) => [edge.id, edge]));
+  const end = ({ edge, dir }) => (dir > 0 ? edges.get(edge).to : edges.get(edge).from);
+  const start = ({ edge, dir }) => (dir > 0 ? edges.get(edge).from : edges.get(edge).to);
+  const steps = ids.flatMap((id) => file(id).walk.map((step) => ({ ...step, id })));
+  const place = (id, metres) => wayOf(id).placeAt(metres * (wayOf(id).length / served(id).length_m));
+  return steps.flatMap((a) =>
+    steps
+      .filter((b) => start(b) === end(a) && b.edge !== a.edge)
+      .map((b) => ({ a, b }))
+      .filter(({ b }) => Math.hypot(place(a.id, a.to).x - place(b.id, b.from).x, place(a.id, a.to).z - place(b.id, b.from).z) < 8),
+  );
+}
+
+test("who turns at a junction rides over onto the other line instead of jumping", () => {
+  const routes = ["bay", "the-climb", "over-the-bridge", "forest-round", "beach-round", "island-hopping"].map(served);
+  const all = turns();
+  assert.ok(all.length > 40, `${all.length} turns`);
+  for (const { a, b } of all) {
+    const drawn = people({ routes });
+    const name = `${a.id} ${a.edge} → ${b.id} ${b.edge}`;
+    const ride = (id, distance) => drawn.setRiders([{ ...rider(1, id, distance), speed: 8, power: 150 }]);
+    ride(a.id, a.to - 2);
+    const rail = railOf(drawn, 0);
+    for (let i = 0; i < 15; i++) rail.step(1 / 60);
+    const { x, z, yaw } = rail;
+    ride(b.id, b.from);
+    railOf(drawn, 0).step(1 / 60);
+    const now = railOf(drawn, 0);
+    assert.ok(Math.hypot(now.x - x, now.z - z) < 0.6, `${name}: ${Math.hypot(now.x - x, now.z - z).toFixed(1)} m in one picture`);
+    const turned = Math.abs(Math.atan2(Math.sin(now.yaw - yaw), Math.cos(now.yaw - yaw)));
+    assert.ok(turned < 0.5, `${name}: turned ${turned.toFixed(2)} in one picture`);
+  }
+});
+
+test("who changed lines rides the new one after a few seconds", () => {
+  const drawn = people();
+  const way = wayOf("the-climb");
+  drawn.setRiders([{ ...rider(1, "over-the-bridge", 470), speed: 0 }]);
+  const rail = railOf(drawn, 0);
+  // The same place on the other route, 4 m to the side.
+  let s = 0;
+  for (let at = 300; at < 600; at++) if (Math.hypot(way.placeAt(at).x - rail.x, way.placeAt(at).z - rail.z) < Math.hypot(way.placeAt(s).x - rail.x, way.placeAt(s).z - rail.z)) s = at;
+  drawn.setRiders([{ ...rider(1, "the-climb", s + 4), speed: 0 }]);
+  const now = railOf(drawn, 0);
+  for (let i = 0; i < 300; i++) now.step(1 / 60);
+  assert.ok(Math.hypot(now.x - way.placeAt(s + 4).x, now.z - way.placeAt(s + 4).z) < 1.5);
+});

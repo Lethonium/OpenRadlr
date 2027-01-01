@@ -21,7 +21,7 @@ They never reacted to humans. On longer routes a rider was mostly alone, and mee
   - Attacks and answers need a human close by (or a race), so bots alone on the map ride quietly.
   - Moves only change power and lane choice. The physics, drafting and races are untouched.
 - **Spawning follows the humans.**
-  - A route still keeps `OPENRADLR_TARGET_RIDERS` riders (`target_riders`), humans plus bots, and `0` still means no bots. Company comes out of that count; it adds none.
+  - A route still keeps `OPENRADLR_TARGET_RIDERS` riders (`target_riders`), humans plus bots, and `0` still means no bots. Company comes out of that count; it adds none. On the Bay Islands the count is for every 8 km of road instead ([ADR 0063](0063-bots-belong-to-roads.md)).
   - Every human riding freely keeps `bots_near_human` bots within a window: 1.5 km ahead, 400 m behind.
   - Missing company spawns in groups, out of sight. Mostly the groups are ahead and a bit slower (to chase), sometimes behind and a bit faster (to come by).
   - On a full route, bots far from everyone make room.

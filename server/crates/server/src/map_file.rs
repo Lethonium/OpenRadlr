@@ -131,7 +131,7 @@ pub fn load_maps(dir: &Path) -> (Maps, Vec<String>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn tiny(id: &str) -> String {
@@ -214,5 +214,140 @@ mod tests {
             let route = file.to_route().unwrap();
             assert!(route.edge_at(route.length() - 1.0).is_some(), "{name}");
         }
+    }
+
+    /// The Bay Islands with all their routes and bots that roam.
+    pub(crate) fn bay_islands(target_riders: usize) -> openradlr_sim::World {
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        let (maps, _) = load_maps(&routes.join("maps"));
+        let network = maps.network("bay-island").unwrap();
+        let on_it = [
+            "bay",
+            "the-climb",
+            "over-the-bridge",
+            "forest-round",
+            "beach-round",
+            "island-hopping",
+        ]
+        .map(|id| {
+            crate::route_file::RouteFile::load(&routes.join(format!("{id}.json")))
+                .unwrap()
+                .to_route()
+                .unwrap()
+        });
+        openradlr_sim::World::with_network(
+            on_it.to_vec(),
+            Some((*network).clone()),
+            openradlr_sim::SimConfig {
+                target_riders,
+                bots_roam: true,
+                ..Default::default()
+            },
+            Box::new(openradlr_sim::rng::SplitMix64::new(7)),
+        )
+    }
+
+    #[test]
+    fn bots_find_a_way_on_from_every_road_of_the_bay_islands() {
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        let (maps, _) = load_maps(&routes.join("maps"));
+        let network = maps.network("bay-island").unwrap();
+        let world = bay_islands(0);
+        let ridden = world.ridden_roads().unwrap();
+        assert!(
+            (48_000.0..50_500.0).contains(&ridden.length_m()),
+            "{}",
+            ridden.length_m()
+        );
+        for &(road, _) in ridden.roads() {
+            assert!(
+                !ridden.ways_on(road).is_empty(),
+                "{} {}",
+                network.edge(road.0).id(),
+                road.1
+            );
+        }
+        for index in 0..network.len() as u32 {
+            assert!(
+                ridden.roads().iter().any(|(road, _)| road.0 == index),
+                "{}",
+                network.edge(index).id()
+            );
+        }
+    }
+
+    /// Half an hour with the default number of bots, after ten minutes to settle.
+    #[test]
+    fn every_road_of_the_bay_islands_stays_busy() {
+        const STEP_S: f64 = 0.5;
+        let mut world = bay_islands(12);
+        for _ in 0..(600.0 / STEP_S) as usize {
+            world.tick(STEP_S);
+        }
+        let roads = world.ridden_roads().unwrap().roads().to_vec();
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        let (maps, _) = load_maps(&routes.join("maps"));
+        let network = maps.network("bay-island").unwrap();
+        let mut met = vec![0usize; roads.len()];
+        let samples = 30;
+        for _ in 0..samples {
+            for _ in 0..(60.0 / STEP_S) as usize {
+                world.tick(STEP_S);
+            }
+            assert_eq!(world.bot_count(), 74);
+            for rider in world.riders() {
+                let road = world.road_of(rider).unwrap();
+                let key = (network.edge_index(road.edge).unwrap(), road.dir);
+                met[roads.iter().position(|r| r.0 == key).expect("a ridden road")] += 1;
+            }
+        }
+        for ((key, length), met) in roads.iter().zip(met) {
+            let per_km = met as f64 / samples as f64 / (length / 1000.0);
+            assert!(
+                *length < 300.0 || per_km > 0.1,
+                "{} {}: {per_km} a km",
+                network.edge(key.0).id(),
+                key.1
+            );
+        }
+    }
+
+    /// One route may cut a corner of a road the other rides to its end.
+    #[test]
+    fn a_bot_seen_on_my_route_is_where_it_really_is() {
+        let world = bay_islands(200);
+        let (mut seen, mut on_the_cut_road) = (0, 0);
+        for route in 0..world.routes().len() {
+            for bot in world.riders() {
+                let Some((on, place)) = world.seen_on(route, bot).filter(|&(on, _)| on != bot.route) else {
+                    continue;
+                };
+                let (x, y) = world.route(on).position_at(place);
+                let (bx, by) = world.rider_xy(bot);
+                let road = world.road_of(bot).unwrap();
+                let off = (x - bx).hypot(y - by);
+                assert!(
+                    off < 5.0,
+                    "{} {} on {}: {off:.1} m off",
+                    road.edge,
+                    road.dir,
+                    world.route(on).id()
+                );
+                seen += 1;
+                on_the_cut_road += usize::from((road.edge, road.dir) == ("forest-head", 1));
+            }
+        }
+        assert!(seen > 100 && on_the_cut_road > 3, "{seen} {on_the_cut_road}");
+    }
+
+    #[test]
+    fn bots_leave_out_the_turn_where_two_lines_lie_far_apart() {
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        let (maps, _) = load_maps(&routes.join("maps"));
+        let network = maps.network("bay-island").unwrap();
+        let world = bay_islands(0);
+        let gorge = (network.edge_index("forest-gorge").unwrap(), -1);
+        let north = (network.edge_index("forest-north").unwrap(), -1);
+        assert!(!world.ridden_roads().unwrap().ways_on(gorge).contains(&north));
     }
 }
