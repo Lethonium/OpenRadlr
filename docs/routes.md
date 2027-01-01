@@ -180,7 +180,7 @@ that your server reads (`OPENRADLR_ROUTES_DIR`).
 
 ## The Bay Islands
 
-Six routes lie on the islands round the bay and share the map `bay-island`:
+Seven routes lie on the islands round the bay and share the map `bay-island`:
 
 - *The Bay*: 3.7 km, the footpaths round the bay itself, with a boardwalk round
   its islet and one round its outer point.
@@ -191,6 +191,9 @@ Six routes lie on the islands round the bay and share the map `bay-island`:
 - *Beach Round*: 7.1 km, 68 m up, once round Beach Island from its harbour.
 - *Island Hopping*: 20.9 km, 365 m up, from the port over the high bridge, the
   timber bridge and the two stone bridges, round Beach Island and home.
+- *The Grand Tour*: 34.7 km, 630 m up, over all of them: the bay and its cape, round
+  Forest Island, round Beach Island, home by ferry after 17.6 km, and up The Climb.
+  It has no races, events or pace partners, as the ferry waits for nobody.
 
 The files and the map come from `make bay-routes`; the islands have their own
 engine (`client/public/bay/`), which draws nothing from the map's `terrain`.
@@ -200,6 +203,27 @@ own, ridden left round so that nobody crosses who comes the other way
 `client/public/bay/src/worlds/bay/decks.js` in the bay).
 They have no Low graphics: a computer on Low draws them at Medium, and a touch
 screen always gets the drawing made for phones and tablets.
+
+### A new route from the roads we have
+
+A route on roads that others ride already needs no line of its own
+([ADR 0064](adr/0064-routes-from-recipes.md)):
+
+1. Add a recipe to `client/public/js/bay/recipes.js`: an `id`, a `seed`, and the roads in riding order, by their names in
+   `routes/maps/bay-island.json`. `-` rides a road the other way, `[beach-ferry]` takes the ferry. It ends where it begins:
+
+   ```js
+   { id: "bridge-and-cape", seed: 1202, roads: "port-up climb-port high-bridge -bay-shore … port-down" }
+   ```
+
+   Some route has to ride each road that way already, as the line is cut out of the routes written by hand.
+2. Add `route.<id>.name` and `route.<id>.description` to the four dictionaries in `client/public/js/i18n/`.
+3. Run `make bay-routes`. It writes `routes/<id>.json` and the line for the app (`js/bay/recipeLines.js`), and says so if two roads
+   don't meet or no route rides one. Climbs and rest spots come along with their roads.
+4. Add a picture for the menu, `client/public/bay/<name>.jpg`, and its frame in `js/view/bayPreview.js`.
+5. Add the id to the lists in `client/test/bay/` (`ways`, `evenWays`, `restSpots`, `bayPreview`): they check that the line is smooth, on the ground and
+   off the other lane.
+6. Ride past each new corner once. They are at the pieces of `recipeLines.js` that have a `corner`.
 
 ## Road networks
 
@@ -263,6 +287,15 @@ The steps follow each other from 0 to the route's length; `length` is the
 road's own length (the route's stretch is a little shorter where it rounds a
 corner). Routes on one map share a road where their walks name the same
 `edge`. Both kinds of file come from the generator.
+
+A route with a ferry in it has `gaps`:
+
+```json
+"gaps": [{ "point": 4405, "ferry": "beach-ferry", "around": [["beach-west", -1], ["stone-bridges", -1]] }]
+```
+
+The line ends at point `point` and goes on at the next one, with the same distance. `ferry` is the map's ferry between the two, and
+`around` the roads to the other side, in riding order, for who goes by road (shortened here).
 
 ### Ferries
 

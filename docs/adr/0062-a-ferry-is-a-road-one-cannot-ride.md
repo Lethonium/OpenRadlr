@@ -34,4 +34,5 @@ every route ([ADR 0010](0010-one-connected-world.md)), and rest spots where a pa
 - Boarding and landing are a jump from the pier to the deck and back. At both berths the pier is on another side of the
   boat than its gangway.
 - Who loses the connection for longer than the grace period starts again on their last route, not on the other side.
+- Since [0064](0064-routes-from-recipes.md) a route can have a ferry in it; for its riders the pier is the way on, for everybody else it is still only ever picked.
 - A second line or a plane (#336) needs no new rules, but the app draws the first ferry of a map only.

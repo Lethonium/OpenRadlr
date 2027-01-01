@@ -29,4 +29,5 @@ every new route would have brought its own crowd. We want many routes on the sam
 - On the islands everybody glides over where two routes' lines meet, also onto another stretch of the same route (`js/bay/rail.js`).
   The main island's view still jumps; that has to change before bots roam there.
 - Where a route cuts the corner of a road, a bot on that corner stays on its own route until the two lines meet.
+- A route with a ferry in it ([0064](0064-routes-from-recipes.md)) has no bots of its own. Its riders meet the ones on its roads, and are shown them as on their route.
 - Bots that an event brings count towards the map's number, so a big event on one route thins out the others.
