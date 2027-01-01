@@ -395,6 +395,7 @@ pub struct World {
     steps: Vec<Vec<Step>>,
     /// The roads the bots roam, where they do ([`SimConfig::bots_roam`]).
     ridden: Option<Ridden>,
+    ways: BTreeMap<RiderId, roam::Way>,
     config: SimConfig,
     riders: BTreeMap<RiderId, Rider>,
     buddies: BTreeMap<RiderId, buddy::Buddy>,
@@ -485,6 +486,7 @@ impl World {
             road_names,
             steps,
             ridden,
+            ways: BTreeMap::new(),
             config,
             riders: BTreeMap::new(),
             buddies: BTreeMap::new(),
@@ -996,6 +998,7 @@ impl World {
             }
         }
 
+        self.pick_ways();
         let own_slots: Vec<Slot> = self.riders.values().map(|r| self.slot(r)).collect();
         // A vehicle is one slot, at its captain: the other seats have none.
         let slots: Vec<Slot> = own_slots
@@ -1855,12 +1858,13 @@ impl World {
         const PASSING_M: f64 = 8.0;
         const GROUP_WAIT_M: f64 = 25.0;
         const GROUP_SPLIT_M: f64 = 300.0;
-        let groups: Vec<(RiderId, u32, RouteIndex, f64)> = self
+        let groups: Vec<(u32, &Slot)> = self
             .riders
             .values()
-            .filter(|r| r.off_route.is_none())
-            .filter_map(|r| match &r.controller {
-                Controller::Bot(brain) => brain.group().map(|g| (r.id, g, r.route, r.position)),
+            .zip(slots)
+            .filter(|(r, _)| r.off_route.is_none())
+            .filter_map(|(r, slot)| match &r.controller {
+                Controller::Bot(brain) => brain.group().map(|g| (g, slot)),
                 Controller::Human { .. } => None,
             })
             .collect();
@@ -1911,23 +1915,24 @@ impl World {
                 .min_by(f64::total_cmp);
             let mut waiting_for_group = false;
             let mut leave_group = false;
-            if let Some(group) = groups.iter().find(|g| g.0 == rider.id).map(|g| g.1) {
-                let mates: Vec<f64> = groups
+            if let Some(group) = groups.iter().find(|(_, s)| s.id == rider.id).map(|g| g.0) {
+                // Over a junction a mate may be on another route already: seen from either side.
+                let mates: Vec<(f64, bool)> = groups
                     .iter()
-                    .filter(|g| g.0 != rider.id && g.1 == group && g.2 == rider.route)
-                    .map(|g| g.3)
+                    .filter(|(g, s)| *g == group && s.id != rider.id)
+                    .filter(|(_, s)| s.route == rider.route || self.ridden.is_some())
+                    .map(
+                        |(_, s)| match field.gap_to(me, s).or_else(|| field.gap_to(s, me).map(|gap| -gap)) {
+                            Some(gap) => (gap.abs(), gap <= 0.0),
+                            None => (self.apart(rider.id, s.id), false),
+                        },
+                    )
                     .collect();
-                let nearest = mates
-                    .iter()
-                    .map(|&p| route.loop_distance(rider.position, p))
-                    .fold(f64::INFINITY, f64::min);
+                let nearest = mates.iter().map(|m| m.0).fold(f64::INFINITY, f64::min);
                 if nearest > GROUP_SPLIT_M {
                     leave_group = true;
                 } else {
-                    let all_behind = mates
-                        .iter()
-                        .all(|&p| route.forward_gap(p, rider.position) < route.length() / 2.0);
-                    waiting_for_group = all_behind && nearest > GROUP_WAIT_M;
+                    waiting_for_group = nearest > GROUP_WAIT_M && mates.iter().all(|m| m.1);
                 }
             }
             around.insert(
@@ -1945,6 +1950,14 @@ impl World {
             );
         }
         around
+    }
+
+    /// Metres between two riders as the crow flies.
+    fn apart(&self, a: RiderId, b: RiderId) -> f64 {
+        match (self.riders.get(&a), self.riders.get(&b)) {
+            (Some(a), Some(b)) => distance(self.rider_xy(a), self.rider_xy(b)),
+            _ => f64::INFINITY,
+        }
     }
 
     fn allocate_id(&mut self) -> RiderId {
@@ -3842,7 +3855,7 @@ mod tests {
         }
     }
 
-    fn group_of(rider: &Rider) -> Option<u32> {
+    pub(super) fn group_of(rider: &Rider) -> Option<u32> {
         match &rider.controller {
             Controller::Bot(brain) => brain.group(),
             Controller::Human { .. } => None,
