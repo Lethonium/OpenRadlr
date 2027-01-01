@@ -84,7 +84,8 @@ export class People {
         other.rail = other.visit = null;
         continue;
       }
-      if (other.rail?.way !== way) other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
+      if (other.rail) other.rail.follow(way);
+      else other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
       const s = (rider.distance * way.length) / (lengths[rider.route] ?? this.#lengths[rider.route] ?? way.length);
       other.rail.tell({ ...inQueue(this.ferries, rider, s), speed: rider.speed, power: rider.power });
       this.#rest(other, rider.rest ?? null, !known);

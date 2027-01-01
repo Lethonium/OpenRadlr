@@ -240,8 +240,8 @@ mod tests {
     use crate::ferry::{EndSpec, FerrySpec, CROSSING_S};
     use crate::route::Point;
     use crate::vehicle::VehicleKind;
-    use crate::world::tests::{junction_world, junction_world_on, place, ride, DT};
-    use crate::world::{RiderId, World, WorldError};
+    use crate::world::tests::{junction_world, junction_world_over, place, ride, DT};
+    use crate::world::{RiderId, SimConfig, World, WorldError};
 
     const PIER_M: f64 = 40.0;
 
@@ -270,7 +270,15 @@ mod tests {
                 vec![(-50.0, 1050.0), (1050.0, 0.0)],
             ],
         };
-        let mut world = junction_world_on(|network| network.with_ferries(vec![spec]).unwrap(), vec![]);
+        let mut world = junction_world_over(
+            |network| network.with_ferries(vec![spec]).unwrap(),
+            vec![],
+            SimConfig {
+                target_riders: 0,
+                race_countdown_s: 5.0,
+                ..SimConfig::default()
+            },
+        );
         world.set_ferry_time(210.0);
         world
     }

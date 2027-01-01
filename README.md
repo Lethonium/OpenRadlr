@@ -195,7 +195,7 @@ All settings live in `.env`; see [`.env.example`](.env.example) for descriptions
 | --- | --- | --- |
 | `OPENRADLR_SERVER_NAME` | `OpenRadlr` | Name shown to riders |
 | `OPENRADLR_ROUTE` | `rolling-hills` | Default route in `routes/` (without `.json`); all routes there can be picked |
-| `OPENRADLR_TARGET_RIDERS` | `12` | Humans + bots kept on the road (per route) |
+| `OPENRADLR_TARGET_RIDERS` | `12` | Humans + bots kept on the road (per route; on the Bay Islands per 8 km of road) |
 | `OPENRADLR_MAX_PLAYERS` | `50` | Maximum human riders on trainers at the same time, all routes (phone riders not counted) |
 | `OPENRADLR_MAX_PADDLE_PLAYERS` | `20` | Maximum riders on phone paddles at the same time, on top of the above |
 | `OPENRADLR_MAX_VISIBLE_RIDERS` | `200` | Most riders in one state message; humans first, then the nearest bots |

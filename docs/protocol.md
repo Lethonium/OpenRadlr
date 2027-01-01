@@ -123,7 +123,7 @@ omitted from state. Clients derive a bot’s tan from its `style`.
 to `OPENRADLR_MAX_VISIBLE_RIDERS` (default 200). You, your vehicle's seats and
 everyone entered in your route's race are always in; the rest fill up with
 humans first and then bots, nearest first. Entries: `id`,
-`name`, `is_bot`, `route` (the route's id; `null` off every route after a
+`name`, `is_bot`, `route` (the route's id; a bot that roams a map (ADR 0063) is on the receiver's route wherever it rides one of its roads; `null` off every route after a
 turn), `distance` (position on the lap of *their* route; off every route the
 metres since leaving it), `road` (on a road network: `edge`, `dir` 1 along the
 road's points or −1 back, `offset` metres along it from where the rider
