@@ -54,11 +54,15 @@ The six routes of today keep their hand-written lines, lengths and best times.
 
 ### Leaving the route and coming back
 - A route may ride the same road twice, so "where am I on it" is **the next time it rides this road**, not the first.
-- **Whoever takes the road instead of a crossing is still on the ride.** It goes on where the crossing would have landed. So riding the long way home round the bridges ends at the jetty, and
-  riding down The Climb instead of flying ends at the port, with the count intact.
+- **Every crossing has one way round by road.** The tool works it out when the route is made: the shortest way from where the crossing begins to where it lands. For the ferry that is
+  3.75 km over the stone bridges, the north of Forest Island and the timber bridge.
+- **The card offers two things:** *Ferry* (picked) or *By road, 3.8 km*. Whoever takes the road finds that way picked at each of its five junctions, and is back on the route at the jetty.
+- **Turning off anywhere else leaves the route**, as today. Nothing tries to work out a way back.
+- A crossing whose way round makes no sense gets none, and the card says that riding on ends the route.
 
 ### Bots and events
-- Bots stay on the six routes of today. More routes then don't mean more bots, and everybody meets the same ones on the roads.
+- Bots belong to the roads, not to routes, and choose their way at junctions: [roaming bots](https://github.com/Lethonium/OpenRadlr/blob/feat/roaming-bots/docs/superpowers/specs/2027-01-01-roaming-bots-design.md), built before this. A new route needs none of its own.
+- Bots don't take crossings at first.
 - No races and events on routes with a crossing in the first version.
 
 ## Risks
@@ -69,7 +73,7 @@ The six routes of today keep their hand-written lines, lengths and best times.
 - A recipe whose roads don't meet is refused, and the tool says where.
 - The common way made from today's six walks lies on their hand-written lines, to within 0.3 m outside corners.
 - The Grand Tour ridden by a bot-like rider at 180 W on the server: every road in order, one ferry, the right distance, one lap.
-- The same road twice: turning off and coming back goes on from there. The road instead of the ferry: back on the ride at the jetty.
+- The same road twice: turning off and coming back goes on from there. The road instead of the ferry: its way is picked at all five junctions, and the ride goes on at the jetty. A turn off that way: the route is left.
 - Exports: the distance is the ridden one, the ferry a pause.
 - A rider of The Climb and one of the Grand Tour side by side are in each other's list.
 
@@ -77,10 +81,10 @@ The six routes of today keep their hand-written lines, lengths and best times.
 Riders putting their own routes together (the same recipes would do for it), the main island (its routes come from their own tool), and taking old routes apart.
 
 ## Order
-Its own PR, on the ferry's branch, before the plane.
+Its own PR, after the roaming bots and the ferry, before the plane.
 1. Recipes in the tool, and the common way
 2. Crossings in a route: server, then client
-3. Leaving and coming back
-4. The riders' list by road
+3. The way round by road, leaving and coming back
+4. The riders' list by road (the roaming bots bring it for bots; people follow here)
 5. The Grand Tour: texts, picture, pictures of the ride
 6. `docs/routes.md` ("a new route from the roads we have"), an ADR

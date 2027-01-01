@@ -33,7 +33,7 @@ It builds on [routes from recipes](2026-12-31-route-recipes-design.md): there a 
 | ×5 | 46.9 km | 1,444 m | 4 |
 
 - **One card in the start menu**, The Climb, with *Times up* 1 · 2 · 3 · 5. Its kilometres and metres of climbing follow the choice. Underneath each is a recipe.
-- **The junction card still comes, with the plane already picked.** Doing nothing takes it; a tap on the road rides down instead, and that climb counts all the same.
+- **The junction card still comes, with the plane already picked.** Doing nothing takes it; a tap on the road rides down instead. That is this crossing's way round: down The Climb to the port, picked at each junction, with the count intact.
 - **On the last climb the road down is picked**, and the plane is still there for one more.
 - The ride shows *Climb 2 of 5*, and at the last top *5 of 5 · 1,444 m*. The kept ride is called *The Climb ×5*. *Continue* goes on with the count.
 
@@ -91,7 +91,7 @@ Flying up, other airfields, steering the plane, free numbers of climbs, races an
 
 ## Order
 
-After the ferry and the routes from recipes. One PR, one commit per step.
+After the roaming bots, the ferry and the routes from recipes. One PR, one commit per step.
 
 1. A box that flies the line, with the land loading under it: a quick try, thrown away afterwards
 2. Map, strip and flight on the server
