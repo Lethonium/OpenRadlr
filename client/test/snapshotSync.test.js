@@ -308,3 +308,9 @@ test("each segment keeps its fastest valid time across devices, even on a second
   assert.deepEqual(JSON.parse(storage.getItem(key)), { "a:climb:5:40": 6, "b:sprint:50:20": 2, "c:sprint:10:80": 9 });
   assert.equal((await adopt(storage, remotes)).changed, false);
 });
+
+test("a climb feel for virtual gears outside 0 to 100 % from another device is left out", async () => {
+  const storage = memoryStorage({ [PROFILE]: profile({ name: "Anna" }) });
+  await adopt(storage, [remote("r2", { fields: { "profile.gearDifficulty": { value: 1.5, at: 500 } } })]);
+  assert.equal(readProfile(storage).gearDifficulty, undefined);
+});

@@ -28,5 +28,8 @@ the server keeps simulating from power only.
   drag of its own (`cw` 0). See [devices](../devices.md#virtual-shifting-zwift-cog-and-single-gear-setups).
 - 2026-11-04: drag area, Crr and mass come from the server (`joined.physics`);
   Climb feel does not apply with gears (#22).
+- 2026-12-29: Climb feel is back with gears, as a setting of its own that starts
+  at 100 % (#317): on short steep ramps the lowest gear can still be too hard.
+  It scales climbs before the gear; speed still comes from the real grade.
 - Shifting input is action-based, so a future Zwift Click adapter plugs in
   without touching ride logic.

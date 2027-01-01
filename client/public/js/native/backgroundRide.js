@@ -147,7 +147,7 @@ export function nativeControl({ profile, training, gearbox, routes = new Map(), 
   const player = training?.player;
   const plan = studio?.plan;
   return {
-    difficulty: profile.difficulty, ftp: profile.ftp, units: profile.units,
+    difficulty: profile.difficulty, gearDifficulty: profile.gearDifficulty ?? 1, ftp: profile.ftp, units: profile.units,
     target: studio ? studio.targetWatts(nowS) : training?.targetWatts() ?? null,
     intensity: studio?.intensity ?? training?.intensity ?? 1,
     erg: studio ? studio.erg : Boolean(training?.holdsPower),

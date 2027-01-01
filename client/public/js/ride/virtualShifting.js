@@ -21,6 +21,8 @@
  * gears only change how hard each pedal stroke is — just like real gears.
  */
 
+import { applyDifficulty } from "./difficulty.js";
+
 const GRAVITY = 9.80665;
 
 /** 24 virtual gears, roughly a 34/50 × 11–34 road setup, geometric steps. */
@@ -122,16 +124,17 @@ export function shiftingInputs({ physics, profile }) {
 }
 
 /**
- * The trainer command in a virtual gear: the road grade as it is (no climb
- * feel, the gears do that, #22), no trainer air drag and the server's Crr.
- * @param {{ roadGrade: number, gearbox: Gearbox, profile: {weightKg: number, chainring: number, cog: number},
+ * The trainer command in a virtual gear: climbs scaled by the climb feel for
+ * virtual gears (`gearDifficulty`, #317), descents whole (the gears' floor keeps
+ * them rideable), no trainer air drag and the server's Crr.
+ * @param {{ roadGrade: number, gearbox: Gearbox, profile: {weightKg: number, chainring: number, cog: number, gearDifficulty?: number},
  *   physics: object | null, me: {speed: number} | null, dragFactor: number }} input
  * @returns {{ grade: number, cw: number, crr?: number }}
  */
 export function shiftingCommand({ roadGrade, gearbox, profile, physics, me, dragFactor }) {
   const inputs = shiftingInputs({ physics, profile, me });
   const grade = effectiveGrade({
-    gradePercent: roadGrade,
+    gradePercent: applyDifficulty(roadGrade, profile.gearDifficulty ?? 1, { descents: 1 }),
     ratio: gearbox.ratio,
     referenceRatio: referenceRatio(profile.chainring, profile.cog),
     speed: me?.speed ?? 0,

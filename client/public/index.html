@@ -708,7 +708,12 @@
                     <div class="m-field ride-only" id="difficulty-row">
                       <span class="m-field-label"><span id="difficulty-label" data-i18n="start.climbFeel">Climb feel</span> <output id="difficulty-value" for="difficulty">50 %</output></span>
                       <input id="difficulty" name="difficulty" type="range" min="0" max="100" step="5" aria-labelledby="difficulty-label" aria-describedby="difficulty-hint" />
-                      <span id="difficulty-hint" class="m-hint" data-i18n="settings.climbFeelHint">How much of each climb the trainer simulates — 100 % is the real gradient. Your speed stays the same. Also in the ride menu. Not used with virtual shifting: the gears do it.</span>
+                      <span id="difficulty-hint" class="m-hint" data-i18n="settings.climbFeelHint">How much of each climb the trainer simulates — 100 % is the real gradient. Your speed stays the same. Also in the ride menu. Virtual shifting has a setting of its own.</span>
+                    </div>
+                    <div class="m-field ride-only" id="gear-difficulty-row" hidden>
+                      <span class="m-field-label"><span id="gear-difficulty-label" data-i18n="start.gearClimbFeel">Climb feel with virtual shifting</span> <output id="gear-difficulty-value" for="gear-difficulty">100 %</output></span>
+                      <input id="gear-difficulty" name="gear-difficulty" type="range" min="0" max="100" step="5" value="100" aria-labelledby="gear-difficulty-label" aria-describedby="gear-difficulty-hint" />
+                      <span id="gear-difficulty-hint" class="m-hint" data-i18n="settings.gearClimbFeelHint">How much of each climb you feel in every virtual gear — 100 % is the real gradient. Lower it for easy rides and steep ramps. Your speed stays the same. Also in the ride menu.</span>
                     </div>
                     <div class="m-field">
                       <button type="button" id="guide-again" class="m-btn" aria-describedby="guide-again-hint" data-i18n="guide.again">Show the welcome guide</button>
@@ -1828,6 +1833,10 @@
                   <section id="ride-difficulty-panel" class="m-panel m-glass m-field">
                     <h3 class="m-field-label"><span data-i18n="start.climbFeel">Climb feel</span> <output id="ride-difficulty-value">50 %</output></h3>
                     <input id="ride-difficulty" type="range" min="0" max="100" step="5" aria-label="Climb feel: how much of each climb the trainer simulates" data-i18n-attr="aria-label:start.climbFeelHowMuch" />
+                  </section>
+                  <section id="ride-gear-difficulty-panel" class="m-panel m-glass m-field" hidden>
+                    <h3 class="m-field-label"><span data-i18n="start.gearClimbFeel">Climb feel with virtual shifting</span> <output id="ride-gear-difficulty-value">100 %</output></h3>
+                    <input id="ride-gear-difficulty" type="range" min="0" max="100" step="5" value="100" aria-label="Climb feel with virtual shifting: how much of each climb the trainer simulates" data-i18n-attr="aria-label:start.gearClimbFeelHowMuch" />
                   </section>
                   </div>
                 </div>
