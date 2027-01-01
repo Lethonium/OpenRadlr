@@ -16,6 +16,16 @@ export function prepareCanvas(canvas) {
   return { ctx, width, height };
 }
 
+/** The line of `route` as a path to stroke: one for each of its stretches, as none of it lies on the sea that a ferry crosses. */
+export function traceRoute(ctx, route, project) {
+  ctx.beginPath();
+  route.nodes.forEach((node, i) => {
+    const { x, y } = project(node);
+    if (i === 0 || route.startsStretch(i)) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+}
+
 /** Reads the theme colours from CSS custom properties once per frame. */
 export function themeColors(element = document.documentElement) {
   const css = getComputedStyle(element);

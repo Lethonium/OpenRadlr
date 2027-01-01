@@ -8,9 +8,9 @@ export const RECIPES = Object.freeze([
     id: "grand-tour",
     seed: 1201,
     roads:
-      "port-up climb-port high-bridge -bay-shore bay-south bay-outer bay-cape-south bay-cape-north -bay-outer timber-bridge " +
-      "forest-north forest-head forest-east forest-west forest-north forest-head stone-bridges -beach-shore " +
-      "[beach-ferry] bay-shore -high-bridge -climb-port port-down port-up climb-port climb-low climb-high summit-east summit-west -climb-high -climb-low -climb-port port-down",
+      "port-up climb-port high-bridge -bay-shore bay-south bay-outer bay-cape-south bay-cape-north -bay-outer timber-bridge " + // i18n-ok: names of roads
+      "forest-north forest-head forest-east forest-west forest-north forest-head stone-bridges -beach-shore " + // i18n-ok: names of roads
+      "[beach-ferry] bay-shore -high-bridge -climb-port port-down port-up climb-port climb-low climb-high summit-east summit-west -climb-high -climb-low -climb-port port-down", // i18n-ok: names of roads
   },
 ]);
 

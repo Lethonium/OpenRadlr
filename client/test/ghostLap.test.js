@@ -101,6 +101,30 @@ test("leaving the route, switching routes or jumping drops the lap", () => {
   }
 });
 
+/** Rides half of a lap, is away from its line for a while (the clock rests meanwhile), and goes on `m` metres further. */
+function lapWithFerry(held, m = 150) {
+  const route = squareRoute();
+  const run = new LapRun(route);
+  const clock = { t: 0 };
+  const half = route.length / 2;
+  ride(run, route, { fromM: 0, toM: half, clock });
+  const away = [1, 2, 3].flatMap((t) => run.update({ routeId: null, routeM: 7, lane: 0, clockS: clock.t + t, held }));
+  clock.t += 15;
+  return [...away, ...ride(run, route, { fromM: half + m, toM: 5, clock })].filter(({ type }) => type === "lap");
+}
+
+test("a lap goes on behind the ferry", () => {
+  const laps = lapWithFerry(true);
+  assert.equal(laps.length, 1);
+  close(laps[0].durationS, squareRoute().length / 10, 1);
+  const metres = laps[0].trace.points.filter((_, i) => i % 3 === 1);
+  assert.ok(metres.every((m, i) => i === 0 || m >= metres[i - 1]), "nothing of the ferry in the trace");
+});
+
+test("a lap ends where one takes the road instead", () => {
+  assert.deepEqual(lapWithFerry(false), []);
+});
+
 test("a route that isn't a loop has no laps", () => {
   const route = squareRoute();
   route.loop = false;

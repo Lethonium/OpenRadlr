@@ -119,9 +119,9 @@ function leadsBack(network, { edge, dir }, road) {
  * or where there's only one way on. `routesOnly`: leaves out roads without a
  * route, for a world where riders can only follow one, and the loop that a
  * rider is just leaving, which would only lead round it once more. `ferry`: a ferry's pier there is an option too (#337), with
- * the place it goes to.
+ * the place it goes to. `around`: where my route goes by that ferry, the road round and its metres (see `wayRound`).
  */
-export function junctionAhead(network, road, { routeId = null, listed = [], window = JUNCTION_WINDOW_M, routesOnly = false, ferry = false } = {}) {
+export function junctionAhead(network, road, { routeId = null, listed = [], window = JUNCTION_WINDOW_M, routesOnly = false, ferry = false, around = null } = {}) {
   const geometry = road && network?.road(road.edge);
   if (!geometry) return null;
   const toGo = geometry.length - road.offset;
@@ -140,7 +140,7 @@ export function junctionAhead(network, road, { routeId = null, listed = [], wind
       const route = routes.find((r) => r.id === routeId) ?? routes.find((r) => r.id === first?.id) ?? null;
       const angle = turnAngle(network, [road.edge, road.dir], [edge, dir]);
       const towards = network.nodes.get(exitPlace(network, edge, dir));
-      return { edge, dir, angle, side: turnSide(angle), route, towards: towards?.name ?? null, planned: `${edge}:${dir}` === planned, ...(edge === boat?.end.road && { ferry: { id: boat.ferry.id, name: boat.ferry.name, to: boat.to } }) };
+      return { edge, dir, angle, side: turnSide(angle), route, towards: towards?.name ?? null, planned: `${edge}:${dir}` === planned, ...(edge === boat?.end.road && { ferry: { id: boat.ferry.id, name: boat.ferry.name, to: boat.to } }), ...(edge === around?.road[0] && dir === around.road[1] && { around: around.metres }) };
     })
     .filter((option) => !routesOnly || option.planned || option.ferry || (option.route && !leadsBack(network, option, road)))
     .sort((a, b) => b.angle - a.angle);

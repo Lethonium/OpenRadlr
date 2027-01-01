@@ -3,7 +3,7 @@
  * Pure: no DOM, no clock and no network connection.
  */
 import { boatAt, firstReachable } from "./ferryTimetable.js";
-import { ferryAt } from "./junction.js";
+import { JUNCTION_WINDOW_M, ferryAt } from "./junction.js";
 
 /** After an offer that wasn't taken the next comes this much later at the earliest (metres ridden). */
 export const FERRY_EVERY_M = 5000;
@@ -11,6 +11,8 @@ export const FERRY_EVERY_M = 5000;
 const SLOW = 4;
 /** Seconds to turn off, stop and stand in the queue. */
 const STOP_S = 5;
+/** So far before and behind a ferry of their route a rider may be off its line, turning (metres). */
+const TURNING_M = JUNCTION_WINDOW_M + 20;
 
 export class FerryPlan {
   #offered = false;
@@ -18,12 +20,12 @@ export class FerryPlan {
   #seenAt = -Infinity;
 
   /**
-   * @param {{toGo: number | null, ridden: number, speed: number, roundS: number, pierM: number}} now toGo: metres to the harbour
-   *   ahead, null without one; roundS: seconds into the boats' round
+   * @param {{toGo: number | null, ridden: number, speed: number, roundS: number, pierM: number, planned?: boolean}} now toGo: metres
+   *   to the harbour ahead, null without one; roundS: seconds into the boats' round; planned: the rider's way goes over its pier
    * @returns {{leavesIn: number} | null} the offer: seconds until the first boat the rider can reach
    */
-  update({ toGo, ridden, speed, roundS, pierM }) {
-    this.#offered = toGo !== null && (this.#offered || ridden - this.#seenAt >= FERRY_EVERY_M);
+  update({ toGo, ridden, speed, roundS, pierM, planned = false }) {
+    this.#offered = toGo !== null && (this.#offered || planned || ridden - this.#seenAt >= FERRY_EVERY_M);
     if (!this.#offered) return null;
     this.#seenAt = ridden;
     return { leavesIn: firstReachable(roundS, (toGo + pierM) / Math.max(speed, SLOW) + STOP_S) };
@@ -41,6 +43,24 @@ export function ferryAhead(network, road) {
   const under = road && network?.road(road.edge);
   const at = under && ferryAt(network, road.edge, road.dir);
   return at ? { ...at, toGo: under.length - road.offset, pierM: network.road(at.end.road).length } : null;
+}
+
+/** For a rider `distance` metres into `route` who comes to a ferry of it: the way round by road, or null. */
+export function wayRound(network, route, distance, within = JUNCTION_WINDOW_M) {
+  const gap = route?.gaps.find(({ at }) => at >= distance && at - distance <= within);
+  const lengths = gap?.around.map(([edge]) => network?.road(edge)?.length);
+  return lengths?.every(Boolean) ? { road: gap.around[0], metres: lengths.reduce((sum, length) => sum + length, 0) } : null;
+}
+
+/**
+ * Whether a rider whose lap on `route` is off its line is where the route goes by ferry: turning onto its pier, on it, at sea
+ * or just across. Not on another ferry, or on the way round by road.
+ */
+export function atOwnFerry(network, route, rider) {
+  if (!route?.gaps.length) return false;
+  if (rider.ferry?.boat !== undefined) return true;
+  if (network?.piers.has(rider.road?.edge)) return rider.road.bound === route.id;
+  return rider.route === route.id && route.gaps.some(({ at }) => Math.abs(route.signedGap(at, rider.distance)) <= TURNING_M);
 }
 
 /**

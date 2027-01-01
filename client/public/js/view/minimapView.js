@@ -1,5 +1,5 @@
 import { soloRiders, vehicleMarkers } from "../ride/vehicle.js";
-import { prepareCanvas, riderColor } from "./canvas.js";
+import { prepareCanvas, riderColor, traceRoute } from "./canvas.js";
 import { drawFerry } from "./ferryView.js";
 
 /** Top-down map of the route with all riders. */
@@ -58,12 +58,7 @@ export function drawMinimap(canvas, view) {
 export function paintMinimap(ctx, width, height, { route, riders, myId, colors, crossing = null }) {
   const project = minimapTransform(minimapBounds(route, crossing), width, height);
 
-  ctx.beginPath();
-  route.nodes.forEach((node, index) => {
-    const p = project(node);
-    if (index === 0) ctx.moveTo(p.x, p.y);
-    else ctx.lineTo(p.x, p.y);
-  });
+  traceRoute(ctx, route, project);
   // Light on the dark glass, as the profile of the road ahead.
   ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
   ctx.lineWidth = 3;

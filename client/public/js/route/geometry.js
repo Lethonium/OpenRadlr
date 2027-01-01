@@ -79,6 +79,11 @@ export class RouteGeometry {
     return d >= this.length ? 0 : d;
   }
 
+  /** Whether the line begins anew at node `i`, on the far side of a ferry. */
+  startsStretch(i) {
+    return this.cumulative[i] === this.cumulative[i - 1] && this.gaps.some(({ at }) => at === this.cumulative[i]);
+  }
+
   /** Signed shortest distance from `from` to `to` along the loop (positive = ahead). */
   signedGap(from, to) {
     if (!this.loop) return to - from;

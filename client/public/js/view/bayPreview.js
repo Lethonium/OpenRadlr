@@ -1,5 +1,5 @@
 /** The start menu's map for the bay's island: a picture of its real ground with the route on it. */
-import { prepareCanvas } from "./canvas.js";
+import { prepareCanvas, traceRoute } from "./canvas.js";
 import { MAP_COLORS, mapFrame } from "./mapPreview.js";
 import { drawFerry } from "./ferryView.js";
 
@@ -13,7 +13,9 @@ const CROSSING = Object.freeze({ src: "bay/crossing.jpg", x: -560, z: 280, size:
 const FOREST = Object.freeze({ src: "bay/forest.jpg", x: -45, z: 1920, size: 1760 });
 const HOPPING = Object.freeze({ src: "bay/hopping.jpg", x: 330, z: 620, size: 4700 });
 const BEACH = Object.freeze({ src: "bay/beach.jpg", x: 1840, z: 520, size: 2160 });
-const PICTURES = { bay: BAY, "over-the-bridge": CROSSING, "forest-round": FOREST, "beach-round": BEACH, "island-hopping": HOPPING };
+/** All four islands, further out than `HOPPING`. */
+const TOUR = Object.freeze({ src: "bay/tour.jpg", x: 48, z: 475, size: 5600 });
+const PICTURES = { bay: BAY, "over-the-bridge": CROSSING, "forest-round": FOREST, "beach-round": BEACH, "island-hopping": HOPPING, "grand-tour": TOUR };
 /** The walk's maps, one for each island and at the end the one of all of them; the first that shows the land around the walker is taken. */
 export const WALK_PICTURES = Object.freeze([BAY_ISLAND, FOREST, BEACH, ISLAND, HOPPING]);
 export const pictureOf = (routeId) => PICTURES[routeId] ?? ISLAND;
@@ -64,16 +66,12 @@ export function drawBayPreview(canvas, { route, picture, ferry = null }) {
   ctx.fillStyle = "#1d5a86";
   ctx.fillRect(0, 0, width, height);
   if (picture) ctx.drawImage(picture, x, y, size, size);
-  if (ferry) {
-    const project = ({ x: px, y: py }) => {
-      const [sx, sy] = toScreen(px, -py);
-      return { x: sx, y: sy };
-    };
-    drawFerry(ctx, ferry, project);
-  }
-  ctx.beginPath();
-  points.forEach(([px, pz], i) => (i === 0 ? ctx.moveTo(...toScreen(px, pz)) : ctx.lineTo(...toScreen(px, pz))));
-  ctx.closePath();
+  const project = ({ x: px, y: py }) => {
+    const [sx, sy] = toScreen(px, -py);
+    return { x: sx, y: sy };
+  };
+  if (ferry) drawFerry(ctx, ferry, project);
+  traceRoute(ctx, route, project);
   ctx.lineJoin = "round";
   for (const [colour, wide] of [["rgba(15, 18, 22, 0.65)", 7], [MAP_COLORS.accent, 4]]) {
     ctx.strokeStyle = colour;

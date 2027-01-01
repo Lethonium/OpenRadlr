@@ -63,6 +63,7 @@ const round = (value, digits) => Math.round(value * 10 ** digits) / 10 ** digits
 export class LapRun {
   #lastM = null;
   #lastS = null;
+  #held = false;
   /** The lap being ridden: when it crossed the line (clock s) and its trace points. */
   #lap = null;
 
@@ -81,11 +82,16 @@ export class LapRun {
   }
 
   /**
-   * My rider's position at clock `clockS` (seconds, pauses excluded).
+   * My rider's position at clock `clockS` (seconds, pauses excluded). `held`: they are off the route's line where it goes by
+   * ferry; the lap waits, and goes on wherever they come back onto it.
    * @returns {({type: "start", clockS: number} | {type: "lap", routeId: string, durationS: number, trace: {points: number[]}})[]}
    */
-  update({ routeId, routeM, lane, clockS }) {
+  update({ routeId, routeM, lane, clockS, held = false }) {
     const route = this.route;
+    if (held) {
+      this.#held = true;
+      return [];
+    }
     if (!route.loop || routeId !== route.id || !Number.isFinite(routeM)) {
       this.#lastM = null;
       this.#lap = null;
@@ -102,6 +108,11 @@ export class LapRun {
       return [{ type: "start", clockS }];
     }
     const step = route.signedGap(lastM, routeM);
+    if (this.#held) {
+      this.#held = false;
+      this.#record(clockS, routeM, lane);
+      return [];
+    }
     if (step > GHOST.maxStepM || step < -GHOST.maxBackM) {
       this.#lap = null;
       return [];

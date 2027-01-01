@@ -1,13 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FERRY_EVERY_M, FerryPlan, ferryAhead, onFerry, pierRoutes } from "../public/js/ride/ferryPlan.js";
+import { FERRY_EVERY_M, FerryPlan, atOwnFerry, ferryAhead, onFerry, pierRoutes, wayRound } from "../public/js/ride/ferryPlan.js";
 import en from "../public/js/i18n/en.js";
 import { RoadNetwork } from "../public/js/route/network.js";
+import { RouteGeometry } from "../public/js/route/geometry.js";
 
 const bay = new RoadNetwork(JSON.parse(readFileSync(new URL("../../routes/maps/bay-island.json", import.meta.url), "utf8")));
 const JETTY = "beach-ferry:bay-jetty";
 const HARBOUR = "beach-ferry:beach-harbour";
+
+const tour = new RouteGeometry(JSON.parse(readFileSync(new URL("../../routes/grand-tour.json", import.meta.url), "utf8")));
+const sails = tour.gaps[0].at;
 
 /** Somebody who comes towards the harbour, 200 m before it. */
 const near = { toGo: 200, ridden: 0, speed: 8, roundS: 0, pierM: 60 };
@@ -28,6 +32,14 @@ test("asks again after 5 km, not after one lap of 2", () => {
   assert.equal(plan.update({ ...near, toGo: null, ridden: 300 }), null);
   assert.equal(plan.update({ ...near, ridden: 2000 }), null);
   assert.ok(plan.update({ ...near, ridden: FERRY_EVERY_M }));
+});
+
+test("a ferry of the route is offered though one was offered a kilometre ago", () => {
+  const plan = new FerryPlan();
+  plan.update(near);
+  plan.update({ ...near, toGo: null, ridden: 300 });
+  assert.ok(plan.update({ ...near, ridden: 1000, planned: true }));
+  assert.ok(plan.update({ ...near, toGo: 100, ridden: 1100, planned: false }), "still there for who picks the road first");
 });
 
 test("the offer stays while one approaches", () => {
@@ -74,6 +86,28 @@ test("everybody else stays as they are", () => {
   const rider = { id: 1, route: "bay", distance: 300, road: { edge: "bay-shore", dir: 1, offset: 12 } };
   assert.equal(onFerry(bay, rider, 0), rider);
   assert.equal(onFerry(null, rider, 0), rider);
+});
+
+test("the way round the route's ferry is the road it begins with, and how far it is", () => {
+  const round = wayRound(bay, tour, sails - 100);
+  assert.deepEqual(round.road, ["beach-west", -1]);
+  assert.ok(Math.abs(round.metres - 3750) < 100, `${round.metres} m`);
+  assert.equal(wayRound(bay, tour, sails - 400), null, "not yet");
+  assert.equal(wayRound(bay, tour, sails + 1), null, "behind it");
+  assert.equal(wayRound(bay, null, 0), null);
+});
+
+test("a lap waits at the ferry of its own route only", () => {
+  const at = (rider) => atOwnFerry(bay, tour, rider);
+  const pier = (bound) => ({ route: `${HARBOUR}:1`, distance: 10, road: { edge: HARBOUR, dir: 1, offset: 10, bound } });
+  assert.ok(at({ route: tour.id, distance: sails - 200 }), "coming up to it");
+  assert.ok(at(pier(tour.id)) && at({ route: null, distance: 0, ferry: { place: 0, boat: 1 } }));
+  assert.ok(at({ route: tour.id, distance: sails + 40 }), "just across");
+  assert.ok(!at({ route: tour.id, distance: sails - 2000 }) && !at({ route: tour.id, distance: sails + 2000 }));
+  assert.ok(!at(pier(undefined)), "a ferry picked elsewhere");
+  assert.ok(!at({ route: "island-hopping", distance: 100, road: { edge: "beach-west", dir: -1, offset: 5, bound: tour.id } }), "round by road");
+  const plain = { ...tour, gaps: [] };
+  assert.ok(!atOwnFerry(bay, plain, { route: tour.id, distance: sails }) && !atOwnFerry(bay, null, pier(tour.id)));
 });
 
 test("every harbour has a name in the button that goes there", () => {

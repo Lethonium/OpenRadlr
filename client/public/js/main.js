@@ -111,7 +111,7 @@ import { RiderSmoother } from "./ride/smoothing.js";
 import { backAction } from "./input/back.js";
 import { createPanelStack } from "./input/panelStack.js";
 import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, TURN_SETTLE_M, junctionAhead, leadsOnto, offRouteRoad, stepOption } from "./ride/junction.js";
-import { FerryPlan, ferryAhead, onFerry, pierRoutes } from "./ride/ferryPlan.js";
+import { FerryPlan, atOwnFerry, ferryAhead, onFerry, pierRoutes, wayRound } from "./ride/ferryPlan.js";
 import { ferryMarks } from "./ride/ferryMarks.js";
 import { untilDeparture, untilLanding } from "./ride/ferryTimetable.js";
 import { continueAllowed, deleteIndexedDb, indexedDbStore, unfinishedLabel } from "./ride/rideAutosave.js";
@@ -1104,6 +1104,11 @@ const app = {
   restPlan: null,
   /** When the ferry is offered (#337), and the boats' round as the server last told it (`{roundS, at}`); null on a map without one. */
   ferryPlan: null,
+  /** My lap waits while I take the ferry that is part of its route. */
+  lapHeld: false,
+  /** What the HUD calls my road, and the route that the way round its ferry leads back to, which goes first. */
+  roadName: "",
+  boundFor: null,
   ferryClock: null,
   /** Back after a lost connection: the server's next state tells whether it knows of my pause. */
   pauseResync: false,
@@ -4269,7 +4274,8 @@ async function startRide(suggested = null) {
   $("power-only").title = t(estimated ? "hrPower.hint" : "ride.yourTrainerOnlySends");
   $("trainer-warning").textContent = t(estimated ? "hrPower.missing" : "ride.noDataFromYour");
   document.body.classList.add("riding");
-  $("hud-route").textContent = app.route.name;
+  [app.boundFor, app.lapHeld] = [null, false];
+  nameRoad(app.route.name);
   $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
   app.rideStartedAt = now();
   app.pause = app.studio || app.workout ? null : new RidePause({ autoPause: Boolean(app.profile.autoPause) });
@@ -4909,7 +4915,7 @@ function finishWorkout() {
 function startStudio({ simulated, setSimPower }) {
   const studio = app.studio;
   $("ride").dataset.mode = "studio";
-  $("hud-route").textContent = app.route.name;
+  nameRoad(app.route.name);
   $("menu-eyebrow").textContent = t("menuDialog.riding", { route: app.route.name });
   $("world-wrap").hidden = false;
   $("sim-panel").hidden = !simulated;
@@ -5157,6 +5163,8 @@ const GHOST_ID = -1;
 /** Laps on `route` and my best lap there, loaded in the background (none off the routes or on routes that aren't loops). */
 function startGhostLap(route) {
   hideGhostGap();
+  // Onto the ferry that is part of the route and back onto the route: still the same lap.
+  if (app.lapHeld && app.ghostLap && (route?.id === OFF_ROUTE_ID || route === app.ghostLap.run.route)) return;
   if (!route || route.id === OFF_ROUTE_ID || !route.loop) {
     app.ghostLap = null;
     return;
@@ -5180,11 +5188,11 @@ function updateGhostLap(me, time) {
   if (!lap) return null;
   const clockS = (app.pausedFrom ?? time) - app.rideStartedAt;
   const routeId = me.route === OFF_ROUTE_ID ? null : (me.route ?? app.route.id);
-  for (const event of lap.run.update({ routeId, routeM: me.distance, lane: me.lane, clockS })) {
+  for (const event of lap.run.update({ routeId, routeM: me.distance, lane: me.lane, clockS, held: app.lapHeld })) {
     if (event.type === "lap") keepLap(event, lap);
   }
   const racing = inRace(app.state?.race, me, app.riderId) || Boolean(app.state?.event?.entered);
-  if (!lap.best || !lap.run.riding || racing) {
+  if (!lap.best || !lap.run.riding || racing || app.lapHeld) {
     hideGhostGap();
     return null;
   }
@@ -8947,6 +8955,10 @@ function followMyRoad(rider) {
   const road = rider.road ?? null;
   app.myRoad = road;
   const network = app.network;
+  app.lapHeld = atOwnFerry(network, app.ghostLap?.run.route, rider);
+  // At sea the server names no road: what was said on the pier still holds.
+  if (rider.ferry?.boat === undefined) app.boundFor = app.routes.get(road?.bound)?.name ?? null;
+  showRoadName();
   const known = (step) => step && Boolean(network?.road(step[0]));
   const current = road && [road.edge, road.dir];
   const next = road?.next ? [road.next.edge, road.next.dir] : null;
@@ -9016,7 +9028,17 @@ function switchRoute(route, named = null) {
   startGhostLap(route);
   // Keep the odometer across the turn, but drop the old lap position.
   app.capture?.resetRoutePosition({ turning: true });
-  $("hud-route").textContent = route.id !== OFF_ROUTE_ID ? route.name : named ? named.name : t("ride.offRoute");
+  nameRoad(route.id !== OFF_ROUTE_ID ? route.name : named ? named.name : t("ride.offRoute"));
+}
+
+function nameRoad(name) {
+  app.roadName = name;
+  showRoadName();
+}
+
+function showRoadName() {
+  const name = app.boundFor ?? app.roadName;
+  if ($("hud-route").textContent !== name) $("hud-route").textContent = name;
 }
 
 /** The roads at the junction ahead, while it's in reach (not for race or event entrants: the server locks their turns). */
@@ -9025,12 +9047,13 @@ function renderJunction(race, me) {
   // The ferry's pier is one of the roads while it is offered.
   const harbour = canTurn && app.ferryClock && !app.vehicleId ? ferryAhead(app.network, app.myRoad) : null;
   const toGo = harbour && harbour.toGo <= JUNCTION_WINDOW_M ? harbour.toGo : null;
-  const boat = app.ferryPlan?.update({ toGo, ridden: app.rideDistance, speed: me.speed, roundS: ferryRoundS(), pierM: harbour?.pierM ?? 0 });
+  const boat = app.ferryPlan?.update({ toGo, ridden: app.rideDistance, speed: me.speed, roundS: ferryRoundS(), pierM: harbour?.pierM ?? 0, planned: Boolean(harbour) && app.myRoad.next?.edge === harbour.end.road });
   const junction = canTurn ? junctionAhead(app.network, app.myRoad, {
     routeId: lastRouteId(),
     listed: app.info?.routes,
     routesOnly: inBay(),
     ferry: Boolean(boat),
+    around: app.lastOnRoute && wayRound(app.network, app.routes.get(app.lastOnRoute.routeId), app.lastOnRoute.distanceM),
   }) : null;
   const key = junction?.options.map((o) => `${o.edge}:${o.dir}`).join() ?? null;
   const title = junction ? t("junction.title", { place: junction.place?.name ?? t("junction.place"), distance: formatLength(junction.toGo) }) : "";
@@ -9045,6 +9068,7 @@ function renderJunction(race, me) {
   $("junction-title").textContent = title;
   const below = (option) => {
     if (option.ferry) return t("ferry.leaves", { time: formatDuration(boat.leavesIn) });
+    if (option.around) return formatLength(option.around);
     return option.towards ? t("ride.towards", { name: option.towards }) : "";
   };
   // Same roads as before: only the pick and the ferry's time change (rebuilding would eat taps).
@@ -9070,12 +9094,14 @@ function renderJunction(race, me) {
       }
       const label = document.createElement("span");
       if (option.ferry) label.textContent = t("ferry.to", { name: t(`ferry.place.${option.ferry.to}`) });
+      else if (option.around) label.textContent = t("ferry.byRoad");
+      else if (option.planned && app.boundFor) label.textContent = t("ferry.backTo", { name: app.boundFor });
       else label.textContent = option.route ? option.route.name : t("ride.offRoute");
       const towards = document.createElement("small");
       towards.textContent = below(option);
       // On a phone too: when the ferry leaves, and which of two roads of the same route this is.
       const namesakes = junction.options.filter(({ route }) => route && route === option.route);
-      towards.classList.toggle("junction-below", Boolean(option.ferry) || namesakes.length > 1);
+      towards.classList.toggle("junction-below", Boolean(option.ferry || option.around) || namesakes.length > 1);
       button.append(arrow, label, towards);
       button.addEventListener("click", () => chooseTurn(option));
       return button;
@@ -9205,9 +9231,12 @@ function updatePanels() {
   $("start-race").disabled = race.phase === "countdown" || race.phase === "running";
   // The server reserves the route for an event, so no race can start on it.
   const blocked = eventBlocksRace(event);
-  $("race-controls").hidden = blocked || app.trainer instanceof HeartRateTrainer;
-  $("race-blocked").hidden = !blocked;
-  $("race-blocked").textContent = blocked ? t("race.blocked", { kind: event.kind === "group_ride" ? t("race.kindGroupRide") : t("race.kindRace") }) : "";
+  // Nobody races for a ferry.
+  const crossing = Boolean(app.routes.get(lastRouteId())?.gaps.length);
+  $("race-controls").hidden = blocked || crossing || app.trainer instanceof HeartRateTrainer;
+  $("race-blocked").hidden = !blocked && !crossing;
+  if (blocked) $("race-blocked").textContent = t("race.blocked", { kind: event.kind === "group_ride" ? t("race.kindGroupRide") : t("race.kindRace") });
+  else $("race-blocked").textContent = crossing ? t("race.crossing") : "";
   renderRaceCall(race, me);
   renderVehicle(app.state.vehicle ?? null);
   renderJunction(race, me);
