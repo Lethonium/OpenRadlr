@@ -32,8 +32,8 @@ route recipes), so **bots should belong to the roads, not to the routes**.
 - A switch in the simulation (`bots_roam`), on for the Bay Islands. The main island follows if it feels good.
 
 ## What to expect
-A quick model of the real roads with 450 bots, not the simulation itself: the quietest road keeps 2 to 3 bots a kilometre, the way up The Climb about 14, the way down 5. Each route has 40 to 197 bots
-on its roads (75 each today). The short rounds get emptier (Forest Round 75 → 40), the long ones fuller (The Climb 75 → 149).
+Measured over four simulated hours with 459 bots: the quietest road keeps 3 to 4 bots a kilometre, the busiest 18. Each route has 29 to 196 bots on its roads (75 each
+before). The short rounds get emptier (Bay 75 → 29, Forest Round 75 → 56), the long ones fuller (The Climb 75 → 121, Island Hopping 75 → 196).
 
 ## Not in this version
 The main island, bots on the ferry or the plane, bots on roads no route rides that way, bots taking breaks, a riding buddy who follows a turn.
