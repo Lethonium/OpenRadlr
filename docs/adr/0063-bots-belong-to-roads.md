@@ -26,4 +26,7 @@ every new route would have brought its own crowd. We want many routes on the sam
 - Groups last as long as before: the gap between two riders of a route is now also measured over the junction, as their route may lead from one road to the other the long way round.
 - A tick with 459 bots takes 7.7 ms instead of 6.0 (of the 50 it has, on the development server): more bots share a route, and riders of one route are compared most closely.
 - Roads are ridden against the routes' direction by nobody, until a route does.
-- The view lets riders glide where two routes' lines meet (`view3d/turnGlide.js`).
+- On the islands everybody glides over where two routes' lines meet, also onto another stretch of the same route (`js/bay/rail.js`).
+  The main island's view still jumps; that has to change before bots roam there.
+- Where a route cuts the corner of a road, a bot on that corner stays on its own route until the two lines meet.
+- Bots that an event brings count towards the map's number, so a big event on one route thins out the others.

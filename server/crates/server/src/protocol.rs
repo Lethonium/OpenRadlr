@@ -2095,6 +2095,10 @@ mod tests {
         let mut shared = 0;
         for bot in riders.iter().filter(|r| r.is_bot) {
             let road = bot.road.as_ref().unwrap();
+            // Island Hopping cuts the corner there: see `a_bot_seen_on_my_route_is_where_it_really_is`.
+            if (road.edge.as_str(), road.dir) == ("forest-head", 1) {
+                continue;
+            }
             let on_mine = mine.walk().iter().any(|s| s.edge == road.edge && s.dir == road.dir);
             assert_eq!(
                 bot.route.as_deref() == Some("island-hopping"),

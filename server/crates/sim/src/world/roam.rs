@@ -11,6 +11,8 @@ use std::collections::{BTreeMap, VecDeque};
 /// they lie further apart than this, bots don't change from one to the other.
 const MAX_STEP_M: f64 = 5.0;
 
+/// A route whose part of a road is shorter or longer than the road by more than this leaves or joins it on the way.
+const CUT_M: f64 = 2.0;
 /// How far before a junction a bot picks its way.
 const PICK_M: f64 = 60.0;
 /// How likely a bot (or its whole group) goes the way of a human near it.
@@ -139,7 +141,20 @@ impl World {
         let step = self.steps[route].iter().position(|s| s.key == key)?;
         let walk = &self.routes[route].walk()[step];
         let length = self.routes[rider.route].walk()[at.step].length;
-        Some(walk.from + (at.offset / length).clamp(0.0, 1.0) * (walk.to - walk.from))
+        let span = walk.to - walk.from;
+        let along = walk.from + (at.offset / length).clamp(0.0, 1.0) * span;
+        if (span - length).abs() <= CUT_M {
+            return Some(along);
+        }
+        // `route` cuts a corner at one end of the road: count from whichever end fits.
+        let here = self.rider_xy(rider);
+        [walk.from + at.offset, walk.to - (length - at.offset)]
+            .into_iter()
+            .map(|place| place.clamp(walk.from, walk.to))
+            .map(|place| (distance(self.routes[route].position_at(place), here), place))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .filter(|&(off, _)| off <= MAX_STEP_M)
+            .map(|(_, place)| place)
     }
 
     /// The route and the place on it that a rider of route `viewer` is shown
@@ -217,6 +232,9 @@ impl World {
     /// Moves the free bots on the roads of `route` onto it, for a race: the
     /// nearest to its start line first, as many as a route has riders.
     pub(super) fn gather_bots(&mut self, route: RouteIndex) -> Vec<RiderId> {
+        if !self.has_bots(route) {
+            return Vec::new();
+        }
         let line = &self.routes[route];
         let mut near: Vec<(RiderId, f64)> = self
             .riders
@@ -964,5 +982,36 @@ mod tests {
         let around = surroundings_of(&world, id);
         assert!(around.passer.is_some_and(|p| p.human));
         assert!((around.human_m.unwrap() - 4.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_race_on_a_route_without_bots_asks_none() {
+        let mut world = quiet_world(1);
+        world.config.bot_race_share = 1.0;
+        world.config.target_riders = 8;
+        world.config.routes_without_bots = vec!["square".into()];
+        bot_at(&mut world, TRIANGLE, 400.0);
+        world.start_race_on(SQUARE, 1, None).unwrap();
+        assert_eq!(world.entrants(SQUARE).count(), 0);
+    }
+
+    #[test]
+    fn a_buddy_does_not_start_inside_a_bot_of_another_route() {
+        let mut world = quiet_world(1);
+        world.config.target_riders = 1;
+        let anna = world.join_human_on(SQUARE, "Anna", 70.0).unwrap();
+        place(&mut world, anna, 400.0, 0.0);
+        let lane = (world.rider(anna).unwrap().target_lane + 1) % 4;
+        let beside = bot_at(&mut world, TRIANGLE, 400.0);
+        let rider = world.riders.get_mut(&beside).unwrap();
+        (rider.lane, rider.target_lane) = (f64::from(lane), lane);
+        bot_at(&mut world, TRIANGLE, 1500.0);
+        let buddy = world.spawn_buddy(anna, "Gus Tailwind", None, 0).unwrap();
+        let buddy = world.rider(buddy).unwrap();
+        assert!(
+            buddy.target_lane != lane || (buddy.position - 400.0).abs() > 1.0,
+            "at {} in lane {lane}",
+            buddy.position
+        );
     }
 }

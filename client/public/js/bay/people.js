@@ -72,7 +72,8 @@ export class People {
       if (rider.id === myId) continue;
       const way = on(rider);
       const other = this.#other(`r${rider.id}`, "ride", rider, seen);
-      if (other.rail?.way !== way) other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
+      if (other.rail) other.rail.follow(way);
+      else other.rail = new Rail({ way, ground: groundOf(this.#world), crank: rider.id % 6 });
       Object.assign(other, { id: rider.id, bot: Boolean(rider.is_bot), app: rider.app });
       other.rail.tell({ s: (rider.distance * way.length) / (lengths[rider.route] ?? this.#lengths[rider.route] ?? way.length), lane: rider.lane, speed: rider.speed, power: rider.power });
     }

@@ -312,6 +312,34 @@ pub(crate) mod tests {
         }
     }
 
+    /// One route may cut a corner of a road the other rides to its end.
+    #[test]
+    fn a_bot_seen_on_my_route_is_where_it_really_is() {
+        let world = bay_islands(200);
+        let (mut seen, mut on_the_cut_road) = (0, 0);
+        for route in 0..world.routes().len() {
+            for bot in world.riders() {
+                let Some((on, place)) = world.seen_on(route, bot).filter(|&(on, _)| on != bot.route) else {
+                    continue;
+                };
+                let (x, y) = world.route(on).position_at(place);
+                let (bx, by) = world.rider_xy(bot);
+                let road = world.road_of(bot).unwrap();
+                let off = (x - bx).hypot(y - by);
+                assert!(
+                    off < 5.0,
+                    "{} {} on {}: {off:.1} m off",
+                    road.edge,
+                    road.dir,
+                    world.route(on).id()
+                );
+                seen += 1;
+                on_the_cut_road += usize::from((road.edge, road.dir) == ("forest-head", 1));
+            }
+        }
+        assert!(seen > 100 && on_the_cut_road > 3, "{seen} {on_the_cut_road}");
+    }
+
     #[test]
     fn bots_leave_out_the_turn_where_two_lines_lie_far_apart() {
         let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");

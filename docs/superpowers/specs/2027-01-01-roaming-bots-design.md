@@ -28,7 +28,7 @@ route recipes), so **bots should belong to the roads, not to the routes**.
 - **Company** stays: six bots around each human, drawn from the whole map, whatever route they are on.
 - **Races started by hand** ask the bots on that route's roads, `OPENRADLR_TARGET_RIDERS` of them at most.
 - **What the server tells me:** a bot on a road of my route is sent as being on my route. So the riders' list, the counter and the gaps are right without a change in the apps.
-- **The turn itself:** two routes' lines lie up to 4 m apart at a junction. The 3D view lets a rider glide over instead of jumping. That also helps when people turn.
+- **The turn itself:** two routes' lines lie up to 4 m apart at a junction. On the islands a rider glides over instead of jumping. That also helps when people turn.
 - A switch in the simulation (`bots_roam`), on for the Bay Islands. The main island follows if it feels good.
 
 ## What to expect

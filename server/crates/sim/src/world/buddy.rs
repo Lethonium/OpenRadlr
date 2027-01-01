@@ -94,10 +94,10 @@ impl World {
             let at = road.wrap(position - back);
             let occupied = self.riders().any(|other| {
                 other.id != replace
-                    && other.route == route
-                    && other.off_route.is_none()
                     && self.config.draft.same_lane(other.lane, f64::from(lane))
-                    && road.loop_distance(at, other.position) < self.config.spacing.min_gap
+                    && self
+                        .place_on(route, other)
+                        .is_some_and(|place| road.loop_distance(at, place) < self.config.spacing.min_gap)
             });
             (!occupied).then_some((lane, at))
         })?;

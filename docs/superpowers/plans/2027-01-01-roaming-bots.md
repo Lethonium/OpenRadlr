@@ -180,6 +180,8 @@ In `map_file.rs`, with the six real routes and the real network:
 
 ### Task 6: Glide over where two lines meet
 
+> Done differently after the review: the islands are drawn by `js/bay`, not `view3d`, so the glide went into `js/bay/rail.js` and `people.js`; `turnGlide.js` was removed.
+
 **Files:**
 - Create: `client/public/js/view3d/turnGlide.js`; Modify: `view3d.js` (where `#onRoute` and `#onRoad` have placed the riders); `node preload.mjs`
 - Test: `client/test/turnGlide.test.js`

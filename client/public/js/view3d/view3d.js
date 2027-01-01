@@ -33,7 +33,6 @@ import { sceneOf } from "./worldScene.js";
 import { GoalFrames } from "./goalFrames.js";
 import { resolveBiome } from "./biomes/index.js";
 import { LabelVisibility, labelLook } from "./labels.js";
-import { TurnGlide } from "./turnGlide.js";
 import { WHEEL_GAP, wheelGaps } from "./wheelGaps.js";
 import { formatWheelGap } from "../util/format.js";
 import { groundHeight, labelInSight, plotBoxes } from "./labelSight.js";
@@ -261,7 +260,6 @@ const STUDIO_NEAR_HIDE = 1.2;
 export class View3D {
   /** Each road rider's eased lean into bends. */
   #leans = new LeanEaser();
-  #turnGlide = new TurnGlide();
   /** The workout's side-view box (see `workoutMode`), null while riding. */
   sideView = null;
   /** The world's objects still to send to the GPU ahead of the camera (`#preload`). */
@@ -796,8 +794,7 @@ export class View3D {
     const gymSpots = this.#gymSpots(onRoads);
     const placed = onRoads.map((p) => {
       const at = gymSpots.get(p.rider.id);
-      // The camera rides my line, and a vehicle's seats keep together: both change lines at once.
-      if (!at) return p.rider.id === myId || p.rider.vehicle ? p : this.#turnGlide.place(p, timeS);
+      if (!at) return p;
       const facing = [-Math.sin(at.spot.yaw), 0, -Math.cos(at.spot.yaw)];
       return { ...p, position: at.spot.position, forward: facing, gym: at };
     });
@@ -865,9 +862,7 @@ export class View3D {
 
     // Seated riders are drawn through their vehicle, once per vehicle, by the world scene's rider layer.
     const vehicles = [];
-    const onTheRoad = new Set(roadRiders.map((r) => r.id));
-    this.#leans.forget(onTheRoad);
-    this.#turnGlide.forget(onTheRoad);
+    this.#leans.forget(new Set(roadRiders.map((r) => r.id)));
     for (const vehicle of placedVehicles(placed)) {
       const { position, forward } = vehicle.at;
       const fromCamera = Math.hypot(position[0] - this.camera.eye[0], position[2] - this.camera.eye[2]);
