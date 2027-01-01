@@ -3,9 +3,14 @@
 use futures_util::{SinkExt, StreamExt};
 use openradlr_server::app;
 use openradlr_server::config::{Config, EventsSetting};
+use openradlr_server::map_file::load_maps;
+use openradlr_server::route_file::RouteFile;
+use openradlr_sim::ferry::ROUND_S;
+use openradlr_sim::rng::SplitMix64;
+use openradlr_sim::world::{RiderId, SimConfig, World};
 use serde_json::Value;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
@@ -129,4 +134,173 @@ async fn no_event_runs_on_it() {
     std::fs::remove_file(file).unwrap();
     let (there, all) = on_the_tour(&info);
     assert!(there == 0 && all > 0, "the other event still runs: {there} of {all}");
+}
+
+/// The islands with the tour among their routes, without bots.
+struct Islands {
+    world: World,
+    clock_s: f64,
+}
+
+const DT: f64 = 0.1;
+const HARBOUR_PIER: &str = "beach-ferry:beach-harbour";
+const JETTY_PIER: &str = "beach-ferry:bay-jetty";
+
+impl Islands {
+    fn new() -> Self {
+        let dir = Path::new(ROUTES_DIR);
+        let (maps, _) = load_maps(&dir.join("maps"));
+        let ids = [
+            "bay",
+            "the-climb",
+            "over-the-bridge",
+            "forest-round",
+            "beach-round",
+            "island-hopping",
+            TOUR,
+        ];
+        let routes = ids.map(|id| {
+            RouteFile::load(&dir.join(format!("{id}.json")))
+                .unwrap()
+                .to_route()
+                .unwrap()
+        });
+        let config = SimConfig {
+            target_riders: 0,
+            ..SimConfig::default()
+        };
+        let network = maps.network("bay-island").map(|n| (*n).clone());
+        let mut world = World::with_network(routes.to_vec(), network, config, Box::new(SplitMix64::new(3)));
+        world.set_ferry_time(0.0);
+        Self { world, clock_s: 0.0 }
+    }
+
+    /// A rider on the tour, so many metres into it.
+    fn join(&mut self, at: f64) -> RiderId {
+        let id = self
+            .world
+            .join_human_on(self.world.route_index(TOUR).unwrap(), "Me", 75.0)
+            .unwrap();
+        self.world.allow_ferry(id);
+        self.world.place_at(id, at);
+        id
+    }
+
+    /// How far into the tour the ferry sails.
+    fn ferry_at(&self) -> f64 {
+        self.world.route(self.world.route_index(TOUR).unwrap()).gaps()[0].0
+    }
+
+    fn tick(&mut self, id: RiderId) {
+        self.world.set_telemetry(id, 300.0, None).unwrap();
+        self.world.tick(DT);
+        self.clock_s += DT;
+        self.world.set_ferry_time(self.clock_s.rem_euclid(ROUND_S));
+    }
+
+    fn road(&self, id: RiderId) -> (String, i8) {
+        let at = self.world.road_of(self.world.rider(id).unwrap()).unwrap();
+        (at.edge.to_owned(), at.dir)
+    }
+
+    fn next(&self, id: RiderId) -> (String, i8) {
+        let (edge, dir) = self.world.next_road_of(self.world.rider(id).unwrap()).unwrap();
+        (edge.to_owned(), dir)
+    }
+
+    /// Rides so many roads on and returns them; each must be the one that was announced, without a jump.
+    fn ride(&mut self, id: RiderId, roads: usize) -> Vec<(String, i8)> {
+        let mut ridden = vec![self.road(id)];
+        let mut before = (self.world.rider_xy(self.world.rider(id).unwrap()), self.next(id));
+        for _ in 0..(3.0 * 3600.0 / DT) as usize {
+            self.tick(id);
+            let rider = self.world.rider(id).unwrap();
+            let (at, ferry) = (self.world.rider_xy(rider), rider.ferry);
+            let now = self.road(id);
+            if ferry.is_none() {
+                let step = (at.0 - before.0 .0).hypot(at.1 - before.0 .1);
+                assert!(step < 4.0, "{step:.1} m at once on {now:?}");
+            }
+            if now != *ridden.last().unwrap() {
+                // The boat isn't announced: one waits for it at the pier's end.
+                assert!(
+                    now == before.1 || now == (JETTY_PIER.into(), -1),
+                    "{now:?}, not {:?}",
+                    before.1
+                );
+                ridden.push(now);
+                if ridden.len() == roads + 1 {
+                    return ridden;
+                }
+            }
+            before = (at, self.next(id));
+        }
+        panic!("only {ridden:?}");
+    }
+}
+
+#[test]
+fn the_grand_tour_is_ridden_road_by_road_with_one_ferry() {
+    let mut islands = Islands::new();
+    let me = islands.join(0.0);
+    let tour = islands.world.route(islands.world.route_index(TOUR).unwrap()).clone();
+    let mut expected: Vec<(String, i8)> = Vec::new();
+    for (step, road) in tour.walk().iter().enumerate() {
+        expected.push((road.edge.clone(), road.dir));
+        if tour.gap_after(step).is_some() {
+            expected.extend([(HARBOUR_PIER.into(), 1), (JETTY_PIER.into(), -1)]);
+        }
+    }
+    expected.push(expected[0].clone());
+    assert_eq!(islands.ride(me, expected.len() - 1), expected);
+    let rider = islands.world.rider(me).unwrap();
+    assert_eq!(rider.route, islands.world.route_index(TOUR).unwrap());
+    let off = (rider.odometer - tour.length()).abs() / tour.length();
+    assert!(off < 0.01, "{} of {} m", rider.odometer, tour.length());
+}
+
+#[test]
+fn who_takes_the_road_is_led_round_to_the_far_side() {
+    let mut islands = Islands::new();
+    let (ferry_at, around) = (
+        islands.ferry_at(),
+        [
+            ("beach-west", -1),
+            ("stone-bridges", -1),
+            ("forest-head", -1),
+            ("forest-north", -1),
+            ("timber-bridge", -1),
+            ("bay-south", -1),
+            ("bay-shore", 1),
+        ],
+    );
+    let me = islands.join(ferry_at - 50.0);
+    islands.world.choose_turn(me, Some("beach-west")).unwrap();
+    let ridden = islands.ride(me, around.len());
+    assert_eq!(ridden[1..], around.map(|(edge, dir)| (edge.to_owned(), dir)));
+    let rider = islands.world.rider(me).unwrap();
+    assert_eq!(
+        (rider.route, rider.bound),
+        (islands.world.route_index(TOUR).unwrap(), None)
+    );
+    assert!(
+        (ferry_at..ferry_at + 5.0).contains(&rider.position),
+        "{}",
+        rider.position
+    );
+    assert!((3650.0..3950.0).contains(&rider.odometer), "{}", rider.odometer);
+}
+
+#[test]
+fn who_turns_off_on_the_way_round_has_left_the_route() {
+    let mut islands = Islands::new();
+    let me = islands.join(islands.ferry_at() - 50.0);
+    islands.world.choose_turn(me, Some("beach-west")).unwrap();
+    islands.ride(me, 2);
+    assert_eq!(islands.next(me), ("forest-head".into(), -1));
+    islands.world.choose_turn(me, Some("forest-east")).unwrap();
+    islands.ride(me, 1);
+    let rider = islands.world.rider(me).unwrap();
+    assert_eq!(rider.bound, None);
+    assert_ne!(rider.route, islands.world.route_index(TOUR).unwrap());
 }

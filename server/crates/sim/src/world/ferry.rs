@@ -1,6 +1,6 @@
 //! Riders on the ferry (#337): waiting at a pier's end, on board, and ashore again.
 
-use super::{Controller, OffRoute, Rider, RiderId, Roads, World, WorldError};
+use super::{OffRoute, Rider, RiderId, Roads, World, WorldError};
 use crate::ferry::{boat_at, Whereabouts, BOATS, EVERY_S, ROUND_S};
 use std::collections::BTreeMap;
 
@@ -80,7 +80,7 @@ impl World {
     }
 
     pub(super) fn takes_ferry(&self, rider: &Rider) -> bool {
-        rider.may_ferry && matches!(rider.controller, Controller::Human { .. }) && !self.is_seated(rider.id)
+        self.roads().takes_ferry(rider)
     }
 
     /// Seconds into the ferries' round, on a map that has any.
@@ -220,7 +220,8 @@ impl Roads<'_> {
         let (Some(network), Some((key, at))) = (self.network, self.current(rider)) else {
             return false;
         };
-        let Some((next, shared)) = network.corner(key, rider.turn) else {
+        let next = rider.turn.or_else(|| self.default_next(rider, key));
+        let Some((next, shared)) = next.and_then(|next| network.corner(key, next)) else {
             return false;
         };
         let left = self.length(rider, key) - shared - at;
@@ -228,9 +229,12 @@ impl Roads<'_> {
         if left < 0.0 || advance < left {
             return false;
         }
+        let route = &self.routes[rider.route];
+        let on_route = rider.off_route.is_none();
+        let from = route.edge_at(rider.position).filter(|_| on_route).map(|at| at.step);
         rider.turn = None;
         rider.position += advance;
-        self.enter(rider, next, shared + advance - left);
+        self.enter(rider, next, shared + advance - left, from);
         true
     }
 }
@@ -238,7 +242,7 @@ impl Roads<'_> {
 #[cfg(test)]
 mod tests {
     use crate::ferry::{EndSpec, FerrySpec, CROSSING_S};
-    use crate::route::Point;
+    use crate::route::{Gap, Point, Route, RouteSpec, WalkStep};
     use crate::vehicle::VehicleKind;
     use crate::world::tests::{junction_world, junction_world_over, place, ride, DT};
     use crate::world::{RiderId, SimConfig, World, WorldError};
@@ -252,6 +256,80 @@ mod tests {
 
     /// The same with piers that go so many metres down to the water.
     fn ferry_world_down(drop: f64) -> World {
+        ferry_world_with(drop, vec![])
+    }
+
+    /// The route number of the first extra route.
+    const TOUR: usize = 2;
+
+    fn route(id: &str, points: &[(f64, f64)], walk: &[(&str, i8)], gaps: Vec<Gap>) -> Route {
+        let mut at = 0.0;
+        let spec = RouteSpec {
+            id: id.into(),
+            name: id.into(),
+            lanes: 4,
+            seed: 1,
+            points: points.iter().map(|&(x, y)| Point::new(x, y, 0.0)).collect(),
+            markers: vec![],
+            walk: walk
+                .iter()
+                .map(|&(edge, dir)| {
+                    let length = if edge == "bd" { 1000.0 * 2f64.sqrt() } else { 1000.0 };
+                    at += length;
+                    WalkStep {
+                        edge: edge.into(),
+                        dir,
+                        from: at - length,
+                        to: at,
+                        length,
+                    }
+                })
+                .collect(),
+            gaps,
+        };
+        Route::new(spec).unwrap()
+    }
+
+    /// From a to b, by ferry to d, and back over c and b: 4 km, by road along b-d.
+    fn tour() -> Route {
+        let gap = Gap {
+            point: 1,
+            ferry: "boat".into(),
+            around: vec![("bd".into(), 1)],
+        };
+        route(
+            "tour",
+            &[
+                (0.0, 0.0),
+                (1000.0, 0.0),
+                (0.0, 1000.0),
+                (1000.0, 1000.0),
+                (1000.0, 0.0),
+            ],
+            &[("ab", 1), ("cd", -1), ("bc", -1), ("ab", -1)],
+            vec![gap],
+        )
+    }
+
+    fn tour_world() -> World {
+        ferry_world_with(0.0, vec![tour()])
+    }
+
+    /// A rider on the tour, 10 m before its ferry.
+    fn on_tour(world: &mut World, name: &str) -> RiderId {
+        let id = world.join_human_on(TOUR, name, 75.0).unwrap();
+        world.allow_ferry(id);
+        place(world, id, 990.0, 8.0);
+        id
+    }
+
+    /// Next road, as the app is told.
+    fn next(world: &World, id: RiderId) -> (String, i8) {
+        let (edge, dir) = world.next_road_of(world.rider(id).unwrap()).unwrap();
+        (edge.to_owned(), dir)
+    }
+
+    fn ferry_world_with(drop: f64, extra: Vec<Route>) -> World {
         let end = |place: &str, onto: &str, (x, y): (f64, f64), seawards: f64| EndSpec {
             place: place.into(),
             onto: onto.into(),
@@ -272,7 +350,7 @@ mod tests {
         };
         let mut world = junction_world_over(
             |network| network.with_ferries(vec![spec]).unwrap(),
-            vec![],
+            extra,
             SimConfig {
                 target_riders: 0,
                 race_countdown_s: 5.0,
@@ -630,6 +708,123 @@ mod tests {
         world.set_ferry_time(299.9);
         assert_eq!(boat(&world, me), None);
         assert!(!world.rider(me).unwrap().ferry.unwrap().ashore);
+    }
+
+    #[test]
+    fn at_the_gap_the_ferry_is_the_way_without_a_pick() {
+        let mut world = tour_world();
+        let me = on_tour(&mut world, "Me");
+        assert_eq!(next(&world, me), ("boat:b".into(), 1));
+        ride(&mut world, 20.0, &[(me, 200.0)]);
+        assert_eq!(world.rider(me).unwrap().ferry.map(|f| f.side), Some(0), "waits");
+    }
+
+    #[test]
+    fn after_landing_one_is_on_the_route_behind_the_gap() {
+        let mut world = tour_world();
+        let me = on_tour(&mut world, "Me");
+        ride(&mut world, 20.0, &[(me, 200.0)]);
+        world.set_ferry_time(300.05);
+        world.set_ferry_time(505.0);
+        assert_eq!(next(&world, me), ("cd".into(), -1), "not the way the pier leads");
+        while road(&world, me).0 != "cd" {
+            ride(&mut world, DT, &[(me, 200.0)]);
+        }
+        let into = road(&world, me).2;
+        ride(&mut world, 3.0, &[(me, 200.0)]);
+        let rider = world.rider(me).unwrap();
+        assert!(into < 1.0 && (rider.route, rider.off_route) == (TOUR, None));
+        assert!((1000.0..1040.0).contains(&rider.position), "{}", rider.position);
+        assert_eq!(next(&world, me), ("bc".into(), -1));
+    }
+
+    #[test]
+    fn the_pick_can_change_until_the_turn() {
+        let mut world = tour_world();
+        let me = on_tour(&mut world, "Me");
+        for (pick, told) in [("bd", ("bd", 1)), ("boat:b", ("boat:b", 1)), ("bd", ("bd", 1))] {
+            world.choose_turn(me, Some(pick)).unwrap();
+            assert_eq!(next(&world, me), (told.0.into(), told.1));
+        }
+        ride(&mut world, 5.0, &[(me, 200.0)]);
+        assert_eq!(road(&world, me).0, "bd");
+    }
+
+    #[test]
+    fn who_gives_up_waiting_on_the_pier_goes_round_by_road() {
+        let mut world = tour_world();
+        let me = on_tour(&mut world, "Me");
+        ride(&mut world, 20.0, &[(me, 200.0)]);
+        world.unpark(me).unwrap();
+        assert_eq!(next(&world, me), ("bd".into(), 1));
+        ride(&mut world, 300.0, &[(me, 200.0)]);
+        assert_eq!(world.rider(me).unwrap().route, TOUR);
+        assert!(world.rider(me).unwrap().position > 1000.0, "behind the ferry");
+    }
+
+    #[test]
+    fn who_may_not_take_the_ferry_goes_round_by_road() {
+        let mut world = tour_world();
+        let me = on_tour(&mut world, "Me");
+        world
+            .create_vehicle(me, VehicleKind::Tandem, false, &|_| false)
+            .unwrap();
+        assert_eq!(next(&world, me), ("bd".into(), 1));
+        ride(&mut world, 10.0, &[(me, 200.0)]);
+        assert_eq!(road(&world, me).0, "bd");
+    }
+
+    #[test]
+    fn a_rider_back_on_an_own_road_goes_on_at_the_next_time_it_is_ridden() {
+        let (a, b, c, d) = ((0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0));
+        let twice = route(
+            "twice",
+            &[a, b, d, a, b, c, d, b, c, d],
+            &[
+                ("ab", 1),
+                ("bd", 1),
+                ("da", 1),
+                ("ab", 1),
+                ("bc", 1),
+                ("cd", 1),
+                ("bd", -1),
+                ("bc", 1),
+                ("cd", 1),
+                ("da", 1),
+            ],
+            vec![],
+        );
+        let second = (twice.walk()[5].to, twice.walk()[9].from);
+        let mut world = ferry_world_with(0.0, vec![twice]);
+        let me = world.join_human_on(TOUR, "Me", 75.0).unwrap();
+        place(&mut world, me, second.0 - 5.0, 8.0);
+        world.choose_turn(me, Some("da")).unwrap();
+        ride(&mut world, 2.0, &[(me, 200.0)]);
+        let position = world.rider(me).unwrap().position;
+        assert!((second.1..second.1 + 30.0).contains(&position), "{position}");
+    }
+
+    #[test]
+    fn nobody_is_put_on_a_route_with_a_crossing_by_turning() {
+        let mut world = tour_world();
+        let me = world.join_human_on(1, "Me", 75.0).unwrap();
+        place(&mut world, me, 1000.0 + 1000.0 * 2f64.sqrt() - 5.0, 8.0);
+        world.choose_turn(me, Some("cd")).unwrap();
+        ride(&mut world, 2.0, &[(me, 200.0)]);
+        assert_eq!(road(&world, me).0, "cd");
+        let rider = world.rider(me).unwrap();
+        assert!(rider.route == 1 && rider.off_route.is_some(), "on the road only");
+    }
+
+    #[test]
+    fn a_race_on_the_way_round_is_ridden_to_its_end() {
+        let mut world = tour_world();
+        let me = on_tour(&mut world, "Me");
+        world.choose_turn(me, Some("bd")).unwrap();
+        ride(&mut world, 5.0, &[(me, 200.0)]);
+        assert_eq!(next(&world, me), ("cd".into(), -1));
+        world.start_race(1, Some(me)).unwrap();
+        assert_eq!(next(&world, me), ("da".into(), 1), "the triangle's");
     }
 
     #[test]

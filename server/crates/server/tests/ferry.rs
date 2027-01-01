@@ -106,11 +106,15 @@ impl Inbox {
 
 /// Joins shortly before the jetty; returns the resume token too.
 fn join(game: &mut GameCore, name: &str) -> (RiderId, String, Inbox) {
+    join_on(game, name, "bay", before_the_jetty())
+}
+
+fn join_on(game: &mut GameCore, name: &str, route: &str, at: f64) -> (RiderId, String, Inbox) {
     let inbox = Inbox::default();
-    let start = Some(RideStart::Resume(before_the_jetty()));
+    let start = Some(RideStart::Resume(at));
     let sink = Box::new(inbox.clone());
     let joined = game
-        .join_at(name, 75.0, None, None, Some("bay"), None, start, sink)
+        .join_at(name, 75.0, None, None, Some(route), None, start, sink)
         .unwrap();
     let token = inbox.last("joined").unwrap()["resume_token"]
         .as_str()
@@ -198,6 +202,50 @@ fn who_reconnects_at_sea_is_still_on_board() {
     let joined = game.reattach(&token, Box::new(again.clone())).unwrap();
     assert_eq!(joined.rider_id, anna);
     assert!(again.rider(anna).unwrap()["ferry"]["boat"].is_u64());
+}
+
+/// A game with the Grand Tour, and how far into it its ferry sails.
+fn tour() -> (GameCore, f64) {
+    set_round(210.0);
+    let at = route("grand-tour").to_route().unwrap().gaps()[0].0;
+    (game_on("bay-island", "grand-tour"), at)
+}
+
+#[test]
+fn the_own_road_says_where_the_way_leads_back_to() {
+    let (mut game, ferry_at) = tour();
+    let (anna, _, inbox) = join_on(&mut game, "Anna", "grand-tour", ferry_at - 40.0);
+    let (_, _, ben) = join_on(&mut game, "Ben", "grand-tour", ferry_at - 60.0);
+    pass(&mut game, 0.5);
+    assert!(inbox.rider(anna).unwrap()["road"].get("bound").is_none(), "still on it");
+    to_the_pier(&mut game, anna, &inbox);
+    assert_eq!(inbox.rider(anna).unwrap()["road"]["bound"], "grand-tour");
+    assert!(
+        ben.rider(anna).unwrap()["road"].get("bound").is_none(),
+        "nobody else's business"
+    );
+}
+
+#[test]
+fn a_reconnected_rider_lands_on_the_route_too() {
+    let (mut game, ferry_at) = tour();
+    let (anna, token, inbox) = join_on(&mut game, "Anna", "grand-tour", ferry_at - 40.0);
+    to_the_pier(&mut game, anna, &inbox);
+    at_round(&mut game, 299.9);
+    at_round(&mut game, 300.1);
+    game.detach(anna);
+    at_round(&mut game, 330.0);
+    let again = Inbox::default();
+    game.reattach(&token, Box::new(again.clone())).unwrap();
+    at_round(&mut game, 300.1 + CROSSING_S);
+    for _ in 0..60 {
+        game.telemetry(anna, 200.0, None);
+        pass(&mut game, 0.5);
+    }
+    let me = again.rider(anna).unwrap();
+    let distance = me["distance"].as_f64().unwrap();
+    assert_eq!(me["route"], "grand-tour");
+    assert!((ferry_at..ferry_at + 300.0).contains(&distance), "{me}");
 }
 
 #[test]

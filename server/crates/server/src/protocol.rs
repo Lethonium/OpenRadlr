@@ -891,6 +891,10 @@ pub struct RoadState {
     /// The road the rider takes at the next junction.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next: Option<NextRoad>,
+    /// The id of the route that the viewer's way leads back to, while they cross a gap in it by ferry or go
+    /// round by road; only on their own road.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bound: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -1271,6 +1275,9 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
                 edge: edge.to_owned(),
                 dir,
             }),
+            bound: (viewer == Some(r.id))
+                .then(|| world.bound_for(r).map(str::to_owned))
+                .flatten(),
         }),
         lap,
         category: r.race_wave.map(|w| w.category.letter()),

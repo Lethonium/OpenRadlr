@@ -234,20 +234,16 @@ impl Network {
         Some((pier.edge, 1))
     }
 
-    /// Where a pier runs along the road it leads back to, riders turn before they reach the place: from
-    /// `key`, with `turn` picked, onto the returned road and as many metres into it. They leave `key`
+    /// Where a pier runs along the road it leads back to, riders turn before they reach the place: on their
+    /// way from `key` onto `next`, onto that road and as many metres into it as returned. They leave `key`
     /// that many metres before its end.
-    pub fn corner(&self, key: RoadKey, turn: Option<RoadKey>) -> Option<(RoadKey, f64)> {
-        let pier = self
-            .piers
-            .iter()
-            .find(|p| p.shared > 0.0 && (p.edge == key.0 || turn == Some((p.edge, 1))))?;
-        let next = match turn {
-            None if key == (pier.edge, -1) => pier.onto,
-            Some(_) if key == (pier.onto.0, -pier.onto.1) => (pier.edge, 1),
-            _ => return None,
+    pub fn corner(&self, key: RoadKey, next: RoadKey) -> Option<(RoadKey, f64)> {
+        let turns = |p: &&Pier| {
+            let ashore = (key, next) == ((p.edge, -1), p.onto);
+            let out = (key, next) == ((p.onto.0, -p.onto.1), (p.edge, 1));
+            p.shared > 0.0 && (ashore || out)
         };
-        Some((next, pier.shared))
+        self.piers.iter().find(turns).map(|pier| (next, pier.shared))
     }
 
     /// The ferry and its side whose pier the road `index` is.
@@ -503,15 +499,11 @@ pub(crate) mod tests {
         let net = crossroads().with_ferries(vec![spec]).unwrap();
         let id = |name| net.edge_index(name).unwrap();
         let (left, pier) = (id("left"), id("boat:n"));
-        assert_eq!(net.corner((left, 1), Some((pier, 1))), Some(((pier, 1), 20.0)));
-        assert_eq!(net.corner((pier, -1), None), Some(((left, -1), 20.0)));
-        assert_eq!(net.corner((left, 1), None), None, "nobody turns without picking it");
-        assert_eq!(net.corner((pier, 1), None), None);
-        assert_eq!(
-            net.corner((id("in"), 1), Some((id("boat:j"), 1))),
-            None,
-            "shares no road"
-        );
+        assert_eq!(net.corner((left, 1), (pier, 1)), Some(((pier, 1), 20.0)));
+        assert_eq!(net.corner((pier, -1), (left, -1)), Some(((left, -1), 20.0)));
+        assert_eq!(net.corner((left, 1), (id("in"), -1)), None, "past the pier");
+        assert_eq!(net.corner((pier, -1), (id("in"), -1)), None, "another road");
+        assert_eq!(net.corner((id("in"), 1), (id("boat:j"), 1)), None, "shares no road");
         assert!(matches!(
             crossroads().with_ferries(vec![FerrySpec {
                 ends: [

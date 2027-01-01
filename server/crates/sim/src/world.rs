@@ -36,10 +36,12 @@ use roam::Pool;
 pub use roam::Ridden;
 
 mod buddy;
+mod crossing;
 mod ferry;
 mod roam;
 mod vehicles;
 
+pub use crossing::Bound;
 pub use ferry::FerryRide;
 
 pub type RiderId = u32;
@@ -183,6 +185,8 @@ pub struct Rider {
     pub off_route: Option<OffRoute>,
     /// The road picked for the next junction, if not the default.
     pub turn: Option<RoadKey>,
+    /// On the way across a gap of their route, by ferry or round by road: where it leads back to.
+    pub bound: Option<Bound>,
     /// A human's riding level in W/kg; `None` for bots (and until set).
     pub level_wkg: Option<f64>,
     /// Riding in a group ride (bots then ride a steady pace; no despawning).
@@ -419,6 +423,8 @@ pub struct World {
     road_names: Vec<String>,
     /// Per route, its walk's steps with interned roads (empty off the network).
     steps: Vec<Vec<Step>>,
+    /// Per route, the ferries that are part of it.
+    crossings: Vec<Vec<crossing::Crossing>>,
     /// The roads the bots roam, where they do ([`SimConfig::bots_roam`]).
     ridden: Option<Ridden>,
     ways: BTreeMap<RiderId, roam::Way>,
@@ -500,6 +506,14 @@ impl World {
             .as_ref()
             .filter(|_| config.bots_roam)
             .map(|network| Ridden::new(network, &routes, &steps, &has_bots));
+        let crossings = routes
+            .iter()
+            .zip(&steps)
+            .map(|(route, steps)| {
+                let network = network.as_ref();
+                network.map_or_else(Vec::new, |network| crossing::Crossing::all(route, steps, network))
+            })
+            .collect();
         let races = routes
             .iter()
             .map(|_| RouteRace {
@@ -513,6 +527,7 @@ impl World {
             network,
             road_names,
             steps,
+            crossings,
             ridden,
             ways: BTreeMap::new(),
             config,
@@ -614,6 +629,8 @@ impl World {
             steps: &self.steps,
             network: self.network.as_ref(),
             ferry_round_s: self.ferry_round_s,
+            crossings: &self.crossings,
+            seat_of: &self.seat_of,
         }
     }
 
@@ -635,6 +652,11 @@ impl World {
         let (key, _) = roads.current(rider)?;
         let next = rider.turn.or_else(|| roads.default_next(rider, key))?;
         Some((&self.road_names[next.0 as usize], next.1))
+    }
+
+    /// The id of the route a rider's way leads back to, while they cross a gap in it by ferry or go round by road.
+    pub fn bound_for(&self, rider: &Rider) -> Option<&str> {
+        rider.bound.map(|bound| self.routes[bound.route].id())
     }
 
     /// Picks the road to take at the next junction (`None`: the default, i.e.
@@ -802,6 +824,7 @@ impl World {
                 rest: None,
                 ferry: None,
                 may_ferry: false,
+                bound: None,
                 workout: false,
                 boxed_s: 0.0,
                 pass_urge: 0.0,
@@ -902,7 +925,7 @@ impl World {
             state.entrants.insert(id);
             // Entrants ride the route: a picked turn is dropped.
             if let Some(rider) = self.riders.get_mut(&id) {
-                rider.turn = None;
+                (rider.turn, rider.bound) = (None, None);
                 rider.parked = false;
                 rider.rest = None;
             }
@@ -1017,7 +1040,7 @@ impl World {
             return Err(WorldError::Race(RaceError::NotOpen));
         }
         state.entrants.insert(id);
-        rider.turn = None;
+        (rider.turn, rider.bound) = (None, None);
         rider.parked = false;
         rider.rest = None;
         Ok(())
@@ -1097,6 +1120,8 @@ impl World {
             steps: &self.steps,
             network: self.network.as_ref(),
             ferry_round_s: self.ferry_round_s,
+            crossings: &self.crossings,
+            seat_of: &self.seat_of,
         };
         let field = Field {
             routes: &self.routes,
@@ -1514,7 +1539,7 @@ impl World {
         let starts = wave_starts(&waves.values().copied().collect());
         for id in &valid {
             if let Some(rider) = self.riders.get_mut(id) {
-                rider.turn = None;
+                (rider.turn, rider.bound) = (None, None);
                 rider.race_wave = waves.get(id).map(|&category| RaceWave {
                     category,
                     starts_at_s: starts[&category],
@@ -1573,7 +1598,7 @@ impl World {
             rider.turns_locked = locked;
             if locked {
                 rider.fetch_from_ferry();
-                rider.turn = None;
+                (rider.turn, rider.bound) = (None, None);
                 rider.parked = rider.workout;
                 rider.rest = None;
             }
@@ -1966,6 +1991,7 @@ impl World {
                 rest: None,
                 ferry: None,
                 may_ferry: false,
+                bound: None,
                 workout: false,
                 boxed_s: 0.0,
                 pass_urge: 0.0,
@@ -2108,6 +2134,9 @@ struct Roads<'a> {
     steps: &'a [Vec<Step>],
     network: Option<&'a Network>,
     ferry_round_s: Option<f64>,
+    crossings: &'a [Vec<crossing::Crossing>],
+    /// Who sits in a vehicle.
+    seat_of: &'a BTreeMap<RiderId, VehicleId>,
 }
 
 impl Roads<'_> {
@@ -2130,14 +2159,18 @@ impl Roads<'_> {
         }
     }
 
-    /// The road after `key` without a pick: the route's next, straight on off it.
+    /// The road after `key` without a pick: the route's next (at a gap in it, the way across), straight on off it.
     fn default_next(&self, rider: &Rider, key: RoadKey) -> Option<RoadKey> {
+        if let Some(next) = self.way_back(rider, key) {
+            return Some(next);
+        }
         if rider.off_route.is_some() {
             return self.network.map(|network| network.straight_on(key));
         }
         let steps = &self.steps[rider.route];
         let at = self.routes[rider.route].edge_at(rider.position)?;
-        Some(steps[(at.step + 1) % steps.len()].key)
+        self.way_across(rider, at.step)
+            .or(Some(steps[(at.step + 1) % steps.len()].key))
     }
 
     fn xy(&self, rider: &Rider) -> (f64, f64) {
@@ -2178,36 +2211,54 @@ impl Roads<'_> {
             rider.off_route = Some(off);
             let length = network.edge(off.road.0).length();
             if off.offset >= length {
-                let next = rider.turn.take().unwrap_or_else(|| network.straight_on(off.road));
-                self.enter(rider, next, off.offset - length);
+                let next = rider.turn.take().or_else(|| self.default_next(rider, off.road));
+                let next = next.unwrap_or_else(|| network.straight_on(off.road));
+                self.enter(rider, next, off.offset - length, None);
             }
             return;
         }
         let route = &self.routes[rider.route];
         let before = route.edge_at(rider.position).map(|at| at.step);
-        rider.position = route.wrap(rider.position + advance);
-        let Some(after) = route.edge_at(rider.position) else {
+        let to = route.wrap(rider.position + advance);
+        let after = route.edge_at(to);
+        let (Some(from), Some(after)) = (before, after.filter(|after| before != Some(after.step))) else {
+            rider.position = to;
             return;
         };
-        if before == Some(after.step) {
-            return;
-        }
-        // Over a junction: onto the picked road, if it isn't the route's.
-        let picked = rider.turn.take();
+        // Over a junction: onto the picked road, or the way across a gap, if it isn't the route's next.
+        let next = rider.turn.take().or_else(|| {
+            let way_back = self.way_back(rider, self.steps[rider.route][from].key);
+            way_back.or_else(|| self.way_across(rider, from))
+        });
         let planned = self.steps[rider.route][after.step].key;
-        if let Some(next) = picked.filter(|&next| next != planned && (next.0 as usize) < network.len()) {
-            self.enter(rider, next, after.offset);
+        rider.position = to;
+        match next.filter(|next| (next.0 as usize) < network.len()) {
+            Some(next) if next != planned || rider.bound.is_some() => self.enter(rider, next, after.offset, Some(from)),
+            _ => {}
         }
     }
 
-    /// Puts the rider `offset` metres into road `key`: on a route that rides
-    /// it that way (their own first), else off-route.
-    fn enter(&self, rider: &mut Rider, key: RoadKey, offset: f64) {
-        let candidates = std::iter::once(rider.route).chain(0..self.routes.len());
-        for route in candidates {
-            let Some(step) = self.steps[route].iter().position(|s| s.key == key) else {
-                continue;
-            };
+    /// Puts the rider `offset` metres into road `key`: on a route that rides it that way, else off-route.
+    /// On their own, the next time it does after the walk step `from` they come from. Nobody gets onto another
+    /// route with a ferry in it by turning, or back onto their own while on the way across its gap.
+    fn enter(&self, rider: &mut Rider, key: RoadKey, offset: f64, from: Option<usize>) {
+        let across = self.cross(rider, key, from);
+        let own = || {
+            let steps = &self.steps[rider.route];
+            let first = from.map_or(0, |from| from + 1);
+            let step = (0..steps.len())
+                .map(|i| (first + i) % steps.len())
+                .find(|&i| steps[i].key == key)?;
+            Some((rider.route, step))
+        };
+        let mut others = (0..self.routes.len())
+            .filter(|&route| self.routes[route].gaps().is_empty())
+            .filter_map(|route| Some((route, self.steps[route].iter().position(|s| s.key == key)?)));
+        let found = across
+            .map(|bound| (bound.route, bound.onto))
+            .or_else(|| own().filter(|_| rider.bound.is_none()))
+            .or_else(|| others.next());
+        if let Some((route, step)) = found {
             let walk = &self.routes[route].walk()[step];
             rider.route = route;
             rider.position = walk.from + (offset / walk.length).clamp(0.0, 1.0) * (walk.to - walk.from);

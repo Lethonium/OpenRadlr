@@ -306,8 +306,16 @@ impl World {
         let Some(c) = self.riders.get(&captain) else {
             return;
         };
-        let (route, position, off_route, lane, target_lane, turn, speed) =
-            (c.route, c.position, c.off_route, c.lane, c.target_lane, c.turn, c.speed);
+        let (route, position, off_route, lane, target_lane, turn, bound, speed) = (
+            c.route,
+            c.position,
+            c.off_route,
+            c.lane,
+            c.target_lane,
+            c.turn,
+            c.bound,
+            c.speed,
+        );
         if let Some(r) = self.riders.get_mut(&rider) {
             r.route = route;
             r.position = position;
@@ -315,6 +323,7 @@ impl World {
             r.lane = lane;
             r.target_lane = target_lane;
             r.turn = turn;
+            r.bound = bound;
             r.speed = speed;
             r.turns_locked = rider != captain;
         }
@@ -330,6 +339,8 @@ impl World {
             steps: &self.steps,
             network: self.network.as_ref(),
             ferry_round_s: self.ferry_round_s,
+            crossings: &self.crossings,
+            seat_of: &self.seat_of,
         };
         for &(id, cda_factor) in drafts {
             let Some(vehicle) = self.vehicles.get(&id) else {
@@ -380,6 +391,7 @@ impl World {
                 r.lane = c.lane;
                 r.target_lane = c.target_lane;
                 r.turn = c.turn;
+                r.bound = c.bound;
                 r.odometer += advance;
             }
         }
@@ -425,6 +437,7 @@ impl World {
                 rest: None,
                 ferry: None,
                 may_ferry: false,
+                bound: None,
                 workout: false,
                 boxed_s: 0.0,
                 pass_urge: 0.0,
