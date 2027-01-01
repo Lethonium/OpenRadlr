@@ -1201,13 +1201,19 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
         Controller::Bot(brain) => Some(brain),
         Controller::Human { .. } => None,
     };
+    // On the viewer's route if they share the road, else on its own.
+    let on = viewer
+        .and_then(|id| world.rider(id))
+        .filter(|me| me.off_route.is_none())
+        .map_or(r.route, |me| me.route);
+    let seen = world.seen_on(on, r);
     RiderState {
         id: r.id,
         name: r.name.clone(),
         is_bot: r.is_bot(),
         is_buddy: viewer.is_some_and(|id| world.buddy_owner(r.id) == Some(id)),
-        route: r.off_route.is_none().then(|| route.id().to_owned()),
-        distance: round2(r.position),
+        route: seen.map(|(route, _)| world.route(route).id().to_owned()),
+        distance: round2(seen.map_or(r.position, |(_, place)| place)),
         road: world.road_of(r).map(|road| RoadState {
             edge: road.edge.to_owned(),
             dir: road.dir,
@@ -2064,5 +2070,55 @@ mod tests {
             json.contains(&format!("\"team\":\"{}\"", Team::of_name(&bot.name).id())),
             "{json}"
         );
+    }
+
+    /// What a rider of `route` on the Bay Islands, where bots roam, is told about the others.
+    fn seen_from(route: &str) -> (World, RiderId, Vec<RiderState>) {
+        let mut world = crate::map_file::tests::bay_islands(12);
+        let on = world.route_index(route).unwrap();
+        let me = world.join_human_on(on, "Anna", 70.0).unwrap();
+        world
+            .join_human_on(world.route_index("bay").unwrap(), "Ben", 70.0)
+            .unwrap();
+        let Some(ServerMessage::State { riders, .. }) =
+            state_message(&world, 1, me, 500, None, &|_| RiderTags::default())
+        else {
+            panic!("no state")
+        };
+        (world, me, riders)
+    }
+
+    #[test]
+    fn a_bot_on_a_road_of_my_route_is_sent_on_my_route() {
+        let (world, _, riders) = seen_from("island-hopping");
+        let mine = world.route(world.route_index("island-hopping").unwrap());
+        let mut shared = 0;
+        for bot in riders.iter().filter(|r| r.is_bot) {
+            let road = bot.road.as_ref().unwrap();
+            let on_mine = mine.walk().iter().any(|s| s.edge == road.edge && s.dir == road.dir);
+            assert_eq!(
+                bot.route.as_deref() == Some("island-hopping"),
+                on_mine,
+                "{} on {}",
+                bot.name,
+                road.edge
+            );
+            if on_mine {
+                let at = mine.edge_at(bot.distance).unwrap();
+                assert_eq!(mine.walk()[at.step].edge, road.edge);
+                assert!((at.offset - road.offset).abs() < 1.0);
+                shared +=
+                    usize::from(world.rider(bot.id).unwrap().route != world.route_index("island-hopping").unwrap());
+            }
+        }
+        assert!(shared > 3, "{shared} bots of other routes on mine");
+    }
+
+    #[test]
+    fn people_of_other_routes_keep_theirs() {
+        // Both start on a road the two routes share.
+        let (_, _, riders) = seen_from("island-hopping");
+        let ben = riders.iter().find(|r| r.name == "Ben").unwrap();
+        assert_eq!(ben.route.as_deref(), Some("bay"));
     }
 }

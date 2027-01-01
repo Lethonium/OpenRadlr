@@ -980,12 +980,12 @@ impl World {
             .flat_map(|state| state.entrants.iter().copied())
     }
 
-    /// Humans and bots riding route `route`.
+    /// Humans and bots riding route `route`. A roaming bot counts on every route of its road.
     pub fn count_on(&self, route: RouteIndex) -> (usize, usize) {
         let on = self
             .riders
             .values()
-            .filter(|r| r.route == route && r.off_route.is_none());
+            .filter(|r| self.seen_on(route, r).is_some_and(|(on, _)| on == route));
         // Workout riders stand at the café, not on the road: they are not counted.
         on.filter(|r| !r.workout).fold((0, 0), |(humans, bots), r| {
             if r.is_bot() {
@@ -1930,14 +1930,16 @@ impl World {
                     })
                 })
                 .min_by(|a, b| a.distance_m.total_cmp(&b.distance_m));
-            let same_road = |s: &&Slot| s.id != me.id && s.route == me.route && s.on_route;
+            // Riders along its route; where bots roam, also those of other routes on its road.
+            let along = |s: &Slot| {
+                let same_route = s.route == me.route && s.on_route;
+                (s.id != me.id && (same_route || self.ridden.is_some()))
+                    .then(|| field.gap_to(me, s))
+                    .flatten()
+            };
             let passer = slots
                 .iter()
-                .filter(same_road)
-                .filter(|s| {
-                    let gap = route.forward_gap(me.position, s.position);
-                    gap > 0.0 && gap <= PASSING_M && s.speed > me.speed
-                })
+                .filter(|s| along(s).is_some_and(|gap| gap > 0.0 && gap <= PASSING_M) && s.speed > me.speed)
                 .map(|s| Passer {
                     human: s.human,
                     speed_gain: s.speed - me.speed,
@@ -1947,9 +1949,8 @@ impl World {
             let wheel_behind = field.gap_behind(me, me.lane).is_some_and(|gap| gap <= WHEEL_M);
             let human_m = slots
                 .iter()
-                .filter(same_road)
                 .filter(|s| s.human)
-                .map(|s| route.loop_distance(me.position, s.position))
+                .filter_map(|s| along(s).map(f64::abs))
                 .min_by(f64::total_cmp);
             let mut waiting_for_group = false;
             let mut leave_group = false;
@@ -3914,7 +3915,7 @@ mod tests {
             .collect()
     }
 
-    fn surroundings_of(world: &World, id: RiderId) -> Surroundings {
+    pub(super) fn surroundings_of(world: &World, id: RiderId) -> Surroundings {
         let slots: Vec<Slot> = world.riders().map(|r| world.slot(r)).collect();
         let field = Field {
             routes: &world.routes,

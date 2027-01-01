@@ -131,7 +131,7 @@ pub fn load_maps(dir: &Path) -> (Maps, Vec<String>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn tiny(id: &str) -> String {
@@ -217,7 +217,7 @@ mod tests {
     }
 
     /// The Bay Islands with all their routes and bots that roam.
-    fn bay_islands(target_riders: usize) -> openradlr_sim::World {
+    pub(crate) fn bay_islands(target_riders: usize) -> openradlr_sim::World {
         let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
         let (maps, _) = load_maps(&routes.join("maps"));
         let network = maps.network("bay-island").unwrap();

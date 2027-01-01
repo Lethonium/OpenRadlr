@@ -142,6 +142,21 @@ impl World {
         Some(walk.from + (at.offset / length).clamp(0.0, 1.0) * (walk.to - walk.from))
     }
 
+    /// The route and the place on it that a rider of route `viewer` is shown
+    /// for `rider`: a roaming bot on a road of their route rides with them.
+    /// `None` off every route.
+    pub fn seen_on(&self, viewer: RouteIndex, rider: &Rider) -> Option<(RouteIndex, f64)> {
+        if rider.off_route.is_some() {
+            return None;
+        }
+        let shared = if self.roams(rider) {
+            self.place_on(viewer, rider).map(|place| (viewer, place))
+        } else {
+            None
+        };
+        Some(shared.unwrap_or((rider.route, rider.position)))
+    }
+
     /// Who shares a population: every route its own, or all of them where bots roam.
     pub(super) fn pools(&self) -> Vec<Pool> {
         let target = self.config.target_riders;
@@ -347,7 +362,7 @@ impl World {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{group_of, junction_world_on, place, ride};
+    use super::super::tests::{group_of, junction_world_on, place, ride, surroundings_of};
     use super::super::{RiderId, SimConfig, World};
     use super::*;
     use crate::bot::BotProfile;
@@ -800,5 +815,32 @@ mod tests {
         let bot = bot_at(&mut world, TRIANGLE, 1500.0);
         assert!(world.spawn_buddy(anna, "Gus Tailwind", None, 0).is_some());
         assert!(world.rider(bot).is_none());
+    }
+
+    #[test]
+    fn a_bot_on_a_shared_road_counts_on_both_routes() {
+        let mut world = quiet_world(1);
+        bot_at(&mut world, TRIANGLE, 400.0);
+        bot_at(&mut world, TRIANGLE, 1500.0);
+        assert_eq!((world.count_on(SQUARE).1, world.count_on(TRIANGLE).1), (1, 2));
+    }
+
+    #[test]
+    fn a_racing_bot_counts_on_its_own_route_only() {
+        let mut world = quiet_world(1);
+        let id = bot_at(&mut world, TRIANGLE, 400.0);
+        world.start_scheduled_race(TRIANGLE, 1, &[id]).unwrap();
+        assert_eq!((world.count_on(SQUARE).1, world.count_on(TRIANGLE).1), (0, 1));
+    }
+
+    #[test]
+    fn a_bot_notices_a_rider_of_another_route_coming_past() {
+        let mut world = quiet_world(1);
+        let id = bot_at(&mut world, TRIANGLE, 400.0);
+        let human = world.join_human("Ben", 70.0);
+        place(&mut world, human, 404.0, 11.0);
+        let around = surroundings_of(&world, id);
+        assert!(around.passer.is_some_and(|p| p.human));
+        assert!((around.human_m.unwrap() - 4.0).abs() < 0.1);
     }
 }
