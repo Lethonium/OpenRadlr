@@ -3,7 +3,7 @@
  * Pure: no DOM, no clock and no network connection.
  */
 import { boatAt, firstReachable } from "./ferryTimetable.js";
-import { JUNCTION_WINDOW_M, ferryAt } from "./junction.js";
+import { JUNCTION_WINDOW_M, exitPlace, ferryAt } from "./junction.js";
 
 /** After an offer that wasn't taken the next comes this much later at the earliest (metres ridden). */
 export const FERRY_EVERY_M = 5000;
@@ -50,6 +50,28 @@ export function wayRound(network, route, distance, within = JUNCTION_WINDOW_M) {
   const gap = route?.gaps.find(({ at }) => at >= distance && at - distance <= within);
   const lengths = gap?.around.map(([edge]) => network?.road(edge)?.length);
   return lengths?.every(Boolean) ? { road: gap.around[0], metres: lengths.reduce((sum, length) => sum + length, 0) } : null;
+}
+
+/**
+ * The next road back to `route` for a rider on `road` who is between the two sides of its ferry, as `[edge, dir]`: off the
+ * pier, or on along the way round. Null at sea's edge and off that way. Mirrors the server's `Roads::way_back`.
+ */
+export function wayBack(network, route, road) {
+  const from = ([edge, dir]) => exitPlace(network, edge, -dir);
+  const to = ([edge, dir]) => exitPlace(network, edge, dir);
+  const at = road && to([road.edge, road.dir]);
+  const walk = network?.routes.find(({ id }) => id === route?.id)?.walk ?? [];
+  for (const { ferry, around } of (at && route?.gaps) || []) {
+    const far = to(around.at(-1));
+    const onto = walk.find((step, i) => from(step) === far && to(walk.at(i - 1)) === from(around[0]));
+    if (network.piers.has(road.edge)) {
+      if (road.edge.startsWith(`${ferry}:`) && road.dir < 0) return at === far ? onto : around[0];
+      continue;
+    }
+    const step = around.findIndex(([edge, dir]) => edge === road.edge && dir === road.dir);
+    if (step >= 0) return around[step + 1] ?? onto;
+  }
+  return null;
 }
 
 /**

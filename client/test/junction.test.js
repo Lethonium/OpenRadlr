@@ -202,6 +202,17 @@ test("the other road says that it goes round, and how far", () => {
   assert.deepEqual(options.map(({ edge, around: metres = null, planned }) => [edge, metres, planned]).sort(), [["beach-west", 3750, false], [HARBOUR, null, true]].sort());
 });
 
+test("after the ferry the way back is marked, whatever is picked", () => {
+  const listed = bay.routes.filter(({ id }) => id !== "grand-tour");
+  for (const next of [{ edge: "bay-shore", dir: 1 }, { edge: "bay-south", dir: 1 }]) {
+    const road = { edge: JETTY, dir: -1, offset: 20, next };
+    const { options } = junctionAhead(bay, road, { listed, routesOnly: true, ferry: true, back: ["bay-shore", 1] });
+    const named = Object.fromEntries(options.map(({ edge, route, back = false }) => [edge, [back, route.id]]));
+    assert.ok(named["bay-shore"][0] && !named["bay-south"][0]);
+    assert.notEqual(named["bay-south"][1], "grand-tour");
+  }
+});
+
 test("the ferry is on the side where the water is", () => {
   // Along the shore towards the junction the bay lies on the left.
   assert.equal(junctionAhead(bay, toJetty(100), { ferry: true }).options.find(({ ferry }) => ferry).side, "left");

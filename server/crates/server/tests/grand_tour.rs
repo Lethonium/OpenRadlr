@@ -304,3 +304,17 @@ fn who_turns_off_on_the_way_round_has_left_the_route() {
     assert_eq!(rider.bound, None);
     assert_ne!(rider.route, islands.world.route_index(TOUR).unwrap());
 }
+
+#[test]
+fn who_turns_the_other_way_after_landing_has_left_the_route() {
+    let mut islands = Islands::new();
+    let me = islands.join(islands.ferry_at() - 50.0);
+    islands.ride(me, 2);
+    assert_eq!(islands.next(me), ("bay-shore".into(), 1));
+    // The tour rode this road, too: 15 km ago.
+    islands.world.choose_turn(me, Some("bay-south")).unwrap();
+    islands.ride(me, 1);
+    let rider = islands.world.rider(me).unwrap();
+    assert_eq!((islands.road(me).0.as_str(), rider.bound), ("bay-south", None));
+    assert_ne!(rider.route, islands.world.route_index(TOUR).unwrap());
+}

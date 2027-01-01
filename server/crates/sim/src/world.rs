@@ -2273,8 +2273,9 @@ impl Roads<'_> {
 
     /// Puts the rider `offset` metres into road `key`: on a route that rides it that way, else off-route.
     /// On their own, the next time it does after the walk step `from` they come from. Nobody gets onto another
-    /// route with a ferry in it by turning, or back onto their own while on the way across its gap.
+    /// route with a ferry in it by turning, or back onto their own by leaving the way across its gap.
     fn enter(&self, rider: &mut Rider, key: RoadKey, offset: f64, from: Option<usize>) {
+        let was_bound = rider.bound.is_some();
         let across = self.cross(rider, key, from);
         let own = || {
             let steps = &self.steps[rider.route];
@@ -2284,12 +2285,13 @@ impl Roads<'_> {
                 .find(|&i| steps[i].key == key)?;
             Some((rider.route, step))
         };
+        let crosses = |route: usize| !self.routes[route].gaps().is_empty();
         let mut others = (0..self.routes.len())
-            .filter(|&route| self.routes[route].gaps().is_empty())
+            .filter(|&route| !crosses(route))
             .filter_map(|route| Some((route, self.steps[route].iter().position(|s| s.key == key)?)));
         let found = across
             .map(|bound| (bound.route, bound.onto))
-            .or_else(|| own().filter(|_| rider.bound.is_none()))
+            .or_else(|| own().filter(|_| rider.bound.is_none() && !(was_bound && crosses(rider.route))))
             .or_else(|| others.next());
         if let Some((route, step)) = found {
             let walk = &self.routes[route].walk()[step];

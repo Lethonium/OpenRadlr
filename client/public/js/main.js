@@ -111,7 +111,7 @@ import { RiderSmoother } from "./ride/smoothing.js";
 import { backAction } from "./input/back.js";
 import { createPanelStack } from "./input/panelStack.js";
 import { JUNCTION_WINDOW_M, OFF_ROUTE_ID, TURN_SETTLE_M, junctionAhead, leadsOnto, offRouteRoad, stepOption } from "./ride/junction.js";
-import { FerryPlan, atOwnFerry, ferryAhead, onFerry, pierRoutes, wayRound } from "./ride/ferryPlan.js";
+import { FerryPlan, atOwnFerry, ferryAhead, onFerry, pierRoutes, wayBack, wayRound } from "./ride/ferryPlan.js";
 import { ferryMarks } from "./ride/ferryMarks.js";
 import { untilDeparture, untilLanding } from "./ride/ferryTimetable.js";
 import { continueAllowed, deleteIndexedDb, indexedDbStore, unfinishedLabel } from "./ride/rideAutosave.js";
@@ -8957,7 +8957,7 @@ function followMyRoad(rider) {
   const network = app.network;
   app.lapHeld = atOwnFerry(network, app.ghostLap?.run.route, rider);
   // At sea the server names no road: what was said on the pier still holds.
-  if (rider.ferry?.boat === undefined) app.boundFor = app.routes.get(road?.bound)?.name ?? null;
+  if (rider.ferry?.boat === undefined) app.boundFor = app.routes.get(road?.bound) ?? null;
   showRoadName();
   const known = (step) => step && Boolean(network?.road(step[0]));
   const current = road && [road.edge, road.dir];
@@ -9037,7 +9037,7 @@ function nameRoad(name) {
 }
 
 function showRoadName() {
-  const name = app.boundFor ?? app.roadName;
+  const name = app.boundFor?.name ?? app.roadName;
   if ($("hud-route").textContent !== name) $("hud-route").textContent = name;
 }
 
@@ -9049,11 +9049,13 @@ function renderJunction(race, me) {
   const toGo = harbour && harbour.toGo <= JUNCTION_WINDOW_M ? harbour.toGo : null;
   const boat = app.ferryPlan?.update({ toGo, ridden: app.rideDistance, speed: me.speed, roundS: ferryRoundS(), pierM: harbour?.pierM ?? 0, planned: Boolean(harbour) && app.myRoad.next?.edge === harbour.end.road });
   const junction = canTurn ? junctionAhead(app.network, app.myRoad, {
-    routeId: lastRouteId(),
+    // Turned off the way back to it, one isn't on the route with the ferry any more.
+    routeId: lastRouteId() === app.boundFor?.id ? null : lastRouteId(),
     listed: app.info?.routes,
     routesOnly: inBay(),
     ferry: Boolean(boat),
     around: app.lastOnRoute && wayRound(app.network, app.routes.get(app.lastOnRoute.routeId), app.lastOnRoute.distanceM),
+    back: app.boundFor && wayBack(app.network, app.boundFor, app.myRoad),
   }) : null;
   const key = junction?.options.map((o) => `${o.edge}:${o.dir}`).join() ?? null;
   const title = junction ? t("junction.title", { place: junction.place?.name ?? t("junction.place"), distance: formatLength(junction.toGo) }) : "";
@@ -9095,7 +9097,7 @@ function renderJunction(race, me) {
       const label = document.createElement("span");
       if (option.ferry) label.textContent = t("ferry.to", { name: t(`ferry.place.${option.ferry.to}`) });
       else if (option.around) label.textContent = t("ferry.byRoad");
-      else if (option.planned && app.boundFor) label.textContent = t("ferry.backTo", { name: app.boundFor });
+      else if (option.back) label.textContent = t("ferry.backTo", { name: app.boundFor.name });
       else label.textContent = option.route ? option.route.name : t("ride.offRoute");
       const towards = document.createElement("small");
       towards.textContent = below(option);

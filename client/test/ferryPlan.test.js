@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FERRY_EVERY_M, FerryPlan, atOwnFerry, ferryAhead, onFerry, pierRoutes, wayRound } from "../public/js/ride/ferryPlan.js";
+import { FERRY_EVERY_M, FerryPlan, atOwnFerry, ferryAhead, onFerry, pierRoutes, wayBack, wayRound } from "../public/js/ride/ferryPlan.js";
 import en from "../public/js/i18n/en.js";
 import { RoadNetwork } from "../public/js/route/network.js";
 import { RouteGeometry } from "../public/js/route/geometry.js";
@@ -95,6 +95,17 @@ test("the way round the route's ferry is the road it begins with, and how far it
   assert.equal(wayRound(bay, tour, sails - 400), null, "not yet");
   assert.equal(wayRound(bay, tour, sails + 1), null, "behind it");
   assert.equal(wayRound(bay, null, 0), null);
+});
+
+test("between the two sides of the ferry one road leads back to the route", () => {
+  const back = (edge, dir) => wayBack(bay, tour, { edge, dir, offset: 0 });
+  const around = tour.gaps[0].around;
+  assert.deepEqual(back(JETTY, -1), ["bay-shore", 1], "landed");
+  assert.deepEqual(back(HARBOUR, -1), around[0], "turned round on the pier");
+  assert.equal(back(HARBOUR, 1), null, "out to the boat");
+  around.forEach(([edge, dir], i) => assert.deepEqual(back(edge, dir), around[i + 1] ?? ["bay-shore", 1], edge));
+  assert.equal(back("forest-east", 1), null, "turned off");
+  assert.equal(wayBack(bay, null, { edge: JETTY, dir: -1 }) ?? wayBack(bay, tour, null), null);
 });
 
 test("a lap waits at the ferry of its own route only", () => {
