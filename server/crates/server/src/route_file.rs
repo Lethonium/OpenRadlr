@@ -3,7 +3,7 @@
 //! The same JSON is served to clients at `/api/route`, so server and clients
 //! always work with the identical route.
 
-use openradlr_sim::route::{Marker, MarkerKind, Point, Route, RouteError, RouteSpec, WalkStep};
+use openradlr_sim::route::{Gap, Marker, MarkerKind, Point, Route, RouteError, RouteSpec, WalkStep};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::path::Path;
@@ -49,6 +49,17 @@ pub struct RouteFile {
     /// (ADR 0010, #14): where riders of different routes share a road.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub walk: Vec<WalkStepFile>,
+    /// Where a ferry carries the route on: its line stops there and goes on across the water.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gaps: Vec<GapFile>,
+}
+
+/// A ferry in a route, between its points `point` and `point + 1`, and the way `around` by road.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GapFile {
+    pub point: usize,
+    pub ferry: String,
+    pub around: Vec<(String, i8)>,
 }
 
 /// One road of the walk: the route's stretch `from`–`to` rides road `edge`
@@ -157,6 +168,7 @@ impl RouteFile {
     pub fn elevation_gain_m(&self) -> f64 {
         let n = self.points.len();
         (0..n)
+            .filter(|i| self.gaps.iter().all(|gap| gap.point != *i))
             .map(|i| self.points[(i + 1) % n][2] - self.points[i][2])
             .filter(|rise| *rise > 0.0)
             .sum()
@@ -200,6 +212,15 @@ impl RouteFile {
                     from: w.from,
                     to: w.to,
                     length: w.length,
+                })
+                .collect(),
+            gaps: self
+                .gaps
+                .iter()
+                .map(|gap| Gap {
+                    point: gap.point,
+                    ferry: gap.ferry.clone(),
+                    around: gap.around.clone(),
                 })
                 .collect(),
         })
@@ -302,6 +323,19 @@ mod tests {
         assert!(serde_json::to_string(&explicit).unwrap().contains(r#""zones":[]"#));
         let absent = RouteFile::parse(&format!("{{{base}}}")).unwrap();
         assert!(!serde_json::to_string(&absent).unwrap().contains("zones"));
+    }
+
+    #[test]
+    fn gaps_are_passed_on_and_climb_nothing() {
+        let base = r#""id":"x","name":"x","lanes":2,"seed":1,"points":[[0,0,0],[100,0,0],[100,900,50],[0,900,50]]"#;
+        let walk = r#""walk":[{"edge":"a","dir":1,"from":0,"to":100,"length":100},{"edge":"b","dir":1,"from":100,"to":1100,"length":1000}]"#;
+        let gaps = r#""gaps":[{"point":1,"ferry":"boat","around":[["c",-1]]}]"#;
+        let file = RouteFile::parse(&format!("{{{base},{walk},{gaps}}}")).unwrap();
+        assert!(serde_json::to_string(&file).unwrap().contains(gaps));
+        assert_eq!(file.elevation_gain_m(), 0.0);
+        assert_eq!(file.to_route().unwrap().length(), 1100.0);
+        let without = RouteFile::parse(&format!("{{{base}}}")).unwrap();
+        assert!(!serde_json::to_string(&without).unwrap().contains("gaps"));
     }
 
     #[test]

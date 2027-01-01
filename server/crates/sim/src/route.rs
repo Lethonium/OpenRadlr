@@ -68,6 +68,19 @@ pub struct EdgePosition {
     pub offset: f64,
 }
 
+/// A crossing in a route: its line ends at a harbour and goes on at another one,
+/// and the sea between them adds nothing to its length. At the gap's distance one
+/// is on the far side.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Gap {
+    /// The last of the route's points before the sea.
+    pub point: usize,
+    /// The ferry (see [`crate::ferry`]) that sails there.
+    pub ferry: String,
+    /// The roads from the one harbour to the other for who doesn't take it, with their directions.
+    pub around: Vec<(String, i8)>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RouteError {
     TooFewPoints,
@@ -75,6 +88,8 @@ pub enum RouteError {
     NoLanes,
     /// The walk does not cover the route from 0 to its end, one step after the other.
     BrokenWalk,
+    /// A gap does not lie between two roads of the walk.
+    BrokenGap,
 }
 
 impl fmt::Display for RouteError {
@@ -84,6 +99,7 @@ impl fmt::Display for RouteError {
             RouteError::ZeroLength => write!(f, "a route must have a positive length"),
             RouteError::NoLanes => write!(f, "a route needs at least one lane"),
             RouteError::BrokenWalk => write!(f, "the walk must cover the route step after step"),
+            RouteError::BrokenGap => write!(f, "a gap must lie between two roads of the walk"),
         }
     }
 }
@@ -101,6 +117,8 @@ pub struct RouteSpec {
     pub markers: Vec<Marker>,
     /// The roads the route rides, if it lies on a road network; empty otherwise.
     pub walk: Vec<WalkStep>,
+    /// Where a ferry carries the route on, in riding order.
+    pub gaps: Vec<Gap>,
 }
 
 #[derive(Debug, Clone)]
@@ -111,6 +129,8 @@ pub struct Route {
     seed: u64,
     markers: Vec<Marker>,
     walk: Vec<WalkStep>,
+    /// Each with its distance along the route.
+    gaps: Vec<(f64, Gap)>,
     /// Vertices including the closing vertex back to the start.
     nodes: Vec<Point>,
     /// Distance from the start at each node; `cumulative[0] == 0`.
@@ -137,8 +157,10 @@ impl Route {
         let mut cumulative = Vec::with_capacity(nodes.len());
         let mut total = 0.0;
         cumulative.push(0.0);
-        for pair in nodes.windows(2) {
-            total += pair[0].horizontal_distance(&pair[1]);
+        for (i, pair) in nodes.windows(2).enumerate() {
+            if !spec.gaps.iter().any(|gap| gap.point == i) {
+                total += pair[0].horizontal_distance(&pair[1]);
+            }
             cumulative.push(total);
         }
         if total <= 0.0 {
@@ -159,13 +181,28 @@ impl Route {
             }
         }
 
+        let mut walk = spec.walk;
+        let mut gaps = Vec::with_capacity(spec.gaps.len());
+        for gap in spec.gaps {
+            let at = cumulative.get(gap.point).copied().ok_or(RouteError::BrokenGap)?;
+            let onto = walk
+                .iter()
+                .position(|step| step.from > 0.0 && (step.from - at).abs() < 1.0)
+                .ok_or(RouteError::BrokenGap)?;
+            // Exactly there, so that nobody is on one side by the road and on the other by the line.
+            walk[onto - 1].to = at;
+            walk[onto].from = at;
+            gaps.push((at, gap));
+        }
+
         Ok(Self {
             id: spec.id,
             name: spec.name,
             lanes: spec.lanes,
             seed: spec.seed,
             markers: spec.markers,
-            walk: spec.walk,
+            walk,
+            gaps,
             nodes,
             cumulative,
             length: total,
@@ -195,6 +232,17 @@ impl Route {
     /// The roads the route rides (empty off the road network).
     pub fn walk(&self) -> &[WalkStep] {
         &self.walk
+    }
+
+    /// Where ferries carry the route on, with their distances.
+    pub fn gaps(&self) -> &[(f64, Gap)] {
+        &self.gaps
+    }
+
+    /// The gap between the walk's step `step` and the one after it.
+    pub fn gap_after(&self, step: usize) -> Option<&Gap> {
+        let at = self.walk.get(step)?.to;
+        self.gaps.iter().find(|(there, _)| *there == at).map(|(_, gap)| gap)
     }
 
     /// The road under route distance `distance`, or `None` off the network.
@@ -270,8 +318,32 @@ impl Route {
     /// passes on as spikes in resistance.
     pub fn grade_at(&self, distance: f64) -> f64 {
         let half = (GRADE_WINDOW_M / 2.0).min(self.length / 2.0);
+        if !self.gaps.is_empty() {
+            return self.grade_between_gaps(self.wrap(distance), half);
+        }
         let rise = self.elevation_at(distance + half) - self.elevation_at(distance - half);
         rise / (2.0 * half) * 100.0
+    }
+
+    /// The grade where a gap may be within `half` metres: measured on this side of it only.
+    fn grade_between_gaps(&self, d: f64, half: f64) -> f64 {
+        let (mut from, mut to) = (d - half, d + half);
+        for at in self
+            .gaps
+            .iter()
+            .flat_map(|&(at, _)| [at - self.length, at, at + self.length])
+        {
+            if at <= d {
+                from = from.max(at);
+            } else {
+                // At the gap itself one is on the far side.
+                to = to.min(at - 1e-6);
+            }
+        }
+        if to <= from {
+            return 0.0;
+        }
+        (self.elevation_at(to) - self.elevation_at(from)) / (to - from) * 100.0
     }
 
     /// Horizontal position at the given distance.
@@ -306,6 +378,7 @@ pub(crate) mod tests {
             ],
             markers: vec![],
             walk: vec![],
+            gaps: vec![],
         }
     }
 
@@ -319,6 +392,7 @@ pub(crate) mod tests {
             points: vec![Point::new(0.0, 0.0, 0.0), Point::new(length / 2.0, 0.0, 0.0)],
             markers: vec![],
             walk: vec![],
+            gaps: vec![],
         })
         .expect("valid route")
     }
@@ -338,6 +412,7 @@ pub(crate) mod tests {
             points: vec![Point::new(0.0, 0.0, 0.0)],
             markers: vec![],
             walk: vec![],
+            gaps: vec![],
         };
         assert_eq!(Route::new(base.clone()).unwrap_err(), RouteError::TooFewPoints);
 
@@ -419,6 +494,77 @@ pub(crate) mod tests {
         assert_eq!(route.edge_at(750.0), Some(EdgePosition { step: 1, offset: 250.0 }));
         assert_eq!(route.edge_at(1250.0), route.edge_at(250.0), "wraps with the loop");
         assert_eq!(square_loop().edge_at(10.0), None);
+    }
+
+    /// Two stretches with 5 km of sea between them: 100 m, flat at sea level, and 5,100 m at 50 m and down again at the end.
+    fn over_the_sea(point: usize) -> Result<Route, RouteError> {
+        Route::new(RouteSpec {
+            points: vec![
+                Point::new(0.0, 0.0, 0.0),
+                Point::new(100.0, 0.0, 0.0),
+                Point::new(100.0, 5000.0, 50.0),
+                Point::new(0.0, 5000.0, 50.0),
+            ],
+            markers: vec![],
+            // The files round to a centimetre.
+            walk: vec![step("a", 1, 0.0, 100.01, 100.0), step("b", 1, 100.01, 5200.0, 5100.0)],
+            gaps: vec![Gap {
+                point,
+                ferry: "boat".into(),
+                around: vec![("c".into(), -1)],
+            }],
+            ..square_loop_spec()
+        })
+    }
+
+    #[test]
+    fn a_gap_adds_no_length() {
+        assert_eq!(over_the_sea(1).unwrap().length(), 5200.0);
+    }
+
+    #[test]
+    fn before_a_gap_one_is_on_this_side_and_at_it_on_the_other() {
+        let route = over_the_sea(1).unwrap();
+        assert!((route.position_at(99.9).0 - 99.9).abs() < 1e-9);
+        assert_eq!(route.position_at(99.9).1, 0.0);
+        assert_eq!(route.position_at(100.0), (100.0, 5000.0));
+        assert_eq!(
+            (route.edge_at(99.9).unwrap().step, route.edge_at(100.0).unwrap().step),
+            (0, 1)
+        );
+    }
+
+    #[test]
+    fn the_grade_does_not_look_across_a_gap() {
+        let route = over_the_sea(1).unwrap();
+        assert_eq!((route.grade_at(95.0), route.grade_at(105.0)), (0.0, 0.0));
+        assert_eq!(route.grade_at(100.0), 0.0);
+    }
+
+    #[test]
+    fn a_gap_is_found_behind_its_road() {
+        let route = over_the_sea(1).unwrap();
+        assert_eq!(route.gap_after(0).map(|gap| gap.ferry.as_str()), Some("boat"));
+        assert_eq!(route.gap_after(1), None);
+    }
+
+    #[test]
+    fn a_gap_must_lie_between_two_roads_of_the_walk() {
+        for point in [0, 2, 3, 9] {
+            assert!(over_the_sea(point).is_err(), "{point}");
+        }
+        let gap = |point| Gap {
+            point,
+            ferry: "boat".into(),
+            around: vec![],
+        };
+        for point in [1, 9] {
+            let without_a_walk = Route::new(RouteSpec {
+                gaps: vec![gap(point)],
+                ..square_loop_spec()
+            });
+            assert_eq!(without_a_walk.unwrap_err(), RouteError::BrokenGap, "{point}");
+        }
     }
 
     #[test]

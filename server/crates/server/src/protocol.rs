@@ -2133,6 +2133,7 @@ mod tests {
             points: vec![Point::new(0.0, 0.0, 0.0), Point::new(2000.0, 0.0, 0.0)],
             markers: vec![],
             walk: vec![],
+            gaps: vec![],
         })
         .unwrap();
         let config = SimConfig {

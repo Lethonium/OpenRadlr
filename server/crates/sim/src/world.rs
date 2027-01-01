@@ -2950,6 +2950,7 @@ mod tests {
                 points: vec![Point::new(0.0, 0.0, 0.0), Point::new(5000.0, 0.0, 0.0)],
                 markers: vec![],
                 walk: vec![],
+                gaps: vec![],
             })
             .unwrap(),
         );
@@ -3533,6 +3534,7 @@ mod tests {
                 step("shared", dir, 0.0, 1000.0, 1000.0),
                 step(&format!("{id}-back"), 1, 1000.0, length, length - 1000.0),
             ],
+            gaps: vec![],
         })
         .unwrap()
     }
@@ -3720,6 +3722,7 @@ mod tests {
                 points,
                 markers: vec![],
                 walk,
+                gaps: vec![],
             })
             .unwrap()
         };
@@ -3802,6 +3805,7 @@ mod tests {
             ],
             markers: vec![],
             walk: vec![],
+            gaps: vec![],
         })
         .unwrap();
         let mut world = junction_world_with(vec![track]);
@@ -4307,6 +4311,7 @@ mod tests {
                 },
             ],
             walk: vec![],
+            gaps: vec![],
         })
         .expect("valid route")
     }

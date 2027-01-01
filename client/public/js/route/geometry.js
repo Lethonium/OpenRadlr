@@ -45,14 +45,22 @@ export class RouteGeometry {
     if (this.loop && Math.hypot(last.x - first.x, last.y - first.y) > 1e-6) nodes.push({ ...first });
     this.nodes = nodes;
 
+    // Where a ferry carries the route on, the line stops at one harbour and goes on at the other: no metres between them.
+    const gaps = file.gaps ?? [];
     this.cumulative = [0];
     for (let i = 1; i < nodes.length; i += 1) {
       const a = nodes[i - 1];
       const b = nodes[i];
-      this.cumulative.push(this.cumulative[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
+      const sea = gaps.some(({ point }) => point === i - 1);
+      this.cumulative.push(this.cumulative[i - 1] + (sea ? 0 : Math.hypot(b.x - a.x, b.y - a.y)));
     }
     this.length = this.cumulative[this.cumulative.length - 1];
     if (!(this.length > 0)) throw new Error("a route must have a positive length");
+    /** @type {{at: number, ferry: string, around: [string, number][]}[]} the ferries in it, each with its distance; at it one is on the far side */
+    this.gaps = gaps.map(({ point, ferry, around }) => ({ at: this.cumulative[point], ferry, around }));
+    const ends = [0, ...this.gaps.map(({ at }) => at), this.length];
+    /** @type {[number, number][]} the parts one rides, between the ferries */
+    this.stretches = ends.slice(1).map((end, i) => [ends[i], end]);
 
     const elevations = nodes.map((n) => n.elevation);
     this.minElevation = Math.min(...elevations);
@@ -106,6 +114,11 @@ export class RouteGeometry {
     let b = distance + GRADE_WINDOW_M / 2;
     if (!this.loop) [a, b] = [Math.max(0, a), Math.min(this.length, b)];
     else if (b - a > this.length) [a, b] = [distance - this.length / 2, distance + this.length / 2];
+    for (const at of this.gaps.flatMap((gap) => [gap.at - this.length, gap.at, gap.at + this.length])) {
+      if (at <= this.wrap(distance)) a = Math.max(a, at - this.wrap(distance) + distance);
+      // At the gap itself one is on the far side.
+      else b = Math.min(b, at - this.wrap(distance) + distance - 1e-6);
+    }
     return b > a ? ((this.elevationAt(b) - this.elevationAt(a)) / (b - a)) * 100 : 0;
   }
 

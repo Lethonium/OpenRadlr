@@ -652,6 +652,7 @@ mod tests {
                 step("bc", -1, 2000.0 + diagonal, 3000.0 + diagonal, 1000.0),
                 step("ab", -1, 3000.0 + diagonal, 4000.0 + diagonal, 1000.0),
             ],
+            gaps: vec![],
         })
         .unwrap();
         let mut world = junction_world_on(

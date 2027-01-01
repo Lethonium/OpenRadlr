@@ -1836,6 +1836,7 @@ mod tests {
             ],
             markers: vec![],
             walk: vec![],
+            gaps: vec![],
         })
         .unwrap()
     }
@@ -2472,6 +2473,7 @@ mod tests {
                 ],
                 markers: vec![],
                 walk: vec![],
+                gaps: vec![],
             })
             .unwrap()
         };
@@ -3805,6 +3807,7 @@ mod tests {
             ],
             markers: vec![],
             walk: vec![],
+            gaps: vec![],
         })
         .unwrap()
     }
