@@ -353,6 +353,8 @@ struct Slot {
     draft_team: Option<RiderId>,
     /// The road under the rider, how far along it, and the road after it.
     road: Option<(Step, f64, RoadKey)>,
+    /// That next road is a pick, not the one its route takes.
+    leaves_plan: bool,
     human: bool,
 }
 
@@ -1028,6 +1030,7 @@ impl World {
         let field = Field {
             routes: &self.routes,
             slots: &slots,
+            roaming: self.ridden.is_some(),
         };
 
         let around = self.bot_surroundings(&field, &own_slots);
@@ -1217,8 +1220,11 @@ impl World {
 
     fn slot(&self, rider: &Rider) -> Slot {
         let roads = self.roads();
+        let mut leaves_plan = false;
         let road = roads.current(rider).map(|(key, offset)| {
-            let next = rider.turn.or_else(|| roads.default_next(rider, key)).unwrap_or(key);
+            let planned = roads.default_next(rider, key);
+            leaves_plan = rider.turn.is_some() && rider.turn != planned;
+            let next = rider.turn.or(planned).unwrap_or(key);
             let length = roads.length(rider, key);
             (Step { key, length }, offset, next)
         });
@@ -1249,6 +1255,7 @@ impl World {
             draft,
             draft_team: rider.draft_team,
             road,
+            leaves_plan,
             human: !rider.is_bot(),
         }
     }
@@ -1939,7 +1946,7 @@ impl World {
             };
             let passer = slots
                 .iter()
-                .filter(|s| along(s).is_some_and(|gap| gap > 0.0 && gap <= PASSING_M) && s.speed > me.speed)
+                .filter(|s| s.speed > me.speed && along(s).is_some_and(|gap| gap > 0.0 && gap <= PASSING_M))
                 .map(|s| Passer {
                     human: s.human,
                     speed_gain: s.speed - me.speed,
@@ -1954,18 +1961,19 @@ impl World {
                 .min_by(f64::total_cmp);
             let mut waiting_for_group = false;
             let mut leave_group = false;
-            if let Some(group) = groups.iter().find(|(_, s)| s.id == rider.id).map(|g| g.0) {
+            if let Some(group) = self.group_of(rider.id) {
                 // Over a junction a mate may be on another route already: seen from either side.
                 let mates: Vec<(f64, bool)> = groups
                     .iter()
                     .filter(|(g, s)| *g == group && s.id != rider.id)
                     .filter(|(_, s)| s.route == rider.route || self.ridden.is_some())
-                    .map(
-                        |(_, s)| match field.gap_to(me, s).or_else(|| field.gap_to(s, me).map(|gap| -gap)) {
-                            Some(gap) => (gap.abs(), gap <= 0.0),
-                            None => (self.apart(rider.id, s.id), false),
-                        },
-                    )
+                    .map(|(_, s)| {
+                        [field.gap_to(me, s), field.gap_to(s, me).map(|gap| -gap)]
+                            .into_iter()
+                            .flatten()
+                            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+                            .map_or_else(|| (self.apart(rider.id, s.id), false), |gap| (gap.abs(), gap <= 0.0))
+                    })
                     .collect();
                 let nearest = mates.iter().map(|m| m.0).fold(f64::INFINITY, f64::min);
                 if nearest > GROUP_SPLIT_M {
@@ -2122,6 +2130,8 @@ impl Roads<'_> {
 struct Field<'a> {
     routes: &'a [Route],
     slots: &'a [Slot],
+    /// Bots roam: two riders of a route may meet where it doesn't lead from one road to the other.
+    roaming: bool,
 }
 
 /// Whether `s` rides in `lane` as `me` sees it. Plain riders keep the strict
@@ -2172,12 +2182,21 @@ impl Field<'_> {
         if s.route == me.route && s.on_route && me.on_route {
             let route = &self.routes[me.route];
             let gap = route.forward_gap(me.position, s.position);
-            return Some(if gap < route.length() / 2.0 {
+            let along = if gap < route.length() / 2.0 {
                 gap
             } else {
                 gap - route.length()
-            });
+            };
+            // Turning onto another part of the route, which itself leads there the long way round.
+            let shortcut = self.roaming && me.leaves_plan;
+            let across = if shortcut { self.road_gap(me, s) } else { None };
+            return Some(across.filter(|gap| gap.abs() < along.abs()).unwrap_or(along));
         }
+        self.road_gap(me, s)
+    }
+
+    /// Signed gap from `me` to `s` on the same road or the one `me` takes next.
+    fn road_gap(&self, me: &Slot, s: &Slot) -> Option<f64> {
         let ((step, offset, next), (theirs, their_offset, _)) = (me.road?, s.road?);
         if theirs.key == step.key {
             Some(their_offset - offset)
@@ -3420,6 +3439,7 @@ mod tests {
         let field = Field {
             routes: &world.routes,
             slots: &slots,
+            roaming: world.ridden.is_some(),
         };
         let me = slots.iter().find(|s| s.id == id).unwrap();
         field.gap_ahead(me, me.lane)
@@ -3920,6 +3940,7 @@ mod tests {
         let field = Field {
             routes: &world.routes,
             slots: &slots,
+            roaming: world.ridden.is_some(),
         };
         world.bot_surroundings(&field, &slots)[&id]
     }

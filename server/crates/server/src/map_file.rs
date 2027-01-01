@@ -276,6 +276,42 @@ pub(crate) mod tests {
         }
     }
 
+    /// Half an hour with the default number of bots, after ten minutes to settle.
+    #[test]
+    fn every_road_of_the_bay_islands_stays_busy() {
+        const STEP_S: f64 = 0.5;
+        let mut world = bay_islands(12);
+        for _ in 0..(600.0 / STEP_S) as usize {
+            world.tick(STEP_S);
+        }
+        let roads = world.ridden_roads().unwrap().roads().to_vec();
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        let (maps, _) = load_maps(&routes.join("maps"));
+        let network = maps.network("bay-island").unwrap();
+        let mut met = vec![0usize; roads.len()];
+        let samples = 30;
+        for _ in 0..samples {
+            for _ in 0..(60.0 / STEP_S) as usize {
+                world.tick(STEP_S);
+            }
+            assert_eq!(world.bot_count(), 74);
+            for rider in world.riders() {
+                let road = world.road_of(rider).unwrap();
+                let key = (network.edge_index(road.edge).unwrap(), road.dir);
+                met[roads.iter().position(|r| r.0 == key).expect("a ridden road")] += 1;
+            }
+        }
+        for ((key, length), met) in roads.iter().zip(met) {
+            let per_km = met as f64 / samples as f64 / (length / 1000.0);
+            assert!(
+                *length < 300.0 || per_km > 0.1,
+                "{} {}: {per_km} a km",
+                network.edge(key.0).id(),
+                key.1
+            );
+        }
+    }
+
     #[test]
     fn bots_leave_out_the_turn_where_two_lines_lie_far_apart() {
         let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");

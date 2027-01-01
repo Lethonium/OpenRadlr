@@ -258,34 +258,55 @@ impl World {
             })
             .collect();
         for (id, road, near_end) in near {
+            let new = !self.ways.contains_key(&id);
             let way = self.ways.entry(id).or_insert_with(|| Way {
                 nth: 0,
                 road,
                 picked: false,
                 picks: VecDeque::new(),
             });
+            let entered = new || way.road != road;
             if way.road != road {
                 way.nth = way.nth.wrapping_add(1);
                 way.road = road;
                 way.picked = false;
             }
-            if !near_end || way.picked {
+            if way.picked || !(entered || near_end) {
                 continue;
             }
-            way.picked = true;
             let nth = way.nth;
-            let Some(onto) = self.mates_pick(id, nth, road).or_else(|| self.own_pick(id, road)) else {
-                continue;
-            };
-            if let Some(way) = self.ways.get_mut(&id) {
-                way.picks.push_back(Pick { nth, from: road, onto });
-                if way.picks.len() > PICKS_KEPT {
-                    way.picks.pop_front();
+            // Mates ahead have picked already; else the first one close to the end does, for all on this road.
+            if let Some(onto) = self.mates_pick(id, nth, road) {
+                self.take_way(id, Pick { nth, from: road, onto });
+            } else if near_end {
+                let Some(onto) = self.own_pick(id, road) else {
+                    continue;
+                };
+                self.take_way(id, Pick { nth, from: road, onto });
+                for (mate, mates_nth) in self.mates_on(id, nth, road) {
+                    self.take_way(
+                        mate,
+                        Pick {
+                            nth: mates_nth,
+                            from: road,
+                            onto,
+                        },
+                    );
                 }
             }
-            if let Some(rider) = self.riders.get_mut(&id) {
-                rider.turn = Some(onto);
+        }
+    }
+
+    fn take_way(&mut self, id: RiderId, pick: Pick) {
+        if let Some(way) = self.ways.get_mut(&id) {
+            way.picked = true;
+            way.picks.push_back(pick);
+            if way.picks.len() > PICKS_KEPT {
+                way.picks.pop_front();
             }
+        }
+        if let Some(rider) = self.riders.get_mut(&id) {
+            rider.turn = Some(pick.onto);
         }
     }
 
@@ -345,18 +366,40 @@ impl World {
     /// What a mate of bot `id` picked at this junction. A group may start
     /// across one, so their counts may differ by one.
     fn mates_pick(&self, id: RiderId, nth: u32, from: RoadKey) -> Option<RoadKey> {
-        let group_of = |id: &RiderId| match &self.riders.get(id)?.controller {
-            Controller::Bot(brain) => brain.group(),
-            Controller::Human { .. } => None,
-        };
-        let group = group_of(&id)?;
-        self.ways
-            .iter()
-            .filter(|(mate, _)| **mate != id && group_of(mate) == Some(group))
+        self.mates(id)
             .flat_map(|(_, way)| &way.picks)
             .filter(|pick| pick.from == from && pick.nth.abs_diff(nth) <= 1)
             .max_by_key(|pick| pick.nth)
             .map(|pick| pick.onto)
+    }
+
+    /// The mates of bot `id` on the same road who haven't picked yet, with their counts.
+    fn mates_on(&self, id: RiderId, nth: u32, road: RoadKey) -> Vec<(RiderId, u32)> {
+        self.mates(id)
+            .filter(|(mate, way)| {
+                way.road == road && !way.picked && way.nth.abs_diff(nth) <= 1 && self.roams_now(*mate)
+            })
+            .map(|(mate, way)| (mate, way.nth))
+            .collect()
+    }
+
+    fn roams_now(&self, id: RiderId) -> bool {
+        self.riders.get(&id).is_some_and(|r| self.roams(r))
+    }
+
+    fn mates(&self, id: RiderId) -> impl Iterator<Item = (RiderId, &Way)> + '_ {
+        let group = self.group_of(id);
+        self.ways
+            .iter()
+            .filter(move |(mate, _)| group.is_some() && **mate != id && self.group_of(**mate) == group)
+            .map(|(mate, way)| (*mate, way))
+    }
+
+    pub(super) fn group_of(&self, id: RiderId) -> Option<u32> {
+        match &self.riders.get(&id)?.controller {
+            Controller::Bot(brain) => brain.group(),
+            Controller::Human { .. } => None,
+        }
     }
 }
 
@@ -367,6 +410,8 @@ mod tests {
     use super::*;
     use crate::bot::BotProfile;
     use crate::rng::SplitMix64;
+    use crate::route::tests::step;
+    use crate::route::{Point, RouteSpec};
 
     /// The square and the triangle of `junction_world`, with bots that roam.
     fn roaming_world(target_riders: usize) -> World {
@@ -547,6 +592,83 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Otherwise the one ahead would be over the junction on a road its mates know nothing of, and not wait.
+    #[test]
+    fn a_pick_holds_at_once_for_mates_further_back() {
+        for seed in 0..10 {
+            let mut world = quiet_world(seed);
+            let ids = a_group_of(&mut world, 2, SQUARE, 960.0);
+            place(&mut world, ids[1], 860.0, 8.0);
+            world.pick_ways();
+            let next: Vec<_> = ids
+                .iter()
+                .map(|&id| world.next_road_of(world.rider(id).unwrap()).unwrap().0.to_owned())
+                .collect();
+            assert_eq!(next[0], next[1], "seed {seed}");
+        }
+    }
+
+    /// Two mates of a route that rides a b d c b a, one 5 m over `b` onto `bd`, the other 5 m before
+    /// it, coming from `c`: 10 m apart, but the route leads from the one to the other the long way.
+    fn mates_over_a_shortcut() -> (World, RiderId, RiderId) {
+        let diagonal = 1000.0 * 2f64.sqrt();
+        let back = Route::new(RouteSpec {
+            id: "back".into(),
+            name: "back".into(),
+            lanes: 4,
+            seed: 1,
+            points: vec![
+                Point::new(0.0, 0.0, 0.0),
+                Point::new(1000.0, 0.0, 0.0),
+                Point::new(0.0, 1000.0, 14.0),
+                Point::new(1000.0, 1000.0, 0.0),
+                Point::new(1000.0, 1.0, 0.0),
+            ],
+            markers: vec![],
+            walk: vec![
+                step("ab", 1, 0.0, 1000.0, 1000.0),
+                step("bd", 1, 1000.0, 1000.0 + diagonal, diagonal),
+                step("cd", -1, 1000.0 + diagonal, 2000.0 + diagonal, 1000.0),
+                step("bc", -1, 2000.0 + diagonal, 3000.0 + diagonal, 1000.0),
+                step("ab", -1, 3000.0 + diagonal, 4000.0 + diagonal, 1000.0),
+            ],
+        })
+        .unwrap();
+        let mut world = junction_world_on(
+            vec![back],
+            SimConfig {
+                target_riders: 0,
+                bots_roam: true,
+                ..SimConfig::default()
+            },
+        );
+        let ids = a_group_of(&mut world, 2, 2, 1500.0);
+        place(&mut world, ids[0], 1005.0, 8.0);
+        place(&mut world, ids[1], 2995.0 + diagonal, 8.0);
+        let bd = key(&world, "bd", 1);
+        for &id in &ids {
+            let rider = world.riders.get_mut(&id).unwrap();
+            rider.lane = 1.0;
+            rider.target_lane = 1;
+        }
+        world.riders.get_mut(&ids[1]).unwrap().turn = Some(bd);
+        (world, ids[0], ids[1])
+    }
+
+    #[test]
+    fn a_bot_taking_a_shortcut_sees_the_rider_just_over_the_junction() {
+        let (world, _, behind) = mates_over_a_shortcut();
+        let gap = surroundings_of(&world, behind).gap_ahead_m.unwrap();
+        assert!((gap - 10.0).abs() < 1.0, "{gap}");
+    }
+
+    #[test]
+    fn a_group_stays_together_over_a_shortcut() {
+        let (world, ahead, behind) = mates_over_a_shortcut();
+        assert!(!surroundings_of(&world, ahead).leave_group);
+        assert!(!surroundings_of(&world, behind).leave_group);
     }
 
     /// The routes the bot was on over 20 minutes.
