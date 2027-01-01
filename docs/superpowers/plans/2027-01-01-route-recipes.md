@@ -34,7 +34,7 @@ sails: two stretches that meet in one number. On the server the ferry is the rou
 
 ### Task 1: A line with a gap
 
-**Files:** Modify `sim/src/route.rs`, `server/src/route_file.rs`, `client/public/js/route/geometry.js`. Test: the same Rust files, `client/test/geometry.test.js` (or where `RouteGeometry` is tested today).
+**Files:** Modify `sim/src/route.rs`, `server/src/route_file.rs`, `client/public/js/route/geometry.js`. Test: the same Rust files, `client/test/routeGaps.test.js` (new).
 
 **Interfaces (produces):**
 - Route file: `"gaps": [{ "point": 4391, "ferry": "beach-ferry", "around": [["beach-west", -1], …] }]`, left out when empty. `point` is the last point before the gap.
@@ -46,8 +46,8 @@ the closing segment or without a walk. The grade's window is cut at a gap, on bo
 
 - [ ] **Step 1: Failing tests**
 ```rust
-#[test] fn a_gap_adds_no_length() // points (0,0) (100,0) | (5000,0) (5100,0) back to the start is not a loop here: use a 4-point loop; length() leaves out the gap's segment
-#[test] fn before_a_gap_one_is_on_this_side_and_at_it_on_the_other() // position_at(99.9).x ≈ 99.9, position_at(100.0).x == 5000.0
+#[test] fn a_gap_adds_no_length() // (0,0) (100,0) | (100,5000) (0,5000) (0,0), gap behind point 1: length() == 100 + 100 + 5000
+#[test] fn before_a_gap_one_is_on_this_side_and_at_it_on_the_other() // the same line: position_at(99.9) ≈ (99.9, 0), position_at(100.0) == (100, 5000)
 #[test] fn the_grade_does_not_look_across_a_gap() // flat at 0 m | flat at 50 m: grade_at(95) == grade_at(105) == 0.0
 #[test] fn a_gap_must_lie_between_two_roads_of_the_walk() // BrokenGap
 #[test] fn a_route_file_without_gaps_serialises_without_the_key()
