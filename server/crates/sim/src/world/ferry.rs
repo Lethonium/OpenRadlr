@@ -244,7 +244,7 @@ mod tests {
     use crate::ferry::{EndSpec, FerrySpec, CROSSING_S};
     use crate::route::{Gap, Point, Route, RouteSpec, WalkStep};
     use crate::vehicle::VehicleKind;
-    use crate::world::tests::{junction_world, junction_world_over, place, ride, DT};
+    use crate::world::tests::{gap_of, junction_world, junction_world_over, place, ride, DT};
     use crate::world::{RiderId, SimConfig, World, WorldError};
 
     const PIER_M: f64 = 40.0;
@@ -736,6 +736,23 @@ mod tests {
         assert!(into < 1.0 && (rider.route, rider.off_route) == (TOUR, None));
         assert!((1000.0..1040.0).contains(&rider.position), "{}", rider.position);
         assert_eq!(next(&world, me), ("bc".into(), -1));
+    }
+
+    #[test]
+    fn nobody_drafts_over_the_sea() {
+        let mut world = tour_world();
+        let me = on_tour(&mut world, "Me");
+        let other = on_tour(&mut world, "Other");
+        assert!(
+            gap_of(&world, other).is_none() && gap_of(&world, me).is_none(),
+            "side by side"
+        );
+        place(&mut world, other, 995.0, 8.0);
+        assert!(gap_of(&world, me).is_some());
+        place(&mut world, other, 1005.0, 8.0);
+        assert_eq!(gap_of(&world, me), None);
+        place(&mut world, me, 1001.0, 8.0);
+        assert!(gap_of(&world, me).is_some(), "both across");
     }
 
     #[test]

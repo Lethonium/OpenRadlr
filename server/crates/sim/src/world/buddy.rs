@@ -77,7 +77,7 @@ impl World {
             .riders()
             .filter(|r| (r.route == route || self.roams(r)) && self.free_bot(r))
             .map(|r| {
-                let away = match self.place_on(route, r) {
+                let away = match self.place_on(route, position, r) {
                     Some(place) => road.loop_distance(place, position),
                     None => self.apart(owner, r.id),
                 };
@@ -96,7 +96,7 @@ impl World {
                 other.id != replace
                     && self.config.draft.same_lane(other.lane, f64::from(lane))
                     && self
-                        .place_on(route, other)
+                        .place_on(route, position, other)
                         .is_some_and(|place| road.loop_distance(at, place) < self.config.spacing.min_gap)
             });
             (!occupied).then_some((lane, at))

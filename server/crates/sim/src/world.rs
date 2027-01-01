@@ -382,6 +382,8 @@ struct Slot {
     road: Option<(Step, f64, RoadKey)>,
     /// That next road is a pick, not the one its route takes.
     leaves_plan: bool,
+    /// Its route rides the road under it, or the next, more than once.
+    twice: bool,
     human: bool,
 }
 
@@ -423,6 +425,8 @@ pub struct World {
     road_names: Vec<String>,
     /// Per route, its walk's steps with interned roads (empty off the network).
     steps: Vec<Vec<Step>>,
+    /// Per route, whether it rides any road twice in the same direction.
+    repeats: Vec<bool>,
     /// Per route, the ferries that are part of it.
     crossings: Vec<Vec<crossing::Crossing>>,
     /// The roads the bots roam, where they do ([`SimConfig::bots_roam`]).
@@ -506,6 +510,10 @@ impl World {
             .as_ref()
             .filter(|_| config.bots_roam)
             .map(|network| Ridden::new(network, &routes, &steps, &has_bots));
+        let repeats = steps
+            .iter()
+            .map(|steps| steps.iter().map(|s| s.key).collect::<BTreeSet<_>>().len() < steps.len())
+            .collect();
         let crossings = routes
             .iter()
             .zip(&steps)
@@ -527,6 +535,7 @@ impl World {
             network,
             road_names,
             steps,
+            repeats,
             crossings,
             ridden,
             ways: BTreeMap::new(),
@@ -648,10 +657,14 @@ impl World {
     /// The road a rider takes at the next junction: the one they picked, or
     /// their route's (straight on off-route). `None` off the network.
     pub fn next_road_of(&self, rider: &Rider) -> Option<(&str, i8)> {
+        let next = self.next_key(rider)?;
+        Some((&self.road_names[next.0 as usize], next.1))
+    }
+
+    fn next_key(&self, rider: &Rider) -> Option<RoadKey> {
         let roads = self.roads();
         let (key, _) = roads.current(rider)?;
-        let next = rider.turn.or_else(|| roads.default_next(rider, key))?;
-        Some((&self.road_names[next.0 as usize], next.1))
+        rider.turn.or_else(|| roads.default_next(rider, key))
     }
 
     /// The id of the route a rider's way leads back to, while they cross a gap in it by ferry or go round by road.
@@ -1075,12 +1088,13 @@ impl World {
             .flat_map(|state| state.entrants.iter().copied())
     }
 
-    /// Humans and bots riding route `route`. A roaming bot counts on every route of its road.
+    /// Humans and bots riding route `route`. Where bots roam, whoever is free counts on every route of their road.
     pub fn count_on(&self, route: RouteIndex) -> (usize, usize) {
         let on = self
             .riders
             .values()
-            .filter(|r| self.seen_on(route, r).is_some_and(|(on, _)| on == route));
+            .filter(|r| r.off_route.is_none())
+            .filter(|r| r.route == route || self.belongs_to_the_road(r) && self.place_on(route, 0.0, r).is_some());
         // Workout riders stand at the café, not on the road: they are not counted.
         on.filter(|r| !r.workout).fold((0, 0), |(humans, bots), r| {
             if r.is_bot() {
@@ -1323,11 +1337,13 @@ impl World {
 
     fn slot(&self, rider: &Rider) -> Slot {
         let roads = self.roads();
-        let mut leaves_plan = false;
+        let (mut leaves_plan, mut twice) = (false, false);
+        let ridden_twice = |key: RoadKey| self.steps[rider.route].iter().filter(|s| s.key == key).count() > 1;
         let road = roads.current(rider).map(|(key, offset)| {
             let planned = roads.default_next(rider, key);
             leaves_plan = rider.turn.is_some() && rider.turn != planned;
             let next = rider.turn.or(planned).unwrap_or(key);
+            twice = self.repeats[rider.route] && rider.off_route.is_none() && (ridden_twice(key) || ridden_twice(next));
             let length = roads.length(rider, key);
             (Step { key, length }, offset, next)
         });
@@ -1359,6 +1375,7 @@ impl World {
             draft_team: rider.draft_team,
             road,
             leaves_plan,
+            twice,
             human: !rider.is_bot(),
         }
     }
@@ -1628,9 +1645,25 @@ impl World {
     fn company_humans(&self, route: RouteIndex) -> Vec<(f64, f64)> {
         self.riders
             .values()
-            .filter(|r| r.route == route && self.free_human(r))
-            .map(|r| (r.position, r.level_wkg.unwrap_or(DEFAULT_LEVEL_WKG)))
+            .filter(|r| self.free_human(r))
+            .filter_map(|r| {
+                let (on, at) = self.company_place(r)?;
+                (on == route).then_some((at, r.level_wkg.unwrap_or(DEFAULT_LEVEL_WKG)))
+            })
             .collect()
+    }
+
+    /// Where a human keeps bots around them: on their route or, where a ferry keeps bots off it, on one
+    /// with bots that rides their road, if possible the next one as well.
+    fn company_place(&self, r: &Rider) -> Option<(RouteIndex, f64)> {
+        if self.routes[r.route].gaps().is_empty() {
+            return Some((r.route, r.position));
+        }
+        let next = self.next_key(r);
+        (0..self.routes.len())
+            .filter(|&route| self.has_bots(route))
+            .filter_map(|route| Some((route, self.place_on(route, 0.0, r)?)))
+            .min_by_key(|&(route, at)| self.road_after(route, at) != next)
     }
 
     /// A bot that may leave: not pacing, seated, racing or in a group ride.
@@ -1705,7 +1738,7 @@ impl World {
             .values()
             .filter(|r| r.is_bot() && !self.seat_of.contains_key(&r.id))
             .filter(|r| {
-                self.place_on(route, r)
+                self.place_on(route, at, r)
                     .is_some_and(|place| self.keeps_company(route, at, place))
             })
             .count()
@@ -1757,7 +1790,7 @@ impl World {
             .filter(|r| {
                 company.iter().all(|&(route, (at, _))| {
                     !self
-                        .place_on(route, r)
+                        .place_on(route, at, r)
                         .is_some_and(|place| self.keeps_company(route, at, place))
                 })
             })
@@ -2333,12 +2366,29 @@ impl Field<'_> {
             } else {
                 gap - route.length()
             };
-            // Turning onto another part of the route, which itself leads there the long way round.
-            let shortcut = self.roaming && me.leaves_plan;
-            let across = if shortcut { self.road_gap(me, s) } else { None };
-            return Some(across.filter(|gap| gap.abs() < along.abs()).unwrap_or(along));
+            // Turning onto another part of the route, which itself leads there the long way round, or on a
+            // road that it rides more than once.
+            let shortcut = self.roaming && (me.leaves_plan || me.twice);
+            if !shortcut && route.gaps().is_empty() {
+                return Some(along);
+            }
+            return self.gap_by_road(me, s, along, shortcut);
         }
         self.road_gap(me, s)
+    }
+
+    /// The gap between two riders of a route who are `along` metres apart on it, the shorter way by road if
+    /// they have a `shortcut`. The far side of a ferry is no place ahead.
+    fn gap_by_road(&self, me: &Slot, s: &Slot, along: f64, shortcut: bool) -> Option<f64> {
+        let across = if shortcut { self.road_gap(me, s) } else { None };
+        let route = &self.routes[me.route];
+        let behind = if along < 0.0 { s.position } else { me.position };
+        let at_sea = |&(gap, _): &(f64, _)| route.forward_gap(behind, gap) < along.abs();
+        let along = Some(along).filter(|_| !route.gaps().iter().any(at_sea));
+        across
+            .into_iter()
+            .chain(along)
+            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
     }
 
     /// Signed gap from `me` to `s` on the same road or the one `me` takes next.
@@ -3620,7 +3670,7 @@ mod tests {
         rider.target_lane = 1;
     }
 
-    fn gap_of(world: &World, id: RiderId) -> Option<f64> {
+    pub(super) fn gap_of(world: &World, id: RiderId) -> Option<f64> {
         let slots: Vec<Slot> = world.riders().map(|r| world.slot(r)).collect();
         let field = Field {
             routes: &world.routes,

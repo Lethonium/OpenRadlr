@@ -382,6 +382,31 @@ pub(crate) mod tests {
         }
     }
 
+    /// Nobody else's bots ride the Grand Tour, as they can't take its ferry.
+    #[test]
+    fn bots_keep_a_rider_of_the_grand_tour_company() {
+        let mut world = bay_islands(12);
+        let tour = world.route_index("grand-tour").unwrap();
+        let me = world.join_human_on(tour, "Me", 75.0).unwrap();
+        let mut counts = Vec::new();
+        for second in 0..720 {
+            for _ in 0..2 {
+                world.set_telemetry(me, 180.0, None).unwrap();
+                world.tick(0.5);
+            }
+            if second % 60 == 59 {
+                let rider = world.rider(me).unwrap();
+                let (line, at) = (world.route(tour), rider.position);
+                let near = |place: f64| line.forward_gap(at, place) <= 1500.0 || line.forward_gap(place, at) <= 400.0;
+                let bots = world.riders().filter(|r| r.is_bot());
+                let places = bots.filter_map(|bot| world.place_on(tour, at, bot));
+                counts.push(places.filter(|&place| near(place)).count());
+            }
+        }
+        assert!(counts.iter().all(|&n| n >= 5), "{counts:?}");
+        assert_eq!(world.bot_count(), 74);
+    }
+
     /// One route may cut a corner of a road the other rides to its end.
     #[test]
     fn a_bot_seen_on_my_route_is_where_it_really_is() {
@@ -389,10 +414,10 @@ pub(crate) mod tests {
         let (mut seen, mut on_the_cut_road) = (0, 0);
         for route in 0..world.routes().len() {
             for bot in world.riders() {
-                let Some((on, place)) = world.seen_on(route, bot).filter(|&(on, _)| on != bot.route) else {
+                let Some(place) = world.place_on(route, 0.0, bot).filter(|_| route != bot.route) else {
                     continue;
                 };
-                let (x, y) = world.route(on).position_at(place);
+                let (x, y) = world.route(route).position_at(place);
                 let (bx, by) = world.rider_xy(bot);
                 let road = world.road_of(bot).unwrap();
                 let off = (x - bx).hypot(y - by);
@@ -401,7 +426,7 @@ pub(crate) mod tests {
                     "{} {} on {}: {off:.1} m off",
                     road.edge,
                     road.dir,
-                    world.route(on).id()
+                    world.route(route).id()
                 );
                 seen += 1;
                 on_the_cut_road += usize::from((road.edge, road.dir) == ("forest-head", 1));

@@ -4,7 +4,7 @@
 
 use super::{distance, Controller, Rider, RiderId, RouteIndex, Step, World};
 use crate::network::{Network, RoadKey};
-use crate::route::Route;
+use crate::route::{EdgePosition, Route};
 use std::collections::{BTreeMap, VecDeque};
 
 /// The lines of two routes meet to within a few metres at a junction. Where
@@ -124,21 +124,35 @@ impl World {
         self.ridden.as_ref()
     }
 
-    /// Where `rider` is on `route`: their own place if they ride it, else, for a
-    /// bot of a roaming world, the same spot of the road both routes ride.
-    pub fn place_on(&self, route: RouteIndex, rider: &Rider) -> Option<f64> {
+    /// Where `rider` is on `route`: their own place if they ride it, else, where bots
+    /// roam, the same spot of the road both routes ride. Of a road that `route` rides
+    /// more than once it is the time nearest to the place `near` on the lap.
+    pub fn place_on(&self, route: RouteIndex, near: f64, rider: &Rider) -> Option<f64> {
         if rider.off_route.is_some() {
             return None;
         }
-        if rider.route == route {
-            return Some(rider.position);
-        }
-        if self.ridden.is_none() || !rider.is_bot() {
-            return None;
+        let own = (rider.route == route).then_some(rider.position);
+        if self.ridden.is_none() || (own.is_some() && !self.repeats[route]) {
+            return own;
         }
         let at = self.routes[rider.route].edge_at(rider.position)?;
         let key = self.steps[rider.route][at.step].key;
-        let step = self.steps[route].iter().position(|s| s.key == key)?;
+        if !self.repeats[route] {
+            let step = self.steps[route].iter().position(|s| s.key == key)?;
+            return self.place_at_step(route, step, rider, at);
+        }
+        let line = &self.routes[route];
+        (0..self.steps[route].len())
+            .filter(|&step| self.steps[route][step].key == key)
+            .filter_map(|step| match own {
+                Some(position) if step == at.step => Some(position),
+                _ => self.place_at_step(route, step, rider, at),
+            })
+            .min_by(|&a, &b| line.loop_distance(a, near).total_cmp(&line.loop_distance(b, near)))
+    }
+
+    /// The spot of `rider`, who is at `at` on their own route, along walk step `step` of `route` on the same road.
+    fn place_at_step(&self, route: RouteIndex, step: usize, rider: &Rider, at: EdgePosition) -> Option<f64> {
         let walk = &self.routes[route].walk()[step];
         let length = self.routes[rider.route].walk()[at.step].length;
         let span = walk.to - walk.from;
@@ -157,19 +171,25 @@ impl World {
             .map(|(_, place)| place)
     }
 
-    /// The route and the place on it that a rider of route `viewer` is shown
-    /// for `rider`: a roaming bot on a road of their route rides with them.
-    /// `None` off every route.
-    pub fn seen_on(&self, viewer: RouteIndex, rider: &Rider) -> Option<(RouteIndex, f64)> {
+    /// The route and the place on it that `viewer` is shown for `rider`: where bots
+    /// roam, whoever is on a road of their route rides with them. `None` off every route.
+    pub fn seen_on(&self, viewer: &Rider, rider: &Rider) -> Option<(RouteIndex, f64)> {
         if rider.off_route.is_some() {
             return None;
         }
-        let shared = if self.roams(rider) {
-            self.place_on(viewer, rider).map(|place| (viewer, place))
-        } else {
-            None
-        };
+        let shown = viewer.id != rider.id && viewer.off_route.is_none() && self.belongs_to_the_road(rider);
+        let shared = shown.then(|| self.place_on(viewer.route, viewer.position, rider));
+        let shared = shared.flatten().map(|place| (viewer.route, place));
         Some(shared.unwrap_or((rider.route, rider.position)))
+    }
+
+    /// Whether `rider` counts as riding every route of their road: nobody in a race, an event or a workout.
+    pub(super) fn belongs_to_the_road(&self, rider: &Rider) -> bool {
+        if rider.is_bot() {
+            return self.roams(rider);
+        }
+        let held = rider.workout || rider.in_group_ride || rider.turns_locked || self.is_entered(rider.id);
+        self.ridden.is_some() && !held
     }
 
     /// Who shares a population: every route its own, or all of them where bots roam.
@@ -240,7 +260,7 @@ impl World {
             .riders
             .values()
             .filter(|r| self.roams(r))
-            .filter_map(|r| Some((r.id, self.place_on(route, r)?)))
+            .filter_map(|r| Some((r.id, self.place_on(route, 0.0, r)?)))
             .collect();
         near.sort_by(|a, b| line.loop_distance(a.1, 0.0).total_cmp(&line.loop_distance(b.1, 0.0)));
         near.truncate(self.config.target_riders);
@@ -351,12 +371,15 @@ impl World {
                     // Just turned off there.
                     road
                 } else {
-                    let place = self.place_on(human.route, bot)?;
+                    let place = self.place_on(human.route, human.position, bot)?;
                     if !self.keeps_company(human.route, human.position, place) {
                         return None;
                     }
-                    let picked = human.turn.filter(|_| road == from);
-                    picked.or_else(|| self.road_after(human.route, place))?
+                    if road == from {
+                        human.turn.or_else(|| roads.default_next(human, road))?
+                    } else {
+                        self.road_after(human.route, place)?
+                    }
                 };
                 Some((distance(self.rider_xy(human), at), way))
             })
@@ -366,7 +389,7 @@ impl World {
     }
 
     /// The road `route` takes after the one at `position`.
-    fn road_after(&self, route: RouteIndex, position: f64) -> Option<RoadKey> {
+    pub(super) fn road_after(&self, route: RouteIndex, position: f64) -> Option<RoadKey> {
         let steps = &self.steps[route];
         let at = self.routes[route].edge_at(position)?;
         Some(steps[(at.step + 1) % steps.len()].key)
@@ -423,13 +446,13 @@ impl World {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{group_of, junction_world_on, place, ride, surroundings_of};
+    use super::super::tests::{gap_of, group_of, junction_world_on, place, ride, surroundings_of};
     use super::super::{RiderId, SimConfig, World};
     use super::*;
     use crate::bot::BotProfile;
     use crate::rng::SplitMix64;
     use crate::route::tests::step;
-    use crate::route::{Point, RouteSpec};
+    use crate::route::{Point, RouteSpec, WalkStep};
 
     /// The square and the triangle of `junction_world`, with bots that roam.
     fn roaming_world(target_riders: usize) -> World {
@@ -499,15 +522,117 @@ mod tests {
     fn a_bot_on_a_shared_road_has_a_place_on_both_routes() {
         let mut world = roaming_world(0);
         let id = bot_at(&mut world, TRIANGLE, 1000.0 + 1000.0 * 2f64.sqrt() + 400.0);
-        let place = world.place_on(SQUARE, world.rider(id).unwrap()).unwrap();
+        let place = world.place_on(SQUARE, 0.0, world.rider(id).unwrap()).unwrap();
         assert!((place - 3400.0).abs() < 1.0, "{place}");
+    }
+
+    /// The routes of the square and the triangle in one: it rides a-b and d-a twice.
+    fn twice_world() -> World {
+        let diagonal = 1000.0 * 2f64.sqrt();
+        let (a, b, c, d) = ((0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0));
+        let mut at = 0.0;
+        let walk = ["ab", "bd", "da", "ab", "bc", "cd", "da"].map(|edge| {
+            let length = if edge == "bd" { diagonal } else { 1000.0 };
+            at += length;
+            WalkStep {
+                edge: edge.into(),
+                dir: 1,
+                from: at - length,
+                to: at,
+                length,
+            }
+        });
+        let twice = Route::new(RouteSpec {
+            id: "twice".into(),
+            name: "twice".into(),
+            lanes: 4,
+            seed: 1,
+            points: [a, b, d, a, b, c, d].map(|(x, y)| Point::new(x, y, 0.0)).to_vec(),
+            markers: vec![],
+            walk: walk.to_vec(),
+            gaps: vec![],
+        });
+        junction_world_on(
+            vec![twice.unwrap()],
+            SimConfig {
+                bots_roam: true,
+                target_riders: 0,
+                race_countdown_s: 5.0,
+                ..SimConfig::default()
+            },
+        )
+    }
+
+    const TWICE: RouteIndex = 2;
+    /// Where the second time round a-b begins.
+    const AGAIN: f64 = 2000.0 + 1000.0 * std::f64::consts::SQRT_2;
+
+    fn human_at(world: &mut World, route: RouteIndex, position: f64) -> RiderId {
+        let id = world.join_human_on(route, "Me", 75.0).unwrap();
+        place(world, id, position, 8.0);
+        id
+    }
+
+    fn seen(world: &World, viewer: RiderId, other: RiderId) -> (RouteIndex, f64) {
+        let [viewer, other] = [viewer, other].map(|id| world.rider(id).unwrap());
+        world.seen_on(viewer, other).unwrap()
+    }
+
+    #[test]
+    fn a_person_on_my_road_is_on_my_route_for_me() {
+        let mut world = twice_world();
+        let me = human_at(&mut world, SQUARE, 500.0);
+        let other = human_at(&mut world, TRIANGLE, 400.0);
+        assert_eq!(seen(&world, me, other), (SQUARE, 400.0));
+        assert_eq!(seen(&world, other, me), (TRIANGLE, 500.0));
+        assert_eq!(seen(&world, me, me), (SQUARE, 500.0));
+        assert_eq!((world.count_on(SQUARE).0, world.count_on(TRIANGLE).0), (2, 2));
+        place(&mut world, other, 1500.0, 8.0);
+        assert_eq!(seen(&world, me, other), (TRIANGLE, 1500.0), "on another road");
+    }
+
+    #[test]
+    fn a_racer_stays_on_their_own_route_for_everybody() {
+        let mut world = twice_world();
+        let me = human_at(&mut world, SQUARE, 500.0);
+        let racer = human_at(&mut world, TRIANGLE, 400.0);
+        world.start_race(1, Some(racer)).unwrap();
+        assert_eq!(seen(&world, me, racer), (TRIANGLE, 400.0));
+        let held = human_at(&mut world, TRIANGLE, 450.0);
+        world.lock_turns(held, true);
+        assert_eq!(seen(&world, me, held), (TRIANGLE, 450.0), "in an event");
+    }
+
+    #[test]
+    fn on_a_road_ridden_twice_one_is_seen_beside_me() {
+        let mut world = twice_world();
+        let first = human_at(&mut world, TWICE, 500.0);
+        let second = human_at(&mut world, TWICE, AGAIN + 450.0);
+        let other = human_at(&mut world, SQUARE, 400.0);
+        let at = |viewer, other| (seen(&world, viewer, other).1 * 10.0).round() / 10.0;
+        let again = |m: f64| ((AGAIN + m) * 10.0).round() / 10.0;
+        assert_eq!((at(first, other), at(second, other)), (400.0, again(400.0)));
+        assert_eq!((at(first, second), at(second, first)), (450.0, again(500.0)));
+    }
+
+    #[test]
+    fn two_riders_of_one_route_draft_on_a_road_it_rides_twice() {
+        let mut world = twice_world();
+        let behind = human_at(&mut world, TWICE, 500.0);
+        let ahead = human_at(&mut world, TWICE, AGAIN + 505.0);
+        let gap = gap_of(&world, behind).expect("a wheel to follow");
+        assert!((gap - 5.0).abs() < 1e-6, "{gap}");
+        // Over the junction too: from d-a into either a-b.
+        place(&mut world, behind, AGAIN - 2.0, 8.0);
+        place(&mut world, ahead, 3.0, 8.0);
+        assert!((gap_of(&world, behind).unwrap() - 5.0).abs() < 1e-6);
     }
 
     #[test]
     fn a_bot_on_a_road_of_its_own_has_no_place_on_the_other_route() {
         let mut world = roaming_world(0);
         let id = bot_at(&mut world, TRIANGLE, 1500.0);
-        assert_eq!(world.place_on(SQUARE, world.rider(id).unwrap()), None);
+        assert_eq!(world.place_on(SQUARE, 0.0, world.rider(id).unwrap()), None);
     }
 
     #[test]
@@ -521,7 +646,7 @@ mod tests {
         );
         let id = bot_at(&mut world, TRIANGLE, 400.0);
         assert!(world.ridden_roads().is_none());
-        assert_eq!(world.place_on(SQUARE, world.rider(id).unwrap()), None);
+        assert_eq!(world.place_on(SQUARE, 0.0, world.rider(id).unwrap()), None);
     }
 
     /// A roaming world whose bots stay: a resting rider far from `b` is there to see them.

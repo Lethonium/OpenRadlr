@@ -1254,11 +1254,7 @@ fn rider_state(world: &World, r: &Rider, tags: RiderTags, viewer: Option<RiderId
     // At sea there is no road under them.
     let at_sea = r.ferry.is_some_and(|ferry| ferry.boat.is_some());
     // On the viewer's route if they share the road, else on its own.
-    let on = viewer
-        .and_then(|id| world.rider(id))
-        .filter(|me| me.off_route.is_none())
-        .map_or(r.route, |me| me.route);
-    let seen = world.seen_on(on, r);
+    let seen = world.seen_on(viewer.and_then(|id| world.rider(id)).unwrap_or(r), r);
     RiderState {
         id: r.id,
         name: r.name.clone(),
@@ -2216,10 +2212,12 @@ mod tests {
     }
 
     #[test]
-    fn people_of_other_routes_keep_theirs() {
-        // Both start on a road the two routes share.
-        let (_, _, riders) = seen_from("island-hopping");
-        let ben = riders.iter().find(|r| r.name == "Ben").unwrap();
-        assert_eq!(ben.route.as_deref(), Some("bay"));
+    fn people_on_a_road_of_my_route_are_sent_on_it() {
+        // Ben starts on a road that the two routes share, and the third doesn't ride.
+        for (route, sent) in [("island-hopping", "island-hopping"), ("beach-round", "bay")] {
+            let (_, _, riders) = seen_from(route);
+            let ben = riders.iter().find(|r| r.name == "Ben").unwrap();
+            assert_eq!(ben.route.as_deref(), Some(sent));
+        }
     }
 }
