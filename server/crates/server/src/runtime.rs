@@ -65,7 +65,8 @@ pub trait Game: Send + 'static {
     /// client sent them; `route_id` the
     /// route to ride (the game's first if `None`; the studio ignores it);
     /// `vehicle_code` the vehicle to board right away (the studio ignores it);
-    /// `start` where to join on the route (ignored with a vehicle code and in the studio).
+    /// `start` where to join on the route (ignored with a vehicle code and in the studio);
+    /// `ferry` whether their app knows the ferry (the studio ignores it).
     #[allow(clippy::too_many_arguments)]
     fn join(
         &mut self,
@@ -76,6 +77,7 @@ pub trait Game: Send + 'static {
         route_id: Option<&str>,
         vehicle_code: Option<&str>,
         start: Option<RideStart>,
+        ferry: bool,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError>;
     fn leave(&mut self, rider_id: RiderId);
@@ -173,6 +175,7 @@ pub enum Command {
         invite_code: Option<String>,
         start_m: Option<f64>,
         share_effort: bool,
+        ferry: bool,
         sink: Box<dyn MessageSink>,
         reply: oneshot::Sender<Result<JoinedRider, JoinError>>,
     },
@@ -355,6 +358,7 @@ impl JoinTarget<'_> {
         vehicle_code: Option<String>,
         start_m: Option<f64>,
         share_effort: bool,
+        ferry: bool,
         sink: Box<dyn MessageSink>,
     ) -> Result<Result<JoinedRider, JoinError>, GameStopped> {
         let (reply, response) = oneshot::channel();
@@ -369,6 +373,7 @@ impl JoinTarget<'_> {
             vehicle_code,
             start_m,
             share_effort,
+            ferry,
             sink,
             reply,
         };
@@ -542,6 +547,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
             vehicle_code,
             start_m,
             share_effort,
+            ferry,
             sink,
             reply,
         } => {
@@ -556,6 +562,7 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
                     .map(RideStart::Resume)
                     .or_else(|| invite_code.map(RideStart::Invite))
                     .or_else(|| pacer_wkg.map(RideStart::Pacer)),
+                ferry,
                 sink,
             );
             if let Ok(joined) = result {

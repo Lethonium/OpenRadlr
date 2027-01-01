@@ -159,6 +159,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         if rider_key.is_some() {
                             tracing::debug!("join signed with a verified rider key");
                         }
+                        let ferry = features.iter().any(|f| f == "ferry");
                         // A dropped connection coming back: the same rider, wherever they ride (#73).
                         if let Some((token, world)) =
                             resume_token.and_then(|token| state.worlds.resume_game(&token).map(|world| (token, world)))
@@ -179,7 +180,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                     {
                                         break;
                                     }
-                                    if features.iter().any(|f| f == "ferry")
+                                    if ferry
                                         && world.send(Command::AllowFerry { rider_id: joined.rider_id }).await.is_err()
                                     {
                                         break;
@@ -216,7 +217,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                             None => state
                                 .worlds
                                 .game(route_id.as_deref())
-                                .filter(|(_, route)| features.iter().any(|f| f == "ferry") || !state.worlds.has_crossing(*route)),
+                                .filter(|(_, route)| ferry || !state.worlds.has_crossing(*route)),
                         };
                         let Some((game_handle, route)) = target else {
                             let _ = outbox
@@ -231,7 +232,7 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                         let sink = Box::new(ChannelSink(outbox.clone()));
                         let world = JoinTarget { game: game_handle, pacer_wkg, invite_code };
                         let host_name = screen_key.is_some().then(|| name.clone());
-                        match world.join(name, weight_kg, ftp_w, level_w, route.map(str::to_owned), vehicle_code, start_m, share_effort, sink).await {
+                        match world.join(name, weight_kg, ftp_w, level_w, route.map(str::to_owned), vehicle_code, start_m, share_effort, ferry, sink).await {
                             Ok(Ok(JoinedRider { rider_id, epoch: joined_epoch })) => {
                                 let world = world.game;
                                 if !device.is_trainer() && world.send(Command::SetDevice { rider_id, device }).await.is_err() {
@@ -249,11 +250,6 @@ pub async fn serve(socket: WebSocket, state: AppState) {
                                 }
                                 if features.iter().any(|f| f == "walkers")
                                     && world.send(Command::SetWalkerView { rider_id }).await.is_err()
-                                {
-                                    break;
-                                }
-                                if features.iter().any(|f| f == "ferry")
-                                    && world.send(Command::AllowFerry { rider_id }).await.is_err()
                                 {
                                     break;
                                 }

@@ -30,7 +30,7 @@ test("routes come from the list, or from the single route of older servers", () 
   assert.deepEqual(routesOf({ route: { id: "x", name: "X" }, players: 4 }), [{ id: "x", name: "X", players: 4 }, { id: "workout", kind: "workout", name: "Workout" }]);
   assert.deepEqual(routesOf(null), []);
   const tour = { id: "tour", name: "Tour" };
-  assert.deepEqual(routesOf({ routes, crossing_routes: [tour] }).slice(0, 4), [...routes, tour], "routes with a ferry come after the others");
+  assert.deepEqual(routesOf({ routes, crossing_routes: [tour] }).slice(0, 4), [...routes, { ...tour, crossing: true }], "routes with a ferry come after the others, marked: no bots of their own");
 });
 
 const studio = {

@@ -132,6 +132,9 @@ impl World {
         if r.ferry.is_some() {
             return Err(WorldError::OnBoard);
         }
+        if !r.may_ferry && self.rides_a_crossing(v.captain) {
+            return Err(WorldError::Crossing);
+        }
         let is_bot = |seat: &Option<RiderId>| seat.is_some_and(|id| self.riders.get(&id).is_some_and(Rider::is_bot));
         let seat = v
             .seats

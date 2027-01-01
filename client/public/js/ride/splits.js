@@ -19,6 +19,9 @@ export const MIN_TAIL_M = 200;
 /** A ride that begins within this many metres past the line starts its first lap there. */
 export const START_LINE_M = 50;
 
+/** A ferry of the route is so near when its rider turns onto the pier or comes off it (metres). */
+const NEAR_FERRY_M = 300;
+
 const AUTO_LAP_BELOW_M = 20_000;
 const AUTO_TEN_ABOVE_M = 60_000;
 
@@ -33,19 +36,40 @@ export function resolveSplitMode(setting, routeLengthM) {
 
 const routeOf = (sample) => sample.route ?? null;
 
+/** The samples with those from the piers of a route's own ferry on that route: taking it doesn't leave the lap. */
+function overOwnFerry(samples, routeGaps) {
+  const out = [...samples];
+  for (let i = 1; i < samples.length; i += 1) {
+    const before = samples[i - 1];
+    const route = routeOf(before);
+    if (route === null || routeOf(samples[i]) !== null) continue;
+    let end = i;
+    while (end < samples.length && routeOf(samples[end]) === null) end += 1;
+    // Still on the way across at the ride's end, or back on the route.
+    const after = samples[end];
+    const at = (gap, sample) => Math.abs(sample.routeM - gap) <= NEAR_FERRY_M;
+    const own = (!after || routeOf(after) === route) && routeGaps(route).some((gap) => at(gap, before) && (!after || at(gap, after)));
+    if (own) for (let k = i; k < end; k += 1) out[k] = { ...samples[k], route };
+    i = end;
+  }
+  return out;
+}
+
 /**
  * The splits of a ride.
- * @param {object[]} samples recorder samples
+ * @param {object[]} recorded recorder samples
  * @param {{from: number, to: ?number}[]} pauses
- * @param {{mode: string, unitM?: number, routeLength?: (id: string) => ?number, final?: boolean}} options
+ * @param {{mode: string, unitM?: number, routeLength?: (id: string) => ?number, routeGaps?: (id: string) => number[], final?: boolean}} options
+ *        `routeGaps`: where a route goes by ferry (metres).
  *        `final: false` is for a ride in progress: no tail merge, and the last
  *        element is the split still going on (shown only once it closes).
  */
-export function computeSplits(samples, pauses, { mode, unitM = 1000, routeLength = () => null, final = true }) {
-  if (mode === "off" || samples.length < 2) return [];
+export function computeSplits(recorded, pauses, { mode, unitM = 1000, routeLength = () => null, routeGaps = () => [], final = true }) {
+  if (mode === "off" || recorded.length < 2) return [];
   const closed = mergedClosedPauses(pauses);
   const spans = (a, b) => closed.some((pause) => a.t <= pause.from && b.t >= pause.to);
   const lapMode = mode === "lap";
+  const samples = lapMode ? overOwnFerry(recorded, routeGaps) : recorded;
   const everyM = lapMode ? 0 : Number(mode) * unitM;
   if (!lapMode && !(everyM > 0)) return [];
 

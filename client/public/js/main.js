@@ -2790,7 +2790,7 @@ function renderStartMenu() {
   $("setup").classList.toggle("exploring", exploring);
   $("gpx-picker").hidden = !riding || world === "bay";
   gpxPicker.show(selected);
-  $("buddy-field").hidden = activity !== "ride" || !selected || selected.shared === true;
+  $("buddy-field").hidden = activity !== "ride" || !selected || selected.shared === true || selected.crossing === true;
   $("activity-tabs").hidden = tabs.length < 2;
   renderActivityTabs($("activity-tabs"), tabs, activity, (id) => {
     app.activity = id;
@@ -7336,6 +7336,7 @@ function rideSplits(final) {
     mode: app.splitMode,
     unitM: app.splitUnitM,
     routeLength: (id) => app.routes.get(id)?.length ?? null,
+    routeGaps: (id) => app.routes.get(id)?.gaps?.map(({ at }) => at) ?? [],
     final,
   });
 }

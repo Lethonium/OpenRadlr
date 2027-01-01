@@ -44,13 +44,18 @@ fn route(id: &str) -> RouteFile {
 
 /// A game on the map `map` with its route `id`.
 fn game_on(map: &str, id: &str) -> GameCore {
+    game_with(map, &[id])
+}
+
+fn game_with(map: &str, ids: &[&str]) -> GameCore {
     let (maps, _) = load_maps(&Path::new(ROUTES_DIR).join("maps"));
     let config = SimConfig {
         target_riders: 0,
+        bots_roam: map == "bay-island",
         ..SimConfig::default()
     };
     let network = maps.network(map).map(|n| (*n).clone());
-    let routes = vec![route(id).to_route().unwrap()];
+    let routes = ids.iter().map(|id| route(id).to_route().unwrap()).collect();
     let world = World::with_network(routes, network, config, Box::new(SplitMix64::new(3)));
     GameCore::new(world, GameSettings::default()).with_ferry_clock(clock)
 }
@@ -114,7 +119,7 @@ fn join_on(game: &mut GameCore, name: &str, route: &str, at: f64) -> (RiderId, S
     let start = Some(RideStart::Resume(at));
     let sink = Box::new(inbox.clone());
     let joined = game
-        .join_at(name, 75.0, None, None, Some(route), None, start, sink)
+        .join_at(name, 75.0, None, None, Some(route), None, start, true, sink)
         .unwrap();
     let token = inbox.last("joined").unwrap()["resume_token"]
         .as_str()
@@ -224,6 +229,74 @@ fn the_own_road_says_where_the_way_leads_back_to() {
         ben.rider(anna).unwrap()["road"].get("bound").is_none(),
         "nobody else's business"
     );
+}
+
+/// A game with The Climb, The Bay and the Grand Tour, and Anna on the tour where it follows the bay's path.
+fn bay_and_tour() -> (GameCore, RiderId, Inbox) {
+    set_round(210.0);
+    let mut game = game_with("bay-island", &["the-climb", "bay", "grand-tour"]);
+    let (anna, _, inbox) = join_on(&mut game, "Anna", "grand-tour", 2400.0);
+    (game, anna, inbox)
+}
+
+/// Joins The Climb's start with an app from before the ferry.
+fn join_old(
+    game: &mut GameCore,
+    code: Option<&str>,
+    start: Option<RideStart>,
+) -> Result<(RiderId, Inbox), &'static str> {
+    let inbox = Inbox::default();
+    let sink = Box::new(inbox.clone());
+    game.join_at("Ben", 75.0, None, None, Some("the-climb"), code, start, false, sink)
+        .map(|joined| (joined.rider_id, inbox))
+        .map_err(|error| error.code())
+}
+
+fn route_of(game: &GameCore, id: RiderId) -> &str {
+    game.world().route(game.world().rider(id).unwrap().route).id()
+}
+
+#[test]
+fn an_old_app_cannot_board_a_tandem_on_the_tour() {
+    let (mut game, anna, inbox) = bay_and_tour();
+    game.create_vehicle(anna, "tandem", 2, false);
+    let code = inbox.last("state").unwrap()["vehicle"]["code"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(join_old(&mut game, Some(&code), None).err(), Some("invalid_vehicle"));
+
+    let (ben, told) = join_old(&mut game, None, None).unwrap();
+    game.board_vehicle(ben, &code);
+    assert_eq!(told.last("error").unwrap()["code"], "invalid_vehicle");
+    assert_eq!(route_of(&game, ben), "the-climb");
+
+    let sink = Box::new(Inbox::default());
+    let carla = game.join_at("Carla", 75.0, None, None, None, Some(&code), None, true, sink);
+    assert_eq!(route_of(&game, carla.unwrap().rider_id), "grand-tour");
+}
+
+#[test]
+fn an_old_app_invited_to_the_tour_starts_as_usual() {
+    let (mut game, anna, inbox) = bay_and_tour();
+    game.invite(anna, &[]);
+    let code = inbox.last("invite").unwrap()["code"].as_str().unwrap().to_owned();
+    let (ben, _) = join_old(&mut game, None, Some(RideStart::Invite(code))).unwrap();
+    assert_eq!(route_of(&game, ben), "the-climb");
+}
+
+#[test]
+fn an_old_app_never_hears_of_the_tour() {
+    let (mut game, anna, _) = bay_and_tour();
+    let (_, old) = join_old(&mut game, None, None).unwrap();
+    let (_, _, new) = join_on(&mut game, "Carla", "the-climb", 0.0);
+    pass(&mut game, 0.5);
+    assert_eq!(new.rider(anna).unwrap()["route"], "grand-tour");
+    assert_eq!(old.rider(anna).unwrap()["route"], "bay");
+    let way = route("bay").to_route().unwrap();
+    let shown = old.rider(anna).unwrap()["distance"].as_f64().unwrap();
+    let at = way.edge_at(shown).unwrap();
+    assert_eq!(way.walk()[at.step].edge, "bay-south");
 }
 
 #[test]

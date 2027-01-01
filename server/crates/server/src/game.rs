@@ -674,12 +674,22 @@ impl GameCore {
         vehicle_code: Option<&str>,
         sink: Box<dyn MessageSink>,
     ) -> Result<RiderId, JoinError> {
-        self.join_at(name, weight_kg, ftp_w, level_w, route_id, vehicle_code, None, sink)
-            .map(|joined| joined.rider_id)
+        self.join_at(
+            name,
+            weight_kg,
+            ftp_w,
+            level_w,
+            route_id,
+            vehicle_code,
+            None,
+            false,
+            sink,
+        )
+        .map(|joined| joined.rider_id)
     }
 
     /// [`GameCore::join`], starting at a resume point or on a pace partner's wheel.
-    /// With a vehicle code the rider sits where the vehicle is.
+    /// With a vehicle code the rider sits where the vehicle is. `ferry`: their app knows the ferry.
     #[allow(clippy::too_many_arguments)]
     pub fn join_at(
         &mut self,
@@ -690,6 +700,7 @@ impl GameCore {
         route_id: Option<&str>,
         vehicle_code: Option<&str>,
         start: Option<RideStart>,
+        ferry: bool,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError> {
         // Detached riders hold no place: their seat went with their connection.
@@ -714,6 +725,7 @@ impl GameCore {
             Some(RideStart::Invite(code)) => self.invites.host_for(code, &name),
             _ => None,
         };
+        let host = host.filter(|&host| ferry || !self.world.rides_a_crossing(host));
         let invited = host.and_then(|host| Some((host, self.world.join_human_beside(host, &name, weight_kg)?)));
         let beside = invited.map(|(host, _)| host);
         let rider_id = match invited {
@@ -729,6 +741,9 @@ impl GameCore {
         let _ = self
             .world
             .set_level(rider_id, human_level_wkg(level_w, ftp_w, weight_kg));
+        if ferry {
+            self.world.allow_ferry(rider_id);
+        }
         if let Some(code) = vehicle_code {
             if let Err(error) = self.board_new_rider(rider_id, code) {
                 self.world.leave(rider_id);
@@ -1612,6 +1627,7 @@ impl Game for GameCore {
         route_id: Option<&str>,
         vehicle_code: Option<&str>,
         start: Option<RideStart>,
+        ferry: bool,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError> {
         GameCore::join_at(
@@ -1623,6 +1639,7 @@ impl Game for GameCore {
             route_id,
             vehicle_code,
             start,
+            ferry,
             sink,
         )
     }
@@ -3334,7 +3351,17 @@ mod tests {
         let mut game = game_with_grace(60.0);
         let sink = RecordingSink::default();
         let first = game
-            .join_at("Anna", 70.0, None, None, None, None, None, Box::new(sink.clone()))
+            .join_at(
+                "Anna",
+                70.0,
+                None,
+                None,
+                None,
+                None,
+                None,
+                false,
+                Box::new(sink.clone()),
+            )
             .unwrap();
         let token = token_of(&sink.take());
         let second = game.reattach(&token, Box::new(RecordingSink::default())).unwrap();
@@ -3388,6 +3415,7 @@ mod tests {
                     None,
                     None,
                     Some(RideStart::Resume(start_m)),
+                    false,
                     Box::new(RecordingSink::default()),
                 )
                 .unwrap();
@@ -3418,6 +3446,7 @@ mod tests {
                 None,
                 Some(&code),
                 Some(RideStart::Resume(300.0)),
+                false,
                 Box::new(RecordingSink::default()),
             )
             .unwrap();
@@ -3440,7 +3469,7 @@ mod tests {
         let sink = RecordingSink::default();
         let start = Some(RideStart::Invite(code.to_owned()));
         let joined = game
-            .join_at(name, 70.0, None, None, None, None, start, Box::new(sink.clone()))
+            .join_at(name, 70.0, None, None, None, None, start, false, Box::new(sink.clone()))
             .unwrap();
         let beside = sink.take().iter().find_map(|m| match m {
             ServerMessage::Joined { beside, .. } => Some(*beside),

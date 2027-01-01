@@ -123,7 +123,7 @@ omitted from state. Clients derive a bot’s tan from its `style`.
 to `OPENRADLR_MAX_VISIBLE_RIDERS` (default 200). You, your vehicle's seats and
 everyone entered in your route's race are always in; the rest fill up with
 humans first and then bots, nearest first. Entries: `id`,
-`name`, `is_bot`, `route` (the route's id; a bot that roams a map (ADR 0063) is on the receiver's route wherever it rides one of its roads; `null` off every route after a
+`name`, `is_bot`, `route` (the route's id; on a map where bots roam (ADR 0063) everybody on a road of the receiver's route is on that route, people too unless they are in a race, an event or a workout; an app without the `ferry` feature is told another route instead of one with a ferry in it; `null` off every route after a
 turn), `distance` (position on the lap of *their* route; off every route the
 metres since leaving it), `road` (on a road network: `edge`, `dir` 1 along the
 road's points or −1 back, `offset` metres along it from where the rider
@@ -321,7 +321,8 @@ A route can have a ferry in it ([ADR 0064](adr/0064-routes-from-recipes.md)): it
 Who picks the first road of the gap's `around` instead is led along those roads to the same place. On either way `route` is another route or `null`,
 and the viewer's `road.bound` is the id of the one they come back to; it is gone when they turn off elsewhere. Such a
 route is not in `routes[]` of `/api/info` but in `crossing_routes`, and `join` and `resume` on it without the `ferry` feature get
-`unknown_route`. It has no races, scheduled events or pace partners.
+`unknown_route`. Nor can such an app board a vehicle there (`invalid_vehicle`) or start beside a friend on it (it starts as usual).
+The route has no races, scheduled events or pace partners, and a vehicle on it goes round by road.
 
 ### Pace partners
 

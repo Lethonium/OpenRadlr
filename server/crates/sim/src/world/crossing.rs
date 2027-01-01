@@ -1,7 +1,7 @@
 //! Ferries that are part of a route (docs/adr/0064): the way on at a route's gap, across the water or round by road,
 //! and back onto the route behind it.
 
-use super::{Rider, RoadKey, Roads, RouteIndex, Step};
+use super::{Rider, RiderId, RoadKey, Roads, RouteIndex, Step, World};
 use crate::network::Network;
 use crate::route::Route;
 
@@ -47,6 +47,15 @@ impl Crossing {
             })
         };
         (0..steps.len()).filter_map(find).collect()
+    }
+}
+
+impl World {
+    /// Whether `rider` is on a route with a ferry in it, or on their way back onto one: no place for an app
+    /// that doesn't know the ferry.
+    pub fn rides_a_crossing(&self, rider: RiderId) -> bool {
+        let rider = self.riders.get(&rider);
+        rider.is_some_and(|r| r.bound.is_some() || !self.routes[r.route].gaps().is_empty())
     }
 }
 

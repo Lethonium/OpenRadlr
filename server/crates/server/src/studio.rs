@@ -202,6 +202,7 @@ impl Game for StudioCore {
         _route_id: Option<&str>,
         _vehicle_code: Option<&str>,
         _start: Option<crate::runtime::RideStart>,
+        _ferry: bool,
         sink: Box<dyn MessageSink>,
     ) -> Result<JoinedRider, JoinError> {
         // Detached riders hold no place: their seat went with their connection.
@@ -464,7 +465,17 @@ mod tests {
     fn join(core: &mut StudioCore, name: &str) -> (RiderId, RecordingSink) {
         let sink = RecordingSink::default();
         let id = core
-            .join(name, 70.0, Some(250.0), None, None, None, None, Box::new(sink.clone()))
+            .join(
+                name,
+                70.0,
+                Some(250.0),
+                None,
+                None,
+                None,
+                None,
+                false,
+                Box::new(sink.clone()),
+            )
             .unwrap()
             .rider_id;
         (id, sink)
@@ -507,15 +518,15 @@ mod tests {
         let mut core = core(0, 1);
         let sink = || Box::new(RecordingSink::default());
         assert_eq!(
-            core.join(" ", 70.0, None, None, None, None, None, sink()),
+            core.join(" ", 70.0, None, None, None, None, None, false, sink()),
             Err(JoinError::InvalidName)
         );
         assert_eq!(
-            core.join("Anna", 5.0, None, None, None, None, None, sink()),
+            core.join("Anna", 5.0, None, None, None, None, None, false, sink()),
             Err(JoinError::InvalidWeight)
         );
         let anna = core
-            .join("Anna", 80.0, Some(f64::NAN), None, None, None, None, sink())
+            .join("Anna", 80.0, Some(f64::NAN), None, None, None, None, false, sink())
             .unwrap()
             .rider_id;
         assert_eq!(
@@ -524,7 +535,7 @@ mod tests {
             "2.5 W/kg by default"
         );
         assert_eq!(
-            core.join("Ben", 70.0, None, None, None, None, None, sink()),
+            core.join("Ben", 70.0, None, None, None, None, None, false, sink()),
             Err(JoinError::ServerFull)
         );
     }
@@ -818,6 +829,7 @@ mod tests {
                 None,
                 None,
                 None,
+                false,
                 Box::new(sink.clone()),
             )
             .unwrap()

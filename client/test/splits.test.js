@@ -187,6 +187,33 @@ test("only the last split can be partial, even when the boundary sample overshoo
   assert.ok(splits.slice(0, -1).some((x) => x.distanceM < 1000), "the second split is a bit short");
 });
 
+/** Laps of 1000 m with a ferry after 400 m of each, and 100 m of pier on both sides of it. */
+function ferryLaps(n) {
+  const s = samples(n, { speed: 10 });
+  s.forEach((x, i) => {
+    const on = (i * 10) % 1200;
+    if (on > 400 && on <= 600) [x.route, x.routeM] = [null, null];
+    else x.routeM = on <= 400 ? on : on - 200;
+  });
+  return s;
+}
+const routeGaps = () => [400];
+
+test("the piers of a route's own ferry are part of its lap", () => {
+  const splits = lap(ferryLaps(300), { routeGaps });
+  assert.deepEqual(splits.map(({ kind, distanceM }) => [kind, distanceM]), [["lap", 1200], ["lap", 1200], ["free", 600]]);
+  assert.deepEqual(lap(ferryLaps(300)).map(({ kind }) => kind), ["free", "free", "free"], "a route without a ferry was left");
+  const waiting = ferryLaps(50);
+  assert.equal(lap(waiting, { routeGaps, final: false }).length, 1);
+});
+
+test("who leaves the route far from its ferry has no lap, whatever ferry they take", () => {
+  const s = samples(1100, { speed: 10, L: 5000 });
+  for (let i = 300; i < 320; i += 1) [s[i].route, s[i].routeM] = [null, null];
+  const splits = computeSplits(s, [], { mode: "lap", routeLength: () => 5000, routeGaps: () => [1000] });
+  assert.deepEqual(splits.map(({ kind }) => kind), ["free", "lap", "free"]);
+});
+
 test("a jump back across a pause is not a line crossing", () => {
   const s = samples(150, { speed: 10 });
   // After 70 s (700 m into the lap) the rider comes back at the line, 30 s later.

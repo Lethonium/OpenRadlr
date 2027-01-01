@@ -173,6 +173,7 @@ impl World {
 
     /// The route and the place on it that `viewer` is shown for `rider`: where bots
     /// roam, whoever is on a road of their route rides with them. `None` off every route.
+    /// An app that doesn't know the ferry hears of no route with one in it, but of another one on that road.
     pub fn seen_on(&self, viewer: &Rider, rider: &Rider) -> Option<(RouteIndex, f64)> {
         if rider.off_route.is_some() {
             return None;
@@ -180,7 +181,18 @@ impl World {
         let shown = viewer.id != rider.id && viewer.off_route.is_none() && self.belongs_to_the_road(rider);
         let shared = shown.then(|| self.place_on(viewer.route, viewer.position, rider));
         let shared = shared.flatten().map(|place| (viewer.route, place));
-        Some(shared.unwrap_or((rider.route, rider.position)))
+        if shared.is_some() {
+            return shared;
+        }
+        let has_gap = |route: RouteIndex| !self.routes[route].gaps().is_empty();
+        let other = || {
+            (0..self.routes.len())
+                .filter(|&route| !has_gap(route))
+                .find_map(|route| Some((route, self.place_on(route, 0.0, rider)?)))
+        };
+        let hidden = viewer.id != rider.id && !viewer.may_ferry && has_gap(rider.route);
+        let told = if hidden { other() } else { None };
+        Some(told.unwrap_or((rider.route, rider.position)))
     }
 
     /// Whether `rider` counts as riding every route of their road: nobody in a race, an event or a workout.

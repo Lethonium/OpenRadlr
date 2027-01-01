@@ -305,7 +305,7 @@ pub enum WorldError {
     OffRoute,
     /// An event is scheduled on the route: no manual races.
     EventScheduled,
-    /// Nobody races for a ferry: none on a route with one in it.
+    /// On a route with a ferry in it: nobody races there, and nobody gets on it whose app doesn't know the ferry.
     Crossing,
     NoSuchVehicle,
     VehicleFull,
@@ -334,7 +334,7 @@ impl fmt::Display for WorldError {
             WorldError::Racing => write!(f, "race entrants can't turn off their route"),
             WorldError::OffRoute => write!(f, "races are ridden on a route: ride back onto one first"),
             WorldError::EventScheduled => write!(f, "an event is scheduled on this route"),
-            WorldError::Crossing => write!(f, "there are no races on a route with a ferry crossing"),
+            WorldError::Crossing => write!(f, "not possible on a route with a ferry crossing"),
             WorldError::NoSuchVehicle => write!(f, "there is no such vehicle"),
             WorldError::VehicleFull => write!(f, "the vehicle has no free seat"),
             WorldError::NotCaptain => write!(f, "only the captain steers the vehicle"),
@@ -2386,7 +2386,7 @@ impl Field<'_> {
         let route = &self.routes[me.route];
         let behind = if along < 0.0 { s.position } else { me.position };
         let at_sea = |&(gap, _): &(f64, _)| route.forward_gap(behind, gap) < along.abs();
-        let along = Some(along).filter(|_| !route.gaps().iter().any(at_sea));
+        let along = (!route.gaps().iter().any(at_sea)).then_some(along);
         across
             .into_iter()
             .chain(along)

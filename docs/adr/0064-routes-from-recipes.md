@@ -20,7 +20,8 @@ once), and a long one that has the ferry as its break after an hour of riding. U
 - **At the gap the ferry is the way on.** Who doesn't want it picks "By road" on the card and is led round to the same place.
   The server remembers where a rider is bound for (`Rider.bound`) and sends it as `road.bound`.
 - **Only apps that know the ferry get such a route.** `/api/info` lists them in `crossing_routes`, which older apps don't read, and `join` needs the
-  `ferry` feature. They have no races, events, pace partners or vehicles, as the ferry waits for nobody.
+  `ferry` feature. On board a vehicle or by an invitation nobody gets onto one without it either, and for such an app its riders are on
+  another route of their road. They have no races, events or pace partners, as the ferry waits for nobody; a vehicle goes round by road.
 - **No bots of its own.** Bots roam the roads (0063) and turn at the harbour; on the tour's roads they are company like everywhere.
 
 ## Consequences
