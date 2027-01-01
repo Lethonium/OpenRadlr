@@ -13,6 +13,8 @@ const MAX_STEP_M: f64 = 5.0;
 
 /// How far before a junction a bot picks its way.
 const PICK_M: f64 = 60.0;
+/// How likely a bot (or its whole group) goes the way of a human near it.
+const GO_ALONG: f64 = 2.0 / 3.0;
 /// Picks a bot remembers for the mates of its group riding behind it.
 const PICKS_KEPT: usize = 4;
 
@@ -169,7 +171,7 @@ impl World {
             }
             way.picked = true;
             let nth = way.nth;
-            let Some(onto) = self.mates_pick(id, nth, road).or_else(|| self.any_way(road)) else {
+            let Some(onto) = self.mates_pick(id, nth, road).or_else(|| self.own_pick(id, road)) else {
                 continue;
             };
             if let Some(way) = self.ways.get_mut(&id) {
@@ -182,6 +184,50 @@ impl World {
                 rider.turn = Some(onto);
             }
         }
+    }
+
+    /// Mostly the way of a human near bot `id`, else any.
+    fn own_pick(&mut self, id: RiderId, from: RoadKey) -> Option<RoadKey> {
+        match self.human_way(self.riders.get(&id)?, from) {
+            Some(way) if self.rng.next_f64() < GO_ALONG => Some(way),
+            _ => self.any_way(from),
+        }
+    }
+
+    /// The road the nearest free human in whose company `bot` rides takes from
+    /// the end of `from`, if bots may take it.
+    fn human_way(&self, bot: &Rider, from: RoadKey) -> Option<RoadKey> {
+        let ways = self.ridden.as_ref()?.ways_on(from);
+        let roads = self.roads();
+        let at = self.rider_xy(bot);
+        self.riders
+            .values()
+            .filter(|human| self.free_human(human))
+            .filter_map(|human| {
+                let (road, offset) = roads.current(human)?;
+                let way = if ways.contains(&road) && offset <= self.config.company_behind_m {
+                    // Just turned off there.
+                    road
+                } else {
+                    let place = self.place_on(human.route, bot)?;
+                    if !self.keeps_company(human.route, human.position, place) {
+                        return None;
+                    }
+                    let picked = human.turn.filter(|_| road == from);
+                    picked.or_else(|| self.road_after(human.route, place))?
+                };
+                Some((distance(self.rider_xy(human), at), way))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, way)| way)
+            .filter(|way| ways.contains(way))
+    }
+
+    /// The road `route` takes after the one at `position`.
+    fn road_after(&self, route: RouteIndex, position: f64) -> Option<RoadKey> {
+        let steps = &self.steps[route];
+        let at = self.routes[route].edge_at(position)?;
+        Some(steps[(at.step + 1) % steps.len()].key)
     }
 
     /// Every way on from `from` is as likely as another.
@@ -466,5 +512,59 @@ mod tests {
         world.start_workout(anna).unwrap();
         let id = bot_at(&mut world, SQUARE, 700.0);
         assert_eq!(routes_over_time(&mut world, id).len(), 1);
+    }
+
+    /// Of 300 lone bots that pick at `b` on their own, each near a rider placed by `rider`, the share that took `road`.
+    fn share_onto(road: &str, bot_m: f64, rider: impl Fn(&mut World, RiderId)) -> f64 {
+        let taken = (0..300)
+            .filter(|&seed| {
+                let mut world = quiet_world(seed);
+                let human = world.join_human("Ben", 70.0);
+                rider(&mut world, human);
+                let id = bot_at(&mut world, SQUARE, bot_m);
+                world.pick_ways();
+                let (next, _) = world.next_road_of(world.rider(id).unwrap()).unwrap();
+                next == road
+            })
+            .count();
+        taken as f64 / 300.0
+    }
+
+    #[test]
+    fn most_bots_near_a_rider_go_the_riders_way() {
+        // Two thirds, and half of the rest by chance.
+        let share = share_onto("bc", 960.0, |world, human| place(world, human, 760.0, 8.0));
+        assert!((0.75..0.92).contains(&share), "{share}");
+    }
+
+    #[test]
+    fn bots_follow_the_turn_a_rider_picked() {
+        let share = share_onto("bd", 960.0, |world, human| {
+            place(world, human, 760.0, 8.0);
+            world.choose_turn(human, Some("bd")).unwrap();
+        });
+        assert!((0.75..0.92).contains(&share), "{share}");
+    }
+
+    #[test]
+    fn bots_behind_follow_a_rider_who_has_just_turned() {
+        let share = share_onto("bd", 960.0, |world, human| {
+            place(world, human, 1050.0, 8.0);
+            world.riders.get_mut(&human).unwrap().route = TRIANGLE;
+        });
+        assert!((0.75..0.92).contains(&share), "{share}");
+    }
+
+    #[test]
+    fn bots_further_ahead_go_the_way_of_the_riders_route() {
+        // The rider is still on `da`, one road back.
+        let share = share_onto("bc", 960.0, |world, human| place(world, human, 3700.0, 8.0));
+        assert!((0.75..0.92).contains(&share), "{share}");
+    }
+
+    #[test]
+    fn bots_far_from_every_rider_toss_a_coin() {
+        let share = share_onto("bc", 960.0, |world, human| place(world, human, 2500.0, 8.0));
+        assert!((0.4..0.6).contains(&share), "{share}");
     }
 }
