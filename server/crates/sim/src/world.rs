@@ -32,7 +32,10 @@ use crate::vehicle::{Vehicle, VehicleId, VehicleKind, VehicleParams};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+pub use roam::Ridden;
+
 mod buddy;
+mod roam;
 mod vehicles;
 
 pub type RiderId = u32;
@@ -51,6 +54,9 @@ pub struct SimConfig {
     /// Ids of routes that never get bots, not even for events (tracks shared
     /// with other apps): their riders are humans only.
     pub routes_without_bots: Vec<String>,
+    /// Bots belong to the map's roads instead of to one route: spread by the
+    /// kilometre and choosing their way at junctions (ADR 0063).
+    pub bots_roam: bool,
     /// Bots every human riding a route keeps around them: up to
     /// `company_radius_m` ahead or `company_behind_m` behind. They come out
     /// of the route's `target_riders`: far bots make room, the count stays.
@@ -96,6 +102,7 @@ impl Default for SimConfig {
             target_riders: 12,
             pacer_route: None,
             routes_without_bots: Vec::new(),
+            bots_roam: false,
             bots_near_human: 6,
             company_radius_m: 1500.0,
             company_behind_m: 400.0,
@@ -118,6 +125,13 @@ impl Default for SimConfig {
             park_brake_mps2: 3.0,
             park_lane_offset: 0.7,
         }
+    }
+}
+
+impl SimConfig {
+    /// Whether the route called `id` may have bots.
+    fn has_bots(&self, id: &str) -> bool {
+        !self.routes_without_bots.iter().any(|r| r == id)
     }
 }
 
@@ -379,6 +393,8 @@ pub struct World {
     road_names: Vec<String>,
     /// Per route, its walk's steps with interned roads (empty off the network).
     steps: Vec<Vec<Step>>,
+    /// The roads the bots roam, where they do ([`SimConfig::bots_roam`]).
+    ridden: Option<Ridden>,
     config: SimConfig,
     riders: BTreeMap<RiderId, Rider>,
     buddies: BTreeMap<RiderId, buddy::Buddy>,
@@ -449,6 +465,12 @@ impl World {
                     .collect()
             })
             .collect();
+        let steps: Vec<Vec<Step>> = steps;
+        let has_bots: Vec<bool> = routes.iter().map(|r| config.has_bots(r.id())).collect();
+        let ridden = network
+            .as_ref()
+            .filter(|_| config.bots_roam)
+            .map(|network| Ridden::new(network, &routes, &steps, &has_bots));
         let races = routes
             .iter()
             .map(|_| RouteRace {
@@ -462,6 +484,7 @@ impl World {
             network,
             road_names,
             steps,
+            ridden,
             config,
             riders: BTreeMap::new(),
             buddies: BTreeMap::new(),
@@ -1497,8 +1520,7 @@ impl World {
 
     /// Whether `route` may have bots (see [`SimConfig::routes_without_bots`]).
     fn has_bots(&self, route: RouteIndex) -> bool {
-        let id = self.routes[route].id();
-        !self.config.routes_without_bots.iter().any(|r| r == id)
+        self.config.has_bots(self.routes[route].id())
     }
 
     /// Keeps every route at `target_riders`: company for its humans first
@@ -3444,6 +3466,18 @@ mod tests {
 
     /// [`junction_world`] with `extra` routes after the square and the triangle.
     fn junction_world_with(extra: Vec<Route>) -> World {
+        junction_world_on(
+            extra,
+            SimConfig {
+                target_riders: 0,
+                race_countdown_s: 5.0,
+                ..SimConfig::default()
+            },
+        )
+    }
+
+    /// The same roads and routes with another `config`.
+    pub(super) fn junction_world_on(extra: Vec<Route>, config: SimConfig) -> World {
         use crate::network::{EdgeSpec, NodeSpec};
         let node = |id: &str, x: f64, y: f64| NodeSpec { id: id.into(), x, y };
         let edge = |id: &str, from: &str, to: &str, a: (f64, f64, f64), b: (f64, f64, f64)| EdgeSpec {
@@ -3512,11 +3546,7 @@ mod tests {
         World::with_network(
             [vec![square, triangle], extra].concat(),
             Some(network),
-            SimConfig {
-                target_riders: 0,
-                race_countdown_s: 5.0,
-                ..SimConfig::default()
-            },
+            config,
             Box::new(SplitMix64::new(5)),
         )
     }

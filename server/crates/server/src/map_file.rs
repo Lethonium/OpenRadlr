@@ -215,4 +215,75 @@ mod tests {
             assert!(route.edge_at(route.length() - 1.0).is_some(), "{name}");
         }
     }
+
+    /// The Bay Islands with all their routes and bots that roam.
+    fn bay_islands(target_riders: usize) -> openradlr_sim::World {
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        let (maps, _) = load_maps(&routes.join("maps"));
+        let network = maps.network("bay-island").unwrap();
+        let on_it = [
+            "bay",
+            "the-climb",
+            "over-the-bridge",
+            "forest-round",
+            "beach-round",
+            "island-hopping",
+        ]
+        .map(|id| {
+            crate::route_file::RouteFile::load(&routes.join(format!("{id}.json")))
+                .unwrap()
+                .to_route()
+                .unwrap()
+        });
+        openradlr_sim::World::with_network(
+            on_it.to_vec(),
+            Some((*network).clone()),
+            openradlr_sim::SimConfig {
+                target_riders,
+                bots_roam: true,
+                ..Default::default()
+            },
+            Box::new(openradlr_sim::rng::SplitMix64::new(7)),
+        )
+    }
+
+    #[test]
+    fn bots_find_a_way_on_from_every_road_of_the_bay_islands() {
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        let (maps, _) = load_maps(&routes.join("maps"));
+        let network = maps.network("bay-island").unwrap();
+        let world = bay_islands(0);
+        let ridden = world.ridden_roads().unwrap();
+        assert!(
+            (48_000.0..50_500.0).contains(&ridden.length_m()),
+            "{}",
+            ridden.length_m()
+        );
+        for &(road, _) in ridden.roads() {
+            assert!(
+                !ridden.ways_on(road).is_empty(),
+                "{} {}",
+                network.edge(road.0).id(),
+                road.1
+            );
+        }
+        for index in 0..network.len() as u32 {
+            assert!(
+                ridden.roads().iter().any(|(road, _)| road.0 == index),
+                "{}",
+                network.edge(index).id()
+            );
+        }
+    }
+
+    #[test]
+    fn bots_leave_out_the_turn_where_two_lines_lie_far_apart() {
+        let routes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../routes");
+        let (maps, _) = load_maps(&routes.join("maps"));
+        let network = maps.network("bay-island").unwrap();
+        let world = bay_islands(0);
+        let gorge = (network.edge_index("forest-gorge").unwrap(), -1);
+        let north = (network.edge_index("forest-north").unwrap(), -1);
+        assert!(!world.ridden_roads().unwrap().ways_on(gorge).contains(&north));
+    }
 }
