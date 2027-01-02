@@ -1,6 +1,6 @@
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { pickRoute, routeCharacter, routeStats, routesOf, serverStatus, studioTagline, buildLabel, communityDistance, routeRiders, workoutRoute, workoutTagline, stageStats, stageHeadline, stageLede, devicesVisible, privacyUrl, serverName, activityOf, routesFor, pickForActivity, activityTabs, shownActivity, showsCards, routeCard, stravaLine, joinAction, routeDescription, sharedNote, rideCards, cardIdOf, cardPick, directionsOf } from "../public/js/view/startMenu.js";
+import { pickRoute, routeCharacter, routeStats, routesOf, serverStatus, studioTagline, buildLabel, communityDistance, routeRiders, workoutRoute, workoutTagline, stageStats, stageHeadline, stageLede, devicesVisible, privacyUrl, serverName, activityOf, routesFor, pickForActivity, activityTabs, shownActivity, showsCards, routeCard, stravaLine, joinAction, routeDescription, sharedNote, rideCards, cardIdOf, cardPick, directionsOf, showPicked } from "../public/js/view/startMenu.js";
 import { PRESETS } from "../public/js/workout/presets.js";
 
 const routes = [
@@ -14,6 +14,9 @@ test("server status shows riders, room left and when it is full", () => {
   assert.equal(serverStatus({ players: 1, max_players: 5 }).text, "1 rider online · room for 4 more");
   assert.equal(serverStatus({ players: 3, phone_players: 2, max_players: 50 }).text, "3 riders (2 📱) online · room for 49 more");
   assert.equal(routeRiders({ players: 3, phone_players: 1 }), "3 riders · 1 📱");
+  // People without a trainer take no rider's place.
+  assert.equal(serverStatus({ players: 3, walkers: 2, max_players: 50 }).text, "3 riders online · room for 47 more · 2 exploring");
+  assert.equal(serverStatus({ players: 5, walkers: 1, max_players: 5 }).text, "Full · 5 riders online · 1 exploring");
   assert.equal(routeRiders({ players: 1 }), "1 rider");
   assert.deepEqual(serverStatus({ players: 5, max_players: 5 }), { text: "Full · 5 riders online", full: true, phoneFull: false, online: true });
   // Phone riders have seats of their own: they don't use up the trainer seats.
@@ -82,6 +85,11 @@ test("the menu shows the community's kilometres on trainers and on phones", asyn
   setUnits("imperial");
   assert.equal(communityDistance(info), "Ridden on this server: 7,671 mi on trainers · 422 mi on phones");
   setUnits("metric");
+});
+
+test("the way without a trainer is told once there is any", () => {
+  assert.equal(communityDistance({ distance_m: { trainer: 1000, paddle: 2000, walker: 12_300 } }), "Ridden on this server: 1 km on trainers · 2 km on phones · 12 km exploring");
+  assert.equal(communityDistance({ distance_m: { trainer: 1000, paddle: 2000, walker: 300 } }), "Ridden on this server: 1 km on trainers · 2 km on phones");
 });
 
 test("servers that don't count distance show nothing", () => {
@@ -243,6 +251,7 @@ test("the main button does one thing: ride, start the workout, board a friend's 
   assert.deepEqual(joinAction(base), { kind: "ride", label: "Ride Col", disabled: false });
   assert.deepEqual(joinAction({ ...base, selected: { id: "workout", kind: "workout" } }), { kind: "workout", label: "Start workout", disabled: false });
   assert.deepEqual(joinAction({ ...base, boardCode: "K7XQ2M" }), { kind: "board", label: "Board K7XQ2M", disabled: false });
+  assert.equal(joinAction({ ...base, selected: { id: "bay", name: "The Bay" }, boardCode: "K7XQ2M" }).kind, "ride"); // no vehicles on the islands
   assert.deepEqual(joinAction({ ...base, needsStrava: true, boardCode: "K7XQ2M" }), { kind: "strava", label: "Connect with Strava to ride", disabled: false });
   assert.deepEqual(joinAction({ ...base, full: true }), { kind: "full", label: "Server is full", disabled: true });
   assert.equal(joinAction({ ...base, selected: null }).label, "Ride");
@@ -308,4 +317,29 @@ test("a local route offers a solo ride even when the public server is full", () 
   assert.equal(joinAction({ selected, full: true, boardCode: "AZ12" }).kind, "ride");
   assert.equal(routeRiders(selected), "Solo");
   assert.match(stageLede(selected), /this device/);
+});
+
+describe("the strip of routes on a phone", () => {
+  const box = (left, width) => ({ getBoundingClientRect: () => ({ left, width }) });
+  const strip = (card = box(700, 300)) => ({ clientWidth: 390, dataset: {}, scrollLeft: 0, querySelector: () => card, ...box(0, 390) });
+
+  test("shows the picked route in its middle", () => {
+    const list = strip();
+    showPicked(list, "forest-round");
+    assert.equal(list.scrollLeft, 655);
+  });
+
+  test("stays where a finger moved it until another route is picked", () => {
+    const list = strip();
+    showPicked(list, "forest-round");
+    list.scrollLeft = 20;
+    showPicked(list, "forest-round");
+    assert.equal(list.scrollLeft, 20);
+  });
+
+  test("waits while it is hidden", () => {
+    const list = { ...strip(), clientWidth: 0 };
+    showPicked(list, "bay");
+    assert.equal(list.dataset.shown, undefined);
+  });
 });

@@ -9,7 +9,11 @@ import { PRESETS } from "../workout/presets.js";
 import { planDuration } from "../workout/plan.js";
 import { distanceUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation, formatNumber } from "../util/format.js";
 import { t, tn } from "../i18n/i18n.js";
+import { isBayRoute } from "../bay/bayRoute.js";
 import { drawWhenChanged, element } from "./dom.js";
+
+/** "2 exploring": the people without a trainer (on foot, by boat, ...), empty for nobody. */
+export const exploringText = (walkers) => (walkers > 0 ? tn("menu.exploring", walkers) : "");
 
 /** "3 riding now · 50 max" style status, or a hint when the server is unreachable. */
 export function serverStatus(info) {
@@ -23,7 +27,9 @@ export function serverStatus(info) {
   const phoneMax = info.max_phone_players ?? 0;
   const phoneFull = phoneMax > 0 && phones >= phoneMax;
   const riders = tn("menu.riders", players) + (phones > 0 ? ` (${phones} 📱)` : "");
-  const text = full ? t("menu.server.full", { riders }) : t("menu.server.room", { riders, n: Math.max(0, max - seated) });
+  const room = full ? t("menu.server.full", { riders }) : t("menu.server.room", { riders, n: Math.max(0, max - seated) });
+  // They take no rider's place.
+  const text = [room, exploringText(info.walkers)].filter(Boolean).join(" · ");
   return { text, full, phoneFull, online: true };
 }
 
@@ -53,13 +59,16 @@ export function buildLabel(info, client) {
 
 /**
  * "Ridden on this server: 12,345 km on trainers · 678 km on phones", in the
- * rider's units; `null` for servers that don't report it (older ones).
+ * rider's units, and what was covered without a trainer once it is a whole one;
+ * `null` for servers that don't report it (older ones).
  */
 export function communityDistance(info) {
   const totals = info?.distance_m;
   if (!totals || !Number.isFinite(totals.trainer) || !Number.isFinite(totals.paddle)) return null;
   const amount = (metres) => `${formatDistance(metres, 0)} ${distanceUnit()}`;
-  return t("menu.community", { trainers: amount(totals.trainer), phones: amount(totals.paddle) });
+  const ridden = t("menu.community", { trainers: amount(totals.trainer), phones: amount(totals.paddle) });
+  const explored = Number.isFinite(totals.walker) && formatDistance(totals.walker, 0) !== formatDistance(0, 0);
+  return explored ? `${ridden} · ${t("menu.community.explored", { distance: amount(totals.walker) })}` : ridden;
 }
 
 /** The server's privacy policy link (/api/info), or null; only http(s) addresses. */
@@ -351,6 +360,22 @@ export function renderRoutes(list, routes, selectedId, onSelect) {
       }),
     ),
   );
+  showPicked(list, selectedId);
+}
+
+/**
+ * On phones the cards are a strip to swipe through: the picked one comes to its middle. Once per pick, so that a strip
+ * under somebody's finger stays where it is when the riders on the routes change.
+ * @param {HTMLElement} list
+ * @param {string | null} selectedId
+ */
+export function showPicked(list, selectedId) {
+  if (!list.clientWidth || list.dataset.shown === String(selectedId)) return;
+  const card = list.querySelector('[aria-pressed="true"]');
+  if (!card) return;
+  list.dataset.shown = String(selectedId);
+  const [strip, picked] = [list.getBoundingClientRect(), card.getBoundingClientRect()];
+  list.scrollLeft += picked.left + picked.width / 2 - (strip.left + strip.width / 2);
 }
 
 /**
@@ -411,14 +436,14 @@ export function stravaLine(info, account) {
 
 /**
  * What the main button does: one action at a time. A typed vehicle code turns
- * Ride into Board; a server that needs Strava sends the rider there first.
+ * Ride into Board (the Bay Islands have no vehicles); a server that needs Strava sends the rider there first.
  * @returns {{kind: "full" | "strava" | "board" | "workout" | "ride", label: string, disabled: boolean}}
  */
 export function joinAction({ selected, full, needsStrava, boardCode }) {
   if (selected?.local) return { kind: "ride", label: t("menu.join.route", { name: selected.name }), disabled: false };
   if (full) return { kind: "full", label: t("menu.join.full"), disabled: true };
   if (needsStrava) return { kind: "strava", label: t("menu.join.needsStrava"), disabled: false };
-  if (boardCode && selected?.kind !== "workout") return { kind: "board", label: t("menu.join.board", { code: boardCode }), disabled: false };
+  if (boardCode && selected?.kind !== "workout" && !isBayRoute(selected?.id)) return { kind: "board", label: t("menu.join.board", { code: boardCode }), disabled: false };
   if (selected?.kind === "workout") return { kind: "workout", label: t("menu.join.workout"), disabled: false };
   return { kind: "ride", label: selected ? t("menu.join.route", { name: selected.name }) : t("menu.join"), disabled: false };
 }

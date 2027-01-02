@@ -54,7 +54,7 @@ git diff .secrets.baseline
 
 Update the pinned hook versions from time to time with `make hooks-update`.
 The hooks use the same Makefile targets as the rest of the workflow, so they
-fall back to Docker when `cargo` or `npm` is not installed.
+fall back to containers (Docker or Podman) when `cargo` or `npm` is not installed.
 
 ## Dependency updates
 

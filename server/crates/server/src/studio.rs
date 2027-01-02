@@ -343,7 +343,8 @@ impl Game for StudioCore {
             return;
         };
         let _ = cheered.deliver(ServerMessage::Cheer {
-            rider_id,
+            rider_id: Some(rider_id),
+            walker_id: None,
             name: from.name.clone(),
         });
     }
@@ -362,8 +363,9 @@ impl Game for StudioCore {
         Some(Report {
             reporter_id,
             reporter_name,
-            rider_id,
+            rider_id: rider_id.into(),
             rider_name,
+            on_foot: false,
             reason,
             recent_chat: self.recent_chat.of(rider_id),
         })

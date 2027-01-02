@@ -37,7 +37,12 @@ The Android app connects your Bluetooth trainer natively. Riding is free.
 
 ## Quick start
 
-Requirements: Docker with Compose v2 and `make`. Rust and Node are optional.
+Requirements: Docker with Compose v2, or Podman 4.7+ with
+[podman-compose](https://github.com/containers/podman-compose), and `make`.
+Rust and Node are optional. The Makefile uses `docker` if it is installed and
+`podman` otherwise; set `CONTAINER=podman` to pick Podman when both are there.
+It also runs on hosts with SELinux enabled, such as Fedora. For older Podman,
+ports 80/443 and restarts after a reboot, see [deploy](docs/deploy.md#podman).
 
 ```bash
 make up
@@ -96,6 +101,10 @@ uploaded to Strava.
   every 30 minutes, riders sit side by side in rooms of 16 (bots fill the
   empty bikes), a coach calls the blocks, targets come from each rider's FTP
   (ERG or own gears) and the room board ranks time on target.
+- **Small workout window** — power, target, time left and the workout's blocks
+  stay on top of a film while you ride a workout; a click folds the blocks to a
+  progress bar (desktop browsers with Document Picture-in-Picture, such as
+  Chrome and Edge)
 - **Café workouts** — a bodyweight circuit without a bike: pick a preset
   (Full body, Core, Tabata), do timed exercises at the outdoor gym next to the
   start café and watch your avatar do them on the mat, visible to everyone
@@ -127,10 +136,11 @@ Run `make` to list everything. The most important ones:
 | `make lint` | rustfmt, clippy (`-D warnings`), ESLint |
 | `make check` | Everything CI runs |
 | `make hooks` | Install the `pre-commit` and `pre-push` git hooks |
-| `make dev` | Run the server with local cargo, no Docker |
+| `make dev` | Run the server with local cargo, no containers |
 | `make lock` | Create `server/Cargo.lock` — run once and commit it |
 
-If `cargo` or `npm` is not installed, the test and lint targets run them in Docker.
+If `cargo` or `npm` is not installed, the test and lint targets run them in
+containers (Docker or Podman).
 Run `make hooks` once per clone to install the [pre-commit](https://pre-commit.com)
 and pre-push hooks (see [CONTRIBUTING.md](CONTRIBUTING.md#git-hooks)).
 

@@ -130,6 +130,11 @@ impl Worlds {
         self.entries.iter().map(|entry| entry.game.phones_on(entry.id())).sum()
     }
 
+    /// People without a trainer across all worlds; not among the players.
+    pub fn walker_count(&self) -> usize {
+        self.entries.iter().map(|entry| entry.game.walkers_on(entry.id())).sum()
+    }
+
     /// Human riders across all worlds and the studio.
     pub fn player_count(&self) -> usize {
         let studio = self.studio.as_ref().map_or(0, |studio| studio.game.player_count());

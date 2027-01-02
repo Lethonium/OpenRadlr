@@ -8,6 +8,7 @@ use crate::moderation::{Report, ReportReason};
 use crate::obn::remote::RemoteEvent;
 use crate::protocol::{BuddyHint, DeviceKind, EventInfoWire, Exercise, InputAction, ServerMessage, Side};
 use crate::resume::JoinedRider;
+use crate::session::Roam;
 use openradlr_sim::RiderId;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -54,6 +55,10 @@ pub trait Game: Send + 'static {
     }
     /// Of those, the humans riding with phone paddles.
     fn phones_per_route(&self) -> Vec<usize> {
+        Vec::new()
+    }
+    /// People without a trainer in the world of each route; not among the players.
+    fn walkers_per_route(&self) -> Vec<usize> {
         Vec::new()
     }
     /// `ftp_w` is the rider's FTP and `level_w` their riding level, if the
@@ -121,6 +126,29 @@ pub trait Game: Send + 'static {
     fn set_look(&mut self, _rider_id: RiderId, _look: String) {}
     /// Cosmetic cycling tan from the join (#92).
     fn set_tan(&mut self, _rider_id: RiderId, _tan: u8) {}
+    /// Puts a walker (on foot, no seat in the simulation) into the world of `route_id`;
+    /// answers `roaming` through `sink` and returns the walker's id.
+    fn roam_join(
+        &mut self,
+        _name: &str,
+        _route_id: &str,
+        _look: Option<String>,
+        _sink: Box<dyn MessageSink>,
+    ) -> Result<u64, JoinError> {
+        Err(JoinError::UnknownRoute)
+    }
+    /// Where a walker is now.
+    fn roam(&mut self, _walker_id: u64, _roam: Roam) {}
+    /// A walker is gone.
+    fn roam_leave(&mut self, _walker_id: u64) {}
+    /// A walker's cheer for a rider, told to that rider only.
+    fn walker_cheer(&mut self, _walker_id: u64, _cheered_id: RiderId) {}
+    /// A rider's report about a walker, for the operator's log.
+    fn report_walker(&mut self, _reporter_id: RiderId, _walker_id: u64, _reason: ReportReason) -> Option<Report> {
+        None
+    }
+    /// Sends this rider the walkers of the world.
+    fn set_walker_view(&mut self, _rider_id: RiderId) {}
     fn chat(&mut self, rider_id: RiderId, text: &str);
     /// A cheer for one other rider (#260), told to that rider only.
     fn cheer(&mut self, rider_id: RiderId, cheered_id: RiderId);
@@ -218,6 +246,11 @@ pub enum Command {
         rider_id: RiderId,
         reason: ReportReason,
     },
+    ReportWalker {
+        reporter_id: RiderId,
+        walker_id: u64,
+        reason: ReportReason,
+    },
     CreateVehicle {
         rider_id: RiderId,
         kind: String,
@@ -255,6 +288,27 @@ pub enum Command {
     },
     /// Riders of other apps arriving or leaving on the shared route.
     Remote(RemoteEvent),
+    RoamJoin {
+        name: String,
+        route_id: String,
+        look: Option<String>,
+        sink: Box<dyn MessageSink>,
+        reply: oneshot::Sender<Result<u64, JoinError>>,
+    },
+    Roam {
+        walker_id: u64,
+        roam: Roam,
+    },
+    WalkerCheer {
+        walker_id: u64,
+        cheered_id: RiderId,
+    },
+    RoamLeave {
+        walker_id: u64,
+    },
+    SetWalkerView {
+        rider_id: RiderId,
+    },
 }
 
 /// Cheap, cloneable handle to the running game.
@@ -262,14 +316,14 @@ pub enum Command {
 pub struct GameHandle {
     commands: mpsc::Sender<Command>,
     players: Arc<AtomicUsize>,
-    /// The game's routes, the humans on each and, of those, the phone riders.
+    /// The game's routes and who is on each.
     routes: Arc<[RouteCount]>,
     /// The game's scheduled events, refreshed about once a second.
     events: Arc<Mutex<Vec<EventInfoWire>>>,
 }
 
-/// Route id, humans on it, phone riders among them.
-type RouteCount = (String, AtomicUsize, AtomicUsize);
+/// Route id, humans on it, phone riders among them, and people without a trainer.
+type RouteCount = (String, AtomicUsize, AtomicUsize, AtomicUsize);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GameStopped;
@@ -337,6 +391,26 @@ impl GameHandle {
         response.await.map_err(|_| GameStopped)
     }
 
+    /// Puts a walker into the world; the walker's id, or why not.
+    pub async fn roam_join(
+        &self,
+        name: String,
+        route_id: String,
+        look: Option<String>,
+        sink: Box<dyn MessageSink>,
+    ) -> Result<Result<u64, JoinError>, GameStopped> {
+        let (reply, response) = oneshot::channel();
+        self.send(Command::RoamJoin {
+            name,
+            route_id,
+            look,
+            sink,
+            reply,
+        })
+        .await?;
+        response.await.map_err(|_| GameStopped)
+    }
+
     pub async fn send(&self, command: Command) -> Result<(), GameStopped> {
         self.commands.send(command).await.map_err(|_| GameStopped)
     }
@@ -360,7 +434,7 @@ impl GameHandle {
         self.routes
             .iter()
             .find(|(id, ..)| id == route_id)
-            .map_or(0, |(_, players, _)| players.load(Ordering::Relaxed))
+            .map_or(0, |(_, players, ..)| players.load(Ordering::Relaxed))
     }
 
     /// Humans on route `route_id` who ride with phone paddles.
@@ -368,7 +442,15 @@ impl GameHandle {
         self.routes
             .iter()
             .find(|(id, ..)| id == route_id)
-            .map_or(0, |(_, _, phones)| phones.load(Ordering::Relaxed))
+            .map_or(0, |(_, _, phones, _)| phones.load(Ordering::Relaxed))
+    }
+
+    /// People without a trainer in the world of route `route_id`.
+    pub fn walkers_on(&self, route_id: &str) -> usize {
+        self.routes
+            .iter()
+            .find(|(id, ..)| id == route_id)
+            .map_or(0, |(.., walkers)| walkers.load(Ordering::Relaxed))
     }
 }
 
@@ -379,7 +461,7 @@ pub fn spawn_game(core: impl Game) -> GameHandle {
     let routes: Arc<[RouteCount]> = core
         .route_ids()
         .into_iter()
-        .map(|id| (id, AtomicUsize::new(0), AtomicUsize::new(0)))
+        .map(|id| (id, AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)))
         .collect();
     let events = Arc::new(Mutex::new(core.event_infos()));
     tokio::spawn(run(
@@ -428,9 +510,13 @@ async fn run<G: Game>(
         players.store(core.player_count(), Ordering::Relaxed);
         if !routes.is_empty() {
             let phones = core.phones_per_route();
-            for (i, ((_, slot, phone_slot), count)) in routes.iter().zip(core.players_per_route()).enumerate() {
+            let walkers = core.walkers_per_route();
+            for (i, ((_, slot, phone_slot, walker_slot), count)) in
+                routes.iter().zip(core.players_per_route()).enumerate()
+            {
                 slot.store(count, Ordering::Relaxed);
                 phone_slot.store(phones.get(i).copied().unwrap_or(0), Ordering::Relaxed);
+                walker_slot.store(walkers.get(i).copied().unwrap_or(0), Ordering::Relaxed);
             }
         }
     }
@@ -528,6 +614,15 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
                 report.log();
             }
         }
+        Command::ReportWalker {
+            reporter_id,
+            walker_id,
+            reason,
+        } => {
+            if let Some(report) = core.report_walker(reporter_id, walker_id, reason) {
+                report.log();
+            }
+        }
         Command::CreateVehicle {
             rider_id,
             kind,
@@ -546,5 +641,25 @@ pub(crate) fn apply<G: Game>(core: &mut G, command: Command) {
         Command::Look { rider_id, look } => core.set_look(rider_id, look),
         Command::SetTan { rider_id, tan } => core.set_tan(rider_id, tan),
         Command::Remote(event) => core.remote(event),
+        Command::RoamJoin {
+            name,
+            route_id,
+            look,
+            sink,
+            reply,
+        } => {
+            let result = core.roam_join(&name, &route_id, look, sink);
+            if let Ok(walker_id) = result {
+                tracing::info!(walker_id, name = %name, "walker joined");
+            }
+            let _ = reply.send(result);
+        }
+        Command::Roam { walker_id, roam } => core.roam(walker_id, roam),
+        Command::WalkerCheer { walker_id, cheered_id } => core.walker_cheer(walker_id, cheered_id),
+        Command::RoamLeave { walker_id } => {
+            core.roam_leave(walker_id);
+            tracing::info!(walker_id, "walker left");
+        }
+        Command::SetWalkerView { rider_id } => core.set_walker_view(rider_id),
     }
 }
