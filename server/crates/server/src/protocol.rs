@@ -500,6 +500,20 @@ impl ServerMessage {
         }
     }
 
+    /// The message as `viewer` may see it: why a race result is unverified is for its rider only.
+    pub fn seen_by(&self, viewer: RiderId) -> Self {
+        let mut message = self.clone();
+        if let ServerMessage::Event {
+            event: GameEvent::EventFinished { results, .. },
+        } = &mut message
+        {
+            for result in results.iter_mut().filter(|r| r.rider_id != viewer) {
+                result.doubt = None;
+            }
+        }
+        message
+    }
+
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).expect("server messages always serialise")
     }
@@ -648,7 +662,7 @@ pub struct EventResultState {
     pub avg_wkg: f64,
     pub given_kj: f64,
     pub received_kj: f64,
-    /// Why a race result is unverified: `above_human`, `no_cadence` or `above_level`.
+    /// Why a race result is unverified: `above_human`, `no_cadence` or `above_level`. Sent to its rider only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub doubt: Option<&'static str>,
 }

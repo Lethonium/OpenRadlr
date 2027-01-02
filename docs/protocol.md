@@ -202,8 +202,8 @@ Game events (`event` message): `event_lobby` (`event_id`, `name`,
 `event_kind`, `starts_in_s`), `event_started` (`event_id`, `event_kind`) and
 `event_finished` (`event_id`, `event_kind`, `results[]`). Results have
 `rider_id`, `name`, `is_bot`, `place`? and `time_s`? (races), `distance_m`,
-`avg_wkg`, `given_kj`, `received_kj` and, for a race result with power that is hard to believe
-(#212), `doubt` (`above_human`, `no_cadence` or `above_level`; see
+`avg_wkg`, `given_kj`, `received_kj` and, only in the rider's own race result when its power is
+hard to believe (#212), `doubt` (`above_human`, `no_cadence` or `above_level`; see
 [events.md](events.md#unverified-results)). Event payloads use `event_kind`
 because `kind` names the event type.
 

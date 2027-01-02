@@ -121,8 +121,8 @@ trials have no categories.
 ## Unverified results
 
 In a scheduled race the server follows every human's power and marks a result that is hard to
-believe as **unverified**. The place stays, nobody is banned, and the rider reads why under their
-own result. Usually the trainer needs calibrating, or the weight or FTP is wrong.
+believe as **unverified**. Only the rider sees the mark and reads why, under their own result; the
+place stays and nobody is banned. Usually the trainer needs calibrating, or the weight or FTP is wrong.
 
 | Reason | Rule |
 | --- | --- |
