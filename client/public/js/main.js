@@ -1520,7 +1520,7 @@ function showLookPreview(choice) {
       const look = lookFromChoice(choice, lookOf(1));
       look.tan = tanStep(app.profileData?.records ?? [], Date.now());
       app.lookPreview.setStance(app.lookStance ?? "ride");
-      app.lookPreview.setLook(look, look.classic);
+      app.lookPreview.setLook(look, look.classic, qualitySettings(rideLevel()).riders.bike);
       app.lookPreview.start();
     })
     .catch((error) => console.error(error));

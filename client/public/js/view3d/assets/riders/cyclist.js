@@ -73,15 +73,16 @@ const TUCK_SPEED = Object.freeze([10, 12.5]);
  * Builds a cyclist for a look.
  * @param {import("./look.js").RiderLook} look
  * @param {{own?: <T>(resource: T) => T, uniforms?: ReturnType<typeof createSharedUniforms>, seed?: number,
- *   texture?: import("../../../three.js").Texture}} [options] `seed` drives the standing and the glances; `texture` is a shared kit
+ *   texture?: import("../../../three.js").Texture, bikeDetail?: "low" | "mid" | "high"}} [options] `seed` drives the standing and the glances; `texture` is a shared kit,
+ *   `bikeDetail` the bike's `detail` (`createBike`)
  * @returns {Cyclist}
  */
-export function createCyclist(look, { own = (resource) => resource, uniforms = createSharedUniforms(), seed = 0, texture, kitSize } = {}) {
+export function createCyclist(look, { own = (resource) => resource, uniforms = createSharedUniforms(), seed = 0, texture, kitSize, bikeDetail = "low" } = {}) {
   const random = seededRandom(seed);
   const rider = createRider(look, { own, uniforms, texture, kitSize });
   const scale = clamp(look.height / REFERENCE_HEIGHT, ...SCALE_RANGE);
   const saddleHeight = rider.saddleFor(bikeGeometry(look.bike, { scale }));
-  const bike = createBike({ type: look.bike, frame: look.frame, accent: look.frameAccent, scale, saddleHeight, own, uniforms });
+  const bike = createBike({ type: look.bike, frame: look.frame, accent: look.frameAccent, scale, saddleHeight, detail: bikeDetail, own, uniforms });
 
   const root = new THREE.Group();
   const tilt = new THREE.Group();
@@ -250,16 +251,20 @@ const BENCH_CLIMB = 8;
  * The workbench's cyclist: a look from the options, ridden in place at `speed` km/h. A rider look's own `bike` and
  * `frameAccent` stand in for `type` and `accent` (the 2D sprite jobs pass the look as it is).
  * @param {{track?: (resource: any) => any, uniforms?: ReturnType<typeof createSharedUniforms>, type?: string, bike?: string, frame?: string, frameAccent?: string,
- *   accent?: string, speed?: number, standing?: boolean, trailer?: string} & Partial<import("./look.js").RiderLook>} [options]
+ *   accent?: string, speed?: number, standing?: boolean, trailer?: string, bikeDetail?: "low" | "mid" | "high"} & Partial<import("./look.js").RiderLook>} [options]
  */
 export function create({ track, uniforms, bike, type = bike ?? "road", frame = "#2f5f9e", frameAccent, accent = frameAccent ?? "#f2efe8", speed = 24, standing = false, trailer = "none", ...options } = {}) {
   const owner = createOwner(track);
   const chosen = Object.fromEntries(LOOK_FIELDS.map((field) => [field, options[field]]));
   const look = { ...BENCH_LOOK, bike: type, trailer: trailer === "sleigh" ? "sleigh" : null, frame, frameAccent: accent, ...Object.fromEntries(Object.entries(chosen).filter(([, value]) => value !== undefined)) };
-  const cyclist = createCyclist(look, { own: owner.own, uniforms, seed: 1, kitSize: options.kitSize });
+  const cyclist = createCyclist(look, { own: owner.own, uniforms, seed: 1, kitSize: options.kitSize, bikeDetail: options.bikeDetail });
   const grade = standing ? BENCH_CLIMB : 0;
   const metres = speed / 3.6;
-  const update = (dt, t) => cyclist.ride(dt, { cadence: benchCadence(metres, grade), speed: metres, grade, t, standing: !!standing });
+  const update = (dt, t) => {
+    // The meshes may arrive after the bike was built.
+    if (options.bikeDetail && options.bikeDetail !== "low") cyclist.bike.setDetail(options.bikeDetail);
+    cyclist.ride(dt, { cadence: benchCadence(metres, grade), speed: metres, grade, t, standing: !!standing });
+  };
   update(0, 0);
   return { object: cyclist.object, update, dispose: () => owner.disposeAll() };
 }

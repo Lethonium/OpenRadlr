@@ -48,7 +48,7 @@ export class PreviewTicker {
   #last = 0;
 
   /** @param {{onFrame: (dt: number) => void, still?: boolean, maxFps?: number, raf?: Function, caf?: Function, now?: () => number}} options */
-  constructor({ onFrame, still = false, maxFps = 30, raf = globalThis.requestAnimationFrame, caf = globalThis.cancelAnimationFrame, now = () => performance.now() }) {
+  constructor({ onFrame, still = false, maxFps = 30, raf = (step) => globalThis.requestAnimationFrame(step), caf = (frame) => globalThis.cancelAnimationFrame(frame), now = () => performance.now() }) {
     Object.assign(this, { onFrame, still, raf, caf, now });
     // A little slack, so a 60 Hz display's frames 33.3 ms apart are not skipped for being a hair early.
     this.minGapMs = 1000 / maxFps - 1;

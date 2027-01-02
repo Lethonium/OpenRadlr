@@ -56,6 +56,7 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
   const object = new THREE.Group();
   object.name = "athletes";
 
+  const bikeDetail = settings?.riders.bike === "high" ? "mid" : (settings?.riders.bike ?? "low");
   const wardrobe = createWardrobe({ track, size: settings?.riders.kit ?? 256 });
 
   /** @type {Map<string, object>} rigs in the scene by `id|figure`; the free list, oldest first */
@@ -125,7 +126,7 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
     }
   };
 
-  /** The parked bike of a record, built on first use, placed at the rack. */
+  /** The parked bike of a record (at most in middle detail: nobody gets close), built on first use, placed at the rack. */
   const park = (record, bike) => {
     record.bikeShown = Boolean(bike);
     if (!bike) {
@@ -135,10 +136,11 @@ export function createAthleteLayer({ settings = null, uniforms, track }) {
     if (!record.bike) {
       const look = record.look ?? lookOf(record.id);
       const scale = Math.min(SCALE_RANGE[1], Math.max(SCALE_RANGE[0], look.height / REFERENCE_HEIGHT));
-      record.bike = createBike({ type: look.bike, frame: look.frame, accent: look.frameAccent, scale, saddleHeight: record.rig.saddleFor(bikeGeometry(look.bike, { scale })), own: record.owner.own, uniforms });
+      record.bike = createBike({ type: look.bike, frame: look.frame, accent: look.frameAccent, scale, saddleHeight: record.rig.saddleFor(bikeGeometry(look.bike, { scale })), detail: bikeDetail, own: record.owner.own, uniforms });
       record.bike.object.userData.athlete = record.id;
       castOrNot(record.bike.object);
     }
+    if (bikeDetail !== "low") record.bike.setDetail(bikeDetail);
     if (!record.bike.object.parent) object.add(record.bike.object);
     record.bike.object.visible = true;
     record.bike.object.position.fromArray(bike.position);

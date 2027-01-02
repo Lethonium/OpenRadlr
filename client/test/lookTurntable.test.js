@@ -72,3 +72,20 @@ test("the animated ticker draws at most 30 frames a second on a 60 Hz display", 
   assert.equal(frames.pending, false);
   assert.equal(ticker.running, false);
 });
+
+test("the browser's own frame functions are not called as the ticker's methods, which browsers refuse", (t) => {
+  const callers = [];
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  t.after(() => Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame }));
+  globalThis.requestAnimationFrame = function () {
+    callers.push(this);
+    return 1;
+  };
+  globalThis.cancelAnimationFrame = function () {
+    callers.push(this);
+  };
+  const ticker = new PreviewTicker({ onFrame() {}, now: () => 0 });
+  ticker.start();
+  ticker.stop();
+  assert.deepEqual(callers.map((caller) => caller === ticker), [false, false]);
+});

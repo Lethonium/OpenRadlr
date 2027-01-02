@@ -7,6 +7,7 @@
  */
 import * as THREE from "../../../three.js";
 import { mergeGeometries } from "../../../../vendor/three/addons/utils/BufferGeometryUtils.js";
+import { createBikeModel, detailNow, hasBikeModel } from "./bikeModel.js";
 import { box, colour, cylinder, merge, paint, rod as rodArrays } from "../geom.js";
 import { sleighBells, sleighRunners, santaSack } from "./sleigh.js";
 import { addHook, cloudShadows, createSharedUniforms, heightFog } from "../materials.js";
@@ -71,6 +72,7 @@ const SURFACE = Object.freeze({ paint: [0.32, 0.25, 0], metal: [0.42, 0.55, 0], 
  * @property {import("../../../three.js").Vector3} seatTop top of the seat tube
  * @property {import("../../../three.js").Vector3} steererTop top of the steerer
  * @property {import("../../../three.js").Vector3} clamp the stem's bar clamp
+ * @property {import("../../../three.js").Vector3 | null} lamp the glass of the head lamp on the head tube, `null` with one under the bar
  */
 
 /**
@@ -98,6 +100,14 @@ export function bikeGeometry(type = "road", { scale = 1, saddleHeight = null } =
   const saddle = bb.clone().addScaledVector(sd, saddleH);
   const steererTop = headTop.clone().addScaledVector(up, T.spacer + 0.025);
   const clampPoint = steererTop.clone().addScaledVector(vec(1, 0).applyAxisAngle(vec(0, 0, 1), T.stemA), T.stem * Math.max(0.85, scale));
+  // The head lamp of a bike with a basket: midway between the basket's floor and the mudguard's crest, which come close
+  // on a small frame.
+  let lamp = null;
+  if (T.lights) {
+    lamp = headBot.clone().addScaledVector(ax, 0.02).add(vec(0.076 + 0.13 * (scale - 1)));
+    const guard = front.y + Math.sqrt((R + 0.041) ** 2 - (lamp.x - front.x) ** 2);
+    lamp.y = (guard + clampPoint.y - 0.236) / 2;
+  }
   const half = T.barW / 2;
   const pair = (x, y, z) => [clampPoint.clone().add(vec(x, y, -z)), clampPoint.clone().add(vec(x, y, z))];
   const grips = {};
@@ -116,7 +126,7 @@ export function bikeGeometry(type = "road", { scale = 1, saddleHeight = null } =
   }
   return {
     type, T, scale, bb, sd, saddle, saddleH, grips, crankLen: CRANK_LENGTH * clamp(scale, 0.95, 1.02), q: PEDAL_HALF_GAP,
-    rear, front, wheelRadius: R, headTop, headBot, ax, up, fwd, seatTop, steererTop, clamp: clampPoint,
+    rear, front, wheelRadius: R, headTop, headBot, ax, up, fwd, seatTop, steererTop, clamp: clampPoint, lamp,
   };
 }
 
@@ -345,11 +355,14 @@ export function buildCrankset(fit, kit, parent) {
     flush(pedalParts, pedal, kit);
     return pedal;
   });
+  return { crank, pedals, ...pedalling(fit, crank, pedals) };
+}
 
-
+/** How the cranks and pedals of `fit` move: `pedalPos` and `setCrank` as `Bike` has them. */
+function pedalling({ bb, crankLen: length, q }, crank, pedals) {
   const pedalPos = (side, angle, out = vec()) => {
     const a = side > 0 ? angle : angle + Math.PI;
-    return out.set(bb.x + Math.cos(a) * length, bb.y + Math.sin(a) * length, side * fit.q);
+    return out.set(bb.x + Math.cos(a) * length, bb.y + Math.sin(a) * length, side * q);
   };
   const setCrank = (angle, pitchL = 0, pitchR = 0) => {
     crank.rotation.z = angle;
@@ -358,7 +371,7 @@ export function buildCrankset(fit, kit, parent) {
     pedals[0].rotation.z = pitchL;
     pedals[1].rotation.z = pitchR;
   };
-  return { crank, pedals, pedalPos, setCrank };
+  return { pedalPos, setCrank };
 }
 
 /**
@@ -375,6 +388,7 @@ export function buildCrankset(fit, kit, parent) {
  * @property {(angle: number) => void} setSteer
  * @property {number} lights how strongly the head lamp lens and the tail light glow, 0..1 (1 until `setLights` says otherwise)
  * @property {(level: number) => void} setLights
+ * @property {(detail: "mid" | "high") => void} setDetail swaps a detailed bike's meshes; nothing on one built in code
  * @property {(side: number, angle: number, out?: import("../../../three.js").Vector3) => import("../../../three.js").Vector3} pedalPos
  *   where the pedal of `side` (-1 left, 1 right) is for crank angle `angle`, in the bike's frame
  */
@@ -392,13 +406,43 @@ export function buildCrankset(fit, kit, parent) {
  * @param {string} [options.saddleColor] the type's own when null
  * @param {number} [options.scale] frame scale
  * @param {number | null} [options.saddleHeight] along the seat tube
+ * @param {"low" | "mid" | "high"} [options.detail] above `low`, types that have them are drawn from detailed meshes
+ *   (`bikeModel.js`), the others as at `low`
  * @param {boolean | null} [options.basket]
  * @param {boolean | null} [options.bags]
  * @param {<T>(resource: T) => T} [options.own]
  * @param {ReturnType<typeof createSharedUniforms>} [options.uniforms]
  * @returns {Bike}
  */
-export function createBike({
+export function createBike(options = {}) {
+  const { type = "road", detail = "low", basket = null, bags = null } = options;
+  const T = BIKE_TYPES[type] ?? BIKE_TYPES.road;
+  // The meshes carry what the type does: a bike with a basket or bags more or less is built in code.
+  const asMade = (basket ?? T.basket ?? false) === (T.basket ?? false) && (bags ?? T.bags ?? false) === (T.bags ?? false);
+  return hasBikeModel(type, detail) && asMade ? modelledBike(options, detailNow(type, detail)) : codedBike(options);
+}
+
+/** A bike drawn from meshes, starting at `detail`; at `low` it wears the geometries of the one built in code. */
+function modelledBike(options, detail) {
+  const { type = "road", frame = "#c8382e", accent = "#f2efe8", tape = null, tyreWall = null, rimColor = "#1d1f24", bottle = "#f2efe8", saddleColor = null, scale = 1, saddleHeight = null, own = (resource) => resource, uniforms = createSharedUniforms() } = options;
+  const coded = detail === "low" ? codedBike(options) : null;
+  const fit = bikeGeometry(type, { scale, saddleHeight });
+  const lights = { value: 1 };
+  const kit = { own, material: bikeMaterial(own, uniforms, lights) };
+  const leather = fit.T.leather ?? "#1d1f24";
+  const look = { frame, accent, tape: tape ?? leather, saddle: saddleColor ?? leather, bottle, rim: rimColor, wall: tyreWall ?? (fit.T.tan ? "tan" : "black") };
+  const geometryIn = (group) => group.children.find((child) => child.isMesh).geometry;
+  const model = createBikeModel(fit, detail, look, kit, coded && {
+    frame: geometryIn(coded.object), rearWheel: geometryIn(coded.rearWheel), steer: geometryIn(coded.steer),
+    frontWheel: geometryIn(coded.frontWheel), crank: geometryIn(coded.crank), pedal: coded.pedals.map(geometryIn),
+  });
+  // Spread would freeze the detail drawn at the first one.
+  const { object, rearWheel, frontWheel, steer, crank, pedals, setDetail } = model;
+  return assemble({ object, fit, kit, lights, rearWheel, frontWheel, steer, crank, pedals, setDetail, ...pedalling(fit, crank, pedals) });
+}
+
+/** A bike built in code. */
+function codedBike({
   type = "road", frame = "#c8382e", accent = "#f2efe8", tape = null, tyreWall = null, rimColor = "#1d1f24", bottle = "#f2efe8",
   saddleColor = null, scale = 1, saddleHeight = null, basket = null, bags = null, own = (resource) => resource, uniforms = createSharedUniforms(),
 } = {}) {
@@ -583,13 +627,16 @@ export function createBike({
     rodTo(steerParts, "metal", bp.clone().add(vec(-0.12, -0.2)), front.clone().add(vec(0.02, 0.05)), 0.004, black, 4);
   }
   if (T.bells) sleighBells(steerParts, fit, { rodTo });
-  if (T.lights) steerParts.metal.push(cylinder(0.022, 0.026, 0.05, 12, black).rotateZ(Math.PI / 2).translate(crown.x + 0.05, crown.y + 0.01, 0));
+  if (T.lights) {
+    steerParts.metal.push(cylinder(0.0185, 0.0185, 0.05, 12, black).rotateZ(Math.PI / 2).translate(fit.lamp.x - 0.031, fit.lamp.y, 0));
+    rodTo(steerParts, "metal", vec(crown.x, fit.lamp.y), vec(fit.lamp.x - 0.04, fit.lamp.y), 0.008, black, 6);
+  }
   if (T.fenders) steerParts.paint.push(painted(new THREE.TorusGeometry(T.R + 0.028, 0.012, 5, 30, Math.PI * 0.7), frameColour).scale(1, 1, 2.4).rotateZ(Math.PI * 0.15).translate(front.x, front.y, 0));
-  // head lamp: on the fork crown (city) or under the bar, with a glowing lens
-  const lamp = T.lights ? vec(crown.x + 0.076, crown.y + 0.01) : cp.clone().add(vec(0.03, -0.035, 0));
+  // head lamp: on the head tube (city) or under the bar, with a glowing lens
+  const lamp = fit.lamp ?? cp.clone().add(vec(0.03, -0.035, 0));
   const lampZ = T.lights ? 0 : -0.06;
   if (!T.lights) steerParts.metal.push(painted(new THREE.CylinderGeometry(0.019, 0.022, 0.05, 12).rotateZ(Math.PI / 2), "#2a2c2e").translate(lamp.x - 0.03, lamp.y, lampZ));
-  steerParts.glow.push(painted(new THREE.CircleGeometry(0.018, 12).rotateY(Math.PI / 2), "#fff3c4").translate(lamp.x - 0.004, lamp.y, lampZ));
+  steerParts.glow.push(painted(new THREE.CircleGeometry(T.lights ? 0.0155 : 0.018, 12).rotateY(Math.PI / 2), "#fff3c4").translate(lamp.x - 0.004, lamp.y, lampZ));
   flush(steerParts, steer, kit, headTop);
   const frontWheel = buildWheel(fit, { rear: false, rimColour: rimColor, wall }, kit);
   frontWheel.position.copy(front).sub(headTop);
@@ -598,9 +645,14 @@ export function createBike({
   // ---- crankset (turns about the BB) and pedals (kept level, ankled by the rider)
   const { crank, pedals, pedalPos, setCrank } = buildCrankset(fit, kit, root);
 
-  const steerAxis = up.clone().normalize();
+  return assemble({ object: root, fit, kit, lights, rearWheel, frontWheel, steer, crank, pedals, pedalPos, setCrank, setDetail() {} });
+}
+
+/** The `Bike` of these parts, its cranks a little forward. */
+function assemble({ object, fit, kit, lights, rearWheel, frontWheel, steer, crank, pedals, pedalPos, setCrank, setDetail }) {
+  const steerAxis = fit.up.clone().normalize();
   const bike = {
-    object: root, fit, kit, rearWheel, frontWheel, steer, crank, pedals,
+    object, fit, kit, rearWheel, frontWheel, steer, crank, pedals, pedalPos, setCrank, setDetail,
     get lights() {
       return lights.value;
     },
@@ -608,14 +660,12 @@ export function createBike({
       lights.value = clamp(level, 0, 1);
     },
     setWheels(distance) {
-      rearWheel.rotation.z = -distance / T.R;
-      frontWheel.rotation.z = -distance / T.R;
+      rearWheel.rotation.z = -distance / fit.T.R;
+      frontWheel.rotation.z = -distance / fit.T.R;
     },
     setSteer(angle) {
       steer.quaternion.setFromAxisAngle(steerAxis, angle);
     },
-    pedalPos,
-    setCrank,
   };
   bike.setCrank(0.6);
   return bike;

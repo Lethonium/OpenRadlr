@@ -263,6 +263,10 @@ bay-routes: ## Write the road map of the bay's island and its routes (tools/bay-
 person: client/node_modules ## Rebuild the rider's body from MakeHuman's CC0 mesh (tools/person/build.mjs; needs Node and the network once)
 	$(NODE) tools/person/build.mjs
 
+.PHONY: bikes
+bikes: client/node_modules ## Rebuild the detailed bikes in Blender (tools/bikes/build.mjs; needs the Blender Flatpak or BLENDER=<command>)
+	$(NODE) tools/bikes/build.mjs
+
 .PHONY: trees
 trees: ## Measure Cinematic's grown trees again for the real-time ones (tools/trees/outlines.mjs)
 	$(NODE) tools/trees/outlines.mjs
