@@ -1,4 +1,5 @@
 import { gpxToRoute } from "./gpxImport.js";
+import { makeRoute } from "./routeMaker.js";
 
 /** The converted route and its picker card share one record. Never store the source XML. */
 export class GpxRoutes {
@@ -18,9 +19,17 @@ export class GpxRoutes {
     } catch (error) {
       throw Object.assign(error, { code: error.code ?? "invalid" });
     }
-    const { route, report } = converted;
-    const card = { id, name, length_m: report.length, elevation_gain_m: report.climb, local: true };
-    await this.store.put(id, { card, route });
+    return this.#save(converted);
+  }
+
+  /** A route made from a distance and an amount of climbing (#264), kept like an imported one. */
+  make(options) {
+    return this.#save(makeRoute({ ...options, id: "gpx-" + this.newId() }));
+  }
+
+  async #save({ route, report }) {
+    const card = { id: route.id, name: route.name, length_m: report.length, elevation_gain_m: report.climb, local: true };
+    await this.store.put(route.id, { card, route });
     return card;
   }
 
