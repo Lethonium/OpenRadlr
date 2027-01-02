@@ -5,6 +5,7 @@
 import * as THREE from "../three.js";
 import { createSharedUniforms } from "./assets/materials.js";
 import { createOwner } from "./assets/owner.js";
+import { hasBikeModel, loadBikeDetail } from "./assets/riders/bikeModel.js";
 import { createClassicCyclist } from "./assets/riders/classicCyclist.js";
 import { createCyclist } from "./assets/riders/cyclist.js";
 import { PreviewTicker, Turntable } from "./lookTurntable.js";
@@ -121,14 +122,14 @@ export class LookPreview {
     };
   }
 
-  /** Shows `look`; `classic` draws the classic rider and bike. */
-  setLook(look, classic = false) {
+  /** Shows `look`; `classic` draws the classic rider and bike, `bikeDetail` is the graphics level's (`riders.bike`). */
+  setLook(look, classic = false, bikeDetail = "low") {
     const owner = createOwner();
     this.#kit?.dispose();
     let texture = null;
     let cyclist = null;
     this.#kit = classic ? null : this.#wardrobe.dress(look, { wear: (next) => (cyclist ? cyclist.setKit(next) : (texture = next)) });
-    cyclist = classic ? createClassicCyclist(look, { own: owner.own, uniforms: this.#uniforms }) : createCyclist(look, { own: owner.own, uniforms: this.#uniforms, seed: 1, texture });
+    cyclist = classic ? createClassicCyclist(look, { own: owner.own, uniforms: this.#uniforms }) : createCyclist(look, { own: owner.own, uniforms: this.#uniforms, seed: 1, texture, bikeDetail });
     if (this.#cyclist) this.#stand.remove(this.#cyclist.object);
     this.#owner?.disposeAll();
     this.#cyclist = cyclist;
@@ -138,6 +139,15 @@ export class LookPreview {
     this.#pose(0);
     this.#draw();
     this.#sharpen();
+    if (!classic && hasBikeModel(look.bike, bikeDetail)) this.#refineBike(cyclist, look.bike, bikeDetail);
+  }
+
+  /** Swaps in the bike's detailed meshes once they are there, unless another look is shown by then. */
+  async #refineBike(cyclist, type, detail) {
+    await loadBikeDetail(type, detail);
+    if (this.#cyclist !== cyclist) return;
+    cyclist.bike.setDetail(detail);
+    if (!this.#ticker.running) this.#draw();
   }
 
   /** Shows the rider riding (`ride`) or standing next to the bike (`beside`). */
@@ -224,6 +234,7 @@ export class LookPreview {
     this.#kit?.dispose();
     this.#resizes?.disconnect();
     this.#owner?.disposeAll();
+    this.#cyclist = null;
     this.#removeDrag();
     for (const resource of this.#props) resource.dispose();
     this.#renderer.dispose();

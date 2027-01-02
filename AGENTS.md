@@ -91,4 +91,6 @@ repeat it. Here is the operational knowledge on top of that.
 - `server/crates/sim/` — pure simulation (no I/O, async or third-party deps);
   `server/crates/server/` — game core + WebSocket server; `tests/` — e2e
 - `routes/` — bundled route JSON (regenerate with `make routes`)
+- `tools/bikes/` — the detailed bikes as Blender scripts (`make bikes`, ADR 0062); edit these, not the meshes in
+  `assets/riders/bikes/`
 - `docs/` — protocol, ADRs, feature docs; `.superpowers/` — workflow state

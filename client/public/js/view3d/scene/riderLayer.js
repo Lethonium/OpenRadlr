@@ -33,6 +33,8 @@ const POOL_SIZE = 4;
 /** Vehicles and seated riders kept on their free lists. */
 const VEHICLE_POOL_SIZE = 2;
 const SEATED_POOL_SIZE = 9;
+/** Within this many metres of the camera (and always mine) a bike is drawn in the level's high detail, beyond it in the middle one. */
+const CLOSE_BIKE = 15;
 const TAU = Math.PI * 2;
 /** Height above a seated rider's head where its label hangs, metres. */
 const LABEL_LIFT = 0.25;
@@ -93,7 +95,8 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const { own, disposeAll } = createOwner(track);
   const object = new THREE.Group();
   object.name = "riders";
-  const { full: fullBudget, reach, kit: kitSize = 256 } = settings.riders;
+  const { full: fullBudget, reach, kit: kitSize = 256, bike: bikeDetail = "low" } = settings.riders;
+  const farBike = bikeDetail === "high" ? "mid" : bikeDetail;
   const wardrobe = createWardrobe({ track, size: kitSize });
   // What moves casts no sun shadow where the map is cached or there is none (`movingShadows`): blobs instead.
   const casts = movingShadows(settings);
@@ -173,7 +176,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
     const record = { id, key: poolKey(rider), classic, lookId, look: rider.look ?? null, lookKey: rider.lookKey ?? "", bodyHidden: false, bodyMeshes: [], owner: createOwner(track), kit: null, kitKey: "", texture: null, cyclist: null, ghost: false, seen: 0, drawn: false, casts: new Map() };
     paint(record, tint);
     const look = { ...(record.look ?? lookOf(lookId)), primary: hexOf(tint) };
-    record.cyclist = classic ? createClassicCyclist(look, { own: record.owner.own, uniforms, seed: lookId }) : createCyclist(look, { own: record.owner.own, uniforms, seed: lookId, texture: record.texture });
+    record.cyclist = classic ? createClassicCyclist(look, { own: record.owner.own, uniforms, seed: lookId }) : createCyclist(look, { own: record.owner.own, uniforms, seed: lookId, texture: record.texture, bikeDetail: farBike });
     record.cyclist.object.traverse((child) => child.isMesh && record.casts.set(child, child.castShadow && casts));
     castOrNot(record.cyclist.object);
     record.cyclist.rider.object.traverse((child) => child.isMesh && record.bodyMeshes.push(child));
@@ -506,6 +509,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
         const { cyclist } = record;
         record.drawn = true;
         record.seen = frame.t;
+        if (bikeDetail !== "low") cyclist.bike?.setDetail?.(record.away <= CLOSE_BIKE ? bikeDetail : farBike);
         cyclist.object.visible = true;
         cyclist.object.position.fromArray(rider.position);
         orient(quaternion, rider.forward, rider.lean ?? 0);

@@ -102,9 +102,9 @@ test("the quality tables are frozen", () => {
   assert.ok(Object.isFrozen(grassRings) && Object.isFrozen(grassRings[0]) && Object.isFrozen(treeLod));
 });
 
-test("every level has riders full, reach and kit", () => {
-  const expected = { low: [1, 300, 256], medium: [4, 450, 512], high: [8, 600, 512], ultra: [16, 600, 1024] };
-  for (const level of QUALITY_LEVELS) assert.deepEqual({ ...qualitySettings(level).riders }, { full: expected[level][0], reach: expected[level][1], kit: expected[level][2] }, level);
+test("every level has riders full, reach, kit and bike detail", () => {
+  const expected = { low: [1, 300, 256, "low"], medium: [4, 450, 512, "mid"], high: [8, 600, 512, "high"], ultra: [16, 600, 1024, "high"] };
+  for (const level of QUALITY_LEVELS) assert.deepEqual({ ...qualitySettings(level).riders }, { full: expected[level][0], reach: expected[level][1], kit: expected[level][2], bike: expected[level][3] }, level);
   const fulls = QUALITY_LEVELS.map((level) => qualitySettings(level).riders.full);
   assert.deepEqual(fulls, [...fulls].sort((a, b) => a - b));
   assert.ok(fulls[0] >= 1);

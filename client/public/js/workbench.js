@@ -45,7 +45,8 @@ function build(refit) {
   asset?.dispose();
   if (asset) world.scene.remove(asset.object);
   // Built at the level's detail, as the world builds it (Low: no window frames, trees without leaf cards).
-  asset = WORKBENCH_ASSETS[state.asset].create({ ...state.options, season: state.season, detail: qualitySettings(state.quality).detail, track: tracker.track, uniforms: world.uniforms });
+  const { detail, riders } = qualitySettings(state.quality);
+  asset = WORKBENCH_ASSETS[state.asset].create({ ...state.options, season: state.season, detail, bikeDetail: riders.bike, track: tracker.track, uniforms: world.uniforms });
   world.scene.add(asset.object);
   groundAsset(asset.object);
   if (refit) {
