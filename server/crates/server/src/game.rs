@@ -1522,14 +1522,14 @@ impl GameCore {
         }
     }
 
-    /// Sends `message` to the riders of route `route`.
+    /// Sends `message` to the riders of route `route`, each as they may see it.
     fn send_to_route(&mut self, route: RouteIndex, message: &ServerMessage) {
         let world = &self.world;
         let closed: Vec<RiderId> = self
             .clients
             .iter()
             .filter(|(id, _)| world.rider(**id).is_some_and(|r| r.route == route))
-            .filter(|(_, client)| client.sink.deliver(message.clone()).is_err())
+            .filter(|(id, client)| client.sink.deliver(message.seen_by(**id)).is_err())
             .map(|(&id, _)| id)
             .collect();
         for rider_id in closed {
@@ -2803,6 +2803,29 @@ mod tests {
         assert!(mine.place.is_some() && mine.time_s.is_some());
         assert!(theirs.place.is_none() && theirs.time_s.is_none());
         assert!(results.iter().any(|r| r.is_bot));
+    }
+
+    #[test]
+    fn only_the_rider_learns_that_their_race_result_is_unverified() {
+        let mut game = race_game();
+        let (doubtful, doubtful_sink) = join(&mut game, "Doubtful");
+        let (other, other_sink) = join(&mut game, "Other");
+        set_clock(60.0);
+        tick_n(&mut game, 5);
+        game.join_event(doubtful, "race");
+        game.join_event(other, "race");
+        let finished = run_events(
+            &mut game,
+            1400.0,
+            &[(doubtful, 1900.0), (other, 200.0)],
+            &[&doubtful_sink, &other_sink],
+        );
+        let doubt_seen = |viewer: usize| {
+            let (_, results) = &finished[viewer][0];
+            results.iter().find(|r| r.rider_id == doubtful).unwrap().doubt
+        };
+        assert_eq!(doubt_seen(0), Some("above_human"));
+        assert_eq!(doubt_seen(1), None);
     }
 
     #[test]

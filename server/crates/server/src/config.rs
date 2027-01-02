@@ -103,6 +103,8 @@ pub struct Config {
     pub events: EventsSetting,
     /// Seconds before an event's start that its lobby opens (default for entries).
     pub event_lobby_s: f64,
+    /// Mark race results with power that is hard to believe.
+    pub race_check: bool,
     /// Plausible-style page analytics for the browser client; `None` (default) = none.
     pub analytics: Option<Analytics>,
     /// The operator's privacy policy, linked from the start menu (`OPENRADLR_PRIVACY_URL`).
@@ -423,6 +425,8 @@ impl Config {
             "must be between 0 and 3600",
         )?;
 
+        let race_check = reader.flag("OPENRADLR_RACE_CHECK", true)?;
+
         let analytics = match reader
             .raw("OPENRADLR_ANALYTICS_DOMAIN")
             .filter(|d| !d.trim().is_empty())
@@ -516,6 +520,7 @@ impl Config {
             studio: reader.flag("OPENRADLR_STUDIO", true)?,
             events,
             event_lobby_s,
+            race_check,
             analytics,
             privacy_url,
             discord_url,
@@ -1033,6 +1038,7 @@ mod tests {
         let c = config(&[]).unwrap();
         assert_eq!(c.events, EventsSetting::Default);
         assert_eq!(c.event_lobby_s, 600.0);
+        assert!(c.race_check);
         assert_eq!(
             config(&[("OPENRADLR_EVENTS", "default")]).unwrap().events,
             EventsSetting::Default
