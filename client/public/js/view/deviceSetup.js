@@ -4,6 +4,7 @@
  * main.js connects the devices.
  */
 
+import { isBayRoute } from "../bay/bayRoute.js";
 import { t } from "../i18n/i18n.js";
 
 const modeText = () => ({
@@ -16,17 +17,26 @@ const modeText = () => ({
 /**
  * The ways to ride this server allows for the picked card. Paddles stay listed in
  * the studio, unavailable with the reason, so the choice doesn't vanish from under the rider.
+ * On the bay's islands whoever has no trainer explores instead (worldChoice.js), so there are no paddles.
  * @returns {{id: string, label: string, hint: string, available: boolean, reason: string}[]}
  */
 export function rideModes({ info, picked, bluetooth = false }) {
+  const bay = isBayRoute(picked?.id);
   const ids = ["trainer"];
   if (bluetooth) ids.push("hr");
-  if (info?.paddle_mode !== false) ids.push("paddles");
+  if (info?.paddle_mode !== false && !bay) ids.push("paddles");
   if (info?.simulated_trainer !== false) ids.push("sim");
   return ids.map((id) => {
     const unavailable = id === "paddles" && picked?.kind === "studio";
     return { id, ...modeText()[id], available: !unavailable, reason: unavailable ? t("setup.studioNeedsTrainer") : "" };
   });
+}
+
+/** What to do about a missing trainer, naming only what this server and world offer. */
+export function noTrainerText({ info, picked }) {
+  if (info?.simulated_trainer !== false) return t("join.error.noTrainer");
+  if (isBayRoute(picked?.id)) return t("join.error.noTrainerBay");
+  return t(info?.paddle_mode !== false && picked?.kind !== "studio" ? "join.error.noTrainerPaddles" : "join.error.noTrainerReal");
 }
 
 /** The remembered way to ride while it's available, else what this browser can do best. */

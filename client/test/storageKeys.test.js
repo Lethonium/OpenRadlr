@@ -20,6 +20,7 @@ const RIDER_KEYS = [
   "openradlr.look",
   "openradlr.goals",
   "openradlr.workouts",
+  "openradlr.eventReminders",
   "openride.view",
   "openride.camera",
   "openride.time",
@@ -28,8 +29,15 @@ const RIDER_KEYS = [
   "openride.weather",
   "openride.classicRider",
   "openride.layout",
+  "openradlr.minimap",
+  "openradlr.workoutWindow.chart",
   "openride.route",
   "openride.rideMode",
+  // With or without a trainer on the Bay Islands, and where the rider's walk starts.
+  "openradlr.go",
+  "openradlr.walkStart",
+  // Whether the map on the walk shows the bots.
+  "openradlr.walkBots",
   "openradlr.heartPower",
   "openradlr.studio-camera",
   "openradlr.coach-voice",

@@ -206,6 +206,17 @@ test("a report names the rider and the reason", async () => {
   assert.deepEqual(socket().sent.at(-1), { type: "report", rider_id: 7, reason: "name" });
 });
 
+test("a report about somebody on foot names the walker", async () => {
+  const { connection, socket } = connectionWithSocket();
+  const joined = connection.join({ name: "Anna", weightKg: 70 });
+  socket().open();
+  socket().receive({ type: "welcome" });
+  socket().receive({ type: "joined", rider_id: 1 });
+  await joined;
+  connection.reportWalker(4, "name");
+  assert.deepEqual(socket().sent.at(-1), { type: "report_walker", walker_id: 4, reason: "name" });
+});
+
 test("a cheer names the rider it is for, and one from another rider comes in", async () => {
   const { connection, socket } = connectionWithSocket();
   const joined = connection.join({ name: "Anna", weightKg: 70 });

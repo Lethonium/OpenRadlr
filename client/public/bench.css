@@ -19,7 +19,8 @@ body {
   font: 14px/1.4 system-ui, sans-serif;
 }
 
-.bench-canvas,
+.bench-world,
+.bench-world canvas,
 .bench-labels {
   position: fixed;
   inset: 0;

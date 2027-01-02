@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFeed, renderRiderList } from "../public/js/view/panels.js";
+import { appendFeed, renderRiderList, renderWalkerList } from "../public/js/view/panels.js";
 import { t } from "../public/js/i18n/i18n.js";
 
 class FakeElement {
@@ -71,4 +71,19 @@ test("a chat line from another rider can be picked", () =>
     const feed = new FakeElement("ul");
     appendFeed(feed, "Tom: hi", "chat", 50, { id: 7, name: "Tom" });
     assert.deepEqual([feed.children[0].dataset.riderId, feed.children[0].dataset.riderName], ["7", "Tom"]);
+  }));
+
+test("people on foot are listed by name and can be picked", () =>
+  withFakeDocument(() => {
+    const list = new FakeElement("ol");
+    renderWalkerList(list, [{ id: 4, name: "Wim" }, { id: 5, name: "Eva" }], { isBlocked: (name) => name === "Eva" });
+    assert.deepEqual(list.children.map((row) => [row.dataset.riderId, row.dataset.riderName, row.dataset.onFoot]), [["4", "Wim", "true"], ["5", "Eva", "true"]]);
+    assert.deepEqual(list.children.map((row) => row.all().some((node) => node.className === "badge")), [false, true]);
+  }));
+
+test("a line about somebody on foot can be picked too", () =>
+  withFakeDocument(() => {
+    const feed = new FakeElement("ul");
+    appendFeed(feed, "Wim cheers you on!", "chat", 50, { id: 4, name: "Wim", on_foot: true });
+    assert.equal(feed.children[0].dataset.onFoot, "true");
   }));

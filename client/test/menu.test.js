@@ -710,6 +710,23 @@ test("the studio keeps the island circling, without a highlight or profile", asy
   assert.equal(log.views[0].camera.view, "island");
 });
 
+test("the island behind the menu draws only the frames its frame rate limit lets through", async () => {
+  const { stage, log } = fakeStage();
+  let frame = null;
+  stage.deps.requestFrame = (callback) => {
+    frame = callback;
+    return 1;
+  };
+  stage.deps.frameDue = (ms) => ms % 2 === 0;
+  await stage.select(listed, "rolling-hills");
+  log.builds[0].resolve();
+  await settle();
+  frame(16);
+  frame(17);
+  frame(18);
+  assert.equal(log.frames, 2);
+});
+
 test("the stage uses the gym's lens while the camera circles the gym", async () => {
   const { stage, log } = fakeStage();
   const withWorkout = [...listed, { id: "workout", name: "Workout", kind: "workout" }];
@@ -1059,6 +1076,18 @@ test("set3d(true) builds the picked route's island", async () => {
   await settle();
   assert.equal(log.builds.length, 1);
   assert.equal(log.builds[0].id, "rolling-hills");
+});
+
+test("the island comes back after it was turned off while the camera flew to a route", async () => {
+  const { stage, log } = fakeStage();
+  await stage.select(listed, "rolling-hills");
+  log.builds[0].resolve();
+  await settle();
+  assert.ok(log.views[0].camera.flying);
+  stage.set3d(false);
+  await stage.set3d(true);
+  await settle();
+  assert.equal(log.builds.length, 2);
 });
 
 test("a stage turned off builds nothing on a new pick", async () => {

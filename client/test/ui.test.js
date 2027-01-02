@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { actionForKey, bindKeyboard } from "../public/js/input/keyboard.js";
-import { DEFAULT_PROFILE, ProfileStore, keepValid, validateProfile } from "../public/js/profile/profileStore.js";
+import { DEFAULT_PROFILE, ProfileStore, keepValid, nameProblem, validateProfile } from "../public/js/profile/profileStore.js";
 import { RiderKey } from "../public/js/profile/riderKey.js";
 import { formatDuration, formatGap, formatGrade, formatSpeed, formatWkg } from "../public/js/util/format.js";
 import { describeEvent, inRace, nearbyRiders, onlineSummary, raceCaption, raceStatus, riderSections, showsRaceStatus, wearsColourCode } from "../public/js/view/panels.js";
@@ -298,4 +298,10 @@ test("holding U only toggles mute once", () => {
   bindKeyboard(target, { toggleMute: () => presses++ });
   for (const repeat of [false, true]) target.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyU", repeat }));
   assert.equal(presses, 1);
+});
+
+test("a name on its own is checked like in the profile", () => {
+  assert.equal(nameProblem("Rider"), null);
+  assert.equal(nameProblem("   "), "Name must be 1 to 24 characters.");
+  assert.equal(nameProblem("x".repeat(25)), "Name must be 1 to 24 characters.");
 });

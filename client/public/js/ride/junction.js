@@ -71,14 +71,22 @@ export function routesOn(network, edge, dir) {
   return network.routes.filter((route) => route.walk.some(([e, d]) => e === edge && d === dir));
 }
 
+/** Whether a road leads nowhere but onto the one that a rider comes from. */
+function leadsBack(network, { edge, dir }, road) {
+  const onward = onwardRoads(network, edge, dir);
+  return onward.length === 1 && onward[0][0] === road.edge && onward[0][1] === road.dir;
+}
+
 /**
  * The junction ahead of a rider at `road`, once within `window` metres:
  * the place, the metres to it and the options from left to right, each with
  * the route it continues (mine first, else the first one riding it that way;
  * `null`: off-route) and whether it's the planned one. Null on the open road
- * or where there's only one way on.
+ * or where there's only one way on. `routesOnly`: leaves out roads without a
+ * route, for a world where riders can only follow one, and the loop that a
+ * rider is just leaving, which would only lead round it once more.
  */
-export function junctionAhead(network, road, { routeId = null, listed = [], window = JUNCTION_WINDOW_M } = {}) {
+export function junctionAhead(network, road, { routeId = null, listed = [], window = JUNCTION_WINDOW_M, routesOnly = false } = {}) {
   const geometry = road && network?.edges.get(road.edge);
   if (!geometry) return null;
   const toGo = geometry.length - road.offset;
@@ -97,7 +105,9 @@ export function junctionAhead(network, road, { routeId = null, listed = [], wind
       const towards = network.nodes.get(exitPlace(network, edge, dir));
       return { edge, dir, angle, side: turnSide(angle), route, towards: towards?.name ?? null, planned: `${edge}:${dir}` === planned };
     })
+    .filter((option) => !routesOnly || option.planned || (option.route && !leadsBack(network, option, road)))
     .sort((a, b) => b.angle - a.angle);
+  if (options.length < 2) return null;
   return { place: network.nodes.get(exitPlace(network, road.edge, road.dir)), toGo, options };
 }
 

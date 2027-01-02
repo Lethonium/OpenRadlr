@@ -118,6 +118,8 @@ test("the start menu boards on the selected route, or the first map for the stud
   assert.equal(boardingRoute(routes, "studio"), "a");
   assert.equal(boardingRoute([...routes, { id: "workout", kind: "workout" }], "workout"), "a");
   assert.equal(boardingRoute(routes, "gone"), "a");
+  // No shared vehicles on the bay's islands.
+  assert.equal(boardingRoute([{ id: "bay" }, ...routes], "bay"), "a");
   assert.equal(boardingRoute([{ id: "studio", kind: "studio" }], "studio"), null);
 });
 
